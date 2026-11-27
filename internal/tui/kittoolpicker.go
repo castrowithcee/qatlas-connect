@@ -1,0 +1,214 @@
+package tui
+
+import (
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
+
+	"github.com/castrowithcee/qatlas-connect/internal/config"
+)
+
+// toolPick is what the picker of the tool list and of the blocked row holds beyond a value picker: the
+// provider's tools, the groups by the key of their row and the entries last handed to the list.
+type toolPick struct {
+	index *toolIndex
+	// groups are the tool groups by row key; the group of the tools the provider no longer registers has the
+	// key "", so the list puts it last.
+	groups map[string]config.ToolGroup
+	// rowOf is the row key of the group of each tool.
+	rowOf map[string]string
+	items []kittui.ListItem
+	// notes says that the cells name a block state, which follows the ticks.
+	notes bool
+}
+
+// tool is the registered tool of entry id, if any.
+func (p *valuePicker) tool(id kittui.ItemID) (config.ToolMetadata, bool) {
+	i, ok := p.tools.index.byID[p.choice(id)]
+	if !ok {
+		return config.ToolMetadata{}, false
+	}
+	return p.tools.index.metadata.Tools[i], true
+}
+
+// openToolPicker opens the tools of the tool list or the blocked row over the form, in the provider's groups,
+// which start folded, with one tick row per effect. The ticks of the blocked row block; whole groups are
+// stored as a prefix when they are kept (config.BlockedEntriesFor).
+func (m *Model) openToolPicker() {
+	f := m.fields[m.focus]
+	m.blockTicks, m.blockReleased = nil, nil
+	choices, marks := f.choices, maps.Clone(f.selected)
+	if f.label == blockedLabel {
+		// The tools it can block are those the form does not offer now, so they are worked out on opening.
+		choices = m.blockCandidates()
+		m.pickerShown, marks = choices, m.blockedTicks(choices)
+	}
+	if marks == nil {
+		marks = map[string]bool{}
+	}
+	m.pickerMarks = marks
+	// The form cannot change the provider or the configuration while the picker is open, so the metadata is
+	// taken once.
+	t := &toolPick{index: m.newToolIndex(), groups: map[string]config.ToolGroup{}, rowOf: map[string]string{}}
+	blocked := m.field(blockedLabel)
+	t.notes = f.label == toolListLabel && blocked != nil && len(blocked.marked()) > 0
+	grouping := config.GroupTools(t.index.metadata, choices, tr(tToolGroupNotRegistered))
+	var groups []kittui.ListGroup
+	if grouping != nil {
+		for i, g := range grouping.Groups {
+			// Group IDs are the provider's and may hold what a key may not, so the row key is the index.
+			key := ""
+			if g.ID != config.UnlistedToolGroup {
+				key = "g" + strconv.Itoa(i)
+				groups = append(groups, kittui.ListGroup{Key: key, Title: m.logText(g.Title)})
+			}
+			t.groups[key] = g
+			for _, tool := range grouping.Members[g.ID] {
+				t.rowOf[tool] = key
+			}
+		}
+	}
+	spec := kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("tool")}, {Title: columnID("ID"), Dimmed: true, Flex: true}},
+		Keys: listKeys(actSpace), Search: kittui.SearchAsTyped, Wrap: true, Empty: tPickNoValue,
+		NoGroup: tToolGroupNotRegistered, Title: listTitle, CloseOutside: true, Ticks: true, AllRow: true,
+		TickWhileTyping: true, Buttons: []kittui.FormButton{
+			// Enter folds a group row and does nothing on the row of all or a tick row, so the save key keeps.
+			{Action: actSave, Label: hintLabelID("{save} keep"), Primary: true},
+			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
+	list, err := kittui.NewList(spec, keymap, titled{translator(false), tr(tFormChooseRow, m.shownLabel(f.label))})
+	p := &valuePicker{list: list, choices: choices, tools: t}
+	if err == nil {
+		t.items = m.toolItems(p)
+		err = list.SetItems(t.items)
+	}
+	if err == nil {
+		err = list.SetGroups(groups)
+	}
+	if err == nil {
+		list.SetGrouped(grouping != nil)
+		err = list.SetTickRows(m.effectRows(p))
+	}
+	if err == nil {
+		var ids []kittui.ItemID
+		for i, choice := range choices {
+			if marks[choice] {
+				ids = append(ids, kittui.ItemID(strconv.Itoa(i)))
+			}
+		}
+		err = list.SetTicked(ids)
+	}
+	if err != nil {
+		m.pickerMarks, m.fail = nil, err.Error()
+		return
+	}
+	if grouping != nil {
+		// The groups start folded, each by the fold action on its row.
+		list.Act(actHome)
+		for range len(groups) + len(config.Effects()) + 2 {
+			if _, ok := list.SelectedGroup(); ok {
+				list.Act(actLeft)
+			}
+			list.Act(actDown)
+		}
+	}
+	list.Act(actHome)
+	m.valuePick = p
+	m.clearMessages()
+	m.showValuePicker()
+}
+
+// toolItems are the entries of the tool picker: the title of each tool, and dimmed its ID with what toolText
+// says beside it.
+func (m *Model) toolItems(p *valuePicker) []kittui.ListItem {
+	defer func() { m.blockTicks, m.blockReleased = nil, nil }()
+	t := p.tools
+	items := make([]kittui.ListItem, len(p.choices))
+	for i, choice := range p.choices {
+		id := kittui.ItemID(strconv.Itoa(i))
+		title, rest := "", m.toolTextIn(t.index, choice)
+		if tool, ok := p.tool(id); ok && tool.Title != "" {
+			title, rest = tool.Title, strings.TrimPrefix(rest, tool.Title+"  ")
+		}
+		items[i] = kittui.ListItem{ID: id, Cells: []string{m.logText(title), m.logText(rest)}, Group: t.rowOf[choice]}
+	}
+	return items
+}
+
+// effectRows are the tick rows of the tool picker, one per effect in the order of config.Effects. A row ticks
+// the tools of its effect but never one that requires a tools list: that one is ticked by its own box only.
+func (m *Model) effectRows(p *valuePicker) []kittui.ListTickRow {
+	listedOnly := func(it kittui.ListItem) bool {
+		tool, ok := p.tool(it.ID)
+		return ok && tool.RequiresToolAllowList
+	}
+	var rows []kittui.ListTickRow
+	for _, effect := range config.Effects() {
+		rows = append(rows, kittui.ListTickRow{Key: string(effect), Title: string(effect), Exempt: listedOnly,
+			Match: func(it kittui.ListItem) bool {
+				tool, ok := p.tool(it.ID)
+				return ok && tool.Effect == effect
+			}})
+	}
+	return rows
+}
+
+// syncToolTicks takes the ticks of the tool picker into m.pickerMarks, and where the cells name a block state,
+// hands the list the cells that follow from the ticks. New cells make the list forget the partial selection of
+// a box, so only a change of them does.
+func (m *Model) syncToolTicks() {
+	p := m.valuePick
+	if p == nil || p.tools == nil || m.pickerMarks == nil {
+		return
+	}
+	ticked := map[kittui.ItemID]bool{}
+	for _, id := range p.list.Ticked() {
+		ticked[id] = true
+	}
+	for i, choice := range p.choices {
+		if ticked[kittui.ItemID(strconv.Itoa(i))] {
+			m.pickerMarks[choice] = true
+		} else {
+			delete(m.pickerMarks, choice)
+		}
+	}
+	if !p.tools.notes {
+		return
+	}
+	items := m.toolItems(p)
+	same := slices.EqualFunc(items, p.tools.items, func(a, b kittui.ListItem) bool { return slices.Equal(a.Cells, b.Cells) })
+	if !same && p.list.SetItems(items) == nil {
+		p.tools.items = items
+	}
+}
+
+// toolRowSubject explains the marked row of the tool picker that is no tool: a tick row by its effect, a group
+// by the provider's description and the row of all as the form row it ticks for. ok is false on a tool and in
+// any other picker.
+func (m *Model) toolRowSubject() (infoSubject, bool) {
+	p := m.valuePick
+	if p == nil || p.tools == nil {
+		return infoSubject{}, false
+	}
+	if _, ok := p.list.Selected(); ok {
+		return infoSubject{}, false
+	}
+	if effect, ok := p.list.SelectedTickRow(); ok {
+		return infoSubject{title: effect}.withTerm("term.effect"), true
+	}
+	key, ok := p.list.SelectedGroup()
+	if !ok {
+		f := m.fields[m.focus]
+		return infoSubject{title: labelText(f.label), long: m.fieldDetail(f)}.withTerm(m.fieldTerm(f)), true
+	}
+	group := p.tools.groups[key]
+	s := infoSubject{title: group.Title}
+	for _, g := range p.tools.index.metadata.Groups {
+		if g.ID == group.ID {
+			s.long = g.Description
+		}
+	}
+	return s, true
+}

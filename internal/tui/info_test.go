@@ -66,18 +66,18 @@ func TestInfoIsTextOnASearchLine(t *testing.T) {
 	selectChoice(t, m, accessTools)
 	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
-	if m.screen != screenPicker {
+	if !toolPickerOpen(m) {
 		t.Fatalf("screen %v, want the tool picker", m.screen)
 	}
 	typeText(t, m, "p")
 	press(t, m, "i")
-	if infoOpen(m) || m.picker.query() != "pi" {
-		t.Errorf("i in a filled search: overlay %v, query %q, want the letter typed", infoOpen(m), m.picker.query())
+	if q := m.valuePick.list.Query(); infoOpen(m) || q != "pi" {
+		t.Errorf("i in a filled search: overlay %v, query %q, want the letter typed", infoOpen(m), q)
 	}
 	press(t, m, "backspace", "backspace")
 	press(t, m, "i")
-	if infoOpen(m) || m.picker.query() != "i" {
-		t.Errorf("i in an empty search: overlay %v, query %q, want the letter typed", infoOpen(m), m.picker.query())
+	if q := m.valuePick.list.Query(); infoOpen(m) || q != "i" {
+		t.Errorf("i in an empty search: overlay %v, query %q, want the letter typed", infoOpen(m), q)
 	}
 }
 
@@ -144,7 +144,8 @@ func TestInfoFooterNamesTheKeyWhereItWorks(t *testing.T) {
 	press(t, m, "esc")
 }
 
-// A picker explains the marked tool from its description, and marks tools with one below the pane width.
+// The tool picker explains the marked tool from its description, a group row from the group's and a tick row
+// by the term of the effect.
 func TestInfoExplainsTheMarkedEntryOfAPicker(t *testing.T) {
 	keepKeys(t)
 	applyKeys(map[action]string{actInfo: "f3"})
@@ -153,20 +154,15 @@ func TestInfoExplainsTheMarkedEntryOfAPicker(t *testing.T) {
 	selectChoice(t, m, accessTools)
 	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
-	// Unfold the groups; the first tool is the entry to explain.
-	if m.pickerGroups != nil {
-		for id := range m.pickerGroups.collapsed {
-			m.pickerGroups.collapsed[id] = false
-		}
-		m.picker.refilter()
+	cursorTo(t, m, "effect:read")
+	press(t, m, "f3")
+	if got := strings.Join(strings.Fields(m.render()), " "); !infoOpen(m) || !strings.Contains(got, "effect") {
+		t.Errorf("a tick row is not explained by the effect:\n%s", m.render())
 	}
-	for i, name := range m.picker.matches {
-		if !strings.HasPrefix(name, "\x00") {
-			m.picker.cursor = i
-			break
-		}
-	}
-	choice, _ := m.picker.selected()
+	press(t, m, "esc")
+	moveTo(t, m, func(r string) bool { return strings.HasPrefix(r, "group:") })
+	press(t, m, "right", "down")
+	choice := toolRow(m)
 	var want string
 	metadata, _ := m.cfg.ProviderMetadata(m.formProvider())
 	for _, tool := range metadata.Tools {
@@ -177,19 +173,13 @@ func TestInfoExplainsTheMarkedEntryOfAPicker(t *testing.T) {
 	if want == "" {
 		t.Fatalf("tool %q has no description to show", choice)
 	}
-	if !strings.Contains(m.render(), "(i)") {
-		t.Errorf("a described tool carries no (i):\n%s", m.render())
-	}
 	press(t, m, "f3")
 	if got := strings.Join(strings.Fields(m.render()), " "); !infoOpen(m) || !strings.Contains(got, strings.Fields(want)[0]) {
 		t.Errorf("the overlay does not show the description %q:\n%s", want, m.render())
 	}
 	press(t, m, "esc")
-
-	m.Update(tea.WindowSizeMsg{Width: 150, Height: 40})
-	view := m.render()
-	if strings.Contains(view, "(i)") || !strings.Contains(strings.Join(strings.Fields(view), " "), strings.Fields(want)[0]) {
-		t.Errorf("the pane does not replace the mark:\n%s", view)
+	if infoOpen(m) || !toolPickerOpen(m) || toolRow(m) != choice {
+		t.Errorf("closing the explanation did not come back to the picker on %q", choice)
 	}
 }
 

@@ -24,6 +24,9 @@ func groupedSection(s section) bool {
 // isGroupRow reports whether a name stands for a group row rather than an entry; marked names a group row so.
 func isGroupRow(name string) bool { return strings.HasPrefix(name, "\x00") }
 
+// groupRowPrefix starts the name of a group row. It holds a NUL byte, which no entry name does.
+const groupRowPrefix = "\x00g:"
+
 func groupRow(key string) string { return groupRowPrefix + key }
 
 // sectionColumns are the columns of the list of each section, titled by their English key. The name leads,

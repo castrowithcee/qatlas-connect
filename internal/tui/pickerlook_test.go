@@ -128,40 +128,20 @@ func TestTickedEntriesShowAColouredTickAndReadWithoutColour(t *testing.T) {
 	t.Cleanup(func() { setProfile(before) })
 
 	m := lookScreens()[1].open(t)
-	// The screen has ticked the effect row of "read"; unfold the first group to see tool rows.
-	for !isGroupEntry(m.picker.matches[m.picker.cursor]) {
-		press(t, m, "down")
-	}
-	press(t, m, "right")
-	ticked, open := -1, -1
-	for i, name := range m.picker.matches {
-		if m.pickerGroups.isRow(name) || isEffectRow(name) {
-			continue
-		}
-		if m.pickerMarks[name] && ticked < 0 {
-			ticked = i
-		} else if !m.pickerMarks[name] && open < 0 {
-			open = i
-		}
-	}
-	if ticked < 0 || open < 0 {
-		t.Fatalf("no ticked and unticked tool row on screen: %v", m.picker.matches)
-	}
+	// The screen has ticked every tool; unfold the first group and untick its first tool.
+	moveTo(t, m, func(r string) bool { return strings.HasPrefix(r, "group:") })
+	press(t, m, "right", "down", " ")
 
 	setProfile(kittui.ProfileANSI16)
-	if row := shown(m.pickerRowText(ticked)); !strings.Contains(row, shown(styles.ok.Render("[x]"))) {
-		t.Errorf("the ticked row has no coloured tick: %q", row)
-	}
-	if row := shown(m.pickerRowText(open)); strings.Contains(row, shown(styles.ok.Render("[x]"))) || !strings.Contains(row, "[ ]") {
-		t.Errorf("the unticked row reads like a ticked one: %q", row)
+	if view := m.render(); !strings.Contains(view, styles.Styles.TickBox(true)) || !strings.Contains(view, "[ ]") ||
+		styles.Styles.TickBox(true) == "[x]" {
+		t.Errorf("a ticked tool has no coloured tick or an unticked one reads like it:\n%s", view)
 	}
 	setProfile(kittui.ProfileNone)
-	if row := shown(m.pickerRowText(ticked)); strings.Contains(row, "\x1b") || !strings.Contains(row, "[x] ") {
-		t.Errorf("without colour the tick is not plain text: %q", row)
+	if view := m.render(); strings.Contains(view, "\x1b") || !strings.Contains(view, "[x] ") || !strings.Contains(view, "[ ] ") {
+		t.Errorf("without colour the ticks are not plain text:\n%s", view)
 	}
 }
-
-func isGroupEntry(name string) bool { return strings.HasPrefix(name, groupRowPrefix) }
 
 // On a wide terminal the steps of the setup stand as the numbered list the sections of a form use, with the
 // current one marked; the summary is a panel of aligned labels and values with status marks. A narrow

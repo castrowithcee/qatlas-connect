@@ -2374,7 +2374,7 @@ func TestReturningFromAPickerShowsOnlyTheFocusedHint(t *testing.T) {
 	selectChoice(t, m, accessTools)
 	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
-	if m.screen != screenPicker {
+	if !toolPickerOpen(m) {
 		t.Fatalf("enter on the tool list did not open the picker: screen %v", m.screen)
 	}
 	press(t, m, "esc")

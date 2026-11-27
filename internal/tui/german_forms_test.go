@@ -270,7 +270,8 @@ func (v *viewSet) pickers() {
 		v.see(base)
 		typeText(t, base, "zzzzzz")
 		v.see(base)
-		press(t, base, "esc")
+		// The first esc clears the search, the second leaves.
+		press(t, base, "esc", "esc")
 		if base.screen == screenLeave {
 			v.see(base)
 			press(t, base, "d")

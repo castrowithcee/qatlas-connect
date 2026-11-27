@@ -376,20 +376,22 @@ func TestClickOnAPickerValueMarksItAndASecondClickChoosesIt(t *testing.T) {
 	}
 }
 
-func TestClickOnATickPickerValueMarksItAndASecondClickTicksIt(t *testing.T) {
+// A click on a group row of the tool picker marks and folds it and ticks nothing; a click on its box ticks the
+// group, as space on the row does.
+func TestClickOnAGroupRowFoldsItAndItsBoxTicksIt(t *testing.T) {
 	m, _, _ := groupedPicker(t, 100)
-	group := m.pickerGroups.groups[0]
-	m.render()
-	clickOn(t, m, "Pull requests (41)")
-	if len(m.pickerMarks) != 0 {
-		t.Fatalf("the first click ticked %d tools", len(m.pickerMarks))
+	key := rowKey(t, m, "Pull requests")
+	clickOn(t, m, "Pull requests")
+	if len(m.pickerMarks) != 0 || toolRow(m) != "group:Pull requests" || !strings.Contains(pickerText(m), "▾ ") {
+		t.Fatalf("the click ticked %d tools, marked %q, or did not unfold the group:\n%s", len(m.pickerMarks), toolRow(m), pickerText(m))
 	}
-	if got, _ := m.picker.selected(); got == groupRowPrefix+group.ID {
-		t.Fatalf("the first click left the mark on the first group")
+	clickOn(t, m, "Pull requests")
+	if strings.Contains(pickerText(m), "▾ ") || len(m.pickerMarks) != 0 {
+		t.Fatalf("a second click did not fold the group again:\n%s", pickerText(m))
 	}
-	clickOn(t, m, "Pull requests (41)")
+	clickItem(t, m, "\x00t\x00g"+key)
 	if len(m.pickerMarks) != 41 {
-		t.Fatalf("the click on the marked group ticked %d tools, want 41", len(m.pickerMarks))
+		t.Fatalf("the click on the box of the group ticked %d tools, want 41", len(m.pickerMarks))
 	}
 }
 

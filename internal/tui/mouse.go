@@ -565,33 +565,6 @@ func (m *Model) clickOverview(i int) tea.Cmd {
 	return markOrAct(&m.overviewCursor, i, focused, func() tea.Cmd { return m.press(tea.KeyPressMsg{Code: tea.KeyEnter}) })
 }
 
-// hitPicker makes the values of the picker clickable. A click marks a value; a click on the marked one ticks it
-// in a picker of ticks, as space does, and chooses it in any other, as enter does. Its search line takes the
-// keys of the rows, so the rows always have the focus. The info mark of a value opens its explanation.
-func (m *Model) hitPicker(header string, start, end int) {
-	m.hitRows(m.hitTop(header), m.usable(0), start, end, m.pickerRow, func(i int) tea.Cmd {
-		if m.screen != screenPicker || i >= len(m.picker.matches) {
-			return nil
-		}
-		return markOrAct(&m.picker.cursor, i, true, func() tea.Cmd {
-			if m.pickerMarks != nil {
-				return m.updatePicker(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
-			}
-			return m.press(tea.KeyPressMsg{Code: tea.KeyEnter})
-		})
-	})
-	y := m.hitTop(header)
-	for i := start; i < end; i++ {
-		text := m.pickerRow(i)
-		m.hitInfoMark(m.pickerRowText(i), y, m.boxX(), func() tea.Cmd {
-			m.picker.cursor = i
-			m.openInfo()
-			return nil
-		})
-		y += strings.Count(text, "\n") + 1
-	}
-}
-
 // hitInfoMark makes the info mark that ends a line of text clickable: it opens the explanation, as the info
 // key does. The text starts on screen row y, in column x0.
 func (m *Model) hitInfoMark(text string, y, x0 int, act func() tea.Cmd) {

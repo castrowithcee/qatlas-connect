@@ -65,7 +65,7 @@ func TestThePickerMarksToolsOutsideTheTargets(t *testing.T) {
 	m.field(targetsLabel).entries = []string{"folder/secret-drive/secret-folder"}
 	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
-	view := strings.Join(strings.Fields(screenOf(m)), " ")
+	view := strings.Join(strings.Fields(pickerText(m)), " ")
 	if !strings.Contains(view, "fake.drive.trash read (outside-targets: needs drive/DRIVE_ID)") {
 		t.Fatalf("picker does not mark the tool outside the targets:\n%s", view)
 	}
@@ -76,9 +76,10 @@ func TestThePickerMarksToolsOutsideTheTargets(t *testing.T) {
 		t.Fatalf("the picker shows a target value:\n%s", view)
 	}
 	typeText(t, m, "trash")
+	cursorTo(t, m, "fake.drive.trash")
 	press(t, m, " ")
-	if !strings.Contains(screenOf(m), "[x] fake.drive.trash") {
-		t.Fatalf("the tool is not tickable:\n%s", screenOf(m))
+	if !strings.Contains(strings.Join(strings.Fields(pickerText(m)), " "), "[x] fake.drive.trash") {
+		t.Fatalf("the tool is not tickable:\n%s", pickerText(m))
 	}
 	press(t, m, "enter")
 	if got := m.fieldValue(toolListLabel); got != "fake.drive.trash" {
@@ -87,7 +88,7 @@ func TestThePickerMarksToolsOutsideTheTargets(t *testing.T) {
 
 	m.field(targetsLabel).entries = []string{"drive/d1"}
 	press(t, m, "enter")
-	if view := screenOf(m); strings.Contains(view, "outside-targets") {
+	if view := pickerText(m); strings.Contains(view, "outside-targets") {
 		t.Fatalf("the mark stays after the targets reach the tool:\n%s", view)
 	}
 }

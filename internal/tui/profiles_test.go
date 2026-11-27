@@ -23,21 +23,16 @@ func toggleTool(t *testing.T, m *Model, id string) {
 	tick(t, m, toolListLabel, id)
 }
 
-// tick ticks or unticks one value of a multiselect row in its picker. It types the value only when the picker
-// does not show it yet, since every key press redraws the screen.
+// tick ticks or unticks one tool of the tool list in its picker, found by a pasted search.
 func tick(t *testing.T, m *Model, label, value string) {
 	t.Helper()
 	focusField(t, m, label)
 	press(t, m, "/")
-	if !m.picker.selectName(value) {
-		// One paste instead of a key per rune: the filter ends up the same and the screen is drawn once.
-		m.Update(tea.PasteMsg{Content: value})
-		if !m.picker.selectName(value) {
-			t.Fatalf("the %s picker does not show %q", label, value)
-		}
-	}
+	// One paste instead of a key per rune: the filter ends up the same and the screen is drawn once.
+	m.Update(tea.PasteMsg{Content: value})
+	cursorTo(t, m, value)
 	press(t, m, " ", "enter")
-	if m.screen != screenForm {
+	if m.screen != screenForm || m.modal != nil {
 		t.Fatalf("the %s picker did not close: screen %v", label, m.screen)
 	}
 }

@@ -539,6 +539,10 @@ func TestEveryScreenControlHasATargetAndClicksAsItsKey(t *testing.T) {
 						assertPickerTargetsClickAsKeys(t, form, size[0], size[1])
 					})
 				}
+				// The tool picker stands over the form and hides its frame, so it is tested in the default form.
+				if form == PrefsSchema().DefaultNavigation {
+					t.Run("tool picker", assertToolPickerTargetsClickAsKeys)
+				}
 				// A popup covers the frame, so it is tested in the default form; the bar and the workspace stand
 				// below the frame of every form.
 				for _, date := range clickLogDates(form) {
@@ -1291,6 +1295,109 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 	wheelEvent(t, wheeled, base.termWidth/2, y, tea.MouseWheelDown)
 	if want, got := clickState(pressed), clickState(wheeled); want != got {
 		t.Errorf("a notch of the wheel does not act as down:\nkey:\n%s\nwheel:\n%s", want, got)
+	}
+}
+
+// assertToolPickerTargetsClickAsKeys requires the targets of the tool picker, opened with one group unfolded
+// and marked, to act as their keys: a tool row, the row of all and a tick row as the moves to it, a group row
+// as the moves and enter, which fold it, the marked tool as enter, a tick box as the moves and space, a button
+// or a key as its key, a click beside the frame as esc and one on the search line as nothing. Rows and boxes
+// of one kind share their mechanism, so the first of each kind stands for the others. A notch of the wheel
+// over the rows acts as down.
+func assertToolPickerTargetsClickAsKeys(t *testing.T) {
+	var marked string
+	build := func(t *testing.T) *Model {
+		m, _ := toolsModel(t, wikiRegistry(t), map[string]config.Connection{"wiki": {Service: "wiki", Credential: "reader",
+			Tools: []string{"bookstack.comments.get"}}})
+		m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+		openEntryForm(t, m, sectionConnections, "wiki")
+		focusField(t, m, toolListLabel)
+		press(t, m, "enter")
+		cursorTo(t, m, "group:Comments")
+		press(t, m, "right")
+		marked = "\x00g" + rowKey(t, m, "Comments")
+		m.render()
+		return m
+	}
+	base := build(t)
+	rowY := map[string]int{}
+	for _, target := range base.modalTargets {
+		rowY[target.Item] = target.Rect.Y
+	}
+	moves := func(item string) []string {
+		by := rowY[item] - rowY[marked]
+		if by < 0 {
+			return slices.Repeat([]string{firstKey(t, actUp)}, -by)
+		}
+		return slices.Repeat([]string{firstKey(t, actDown)}, by)
+	}
+	seen := map[string]bool{}
+	for _, target := range base.modalTargets {
+		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
+		row, tick := strings.CutPrefix(target.Item, "\x00t")
+		kind := "row"
+		switch {
+		case strings.HasPrefix(row, "\x00g"):
+			kind = "group"
+		case row == "\x00a":
+			kind = "all"
+		case strings.HasPrefix(row, "\x00r"):
+			kind = "tick row"
+		}
+		if tick {
+			kind += " box"
+		}
+		if target.Item != "" && !strings.HasPrefix(target.Item, "\x00B") && seen[kind] {
+			continue
+		}
+		switch {
+		case target.Zone == kittui.ZoneOutside:
+			seen["outside"] = true
+			assertClickActsAsKey(t, build, x, y+target.Rect.Height/2, firstKey(t, actBack))
+		case target.Action == actSearch:
+			seen["search"] = true
+			assertClickActsAsKey(t, build, x, y)
+		case tick:
+			seen[kind] = true
+			assertClickActsAsKey(t, build, target.Rect.X+1, y, append(moves(row), firstKey(t, actSpace))...)
+		case target.Action == actEnter && kind == "group":
+			seen[kind] = true
+			assertClickActsAsKey(t, build, x, y, append(moves(row), firstKey(t, actEnter))...)
+		case target.Action == actEnter && row != "" && !strings.HasPrefix(row, "\x00B"):
+			seen[kind] = true
+			assertClickActsAsKey(t, build, x, y, moves(row)...)
+		case target.Action != "":
+			seen[string(target.Action)] = true
+			assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
+		}
+	}
+	for _, want := range []string{"row", "group", "all", "tick row", "row box", "group box", "all box", "tick row box",
+		"search", "outside", string(actSave),
+		string(actBack), string(actEnter), string(actSpace)} {
+		if !seen[want] {
+			t.Errorf("the tool picker has no target %q: %v", want, seen)
+		}
+	}
+	// The marked row opens on a click as on enter: a tool keeps the ticks.
+	pressed, clicked := build(t), build(t)
+	press(t, pressed, firstKey(t, actDown))
+	press(t, clicked, firstKey(t, actDown))
+	clicked.render()
+	tool, _ := clicked.valuePick.list.Selected()
+	for _, target := range clicked.modalTargets {
+		if target.Item == string(tool) {
+			clickAt(t, clicked, target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y)
+		}
+	}
+	press(t, pressed, firstKey(t, actEnter))
+	if want, got := clickState(pressed), clickState(clicked); want != got || clicked.modal != nil {
+		t.Errorf("a click on the marked tool does not act as enter:\nkey:\n%s\nclick:\n%s", want, got)
+	}
+	pressed, wheeled := build(t), build(t)
+	press(t, pressed, firstKey(t, actDown))
+	wheelEvent(t, wheeled, base.termWidth/2, rowY[marked], tea.MouseWheelDown)
+	if want, got := clickState(pressed), clickState(wheeled); want != got {
+		t.Errorf("a notch of the wheel does not act as down:\nkey:\n%s\nclick:\n%s", want, got)
 	}
 }
 

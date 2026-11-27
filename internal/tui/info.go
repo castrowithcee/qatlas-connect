@@ -158,7 +158,10 @@ func (m *Model) pickerSubject() infoSubject {
 		return infoSubject{}
 	}
 	f := m.fields[m.focus]
-	choice, ok := m.picker.selected()
+	if s, ok := m.toolRowSubject(); ok {
+		return s
+	}
+	choice, ok := "", false
 	if m.valuePick != nil {
 		choice, ok = m.valuePick.selected()
 	}
@@ -173,17 +176,6 @@ func (m *Model) pickerChoiceSubject(f field, choice string) infoSubject {
 	metadata, _ := m.cfg.ProviderMetadata(m.formProvider())
 	s := infoSubject{title: choiceText(valueText(f.label, choice))}
 	switch {
-	case m.pickerEffects != nil && isEffectRow(choice):
-		s.title = strings.TrimPrefix(choice, effectRowPrefix)
-		return s.withTerm("term.effect")
-	case m.pickerGroups != nil && m.pickerGroups.isRow(choice):
-		id := strings.TrimPrefix(choice, groupRowPrefix)
-		for _, group := range metadata.Groups {
-			if group.ID == id {
-				s.title, s.long = group.Title, group.Description
-			}
-		}
-		return s
 	case f.kind == fieldToolList && (f.label == toolListLabel || f.label == blockedLabel):
 		for _, tool := range metadata.Tools {
 			if tool.ID == choice {
@@ -402,16 +394,4 @@ func (m *Model) moreBehind(f field, hint string) bool {
 	one := strings.Join(strings.Fields(hint), " ")
 	return s.term.ID != "" || (strings.TrimSpace(s.long) != "" &&
 		(f.detail != "" || lipgloss.Width(one) > width-lipgloss.Width(infoMark)))
-}
-
-// pickerMark is the info mark of a picker entry that has a long explanation, where the pane is not shown.
-func (m *Model) pickerMark(f field, choice string) string {
-	if m.paneShown() {
-		return ""
-	}
-	if s := m.pickerChoiceSubject(f, choice); strings.TrimSpace(s.long) != "" ||
-		(m.pickerEffects != nil && isEffectRow(choice)) {
-		return infoMark
-	}
-	return ""
 }

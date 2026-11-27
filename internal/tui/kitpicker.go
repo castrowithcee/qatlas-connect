@@ -14,6 +14,8 @@ import (
 type valuePicker struct {
 	list    *kittui.List
 	choices []string
+	// tools is set for the picker of the tool list and the blocked row (kittoolpicker.go).
+	tools *toolPick
 }
 
 func (p *valuePicker) choice(id kittui.ItemID) string {
@@ -29,21 +31,16 @@ func (p *valuePicker) selected() (string, bool) {
 	return p.choice(id), ok
 }
 
-// valuePicked reports whether f takes its values from the kit's list: a choice, the effects and the models
-// of a token.
-func valuePicked(f field) bool {
-	return f.kind == fieldChoice || f.kind == fieldMultiChoice || f.kind == fieldToolList && f.label == vorbilderLabel
-}
-
 // openValuePicker opens the values of the focused row over the form, on the value in force or the ticks of
-// the row, with the filter ready for typing.
+// the row, with the filter ready for typing. The forward secrets carry the note on what binds their release,
+// which stands as long as the picker does.
 func (m *Model) openValuePicker() {
 	f := m.fields[m.focus]
 	if len(f.choices) == 0 {
 		return
 	}
 	ticks := f.kind != fieldChoice
-	m.pickerMarks, m.pickerGroups, m.pickerEffects = nil, nil, nil
+	m.pickerMarks = nil
 	columns := []kittui.Column{{Title: columnID("value")}}
 	if !ticks {
 		columns = append(columns, kittui.Column{Title: columnID("in force"),
@@ -95,6 +92,9 @@ func (m *Model) openValuePicker() {
 		m.pickerMarks, m.fail = nil, err.Error()
 		return
 	}
+	if f.label == forwardLabel {
+		list.SetNote(m.forwardBindingNote(m.fieldValue("credential")), true)
+	}
 	list.Select(kittui.ItemID(current))
 	m.valuePick = &valuePicker{list: list, choices: f.choices}
 	m.clearMessages()
@@ -102,19 +102,26 @@ func (m *Model) openValuePicker() {
 }
 
 func (m *Model) showValuePicker() {
-	m.showModal(&listModal{List: m.valuePick.list, keys: []action{actInfo}, after: m.syncTicks}, m.valueAnswer)
+	modal := &listModal{List: m.valuePick.list, keys: []action{actInfo}, after: m.syncTicks}
+	if m.valuePick.tools != nil {
+		modal.keys, modal.after = []action{actInfo, actSave}, m.syncToolTicks
+	}
+	m.showModal(modal, m.valueAnswer)
 }
 
-// valueAnswer runs what the value picker answers. Only enter changes the row: it takes the marked value, or
-// keeps the ticks. Back leaves the row as it is and asks first where ticks changed.
+// valueAnswer runs what the value picker answers. Only enter, and the save key of the tool picker, change the
+// row: they take the marked value, or keep the ticks. Back leaves the row as it is and asks first where ticks
+// changed.
 func (m *Model) valueAnswer(act action) tea.Cmd {
 	p := m.valuePick
 	switch act {
-	case actEnter:
+	case actEnter, actSave:
 		choice, ok := p.selected()
 		m.closeValuePicker()
 		if m.pickerMarks != nil {
 			m.keepPicker()
+			// The modal took the key, so the profile row is brought in line here.
+			m.syncProfile()
 		} else if ok {
 			return m.choose(choice)
 		}
@@ -158,7 +165,7 @@ func (m *Model) resumeValuePicker() {
 // effects a tick on default drops the others and one beside it drops default; the list then shows the result.
 func (m *Model) syncTicks() {
 	p := m.valuePick
-	if p == nil || m.pickerMarks == nil {
+	if p == nil || p.tools != nil || m.pickerMarks == nil {
 		return
 	}
 	now := map[string]bool{}

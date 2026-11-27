@@ -149,21 +149,26 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 	}
 
 	press(t, m, "enter")
-	if m.screen != screenPicker {
+	if !toolPickerOpen(m) {
 		t.Fatalf("enter on the tool list opened screen %v, want the picker", m.screen)
 	}
-	view := screenOf(m)
-	for _, want := range []string{"0/68 ticked", "Content (27)", "Comments (5)", "Files (15)", "Administration (16)", "Imports (5)"} {
+	view := pickerText(m)
+	if strings.Contains(screenOf(m), "ticked") {
+		t.Fatalf("the picker still counts the ticks in its title:\n%s", screenOf(m))
+	}
+	for _, want := range []string{"[ ] all (68)", "Content (27)", "Comments (5)", "Files (15)", "Administration (16)", "Imports (5)"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("picker lacks %q:\n%s", want, view)
 		}
 	}
 	typeText(t, m, "pages.list")
+	cursorTo(t, m, "bookstack.pages.list")
 	press(t, m, " ")
-	if !strings.Contains(screenOf(m), "[x] List BookStack pages  bookstack.pages.list") {
-		t.Fatalf("space did not tick the shown tool:\n%s", screenOf(m))
+	if !strings.Contains(strings.Join(strings.Fields(pickerText(m)), " "), "[x] List BookStack pages bookstack.pages.list") {
+		t.Fatalf("space did not tick the shown tool:\n%s", pickerText(m))
 	}
-	press(t, m, "esc")
+	// The first esc clears the search, the second leaves and asks.
+	press(t, m, "esc", "esc")
 	if m.screen != screenLeave {
 		t.Fatalf("esc dropped the ticks without asking: screen %v", m.screen)
 	}
@@ -173,6 +178,7 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 	}
 	press(t, m, "/")
 	typeText(t, m, "pages.get")
+	cursorTo(t, m, "bookstack.pages.get")
 	press(t, m, " ", "enter")
 	if got := m.fieldValue(toolListLabel); got != "bookstack.pages.get" {
 		t.Fatalf("tool list = %q, want bookstack.pages.get", got)
@@ -190,8 +196,8 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 		t.Fatalf("a listed connection opens in mode %q", got)
 	}
 	focusField(t, m, toolListLabel)
-	// The grouped picker starts on its all-groups row: the first space ticks everything, the second clears it.
-	press(t, m, "enter", " ", " ", "enter")
+	// The grouped picker starts on its row of all: the first space ticks everything, the second clears it.
+	press(t, m, "enter", " ", " ", "f2")
 	if !strings.Contains(screenOf(m), "none: no tool is offered") {
 		t.Fatalf("an empty selection does not say that it closes the route:\n%s", screenOf(m))
 	}
@@ -280,7 +286,7 @@ func TestManyToolsStayPickableInASmallTerminal(t *testing.T) {
 			t.Fatalf("the picker was replaced by the resize notice:\n%s", view)
 		}
 		assertViewFits(t, view, 40, minimumHeight)
-		if !strings.Contains(view, want) {
+		if !strings.Contains(strings.Join(strings.Fields(view), " "), want) {
 			t.Fatalf("%q is not on screen:\n%s", want, view)
 		}
 	}
@@ -290,7 +296,7 @@ func TestManyToolsStayPickableInASmallTerminal(t *testing.T) {
 	press(t, m, " ")
 	check("[x] fake.thing.object59")
 	typeText(t, m, "object42")
-	check("1/1 (60 total)")
+	check("> [ ] fake.thing.object42")
 	press(t, m, " ")
 	check("[x] fake.thing.object42")
 	press(t, m, "enter")
@@ -324,7 +330,7 @@ func TestThePickerMarksToolsOfferedOnlyWhenTicked(t *testing.T) {
 	press(t, m, "enter")
 	typeText(t, m, "workflow-files")
 	// Columns pad to the longest ID on screen, so compare with collapsed whitespace.
-	view := strings.Join(strings.Fields(screenOf(m)), " ")
+	view := strings.Join(strings.Fields(pickerText(m)), " ")
 	for _, want := range []string{"github.workflow-files.get read (listed only)",
 		"github.workflow-files.update update (listed only)"} {
 		if !strings.Contains(view, want) {
@@ -334,7 +340,7 @@ func TestThePickerMarksToolsOfferedOnlyWhenTicked(t *testing.T) {
 	press(t, m, "esc")
 	press(t, m, "enter")
 	typeText(t, m, "github.issues.list")
-	if view := screenOf(m); !strings.Contains(view, "github.issues.list  read") || strings.Contains(view, "(listed only)") {
+	if view := pickerText(m); !strings.Contains(view, "github.issues.list  read") || strings.Contains(view, "(listed only)") {
 		t.Fatalf("an ordinary tool is marked:\n%s", view)
 	}
 }

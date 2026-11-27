@@ -15,7 +15,7 @@ func searchScreens(t *testing.T) map[string]func() (*Model, func() string) {
 			selectChoice(t, m, accessTools)
 			focusField(t, m, toolListLabel)
 			press(t, m, "enter")
-			return m, func() string { return m.picker.query() }
+			return m, func() string { return m.valuePick.list.Query() }
 		},
 		"provider table": func() (*Model, func() string) {
 			m, _ := toolsModel(t, wikiRegistry(t), nil)
@@ -126,7 +126,7 @@ func TestInfoExtraKeyOpensTheExplanationOnASearchLine(t *testing.T) {
 	selectChoice(t, m, accessTools)
 	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
-	if m.screen != screenPicker {
+	if !toolPickerOpen(m) {
 		t.Fatalf("screen %v, want the tool picker", m.screen)
 	}
 	press(t, m, "f3")

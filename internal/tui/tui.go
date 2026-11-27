@@ -120,8 +120,8 @@ const (
 	// screenAdminAuth is the masked admin passphrase dialog requireAdmin opens over whatever screen a
 	// managing action was attempted from, gating it behind this window's admin session; see admin.go.
 	screenAdminAuth
-	// screenPicker is the searchable list of a tool list row of the form, over the form it was opened from. A
-	// value picker (kitpicker.go) stands as it only while it waits for the leave question.
+	// screenPicker stands for the kit's picker of a row (kitpicker.go) while it waits for the leave question
+	// about its ticks; the picker itself stands as a modal over the form.
 	screenPicker
 	// screenSummary is the last step of the guided setup: what will be saved, and after saving, the test.
 	screenSummary
@@ -473,9 +473,6 @@ type Model struct {
 	imp    *importState
 	fields []field
 	focus  int
-	// picker holds the values of the focused choice row while it is searched. The row itself changes only
-	// when a value is taken.
-	picker filterList
 	// pickerMarks holds the ticks of a tool list or the effects while their picker is open, and is nil
 	// for a single choice. The row takes them over only when they are kept.
 	pickerMarks map[string]bool
@@ -487,10 +484,6 @@ type Model struct {
 	// entries they release; the next key press clears them.
 	blockTicks    []string
 	blockReleased map[string]bool
-	// pickerGroups is set while the picker of a tool list of a grouped provider is open; nil otherwise.
-	pickerGroups *toolGroups
-	// pickerEffects is set while the picker of the tool list is open; it holds the effect rows above the rest.
-	pickerEffects *toolEffects
 	// providers is the table of the focused provider row while it is open.
 	providers *providerTable
 	// targetList holds the entries of the focused target list while its screen is open; the row takes them
@@ -836,8 +829,6 @@ func New(svc *manage.Service, store *config.Store, tester Tester, secrets Secret
 		prefs: kitprefs.Prefs{MouseEnabled: true},
 	}
 	m.refreshRequests()
-	m.picker = newFilterList(m.choiceShown)
-	m.picker.input.Placeholder = tr(tLogSearchPlaceholder)
 	m.targetList = newFilterList(func(target string) string { return target + " " + m.targetLabels[target] })
 	m.targetList.stops = true
 	m.targetInput = textField("", "", false).input
@@ -1091,8 +1082,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmd = m.updateForm(msg)
 		case screenConfirm:
 			cmd = m.updateConfirm(msg)
-		case screenPicker:
-			cmd = m.updatePicker(msg)
 		case screenSummary:
 			cmd = m.updateSummary(msg)
 		case screenTargets:
@@ -2040,134 +2029,14 @@ func (m *Model) choiceChanged(previous string) tea.Cmd {
 	return nil
 }
 
-// openPicker opens the searchable list of the focused choice row, on its current value, with the filter
-// ready for typing.
+// openPicker opens the values of the focused choice row over the form: the tools of the tool list and the
+// blocked row in the tool picker, every other row in the value picker.
 func (m *Model) openPicker() {
-	f := m.fields[m.focus]
-	if valuePicked(f) {
-		m.openValuePicker()
+	if f := m.fields[m.focus]; f.kind == fieldToolList && (f.label == toolListLabel || f.label == blockedLabel) {
+		m.openToolPicker()
 		return
 	}
-	blocking := f.kind == fieldToolList && f.label == blockedLabel
-	if blocking {
-		// The tools it can block are those the form does not offer now, so they are worked out on opening.
-		f.choices = m.blockCandidates()
-		m.pickerShown = f.choices
-	}
-	if len(f.choices) == 0 && !blocking {
-		return
-	}
-	m.blockTicks, m.blockReleased = nil, nil
-	m.picker.text, m.pickerMarks, m.picker.match, m.pickerGroups, m.pickerEffects = m.choiceShown, nil, nil, nil, nil
-	if f.kind == fieldToolList || f.kind == fieldMultiChoice {
-		m.pickerMarks = map[string]bool{}
-		for choice, marked := range f.selected {
-			m.pickerMarks[choice] = marked
-		}
-	}
-	if blocking {
-		m.pickerMarks = m.blockedTicks(f.choices)
-	}
-	toolPicker := f.kind == fieldToolList && (f.label == toolListLabel || blocking)
-	var metadata config.ProviderMetadata
-	if toolPicker {
-		// The index lives in this closure, so the next picker always starts from fresh metadata. The form
-		// cannot change the provider or the configuration while the picker is open.
-		index := m.newToolIndex()
-		metadata = index.metadata
-		m.picker.text = func(id string) string { return m.toolTextIn(index, id) }
-	}
-	entries := f.choices
-	if toolPicker {
-		if g := newToolGroups(metadata, f.choices); g != nil {
-			m.pickerGroups, entries = g, g.entries()
-			m.picker.match = g.matches(m.picker.text)
-		}
-		if e := newToolEffects(metadata, f.choices); e != nil {
-			m.pickerEffects = e
-			base := m.picker.match
-			text := m.picker.text
-			if base == nil {
-				base = func(name, query string) bool {
-					return query == "" || strings.Contains(strings.ToLower(text(name)), query)
-				}
-			}
-			m.picker.match = e.matches(base)
-			entries = append(e.rows(), entries...)
-		}
-	}
-	m.picker.reset(entries)
-	m.picker.selectName(f.value())
-	m.picker.startFilter()
-	m.screen = screenPicker
-	m.clearMessages()
-}
-
-// updatePicker handles the picker of a tool list. Every printable key belongs to the filter; enter keeps the
-// ticks, or takes the selected value, and esc leaves the row as it was.
-func (m *Model) updatePicker(key tea.KeyPressMsg) tea.Cmd {
-	// The ticks may change during the key, and the filter reads the cache while it does.
-	defer func() { m.blockTicks, m.blockReleased = nil, nil }()
-	if m.pickerMarks != nil {
-		// A tool list or the effects take any number of values: space ticks the selected one instead of
-		// typing a blank, which no tool ID or effect contains, and enter keeps every tick at once.
-		switch {
-		case keyIs(key, actSpace):
-			if choice, ok := m.picker.selected(); ok && m.pickerEffects != nil && isEffectRow(choice) {
-				m.pickerEffects.toggle(choice, m.pickerMarks, m.searchVisible())
-			} else if ok && m.pickerGroups != nil && m.pickerGroups.isRow(choice) {
-				m.pickerGroups.toggle(choice, m.pickerMarks, m.searchVisible())
-			} else if ok {
-				toggleMark(m.pickerMarks, choice, m.fields[m.focus].kind == fieldMultiChoice)
-			}
-			return nil
-		case keyIs(key, actEnter):
-			m.keepPicker()
-			m.screen = screenForm
-			return nil
-		case keyIs(key, actBack):
-			if m.pickerChanged() {
-				m.askLeave(false)
-			} else {
-				m.screen = screenForm
-			}
-			return nil
-		}
-	}
-	switch {
-	case keyIs(key, actBack):
-		m.screen = screenForm
-	case keyIs(key, actEnter):
-		choice, ok := m.picker.selected()
-		if !ok {
-			// Nothing matches the filter, so there is nothing to take.
-			return nil
-		}
-		m.screen = screenForm
-		return m.choose(choice)
-	case keyIs(key, actLeft) || keyIs(key, actRight):
-		// In the grouped tool list these fold the group under the cursor; while a search is typed they stay
-		// with the search text, whose matches show every group unfolded anyway.
-		if m.pickerGroups == nil || m.picker.query() != "" {
-			return m.picker.updateFilter(key)
-		}
-		if choice, ok := m.picker.selected(); ok && !isEffectRow(choice) {
-			if row := m.pickerGroups.fold(choice, keyIs(key, actLeft)); row != "" {
-				m.picker.refilter()
-				m.picker.selectName(row)
-			}
-		}
-	case keyIs(key, actUp):
-		m.picker.move(-1)
-	case keyIs(key, actDown):
-		m.picker.move(1)
-	case keyIs(key, actPageUp) || keyIs(key, actPageDown) || keyIs(key, actHome) || keyIs(key, actEnd):
-		start, end := m.pickerWindow()
-		m.picker.page(key, start, end)
-	default:
-		return m.picker.updateFilter(key)
-	}
-	return nil
+	m.openValuePicker()
 }
 
 // keepPicker hands the ticks of the picker to the row it was opened from.
@@ -4048,8 +3917,6 @@ func (m *Model) editorView() string {
 	switch screen {
 	case screenNav, screenList:
 		return m.listView()
-	case screenPicker:
-		return m.pickerView()
 	case screenSelftest:
 		return m.selftestView()
 	case screenTargets:
@@ -4678,137 +4545,6 @@ func (m *Model) windowIn(l *filterList, header, footer string, row func(i int) s
 	})
 }
 
-// pickerView draws the picker of the focused choice row like a list: its frame, and between them as many
-// values as fit.
-func (m *Model) pickerView() string {
-	header, footer := m.pickerFrame()
-	var b strings.Builder
-	b.WriteString(header)
-	start, end := m.windowIn(&m.picker, header, footer, m.pickerRow)
-	for i := start; i < end; i++ {
-		b.WriteString(m.pickerRow(i) + "\n")
-	}
-	m.hitPicker(header, start, end)
-	b.WriteString(footer)
-	return b.String()
-}
-
-// pickerFrame is everything of the picker except its values: above them the row being chosen for, the
-// position among the matches, the filter and the current value; below them the keys and the notes. It
-// leaves out the heading of the other screens, so the values keep room in a small terminal.
-func (m *Model) pickerFrame() (string, string) {
-	f := m.fields[m.focus]
-	shown, total := len(m.picker.matches), len(m.picker.all)
-	var head strings.Builder
-	position := m.picker.cursor + 1
-	if m.pickerEffects != nil {
-		// The effect rows are no values: they count neither as a position nor in the totals.
-		rows := 0
-		for i, name := range m.picker.matches {
-			if isEffectRow(name) {
-				rows++
-				if i < m.picker.cursor {
-					position--
-				}
-			}
-		}
-		shown, total, position = shown-rows, len(f.choices), max(position, 0)
-	}
-	title := tr(tFormChooseTotal, m.shownLabel(f.label), min(position, shown), shown, total)
-	if m.pickerGroups != nil {
-		ticked, all := m.pickerGroups.count(m.pickerMarks)
-		title = tr(tFormChooseTicked, m.shownLabel(f.label), ticked, all)
-	}
-	head.WriteString(m.boxTop(title, ""))
-	head.WriteString(m.boxSearch(&m.picker, tr(tLogPickSearch)))
-	if m.pickerMarks != nil {
-		ticked := 0
-		for _, choice := range m.picker.all {
-			if m.pickerMarks[choice] {
-				ticked++
-			}
-		}
-		if m.pickerEffects != nil {
-			total = len(f.choices)
-		}
-		if m.pickerGroups == nil {
-			head.WriteString(m.boxText(styles.hint, tr(tFormTickedOf, ticked, total)))
-		}
-	}
-	if shown == 0 {
-		head.WriteString(m.boxText(styles.hint, tr(tFormNoValueMatchesEscKeeps, m.picker.query())))
-	}
-	if f.label == forwardLabel {
-		if note := m.forwardBindingNote(m.fieldValue("credential")); note != "" {
-			head.WriteString(m.boxText(styles.warning, warningLine(note)))
-		}
-	}
-	return head.String(), m.boxBottom() + m.keyHint(m.pickerKeys()) + m.notes()
-}
-
-// pickerKeys is the key text of the value picker.
-func (m *Model) pickerKeys() string {
-	keys := "type to search · {up}/{down} move · {enter} choose · {back} cancel"
-	switch {
-	case m.pickerMarks != nil && m.pickerGroups == nil:
-		keys = "type to search · {up}/{down} move · {space} tick · {enter} keep · {back} cancel"
-	case m.pickerMarks != nil:
-		keys = "type to search · {up}/{down} move · {space} tick row, group or effect · {left}/{right} fold group · {enter} keep · {back} cancel"
-	}
-	if m.infoWorks() {
-		keys = strings.Replace(keys, " · {back} cancel", " · {info} info · {back} cancel", 1)
-	}
-	return keys
-}
-
-// pickerRow draws the shown value at index i of the picker and marks the value the row holds now. Its text
-// is cut to fit beside the marker before listRow ever sees it, the way a table cell is cut rather than
-// wrapped.
-func (m *Model) pickerRow(i int) string { return m.boxRow(m.pickerRowText(i)) }
-
-// pickerRowText is the row at index i without the frame of the panel.
-func (m *Model) pickerRowText(i int) string {
-	_, width := m.fitIn(m.boxRoom(), "  ")
-	choice := m.picker.matches[i]
-	active := i == m.picker.cursor
-	var text string
-	switch {
-	case m.pickerEffects != nil && isEffectRow(choice):
-		text = m.pickerEffects.styledRow(choice, m.pickerMarks)
-	case m.pickerGroups != nil && m.pickerGroups.isRow(choice):
-		text = m.pickerGroups.styledRow(choice, m.pickerMarks, m.picker.query() != "")
-	case m.pickerMarks != nil:
-		text = tickBox(m.pickerMarks[choice]) + " "
-		rest := m.picker.text(choice)
-		if !active && (m.fields[m.focus].label == toolListLabel || m.fields[m.focus].label == blockedLabel) {
-			// The ID and what follows it stand faint on rows that are not active; they stay text, so nothing
-			// depends on the faint style. A row without a title is faint from the ID on as well.
-			// rest is toolText: the title and its gap come before the ID.
-			lead := rest[:max(strings.Index(rest, choice), 0)]
-			text += lead + styles.hint.Render(strings.TrimPrefix(rest, lead))
-		} else {
-			text += rest
-		}
-	}
-	mark := m.pickerMark(m.fields[m.focus], choice)
-	return m.listRowIn(m.boxRoom(), active, truncateCells(text, width-lipgloss.Width(mark))+mark)
-}
-
-// searchVisible is, while a search is typed in the grouped tool picker, the test for the tools it shows; a
-// group row then acts on those only. Without a search it is nil, which stands for every tool.
-func (m *Model) searchVisible() func(string) bool {
-	query := m.picker.query()
-	if query == "" {
-		return nil
-	}
-	return func(tool string) bool { return m.picker.shows(tool, strings.ToLower(query)) }
-}
-
-func (m *Model) pickerWindow() (int, int) {
-	header, footer := m.pickerFrame()
-	return m.windowIn(&m.picker, header, footer, m.pickerRow)
-}
-
 // keepScrollPosition remembers where the list or the picker is scrolled to, so the next frame keeps it as
 // long as the selection stays on screen instead of jumping to put the selection at an edge.
 func (m *Model) keepScrollPosition() {
@@ -4823,8 +4559,6 @@ func (m *Model) keepScrollPosition() {
 		return
 	}
 	switch m.screen {
-	case screenPicker:
-		m.picker.offset, _ = m.pickerWindow()
 	case screenTargets:
 		if m.targetPick != nil {
 			m.targetPick.top().list.offset, _ = m.pickWindow()

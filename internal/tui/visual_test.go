@@ -263,7 +263,8 @@ func visualShots() []visualShot {
 			selectChoice(t, m, accessTools)
 			focusField(t, m, toolListLabel)
 			pump(t, m, "enter")
-			pump(t, m, " ", "down", "down", "down", "down", "down", "right", "down", " ", "down", " ")
+			// The tick row of read, then two tools of the unfolded group Content.
+			pump(t, m, "down", " ", "down", "down", "down", "down", "down", "down", "right", "down", " ", "down", " ")
 		}},
 		{"53-setup-summary", 150, 42, dark, false, visualSetupSummary},
 		{"56-value-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
