@@ -10,8 +10,9 @@ permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     permissions:
+      actions: read
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -21,15 +22,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      # Same test limits and package order as the test job of ci.yml: the TUI tests run longer than the
-      # default 10 minute timeout of go test on a hosted runner.
-      - name: Verify
+      # CI has already tested this commit. The release only confirms that and does not test again.
+      - name: Require green CI on main
         env:
-          GOGC: 200
+          GH_TOKEN: ${{ github.token }}
         run: |
-          go build ./...
-          go test -count=1 -timeout 25m ./internal/tui ./scripts ./internal/web ./...
-          go vet ./...
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=100" \
+            > "$RUNNER_TEMP/ci-runs.json"
+          go run ./cmd/releasegate "$GITHUB_SHA" < "$RUNNER_TEMP/ci-runs.json"
       - name: Build release archives
         run: ./scripts/release.sh "$GITHUB_REF_NAME" dist
       - name: Collect signing input
