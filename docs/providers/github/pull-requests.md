@@ -1,10 +1,10 @@
 ---
 description: >
-  Describes the GitHub pull request tools: pull request reads and changes, the listed-only merge and its conflicts, auto-merge, pull request search, Copilot reviews, the checks of a commit with waiting for them, and the check runs, annotations, and check suites of a commit.
+  Describes the GitHub pull request tools: pull request reads and changes, the listed-only merge and its conflicts, auto-merge, pull request search, Copilot reviews, the checks of a commit with waiting for them, and the check runs, annotations, and check suites of a commit, and its commit statuses.
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-11-19
+updated: 2026-11-30
 ---
 
 # GitHub pull requests
@@ -132,6 +132,18 @@ that `sha` as `ref`. The list answers `ref` and `sha` instead of `number` and `h
 commit of the combined status. A `ref` GitHub does not hold ends as `not-found`. `qconnect wait
 github.commit-checks.wait --arg ref=main` waits for the end in one command.
 
+### Commit statuses
+
+| Tool | Does |
+| --- | --- |
+| `github.commit-statuses.list` | lists the commit statuses of a branch, tag, or commit, newest first |
+| `github.commit-statuses.get-combined` | reads the combined state of a branch, tag, or commit with the latest status of each context |
+
+The not-recommended profile `checks` offers both. They only read: no tool sets a commit status. `ref` names a
+branch, a tag, or a commit SHA, and both page with `limit` and `cursor`; GitHub has no `sort` or `state` filter
+for them. The combined read adds the repository GitHub reports as `repository_detail`. Contexts, descriptions,
+and addresses are untrusted data and no address is fetched.
+
 ### Check runs, annotations, and check suites
 
 | Tool | Does |
@@ -142,7 +154,7 @@ github.commit-checks.wait --arg ref=main` waits for the end in one command.
 | `github.check-suites.list` | lists the check suites of a branch, tag, or commit |
 | `github.check-suite-runs.list` | lists the check runs of one check suite |
 
-The not-recommended profile `checks` offers the five reads; the recommended profile `read` does not. Unlike
+The not-recommended profile `checks` offers the five reads and the two commit status reads; the recommended profile `read` does not. Unlike
 `github.pull-request-checks.list`, they read the Checks API alone, name no pull request, and page with `limit` and
 `cursor`. `github.check-runs.list` and `github.check-suite-runs.list` return only the latest check run of each
 name unless `filter` is `all`. The output, app, pull requests, and deployment of a check run, and the app, head
