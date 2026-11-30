@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-25
-updated: 2026-11-15
+updated: 2026-11-30
 ---
 
 # Set up GitHub
@@ -149,6 +149,7 @@ assignment; `repo` is the scope of the issue and pull request routes it changes.
 | Read pull requests, files, commits, diffs, reviews, review comments, review threads | `repo`, or `public_repo` for public repositories | Pull requests: read |
 | Read checks | `repo` | Checks: read, and Commit statuses: read |
 | Read check runs, annotations, check suites | `repo` for private repositories, none for public | Checks: read |
+| Read commit statuses | `repo` for private repositories, none for public | Commit statuses: read |
 | Create, update, close, reopen, update the branch | `repo` | Pull requests: read and write |
 | Merge | `repo` | Pull requests: read and write, plus Contents: read and write |
 | Enable or disable auto-merge | `repo` | Pull requests: read and write, plus Contents: read and write |
