@@ -1,6 +1,6 @@
 ---
 description: >
-  Describes the GitHub pull request tools: pull request reads and changes, the listed-only merge and its conflicts, auto-merge, pull request search, Copilot reviews, the checks of a commit with waiting for them, and the check runs, annotations, and check suites of a commit, and its commit statuses.
+  Describes the GitHub pull request tools: pull request reads and changes, the listed-only merge and its conflicts, auto-merge, pull request search, Copilot reviews, the checks of a commit with waiting for them, and the check runs, annotations, and check suites of a commit, and its commit statuses, read and set (setting is listed-only).
 type: knowledge
 edit: shared
 created: 2026-10-22
@@ -138,8 +138,11 @@ github.commit-checks.wait --arg ref=main` waits for the end in one command.
 | --- | --- |
 | `github.commit-statuses.list` | lists the commit statuses of a branch, tag, or commit, newest first |
 | `github.commit-statuses.get-combined` | reads the combined state of a branch, tag, or commit with the latest status of each context |
+| `github.commit-statuses.create` | sets one status on a commit; offered only where a connection's `tools` list names it |
 
-The not-recommended profile `checks` offers both. They only read: no tool sets a commit status. `ref` names a
+The not-recommended profile `checks` offers the two reads. `github.commit-statuses.create` is listed-only and needs a
+confirmation on every call, because a status can satisfy the required checks of a branch protection, and each call adds
+another status. In the reads, `ref` names a
 branch, a tag, or a commit SHA, and both page with `limit` and `cursor`; GitHub has no `sort` or `state` filter
 for them. The combined read adds the repository GitHub reports as `repository_detail`. Contexts, descriptions,
 and addresses are untrusted data and no address is fetched.
