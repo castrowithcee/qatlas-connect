@@ -10,6 +10,7 @@ permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -20,10 +21,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      # Same test limits and package order as the test job of ci.yml: the TUI tests run longer than the
+      # default 10 minute timeout of go test on a hosted runner.
       - name: Verify
+        env:
+          GOGC: 200
         run: |
           go build ./...
-          go test ./...
+          go test -count=1 -timeout 25m ./internal/tui ./scripts ./internal/web ./...
           go vet ./...
       - name: Build release archives
         run: ./scripts/release.sh "$GITHUB_REF_NAME" dist
