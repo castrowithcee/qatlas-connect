@@ -246,5 +246,6 @@ func commitStatusOperations() []capability.Operation {
 			func(ctx context.Context, c *Client, a *checkArguments) (any, error) {
 				return c.getCombinedCommitStatus(ctx, a)
 			})},
+		{Descriptor: commitStatusesCreate, Handler: commitStatusCreateHandler(commitStatusesCreate.ID)},
 	}
 }

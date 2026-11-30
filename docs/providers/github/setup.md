@@ -150,6 +150,7 @@ assignment; `repo` is the scope of the issue and pull request routes it changes.
 | Read checks | `repo` | Checks: read, and Commit statuses: read |
 | Read check runs, annotations, check suites | `repo` for private repositories, none for public | Checks: read |
 | Read commit statuses | `repo` for private repositories, none for public | Commit statuses: read |
+| Set a commit status | `repo:status`, or `repo` | Commit statuses: read and write |
 | Create, update, close, reopen, update the branch | `repo` | Pull requests: read and write |
 | Merge | `repo` | Pull requests: read and write, plus Contents: read and write |
 | Enable or disable auto-merge | `repo` | Pull requests: read and write, plus Contents: read and write |

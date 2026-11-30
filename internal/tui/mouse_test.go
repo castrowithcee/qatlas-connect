@@ -383,16 +383,16 @@ func TestClickOnATickPickerValueMarksItAndASecondClickTicksIt(t *testing.T) {
 	m, _, _ := groupedPicker(t, 100)
 	group := m.pickerGroups.groups[0]
 	m.render()
-	clickOn(t, m, "Pull requests (43)")
+	clickOn(t, m, "Pull requests (44)")
 	if len(m.pickerMarks) != 0 {
 		t.Fatalf("the first click ticked %d tools", len(m.pickerMarks))
 	}
 	if got, _ := m.picker.selected(); got == groupRowPrefix+group.ID {
 		t.Fatalf("the first click left the mark on the first group")
 	}
-	clickOn(t, m, "Pull requests (43)")
-	if len(m.pickerMarks) != 43 {
-		t.Fatalf("the click on the marked group ticked %d tools, want 43", len(m.pickerMarks))
+	clickOn(t, m, "Pull requests (44)")
+	if len(m.pickerMarks) != 44 {
+		t.Fatalf("the click on the marked group ticked %d tools, want 44", len(m.pickerMarks))
 	}
 }
 

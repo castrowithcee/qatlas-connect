@@ -12,6 +12,7 @@ func init() {
 		{id: "github.check-suites.list", born: true, output: CheckSuiteList{}, risk: readRisk},
 		{id: "github.commit-checks.list", born: true, output: CommitChecks{}, risk: readRisk},
 		{id: "github.commit-checks.wait", born: true, output: CommitChecksWait{}, risk: readRisk},
+		{id: "github.commit-statuses.create", born: true, allow: true, output: CommitStatusDetail{}, risk: guardedRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent, commitStatusSensitivity)},
 		{id: "github.commit-statuses.get-combined", born: true, output: CombinedCommitStatus{}, risk: readRisk},
 		{id: "github.commit-statuses.list", born: true, output: CommitStatusList{}, risk: readRisk},
 		{id: "github.copilot-reviews.request", output: PullRequest{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
