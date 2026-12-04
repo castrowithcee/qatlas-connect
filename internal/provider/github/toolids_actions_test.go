@@ -4,7 +4,11 @@ import "github.com/castrowithcee/qatlas-connect/internal/capability"
 
 // Expected tools of the "actions" group: ID, output sample and risk contract, one tool per line in sorted order.
 func init() {
-	addExpectedTools("actions", []expectedTool{
+	addExpectedTools("actions", append(append(actionsSettingTools(), actionsDeploymentTools()...), actionsRunTools()...))
+}
+
+func actionsSettingTools() []expectedTool {
+	return []expectedTool{
 		{id: "github.action-cache-usage.get", born: true, output: ActionCacheUsage{}, risk: readRisk},
 		{id: "github.action-caches.delete", born: true, allow: true, output: ActionCachesDeleted{}, risk: guardedRisk(capability.EffectDelete, capability.IdempotencyIdempotent, dataSensitivity)},
 		{id: "github.action-caches.list", born: true, output: ActionCacheList{}, risk: readRisk},
@@ -38,6 +42,11 @@ func init() {
 		{id: "github.dependabot-secrets.get", born: true, output: ActionSecret{}, risk: guardedRisk(capability.EffectRead, capability.IdempotencySafe, secretSensitivity)},
 		{id: "github.dependabot-secrets.list", born: true, output: ActionSecretList{}, risk: guardedRisk(capability.EffectRead, capability.IdempotencySafe, secretSensitivity)},
 		{id: "github.dependabot-secrets.set", born: true, allow: true, output: ActionSecretSet{}, risk: guardedRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, secretSetSensitivity)},
+	}
+}
+
+func actionsDeploymentTools() []expectedTool {
+	return []expectedTool{
 		{id: "github.deployment-branch-policies.create", born: true, output: DeploymentBranchPolicyResult{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
 		{id: "github.deployment-branch-policies.delete", born: true, allow: true, output: DeploymentBranchPolicyDeleted{}, risk: guardedRisk(capability.EffectDelete, capability.IdempotencyUnknown, environmentSensitivity)},
 		{id: "github.deployment-branch-policies.list", born: true, output: DeploymentBranchPolicyList{}, risk: readRisk},
@@ -57,6 +66,11 @@ func init() {
 		{id: "github.environments.set", allow: true, output: Environment{}, risk: guardedRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, environmentSensitivity)},
 		{id: "github.hosted-runners.list", born: true, allow: true, output: HostedRunnerList{}, risk: guardedRisk(capability.EffectRead, capability.IdempotencySafe, actionsSettingSensitivity)},
 		{id: "github.pending-deployments.review", born: true, allow: true, output: DeploymentReviewed{}, risk: guardedRisk(capability.EffectUpdate, capability.IdempotencyUnknown, gateSensitivity)},
+	}
+}
+
+func actionsRunTools() []expectedTool {
+	return []expectedTool{
 		{id: "github.runner-groups.get", born: true, allow: true, output: RunnerGroup{}, risk: guardedRisk(capability.EffectRead, capability.IdempotencySafe, actionsSettingSensitivity)},
 		{id: "github.runner-groups.list", born: true, allow: true, output: RunnerGroupList{}, risk: guardedRisk(capability.EffectRead, capability.IdempotencySafe, actionsSettingSensitivity)},
 		{id: "github.runner-groups.update", born: true, allow: true, output: RunnerGroupChange{}, risk: guardedRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, actionsSettingSensitivity)},
@@ -95,5 +109,5 @@ func init() {
 		{id: "github.workflows.enable", allow: true, output: WorkflowState{}, risk: guardedRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, workflowFileSensitivity)},
 		{id: "github.workflows.get", output: Workflow{}, risk: readRisk},
 		{id: "github.workflows.list", output: WorkflowList{}, risk: readRisk},
-	})
+	}
 }
