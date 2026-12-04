@@ -16,15 +16,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider/telegram"
 )
 
-func targetsRegistry(t *testing.T, register func(*capability.Registry) error) *capability.Registry {
-	t.Helper()
-	reg := capability.NewRegistry()
-	if err := register(reg); err != nil {
-		t.Fatal(err)
-	}
-	return reg
-}
-
 // openTargetList moves to the target row of the form and opens its list.
 func openTargetList(t *testing.T, m *Model) {
 	t.Helper()

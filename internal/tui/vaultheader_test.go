@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,11 @@ func TestMain(m *testing.M) {
 	}
 	endEarlierFn = func(context.Context, *manage.Service, *vault.Vault) ([]int, error) { return nil, nil }
 	vaultTickInterval = time.Millisecond
+	// The screen tests allocate many short-lived strings while drawing; the default collector rate took about
+	// a seventh of their CPU time.
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(400)
+	}
 	// The screens are tested with their UTF-8 glyphs, whatever locale the machine has; a test that needs a
 	// terminal without UTF-8 sets its own environment.
 	os.Setenv("LC_ALL", "C.UTF-8")
