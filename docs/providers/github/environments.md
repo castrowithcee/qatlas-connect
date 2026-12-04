@@ -1,10 +1,10 @@
 ---
 description: >
-  Describes the GitHub environment and deployment tools: reading environments, the listed-only set and delete with their plan limits and reviewers, the deployment branch policies and protection rules of an environment, creating and deleting deployments, and reading deployments with their statuses.
+  Describes the GitHub environment and deployment tools: reading environments, the listed-only set and delete with their plan limits and reviewers, the deployment branch policies and protection rules of an environment, creating and deleting deployments, and reading deployments with their statuses and setting a status.
 type: knowledge
 edit: shared
 created: 2026-11-10
-updated: 2026-11-14
+updated: 2026-12-05
 ---
 
 # GitHub environments and deployments
@@ -31,13 +31,15 @@ takes `repository` as described under [the target of a call](README.md#the-targe
 | `github.deployments.delete` | deletes one inactive deployment; listed-only |
 | `github.deployment-statuses.list` | lists the statuses of one deployment |
 | `github.deployment-statuses.get` | reads one status of a deployment |
+| `github.deployment-statuses.create` | sets one status on a deployment; listed-only |
 
 `environment` names the environment; GitHub matches it without regard to case, and a `/` in it stays part of
 the name. No profile selects these tools. A connection that selects by `effects` offers the reads and the pattern
 create and update; `github.environments.set` and the three deletes need their name in the connection's `tools`
 list, because an environment and its rules decide who must approve a deployment and which branches may deploy.
-`github.deployments.create` and `github.deployments.delete` need theirs too, because a deployment starts a
-release in other systems.
+`github.deployments.create`, `github.deployments.delete`, and `github.deployment-statuses.create` need theirs
+too, because a deployment starts a release in other systems and a status can satisfy a branch rule that requires
+a successful deployment.
 
 **Plan.** Environments of a private or internal repository need GitHub Pro, Team, or Enterprise, and on Free,
 Pro, or Team a wait timer and reviewers apply only to a public repository. GitHub answers a repository whose plan
@@ -70,8 +72,9 @@ environment. Their answer names no repository, so the route below the environmen
 it first; between that read and the delete, the rule may still change. Enabling a rule and listing the apps that
 could provide one are not offered.
 
-**Deployments and their statuses.** The statuses are read only: no tool writes a deployment status or a commit
-status, so a status of another system cannot vouch for a check that never ran.
+**Deployments and their statuses.** The only tools that write a deployment status or a commit status are
+listed-only and confirmed on every call, so a status of another system cannot vouch for a check that never ran
+unless a connection names the tool.
 
 **Creating a deployment.** `github.deployments.create` needs `ref` (a branch, a tag, or a SHA) and takes
 `environment` (GitHub's default is `production`), `task` (`deploy`), `description` (at most 140 characters),
@@ -84,6 +87,14 @@ state, for example a failing required status or a merge conflict, and created no
 error. The default answer holds `state`, `id`, `sha`, `ref`, `task`, `environment`, and `repository`; `full`
 or `fields` adds the rest. A ref GitHub does not find, or another invalid argument, ends as a rejected request.
 A repeated call creates a second deployment.
+
+**Setting a deployment status.** `github.deployment-statuses.create` needs `deployment_id` and `state` (`error`,
+`failure`, `inactive`, `in_progress`, `queued`, `pending`, or `success`) and takes `description` (at most 140
+characters), `environment`, `environment_url`, `log_url` (http or https addresses of at most 2048 characters,
+stored by GitHub and never fetched), and `auto_inactive`. It does not offer GitHub's deprecated `target_url`. The
+deployment is read first, and nothing is sent when it is missing or belongs to another repository. The answer is
+the new status in the shape of `github.deployment-statuses.get`. The request is sent once and never repeated: after
+an unclear outcome the status may exist, and a repeated call adds another one.
 
 **Deleting a deployment.** `github.deployments.delete` reads the deployment of the bound repository first and
 sends nothing when it is missing or belongs to another repository. GitHub deletes only inactive deployments and
