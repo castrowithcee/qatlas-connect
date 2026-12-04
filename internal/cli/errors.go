@@ -160,9 +160,7 @@ func nextStep(err error, r route) string {
 	case application.CodeConnectionSelection:
 		return selectionStep(err, r)
 	case application.CodeUnknownOperation:
-		if r == routeMCP {
-			return "call search to find tool IDs, with all also the tools no connection offers"
-		}
+		return unknownOperationStep(err, r)
 	case application.CodeUnknownConnection:
 		var (
 			unknown             *capability.UnknownConnectionError

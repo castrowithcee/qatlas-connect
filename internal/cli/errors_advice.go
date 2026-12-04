@@ -57,3 +57,13 @@ func adviceStep(advice capability.Advice, tool string, r route) string {
 	}
 	return "'qconnect request " + tool + " --connection " + advice.Request + " --reason \"<why>\"' asks for the tool"
 }
+
+// unknownOperationStep points an MCP client to search for tool IDs, except where the message already names
+// the current ID of a renamed tool.
+func unknownOperationStep(err error, r route) string {
+	var unknown *application.UnknownOperationError
+	if r != routeMCP || (errors.As(err, &unknown) && unknown.RenamedTo != "") {
+		return ""
+	}
+	return "call search to find tool IDs, with all also the tools no connection offers"
+}
