@@ -1029,23 +1029,9 @@ func TestToolDescribesOneCompactContract(t *testing.T) {
 func TestCompactContractIsSmallerAsTOON(t *testing.T) {
 	cfg, _, _ := catalogEnvironment(t)
 	for _, descriptor := range sharedRegistry().All() {
-		code, toon, stderr := runTools(t, nil, "describe", descriptor.ID, "--config", cfg)
-		if code != exitOK || stderr != "" {
-			t.Fatalf("%s: exit=%d stderr=%q", descriptor.ID, code, stderr)
-		}
-		code, jsonOut, stderr := runTools(t, nil, "describe", descriptor.ID, "--config", cfg, "--output", "json")
-		if code != exitOK || stderr != "" {
-			t.Fatalf("%s: exit=%d stderr=%q", descriptor.ID, code, stderr)
-		}
-		if len(toon) >= len(jsonOut) {
-			t.Errorf("%s: TOON %d bytes, JSON %d bytes; want TOON smaller:\n%s", descriptor.ID, len(toon),
-				len(jsonOut), toon)
-		}
-		// A key is meant: a model member such as output_schema_version is legitimate in a description or example.
-		if strings.Contains(toon, "input_schema:") || strings.Contains(toon, "output_schema:") ||
-			strings.Contains(jsonOut, `"input_schema"`) || strings.Contains(jsonOut, `"output_schema"`) {
-			t.Errorf("%s: the compact contract repeats a schema", descriptor.ID)
-		}
+		// Every tool renders through its own command tree and shares nothing but the read-only registry, so
+		// the tools run side by side. The environment above is set before the first of them starts.
+		t.Run(descriptor.ID, func(t *testing.T) { t.Parallel(); checkCompactIsSmallerAsTOON(t, cfg, descriptor.ID) })
 	}
 }
 
