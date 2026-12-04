@@ -4,7 +4,7 @@ set windows-shell := ["bash", "-ec"]
 
 run := "scripts/test-run"
 
-# Packages whose tests run on every call. All others are served from the Go test cache.
+# Packages whose tests test-fast runs on every call; it serves all others from the Go test cache.
 export FRESH_PKGS := ". ./internal/cli ./internal/selfupdate ./internal/vaultproc ./scripts"
 
 # Downloads the Go modules; the only recipe that needs the network.

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs one test stage; started by the justfile through scripts/test-run, never directly.
 # Usage: FRESH_PKGS="<pkg>..." scripts/test-stage fast|full [package...]
-# FRESH_PKGS lists the packages whose tests run on every call, all others may come from the Go test cache.
+# fast: FRESH_PKGS lists the packages whose tests run on every call, all others may come from the Go test cache.
+# full: one go test run with -count=1 over the packages in the given order; CI has no test cache to reuse.
 # Kept as a file because systemd-run, when present, expands $NAME in the arguments of the wrapped command.
 set -eu
 
@@ -21,6 +22,10 @@ f=$(gofmt -l .)
 go run ./cmd/sizecheck
 go vet "$@"
 
+if [ "$stage" = full ]; then
+	exec go test -count=1 -timeout 25m "$@"
+fi
+
 fresh_set=" $(go list $FRESH_PKGS | tr '\n' ' ') "
 cache=
 fresh=
@@ -31,15 +36,5 @@ for p in $(go list "$@"); do
 	esac
 done
 
-if [ "$stage" = fast ]; then
-	[ -z "$cache" ] || go test -failfast $cache
-	[ -z "$fresh" ] || go test -count=1 -failfast $fresh
-	exit 0
-fi
-# Cached and uncached packages run side by side, as one go test run would overlap them.
-status=0
-pid=
-[ -z "$cache" ] || { go test -timeout 25m $cache & pid=$!; }
-[ -z "$fresh" ] || go test -count=1 -timeout 25m $fresh || status=$?
-[ -z "$pid" ] || wait "$pid" || status=$?
-exit "$status"
+[ -z "$cache" ] || go test -failfast $cache
+[ -z "$fresh" ] || go test -count=1 -failfast $fresh
