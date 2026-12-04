@@ -1,8 +1,8 @@
 #!/bin/sh
 # Runs a test command within the host test budget: slot lock, CPU/RAM limits, offline, timeout.
 # Each limit applies only where the platform has the tool. Usage: scripts/test-run <command> [args...]
-# CI sets TEST_JOBS=0 (keep the runner's parallelism) and TEST_TIMEOUT=0 (no wrapper timeout; go test and the
-# job limit apply).
+# CI sets TEST_JOBS, TEST_CPU, TEST_MEM and TEST_TIMEOUT to 0: the runner's parallelism stays, and only the
+# go test timeout and the job limit apply.
 set -eu
 
 load() {
@@ -44,10 +44,14 @@ if command -v flock >/dev/null 2>&1; then
 	done
 fi
 
-# Hard limits where a systemd user manager is reachable, low priority where nice and ionice exist.
-if systemd-run --user --scope --quiet true >/dev/null 2>&1; then
-	set -- systemd-run --user --scope --quiet -p CPUQuota="$TEST_CPU" \
-		-p MemoryMax="$TEST_MEM" -p MemorySwapMax=0 -- "$@"
+# Hard limits where a systemd user manager is reachable, low priority where nice and ionice exist. A limit of 0
+# is no limit; CI runners have a user manager, and a memory limit there stops the whole run on the first OOM kill.
+limits=
+[ "$TEST_CPU" = 0 ] || limits="-p CPUQuota=$TEST_CPU"
+[ "$TEST_MEM" = 0 ] || limits="$limits -p MemoryMax=$TEST_MEM -p MemorySwapMax=0"
+if [ -n "$limits" ] && systemd-run --user --scope --quiet true >/dev/null 2>&1; then
+	# shellcheck disable=SC2086 # limits holds whole options without spaces.
+	set -- systemd-run --user --scope --quiet $limits -- "$@"
 fi
 if command -v nice >/dev/null 2>&1; then set -- nice -n 10 "$@"; fi
 if command -v ionice >/dev/null 2>&1; then set -- ionice -c2 -n7 "$@"; fi

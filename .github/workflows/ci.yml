@@ -77,11 +77,13 @@ jobs:
       # Formatting, size limits, vet and tests. go test starts packages in the order given. The longest packages
       # come last in ./..., and on a runner with few cores they would run nearly alone at the end; started
       # first, they overlap with the rest. The job is bound by CPU, and the TUI tests allocate heavily; a larger
-      # heap target spends less of it on garbage collection. There is no budget file on a runner: TEST_JOBS=0
-      # keeps the runner's parallelism and TEST_TIMEOUT=0 leaves the limits to go test and the job.
+      # heap target spends less of it on garbage collection. There is no budget file on a runner: 0 lifts the
+      # wrapper's limits, so the runner's parallelism stays and only go test and the job limit apply.
       - name: Test
         env:
           GOGC: 200
           TEST_JOBS: 0
+          TEST_CPU: 0
+          TEST_MEM: 0
           TEST_TIMEOUT: 0
         run: just test ./internal/tui ./scripts ./internal/web ./...
