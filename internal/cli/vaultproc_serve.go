@@ -33,7 +33,7 @@ func runVaultServe(opts *Options, _ *capability.Registry, successor bool) error 
 		keys = releaseKeys()
 	}
 	err = vaultproc.Serve(context.Background(), vaultproc.ServeOptions{ConfigPath: path, Successor: successor,
-		SuccessorConfig: successorConfigPath, TrustedKeys: keys})
+		SuccessorConfig: successorConfigPath, TrustedKeys: keys, Clock: invokeLogClock})
 	if errors.Is(err, vaultproc.ErrNotStarted) {
 		return &UsageError{errors.New("'qconnect vault serve' is started by 'qconnect vault unlock'; run that instead")}
 	}
