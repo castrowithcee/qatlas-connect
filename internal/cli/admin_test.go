@@ -28,6 +28,10 @@ import (
 // itself, selected by runAsQatlasEnv, instead of running the tests; started with vaultClientEnv, it is a
 // client of a vault process instead (see runVaultClient).
 func TestMain(m *testing.M) {
+	// Tests that create a vault in place would otherwise pay the full scrypt work factor of a real key,
+	// which only the vault package's own tests need to exercise. Helper processes started from this binary
+	// inherit it, since they run this TestMain too.
+	vault.LowerWorkFactorForTests()
 	vaultproctest.RunIfHelper()
 	trustTestServers()
 	if os.Getenv(runAsQatlasEnv) == "1" {
@@ -47,6 +51,8 @@ func TestMain(m *testing.M) {
 		os.Exit(runAsTUI())
 	}
 	checkInteractive = func() bool { return true }
+	// Registering every provider takes a good half second; the command tree only reads the registry.
+	registryForRun = sharedRegistry
 	// No test runs at a terminal; a test of the bare call sets its own.
 	checkTerminal = func() bool { return false }
 	vaultProcessSupported = false

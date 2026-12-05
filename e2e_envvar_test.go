@@ -15,9 +15,7 @@ import (
 // the rename: they still work, and the warning that names the current variable stays on stderr, outside the
 // JSON output and the MCP stream.
 func TestLegacyEnvironmentNamesEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 	skipWithoutCertFile(t)
 
 	dir := t.TempDir()
