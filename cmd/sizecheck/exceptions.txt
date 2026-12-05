@@ -3396,7 +3396,6 @@ internal/tui/helpkeys_test.go:TestHelpListsEveryKeyGroupOfTheScreenItWasOpenedFr
 internal/tui/info.go:(*Model).pickerChoiceSubject 37 17
 internal/tui/inputmodal_test.go:TestAdminPassphraseModal 57 19
 internal/tui/keyclick_test.go 1836
-internal/tui/keyclick_test.go:TestEveryScreenControlHasATargetAndClicksAsItsKey 206 59
 internal/tui/keyclick_test.go:assertBarTargetsClickAsKeys 94 30
 internal/tui/keyclick_test.go:assertFrameControlsAreTargets 60 25
 internal/tui/keyclick_test.go:assertListTargetsClickAsKeys 62 22
