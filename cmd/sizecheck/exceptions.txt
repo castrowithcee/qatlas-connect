@@ -99,7 +99,6 @@ internal/cli/config_transfer_test.go:TestConfigExportImportRoundTripAndModes 83 
 internal/cli/config_transfer_test.go:TestConfigTransferJSONOutput 36 23
 internal/cli/conformance_test.go 1207
 internal/cli/conformance_test.go:TestProviderConformanceChecksDetectViolations 204 13
-internal/cli/conformance_test.go:TestProviderConformanceDiscoveryParity 112 23
 internal/cli/conformance_test.go:descriptorViolations 113 41
 internal/cli/conformance_test.go:permissionViolations 54 20
 internal/cli/conformance_test.go:providerViolations 66 22

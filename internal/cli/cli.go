@@ -113,6 +113,10 @@ func (e *syntaxError) Unwrap() error { return e.usage }
 // newSyntaxError marks err as a syntax error, which keeps exit code 2 and adds the usage block.
 func newSyntaxError(err error) error { return &syntaxError{&UsageError{err}} }
 
+// registryForRun builds the registry a Run uses. It is a variable only so the test binary can hand every
+// Run the one registry it already built instead of registering every provider again.
+var registryForRun = defaultRegistry
+
 // Run executes the root command against the given streams and returns the process exit code. It never
 // terminates the process, so callers and tests share the same path.
 func Run(args []string, stdout, stderr io.Writer) int {
@@ -127,7 +131,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	log.SetOutput(opts.Redactor.Writer(stderr))
 	// Fallbacks to the former QATLAS_ variable names warn on stderr, never on stdout.
 	defer envvar.SetWarnWriter(opts.Redactor.Writer(stderr))()
-	reg := defaultRegistry()
+	reg := registryForRun()
 	opts.notice = legacyNotice(os.Args[0], args, reg)
 	root := newRootCommand(opts, reg)
 	return run(root, opts, args, stdout, stderr)
