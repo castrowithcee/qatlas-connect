@@ -391,6 +391,8 @@ func viewsAt(t *testing.T, sizes ...termSize) [][]string {
 	for i := range seen {
 		seen[i] = make([][]string, len(parts))
 	}
+	// The translator of the language in force is built on first use; build it before the parallel parts read it.
+	translator(false)
 	t.Run("draw", func(t *testing.T) {
 		for i, size := range sizes {
 			for j, part := range parts {
