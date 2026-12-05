@@ -541,8 +541,8 @@ func TestToolsListsOneNamespaceAsTOON(t *testing.T) {
 	t.Run("an empty listing points to --all", func(t *testing.T) {
 		code, stdout, stderr := runTools(t, nil, "tools", "lexware", "--config", cfg)
 		if code != exitOK || stdout != "tools: []\n" ||
-			stderr != fmt.Sprintf("qconnect: no connection offers any of the %d matching tools; --all lists them with the "+
-				"reason, 'qconnect connections' lists the connections\n", len(sharedRegistry().Provider("lexware"))) {
+			stderr != fmt.Sprintf("qconnect: %d matching tools exist that no connection offers; search with all to "+
+				"list them with the reason\n", len(sharedRegistry().Provider("lexware"))) {
 			t.Errorf("exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
 		code, stdout, stderr = runTools(t, nil, "tools", "--query", "absent", "--config", cfg)
@@ -1471,8 +1471,7 @@ func TestUnsupportedCapabilityNamesTheReason(t *testing.T) {
 			lines := strings.Split(strings.TrimSuffix(stderr, "\n"), "\n")
 			wantMessage := `qconnect: unsupported-capability: connection "wiki" does not offer tool ` +
 				`"bookstack.pages.delete" (effect-not-permitted)`
-			wantStep := `'qconnect describe bookstack.pages.delete' names the connections that offer it, or change ` +
-				`the connection in 'qconnect tui'`
+			wantStep := `'qconnect request bookstack.pages.delete --connection wiki --reason "<why>"' asks for the tool`
 			if code != exitUsage || stdout != "" || len(lines) != 3 || lines[0] != wantMessage || lines[1] != wantStep {
 				t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 			}
@@ -1507,8 +1506,8 @@ func TestUnsupportedCapabilityNamesTheReason(t *testing.T) {
 	decodeRaw(t, result.Structured, &detail)
 	// Over MCP the step names the broker tool instead of the command, and the person's editor as before.
 	wantText := `unsupported-capability: connection "wiki" does not offer tool "bookstack.pages.delete" ` +
-		`(effect-not-permitted); call describe with operation bookstack.pages.delete and without ` +
-		`connection for the connections that offer it, or change the connection in 'qconnect tui'`
+		`(effect-not-permitted); call invoke with operation qconnect.request and connection wiki to ask for ` +
+		`the tool bookstack.pages.delete`
 	if mcpStderr != "" || !result.IsError || result.Content[0].Text != wantText ||
 		detail["reason"] != "effect-not-permitted" || detail["connection"] != "wiki" {
 		t.Errorf("MCP invoke = %+v detail=%v stderr=%q", result, detail, mcpStderr)
