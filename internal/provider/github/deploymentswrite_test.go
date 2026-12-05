@@ -354,27 +354,25 @@ func TestDeploymentWritesRefuseForeignTargetsAndBadArgumentsBeforeIO(t *testing.
 	}
 }
 
-// Deployment statuses are never written, and the only tool that sets a commit status is the listed-only,
-// confirmed one: a status of another system could vouch for a check that never ran.
-func TestOnlyGuardedToolWritesCommitStatuses(t *testing.T) {
+// The only tools that set a commit status or a deployment status are listed-only and confirmed: a status of
+// another system could vouch for a check that never ran.
+func TestOnlyGuardedToolsWriteStatuses(t *testing.T) {
 	reg := registry(t)
-	if _, _, ok := reg.Lookup("github.deployment-statuses.create"); ok {
-		t.Error("github.deployment-statuses.create exists")
-	}
-	if _, _, ok := reg.Lookup("github.commit-statuses.create"); !ok {
-		t.Error("github.commit-statuses.create is missing")
+	for _, id := range []string{"github.deployment-statuses.create", "github.commit-statuses.create"} {
+		if _, _, ok := reg.Lookup(id); !ok {
+			t.Errorf("%s is missing", id)
+		}
 	}
 	for _, descriptor := range reg.All() {
 		if !strings.HasPrefix(descriptor.ID, Provider+".") {
 			continue
 		}
 		name := strings.TrimPrefix(descriptor.ID, Provider+".")
-		if strings.HasPrefix(name, "deployment-statuses.") && descriptor.Risk.Effect != capability.EffectRead {
-			t.Errorf("%s writes a status", descriptor.ID)
-		}
 		guarded := descriptor.RequiresToolAllowList && descriptor.Risk.Confirmation == capability.ConfirmationRequired
-		if strings.HasPrefix(name, "commit-statuses.") && descriptor.Risk.Effect != capability.EffectRead && !guarded {
-			t.Errorf("%s writes a status without an allow-list and a confirmation", descriptor.ID)
+		for _, prefix := range []string{"commit-statuses.", "deployment-statuses."} {
+			if strings.HasPrefix(name, prefix) && descriptor.Risk.Effect != capability.EffectRead && !guarded {
+				t.Errorf("%s writes a status without an allow-list and a confirmation", descriptor.ID)
+			}
 		}
 	}
 }

@@ -54,6 +54,7 @@ func actionsDeploymentTools() []expectedTool {
 		{id: "github.deployment-protection-rules.delete", born: true, allow: true, output: DeploymentProtectionRuleDeleted{}, risk: guardedRisk(capability.EffectDelete, capability.IdempotencyUnknown, environmentSensitivity)},
 		{id: "github.deployment-protection-rules.get", born: true, output: DeploymentProtectionRuleResult{}, risk: readRisk},
 		{id: "github.deployment-protection-rules.list", born: true, output: DeploymentProtectionRuleList{}, risk: readRisk},
+		{id: "github.deployment-statuses.create", born: true, allow: true, output: DeploymentStatus{}, risk: guardedRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent, deploymentSensitivity)},
 		{id: "github.deployment-statuses.get", born: true, output: DeploymentStatus{}, risk: readRisk},
 		{id: "github.deployment-statuses.list", born: true, output: DeploymentStatusList{}, risk: readRisk},
 		{id: "github.deployments.create", allow: true, output: DeploymentCreated{}, risk: guardedRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent, deploymentSensitivity)},
