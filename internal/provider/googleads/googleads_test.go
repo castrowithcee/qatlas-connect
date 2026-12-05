@@ -186,10 +186,7 @@ func TestTargets(t *testing.T) {
 	if _, err := parseBinding(many); err == nil {
 		t.Error("101 targets accepted")
 	}
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	cfg := config.New(reg)
 	cfg.Services = map[string]config.Service{"ads": {Provider: Provider}}
 	cfg.Credentials = map[string]config.Credential{credential: {Provider: Provider, Type: config.CredentialTypeKeyring}}

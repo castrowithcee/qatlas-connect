@@ -5,15 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 func TestRegistryHoldsExactlyTheCurrentToolIDs(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	var got []string
 	for _, d := range reg.All() {
 		got = append(got, d.ID)
@@ -62,10 +58,7 @@ func TestRenamedToolsCoverEveryChangedID(t *testing.T) {
 }
 
 func TestFormerGitHubToolIDsLoadWithWarnings(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	document := `version: 1
 services:
   gh:

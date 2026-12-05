@@ -9,10 +9,7 @@ import (
 )
 
 func TestEnvironmentDeletionIsListedOnlyAndInNoProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	d, _, found := reg.Lookup(environmentsDeleteID)
 	if !found || d.Risk.Effect != capability.EffectDelete || !d.RequiresToolAllowList ||

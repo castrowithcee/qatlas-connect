@@ -18,10 +18,7 @@ const storedContainerJSON = `{"path":"` + testContainer + `","accountId":"100000
 	`"notes":"stored notes","taggingServerUrls":["https://old.example.org"],"fingerprint":"1700000000000"}`
 
 func TestContainerToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	if got := metadata.Token.Scopes[containersLookupID]; !slices.Equal(got, []string{readonlyScope}) {
 		t.Errorf("lookup scopes = %v", got)
@@ -243,10 +240,7 @@ func TestUpdateNeedsThePreviousTaggingServerUrlsAndTheyMustMatchTheStoredList(t 
 }
 
 func TestContainerConfirmationShowsOldAndNewTaggingServerUrls(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(containersUpdateID)(json.RawMessage(`{"container":"` + testContainer +
 		`","fingerprint":"1","name":"Example site","taggingServerUrls":["https://new.example.org"],` +
 		`"previous_tagging_server_urls":["https://old.example.org"]}`))

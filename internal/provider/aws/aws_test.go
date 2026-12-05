@@ -160,6 +160,10 @@ func install(t *testing.T, f *fakeAWS) *testClock {
 	oldTransport, oldClock, oldLimiters, oldDelivery, oldAgent := transport, clock, limiters, deliveryLimiters, userAgent
 	transport, clock, limiters, deliveryLimiters = f, c, ratelimit.NewRegistry(0), ratelimit.NewRegistry(0)
 	userAgent = agentFor("1.2.3")
+	// A retried server error holds its limiter for a real pause unless the limiter has a sleep of its own.
+	for _, service := range []endpoints.Service{endpoints.STS, endpoints.IAM, endpoints.S3, endpoints.SES, endpoints.Route53, endpoints.Account} {
+		limiters.Replace(limiterKey("prod", service), ratelimit.New(0, c.Now, func(context.Context, time.Duration) error { return nil }))
+	}
 	resetCaches()
 	t.Cleanup(func() {
 		transport, clock, limiters, deliveryLimiters, userAgent = oldTransport, oldClock, oldLimiters, oldDelivery, oldAgent
@@ -241,14 +245,7 @@ func connection(targets ...string) *config.Resolved {
 
 func registered(t *testing.T) *capability.Registry {
 	t.Helper()
-	reg := capability.NewRegistry()
-	if err := Register(reg, "1.2.3"); err != nil {
-		t.Fatalf("Register() = %v", err)
-	}
-	if err := reg.ValidateProfiles(); err != nil {
-		t.Fatalf("ValidateProfiles() = %v", err)
-	}
-	return reg
+	return registryOf(t)
 }
 
 // env is an application core over the fake AWS.

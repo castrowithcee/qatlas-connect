@@ -158,14 +158,7 @@ type testEnv struct {
 
 func registry(t *testing.T) *capability.Registry {
 	t.Helper()
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatalf("Register() = %v", err)
-	}
-	if err := reg.ValidateProfiles(); err != nil {
-		t.Fatalf("ValidateProfiles() = %v", err)
-	}
-	return reg
+	return registryOf(t)
 }
 
 func newEnv(t *testing.T, fake *fakeGoogle) *testEnv {
@@ -224,9 +217,7 @@ func newEnv(t *testing.T, fake *fakeGoogle) *testEnv {
 	cfg.Connections["robot"] = config.Connection{Service: "ga", Credential: "robot", Effects: read}
 	cfg.Connections["impersonate"] = config.Connection{Service: "ga", Credential: "login", Effects: read,
 		ServiceAccount: serviceAccount}
-	if err := cfg.Validate(); err != nil {
-		t.Fatalf("Validate() = %v", err)
-	}
+	validateConfig(t, cfg)
 	reads := &atomic.Int32{}
 	values := map[string]string{"GA_CLIENT_ID": clientIDValue, "GA_REFRESH": refreshValue}
 	lookup := func(name string) string {

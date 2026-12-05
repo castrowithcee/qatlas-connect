@@ -39,10 +39,7 @@ func accessItem(customer, user, role string) string {
 }
 
 func TestUserAccessToolsAreDescribedAndScoped(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	list, _, ok := reg.Lookup(customerUserAccessesListID)
 	if !ok || list.RequiresToolAllowList || list.Risk.Effect != capability.EffectRead || list.Version != 1 ||
