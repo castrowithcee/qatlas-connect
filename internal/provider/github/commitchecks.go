@@ -146,3 +146,34 @@ func (c *Client) waitForCommitChecks(ctx context.Context, a *pullArguments) (*Co
 	return &CommitChecksWait{Ref: a.Ref, SHA: sha, Result: end.result, Checks: end.checks.Checks,
 		Truncated: end.checks.Truncated, Polls: end.polls}, nil
 }
+
+// commitChecks is the checks of one commit, merged into one compact, evaluated list beside their width.
+type commitChecks struct {
+	Checks    []CheckEntry
+	Overall   string
+	Truncated bool
+	CheckWidth
+}
+
+// checksAt reads the check runs, with the query of the check run read, and the combined commit status at one
+// commit, and merges them into one compact, evaluated list.
+func (c *Client) checksAt(ctx context.Context, op, sha, runQuery string) (*commitChecks, error) {
+	var runs checkRunsAnswer
+	if err := c.rest(ctx, op, c.repoPath("commits/"+sha+"/check-runs")+"?"+runQuery, &runs); err != nil {
+		return nil, actionsFailure(err, checksReadPermission)
+	}
+	var combined combinedStatusAnswer
+	if err := c.rest(ctx, op, c.repoPath("commits/"+sha+"/status")+"?per_page=100", &combined); err != nil {
+		return nil, actionsFailure(err, checksReadPermission)
+	}
+	checks := make([]CheckEntry, 0, len(runs.CheckRuns)+len(combined.Statuses))
+	for _, run := range runs.CheckRuns {
+		checks = append(checks, run.run.entry())
+	}
+	for _, status := range combined.Statuses {
+		checks = append(checks, status.status.entry())
+	}
+	return &commitChecks{Checks: checks, Overall: overallState(checks),
+		Truncated:  runs.TotalCount > len(runs.CheckRuns) || combined.TotalCount > len(combined.Statuses),
+		CheckWidth: runs.width(&combined)}, nil
+}
