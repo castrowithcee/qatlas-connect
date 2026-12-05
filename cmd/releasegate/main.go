@@ -1,85 +1,77 @@
-// Command releasegate decides whether a tagged commit may be released. It reads the runs for that commit, as
-// the GitHub REST API lists them, from stdin and fails unless a run of the final check workflow on main
-// concluded with success. A run of any other workflow, such as the pull request checks, never counts.
-//
-//	releasegate <commit-sha> < runs.json
+// Command releasegate decides whether a release may create its version tag. It reads its inputs from the
+// environment of a GitHub Actions run (VERSION, GITHUB_REF, GITHUB_SHA, GITHUB_REPOSITORY, GITHUB_TOKEN and
+// optionally GITHUB_API_URL) and asks the GitHub REST API for the tag and for the runs of the final check.
+// It writes the reason of a refusal and, on success, the approved version to the file named by GITHUB_OUTPUT.
 package main
 
 import (
-	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
-type workflowRun struct {
-	HeadSHA    string `json:"head_sha"`
-	HeadBranch string `json:"head_branch"`
-	Path       string `json:"path"`
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	HTMLURL    string `json:"html_url"`
-}
-
-type runList struct {
-	Runs []workflowRun `json:"workflow_runs"`
-}
-
-const nextStep = "; tag a commit only after the final check has passed for it on main"
-
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stderr))
+	if err := run(os.Getenv, os.Stdout, http.DefaultTransport); err != nil {
+		os.Exit(1)
+	}
 }
 
-func run(args []string, stdin io.Reader, stderr io.Writer) int {
-	if len(args) != 1 || args[0] == "" {
-		fmt.Fprintln(stderr, "usage: releasegate <commit-sha> < runs.json")
-		return 2
+// run reports the verdict on out and in GITHUB_OUTPUT; a non-nil error is a refusal.
+func run(env func(string) string, out io.Writer, transport http.RoundTripper) error {
+	version, ref, sha := env("VERSION"), env("GITHUB_REF"), env("GITHUB_SHA")
+	api := &client{
+		base:  strings.TrimRight(envOr(env, "GITHUB_API_URL", "https://api.github.com"), "/"),
+		repo:  env("GITHUB_REPOSITORY"),
+		token: env("GITHUB_TOKEN"),
+		http:  &http.Client{Timeout: 30 * time.Second, Transport: transport},
 	}
-	var list runList
-	if err := json.NewDecoder(stdin).Decode(&list); err != nil {
-		fmt.Fprintf(stderr, "releasegate: read the final check runs: %v\n", err)
-		return 2
+	var err error
+	if api.repo == "" || api.token == "" || sha == "" {
+		err = fmt.Errorf("GITHUB_REPOSITORY, GITHUB_TOKEN and GITHUB_SHA must be set")
+	} else {
+		err = decide(version, ref, sha,
+			func() (bool, error) { return api.tagExists(version) },
+			func() ([]workflowRun, error) { return api.finalCheckRuns(sha) })
 	}
-	msg, ok := verdict(args[0], list.Runs)
-	fmt.Fprintln(stderr, "releasegate: "+msg)
-	if !ok {
-		return 1
+	if err == nil {
+		fmt.Fprintf(out, "%s may be released from %s: the final check succeeded\n", version, sha)
+		return writeOutput(env("GITHUB_OUTPUT"), "version", version)
 	}
-	return 0
+	// Newlines would end the annotation early.
+	fmt.Fprintf(out, "::error::%s\n", strings.NewReplacer("\r", " ", "\n", " ").Replace(err.Error()))
+	reason := reasonUnreadable
+	if r, ok := errors.AsType[*refusal](err); ok {
+		reason = r.reason
+	}
+	if werr := writeOutput(env("GITHUB_OUTPUT"), "reason", reason); werr != nil {
+		fmt.Fprintf(out, "::error::%s\n", werr)
+	}
+	return err
 }
 
-// isFinalCheck reports whether a run's workflow path is the final check; the API may append "@<ref>".
-func isFinalCheck(path string) bool {
-	file, _, _ := strings.Cut(path, "@")
-	return file == ".github/workflows/final-check.yml"
+// writeOutput appends key=value to the file path, if there is one.
+func writeOutput(path, key, value string) error {
+	if path == "" {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(f, "%s=%s\n", key, value); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
-func verdict(sha string, runs []workflowRun) (string, bool) {
-	var running, failed, otherBranch []workflowRun
-	for _, r := range runs {
-		switch {
-		case r.HeadSHA != sha:
-		case !isFinalCheck(r.Path):
-		case r.HeadBranch != "main":
-			otherBranch = append(otherBranch, r)
-		case r.Status != "completed":
-			running = append(running, r)
-		case r.Conclusion == "success":
-			return fmt.Sprintf("final check passed on main for %s: %s", sha, r.HTMLURL), true
-		default:
-			failed = append(failed, r)
-		}
+func envOr(env func(string) string, key, fallback string) string {
+	if v := env(key); v != "" {
+		return v
 	}
-	switch {
-	case len(running) > 0:
-		return fmt.Sprintf("final check on main is still running for %s: %s%s", sha, running[0].HTMLURL, nextStep), false
-	case len(failed) > 0:
-		r := failed[0]
-		return fmt.Sprintf("final check on main ended with %s for %s: %s%s", r.Conclusion, sha, r.HTMLURL, nextStep), false
-	case len(otherBranch) > 0:
-		return fmt.Sprintf("final check ran for %s only outside main%s", sha, nextStep), false
-	}
-	return fmt.Sprintf("no final check on main for %s%s", sha, nextStep), false
+	return fallback
 }
