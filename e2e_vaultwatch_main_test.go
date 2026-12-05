@@ -26,5 +26,6 @@ func TestMain(m *testing.M) {
 	}
 	code := m.Run()
 	stopWatchdog()
+	removeSharedPrograms()
 	os.Exit(code)
 }
