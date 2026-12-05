@@ -125,7 +125,6 @@ internal/cli/mcp.go:(*mcpServer).handle 98 22
 internal/cli/mcp.go:(*mcpServer).startToolCall 72 14
 internal/cli/mcp.go:decodeMCPMessage 33 17
 internal/cli/mcp.go:fileURIPath 23 20
-internal/cli/mcp.go:mcpCommandLong 74 1
 internal/cli/mcp_id_scan.go:(*mcpIDScanner).step 74 33
 internal/cli/mcp_log_test.go:TestMCPSessionLogRecordsBaselineNavigationAndInvokes 110 29
 internal/cli/mcp_restart.go:(*mcpServer).restartIfReplaced 64 18
