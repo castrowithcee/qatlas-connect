@@ -180,7 +180,8 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 			"  connection-targets-outdated\n" +
 			"                            the connection's targets keep a former meaning after a schema\n" +
 			"                            migration, so it offers no tool until a person chooses them again\n" +
-			"  connection-disabled       the connection would offer the tool, but a person switched it off\n" +
+			"  connection-disabled       the connection would offer the tool, but a person switched it off or its\n" +
+			"                            active_until has passed; the message of a refusal says which\n" +
 			"  no-connection             the provider has no configured connection\n\n" +
 			"With --connection the reason is that connection's. Otherwise, where several connections refuse a\n" +
 			"tool for different reasons, the reason of the one closest to offering it is shown, in the order\n" +
@@ -190,8 +191,8 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 			"Everything else about a tool, including its optional arguments, its risk, and the descriptions of the\n" +
 			"connections that can run it, is one 'qconnect describe <tool-id>' away.\n\n" +
 			"The output is " + toonContract + " with LF line endings. --output json returns the same data as\n" +
-			"JSON. When no connection offers a listed tool, the list is empty and a note on stderr points to\n" +
-			"--all.",
+			"JSON. When no connection offers a listed tool, the list is empty and a note on stderr gives the\n" +
+			"number of matching tools and points to --all.",
 		Args: atMostTwoArgs("tool namespace", "group"),
 		RunE: func(c *cobra.Command, args []string) error {
 			format, err := discoveryFormat(c, opts)
@@ -239,13 +240,8 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 				fmt.Fprintf(c.ErrOrStderr(), "qconnect: %d tools in %d groups; 'qconnect tools %s <group>' lists one "+
 					"group, --query searches all\n", total, len(response.Groups), request.Provider)
 			}
-			if len(response.Tools) == 0 && len(response.Groups) == 0 && !all {
-				request.All = true
-				if every, err := core.Tools(request); err == nil && len(every.Tools) > 0 {
-					fmt.Fprintf(c.ErrOrStderr(), "qconnect: no connection offers any of the %d matching tools; "+
-						"--all lists them with the reason, 'qconnect connections' lists the connections\n",
-						len(every.Tools))
-				}
+			if response.Hint != "" {
+				fmt.Fprintf(c.ErrOrStderr(), "qconnect: %s\n", response.Hint)
 			}
 			return nil
 		},
