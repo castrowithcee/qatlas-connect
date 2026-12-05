@@ -185,9 +185,11 @@ func TestWebCommandAdminApprovalBrowserAndTerminal(t *testing.T) {
 	red := &redact.Redactor{}
 	stdinR, stdinW := io.Pipe()
 	t.Cleanup(func() { stdinW.Close() })
+	open, opened := fakeOpener(t)
 	opts := &Options{
 		Redactor: red,
 		Input:    stdinR,
+		Opener:   open,
 		Secrets: secret.NewWith(os.Getenv, secret.NewMemoryStore(),
 			secret.NewFile(filepath.Join(dir, secret.FileName)), red).WithVault(vault.New(dir), kitvault.ReadPassphrase),
 	}
@@ -199,18 +201,12 @@ func TestWebCommandAdminApprovalBrowserAndTerminal(t *testing.T) {
 		codeCh <- run(newRootCommand(opts, sharedRegistry()), opts, []string{"web", "--config", configIn(dir)},
 			&stdout, stderr)
 	}()
-	t.Cleanup(func() {
-		process, err := os.FindProcess(os.Getpid())
-		if err == nil && runtime.GOOS != "windows" {
-			_ = process.Signal(syscall.SIGINT)
-		}
-		select {
-		case <-codeCh:
-		case <-time.After(5 * time.Second):
-		}
-	})
+	stopWebOnCleanup(t, codeCh)
 
 	couplingURL := waitForURL(t, stderr)
+	if got := opened(); got != couplingURL {
+		t.Fatalf("opener got %q, want the coupling URL %q", got, couplingURL)
+	}
 
 	waitForOutput(t, stderr, "press enter here to approve the coupled browser")
 
@@ -375,6 +371,44 @@ func waitForOutput(t *testing.T, buf *syncBuffer, want string) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("output never contained %q, output: %s", want, buf.String())
+}
+
+// fakeOpener stands in for the system browser so no test run opens a real window. wait returns the URL
+// the command handed to it.
+func fakeOpener(t *testing.T) (open func(string) error, wait func() string) {
+	opened := make(chan string, 1)
+	open = func(url string) error {
+		select {
+		case opened <- url:
+		default:
+		}
+		return nil
+	}
+	wait = func() string {
+		t.Helper()
+		select {
+		case url := <-opened:
+			return url
+		case <-time.After(webOutputTimeout):
+			t.Fatal("'qconnect web' never called its opener")
+			return ""
+		}
+	}
+	return open, wait
+}
+
+// stopWebOnCleanup stops a running 'qconnect web' with the SIGINT it listens for and waits briefly for it.
+func stopWebOnCleanup(t *testing.T, codeCh <-chan int) {
+	t.Cleanup(func() {
+		process, err := os.FindProcess(os.Getpid())
+		if err == nil && runtime.GOOS != "windows" {
+			_ = process.Signal(syscall.SIGINT)
+		}
+		select {
+		case <-codeCh:
+		case <-time.After(5 * time.Second):
+		}
+	})
 }
 
 func waitForURL(t *testing.T, buf *syncBuffer) string {
