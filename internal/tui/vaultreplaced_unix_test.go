@@ -3,12 +3,16 @@
 package tui
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"filippo.io/age"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
@@ -58,5 +62,35 @@ func TestCtrlLEndsAReplacedVaultProcessBeforeStartingOne(t *testing.T) {
 	}
 	if status, err := client.Status(t.Context()); err != nil || status.PID != os.Getpid() {
 		t.Errorf("Status() = %+v, %v, want the new vault process answering", status, err)
+	}
+}
+
+// A replaced vault process that EndReplaced reports gone has taken its socket with it, as a vault process does
+// on SIGTERM. Its lock may outlive the moment it stops answering, and a new listener refuses at once a channel
+// whose socket is still there beside a held lock, where it would wait for a lock without one: a socket left
+// behind keeps 'ctrl+l' from starting the new vault process right after the replaced one ended.
+func TestEndReplacedLeavesNoSocketOfTheReplacedVaultProcess(t *testing.T) {
+	dir := t.TempDir()
+	runtimeDir, err := os.MkdirTemp("", "qv")
+	if err != nil {
+		t.Fatalf("MkdirTemp() = %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(runtimeDir) })
+	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
+	identity, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := vaultproc.ClientFor(dir, identity.Recipient().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaced := vaultproctest.Start(t, dir, "", vaultproctest.Answer("replaced"))
+
+	if pid, err := vaultproc.EndReplaced(t.Context(), client, vaultproc.ErrReplaced); err != nil || pid != replaced.PID {
+		t.Fatalf("EndReplaced() = %d, %v, want %d", pid, err, replaced.PID)
+	}
+	if _, err := os.Lstat(client.Path()); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the replaced vault process' socket after EndReplaced: Lstat() = %v, want it gone", err)
 	}
 }
