@@ -78,10 +78,7 @@ func (h *harness) answerWith(status int, body string) {
 }
 
 func TestDataSourceToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	want := map[string]struct {
 		effect      capability.Effect
@@ -566,10 +563,7 @@ func TestDataSourceRateLimitHoldsTheNextRequestAndIsNotRepeated(t *testing.T) {
 }
 
 func TestConfirmationSummariesNameWhatChanges(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, c := range []struct {
 		summary func(json.RawMessage) string
 		args    string

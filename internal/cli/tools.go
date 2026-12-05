@@ -134,65 +134,32 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 			"its title, whether it reads or changes the remote system, the arguments it requires, and\n" +
 			"whether it needs confirmation. It is answered from the local configuration alone: no provider\n" +
 			"is contacted and no secret is read.\n\n" +
-			"An entry carries what an ordinary call needs. requires lists the required arguments as\n" +
-			"name:form, separated by semicolons, with the written form or the allowed values after the\n" +
-			"colon where there is one, such as repository:OWNER/REPO; confirm is true for a tool that needs\n" +
-			"--confirm. target names the optional argument that picks the target, as name:form, only where an\n" +
-			"offering connection does not bind exactly one such target; it never shows a target value. Other\n" +
-			"optional arguments stay with 'qconnect describe'. connections names once, at the top,\n" +
-			"every connection that offers one of the listed tools; an entry has its own connections, separated\n" +
-			"by spaces, only where fewer of them offer it, and none offers a tool that has a reason and no\n" +
-			"connections. All entries share one set of columns, so the listing is a table with a row per\n" +
-			"tool; a column that no entry uses is left out, and an empty value is \"\".\n\n" +
-			"The namespace argument is the provider prefix of the tool IDs; 'qconnect providers' lists the\n" +
-			"namespaces. A provider that sorts its tools into groups answers with the groups instead of the\n" +
-			"tools when more than 50 tools remain after --connection, --all, and the group: one row per group\n" +
-			"with its ID, title, description, and the number of tools in it, sorted by group ID, and with\n" +
-			"--all also offered, the number of those some connection offers. 'qconnect tools <namespace>\n" +
-			"<group>' lists the tools of one group in the usual form. --query always answers with tools, so\n" +
-			"it searches every group, and with a group it searches within it. A group that does not exist, or\n" +
-			"a group given for a provider without groups, is refused. --query answers the same form for a targeted search and may be used without a\n" +
-			"namespace, keeping only the tools where every term occurs in the ID, title, description, or\n" +
-			"tags, in the description or note of the provider, or in the description of a connection that\n" +
-			"offers the tool, so a word such as wiki or crm finds the provider or route it names. The best\n" +
-			"matches come first: a term in the ID or title outweighs one in the description or tags, which\n" +
-			"outweighs one in the provider or connection text; equal matches keep the ID order.\n\n" +
-			"A connection offers by effect or by selected tools, never both. By effect (its effects field, or\n" +
-			"the provider's defaults) it offers every tool of those effects, also one added later, except a\n" +
-			"high-risk tool whose contract says requires_tool_allow_list. By selected tools (its tools list) it\n" +
-			"offers exactly the listed tools and those under a listed prefix such as <provider>.<group>.* (also\n" +
-			"one added later, never a requires_tool_allow_list tool), and 'tools: []' offers none. Each connection is judged on its own\n" +
-			"selection, even when it shares the provider, the service, or the credential with another one.\n" +
-			"Describe, invoke and the MCP broker apply the same rule, and invoke refuses before any secret is\n" +
-			"read or any provider is contacted.\n\n" +
+			"The namespace is the provider prefix of the tool IDs; 'qconnect providers' lists them. An entry\n" +
+			"carries what an ordinary call needs: requires, the required arguments as name:form separated\n" +
+			"by semicolons; confirm, true for a tool that needs --confirm; and target, the optional\n" +
+			"argument that picks the target, as name:form, only where an offering connection does not bind\n" +
+			"exactly one target. Other optional arguments stay with 'qconnect describe'. connections names\n" +
+			"once, at the top, every connection that offers one of the listed tools; an entry has its own\n" +
+			"connections, separated by spaces, only where fewer of them offer it. A column no entry uses\n" +
+			"is left out.\n\n" +
+			"--query searches without a namespace, or within the namespace and group: every term must occur\n" +
+			"in the ID, title, description, or tags, in the text of the provider, or in the description of\n" +
+			"a connection that offers the tool, best matches first. A provider with more than 50 tools\n" +
+			"left after the filters answers with its groups; 'qconnect tools <namespace> <group>' lists\n" +
+			"one group, and --query searches every group.\n\n" +
 			"--connection keeps only the tools that connection offers. --all lists the tools no connection\n" +
 			"offers as well, each with a reason, one of\n\n" +
-			"  effect-not-permitted      the connection offers by effect, and its effects do not include the\n" +
-			"                            tool's effect\n" +
-			"  requires-tool-allow-list  the tool needs a tools list that names it, and the connection offers\n" +
-			"                            by effect\n" +
+			"  effect-not-permitted      the connection's effects do not include the tool's effect\n" +
+			"  requires-tool-allow-list  the tool needs a tools list that names it\n" +
 			"  not-in-tools-list         the tools list neither names the tool nor covers it by a prefix\n" +
-			"  no-local-files            the tool reads or writes local files, and the connection's files\n" +
-			"                            list releases no directory for that direction\n" +
-			"  outside-targets           the connection's targets do not reach the tool, as the provider\n" +
-			"                            judges; the tool stays in the selection and is offered once the\n" +
-			"                            targets reach it\n" +
+			"  no-local-files            the connection releases no directory for the tool's local files\n" +
+			"  outside-targets           the connection's targets do not reach the tool\n" +
 			"  connection-targets-outdated\n" +
-			"                            the connection's targets keep a former meaning after a schema\n" +
-			"                            migration, so it offers no tool until a person chooses them again\n" +
-			"  connection-disabled       the connection would offer the tool, but a person switched it off or its\n" +
-			"                            active_until has passed; the message of a refusal says which\n" +
+			"                            the targets keep a former meaning; a person chooses them again\n" +
+			"  connection-disabled       a person switched the connection off, or its active_until passed\n" +
 			"  no-connection             the provider has no configured connection\n\n" +
-			"With --connection the reason is that connection's. Otherwise, where several connections refuse a\n" +
-			"tool for different reasons, the reason of the one closest to offering it is shown, in the order\n" +
-			"connection-targets-outdated, connection-disabled, not-in-tools-list, requires-tool-allow-list,\n" +
-			"no-local-files, effect-not-permitted, outside-targets. 'qconnect tui' changes what a connection\n" +
-			"offers.\n\n" +
-			"Everything else about a tool, including its optional arguments, its risk, and the descriptions of the\n" +
-			"connections that can run it, is one 'qconnect describe <tool-id>' away.\n\n" +
 			"The output is " + toonContract + " with LF line endings. --output json returns the same data as\n" +
-			"JSON. When no connection offers a listed tool, the list is empty and a note on stderr gives the\n" +
-			"number of matching tools and points to --all.",
+			"JSON.",
 		Args: atMostTwoArgs("tool namespace", "group"),
 		RunE: func(c *cobra.Command, args []string) error {
 			format, err := discoveryFormat(c, opts)
@@ -262,21 +229,16 @@ func newDescribeCommand(opts *Options, registry *capability.Registry, use string
 		Short:  "Describe one tool contract",
 		Long: "Describe prints the compact contract of one tool: its ID, version, title, description, risk\n" +
 			"metadata, its arguments and result fields as tables, secret-free examples, and the\n" +
-			"connections that can run it. Every connection is named with its stable invoke value and the\n" +
-			"optional one-line description its owner maintains. It is answered from the local\n" +
-			"configuration alone: no provider is contacted and no secret is read.\n\n" +
-			"The argument table is derived from the input schema, one row per argument with its name, type,\n" +
-			"whether it is required, its form, its limits, and its description. The form lists the allowed\n" +
-			"values separated by |, or names the written form a pattern checks. The limits name a range such\n" +
-			"as 1..100, with len for the characters of a string, items for the entries of a list, keys for\n" +
-			"the members of an object, and each for every entry. A member of an object argument has a row of\n" +
-			"its own, such as address.city, and inside a list line_items[].name. The field table names the\n" +
-			"fields of the result the same way, derived from the output schema.\n\n" +
-			"--full prints the complete descriptor instead, with the provider, the tags, the input and output\n" +
-			"schema as JSON Schema, and the argument and field metadata beside them. Invoke always validates the arguments against\n" +
-			"that complete input schema.\n\n" +
-			"With --connection it refuses a connection that does not offer the tool with\n" +
-			"unsupported-capability and the reason, as 'qconnect tools --all' names it.\n\n" +
+			"connections that can run it, each with its invoke value and description. It is answered from\n" +
+			"the local configuration alone: no provider is contacted and no secret is read.\n\n" +
+			"The argument table has one row per argument: name, type, whether it is required, form, limits,\n" +
+			"and description. The form lists the allowed values separated by |, or names the written form.\n" +
+			"The limits name a range such as 1..100, with len, items, keys, or each. A member of an object\n" +
+			"argument has a row of its own, such as address.city, and inside a list line_items[].name. The\n" +
+			"field table names the result fields the same way.\n\n" +
+			"--full prints the complete descriptor instead, with the provider, the tags, and the input and\n" +
+			"output schema as JSON Schema. With --connection a connection that does not offer the tool is\n" +
+			"refused with unsupported-capability.\n\n" +
 			"The output is " + toonContract + " with LF line endings. --output json returns the same data as\n" +
 			"JSON.",
 		Args: exactlyOneArg("tool ID"),
@@ -322,35 +284,17 @@ func newInvokeCommand(opts *Options, registry *capability.Registry) *cobra.Comma
 		Long: "Invoke runs the named tool through the application core, which validates the arguments against\n" +
 			"the input schema before it selects a connection or contacts a provider.\n\n" +
 			"The arguments come either from --arg name=value, repeated once per argument, or from stdin as\n" +
-			"exactly one JSON object. With --arg, stdin is not read at all; without it, stdin is read unless\n" +
-			"it is a terminal, and a terminal or empty input invokes the tool without arguments. --arg reads\n" +
-			"its type from the input schema, so a numeric argument needs no quoting and no JSON, while an\n" +
-			"argument that is itself a list or an object is written as JSON, for example\n" +
-			"--arg 'labels=[\"bug\"]'.\n\n" +
-			"--connection selects the route when the configuration leaves more than one possibility, and\n" +
-			"--confirm carries the confirmation a mutating tool requires for this request.\n\n" +
-			"--fields keeps only the named members in each entry of the tool's result list, as a comma\n" +
-			"separated list or repeated; the other members of the result stay. The selectable names are the\n" +
-			"selectable_fields of 'qconnect describe'. For a result without a list, --fields keeps those\n" +
-			"members of the result itself. An unknown name is refused with invalid-request before any\n" +
-			"provider is contacted.\n\n" +
-			"Where 'qconnect describe' lists only some result fields and names the others under\n" +
-			"selectable_fields, invoke answers only the listed ones; --full returns the whole result.\n" +
-			"has_more, next_cursor, truncated, and the _truncated and _total_count member of a kept field\n" +
-			"always stay.\n\n" +
-			"Every invoke ends within 60 seconds, reading stdin, resolving the secret, waiting for a rate\n" +
-			"limit, and the provider's requests included. What reaches that limit ends with timeout and\n" +
-			"the next step; a rate-limit pause that would outlast it ends at once with rate-limited and the\n" +
-			"seconds to wait. The system keyring is given at most 10 seconds and is asked once; see\n" +
-			"'qconnect help credential' for a session without a desktop.\n\n" +
-			"The result is written to stdout as JSON, the only format invoke writes: --output json is\n" +
-			"accepted and any other --output is refused. Diagnostics and the audit event of a confirmed\n" +
-			"mutation go to stderr. A connection-ambiguous diagnostic is followed by one JSON line with\n" +
-			"code, message, operation, and connections: every candidate route with its name and its\n" +
-			"description, which is empty where none is maintained. Nothing is chosen for you; pass one of\n" +
-			"the names with --connection. A connection that does not offer the tool is refused with\n" +
-			"unsupported-capability, followed by one JSON line with code, message, operation, connection,\n" +
-			"and reason, the same reason 'qconnect tools --all' names.",
+			"exactly one JSON object. With --arg, stdin is not read; otherwise it is read unless it is a\n" +
+			"terminal. --arg takes its type from the input schema; write an argument that is a list or an\n" +
+			"object as JSON, for example --arg 'labels=[\"bug\"]'.\n\n" +
+			"--connection selects the route when the configuration leaves more than one, and --confirm\n" +
+			"confirms this request of a tool that changes data.\n\n" +
+			"--fields keeps only the named members in each entry of the tool's result list, comma separated\n" +
+			"or repeated, or of the result itself where it has no list. The selectable names are the\n" +
+			"selectable_fields of 'qconnect describe'; an unknown name is invalid-request. --full returns\n" +
+			"the whole result instead of the fields describe lists.\n\n" +
+			"Every invoke ends within 60 seconds. The result is written to stdout as JSON, the only format\n" +
+			"invoke writes. Diagnostics and the audit event of a confirmed mutation go to stderr.",
 		Args: exactlyOneArg("tool ID"),
 		RunE: func(c *cobra.Command, args []string) error {
 			if err := checkInvokeFormat(c, opts); err != nil {

@@ -15,10 +15,7 @@ import (
 const testVersionPath = testContainer + "/versions/7"
 
 func TestVersionToolsAreReadOnlyInTheReadProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {

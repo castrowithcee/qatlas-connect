@@ -1,34 +1,49 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels the check still running for it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-latest
-          - windows-latest
-          - macos-latest
-    runs-on: ${{ matrix.os }}
+  part:
+    name: part (${{ matrix.part }})
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        # The parts, cut by run time, together hold every package: a minus removes the packages it names from
+        # the others, and TestPRCheckCoverage enforces that no package is left out or run twice. Keep the cut
+        # equal to the ubuntu parts of final-check.yml.
+        include:
+          - part: tui
+            packages: ./internal/tui
+          - part: root
+            packages: .
+          - part: cli
+            packages: ./internal/cli ./internal/manage
+          - part: providers
+            packages: ./internal/provider/...
+          - part: rest
+            packages: ./... -./internal/tui -. -./internal/cli -./internal/manage -./internal/provider/...
+          - part: build
     steps:
       # Golden files are compared byte for byte, so Windows must not check them out with CRLF.
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
@@ -43,12 +58,28 @@ jobs:
             echo "go mod download failed with exit $status, retrying in ${delay}s"
             sleep "$delay"
           done
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        if: matrix.packages
+      # Formatting, size limits, vet and tests. There is no budget on a runner: the value 0 lifts the limit, so
+      # only the runner's parallelism and the limits of go test and the job apply.
+      - name: Test
+        if: matrix.packages
+        env:
+          GOGC: 200
+          TEST_JOBS: 0
+          TEST_CPU: 0
+          TEST_MEM: 0
+          TEST_TIMEOUT: 0
+          PACKAGES: ${{ matrix.packages }}
+        # The package list is split on purpose.
+        run: just test $PACKAGES
       - name: Build
+        if: matrix.part == 'build'
         run: go build ./...
       # Updaters from v3.4.0 on accept a program file of up to 256 MiB; older installations update through v3.4.0
       # or reinstall. The limit keeps a margin below the updater limit.
       - name: Release binary size
-        if: runner.os == 'Linux'
+        if: matrix.part == 'build'
         env:
           LIMIT_MIB: 240
           WARN_MIB: 200
@@ -73,15 +104,98 @@ jobs:
           done
           rm -f "$binary"
           exit "$status"
-      - name: Vet
-        run: go vet ./...
-      - name: Size limits
-        run: go run ./cmd/sizecheck
-      # go test starts packages in the order given. The longest packages come last in ./..., and on a runner
-      # with few cores they would run nearly alone at the end; started first, they overlap with the rest.
-      # The job is bound by CPU, and the TUI tests allocate heavily; a larger heap target spends less of it on
-      # garbage collection.
+
+  # The required check of the ubuntu parts: green only when every part succeeded.
+  checks:
+    name: checks
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All parts green
+        env:
+          RESULT: ${{ needs.part.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::parts result: $RESULT"
+            exit 1
+          fi
+
+  # The required checks of Windows and macOS. They run the full tests only when the pull request changes a
+  # platform path, listed in scripts/platform-paths, and otherwise succeed without a test run, so that the
+  # required check is always reported.
+  platform:
+    name: platform (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+          - name: macos
+            os: macos-latest
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # Only the base commit is fetched. A failing path check runs the tests: it never skips them.
+      - name: Changed platform paths
+        id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          run=true
+          if [ -z "$BASE" ]; then
+            echo "The base commit is unknown, running the tests."
+          elif ! git fetch --no-tags --depth=1 origin "$BASE"; then
+            echo "The base commit could not be fetched, running the tests."
+          elif ! files=$(git diff --name-only "$BASE" HEAD); then
+            echo "The changed files could not be read, running the tests."
+          else
+            rc=0
+            printf '%s\n' "$files" | grep -E -f scripts/platform-paths || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "The pull request changes the platform paths above, running the tests."
+            elif [ "$rc" -eq 1 ]; then
+              run=false
+              echo "The pull request changes no platform path, the tests are skipped."
+            else
+              echo "The path check failed with exit $rc, running the tests."
+            fi
+          fi
+          echo "run=$run" >>"$GITHUB_OUTPUT"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        if: steps.paths.outputs.run == 'true'
+        with:
+          go-version-file: go.mod
+          cache: true
+      # A short DNS or network outage on the runner must not fail the job before any test runs.
+      - name: Download modules
+        if: steps.paths.outputs.run == 'true'
+        run: |
+          for delay in 10 30 0; do
+            go mod download && exit 0
+            status=$?
+            [ "$delay" -eq 0 ] && exit "$status"
+            echo "go mod download failed with exit $status, retrying in ${delay}s"
+            sleep "$delay"
+          done
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        if: steps.paths.outputs.run == 'true'
       - name: Test
+        if: steps.paths.outputs.run == 'true'
         env:
           GOGC: 200
-        run: go test -count=1 -timeout 25m ./internal/tui ./scripts ./internal/web ./...
+          TEST_JOBS: 0
+          TEST_CPU: 0
+          TEST_MEM: 0
+          TEST_TIMEOUT: 0
+        # The longest packages first, so that they overlap with the rest.
+        run: just test ./internal/tui ./scripts ./internal/web ./...

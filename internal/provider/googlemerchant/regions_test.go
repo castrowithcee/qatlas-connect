@@ -48,10 +48,7 @@ const regionFixture = `{"name":"accounts/1000001/regions/north-1","displayName":
 	`"shippingEligible":true,"regionalInventoryEligible":false,"unknownMember":"never held"}`
 
 func TestRegionToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, w := range map[string]struct {
 		effect      capability.Effect
@@ -443,10 +440,7 @@ func TestRegionReadsMapGoogleErrors(t *testing.T) {
 }
 
 func TestRegionConfirmationSummariesNameAccountRegionAndMembers(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	create, update := reg.ConfirmationSummary(regionsCreateID), reg.ConfirmationSummary(regionsUpdateID)
 	got := create(json.RawMessage(`{"account":"1000001","region_id":"north-1","display_name":"North",` +
 		`"geotarget_area":{"geotargetCriteriaIds":["1"]}}`))

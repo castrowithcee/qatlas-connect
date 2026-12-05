@@ -416,10 +416,7 @@ func TestRegionalInventoryListMapsGoogleErrors(t *testing.T) {
 }
 
 func TestRegionalInventoryToolsAreDeclaredAndOfferedAsDocumented(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	d, _, ok := reg.Lookup(regionalInventoriesListID)
 	if !ok || d.Version != 1 || d.RequiresToolAllowList || d.Risk.Effect != capability.EffectRead ||
@@ -493,10 +490,7 @@ func TestRegionalInventoryOutputSchemaCoversEveryDocumentedMember(t *testing.T) 
 }
 
 func TestRegionalInventoryConfirmationNamesTheReplacementAndTheDelay(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(regionalInventoriesInsertID)(json.RawMessage(
 		`{"account":"1000001","product":"en~US~sku-1","region":"west","price":{"amountMicros":"1","currencyCode":"USD"},"availability":"IN_STOCK"}`))
 	for _, part := range []string{"1000001", `"west"`, `"en~US~sku-1"`, "availability, price",

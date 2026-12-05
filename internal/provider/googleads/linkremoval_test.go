@@ -65,10 +65,7 @@ func linkRemovalRoute(e *environment, id, answer string) {
 }
 
 func TestLinkRemovalToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{accountLinksRemoveID: capability.EffectDelete,
 		productLinksRemoveID: capability.EffectDelete, dataLinksRemoveID: capability.EffectDelete,
