@@ -43,6 +43,7 @@ func TestProviderConformance(t *testing.T) {
 	}
 	for _, metadata := range providers {
 		t.Run(metadata.ID, func(t *testing.T) {
+			t.Parallel()
 			descriptors := reg.Provider(metadata.ID)
 			reportViolations(t, providerViolations(metadata, descriptors))
 			for _, descriptor := range descriptors {
@@ -62,113 +63,35 @@ func TestProviderConformance(t *testing.T) {
 func TestProviderConformanceDiscoveryParity(t *testing.T) {
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
-	path := writeConfig(t, "version: 4\ndefaults: {}\n")
-	reg := sharedRegistry()
-	var reads atomic.Int32
-	cliJSON := func(args ...string) []byte {
-		t.Helper()
-		code, stdout, stderr := runTools(t, &reads, append(args, "--config", path, "--output", "json")...)
-		if code != exitOK || stderr != "" {
-			t.Fatalf("CLI %v exit=%d stderr=%q", args, code, stderr)
-		}
-		return []byte(stdout)
-	}
-	mcpOptions := func() *Options { return &Options{Config: path, Redactor: &redact.Redactor{}} }
-
+	env := &discoveryParity{reg: sharedRegistry(), path: writeConfig(t, "version: 4\ndefaults: {}\n")}
 	var namespaces struct {
 		Providers []application.ProviderSummary `json:"providers"`
 	}
-	decodeRaw(t, cliJSON("providers"), &namespaces)
+	decodeRaw(t, env.cliJSON(t, "providers"), &namespaces)
 	wantNamespaces := []application.ProviderSummary{}
-	for _, metadata := range reg.ProviderMetadataAll() {
+	for _, metadata := range env.reg.ProviderMetadataAll() {
 		wantNamespaces = append(wantNamespaces, application.ProviderSummary{
-			Provider: metadata.ID, Description: metadata.Description, Tools: len(reg.Provider(metadata.ID)),
+			Provider: metadata.ID, Description: metadata.Description, Tools: len(env.reg.Provider(metadata.ID)),
 		})
 	}
 	if !reflect.DeepEqual(namespaces.Providers, wantNamespaces) {
 		t.Errorf("CLI providers = %+v, want %+v", namespaces.Providers, wantNamespaces)
 	}
 
-	// Without a connection nothing is offered, so the default catalog is empty and the complete one names
-	// every tool with the same reason on both surfaces.
-	noConnection := config.RefusalNoConnection
-	for _, metadata := range reg.ProviderMetadataAll() {
-		want := []application.SearchHit{}
-		// A provider with tool groups answers with its groups above 50 tools; the query lists them all.
-		indexed := toolSummaries(t, string(cliJSON("tools", metadata.ID, "--all", "--query", metadata.ID)))
-		for i, descriptor := range reg.Provider(metadata.ID) {
-			hit := application.SearchHit{
-				ID: descriptor.ID, Title: descriptor.Title, Effect: descriptor.Risk.Effect, Reason: noConnection,
-				Confirm: descriptor.Risk.Confirmation == capability.ConfirmationRequired,
-			}
-			// The required arguments are derived from the compact contract, which the application tests
-			// check; here both surfaces must publish the same ones.
-			if i < len(indexed) {
-				hit.Requires = indexed[i].Requires
-			}
-			want = append(want, hit)
+	// Each provider and each tool goes through its own command tree and MCP server over the read-only
+	// registry, so they run side by side; the groups end before the secret count is read.
+	t.Run("providers", func(t *testing.T) {
+		for _, metadata := range env.reg.ProviderMetadataAll() {
+			t.Run(metadata.ID, func(t *testing.T) { t.Parallel(); env.checkProvider(t, metadata) })
 		}
-		if !reflect.DeepEqual(indexed, want) {
-			t.Errorf("CLI tools %s = %+v, want %+v", metadata.ID, indexed, want)
+	})
+	t.Run("describe", func(t *testing.T) {
+		for _, descriptor := range env.reg.All() {
+			t.Run(descriptor.ID, func(t *testing.T) { t.Parallel(); env.checkDescribe(t, descriptor) })
 		}
-
-		searched := []application.SearchHit{}
-		arguments := `{"provider":"` + metadata.ID + `","all":true,"limit":50}`
-		for {
-			input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{` + mcpTestMeta +
-				`,"name":"search","arguments":` + arguments + `}}` + "\n"
-			responses, stderr := runMCPWithOptions(t, reg, input, mcpOptions())
-			result := toolResultFrom(t, responses["1"])
-			if stderr != "" || result.IsError {
-				t.Fatalf("MCP search %s: stderr=%q result=%+v", arguments, stderr, result)
-			}
-			var page application.SearchResponse
-			decodeRaw(t, result.Structured, &page)
-			searched = append(searched, page.Operations...)
-			if !page.HasMore {
-				break
-			}
-			arguments = `{"provider":"` + metadata.ID + `","all":true,"cursor":"` + page.NextCursor + `"}`
-		}
-		if !reflect.DeepEqual(searched, want) {
-			t.Errorf("MCP search %s = %+v, want %+v", metadata.ID, searched, want)
-		}
-	}
-
-	// describe publishes the compact contract by default and the registered descriptor, with its output schema as published, on request, and the
-	// CLI and the MCP broker publish the same one either way.
-	for _, descriptor := range reg.All() {
-		published := application.PublishedDescriptor(descriptor)
-		registered, err := json.Marshal(published)
-		if err != nil {
-			t.Fatal(err)
-		}
-		compact, err := json.Marshal(application.Compact(descriptor))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, full := range []bool{false, true} {
-			input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{` + mcpTestMeta +
-				`,"name":"describe","arguments":{"operation":"` + descriptor.ID + `","version":` +
-				strconv.Itoa(descriptor.Version) + `,"full":` + strconv.FormatBool(full) + `}}}` + "\n"
-			described, stderr := runMCPWithOptions(t, reg, input, mcpOptions())
-			if stderr != "" {
-				t.Fatalf("MCP describe %s stderr = %q", descriptor.ID, stderr)
-			}
-			args, want := []string{"describe", descriptor.ID}, compact
-			if full {
-				args, want = append(args, "--full"), registered
-			}
-			byCLI := jsonMember(t, cliJSON(args...), "tool")
-			byMCP := jsonMember(t, toolResultFrom(t, described["1"]).Structured, "operation")
-			if !jsonEqual(byCLI, want) || !jsonEqual(byMCP, want) {
-				t.Errorf("%s full=%t: CLI tool = %s, MCP describe = %s, want %s", descriptor.ID, full, byCLI,
-					byMCP, want)
-			}
-		}
-	}
-	if reads.Load() != 0 {
-		t.Errorf("discovery read %d secrets, want none", reads.Load())
+	})
+	if env.reads.Load() != 0 {
+		t.Errorf("discovery read %d secrets, want none", env.reads.Load())
 	}
 }
 
