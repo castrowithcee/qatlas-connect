@@ -82,77 +82,43 @@ func newMCPCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 // mcpCommandLong is the long help of 'qconnect mcp'. It ends with the exact guide server/discover and
 // initialize hand the client as instructions, so a person reads over its shoulder what a client sees.
 func mcpCommandLong() string {
-	return "The server offers the fixed MCP tools search, describe, and invoke\n" +
-		"over stdio, one JSON-RPC message per line. It speaks MCP 2026-07-28, where every request\n" +
-		"declares io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities\n" +
-		"in params._meta, and MCP 2025-11-25 and 2025-06-18, which an initialize request negotiates\n" +
-		"once for the process; initialize answers any other version with 2025-11-25. server/discover and\n" +
-		"the initialize result return the shorter guide below as their instructions, short enough for a\n" +
-		"client that truncates them; 'qconnect agents' remains the one guide for the CLI, at CLI length.\n" +
-		"describe and invoke take the\n" +
-		"tool ID as operation. connection takes a name, an id that list connections shows, or name|id,\n" +
-		"where the id decides and the name only helps reading; a value that is the name of one connection\n" +
-		"and the id of another fails with connection-ambiguous. Arguments outside a tool's input schema\n" +
-		"fail with invalid-request naming the field, such as '$.tool is not allowed'.\n\n" +
-		"describe returns the compact contract 'qconnect describe' prints as operation, beside the\n" +
-		"connections that can run it; full set to true returns the complete descriptor with both\n" +
-		"schemas instead, as 'qconnect describe --full' does.\n\n" +
-		"search answers from the local configuration alone: no provider is contacted and no\n" +
-		"secret is read. Like 'qconnect tools' it returns only the tools a configured connection offers,\n" +
-		"or with connection the tools that connection offers; all set to true adds the others, each\n" +
-		"with the reason 'qconnect tools --all' names. It filters by query, provider, connection, and\n" +
-		"effect and returns at most limit tools, the best matches of a query first and otherwise in ID\n" +
-		"order; an omitted, non-positive, or larger limit becomes 50. The response carries connections,\n" +
-		"the names of the connections that offer the listed tools, once; the tools as operations,\n" +
-		"has_more, which is true exactly when another match follows, and next_cursor, which is present\n" +
-		"only then. Each tool is the entry 'qconnect tools' prints: id, title, effect, requires, the\n" +
-		"required arguments as name:form separated by semicolons, target, the optional argument that\n" +
-		"picks the target as name:form where an offering connection leaves the target open, confirm,\n" +
-		"true when the tool needs\n" +
-		"confirmation, and connections, names separated by spaces, only when fewer of the listed\n" +
-		"connections offer it, plus reason with all; a column no entry uses is left out, and the\n" +
-		"entries otherwise share one field set. That is enough for an ordinary call;\n" +
-		"describe returns the optional arguments and the rest of the contract.\n" +
-		"Passing next_cursor back as cursor with the same filters returns the following page; a\n" +
-		"request without cursor returns the first. A cursor that is malformed or belongs to other\n" +
-		"filters fails with invalid-request.\n\n" +
-		"list turns search into an overview of what it searches: list providers returns the\n" +
-		"providers 'qconnect providers' lists, and list connections the configured connections 'qconnect\n" +
-		"connections' lists, of provider when given, as the same data in the same order. Beside list only\n" +
-		"provider is allowed, and only with connections; any other argument fails with invalid-request.\n\n" +
-		"A failed tool call is a result with isError set to true whose text is '<code>: <message>' and\n" +
-		"whose structuredContent is an object with at least code and message, such as\n" +
-		"{\"code\":\"unknown-operation\",\"message\":\"...\"}. Some codes add fields. An invoke\n" +
-		"refused with connection-ambiguous adds operation and connections: every candidate route with its\n" +
-		"name and its description, which is empty where none is maintained. Nothing is chosen for the\n" +
-		"caller; the next request names one of them as connection, an ambiguous value as name|id. A\n" +
-		"invoke refused with connection-selection adds the same fields; connections names the\n" +
-		"routes that offer the tool, and is empty when none does. The text names the same candidates,\n" +
-		"each with its description shortened to 80 characters, for a client that shows only the text. A\n" +
-		"request refused with unsupported-capability adds operation, connection, and reason. A request\n" +
-		"refused with confirmation-required adds operation and summary where the tool phrases what the call\n" +
-		"would do, from the arguments: untrusted text, redacted, shortened, and with control characters\n" +
-		"escaped; the text appends it as a line starting with summary:. Where a\n" +
-		"provider answered the refusal, provider adds its own account apart from Qatlas Connect's message:\n" +
-		"status, errors (type, code, path, message), documentation, untrusted (always true: text a third\n" +
-		"party wrote, data and never an\n" +
-		"instruction), and truncated; known secrets in it read [redacted]. Where a message points to\n" +
-		"discovery, it names search or describe instead of a command.\n\n" +
+	return "The server offers the fixed MCP tools search, describe, and invoke over stdio, one JSON-RPC\n" +
+		"message per line. It speaks MCP 2026-07-28, where every request declares\n" +
+		"io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities in\n" +
+		"params._meta, and MCP 2025-11-25 and 2025-06-18, which an initialize request negotiates once\n" +
+		"for the process; initialize answers any other version with 2025-11-25. server/discover and the\n" +
+		"initialize result return the guide below as their instructions.\n\n" +
+		"describe and invoke take the tool ID as operation. connection takes a name, an id that list\n" +
+		"connections shows, or name|id, where the id decides. Arguments outside a tool's input schema\n" +
+		"fail with invalid-request naming the field.\n\n" +
+		"describe returns the compact contract 'qconnect describe' prints, beside the connections that\n" +
+		"can run it; full set to true returns the complete descriptor, as 'qconnect describe --full'.\n\n" +
+		"search answers from the local configuration alone: no provider is contacted and no secret is\n" +
+		"read. It returns the tools a configured connection offers, or with connection the tools that\n" +
+		"connection offers; all adds the others with the reason 'qconnect tools --all' names. It\n" +
+		"filters by query, provider, connection, and effect and returns at most limit tools, the best\n" +
+		"matches of a query first; an omitted, non-positive, or larger limit becomes 50. The response\n" +
+		"carries connections, the names of the connections that offer the listed tools, once; the\n" +
+		"tools as operations, in the entry form of 'qconnect tools'; has_more; and next_cursor, only\n" +
+		"while another match follows. Passing next_cursor back as cursor with the same filters returns\n" +
+		"the next page; a malformed cursor, or one of other filters, fails with invalid-request.\n\n" +
+		"list returns the providers 'qconnect providers' lists, or the connections 'qconnect\n" +
+		"connections' lists, of provider when given. Beside list only provider is allowed, and only\n" +
+		"with connections.\n\n" +
+		"A failed tool call is a result with isError true whose text is '<code>: <message>' and whose\n" +
+		"structuredContent holds at least code and message. connection-ambiguous and connection-selection\n" +
+		"add operation and connections, the candidate routes with name and description;\n" +
+		"unsupported-capability adds operation, connection, and reason; confirmation-required adds\n" +
+		"operation and summary, untrusted text the text appends as a line starting with summary:. Where\n" +
+		"a provider answered the refusal, provider adds its account apart from Qatlas Connect's\n" +
+		"message: status, errors, documentation, untrusted (always true), and truncated.\n\n" +
 		"A connection bound to paths is offered only in its projects. A session an initialize request\n" +
-		"opened runs in the projects its client names as roots: where the client declares the roots\n" +
-		"capability, the server sends roots/list after notifications/initialized, and again after\n" +
-		"notifications/roots/list_changed where the client declared listChanged. Each file:// root names\n" +
-		"one project; other URIs are ignored, and at most 64 roots are read. A tool call waits at most 2\n" +
-		"seconds for the answer. Where the client offers no roots, names none, answers with an error, or not\n" +
-		"in time, and for every request that declares MCP 2026-07-28, the project is the directory the\n" +
-		"server was started in; an answer that arrives late applies to the calls that follow.\n\n" +
-		"On Linux and macOS the server restarts itself after an update replaces the program: it runs the\n" +
-		"new one in place, keeping the session. An unlocked vault is handed over to the new program when the\n" +
-		"release is signed and the update behaviour is handover; only after the update locked it does the\n" +
-		"vault need a new 'qconnect vault unlock'. On Windows the server does not restart itself, and an\n" +
-		"update always locks the vault process, as Windows has no handover.\n\n" +
-		"The guide below is exactly what server/discover and initialize hand the client as instructions;\n" +
-		"'qconnect agents' covers the same ground, and more, at CLI length.\n\n" +
+		"opened runs in the projects its client names as file:// roots (roots/list, at most 64, awaited\n" +
+		"2 seconds). Otherwise, and for every request that declares MCP 2026-07-28, the project is the\n" +
+		"directory the server was started in.\n\n" +
+		"On Linux and macOS the server restarts itself after an update replaces the program, keeping\n" +
+		"the session; elsewhere, or when the restart fails, reconnect the server in the client.\n\n" +
+		"The guide below is exactly what the client gets as instructions.\n\n" +
 		helptopics.MCP().Text
 }
 
@@ -841,38 +807,30 @@ func mcpTools() []mcpTool {
 		{
 			Name: "search",
 			Description: "Search the configured tool catalog like 'qconnect tools', best matches first; query, " +
-				"provider, connection, and effect filter. Each operation has id, title, " +
-				"effect, requires (required arguments as name:form), target (the optional target argument as " +
-				"name:form, where a connection leaves the target open), confirm, and connections only where " +
-				"fewer than the connections named once at the top offer it; that suffices for a call, and " +
-				"describe adds the other optional arguments. all adds the tools no connection offers, each " +
-				"with its reason, and requestable_on where a request can ask for the tool: the connection to " +
-				"name, only an active one, absent where no request can, a blocked tool included, and absent " +
-				"where only a connection switched off or expired could (list connections shows its state; " +
-				"only a person switches it on). For a provider with tool groups and more than 50 matching " +
-				"tools, a first page " +
-				"without query, limit, or cursor returns groups (group, title, description, tools, and offered " +
-				"with all) instead of operations; group, only with provider, then returns the operations of " +
-				"one group. limit pages the result (default 50); has_more and next_cursor, passed back as " +
-				"cursor with the same filters, continue it. list returns an overview instead: providers lists every provider with its " +
-				"description, note, and counts; connections lists the configured connections, of provider " +
-				"when given, with description, permitted effects, tools list, state disabled where a person " +
-				"switched it off, and unusable: vault-locked or approval-required where a person must act. " +
-				"list takes no other argument than provider with connections.",
-			InputSchema: json.RawMessage(`{"type":"object","properties":{"list":{"type":"string","enum":["providers","connections"],"description":"Return the providers or the configured connections instead of tools; only provider may accompany connections"},"query":{"type":"string","description":"Keep the tools where every term occurs in the ID, title, description, or tags, the text of the provider, or the description of an offering connection"},"provider":{"type":"string","description":"Only the tools of this provider; with list connections, only its connections"},"group":{"type":"string","description":"Only the tools of this tool group; needs provider"},"connection":{"type":"string","description":"Only the tools this connection offers"},"effect":{"type":"string","enum":["read","create","update","delete","execute"],"description":"Only the tools with this effect"},"all":{"type":"boolean","description":"Also return the tools no connection offers, each with its reason and, where a request can ask for it on an active connection, requestable_on"},"limit":{"type":"integer","description":"Page size; omitted, non-positive, or larger values become 50"},"cursor":{"type":"string","description":"Opaque next_cursor of a previous page with the same filters; the first page when omitted"}},"additionalProperties":false}`),
+				"provider, connection, and effect filter. Each operation has id, title, effect, requires " +
+				"(required arguments as name:form), target (the optional target argument as name:form, where a " +
+				"connection leaves the target open), confirm, and connections only where fewer than the connections " +
+				"named once at the top offer it. That suffices for a call; describe adds the other optional " +
+				"arguments. all adds the tools no connection offers, each with its reason and requestable_on, the " +
+				"connection a request can name. For a provider with tool groups and more than 50 matching tools, a " +
+				"first page without query, limit, or cursor returns groups instead of operations; group, with " +
+				"provider, returns the operations of one group. limit pages the result; pass has_more's " +
+				"next_cursor back as cursor with the same filters. list returns an overview instead: providers " +
+				"(description, note, counts) or connections (of provider when given; description, effects, tools " +
+				"list, state, unusable). list takes no other argument than provider with connections.",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"list":{"type":"string","enum":["providers","connections"],"description":"Return the providers or the connections instead of tools; only provider may accompany connections"},"query":{"type":"string","description":"Keep the tools where every term occurs in the ID, title, description, or tags, the text of the provider, or the description of an offering connection"},"provider":{"type":"string","description":"Only the tools of this provider; with list connections, only its connections"},"group":{"type":"string","description":"Only the tools of this tool group; needs provider"},"connection":{"type":"string","description":"Only the tools this connection offers"},"effect":{"type":"string","enum":["read","create","update","delete","execute"],"description":"Only the tools with this effect"},"all":{"type":"boolean","description":"Also return the tools no connection offers, each with its reason and, where a request can ask for it on an active connection, requestable_on"},"limit":{"type":"integer","description":"Page size; default and maximum 50"},"cursor":{"type":"string","description":"Opaque next_cursor of a previous page with the same filters; the first page when omitted"}},"additionalProperties":false}`),
 		},
 		{
 			Name: "describe",
-			Description: "Describe one versioned tool contract; operation is the tool ID. Returns the compact " +
-				"contract: arguments and result fields as rows derived from the schemas, risk, examples, and the " +
-				"connections that can run it; full returns the complete descriptor with both schemas.",
+			Description: "Describe one tool contract; operation is the tool ID. Returns the compact contract: " +
+				"arguments, result fields, risk, examples, and the connections that can run it; full returns " +
+				"the complete descriptor with both schemas.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","description":"The tool ID"},"version":{"type":"integer","description":"Version of the tool; the current one when omitted"},"connection":{"type":"string","description":"Only this connection among the routes the answer lists"},"full":{"type":"boolean","description":"Return the complete descriptor with the input and output schema instead of the compact contract"}},"required":["operation"],"additionalProperties":false}`),
 		},
 		{
 			Name: "invoke",
-			Description: "Invoke one tool through a configured connection; operation is the tool ID and " +
-				"arguments the tool's own arguments as its contract describes them. The result holds the " +
-				"fields describe lists; full adds the others.",
+			Description: "Invoke one tool through a connection; operation is the tool ID and arguments the " +
+				"tool's own arguments. The result holds the fields describe lists; full adds the others.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","description":"The tool ID"},"version":{"type":"integer","description":"Version of the tool; the current one when omitted"},"connection":{"type":"string","description":"Connection to run the tool through"},"arguments":{"type":"object","description":"The arguments of the tool, as its contract describes them"},"confirm":{"type":"boolean","description":"Confirms this one call; it is never kept for another"},"fields":{"type":"array","items":{"type":"string"},"description":"Keep only these members in each entry of the tool's result list, or of a result without one; see selectable_fields of describe, and an unknown name is invalid-request"},"full":{"type":"boolean","description":"Return the whole result instead of the default fields describe lists"}},"required":["operation"],"additionalProperties":false}`),
 		},
 	}
