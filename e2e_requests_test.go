@@ -103,9 +103,7 @@ type e2eRequestList struct {
 // TestRequestsEndToEnd decides tool requests at a pseudo-terminal: with an encrypted vault the passphrase is
 // asked, a wrong one changes nothing, and without a terminal every decision is admin-required.
 func TestRequestsEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 	const passphrase = "synthetic-passphrase-7c41d2"
 
 	dir := t.TempDir()
