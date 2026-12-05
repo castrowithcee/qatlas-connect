@@ -12,7 +12,14 @@ import (
 
 // TestFinalCheckCoverage checks that the ubuntu parts of the final check together run every package once.
 func TestFinalCheckCoverage(t *testing.T) {
-	workflow, err := os.ReadFile("../.github/workflows/final-check.yml")
+	checkPartsCoverage(t, "../.github/workflows/final-check.yml")
+}
+
+// TestPRCheckCoverage checks the same for the parts of the pull request checks.
+func TestPRCheckCoverage(t *testing.T) { checkPartsCoverage(t, "../.github/workflows/ci.yml") }
+
+func checkPartsCoverage(t *testing.T, file string) {
+	workflow, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +60,7 @@ func TestFinalCheckCoverage(t *testing.T) {
 	}
 	for _, pkg := range all {
 		if runs[pkg] == "" {
-			t.Errorf("%s is in no ubuntu part of final-check.yml", pkg)
+			t.Errorf("%s is in no ubuntu part of %s", pkg, file)
 		}
 	}
 }
