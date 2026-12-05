@@ -1,0 +1,40 @@
+#!/bin/sh
+# Runs one test stage; started by the justfile through scripts/test-run, never directly.
+# Usage: FRESH_PKGS="<pkg>..." scripts/test-stage fast|full [package...]
+# fast: FRESH_PKGS lists the packages whose tests run on every call, all others may come from the Go test cache.
+# full: one go test run with -count=1 over the packages in the given order; CI has no test cache to reuse.
+# Kept as a file because systemd-run, when present, expands $NAME in the arguments of the wrapped command.
+set -eu
+
+stage=$1
+shift
+if [ $# -eq 0 ]; then
+	if [ "$stage" = fast ]; then
+		# The root package holds the e2e tests and is left to CI.
+		set -- $(go list ./... | grep -vxF "$(go list -m)")
+	else
+		set -- ./...
+	fi
+fi
+
+f=$(gofmt -l .)
+[ -z "$f" ] || { echo "gofmt: $f" >&2; exit 1; }
+go run ./cmd/sizecheck
+go vet "$@"
+
+if [ "$stage" = full ]; then
+	exec go test -count=1 -timeout 25m "$@"
+fi
+
+fresh_set=" $(go list $FRESH_PKGS | tr '\n' ' ') "
+cache=
+fresh=
+for p in $(go list "$@"); do
+	case $fresh_set in
+	*" $p "*) fresh="$fresh $p" ;;
+	*) cache="$cache $p" ;;
+	esac
+done
+
+[ -z "$cache" ] || go test -failfast $cache
+[ -z "$fresh" ] || go test -count=1 -failfast $fresh
