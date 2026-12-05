@@ -22,15 +22,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      # CI has already tested this commit. The release only confirms that and does not test again.
-      - name: Require green CI on main
+      # The final check has already tested this commit. The release only confirms that and does not test again.
+      - name: Require green final check on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=100" \
-            > "$RUNNER_TEMP/ci-runs.json"
-          go run ./cmd/releasegate "$GITHUB_SHA" < "$RUNNER_TEMP/ci-runs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/final-check.yml/runs?head_sha=$GITHUB_SHA&per_page=100" \
+            > "$RUNNER_TEMP/final-check-runs.json"
+          go run ./cmd/releasegate "$GITHUB_SHA" < "$RUNNER_TEMP/final-check-runs.json"
       - name: Build release archives
         run: ./scripts/release.sh "$GITHUB_REF_NAME" dist
       - name: Collect signing input
