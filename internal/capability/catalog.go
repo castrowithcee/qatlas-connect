@@ -33,6 +33,27 @@ func (e *UnknownConnectionError) Error() string {
 	return message
 }
 
+// Advice is what a person's decision can do about a refusal, as the core decided it from the reason. At
+// most one member is set. Request names the connection a tool request can ask on; Enable names the
+// connection the user switches on, and Expired says its active_until has passed instead of the user having
+// switched it off.
+type Advice struct {
+	Request string
+	Enable  string
+	Expired bool
+}
+
+// State words why a connection to enable is off, or "" when the advice names none.
+func (a Advice) State() string {
+	switch {
+	case a.Enable == "":
+		return ""
+	case a.Expired:
+		return "its active_until has passed"
+	}
+	return "the user switched it off"
+}
+
 // UnsupportedError reports that an operation is not offered. Connection is empty when no configured
 // connection offers it at all. Reason is the refusal of the configuration rule when that rule decided, and
 // empty when a provider refused the request for a reason of its own.
@@ -40,6 +61,7 @@ type UnsupportedError struct {
 	Connection string
 	Capability string
 	Reason     config.Refusal
+	Advice     Advice
 }
 
 func (e *UnsupportedError) Error() string {
@@ -47,6 +69,9 @@ func (e *UnsupportedError) Error() string {
 		return fmt.Sprintf("no configured connection offers tool %q", e.Capability)
 	}
 	message := fmt.Sprintf("connection %q does not offer tool %q", e.Connection, e.Capability)
+	if state := e.Advice.State(); state != "" {
+		return message + fmt.Sprintf(" (%s: %s)", e.Reason, state)
+	}
 	if e.Reason != "" {
 		message += fmt.Sprintf(" (%s)", e.Reason)
 	}
