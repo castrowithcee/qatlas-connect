@@ -372,9 +372,21 @@ func TestVaultServeRefusesToRunByHand(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := vaultCredentialFixture(t)
-	cmd := exec.Command(program, "vault", "serve", "--config", configIn(dir))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, program, "vault", "serve", "--config", configIn(dir))
 	cmd.Env = append(os.Environ(), runAsQatlasEnv+"=1", "XDG_RUNTIME_DIR="+t.TempDir(), pidRegistry(t))
+	// A test runner may leave a pipe on descriptors 3 and 4, which the child would inherit and take for the
+	// handover pipes of 'vault unlock', then wait for a handover that never ends. Files that are no pipes
+	// hold those descriptors instead. Windows passes no extra descriptors.
+	if runtime.GOOS != "windows" {
+		null := mustOpen(t, os.DevNull)
+		cmd.ExtraFiles = []*os.File{null, null}
+	}
 	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("vault serve by hand did not end within a minute: %q", out)
+	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != exitUsage || !strings.Contains(string(out), "'qconnect vault unlock'") {
 		t.Fatalf("vault serve by hand = %v, %q, want a usage error naming vault unlock", err, out)
