@@ -103,12 +103,20 @@ without its filters, until the checks at one head commit have finished. `result`
 | --- | --- |
 | `pass` | every check finished and none failed; `success`, `neutral`, and `skipped` count as passed |
 | `fail` | a finished check did not succeed, whatever its other conclusion, or a status is `failure` or `error`; it ends the wait at once, while other checks still run |
-| `none` | three polls in a row found no check, since a check appears some seconds after a push; never when the call names the check it waits for (see Checks of a commit) |
+| `none` | three polls in a row found no check, since a check appears some seconds after a push; never while a check the base branch requires is missing, and never when the call names the check it waits for (see Checks of a commit) |
 | `timeout` | the limit passed |
 | `pending` | only the broker: the 50 seconds of one call passed |
 | `head-changed` | the pull request moved to another head commit, reported as `current_head_sha`; no check of either run is reported |
 
-A check counts only once it reports its completion. The awaited commit is `head_sha`, a full SHA, otherwise the
+A check counts only once it reports its completion. When a ruleset of the base branch has a
+`required_status_checks` rule, the wait reads the rules once per call (`github.branch-rules.get`, all pages) and
+waits until every required context exists at the head commit, as a check run of that name or a commit status of
+that context. Until then it answers neither `none` nor `pass`, and ends at the limit as `pending` (broker) or
+`timeout` (`qconnect wait`); `fail` still ends it at once. Only rulesets count, not the classic branch protection,
+which needs administrator rights to read. Names are matched as reported, not by the integration that reports
+them. A required check that never runs for this commit, for example through a path filter, keeps the wait until
+the limit, as GitHub blocks the merge then too. If the rules cannot be read (missing right, rate limit, any
+other failure), the wait behaves as without rules. The awaited commit is `head_sha`, a full SHA, otherwise the
 head at the start of the call; the answer names it, and an agent continues after `pending` with it, so a push
 between two calls ends as `head-changed` instead of with the old run. A poll that fails for a moment
 (connection, timeout, rate limit, server error) is repeated, up to five failures in a row, which end the call
@@ -136,7 +144,10 @@ A wait with `check_name` or `app_id` names the check runs it expects, because a 
 other runs, and it waits until a check run matching the filter exists on the commit. Until then it answers
 neither `none` nor `pass`, even when a commit status succeeded, and it ends at the limit as `pending` (broker) or
 `timeout` (`qconnect wait`). Once such a check run exists, the evaluation above applies, and a failed check or
-status still ends the wait as `fail` at once. Without these filters, `none` stays as described.
+status still ends the wait as `fail` at once. Without these filters, a `ref` that names a branch whose rulesets
+require status checks is waited for as described for pull requests, with that branch as the target; a tag or a
+commit SHA has no target branch, so `none` stays as described there. With `check_name` or `app_id`, only the
+named check run is expected, because the filter hides the required checks.
 
 ### Commit statuses
 

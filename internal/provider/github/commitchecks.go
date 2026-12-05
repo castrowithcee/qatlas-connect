@@ -73,7 +73,8 @@ var commitChecksWait = capability.Descriptor{
 	Description: "Wait until every check run and commit status of the commit a branch, tag, or SHA names in a " +
 		"repository a connection allows has finished, then answer pass, fail, or none; fail as soon as one " +
 		"finished check failed. With check_name or app_id set, it waits until a check run matching the filter " +
-		"exists, and never answers none or pass before. The ref is resolved to one commit at the start, so a branch that moves on is " +
+		"exists, and never answers none or pass before. Without them, a ref that names a branch whose rulesets " +
+		"require status checks waits the same way for each required check. The ref is resolved to one commit at the start, so a branch that moves on is " +
 		"not followed. A call waits at most 50 seconds and then answers pending: call it again with the sha " +
 		"it answered as ref. With a shell, prefer 'qconnect wait " + Provider + ".commit-checks.wait', which " +
 		"waits for the end in one command",
@@ -91,8 +92,8 @@ var commitChecksWait = capability.Descriptor{
 	Arguments: append([]capability.Argument{commitRefArgument}, checkFilterArguments...),
 	Fields: []capability.Field{
 		{Name: "result", Description: "pass when all checks finished and none failed, fail when a finished " +
-			"check failed, none when no check appeared (never with check_name or app_id: a named check is " +
-			"waited for until the limit), timeout when the limit passed, pending when the call " +
+			"check failed, none when no check appeared (never with check_name or app_id, nor while a branch " +
+			"ref requires a check that has not appeared: they are waited for until the limit), timeout when the limit passed, pending when the call " +
 			"is still waiting; with a filter set, it covers the filtered check runs and every commit status"},
 		{Name: "sha", Description: "Commit awaited; pass it as ref to the next call after pending"},
 		{Name: "checks", Description: "Check runs and commit statuses of the commit at the end of the wait: " +
@@ -138,7 +139,14 @@ func (c *Client) waitForCommitChecks(ctx context.Context, a *pullArguments) (*Co
 		return nil, err
 	}
 	query := a.checkRunQuery()
-	end, err := pollChecks(ctx, "wait for commit checks", sha, a.checkExpectation(), func(ctx context.Context) (string, *commitChecks, error) {
+	expect := a.checkExpectation()
+	if !expect.anyRun {
+		// A filter that names a check hides the required ones, so only an unfiltered wait follows the rules.
+		if expect.names, err = c.requiredChecksOfRef(ctx, a.Ref); err != nil {
+			return nil, err
+		}
+	}
+	end, err := pollChecks(ctx, "wait for commit checks", sha, &expect, func(ctx context.Context) (string, *commitChecks, error) {
 		read, err := c.checksAt(ctx, commitChecksOp, sha, query)
 		return sha, read, err
 	})

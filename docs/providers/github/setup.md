@@ -148,6 +148,7 @@ assignment; `repo` is the scope of the issue and pull request routes it changes.
 | --- | --- | --- |
 | Read pull requests, files, commits, diffs, reviews, review comments, review threads | `repo`, or `public_repo` for public repositories | Pull requests: read |
 | Read checks | `repo` | Checks: read, and Commit statuses: read |
+| Wait for checks (also reads the branch rules, so the required checks are awaited; unreadable rules are skipped) | `repo` for private repositories, none for public | Metadata: read, always included |
 | Read check runs, annotations, check suites | `repo` for private repositories, none for public | Checks: read |
 | Read commit statuses | `repo` for private repositories, none for public | Commit statuses: read |
 | Set a commit status | `repo:status`, or `repo` | Commit statuses: read and write |

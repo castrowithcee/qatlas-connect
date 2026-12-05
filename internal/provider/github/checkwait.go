@@ -77,7 +77,8 @@ var pullChecksWait = capability.Descriptor{
 	Title:   "Wait for the checks of a GitHub pull request",
 	Description: "Wait until every check run and commit status at the head commit of a pull request of a " +
 		"repository a connection allows has finished, then answer pass, fail, none, or head-changed; fail as " +
-		"soon as one finished check failed. A call waits at most 50 seconds and then answers pending: call " +
+		"soon as one finished check failed. While the base branch requires status checks through a ruleset and " +
+		"one of them has not appeared at the head commit, it answers neither none nor pass. A call waits at most 50 seconds and then answers pending: call " +
 		"it again with the head_sha it answered. With a shell, prefer 'qconnect wait " + Provider +
 		".pull-request-checks.wait', which waits for the end in one command",
 	Tags:        []string{"github", "pulls", "pullrequests", "checks", "wait"},
@@ -99,8 +100,9 @@ var pullChecksWait = capability.Descriptor{
 	},
 	Fields: []capability.Field{
 		{Name: "result", Description: "pass when all checks finished and none failed, fail when a finished " +
-			"check failed, none when no check appeared, timeout when the limit passed, pending when the call " +
-			"is still waiting, head-changed when the pull request moved to another head commit"},
+			"check failed, none when no check appeared (never while a status check " +
+			"required by a ruleset of the base branch has not appeared), timeout when the limit passed, pending " +
+			"when the call is still waiting, head-changed when the pull request moved to another head commit"},
 		{Name: "head_sha", Description: "Head commit awaited; pass it to the next call after pending"},
 		{Name: "current_head_sha", Description: "Head commit of the pull request, only with head-changed"},
 		{Name: "checks", Description: "Check runs and commit statuses at the awaited head commit at the end " +
@@ -154,8 +156,22 @@ func finishedWait(overall string) string {
 // waitForChecks polls the checks of the pull request until they finish, the head commit changes, or the limit
 // passes.
 func (c *Client) waitForChecks(ctx context.Context, a *pullArguments) (*PullRequestChecksWait, error) {
-	end, err := pollChecks(ctx, "wait for pull request checks", a.HeadSHA, checkExpectation{},
-		func(ctx context.Context) (string, *commitChecks, error) { return c.headChecks(ctx, a) })
+	expect, rulesRead := &checkExpectation{}, false
+	end, err := pollChecks(ctx, "wait for pull request checks", a.HeadSHA, expect,
+		func(ctx context.Context) (string, *commitChecks, error) {
+			pull, read, err := c.headChecks(ctx, a)
+			if err != nil {
+				return "", nil, err
+			}
+			if !rulesRead {
+				// The base is known only from the first read; the rules are read once, not per poll.
+				rulesRead = true
+				if expect.names, err = c.requiredChecks(ctx, pull.Base.Ref); err != nil {
+					return "", nil, err
+				}
+			}
+			return pull.Head.SHA, read, nil
+		})
 	if err != nil {
 		return nil, err
 	}
@@ -223,7 +239,7 @@ func waitTiming(ctx context.Context) (interval time.Duration, deadline time.Time
 // judgePoll maps one poll to the result that ends the wait, or "" to keep waiting, and counts in empty the
 // polls in a row that found no check. While expect is unmet, an empty poll is not counted and only fail ends
 // the wait.
-func judgePoll(got *commitChecks, expect checkExpectation, empty *int) string {
+func judgePoll(got *commitChecks, expect *checkExpectation, empty *int) string {
 	unmet := !expect.met(got)
 	if got.Overall != "none" || unmet {
 		*empty = 0
@@ -240,7 +256,7 @@ func judgePoll(got *commitChecks, expect checkExpectation, empty *int) string {
 // limit passes. wanted is the commit poll first reads when empty. While expect is unmet, an empty poll does
 // not count toward none and the wait cannot end with pass, but fail still ends it at once. op names the wait
 // in the error of an ended context.
-func pollChecks(ctx context.Context, op, wanted string, expect checkExpectation,
+func pollChecks(ctx context.Context, op, wanted string, expect *checkExpectation,
 	poll func(context.Context) (string, *commitChecks, error)) (*checksWaitEnd, error) {
 	interval, deadline, atLimit := waitTiming(ctx)
 
