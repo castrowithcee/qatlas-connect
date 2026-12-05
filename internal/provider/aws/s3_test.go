@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -42,18 +43,25 @@ func tableOf(t *testing.T, service string) gen.Table {
 	return gen.Table{}
 }
 
+// tableModels holds one loaded model per service: decoding an extract costs far more than binding one operation.
+var tableModels sync.Map
+
 func bindingOf2(t *testing.T, service, op string) *gen.RestBinding {
 	t.Helper()
 	table := tableOf(t, service)
-	pin, err := gen.LoadPin(modelDir)
-	if err != nil {
-		t.Fatal(err)
+	cached, ok := tableModels.Load(service)
+	if !ok {
+		pin, err := gen.LoadPin(modelDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := gen.LoadTableModel(modelDir, pin, table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cached, _ = tableModels.LoadOrStore(service, m)
 	}
-	m, err := gen.LoadTableModel(modelDir, pin, table)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := m.BindRestCurated(&table, op)
+	b, err := cached.(*gen.Model).BindRestCurated(&table, op)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -43,10 +43,7 @@ func (h *harness) settingsRequests(t *testing.T) []settingsRequest {
 }
 
 func TestUpdatesAreListedOnlyConfirmedAndOutsideTheReadProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range listedOnlyIDs {
 		d, _, ok := reg.Lookup(id)

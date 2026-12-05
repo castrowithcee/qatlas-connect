@@ -45,10 +45,7 @@ const sitelinkArgs = `{"customer_id":"` + clientID + `","assets":[{"name":"Prici
 	`"start_minute":"ZERO","end_hour":17,"end_minute":"ZERO"}]}}]}`
 
 func TestAssetToolsAreListedOnlyConfirmedAndGuardedByFiles(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, id := range assetToolIDs {
 		d, _, ok := reg.Lookup(id)
 		if !ok || !d.RequiresToolAllowList || d.Version != 1 || d.Risk.Confirmation != capability.ConfirmationRequired {

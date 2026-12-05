@@ -15,10 +15,7 @@ import (
 const testContainer = "accounts/1000001/containers/2000002"
 
 func TestWorkspaceToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {
@@ -71,10 +68,7 @@ func TestWorkspaceToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestWorkspaceConfirmationsNameTheWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(workspacesCreateID)(json.RawMessage(
 		`{"container":"` + testContainer + `","name":"Example workspace","description":"private-note"}`))
 	for _, want := range []string{"Create", "Example workspace", testContainer} {

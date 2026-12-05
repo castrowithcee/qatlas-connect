@@ -17,10 +17,7 @@ import (
 const testTransformationPath = testWorkspace + "/transformations/5"
 
 func TestTransformationToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{transformationsListID, transformationsGetID} {
 		d := toolOf(t, id)
@@ -83,10 +80,7 @@ func TestTransformationDescriptionsNameTheEffect(t *testing.T) {
 }
 
 func TestConfirmationSummaryNamesTransformationTypeAndWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(transformationsCreateID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","name":"Example transformation","type":"example-type",` +
 			`"parameter":[{"type":"template","key":"k","value":"synthetic-parameter-value"}]}`))

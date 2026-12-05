@@ -10,11 +10,13 @@ const sha = "0e1af1dcb280fc508254112159aff5b1d078010d"
 
 func TestVerdict(t *testing.T) {
 	mainRun := func(status, conclusion string) workflowRun {
-		return workflowRun{HeadSHA: sha, HeadBranch: "main", Event: "push", Status: status, Conclusion: conclusion,
-			HTMLURL: "https://example.test/run"}
+		return workflowRun{HeadSHA: sha, HeadBranch: "main", Path: ".github/workflows/final-check.yml",
+			Status: status, Conclusion: conclusion, HTMLURL: "https://example.test/run"}
 	}
-	prRun := workflowRun{HeadSHA: sha, HeadBranch: "task/1-x", Event: "pull_request", Status: "completed",
-		Conclusion: "success"}
+	ciRun := mainRun("completed", "success")
+	ciRun.Path = ".github/workflows/ci.yml"
+	branchRun := mainRun("completed", "success")
+	branchRun.HeadBranch = "task/1-x"
 	otherSHA := mainRun("completed", "success")
 	otherSHA.HeadSHA = "1111111111111111111111111111111111111111"
 
@@ -24,16 +26,19 @@ func TestVerdict(t *testing.T) {
 		ok   bool
 		want string
 	}{
-		{"green push on main", []workflowRun{mainRun("completed", "success")}, true, "CI passed on main"},
+		{"green on main", []workflowRun{mainRun("completed", "success")}, true, "final check passed on main"},
 		{"green run among others", []workflowRun{mainRun("completed", "failure"), mainRun("completed", "success")},
-			true, "CI passed on main"},
-		{"no run", nil, false, "no CI run on main"},
-		{"other commit only", []workflowRun{otherSHA}, false, "no CI run on main"},
-		{"still running", []workflowRun{mainRun("in_progress", "")}, false, "still running"},
-		{"queued", []workflowRun{mainRun("queued", "")}, false, "still running"},
+			true, "final check passed on main"},
+		{"no run", nil, false, "no final check on main"},
+		{"other commit only", []workflowRun{otherSHA}, false, "no final check on main"},
+		{"still running", []workflowRun{mainRun("in_progress", "")}, false, "is still running"},
+		{"queued", []workflowRun{mainRun("queued", "")}, false, "is still running"},
 		{"failed", []workflowRun{mainRun("completed", "failure")}, false, "ended with failure"},
 		{"cancelled", []workflowRun{mainRun("completed", "cancelled")}, false, "ended with cancelled"},
-		{"pull request only", []workflowRun{prRun}, false, "only as a pull request head"},
+		{"ref suffix in path", []workflowRun{withPath(mainRun("completed", "success"),
+			".github/workflows/final-check.yml@refs/heads/main")}, true, "final check passed on main"},
+		{"ci workflow only", []workflowRun{ciRun}, false, "no final check on main"},
+		{"other branch only", []workflowRun{branchRun}, false, "only outside main"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -48,9 +53,14 @@ func TestVerdict(t *testing.T) {
 	}
 }
 
+func withPath(r workflowRun, path string) workflowRun {
+	r.Path = path
+	return r
+}
+
 func TestRun(t *testing.T) {
 	green := `{"total_count":1,"workflow_runs":[{"head_sha":"` + sha +
-		`","head_branch":"main","event":"push","status":"completed","conclusion":"success","html_url":"u"}]}`
+		`","head_branch":"main","path":".github/workflows/final-check.yml","status":"completed","conclusion":"success","html_url":"u"}]}`
 	tests := []struct {
 		name  string
 		args  []string

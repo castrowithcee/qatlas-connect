@@ -62,10 +62,7 @@ func newLinksEnvironment(t *testing.T, targets []string, options map[string]stri
 }
 
 func TestLinkToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, effect := range map[string]capability.Effect{customerManagerLinksListID: capability.EffectRead,
 		customerClientLinksListID: capability.EffectRead, customerManagerLinksUpdateID: capability.EffectUpdate,
