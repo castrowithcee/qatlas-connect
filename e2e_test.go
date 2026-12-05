@@ -216,16 +216,17 @@ func skipWithoutCertFile(t *testing.T) {
 	}
 }
 
-// buildBinary compiles the command under test into dir and returns its path.
+// buildBinary puts the command under test into dir and returns its path. It links the shared build: writing
+// a program file while a parallel test starts a process can make that start fail with ETXTBSY. Windows gets
+// a copy, since a link to a running program cannot be removed there.
 func buildBinary(t *testing.T, dir string) string {
 	t.Helper()
-	bin := filepath.Join(dir, binaryName())
 	// The throwaway binary needs no VCS stamping, and stamping fails in a working copy without a
 	// repository of its own.
-	build := exec.Command("go", "build", "-tags", "e2e", "-buildvcs=false", "-o", bin, ".")
-	build.Stderr = os.Stderr
-	if err := build.Run(); err != nil {
-		t.Fatalf("building the binary: %v", err)
+	src := sharedProgram(t, "-tags", "e2e", "-buildvcs=false")
+	bin := filepath.Join(dir, binaryName())
+	if runtime.GOOS == "windows" || os.Link(src, bin) != nil {
+		copyProgram(t, src, bin)
 	}
 	return bin
 }
@@ -251,9 +252,7 @@ func shortRuntimeDir(t *testing.T) string {
 // acceptance run for the MVP: discovery, connection selection, reading, every output format, the stream
 // and exit code contract, and a secret leak check.
 func TestEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
@@ -850,9 +849,7 @@ func assertAudit(t *testing.T, stderr, wantConnection, wantResult string, canari
 // proves the same Search/Describe/Invoke data over JSON CLI and MCP, and drives Telegram's confirmation,
 // fixed-route, audit, and no-retry boundaries without contacting a real provider.
 func TestOperationsMVPEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
@@ -1120,9 +1117,7 @@ func filesUnder(t *testing.T, dir string) map[string]string {
 // environment variable name looks like, so it passes validation and only fails later when no such variable
 // is set. A token with other characters is rejected by validation instead. Neither path may echo it.
 func TestAPastedSecretNeverReachesTheOutput(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 
 	tests := []struct {
 		name   string
@@ -1219,9 +1214,7 @@ defaults:
 // The machine's own credential store stays untouched: the runs disable it, which is also what a CI job
 // and a container do.
 func TestCredentialStoreEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 
 	const (
 		storedID     = "canary-stored-id-5e21c7"
@@ -1494,9 +1487,7 @@ defaults:
 // configuration holds a working token under the same credential name. The run must fail rather than
 // authenticate with the identity that happens to lie next to the configuration.
 func TestEnvCredentialDoesNotFallThrough(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 
 	const (
 		fileID     = "canary-file-id-1d97a2"
@@ -1609,9 +1600,7 @@ defaults:
 // the standard logger, the Authorization header included. GODEBUG is read when the process starts, so only
 // the built binary can show that such a run prints the marker instead of the credential.
 func TestDebugLogsCarryNoSecret(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 	// HTTP/2 needs TLS, so the binary has to trust the local server.
 	skipWithoutCertFile(t)
 

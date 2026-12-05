@@ -13,9 +13,7 @@ import (
 // TestToolRemovalAcceptedAtATerminal accepts a request to remove tools with a person at a terminal: the
 // connection loses exactly the requested tool and keeps the others.
 func TestToolRemovalAcceptedAtATerminal(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 	c, dir := newRemovalRunner(t)
 	configPath := filepath.Join(dir, "config.yaml")
 	if code, stdout, stderr := c.run(t, "request", "--remove", "bookstack.pages.get"); code != 0 {

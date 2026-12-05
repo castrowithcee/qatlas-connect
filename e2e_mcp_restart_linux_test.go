@@ -44,13 +44,10 @@ func TestMCPServerRestartsAfterAnUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(prefix, "qconnect")
+	// A copy of its own: the test replaces the program.
 	buildVersion := func(path, version string) {
-		build := exec.Command("go", "build", "-tags", "e2e", "-buildvcs=false",
-			"-ldflags", "-X github.com/castrowithcee/qatlas-connect/internal/cli.version="+version, "-o", path, ".")
-		build.Stderr = os.Stderr
-		if err := build.Run(); err != nil {
-			t.Fatalf("building the binary: %v", err)
-		}
+		copyProgram(t, sharedProgram(t, "-tags", "e2e", "-buildvcs=false",
+			"-ldflags", "-X github.com/castrowithcee/qatlas-connect/internal/cli.version="+version), path)
 	}
 	buildVersion(bin, "1.0.0")
 	server := mock(t, "Token "+storedID+":"+storedSecret, []map[string]any{page(1, "Restart Runbook")}, "<p>x</p>")
