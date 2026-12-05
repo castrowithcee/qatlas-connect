@@ -2,81 +2,70 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-const sha = "0e1af1dcb280fc508254112159aff5b1d078010d"
-
-func TestVerdict(t *testing.T) {
-	mainRun := func(status, conclusion string) workflowRun {
-		return workflowRun{HeadSHA: sha, HeadBranch: "main", Path: ".github/workflows/final-check.yml",
-			Status: status, Conclusion: conclusion, HTMLURL: "https://example.test/run"}
-	}
-	ciRun := mainRun("completed", "success")
-	ciRun.Path = ".github/workflows/ci.yml"
-	branchRun := mainRun("completed", "success")
-	branchRun.HeadBranch = "task/1-x"
-	otherSHA := mainRun("completed", "success")
-	otherSHA.HeadSHA = "1111111111111111111111111111111111111111"
-
-	tests := []struct {
-		name string
-		runs []workflowRun
-		ok   bool
-		want string
-	}{
-		{"green on main", []workflowRun{mainRun("completed", "success")}, true, "final check passed on main"},
-		{"green run among others", []workflowRun{mainRun("completed", "failure"), mainRun("completed", "success")},
-			true, "final check passed on main"},
-		{"no run", nil, false, "no final check on main"},
-		{"other commit only", []workflowRun{otherSHA}, false, "no final check on main"},
-		{"still running", []workflowRun{mainRun("in_progress", "")}, false, "is still running"},
-		{"queued", []workflowRun{mainRun("queued", "")}, false, "is still running"},
-		{"failed", []workflowRun{mainRun("completed", "failure")}, false, "ended with failure"},
-		{"cancelled", []workflowRun{mainRun("completed", "cancelled")}, false, "ended with cancelled"},
-		{"ref suffix in path", []workflowRun{withPath(mainRun("completed", "success"),
-			".github/workflows/final-check.yml@refs/heads/main")}, true, "final check passed on main"},
-		{"ci workflow only", []workflowRun{ciRun}, false, "no final check on main"},
-		{"other branch only", []workflowRun{branchRun}, false, "only outside main"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			msg, ok := verdict(sha, tt.runs)
-			if ok != tt.ok || !strings.Contains(msg, tt.want) {
-				t.Fatalf("verdict = %q, %v; want %q, %v", msg, ok, tt.want, tt.ok)
-			}
-			if !ok && !strings.HasSuffix(msg, nextStep) {
-				t.Fatalf("refusal %q does not name the next step", msg)
-			}
-		})
-	}
-}
-
-func withPath(r workflowRun, path string) workflowRun {
-	r.Path = path
-	return r
+// fakeGitHub answers like the GitHub REST API on loopback; tagStatus and runsStatus are the HTTP statuses.
+func fakeGitHub(t *testing.T, tagStatus, runsStatus int, runs []workflowRun) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch {
+		case r.URL.Path == "/repos/o/r/git/ref/tags/v1.2.3":
+			w.WriteHeader(tagStatus)
+		case r.URL.Path == "/repos/o/r/actions/workflows/final-check.yml/runs" && r.URL.Query().Get("head_sha") == sha:
+			w.WriteHeader(runsStatus)
+			_ = json.NewEncoder(w).Encode(map[string]any{"workflow_runs": runs})
+		default:
+			w.WriteHeader(http.StatusTeapot)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
 }
 
 func TestRun(t *testing.T) {
-	green := `{"total_count":1,"workflow_runs":[{"head_sha":"` + sha +
-		`","head_branch":"main","path":".github/workflows/final-check.yml","status":"completed","conclusion":"success","html_url":"u"}]}`
+	green := []workflowRun{finalRun(1, "completed", "success")}
 	tests := []struct {
-		name  string
-		args  []string
-		stdin string
-		code  int
+		name       string
+		tagStatus  int
+		runsStatus int
+		runs       []workflowRun
+		token      string
+		want       string // "version=v1.2.3" or "reason=<reason>"
 	}{
-		{"green", []string{sha}, green, 0},
-		{"refused", []string{sha}, `{"total_count":0,"workflow_runs":[]}`, 1},
-		{"no sha", nil, green, 2},
-		{"bad json", []string{sha}, "{", 2},
+		{"green", 404, 200, green, "test-token", "version=v1.2.3"},
+		{"tag exists", 200, 200, green, "test-token", "reason=tag-exists"},
+		{"tag unreadable", 500, 200, green, "test-token", "reason=unreadable"},
+		{"tag forbidden", 403, 200, green, "test-token", "reason=unreadable"},
+		{"runs unreadable", 404, 500, nil, "test-token", "reason=unreadable"},
+		{"bad token", 404, 200, green, "wrong", "reason=unreadable"},
+		{"no token", 404, 200, green, "", "reason=unreadable"},
+		{"running", 404, 200, []workflowRun{finalRun(1, "in_progress", "")}, "test-token", "reason=running"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var stderr bytes.Buffer
-			if code := run(tt.args, strings.NewReader(tt.stdin), &stderr); code != tt.code {
-				t.Fatalf("run = %d, want %d; stderr %q", code, tt.code, stderr.String())
+			url := fakeGitHub(t, tt.tagStatus, tt.runsStatus, tt.runs)
+			output := filepath.Join(t.TempDir(), "output")
+			env := map[string]string{"VERSION": "v1.2.3", "GITHUB_REF": releaseRef, "GITHUB_SHA": sha,
+				"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": tt.token, "GITHUB_API_URL": url + "/", "GITHUB_OUTPUT": output}
+			var out bytes.Buffer
+			err := run(func(k string) string { return env[k] }, &out, http.DefaultTransport)
+			got, _ := os.ReadFile(output)
+			if strings.TrimSpace(string(got)) != tt.want {
+				t.Fatalf("output %q, want %q; log %q", got, tt.want, out.String())
+			}
+			if (err == nil) != strings.HasPrefix(tt.want, "version=") {
+				t.Fatalf("run error = %v for %q", err, tt.want)
 			}
 		})
 	}
