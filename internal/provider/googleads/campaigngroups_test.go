@@ -50,10 +50,7 @@ var campaignGroupsAnswers = map[string]string{
 }
 
 func TestCampaignGroupsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{campaignGroupsCreateID: capability.EffectCreate,
 		campaignGroupsUpdateID: capability.EffectUpdate, campaignGroupsRemoveID: capability.EffectDelete}

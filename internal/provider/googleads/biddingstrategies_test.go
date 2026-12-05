@@ -39,10 +39,7 @@ func strategyResults(names ...string) reply {
 }
 
 func TestBiddingStrategyToolsAreListedOnlyConfirmedAndNarrow(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, id := range biddingStrategyToolIDs {
 		d, _, ok := reg.Lookup(id)
 		if !ok || !d.RequiresToolAllowList || d.Risk.Confirmation != capability.ConfirmationRequired {

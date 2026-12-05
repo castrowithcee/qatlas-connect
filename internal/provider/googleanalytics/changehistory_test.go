@@ -21,9 +21,7 @@ func historyEnv(t *testing.T, fake *fakeGoogle) *testEnv {
 		env.cfg.Connections[name] = config.Connection{Service: "ga", Credential: "login", Targets: targets,
 			Tools: []string{changeHistoryID}}
 	}
-	if err := env.cfg.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	validateConfig(t, env.cfg)
 	return env
 }
 

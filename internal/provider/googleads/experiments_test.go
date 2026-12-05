@@ -57,10 +57,7 @@ var experimentsAnswers = map[string]string{
 }
 
 func TestExperimentsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{experimentsCreateID: capability.EffectCreate,
 		experimentsUpdateID: capability.EffectUpdate, experimentsRemoveID: capability.EffectDelete}

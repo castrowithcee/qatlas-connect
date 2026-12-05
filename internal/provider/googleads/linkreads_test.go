@@ -81,10 +81,7 @@ func linkItemOf(id, customer string) string {
 }
 
 func TestLinkListsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range linkListIDs {
 		d, _, ok := reg.Lookup(id)

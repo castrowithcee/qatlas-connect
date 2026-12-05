@@ -1,9 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
 
 permissions:
@@ -43,6 +40,7 @@ jobs:
             echo "go mod download failed with exit $status, retrying in ${delay}s"
             sleep "$delay"
           done
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - name: Build
         run: go build ./...
       # Updaters from v3.4.0 on accept a program file of up to 256 MiB; older installations update through v3.4.0
@@ -73,15 +71,16 @@ jobs:
           done
           rm -f "$binary"
           exit "$status"
-      - name: Vet
-        run: go vet ./...
-      - name: Size limits
-        run: go run ./cmd/sizecheck
-      # go test starts packages in the order given. The longest packages come last in ./..., and on a runner
-      # with few cores they would run nearly alone at the end; started first, they overlap with the rest.
-      # The job is bound by CPU, and the TUI tests allocate heavily; a larger heap target spends less of it on
-      # garbage collection.
+      # Formatting, size limits, vet and tests. go test starts packages in the order given. The longest packages
+      # come last in ./..., and on a runner with few cores they would run nearly alone at the end; started
+      # first, they overlap with the rest. The job is bound by CPU, and the TUI tests allocate heavily; a larger
+      # heap target spends less of it on garbage collection. There is no budget file on a runner: 0 lifts the
+      # wrapper's limits, so the runner's parallelism stays and only go test and the job limit apply.
       - name: Test
         env:
           GOGC: 200
-        run: go test -count=1 -timeout 25m ./internal/tui ./scripts ./internal/web ./...
+          TEST_JOBS: 0
+          TEST_CPU: 0
+          TEST_MEM: 0
+          TEST_TIMEOUT: 0
+        run: just test ./internal/tui ./scripts ./internal/web ./...
