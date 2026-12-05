@@ -1,0 +1,157 @@
+# Full check of main, started by hand at the end of a run and before a release. The check "final-check" is the
+# evidence release.yml reads.
+name: Final check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A running check is never cancelled. A commit without a finished check can never be released.
+concurrency:
+  group: final-check
+  cancel-in-progress: false
+
+jobs:
+  part:
+    name: part (${{ matrix.part }})
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        # The ubuntu parts, cut by run time, together hold every package: a minus removes the packages it
+        # names from the others, and TestFinalCheckCoverage enforces that no package is left out or run twice.
+        # Windows and macOS run all packages, the longest first so that they overlap with the rest.
+        include:
+          - part: tui
+            packages: ./internal/tui
+          - part: root
+            packages: .
+          - part: cli
+            packages: ./internal/cli ./internal/manage
+          - part: providers
+            packages: ./internal/provider/...
+          - part: rest
+            packages: ./... -./internal/tui -. -./internal/cli -./internal/manage -./internal/provider/...
+          - part: windows
+            os: windows-latest
+            packages: ./internal/tui ./scripts ./internal/web ./...
+          - part: macos
+            os: macos-latest
+            packages: ./internal/tui ./scripts ./internal/web ./...
+          - part: build
+    steps:
+      # Golden files are compared byte for byte, so Windows must not check them out with CRLF.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      # A short DNS or network outage on the runner must not fail the job before any test runs.
+      - name: Download modules
+        run: |
+          for delay in 10 30 0; do
+            go mod download && exit 0
+            status=$?
+            [ "$delay" -eq 0 ] && exit "$status"
+            echo "go mod download failed with exit $status, retrying in ${delay}s"
+            sleep "$delay"
+          done
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        if: matrix.packages
+      # Formatting, size limits, vet and tests. There is no budget on a runner: the value 0 lifts the limit, so
+      # only the runner's parallelism and the limits of go test and the job apply.
+      - name: Test
+        if: matrix.packages
+        env:
+          GOGC: 200
+          TEST_JOBS: 0
+          TEST_CPU: 0
+          TEST_MEM: 0
+          TEST_TIMEOUT: 0
+          PACKAGES: ${{ matrix.packages }}
+        # The package list is split on purpose.
+        run: just test $PACKAGES
+      - name: Build
+        if: matrix.part == 'build'
+        run: go build ./...
+      # Updaters from v3.4.0 on accept a program file of up to 256 MiB; older installations update through v3.4.0
+      # or reinstall. The limit keeps a margin below the updater limit.
+      - name: Release binary size
+        if: matrix.part == 'build'
+        env:
+          LIMIT_MIB: 240
+          WARN_MIB: 200
+        run: |
+          limit=$((LIMIT_MIB * 1024 * 1024))
+          warn=$((WARN_MIB * 1024 * 1024))
+          binary="$RUNNER_TEMP/size-check"
+          status=0
+          # Same targets and flags as scripts/release.sh.
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath \
+              -ldflags "-s -w -X github.com/castrowithcee/qatlas-connect/internal/cli.version=v0.0.0-size" \
+              -o "$binary" .
+            size=$(wc -c < "$binary")
+            echo "$target: $size bytes, limit $limit"
+            if [ "$size" -ge "$limit" ]; then
+              echo "::error::$target binary is $size bytes, at or above the limit of $LIMIT_MIB MiB"
+              status=1
+            elif [ "$size" -ge "$warn" ]; then
+              echo "::warning::$target binary is $size bytes, at or above the warning mark of $WARN_MIB MiB"
+            fi
+          done
+          rm -f "$binary"
+          exit "$status"
+
+  final-check:
+    name: final-check
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All parts green
+        env:
+          RESULT: ${{ needs.part.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::final check result: $RESULT"
+            exit 1
+          fi
+
+  report:
+    needs: final-check
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          last=$(gh run list --workflow final-check.yml --branch main --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // ""')
+          if [ -n "$last" ]; then
+            commits=$(gh api "repos/$GH_REPO/compare/$last...$SHA" \
+              --jq '.commits[] | "- " + .sha[0:12] + " " + (.commit.message | split("\n")[0])')
+          else
+            commits="- no green final check on main yet"
+          fi
+          body=$(printf 'The final check of main failed at %s.\n\nRun: %s\n\nCommits since the last green final check:\n\n%s\n\nRead the log of the failed parts and fix the cause in a pull request, then run the final check again.\n' \
+            "$SHA" "$RUN_URL" "$commits")
+          gh issue create --title "Final check failed on main at ${SHA:0:12}" --body "$body"
