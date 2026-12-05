@@ -55,10 +55,7 @@ func recResults(names ...string) string {
 }
 
 func TestRecommendationToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	want := map[string]struct {
 		effect capability.Effect
@@ -105,8 +102,7 @@ func TestRecommendationToolsAreRegisteredAsDescribed(t *testing.T) {
 // Every variant of the oneof the reference documents is either offered with exactly the members listed here
 // or left out for a stated reason. Nothing that sets a tracking route is among the offered members.
 func TestApplyOffersTheDocumentedVariantsAndNothingThatLeavesTheAccount(t *testing.T) {
-	reg := capability.NewRegistry()
-	_ = Register(reg)
+	reg := registryOf(t)
 	apply, _, _ := reg.Lookup(recommendationsApplyID)
 	var input struct {
 		Properties struct {

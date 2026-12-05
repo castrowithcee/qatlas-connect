@@ -21,10 +21,7 @@ func storedVersion() string {
 }
 
 func TestVersionWriteToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {
@@ -67,10 +64,7 @@ func TestVersionWriteToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestVersionWriteConfirmationSummariesNameTheTarget(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(versionsCreateID)(json.RawMessage(`{"workspace":"` + testVersionWorkspace +
 		`","name":"Example release","notes":"private-note-text"}`))
 	if !strings.Contains(got, testVersionWorkspace) || !strings.Contains(got, "Example release") ||

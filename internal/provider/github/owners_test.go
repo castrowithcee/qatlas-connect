@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
-	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -379,10 +378,7 @@ func TestAnOwnerTargetAllowsNoRepositoryOrProject(t *testing.T) {
 
 // The target metadata names every kind with forms the configuration accepts, so an editor can offer them.
 func TestTargetMetadataDescribesEveryKind(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	kinds := []string{}
 	fill := strings.NewReplacer("OWNER", "octo-org", "LOGIN", "octocat", "REPO", "example", "NUMBER", "3")

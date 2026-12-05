@@ -15,10 +15,7 @@ const relationshipAnswer = `{"name":"accounts/10/relationships/20","provider":"p
 	`"providerDisplayName":"Acme Platform","accountIdAlias":"Example Alias","unknownMember":"never held"}`
 
 func TestRelationshipToolsAreDeclaredAndTheUpdateIsListedOnly(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	d, handler, ok := reg.Lookup(accountRelationshipsGetID)
 	if !ok || handler == nil || d.Risk != readRisk || d.RequiresToolAllowList || d.Version != 1 {
@@ -56,10 +53,7 @@ func TestRelationshipToolsAreDeclaredAndTheUpdateIsListedOnly(t *testing.T) {
 }
 
 func TestLinkCreationToolsAreNotRegistered(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, id := range []string{Provider + ".gbp-accounts.link", Provider + ".gbp-accounts.link-gbp-account",
 		Provider + ".lfp-providers.link", Provider + ".lfp-providers.link-lfp-provider",
 		Provider + ".account-relationships.link", Provider + ".account-relationships.create"} {
