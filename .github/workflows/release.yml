@@ -1,38 +1,113 @@
+# Started by hand with a version. The only way to a release tag: the gate job refuses unless the final check
+# of exactly this commit on main succeeded, then the tag job tags it and the rest builds the release.
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, as vX.Y.Z or vX.Y.Z-rc.N
+        required: true
+        type: string
 
 permissions: {}
 
+# A running release is never cancelled; a second run for the same version waits and then finds the tag.
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.guard.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The final check has already tested this commit. The release only reads that status and does not test again.
+      - name: Verify the commit may be released
+        id: guard
+        env:
+          VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run ./cmd/releasegate
+      # The step names of a job can be read where the text of the annotation cannot, so the failing step
+      # names the reason of a refusal.
+      - name: "Refused: the version is not a valid SemVer tag"
+        if: failure() && steps.guard.outputs.reason == 'version'
+        run: exit 1
+      - name: "Refused: the workflow did not start on main"
+        if: failure() && steps.guard.outputs.reason == 'ref'
+        run: exit 1
+      - name: "Refused: the tag already exists"
+        if: failure() && steps.guard.outputs.reason == 'tag-exists'
+        run: exit 1
+      - name: "Refused: the commit has no final check on main"
+        if: failure() && steps.guard.outputs.reason == 'no-status'
+        run: exit 1
+      - name: "Refused: the final check is still running"
+        if: failure() && steps.guard.outputs.reason == 'running'
+        run: exit 1
+      - name: "Refused: the final check did not succeed"
+        if: failure() && steps.guard.outputs.reason == 'failed'
+        run: exit 1
+      - name: "Refused: the tag or the final check could not be read"
+        if: failure() && steps.guard.outputs.reason == 'unreadable'
+        run: exit 1
+
+  # Checks out and runs no project code. Creating the ref fails if the tag appeared since the gate, so an
+  # existing tag is never moved.
+  tag:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the annotated tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag_sha=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f "tag=$VERSION" -f "message=Release $VERSION" -f "object=$GITHUB_SHA" -f type=commit \
+            -f "tagger[name]=github-actions[bot]" \
+            -f "tagger[email]=41898282+github-actions[bot]@users.noreply.github.com" \
+            -f "tagger[date]=$(date -u +%Y-%m-%dT%H:%M:%SZ)" --jq .sha)
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=$tag_sha"
+
   build:
+    needs: [gate, tag]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      actions: read
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: refs/tags/${{ needs.gate.outputs.version }}
           fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
           cache: true
-      # The final check has already tested this commit. The release only confirms that and does not test again.
-      - name: Require green final check on main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/final-check.yml/runs?head_sha=$GITHUB_SHA&per_page=100" \
-            > "$RUNNER_TEMP/final-check-runs.json"
-          go run ./cmd/releasegate "$GITHUB_SHA" < "$RUNNER_TEMP/final-check-runs.json"
       - name: Build release archives
-        run: ./scripts/release.sh "$GITHUB_REF_NAME" dist
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: ./scripts/release.sh "$VERSION" dist
       - name: Collect signing input
         run: |
           mkdir signing-input
@@ -51,6 +126,8 @@ jobs:
 
   # The only job that sees the signing key. It checks out and runs no project code and receives only
   # checksums.txt and the allowed signers line the build job took from the tagged repository state.
+  # The deployment rules of the environment release are checked against the ref of the run, which is main,
+  # not the tag, so a rule that allows only tags v* would refuse this job.
   sign:
     needs: build
     runs-on: ubuntu-latest
@@ -90,7 +167,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: sign
+    needs: [gate, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,12 +183,13 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           prerelease=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          if [[ "$VERSION" == *-* ]]; then
             prerelease=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          gh release create "$VERSION" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --generate-notes \
