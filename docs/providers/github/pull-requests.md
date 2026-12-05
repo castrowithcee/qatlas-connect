@@ -103,7 +103,7 @@ without its filters, until the checks at one head commit have finished. `result`
 | --- | --- |
 | `pass` | every check finished and none failed; `success`, `neutral`, and `skipped` count as passed |
 | `fail` | a finished check did not succeed, whatever its other conclusion, or a status is `failure` or `error`; it ends the wait at once, while other checks still run |
-| `none` | three polls in a row found no check, since a check appears some seconds after a push |
+| `none` | three polls in a row found no check, since a check appears some seconds after a push; never when the call names the check it waits for (see Checks of a commit) |
 | `timeout` | the limit passed |
 | `pending` | only the broker: the 50 seconds of one call passed |
 | `head-changed` | the pull request moved to another head commit, reported as `current_head_sha`; no check of either run is reported |
@@ -131,6 +131,12 @@ while the wait runs is not followed and `head-changed` does not occur; an agent 
 that `sha` as `ref`. The list answers `ref` and `sha` instead of `number` and `head_sha`; its `sha` is also the
 commit of the combined status. A `ref` GitHub does not hold ends as `not-found`. `qconnect wait
 github.commit-checks.wait --arg ref=main` waits for the end in one command.
+
+A wait with `check_name` or `app_id` names the check runs it expects, because a check can appear only after
+other runs, and it waits until a check run matching the filter exists on the commit. Until then it answers
+neither `none` nor `pass`, even when a commit status succeeded, and it ends at the limit as `pending` (broker) or
+`timeout` (`qconnect wait`). Once such a check run exists, the evaluation above applies, and a failed check or
+status still ends the wait as `fail` at once. Without these filters, `none` stays as described.
 
 ### Commit statuses
 

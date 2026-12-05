@@ -72,7 +72,8 @@ var commitChecksWait = capability.Descriptor{
 	Title:   "Wait for the checks of a GitHub commit",
 	Description: "Wait until every check run and commit status of the commit a branch, tag, or SHA names in a " +
 		"repository a connection allows has finished, then answer pass, fail, or none; fail as soon as one " +
-		"finished check failed. The ref is resolved to one commit at the start, so a branch that moves on is " +
+		"finished check failed. With check_name or app_id set, it waits until a check run matching the filter " +
+		"exists, and never answers none or pass before. The ref is resolved to one commit at the start, so a branch that moves on is " +
 		"not followed. A call waits at most 50 seconds and then answers pending: call it again with the sha " +
 		"it answered as ref. With a shell, prefer 'qconnect wait " + Provider + ".commit-checks.wait', which " +
 		"waits for the end in one command",
@@ -90,7 +91,8 @@ var commitChecksWait = capability.Descriptor{
 	Arguments: append([]capability.Argument{commitRefArgument}, checkFilterArguments...),
 	Fields: []capability.Field{
 		{Name: "result", Description: "pass when all checks finished and none failed, fail when a finished " +
-			"check failed, none when no check appeared, timeout when the limit passed, pending when the call " +
+			"check failed, none when no check appeared (never with check_name or app_id: a named check is " +
+			"waited for until the limit), timeout when the limit passed, pending when the call " +
 			"is still waiting; with a filter set, it covers the filtered check runs and every commit status"},
 		{Name: "sha", Description: "Commit awaited; pass it as ref to the next call after pending"},
 		{Name: "checks", Description: "Check runs and commit statuses of the commit at the end of the wait: " +
@@ -136,7 +138,7 @@ func (c *Client) waitForCommitChecks(ctx context.Context, a *pullArguments) (*Co
 		return nil, err
 	}
 	query := a.checkRunQuery()
-	end, err := pollChecks(ctx, "wait for commit checks", sha, func(ctx context.Context) (string, *commitChecks, error) {
+	end, err := pollChecks(ctx, "wait for commit checks", sha, a.checkExpectation(), func(ctx context.Context) (string, *commitChecks, error) {
 		read, err := c.checksAt(ctx, commitChecksOp, sha, query)
 		return sha, read, err
 	})
@@ -145,4 +147,47 @@ func (c *Client) waitForCommitChecks(ctx context.Context, a *pullArguments) (*Co
 	}
 	return &CommitChecksWait{Ref: a.Ref, SHA: sha, Result: end.result, Checks: end.checks.Checks,
 		Truncated: end.checks.Truncated, Polls: end.polls}, nil
+}
+
+// checkExpectation expects a check run whenever the caller filters the runs by name or app, because the filter
+// then says which runs the caller is waiting for. The status and filter arguments only narrow by state.
+func (a *pullArguments) checkExpectation() checkExpectation {
+	return checkExpectation{anyRun: a.CheckName != "" || a.AppID != nil}
+}
+
+// commitChecks is the checks of one commit, merged into one compact, evaluated list beside their width.
+type commitChecks struct {
+	Checks    []CheckEntry
+	Overall   string
+	Truncated bool
+	CheckWidth
+	// Runs and Contexts are the names of the check runs and of the commit statuses among Checks.
+	Runs, Contexts []string
+}
+
+// checksAt reads the check runs, with the query of the check run read, and the combined commit status at one
+// commit, and merges them into one compact, evaluated list.
+func (c *Client) checksAt(ctx context.Context, op, sha, runQuery string) (*commitChecks, error) {
+	var runs checkRunsAnswer
+	if err := c.rest(ctx, op, c.repoPath("commits/"+sha+"/check-runs")+"?"+runQuery, &runs); err != nil {
+		return nil, actionsFailure(err, checksReadPermission)
+	}
+	var combined combinedStatusAnswer
+	if err := c.rest(ctx, op, c.repoPath("commits/"+sha+"/status")+"?per_page=100", &combined); err != nil {
+		return nil, actionsFailure(err, checksReadPermission)
+	}
+	checks := make([]CheckEntry, 0, len(runs.CheckRuns)+len(combined.Statuses))
+	read := &commitChecks{}
+	for _, run := range runs.CheckRuns {
+		checks = append(checks, run.run.entry())
+		read.Runs = append(read.Runs, run.run.Name)
+	}
+	for _, status := range combined.Statuses {
+		checks = append(checks, status.status.entry())
+		read.Contexts = append(read.Contexts, status.status.Context)
+	}
+	read.Checks, read.Overall = checks, overallState(checks)
+	read.Truncated = runs.TotalCount > len(runs.CheckRuns) || combined.TotalCount > len(combined.Statuses)
+	read.CheckWidth = runs.width(&combined)
+	return read, nil
 }
