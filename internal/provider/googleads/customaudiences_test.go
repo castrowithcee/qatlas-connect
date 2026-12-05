@@ -40,10 +40,7 @@ var customAudienceCalls = map[string]string{customAudiencesCreateID: customAudie
 	customAudiencesRemoveID: customAudienceRemoveArgs}
 
 func TestCustomAudienceDescriptors(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for id := range customAudienceCalls {
 		d, _, ok := reg.Lookup(id)
 		if !ok || d.RequiresToolAllowList != (id == customAudiencesRemoveID) || d.Version != 1 ||

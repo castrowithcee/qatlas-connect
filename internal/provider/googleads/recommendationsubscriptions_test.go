@@ -30,10 +30,7 @@ func subscriptionCalls() map[string]string {
 }
 
 func TestRecommendationSubscriptionToolsAreListedOnlyAndNameTheOngoingEffect(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id := range subscriptionCalls() {
 		d, _, ok := reg.Lookup(id)

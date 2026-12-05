@@ -37,10 +37,7 @@ var reachCalls = map[string]struct{ arguments, route string }{
 }
 
 func TestReachToolsAreReadOnlyAndInTheReadProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range reachToolIDs {
 		d, _, ok := reg.Lookup(id)

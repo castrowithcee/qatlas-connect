@@ -22,9 +22,7 @@ func metricEnv(t *testing.T, fake *fakeGoogle) *testEnv {
 		"sproperty": {"properties/200"}, "smixed": {"accounts/100", "properties/901"}} {
 		env.cfg.Connections[name] = config.Connection{Service: "ga", Credential: "login", Targets: targets, Tools: metricTools}
 	}
-	if err := env.cfg.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	validateConfig(t, env.cfg)
 	return env
 }
 
