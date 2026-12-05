@@ -32,10 +32,7 @@ func listsEntries(t *testing.T, id string, schema json.RawMessage) bool {
 // TestChangeToolDescriptionsCountQuotaPerEntryOfAList keeps the quota sentence true: a changing tool that takes a
 // list of entries sends one operation per entry, every other one sends exactly one.
 func TestChangeToolDescriptionsCountQuotaPerEntryOfAList(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	// The array of these two tools lies inside the one operation they send.
 	oneOperation := map[string]bool{customerBudgetNetworkSettingsCreateID: true, customerBudgetNetworkSettingsUpdateID: true}
 	checked := 0

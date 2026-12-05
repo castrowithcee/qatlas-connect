@@ -37,10 +37,7 @@ const reviewFixture = `{"name":"accounts/1000001/productReviews/review-1","produ
 	`"createTime":"2026-01-03T00:00:00Z","lastUpdateTime":"2026-01-04T00:00:00Z"}}`
 
 func TestReviewToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, w := range map[string]struct {
 		effect      capability.Effect
@@ -372,10 +369,7 @@ func TestProductReviewReadsMapGoogleErrors(t *testing.T) {
 }
 
 func TestProductReviewDeleteSummaryNamesAccountAndReview(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(productReviewsDeleteID)(json.RawMessage(`{"account":"1000001","product_review_id":"review-1"}`))
 	for _, part := range []string{"1000001", `"review-1"`, "afterwards"} {
 		if !strings.Contains(got, part) {

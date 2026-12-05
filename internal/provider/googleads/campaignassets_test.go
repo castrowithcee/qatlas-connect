@@ -57,10 +57,7 @@ var campaignAssetsAnswers = map[string]string{
 }
 
 func TestCampaignAssetsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{campaignAssetsCreateID: capability.EffectCreate,
 		campaignAssetsUpdateID: capability.EffectUpdate, campaignAssetsRemoveID: capability.EffectDelete}

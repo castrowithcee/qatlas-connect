@@ -59,10 +59,7 @@ var assetGroupAssetsAnswers = map[string]string{
 }
 
 func TestAssetGroupAssetsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{assetGroupAssetsCreateID: capability.EffectCreate,
 		assetGroupAssetsUpdateID: capability.EffectUpdate, assetGroupAssetsRemoveID: capability.EffectDelete}

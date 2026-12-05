@@ -1359,7 +1359,6 @@ internal/provider/googleads/access_test.go:TestAccessToolsNeedAManagerTargetOnMa
 internal/provider/googleads/access_test.go:TestInvitationsListMapsAndPages 46 18
 internal/provider/googleads/access_test.go:TestReviewsListMapsWithoutTheSecurityValuesOfPeople 53 29
 internal/provider/googleads/adcontent.go:adUpdateOperations 51 16
-internal/provider/googleads/adcontent_test.go:TestAdsUpdateIsListedOnlyConfirmedAndNarrow 49 16
 internal/provider/googleads/adcontent_test.go:TestAdsUpdateNamesExactlyTheGivenMembersInTheMask 47 21
 internal/provider/googleads/adgroupadfields.go:adTypes 67 1
 internal/provider/googleads/adgroupads.go 626
@@ -2039,7 +2038,6 @@ internal/provider/googlemeasurementprotocol/googlemeasurementprotocol_test.go:Te
 internal/provider/googlemerchant/accounts_write_test.go:TestAccountWriteDescriptorsCarryRiskAndToolListRequirement 47 20
 internal/provider/googlemerchant/accounts_write_test.go:TestUpdateSendsOnlyThePassedMembersAndTheirMask 30 17
 internal/provider/googlemerchant/autofeed_test.go:TestAutomaticImprovementsGetShowsEveryDocumentedMember 31 16
-internal/provider/googlemerchant/autofeed_test.go:TestUpdatesAreListedOnlyConfirmedAndOutsideTheReadProfile 31 16
 internal/provider/googlemerchant/business.go 729
 internal/provider/googlemerchant/business.go:businessCheckService 24 17
 internal/provider/googlemerchant/business_test.go:TestBusinessToolsAreDeclaredWithTheirRisk 34 22
@@ -2058,7 +2056,6 @@ internal/provider/googlemerchant/datasources_test.go:TestDataSourceWritesRefuseF
 internal/provider/googlemerchant/datasources_write.go 560
 internal/provider/googlemerchant/datasources_write.go:createBody 49 17
 internal/provider/googlemerchant/developerregistrations_test.go:TestDeveloperRegistrationToolsAreDeclaredWithTheirRisk 39 22
-internal/provider/googlemerchant/emailpreferences_test.go:TestEmailPreferencesUpdateIsConfirmedOutsideTheReadProfileAndNotListedOnly 27 16
 internal/provider/googlemerchant/googlemerchant.go:Register 128 8
 internal/provider/googlemerchant/googlemerchant_test.go:TestAccountsListReadsBatchesWithCursorAndSendsTheDocumentedParameters 47 28
 internal/provider/googlemerchant/googlemerchant_test.go:TestRegisterDeclaresTokenScopeTargetsAndFixedToolIDs 72 34
@@ -2212,7 +2209,6 @@ internal/provider/googletagmanager/transformations_test.go:TestTransformationsDe
 internal/provider/googletagmanager/triggers_test.go:TestTriggerToolsFollowScopesProfilesAndRisks 54 23
 internal/provider/googletagmanager/triggers_test.go:TestTriggersDeleteAndRevert 30 17
 internal/provider/googletagmanager/userpermissions.go:handleUserPermissionsUpdate 57 16
-internal/provider/googletagmanager/userpermissions_test.go:TestUserPermissionToolsHaveTheirOwnProfileAndScope 39 16
 internal/provider/googletagmanager/variables_test.go:TestVariableToolsFollowScopesProfilesAndRisks 54 23
 internal/provider/googletagmanager/variables_test.go:TestVariablesDeleteAndRevert 30 17
 internal/provider/googletagmanager/versions_publish.go:handleVersionsPublish 80 22
