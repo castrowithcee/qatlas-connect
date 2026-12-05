@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs one test stage; started by the justfile through scripts/test-run, never directly.
-# Usage: FRESH_PKGS="<pkg>..." scripts/test-stage fast|full [package...]
+# Usage: FRESH_PKGS="<pkg>..." scripts/test-stage fast|full [package|-package...]
+# An argument with a leading minus removes the packages it matches from the others, e.g. "./... -./internal/tui".
 # fast: FRESH_PKGS lists the packages whose tests run on every call, all others may come from the Go test cache.
 # full: one go test run with -count=1 over the packages in the given order; CI has no test cache to reuse.
 # Kept as a file because systemd-run, when present, expands $NAME in the arguments of the wrapped command.
@@ -15,6 +16,15 @@ if [ $# -eq 0 ]; then
 	else
 		set -- ./...
 	fi
+fi
+
+inc=
+exc=
+for a in "$@"; do
+	case $a in -*) exc="$exc ${a#-}" ;; *) inc="$inc $a" ;; esac
+done
+if [ -n "$exc" ]; then
+	set -- $(go list $inc | grep -vxF "$(go list $exc)")
 fi
 
 f=$(gofmt -l .)
