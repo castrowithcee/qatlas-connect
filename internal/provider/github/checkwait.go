@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -153,7 +154,7 @@ func finishedWait(overall string) string {
 // waitForChecks polls the checks of the pull request until they finish, the head commit changes, or the limit
 // passes.
 func (c *Client) waitForChecks(ctx context.Context, a *pullArguments) (*PullRequestChecksWait, error) {
-	end, err := pollChecks(ctx, "wait for pull request checks", a.HeadSHA,
+	end, err := pollChecks(ctx, "wait for pull request checks", a.HeadSHA, checkExpectation{},
 		func(ctx context.Context) (string, *commitChecks, error) { return c.headChecks(ctx, a) })
 	if err != nil {
 		return nil, err
@@ -174,14 +175,35 @@ type checksWaitEnd struct {
 	polls                   int
 }
 
-// pollChecks polls the checks until they finish, the commit poll reads differs from the wanted one, or the
-// limit passes. wanted is the commit poll first reads when empty. The limit and the result at its end come
-// from the context: the broker's call waits one slice and answers pending; a command that carries wait
-// options waits their limit and answers timeout. op names the wait in the error of an ended context.
-func pollChecks(ctx context.Context, op, wanted string,
-	poll func(context.Context) (string, *commitChecks, error)) (*checksWaitEnd, error) {
+// checkExpectation names the check runs a wait must see before it may answer pass or none. The zero value
+// expects nothing. A name matches a check run of that name or a commit status of that context, so a caller can
+// name a required check without knowing which of the two reports it.
+type checkExpectation struct {
+	// names are the checks that must all have reported.
+	names []string
+	// anyRun expects at least one check run, for a caller whose filter selects runs without naming them.
+	anyRun bool
+}
+
+// met reports whether everything expected has reported in the checks read.
+func (e checkExpectation) met(read *commitChecks) bool {
+	if e.anyRun && len(read.Runs) == 0 {
+		return false
+	}
+	for _, name := range e.names {
+		if !slices.Contains(read.Runs, name) && !slices.Contains(read.Contexts, name) {
+			return false
+		}
+	}
+	return true
+}
+
+// waitTiming reads the poll interval, the deadline, and the result at the deadline from the context: the
+// broker's call waits one slice and answers pending; a command that carries wait options waits their limit
+// and answers timeout.
+func waitTiming(ctx context.Context) (interval time.Duration, deadline time.Time, atLimit string) {
 	interval, limit, atLimit := checksWaitInterval, checksWaitSlice, waitPending
-	deadline := checksWaitNow()
+	deadline = checksWaitNow()
 	if options, ok := capability.WaitFrom(ctx); ok && options.Limit > 0 {
 		limit, atLimit = options.Limit, waitTimeout
 		if options.Interval > 0 {
@@ -195,6 +217,32 @@ func pollChecks(ctx context.Context, op, wanted string,
 			deadline = due.Add(-checksWaitMargin)
 		}
 	}
+	return interval, deadline, atLimit
+}
+
+// judgePoll maps one poll to the result that ends the wait, or "" to keep waiting, and counts in empty the
+// polls in a row that found no check. While expect is unmet, an empty poll is not counted and only fail ends
+// the wait.
+func judgePoll(got *commitChecks, expect checkExpectation, empty *int) string {
+	unmet := !expect.met(got)
+	if got.Overall != "none" || unmet {
+		*empty = 0
+	} else if *empty++; *empty >= checksWaitNonePolls {
+		return waitNone
+	}
+	if result := finishedWait(got.Overall); !unmet || result == waitFail {
+		return result
+	}
+	return ""
+}
+
+// pollChecks polls the checks until they finish, the commit poll reads differs from the wanted one, or the
+// limit passes. wanted is the commit poll first reads when empty. While expect is unmet, an empty poll does
+// not count toward none and the wait cannot end with pass, but fail still ends it at once. op names the wait
+// in the error of an ended context.
+func pollChecks(ctx context.Context, op, wanted string, expect checkExpectation,
+	poll func(context.Context) (string, *commitChecks, error)) (*checksWaitEnd, error) {
+	interval, deadline, atLimit := waitTiming(ctx)
 
 	var last *commitChecks
 	var failure error
@@ -220,14 +268,7 @@ func pollChecks(ctx context.Context, op, wanted string,
 				return &checksWaitEnd{result: waitHeadChanged, sha: wanted, currentSHA: sha, polls: polls}, nil
 			}
 			last = got
-			if got.Overall == "none" {
-				if empty++; empty >= checksWaitNonePolls {
-					return &checksWaitEnd{result: waitNone, sha: wanted, checks: got, polls: polls}, nil
-				}
-			} else {
-				empty = 0
-			}
-			if result := finishedWait(got.Overall); result != "" {
+			if result := judgePoll(got, expect, &empty); result != "" {
 				return &checksWaitEnd{result: result, sha: wanted, checks: got, polls: polls}, nil
 			}
 		}
