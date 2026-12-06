@@ -1,7 +1,9 @@
 // Command releasegate decides whether a release may create its version tag. It reads its inputs from the
-// environment of a GitHub Actions run (VERSION, GITHUB_REF, GITHUB_SHA, GITHUB_REPOSITORY, GITHUB_TOKEN and
-// optionally GITHUB_API_URL) and asks the GitHub REST API for the tag and for the runs of the final check.
-// It writes the reason of a refusal and, on success, the approved version to the file named by GITHUB_OUTPUT.
+// environment of a GitHub Actions run (VERSION, optionally COMMIT, GITHUB_REF, GITHUB_SHA, GITHUB_REPOSITORY,
+// GITHUB_TOKEN and optionally GITHUB_API_URL) and asks the GitHub REST API for the tag, for whether the commit
+// is on main and for the runs of the final check. An empty COMMIT means GITHUB_SHA, the tip of main the run
+// started on. It writes the reason of a refusal and, on success, the approved version and commit to the file
+// named by GITHUB_OUTPUT.
 package main
 
 import (
@@ -22,7 +24,8 @@ func main() {
 
 // run reports the verdict on out and in GITHUB_OUTPUT; a non-nil error is a refusal.
 func run(env func(string) string, out io.Writer, transport http.RoundTripper) error {
-	version, ref, sha := env("VERSION"), env("GITHUB_REF"), env("GITHUB_SHA")
+	version, ref, head := env("VERSION"), env("GITHUB_REF"), env("GITHUB_SHA")
+	sha := envOr(env, "COMMIT", head)
 	api := &client{
 		base:  strings.TrimRight(envOr(env, "GITHUB_API_URL", "https://api.github.com"), "/"),
 		repo:  env("GITHUB_REPOSITORY"),
@@ -30,16 +33,26 @@ func run(env func(string) string, out io.Writer, transport http.RoundTripper) er
 		http:  &http.Client{Timeout: 30 * time.Second, Transport: transport},
 	}
 	var err error
-	if api.repo == "" || api.token == "" || sha == "" {
+	if api.repo == "" || api.token == "" || head == "" {
 		err = fmt.Errorf("GITHUB_REPOSITORY, GITHUB_TOKEN and GITHUB_SHA must be set")
 	} else {
-		err = decide(version, ref, sha,
-			func() (bool, error) { return api.tagExists(version) },
-			func() ([]workflowRun, error) { return api.finalCheckRuns(sha) })
+		err = decide(version, ref, sha, lookups{
+			tagExists: func() (bool, error) { return api.tagExists(version) },
+			onMain: func() (bool, error) {
+				if sha == head {
+					return true, nil
+				}
+				return api.onMain(sha, head)
+			},
+			runs: func() ([]workflowRun, error) { return api.finalCheckRuns(sha) },
+		})
 	}
 	if err == nil {
 		fmt.Fprintf(out, "%s may be released from %s: the final check succeeded\n", version, sha)
-		return writeOutput(env("GITHUB_OUTPUT"), "version", version)
+		if err := writeOutput(env("GITHUB_OUTPUT"), "version", version); err != nil {
+			return err
+		}
+		return writeOutput(env("GITHUB_OUTPUT"), "commit", sha)
 	}
 	// Newlines would end the annotation early.
 	fmt.Fprintf(out, "::error::%s\n", strings.NewReplacer("\r", " ", "\n", " ").Replace(err.Error()))

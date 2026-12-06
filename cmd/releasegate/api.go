@@ -65,3 +65,25 @@ func (c *client) finalCheckRuns(sha string) ([]workflowRun, error) {
 	}
 	return list.Runs, nil
 }
+
+// onMain reports whether commit is head or an ancestor of head, the tip of main the run started on. An
+// unknown commit (404) is not on main.
+func (c *client) onMain(commit, head string) (bool, error) {
+	path := "/compare/" + url.PathEscape(commit) + "..." + url.PathEscape(head)
+	status, body, err := c.get(path)
+	switch {
+	case err != nil:
+		return false, err
+	case status == http.StatusNotFound:
+		return false, nil
+	case status != http.StatusOK:
+		return false, fmt.Errorf("GET %s: HTTP %d", path, status)
+	}
+	var cmp struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(body, &cmp); err != nil {
+		return false, err
+	}
+	return cmp.Status == "ahead" || cmp.Status == "identical", nil
+}

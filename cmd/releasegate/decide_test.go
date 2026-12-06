@@ -16,8 +16,11 @@ type decideCase struct {
 	name    string
 	version string
 	ref     string
+	commit  string // empty: sha
 	exists  bool
 	tagErr  error
+	offMain bool
+	mainErr error
 	runs    []workflowRun
 	runsErr error
 	reason  string // empty: approved
@@ -27,16 +30,21 @@ func checkDecide(t *testing.T, tests []decideCase) {
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			version, ref := tt.version, tt.ref
+			version, ref, commit := tt.version, tt.ref, tt.commit
+			if commit == "" {
+				commit = sha
+			}
 			if version == "" {
 				version = "v1.2.3"
 			}
 			if ref == "" {
 				ref = releaseRef
 			}
-			err := decide(version, ref, sha,
-				func() (bool, error) { return tt.exists, tt.tagErr },
-				func() ([]workflowRun, error) { return tt.runs, tt.runsErr })
+			err := decide(version, ref, commit, lookups{
+				tagExists: func() (bool, error) { return tt.exists, tt.tagErr },
+				onMain:    func() (bool, error) { return !tt.offMain, tt.mainErr },
+				runs:      func() ([]workflowRun, error) { return tt.runs, tt.runsErr },
+			})
 			if tt.reason == "" {
 				if err != nil {
 					t.Fatalf("decide = %v, want approval", err)
@@ -51,7 +59,7 @@ func checkDecide(t *testing.T, tests []decideCase) {
 	}
 }
 
-// TestDecideRequest covers the checks before the status: version, ref and tag.
+// TestDecideRequest covers the checks before the status: version, ref, commit and tag.
 func TestDecideRequest(t *testing.T) {
 	green := []workflowRun{finalRun(1, "completed", "success")}
 	checkDecide(t, []decideCase{
@@ -63,6 +71,10 @@ func TestDecideRequest(t *testing.T) {
 		{name: "empty version", version: " ", reason: reasonVersion},
 		{name: "unreadable tag", tagErr: errors.New("boom"), runs: green, reason: reasonUnreadable},
 		{name: "unreadable runs", runsErr: errors.New("boom"), reason: reasonUnreadable},
+		{name: "short commit", commit: "0e1af1dc", runs: green, reason: reasonCommit},
+		{name: "uppercase commit", commit: "0E1AF1DCB280FC508254112159AFF5B1D078010D", runs: green, reason: reasonCommit},
+		{name: "commit not on main", offMain: true, runs: green, reason: reasonNotOnMain},
+		{name: "unreadable main", mainErr: errors.New("boom"), runs: green, reason: reasonUnreadable},
 	})
 }
 
