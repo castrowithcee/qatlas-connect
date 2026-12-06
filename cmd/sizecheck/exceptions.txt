@@ -1032,7 +1032,6 @@ internal/provider/github/checks_test.go:TestCheckAnnotationsAreBoundToTheReposit
 internal/provider/github/checks_test.go:TestCheckRunsListSendsFiltersAndPages 47 19
 internal/provider/github/checks_test.go:TestCheckSuiteRunsReadTheSuiteFirstAndRefuseAForeignOne 39 17
 internal/provider/github/checks_test.go:TestCheckSuitesListCarriesTheFullSuite 44 18
-internal/provider/github/checkwait.go:pollChecks 64 20
 internal/provider/github/codescanningsetup.go:checkCodeScanningChange 31 28
 internal/provider/github/codesecurityconfigurations.go 713
 internal/provider/github/codesecurityconfigurations_test.go:TestCodeSecurityRefusalsAndTimeoutsAreResultsWithoutProviderText 61 19
