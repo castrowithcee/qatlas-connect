@@ -88,7 +88,7 @@ func (o *Options) resolver() (*secret.Resolver, error) {
 		resolver.Unattended()
 	}
 	// The refresh tokens a run writes itself are logged in the vault's invocation log, signed where it can be.
-	resolver.LogWrites(invokeLogWriter{logger: invokelog.New(resolver.Vault().Dir(), 0), vault: resolver.Vault()})
+	resolver.LogWrites(invokeLogWriter{logger: invokelog.New(resolver.Vault().Dir(), 0).WithClock(invokeLogClock), vault: resolver.Vault()})
 	o.Secrets = resolver
 	return o.Secrets, nil
 }

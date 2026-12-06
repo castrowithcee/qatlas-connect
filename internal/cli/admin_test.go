@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -38,6 +39,9 @@ func TestMain(m *testing.M) {
 		guardTestBinary()
 		registerPID()
 		trustTestReleaseKey()
+		if at, err := time.Parse(time.RFC3339, os.Getenv(invokeLogClockEnv)); err == nil {
+			invokeLogClock = func() time.Time { return at }
+		}
 		code := Run(os.Args[1:], os.Stdout, os.Stderr)
 		unregisterPID()
 		os.Exit(code)
@@ -79,6 +83,9 @@ func TestMain(m *testing.M) {
 	_ = os.RemoveAll(home)
 	os.Exit(code)
 }
+
+// invokeLogClockEnv is the RFC 3339 time a test hands the vault process it starts as its log clock.
+const invokeLogClockEnv = "QATLAS_CLI_TEST_LOG_CLOCK"
 
 // runAsQatlasEnv makes the test binary run as qconnect, the way a vault process it starts runs.
 const runAsQatlasEnv = "QATLAS_CLI_TEST_RUN_AS_QATLAS"
