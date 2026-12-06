@@ -191,10 +191,6 @@ var shownConfigPath = regexp.MustCompile(`\S*config\.yaml`)
 
 var shownID = regexp.MustCompile(`[0-9a-f]{5,}`)
 
-// shownClock is the time in the header of the Overview, which turns to the next minute between the key and
-// the click when they straddle it.
-var shownClock = regexp.MustCompile(`\b[0-2][0-9]:[0-5][0-9]\b`)
-
 // fixIDs gives every entry an id of its own derived from its kind and name, the same in every model of a test,
 // where a view shows the ids in full and a narrow one wraps them at any character.
 func fixIDs(t *testing.T, m *Model) {
@@ -225,9 +221,6 @@ func clickState(m *Model) string {
 	// Each model has its own temporary directory, and a shortened path shows only its end; a seeded entry
 	// has an ID of its own in every model, which a narrow row wraps.
 	view = shownConfigPath.ReplaceAllString(view, "<config>")
-	if m.section == sectionOverview {
-		view = shownClock.ReplaceAllString(view, "<time>")
-	}
 	view = shownID.ReplaceAllStringFunc(view, func(s string) string {
 		if strings.ContainsAny(s, "0123456789") {
 			return "<id>"
@@ -1549,11 +1542,44 @@ func assertFrameControlsAreTargets(t *testing.T, m *Model) {
 	}
 }
 
+// holdClock gives the models one shared clock unless a model has its own, so a minute or day change between
+// their renders cannot show in the header of the Overview.
+func holdClock(models ...*Model) {
+	at := time.Now()
+	for _, m := range models {
+		if m.now == nil {
+			m.now = func() time.Time { return at }
+		}
+	}
+}
+
+func TestHeldClockKeepsOverviewHeaderAlikeAcrossMidnight(t *testing.T) {
+	overview := func(at time.Time) *Model {
+		m := groupModel(t)
+		openSectionByName(t, m, sectionOverview)
+		m.now = func() time.Time { return at }
+		return m
+	}
+	before := time.Date(2026, 11, 27, 23, 59, 0, 0, time.Local)
+	after := before.Add(time.Minute)
+	if clickState(overview(before)) == clickState(overview(after)) {
+		t.Fatal("clocks across midnight draw the same header, so the test shows nothing")
+	}
+	a, b := groupModel(t), groupModel(t)
+	openSectionByName(t, a, sectionOverview)
+	openSectionByName(t, b, sectionOverview)
+	holdClock(a, b)
+	if clickState(a) != clickState(b) {
+		t.Fatal("models with a held clock draw different headers")
+	}
+}
+
 // assertClickActsAsKey builds two equal screens, presses the keys on one and clicks the cell on the other, and
 // requires the same screen, focus, selection and view.
 func assertClickActsAsKey(t *testing.T, build func(t *testing.T) *Model, x, y int, keys ...string) {
 	t.Helper()
 	pressed, clicked := build(t), build(t)
+	holdClock(pressed, clicked)
 	pressed.render()
 	clicked.render()
 	for _, key := range keys {
