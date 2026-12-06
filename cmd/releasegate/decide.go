@@ -16,6 +16,8 @@ const (
 // versionPattern is the SemVer tag pattern of scripts/release.sh.
 var versionPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
 
+var shaPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
 // workflowRun is the part of a workflow run the decision needs.
 type workflowRun struct {
 	HeadSHA    string `json:"head_sha"`
@@ -34,6 +36,8 @@ const (
 	reasonVersion    = "version"
 	reasonRef        = "ref"
 	reasonTagExists  = "tag-exists"
+	reasonCommit     = "commit"
+	reasonNotOnMain  = "not-on-main"
 	reasonUnreadable = "unreadable"
 	reasonNoStatus   = "no-status"
 	reasonRunning    = "running"
@@ -54,23 +58,40 @@ func refuse(reason, format string, args ...any) *refusal {
 	return &refusal{reason: reason, msg: err.Error(), err: errors.Unwrap(err)}
 }
 
+// lookups are the GitHub reads behind a decision.
+type lookups struct {
+	tagExists func() (bool, error)
+	onMain    func() (bool, error)
+	runs      func() ([]workflowRun, error)
+}
+
 // decide returns nil when version may be tagged on sha, else a *refusal. The lookups run only after the cheap
 // checks pass, so an invalid request never reaches the network.
-func decide(version, ref, sha string, tagExists func() (bool, error), runs func() ([]workflowRun, error)) error {
+func decide(version, ref, sha string, look lookups) error {
 	if !versionPattern.MatchString(version) {
 		return refuse(reasonVersion, "version %q is not a valid SemVer tag such as v1.2.3 or v1.2.3-rc.1", version)
 	}
 	if ref != releaseRef {
 		return refuse(reasonRef, "the workflow started on %q, releases start only on %s", ref, releaseRef)
 	}
-	exists, err := tagExists()
+	if !shaPattern.MatchString(sha) {
+		return refuse(reasonCommit, "commit %q is not a full 40-digit lowercase SHA", sha)
+	}
+	exists, err := look.tagExists()
 	if err != nil {
 		return refuse(reasonUnreadable, "cannot determine whether tag %s exists: %w", version, err)
 	}
 	if exists {
 		return refuse(reasonTagExists, "tag %s already exists", version)
 	}
-	list, err := runs()
+	onMain, err := look.onMain()
+	if err != nil {
+		return refuse(reasonUnreadable, "cannot determine whether %s is on main: %w", sha, err)
+	}
+	if !onMain {
+		return refuse(reasonNotOnMain, "commit %s is not on main", sha)
+	}
+	list, err := look.runs()
 	if err != nil {
 		return refuse(reasonUnreadable, "cannot read the final check runs of %s: %w", sha, err)
 	}

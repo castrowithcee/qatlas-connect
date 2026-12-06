@@ -10,6 +10,8 @@ import (
 )
 
 type releaseJob struct {
+	Needs       yaml.Node         `yaml:"needs"`
+	If          string            `yaml:"if"`
 	Permissions map[string]string `yaml:"permissions"`
 	Steps       []struct {
 		Uses string `yaml:"uses"`
@@ -18,7 +20,11 @@ type releaseJob struct {
 }
 
 type releaseWorkflow struct {
-	On          map[string]any    `yaml:"on"`
+	On map[string]struct {
+		Inputs map[string]struct {
+			Default any `yaml:"default"`
+		} `yaml:"inputs"`
+	} `yaml:"on"`
 	Permissions map[string]string `yaml:"permissions"`
 	Concurrency struct {
 		CancelInProgress bool `yaml:"cancel-in-progress"`
@@ -87,5 +93,38 @@ func TestReleaseWorkflowWriters(t *testing.T) {
 		if strings.HasPrefix(step.Uses, "actions/checkout") {
 			t.Error("the tag job must not check out project code")
 		}
+	}
+}
+
+// needs returns the jobs a job waits for, written as one name or as a list.
+func (j releaseJob) needs(t *testing.T) []string {
+	t.Helper()
+	var list []string
+	if j.Needs.Kind == yaml.ScalarNode {
+		return []string{j.Needs.Value}
+	}
+	if err := j.Needs.Decode(&list); err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+// TestReleaseWorkflowTagsLast pins that a failed build never spends a version: the tag follows build and sign,
+// publish follows the tag, a dry run is the default and signs nothing, so no later job runs either.
+func TestReleaseWorkflowTagsLast(t *testing.T) {
+	wf := loadReleaseWorkflow(t)
+	if got := wf.On["workflow_dispatch"].Inputs["dry_run"].Default; got != true {
+		t.Errorf("dry_run default = %v, want true", got)
+	}
+	if got := wf.Jobs["sign"].If; got != "${{ !inputs.dry_run }}" {
+		t.Errorf("sign runs if %q, want only without a dry run", got)
+	}
+	for job, want := range map[string]string{"build": "gate", "sign": "build", "tag": "sign", "publish": "tag"} {
+		if !slices.Contains(wf.Jobs[job].needs(t), want) {
+			t.Errorf("job %s needs %v, want %s among them", job, wf.Jobs[job].needs(t), want)
+		}
+	}
+	if slices.Contains(wf.Jobs["build"].needs(t), "tag") {
+		t.Error("build must not wait for the tag")
 	}
 }

@@ -1,5 +1,8 @@
-# Started by hand with a version. The only way to a release tag: the gate job refuses unless the final check
-# of exactly this commit on main succeeded, then the tag job tags it and the rest builds the release.
+# Started by hand; starting it is the release approval for exactly that version. The only way to a release tag:
+# the gate job refuses unless the final check of exactly this commit on main succeeded. The release is built
+# and signed before the tag job tags it, so a failed build never spends a version. A dry run verifies and
+# builds, but neither signs nor tags nor publishes. A release vX.Y.Z goes on the commit of its tested
+# prerelease, given as commit, without new tests.
 name: Release
 
 on:
@@ -9,6 +12,16 @@ on:
         description: Version to release, as vX.Y.Z or vX.Y.Z-rc.N
         required: true
         type: string
+      commit:
+        description: Full SHA of the commit on main to release; empty means the tip of main
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: Verify and build, but sign, tag and publish nothing
+        required: true
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -26,6 +39,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.guard.outputs.version }}
+      commit: ${{ steps.guard.outputs.commit }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -39,6 +53,7 @@ jobs:
         id: guard
         env:
           VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
           GITHUB_TOKEN: ${{ github.token }}
         run: go run ./cmd/releasegate
       # The step names of a job can be read where the text of the annotation cannot, so the failing step
@@ -51,6 +66,12 @@ jobs:
         run: exit 1
       - name: "Refused: the tag already exists"
         if: failure() && steps.guard.outputs.reason == 'tag-exists'
+        run: exit 1
+      - name: "Refused: the commit is not a full 40-digit SHA"
+        if: failure() && steps.guard.outputs.reason == 'commit'
+        run: exit 1
+      - name: "Refused: the commit is not on main"
+        if: failure() && steps.guard.outputs.reason == 'not-on-main'
         run: exit 1
       - name: "Refused: the commit has no final check on main"
         if: failure() && steps.guard.outputs.reason == 'no-status'
@@ -65,30 +86,8 @@ jobs:
         if: failure() && steps.guard.outputs.reason == 'unreadable'
         run: exit 1
 
-  # Checks out and runs no project code. Creating the ref fails if the tag appeared since the gate, so an
-  # existing tag is never moved.
-  tag:
-    needs: gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - name: Create the annotated tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.gate.outputs.version }}
-        run: |
-          set -euo pipefail
-          tag_sha=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" \
-            -f "tag=$VERSION" -f "message=Release $VERSION" -f "object=$GITHUB_SHA" -f type=commit \
-            -f "tagger[name]=github-actions[bot]" \
-            -f "tagger[email]=41898282+github-actions[bot]@users.noreply.github.com" \
-            -f "tagger[date]=$(date -u +%Y-%m-%dT%H:%M:%SZ)" --jq .sha)
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=$tag_sha"
-
   build:
-    needs: [gate, tag]
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -96,18 +95,20 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: refs/tags/${{ needs.gate.outputs.version }}
-          fetch-depth: 0
-          fetch-tags: true
+          ref: ${{ needs.gate.outputs.commit }}
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
           cache: true
+      # The tag does not exist yet, so the build takes its timestamp from the commit.
       - name: Build release archives
         env:
           VERSION: ${{ needs.gate.outputs.version }}
-        run: ./scripts/release.sh "$VERSION" dist
+        run: |
+          SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
+          export SOURCE_DATE_EPOCH
+          ./scripts/release.sh "$VERSION" dist
       - name: Collect signing input
         run: |
           mkdir signing-input
@@ -125,11 +126,12 @@ jobs:
           if-no-files-found: error
 
   # The only job that sees the signing key. It checks out and runs no project code and receives only
-  # checksums.txt and the allowed signers line the build job took from the tagged repository state.
+  # checksums.txt and the allowed signers line the build job took from the released commit.
   # The deployment rules of the environment release are checked against the ref of the run, which is main,
   # not the tag, so a rule that allows only tags v* would refuse this job.
   sign:
     needs: build
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -166,8 +168,31 @@ jobs:
             signing-input/checksums.txt.qconnect.sig
           if-no-files-found: error
 
-  publish:
+  # Checks out and runs no project code. Creating the ref fails if the tag appeared since the gate, so an
+  # existing tag is never moved.
+  tag:
     needs: [gate, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the annotated tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          COMMIT: ${{ needs.gate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          tag_sha=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f "tag=$VERSION" -f "message=Release $VERSION" -f "object=$COMMIT" -f type=commit \
+            -f "tagger[name]=github-actions[bot]" \
+            -f "tagger[email]=41898282+github-actions[bot]@users.noreply.github.com" \
+            -f "tagger[date]=$(date -u +%Y-%m-%dT%H:%M:%SZ)" --jq .sha)
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=$tag_sha"
+
+  publish:
+    needs: [gate, tag]
     runs-on: ubuntu-latest
     permissions:
       contents: write
