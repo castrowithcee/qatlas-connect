@@ -128,30 +128,60 @@ jobs:
             exit 1
           fi
 
+  # One open issue per red phase of main: a further red run comments on it, a green run closes it; other branches report nothing.
   report:
     needs: final-check
-    if: failure()
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
       issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: Final check failed on main
     steps:
-      - name: Open an issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: Open or comment the issue
+        if: needs.final-check.result == 'failure'
         run: |
           set -euo pipefail
-          last=$(gh run list --workflow final-check.yml --branch main --status success --limit 1 \
-            --json headSha --jq '.[0].headSha // ""')
+          open=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '[.[] | select(.pull_request == null and (.title | startswith(env.TITLE)))][0].number // ""')
+          if [ -n "$open" ]; then
+            since=previous
+            last=$(gh run list --workflow final-check.yml --branch main --status completed --limit 20 \
+              --json headSha,conclusion \
+              --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // ""')
+          else
+            since="last green"
+            last=$(gh run list --workflow final-check.yml --branch main --status success --limit 1 \
+              --json headSha --jq '.[0].headSha // ""')
+          fi
           if [ -n "$last" ]; then
             commits=$(gh api "repos/$GH_REPO/compare/$last...$SHA" \
               --jq '.commits[] | "- " + .sha[0:12] + " " + (.commit.message | split("\n")[0])')
+            [ -n "$commits" ] || commits="- none"
           else
-            commits="- no green final check on main yet"
+            commits="- no earlier final check on main"
           fi
-          body=$(printf 'The final check of main failed at %s.\n\nRun: %s\n\nCommits since the last green final check:\n\n%s\n\nRead the log of the failed parts and fix the cause in a pull request, then run the final check again.\n' \
-            "$SHA" "$RUN_URL" "$commits")
-          gh issue create --title "Final check failed on main at ${SHA:0:12}" --body "$body"
+          if [ -n "$open" ]; then
+            body=$(printf 'The final check of main failed again at %s.\n\nRun: %s\n\nCommits since the %s final check:\n\n%s\n' \
+              "$SHA" "$RUN_URL" "$since" "$commits")
+            gh issue comment "$open" --body "$body"
+          else
+            body=$(printf 'The final check of main failed at %s.\n\nRun: %s\n\nCommits since the %s final check:\n\n%s\n\nRead the log of the failed parts and fix the cause in a pull request, then run the final check again. Further red runs comment here, a green run closes this issue.\n' \
+              "$SHA" "$RUN_URL" "$since" "$commits")
+            gh issue create --title "$TITLE at ${SHA:0:12}" --body "$body"
+          fi
+
+      - name: Close the open issue
+        if: needs.final-check.result == 'success'
+        run: |
+          set -euo pipefail
+          open=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.pull_request == null and (.title | startswith(env.TITLE))) | .number')
+          for n in $open; do
+            gh issue close "$n" --reason completed --comment "The final check of main passed at $SHA. Run: $RUN_URL"
+          done
