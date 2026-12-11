@@ -2040,7 +2040,7 @@ func (m *Model) choiceChanged(previous string) tea.Cmd {
 		m.targetChosen()
 	case accessLabel:
 		m.accessModeChosen()
-	case stateLabel:
+	case stateLabel, activeForLabel:
 		m.syncActiveFor()
 	}
 	return nil
@@ -3248,7 +3248,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			textField("description", conn.Description, false).withHint(tr(tPayloadDescriptionHint)).withDetail(tr(tFormDescriptionDetail)),
 			choiceField(stateLabel, []string{stateActive, stateDisabled}, connectionState(conn.Disabled)).
 				withHint(tr(tFormStateHint)).withDetail(tr(tFormStateDetail)),
-			m.activeForField(conn),
+			m.activeForField(conn), customDurationField(),
 			field{label: profileLabel, kind: fieldChoice, hidden: true},
 		)
 		fields = append(fields, m.accessFields(provider, conn.Effects, conn.Tools)...)
@@ -3446,25 +3446,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 			reachable, exclude = row.reachable(), excludesOf(row.entries, row.excluded)
 		}
 		target, targets := manage.SplitTargets(reachable)
-		// No paths are written as none at all: an empty list would be refused.
-		var paths []string
-		if entries := pathEntries(m.fields); len(entries) > 0 {
-			paths = append(paths, entries...)
-		}
-		// Like paths, a direction without entries is written as none at all.
-		var files config.Files
-		if entries := filesEntries(m.fields, filesReadLabel); len(entries) > 0 {
-			files.Read = append(files.Read, entries...)
-		}
-		if entries := filesEntries(m.fields, filesWriteLabel); len(entries) > 0 {
-			files.Write = append(files.Write, entries...)
-		}
-		// A connection form without the forward row has none to keep: the row is there whenever a payload
-		// secret exists or the connection lists one.
-		var forward []string
-		if row := m.field(forwardLabel); row != nil {
-			forward = append(forward, row.marked()...)
-		}
+		paths, files, forward := m.connectionLists()
 		// No row edits the blocked tools of a form without the row, so it keeps those of its entry.
 		blocked := cfg.Connections[m.sourceEntry(name)].BlockedTools
 		if row := m.field(blockedLabel); row != nil {
@@ -3472,6 +3454,10 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 		}
 		// SetConnection drops the labels of targets the list no longer holds.
 		labels := targetLabelsOf(m.fields)
+		activeUntil, err := m.activeUntilValue()
+		if err != nil {
+			return err
+		}
 		return cfg.SetConnection(name, config.Connection{
 			Exclude:        exclude,
 			Service:        m.fieldValue("service"),
@@ -3486,7 +3472,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 			Files:          files,
 			ForwardSecrets: forward,
 			Disabled:       m.fieldValue(stateLabel) == stateDisabled,
-			ActiveUntil:    m.activeUntilValue(),
+			ActiveUntil:    activeUntil,
 			TargetLabels:   labels,
 			// No row edits the service account, so the form keeps the one of the entry it was started from.
 			ServiceAccount: cfg.Connections[m.sourceEntry(name)].ServiceAccount,
