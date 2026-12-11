@@ -2040,7 +2040,7 @@ func (m *Model) choiceChanged(previous string) tea.Cmd {
 		m.targetChosen()
 	case accessLabel:
 		m.accessModeChosen()
-	case stateLabel:
+	case stateLabel, activeForLabel:
 		m.syncActiveFor()
 	}
 	return nil
@@ -3248,7 +3248,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			textField("description", conn.Description, false).withHint(tr(tPayloadDescriptionHint)).withDetail(tr(tFormDescriptionDetail)),
 			choiceField(stateLabel, []string{stateActive, stateDisabled}, connectionState(conn.Disabled)).
 				withHint(tr(tFormStateHint)).withDetail(tr(tFormStateDetail)),
-			m.activeForField(conn),
+			m.activeForField(conn), customDurationField(),
 			field{label: profileLabel, kind: fieldChoice, hidden: true},
 		)
 		fields = append(fields, m.accessFields(provider, conn.Effects, conn.Tools)...)
@@ -3454,6 +3454,10 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 		}
 		// SetConnection drops the labels of targets the list no longer holds.
 		labels := targetLabelsOf(m.fields)
+		activeUntil, err := m.activeUntilValue()
+		if err != nil {
+			return err
+		}
 		return cfg.SetConnection(name, config.Connection{
 			Exclude:        exclude,
 			Service:        m.fieldValue("service"),
@@ -3468,7 +3472,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 			Files:          files,
 			ForwardSecrets: forward,
 			Disabled:       m.fieldValue(stateLabel) == stateDisabled,
-			ActiveUntil:    m.activeUntilValue(),
+			ActiveUntil:    activeUntil,
 			TargetLabels:   labels,
 			// No row edits the service account, so the form keeps the one of the entry it was started from.
 			ServiceAccount: cfg.Connections[m.sourceEntry(name)].ServiceAccount,
