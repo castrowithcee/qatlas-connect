@@ -69,6 +69,36 @@ func (m *Model) hitKitInfoMark(view string) {
 	}
 }
 
+// kitFormPane is the explanation of the focused row in the pane beside the kit form. A row without one
+// leaves the frame empty, so the width stays.
+func (m *Model) kitFormPane(width, height int) (string, []kittui.Target) {
+	s := m.infoSubject()
+	if s.empty() {
+		return strings.Join(styles.Styles.Panel(tr(tFormHelpTitle), "", nil, width, height, false), "\n"), nil
+	}
+	if m.kitPane == nil {
+		e, err := newExplanation(s)
+		if err != nil {
+			m.fail = err.Error()
+			return "", nil
+		}
+		m.kitPane = e
+	} else if err := m.kitPane.SetItem(s.item()); err != nil {
+		m.fail = err.Error()
+	}
+	return m.kitPane.Pane(styles.Styles, width, height)
+}
+
+// wheelKitPane scrolls the explanation pane beside the kit form under the wheel, without moving the focus.
+func (m *Model) wheelKitPane(r kittui.MouseResult) bool {
+	if m.kitPane == nil || r.Zone != kittui.ZoneDetail || m.screen != screenForm || m.kf == nil || !m.paneShown() {
+		return false
+	}
+	m.touchAdminSessionIfActive()
+	m.kitPane.Wheel(r.WheelSteps)
+	return true
+}
+
 // formKey hands a key on the form screen to the kit form, or to the editor's own rows.
 func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	if m.syncKitForm(); m.kf == nil {
@@ -121,9 +151,12 @@ func (m *Model) clickKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
 	return tea.Batch(cmd, m.kitFormAct(act)), true
 }
 
-// wheelKitForm turns the wheel over the kit form, which moves the focus as up and down do; false where the
-// notch is not over it.
+// wheelKitForm turns the wheel over the kit form, which moves the focus as up and down do, or over the pane
+// beside it, which scrolls; false where the notch is over neither.
 func (m *Model) wheelKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
+	if m.wheelKitPane(r) {
+		return nil, true
+	}
 	if m.kf == nil || r.Zone != kittui.ZoneForm || !m.formClickable() {
 		return nil, false
 	}

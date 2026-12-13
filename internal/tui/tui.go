@@ -475,6 +475,9 @@ type Model struct {
 	focus  int
 	// kf is the kit form the open form runs on, nil for a form on the editor's own rows (see kitform.go).
 	kf *kitForm
+	// kitPane is the explanation in the pane beside the kit form; it lives apart from kf, which is rebuilt, so
+	// its scroll position survives typing.
+	kitPane *kittui.Explanation
 	// pickerMarks holds the ticks of a tool list or the effects while their picker is open, and is nil
 	// for a single choice. The row takes them over only when they are kept.
 	pickerMarks map[string]bool

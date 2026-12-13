@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
@@ -178,6 +179,10 @@ func assertFormTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 		return
 	}
 	for _, target := range base.listTargets {
+		if target.Zone == kittui.ZoneDetail {
+			// A notch over the explanation pane scrolls it and leaves the form as it is.
+			wheels.add("kit form pane", build, target.Rect.X+target.Rect.Width/2, target.Rect.Y+target.Rect.Height/2)
+		}
 		if target.Zone != kittui.ZoneForm {
 			continue
 		}
@@ -367,6 +372,52 @@ func TestKitFormHintWrapsAndMarksOnlyAMoreBehindIt(t *testing.T) {
 		}
 		if _, _, ok := infoMarkCell(m); ok {
 			t.Errorf("%s: the info mark is drawn", name)
+		}
+	}
+}
+
+// The pane beside the form scrolls with the wheel over it, the focus stays, and a row without an explanation
+// leaves the pane empty with its width unchanged.
+func TestKitFormPaneScrollsWithTheWheelAndStaysEmptyWithoutText(t *testing.T) {
+	long := strings.TrimSpace(strings.Repeat("the explanation of the mode runs over several lines. ", 14))
+	m := withChoiceRow(t, kitServiceForm(t, 140, 24), long)
+	focusField(t, m, "mode")
+	if !m.paneShown() {
+		t.Fatal("no pane at 140 columns")
+	}
+	before, focus := m.render(), m.focus
+	var pane kittui.Target
+	for _, target := range m.listTargets {
+		if target.Zone == kittui.ZoneDetail {
+			pane = target
+		}
+	}
+	if pane.Rect.Width == 0 {
+		t.Fatal("the pane drew no target")
+	}
+	wheelAt(t, m, pane.Rect.X+pane.Rect.Width/2, pane.Rect.Y+pane.Rect.Height/2, tea.MouseWheelDown)
+	if m.focus != focus || m.render() == before {
+		t.Errorf("the wheel over the pane moved the focus (%d, was %d) or did not scroll it", m.focus, focus)
+	}
+	// A focused button has no explanation: the pane stays empty and as wide as before.
+	press(t, m, "tab")
+	plain := ansi.Strip(m.render())
+	if strings.Contains(plain, "no further explanation") {
+		t.Errorf("an empty explanation shows text:\n%s", plain)
+	}
+	if !strings.Contains(plain, tr(tFormHelpTitle)) {
+		t.Errorf("the pane frame is missing for a row without an explanation:\n%s", plain)
+	}
+}
+
+// The info mark stands exactly where the pane does not, and a click on it opens the explanation as the key does.
+func TestKitFormInfoMarkAndPaneExcludeEachOther(t *testing.T) {
+	for _, width := range []int{119, 120} {
+		m := withChoiceRow(t, kitServiceForm(t, width, 30), "the long explanation of the mode")
+		focusField(t, m, "mode")
+		_, _, mark := infoMarkCell(m)
+		if mark == m.paneShown() {
+			t.Errorf("width %d: mark %t, pane %t", width, mark, m.paneShown())
 		}
 	}
 }

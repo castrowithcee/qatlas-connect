@@ -259,13 +259,7 @@ func (m *Model) openInfo() bool {
 
 // openExplanation opens the explanation of s over the screen.
 func (m *Model) openExplanation(s infoSubject) {
-	// Every info key closes the explanation, so its key line names them all.
-	e, err := kit.NewExplanation(kit.ExplanationSpec{
-		Item: s.item(),
-		Keys: kit.ExplanationKeys{Back: actBack, Info: actInfo, Copy: actCopy, Up: actUp, Down: actDown,
-			PageUp: actPageUp, PageDown: actPageDown, First: actHome, Last: actEnd},
-		CloseOutside: true,
-	}, keymap, translator(false))
+	e, err := newExplanation(s)
 	if err != nil {
 		m.fail = err.Error()
 		return
@@ -277,6 +271,16 @@ func (m *Model) openExplanation(s infoSubject) {
 		m.closeModal()
 		return nil
 	})
+}
+
+// newExplanation is the kit explanation of s. Every info key closes it, so its key line names them all.
+func newExplanation(s infoSubject) (*kit.Explanation, error) {
+	return kit.NewExplanation(kit.ExplanationSpec{
+		Item: s.item(),
+		Keys: kit.ExplanationKeys{Back: actBack, Info: actInfo, Copy: actCopy, Up: actUp, Down: actDown,
+			PageUp: actPageUp, PageDown: actPageDown, First: actHome, Last: actEnd},
+		CloseOutside: true,
+	}, keymap, translator(false))
 }
 
 // explanation is the explanation open over the screen, or nil.
@@ -317,8 +321,20 @@ func (m *Model) screenView() string {
 	if m.screen == screenForm {
 		off = max(min(m.formTop-m.workspaceTop(), m.height-helpPaneMinRows), 0)
 	}
-	pane := strings.Repeat("\n", off) + m.pane(helpPaneWidth-2, max(m.height-off, helpPaneMinRows))
 	top := m.workspaceTop() + off
+	var pane string
+	if m.kf != nil && m.screen == screenForm {
+		rows := min(strings.Count(left, "\n")+1-off, m.height-off)
+		var targets []kit.Target
+		pane, targets = m.kitFormPane(helpPaneWidth-2, max(rows, helpPaneMinRows))
+		pane = strings.Repeat("\n", off) + pane
+		m.infoPane.more = false
+		if !m.backdrop && !m.tooSmall {
+			m.listTargets = append(m.listTargets, kit.OffsetTargets(targets, full-helpPaneWidth+2, top)...)
+		}
+	} else {
+		pane = strings.Repeat("\n", off) + m.pane(helpPaneWidth-2, max(m.height-off, helpPaneMinRows))
+	}
 	m.infoPane.x0, m.infoPane.y0, m.infoPane.x1, m.infoPane.y1 = full-helpPaneWidth+2, top, full, top+strings.Count(pane, "\n")+1-off
 	return lipgloss.JoinHorizontal(lipgloss.Top, padBlock(left, full-helpPaneWidth), "  ", pane)
 }
