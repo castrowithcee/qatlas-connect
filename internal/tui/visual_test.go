@@ -264,13 +264,12 @@ func visualShots() []visualShot {
 		{"52-tool-picker", 150, 42, dark, false, visualToolPicker},
 		{"53-setup-summary", 150, 42, dark, false, visualSetupSummary},
 		{"56-value-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
-			// The effects tick in their row on the connection form; the guided setup still ticks them here.
-			visualSetupTo(t, m, func() bool { return m.wizard.step == stepEffects })
-			focusField(t, m, accessLabel)
-			selectChoice(t, m, accessEffects)
-			focusField(t, m, effectsLabel)
+			// The kit form opens a choice below its row; a form beside it still opens the picker.
+			openSectionByName(t, m, sectionDefaults)
+			m.openForm("")
+			focusField(t, m, "connection")
 			pump(t, m, "enter")
-			pump(t, m, "down", "down", " ")
+			pump(t, m, "down", "down")
 		}},
 		{"54-template-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
 			openSectionByName(t, m, sectionConnections)

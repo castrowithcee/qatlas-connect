@@ -1242,7 +1242,7 @@ func assertExplanationTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
 	wheels.add(t.Name(), build, base.termWidth/2, base.termHeight/2, firstKey(t, actDown), firstKey(t, actDown), firstKey(t, actDown))
 }
 
-// assertPickerTargetsClickAsKeys requires each target of the picker of the effects in the guided setup, over
+// assertPickerTargetsClickAsKeys requires each target of the picker of a row of ticked values, over
 // the form or in the workspace with its keys in the footer, to act as its key: a row as the moves to it, the
 // marked row as enter, a tick box as the moves and space, a button or a key as its key, and a click beside the
 // frame as esc. A click on the search line, which takes the typing anyway, changes nothing. A notch of the
@@ -1250,9 +1250,8 @@ func assertExplanationTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
 func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int, wheels *wheelNotches) {
 	t.Helper()
 	build := func(t *testing.T) *Model {
-		m := setupEffects(t, 100)
+		m := tickForm(t, 100)
 		m.prefs.Navigation = form
-		focusField(t, m, effectsLabel)
 		press(t, m, "enter")
 		m.Update(tea.WindowSizeMsg{Width: width, Height: height})
 		m.render()

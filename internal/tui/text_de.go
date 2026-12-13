@@ -1138,8 +1138,6 @@ var textDE = map[textID]string{
 	tFormPreselectsAChange:                                         "(wählt eine Änderung vor)",
 	tFormItPreselectsAChangeBecause:                                "; wählt eine Änderung vor, weil %s",
 	tFormSelectsToolsEffects:                                       "; wählt die Tools %s (Effects %s)",
-	tFormEnterOpensTheEffectsTo:                                    "{enter} öffnet die Effects zum Anhaken",
-	tFormEnterOpensThisProviderS:                                   "{enter} öffnet die Effects dieses Providers zum Anhaken; jedes Tool der angehakten Effects wird angeboten; Standard heißt derzeit %s; ohne Haken ist jede Operation verboten",
 	tFormProfileTickedReviewTheSelected:                            "Profil %s angehakt; die gewählten Tools vor dem Speichern prüfen",
 	tFormProfileNotAppliedTheTicks:                                 "Profil nicht angewendet; die Haken bleiben",
 	tFormConnectionTestingIsUnavailable:                            "Test der Connection nicht verfügbar",

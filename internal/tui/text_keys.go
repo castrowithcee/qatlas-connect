@@ -909,8 +909,6 @@ const (
 	tFormPreselectsAChange                   textID = "FormPreselectsAChange"
 	tFormItPreselectsAChangeBecause          textID = "FormItPreselectsAChangeBecause"
 	tFormSelectsToolsEffects                 textID = "FormSelectsToolsEffects"
-	tFormEnterOpensTheEffectsTo              textID = "FormEnterOpensTheEffectsTo"
-	tFormEnterOpensThisProviderS             textID = "FormEnterOpensThisProviderS"
 	tFormProfileTickedReviewTheSelected      textID = "FormProfileTickedReviewTheSelected"
 	tFormProfileNotAppliedTheTicks           textID = "FormProfileNotAppliedTheTicks"
 	tFormConnectionTestingIsUnavailable      textID = "FormConnectionTestingIsUnavailable"

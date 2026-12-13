@@ -4,8 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
@@ -191,21 +189,4 @@ func TestKitFormDependentRowsFollowTheirChoice(t *testing.T) {
 	if _, ok := kitKinds(t, m)[activeForLabel]; ok || m.fieldValue(stateLabel) != stateDisabled {
 		t.Errorf("a disabled connection still shows its active-for row")
 	}
-}
-
-// setupEffects is the effects step of the guided setup in a terminal width cells wide, which selects by effect
-// and still ticks the effects in the value picker. The steps before it are built without a key, which the
-// tests with rebound keys could not press. The test provider registers no tool, so its effects are given here.
-func setupEffects(t *testing.T, width int) *Model {
-	t.Helper()
-	m, _, _, _, _ := newStoreModel(t)
-	m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
-	m.wizard = &setup{provider: m.cfg.Providers()[0]}
-	for step := stepProvider; step < stepEffects; step++ {
-		m.wizard.pages = append(m.wizard.pages, m.setupPage(step))
-	}
-	m.setupShow(stepEffects)
-	selectAccess(t, m, accessEffects)
-	m.field(effectsLabel).choices = []string{"default", "read", "create"}
-	return m
 }

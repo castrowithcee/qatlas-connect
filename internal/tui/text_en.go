@@ -1120,8 +1120,6 @@ var textEN = map[textID]string{
 	tFormPreselectsAChange:                                         "(preselects a change)",
 	tFormItPreselectsAChangeBecause:                                "; it preselects a change because %s",
 	tFormSelectsToolsEffects:                                       "; selects tools %s (effects %s)",
-	tFormEnterOpensTheEffectsTo:                                    "{enter} opens the effects to tick",
-	tFormEnterOpensThisProviderS:                                   "{enter} opens this provider's effects to tick; every tool of the ticked effects is offered; default currently means %s; selecting none denies every operation",
 	tFormProfileTickedReviewTheSelected:                            "Profile %s ticked; review the selected tools before saving",
 	tFormProfileNotAppliedTheTicks:                                 "Profile not applied; the ticks are unchanged",
 	tFormConnectionTestingIsUnavailable:                            "connection testing is unavailable",

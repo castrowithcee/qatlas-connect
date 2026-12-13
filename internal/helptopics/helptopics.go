@@ -145,7 +145,7 @@ Keys of the global actions:
 - The footers, and in the editor the key lists at the end of the first help topic, show the keys in force, while the text here names the standard ones. A footer takes a second row where its keys do not fit one, and where even two rows are short it drops keys, never ? help.
 
 Forms and saving:
-- A field shows its hint under it, wrapped where it is long. i opens its longer explanation. A form with buttons ends in Save and Back, which act as F2 and esc, and tab and shift-tab circle through its fields and buttons.
+- A field shows its hint under it, wrapped where it is long. i opens its longer explanation. A form with buttons ends in Save and Back, which act as F2 and esc, a step of the guided setup in Next and Back, and tab and shift-tab circle through its fields and buttons.
 - esc is one level back. In the guided setup it is one step back, and on the first step it cancels the setup.
 - Input that is not saved is never dropped silently. The editor asks, F2 saves (in the setup it goes on to the next step), d discards, and esc keeps editing.
 

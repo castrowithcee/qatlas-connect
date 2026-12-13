@@ -102,15 +102,6 @@ func (m *Model) tooManyTargets(extra int) bool {
 	return !m.targetMetadata().Multiple && m.reachableCount()+extra > 1
 }
 
-// targetLine is a target as its row shows it: marked where it is an exclusion, with its label where it has one.
-func (m *Model) targetLine(target string, labels map[string]string, excluded map[string]bool) string {
-	line := m.labelled(target, labels)
-	if excluded[target] {
-		return tr(tTargetExcludedMark) + line
-	}
-	return line
-}
-
 // targetsSummary is the short form of a target row: the reachable targets, and how many exclusions there are.
 func targetsSummary(entries []string, excluded map[string]bool) string {
 	reach := reachableOf(entries, excluded)

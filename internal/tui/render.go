@@ -266,24 +266,14 @@ func (m *Model) renderField(f field, focused bool) string {
 		if metadata.Target.Required {
 			value = emptyValue(wordRequired)
 		}
-	case f.kind == fieldTargets && f.expanded:
-		lines := make([]string, len(f.entries))
-		for i, target := range f.entries {
-			lines[i] = m.targetLine(target, f.labels, f.excluded)
-		}
-		value = listLines(lines, "target", "targets")
 	case f.kind == fieldTargets:
 		value = targetsSummary(f.entries, f.excluded)
 	case f.kind == fieldPaths && isFilesLabel(f.label) && len(f.entries) == 0:
 		value = emptyValue(wordNone)
-	case f.kind == fieldPaths && isFilesLabel(f.label) && f.expanded:
-		value = listLines(f.entries, "directory", "directories")
 	case f.kind == fieldPaths && isFilesLabel(f.label):
 		value = listSummary(f.entries, "directories")
 	case f.kind == fieldPaths && len(f.entries) == 0:
 		value = emptyValue(wordAny)
-	case f.kind == fieldPaths && f.expanded:
-		value = listLines(f.entries, "path", "paths")
 	case f.kind == fieldPaths:
 		value = listSummary(f.entries, "paths")
 	case f.kind == fieldMultiChoice:

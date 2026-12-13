@@ -184,7 +184,7 @@ const (
 	fieldProvider
 	// fieldTargets is the target list of a connection. Its entries are added, edited, and removed one by one
 	// in a screen of their own, so a target never has to be quoted into one line with the others. The row
-	// shows a short form of them, or every entry while it is expanded.
+	// shows a short form of them.
 	fieldTargets
 	// fieldPaths is the path list of a connection, a list like fieldTargets: its directories are added,
 	// edited, and removed one by one in a screen of their own, with tab completion for directories.
@@ -231,10 +231,8 @@ type field struct {
 	// keep is the active_until text an active-for row's first choice stands for, so saving without a change
 	// keeps that instant.
 	keep string
-	// entries and expanded belong to a target list: its targets in the order they are saved, and whether
-	// the row shows every one of them.
-	entries  []string
-	expanded bool
+	// entries belong to a target list: its targets in the order they are saved.
+	entries []string
 	// labels belong to a target list: the label of a target by its value. They are part of what the row
 	// holds, so a changed label counts as an unsaved change and retires the problems shown under the row.
 	labels map[string]string
@@ -1912,20 +1910,13 @@ func (m *Model) updateForm(key tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	case fieldTargets, fieldPaths:
-		// A target or path list opens like a choice row, and left/right fold it in the form like a tree.
-		switch {
-		case keyIs(key, actEnter) || keyIs(key, actSearch):
+		// A target or path list opens like a choice row.
+		if keyIs(key, actEnter) || keyIs(key, actSearch) {
 			if m.fields[m.focus].kind == fieldPaths {
 				m.openPaths()
 			} else {
 				m.openTargets()
 			}
-			return nil
-		case keyIs(key, actRight):
-			m.fields[m.focus].expanded = true
-			return nil
-		case keyIs(key, actLeft):
-			m.fields[m.focus].expanded = false
 			return nil
 		}
 	case fieldKey:
@@ -2352,7 +2343,7 @@ func (m *Model) accessFields(provider string, effects []config.Effect, current [
 		mode = accessTools
 	}
 	permissions := permissionField(m.permissionChoicesFor(provider, effects), effects)
-	permissions.hint, permissions.detail = m.permissionHint(provider), m.permissionDetail(provider)
+	permissions.hint, permissions.detail = tr(tFormSpaceTicksTheEffects), m.permissionDetail(provider)
 	tools := field{label: toolListLabel, kind: fieldToolList,
 		choices: m.toolChoices(provider, current), selected: map[string]bool{}}
 	for _, tool := range current {
@@ -2498,16 +2489,7 @@ func (m *Model) targetChosen() {
 	}
 }
 
-// permissionHint is the hint of the effects row: the kit form ticks them in the row, the guided setup in a
-// picker that enter opens.
-func (m *Model) permissionHint(provider string) string {
-	if m.wizard == nil {
-		return tr(tFormSpaceTicksTheEffects)
-	}
-	return tr(tFormEnterOpensTheEffectsTo)
-}
-
-// permissionDetail is the explanation behind permissionHint, with what default means now.
+// permissionDetail is the explanation behind the hint of the effects row, with what default means now.
 func (m *Model) permissionDetail(provider string) string {
 	metadata, _ := m.cfg.ProviderMetadata(provider)
 	permissions := manage.DefaultEffects(metadata)
@@ -2515,10 +2497,7 @@ func (m *Model) permissionDetail(provider string) string {
 	for i, permission := range permissions {
 		defaults[i] = string(permission)
 	}
-	if m.wizard == nil {
-		return tr(tFormSpaceTicksProviderEffects, strings.Join(defaults, ", "))
-	}
-	return tr(tFormEnterOpensThisProviderS, strings.Join(defaults, ", "))
+	return tr(tFormSpaceTicksProviderEffects, strings.Join(defaults, ", "))
 }
 
 func (m *Model) permissionChoices(provider string) []string {
@@ -2565,7 +2544,7 @@ func (m *Model) replaceEffectChoices(provider string) {
 			}
 		}
 	}
-	f.hint, f.detail = m.permissionHint(provider), m.permissionDetail(provider)
+	f.hint, f.detail = tr(tFormSpaceTicksTheEffects), m.permissionDetail(provider)
 }
 
 // updateConfirm handles the keys of the detail screens of screenConfirm; its questions are dialogs, answered
@@ -3820,14 +3799,6 @@ func listSummary(values []string, plural string) string {
 	return text
 }
 
-// listLines is the unfolded form of a list row: every entry on a line of its own, under how many there are.
-func listLines(values []string, singular, plural string) string {
-	if len(values) == 1 {
-		return "1 " + wordText(singular) + "\n" + values[0]
-	}
-	return fmt.Sprintf("%d %s\n%s", len(values), wordText(plural), strings.Join(values, "\n"))
-}
-
 func wrap(i, n int) int {
 	if n <= 0 {
 		return 0
@@ -4034,26 +4005,20 @@ func (m *Model) formScreenKeys() string {
 	return keys
 }
 
-// rowKeys are the keys of a row of kind on the form screen. On the kit form the effects tick in the row and a
-// list opens its editor without folding in the row.
+// rowKeys are the keys of a row of kind on the form screen. The effects tick in the row and a list opens its
+// editor, as only the kit form shows them.
 func (m *Model) rowKeys(kind fieldKind) string {
 	switch kind {
 	case fieldChoice:
 		return "{enter} choose · {left}/{right} switch"
 	case fieldMultiChoice:
-		if m.kitFormUsed() {
-			return "{space} tick · {left}/{right} move"
-		}
-		return "{enter} open"
+		return "{space} tick · {left}/{right} move"
 	case fieldToolList:
 		return "{enter} open"
 	case fieldProvider:
 		return "{enter} choose provider in the table"
 	case fieldTargets, fieldPaths:
-		if m.kitFormUsed() {
-			return "{enter} edit list"
-		}
-		return "{enter} edit list · {right}/{left} expand/collapse"
+		return "{enter} edit list"
 	case fieldVaultAction:
 		return "{enter} run"
 	case fieldKey:
