@@ -120,21 +120,31 @@ func (m *Model) wheelKitPane(r kittui.MouseResult) bool {
 
 // formKey hands a key on the form screen to the kit form, or to the editor's own rows.
 func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
-	if m.syncKitForm(); m.kf == nil {
+	if m.syncKitForm(); m.kf == nil || m.payloadSaving || m.payloadRemoveAsk {
+		// A payload form being saved takes no key, and its question about a field takes the answers.
 		return m.updateForm(key)
 	}
+	onRow := !m.formButtonFocused() && !m.kf.form.Open()
+	if onRow && m.isPayloadForm() && m.payloadKey(key) {
+		return nil
+	}
 	var act action
+	handled := true
 	text, isPaste := pasted(key)
 	switch typed, isKey := inputMsg(key).(tea.KeyPressMsg); {
 	case isPaste:
 		m.kf.form.Paste(text)
 	case isKey && m.kf.form.Input() == kittui.InputText:
 		// Alt with a character the field binds nothing to types it, as in every text field of the editor.
-		act, _ = m.kf.form.Update(typed)
+		act, handled = m.kf.form.Update(typed)
 	default:
-		act, _ = m.kf.form.Update(key)
+		act, handled = m.kf.form.Update(key)
 	}
 	cmd := m.pullKitForm()
+	if !handled && onRow && m.fields[m.focus].kind == fieldSecret {
+		// The kit form leaves the delete key to a role row, which removes its stored secret.
+		cmd = tea.Batch(cmd, m.secretRowKey(m.fields[m.focus].label, key))
+	}
 	return tea.Batch(cmd, m.kitFormAct(act))
 }
 
@@ -147,15 +157,18 @@ func (m *Model) kitFormAct(act action) tea.Cmd {
 	case actBack:
 		return m.requestLeave()
 	case actEnter:
-		m.openListEditor()
+		return m.openListEditor()
 	}
 	return nil
 }
 
 // openListEditor opens the editor of the focused list row: the provider table, the picker of a tool list,
-// or the screen of a target or path list.
-func (m *Model) openListEditor() {
-	switch m.fields[m.focus].kind {
+// the screen of a target or path list, or the masked prompt of a role row.
+func (m *Model) openListEditor() tea.Cmd {
+	switch f := m.fields[m.focus]; f.kind {
+	case fieldSecret:
+		enter, _ := keyOf(actEnter)
+		return m.secretRowKey(f.label, enter)
 	case fieldProvider:
 		m.openProviderTable()
 	case fieldToolList:
@@ -165,6 +178,7 @@ func (m *Model) openListEditor() {
 	case fieldPaths:
 		m.openPaths()
 	}
+	return nil
 }
 
 // clickKitForm is a click on a target the kit form drew: a row takes the focus, a list row also opens its
@@ -222,15 +236,12 @@ func (m *Model) formKeysText() string {
 
 // formTyping reports whether the focused row of the open form takes typed text.
 func (m *Model) formTyping() bool {
-	if m.kf != nil {
-		return m.kf.form.Input() == kittui.InputText
-	}
 	if m.payloadRemoveAsk || m.payloadSaving || m.focus >= len(m.fields) {
 		return false
 	}
-	switch f := m.fields[m.focus]; f.kind {
-	case fieldText, fieldEnvName, fieldMasked, fieldPayloadNew:
-		return !f.readOnly
+	if m.kf != nil {
+		return m.kf.form.Input() == kittui.InputText
 	}
-	return false
+	f := m.fields[m.focus]
+	return f.takesText() && !f.readOnly
 }

@@ -1413,6 +1413,9 @@ func TestNoSecretValues(t *testing.T) {
 	rendered.WriteString(screenOf(m))
 	press(t, m, "enter")
 	rendered.WriteString(screenOf(m))
+	// A variable row says in its hint where the variable resolves from.
+	focusField(t, m, m.firstRoleRow())
+	rendered.WriteString(screenOf(m))
 
 	for _, canary := range []string{canaryID, canarySecret} {
 		if strings.Contains(rendered.String(), canary) {
@@ -1430,7 +1433,7 @@ func TestNoSecretValues(t *testing.T) {
 	}
 	// The variable names and the source that delivers are what the editor shows instead.
 	if !strings.Contains(rendered.String(), "WIKI_READER_ID") ||
-		!strings.Contains(rendered.String(), "("+string(secret.SourceEnv)+")") {
+		!strings.Contains(rendered.String(), tr(tFormKitEnvSource, secret.SourceEnv)) {
 		t.Errorf("the editor should show the variable name and its source:\n%s", rendered.String())
 	}
 }
@@ -2146,7 +2149,8 @@ func TestALockedFieldDoesNotSwallowTheOpeningFocus(t *testing.T) {
 }
 
 // A hint belongs to the field above it: it stands directly under its own row, only while that row is
-// focused, in one line. No other field keeps a hint of its own meanwhile.
+// focused, and a hint the kit form wraps keeps its lines together. No other field keeps a hint of its own
+// meanwhile.
 func TestAHintBelongsToTheFieldAboveIt(t *testing.T) {
 	for _, width := range []int{100, 46} {
 		m, _, _ := newModel(t)
@@ -2182,10 +2186,6 @@ func TestAHintBelongsToTheFieldAboveIt(t *testing.T) {
 			if height == 0 {
 				t.Errorf("width %d: the hint of %q does not stand under it:\n%s",
 					width, f.label, strings.Join(lines, "\n"))
-			}
-			if height != 1 {
-				t.Errorf("width %d: the hint of %q takes %d lines, want one:\n%s",
-					width, f.label, height, strings.Join(lines, "\n"))
 			}
 			// Every other field's row follows without a hint of its own while this one is focused.
 			for _, other := range m.fields {

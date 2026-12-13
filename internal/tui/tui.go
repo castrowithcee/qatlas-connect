@@ -1724,12 +1724,12 @@ func (m *Model) formDirty() bool {
 	return m.fields != nil && m.formState() != m.pristine
 }
 
-// formState is what the rows of the form hold, in a form that compares whole. It holds a typed secret only
-// in the guided setup, and only for the comparison; it is never drawn or stored.
+// formState is what the rows of the form hold, in a form that compares whole. A masked row counts only by
+// whether something was typed into it.
 func (m *Model) formState() string {
 	var b strings.Builder
 	for _, f := range m.fields {
-		b.WriteString(f.label + "\x00" + f.value() + "\x00")
+		b.WriteString(f.label + "\x00" + f.stateValue() + "\x00")
 	}
 	return b.String()
 }

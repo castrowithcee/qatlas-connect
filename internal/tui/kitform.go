@@ -46,7 +46,11 @@ func (m *Model) kitFormUsed() bool {
 	if m.fields == nil || m.wizard != nil {
 		return false
 	}
-	return m.section == sectionServices || m.section == sectionConnections || m.section == sectionTokens
+	switch m.section {
+	case sectionServices, sectionConnections, sectionTokens, sectionCredentials:
+		return true
+	}
+	return false
 }
 
 // formTexts is the translator of a kit form: it gives the labels, hints and sections of the rows the texts
@@ -95,6 +99,10 @@ func (m *Model) kitHint(label string) string {
 	if f.copyable {
 		hint = tr(tFormKitIDHint)
 	}
+	if f.kind == fieldEnvName && f.value() != "" {
+		// The kit form has no place beside the value, so where the variable resolves from leads the hint.
+		hint = strings.TrimSuffix(tr(tFormKitEnvSource, m.envSource(f.value()))+"; "+hint, "; ")
+	}
 	if !f.readOnly && m.kitMoreBehind(*f, hint) && !m.paneShown() && m.infoReachable() {
 		hint += infoMark
 	}
@@ -121,11 +129,14 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 	switch {
 	case f.readOnly:
 		out.Kind, out.Value.Text = kittui.FieldReadOnly, f.value()
+		if f.kind == fieldChoice {
+			out.Value.Text = valueText(f.label, f.value())
+		}
 		if out.Value.Text == "" {
 			// A read-only row without a value says why in its place.
 			out.Value.Text, out.Hint = m.fieldHint(f), ""
 		}
-	case f.kind == fieldText:
+	case f.kind == fieldText || f.kind == fieldEnvName || f.kind == fieldPayloadNew:
 		out.Kind, out.Value.Text = kittui.FieldText, f.input.Value()
 	case f.kind == fieldChoice && len(f.choices) == 0:
 		// A choice with nothing to choose, such as a provider without credentials, only says so.
@@ -167,10 +178,22 @@ func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, 
 		if text := m.logText(ansi.Strip(m.renderField(f, false))); text != wordText(wordNone) {
 			out.Value.Text = text
 		}
+	case fieldSecret:
+		// A role of a keyring or vault credential shows where it resolves from; enter opens the masked prompt.
+		out.Kind, out.Value.Text = kittui.FieldList, m.secretRowState(f)
+	case fieldMasked:
+		// The kit form is never handed a typed value: syncKitForm types it in again after a rebuild.
+		out.Kind, out.Stored = kittui.FieldMasked, f.stored
 	default:
 		return out, false
 	}
 	return out, true
+}
+
+// secretRowState is the summary of a role row of a keyring or vault credential: where its secret resolves
+// from, never a value.
+func (m *Model) secretRowState(f field) string {
+	return m.logText(m.roleState(m.editing, f.label, m.credentialType()))
 }
 
 // kitFormSpec is the open form as the content of a kit form, with Save and Back as its buttons; false where a
@@ -206,15 +229,33 @@ func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 	return spec, true
 }
 
-// kitFormState is what the rows hold as the kit form shows them, in a form that compares whole.
+// kitFormState is what the rows hold as the kit form shows them, in a form that compares whole. A masked row
+// counts only by whether something was typed into it, so no secret enters the comparison.
 func (m *Model) kitFormState() string {
 	var b strings.Builder
 	b.WriteString(string(uiLang))
 	for _, f := range m.fields {
-		fmt.Fprintf(&b, "\x01%s\x00%d\x00%t\x00%t\x00%s\x00%d\x00%s\x00%s\x00%s", f.label, f.kind, f.readOnly, f.hidden,
-			f.input.Value(), f.index, strings.Join(f.choices, "\x02"), f.section, f.value())
+		input, summary := f.input.Value(), ""
+		switch f.kind {
+		case fieldMasked:
+			input = strconv.FormatBool(input != "")
+		case fieldSecret:
+			summary = m.secretRowState(f)
+		}
+		fmt.Fprintf(&b, "\x01%s\x00%d\x00%t\x00%t\x00%s\x00%d\x00%s\x00%s\x00%s\x00%s", f.label, f.kind, f.readOnly, f.hidden,
+			input, f.index, strings.Join(f.choices, "\x02"), f.section, f.stateValue(), summary)
 	}
 	return b.String()
+}
+
+// typeMasked types what the rows hold into the masked fields of a kit form built anew, which is never handed
+// a secret as a value: the person typed it there before.
+func (m *Model) typeMasked(form *kittui.Form) {
+	for _, f := range m.fields {
+		if f.kind == fieldMasked && !f.hidden && f.input.Value() != "" && form.Focus(kittui.FieldID(f.label)) {
+			form.Paste(f.input.Value())
+		}
+	}
 }
 
 // syncKitForm brings the kit form in line with the rows: it builds it anew where the rows changed, hands it the
@@ -234,6 +275,7 @@ func (m *Model) syncKitForm() {
 			m.kf = nil
 			return
 		}
+		m.typeMasked(form)
 		m.kf = &kitForm{form: form, seen: state, focus: -1}
 	}
 	kf := m.kf
@@ -290,7 +332,7 @@ func (m *Model) pullKitForm() tea.Cmd {
 		v, ok := values[kittui.FieldID(f.label)]
 		switch {
 		case !ok || f.readOnly || f.hidden:
-		case f.kind == fieldText && f.input.Value() != v.Text:
+		case f.takesText() && f.input.Value() != v.Text:
 			f.input.SetValue(v.Text)
 		case f.kind == fieldChoice:
 			if at, err := strconv.Atoi(string(v.Choice)); err == nil && at != f.index {
@@ -351,4 +393,22 @@ func (m *Model) formButtonFocused() bool {
 	}
 	_, ok := m.kf.form.FocusedButton()
 	return ok
+}
+
+// takesText reports whether a row of the kind holds typed text.
+func (f field) takesText() bool {
+	switch f.kind {
+	case fieldText, fieldEnvName, fieldMasked, fieldPayloadNew:
+		return true
+	}
+	return false
+}
+
+// stateValue is the value of a row for a comparison of the form: a masked row only says whether something
+// was typed, which is all a comparison needs, since a masked row never starts with a value.
+func (f field) stateValue() string {
+	if f.kind == fieldMasked {
+		return strconv.FormatBool(f.input.Value() != "")
+	}
+	return f.value()
 }

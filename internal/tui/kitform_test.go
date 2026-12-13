@@ -84,7 +84,7 @@ func kitFormScreens() []struct {
 		{"form with sections and the info mark", choice(100, 40)},
 		{"form with the list of values open", choice(100, 40, "enter")},
 	}
-	return append(screens, kitConnectionScreens()...)
+	return append(append(screens, kitConnectionScreens()...), kitCredentialScreens()...)
 }
 
 // formTarget is the target of the kit form whose item is item.
@@ -165,7 +165,7 @@ func formTargetKeys(t *testing.T, m *Model, target kittui.Target) []string {
 		}
 		keys = append(keys, tabsTo(t, m, label)...)
 		switch m.visibleField(label).kind {
-		case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths:
+		case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret:
 			keys = append(keys, firstKey(t, actEnter))
 		}
 		return keys
