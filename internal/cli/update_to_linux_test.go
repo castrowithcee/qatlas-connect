@@ -22,9 +22,6 @@ type chosenRelease struct {
 	unsigned   bool
 }
 
-// chosenProgram is the program the releases of the local server carry.
-var chosenProgram = newProgram
-
 // chosenUpdater serves the given releases signed by a fresh signer, each with the names and signature of
 // its version, and returns an updater for a program that runs v4.0.0.
 func chosenUpdater(t *testing.T, executable string, releases []chosenRelease, replaced *int) *selfupdate.Client {

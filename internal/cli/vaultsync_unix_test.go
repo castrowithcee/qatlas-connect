@@ -299,6 +299,9 @@ func installedProgram(t *testing.T) string {
 // transition step.
 const newProgram = "#!/bin/sh\nexit 0\n"
 
+// chosenProgram is the program the releases of the local server carry.
+var chosenProgram = newProgram
+
 // releaseUpdater returns an updater for executable against a local release v3.1.0 whose program is
 // newProgram and which is signed by a key the updater trusts. before runs right before the installed files are replaced,
 // after the command's own hook.
