@@ -151,11 +151,24 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 		act, handled = m.kf.form.Update(key)
 	}
 	cmd := m.pullKitForm()
-	if !handled && onRow && m.fields[m.focus].kind == fieldSecret {
-		// The kit form leaves the delete key to a role row, which removes its stored secret.
-		cmd = tea.Batch(cmd, m.secretRowKey(m.fields[m.focus].label, key))
+	if !handled && onRow {
+		cmd = tea.Batch(cmd, m.rowKeyLeft(key))
 	}
 	return tea.Batch(cmd, m.kitFormAct(act))
+}
+
+// rowKeyLeft runs a key the kit form left to the focused row: the delete key removes the stored secret of a
+// role row and the own binding of a key row.
+func (m *Model) rowKeyLeft(key tea.KeyPressMsg) tea.Cmd {
+	switch f := m.fields[m.focus]; f.kind {
+	case fieldSecret:
+		return m.secretRowKey(f.label, key)
+	case fieldKey:
+		if m.removeKeyRowBinding(key) {
+			m.syncKitForm()
+		}
+	}
+	return nil
 }
 
 // kitFormAct runs what the kit form answered a key or a click with: F2 saves from any row and back leaves,
@@ -179,9 +192,11 @@ func (m *Model) kitFormAct(act action) tea.Cmd {
 }
 
 // openListEditor opens the editor of the focused list row: the provider table, the picker of a tool list,
-// the screen of a target or path list, or the masked prompt of a role row.
+// the screen of a target or path list, or the masked prompt of a role row; an action row runs its flow.
 func (m *Model) openListEditor() tea.Cmd {
 	switch f := m.fields[m.focus]; f.kind {
+	case fieldVaultAction:
+		return m.runVaultActionField(f.action)
 	case fieldSecret:
 		enter, _ := keyOf(actEnter)
 		return m.secretRowKey(f.label, enter)
@@ -201,6 +216,9 @@ func (m *Model) openListEditor() tea.Cmd {
 // editor, a value of an open list is taken, a section is entered and a button acts as its key. False for a
 // target of another part, such as the form of a log filter.
 func (m *Model) clickKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
+	if r.Zone == kittui.ZoneForm && m.kf != nil && m.pagePreview() {
+		return m.clickPagePreview(r), true
+	}
 	if r.Zone != kittui.ZoneForm || m.kf == nil || m.screen != screenForm {
 		return nil, false
 	}
@@ -216,6 +234,20 @@ func (m *Model) clickKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
 		m.syncProfile()
 	}
 	return cmd, true
+}
+
+// clickPagePreview is a click on the preview of a settings page: as the first way into it from the tab line,
+// it only moves the focus into the form, to the row it hit. The kit form acts on the click as on any other, so
+// it is built anew on that row, which leaves no list open, no capture running and no action started.
+func (m *Model) clickPagePreview(r kittui.MouseResult) tea.Cmd {
+	m.touchAdminSessionIfActive()
+	m.screen = screenForm
+	m.clearMessages()
+	m.kf.form.Click(r)
+	m.focus = m.kitFocus()
+	m.kf = nil
+	m.syncKitForm()
+	return nil
 }
 
 // wheelKitForm turns the wheel over the kit form, which moves the focus as up and down do, or over the pane
@@ -240,6 +272,9 @@ func (m *Model) formKeysText() string {
 		return m.formScreenKeys()
 	}
 	keys, save := formKeys, "{enter} save"
+	if m.section.runsOnly() {
+		keys = leaveKeys
+	}
 	if m.wizard != nil {
 		// A step of the guided setup goes on to the next one instead of saving.
 		keys, save = setupKeys(m.wizard), "{enter} next"

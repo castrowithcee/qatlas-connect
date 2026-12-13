@@ -190,10 +190,10 @@ const (
 	// edited, and removed one by one in a screen of their own, with tab completion for directories.
 	fieldPaths
 	// fieldVaultState is the read-only row of the vault form that names the vault's current state. It holds
-	// no value of its own: renderField computes what it shows live, from the vault, every time it is drawn.
+	// no value of its own: kitField reads it live from the vault each time the form is brought in line.
 	fieldVaultState
 	// fieldVaultAction is a row of the vault form that runs a vault action (turning encryption on or off, or
-	// changing the passphrase) at once on enter, instead of saving with F2 like every other row. See
+	// changing the passphrase) at once on enter or a click, instead of saving with F2 like every other row. See
 	// vaultsettings.go.
 	fieldVaultAction
 	// fieldPayloadNew is the row of a payload secret that takes the name of a field to add; enter turns the
@@ -790,10 +790,8 @@ type Model struct {
 
 	// prefs are the device-local preferences and savePrefs stores them; the latter is nil when they cannot be
 	// saved.
-	prefs kitprefs.Prefs
-	// keyCapture is set while a key row of the General form waits for the key to bind; see keybinding.go.
-	keyCapture bool
-	savePrefs  func(kitprefs.Prefs) error
+	prefs     kitprefs.Prefs
+	savePrefs func(kitprefs.Prefs) error
 	// start is the area the editor opens on; the Overview is where it already is.
 	start area
 }
@@ -1036,12 +1034,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// 'ctrl+l' is global, ahead of every screen's own keys (see vaultheader.go): it never reaches a
 		// screen that already asks its own question, and is a no-op while vaultBusy, so it can never step on
 		// a passphrase dialog, a confirmation, or vault work already running.
-		if m.keyCapture {
+		if m.keyCapture() {
 			if !keyIs(msg, actForceQuit) {
 				return m, m.captureKey(msg)
 			}
 			// ctrl+c ends the editor everywhere, so it ends the capture first and then acts as usual.
-			m.keyCapture = false
+			m.endKeyCapture()
 		}
 		if m.modal != nil {
 			return m, m.modalKey(msg)
@@ -1452,7 +1450,7 @@ func (m *Model) newEntryBlockedFor(s section) string {
 // first, like every other way out of it.
 func (m *Model) leaveScreen() tea.Cmd {
 	// A capture belongs to the form it started in; the resize notice can leave that form mid-capture.
-	m.keyCapture = false
+	m.endKeyCapture()
 	switch m.screen {
 	case screenNav:
 		return nil
@@ -1898,8 +1896,8 @@ func (m *Model) updateForm(key tea.KeyPressMsg) tea.Cmd {
 		return m.submit()
 	}
 	switch m.fields[m.focus].kind {
-	case fieldProvider, fieldChoice, fieldMultiChoice, fieldToolList:
-		// Every choice row opens its values on enter and /, the way a provider row opens its table.
+	case fieldProvider, fieldMultiChoice, fieldToolList:
+		// A row of several values opens them on enter and /, the way a provider row opens its table.
 		switch {
 		case keyIs(key, actEnter) || keyIs(key, actSearch):
 			if m.fields[m.focus].kind == fieldProvider {
@@ -1918,16 +1916,6 @@ func (m *Model) updateForm(key tea.KeyPressMsg) tea.Cmd {
 				m.openTargets()
 			}
 			return nil
-		}
-	case fieldKey:
-		if cmd, handled := m.keyRowKey(key); handled {
-			return cmd
-		}
-	case fieldVaultAction:
-		// An action row runs at once on enter, never deferred to F2 like the rest of the form.
-		switch {
-		case keyIs(key, actEnter):
-			return m.runVaultActionField(m.fields[m.focus].action)
 		}
 	case fieldSecret:
 		// enter opens the masked prompt of a role row.
@@ -1986,10 +1974,6 @@ func (m *Model) updateForm(key tea.KeyPressMsg) tea.Cmd {
 	case fieldSecret:
 		// A secret row holds nothing to type into, so its keys are free for what a secret needs.
 		return m.secretRowKey(current.label, key)
-	case fieldVaultState, fieldVaultAction, fieldKey:
-		// None of these kinds holds anything to type into: the state is never focused (it is read-only), and an
-		// action already ran, if it was going to, above.
-		return nil
 	}
 	if current.readOnly {
 		return nil
@@ -3166,7 +3150,7 @@ func (m *Model) submit() tea.Cmd {
 	if m.section == sectionGeneral {
 		return m.saveGeneral(false)
 	}
-	if m.section == sectionTransfer || m.section == sectionUpdate || m.section == sectionSelftest {
+	if m.section.runsOnly() {
 		// These pages hold action rows only; there is nothing to save.
 		return nil
 	}
@@ -3962,7 +3946,7 @@ func (m *Model) editorView() string {
 // formScreenKeys is the key text of the form screen, from the focused row and the state of the form.
 func (m *Model) formScreenKeys() string {
 	keys := m.rowKeys(m.fields[m.focus].kind) + " · {next} next field · " + formKeys
-	if m.keyCapture {
+	if m.keyCapture() {
 		keys = "press the new key · {back} cancel"
 	}
 	if m.isPayloadForm() {
@@ -3984,7 +3968,7 @@ func (m *Model) formScreenKeys() string {
 		// A token is created, not saved: it goes to the vault, never into the configuration.
 		keys = strings.ReplaceAll(keys, " save", " create")
 	}
-	if m.section == sectionTransfer || m.section == sectionUpdate || m.section == sectionSelftest {
+	if m.section.runsOnly() {
 		keys = "{enter} run · {next} next field · " + leaveKeys
 	}
 	if m.pagePreview() {
@@ -3996,7 +3980,7 @@ func (m *Model) formScreenKeys() string {
 	if !m.payloadRemoveAsk && m.infoWorks() {
 		keys += " · {info} info"
 	}
-	if len(m.formSections()) >= 2 && !m.payloadRemoveAsk && !m.keyCapture {
+	if len(m.formSections()) >= 2 && !m.payloadRemoveAsk && !m.keyCapture() {
 		// The key to the sections is named only where that costs no extra footer line.
 		if with := keys + " · {pageup}/{pagedown} section"; len(m.keyHintLines(with)) <= len(m.keyHintLines(keys)) {
 			keys = with

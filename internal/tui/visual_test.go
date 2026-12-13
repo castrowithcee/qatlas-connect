@@ -263,8 +263,8 @@ func visualShots() []visualShot {
 		{"51-target-picker", 150, 42, dark, false, visualTargetPicker},
 		{"52-tool-picker", 150, 42, dark, false, visualToolPicker},
 		{"53-setup-summary", 150, 42, dark, false, visualSetupSummary},
-		{"56-value-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
-			// The kit form opens a choice below its row; a form beside it still opens the picker.
+		{"56-defaults-choice", 150, 42, dark, false, func(t *testing.T, m *Model) {
+			// The Defaults form opens the values of a choice below its row, as every form does.
 			openSectionByName(t, m, sectionDefaults)
 			m.openForm("")
 			focusField(t, m, "connection")

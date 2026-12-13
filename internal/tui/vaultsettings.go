@@ -14,7 +14,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
-// Vault actions: what a fieldVaultAction row of the vault form runs on enter.
+// Vault actions: what an action row of the vault form runs on enter or a click.
 const (
 	vaultActionEncrypt    = "encrypt"
 	vaultActionPassphrase = "passphrase"
@@ -133,7 +133,7 @@ func (m *Model) vaultSettingFields() []field {
 	}
 	rows := make([]field, 0, 5)
 	for _, label := range []string{updateBehaviourLabel, idleTimeoutLabel, maxUnlockLabel, adminTimeoutLabel, logRetentionLabel} {
-		rows = append(rows, textField(label, tr(tNotAvailable), true).withHint(reason))
+		rows = append(rows, textField(label, "", true).withHint(reason))
 	}
 	return rows
 }

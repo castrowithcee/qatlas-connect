@@ -298,9 +298,9 @@ func TestStartViewFromPreferencesOpensThatArea(t *testing.T) {
 	}
 }
 
-// The state row of the vault page is a status mark with its word; the word stays without colour, and the page
-// fits every size.
-func TestVaultStateOfTheSettingsIsAStatusMark(t *testing.T) {
+// The state row of the vault page names the state in words, with and without colour, and the page fits every
+// size.
+func TestVaultStateOfTheSettingsNamesTheState(t *testing.T) {
 	for _, noColor := range []bool{false, true} {
 		restoreRenderer(t)
 		t.Setenv("NO_COLOR", "")
@@ -310,7 +310,7 @@ func TestVaultStateOfTheSettingsIsAStatusMark(t *testing.T) {
 		}
 		m, _, _ := newModel(t)
 		openVaultSection(t, m)
-		want := "● " + m.vaultStateText()
+		want := m.vaultStateText()
 		for _, size := range []struct {
 			width, height int
 			shown         bool
@@ -320,7 +320,7 @@ func TestVaultStateOfTheSettingsIsAStatusMark(t *testing.T) {
 			assertViewFits(t, view, size.width, size.height)
 			plain := ansi.Strip(view)
 			if size.shown && !strings.Contains(plain, want) {
-				t.Errorf("%dx%d noColor=%v: the vault state is no status mark %q:\n%s", size.width, size.height, noColor, want, plain)
+				t.Errorf("%dx%d noColor=%v: the vault state does not name %q:\n%s", size.width, size.height, noColor, want, plain)
 			}
 			if noColor && plain != view {
 				t.Errorf("%dx%d: NO_COLOR still emits escape sequences", size.width, size.height)
@@ -338,14 +338,12 @@ func TestUpdatePageNamesRunningVersion(t *testing.T) {
 	}
 }
 
-// The long explanation of the icons preference and of its nerdfont value show the glyphs and where to get a font.
+// The long explanation of the icons preference shows the glyphs and where to get a font.
 func TestIconsExplanationShowsTestCharactersAndFontHint(t *testing.T) {
 	eachLanguage(t, func(t *testing.T) {
-		m, _, _ := newModel(t)
 		f := choiceField(iconsLabel, []string{kitprefs.IconsUnicode, kitprefs.IconsNerdFont, kitprefs.IconsNone}, kitprefs.IconsUnicode)
 		for name, got := range map[string]string{
 			"detail": f.withDetail(iconsDetail()).detail,
-			"picker": m.pickerChoiceSubject(f, kitprefs.IconsNerdFont).long,
 		} {
 			for _, icon := range nerdAreaGlyphs() {
 				if !strings.Contains(got, icon) {

@@ -196,15 +196,8 @@ func (m *Model) renderField(f field, focused bool) string {
 	value := f.value()
 	switch {
 	case f.kind == fieldVaultState:
-		// Read live, never cached: the very act of running an action rebuilds the form (see vaultsettings.go),
-		// but reading it fresh here as well costs nothing and can never go stale.
+		// A vault form without a row that takes input, which the kit form needs, runs on the editor's own rows.
 		value = m.vaultStateMark()
-	case f.kind == fieldVaultAction:
-		value = tr(tValueRunsThis)
-	case f.kind == fieldKey && focused && m.keyCapture:
-		value = tr(tKeyPress)
-	case f.kind == fieldKey:
-		value = keyRowValue(f)
 	case f.kind == fieldSecret:
 		// A secret row shows where the role resolves from and nothing else: there is no value to draw,
 		// and the resolver would not hand one out.
@@ -228,6 +221,9 @@ func (m *Model) renderField(f field, focused bool) string {
 		value = valueText(f.label, value)
 	case f.label == "id" && f.readOnly && value == "":
 		value = styles.hint.Render(f.hint)
+	case f.kind == fieldText && f.readOnly && f.hint != "" && value == "":
+		// A read-only row without a value names the reason in its place, as on the kit form.
+		value = f.hint
 	case f.kind == fieldText && f.readOnly && f.hint != "":
 		// A read-only text field never takes focus, so its hint would never be the one shown; it explains
 		// itself on its own row instead, the way a read-only tool list already does below.

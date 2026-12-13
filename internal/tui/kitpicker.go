@@ -8,8 +8,8 @@ import (
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
-// valuePicker is the kit's list of the values of the focused row, open over the form. Its entry IDs are the
-// indexes of choices, since a value may hold what an ID may not. A row that ticks keeps the ticks in
+// valuePicker is the kit's list of the values of the focused row, open over the form, which ticks them. Its
+// entry IDs are the indexes of choices, since a value may hold what an ID may not. The ticks stay in
 // m.pickerMarks, which the row takes over only when they are kept.
 type valuePicker struct {
 	list    *kittui.List
@@ -31,33 +31,28 @@ func (p *valuePicker) selected() (string, bool) {
 	return p.choice(id), ok
 }
 
-// openValuePicker opens the values of the focused row over the form, on the value in force or the ticks of
-// the row, with the filter ready for typing. The forward secrets carry the note on what binds their release,
-// which stands as long as the picker does.
+// openValuePicker opens the values of the focused row over the form, on the ticks of the row, with the filter
+// ready for typing. The forward secrets carry the note on what binds their release, which stands as long as
+// the picker does.
 func (m *Model) openValuePicker() {
 	f := m.fields[m.focus]
 	if len(f.choices) == 0 {
 		return
 	}
-	ticks := f.kind != fieldChoice
 	m.pickerMarks = nil
-	columns, items, current, spaced := m.valueEntries(f, ticks)
-	enter := hintLabelID("{enter} choose")
-	if ticks {
-		enter = hintLabelID("{enter} keep")
-	}
-	spec := kittui.ListSpec{Columns: columns, Keys: listKeys(""), Search: kittui.SearchAsTyped, Wrap: true,
-		Empty: tPickNoValue, Title: listTitle, CloseOutside: true, Buttons: []kittui.FormButton{
-			{Action: actEnter, Label: enter, Primary: true}, {Action: actBack, Label: hintLabelID("{back} cancel")}}}
-	if ticks {
-		// Space ticks while typing only where no value holds a space, so every value stays searchable.
-		spec.Keys.Toggle, spec.Ticks, spec.TickWhileTyping = actSpace, true, !spaced
-	}
+	items, spaced := m.valueEntries(f)
+	// Space ticks while typing only where no value holds a space, so every value stays searchable.
+	spec := kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("value")}}, Keys: listKeys(""),
+		Search: kittui.SearchAsTyped, Wrap: true, Empty: tPickNoValue, Title: listTitle, CloseOutside: true,
+		Ticks: true, TickWhileTyping: !spaced, Buttons: []kittui.FormButton{
+			{Action: actEnter, Label: hintLabelID("{enter} keep"), Primary: true},
+			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
+	spec.Keys.Toggle = actSpace
 	list, err := kittui.NewList(spec, keymap, titled{translator(false), tr(tFormChooseRow, m.shownLabel(f.label))})
 	if err == nil {
 		err = list.SetItems(items)
 	}
-	if err == nil && ticks {
+	if err == nil {
 		m.pickerMarks = map[string]bool{}
 		for _, choice := range f.choices {
 			m.pickerMarks[choice] = f.selected[choice]
@@ -71,36 +66,20 @@ func (m *Model) openValuePicker() {
 	if f.label == forwardLabel {
 		list.SetNote(m.forwardBindingNote(m.fieldValue("credential")), true)
 	}
-	list.Select(kittui.ItemID(current))
 	m.valuePick = &valuePicker{list: list, choices: f.choices}
 	m.clearMessages()
 	m.showValuePicker()
 }
 
-// valueEntries are the columns and entries of a value picker of row f, the entry of the value in force and
-// whether a value holds a space.
-func (m *Model) valueEntries(f field, ticks bool) (columns []kittui.Column, items []kittui.ListItem, current string, spaced bool) {
-	columns = []kittui.Column{{Title: columnID("value")}}
-	if !ticks {
-		columns = append(columns, kittui.Column{Title: columnID("in force"),
-			Tone: func(string) kittui.TextStyle { return kittui.StyleOK }})
-	}
+// valueEntries are the entries of a value picker of row f and whether a value holds a space.
+func (m *Model) valueEntries(f field) (items []kittui.ListItem, spaced bool) {
 	items = make([]kittui.ListItem, len(f.choices))
 	for i, choice := range f.choices {
 		shown := m.logText(m.choiceShown(choice))
 		spaced = spaced || strings.ContainsRune(shown, ' ')
-		id := kittui.ItemID(strconv.Itoa(i))
-		cells := []string{shown}
-		if !ticks {
-			mark := ""
-			if choice == f.value() {
-				current, mark = string(id), tr(tFormCurrent)
-			}
-			cells = append(cells, mark)
-		}
-		items[i] = kittui.ListItem{ID: id, Cells: cells}
+		items[i] = kittui.ListItem{ID: kittui.ItemID(strconv.Itoa(i)), Cells: []string{shown}}
 	}
-	return columns, items, current, spaced
+	return items, spaced
 }
 
 func (m *Model) showValuePicker() {
@@ -112,20 +91,15 @@ func (m *Model) showValuePicker() {
 }
 
 // valueAnswer runs what the value picker answers. Only enter, and the save key of the tool picker, change the
-// row: they take the marked value, or keep the ticks. Back leaves the row as it is and asks first where ticks
-// changed.
+// row: they keep the ticks. Back leaves the row as it is and asks first where ticks changed.
 func (m *Model) valueAnswer(act action) tea.Cmd {
-	p := m.valuePick
 	switch act {
 	case actEnter, actSave:
-		choice, ok := p.selected()
 		m.closeValuePicker()
 		if m.pickerMarks != nil {
 			m.keepPicker()
 			// The modal took the key, so the profile row is brought in line here.
 			m.syncProfile()
-		} else if ok {
-			return m.choose(choice)
 		}
 	case actBack:
 		if m.pickerChanged() {

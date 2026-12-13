@@ -11,7 +11,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	kithelp "github.com/castrowithcee/qatlas-kit/helptopics"
 	kit "github.com/castrowithcee/qatlas-kit/tui"
-	kitprefs "github.com/castrowithcee/qatlas-kit/uiprefs"
 )
 
 const (
@@ -186,9 +185,6 @@ func (m *Model) pickerChoiceSubject(f field, choice string) infoSubject {
 			}
 		}
 		return s
-	case f.label == iconsLabel && choice == kitprefs.IconsNerdFont:
-		s.long = iconsDetail()
-		return s.withTerm(m.fieldTerm(f))
 	case f.label == profileLabel:
 		if profile, ok := findProfile(metadata, choice); ok {
 			s.title, s.long = profile.Title, profileText(metadata, profile)
@@ -232,7 +228,7 @@ func (m *Model) infoReachable() bool {
 func (m *Model) infoPressed(key tea.KeyPressMsg) bool {
 	switch {
 	case keymap.Is(key, actInfo, kit.InputText):
-		return !m.keyCapture
+		return !m.keyCapture()
 	case keyIs(key, actInfo):
 		return m.infoReachable()
 	}
@@ -241,7 +237,7 @@ func (m *Model) infoPressed(key tea.KeyPressMsg) bool {
 
 // infoWorks reports whether an info key shows something right now, which is when footers name it.
 func (m *Model) infoWorks() bool {
-	if m.keyCapture || m.infoSubject().empty() {
+	if m.keyCapture() || m.infoSubject().empty() {
 		return false
 	}
 	return m.infoReachable() || (infoExtraLabel() != "" && m.explanation() == nil)

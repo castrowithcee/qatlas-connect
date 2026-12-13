@@ -100,12 +100,12 @@ func TestTabClickDoesNothingWhileAsked(t *testing.T) {
 	openSectionByName(t, m, sectionGeneral)
 	focusKeyRow(t, m, "info key")
 	press(t, m, "enter")
-	if !m.keyCapture {
+	if !m.keyCapture() {
 		t.Fatal("enter did not start the capture")
 	}
 	clickOn(t, m, "6 Settings")
-	if !m.keyCapture || m.screen != screenForm {
-		t.Errorf("a click while a key is captured: capture %v screen %v", m.keyCapture, m.screen)
+	if !m.keyCapture() || m.screen != screenForm {
+		t.Errorf("a click while a key is captured: capture %v screen %v", m.keyCapture(), m.screen)
 	}
 }
 

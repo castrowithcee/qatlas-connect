@@ -11,16 +11,9 @@ import (
 func TestAClickBesideThePickerActsAsEscAndReachesNoTab(t *testing.T) {
 	open := func(typed bool) *Model {
 		m, _, _ := newModel(t)
-		seedConnections(t, m, numberedConnections(5)...)
 		m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
-		if typed {
-			openDefaultForm(t, m)
-		} else {
-			openSectionByName(t, m, sectionDefaults)
-			press(t, m, "n")
-			focusField(t, m, "connection")
-		}
-		press(t, m, "/", "down")
+		openTickRow(t, m, typed, numberedConnections(5)...)
+		press(t, m, "enter", "down")
 		if !valuePickerOpen(m) {
 			t.Fatalf("screen %v, want the picker", m.screen)
 		}
@@ -28,11 +21,11 @@ func TestAClickBesideThePickerActsAsEscAndReachesNoTab(t *testing.T) {
 	}
 	for _, typed := range []bool{false, true} {
 		m := open(typed)
-		value := m.fieldValue("connection")
+		before := m.formState()
 		clickOn(t, m, "6 Settings")
-		if m.screen != screenForm || m.modal != nil || m.section != sectionDefaults || m.fieldValue("connection") != value {
-			t.Errorf("typed %v: screen %v section %v value %q, want the form unchanged without the picker", typed,
-				m.screen, m.section, m.fieldValue("connection"))
+		if m.screen != screenForm || m.modal != nil || m.section != sectionServices || m.formState() != before {
+			t.Errorf("typed %v: screen %v section %v ticks %v, want the form unchanged without the picker", typed,
+				m.screen, m.section, rowTicks(m))
 		}
 	}
 }

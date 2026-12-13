@@ -143,14 +143,14 @@ func TestSettingsRefusesKeysWithReason(t *testing.T) {
 		openSectionByName(t, m, sectionGeneral)
 		before := m.fieldValue(c.row)
 		bindKey(t, m, c.row, c.key)
-		if !strings.Contains(m.fail, c.reason) || m.fieldValue(c.row) != before || m.keyCapture {
-			t.Errorf("%s <- %s: fail %q value %q capture %v, want a refusal with %q", c.row, c.key, m.fail, m.fieldValue(c.row), m.keyCapture, c.reason)
+		if !strings.Contains(m.fail, c.reason) || m.fieldValue(c.row) != before || m.keyCapture() {
+			t.Errorf("%s <- %s: fail %q value %q capture %v, want a refusal with %q", c.row, c.key, m.fail, m.fieldValue(c.row), m.keyCapture(), c.reason)
 		}
 	}
 	m, _ := lockedVaultModel(t)
 	openSectionByName(t, m, sectionGeneral)
 	bindKey(t, m, "info key", "esc")
-	if m.fieldValue("info key") != "" || m.keyCapture || m.screen != screenForm {
+	if m.fieldValue("info key") != "" || m.keyCapture() || m.screen != screenForm {
 		t.Errorf("esc did not cancel the capture: value %q screen %v", m.fieldValue("info key"), m.screen)
 	}
 }
@@ -216,8 +216,8 @@ func TestCtrlCStillQuitsDuringCapture(t *testing.T) {
 	focusKeyRow(t, m, "info key")
 	press(t, m, "enter")
 	_, cmd := m.Update(keyMsg("ctrl+c"))
-	if m.keyCapture || cmd == nil {
-		t.Fatalf("ctrl+c during the capture: capture %v, quit command %v", m.keyCapture, cmd != nil)
+	if m.keyCapture() || cmd == nil {
+		t.Fatalf("ctrl+c during the capture: capture %v, quit command %v", m.keyCapture(), cmd != nil)
 	}
 }
 
@@ -267,7 +267,7 @@ func TestKeyCaptureEndsWhenTheResizeNoticeLeavesTheForm(t *testing.T) {
 		focusKeyRow(t, m, "info key")
 		bound := keyLabel(actInfo)
 		press(t, m, "enter")
-		if !m.keyCapture {
+		if !m.keyCapture() {
 			t.Fatal("enter did not start the capture")
 		}
 		sizedModel(m, 40, 13)
@@ -276,8 +276,8 @@ func TestKeyCaptureEndsWhenTheResizeNoticeLeavesTheForm(t *testing.T) {
 
 	m, bound := setup()
 	press(t, m, "esc")
-	if m.keyCapture || m.screen != screenNav {
-		t.Fatalf("after esc in the notice: capture %v, screen %v", m.keyCapture, m.screen)
+	if m.keyCapture() || m.screen != screenNav {
+		t.Fatalf("after esc in the notice: capture %v, screen %v", m.keyCapture(), m.screen)
 	}
 	sizedModel(m, 100, 40)
 	press(t, m, "x")
@@ -288,8 +288,8 @@ func TestKeyCaptureEndsWhenTheResizeNoticeLeavesTheForm(t *testing.T) {
 	m, _ = setup()
 	m.fields[m.focus].bound = "y"
 	press(t, m, "esc")
-	if m.keyCapture || m.screen != screenLeave {
-		t.Fatalf("a changed form: capture %v, screen %v", m.keyCapture, m.screen)
+	if m.keyCapture() || m.screen != screenLeave {
+		t.Fatalf("a changed form: capture %v, screen %v", m.keyCapture(), m.screen)
 	}
 	sizedModel(m, 100, 40)
 	press(t, m, "esc")

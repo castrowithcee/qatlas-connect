@@ -26,7 +26,7 @@ const (
 	navLabel   = "navigation"
 )
 
-// Actions of the Transfer, Update and Self-test pages, run by a fieldVaultAction row.
+// Actions of the Transfer, Update and Self-test pages, run by an action row.
 const (
 	pageActionExport  = "export"
 	pageActionImport  = "import"
@@ -43,6 +43,11 @@ func (s section) isPage() bool {
 		return true
 	}
 	return false
+}
+
+// runsOnly reports whether s is a settings page of action rows only, with nothing to save.
+func (s section) runsOnly() bool {
+	return s == sectionTransfer || s == sectionUpdate || s == sectionSelftest
 }
 
 // pageTitle is the heading of the form of a settings page.
@@ -72,7 +77,7 @@ func (m *Model) openPageForm() tea.Cmd {
 		return m.openVaultForm()
 	}
 	m.editing = ""
-	m.keyCapture = false
+	m.endKeyCapture()
 	m.screen = screenForm
 	switch m.section {
 	case sectionGeneral:
