@@ -24,7 +24,17 @@ const (
 	repositoryAPI = "https://api.github.com/repos/castrowithcee/qatlas-connect"
 	// MinVersion is the oldest release that can be listed or installed.
 	MinVersion = "v0.30.0"
+	// LastWithoutTransition is the newest release without the transition step. The kit runs the step of the
+	// program it installs, so an older program without it fails after its installation: a rollback to this
+	// version or older is refused.
+	LastWithoutTransition = "v3.8.0"
+	// TransitionCommand is the hidden subcommand that answers the transition step (see TransitionArgs).
+	TransitionCommand = "transition"
 )
+
+// TransitionArgs are the arguments of the transition step. A lasting contract: older installations call a
+// newer program with them.
+var TransitionArgs = []string{TransitionCommand}
 
 var ErrDevelopmentBuild = errors.New("self-update is unavailable in a dev build; install a tagged release first")
 
@@ -131,6 +141,7 @@ func (c *Client) kit(program string) *kitselfupdate.Client {
 		RepositoryAPI:  c.repository(),
 		CurrentVersion: c.Version,
 		MinimumVersion: MinVersion,
+		TransitionArgs: TransitionArgs,
 		// The version asked for decides the names and the signature, never the files the release offers.
 		ArchiveName: func(version string) string {
 			layout, err := release.LayoutOf(version)
@@ -239,6 +250,24 @@ func (c *Client) Target(ctx context.Context, tag string) (Target, error) {
 		return Target{}, explain(err)
 	}
 	return Target{Version: t.Version, Prerelease: t.Prerelease, Current: t.Current, Older: t.Older, running: c.Version, target: t}, nil
+}
+
+// CheckRollback refuses a rollback to LastWithoutTransition or an older version, before anything is
+// downloaded or changed: the kit runs the transition step of the program it installs, and a program without it
+// fails there. The way back is the installer with QCONNECT_VERSION. Any other target passes. An unparsable
+// version counts as too old: the kit only hands out signed release versions, so this errs to the safe side.
+func CheckRollback(t Target) error {
+	if !t.Older {
+		return nil
+	}
+	v, err := release.ParseVersion(t.Version)
+	last, _ := release.ParseVersion(LastWithoutTransition)
+	if err == nil && v.Compare(last) > 0 {
+		return nil
+	}
+	return &TargetError{fmt.Sprintf("%s cannot be installed by a rollback, nothing was changed: it predates the transition step "+
+		"of the self-update, which %s and older lack. Install it with the installer instead, with QCONNECT_VERSION=%s",
+		t.Version, LastWithoutTransition, t.Version)}
 }
 
 // UpdateTo installs the release t names, through the same download, verification, and replacement as

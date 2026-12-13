@@ -118,7 +118,7 @@ func TestUpdateOutlastsTheStallTimeoutWhileDataFlows(t *testing.T) {
 	if elapsed := time.Since(start); elapsed <= stallTimeout {
 		t.Fatalf("the download took %s, not longer than the stall timeout", elapsed)
 	}
-	assertRegular(t, executable, "new-binary")
+	assertRegular(t, executable, newBinary)
 	mu.Lock()
 	defer mu.Unlock()
 	if len(dones) < parts || dones[len(dones)-1] != int64(len(archive)) {

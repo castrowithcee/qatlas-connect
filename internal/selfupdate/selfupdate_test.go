@@ -116,7 +116,7 @@ func TestUpdateReplacesBinaryAndManpage(t *testing.T) {
 	if !result.UpdateAvailable || !result.Updated || !result.Signed || result.Latest != "v3.1.0" || result.Current != "v3.0.0" {
 		t.Fatalf("Update() = %+v, want a signed update", result)
 	}
-	assertRegular(t, executable, "new-binary")
+	assertRegular(t, executable, newBinary)
 	manpage := manpageOf(prefix, currentName)
 	if runtime.GOOS == "windows" {
 		// A Windows release has no manual page, and the installation leaves the one there alone.
@@ -232,7 +232,7 @@ func TestUpdateHooksSeeTheVerifiedRelease(t *testing.T) {
 	}
 	client.AfterReplace = func(_ context.Context, files Release) {
 		check("after", files)
-		assertFile(t, executable, "new-binary")
+		assertFile(t, executable, newBinary)
 		if runtime.GOOS != "windows" {
 			if target, err := os.Readlink(alias); err != nil || target != currentName {
 				t.Errorf("%s links to %q (%v), want qconnect", alias, target, err)

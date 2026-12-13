@@ -20,37 +20,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate/selfupdatetest"
 )
 
-// helperMode selects what a copy of this test program does instead of the tests: sleep runs like an
-// installed qconnect during an update, cleanup starts like one and removes the leftovers of an update.
-const helperMode = "QATLAS_SELFUPDATE_HELPER"
-
-func TestMain(m *testing.M) {
-	switch os.Getenv(helperMode) {
-	case "sleep":
-		fmt.Println("ready")
-		time.Sleep(time.Minute)
-		return
-	case "cleanup":
-		CleanupLeftovers()
-		return
-	}
-	os.Exit(m.Run())
-}
-
-// self is this test program, followed by extra, which leaves it runnable.
-func self(t *testing.T, extra string) []byte {
-	t.Helper()
-	path, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return append(body, extra...)
-}
-
 // writeProgram writes body to path as a program, its directory included.
 func writeProgram(t *testing.T, path string, body []byte) {
 	t.Helper()
@@ -144,9 +113,9 @@ func TestInstallReplacesRunningExecutable(t *testing.T) {
 		t.Fatal("overwriting a running executable succeeded")
 	}
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "new-binary"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", newBinary))
 	update(t, server, signer, "v3.0.0", executable)
-	assertFile(t, executable, "new-binary")
+	assertFile(t, executable, newBinary)
 	if _, err := os.Stat(executable + ".old"); err != nil {
 		t.Errorf("the running file is not kept as .old: %v", err)
 	}
@@ -161,7 +130,7 @@ func TestInstallKeepsTheRunningExecutableWhenTheReplacementFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "new-binary"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", newBinary))
 	client := clientFor(server, signer, "v3.0.0", executable)
 	var held *os.File
 	t.Cleanup(func() {
@@ -259,14 +228,14 @@ func TestInstallOnWindowsLayoutHasNoManpage(t *testing.T) {
 	writeProgram(t, executable, []byte("old-binary"))
 	writeProgram(t, executable+".old", []byte("stale"))
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "new-binary"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", newBinary))
 	client := clientFor(server, signer, "v3.0.0", executable)
 	calls := 0
 	client.BeforeReplace = func(context.Context, Release) error { calls++; return nil }
 	if result, err := client.Update(context.Background()); err != nil || !result.Updated {
 		t.Fatalf("Update() = %+v, %v", result, err)
 	}
-	assertRegular(t, executable, "new-binary")
+	assertRegular(t, executable, newBinary)
 	if calls != 1 {
 		t.Errorf("BeforeReplace ran %d times", calls)
 	}

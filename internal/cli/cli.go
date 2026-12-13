@@ -120,8 +120,9 @@ var registryForRun = defaultRegistry
 // Run executes the root command against the given streams and returns the process exit code. It never
 // terminates the process, so callers and tests share the same path.
 func Run(args []string, stdout, stderr io.Writer) int {
-	// The selftest never touches the installation, the leftovers of an update beside the program included.
-	if len(args) == 0 || args[0] != "selftest" {
+	// The selftest and the transition step never touch the installation, the leftovers of an update beside the
+	// program included: the kit still holds the previous program there until the step ended.
+	if len(args) == 0 || (args[0] != "selftest" && args[0] != selfupdate.TransitionCommand) {
 		selfupdate.CleanupLeftovers()
 	}
 	opts := &Options{Redactor: &redact.Redactor{}, Input: os.Stdin}
@@ -225,7 +226,7 @@ func newRootCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 		newTUICommand(opts, reg, version),
 		newWebCommand(opts, reg),
 		newUpdateCommand(opts, reg, version),
-		newSelftestCommand(opts),
+		newSelftestCommand(opts), newTransitionCommand(),
 	)
 	return cmd
 }

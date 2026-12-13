@@ -324,9 +324,10 @@ func TestTUIKeepsTheMouseAfterAFailedRestart(t *testing.T) {
 		{"mouse off", "mouse: false\n", 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			// A program whose interpreter does not exist: it is a regular executable file, so the editor tries
-			// the replacement, and the replacement fails.
-			r := newUpdateRig(t, "#!/nonexistent/qconnect-interpreter\n", c.prefs)
+			// A program that answers the transition step of the update and then leaves an interpreter that does
+			// not exist as its own: it stays a regular executable file, so the editor tries the replacement,
+			// and the replacement fails.
+			r := newUpdateRig(t, "#!/bin/sh\n[ \"$1\" = transition ] && printf '#!/nonexistent/qconnect-interpreter\\n' > \"$0\"\nexit 0\n", c.prefs)
 			at := r.startUpdate()
 			r.wait(at, "restart failed")
 			// The failure is shown once the terminal is the editor's again; the mouse follows with it.

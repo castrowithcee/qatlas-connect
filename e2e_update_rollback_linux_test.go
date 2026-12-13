@@ -50,14 +50,14 @@ func TestUpdateToAnOlderVersionRestoresABackupItReads(t *testing.T) {
 			t.Fatalf("building the binary: %v", err)
 		}
 	}
-	build(bin, "v3.1.0")
+	build(bin, "v4.1.0")
 	older := filepath.Join(dir, "older")
-	build(older, "v3.0.0")
+	build(older, "v4.0.0")
 	program, err := os.ReadFile(older)
 	if err != nil {
 		t.Fatal(err)
 	}
-	releases.Set(selfupdatetest.Program(t, signer, "v3.0.0", "linux", runtime.GOARCH, program))
+	releases.Set(selfupdatetest.Program(t, signer, "v4.0.0", "linux", runtime.GOARCH, program))
 
 	const goodConfig = `version: 4
 services:
@@ -104,7 +104,7 @@ defaults:
 	original := installed()
 
 	// Without the flag the rollback offers the backup and changes nothing.
-	code, _, stderr := c.run(t, "update", "--to", "v3.0.0", "--yes", "--confirm")
+	code, _, stderr := c.run(t, "update", "--to", "v4.0.0", "--yes", "--confirm")
 	if code == 0 || !strings.Contains(stderr, "config-20260201T100000Z-000.yaml") ||
 		!strings.Contains(stderr, "--restore-backup") || !strings.Contains(stderr, "nothing was changed") {
 		t.Fatalf("update without the flag: exit %d, stderr %q", code, stderr)
@@ -119,8 +119,8 @@ defaults:
 		t.Fatalf("the backups changed: %d files", len(entries))
 	}
 
-	code, stdout, stderr := c.run(t, "update", "--to", "v3.0.0", "--yes", "--confirm", "--restore-backup", "--output", "json")
-	if code != 0 || !strings.Contains(stdout, `"updated":true`) || !strings.Contains(stdout, `"latest":"v3.0.0"`) {
+	code, stdout, stderr := c.run(t, "update", "--to", "v4.0.0", "--yes", "--confirm", "--restore-backup", "--output", "json")
+	if code != 0 || !strings.Contains(stdout, `"updated":true`) || !strings.Contains(stdout, `"latest":"v4.0.0"`) {
 		t.Fatalf("update with the flag: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	if !bytes.Equal(installed(), program) {
