@@ -24,9 +24,9 @@ func lookScreens() []lookScreen {
 	return []lookScreen{
 		{"value picker", nil, func(t *testing.T) *Model {
 			m, _, _ := newModel(t)
-			seedConnections(t, m, numberedConnections(30)...)
-			openDefaultForm(t, m)
-			press(t, m, "/")
+			m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+			openTickRow(t, m, true, numberedConnections(30)...)
+			press(t, m, "enter")
 			return m
 		}},
 		{"tool picker", nil, func(t *testing.T) *Model {

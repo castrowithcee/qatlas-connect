@@ -85,43 +85,56 @@ func shownKey(f field) string {
 	return km.Label(a)
 }
 
-// keyRowKey handles the keys of a focused key row: enter waits for the new key, d removes the own binding so the standard applies again.
-func (m *Model) keyRowKey(key tea.KeyPressMsg) (tea.Cmd, bool) {
-	f := &m.fields[m.focus]
-	switch {
-	case keyIs(key, actEnter):
-		m.clearMessages()
-		m.keyCapture = true
-		m.status = tr(tKeyPressStatus, trOr(textID("keyaction."+f.action), strings.TrimSuffix(f.label, " key")))
-		return nil, true
-	case keyIs(key, actDelete):
-		m.clearMessages()
-		f.bound = standardKey(action(f.action))
-		return nil, true
+// keyCapture reports whether the focused key row of the open form waits for the key to bind.
+func (m *Model) keyCapture() bool {
+	return m.screen == screenForm && m.kf != nil && m.kf.form.Capturing()
+}
+
+// keyCaptureStarted names the action whose key the next key press becomes.
+func (m *Model) keyCaptureStarted() {
+	f := m.fields[m.focus]
+	m.clearMessages()
+	m.status = tr(tKeyPressStatus, trOr(textID("keyaction."+f.action), strings.TrimSuffix(f.label, " key")))
+}
+
+// endKeyCapture ends a capture without binding a key: the kit form is built anew from the rows.
+func (m *Model) endKeyCapture() {
+	if m.kf != nil && m.kf.form.Capturing() {
+		m.kf = nil
 	}
-	return nil, false
+}
+
+// removeKeyRowBinding is the delete key on a key row: it removes the own binding so the standard applies again.
+func (m *Model) removeKeyRowBinding(key tea.KeyPressMsg) bool {
+	if !keyIs(key, actDelete) {
+		return false
+	}
+	m.clearMessages()
+	f := &m.fields[m.focus]
+	f.bound = standardKey(action(f.action))
+	return true
 }
 
 // captureKey takes the next key press as the binding of the focused key row. It runs ahead of every global
 // key, so ?, :, F2, and ctrl+l can be bound too; only a rule keeps a key from being taken, and the refusal
-// names it.
+// names it. The kit form ends the capture; the row shows what it holds afterwards, the new key or the old one.
 func (m *Model) captureKey(key tea.KeyPressMsg) tea.Cmd {
 	if _, ok := pasted(key); ok {
 		return nil
 	}
-	m.keyCapture = false
-	if m.focus < 0 || m.focus >= len(m.fields) || m.fields[m.focus].kind != fieldKey {
-		return nil
-	}
 	m.clearMessages()
-	if keyIs(key, actBack) {
+	m.kf.form.Update(key)
+	f := &m.fields[m.focus]
+	defer func() {
+		_ = m.kf.form.SetValue(kit.FieldID(f.label), kit.FormValue{Text: keyRowValue(*f)})
+	}()
+	if keymap.Is(key, actBack, kit.InputKeyCapture) {
 		m.status = tr(tKeyKept)
 		return nil
 	}
-	f := &m.fields[m.focus]
 	// The other rows of the form are what the key must not collide with, so a rebinding in several steps
 	// checks against what is shown, not against what was saved.
-	name := key.String()
+	name := kit.KeyName(key)
 	if name == keyLabel(actSpace) {
 		// CheckBinding trims a blank key to "", which info accepts as "no second key", so a space would
 		// silently clear it; refuse it here with the rule's wording for every action.

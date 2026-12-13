@@ -84,7 +84,7 @@ func kitFormScreens() []struct {
 		{"form with sections and the info mark", choice(100, 40)},
 		{"form with the list of values open", choice(100, 40, "enter")},
 	}
-	return append(append(screens, kitConnectionScreens()...), kitCredentialScreens()...)
+	return append(append(append(screens, kitConnectionScreens()...), kitCredentialScreens()...), kitSettingsScreens()...)
 }
 
 // formTarget is the target of the kit form whose item is item.
@@ -127,6 +127,30 @@ func tabsTo(t *testing.T, m *Model, label string) []string {
 	return slices.Repeat([]string{firstKey(t, actNext)}, ((slices.Index(stops, label)-at)%n+n)%n)
 }
 
+// rowTargetKeys are the keys that do what a click on the row label of the kit form does.
+func rowTargetKeys(t *testing.T, m *Model, label string, open bool) []string {
+	t.Helper()
+	var keys []string
+	if open {
+		// An open list takes the keys; back closes it first, and on its own row that is the click.
+		if keys = []string{firstKey(t, actBack)}; label == m.fields[m.focus].label {
+			return keys
+		}
+	}
+	again := label == m.fields[m.focus].label && !m.formButtonFocused()
+	keys = append(keys, tabsTo(t, m, label)...)
+	switch m.visibleField(label).kind {
+	case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret, fieldVaultAction:
+		keys = append(keys, firstKey(t, actEnter))
+	case fieldKey:
+		// A key row takes a key from the second click on, as enter does.
+		if again {
+			keys = append(keys, firstKey(t, actEnter))
+		}
+	}
+	return keys
+}
+
 // formTargetKeys are the keys that do what a click on the target of the kit form does.
 func formTargetKeys(t *testing.T, m *Model, target kittui.Target) []string {
 	t.Helper()
@@ -151,24 +175,15 @@ func formTargetKeys(t *testing.T, m *Model, target kittui.Target) []string {
 		section := strings.TrimPrefix(item, formSectionItem)
 		for _, f := range m.fields {
 			if f.section == section && !f.readOnly && !f.hidden {
+				if open && f.label == m.fields[m.focus].label {
+					// The section starts on the row whose list is open: the focus stays there, and so does the list.
+					return nil
+				}
 				return append(keys, tabsTo(t, m, f.label)...)
 			}
 		}
 	case strings.HasPrefix(item, formFieldItem):
-		label := strings.TrimPrefix(item, formFieldItem)
-		var keys []string
-		if open {
-			// An open list takes the keys; back closes it first, and on its own row that is the click.
-			if keys = []string{firstKey(t, actBack)}; label == m.fields[m.focus].label {
-				return keys
-			}
-		}
-		keys = append(keys, tabsTo(t, m, label)...)
-		switch m.visibleField(label).kind {
-		case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret:
-			keys = append(keys, firstKey(t, actEnter))
-		}
-		return keys
+		return rowTargetKeys(t, m, strings.TrimPrefix(item, formFieldItem), open)
 	case strings.HasPrefix(item, formTickItem):
 		// A tick box is ticked on its row with the cursor moved from the first value, where a new form has it.
 		id, choice, _ := strings.Cut(strings.TrimPrefix(item, formTickItem), "\x00")

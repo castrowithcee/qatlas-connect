@@ -41,20 +41,8 @@ var formKeyActions = kittui.FormKeys{Up: actUp, Down: actDown, Next: actNext, Pr
 	PageDown: actPageDown, Left: actLeft, Right: actRight, First: actHome, Last: actEnd, Enter: actEnter,
 	Toggle: actSpace, Save: actSave, Back: actBack}
 
-// kitFormUsed reports whether the open form runs on the kit's Form.
-func (m *Model) kitFormUsed() bool {
-	if m.fields == nil {
-		return false
-	}
-	if m.wizard != nil {
-		return true
-	}
-	switch m.section {
-	case sectionServices, sectionConnections, sectionTokens, sectionCredentials:
-		return true
-	}
-	return false
-}
+// kitFormUsed reports whether a form is open, which runs on the kit's Form.
+func (m *Model) kitFormUsed() bool { return m.fields != nil }
 
 // formTexts is the translator of a kit form: it gives the labels, hints and sections of the rows the texts
 // the editor makes for them when they are drawn, so a hint follows the row it belongs to.
@@ -130,6 +118,9 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 		out.Hint = textID(kitHintText + f.label)
 	}
 	switch {
+	case f.kind == fieldVaultState:
+		// The state is read from the vault each time the form is brought in line, so it never goes stale.
+		out.Kind, out.Value.Text = kittui.FieldReadOnly, m.logText(m.vaultStateText())
 	case f.readOnly:
 		out.Kind, out.Value.Text = kittui.FieldReadOnly, f.value()
 		if f.kind == fieldChoice {
@@ -137,7 +128,7 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 		}
 		if out.Value.Text == "" {
 			// A read-only row without a value says why in its place.
-			out.Value.Text, out.Hint = m.fieldHint(f), ""
+			out.Value.Text, out.Hint = m.logText(m.fieldHint(f)), ""
 		}
 	case f.kind == fieldText || f.kind == fieldEnvName || f.kind == fieldPayloadNew:
 		out.Kind, out.Value.Text = kittui.FieldText, f.input.Value()
@@ -161,8 +152,9 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 	return out, true
 }
 
-// kitCollection is a row of several values as a field of the kit form: the effects tick their values in the
-// row, and a list of tools, targets or paths shows its summary and opens its editor.
+// kitCollection is a row of several values, or one the editor acts on itself, as a field of the kit form: the
+// effects tick their values in the row, a list of tools, targets or paths shows its summary and opens its
+// editor, an action row runs its flow and a key row takes a key.
 func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, bool) {
 	switch f.kind {
 	case fieldMultiChoice:
@@ -183,6 +175,12 @@ func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, 
 	case fieldSecret:
 		// A role of a keyring or vault credential shows where it resolves from; enter opens the masked prompt.
 		out.Kind, out.Value.Text = kittui.FieldList, m.secretRowState(f)
+	case fieldVaultAction:
+		// An action row runs its flow on enter or a click, with every question of that flow first.
+		out.Kind, out.Value.Text = kittui.FieldList, tr(tValueRunsThis)
+	case fieldKey:
+		// The kit form takes the key; captureKey checks it and the row shows what it then holds.
+		out.Kind, out.Value.Text = kittui.FieldKey, keyRowValue(f)
 	case fieldMasked:
 		// The kit form is never handed a typed value: syncKitForm types it in again after a rebuild.
 		out.Kind, out.Stored = kittui.FieldMasked, f.stored
@@ -210,6 +208,9 @@ func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 	case m.section == sectionTokens:
 		// A token is only ever created, as the key line says.
 		spec.Buttons[0].Label = tFormCreateButton
+	case m.section.runsOnly():
+		// A page of action rows has nothing to save.
+		spec.Buttons = spec.Buttons[1:]
 	}
 	declared := map[string]bool{}
 	for _, f := range m.fields {
@@ -247,6 +248,8 @@ func (m *Model) kitFormState() string {
 			input = strconv.FormatBool(input != "")
 		case fieldSecret:
 			summary = m.secretRowState(f)
+		case fieldVaultState:
+			summary = m.vaultStateText()
 		}
 		fmt.Fprintf(&b, "\x01%s\x00%d\x00%t\x00%t\x00%s\x00%d\x00%s\x00%s\x00%s\x00%s", f.label, f.kind, f.readOnly, f.hidden,
 			input, f.index, strings.Join(f.choices, "\x02"), f.section, f.stateValue(), summary)
@@ -285,6 +288,8 @@ func (m *Model) syncKitForm() {
 		m.kf = &kitForm{form: form, seen: state, focus: -1}
 	}
 	kf := m.kf
+	// The preview of a settings page shows its rows without a focus, which stays on the tab line.
+	kf.form.SetFocused(!m.pagePreview())
 	if key := fmt.Sprintf("%p %p", m.problems.rows, m.problems.other); rebuilt || kf.problems != key {
 		problems := m.kitProblems()
 		kf.form.SetProblems(problems)
@@ -352,6 +357,10 @@ func (m *Model) pullKitForm() tea.Cmd {
 	focus := m.kitFocus()
 	moved := focus != kf.focus
 	m.focus, kf.focus, kf.seen = focus, focus, m.kitFormState()
+	if kf.form.Capturing() {
+		// Every key now goes to captureKey, so only the start of a capture is seen here.
+		m.keyCaptureStarted()
+	}
 	if moved {
 		// Leaving a row drops the spaces at its edges where they are seen, as the store drops them.
 		m.trimFields()

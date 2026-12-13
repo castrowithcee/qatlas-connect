@@ -88,7 +88,7 @@ func (m *Model) updateMouse(msg tea.MouseMsg) tea.Cmd {
 	default:
 		return nil
 	}
-	if m.quitting || !m.mouseEnabled() || m.terminalTooSmall() || m.keyCapture {
+	if m.quitting || !m.mouseEnabled() || m.terminalTooSmall() || m.keyCapture() {
 		return nil
 	}
 	// The targets are those of the state the event meets: the frame drawn after the last message has them, and
@@ -416,7 +416,7 @@ const barLeaveSteps = 8
 // whose esc only returns to the tab line, and wherever a question, a dialog or an overlay is open and esc
 // answers that instead.
 func (m *Model) backShown() bool {
-	if m.backdrop || m.modal != nil || m.keyCapture {
+	if m.backdrop || m.modal != nil || m.keyCapture() {
 		return false
 	}
 	if _, ok := keyPress(keyLabel(actBack)); !ok {
@@ -471,7 +471,7 @@ func (m *Model) pressBack() tea.Cmd {
 func (m *Model) leaveForBar() (cmd tea.Cmd, ok bool) {
 	var cmds []tea.Cmd
 	for range barLeaveSteps {
-		if m.keyCapture {
+		if m.keyCapture() {
 			break
 		}
 		switch m.screen {
@@ -733,11 +733,6 @@ func (m *Model) clickLogRows(r kittui.MouseResult) tea.Cmd {
 // clickSection is a click on a section of a form, in the list of sections or on its heading: the focus goes to
 // the first row of the section, as pgup and pgdown do.
 func (m *Model) clickSection(name string) tea.Cmd {
-	if m.pagePreview() {
-		m.screen = screenForm
-		m.clearMessages()
-		m.applyFocus()
-	}
 	if !m.formClickable() {
 		return nil
 	}
@@ -749,23 +744,13 @@ func (m *Model) clickSection(name string) tea.Cmd {
 // formClickable reports whether the rows of the form take clicks now: the form is the screen, and no question
 // or key capture of it is open.
 func (m *Model) formClickable() bool {
-	return m.screen == screenForm && m.fields != nil && !m.payloadRemoveAsk && !m.payloadSaving && !m.keyCapture &&
+	return m.screen == screenForm && m.fields != nil && !m.payloadRemoveAsk && !m.payloadSaving && !m.keyCapture() &&
 		m.focus >= 0 && m.focus < len(m.fields)
 }
 
 // clickField is a click on a row of the form. It takes the focus to the row, which types nothing; on a row that
-// opens a choice, a list or the masked prompt of a secret it also does what enter does. A row that acts at
-// once (a vault action, the capture of a key) is only focused by the first click, and acts on the second.
+// opens a choice, a list or the masked prompt of a secret it also does what enter does.
 func (m *Model) clickField(i int) tea.Cmd {
-	if m.pagePreview() && i >= 0 && i < len(m.fields) && !m.fields[i].readOnly && !m.fields[i].hidden && !m.skipped(i) {
-		// From the preview a click only moves the focus into the form, to the row it hit.
-		m.screen = screenForm
-		m.clearMessages()
-		m.focus = i
-		m.applyFocus()
-		m.syncProfile()
-		return nil
-	}
 	if !m.formClickable() || i < 0 || i >= len(m.fields) {
 		return nil
 	}
@@ -773,8 +758,7 @@ func (m *Model) clickField(i int) tea.Cmd {
 	if f.readOnly || f.hidden || m.skipped(i) {
 		return nil
 	}
-	focused := i == m.focus
-	if !focused {
+	if i != m.focus {
 		m.trimFields()
 		m.focus = i
 		m.applyFocus()
@@ -783,10 +767,6 @@ func (m *Model) clickField(i int) tea.Cmd {
 	switch f.kind {
 	case fieldChoice, fieldMultiChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret:
 		return m.press(tea.KeyPressMsg{Code: tea.KeyEnter})
-	case fieldVaultAction, fieldKey:
-		if focused {
-			return m.press(tea.KeyPressMsg{Code: tea.KeyEnter})
-		}
 	}
 	return nil
 }

@@ -14,7 +14,7 @@ import (
 // typing reports whether the current screen reads typed text right now, as a dialog with an input does.
 // Letters are text there, so neither the vim movement keys, ? nor : mean anything else.
 func (m *Model) typing() bool {
-	if m.keyCapture {
+	if m.keyCapture() {
 		return true
 	}
 	if q, ok := m.currentAsk(); ok && q.input {

@@ -3437,7 +3437,6 @@ internal/tui/modal.go:(*Model).screenBeneath 67 32
 internal/tui/modal_test.go:TestQuestionsReadQuestionConsequenceKeys 112 17
 internal/tui/mouse.go 805
 internal/tui/mouse.go:(*Model).backShown 36 28
-internal/tui/mouse.go:(*Model).clickField 34 17
 internal/tui/mouse.go:(*Model).updateMouse 68 22
 internal/tui/mouse.go:(*Model).wheel 60 28
 internal/tui/mouse_input_test.go:runPaused 65 17
@@ -3456,7 +3455,6 @@ internal/tui/paths_test.go:TestThePathListIsEditedEntryByEntry 108 27
 internal/tui/payload.go:(*Model).savePayload 81 18
 internal/tui/payload_test.go:TestPayloadFieldsAreAddedAndRemoved 68 17
 internal/tui/payload_test.go:TestPayloadSecretWithTwoFieldsIsStored 70 21
-internal/tui/picker_test.go:TestThePickerReachesOneOfManyConnectionsDirectly 53 16
 internal/tui/pickerlook_test.go:lookScreens 65 2
 internal/tui/problems.go:(*Model).problemRow 49 22
 internal/tui/profiles_test.go:TestANewConnectionStartsOnTheRecommendedProfile 64 17

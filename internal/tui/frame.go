@@ -49,7 +49,7 @@ func (m *Model) navFocus() kit.FocusZone {
 // only the keys that act there.
 func (m *Model) inputFocus() kit.InputFocus {
 	switch {
-	case m.keyCapture:
+	case m.keyCapture():
 		return kit.InputKeyCapture
 	case m.typing():
 		return kit.InputText

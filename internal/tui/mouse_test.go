@@ -358,24 +358,24 @@ func TestClickOnAProviderMarksItAndASecondClickChoosesIt(t *testing.T) {
 	}
 }
 
-func TestClickOnAPickerValueMarksItAndASecondClickChoosesIt(t *testing.T) {
+// A click on a value of the picker marks it, and a click on its box ticks it.
+func TestClickOnAPickerValueMarksItAndItsBoxTicksIt(t *testing.T) {
 	m, _, _ := newModel(t)
-	names := numberedConnections(60)
-	seedConnections(t, m, names...)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	openDefaultForm(t, m)
-	press(t, m, "/")
+	openTickRow(t, m, true, numberedConnections(60)...)
+	press(t, m, "enter")
 	if !valuePickerOpen(m) {
 		t.Fatalf("screen %v, want the picker", m.screen)
 	}
 	m.render()
 	clickOn(t, m, "conn-003")
-	if choice, _ := m.valuePick.selected(); !valuePickerOpen(m) || choice != "conn-003" {
+	if choice, _ := m.valuePick.selected(); !valuePickerOpen(m) || choice != "conn-003" || m.pickerMarks["conn-003"] {
 		t.Fatalf("first click: screen %v marked %q, want the picker with conn-003 marked", m.screen, choice)
 	}
-	clickOn(t, m, "conn-003")
-	if m.screen != screenForm || m.fieldValue("connection") != "conn-003" {
-		t.Fatalf("click on the marked value: screen %v value %q, want conn-003 chosen", m.screen, m.fieldValue("connection"))
+	x, y := cellOf(t, m, "conn-003")
+	clickAt(t, m, x-3, y)
+	if !valuePickerOpen(m) || !m.pickerMarks["conn-003"] {
+		t.Fatalf("click on the box: screen %v ticks %v, want conn-003 ticked", m.screen, m.pickerMarks)
 	}
 }
 

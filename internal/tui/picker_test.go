@@ -39,14 +39,23 @@ func numberedConnections(n int) []string {
 	return names
 }
 
-// openDefaultForm opens the form of a new default and focuses its connection row.
-func openDefaultForm(t *testing.T, m *Model) {
+// openTickRow opens a new service form with a row that ticks names in the value picker, as the models of a
+// token do, and focuses it; typed types a name first, so the form counts as changed.
+func openTickRow(t *testing.T, m *Model, typed bool, names ...string) {
 	t.Helper()
-	openSectionByName(t, m, sectionDefaults)
-	press(t, m, "n")
-	typeText(t, m, "docs")
-	focusField(t, m, "connection")
+	openSectionByName(t, m, sectionServices)
+	pressNew(t, m)
+	m.fields = append(m.fields, field{label: vorbilderLabel, kind: fieldToolList, choices: names,
+		selected: map[string]bool{}})
+	m.pristine = m.formState()
+	if typed {
+		typeText(t, m, "docs")
+	}
+	focusField(t, m, vorbilderLabel)
 }
+
+// rowTicks are the values the focused row ticks.
+func rowTicks(m *Model) []string { return m.fields[m.focus].marked() }
 
 // valuePickerOpen reports whether the kit's list of values stands over the form.
 func valuePickerOpen(m *Model) bool {
@@ -70,76 +79,50 @@ func countingPress(t *testing.T, m *Model, keys ...string) int {
 }
 
 // Any one of many values is reached by typing a part of it, not by stepping through all values before it,
-// and the choice is saved like one made with left/right. The key line names enter on the row whatever its size.
-func TestThePickerReachesOneOfManyConnectionsDirectly(t *testing.T) {
-	m, _, path := newModel(t)
+// and enter keeps the tick on the row.
+func TestThePickerReachesOneOfManyValuesDirectly(t *testing.T) {
+	m, _, _ := newModel(t)
 	names := numberedConnections(60)
-	seedConnections(t, m, names...)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	openDefaultForm(t, m)
-	if got := m.fieldValue("connection"); got != names[0] {
-		t.Fatalf("connection = %q, want the first value %q", got, names[0])
-	}
-	if view := screenOf(m); !strings.Contains(view, "enter choose") {
-		t.Errorf("a row of %d values does not point out the picker:\n%s", len(names), view)
-	}
-
-	keys := countingPress(t, m, "/")
+	openTickRow(t, m, true, names...)
+	keys := countingPress(t, m, "enter")
 	if !valuePickerOpen(m) {
-		t.Fatalf("/ on a choice row opened screen %v, want the picker", m.screen)
+		t.Fatalf("enter on a tick row opened screen %v, want the picker", m.screen)
 	}
-	view := screenOf(m)
-	for _, want := range []string{"Choose connection", "> conn-000  current"} {
-		if !strings.Contains(view, want) {
-			t.Errorf("the picker does not show %q:\n%s", want, view)
-		}
-	}
-	if got := pickerPosition(t, m); got != "1/60" {
-		t.Errorf("position %q, want 1/60", got)
+	if view := screenOf(m); !strings.Contains(view, "> [ ] conn-000") || pickerPosition(t, m) != "1/60" {
+		t.Errorf("the picker does not start on the first value:\n%s", view)
 	}
 	typeText(t, m, "047")
 	keys += 3
-	view = screenOf(m)
-	if got := pickerPosition(t, m); got != "1/1 (60 total)" || !strings.Contains(view, "> conn-047") {
+	view := screenOf(m)
+	if got := pickerPosition(t, m); got != "1/1 (60 total)" || !strings.Contains(view, "> ") || !strings.Contains(view, "conn-047") {
 		t.Errorf("the filtered picker at %q does not select conn-047:\n%s", got, view)
 	}
-	keys += countingPress(t, m, "enter")
+	keys += countingPress(t, m, "space", "enter")
 	if keys >= 10 {
-		t.Errorf("choosing took %d keys", keys)
+		t.Errorf("ticking took %d keys", keys)
 	}
 	if m.screen != screenForm || m.valuePick != nil || m.modal != nil {
 		t.Fatalf("enter left screen %v with the picker open, want the form", m.screen)
 	}
-	if got := m.fieldValue("connection"); got != "conn-047" {
-		t.Fatalf("connection = %q, want conn-047", got)
-	}
-
-	pump(t, m, "f2")
-	if m.fail != "" {
-		t.Fatalf("saving reported %q", m.fail)
-	}
-	saved, err := loadTestConfig(t, path)
-	mustNoError(t, err)
-	if got := saved.Defaults.Connections["docs"]; got != "conn-047" {
-		t.Errorf("stored default = %q, want conn-047", got)
+	if got := rowTicks(m); len(got) != 1 || got[0] != "conn-047" {
+		t.Fatalf("the row ticks %v, want conn-047", got)
 	}
 }
 
 // The filter ignores case, keeps the order of the row and gives the same answer every time.
 func TestThePickerFilterIgnoresCaseAndIsDeterministic(t *testing.T) {
 	m, _, _ := newModel(t)
-	seedConnections(t, m, append(numberedConnections(50), "Wiki-Main", "wiki-archive", "chat")...)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	openDefaultForm(t, m)
-	// The row lists its values sorted, so the capitalised name comes first.
+	openTickRow(t, m, true, append([]string{"Wiki-Main", "chat"}, append(numberedConnections(50), "wiki-archive")...)...)
 	for _, query := range []string{"WIKI", "wiki", "WiKi"} {
-		press(t, m, "/")
+		press(t, m, "enter")
 		typeText(t, m, query)
 		if got := pickerPosition(t, m); got != "1/2 (53 total)" {
 			t.Errorf("filter %q stands at %q, want 1/2 (53 total)", query, got)
 		}
 		view := screenOf(m)
-		main, archive := strings.Index(view, "> Wiki-Main"), strings.Index(view, "wiki-archive")
+		main, archive := strings.Index(view, "> [ ] Wiki-Main"), strings.Index(view, "wiki-archive")
 		if main < 0 || archive < main || strings.Contains(view, "chat") || strings.Contains(view, "conn-000") {
 			t.Errorf("filter %q draws the wrong values:\n%s", query, view)
 		}
@@ -147,64 +130,50 @@ func TestThePickerFilterIgnoresCaseAndIsDeterministic(t *testing.T) {
 	}
 }
 
-// Escape clears a typed filter first and then leaves the row and every row that depends on it exactly as they
-// were. Enter takes the one value that is selected and shown, and a filter that matches nothing takes nothing.
-func TestThePickerCancelsCompletelyAndTakesOnlyAShownValue(t *testing.T) {
+// Escape clears a typed filter first and then leaves the row and the rest of the form exactly as they were. A
+// filter that matches nothing ticks nothing, and space ticks the value that is selected and shown.
+func TestThePickerCancelsCompletelyAndTicksOnlyAShownValue(t *testing.T) {
 	m, _, _ := newModel(t)
-	seedConnections(t, m, numberedConnections(60)...)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	openDefaultForm(t, m)
-	press(t, m, "right", "right")
-	before := m.fieldValue("connection")
-	if before != "conn-002" {
-		t.Fatalf("connection = %q, want conn-002", before)
-	}
+	openTickRow(t, m, true, numberedConnections(60)...)
+	before := m.formState()
 
-	press(t, m, "/", "down", "down", "down")
+	press(t, m, "enter", "down", "space")
 	typeText(t, m, "conn-01")
 	press(t, m, "down", "esc")
 	if !valuePickerOpen(m) || m.valuePick.list.Query() != "" {
 		t.Fatalf("the first esc left screen %v, want the picker with its filter cleared", m.screen)
 	}
 	press(t, m, "esc")
-	if m.screen != screenForm || m.modal != nil {
-		t.Fatalf("esc left screen %v, want the form", m.screen)
+	if m.screen == screenLeave {
+		// The changed tick asks first; dropping it leaves the row as it was.
+		press(t, m, firstKey(t, actDiscard))
 	}
-	if got := m.fieldValue("connection"); got != before {
-		t.Errorf("connection after esc = %q, want %q unchanged", got, before)
-	}
-	if got := m.fieldValue("domain"); got != "docs" {
-		t.Errorf("domain after esc = %q, want the typed docs", got)
+	if m.screen != screenForm || m.modal != nil || m.formState() != before {
+		t.Fatalf("esc left screen %v and the ticks %v, want the form unchanged", m.screen, rowTicks(m))
 	}
 
-	// No match: enter keeps the picker open and changes nothing.
-	press(t, m, "/")
+	press(t, m, "enter")
 	typeText(t, m, "nothing-like-this")
 	if view := screenOf(m); !strings.Contains(view, "No entry matches") || pickerPosition(t, m) != "0/0 (60 total)" {
 		t.Errorf("the empty picker does not say so:\n%s", view)
 	}
-	press(t, m, "enter")
-	if !valuePickerOpen(m) {
-		t.Errorf("enter without a match left the picker for screen %v", m.screen)
-	}
-	press(t, m, "esc", "esc")
-	if got := m.fieldValue("connection"); got != before {
-		t.Errorf("connection after an empty enter = %q, want %q unchanged", got, before)
+	press(t, m, "space", "esc", "esc")
+	if m.formState() != before {
+		t.Errorf("space without a match ticked %v", rowTicks(m))
 	}
 
-	// Enter takes the selected value among those shown, and only that one.
-	press(t, m, "/")
+	press(t, m, "enter")
 	typeText(t, m, "conn-04")
 	// A page is what the frame drawn last showed.
 	screenOf(m)
 	press(t, m, "pgup", "down", "down")
-	view := screenOf(m)
-	if !strings.Contains(view, "> conn-042") || strings.Contains(view, "conn-050") {
+	if view := screenOf(m); !strings.Contains(view, "conn-042") || strings.Contains(view, "conn-050") {
 		t.Fatalf("the picker does not show the selection among the matches:\n%s", view)
 	}
-	press(t, m, "enter")
-	if got := m.fieldValue("connection"); got != "conn-042" {
-		t.Errorf("connection = %q, want the selected conn-042", got)
+	press(t, m, "space", "enter")
+	if got := rowTicks(m); len(got) != 1 || got[0] != "conn-042" {
+		t.Errorf("the row ticks %v, want the selected conn-042", got)
 	}
 }
 
@@ -240,16 +209,16 @@ func TestASmallChoiceKeepsLeftAndRight(t *testing.T) {
 func TestThePickerFitsASmallTerminal(t *testing.T) {
 	m, _, _ := newModel(t)
 	names := numberedConnections(60)
-	seedConnections(t, m, names...)
 	// The form is opened in a usual terminal: the empty list before it names the long path of the test
 	// directory, which needs more than twelve lines.
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	openDefaultForm(t, m)
+	openTickRow(t, m, false, names...)
+	before := m.formState()
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: minimumHeight})
 	if view := screenOf(m); strings.Contains(view, "Resize terminal") {
 		t.Fatalf("the form does not fit 40x13:\n%s", view)
 	}
-	press(t, m, "/")
+	press(t, m, "enter")
 
 	check := func(want string) {
 		t.Helper()
@@ -258,7 +227,7 @@ func TestThePickerFitsASmallTerminal(t *testing.T) {
 			t.Fatalf("the picker was replaced by the resize notice:\n%s", view)
 		}
 		assertViewFits(t, view, 40, minimumHeight)
-		if !strings.Contains(view, "> "+want) {
+		if !strings.Contains(view, "> [ ] "+want) {
 			t.Fatalf("the selection %q is not on screen:\n%s", want, view)
 		}
 	}
@@ -285,8 +254,8 @@ func TestThePickerFitsASmallTerminal(t *testing.T) {
 	if m.screen != screenForm {
 		t.Errorf("esc on the resize notice left screen %v, want the form", m.screen)
 	}
-	if got := m.fieldValue("connection"); got != names[0] {
-		t.Errorf("connection = %q, want %q unchanged", got, names[0])
+	if m.formState() != before {
+		t.Errorf("the ticks changed to %v", rowTicks(m))
 	}
 }
 
@@ -411,12 +380,11 @@ func TestPickerRowsAreHighlightedFullWidthReadWithoutColourAndSearchByTyping(t *
 	for _, width := range []int{40, 79, 80, 120} {
 		m, _, _ := newModel(t)
 		names := numberedConnections(30)
-		seedConnections(t, m, names...)
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
-		openDefaultForm(t, m)
-		press(t, m, "/")
+		openTickRow(t, m, true, names...)
+		press(t, m, "enter")
 		if !valuePickerOpen(m) {
-			t.Fatalf("width %d: / did not open the picker: screen %v", width, m.screen)
+			t.Fatalf("width %d: enter did not open the picker: screen %v", width, m.screen)
 		}
 		marked, alt := names[0], names[1]
 
@@ -449,7 +417,7 @@ func TestPickerRowsAreHighlightedFullWidthReadWithoutColourAndSearchByTyping(t *
 		if got := pickerPosition(t, m); got != "1/1 (30 total)" {
 			t.Errorf("width %d: typing does not filter the picker to conn-015: %q", width, got)
 		}
-		if view := screenOf(m); !strings.Contains(view, "> conn-015") {
+		if view := screenOf(m); !strings.Contains(view, "> [ ] conn-015") {
 			t.Errorf("width %d: the filtered picker does not mark conn-015:\n%s", width, view)
 		}
 		press(t, m, "esc")

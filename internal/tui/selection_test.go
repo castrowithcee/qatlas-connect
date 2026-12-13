@@ -130,16 +130,26 @@ func TestEveryKeyEndsTheSelection(t *testing.T) {
 // Without the mouse, in a terminal too small for the screen, while a key is captured and beside a question
 // that takes no click outside its frame, a drag selects and copies nothing and changes nothing.
 func TestADragDoesNothingWhereTheMouseDoesNot(t *testing.T) {
-	cases := map[string]func(m *Model){
-		"mouse off":    func(m *Model) { m.prefs.MouseEnabled = false },
-		"too small":    func(m *Model) { m.Update(tea.WindowSizeMsg{Width: minimumWidth - 1, Height: minimumHeight - 1}) },
-		"key captured": func(m *Model) { m.keyCapture = true },
+	cases := map[string]func(t *testing.T, m *Model){
+		"mouse off": func(_ *testing.T, m *Model) { m.prefs.MouseEnabled = false },
+		"too small": func(_ *testing.T, m *Model) {
+			m.Update(tea.WindowSizeMsg{Width: minimumWidth - 1, Height: minimumHeight - 1})
+		},
+		"key captured": func(t *testing.T, m *Model) {
+			press(t, m, "esc")
+			openSectionByName(t, m, sectionGeneral)
+			focusKeyRow(t, m, "info key")
+			press(t, m, "enter")
+			if !m.keyCapture() {
+				t.Fatal("enter started no capture")
+			}
+		},
 	}
 	for name, set := range cases {
 		t.Run(name, func(t *testing.T) {
 			m := helpOverConnections(t)
 			x0, y0 := cellOf(t, m, "Qatlas Connect reaches")
-			set(m)
+			set(t, m)
 			modal, screen := m.modal, m.screen
 			if text, ok := drag(t, m, x0, y0, x0+30, y0+1); ok || m.selection.Active() {
 				t.Errorf("the drag copied %q, selection %v", text, m.selection.Active())

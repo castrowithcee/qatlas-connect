@@ -298,7 +298,7 @@ func TestGermanKeyRows(t *testing.T) {
 		assertViewFits(t, m.render(), size.w, size.h)
 		press(t, m, "esc")
 	}
-	if m.keyCapture {
+	if m.keyCapture() {
 		t.Error("esc at the smallest size left the capture running")
 	}
 }

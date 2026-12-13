@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 
@@ -10,21 +9,6 @@ import (
 
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
-
-// choicePicker opens the picker of the connection row of a new default, over two connections.
-func choicePicker(t *testing.T) *Model {
-	t.Helper()
-	m, _, _ := newModel(t)
-	seedConnections(t, m, "alpha", "beta")
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
-	openDefaultForm(t, m)
-	press(t, m, "enter")
-	if !valuePickerOpen(m) {
-		t.Fatalf("enter on the connection row opened screen %v, want the picker", m.screen)
-	}
-	m.render()
-	return m
-}
 
 // tickForm is a kit form in a terminal width cells wide with the focus on a row whose values enter opens to
 // tick: the service form with a row like the models of a token.
@@ -38,32 +22,12 @@ func tickForm(t *testing.T, width int) *Model {
 	return m
 }
 
-// The picker starts on the value in force, which its own column names; moving changes nothing, and only enter
-// puts the marked value on the row.
-func TestTheValuePickerStartsOnTheValueInForceAndChoosesOnEnter(t *testing.T) {
-	m := choicePicker(t)
-	if choice, _ := m.valuePick.selected(); choice != "alpha" {
-		t.Fatalf("the picker starts on %q, want the value in force alpha", choice)
-	}
-	if view := ansi.Strip(m.render()); !regexp.MustCompile("> alpha +current").MatchString(view) ||
-		!strings.Contains(view, "Choose connection") {
-		t.Fatalf("the picker does not name the row and the value in force:\n%s", view)
-	}
-	press(t, m, "down")
-	if got := m.fieldValue("connection"); got != "alpha" {
-		t.Fatalf("moving in the picker changed the row to %q", got)
-	}
-	press(t, m, "enter")
-	if m.modal != nil || m.valuePick != nil || m.fieldValue("connection") != "beta" {
-		t.Fatalf("enter left the picker open %v and the row at %q", m.modal != nil, m.fieldValue("connection"))
-	}
-}
-
 // Cancel, esc and a click beside the frame leave the row and the whole form as they were, and a click beside
 // the frame reaches nothing of the screen behind it.
 func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 	for _, way := range []string{"cancel", "esc", "beside"} {
-		m := choicePicker(t)
+		m := tickForm(t, 100)
+		press(t, m, "enter")
 		before, focus := m.formState(), m.focus
 		press(t, m, "down")
 		m.render()
@@ -78,8 +42,8 @@ func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 		if m.modal != nil || m.valuePick != nil || m.screen != screenForm {
 			t.Fatalf("%s left the picker open on screen %v", way, m.screen)
 		}
-		if m.formState() != before || m.focus != focus || m.section != sectionDefaults {
-			t.Errorf("%s changed the form: row %q focus %d section %v", way, m.fieldValue("connection"), m.focus, m.section)
+		if m.formState() != before || m.focus != focus || m.section != sectionServices {
+			t.Errorf("%s changed the form: ticks %v focus %d section %v", way, rowTicks(m), m.focus, m.section)
 		}
 	}
 }
@@ -145,14 +109,13 @@ func TestAValueWithAControlCharacterIsDrawnHarmless(t *testing.T) {
 func TestTheValuePickerFitsEverySize(t *testing.T) {
 	for _, size := range [][2]int{{minimumWidth, minimumHeight}, {59, 19}, {80, 24}, {150, 42}} {
 		m, _, _ := newModel(t)
-		seedConnections(t, m, numberedConnections(60)...)
 		m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-		openDefaultForm(t, m)
-		press(t, m, "/")
+		openTickRow(t, m, true, numberedConnections(60)...)
+		press(t, m, "enter")
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 		view := screenOf(m)
 		assertViewFits(t, view, size[0], size[1])
-		if !valuePickerOpen(m) || !strings.Contains(view, "> conn-000") || !strings.Contains(view, "esc cancel") ||
+		if !valuePickerOpen(m) || !strings.Contains(view, "> [ ] conn-000") || !strings.Contains(view, "esc cancel") ||
 			strings.Contains(view, "Resize terminal") {
 			t.Errorf("the picker at %dx%d:\n%s", size[0], size[1], view)
 		}
@@ -164,7 +127,10 @@ func TestTheValuePickerFitsEverySize(t *testing.T) {
 func TestTheInfoKeyExplainsTheMarkedValueOverThePicker(t *testing.T) {
 	keepKeys(t)
 	applyKeys(map[action]string{actInfo: "f3"})
-	m := choicePicker(t)
+	m := tickForm(t, 100)
+	// A row named after a term, so each of its values has an explanation.
+	m.fields[m.focus].label = "service"
+	press(t, m, "enter")
 	press(t, m, "i")
 	if infoOpen(m) || m.valuePick.list.Query() != "i" {
 		t.Fatalf("the info letter is no search text: explanation %v search %q", infoOpen(m), m.valuePick.list.Query())
