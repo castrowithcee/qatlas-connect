@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -608,6 +607,9 @@ func (u *lockingUpdater) PrepareRollback(ctx context.Context, tag string, progre
 	if !target.Older {
 		return nil, &selfupdate.TargetError{Reason: tag + " is not older than the running version"}
 	}
+	if err := selfupdate.CheckRollback(target); err != nil {
+		return nil, err
+	}
 	replacement := &vaultReplacement{opts: u.opts, lock: true}
 	client := replacement.hooked(u.client)
 	if progress != nil {
@@ -622,29 +624,4 @@ func (u *lockingUpdater) PrepareRollback(ctx context.Context, tag string, progre
 		return nil, fmt.Errorf("could not check whether %s reads the configuration, nothing was changed: %w", tag, err)
 	}
 	return &rollbackPlan{updater: u, replacement: replacement, client: client, prepared: prepared, check: check}, nil
-}
-
-// rollbackPlan is an older version that was checked against the configuration.
-type rollbackPlan struct {
-	updater     *lockingUpdater
-	replacement *vaultReplacement
-	client      *selfupdate.Client
-	prepared    *selfupdate.Prepared
-	check       *manage.RollbackCheck
-}
-
-func (p *rollbackPlan) Reads() bool { return p.check.Reads }
-
-func (p *rollbackPlan) Backup() (string, time.Time, bool) {
-	if p.check.Reads || p.check.Offer == nil {
-		return "", time.Time{}, false
-	}
-	return p.check.Offer.Name, p.check.Offer.Time, true
-}
-
-// Install installs the older version, restoring the offered backup first when restore is true.
-func (p *rollbackPlan) Install(ctx context.Context, restore bool) (selfupdate.Result, error) {
-	result, err := p.updater.svc.Rollback(ctx, p.client, p.prepared, p.check, restore)
-	p.updater.note = p.replacement.finish()
-	return result, err
 }

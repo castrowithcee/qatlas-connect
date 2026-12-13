@@ -146,7 +146,7 @@ func TestAReleaseAfterTheRenameNeedsItsCurrentSignature(t *testing.T) {
 	signer := releasetest.NewSigner(t)
 	stranger := releasetest.NewSigner(t)
 	for _, tag := range []string{"v2.2.1", "v3.1.0"} {
-		files := programFiles(t, tag, "new-binary", "new-manpage")
+		files := programFiles(t, tag, newBinary, "new-manpage")
 		wrongNamespace := published(t, signer, tag, files, selfupdatetest.Former)
 		wrongNamespace.Assets[selfupdatetest.Current.Asset] = wrongNamespace.Assets[selfupdatetest.Former.Asset]
 		for name, tc := range map[string]struct {
@@ -175,7 +175,7 @@ func TestAReleaseAfterTheRenameNeedsItsCurrentSignature(t *testing.T) {
 			if result, err := clientFor(server, signer, "v2.2.0", executable).Update(context.Background()); err != nil || !result.Updated || !result.Signed {
 				t.Fatalf("Update() = %+v, %v", result, err)
 			}
-			assertRegular(t, executable, "new-binary")
+			assertRegular(t, executable, newBinary)
 		})
 	}
 }
@@ -184,7 +184,7 @@ func TestAReleaseAfterTheRenameNeedsItsCurrentSignature(t *testing.T) {
 // signature, or with the former file signed in the current or another namespace, installs nothing.
 func TestAReleaseBeforeTheRenameNeedsTheFormerSignature(t *testing.T) {
 	signer := releasetest.NewSigner(t)
-	files := programFiles(t, "v2.2.0", "new-binary", "new-manpage")
+	files := programFiles(t, "v2.2.0", newBinary, "new-manpage")
 	for name, tc := range map[string]struct {
 		release selfupdatetest.Release
 		offered bool
@@ -230,7 +230,7 @@ func TestAnArchiveOfAnotherVersionIsRefused(t *testing.T) {
 	older := programRelease(t, signer, "v3.0.0")
 	olderArchive, newerArchive := archiveName(t, "v3.0.0"), archiveName(t, "v3.1.0")
 	laterFormer := strings.Replace(archiveName(t, "v2.2.0"), "v2.2.0", "v3.1.0", 1)
-	_, laterFormerBody := archiveWith(t, "v2.2.0", programFiles(t, "v2.2.0", "new-binary", "new-manpage"))
+	_, laterFormerBody := archiveWith(t, "v2.2.0", programFiles(t, "v2.2.0", newBinary, "new-manpage"))
 	later := selfupdatetest.Signed(t, signer, "v3.1.0", map[string][]byte{laterFormer: laterFormerBody}, selfupdatetest.Current, selfupdatetest.Former)
 	for name, tc := range map[string]struct {
 		release selfupdatetest.Release
@@ -240,7 +240,7 @@ func TestAnArchiveOfAnotherVersionIsRefused(t *testing.T) {
 		"another version's files":           {renamed(older, "v3.1.0"), false, ""},
 		"another version's archive renamed": {withAsset(renamed(older, "v3.1.0"), olderArchive, newerArchive), true, "checksum for " + newerArchive + " is missing"},
 		"program under the former name": {
-			published(t, signer, "v3.1.0", programFiles(t, "v2.2.0", "new-binary", "new-manpage")), true, "archive does not contain bin/qconnect",
+			published(t, signer, "v3.1.0", programFiles(t, "v2.2.0", newBinary, "new-manpage")), true, "archive does not contain bin/qconnect",
 		},
 		"former files of a later release": {
 			withAsset(renamed(later, "v2.2.0"), laterFormer, archiveName(t, "v2.2.0")), true,

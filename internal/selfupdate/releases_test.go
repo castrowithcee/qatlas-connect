@@ -250,7 +250,7 @@ func TestUpdateToInstallsAPrerelease(t *testing.T) {
 	if err != nil || !result.Updated || !result.Signed || !result.UpdateAvailable || result.Latest != "v3.1.0-rc.1" || result.Current != "v3.0.0" {
 		t.Fatalf("UpdateTo() = %+v, %v", result, err)
 	}
-	assertRegular(t, executable, "new-binary")
+	assertRegular(t, executable, newBinary)
 }
 
 func TestUpdateToAcceptsAReleaseOutsideTheList(t *testing.T) {
@@ -278,7 +278,7 @@ func TestUpdateToAcceptsAReleaseOutsideTheList(t *testing.T) {
 	if result, err := client.UpdateTo(context.Background(), target); err != nil || !result.Updated || result.Latest != "v3.2.0" {
 		t.Fatalf("UpdateTo() = %+v, %v", result, err)
 	}
-	assertRegular(t, executable, "new-binary")
+	assertRegular(t, executable, newBinary)
 }
 
 // Prepare verifies without installing and runs no hook, refuses a release whose signature does not verify
@@ -334,7 +334,7 @@ func TestPrepareVerifiesWithoutInstallingAndInstallPreparedInstalls(t *testing.T
 	if err != nil || !result.Updated || !result.Signed || result.Latest != "v3.0.0" || result.Current != "v3.1.0" {
 		t.Fatalf("InstallPrepared() = %+v, %v", result, err)
 	}
-	assertRegular(t, executable, "new-binary")
+	assertRegular(t, executable, newBinary)
 	if before != 1 || after != 1 || validated != 1 {
 		t.Fatalf("hooks = %d, %d, %d, want each once", before, after, validated)
 	}
@@ -350,5 +350,22 @@ func TestTargetQuestionNamesTheStateBeforeTheMigration(t *testing.T) {
 	}
 	if question := TargetQuestion("v2.2.1", false, true); strings.Contains(question, "~/.qatlas/cli/") {
 		t.Errorf("a rollback after the rename names the former state: %s", question)
+	}
+}
+
+// A rollback to LastWithoutTransition or older is refused, the version above it and any newer one pass, and
+// the update asks the program it installs for its transition step.
+func TestCheckRollbackRefusesVersionsWithoutTheTransitionStep(t *testing.T) {
+	for version, refused := range map[string]bool{"v0.30.0": true, "v2.2.0": true, "v3.8.0": true, "v3.8.0-rc.1": true, "v3.8.1": false, "v3.9.0": false, "v4.0.0": false} {
+		err := CheckRollback(Target{Version: version, Older: true})
+		if refused != (err != nil) || (refused && !strings.Contains(err.Error(), "QCONNECT_VERSION="+version)) {
+			t.Errorf("CheckRollback(%s) = %v, want refused %v", version, err, refused)
+		}
+	}
+	if err := CheckRollback(Target{Version: "v3.0.0"}); err != nil {
+		t.Errorf("CheckRollback of a target that is not a rollback = %v", err)
+	}
+	if args := (&Client{}).kit("qconnect").TransitionArgs; len(args) != 1 || args[0] != TransitionCommand {
+		t.Errorf("TransitionArgs = %v", args)
 	}
 }

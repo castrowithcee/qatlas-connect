@@ -3,13 +3,16 @@ package selfupdate
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-kit/release/releasetest"
 	"golang.org/x/crypto/ssh"
@@ -17,6 +20,70 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/release"
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate/selfupdatetest"
 )
+
+// helperMode selects what a copy of this test program does instead of the tests: sleep runs like an
+// installed qconnect during an update, cleanup starts like one and removes the leftovers of an update.
+// transitionExitEnv names the environment variable with the exit code of the transition step.
+const transitionExitEnv = "QATLAS_SELFUPDATE_TRANSITION_EXIT"
+
+const helperMode = "QATLAS_SELFUPDATE_HELPER"
+
+func TestMain(m *testing.M) {
+	switch os.Getenv(helperMode) {
+	case "sleep":
+		fmt.Println("ready")
+		time.Sleep(time.Minute)
+		return
+	case "cleanup":
+		CleanupLeftovers()
+		return
+	}
+	// The transition step of an update (see TransitionArgs) runs the installed program, which in these tests
+	// is a copy of this one.
+	if len(os.Args) > 1 && os.Args[1] == TransitionCommand {
+		// A test can make the step end with another code (see transitionExitEnv).
+		if code, err := strconv.Atoi(os.Getenv(transitionExitEnv)); err == nil {
+			os.Exit(code)
+		}
+		return
+	}
+	os.Exit(m.Run())
+}
+
+// self is this test program, followed by extra, which leaves it runnable.
+func self(t testing.TB, extra string) []byte {
+	t.Helper()
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(body, extra...)
+}
+
+// testProgram is a copy of this test program, which answers the transition step the kit runs after an
+// installation.
+var testProgram = func() string {
+	path, err := os.Executable()
+	if err != nil {
+		panic(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		panic(err)
+	}
+	return string(body)
+}()
+
+// runnable is a program of a test release that the kit can start for the transition step, told apart from
+// others by mark.
+func runnable(mark string) string { return testProgram + "\n" + mark }
+
+// newBinary is the program of a test release that is installed by an update.
+var newBinary = runnable("new-binary")
 
 // testArch is the architecture the test releases are built for, whatever the host's.
 const testArch = "amd64"
@@ -137,10 +204,10 @@ func published(t testing.TB, signer ssh.Signer, tag string, files map[string]str
 	return selfupdatetest.Signed(t, signer, tag, map[string][]byte{name: archive}, sets...)
 }
 
-// programRelease is published with the program and manual page "new-binary" and "new-manpage".
+// programRelease is published with the program and manual page newBinary and "new-manpage".
 func programRelease(t testing.TB, signer ssh.Signer, tag string) selfupdatetest.Release {
 	t.Helper()
-	return published(t, signer, tag, programFiles(t, tag, "new-binary", "new-manpage"))
+	return published(t, signer, tag, programFiles(t, tag, newBinary, "new-manpage"))
 }
 
 // listed is a release of tag with every file a list or a choice looks for, the archive, checksums.txt and

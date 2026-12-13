@@ -24,7 +24,34 @@ const (
 	repositoryAPI = "https://api.github.com/repos/castrowithcee/qatlas-connect"
 	// MinVersion is the oldest release that can be listed or installed.
 	MinVersion = "v0.30.0"
+	// LastWithoutTransition is the newest release without the transition step. The kit runs the step of the
+	// program it installs, so an older program without it fails after its installation: a rollback to this
+	// version or older is refused.
+	LastWithoutTransition = "v3.8.0"
+	// TransitionCommand is the hidden subcommand that answers the transition step (see TransitionArgs).
+	TransitionCommand = "transition"
 )
+
+// TransitionArgs are the arguments of the transition step. A lasting contract: older installations call a
+// newer program with them.
+var TransitionArgs = []string{TransitionCommand}
+
+// TransitionIncompleteError reports that a release is installed but its transition step did not end with
+// success, an abort or another exit code than the kit's reverted one. The Result that comes with it has
+// Updated true, and nothing was handed over or committed.
+type TransitionIncompleteError struct {
+	Version  string
+	Previous string
+	Err      error
+}
+
+func (e *TransitionIncompleteError) Error() string {
+	return fmt.Sprintf("%s is installed, but its transition step did not complete (%v); the vault stays locked and "+
+		"the configuration is as it was left. Run 'qconnect %s %s' to run the step again",
+		e.Version, e.Err, TransitionCommand, e.Previous)
+}
+
+func (e *TransitionIncompleteError) Unwrap() error { return e.Err }
 
 var ErrDevelopmentBuild = errors.New("self-update is unavailable in a dev build; install a tagged release first")
 
@@ -131,6 +158,7 @@ func (c *Client) kit(program string) *kitselfupdate.Client {
 		RepositoryAPI:  c.repository(),
 		CurrentVersion: c.Version,
 		MinimumVersion: MinVersion,
+		TransitionArgs: TransitionArgs,
 		// The version asked for decides the names and the signature, never the files the release offers.
 		ArchiveName: func(version string) string {
 			layout, err := release.LayoutOf(version)
@@ -241,6 +269,24 @@ func (c *Client) Target(ctx context.Context, tag string) (Target, error) {
 	return Target{Version: t.Version, Prerelease: t.Prerelease, Current: t.Current, Older: t.Older, running: c.Version, target: t}, nil
 }
 
+// CheckRollback refuses a rollback to LastWithoutTransition or an older version, before anything is
+// downloaded or changed: the kit runs the transition step of the program it installs, and a program without it
+// fails there. The way back is the installer with QCONNECT_VERSION. Any other target passes. An unparsable
+// version counts as too old: the kit only hands out signed release versions, so this errs to the safe side.
+func CheckRollback(t Target) error {
+	if !t.Older {
+		return nil
+	}
+	v, err := release.ParseVersion(t.Version)
+	last, _ := release.ParseVersion(LastWithoutTransition)
+	if err == nil && v.Compare(last) > 0 {
+		return nil
+	}
+	return &TargetError{fmt.Sprintf("%s cannot be installed by a rollback, nothing was changed: it predates the transition step "+
+		"of the self-update, which %s and older lack. Install it with the installer instead, with QCONNECT_VERSION=%s",
+		t.Version, LastWithoutTransition, t.Version)}
+}
+
 // UpdateTo installs the release t names, through the same download, verification, and replacement as
 // Update. Nothing is changed when t is the running version. An older version is refused here: a rollback
 // goes through Prepare, a check of the program against the configuration, and InstallPrepared.
@@ -334,7 +380,14 @@ func (c *Client) InstallPrepared(ctx context.Context, p *Prepared) (Result, erro
 	if err != nil {
 		return Result{}, err
 	}
-	if _, err := k.InstallPrepared(ctx, p.prepared); err != nil {
+	if kitResult, err := k.InstallPrepared(ctx, p.prepared); err != nil {
+		var step *kitselfupdate.TransitionError
+		if errors.As(err, &step) && kitResult.Updated {
+			// The new program stays installed whenever the kit did not put the previous one back, so the
+			// installation is not undone and the caller must not roll anything else back either.
+			return Result{Current: c.Version, Latest: p.Version(), UpdateAvailable: true, Updated: true, Signed: true},
+				&TransitionIncompleteError{Version: p.Version(), Previous: c.Version, Err: step}
+		}
 		undo()
 		return Result{}, explain(err)
 	}
