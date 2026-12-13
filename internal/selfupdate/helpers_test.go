@@ -64,9 +64,9 @@ func self(t testing.TB, extra string) []byte {
 	return append(body, extra...)
 }
 
-// newBinary is the program of a test release that is installed by an update: a copy of this test program,
-// which answers the transition step the kit runs after an installation, followed by a marker.
-var newBinary = func() string {
+// testProgram is a copy of this test program, which answers the transition step the kit runs after an
+// installation.
+var testProgram = func() string {
 	path, err := os.Executable()
 	if err != nil {
 		panic(err)
@@ -75,8 +75,15 @@ var newBinary = func() string {
 	if err != nil {
 		panic(err)
 	}
-	return string(body) + "\nnew-binary"
+	return string(body)
 }()
+
+// runnable is a program of a test release that the kit can start for the transition step, told apart from
+// others by mark.
+func runnable(mark string) string { return testProgram + "\n" + mark }
+
+// newBinary is the program of a test release that is installed by an update.
+var newBinary = runnable("new-binary")
 
 // testArch is the architecture the test releases are built for, whatever the host's.
 const testArch = "amd64"
