@@ -71,7 +71,7 @@ func runHandoverUpdate(t *testing.T, surface, dir string, signer ssh.Signer, tru
 	})
 	updater.AfterReplace = func(context.Context, selfupdate.Release) {
 		data, _ := os.ReadFile(executable)
-		run.replacedAfter = string(data) == "new-program"
+		run.replacedAfter = string(data) == newProgram
 	}
 	run.updated, run.note, run.err = updateSurfaces[surface](t, dir, updater)
 	data, _ := os.ReadFile(executable)
@@ -94,7 +94,7 @@ func TestUpdatePreparesTheHandoverBeforeAndCommitsAfterTheReplacement(t *testing
 			signer := releasetest.NewSigner(t)
 			client := handoverServer(t, dir, signer.PublicKey())
 			run := runHandoverUpdate(t, surface, dir, signer, signer.PublicKey(), client)
-			if run.err != nil || !run.updated || run.program != "new-program" || !run.replacedAfter {
+			if run.err != nil || !run.updated || run.program != newProgram || !run.replacedAfter {
 				t.Fatalf("run = %+v", run)
 			}
 			if !run.runningBefore {
@@ -126,7 +126,7 @@ func TestUpdateLocksBeforeTheReplacementWhenTheSettingIsLock(t *testing.T) {
 			signer := releasetest.NewSigner(t)
 			client := handoverServer(t, dir, signer.PublicKey())
 			run := runHandoverUpdate(t, surface, dir, signer, signer.PublicKey(), client)
-			if run.err != nil || !run.updated || run.program != "new-program" {
+			if run.err != nil || !run.updated || run.program != newProgram {
 				t.Fatalf("run = %+v", run)
 			}
 			if run.runningBefore || running(client) {
@@ -153,7 +153,7 @@ func TestUpdateLocksWhereThePlatformHasNoHandover(t *testing.T) {
 				signer := releasetest.NewSigner(t)
 				client := handoverServer(t, dir, signer.PublicKey())
 				run := runHandoverUpdate(t, surface, dir, signer, signer.PublicKey(), client)
-				if run.err != nil || !run.updated || run.program != "new-program" {
+				if run.err != nil || !run.updated || run.program != newProgram {
 					t.Fatalf("run = %+v", run)
 				}
 				if run.runningBefore || running(client) {
@@ -196,7 +196,7 @@ func TestUpdateWithoutAVaultProcessSaysNothingAboutOne(t *testing.T) {
 			t.Setenv("XDG_RUNTIME_DIR", shortRuntimeDir(t))
 			signer := releasetest.NewSigner(t)
 			run := runHandoverUpdate(t, surface, dir, signer, signer.PublicKey(), nil)
-			if run.err != nil || !run.updated || run.program != "new-program" || run.note != "" {
+			if run.err != nil || !run.updated || run.program != newProgram || run.note != "" {
 				t.Errorf("run = %+v", run)
 			}
 		})

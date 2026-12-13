@@ -512,15 +512,15 @@ func logCalls(t *testing.T, home string) int {
 }
 
 // TestUpdateFromTheFormerReleaseAndRollBack replaces a program built from the tag of the release before the
-// rename with this release, installed manually, and rolls back to it from a local signed release server. The
-// updater of that release refuses a program over 64 MiB, so its own update is no longer a supported way. The
-// former program sets up its configuration, vault secrets, approval, and a logged call at its own default
-// place and leaves its vault process unlocked. The manual installation puts this program in place as qatlas
-// and hands no vault over; the first start then gives it the name qconnect with qatlas as an alias.
-// Configuration, secrets, approval, and log are migrated: the unlock with the same passphrase ends the former
-// vault process, and qconnect reads the secret. 'qatlas mcp' serves as qconnect. A rollback to the former
-// release names the state it works on before it installs, and afterwards qatlas is the former program on
-// that state.
+// rename with this release, installed manually, and then asks for a rollback to it from a local signed
+// release server, which is refused: that release lacks the transition step of the update. The updater of
+// that release refuses a program over 64 MiB, so its own update is no longer a supported way. The former
+// program sets up its configuration, vault secrets, approval, and a logged call at its own default place and
+// leaves its vault process unlocked. The manual installation puts this program in place as qatlas and hands
+// no vault over; the first start then gives it the name qconnect with qatlas as an alias. Configuration,
+// secrets, approval, and log are migrated: the unlock with the same passphrase ends the former vault
+// process, and qconnect reads the secret. 'qatlas mcp' serves as qconnect. The refused rollback changes
+// nothing.
 func TestUpdateFromTheFormerReleaseAndRollBack(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the former release and this one")
@@ -664,38 +664,19 @@ defaults:
 		}
 	}
 
-	// The rollback names the state the former release works on before it installs anything.
-	formerCalls := logCalls(t, legacyHome)
-	out, code := runDialog(t, current, "", []dialogStep{{"[y/N] ", "y", false}}, "update", "--to", formerTag, "--confirm")
-	question := out
-	if i := strings.Index(out, "[y/N]"); i >= 0 {
-		question = out[:i]
+	// The former release has no transition step, which the update runs in the program it installs: the
+	// rollback to it is refused before anything is downloaded, and names the installer as the way.
+	code, stdout, stderr = current.run(t, "update", "--to", formerTag, "--yes", "--confirm")
+	if code == 0 || !strings.Contains(stderr, "QCONNECT_VERSION="+formerTag) || !strings.Contains(stderr, "nothing was changed") {
+		t.Fatalf("rollback: exit %d, stdout %q, stderr %q, want the refusal with the installer named", code, stdout, stderr)
 	}
-	if code != 0 || !strings.Contains(question, "~/.qatlas/cli/") || !strings.Contains(question, "qatlas-cli") ||
-		!strings.Contains(question, "installed as qatlas") {
-		t.Fatalf("rollback: exit %d, output %q, want the former state named in the question", code, out)
+	for _, r := range []*runner{current, former} {
+		if got, _ := os.ReadFile(r.bin); !bytes.Equal(got, renamedProgram) {
+			t.Fatalf("%s changed by the refused rollback", r.bin)
+		}
 	}
-	if got, _ := os.ReadFile(former.bin); !bytes.Equal(got, formerProgram) {
-		t.Fatal("qatlas is not the former release after the rollback")
-	}
-	if info, err := os.Lstat(former.bin); err != nil || !info.Mode().IsRegular() {
-		t.Fatalf("qatlas is %v, %v, want the former program as a file", info, err)
-	}
-	if _, err := os.Lstat(current.bin); err == nil {
-		t.Fatal("qconnect remains after the rollback to a release that does not call itself so")
-	}
-	if code, stdout, _ := former.run(t, "--version"); code != 0 || strings.TrimSpace(stdout) != "qatlas "+formerTag {
-		t.Fatalf("qatlas --version after the rollback = %d, %q", code, stdout)
-	}
-	// The former release works on its own state: its configuration, vault, and log in ~/.qatlas/cli.
-	currentCalls := logCalls(t, currentHome)
-	unlock(former)
-	invoke(former)
-	if got := logCalls(t, legacyHome); got <= formerCalls {
-		t.Errorf("the former log records %d calls, was %d, want the call after the rollback", got, formerCalls)
-	}
-	if got := logCalls(t, currentHome); got != currentCalls {
-		t.Errorf("the migrated log changed after the rollback: %d calls, was %d", got, currentCalls)
+	if code, stdout, _ := current.run(t, "--version"); code != 0 || strings.TrimSpace(stdout) != "qconnect "+renamedTag {
+		t.Fatalf("qconnect --version after the refused rollback = %d, %q", code, stdout)
 	}
 
 	for _, canary := range []string{storedID, storedSecret, passphrase} {

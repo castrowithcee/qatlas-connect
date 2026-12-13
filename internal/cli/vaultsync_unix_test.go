@@ -267,7 +267,7 @@ func TestUpdateLocksTheVaultProcess(t *testing.T) {
 		if !strings.HasPrefix(stderr, want) || (refuse && !strings.Contains(stderr, "kill "+strconv.Itoa(os.Getpid()))) {
 			t.Fatalf("refuse=%v: stderr = %q, want %q", refuse, stderr, want)
 		}
-		if data, _ := os.ReadFile(executable); string(data) != "new-program" {
+		if data, _ := os.ReadFile(executable); string(data) != newProgram {
 			t.Fatalf("refuse=%v: the program was not replaced", refuse)
 		}
 	}
@@ -295,8 +295,15 @@ func installedProgram(t *testing.T) string {
 	return executable
 }
 
+// newProgram is the program of a test release: a script, since an update runs the program it installs for its
+// transition step.
+const newProgram = "#!/bin/sh\nexit 0\n"
+
+// chosenProgram is the program the releases of the local server carry.
+var chosenProgram = newProgram
+
 // releaseUpdater returns an updater for executable against a local release v3.1.0 whose program is
-// "new-program" and which is signed by a key the updater trusts. before runs right before the installed files are replaced,
+// newProgram and which is signed by a key the updater trusts. before runs right before the installed files are replaced,
 // after the command's own hook.
 func releaseUpdater(t *testing.T, executable string, before func()) *selfupdate.Client {
 	t.Helper()
@@ -308,7 +315,7 @@ func releaseUpdater(t *testing.T, executable string, before func()) *selfupdate.
 // trusts only if trusted is that signer's key;
 func signedReleaseUpdater(t *testing.T, executable string, signer ssh.Signer, trusted ssh.PublicKey, before func()) *selfupdate.Client {
 	t.Helper()
-	name, archive := selfupdatetest.Archive(t, "v3.1.0", runtime.GOOS, "amd64", []byte("new-program"))
+	name, archive := selfupdatetest.Archive(t, "v3.1.0", runtime.GOOS, "amd64", []byte(chosenProgram))
 	var sets []selfupdatetest.Signature
 	if signer != nil {
 		sets = append(sets, selfupdatetest.Current)

@@ -20,37 +20,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate/selfupdatetest"
 )
 
-// helperMode selects what a copy of this test program does instead of the tests: sleep runs like an
-// installed qconnect during an update, cleanup starts like one and removes the leftovers of an update.
-const helperMode = "QATLAS_SELFUPDATE_HELPER"
-
-func TestMain(m *testing.M) {
-	switch os.Getenv(helperMode) {
-	case "sleep":
-		fmt.Println("ready")
-		time.Sleep(time.Minute)
-		return
-	case "cleanup":
-		CleanupLeftovers()
-		return
-	}
-	os.Exit(m.Run())
-}
-
-// self is this test program, followed by extra, which leaves it runnable.
-func self(t *testing.T, extra string) []byte {
-	t.Helper()
-	path, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return append(body, extra...)
-}
-
 // writeProgram writes body to path as a program, its directory included.
 func writeProgram(t *testing.T, path string, body []byte) {
 	t.Helper()
@@ -144,9 +113,9 @@ func TestInstallReplacesRunningExecutable(t *testing.T) {
 		t.Fatal("overwriting a running executable succeeded")
 	}
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "new-binary"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", newBinary))
 	update(t, server, signer, "v3.0.0", executable)
-	assertFile(t, executable, "new-binary")
+	assertFile(t, executable, newBinary)
 	if _, err := os.Stat(executable + ".old"); err != nil {
 		t.Errorf("the running file is not kept as .old: %v", err)
 	}
@@ -161,7 +130,7 @@ func TestInstallKeepsTheRunningExecutableWhenTheReplacementFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "new-binary"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", newBinary))
 	client := clientFor(server, signer, "v3.0.0", executable)
 	var held *os.File
 	t.Cleanup(func() {
@@ -170,14 +139,20 @@ func TestInstallKeepsTheRunningExecutableWhenTheReplacementFails(t *testing.T) {
 		}
 	})
 	// Holding the staged program open without delete sharing makes every move of it fail, after the
-	// running program is moved aside.
+	// running program is moved aside. The kit also stages a copy of the running program for the transition
+	// step, so the staged program is the one with the new content.
 	client.BeforeReplace = func(context.Context, Release) error {
 		staged, err := filepath.Glob(filepath.Join(filepath.Dir(executable), ".*"))
-		if err != nil || len(staged) != 1 {
-			return fmt.Errorf("staged files %v: %v", staged, err)
+		if err != nil {
+			return err
 		}
-		held, err = os.Open(staged[0])
-		return err
+		for _, path := range staged {
+			if body, err := os.ReadFile(path); err == nil && string(body) == newBinary {
+				held, err = os.Open(path)
+				return err
+			}
+		}
+		return fmt.Errorf("no staged program among %v", staged)
 	}
 	client.AfterReplace = func(context.Context, Release) { t.Error("AfterReplace ran although nothing was replaced") }
 	result, err := client.Update(context.Background())
@@ -236,12 +211,12 @@ func TestLeftoverOfRunningProgramIsRemovedAfterItEnds(t *testing.T) {
 func TestNextUpdateRemovesLeftover(t *testing.T) {
 	executable, stop := runningInstallation(t)
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "v2"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", runnable("v2")))
 	update(t, server, signer, "v3.0.0", executable)
 	stop()
-	server.Set(windowsRelease(t, signer, "v3.2.0", "v3"))
+	server.Set(windowsRelease(t, signer, "v3.2.0", runnable("v3")))
 	update(t, server, signer, "v3.1.0", executable)
-	assertFile(t, executable, "v3")
+	assertFile(t, executable, runnable("v3"))
 	// Neither the leftover of the first update nor the v2 file, which no longer runs, remains.
 	if _, err := os.Stat(executable + ".old"); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf(".old remains although no replaced program runs: %v", err)
@@ -259,14 +234,14 @@ func TestInstallOnWindowsLayoutHasNoManpage(t *testing.T) {
 	writeProgram(t, executable, []byte("old-binary"))
 	writeProgram(t, executable+".old", []byte("stale"))
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "new-binary"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", newBinary))
 	client := clientFor(server, signer, "v3.0.0", executable)
 	calls := 0
 	client.BeforeReplace = func(context.Context, Release) error { calls++; return nil }
 	if result, err := client.Update(context.Background()); err != nil || !result.Updated {
 		t.Fatalf("Update() = %+v, %v", result, err)
 	}
-	assertRegular(t, executable, "new-binary")
+	assertRegular(t, executable, newBinary)
 	if calls != 1 {
 		t.Errorf("BeforeReplace ran %d times", calls)
 	}
@@ -286,17 +261,17 @@ func TestInstallOnWindowsKeepsBothNames(t *testing.T) {
 	former, current := filepath.Join(bin, "qatlas.exe"), filepath.Join(bin, "qconnect.exe")
 	writeProgram(t, former, []byte("v1"))
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", "v3"))
+	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", runnable("v3")))
 	update(t, server, signer, "v3.0.0", former)
-	assertRegular(t, current, "v3")
-	assertRegular(t, former, "v3")
+	assertRegular(t, current, runnable("v3"))
+	assertRegular(t, former, runnable("v3"))
 
-	server.Set(windowsRelease(t, signer, "v3.2.0", "v4"))
+	server.Set(windowsRelease(t, signer, "v3.2.0", runnable("v4")))
 	update(t, server, signer, "v3.1.0", current)
-	assertRegular(t, current, "v4")
-	assertRegular(t, former, "v4")
+	assertRegular(t, current, runnable("v4"))
+	assertRegular(t, former, runnable("v4"))
 
-	server.Set(windowsRelease(t, signer, "v2.2.0", "v2.2"))
+	server.Set(windowsRelease(t, signer, "v2.2.0", runnable("v2.2")))
 	client := clientFor(server, signer, "v3.2.0", current)
 	client.ValidateRollback = func(context.Context, *Prepared) error { return nil }
 	target, err := client.Target(context.Background(), "v2.2.0")
@@ -310,7 +285,7 @@ func TestInstallOnWindowsKeepsBothNames(t *testing.T) {
 	if result, err := client.InstallPrepared(context.Background(), prepared); err != nil || !result.Updated || !result.Signed {
 		t.Fatalf("InstallPrepared() = %+v, %v", result, err)
 	}
-	assertRegular(t, former, "v2.2")
+	assertRegular(t, former, runnable("v2.2"))
 	if _, err := os.Stat(current); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("qconnect.exe remains after the rollback: %v", err)
 	}
