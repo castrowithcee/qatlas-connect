@@ -117,11 +117,11 @@ func TestAdoptManpagesLeavesALinkedFormerPage(t *testing.T) {
 }
 
 // updateWith updates the installation at executable from v3.0.0 to a signed v3.1.0 with the program
-// "new-binary" and the files, by archive path.
+// newBinary and the files, by archive path.
 func updateWith(t *testing.T, executable string, files map[string]string) {
 	t.Helper()
 	signer := releasetest.NewSigner(t)
-	files[layoutOf(t, "v3.1.0").ProgramFile(runtime.GOOS)] = "new-binary"
+	files[layoutOf(t, "v3.1.0").ProgramFile(runtime.GOOS)] = newBinary
 	server := selfupdatetest.NewServer(t, published(t, signer, "v3.1.0", files))
 	if result, err := clientFor(server, signer, "v3.0.0", executable).Update(context.Background()); err != nil || !result.Updated {
 		t.Fatalf("Update() = %+v, %v", result, err)
@@ -224,7 +224,7 @@ func TestUpdateSurvivesAnUninstallableSubpage(t *testing.T) {
 	updateWith(t, executable, map[string]string{
 		"share/man/man1/qconnect.1": "new-main", "share/man/man1/qconnect-a.1": "new-a", "share/man/man1/qconnect-b.1": "new-b",
 	})
-	assertFile(t, executable, "new-binary")
+	assertFile(t, executable, newBinary)
 	assertFile(t, filepath.Join(manDir, "qconnect.1"), "new-main")
 	assertFile(t, filepath.Join(manDir, "qconnect-b.1"), "new-b")
 	assertFile(t, filepath.Join(manDir, "qconnect-gone.1"), "old")

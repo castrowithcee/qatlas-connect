@@ -60,10 +60,9 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 			"confirms the change of program only. Without a readable backup, or without that confirmation,\n" +
 			"nothing is changed. A rollback always locks a running vault process before it replaces the\n" +
 			"program, whatever the update behaviour says, and never touches the vault's files. If the\n" +
-			"replacement fails, the configuration it replaced is put back. A version from before the rename to\n" +
-			"qconnect is installed as qatlas and qconnect is removed; it works on the state from before the\n" +
-			"migration, the configuration in ~/.qatlas/cli/ and the keyring service qatlas-cli, which the\n" +
-			"question says before anything is installed.\n\n" +
+			"replacement fails, the configuration it replaced is put back. A rollback to v3.8.0 or older is\n" +
+			"refused before anything is downloaded: those versions lack the transition step that the update\n" +
+			"runs after every installation. Install such a version with the installer and QCONNECT_VERSION.\n\n" +
 			"Before it downloads anything, update names the new version and what the replacement does to\n" +
 			"running qconnect processes and asks for y/n at the terminal; n or an empty answer changes nothing.\n" +
 			"--yes answers y. Without a terminal, and in agent mode, update refuses unless --yes is given;\n" +
@@ -175,6 +174,9 @@ func updateTo(c *cobra.Command, opts *Options, reg *capability.Registry, updater
 	if err != nil {
 		return selfupdate.Result{}, err
 	}
+	if err := selfupdate.CheckRollback(target); err != nil {
+		return selfupdate.Result{}, err
+	}
 	if target.Current {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: %s is already installed, nothing was changed\n", tag)
 		return updater.UpdateTo(c.Context(), target)
@@ -248,7 +250,7 @@ func rollbackTo(c *cobra.Command, opts *Options, reg *capability.Registry, updat
 	}
 	result, err := svc.Rollback(c.Context(), client, prepared, check, restore)
 	printNote(c, replacement.finish())
-	if err == nil && restore {
+	if result.Updated && restore {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: the configuration was restored from the backup %s; the configuration "+
 			"it replaced is saved in the backups directory\n", check.Offer.Name)
 	}
@@ -412,7 +414,7 @@ func (r *vaultReplacement) finish() string {
 	if r.handover != nil {
 		_ = r.handover.Close()
 		r.handover = nil
-		r.note = "qconnect: the vault process locked itself because the update did not complete; " + unlockAgain
+		r.note = "qconnect: the vault process locked itself because the new program did not take the vault over; " + unlockAgain
 	}
 	return r.note
 }

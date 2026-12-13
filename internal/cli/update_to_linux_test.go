@@ -22,11 +22,8 @@ type chosenRelease struct {
 	unsigned   bool
 }
 
-// chosenProgram is the program the releases of the local server carry.
-var chosenProgram = "new-program"
-
 // chosenUpdater serves the given releases signed by a fresh signer, each with the names and signature of
-// its version, and returns an updater for a program that runs v3.0.0.
+// its version, and returns an updater for a program that runs v4.0.0.
 func chosenUpdater(t *testing.T, executable string, releases []chosenRelease, replaced *int) *selfupdate.Client {
 	t.Helper()
 	signer := releasetest.NewSigner(t)
@@ -43,7 +40,7 @@ func chosenUpdater(t *testing.T, executable string, releases []chosenRelease, re
 	}
 	server := selfupdatetest.NewServer(t, published...)
 	return &selfupdate.Client{
-		BaseURL: server.RepositoryAPI(), HTTPClient: server.Client(), Version: "v3.0.0", GOARCH: "amd64",
+		BaseURL: server.RepositoryAPI(), HTTPClient: server.Client(), Version: "v4.0.0", GOARCH: "amd64",
 		Executable: executable, SigningKeys: []ssh.PublicKey{signer.PublicKey()},
 		BeforeReplace: func(context.Context, selfupdate.Release) error {
 			*replaced++
@@ -53,8 +50,8 @@ func chosenUpdater(t *testing.T, executable string, releases []chosenRelease, re
 }
 
 var chosenReleases = []chosenRelease{
-	{tag: "v3.2.0"}, {tag: "v3.3.0-rc.1", prerelease: true}, {tag: "v3.0.0"}, {tag: "v2.3.0"},
-	{tag: "v3.4.0", unsigned: true}, {tag: "v0.29.0"},
+	{tag: "v4.2.0"}, {tag: "v4.3.0-rc.1", prerelease: true}, {tag: "v4.0.0"}, {tag: "v3.9.0"},
+	{tag: "v4.4.0", unsigned: true}, {tag: "v0.29.0"},
 }
 
 // chosenRun runs 'qconnect update' with args against chosenReleases.
@@ -81,7 +78,7 @@ func TestUpdateListShowsTheChoosableReleases(t *testing.T) {
 	for _, row := range rows {
 		got = append(got, fmt.Sprintf("%v/%v/%v/%v", row["version"], row["prerelease"], row["current"], row["older"]))
 	}
-	want := "v3.3.0-rc.1/true/false/false v3.2.0/false/false/false v3.0.0/false/true/false v2.3.0/false/false/true"
+	want := "v4.3.0-rc.1/true/false/false v4.2.0/false/false/false v4.0.0/false/true/false v3.9.0/false/false/true"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("list = %v, want %s", got, want)
 	}
@@ -93,16 +90,16 @@ func TestUpdateToInstallsAPrereleaseAfterTheQuestion(t *testing.T) {
 		asked = append(asked, prompt)
 		return true, nil
 	})
-	code, stdout, stderr, program, replaced := chosenRun(t, "--to", "v3.3.0-rc.1", "--confirm", "--output", "json")
-	if code != exitOK || program != "new-program" || replaced != 1 || len(asked) != 1 {
+	code, stdout, stderr, program, replaced := chosenRun(t, "--to", "v4.3.0-rc.1", "--confirm", "--output", "json")
+	if code != exitOK || program != newProgram || replaced != 1 || len(asked) != 1 {
 		t.Fatalf("exit code = %d, stderr = %q, program = %q, replaced %d, questions %d", code, stderr, program, replaced, len(asked))
 	}
-	for _, want := range []string{"prerelease v3.3.0-rc.1", "newer", "vault process is handed over"} {
+	for _, want := range []string{"prerelease v4.3.0-rc.1", "newer", "vault process is handed over"} {
 		if !strings.Contains(asked[0], want) {
 			t.Errorf("the question does not say %q: %q", want, asked[0])
 		}
 	}
-	for _, want := range []string{`"signed":true`, `"updated":true`, `"latest":"v3.3.0-rc.1"`} {
+	for _, want := range []string{`"signed":true`, `"updated":true`, `"latest":"v4.3.0-rc.1"`} {
 		if !strings.Contains(strings.ReplaceAll(stdout, " ", ""), want) {
 			t.Errorf("stdout = %q does not hold %s", stdout, want)
 		}
@@ -111,7 +108,7 @@ func TestUpdateToInstallsAPrereleaseAfterTheQuestion(t *testing.T) {
 
 func TestUpdateToAnsweringNoChangesNothing(t *testing.T) {
 	withVaultConfirm(t, func(string) (bool, error) { return false, nil })
-	code, _, stderr, program, replaced := chosenRun(t, "--to", "v3.2.0", "--confirm")
+	code, _, stderr, program, replaced := chosenRun(t, "--to", "v4.2.0", "--confirm")
 	if code != exitOK || program != "old-program" || replaced != 0 || !strings.Contains(stderr, "cancelled") {
 		t.Fatalf("exit code = %d, stderr = %q, program = %q, replaced %d", code, stderr, program, replaced)
 	}
@@ -124,14 +121,14 @@ func TestUpdateToWithoutTerminalNeedsYes(t *testing.T) {
 	})
 	for name, args := range map[string][]string{"pipe": nil, "agent": {"--agent"}} {
 		withInteractive(t, name == "agent")
-		code, _, stderr, program, replaced := chosenRun(t, append([]string{"--to", "v3.2.0"}, args...)...)
+		code, _, stderr, program, replaced := chosenRun(t, append([]string{"--to", "v4.2.0"}, args...)...)
 		if code != exitUsage || !strings.Contains(stderr, "--yes") || program != "old-program" || replaced != 0 {
 			t.Errorf("%s: exit code = %d, stderr = %q, program = %q, replaced %d", name, code, stderr, program, replaced)
 		}
 	}
 	withInteractive(t, false)
-	code, _, stderr, program, replaced := chosenRun(t, "--to", "v3.2.0", "--yes", "--confirm")
-	if code != exitOK || program != "new-program" || replaced != 1 {
+	code, _, stderr, program, replaced := chosenRun(t, "--to", "v4.2.0", "--yes", "--confirm")
+	if code != exitOK || program != newProgram || replaced != 1 {
 		t.Errorf("--yes: exit code = %d, stderr = %q, program = %q, replaced %d", code, stderr, program, replaced)
 	}
 }
@@ -142,7 +139,7 @@ func TestUpdateToRefusesWithoutChanges(t *testing.T) {
 		return true, nil
 	})
 	for name, tt := range map[string]struct{ tag, want string }{
-		"unsigned":      {"v3.4.0", "not signed"},
+		"unsigned":      {"v4.4.0", "not signed"},
 		"below minimum": {"v0.29.0", "oldest version"},
 	} {
 		code, _, stderr, program, replaced := chosenRun(t, "--to", tt.tag, "--yes", "--confirm")
@@ -158,7 +155,7 @@ func TestUpdateToTheRunningVersionOnlyReportsIt(t *testing.T) {
 		return true, nil
 	})
 	withInteractive(t, false)
-	code, _, stderr, program, replaced := chosenRun(t, "--to", "v3.0.0")
+	code, _, stderr, program, replaced := chosenRun(t, "--to", "v4.0.0")
 	if code != exitOK || !strings.Contains(stderr, "already installed") || program != "old-program" || replaced != 0 {
 		t.Fatalf("exit code = %d, stderr = %q, program = %q, replaced %d", code, stderr, program, replaced)
 	}
@@ -166,7 +163,7 @@ func TestUpdateToTheRunningVersionOnlyReportsIt(t *testing.T) {
 
 func TestUpdateListAndToExcludeEachOther(t *testing.T) {
 	for _, args := range [][]string{
-		{"--list", "--to", "v3.2.0"}, {"--list", "--check"}, {"--to", "v3.2.0", "--check"}, {"--list", "--yes"}, {"--to", ""},
+		{"--list", "--to", "v4.2.0"}, {"--list", "--check"}, {"--to", "v4.2.0", "--check"}, {"--list", "--yes"}, {"--to", ""},
 	} {
 		code, _, stderr, program, replaced := chosenRun(t, args...)
 		if code != exitUsage || program != "old-program" || replaced != 0 {

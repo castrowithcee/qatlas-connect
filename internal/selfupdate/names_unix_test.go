@@ -26,15 +26,15 @@ func TestUpdateOfAFormerInstallationKeepsBothNames(t *testing.T) {
 		t.Fatalf("Update() = %+v, %v", result, err)
 	}
 	current := filepath.Join(prefix, "bin", "qconnect")
-	assertRegular(t, current, "new-binary")
+	assertRegular(t, current, newBinary)
 	assertAlias(t, former)
 	assertFile(t, filepath.Join(prefix, "share", "man", "man1", "qconnect.1"), "new-manpage")
 
-	server.Set(published(t, signer, "v3.2.0", programFiles(t, "v3.2.0", "newer-binary", "newer-manpage")))
+	server.Set(published(t, signer, "v3.2.0", programFiles(t, "v3.2.0", newBinary+"-newer", "newer-manpage")))
 	if result, err := clientFor(server, signer, "v3.1.0", former).Update(context.Background()); err != nil || !result.Updated {
 		t.Fatalf("Update() through the alias = %+v, %v", result, err)
 	}
-	assertRegular(t, current, "newer-binary")
+	assertRegular(t, current, newBinary+"-newer")
 	assertAlias(t, former)
 }
 
@@ -113,7 +113,7 @@ func TestRollbackToTheLastReleaseBeforeTheRenameInstallsTheFormerName(t *testing
 	if !files.Rollback || filepath.Base(files.Signature) != "checksums.txt.sig" || !strings.HasPrefix(files.ArchiveName, "qatlas_v2.2.0_") {
 		t.Errorf("the hooks saw %+v", files)
 	}
-	assertRegular(t, filepath.Join(prefix, "bin", "qatlas"), "new-binary")
+	assertRegular(t, filepath.Join(prefix, "bin", "qatlas"), newBinary)
 	assertRegular(t, filepath.Join(manDir, "qatlas.1"), "new-manpage")
 	for _, gone := range []string{current, filepath.Join(manDir, "qconnect.1"), filepath.Join(manDir, "qconnect-vault.1")} {
 		assertMissing(t, gone)
@@ -128,7 +128,7 @@ func TestRollbackBeforeTheRenameWithoutAnAlias(t *testing.T) {
 	if _, err := rollback(t, clientFor(server, signer, "v3.0.0", current), "v2.1.0"); err != nil {
 		t.Fatal(err)
 	}
-	assertRegular(t, filepath.Join(prefix, "bin", "qatlas"), "new-binary")
+	assertRegular(t, filepath.Join(prefix, "bin", "qatlas"), newBinary)
 	assertMissing(t, current)
 }
 
@@ -182,13 +182,13 @@ func TestReleasesAfterTheRenameUpdateAndRollBackUnderTheCurrentName(t *testing.T
 	if _, err := clientFor(server, signer, "v3.0.0", current).Update(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	assertRegular(t, current, "new-binary")
+	assertRegular(t, current, newBinary)
 	assertAlias(t, filepath.Join(prefix, "bin", "qatlas"))
-	server.Set(published(t, signer, "v3.0.0", programFiles(t, "v3.0.0", "older-binary", "older-manpage")))
+	server.Set(published(t, signer, "v3.0.0", programFiles(t, "v3.0.0", newBinary+"-older", "older-manpage")))
 	if _, err := rollback(t, clientFor(server, signer, "v3.1.0", current), "v3.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	assertRegular(t, current, "older-binary")
+	assertRegular(t, current, newBinary+"-older")
 	assertAlias(t, filepath.Join(prefix, "bin", "qatlas"))
 	assertLink(t, filepath.Join(prefix, "share", "man", "man1", "qatlas.1"), "qconnect.1")
 }

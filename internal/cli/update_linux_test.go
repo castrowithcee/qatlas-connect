@@ -47,7 +47,7 @@ func TestUpdateAsksBeforeItReplaces(t *testing.T) {
 					t.Errorf("the question does not say %q: %q", want, asked[0])
 				}
 			}
-			if tt.updated != (program == "new-program") || tt.updated != (replaced == 1) {
+			if tt.updated != (program == newProgram) || tt.updated != (replaced == 1) {
 				t.Errorf("program = %q, replaced %d times, want updated %v", program, replaced, tt.updated)
 			}
 			if !tt.updated && !strings.Contains(stderr, "cancelled") {
@@ -73,7 +73,7 @@ func TestUpdateYesSkipsTheQuestion(t *testing.T) {
 	})
 	withInteractive(t, false)
 	code, _, program, replaced := updateRun(t, &Options{}, "--yes", "--confirm")
-	if code != exitOK || program != "new-program" || replaced != 1 {
+	if code != exitOK || program != newProgram || replaced != 1 {
 		t.Errorf("exit code = %d, program = %q, replaced %d", code, program, replaced)
 	}
 }
