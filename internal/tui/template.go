@@ -4,7 +4,6 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
@@ -110,31 +109,34 @@ func (m *Model) templateQuestion(t *templateChoice, selected int) error {
 // templateEntries puts the entries to copy in the list of t, with the search typed at once. A name is a text
 // of the configuration, so it is drawn through the log filter.
 func (m *Model) templateEntries(t *templateChoice) error {
-	names := m.templateNames(t.setup)
-	noun, detail := m.section.entry(), columnID("details")
+	// The setup copies a connection whatever section it was started from, and the cells, the provider and the
+	// search text of an entry read the active section, so the picker draws as that section's own list does.
 	if t.setup {
-		noun, detail = entryWord("connection"), columnID("SERVICE")
+		defer func(s section) { m.section = s }(m.section)
+		m.section = sectionConnections
 	}
+	names := m.templateNames(t.setup)
+	grouped := groupedSection(m.section)
+	provider := m.providerOf(m.section)
 	items := make([]kittui.ListItem, len(names))
 	for i, name := range names {
-		var rest []string
-		search := name
-		if t.setup {
-			rest = []string{m.cfg.Connections[name].Service}
-		} else {
-			rest = m.cells(name)[1:]
-			if groupedSection(m.section) {
-				rest = append([]string{m.providerOf(m.section)(name)}, rest...)
-			}
-			search = m.describe(name)
+		cells := m.cells(name)
+		for col, show := range columnShown[m.section] {
+			cells[col] = show(cells[col])
 		}
-		items[i] = kittui.ListItem{ID: choiceID(i), Cells: []string{m.logText(name), m.logText(strings.Join(rest, columnGap))},
-			SearchText: m.logText(search)}
+		cells[0] = m.logText(name)
+		item := kittui.ListItem{ID: choiceID(i), Cells: cells, SearchText: m.logText(m.describe(name))}
+		if grouped {
+			item.Group = m.logText(provider(name))
+		}
+		items[i] = item
 	}
-	list, err := newChoice(kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("NAME")},
-		{Title: detail, Flex: true, Dimmed: true}}, Search: kittui.SearchAsTyped, Wrap: true,
-		Empty: tTemplateNoEntryMatchesEscGoes}, tr(tTemplateNewFromExisting, noun), items, 0, "{enter} choose", "{back} back")
+	spec := listSpec(m.section)
+	spec.Search, spec.Wrap, spec.Empty, spec.SearchInBar = kittui.SearchAsTyped, true, tTemplateNoEntryMatchesEscGoes, false
+	list, err := newChoice(spec, tr(tTemplateNewFromExisting, m.section.entry()), items, 0, "{enter} choose", "{back} back")
 	if err == nil {
+		list.SetGrouped(grouped && !m.opts(m.section).flat)
+		list.Reset()
 		t.list, t.picking, t.names = list, true, names
 	}
 	return err

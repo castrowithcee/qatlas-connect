@@ -477,3 +477,17 @@ func TestTemplateScreensFitANarrowTerminal(t *testing.T) {
 		t.Errorf("the narrow picker did not start the setup from github-ops:\n%s", view)
 	}
 }
+
+// The entries to copy stand under their provider with the columns of the section's own list.
+func TestTemplatePickerIsGroupedWithTheColumnsOfTheList(t *testing.T) {
+	m, _ := templateModel(t, "alpha", "beta")
+	openSectionByName(t, m, sectionConnections)
+	m.screen = screenList
+	press(t, m, "n", "down", "enter")
+	view := screenOf(m)
+	for _, want := range []string{"bookstack (", "NAME", "SERVICE", "EFFECTS", "TARGETS", "alpha"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the picker does not show %q:\n%s", want, view)
+		}
+	}
+}
