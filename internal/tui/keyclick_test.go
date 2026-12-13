@@ -1548,12 +1548,12 @@ func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model
 	}
 	list, _, _ := base.screenChoice()
 	marked, _ := list.Selected()
-	from, _ := strconv.Atoi(string(marked))
+	from := itemLine(base.modalTargets, string(marked))
 	seen := map[string]bool{}
 	var row kittui.Target
 	for _, target := range base.modalTargets {
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
-		at, err := strconv.Atoi(target.Item)
+		_, err := strconv.Atoi(target.Item)
 		switch {
 		case target.Zone == kittui.ZoneOutside:
 			seen["outside"] = true
@@ -1561,13 +1561,13 @@ func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model
 		case target.Action == actSearch:
 			seen["search"] = true
 			assertClickActsAsKey(t, build, x, y)
-		case err == nil:
-			seen["row"], row = true, target
-			keys := slices.Repeat([]string{firstKey(t, actDown)}, max(at-from, 0))
-			keys = append(keys, slices.Repeat([]string{firstKey(t, actUp)}, max(from-at, 0))...)
-			if at == from {
-				keys = []string{firstKey(t, actEnter)}
+		case err == nil || strings.HasPrefix(target.Item, "\x00g"):
+			// A group row of a grouped list is reached like an entry, and enter folds it.
+			group := err != nil
+			if !group {
+				seen["row"], row = true, target
 			}
+			keys := keysToRow(t, from, target, string(marked), group)
 			assertClickActsAsKey(t, build, x, y, keys...)
 		case target.Action != "":
 			seen[string(target.Action)] = true
@@ -1587,6 +1587,32 @@ func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model
 		t.Errorf("the screen beside the list is no target")
 	}
 	wheels.add(t.Name(), build, row.Rect.X+row.Rect.Width/2, row.Rect.Y, firstKey(t, actDown))
+}
+
+// keysToRow are the keys a click on the row of target stands for: the marked row opens, another row is
+// marked by the lines between, and a group row is folded by enter once reached.
+func keysToRow(t *testing.T, from int, target kittui.Target, marked string, group bool) []string {
+	t.Helper()
+	if target.Item == marked {
+		return []string{firstKey(t, actEnter)}
+	}
+	keys := slices.Repeat([]string{firstKey(t, actDown)}, max(target.Rect.Y-from, 0))
+	keys = append(keys, slices.Repeat([]string{firstKey(t, actUp)}, max(from-target.Rect.Y, 0))...)
+	if group {
+		keys = append(keys, firstKey(t, actEnter))
+	}
+	return keys
+}
+
+// itemLine is the line of the row of item. A row is one line, so the keys that reach another row count the
+// lines between them, which also passes the group rows of a grouped list.
+func itemLine(targets []kittui.Target, item string) int {
+	for _, target := range targets {
+		if target.Item == item && target.Zone != kittui.ZoneOutside {
+			return target.Rect.Y
+		}
+	}
+	return -1
 }
 
 // firstKey is the name of the first key bound to an action, which a click on its hint stands for.
