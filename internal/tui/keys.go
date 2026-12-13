@@ -26,13 +26,7 @@ func (m *Model) typing() bool {
 	case screenList:
 		return m.list.Searching() || m.barValuesOpen()
 	case screenForm:
-		if m.payloadRemoveAsk || m.payloadSaving || m.focus >= len(m.fields) {
-			return false
-		}
-		switch f := m.fields[m.focus]; f.kind {
-		case fieldText, fieldEnvName, fieldMasked, fieldPayloadNew:
-			return !f.readOnly
-		}
+		return m.formTyping()
 	case screenTargets:
 		if m.targetPick != nil {
 			return m.targetPick.top().list.Searching()

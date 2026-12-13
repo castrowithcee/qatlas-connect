@@ -45,9 +45,9 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen, and\n" +
 			"h/j/k/l (left, down, up, right) do the same on every screen that takes no typed text; where text\n" +
 			"is typed, a letter is text. pgup/pgdown and home/end jump in every list, picker, table, and the\n" +
-			"tab line. tab and shift+tab go to the next or previous field, or between the option bar and the\n" +
-			"list; in a path being typed, tab takes the suggested directory. space ticks in a multiple choice\n" +
-			"and does nothing else. Under a focused field stands one line of hint; i opens its longer\n" +
+			"tab line. tab and shift+tab go to the next or previous field (in a form with buttons also to them),\n" +
+			"or between the option bar and the list; in a path being typed, tab takes the suggested directory.\n" +
+			"space ticks in a multiple choice and does nothing else. Under a focused field stands its hint; i opens its longer\n" +
 			"explanation, with the explanation of the term it belongs to (service, credential, connection,\n" +
 			"target, effect, profile, approval, token, vault), over the screen, and esc closes it. i works on\n" +
 			"every screen that takes no typed text; on a search line it is text, and only an extra info key set\n" +

@@ -97,6 +97,15 @@ func formState(m *Model) []string {
 	return state
 }
 
+// opensTable reports whether the provider row in view shows itself as a row that opens a table: with the
+// dropdown arrow on the editor's own rows, as a list row without one on the kit form, never stepping with < >.
+func opensTable(m *Model, view string) bool {
+	if regexp.MustCompile(`provider +< `).MatchString(view) {
+		return false
+	}
+	return m.kf != nil || regexp.MustCompile(`provider +\S.*▾`).MatchString(view)
+}
+
 // Every provider row, in each form and in the guided setup, opens the same table for one, eight and many
 // providers: the search line, name and ID of every provider, and the provider in force marked and under the
 // cursor.
@@ -123,8 +132,7 @@ func TestEveryProviderRowOpensTheSameTable(t *testing.T) {
 					}
 					before := m.fieldValue(providerLabel)
 					view := screenOf(m)
-					if !regexp.MustCompile(`provider +\S.*▾`).MatchString(view) || regexp.MustCompile(`provider +< `).MatchString(view) ||
-						!strings.Contains(view, fmt.Sprintf("enter opens all %d providers", n)) {
+					if !opensTable(m, view) || !strings.Contains(view, fmt.Sprintf("enter opens all %d providers", n)) {
 						t.Fatalf("the provider row does not show that it opens a table:\n%s", view)
 					}
 					press(t, m, "right", "left", "right")

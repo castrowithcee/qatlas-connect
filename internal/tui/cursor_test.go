@@ -34,14 +34,13 @@ func cursorAt(t *testing.T, m *Model) (before, at string) {
 	return ansi.Cut(line, 0, c.X), at
 }
 
-func focusBaseURL(t *testing.T, m *Model) {
+// focusTextRow focuses the name of a new credential: a text row of a form on the editor's own rows, whose
+// field sets the terminal cursor. The kit form draws its cursor as a cell instead (see kitform_test.go).
+func focusTextRow(t *testing.T, m *Model) {
 	t.Helper()
-	openSectionByName(t, m, sectionServices)
+	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
-	press(t, m, "tab", "tab") // name, provider, base url
-	if got := m.fields[m.focus].label; got != "base url" {
-		t.Fatalf("focused field = %q, want the base url", got)
-	}
+	focusField(t, m, nameLabel)
 }
 
 func TestTheCursorStandsInTheFocusedFormField(t *testing.T) {
@@ -51,11 +50,11 @@ func TestTheCursorStandsInTheFocusedFormField(t *testing.T) {
 		setProfile(p)
 		m, _, _ := newModel(t)
 		m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		focusBaseURL(t, m)
+		focusTextRow(t, m)
 		typeText(t, m, url)
 
 		before, at := cursorAt(t, m)
-		if !strings.HasSuffix(strings.TrimRight(before, " "), "> base url │ "+url) && !strings.HasSuffix(before, url) {
+		if !strings.HasSuffix(before, url) {
 			t.Errorf("profile %v: text before the cursor = %q, want it to end with the value", p, before)
 		}
 		if at != " " {
@@ -73,7 +72,7 @@ func TestTheCursorFollowsALongScrolledValue(t *testing.T) {
 	for name, unit := range map[string]string{"narrow": "abcdefghij", "wide": "日本語", "mixed": "aé日"} {
 		m, _, _ := newModel(t)
 		m.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
-		focusBaseURL(t, m)
+		focusTextRow(t, m)
 		typeText(t, m, strings.Repeat(unit, 20))
 		runes := []rune(m.fields[m.focus].input.Value())
 
@@ -126,7 +125,7 @@ func TestNoCursorWithoutAFocusedField(t *testing.T) {
 			t.Errorf("%s: cursor at %v, want none", name, *c)
 		}
 	}
-	focusBaseURL(t, m)
+	focusTextRow(t, m)
 	if m.View().Cursor == nil {
 		t.Fatal("a focused field sets no cursor")
 	}

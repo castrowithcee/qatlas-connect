@@ -373,6 +373,8 @@ var textDE = map[textID]string{
 	footerID("{copy} copy"):                                    "{copy} kopieren",
 	footerID("{enter} next"):                                   "{enter} weiter",
 	footerID("{next} next field"):                              "{next} nächstes Feld",
+	footerID("{enter} save"):                                   "{enter} speichern",
+	footerID("{enter} back"):                                   "{enter} zurück",
 	footerID("{enter} choose"):                                 "{enter} wählen",
 	footerID("{left}/{right} switch"):                          "{left}/{right} wechseln",
 	footerID("{enter} run"):                                    "{enter} ausführen",

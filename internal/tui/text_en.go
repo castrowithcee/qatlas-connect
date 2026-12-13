@@ -355,6 +355,8 @@ var textEN = map[textID]string{
 	footerID("{copy} copy"):                                    "{copy} copy",
 	footerID("{enter} next"):                                   "{enter} next",
 	footerID("{next} next field"):                              "{next} next field",
+	footerID("{enter} save"):                                   "{enter} save",
+	footerID("{enter} back"):                                   "{enter} back",
 	footerID("{enter} choose"):                                 "{enter} choose",
 	footerID("{left}/{right} switch"):                          "{left}/{right} switch",
 	footerID("{enter} run"):                                    "{enter} run",

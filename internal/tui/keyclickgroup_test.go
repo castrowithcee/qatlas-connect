@@ -150,6 +150,7 @@ func (g *clickGroup) screens(t *testing.T) {
 				}
 				assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
 			}
+			assertFormTargetsClickAsKeys(t, base, build, &g.wheels)
 			lists := assertListTargetsClickAsKeys(t, base, build)
 			lists.add(assertWorkListTargetsClickAsKeys(t, base, build))
 			g.counts.add(lists, barTargetCount{})

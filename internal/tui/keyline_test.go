@@ -41,7 +41,7 @@ func keyLineScreens() []struct {
 		}})
 	}
 	cases = append(cases, screenCase{"path list", func(t *testing.T) *Model { return pathListModel(t, 140, 40) }})
-	return cases
+	return append(cases, kitFormScreens()...)
 }
 
 // drawnKeyLine is the key text the frame drawn last took for the footer of the screen.

@@ -434,7 +434,7 @@ type Model struct {
 	lists    map[section]*kittui.List
 	listLang i18n.Lang
 	names    []string
-	// listTargets are the click targets the list drew in the last frame, placed on the screen.
+	// listTargets are the click targets the list or the kit form drew in the last frame, placed on the screen.
 	listTargets []kittui.Target
 	// listOpts holds the values of the filter bar of each grouped section, bars the kit's bar of each that
 	// shows them, and barTargets the click targets the bar, its values or its modal drew in the last frame
@@ -473,6 +473,11 @@ type Model struct {
 	imp    *importState
 	fields []field
 	focus  int
+	// kf is the kit form the open form runs on, nil for a form on the editor's own rows (see kitform.go).
+	kf *kitForm
+	// kitPane is the explanation in the pane beside the kit form; it lives apart from kf, which is rebuilt, so
+	// its scroll position survives typing.
+	kitPane *kittui.Explanation
 	// pickerMarks holds the ticks of a tool list or the effects while their picker is open, and is nil
 	// for a single choice. The row takes them over only when they are kept.
 	pickerMarks map[string]bool
@@ -883,6 +888,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	defer m.syncChoice()
 	m.syncChoice()
 	m.syncQuestion()
+	m.syncKitForm()
 	switch msg := msg.(type) {
 	case kittui.InputBatch:
 		var cmds []tea.Cmd
@@ -1080,7 +1086,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case screenList:
 			cmd = m.updateList(msg)
 		case screenForm:
-			cmd = m.updateForm(msg)
+			cmd = m.formKey(msg)
 		case screenConfirm:
 			cmd = m.updateConfirm(msg)
 		case screenSummary:
@@ -2903,7 +2909,7 @@ func (m *Model) openEntry(name, source string) tea.Cmd {
 	m.screen = screenForm
 	m.clearMessages()
 	m.problems = problemState{}
-	m.sectionPinned = nil
+	m.sectionPinned, m.kf = nil, nil
 	m.fields = m.buildFieldsFrom(name, source)
 	if m.section == sectionConnections {
 		// A new connection starts on the recommended profile, ticked and visible; a saved one opens as it
@@ -3958,14 +3964,8 @@ func (m *Model) editorView() string {
 		}
 		b.WriteString(m.otherProblems())
 		m.formTop = m.workspaceTop() + strings.Count(b.String(), "\n")
-		b.WriteString(m.formBody())
-		if m.copyFrom != "" && m.editing == "" && m.wizard == nil {
-			b.WriteString("\n" + m.wrapped(styles.hint, m.copyNote()) + "\n")
-		}
-		if m.payloadRemoveAsk {
-			b.WriteString("\n" + m.wrapped(styles.warning, tr(tFormRemoveTheField, m.shownLabel(m.fields[m.focus].label))) + "\n")
-		}
-		b.WriteString(m.keyHint(m.formScreenKeys()))
+		tail := m.formTail()
+		b.WriteString(m.formArea(tail) + tail)
 	case screenConfirm:
 		b.WriteString(m.confirmView())
 	case screenSummary:

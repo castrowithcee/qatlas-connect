@@ -78,7 +78,7 @@ Moving:
 - The arrow keys move on every screen. h, j, k, and l do the same wherever no text is typed.
 - pgup, pgdown, home, and end jump in every list.
 - tab and shift+tab go to the next or previous field, zone, or area. Only a path line, where tab completes, and this help, where tab changes the topic, differ.
-- The choice lists, form fields, tab line, and command line wrap around at their ends. Lists, pages, the end keys, and the wheel stop there.
+- The choice lists, tab line, and command line wrap around at their ends, and so do the fields of a form without buttons. In a form with buttons, tab and shift-tab circle through the fields and buttons, and up and down stop at the first and last. Lists, pages, the end keys, and the wheel stop there.
 - While the tab line has the focus the wheel moves nothing; the keys lead into the content.
 
 Global keys:
@@ -87,7 +87,7 @@ Global keys:
 - The right end of the header names [?] help and [:] cmd wherever these keys act, and [esc] back where esc leads one level back. A text line, where ? and the colon key are text, shows neither.
 - i opens the longer explanation of a field and of the word it is about (service, credential, connection, target, effect, profile, approval, token, vault), over the screen, and esc or i closes it.
 - i works on every screen without a text line. On a search line it is text, and only an extra info key set in General opens the explanation there.
-- From a terminal width of 120 columns the explanation stands in a pane at the right of forms and pickers instead. Below it, a field or entry that has one ends in (i).
+- From a terminal width of 120 columns the explanation stands in a pane at the right of forms and pickers instead (in a form with buttons it stays empty for a row without an explanation). Below it, a field or entry with more behind i than its hint ends in (i).
 - The colon key opens the command line on the same screens, at the top over the screen, or in the workspace of a terminal too small for that. Type to narrow the commands by name, an exact name first, as every letter there is text. Choose with up, down, or tab, run one with enter, and close it with esc.
 - A command that is not possible on that screen says why. The same actions as the keys (switching areas, the guided setup, export, import, update, locking the vault, help, quit) are one line away.
 - Each selftest scenario is a command too, such as selftest storage. It measures this machine on synthetic data in a scratch directory that is removed again, runs beside the editor and shows its progress, and esc ends it.
@@ -118,8 +118,8 @@ Every other letter means one thing on every screen without a text line, and none
 - m opens the overview of the areas from the tab line, a list, or the Logs screen when the navigation is pathline, header, or choice. With tabs it does nothing.
 
 Mouse:
-- With the mouse on, a click does what the key for it does. It chooses a tab (from any level, going back the way esc does, with the same question about unsaved input), presses the keys of the header ([esc] back, [?] help, [:] cmd) and every key group of the footer at the bottom (a click on the words of a group presses its first key), chooses a part on the option bar, a row (the first click marks it, a click on the marked row opens or ticks it), a tick box (ticks it), the search line of a list (starts its search), a group (folds it), a field or section of a form, a value of an option bar (on a filter field it opens the list of values), a button of a dialog, or an (i) mark (opens its explanation).
-- The wheel scrolls.
+- With the mouse on, a click does what the key for it does. It chooses a tab (from any level, going back the way esc does, with the same question about unsaved input), presses the keys of the header ([esc] back, [?] help, [:] cmd) and every key group of the footer at the bottom (a click on the words of a group presses its first key), chooses a part on the option bar, a row (the first click marks it, a click on the marked row opens or ticks it), a tick box (ticks it), the search line of a list (starts its search), a group (folds it), a field, a choice field (opens its list, a click on a value takes it), a section, or a button of a form, a value of an option bar (on a filter field it opens the list of values), a button of a dialog, or an (i) mark (opens its explanation).
+- The wheel scrolls. Over the explanation pane beside a form it scrolls the pane, not the form.
 - Over the help, the command line, an explanation, a list over the screen (a value picker, the tool picker, the provider table, the template choice, the version list), a question, or a dialog with a text line only that overlay reacts, and the screen behind it takes no click. A click on a topic of the help shows that topic, a click on a command runs it as enter does, a click on a key, a button, or a line of the help's key lists acts as that key, a click on a row of a list marks it and one on the marked row acts as enter, and a click on a tick box ticks. A click outside the frame acts as esc and does nothing else, on a tab, the header, or the footer too. It closes the overlay, and in a list it first clears a typed search. An explanation also closes on a click inside its frame beside its keys. A click outside a question or a dialog with a text line answers it as esc does, unless one of its answers deletes or discards; then it does nothing. A click on a suggestion under a path line marks it, and a click on the marked one takes it as tab does.
 - A click is never stronger than its key, so questions, confirmations, and the admin session apply as before, and it never types a character.
 - A drag with the left button over the text of the help, an explanation, a question or dialog, or the rows of a list selects it and hands it to the terminal's clipboard at the release, as c does; a masked value comes only as its mask. A press on such text acts only at its release without motion, so a drag never marks, opens, or presses anything, and the next click or key ends the selection.
@@ -145,7 +145,7 @@ Keys of the global actions:
 - The footers, and in the editor the key lists at the end of the first help topic, show the keys in force, while the text here names the standard ones. A footer takes a second row where its keys do not fit one, and where even two rows are short it drops keys, never ? help.
 
 Forms and saving:
-- A field shows one line of hint under it. i opens its longer explanation.
+- A field shows its hint under it, wrapped where it is long. i opens its longer explanation. A form with buttons ends in Save and Back, which act as F2 and esc, and tab and shift-tab circle through its fields and buttons.
 - esc is one level back. In the guided setup it is one step back, and on the first step it cancels the setup.
 - Input that is not saved is never dropped silently. The editor asks, F2 saves (in the setup it goes on to the next step), d discards, and esc keeps editing.
 
