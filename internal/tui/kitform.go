@@ -2,10 +2,13 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -40,7 +43,10 @@ var formKeyActions = kittui.FormKeys{Up: actUp, Down: actDown, Next: actNext, Pr
 
 // kitFormUsed reports whether the open form runs on the kit's Form.
 func (m *Model) kitFormUsed() bool {
-	return m.fields != nil && m.wizard == nil && m.section == sectionServices
+	if m.fields == nil || m.wizard != nil {
+		return false
+	}
+	return m.section == sectionServices || m.section == sectionConnections || m.section == sectionTokens
 }
 
 // formTexts is the translator of a kit form: it gives the labels, hints and sections of the rows the texts
@@ -86,6 +92,9 @@ func (m *Model) kitHint(label string) string {
 		return ""
 	}
 	hint := strings.Join(strings.Fields(m.fieldHint(*f)), " ")
+	if f.copyable {
+		hint = tr(tFormKitIDHint)
+	}
 	if !f.readOnly && m.kitMoreBehind(*f, hint) && !m.paneShown() && m.infoReachable() {
 		hint += infoMark
 	}
@@ -118,6 +127,9 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 		}
 	case f.kind == fieldText:
 		out.Kind, out.Value.Text = kittui.FieldText, f.input.Value()
+	case f.kind == fieldChoice && len(f.choices) == 0:
+		// A choice with nothing to choose, such as a provider without credentials, only says so.
+		out.Kind, out.Value.Text = kittui.FieldReadOnly, wordText(wordNone)
 	case f.kind == fieldChoice:
 		out.Kind, out.Value.Choice = kittui.FieldChoice, choiceRef(f.index)
 		for i, c := range f.choices {
@@ -130,6 +142,32 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 			out.Value.Text = m.logText(m.providerShown(f.value()))
 		}
 	default:
+		return m.kitCollection(f, out)
+	}
+	return out, true
+}
+
+// kitCollection is a row of several values as a field of the kit form: the effects tick their values in the
+// row, and a list of tools, targets or paths shows its summary and opens its editor.
+func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, bool) {
+	switch f.kind {
+	case fieldMultiChoice:
+		out.Kind = kittui.FieldMultiple
+		for i, c := range f.choices {
+			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(i), Text: m.logText(valueText(f.label, c))})
+			if f.selected[c] {
+				out.Value.Selected = append(out.Value.Selected, choiceRef(i))
+			}
+		}
+	case fieldToolList, fieldTargets, fieldPaths:
+		out.Kind = kittui.FieldList
+		f.expanded = false
+		// The summary is the row's value as the editor's own rows draw it; an empty list is left to the kit
+		// form, which says none, so an advanced section without entries stays closed.
+		if text := m.logText(ansi.Strip(m.renderField(f, false))); text != wordText(wordNone) {
+			out.Value.Text = text
+		}
+	default:
 		return out, false
 	}
 	return out, true
@@ -140,6 +178,10 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 	spec := kittui.FormSpec{Keys: formKeyActions, Buttons: []kittui.FormButton{
 		{Action: actSave, Label: kittui.TextKeySave, Primary: true}, {Action: actBack, Label: kittui.TextKeyBack}}}
+	if m.section == sectionTokens {
+		// A token is only ever created, as the key line says.
+		spec.Buttons[0].Label = tFormCreateButton
+	}
 	declared := map[string]bool{}
 	for _, f := range m.fields {
 		if f.hidden {
@@ -169,8 +211,8 @@ func (m *Model) kitFormState() string {
 	var b strings.Builder
 	b.WriteString(string(uiLang))
 	for _, f := range m.fields {
-		fmt.Fprintf(&b, "\x01%s\x00%d\x00%t\x00%t\x00%s\x00%d\x00%s\x00%s", f.label, f.kind, f.readOnly, f.hidden,
-			f.input.Value(), f.index, strings.Join(f.choices, "\x02"), f.section)
+		fmt.Fprintf(&b, "\x01%s\x00%d\x00%t\x00%t\x00%s\x00%d\x00%s\x00%s\x00%s", f.label, f.kind, f.readOnly, f.hidden,
+			f.input.Value(), f.index, strings.Join(f.choices, "\x02"), f.section, f.value())
 	}
 	return b.String()
 }
@@ -255,6 +297,8 @@ func (m *Model) pullKitForm() tea.Cmd {
 				changed, previous = i, f.value()
 				f.index = at
 			}
+		case f.kind == fieldMultiChoice:
+			m.pullTicks(f, v.Selected)
 		}
 	}
 	focus := m.kitFocus()
@@ -271,6 +315,33 @@ func (m *Model) pullKitForm() tea.Cmd {
 	}
 	m.syncKitForm()
 	return cmd
+}
+
+// pullTicks takes the ticks of the effects into the row by the rules of toggleMark, where ticking default
+// drops every other tick and ticking another drops default, and gives the kit form back what that made of them.
+func (m *Model) pullTicks(f *field, selected []kittui.ChoiceID) {
+	ticked := map[string]bool{}
+	for _, id := range selected {
+		if at, err := strconv.Atoi(string(id)); err == nil && at >= 0 && at < len(f.choices) {
+			ticked[f.choices[at]] = true
+		}
+	}
+	for _, c := range f.choices {
+		if ticked[c] != f.selected[c] {
+			toggleMark(f.selected, c, true)
+			break
+		}
+	}
+	var kept []kittui.ChoiceID
+	for i, c := range f.choices {
+		if f.selected[c] {
+			kept = append(kept, choiceRef(i))
+		}
+	}
+	if !slices.Equal(kept, selected) {
+		// SetValue keeps the cursor of the row, which a new kit form would put back on its first value.
+		_ = m.kf.form.SetValue(kittui.FieldID(f.label), kittui.FormValue{Selected: kept})
+	}
 }
 
 // formButtonFocused reports whether a button of the kit form has the focus, which explains no row.

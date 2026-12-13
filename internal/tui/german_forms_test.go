@@ -279,11 +279,11 @@ func (v *viewSet) pickers() {
 			press(t, base, "d")
 		}
 		selectAccess(t, base, accessEffects)
+		// The effects tick in their row.
 		focusField(t, base, effectsLabel)
-		press(t, base, "enter")
+		press(t, base, "right", " ")
 		v.see(base)
-		press(t, base, "esc")
-		// A service and a credential row open a plain picker.
+		// A service and a credential row open their values below the row.
 		focusField(t, base, "service")
 		press(t, base, "enter")
 		v.see(base)

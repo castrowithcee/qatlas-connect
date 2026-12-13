@@ -292,7 +292,8 @@ func TestThePickerFitsASmallTerminal(t *testing.T) {
 
 // Enter and / open the values of every kind of choice row in every editor, the way enter opens the
 // provider table, and none of them saves the form; esc returns to the row unchanged. On a form on the kit
-// form / opens nothing.
+// form / opens nothing, and enter opens the values of a choice below the row. The effects of a connection
+// tick in their row instead (see TestKitFormEffectsTickInTheRow).
 func TestEveryChoiceRowOpensOnEnterAndSlash(t *testing.T) {
 	reg := wikiRegistry(t)
 	rows := []struct {
@@ -306,7 +307,6 @@ func TestEveryChoiceRowOpensOnEnterAndSlash(t *testing.T) {
 		{sectionConnections, "service"},
 		{sectionConnections, "credential"},
 		{sectionConnections, profileLabel},
-		{sectionConnections, effectsLabel},
 		{sectionConnections, accessLabel},
 		{sectionConnections, toolListLabel},
 		{sectionDefaults, "connection"},
@@ -342,12 +342,7 @@ func assertChoiceRowOpens(t *testing.T, reg *capability.Registry, s section, lab
 	value := m.fieldValue(label)
 
 	pump(t, m, key)
-	switch {
-	case label == providerLabel && m.screen != screenProviders,
-		label == toolListLabel && !toolPickerOpen(m),
-		label != providerLabel && !valuePickerOpen(m):
-		t.Fatalf("%q on %v %s opened screen %v", key, s, label, m.screen)
-	}
+	assertValuesOpen(t, m, label, fmt.Sprintf("%q on %v %s", key, s, label))
 	if after, err := os.ReadFile(path); err != nil || string(after) != string(before) || m.fail != "" {
 		t.Fatalf("%q on %v %s wrote the file or failed: %v %q", key, s, label, err, m.fail)
 	}
@@ -355,6 +350,22 @@ func assertChoiceRowOpens(t *testing.T, reg *capability.Registry, s section, lab
 	if m.screen != screenForm || m.fields[m.focus].label != label || m.fieldValue(label) != value {
 		t.Fatalf("esc after %q on %v %s left screen %v on %q with %q", key, s, label,
 			m.screen, m.fields[m.focus].label, m.fieldValue(label))
+	}
+}
+
+// assertValuesOpen requires the values of the focused row label to be open: the provider table, the tool
+// picker, the list below a choice of the kit form or the value picker.
+func assertValuesOpen(t *testing.T, m *Model, label, what string) {
+	t.Helper()
+	switch {
+	case m.kf != nil && m.fields[m.focus].kind == fieldChoice:
+		if !m.kf.form.Open() {
+			t.Fatalf("%s opened no list of values", what)
+		}
+	case label == providerLabel && m.screen != screenProviders,
+		label == toolListLabel && !toolPickerOpen(m),
+		label != providerLabel && !valuePickerOpen(m):
+		t.Fatalf("%s opened screen %v", what, m.screen)
 	}
 }
 
@@ -367,7 +378,7 @@ func assertSlashStays(t *testing.T, m *Model, label string) {
 	}
 }
 
-// F2 saves from a choice row, where enter opens the values instead.
+// F2 saves from a choice row, where space ticks the values instead.
 func TestF2SavesFromAChoiceRow(t *testing.T) {
 	reg := wikiRegistry(t)
 	m, path := toolsModel(t, reg, nil)
@@ -376,7 +387,7 @@ func TestF2SavesFromAChoiceRow(t *testing.T) {
 	typeText(t, m, "fresh")
 	selectAccess(t, m, accessEffects)
 	focusField(t, m, effectsLabel)
-	if view := screenOf(m); !strings.Contains(flatText(view), "enter open F2 save") && strings.Contains(view, "tab next field") {
+	if view := screenOf(m); !strings.Contains(flatText(view), "space tick F2 save") && strings.Contains(view, "tab next field") {
 		t.Errorf("the key line of a multiselect row does not name its keys:\n%s", view)
 	}
 	pump(t, m, "f2")
@@ -391,13 +402,14 @@ func TestF2SavesFromAChoiceRow(t *testing.T) {
 // The permissions are ticked in the same picker as the tools: space ticks, enter keeps, esc drops, and
 // default stays exclusive of the explicit permissions.
 func TestThePermissionsAreTickedInThePicker(t *testing.T) {
-	reg := wikiRegistry(t)
-	m, _ := toolsModel(t, reg, nil)
-	openSectionByName(t, m, sectionConnections)
-	pressNew(t, m)
+	// The guided setup still ticks the effects in the picker; the connection form ticks them in the row.
+	m, _, _, _, _ := newStoreModel(t)
+	walkSetup(t, m, stepEffects)
 	selectAccess(t, m, accessEffects)
 	focusField(t, m, effectsLabel)
-	// The recommended profile selects tools, so the effects start on the provider default; tick read here.
+	// The test provider registers no tool, so its effects are given here; they start on the default, and
+	// read is ticked here.
+	m.field(effectsLabel).choices = []string{"default", "read", "create"}
 	m.field(effectsLabel).selected = map[string]bool{"read": true}
 	if got := m.fieldValue(effectsLabel); got != "read" {
 		t.Fatalf("effects = %q, want read ticked", got)

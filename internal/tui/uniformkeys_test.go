@@ -339,10 +339,7 @@ func TestQuestionMarkOpensTheHelpWhereNothingIsTyped(t *testing.T) {
 	})
 
 	t.Run("pickers keep ? as search text", func(t *testing.T) {
-		m, _ := toolsModel(t, wikiRegistry(t), nil)
-		openSectionByName(t, m, sectionConnections)
-		pressNew(t, m)
-		selectAccess(t, m, accessEffects)
+		m := setupEffects(t, 100)
 		focusField(t, m, effectsLabel)
 		press(t, m, "enter")
 		if !valuePickerOpen(m) {

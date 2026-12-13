@@ -473,52 +473,23 @@ func TestClickOnAChoiceRowOpensItsChoices(t *testing.T) {
 	}
 }
 
+// A click on a section of the connection form, in the list beside the fields or as a heading above them,
+// moves the focus into that section.
 func TestClickOnASectionOfAFormMovesTheFocus(t *testing.T) {
-	m := sizedModel(groupModel(t), 100, 40)
-	openSectionByName(t, m, sectionConnections)
-	clickOnRow(t, m, "wiki-docs")
-	m.render()
-	if m.screen != screenForm || m.sectionListWidth == 0 {
-		t.Fatalf("screen %v, section list width %d; want a connection form with its section list", m.screen, m.sectionListWidth)
-	}
-	entries := m.formSections()
-	if len(entries) < 2 {
-		t.Fatalf("sections = %v", entries)
-	}
-	target := entries[2].name
-	x, y := cellOf(t, m, target)
-	if x >= m.sectionListWidth {
-		t.Fatalf("%q found at column %d, not in the section list", target, x)
-	}
-	clickAt(t, m, x, y)
-	if m.currentSection() != target {
-		t.Errorf("section = %q, want %q", m.currentSection(), target)
-	}
-}
-
-func TestClickOnASectionHeadingInANarrowTerminal(t *testing.T) {
-	m := sizedModel(groupModel(t), 90, 60)
-	openSectionByName(t, m, sectionConnections)
-	clickOnRow(t, m, "wiki-docs")
-	m.render()
-	entries := m.formSections()
-	if m.sectionListWidth != 0 || len(entries) < 2 {
-		t.Fatalf("list width %d, sections %v; want headings in place of the list", m.sectionListWidth, entries)
-	}
-	target := entries[1].name
-	lines := frameLines(m)
-	row := -1
-	for i, line := range lines {
-		if strings.TrimSpace(line) == target || strings.HasPrefix(strings.TrimSpace(line), target+" (closed)") {
-			row = i
+	for _, size := range []struct{ w, h int }{{100, 40}, {90, 60}, {60, 40}} {
+		m := sizedModel(groupModel(t), size.w, size.h)
+		openSectionByName(t, m, sectionConnections)
+		clickOnRow(t, m, "wiki-docs")
+		m.render()
+		entries := m.formSections()
+		if m.screen != screenForm || m.kf == nil || len(entries) < 3 {
+			t.Fatalf("%dx%d: screen %v, sections %v; want a connection form on the kit form", size.w, size.h, m.screen, entries)
 		}
-	}
-	if row < 0 {
-		t.Fatalf("no heading %q:\n%s", target, strings.Join(lines, "\n"))
-	}
-	clickAt(t, m, 2, row)
-	if m.currentSection() != target {
-		t.Errorf("section = %q, want %q", m.currentSection(), target)
+		target := entries[2].name
+		clickTarget(t, m, formTarget(t, m, formSectionItem+target))
+		if m.currentSection() != target {
+			t.Errorf("%dx%d: section = %q, want %q", size.w, size.h, m.currentSection(), target)
+		}
 	}
 }
 
@@ -614,11 +585,11 @@ func TestTheWheelScrollsAListAndAForm(t *testing.T) {
 	if m.focus == focus {
 		t.Error("the wheel over the rows of a form left the focus where it was")
 	}
-	// Over the list of the sections the wheel jumps from section to section.
-	section := m.currentSection()
+	// Over the list of the sections of the kit form the wheel moves the focus as over the fields.
+	focus = m.focus
 	wheelAt(t, m, 1, 10, tea.MouseWheelDown)
-	if m.currentSection() == section {
-		t.Errorf("the wheel over the sections stayed in %q", section)
+	if m.focus == focus {
+		t.Errorf("the wheel over the sections left the focus on %q", m.fields[focus].label)
 	}
 }
 
@@ -930,10 +901,10 @@ func TestTheWheelStopsAtTheEnds(t *testing.T) {
 	if m.focus != editable[0] {
 		t.Errorf("the wheel up on the first field moved the focus to %d", m.focus)
 	}
-	// The keys still wrap.
+	// The keys still wrap: on the kit form through its buttons, the last of which is back.
 	press(t, m, "shift+tab")
-	if m.focus != editable[len(editable)-1] {
-		t.Errorf("shift+tab on the first field went to %d, want the last", m.focus)
+	if act, ok := m.kf.form.FocusedButton(); !ok || act != actBack {
+		t.Errorf("shift+tab on the first field went to %d, want the back button", m.focus)
 	}
 }
 

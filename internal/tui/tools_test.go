@@ -164,7 +164,7 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 	if got := m.fieldValue(toolListLabel); got != "" || m.screen != screenForm {
 		t.Fatalf("discarding kept the ticks: %q on screen %v", got, m.screen)
 	}
-	press(t, m, "/")
+	press(t, m, "enter")
 	typeText(t, m, "pages.get")
 	cursorTo(t, m, "bookstack.pages.get")
 	press(t, m, " ", "enter")
@@ -230,7 +230,7 @@ func TestSelectedToolsAreSavedWithoutTheEffects(t *testing.T) {
 	focusField(t, m, accessLabel)
 	selectChoice(t, m, accessTools)
 	focusField(t, m, toolListLabel)
-	press(t, m, "/")
+	press(t, m, "enter")
 	typeText(t, m, "delete")
 	cursorTo(t, m, "bookstack.pages.delete")
 	press(t, m, " ", "enter")

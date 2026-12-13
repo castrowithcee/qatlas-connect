@@ -264,7 +264,8 @@ func visualShots() []visualShot {
 		{"52-tool-picker", 150, 42, dark, false, visualToolPicker},
 		{"53-setup-summary", 150, 42, dark, false, visualSetupSummary},
 		{"56-value-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
-			openEntryForm(t, m, sectionConnections, "wiki-main")
+			// The effects tick in their row on the connection form; the guided setup still ticks them here.
+			visualSetupTo(t, m, func() bool { return m.wizard.step == stepEffects })
 			focusField(t, m, accessLabel)
 			selectChoice(t, m, accessEffects)
 			focusField(t, m, effectsLabel)
@@ -736,10 +737,16 @@ func visualTargetPicker(t *testing.T, m *Model) {
 
 // visualSetupSummary walks the guided setup of a new connection to its summary.
 func visualSetupSummary(t *testing.T, m *Model) {
+	visualSetupTo(t, m, func() bool { return m.screen == screenSummary })
+}
+
+// visualSetupTo starts the guided setup from Connections and goes on with F2 until done reports true.
+func visualSetupTo(t *testing.T, m *Model, done func() bool) {
+	t.Helper()
 	openSectionByName(t, m, sectionConnections)
 	m.startSetup()
 	pump(t, m, "enter")
-	for m.screen != screenSummary {
+	for !done() {
 		before := m.wizard.step
 		pump(t, m, "f2")
 		if m.wizard.step == before && m.screen != screenSummary {

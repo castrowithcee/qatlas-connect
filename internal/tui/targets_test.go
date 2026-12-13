@@ -56,7 +56,7 @@ func hasConnection(t *testing.T, path string, reg *capability.Registry, name str
 }
 
 // A GitHub connection gets several mixed targets one by one; each is edited and removed on its own, the row
-// folds in the form, and the file keeps one target as target, several as targets, and none as neither.
+// shows a short form, and the file keeps one target as target, several as targets, and none as neither.
 func TestTheTargetListIsEditedEntryByEntry(t *testing.T) {
 	reg := targetsRegistry(t, github.Register)
 	m, path := toolsModel(t, reg, nil)
@@ -95,18 +95,13 @@ func TestTheTargetListIsEditedEntryByEntry(t *testing.T) {
 		t.Fatalf("targets = %v", got)
 	}
 
-	// Folded, the row says how many there are and names the first two; unfolded, it lists every one.
+	// The row says how many there are and names the first two; it never unfolds, the list shows every one.
 	if view := screenOf(m); !strings.Contains(view, "3 targets: repos/octo/a, repos/octo/b, +1") {
-		t.Fatalf("the folded row lacks its short form:\n%s", view)
+		t.Fatalf("the row lacks its short form:\n%s", view)
 	}
 	press(t, m, "right")
-	if view := screenOf(m); !strings.Contains(view, "orgs/octo/projects/1") ||
-		strings.Contains(view, ", +1") {
-		t.Fatalf("the unfolded row does not list every target:\n%s", view)
-	}
-	press(t, m, "left")
 	if view := screenOf(m); !strings.Contains(view, ", +1") {
-		t.Fatalf("the row did not fold again:\n%s", view)
+		t.Fatalf("right unfolded the row:\n%s", view)
 	}
 
 	// Discarding leaves the row as it was, whatever changed in the list.
