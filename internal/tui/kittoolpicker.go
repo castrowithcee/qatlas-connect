@@ -56,28 +56,8 @@ func (m *Model) openToolPicker() {
 	blocked := m.field(blockedLabel)
 	t.notes = f.label == toolListLabel && blocked != nil && len(blocked.marked()) > 0
 	grouping := config.GroupTools(t.index.metadata, choices, tr(tToolGroupNotRegistered))
-	var groups []kittui.ListGroup
-	if grouping != nil {
-		for i, g := range grouping.Groups {
-			// Group IDs are the provider's and may hold what a key may not, so the row key is the index.
-			key := ""
-			if g.ID != config.UnlistedToolGroup {
-				key = "g" + strconv.Itoa(i)
-				groups = append(groups, kittui.ListGroup{Key: key, Title: m.logText(g.Title)})
-			}
-			t.groups[key] = g
-			for _, tool := range grouping.Members[g.ID] {
-				t.rowOf[tool] = key
-			}
-		}
-	}
-	spec := kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("tool")}, {Title: columnID("ID"), Dimmed: true, Flex: true}},
-		Keys: listKeys(actSpace), Search: kittui.SearchAsTyped, Wrap: true, Empty: tPickNoValue,
-		NoGroup: tToolGroupNotRegistered, Title: listTitle, CloseOutside: true, Ticks: true, AllRow: true,
-		TickWhileTyping: true, Buttons: []kittui.FormButton{
-			// Enter folds a group row and does nothing on the row of all or a tick row, so the save key keeps.
-			{Action: actSave, Label: hintLabelID("{save} keep"), Primary: true},
-			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
+	groups := m.registerGroups(t, grouping)
+	spec := toolListSpec()
 	list, err := kittui.NewList(spec, keymap, titled{translator(false), tr(tFormChooseRow, m.shownLabel(f.label))})
 	p := &valuePicker{list: list, choices: choices, tools: t}
 	if err == nil {
@@ -92,32 +72,74 @@ func (m *Model) openToolPicker() {
 		err = list.SetTickRows(m.effectRows(p))
 	}
 	if err == nil {
-		var ids []kittui.ItemID
-		for i, choice := range choices {
-			if marks[choice] {
-				ids = append(ids, kittui.ItemID(strconv.Itoa(i)))
-			}
-		}
-		err = list.SetTicked(ids)
+		err = list.SetTicked(tickedIDs(choices, marks))
 	}
 	if err != nil {
 		m.pickerMarks, m.fail = nil, err.Error()
 		return
 	}
 	if grouping != nil {
-		// The groups start folded, each by the fold action on its row.
-		list.Act(actHome)
-		for range len(groups) + len(config.Effects()) + 2 {
-			if _, ok := list.SelectedGroup(); ok {
-				list.Act(actLeft)
-			}
-			list.Act(actDown)
-		}
+		foldToolGroups(list, len(groups))
 	}
 	list.Act(actHome)
 	m.valuePick = p
 	m.clearMessages()
 	m.showValuePicker()
+}
+
+// toolListSpec is the list of the tool picker: titles and dimmed IDs, with ticks, a row of all and ticking
+// while a filter is typed.
+func toolListSpec() kittui.ListSpec {
+	return kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("tool")}, {Title: columnID("ID"), Dimmed: true, Flex: true}},
+		Keys: listKeys(actSpace), Search: kittui.SearchAsTyped, Wrap: true, Empty: tPickNoValue,
+		NoGroup: tToolGroupNotRegistered, Title: listTitle, CloseOutside: true, Ticks: true, AllRow: true,
+		TickWhileTyping: true, Buttons: []kittui.FormButton{
+			// Enter folds a group row and does nothing on the row of all or a tick row, so the save key keeps.
+			{Action: actSave, Label: hintLabelID("{save} keep"), Primary: true},
+			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
+}
+
+// registerGroups records the groups and the row of each tool in t and returns the list's groups.
+func (m *Model) registerGroups(t *toolPick, grouping *config.ToolGrouping) []kittui.ListGroup {
+	if grouping == nil {
+		return nil
+	}
+	var groups []kittui.ListGroup
+	for i, g := range grouping.Groups {
+		// Group IDs are the provider's and may hold what a key may not, so the row key is the index.
+		key := ""
+		if g.ID != config.UnlistedToolGroup {
+			key = "g" + strconv.Itoa(i)
+			groups = append(groups, kittui.ListGroup{Key: key, Title: m.logText(g.Title)})
+		}
+		t.groups[key] = g
+		for _, tool := range grouping.Members[g.ID] {
+			t.rowOf[tool] = key
+		}
+	}
+	return groups
+}
+
+// tickedIDs are the entry IDs of the choices that marks holds.
+func tickedIDs(choices []string, marks map[string]bool) []kittui.ItemID {
+	var ids []kittui.ItemID
+	for i, choice := range choices {
+		if marks[choice] {
+			ids = append(ids, kittui.ItemID(strconv.Itoa(i)))
+		}
+	}
+	return ids
+}
+
+// foldToolGroups folds every group, each by the fold action on its row.
+func foldToolGroups(list *kittui.List, groups int) {
+	list.Act(actHome)
+	for range groups + len(config.Effects()) + 2 {
+		if _, ok := list.SelectedGroup(); ok {
+			list.Act(actLeft)
+		}
+		list.Act(actDown)
+	}
 }
 
 // toolItems are the entries of the tool picker: the title of each tool, and dimmed its ID with what toolText

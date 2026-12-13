@@ -41,27 +41,7 @@ func (m *Model) openValuePicker() {
 	}
 	ticks := f.kind != fieldChoice
 	m.pickerMarks = nil
-	columns := []kittui.Column{{Title: columnID("value")}}
-	if !ticks {
-		columns = append(columns, kittui.Column{Title: columnID("in force"),
-			Tone: func(string) kittui.TextStyle { return kittui.StyleOK }})
-	}
-	items := make([]kittui.ListItem, len(f.choices))
-	current, spaced := "", false
-	for i, choice := range f.choices {
-		shown := m.logText(m.choiceShown(choice))
-		spaced = spaced || strings.ContainsRune(shown, ' ')
-		id := kittui.ItemID(strconv.Itoa(i))
-		cells := []string{shown}
-		if !ticks {
-			mark := ""
-			if choice == f.value() {
-				current, mark = string(id), tr(tFormCurrent)
-			}
-			cells = append(cells, mark)
-		}
-		items[i] = kittui.ListItem{ID: id, Cells: cells}
-	}
+	columns, items, current, spaced := m.valueEntries(f, ticks)
 	enter := hintLabelID("{enter} choose")
 	if ticks {
 		enter = hintLabelID("{enter} keep")
@@ -79,14 +59,10 @@ func (m *Model) openValuePicker() {
 	}
 	if err == nil && ticks {
 		m.pickerMarks = map[string]bool{}
-		var ids []kittui.ItemID
-		for i, choice := range f.choices {
+		for _, choice := range f.choices {
 			m.pickerMarks[choice] = f.selected[choice]
-			if f.selected[choice] {
-				ids = append(ids, kittui.ItemID(strconv.Itoa(i)))
-			}
 		}
-		err = list.SetTicked(ids)
+		err = list.SetTicked(tickedIDs(f.choices, m.pickerMarks))
 	}
 	if err != nil {
 		m.pickerMarks, m.fail = nil, err.Error()
@@ -99,6 +75,32 @@ func (m *Model) openValuePicker() {
 	m.valuePick = &valuePicker{list: list, choices: f.choices}
 	m.clearMessages()
 	m.showValuePicker()
+}
+
+// valueEntries are the columns and entries of a value picker of row f, the entry of the value in force and
+// whether a value holds a space.
+func (m *Model) valueEntries(f field, ticks bool) (columns []kittui.Column, items []kittui.ListItem, current string, spaced bool) {
+	columns = []kittui.Column{{Title: columnID("value")}}
+	if !ticks {
+		columns = append(columns, kittui.Column{Title: columnID("in force"),
+			Tone: func(string) kittui.TextStyle { return kittui.StyleOK }})
+	}
+	items = make([]kittui.ListItem, len(f.choices))
+	for i, choice := range f.choices {
+		shown := m.logText(m.choiceShown(choice))
+		spaced = spaced || strings.ContainsRune(shown, ' ')
+		id := kittui.ItemID(strconv.Itoa(i))
+		cells := []string{shown}
+		if !ticks {
+			mark := ""
+			if choice == f.value() {
+				current, mark = string(id), tr(tFormCurrent)
+			}
+			cells = append(cells, mark)
+		}
+		items[i] = kittui.ListItem{ID: id, Cells: cells}
+	}
+	return columns, items, current, spaced
 }
 
 func (m *Model) showValuePicker() {

@@ -3392,7 +3392,6 @@ internal/tui/german_test.go:accessGermanScreens 118 1
 internal/tui/german_test.go:vaultGermanScreens 84 2
 internal/tui/help_test.go:TestHelpShowsEveryTopicAndClosesWithEscape 52 20
 internal/tui/helpkeys_test.go:TestHelpListsEveryKeyGroupOfTheScreenItWasOpenedFrom 65 9
-internal/tui/info.go:(*Model).pickerChoiceSubject 37 17
 internal/tui/inputmodal_test.go:TestAdminPassphraseModal 57 19
 internal/tui/keyclick_test.go 1836
 internal/tui/keyclick_test.go:assertBarTargetsClickAsKeys 94 30
@@ -3415,7 +3414,6 @@ internal/tui/kitinput_test.go:inputDialogCases 68 4
 internal/tui/kitlist_behaviour_test.go:TestMainListsFitTheirColumns 34 16
 internal/tui/kitlistbar.go:(*Model).updateBar 27 18
 internal/tui/kitmodal.go:(*Model).modalKey 30 16
-internal/tui/kitpicker.go:(*Model).openValuePicker 63 15
 internal/tui/kitworklist.go:(*Model).workspaceList 18 20
 internal/tui/leave_test.go:TestATypedTargetOrPathAsksBeforeItIsDropped 57 23
 internal/tui/leave_test.go:TestCtrlCAsksWhenSomethingIsUnsaved 79 25
@@ -3459,9 +3457,7 @@ internal/tui/paths_test.go:TestThePathListIsEditedEntryByEntry 108 27
 internal/tui/payload.go:(*Model).savePayload 81 18
 internal/tui/payload_test.go:TestPayloadFieldsAreAddedAndRemoved 68 17
 internal/tui/payload_test.go:TestPayloadSecretWithTwoFieldsIsStored 70 21
-internal/tui/picker_test.go:TestEveryChoiceRowOpensOnEnterAndSlash 53 16
 internal/tui/picker_test.go:TestThePickerReachesOneOfManyConnectionsDirectly 53 16
-internal/tui/pickerlook_test.go:TestTickedEntriesShowAColouredTickAndReadWithoutColour 37 16
 internal/tui/pickerlook_test.go:lookScreens 65 2
 internal/tui/problems.go:(*Model).problemRow 49 22
 internal/tui/profiles_test.go:TestANewConnectionStartsOnTheRecommendedProfile 64 17
@@ -3549,11 +3545,9 @@ internal/tui/tui.go:(*Model).leaveScreen 129 38
 internal/tui/tui.go:(*Model).leaveSubject 38 16
 internal/tui/tui.go:(*Model).listFrame 66 19
 internal/tui/tui.go:(*Model).listKeys 62 28
-internal/tui/tui.go:(*Model).openPicker 60 18
 internal/tui/tui.go:(*Model).updateForm 132 43
 internal/tui/tui.go:(*Model).updateList 155 60
 internal/tui/tui.go:(*Model).updateNav 40 21
-internal/tui/tui.go:(*Model).updatePicker 64 29
 internal/tui/tui.go:(field).value 50 20
 internal/tui/tui_test.go 2473
 internal/tui/tui_test.go:TestAHintBelongsToTheFieldAboveIt 54 17

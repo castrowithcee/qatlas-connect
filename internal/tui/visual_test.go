@@ -261,15 +261,7 @@ func visualShots() []visualShot {
 			pump(t, m, "down", "down")
 		}},
 		{"51-target-picker", 150, 42, dark, false, visualTargetPicker},
-		{"52-tool-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
-			openEntryForm(t, m, sectionConnections, "wiki-main")
-			focusField(t, m, accessLabel)
-			selectChoice(t, m, accessTools)
-			focusField(t, m, toolListLabel)
-			pump(t, m, "enter")
-			// The tick row of read, then two tools of the unfolded group Content.
-			pump(t, m, "down", " ", "down", "down", "down", "down", "down", "down", "right", "down", " ", "down", " ")
-		}},
+		{"52-tool-picker", 150, 42, dark, false, visualToolPicker},
 		{"53-setup-summary", 150, 42, dark, false, visualSetupSummary},
 		{"56-value-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
 			openEntryForm(t, m, sectionConnections, "wiki-main")
@@ -371,6 +363,17 @@ func visualShots() []visualShot {
 			pump(t, m, "m")
 		}},
 	}
+}
+
+// visualToolPicker shows the tool picker with the tick row of read ticked and two tools of the unfolded group
+// Content.
+func visualToolPicker(t *testing.T, m *Model) {
+	openEntryForm(t, m, sectionConnections, "wiki-main")
+	focusField(t, m, accessLabel)
+	selectChoice(t, m, accessTools)
+	focusField(t, m, toolListLabel)
+	pump(t, m, "enter")
+	pump(t, m, "down", " ", "down", "down", "down", "down", "down", "down", "right", "down", " ", "down", " ")
 }
 
 // visualNavigation shows the Credentials of the Library in the navigation form, with the focus on its line.

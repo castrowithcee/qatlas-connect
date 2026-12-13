@@ -293,8 +293,26 @@ func TestATickRowNeverTicksAListedOnlyTool(t *testing.T) {
 		only(nil)
 	}
 
-	// The listed only tool and one other ticked by their boxes make the row partial; it steps to all it may
-	// tick, then to none, the listed only tool included, and back to the partial selection without it.
+	assertTickRowStepsPastAListedOnlyTool(t, m, row, open, listed, only)
+
+	cursorTo(t, m, "all")
+	press(t, m, " ")
+	if !m.pickerMarks[listed[0]] {
+		t.Fatal("the row of all did not tick a listed only tool")
+	}
+	press(t, m, " ")
+	group := m.valuePick.tools.groups[m.valuePick.tools.rowOf[listed[0]]].Title
+	cursorTo(t, m, "group:"+group)
+	press(t, m, " ")
+	if !m.pickerMarks[listed[0]] {
+		t.Fatal("its group did not tick a listed only tool")
+	}
+}
+
+// assertTickRowStepsPastAListedOnlyTool ticks a listed only tool and one other by their boxes, which makes the
+// row partial: it steps to all it may tick, then to none, the listed only tool included, and back to the
+// partial selection without it. only requires the ticks.
+func assertTickRowStepsPastAListedOnlyTool(t *testing.T, m *Model, row string, open, listed []string, only func([]string)) {
 	typeText(t, m, listed[0])
 	cursorTo(t, m, listed[0])
 	press(t, m, " ")
@@ -318,19 +336,6 @@ func TestATickRowNeverTicksAListedOnlyTool(t *testing.T) {
 	only([]string{open[0]})
 	press(t, m, " ", " ")
 	only(nil)
-
-	cursorTo(t, m, "all")
-	press(t, m, " ")
-	if !m.pickerMarks[listed[0]] {
-		t.Fatal("the row of all did not tick a listed only tool")
-	}
-	press(t, m, " ")
-	group := m.valuePick.tools.groups[m.valuePick.tools.rowOf[listed[0]]].Title
-	cursorTo(t, m, "group:"+group)
-	press(t, m, " ")
-	if !m.pickerMarks[listed[0]] {
-		t.Fatal("its group did not tick a listed only tool")
-	}
 }
 
 // While a search is typed a tick row ticks the tools it shows only, and counts all tools of its effect.

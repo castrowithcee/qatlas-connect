@@ -148,19 +148,7 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 		t.Fatalf("typing on the tool list gave %q on screen %v", got, m.screen)
 	}
 
-	press(t, m, "enter")
-	if !toolPickerOpen(m) {
-		t.Fatalf("enter on the tool list opened screen %v, want the picker", m.screen)
-	}
-	view := pickerText(m)
-	if strings.Contains(screenOf(m), "ticked") {
-		t.Fatalf("the picker still counts the ticks in its title:\n%s", screenOf(m))
-	}
-	for _, want := range []string{"[ ] all (68)", "Content (27)", "Comments (5)", "Files (15)", "Administration (16)", "Imports (5)"} {
-		if !strings.Contains(view, want) {
-			t.Fatalf("picker lacks %q:\n%s", want, view)
-		}
-	}
+	assertToolPickerShowsItsGroups(t, m)
 	typeText(t, m, "pages.list")
 	cursorTo(t, m, "bookstack.pages.list")
 	press(t, m, " ")
@@ -212,6 +200,24 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 	pump(t, m, "f2")
 	if got := savedTools(t, path, reg, "wiki"); got != nil {
 		t.Fatalf("saved tools = %#v, want no tools list", got)
+	}
+}
+
+// assertToolPickerShowsItsGroups opens the tool picker of the focused row and requires it to show the row of
+// all and the groups with their counts and no count of ticks in the title.
+func assertToolPickerShowsItsGroups(t *testing.T, m *Model) {
+	press(t, m, "enter")
+	if !toolPickerOpen(m) {
+		t.Fatalf("enter on the tool list opened screen %v, want the picker", m.screen)
+	}
+	view := pickerText(m)
+	if strings.Contains(screenOf(m), "ticked") {
+		t.Fatalf("the picker still counts the ticks in its title:\n%s", screenOf(m))
+	}
+	for _, want := range []string{"[ ] all (68)", "Content (27)", "Comments (5)", "Files (15)", "Administration (16)", "Imports (5)"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("picker lacks %q:\n%s", want, view)
+		}
 	}
 }
 
