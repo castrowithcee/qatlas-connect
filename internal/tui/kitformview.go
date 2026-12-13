@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
@@ -62,9 +63,18 @@ func (m *Model) kitFormView(tail string) string {
 		sep = "\n"
 	}
 	height := m.height - (m.formTop - m.workspaceTop()) - strings.Count(tail, "\n") - strings.Count(m.notes(), "\n") - len(sep)
-	view, targets := m.kf.form.View(styles.Styles, m.width, max(height, 1))
+	// The steps of the guided setup stand beside the form as plain text where the terminal has room for them.
+	steps, left := "", 0
+	if m.stepListFits(0) {
+		steps, left = m.stepList()
+		left++
+	}
+	view, targets := m.kf.form.View(styles.Styles, m.width-left, max(height, 1))
+	if steps != "" {
+		view = lipgloss.JoinHorizontal(lipgloss.Top, steps, " ", view)
+	}
 	if !m.backdrop && !m.tooSmall {
-		m.listTargets = append(m.listTargets, kittui.OffsetTargets(targets, 0, m.formTop)...)
+		m.listTargets = append(m.listTargets, kittui.OffsetTargets(targets, left, m.formTop)...)
 		m.hitKitInfoMark(view)
 	}
 	return view + sep
@@ -149,14 +159,20 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 }
 
 // kitFormAct runs what the kit form answered a key or a click with: F2 saves from any row and back leaves,
-// both with every question the keys ask; enter on a list row opens its editor.
+// both with every question the keys ask; in the guided setup they go to the next and the previous step.
+// Enter on a list row opens its editor.
 func (m *Model) kitFormAct(act action) tea.Cmd {
-	switch act {
-	case actSave:
+	switch {
+	case act == actSave && m.wizard != nil:
+		m.setupNext()
+		return nil
+	case act == actBack && m.wizard != nil:
+		return m.setupEsc()
+	case act == actSave:
 		return m.submit()
-	case actBack:
+	case act == actBack:
 		return m.requestLeave()
-	case actEnter:
+	case act == actEnter:
 		return m.openListEditor()
 	}
 	return nil
@@ -223,11 +239,16 @@ func (m *Model) formKeysText() string {
 	if m.kf == nil {
 		return m.formScreenKeys()
 	}
+	keys, save := formKeys, "{enter} save"
+	if m.wizard != nil {
+		// A step of the guided setup goes on to the next one instead of saving.
+		keys, save = setupKeys(m.wizard), "{enter} next"
+	}
 	switch act, onButton := m.kf.form.FocusedButton(); {
 	case onButton && act == actSave:
-		return "{enter} save · {next} next field · " + formKeys
+		return save + " · {next} next field · " + keys
 	case onButton:
-		return "{enter} back · {next} next field · " + formKeys
+		return "{enter} back · {next} next field · " + keys
 	case m.kf.form.Open():
 		return "{enter} choose · {back} close · {up}/{down} move"
 	}

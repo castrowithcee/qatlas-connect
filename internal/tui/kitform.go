@@ -43,8 +43,11 @@ var formKeyActions = kittui.FormKeys{Up: actUp, Down: actDown, Next: actNext, Pr
 
 // kitFormUsed reports whether the open form runs on the kit's Form.
 func (m *Model) kitFormUsed() bool {
-	if m.fields == nil || m.wizard != nil {
+	if m.fields == nil {
 		return false
+	}
+	if m.wizard != nil {
+		return true
 	}
 	switch m.section {
 	case sectionServices, sectionConnections, sectionTokens, sectionCredentials:
@@ -172,7 +175,6 @@ func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, 
 		}
 	case fieldToolList, fieldTargets, fieldPaths:
 		out.Kind = kittui.FieldList
-		f.expanded = false
 		// The summary is the row's value as the editor's own rows draw it; an empty list is left to the kit
 		// form, which says none, so an advanced section without entries stays closed.
 		if text := m.logText(ansi.Strip(m.renderField(f, false))); text != wordText(wordNone) {
@@ -201,7 +203,11 @@ func (m *Model) secretRowState(f field) string {
 func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 	spec := kittui.FormSpec{Keys: formKeyActions, Buttons: []kittui.FormButton{
 		{Action: actSave, Label: kittui.TextKeySave, Primary: true}, {Action: actBack, Label: kittui.TextKeyBack}}}
-	if m.section == sectionTokens {
+	switch {
+	case m.wizard != nil:
+		// A step of the guided setup goes on to the next one, as the key line says.
+		spec.Buttons[0].Label = tSetupNextButton
+	case m.section == sectionTokens:
 		// A token is only ever created, as the key line says.
 		spec.Buttons[0].Label = tFormCreateButton
 	}

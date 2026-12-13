@@ -339,8 +339,7 @@ func TestQuestionMarkOpensTheHelpWhereNothingIsTyped(t *testing.T) {
 	})
 
 	t.Run("pickers keep ? as search text", func(t *testing.T) {
-		m := setupEffects(t, 100)
-		focusField(t, m, effectsLabel)
+		m := tickForm(t, 100)
 		press(t, m, "enter")
 		if !valuePickerOpen(m) {
 			t.Fatalf("screen = %v, want the picker", m.screen)

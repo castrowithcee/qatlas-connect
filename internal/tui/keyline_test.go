@@ -41,6 +41,9 @@ func keyLineScreens() []struct {
 		}})
 	}
 	cases = append(cases, screenCase{"path list", func(t *testing.T) *Model { return pathListModel(t, 140, 40) }})
+	for _, c := range setupScreens() {
+		cases = append(cases, screenCase{c.name, c.build})
+	}
 	return append(cases, kitFormScreens()...)
 }
 

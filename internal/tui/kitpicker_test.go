@@ -11,45 +11,51 @@ import (
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
-// accessPicker opens the picker of the access row of the guided setup, which holds by effect.
-func accessPicker(t *testing.T) *Model {
+// choicePicker opens the picker of the connection row of a new default, over two connections.
+func choicePicker(t *testing.T) *Model {
 	t.Helper()
-	m := setupEffects(t, 100)
-	focusField(t, m, accessLabel)
+	m, _, _ := newModel(t)
+	seedConnections(t, m, "alpha", "beta")
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	openDefaultForm(t, m)
 	press(t, m, "enter")
 	if !valuePickerOpen(m) {
-		t.Fatalf("enter on the access row opened screen %v, want the picker", m.screen)
+		t.Fatalf("enter on the connection row opened screen %v, want the picker", m.screen)
 	}
 	m.render()
 	return m
 }
 
+// tickForm is a kit form in a terminal width cells wide with the focus on a row whose values enter opens to
+// tick: the service form with a row like the models of a token.
+func tickForm(t *testing.T, width int) *Model {
+	t.Helper()
+	m := kitServiceForm(t, width, 40)
+	m.fields = append(m.fields, field{label: vorbilderLabel, kind: fieldToolList,
+		choices: []string{"default", "read", "create"}, selected: map[string]bool{}})
+	m.pristine = m.formState()
+	focusField(t, m, vorbilderLabel)
+	return m
+}
+
 // The picker starts on the value in force, which its own column names; moving changes nothing, and only enter
-// puts the marked value on the row, with the rows that depend on it in line.
+// puts the marked value on the row.
 func TestTheValuePickerStartsOnTheValueInForceAndChoosesOnEnter(t *testing.T) {
-	m := accessPicker(t)
-	if choice, _ := m.valuePick.selected(); choice != accessEffects {
-		t.Fatalf("the picker starts on %q, want the value in force %q", choice, accessEffects)
+	m := choicePicker(t)
+	if choice, _ := m.valuePick.selected(); choice != "alpha" {
+		t.Fatalf("the picker starts on %q, want the value in force alpha", choice)
 	}
-	if view := ansi.Strip(m.render()); !regexp.MustCompile("> "+accessEffects+" +current").MatchString(view) ||
-		!strings.Contains(view, "Choose access") {
+	if view := ansi.Strip(m.render()); !regexp.MustCompile("> alpha +current").MatchString(view) ||
+		!strings.Contains(view, "Choose connection") {
 		t.Fatalf("the picker does not name the row and the value in force:\n%s", view)
 	}
-	for range m.valuePick.choices {
-		if choice, _ := m.valuePick.selected(); choice == accessTools {
-			break
-		}
-		press(t, m, "down")
-	}
-	if got := m.fieldValue(accessLabel); got != accessEffects {
+	press(t, m, "down")
+	if got := m.fieldValue("connection"); got != "alpha" {
 		t.Fatalf("moving in the picker changed the row to %q", got)
 	}
 	press(t, m, "enter")
-	if m.modal != nil || m.valuePick != nil || m.fieldValue(accessLabel) != accessTools {
-		t.Fatalf("enter left the picker open %v and the row at %q", m.modal != nil, m.fieldValue(accessLabel))
-	}
-	if m.field(toolListLabel).hidden || !m.field(effectsLabel).hidden {
-		t.Error("choosing selected tools did not bring the tool list and the effects in line")
+	if m.modal != nil || m.valuePick != nil || m.fieldValue("connection") != "beta" {
+		t.Fatalf("enter left the picker open %v and the row at %q", m.modal != nil, m.fieldValue("connection"))
 	}
 }
 
@@ -57,7 +63,7 @@ func TestTheValuePickerStartsOnTheValueInForceAndChoosesOnEnter(t *testing.T) {
 // the frame reaches nothing of the screen behind it.
 func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 	for _, way := range []string{"cancel", "esc", "beside"} {
-		m := accessPicker(t)
+		m := choicePicker(t)
 		before, focus := m.formState(), m.focus
 		press(t, m, "down")
 		m.render()
@@ -72,8 +78,8 @@ func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 		if m.modal != nil || m.valuePick != nil || m.screen != screenForm {
 			t.Fatalf("%s left the picker open on screen %v", way, m.screen)
 		}
-		if m.formState() != before || m.focus != focus || m.wizard == nil {
-			t.Errorf("%s changed the form: row %q focus %d section %v", way, m.fieldValue(accessLabel), m.focus, m.section)
+		if m.formState() != before || m.focus != focus || m.section != sectionDefaults {
+			t.Errorf("%s changed the form: row %q focus %d section %v", way, m.fieldValue("connection"), m.focus, m.section)
 		}
 	}
 }
@@ -81,8 +87,7 @@ func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 // Ctrl+c with changed ticks asks the leave question about them, and keeping on editing returns to the picker
 // with the ticks.
 func TestCtrlCAsksForTheChangedTicksOfThePicker(t *testing.T) {
-	m := setupEffects(t, 100)
-	focusField(t, m, effectsLabel)
+	m := tickForm(t, 100)
 	press(t, m, "enter")
 	typeText(t, m, "create")
 	press(t, m, " ")
@@ -104,8 +109,7 @@ func TestCtrlCAsksForTheChangedTicksOfThePicker(t *testing.T) {
 // space then types.
 func TestSpaceTicksWhileTypingOnlyWhereNoValueHoldsASpace(t *testing.T) {
 	for _, spaced := range []bool{false, true} {
-		m := setupEffects(t, 100)
-		focusField(t, m, effectsLabel)
+		m := tickForm(t, 100)
 		if spaced {
 			m.fields[m.focus].choices = append(m.fields[m.focus].choices, "two words")
 		}
@@ -121,8 +125,7 @@ func TestSpaceTicksWhileTypingOnlyWhereNoValueHoldsASpace(t *testing.T) {
 
 // A value is drawn through the log filter: a control character never reaches the terminal.
 func TestAValueWithAControlCharacterIsDrawnHarmless(t *testing.T) {
-	m := setupEffects(t, 100)
-	focusField(t, m, effectsLabel)
+	m := tickForm(t, 100)
 	m.fields[m.focus].choices = append(m.fields[m.focus].choices, "evil\x1b]52;c;eA==\x07\x1b[2Jname")
 	press(t, m, "enter")
 	if !valuePickerOpen(m) {
@@ -161,7 +164,7 @@ func TestTheValuePickerFitsEverySize(t *testing.T) {
 func TestTheInfoKeyExplainsTheMarkedValueOverThePicker(t *testing.T) {
 	keepKeys(t)
 	applyKeys(map[action]string{actInfo: "f3"})
-	m := accessPicker(t)
+	m := choicePicker(t)
 	press(t, m, "i")
 	if infoOpen(m) || m.valuePick.list.Query() != "i" {
 		t.Fatalf("the info letter is no search text: explanation %v search %q", infoOpen(m), m.valuePick.list.Query())

@@ -9,6 +9,7 @@ const (
 	tFormCreateButton              textID = "FormCreateButton"
 	tFormKitIDHint                 textID = "FormKitIDHint"
 	tFormKitEnvSource              textID = "FormKitEnvSource"
+	tSetupNextButton               textID = "SetupNextButton"
 )
 
 func init() {
@@ -20,6 +21,7 @@ func init() {
 		tFormKitIDHint: "read-only|schreibgeschützt",
 		// Where the variable named in an env row resolves from: env or missing.
 		tFormKitEnvSource: "resolves from: %s|aufgelöst aus: %s",
+		tSetupNextButton:  "next|weiter",
 	} {
 		pair := strings.SplitN(texts, "|", 2)
 		textEN[id], textDE[id] = pair[0], pair[1]

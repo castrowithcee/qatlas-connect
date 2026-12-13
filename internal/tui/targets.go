@@ -241,14 +241,6 @@ func (m *Model) takeLabel() {
 	m.stopLabel()
 }
 
-// labelled is a target with its label, as far as it has one.
-func (m *Model) labelled(target string, labels map[string]string) string {
-	if label := labels[target]; label != "" {
-		return target + "  " + m.logText(label)
-	}
-	return target
-}
-
 // editTarget starts typing the target at index, or a new one at the end of the list.
 func (m *Model) editTarget(index int, value string) {
 	m.targetEdit = index

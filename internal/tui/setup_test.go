@@ -277,7 +277,7 @@ func TestARefusedStepKeepsItsInput(t *testing.T) {
 	if m.wizard.step != stepService || !strings.Contains(m.fail, "already exists") {
 		t.Fatalf("a second service named wiki was accepted: step %d, error %q", m.wizard.step, m.fail)
 	}
-	press(t, m, "tab", "tab")
+	focusField(t, m, "name")
 	clearField(t, m)
 	typeText(t, m, "archive")
 	press(t, m, "tab")
