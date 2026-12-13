@@ -11,11 +11,11 @@ import (
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
-// accessPicker opens the picker of the access row of a new connection, which holds by effect.
+// accessPicker opens the picker of the access row of the guided setup, which holds by effect.
 func accessPicker(t *testing.T) *Model {
 	t.Helper()
-	m := connectionForm(t, 100)
-	selectAccess(t, m, accessEffects)
+	m := setupEffects(t, 100)
+	focusField(t, m, accessLabel)
 	press(t, m, "enter")
 	if !valuePickerOpen(m) {
 		t.Fatalf("enter on the access row opened screen %v, want the picker", m.screen)
@@ -72,7 +72,7 @@ func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 		if m.modal != nil || m.valuePick != nil || m.screen != screenForm {
 			t.Fatalf("%s left the picker open on screen %v", way, m.screen)
 		}
-		if m.formState() != before || m.focus != focus || m.section != sectionConnections {
+		if m.formState() != before || m.focus != focus || m.wizard == nil {
 			t.Errorf("%s changed the form: row %q focus %d section %v", way, m.fieldValue(accessLabel), m.focus, m.section)
 		}
 	}
@@ -81,8 +81,7 @@ func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 // Ctrl+c with changed ticks asks the leave question about them, and keeping on editing returns to the picker
 // with the ticks.
 func TestCtrlCAsksForTheChangedTicksOfThePicker(t *testing.T) {
-	m := connectionForm(t, 100)
-	selectAccess(t, m, accessEffects)
+	m := setupEffects(t, 100)
 	focusField(t, m, effectsLabel)
 	press(t, m, "enter")
 	typeText(t, m, "create")
@@ -105,8 +104,7 @@ func TestCtrlCAsksForTheChangedTicksOfThePicker(t *testing.T) {
 // space then types.
 func TestSpaceTicksWhileTypingOnlyWhereNoValueHoldsASpace(t *testing.T) {
 	for _, spaced := range []bool{false, true} {
-		m := connectionForm(t, 100)
-		selectAccess(t, m, accessEffects)
+		m := setupEffects(t, 100)
 		focusField(t, m, effectsLabel)
 		if spaced {
 			m.fields[m.focus].choices = append(m.fields[m.focus].choices, "two words")
@@ -123,8 +121,7 @@ func TestSpaceTicksWhileTypingOnlyWhereNoValueHoldsASpace(t *testing.T) {
 
 // A value is drawn through the log filter: a control character never reaches the terminal.
 func TestAValueWithAControlCharacterIsDrawnHarmless(t *testing.T) {
-	m := connectionForm(t, 100)
-	selectAccess(t, m, accessEffects)
+	m := setupEffects(t, 100)
 	focusField(t, m, effectsLabel)
 	m.fields[m.focus].choices = append(m.fields[m.focus].choices, "evil\x1b]52;c;eA==\x07\x1b[2Jname")
 	press(t, m, "enter")

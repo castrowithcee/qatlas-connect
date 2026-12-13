@@ -468,7 +468,8 @@ func TestF9DoesNothingOverAKitList(t *testing.T) {
 func TestCommandLineFromAQuestionReturnsToIt(t *testing.T) {
 	m, _, _ := knownTargetsModel(t)
 	openConnection(t, m, "gh-a")
-	focusField(t, m, effectsLabel)
+	selectAccess(t, m, accessTools)
+	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
 	typeText(t, m, "create")
 	press(t, m, " ", "esc", "esc")

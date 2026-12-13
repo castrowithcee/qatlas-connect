@@ -27,7 +27,7 @@ func toggleTool(t *testing.T, m *Model, id string) {
 func tick(t *testing.T, m *Model, label, value string) {
 	t.Helper()
 	focusField(t, m, label)
-	press(t, m, "/")
+	press(t, m, "enter")
 	// One paste instead of a key per rune: the filter ends up the same and the screen is drawn once.
 	m.Update(tea.PasteMsg{Content: value})
 	cursorTo(t, m, value)
@@ -82,7 +82,7 @@ func TestANewConnectionStartsOnTheRecommendedProfile(t *testing.T) {
 			t.Errorf("the profile row does not say %q: %q", want, hint)
 		}
 	}
-	if view := sectionViews(m); !strings.Contains(view, "profile     read") {
+	if view := sectionViews(m); !strings.Contains(strings.Join(strings.Fields(view), " "), "profile read") {
 		t.Errorf("the profile row is not shown:\n%s", view)
 	}
 

@@ -16,6 +16,7 @@ import (
 // The items of the kit form's targets start with a control character and the kind of the target.
 const (
 	formFieldItem   = "\x00F"
+	formTickItem    = "\x00T"
 	formOptionItem  = "\x00O"
 	formSectionItem = "\x00S"
 	formButtonItem  = "\x00B"
@@ -69,7 +70,7 @@ func kitFormScreens() []struct {
 			return m
 		}
 	}
-	return []struct {
+	screens := []struct {
 		name  string
 		build func(t *testing.T) *Model
 	}{
@@ -83,6 +84,7 @@ func kitFormScreens() []struct {
 		{"form with sections and the info mark", choice(100, 40)},
 		{"form with the list of values open", choice(100, 40, "enter")},
 	}
+	return append(screens, kitConnectionScreens()...)
 }
 
 // formTarget is the target of the kit form whose item is item.
@@ -109,8 +111,8 @@ func clickTarget(t *testing.T, m *Model, target kittui.Target) {
 func tabsTo(t *testing.T, m *Model, label string) []string {
 	t.Helper()
 	var stops []string
-	for _, f := range m.fields {
-		if !f.hidden && !f.readOnly {
+	for i, f := range m.fields {
+		if !f.hidden && !f.readOnly && !m.skipped(i) && (f.kind != fieldChoice || len(f.choices) > 0) {
 			stops = append(stops, f.label)
 		}
 	}
@@ -162,10 +164,17 @@ func formTargetKeys(t *testing.T, m *Model, target kittui.Target) []string {
 			}
 		}
 		keys = append(keys, tabsTo(t, m, label)...)
-		if f := m.visibleField(label); f.kind == fieldChoice || f.kind == fieldProvider {
+		switch m.visibleField(label).kind {
+		case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths:
 			keys = append(keys, firstKey(t, actEnter))
 		}
 		return keys
+	case strings.HasPrefix(item, formTickItem):
+		// A tick box is ticked on its row with the cursor moved from the first value, where a new form has it.
+		id, choice, _ := strings.Cut(strings.TrimPrefix(item, formTickItem), "\x00")
+		at, _ := strconv.Atoi(choice)
+		keys := append(tabsTo(t, m, id), slices.Repeat([]string{firstKey(t, actRight)}, at)...)
+		return append(keys, firstKey(t, actSpace))
 	}
 	t.Fatalf("the form target %q is of no known kind", item)
 	return nil
@@ -223,7 +232,7 @@ func TestKitFormScreensDrawEveryKindOfTarget(t *testing.T) {
 			seen["info"] = true
 		}
 	}
-	for _, kind := range []string{formFieldItem, formOptionItem, formSectionItem, formButtonItem, "info"} {
+	for _, kind := range []string{formFieldItem, formTickItem, formOptionItem, formSectionItem, formButtonItem, "info"} {
 		if !seen[kind] {
 			t.Errorf("no kit form screen drew a target of kind %q", kind)
 		}

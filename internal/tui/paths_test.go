@@ -54,7 +54,7 @@ func TestSavingAConnectionKeepsItsPaths(t *testing.T) {
 }
 
 // A connection gets several paths one by one; each is edited and removed on its own, the rules of the core
-// refuse a path as it is taken, the row folds in the form, and no paths are written as none at all.
+// refuse a path as it is taken, the row shows a short form, and no paths are written as none at all.
 func TestThePathListIsEditedEntryByEntry(t *testing.T) {
 	reg := targetsRegistry(t, github.Register)
 	m, path := toolsModel(t, reg, nil)
@@ -65,7 +65,7 @@ func TestThePathListIsEditedEntryByEntry(t *testing.T) {
 	pressNew(t, m)
 	typeText(t, m, "gh")
 	focusField(t, m, pathsLabel)
-	if view := formView(m); !strings.Contains(view, "paths       any") {
+	if view := formView(m); !strings.Contains(strings.Join(strings.Fields(view), " "), "paths any") {
 		t.Fatalf("the empty row does not say what it means:\n%s", view)
 	}
 	openPathList(t, m)
@@ -106,17 +106,13 @@ func TestThePathListIsEditedEntryByEntry(t *testing.T) {
 		t.Fatalf("paths = %v", got)
 	}
 
-	// Folded, the row says how many there are and names the first two; unfolded, it lists every one.
+	// The row says how many there are and names the first two; it never unfolds, the list shows every one.
 	if view := formView(m); !strings.Contains(view, "2 paths:") {
-		t.Fatalf("the folded row lacks its short form:\n%s", view)
+		t.Fatalf("the row lacks its short form:\n%s", view)
 	}
 	press(t, m, "right")
-	if view := formView(m); !strings.Contains(view, "2 paths\n") || strings.Contains(view, "2 paths:") {
-		t.Fatalf("the unfolded row does not list every path:\n%s", view)
-	}
-	press(t, m, "left")
 	if view := formView(m); !strings.Contains(view, "2 paths:") {
-		t.Fatalf("the row did not fold again:\n%s", view)
+		t.Fatalf("right unfolded the row:\n%s", view)
 	}
 
 	// Discarding leaves the row as it was, whatever changed in the list.

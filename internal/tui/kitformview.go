@@ -29,8 +29,27 @@ func (m *Model) formTail() string {
 	if m.payloadRemoveAsk {
 		b.WriteString("\n" + m.wrapped(styles.warning, tr(tFormRemoveTheField, m.shownLabel(m.fields[m.focus].label))) + "\n")
 	}
+	b.WriteString(m.kitFormWarnings())
 	b.WriteString(m.keyHint(m.formScreenKeys()))
 	return b.String()
+}
+
+// kitFormWarnings are the warnings of the rows of a kit form, which stand whether or not their row is focused,
+// as under the editor's own rows; the kit form has no place for them, so they stand below it, named by row.
+func (m *Model) kitFormWarnings() string {
+	if !m.kitFormUsed() {
+		return ""
+	}
+	var lines []string
+	for _, f := range m.fields {
+		if warning := m.fieldWarning(f); warning != "" && !f.hidden {
+			lines = append(lines, m.wrapped(styles.warning, m.shownLabel(f.label)+": "+warningLine(m.logText(warning))))
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n" + strings.Join(lines, "\n") + "\n"
 }
 
 // kitFormView draws the kit form in the room the workspace leaves between the title and tail with the notes,
@@ -128,11 +147,24 @@ func (m *Model) kitFormAct(act action) tea.Cmd {
 	case actBack:
 		return m.requestLeave()
 	case actEnter:
-		if m.fields[m.focus].kind == fieldProvider {
-			m.openProviderTable()
-		}
+		m.openListEditor()
 	}
 	return nil
+}
+
+// openListEditor opens the editor of the focused list row: the provider table, the picker of a tool list,
+// or the screen of a target or path list.
+func (m *Model) openListEditor() {
+	switch m.fields[m.focus].kind {
+	case fieldProvider:
+		m.openProviderTable()
+	case fieldToolList:
+		m.openPicker()
+	case fieldTargets:
+		m.openTargets()
+	case fieldPaths:
+		m.openPaths()
+	}
 }
 
 // clickKitForm is a click on a target the kit form drew: a row takes the focus, a list row also opens its
@@ -148,7 +180,12 @@ func (m *Model) clickKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
 	}
 	act, _ := m.kf.form.Click(r)
 	cmd := m.pullKitForm()
-	return tea.Batch(cmd, m.kitFormAct(act)), true
+	cmd = tea.Batch(cmd, m.kitFormAct(act))
+	// As after a key, the profile row shows what the ticks now are.
+	if m.screen == screenForm {
+		m.syncProfile()
+	}
+	return cmd, true
 }
 
 // wheelKitForm turns the wheel over the kit form, which moves the focus as up and down do, or over the pane

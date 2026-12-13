@@ -54,7 +54,7 @@ func TestEscClosesAPickerAndATargetListOneLevelAtATime(t *testing.T) {
 	m, _ := toolsModel(t, reg, map[string]config.Connection{
 		"gh": {Service: "wiki", Credential: "reader", Target: "repos/octo/a"}})
 	openConnection(t, m, "gh")
-	focusField(t, m, effectsLabel)
+	focusField(t, m, blockedLabel)
 	press(t, m, "enter")
 	if !valuePickerOpen(m) {
 		t.Fatalf("enter opened screen %v, want the picker", m.screen)
@@ -138,7 +138,8 @@ func TestATypedTargetOrPathAsksBeforeItIsDropped(t *testing.T) {
 func TestTicksAndAHalfBuiltTargetAskTheSameQuestion(t *testing.T) {
 	m, _, _ := knownTargetsModel(t)
 	openConnection(t, m, "gh-a")
-	focusField(t, m, effectsLabel)
+	selectAccess(t, m, accessTools)
+	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
 	typeText(t, m, "create")
 	// The first esc clears the filter.

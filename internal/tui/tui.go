@@ -2498,7 +2498,12 @@ func (m *Model) targetChosen() {
 	}
 }
 
+// permissionHint is the hint of the effects row: the kit form ticks them in the row, the guided setup in a
+// picker that enter opens.
 func (m *Model) permissionHint(provider string) string {
+	if m.wizard == nil {
+		return tr(tFormSpaceTicksTheEffects)
+	}
 	return tr(tFormEnterOpensTheEffectsTo)
 }
 
@@ -2510,8 +2515,10 @@ func (m *Model) permissionDetail(provider string) string {
 	for i, permission := range permissions {
 		defaults[i] = string(permission)
 	}
-	return tr(tFormEnterOpensThisProviderS,
-		strings.Join(defaults, ", "))
+	if m.wizard == nil {
+		return tr(tFormSpaceTicksProviderEffects, strings.Join(defaults, ", "))
+	}
+	return tr(tFormEnterOpensThisProviderS, strings.Join(defaults, ", "))
 }
 
 func (m *Model) permissionChoices(provider string) []string {
@@ -3983,21 +3990,7 @@ func (m *Model) editorView() string {
 
 // formScreenKeys is the key text of the form screen, from the focused row and the state of the form.
 func (m *Model) formScreenKeys() string {
-	keys := "{enter} next · {next} next field · " + formKeys
-	switch m.fields[m.focus].kind {
-	case fieldChoice:
-		keys = "{enter} choose · {left}/{right} switch · {next} next field · " + formKeys
-	case fieldMultiChoice, fieldToolList:
-		keys = "{enter} open · {next} next field · " + formKeys
-	case fieldProvider:
-		keys = "{enter} choose provider in the table · {next} next field · " + formKeys
-	case fieldTargets, fieldPaths:
-		keys = "{enter} edit list · {right}/{left} expand/collapse · {next} next field · " + formKeys
-	case fieldVaultAction:
-		keys = "{enter} run · {next} next field · " + formKeys
-	case fieldKey:
-		keys = "{enter} press new key · {delete} standard · {next} next field · " + formKeys
-	}
+	keys := m.rowKeys(m.fields[m.focus].kind) + " · {next} next field · " + formKeys
 	if m.keyCapture {
 		keys = "press the new key · {back} cancel"
 	}
@@ -4039,6 +4032,34 @@ func (m *Model) formScreenKeys() string {
 		}
 	}
 	return keys
+}
+
+// rowKeys are the keys of a row of kind on the form screen. On the kit form the effects tick in the row and a
+// list opens its editor without folding in the row.
+func (m *Model) rowKeys(kind fieldKind) string {
+	switch kind {
+	case fieldChoice:
+		return "{enter} choose · {left}/{right} switch"
+	case fieldMultiChoice:
+		if m.kitFormUsed() {
+			return "{space} tick · {left}/{right} move"
+		}
+		return "{enter} open"
+	case fieldToolList:
+		return "{enter} open"
+	case fieldProvider:
+		return "{enter} choose provider in the table"
+	case fieldTargets, fieldPaths:
+		if m.kitFormUsed() {
+			return "{enter} edit list"
+		}
+		return "{enter} edit list · {right}/{left} expand/collapse"
+	case fieldVaultAction:
+		return "{enter} run"
+	case fieldKey:
+		return "{enter} press new key · {delete} standard"
+	}
+	return "{enter} next"
 }
 
 // formKeys ends the key line of every form: F2 saves from every row and, in leaveKeys, esc is the way out

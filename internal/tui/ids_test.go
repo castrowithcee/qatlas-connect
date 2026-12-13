@@ -90,7 +90,7 @@ func idModel(t *testing.T, withIDs bool) (*Model, string) {
 }
 
 // The form shows the id of each kind of entry as a read-only row in its first section, and the copy key
-// hands it over.
+// hands it over where the row takes the focus; on the kit's Form it never does.
 func TestFormShowsAndCopiesID(t *testing.T) {
 	m, _ := idModel(t, true)
 	for _, c := range []struct {
@@ -106,7 +106,7 @@ func TestFormShowsAndCopiesID(t *testing.T) {
 		if f.section != "" && f.section != secGeneral {
 			t.Errorf("%v: id row in section %q, want the first", c.s, f.section)
 		}
-		if c.s == sectionServices {
+		if m.kf != nil {
 			assertIDShownNeverFocused(t, m, c.id)
 			continue
 		}
