@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -138,6 +139,23 @@ func TestFocusedFieldHintIsOneLineAndTheLongFormIsInThePane(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The service form runs on the kit form: the hint under the focused row wraps instead of being cut, and from
+// helpPaneMinWidth on the long form stands in the pane.
+func TestServiceFormHintWrapsAndTheLongFormIsInThePane(t *testing.T) {
+	m := kitServiceForm(t, minimumWidth, 30)
+	focusField(t, m, "base url")
+	hint := tr(tFormBaseURLHint)
+	flat := strings.Join(strings.Fields(ansi.Strip(m.render())), " ")
+	if !strings.Contains(flat, hint) || strings.Contains(ansi.Strip(m.render()), hint) {
+		t.Errorf("the hint %q does not wrap whole under the row:\n%s", hint, ansi.Strip(m.render()))
+	}
+	m = kitServiceForm(t, helpPaneMinWidth, 30)
+	focusField(t, m, "base url")
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "the root url of the instance") {
+		t.Errorf("the pane lacks the long form of the hint:\n%s", view)
 	}
 }
 

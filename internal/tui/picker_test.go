@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
@@ -290,7 +291,8 @@ func TestThePickerFitsASmallTerminal(t *testing.T) {
 }
 
 // Enter and / open the values of every kind of choice row in every editor, the way enter opens the
-// provider table, and none of them saves the form; esc returns to the row unchanged.
+// provider table, and none of them saves the form; esc returns to the row unchanged. On a form on the kit
+// form / opens nothing.
 func TestEveryChoiceRowOpensOnEnterAndSlash(t *testing.T) {
 	reg := wikiRegistry(t)
 	rows := []struct {
@@ -311,37 +313,57 @@ func TestEveryChoiceRowOpensOnEnterAndSlash(t *testing.T) {
 	}
 	for _, row := range rows {
 		for _, key := range []string{"enter", "/"} {
-			m, path := toolsModel(t, reg, map[string]config.Connection{"wiki": {Service: "wiki", Credential: "reader"}})
-			openSectionByName(t, m, row.section)
-			pressNew(t, m)
-			typeText(t, m, "fresh")
-			switch row.label {
-			case effectsLabel:
-				selectAccess(t, m, accessEffects)
-			case toolListLabel:
-				selectAccess(t, m, accessTools)
-			}
-			focusField(t, m, row.label)
-			before, err := os.ReadFile(path)
-			mustNoError(t, err)
-			value := m.fieldValue(row.label)
-
-			pump(t, m, key)
-			switch {
-			case row.label == providerLabel && m.screen != screenProviders,
-				row.label == toolListLabel && !toolPickerOpen(m),
-				row.label != providerLabel && !valuePickerOpen(m):
-				t.Fatalf("%q on %v %s opened screen %v", key, row.section, row.label, m.screen)
-			}
-			if after, err := os.ReadFile(path); err != nil || string(after) != string(before) || m.fail != "" {
-				t.Fatalf("%q on %v %s wrote the file or failed: %v %q", key, row.section, row.label, err, m.fail)
-			}
-			press(t, m, "esc")
-			if m.screen != screenForm || m.fields[m.focus].label != row.label || m.fieldValue(row.label) != value {
-				t.Fatalf("esc after %q on %v %s left screen %v on %q with %q", key, row.section, row.label,
-					m.screen, m.fields[m.focus].label, m.fieldValue(row.label))
-			}
+			assertChoiceRowOpens(t, reg, row.section, row.label, key)
 		}
+	}
+}
+
+// assertChoiceRowOpens requires key on the choice row label of a new entry of s to open its values without
+// saving, and esc to return to the row unchanged. On a form on the kit form / opens nothing.
+func assertChoiceRowOpens(t *testing.T, reg *capability.Registry, s section, label, key string) {
+	t.Helper()
+	m, path := toolsModel(t, reg, map[string]config.Connection{"wiki": {Service: "wiki", Credential: "reader"}})
+	openSectionByName(t, m, s)
+	pressNew(t, m)
+	typeText(t, m, "fresh")
+	switch label {
+	case effectsLabel:
+		selectAccess(t, m, accessEffects)
+	case toolListLabel:
+		selectAccess(t, m, accessTools)
+	}
+	focusField(t, m, label)
+	if key == "/" && m.kf != nil {
+		assertSlashStays(t, m, label)
+		return
+	}
+	before, err := os.ReadFile(path)
+	mustNoError(t, err)
+	value := m.fieldValue(label)
+
+	pump(t, m, key)
+	switch {
+	case label == providerLabel && m.screen != screenProviders,
+		label == toolListLabel && !toolPickerOpen(m),
+		label != providerLabel && !valuePickerOpen(m):
+		t.Fatalf("%q on %v %s opened screen %v", key, s, label, m.screen)
+	}
+	if after, err := os.ReadFile(path); err != nil || string(after) != string(before) || m.fail != "" {
+		t.Fatalf("%q on %v %s wrote the file or failed: %v %q", key, s, label, err, m.fail)
+	}
+	press(t, m, "esc")
+	if m.screen != screenForm || m.fields[m.focus].label != label || m.fieldValue(label) != value {
+		t.Fatalf("esc after %q on %v %s left screen %v on %q with %q", key, s, label,
+			m.screen, m.fields[m.focus].label, m.fieldValue(label))
+	}
+}
+
+// assertSlashStays requires / on the row label of a form on the kit form to open nothing.
+func assertSlashStays(t *testing.T, m *Model, label string) {
+	t.Helper()
+	pump(t, m, "/")
+	if m.screen != screenForm || m.fields[m.focus].label != label {
+		t.Fatalf("/ on %s left screen %v on %q", label, m.screen, m.fields[m.focus].label)
 	}
 }
 

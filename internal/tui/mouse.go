@@ -219,6 +219,9 @@ func targetIndex(r kittui.MouseResult) int {
 // runTarget runs the act of a kit result as the click it stands for: a tab or a key of the frame as the frame
 // names it, a bare zone focuses, an item acts.
 func (m *Model) runTarget(r kittui.MouseResult, acts []func() tea.Cmd) tea.Cmd {
+	if cmd, ok := m.clickKitForm(r); ok {
+		return cmd
+	}
 	if r.Zone == kittui.ZoneFilters {
 		m.touchAdminSessionIfActive()
 		if m.section == sectionLogs {
@@ -292,13 +295,11 @@ func (m *Model) atListTop() bool {
 // the frame read it.
 func (m *Model) wheel(event tea.Mouse, r kittui.MouseResult) tea.Cmd {
 	up := event.Button == tea.MouseWheelUp
-	// A text pane beside the screen scrolls under the wheel without taking the focus or moving the rows.
-	for _, pane := range []*paneScroll{&m.detailPane, &m.infoPane} {
-		if (pane == &m.detailPane && (m.screen == screenList || m.screen == screenNav) && m.paneWidth() > 0 || pane == &m.infoPane && m.paneShown()) && pane.at(event.X, event.Y) {
-			m.touchAdminSessionIfActive()
-			pane.wheel(up)
-			return nil
-		}
+	if m.wheelPane(event) {
+		return nil
+	}
+	if cmd, ok := m.wheelKitForm(r); ok {
+		return cmd
 	}
 	if m.screen == screenLogDetail {
 		// The text of the entry scrolls by the kit's notch.
@@ -349,6 +350,19 @@ func (m *Model) wheel(event tea.Mouse, r kittui.MouseResult) tea.Cmd {
 		cmds = append(cmds, m.press(tea.KeyPressMsg{Code: key}))
 	}
 	return tea.Batch(cmds...)
+}
+
+// wheelPane scrolls a text pane beside the screen under the wheel, without taking the focus or moving the rows;
+// false where the notch is over no pane.
+func (m *Model) wheelPane(event tea.Mouse) bool {
+	for _, pane := range []*paneScroll{&m.detailPane, &m.infoPane} {
+		if (pane == &m.detailPane && (m.screen == screenList || m.screen == screenNav) && m.paneWidth() > 0 || pane == &m.infoPane && m.paneShown()) && pane.at(event.X, event.Y) {
+			m.touchAdminSessionIfActive()
+			pane.wheel(event.Button == tea.MouseWheelUp)
+			return true
+		}
+	}
+	return false
 }
 
 // press hands a key to the editor as if it had been typed. A mouse event never makes a character: a letter

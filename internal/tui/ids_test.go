@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 const (
@@ -104,6 +106,10 @@ func TestFormShowsAndCopiesID(t *testing.T) {
 		if f.section != "" && f.section != secGeneral {
 			t.Errorf("%v: id row in section %q, want the first", c.s, f.section)
 		}
+		if c.s == sectionServices {
+			assertIDShownNeverFocused(t, m, c.id)
+			continue
+		}
 		focusField(t, m, "id")
 		if got, ok := pressCopy(m); !ok || got != c.id {
 			t.Errorf("%v: copy handed over %q (%v)", c.s, got, ok)
@@ -112,6 +118,21 @@ func TestFormShowsAndCopiesID(t *testing.T) {
 		typeText(t, m, "x")
 		if m.field("id").value() != before {
 			t.Errorf("%v: id row was edited", c.s)
+		}
+	}
+}
+
+// assertIDShownNeverFocused requires the id on a form on the kit's Form to stand on screen and never take the
+// focus, so neither typing nor the copy key reaches it.
+func assertIDShownNeverFocused(t *testing.T, m *Model, id string) {
+	t.Helper()
+	if !strings.Contains(ansi.Strip(m.render()), id) {
+		t.Errorf("the id %q is not drawn", id)
+	}
+	for range m.fields {
+		press(t, m, "tab")
+		if m.fields[m.focus].label == "id" {
+			t.Fatal("the id row took the focus")
 		}
 	}
 }

@@ -1,0 +1,283 @@
+package tui
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
+)
+
+// A form that runs on the kit's Form keeps its rows in m.fields, which saving, the leave question and the
+// problems read as before; the kit form draws them and takes every key, click and wheel notch. Right after
+// each, pullKitForm takes its values and focus into the rows. Whatever changes the rows otherwise (a dependent
+// row, the provider table, a refused save) reaches the kit form through syncKitForm before it is drawn or
+// handed the next event.
+
+// kitForm is the kit form of the open form and what it was last brought in line with.
+type kitForm struct {
+	form *kittui.Form
+	// seen is what the rows held when the kit form last matched them, and focus the row it had then.
+	seen  string
+	focus int
+	// problems names the refused save whose problems the kit form shows.
+	problems string
+}
+
+// The text IDs of a kit form name a row by its label or a section by its name; formTexts resolves them.
+const (
+	kitLabelText   = "kitform.label."
+	kitHintText    = "kitform.hint."
+	kitSectionText = "kitform.section."
+	kitLeadText    = "kitform.lead."
+)
+
+// formKeyActions are the actions the kit form reads.
+var formKeyActions = kittui.FormKeys{Up: actUp, Down: actDown, Next: actNext, Prev: actPrev, PageUp: actPageUp,
+	PageDown: actPageDown, Left: actLeft, Right: actRight, First: actHome, Last: actEnd, Enter: actEnter,
+	Toggle: actSpace, Save: actSave, Back: actBack}
+
+// kitFormUsed reports whether the open form runs on the kit's Form.
+func (m *Model) kitFormUsed() bool {
+	return m.fields != nil && m.wizard == nil && m.section == sectionServices
+}
+
+// formTexts is the translator of a kit form: it gives the labels, hints and sections of the rows the texts
+// the editor makes for them when they are drawn, so a hint follows the row it belongs to.
+type formTexts struct{ m *Model }
+
+func (t formTexts) Lookup(id textID, args ...any) string {
+	if text, ok := t.text(id); ok {
+		return text
+	}
+	return translator(false).Lookup(id, args...)
+}
+
+func (t formTexts) Find(id textID) (string, bool) {
+	if text, ok := t.text(id); ok {
+		return text, true
+	}
+	return translator(false).Find(id)
+}
+
+func (t formTexts) text(id textID) (string, bool) {
+	s := string(id)
+	if name, ok := strings.CutPrefix(s, kitLabelText); ok {
+		return labelText(name), true
+	}
+	if name, ok := strings.CutPrefix(s, kitHintText); ok {
+		return t.m.kitHint(name), true
+	}
+	if name, ok := strings.CutPrefix(s, kitSectionText); ok {
+		return sectionText(name), true
+	}
+	if name, ok := strings.CutPrefix(s, kitLeadText); ok {
+		return t.m.sectionLead(name), true
+	}
+	return "", false
+}
+
+// kitHint is the hint under the focused row, ending in the info mark where the info key explains more than it
+// says and the pane does not stand beside the form.
+func (m *Model) kitHint(label string) string {
+	f := m.visibleField(label)
+	if f == nil {
+		return ""
+	}
+	hint := strings.Join(strings.Fields(m.fieldHint(*f)), " ")
+	if !f.readOnly && m.kitMoreBehind(*f, hint) && !m.paneShown() && m.infoReachable() {
+		hint += infoMark
+	}
+	return hint
+}
+
+// kitMoreBehind reports whether the explanation of f holds more than its hint: a text of its own or a term.
+func (m *Model) kitMoreBehind(f field, hint string) bool {
+	s := infoSubject{long: m.fieldDetail(f)}.withTerm(m.fieldTerm(f))
+	long := strings.Join(strings.Fields(s.long), " ")
+	return s.term.ID != "" || (long != "" && long != hint)
+}
+
+// choiceRef is the ID of the choice at index i of a row; the values themselves may be empty.
+func choiceRef(i int) kittui.ChoiceID { return kittui.ChoiceID(strconv.Itoa(i)) }
+
+// kitField is a row as a field of the kit form; false for a kind that has no kit field yet.
+func (m *Model) kitField(f field) (kittui.FormField, bool) {
+	out := kittui.FormField{ID: kittui.FieldID(f.label), Section: kittui.SectionID(f.section),
+		Label: textID(kitLabelText + f.label)}
+	if m.fieldHint(f) != "" {
+		out.Hint = textID(kitHintText + f.label)
+	}
+	switch {
+	case f.readOnly:
+		out.Kind, out.Value.Text = kittui.FieldReadOnly, f.value()
+		if out.Value.Text == "" {
+			// A read-only row without a value says why in its place.
+			out.Value.Text, out.Hint = m.fieldHint(f), ""
+		}
+	case f.kind == fieldText:
+		out.Kind, out.Value.Text = kittui.FieldText, f.input.Value()
+	case f.kind == fieldChoice:
+		out.Kind, out.Value.Choice = kittui.FieldChoice, choiceRef(f.index)
+		for i, c := range f.choices {
+			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(i), Text: m.logText(choiceText(valueText(f.label, c)))})
+		}
+	case f.kind == fieldProvider:
+		// The provider table stays the editor of the row.
+		out.Kind = kittui.FieldList
+		if len(f.choices) > 0 {
+			out.Value.Text = m.logText(m.providerShown(f.value()))
+		}
+	default:
+		return out, false
+	}
+	return out, true
+}
+
+// kitFormSpec is the open form as the content of a kit form, with Save and Back as its buttons; false where a
+// row has no kit field yet.
+func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
+	spec := kittui.FormSpec{Keys: formKeyActions, Buttons: []kittui.FormButton{
+		{Action: actSave, Label: kittui.TextKeySave, Primary: true}, {Action: actBack, Label: kittui.TextKeyBack}}}
+	declared := map[string]bool{}
+	for _, f := range m.fields {
+		if f.hidden {
+			continue
+		}
+		field, ok := m.kitField(f)
+		if !ok {
+			return spec, false
+		}
+		spec.Fields = append(spec.Fields, field)
+		if f.section == "" || declared[f.section] {
+			continue
+		}
+		declared[f.section] = true
+		s := kittui.FormSection{ID: kittui.SectionID(f.section), Title: textID(kitSectionText + f.section),
+			Advanced: f.section == secAdvanced}
+		if m.sectionLead(f.section) != "" {
+			s.Lead = textID(kitLeadText + f.section)
+		}
+		spec.Sections = append(spec.Sections, s)
+	}
+	return spec, true
+}
+
+// kitFormState is what the rows hold as the kit form shows them, in a form that compares whole.
+func (m *Model) kitFormState() string {
+	var b strings.Builder
+	b.WriteString(string(uiLang))
+	for _, f := range m.fields {
+		fmt.Fprintf(&b, "\x01%s\x00%d\x00%t\x00%t\x00%s\x00%d\x00%s\x00%s", f.label, f.kind, f.readOnly, f.hidden,
+			f.input.Value(), f.index, strings.Join(f.choices, "\x02"), f.section)
+	}
+	return b.String()
+}
+
+// syncKitForm brings the kit form in line with the rows: it builds it anew where the rows changed, hands it the
+// problems of a new refused save and moves its focus to the focused row. A form whose rows the kit form
+// cannot hold yet stays on the editor's own drawing.
+func (m *Model) syncKitForm() {
+	if !m.kitFormUsed() {
+		m.kf = nil
+		return
+	}
+	state := m.kitFormState()
+	rebuilt := m.kf == nil || m.kf.seen != state
+	if rebuilt {
+		spec, ok := m.kitFormSpec()
+		form, err := kittui.NewForm(spec, keymap, formTexts{m})
+		if !ok || err != nil {
+			m.kf = nil
+			return
+		}
+		m.kf = &kitForm{form: form, seen: state, focus: -1}
+	}
+	kf := m.kf
+	if key := fmt.Sprintf("%p %p", m.problems.rows, m.problems.other); rebuilt || kf.problems != key {
+		problems := m.kitProblems()
+		kf.form.SetProblems(problems)
+		kf.problems = key
+		if len(problems) > 0 {
+			// The kit form went to the first row with a problem; the focus of the rows decides.
+			kf.focus = -1
+		}
+	}
+	if m.focus != kf.focus && m.focus >= 0 && m.focus < len(m.fields) {
+		kf.form.Focus(kittui.FieldID(m.fields[m.focus].label))
+		m.focus = m.kitFocus()
+		kf.focus = m.focus
+	}
+}
+
+// kitProblems are the problems of the refused save that still stand under a row. Those without a row stand
+// above the form, as on every form.
+func (m *Model) kitProblems() []kittui.FormProblem {
+	var out []kittui.FormProblem
+	for _, f := range m.fields {
+		if f.hidden {
+			continue
+		}
+		for _, line := range m.fieldProblems(f) {
+			out = append(out, kittui.FormProblem{Field: kittui.FieldID(f.label), Cause: line})
+		}
+	}
+	return out
+}
+
+// kitFocus is the index of the row the kit form has the focus on.
+func (m *Model) kitFocus() int {
+	id := string(m.kf.form.Focused())
+	for i, f := range m.fields {
+		if f.label == id && !f.hidden {
+			return i
+		}
+	}
+	return m.focus
+}
+
+// pullKitForm takes the values and the focus of the kit form into the rows, and hands back what that changed
+// in them. A choice that changed brings the rows that depend on it in line, as every way of choosing does.
+func (m *Model) pullKitForm() tea.Cmd {
+	kf := m.kf
+	values := kf.form.Values()
+	changed, previous := -1, ""
+	for i := range m.fields {
+		f := &m.fields[i]
+		v, ok := values[kittui.FieldID(f.label)]
+		switch {
+		case !ok || f.readOnly || f.hidden:
+		case f.kind == fieldText && f.input.Value() != v.Text:
+			f.input.SetValue(v.Text)
+		case f.kind == fieldChoice:
+			if at, err := strconv.Atoi(string(v.Choice)); err == nil && at != f.index {
+				changed, previous = i, f.value()
+				f.index = at
+			}
+		}
+	}
+	focus := m.kitFocus()
+	moved := focus != kf.focus
+	m.focus, kf.focus, kf.seen = focus, focus, m.kitFormState()
+	if moved {
+		// Leaving a row drops the spaces at its edges where they are seen, as the store drops them.
+		m.trimFields()
+	}
+	var cmd tea.Cmd
+	if changed >= 0 {
+		m.focus = changed
+		cmd = m.choiceChanged(previous)
+	}
+	m.syncKitForm()
+	return cmd
+}
+
+// formButtonFocused reports whether a button of the kit form has the focus, which explains no row.
+func (m *Model) formButtonFocused() bool {
+	if m.kf == nil {
+		return false
+	}
+	_, ok := m.kf.form.FocusedButton()
+	return ok
+}

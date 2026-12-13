@@ -116,7 +116,7 @@ func (m *Model) fieldTerm(f field) string {
 func (m *Model) infoSubject() infoSubject {
 	switch m.screen {
 	case screenForm:
-		if m.focus < 0 || m.focus >= len(m.fields) || m.fields[m.focus].readOnly || m.fields[m.focus].hidden {
+		if m.focus < 0 || m.focus >= len(m.fields) || m.fields[m.focus].readOnly || m.fields[m.focus].hidden || m.formButtonFocused() {
 			return infoSubject{}
 		}
 		f := m.fields[m.focus]

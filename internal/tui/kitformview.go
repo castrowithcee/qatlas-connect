@@ -1,0 +1,166 @@
+package tui
+
+import (
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
+)
+
+// formArea draws the rows of the open form above tail, what the form screen shows below them: the kit form
+// where the form runs on it, else the editor's own rows.
+func (m *Model) formArea(tail string) string {
+	m.syncKitForm()
+	if m.kf == nil {
+		return m.formBody()
+	}
+	return m.kitFormView(tail)
+}
+
+// formTail is what the form screen shows below its rows: the note of a copy, the question of a payload field
+// and the key hint.
+func (m *Model) formTail() string {
+	var b strings.Builder
+	if m.copyFrom != "" && m.editing == "" && m.wizard == nil {
+		b.WriteString("\n" + m.wrapped(styles.hint, m.copyNote()) + "\n")
+	}
+	if m.payloadRemoveAsk {
+		b.WriteString("\n" + m.wrapped(styles.warning, tr(tFormRemoveTheField, m.shownLabel(m.fields[m.focus].label))) + "\n")
+	}
+	b.WriteString(m.keyHint(m.formScreenKeys()))
+	return b.String()
+}
+
+// kitFormView draws the kit form in the room the workspace leaves between the title and tail with the notes,
+// and keeps its click targets and the one of the info mark.
+func (m *Model) kitFormView(tail string) string {
+	// The form takes every line down to tail and the notes; only a tail needs the line break before it, the
+	// notes bring their own.
+	sep := ""
+	if tail != "" {
+		sep = "\n"
+	}
+	height := m.height - (m.formTop - m.workspaceTop()) - strings.Count(tail, "\n") - strings.Count(m.notes(), "\n") - len(sep)
+	view, targets := m.kf.form.View(styles.Styles, m.width, max(height, 1))
+	if !m.backdrop && !m.tooSmall {
+		m.listTargets = append(m.listTargets, kittui.OffsetTargets(targets, 0, m.formTop)...)
+		m.hitKitInfoMark(view)
+	}
+	return view + sep
+}
+
+// hitKitInfoMark makes the info mark of the focused row's hint clickable, as the info key. The hint may stand
+// in the panel of a section, so the mark is the first one on a line, not one that ends it.
+func (m *Model) hitKitInfoMark(view string) {
+	if m.focus < 0 || m.focus >= len(m.fields) || !strings.HasSuffix(m.kitHint(m.fields[m.focus].label), infoMark) {
+		return
+	}
+	for row, line := range strings.Split(ansi.Strip(view), "\n") {
+		if at := strings.Index(line, infoMark); at >= 0 {
+			x := ansi.StringWidth(line[:at]) + 1
+			m.addHit(x, m.formTop+row, x+len(infoMark)-1, m.formTop+row+1, func() tea.Cmd {
+				m.openInfo()
+				return nil
+			})
+			return
+		}
+	}
+}
+
+// formKey hands a key on the form screen to the kit form, or to the editor's own rows.
+func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
+	if m.syncKitForm(); m.kf == nil {
+		return m.updateForm(key)
+	}
+	var act action
+	text, isPaste := pasted(key)
+	switch typed, isKey := inputMsg(key).(tea.KeyPressMsg); {
+	case isPaste:
+		m.kf.form.Paste(text)
+	case isKey && m.kf.form.Input() == kittui.InputText:
+		// Alt with a character the field binds nothing to types it, as in every text field of the editor.
+		act, _ = m.kf.form.Update(typed)
+	default:
+		act, _ = m.kf.form.Update(key)
+	}
+	cmd := m.pullKitForm()
+	return tea.Batch(cmd, m.kitFormAct(act))
+}
+
+// kitFormAct runs what the kit form answered a key or a click with: F2 saves from any row and back leaves,
+// both with every question the keys ask; enter on a list row opens its editor.
+func (m *Model) kitFormAct(act action) tea.Cmd {
+	switch act {
+	case actSave:
+		return m.submit()
+	case actBack:
+		return m.requestLeave()
+	case actEnter:
+		if m.fields[m.focus].kind == fieldProvider {
+			m.openProviderTable()
+		}
+	}
+	return nil
+}
+
+// clickKitForm is a click on a target the kit form drew: a row takes the focus, a list row also opens its
+// editor, a value of an open list is taken, a section is entered and a button acts as its key. False for a
+// target of another part, such as the form of a log filter.
+func (m *Model) clickKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
+	if r.Zone != kittui.ZoneForm || m.kf == nil || m.screen != screenForm {
+		return nil, false
+	}
+	m.touchAdminSessionIfActive()
+	if !m.formClickable() {
+		return nil, true
+	}
+	act, _ := m.kf.form.Click(r)
+	cmd := m.pullKitForm()
+	return tea.Batch(cmd, m.kitFormAct(act)), true
+}
+
+// wheelKitForm turns the wheel over the kit form, which moves the focus as up and down do; false where the
+// notch is not over it.
+func (m *Model) wheelKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
+	if m.kf == nil || r.Zone != kittui.ZoneForm || !m.formClickable() {
+		return nil, false
+	}
+	m.touchAdminSessionIfActive()
+	m.kf.form.Wheel(r.WheelSteps)
+	return m.pullKitForm(), true
+}
+
+// formKeysText is the key text of the form screen: what enter does on the focused button or in an open list
+// of values of the kit form, else the keys of the focused row.
+func (m *Model) formKeysText() string {
+	m.syncKitForm()
+	if m.kf == nil {
+		return m.formScreenKeys()
+	}
+	switch act, onButton := m.kf.form.FocusedButton(); {
+	case onButton && act == actSave:
+		return "{enter} save · {next} next field · " + formKeys
+	case onButton:
+		return "{enter} back · {next} next field · " + formKeys
+	case m.kf.form.Open():
+		return "{enter} choose · {back} close · {up}/{down} move"
+	}
+	return m.formScreenKeys()
+}
+
+// formTyping reports whether the focused row of the open form takes typed text.
+func (m *Model) formTyping() bool {
+	if m.kf != nil {
+		return m.kf.form.Input() == kittui.InputText
+	}
+	if m.payloadRemoveAsk || m.payloadSaving || m.focus >= len(m.fields) {
+		return false
+	}
+	switch f := m.fields[m.focus]; f.kind {
+	case fieldText, fieldEnvName, fieldMasked, fieldPayloadNew:
+		return !f.readOnly
+	}
+	return false
+}

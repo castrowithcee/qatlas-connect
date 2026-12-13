@@ -113,16 +113,20 @@ func (m *Model) providerValue(f field) string {
 	if len(f.choices) == 0 {
 		return emptyValue(wordNone)
 	}
-	id := f.value()
-	text := choiceText(id)
-	if metadata, ok := m.cfg.ProviderMetadata(id); ok && id != "" {
-		text = metadata.Name + " (" + id + ")"
-	}
+	text := m.providerShown(f.value())
 	if m.width > 0 {
 		// The arrow of the field ends the row.
 		text = truncateCells(text, m.valueRoom(f.label)-2)
 	}
 	return text
+}
+
+// providerShown is how a provider reads in its row: its name and ID, or the empty value.
+func (m *Model) providerShown(id string) string {
+	if metadata, ok := m.cfg.ProviderMetadata(id); ok && id != "" {
+		return metadata.Name + " (" + id + ")"
+	}
+	return choiceText(id)
 }
 
 // providerHint puts the way into the table in front of what the row decides, so the row says itself how

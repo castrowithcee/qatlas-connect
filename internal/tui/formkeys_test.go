@@ -60,6 +60,24 @@ func TestF2SavesFromTextAndChoiceRows(t *testing.T) {
 	}
 }
 
+// On the service form, which runs on the kit form, F2 saves from either button too.
+func TestF2SavesFromAButtonOfTheServiceForm(t *testing.T) {
+	for _, steps := range [][]string{{"tab", "tab"}, {"tab", "tab", "tab"}} {
+		m, path := pasteServiceForm(t)
+		press(t, m, steps...)
+		if !m.formButtonFocused() {
+			t.Fatalf("%q from the base url left no button focused", steps)
+		}
+		pump(t, m, "f2")
+		if m.fail != "" || !strings.HasPrefix(m.status, "Saved") {
+			t.Errorf("F2 on a button after %q: fail %q status %q, want it saved", steps, m.fail, m.status)
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("F2 on a button wrote no configuration: %v", err)
+		}
+	}
+}
+
 func TestF2SavesFromAnActionRow(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	mustNoError(t, newTestStore(t, filepath.Join(dir, "config.yaml")).Save(newTestConfig(t)))

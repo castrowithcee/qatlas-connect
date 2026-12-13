@@ -455,20 +455,6 @@ func TestNavigation(t *testing.T) {
 			t.Errorf("esc on the tab line = quitting %v screen %v section %v", m.quitting, m.screen, m.section)
 		}
 	})
-
-	t.Run("form focus wraps in both directions", func(t *testing.T) {
-		openSectionByName(t, m, sectionServices)
-		pressNew(t, m)
-		last := len(m.fields) - 1
-		press(t, m, "shift+tab")
-		if m.focus != last {
-			t.Errorf("focus = %d, want %d", m.focus, last)
-		}
-		press(t, m, "tab")
-		if m.focus != 0 {
-			t.Errorf("focus = %d, want 0", m.focus)
-		}
-	})
 }
 
 // TestNarrowNavigation checks that the tab line keeps one set of keys at every width: left/right (and h/l)

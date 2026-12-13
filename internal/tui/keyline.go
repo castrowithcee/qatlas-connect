@@ -127,7 +127,7 @@ func (m *Model) workspaceKeys() string {
 		if m.fields == nil {
 			return ""
 		}
-		return m.formScreenKeys()
+		return m.formKeysText()
 	case screenConfirm:
 		return m.confirmKeys()
 	case screenSummary:
