@@ -1310,6 +1310,134 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 	wheels.add(t.Name(), build, base.termWidth/2, y, firstKey(t, actDown))
 }
 
+// assertToolPickerTargetsClickAsKeys requires the targets of the tool picker, opened with one group unfolded
+// and marked, to act as their keys: a tool row, the row of all and a tick row as the moves to it, a group row
+// as the moves and enter, which fold it, the marked tool as enter, a tick box as the moves and space, a button
+// or a key as its key, a click beside the frame as esc and one on the search line as nothing. Rows and boxes
+// of one kind share their mechanism, so the first of each kind stands for the others. A notch of the wheel
+// over the rows acts as down.
+func assertToolPickerTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
+	var marked string
+	build := func(t *testing.T) *Model {
+		m, key := toolPickerWithMarkedGroup(t)
+		marked = key
+		return m
+	}
+	base := build(t)
+	rowY, moves := targetRowMoves(t, base, marked)
+	seen := map[string]bool{}
+	for _, target := range base.modalTargets {
+		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
+		row, kind, tick := toolTargetKind(target.Item)
+		if target.Item != "" && !strings.HasPrefix(target.Item, "\x00B") && seen[kind] {
+			continue
+		}
+		switch {
+		case target.Zone == kittui.ZoneOutside:
+			seen["outside"] = true
+			assertClickActsAsKey(t, build, x, y+target.Rect.Height/2, firstKey(t, actBack))
+		case target.Action == actSearch:
+			seen["search"] = true
+			assertClickActsAsKey(t, build, x, y)
+		case tick:
+			seen[kind] = true
+			assertClickActsAsKey(t, build, target.Rect.X+1, y, append(moves(row), firstKey(t, actSpace))...)
+		case target.Action == actEnter && kind == "group":
+			seen[kind] = true
+			assertClickActsAsKey(t, build, x, y, append(moves(row), firstKey(t, actEnter))...)
+		case target.Action == actEnter && row != "" && !strings.HasPrefix(row, "\x00B"):
+			seen[kind] = true
+			assertClickActsAsKey(t, build, x, y, moves(row)...)
+		case target.Action != "":
+			seen[string(target.Action)] = true
+			assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
+		}
+	}
+	requireToolPickerTargets(t, seen)
+	assertMarkedToolClicksAsEnter(t, build)
+	wheels.add(t.Name(), build, base.termWidth/2, rowY[marked], firstKey(t, actDown))
+}
+
+// targetRowMoves are the screen row of every item of the modal and the keys that move the mark from the
+// item marked to another.
+func targetRowMoves(t *testing.T, m *Model, marked string) (map[string]int, func(string) []string) {
+	rowY := map[string]int{}
+	for _, target := range m.modalTargets {
+		rowY[target.Item] = target.Rect.Y
+	}
+	return rowY, func(item string) []string {
+		by := rowY[item] - rowY[marked]
+		if by < 0 {
+			return slices.Repeat([]string{firstKey(t, actUp)}, -by)
+		}
+		return slices.Repeat([]string{firstKey(t, actDown)}, by)
+	}
+}
+
+// requireToolPickerTargets requires that every kind of target of the tool picker was clicked.
+func requireToolPickerTargets(t *testing.T, seen map[string]bool) {
+	for _, want := range []string{"row", "group", "all", "tick row", "row box", "group box", "all box", "tick row box",
+		"search", "outside", string(actSave),
+		string(actBack), string(actEnter), string(actSpace)} {
+		if !seen[want] {
+			t.Errorf("the tool picker has no target %q: %v", want, seen)
+		}
+	}
+}
+
+// toolPickerWithMarkedGroup is the tool picker of a connection with one group unfolded and marked, and the
+// item of that group's row.
+func toolPickerWithMarkedGroup(t *testing.T) (*Model, string) {
+	m, _ := toolsModel(t, wikiRegistry(t), map[string]config.Connection{"wiki": {Service: "wiki", Credential: "reader",
+		Tools: []string{"bookstack.comments.get"}}})
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	openEntryForm(t, m, sectionConnections, "wiki")
+	focusField(t, m, toolListLabel)
+	press(t, m, "enter")
+	cursorTo(t, m, "group:Comments")
+	press(t, m, "right")
+	m.render()
+	return m, "\x00g" + rowKey(t, m, "Comments")
+}
+
+// toolTargetKind names what a target of the tool picker is: its row item, its kind and whether it is the box
+// of the row.
+func toolTargetKind(item string) (row, kind string, tick bool) {
+	row, tick = strings.CutPrefix(item, "\x00t")
+	kind = "row"
+	switch {
+	case strings.HasPrefix(row, "\x00g"):
+		kind = "group"
+	case row == "\x00a":
+		kind = "all"
+	case strings.HasPrefix(row, "\x00r"):
+		kind = "tick row"
+	}
+	if tick {
+		kind += " box"
+	}
+	return row, kind, tick
+}
+
+// assertMarkedToolClicksAsEnter requires that the marked row opens on a click as on enter: a tool keeps the
+// ticks.
+func assertMarkedToolClicksAsEnter(t *testing.T, build func(*testing.T) *Model) {
+	pressed, clicked := build(t), build(t)
+	press(t, pressed, firstKey(t, actDown))
+	press(t, clicked, firstKey(t, actDown))
+	clicked.render()
+	tool, _ := clicked.valuePick.list.Selected()
+	for _, target := range clicked.modalTargets {
+		if target.Item == string(tool) {
+			clickAt(t, clicked, target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y)
+		}
+	}
+	press(t, pressed, firstKey(t, actEnter))
+	if want, got := clickState(pressed), clickState(clicked); want != got || clicked.modal != nil {
+		t.Errorf("a click on the marked tool does not act as enter:\nkey:\n%s\nclick:\n%s", want, got)
+	}
+}
+
 // pathListModel is the path list of a connection with three paths, the second marked, at width by height.
 func pathListModel(t *testing.T, width, height int) *Model {
 	t.Helper()

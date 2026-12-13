@@ -93,7 +93,7 @@ func TestHelpListsEveryKeyGroupOfTheScreenItWasOpenedFrom(t *testing.T) {
 		selectChoice(t, m, accessTools)
 		focusField(t, m, toolListLabel)
 		press(t, m, "enter")
-		if m.screen != screenPicker {
+		if !toolPickerOpen(m) {
 			t.Fatalf("screen %v, want the picker", m.screen)
 		}
 		check(t, m)

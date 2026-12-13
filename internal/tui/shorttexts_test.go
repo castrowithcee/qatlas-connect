@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
@@ -86,7 +87,7 @@ func TestTheToolPickerShowsTheTitleNotTheDescription(t *testing.T) {
 	selectChoice(t, m, accessTools)
 	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
-	if m.screen != screenPicker {
+	if !toolPickerOpen(m) {
 		t.Fatalf("enter on the tool list opened screen %v, want the picker", m.screen)
 	}
 	typeText(t, m, "pages.list")
@@ -101,7 +102,7 @@ func TestTheToolPickerShowsTheTitleNotTheDescription(t *testing.T) {
 	if tool.Title == "" || tool.Description == "" {
 		t.Fatalf("tool %+v lacks a title or a description to compare", tool)
 	}
-	view := strings.Join(strings.Fields(screenOf(m)), " ")
+	view := strings.Join(strings.Fields(pickerText(m)), " ")
 	if want := tool.Title + " " + tool.ID + " " + string(tool.Effect); !strings.Contains(view, want) {
 		t.Errorf("the picker row does not read %q:\n%s", want, view)
 	}
@@ -113,9 +114,9 @@ func TestTheToolPickerShowsTheTitleNotTheDescription(t *testing.T) {
 	}
 }
 
-// On a row that is not active the ID and what follows it are faint, the title is not; the active row is
-// highlighted as every other picker row is, and with no colour the same text is all there is.
-func TestTheToolPickerDimsTheIDOfInactiveRows(t *testing.T) {
+// The ID of a tool stands in a column of its own, dimmed on the marked row and every other, the title is not;
+// the text reads the same without colour.
+func TestTheToolPickerDimsTheIDColumn(t *testing.T) {
 	before := currentProfile()
 	t.Cleanup(func() { setProfile(before) })
 
@@ -129,35 +130,27 @@ func TestTheToolPickerDimsTheIDOfInactiveRows(t *testing.T) {
 	focusField(t, m, toolListLabel)
 	press(t, m, "enter")
 	typeText(t, m, "pages.list")
-	index := -1
-	for i, match := range m.picker.matches {
-		if match == "bookstack.pages.list" {
-			index = i
+	for _, active := range []bool{false, true} {
+		if active {
+			cursorTo(t, m, "bookstack.pages.list")
 		}
-	}
-	if index < 0 || m.picker.cursor == index {
-		t.Fatalf("tool row at %d, cursor %d: want the tool row below the cursor", index, m.picker.cursor)
-	}
-
-	setProfile(kittui.ProfileANSI16)
-	faint := "\x1b[" + strings.TrimSuffix(strings.TrimPrefix(shown(styles.hint.Render("x")), "\x1b["), "mx\x1b[m") + "m"
-	row := shown(m.pickerRowText(index))
-	at := strings.Index(row, faint)
-	if at < 0 || !strings.HasPrefix(row[at+len(faint):], "bookstack.pages.list") ||
-		strings.Index(row, "List BookStack pages") > at {
-		t.Errorf("the inactive row does not dim from the ID on: %q", row)
-	}
-	setProfile(kittui.ProfileNone)
-	if row := shown(m.pickerRowText(index)); strings.Contains(row, "\x1b[") ||
-		!strings.Contains(row, "List BookStack pages  bookstack.pages.list  read") {
-		t.Errorf("without colour the row is not plain readable text: %q", row)
-	}
-
-	for m.picker.cursor != index {
-		press(t, m, "down")
-	}
-	setProfile(kittui.ProfileANSI16)
-	if row := m.pickerRowText(index); !strings.Contains(row, "\x1b[") || strings.Contains(row, faint) {
-		t.Errorf("the active row is not highlighted as the other picker rows are: %q", row)
+		setProfile(kittui.ProfileANSI16)
+		m.render()
+		faint := strings.TrimSuffix(styles.Styles.Render(kittui.StyleHint, "bookstack.pages.list"), "\x1b[m")
+		var row string
+		wide, _ := m.valuePick.list.View(styles.Styles, 300, 600)
+		for _, line := range strings.Split(wide, "\n") {
+			if strings.Contains(ansi.Strip(line), "bookstack.pages.list") {
+				row = line
+			}
+		}
+		at := strings.Index(row, "bookstack.pages.list")
+		if !strings.Contains(row, faint) || strings.Index(row, "List BookStack pages") > at {
+			t.Errorf("active %v: the row does not dim the ID column: %q", active, row)
+		}
+		setProfile(kittui.ProfileNone)
+		if view := strings.Join(strings.Fields(pickerText(m)), " "); !strings.Contains(view, "List BookStack pages bookstack.pages.list read") {
+			t.Errorf("without colour the row is not plain readable text:\n%s", view)
+		}
 	}
 }

@@ -464,7 +464,7 @@ func TestConnectionFormOffersOnlyPayloadSecretsAndSavesTheList(t *testing.T) {
 	}
 	h.m.applyFocus()
 	press(t, h.m, "enter")
-	if h.m.screen != screenPicker {
+	if !valuePickerOpen(h.m) {
 		t.Fatalf("enter on the forward row = screen %v, want the picker", h.m.screen)
 	}
 	press(t, h.m, " ", "down", " ", "enter")
@@ -535,9 +535,15 @@ func TestWeakBindingNoteWithoutAnEncryptedVault(t *testing.T) {
 	}
 	h.m.applyFocus()
 	press(t, h.m, "enter")
-	if !strings.Contains(h.m.render(), "no encrypted vault binds this release") {
-		t.Errorf("the picker does not say the binding is weaker:\n%s", h.m.render())
+	// The note is the picker's own and stands as long as it is open, also while a search finds nothing.
+	for _, search := range []string{"", "zzz"} {
+		typeText(t, h.m, search)
+		if !valuePickerOpen(h.m) || !strings.Contains(strings.Join(strings.Fields(pickerText(h.m)), " "), "no encrypted vault binds this release") ||
+			!strings.Contains(h.m.render(), "no encrypted vault binds") {
+			t.Errorf("the picker does not say the binding is weaker with the search %q:\n%s", search, h.m.render())
+		}
 	}
+	press(t, h.m, "esc")
 	press(t, h.m, " ", "enter")
 	if !strings.Contains(h.m.render(), "no encrypted vault binds this release") {
 		t.Errorf("the connection form does not say the binding is weaker:\n%s", h.m.render())

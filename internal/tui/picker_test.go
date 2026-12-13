@@ -329,8 +329,8 @@ func TestEveryChoiceRowOpensOnEnterAndSlash(t *testing.T) {
 			pump(t, m, key)
 			switch {
 			case row.label == providerLabel && m.screen != screenProviders,
-				row.label == toolListLabel && m.screen != screenPicker,
-				row.label != providerLabel && row.label != toolListLabel && !valuePickerOpen(m):
+				row.label == toolListLabel && !toolPickerOpen(m),
+				row.label != providerLabel && !valuePickerOpen(m):
 				t.Fatalf("%q on %v %s opened screen %v", key, row.section, row.label, m.screen)
 			}
 			if after, err := os.ReadFile(path); err != nil || string(after) != string(before) || m.fail != "" {

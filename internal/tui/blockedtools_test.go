@@ -9,20 +9,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
-// moveTo moves the picker cursor down to the first row the test accepts.
-func moveTo(t *testing.T, m *Model, want func(string) bool) {
-	t.Helper()
-	for i := 0; i < 40; i++ {
-		if choice, ok := m.picker.selected(); ok && want(choice) {
-			return
-		}
-		press(t, m, "down")
-	}
-	t.Fatal("the picker has no such row")
-}
-
-func isToolRow(choice string) bool { return !strings.HasPrefix(choice, "\x00") }
-
 func savedBlocked(t *testing.T, path, name string) []string {
 	t.Helper()
 	cfg, err := config.Load(path, wikiRegistry(t))
@@ -43,18 +29,18 @@ func TestToolPickerShowsOfferedNotOfferedAndBlocked(t *testing.T) {
 
 	typeText(t, m, "pages.list")
 	moveTo(t, m, isToolRow)
-	view := strings.Join(strings.Fields(screenOf(m)), " ")
+	view := strings.Join(strings.Fields(pickerText(m)), " ")
 	if !strings.Contains(view, "[ ] List BookStack pages bookstack.pages.list read ⊘ blocked") {
 		t.Fatalf("blocked tool is not marked:\n%s", view)
 	}
 	press(t, m, " ")
-	view = strings.Join(strings.Fields(screenOf(m)), " ")
+	view = strings.Join(strings.Fields(pickerText(m)), " ")
 	if !strings.Contains(view, "[x] List BookStack pages bookstack.pages.list read (block ends on save)") || strings.Contains(view, "⊘") {
 		t.Fatalf("ticking a blocked tool does not show that its block ends:\n%s", view)
 	}
 	press(t, m, "backspace", "backspace", "backspace", "backspace")
 	typeText(t, m, "get")
-	view = strings.Join(strings.Fields(screenOf(m)), " ")
+	view = strings.Join(strings.Fields(pickerText(m)), " ")
 	if !strings.Contains(view, "[x] Get a BookStack page bookstack.pages.get") || strings.Contains(view, "⊘") || strings.Contains(view, "block ends") {
 		t.Fatalf("an offered tool carries a block marker:\n%s", view)
 	}
@@ -116,7 +102,7 @@ func TestBlockingToolsInBothModes(t *testing.T) {
 			press(t, m, "enter")
 			typeText(t, m, "pages.create")
 			moveTo(t, m, isToolRow)
-			if view := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(view, "[x]") {
+			if view := strings.Join(strings.Fields(pickerText(m)), " "); !strings.Contains(view, "[x]") {
 				t.Fatalf("a blocked tool is not ticked in the picker:\n%s", view)
 			}
 			press(t, m, " ", "enter")
@@ -148,17 +134,17 @@ func TestBlockedPickerListsNotOfferedToolsAndStoresGroupsAsPrefix(t *testing.T) 
 	}
 	// Untick everything, so a whole group of tools is not offered.
 	press(t, m, "enter")
-	moveTo(t, m, func(c string) bool { return c == allGroupsRow })
+	cursorTo(t, m, "all")
 	press(t, m, " ")
 	if m.pickerMarks["bookstack.pages.get"] {
 		press(t, m, " ")
 	}
-	press(t, m, "enter")
+	press(t, m, "f2")
 	focusField(t, m, blockedLabel)
 	press(t, m, "enter")
 	typeText(t, m, "bookstack.pages.")
-	moveTo(t, m, func(c string) bool { return strings.HasPrefix(c, groupRowPrefix) })
-	press(t, m, " ", "enter")
+	moveTo(t, m, func(c string) bool { return strings.HasPrefix(c, "group:") })
+	press(t, m, " ", "f2")
 	if got := m.field(blockedLabel).marked(); !reflect.DeepEqual(got, []string{"bookstack.pages.*"}) {
 		t.Fatalf("blocked entries = %v, want the group as one prefix", got)
 	}

@@ -222,6 +222,10 @@ func (g *clickGroup) overlays(t *testing.T) {
 			assertPickerTargetsClickAsKeys(t, g.form, size[0], size[1], &g.wheels)
 		})
 	}
+	// The tool picker stands over the form and hides its frame, so it is tested in the default form.
+	if g.inDefault() {
+		g.run(t, "tool picker", func(t *testing.T) { assertToolPickerTargetsClickAsKeys(t, &g.wheels) })
+	}
 	g.lists(t)
 }
 

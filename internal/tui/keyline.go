@@ -101,8 +101,6 @@ func (m *Model) workspaceKeys() string {
 		return m.logsKeys()
 	case screenLogDetail:
 		return m.logDetailKeys()
-	case screenPicker:
-		return m.pickerKeys()
 	case screenSelftest:
 		if m.st == nil {
 			return ""
