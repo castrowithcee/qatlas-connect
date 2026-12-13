@@ -8,6 +8,7 @@ const (
 	tFormSpaceTicksProviderEffects textID = "FormSpaceTicksProviderEffects"
 	tFormCreateButton              textID = "FormCreateButton"
 	tFormKitIDHint                 textID = "FormKitIDHint"
+	tFormKitEnvSource              textID = "FormKitEnvSource"
 )
 
 func init() {
@@ -17,6 +18,8 @@ func init() {
 		tFormCreateButton:              "create|anlegen",
 		// The id row takes no focus on the kit form, so nothing copies it there.
 		tFormKitIDHint: "read-only|schreibgeschützt",
+		// Where the variable named in an env row resolves from: env or missing.
+		tFormKitEnvSource: "resolves from: %s|aufgelöst aus: %s",
 	} {
 		pair := strings.SplitN(texts, "|", 2)
 		textEN[id], textDE[id] = pair[0], pair[1]

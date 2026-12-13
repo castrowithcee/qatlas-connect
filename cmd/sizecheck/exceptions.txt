@@ -3378,7 +3378,6 @@ internal/tui/conflict_test.go:TestVaultMigrateConflictKeepsTheOtherChangeAndRepe
 internal/tui/detail.go 556
 internal/tui/detail.go:(*Model).detailFacts 84 15
 internal/tui/detailtabs_test.go:TestDetailFocusCycleAndTabs 49 19
-internal/tui/fieldhelp_test.go:TestFocusedFieldHintIsOneLineAndTheLongFormIsInThePane 51 17
 internal/tui/files_test.go:TestFilesListsAreEditedAndSaved 71 18
 internal/tui/formview.go:(*Model).formRows 75 27
 internal/tui/frame_test.go:TestHeaderNamesEveryStateAndTheHeightFollows 51 17

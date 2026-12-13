@@ -88,9 +88,9 @@ func TestRoleHelpComesFromTheProviderOfTheCredential(t *testing.T) {
 	}
 }
 
-// The hint under the focused row is one line, cut with "..." at the right and never wrapped. The long form
-// stands in the pane from helpPaneMinWidth on; a text row has no info key below it.
-func TestFocusedFieldHintIsOneLineAndTheLongFormIsInThePane(t *testing.T) {
+// The hint under the focused role row wraps whole instead of being cut. The long form stands in the pane from
+// helpPaneMinWidth on; a text row has no info key below it.
+func TestFocusedRoleHintWrapsAndTheLongFormIsInThePane(t *testing.T) {
 	sizes := []struct{ w, h int }{{80, 40}, {75, 40}, {helpPaneMinWidth - 1, 30}, {helpPaneMinWidth, 30}, {208, 60}}
 	for _, size := range sizes {
 		for _, credential := range []string{"a-cred", "b-cred", "c-cred"} {
@@ -110,35 +110,34 @@ func TestFocusedFieldHintIsOneLineAndTheLongFormIsInThePane(t *testing.T) {
 			if strings.Contains(view, "F1") {
 				t.Errorf("%dx%d %s: the form names F1:\n%s", size.w, size.h, credential, view)
 			}
-			lines := formLines(m)
-			at := fieldLine(t, lines, "token")
-			height := 0
-			for j := at + 1; j < len(lines) && strings.HasPrefix(lines[j], "    "); j++ {
-				height++
+			// The view stops left of the pane; the frame of a section panel stands between the lines of the hint.
+			words := strings.Join(strings.Fields(strings.NewReplacer("║", " ", "│", " ").Replace(view)), " ")
+			if hint := strings.Join(strings.Fields(m.kitHint("token")), " "); !strings.Contains(words, hint) {
+				t.Errorf("%dx%d %s: the hint %q is cut:\n%s", size.w, size.h, credential, hint, view)
 			}
-			if height != 1 {
-				t.Errorf("%dx%d %s: the hint takes %d lines, want one:\n%s", size.w, size.h, credential, height, view)
-			}
-			full := m.render()
-			flat := strings.Join(strings.Fields(full), " ")
 			if credential == "a-cred" {
-				whole := strings.Contains(flat, "PERMISSION-LIST-TAIL")
-				if size.w >= helpPaneMinWidth {
-					if !strings.Contains(flat, "Alpha personal access token: classic") || strings.Contains(view, "(i)") {
-						t.Errorf("%dx%d: no explanation in the pane or a mark beside it:\n%s", size.w, size.h, full)
-					}
-				} else {
-					// The row takes typed text, so it has no info key and no mark that promises one.
-					if whole || strings.Contains(view, "(i)") {
-						t.Errorf("%dx%d: want the one-line hint without the long form or a mark:\n%s", size.w, size.h, full)
-					}
-					press(t, m, "i")
-					if infoOpen(m) {
-						t.Errorf("%dx%d: i opened the info over a text row:\n%s", size.w, size.h, m.render())
-					}
-				}
+				assertLongRoleHelp(t, m, size.w, strings.Join(strings.Fields(ansi.Strip(m.render())), " "))
 			}
 		}
+	}
+}
+
+// assertLongRoleHelp requires the long help of the role in the pane from helpPaneMinWidth on and nowhere
+// below it, where the row takes typed text and so has no info key and no mark that promises one.
+func assertLongRoleHelp(t *testing.T, m *Model, width int, flat string) {
+	t.Helper()
+	if width >= helpPaneMinWidth {
+		if !strings.Contains(flat, "Alpha personal access token: classic") || strings.Contains(flat, "(i)") {
+			t.Errorf("%d columns: no explanation in the pane or a mark beside it:\n%s", width, m.render())
+		}
+		return
+	}
+	if strings.Contains(flat, "PERMISSION-LIST-TAIL") || strings.Contains(flat, "(i)") {
+		t.Errorf("%d columns: want the hint without the long form or a mark:\n%s", width, m.render())
+	}
+	press(t, m, "i")
+	if infoOpen(m) {
+		t.Errorf("%d columns: i opened the info over a text row:\n%s", width, m.render())
 	}
 }
 

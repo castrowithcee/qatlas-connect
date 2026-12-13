@@ -714,7 +714,8 @@ func TestCtrlDInAPayloadValueDeletesOneCharacterToTheRight(t *testing.T) {
 		t.Fatalf("focus on %q holding %d characters, want the typed value row", row.label, len(row.input.Value()))
 	}
 	before := len(row.input.Value())
-	row.input.SetCursor(0)
+	// The kit form keeps the cursor of the row; home puts it before the first character.
+	h.press(t, "home")
 	h.m.Update(ctrlD())
 	if h.m.payloadRemoveAsk || len(h.m.payloadRows()) != 1 {
 		t.Fatal("ctrl+d in the value asked to remove the field")

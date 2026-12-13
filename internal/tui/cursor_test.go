@@ -34,13 +34,13 @@ func cursorAt(t *testing.T, m *Model) (before, at string) {
 	return ansi.Cut(line, 0, c.X), at
 }
 
-// focusTextRow focuses the name of a new credential: a text row of a form on the editor's own rows, whose
+// focusTextRow focuses the domain of a new default: a text row of a form on the editor's own rows, whose
 // field sets the terminal cursor. The kit form draws its cursor as a cell instead (see kitform_test.go).
 func focusTextRow(t *testing.T, m *Model) {
 	t.Helper()
-	openSectionByName(t, m, sectionCredentials)
-	pressNew(t, m)
-	focusField(t, m, nameLabel)
+	openSectionByName(t, m, sectionDefaults)
+	m.openForm("")
+	focusField(t, m, "domain")
 }
 
 func TestTheCursorStandsInTheFocusedFormField(t *testing.T) {
