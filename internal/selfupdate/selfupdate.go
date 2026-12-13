@@ -36,6 +36,23 @@ const (
 // newer program with them.
 var TransitionArgs = []string{TransitionCommand}
 
+// TransitionIncompleteError reports that a release is installed but its transition step did not end with
+// success, an abort or another exit code than the kit's reverted one. The Result that comes with it has
+// Updated true, and nothing was handed over or committed.
+type TransitionIncompleteError struct {
+	Version  string
+	Previous string
+	Err      error
+}
+
+func (e *TransitionIncompleteError) Error() string {
+	return fmt.Sprintf("%s is installed, but its transition step did not complete (%v); the vault stays locked and "+
+		"the configuration is as it was left. Run 'qconnect %s %s' to run the step again",
+		e.Version, e.Err, TransitionCommand, e.Previous)
+}
+
+func (e *TransitionIncompleteError) Unwrap() error { return e.Err }
+
 var ErrDevelopmentBuild = errors.New("self-update is unavailable in a dev build; install a tagged release first")
 
 // UnsupportedInstallationError reports an installation that cannot be replaced safely in place.
@@ -363,7 +380,14 @@ func (c *Client) InstallPrepared(ctx context.Context, p *Prepared) (Result, erro
 	if err != nil {
 		return Result{}, err
 	}
-	if _, err := k.InstallPrepared(ctx, p.prepared); err != nil {
+	if kitResult, err := k.InstallPrepared(ctx, p.prepared); err != nil {
+		var step *kitselfupdate.TransitionError
+		if errors.As(err, &step) && kitResult.Updated {
+			// The new program stays installed whenever the kit did not put the previous one back, so the
+			// installation is not undone and the caller must not roll anything else back either.
+			return Result{Current: c.Version, Latest: p.Version(), UpdateAvailable: true, Updated: true, Signed: true},
+				&TransitionIncompleteError{Version: p.Version(), Previous: c.Version, Err: step}
+		}
 		undo()
 		return Result{}, explain(err)
 	}

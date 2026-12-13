@@ -250,7 +250,7 @@ func rollbackTo(c *cobra.Command, opts *Options, reg *capability.Registry, updat
 	}
 	result, err := svc.Rollback(c.Context(), client, prepared, check, restore)
 	printNote(c, replacement.finish())
-	if err == nil && restore {
+	if result.Updated && restore {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: the configuration was restored from the backup %s; the configuration "+
 			"it replaced is saved in the backups directory\n", check.Offer.Name)
 	}
@@ -414,7 +414,7 @@ func (r *vaultReplacement) finish() string {
 	if r.handover != nil {
 		_ = r.handover.Close()
 		r.handover = nil
-		r.note = "qconnect: the vault process locked itself because the update did not complete; " + unlockAgain
+		r.note = "qconnect: the vault process locked itself because the new program did not take the vault over; " + unlockAgain
 	}
 	return r.note
 }

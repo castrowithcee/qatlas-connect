@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,9 @@ import (
 
 // helperMode selects what a copy of this test program does instead of the tests: sleep runs like an
 // installed qconnect during an update, cleanup starts like one and removes the leftovers of an update.
+// transitionExitEnv names the environment variable with the exit code of the transition step.
+const transitionExitEnv = "QATLAS_SELFUPDATE_TRANSITION_EXIT"
+
 const helperMode = "QATLAS_SELFUPDATE_HELPER"
 
 func TestMain(m *testing.M) {
@@ -37,6 +41,10 @@ func TestMain(m *testing.M) {
 	// The transition step of an update (see TransitionArgs) runs the installed program, which in these tests
 	// is a copy of this one.
 	if len(os.Args) > 1 && os.Args[1] == TransitionCommand {
+		// A test can make the step end with another code (see transitionExitEnv).
+		if code, err := strconv.Atoi(os.Getenv(transitionExitEnv)); err == nil {
+			os.Exit(code)
+		}
 		return
 	}
 	os.Exit(m.Run())
