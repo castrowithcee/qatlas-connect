@@ -212,10 +212,7 @@ func jsonMembers(t reflect.Type) map[string]reflect.Type {
 }
 
 func TestEveryOutputMemberIsInSchemaAndFields(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	expected := expectedByID()
 	registered := map[string]bool{}
 	for _, descriptor := range reg.All() {

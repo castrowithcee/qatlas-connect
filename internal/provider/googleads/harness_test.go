@@ -211,21 +211,13 @@ func newEnvironmentWith(t *testing.T, targets []string, options map[string]strin
 			return nil
 		})))
 
-	e.reg = capability.NewRegistry()
-	if err := Register(e.reg); err != nil {
-		t.Fatalf("Register() = %v", err)
-	}
-	if err := e.reg.ValidateProfiles(); err != nil {
-		t.Fatalf("ValidateProfiles() = %v", err)
-	}
+	e.reg = registryOf(t)
 	e.cfg = config.New(e.reg)
 	e.cfg.Services = map[string]config.Service{"ads": {Provider: Provider, BaseURL: apiRoot, Options: options}}
 	e.cfg.Credentials = map[string]config.Credential{credential: {Provider: Provider, Type: config.CredentialTypeKeyring}}
 	conn.Service, conn.Credential, conn.Targets = "ads", credential, targets
 	e.cfg.Connections = map[string]config.Connection{"work": conn}
-	if err := e.cfg.Validate(); err != nil {
-		t.Fatalf("Validate() = %v", err)
-	}
+	validateConfig(t, e.cfg)
 	e.core = application.New(e.reg, e.cfg, e.secrets(), e.red)
 	return e
 }

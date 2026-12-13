@@ -715,7 +715,7 @@ func (r *Registry) Register(provider string, operations ...Operation) error {
 		}
 		r.byProvider[provider][d.ID] = d
 	}
-	if err := r.checkGroups(provider); err != nil {
+	if err := r.checkGroups(provider, staged); err != nil {
 		for _, operation := range staged {
 			delete(r.byID, operation.Descriptor.ID)
 			delete(r.byProvider[provider], operation.Descriptor.ID)
@@ -735,42 +735,8 @@ func (r *Registry) Register(provider string, operations ...Operation) error {
 	}
 	// The tool list is what configuration validates a connection's tools against and what an editor
 	// offers, so both follow the registered operations instead of a list of their own.
-	metadata.Tools = metadata.Tools[:0]
-	metadata.LocalFiles = config.LocalFilesSupport{}
-	for _, descriptor := range sorted(r.byProvider[provider]) {
-		metadata.Tools = append(metadata.Tools, descriptor.Tool())
-		switch descriptor.LocalFiles {
-		case config.LocalFilesRead:
-			metadata.LocalFiles.Read = true
-		case config.LocalFilesWrite:
-			metadata.LocalFiles.Write = true
-		}
-	}
+	metadata.Tools, metadata.LocalFiles = providerTools(r.byProvider[provider], metadata.Tools[:0])
 	r.metadata[provider] = metadata
-	return nil
-}
-
-// checkGroups verifies that a provider with groups sorts every tool into a declared group and that a provider without groups leaves every tool ungrouped.
-func (r *Registry) checkGroups(provider string) error {
-	metadata := r.metadata[provider]
-	known := map[string]bool{}
-	for _, group := range metadata.Groups {
-		known[group.ID] = true
-	}
-	for _, descriptor := range sorted(r.byProvider[provider]) {
-		switch {
-		case len(metadata.Groups) == 0 && descriptor.Group != "":
-			return fmt.Errorf("provider %q tool %q has group %q but the provider declares no groups",
-				provider, descriptor.ID, descriptor.Group)
-		case len(metadata.Groups) == 0:
-		case descriptor.Group == "":
-			return fmt.Errorf("provider %q tool %q has no group", provider, descriptor.ID)
-		default:
-			if !known[descriptor.Group] {
-				return fmt.Errorf("provider %q tool %q has unknown group %q", provider, descriptor.ID, descriptor.Group)
-			}
-		}
-	}
 	return nil
 }
 

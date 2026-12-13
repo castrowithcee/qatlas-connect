@@ -51,10 +51,7 @@ func TestUserPermissionToolsAreAFixedGroupWithoutCreate(t *testing.T) {
 }
 
 func TestUserPermissionToolsHaveTheirOwnProfileAndScope(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range userPermissionIDs() {
 		if got := metadata.Token.Scopes[id]; !slices.Equal(got, []string{usersScope}) {
@@ -91,10 +88,7 @@ func TestUserPermissionToolsHaveTheirOwnProfileAndScope(t *testing.T) {
 }
 
 func TestUserPermissionGroupIsUnavailableForAContainerBinding(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range userPermissionIDs() {
 		if ok, _ := metadata.Target.Reach(id, []string{"accounts/1000001/containers/2000002"}); ok {
@@ -335,10 +329,7 @@ func TestUserPermissionsDeleteSendsOneDelete(t *testing.T) {
 }
 
 func TestUserPermissionSummariesShowAddressOnlyOnUpdate(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(userPermissionsUpdateID)(json.RawMessage(updateArgs))
 	for _, want := range []string{testUserPermission, testUserAddress, "account user -> admin",
 		"accounts/1000001/containers/2000002 read -> publish"} {

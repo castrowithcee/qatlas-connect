@@ -157,9 +157,13 @@ func installRequestQueue(core *application.Core, configPath string) error {
 // invokeLogDir is the vault directory the invocation log of the configuration at configPath lives under.
 func invokeLogDir(configPath string) string { return vault.New(filepath.Dir(configPath)).Dir() }
 
+// invokeLogClock is the time of the log entries the cli and the vault process write; nil means the system
+// clock. Only a test sets it, to keep the entries of a run on one day.
+var invokeLogClock func() time.Time
+
 // newInvokeLogWriter returns the writer of the invocation log under vaultDir.
 func newInvokeLogWriter(opts *Options, vaultDir string) invokeLogWriter {
-	writer := invokeLogWriter{logger: invokelog.New(vaultDir, 0)}
+	writer := invokeLogWriter{logger: invokelog.New(vaultDir, 0).WithClock(invokeLogClock)}
 	// Only the vault this very log belongs to signs it.
 	if secrets, err := opts.resolver(); err == nil && secrets.Vault() != nil && secrets.Vault().Dir() == vaultDir {
 		writer.vault = secrets.Vault()

@@ -45,10 +45,7 @@ func adGroupResults(names ...string) reply {
 }
 
 func TestAdGroupToolsAreListedOnlyConfirmedAndNarrow(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, id := range adGroupToolIDs {
 		d, _, ok := reg.Lookup(id)
 		if !ok || !d.RequiresToolAllowList || d.Risk.Confirmation != capability.ConfirmationRequired {

@@ -39,10 +39,7 @@ func requests(t *testing.T, h *harness) []string {
 }
 
 func TestProgramToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{programsListID, programsGetID} {
 		d, _, _ := reg.Lookup(id)

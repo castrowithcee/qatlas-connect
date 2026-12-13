@@ -62,10 +62,7 @@ var audienceListCalls = map[string]struct{ args, path string }{
 }
 
 func TestAudienceListToolsAreOfferedByEffectAndConfirmed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{customInterestsCreateID: capability.EffectCreate,
 		customInterestsUpdateID: capability.EffectUpdate, audiencesCreateID: capability.EffectCreate,

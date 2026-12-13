@@ -133,10 +133,7 @@ func newHarness(t *testing.T, targets ...string) *harness {
 
 func resolve(t *testing.T, targets []string) *config.Resolved {
 	t.Helper()
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	cfg := config.New(reg)
 	cfg.Services = map[string]config.Service{"merchant": {Provider: Provider}}
 	cfg.Credentials = map[string]config.Credential{"cred": {Provider: Provider, Type: config.CredentialTypeEnv,

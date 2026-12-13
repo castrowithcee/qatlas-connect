@@ -16,10 +16,7 @@ import (
 const testTrigger = testWorkspace + "/triggers/5"
 
 func TestTriggerToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{triggersListID, triggersGetID} {
 		d := toolOf(t, id)
@@ -71,10 +68,7 @@ func TestTriggerToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestConfirmationSummaryNamesTriggerTypeAndWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(triggersCreateID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","name":"Example trigger","type":"linkClick"}`))
 	for _, want := range []string{"Example trigger", "linkClick", testWorkspace, "trigger"} {

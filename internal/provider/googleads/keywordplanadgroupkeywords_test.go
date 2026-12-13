@@ -49,10 +49,7 @@ func keywordPlanAdGroupKeywordsAnswer(customer string) string {
 }
 
 func TestKeywordPlanAdGroupKeywordToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	effects := map[string]capability.Effect{keywordPlanAdGroupKeywordsCreateID: capability.EffectCreate,
 		keywordPlanAdGroupKeywordsUpdateID: capability.EffectUpdate, keywordPlanAdGroupKeywordsRemoveID: capability.EffectDelete}

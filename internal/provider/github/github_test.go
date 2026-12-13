@@ -950,10 +950,7 @@ func TestTargetFormsAreValidated(t *testing.T) {
 
 // The configuration refuses a malformed target and a target list before any call.
 func TestConfigurationValidatesTheTargetForm(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	document := func(target string) string {
 		return `version: 1
 services:
@@ -994,10 +991,7 @@ connections:
 // The configuration refuses a base URL Open would also refuse, before any call, and accepts one it omits in
 // favor of the provider default.
 func TestConfigurationValidatesTheServiceBaseURL(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	document := func(service string) string {
 		return `version: 1
 services:
@@ -1872,10 +1866,7 @@ func TestTheTokenNeverReachesTheOutput(t *testing.T) {
 
 func registry(t *testing.T) *capability.Registry {
 	t.Helper()
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatalf("Register() = %v", err)
-	}
+	reg := registryOf(t)
 	return reg
 }
 

@@ -71,10 +71,7 @@ func TestHomepageDescriptorsCarryRiskToolListRequirementAndProfileExclusion(t *t
 			t.Errorf("%s: idempotency %s, or the description lacks the delay or the no-repeat note", c.d.ID, r.Idempotency)
 		}
 	}
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	if err := reg.ValidateProfiles(); err != nil {
 		t.Fatal(err)
 	}

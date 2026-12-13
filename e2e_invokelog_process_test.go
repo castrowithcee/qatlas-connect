@@ -36,9 +36,7 @@ import (
 // ends the process, after which verify checks the chain alone and reports the check values as not checked.
 // Neither a secret nor any key material ever reaches an output or the log.
 func TestSignedInvokeLogEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 
 	const (
 		storedID     = "canary-log-id-5c02aa"

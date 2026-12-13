@@ -37,9 +37,7 @@ func advertiserDeleteEnv(t *testing.T, fake *fakeGoogle) *testEnv {
 		"dproperty": {"properties/200"}, "dmixed": {"accounts/100", "properties/901"}} {
 		env.cfg.Connections[name] = config.Connection{Service: "ga", Credential: "login", Targets: targets, Tools: tools}
 	}
-	if err := env.cfg.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	validateConfig(t, env.cfg)
 	return env
 }
 

@@ -28,10 +28,7 @@ func batchRegionIDs(n int) []string {
 }
 
 func TestRegionBatchToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, w := range map[string]struct {
 		effect      capability.Effect
@@ -403,10 +400,7 @@ func TestRegionBatchAnswersAreBoundedAndUntrusted(t *testing.T) {
 }
 
 func TestRegionBatchSummariesNameAccountCountAndIDs(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	cases := map[string]struct {
 		args  string
 		parts []string

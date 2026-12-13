@@ -70,7 +70,9 @@ func verifyJSON(t *testing.T, dir string) (int, logsVerifyDocument, string) {
 func TestInvokeLogSignsWithAVaultUnlockedHere(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	seedEncryptedVault(t, dir, "wiki-vault", "token-id", canaryVault, "s3cret-phrase")
-	logger := invokelog.New(filepath.Join(dir, vault.DirName), 90)
+	// All entries share one instant so that a run across midnight UTC still writes a single day file.
+	at := time.Now().UTC().Truncate(24 * time.Hour).Add(12 * time.Hour)
+	logger := invokelog.New(filepath.Join(dir, vault.DirName), 90).WithClock(func() time.Time { return at })
 
 	locked := invokeLogWriter{logger: logger, vault: vault.New(dir)}
 	if err := locked.Append(logFields("op.locked")); err != nil {

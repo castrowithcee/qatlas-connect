@@ -64,10 +64,7 @@ func TestAccountWriteDescriptorsCarryRiskAndToolListRequirement(t *testing.T) {
 		}
 	}
 	// The read profile holds no tool that changes data.
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range metadata.Profiles[0].Tools {
 		for _, d := range reg.Provider(Provider) {
@@ -99,10 +96,7 @@ func slicesContain(list []string, want string) bool {
 }
 
 func TestAdvancedOnlyToolsAreWithheldFromAConnectionWithoutTheAdvancedTarget(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, c := range []struct {
 		tool    string

@@ -21,9 +21,7 @@ func exportEnv(t *testing.T, fake *fakeGoogle) *testEnv {
 		Targets: []string{"properties/200"}}
 	env.cfg.Connections["xaccount"] = config.Connection{Service: "ga", Credential: "login", Effects: changing,
 		Targets: []string{"accounts/100"}}
-	if err := env.cfg.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	validateConfig(t, env.cfg)
 	return env
 }
 

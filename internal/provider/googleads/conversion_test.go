@@ -54,10 +54,7 @@ func pathOfPackageTool(id string) string {
 }
 
 func TestConversionToolsDescribeTheirLimits(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for id := range packageCalls() {
 		d, _, ok := reg.Lookup(id)
 		if !ok {
@@ -520,10 +517,7 @@ func newEffectEnvironment(t *testing.T, targets []string, options map[string]str
 }
 
 func TestConversionToolsAreConfirmedEffectToolsOutsideTheReadProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{conversionCustomVariablesCreateID: capability.EffectCreate,
 		conversionCustomVariablesUpdateID: capability.EffectUpdate, remarketingActionsCreateID: capability.EffectCreate,

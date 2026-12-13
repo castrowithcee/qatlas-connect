@@ -58,10 +58,7 @@ func conversionDescriptor(id string) capability.Descriptor {
 }
 
 func TestConversionMutationsAreConfirmedNotListedOnlyAndOutsideTheReadProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, effect := range map[string]capability.Effect{conversionSourcesCreateID: capability.EffectCreate,
 		conversionSourcesUpdateID: capability.EffectUpdate} {
@@ -443,10 +440,7 @@ func TestConversionSummariesNameTheChange(t *testing.T) {
 }
 
 func TestConversionToolsAreOfferedByEffectOnAConnection(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	effects := map[string]config.Effect{}
 	for _, tool := range metadata.Tools {
@@ -461,10 +455,7 @@ func TestConversionToolsAreOfferedByEffectOnAConnection(t *testing.T) {
 }
 
 func TestConversionRemovalToolsAreListedOnlyConfirmedAndOutsideTheProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, effect := range map[string]capability.Effect{conversionSourcesUndeleteID: capability.EffectUpdate,
 		conversionSourcesDeleteID: capability.EffectDelete} {

@@ -16,10 +16,7 @@ import (
 const testFolder = testWorkspace + "/folders/7"
 
 func TestFolderToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {
@@ -67,10 +64,7 @@ func TestFolderToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestFolderConfirmationNamesFolderAndWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(foldersCreateID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","name":"Example folder","notes":"private-note-text"}`))
 	for _, want := range []string{"Example folder", testWorkspace, "folder"} {
@@ -378,10 +372,7 @@ func TestAReadOnlyConsentCannotChangeAFolder(t *testing.T) {
 }
 
 func TestFolderMoveNamesCountsNotIDs(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(foldersMoveID)(json.RawMessage(
 		`{"folder":"` + testFolder + `","tagId":["11","12"],"variableId":["5"]}`))
 	for _, want := range []string{testFolder, "2 tags", "0 triggers", "1 variables"} {

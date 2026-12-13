@@ -13,10 +13,7 @@ import (
 )
 
 func TestDeveloperRegistrationToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	d, handler, ok := reg.Lookup(developerRegistrationsGetAccountID)
 	if !ok || handler == nil || d.Version != 1 || d.Risk != readRisk || d.RequiresToolAllowList {
@@ -53,10 +50,7 @@ func TestDeveloperRegistrationToolsAreDeclaredWithTheirRisk(t *testing.T) {
 }
 
 func TestUnregisterGcpNeedsTheAdvancedTargetBeforeSecretAndRequest(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	if ok, _ := metadata.Target.Reach(developerRegistrationsUnregisterID, []string{"accounts/2"}); ok {
 		t.Error("an account target reaches unregister-gcp")

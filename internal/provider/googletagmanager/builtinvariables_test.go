@@ -12,10 +12,7 @@ import (
 )
 
 func TestBuiltInVariableToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	if got := metadata.Token.Scopes[builtInVariablesListID]; !slices.Equal(got, []string{readonlyScope}) {
 		t.Errorf("list scopes = %v", got)
@@ -62,10 +59,7 @@ func TestBuiltInVariableToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestBuiltInVariableSummariesNameTypesAndWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(builtInVariablesDeleteID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","types":["pageUrl","clickElement"]}`))
 	for _, want := range []string{"Disable", "pageUrl", "clickElement", testWorkspace} {

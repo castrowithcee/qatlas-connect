@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -28,12 +29,19 @@ import (
 // itself, selected by runAsQatlasEnv, instead of running the tests; started with vaultClientEnv, it is a
 // client of a vault process instead (see runVaultClient).
 func TestMain(m *testing.M) {
+	// Tests that create a vault in place would otherwise pay the full scrypt work factor of a real key,
+	// which only the vault package's own tests need to exercise. Helper processes started from this binary
+	// inherit it, since they run this TestMain too.
+	vault.LowerWorkFactorForTests()
 	vaultproctest.RunIfHelper()
 	trustTestServers()
 	if os.Getenv(runAsQatlasEnv) == "1" {
 		guardTestBinary()
 		registerPID()
 		trustTestReleaseKey()
+		if at, err := time.Parse(time.RFC3339, os.Getenv(invokeLogClockEnv)); err == nil {
+			invokeLogClock = func() time.Time { return at }
+		}
 		code := Run(os.Args[1:], os.Stdout, os.Stderr)
 		unregisterPID()
 		os.Exit(code)
@@ -47,6 +55,8 @@ func TestMain(m *testing.M) {
 		os.Exit(runAsTUI())
 	}
 	checkInteractive = func() bool { return true }
+	// Registering every provider takes a good half second; the command tree only reads the registry.
+	registryForRun = sharedRegistry
 	// No test runs at a terminal; a test of the bare call sets its own.
 	checkTerminal = func() bool { return false }
 	vaultProcessSupported = false
@@ -73,6 +83,9 @@ func TestMain(m *testing.M) {
 	_ = os.RemoveAll(home)
 	os.Exit(code)
 }
+
+// invokeLogClockEnv is the RFC 3339 time a test hands the vault process it starts as its log clock.
+const invokeLogClockEnv = "QATLAS_CLI_TEST_LOG_CLOCK"
 
 // runAsQatlasEnv makes the test binary run as qconnect, the way a vault process it starts runs.
 const runAsQatlasEnv = "QATLAS_CLI_TEST_RUN_AS_QATLAS"

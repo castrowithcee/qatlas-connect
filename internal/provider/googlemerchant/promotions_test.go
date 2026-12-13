@@ -52,10 +52,7 @@ func insertArgs(attributes string, extra string) string {
 }
 
 func TestPromotionToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	want := map[string]struct {
 		effect      capability.Effect
@@ -408,10 +405,7 @@ func TestPromotionConfirmationSummaryNamesWhatChanges(t *testing.T) {
 			t.Errorf("summary %q misses %q", got, w)
 		}
 	}
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	if d, op, _ := reg.Lookup(promotionsInsertID); d.Risk.Confirmation != capability.ConfirmationRequired || op == nil {
 		t.Errorf("insert needs confirmation")
 	}

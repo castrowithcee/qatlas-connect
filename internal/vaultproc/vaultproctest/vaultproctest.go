@@ -11,7 +11,9 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -98,6 +100,17 @@ func RunIfHelper() {
 	// The stand-in ends with the test binary, which holds its standard input.
 	go func() {
 		_, _ = io.Copy(io.Discard, os.Stdin)
+		_ = l.Close()
+		os.Exit(0)
+	}()
+	// Ended with SIGTERM, as EndHolder ends it, it closes its listener, which removes its socket before it
+	// lets go of its lock, as a vault process does. Dying of the signal would leave the socket behind with a
+	// lock that can outlive the listening socket at the exit, and a new listener refuses a channel whose
+	// socket is still there beside a held lock instead of waiting for the lock.
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM)
+	go func() {
+		<-signals
 		_ = l.Close()
 		os.Exit(0)
 	}()

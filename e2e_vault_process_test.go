@@ -43,6 +43,14 @@ func TestVaultProcessEndToEnd(t *testing.T) {
 
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
+	// The copy for the subtest on another program is written before the test runs in parallel: writing a
+	// program file while a parallel test starts a process can make that start fail with ETXTBSY.
+	other := filepath.Join(dir, "other", binaryName())
+	if err := os.MkdirAll(filepath.Dir(other), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	copyProgram(t, bin, other)
+	t.Parallel()
 	server := mock(t, "Token "+storedID+":"+storedSecret, []map[string]any{page(1, "Vault Runbook")}, "<p>x</p>")
 
 	configPath := filepath.Join(dir, "config.yaml")
@@ -178,17 +186,6 @@ defaults:
 	// A copy of the binary at another path is another program: the vault process and the copy refuse each
 	// other, so the copy gets no secret, and it names the vault process to end.
 	t.Run("another program is refused by the vault process", func(t *testing.T) {
-		data, err := os.ReadFile(bin)
-		if err != nil {
-			t.Fatal(err)
-		}
-		other := filepath.Join(dir, "other", binaryName())
-		if err := os.MkdirAll(filepath.Dir(other), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(other, data, 0o700); err != nil {
-			t.Fatal(err)
-		}
 		copied := &runner{bin: other, seen: &seen, env: c.env}
 		code, stdout, stderr := copied.run(t, "invoke", "bookstack.pages.list")
 		if code == 0 || strings.Contains(stdout, "Vault Runbook") ||

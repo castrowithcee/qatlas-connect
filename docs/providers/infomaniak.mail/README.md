@@ -8,7 +8,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-01
-updated: 2026-10-28
+updated: 2026-11-27
 ---
 
 # Infomaniak Mail
@@ -134,14 +134,14 @@ rest of the configuration stays usable.
 
 ## Choosing targets
 
-The target picker offers `mailbox`, then `folder` below it. The service lists no mailboxes: the `mailbox` level shows
-only the connection's own `mailbox/ADDRESS` target, without a request, and nothing if there is none. `folder` logs in
+The service lists no mailboxes, so the target picker offers `mailbox` only once the connection has its `mailbox/ADDRESS`
+target, and that level shows only this target, without a request. `folder` below it logs in
 with that address only; any other parent address is an invalid request before a secret is read. It reads the whole
 folder list, unfiltered by folder and sender targets, 50 entries a page (at most 500 folders). Each folder is
 `folder/PATH`, named by its last element with the ones above it as path (`Kunden.A` under `.` gives `A` at `/Kunden`;
 `/` at the top or without a delimiter). A folder with subfolders (by `\HasChildren` or another listed name below it)
 also gets `folder/PATH/*` right after it, and the names of both say whether the subfolders come with the folder or
-alone. It works on a draft connection and resolves no URL.
+alone. It works on a draft connection and resolves no URL. `sender` has no list: type `sender/ADDRESS`.
 
 ## Tools
 

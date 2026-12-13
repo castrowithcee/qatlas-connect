@@ -13,10 +13,7 @@ import (
 )
 
 func TestEmailPreferencesUpdateIsConfirmedOutsideTheReadProfileAndNotListedOnly(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	d, _, ok := reg.Lookup(emailPreferencesUpdateID)
 	if !ok || d.RequiresToolAllowList || d.Version != 1 || d.Risk.Effect != capability.EffectUpdate ||

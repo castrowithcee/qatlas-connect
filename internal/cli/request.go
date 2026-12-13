@@ -25,36 +25,22 @@ func newRequestCommand(opts *Options, registry *capability.Registry) *cobra.Comm
 		Use:   "request [--remove | --create-connection --provider <id> --name <name> [--target <target>]...] <tool-id or prefix>...",
 		Short: "Ask the user for tools a connection does not offer",
 		Long: "Request asks for tools that a connection of this project does not offer, so that the user can offer\n" +
-			"them. Name each tool by its ID, or a whole group by a prefix of the form <provider>.<segment>.*;\n" +
-			"'qconnect tools <provider> --all' lists the tools no connection offers and names, as requestable_on,\n" +
-			"the connection to ask, always an active one. Ask only for what the task needs. One call names the\n" +
-			"tools of one provider, at most 50, and is accepted or refused as a whole.\n\n" +
-			"--connection selects the connection like it does for invoke: its name, its id, or name|id; left out,\n" +
-			"the default of the tool, then that of its provider, then the one connection of the provider in this\n" +
-			"project is used, and several candidates are refused with connection-ambiguous.\n\n" +
-			"--reason gives the user a short reason. It is shown to the user as untrusted text, shortened, with\n" +
-			"known secrets removed and control characters escaped, and it is never logged.\n\n" +
-			"--remove asks the opposite: that the connection stop offering tools it offers now, for example to\n" +
-			"move admin tools into a connection of limited duration. Name tools or prefixes the connection offers;\n" +
-			"a tool it does not offer ends with invalid-request. The user can only accept or decline such a\n" +
-			"request; it cannot be blocked.\n\n" +
-			"--create-connection asks the user to set up a new connection, for example one of limited duration for\n" +
-			"admin tools, when no connection of a provider fits. Give --provider, --name (the connection name you\n" +
-			"wish), each --target the connection should reach (repeatable, as the provider writes them), and the\n" +
-			"tools or prefixes it should offer, at most 50. It takes no --connection and carries no credential,\n" +
-			"service, URL, or secret: the user chooses those in 'qconnect tui' and may change every value. The\n" +
-			"answer says the request is open and nothing was created. Stop then and tell the user what you asked\n" +
-			"for. Example: qconnect request --create-connection --provider example --name example-admin\n" +
-			"--target spaces/ENG --reason \"reset a user\" example.users.reset\n\n" +
-			"A request changes nothing by itself: it stays open for 14 days, until the user decides, and a\n" +
-			"further request for the same connection joins it. The answer names the request id, the connection,\n" +
-			"every tool the request now holds, the status open, and expires_at. Stop then, tell the user what you\n" +
-			"asked for, and look at 'qconnect tools' later to see whether the tool is offered. Requesting the\n" +
-			"same tools again does not hurry the user.\n\n" +
-			"A tool the user blocked on the connection ends with request-blocked: do not request it again. A\n" +
-			"tool the connection already offers, a tool no decision of the user could offer (see 'qconnect tools\n" +
-			"--all'), and a malformed name end with invalid-request. A request needs no passphrase and no\n" +
-			"terminal; it is written beside the configuration and logged without its reason.\n\n" +
+			"them. Name each tool by its ID, or a group by a prefix <provider>.<segment>.*; 'qconnect tools\n" +
+			"<provider> --all' names, as requestable_on, the connection to ask. Ask only for what the task\n" +
+			"needs. One call names the tools of one provider, at most 50, and is accepted or refused as a\n" +
+			"whole.\n\n" +
+			"--connection selects the connection like it does for invoke.\n\n" +
+			"--reason gives the user a short reason, shown as untrusted text and never logged.\n\n" +
+			"--remove asks that the connection stop offering tools it offers now. Name tools or prefixes the\n" +
+			"connection offers. The user can only accept or decline it; request-blocked never answers it.\n\n" +
+			"--create-connection asks the user to set up a new connection when no connection of a provider\n" +
+			"fits. Give --provider, --name (the name you wish), each --target the connection should reach\n" +
+			"(repeatable), and the tools or prefixes it should offer, at most 50. It takes no --connection\n" +
+			"and no credential, service, URL, or secret: the user chooses those in 'qconnect tui'.\n\n" +
+			"A request changes nothing by itself. It stays open for 14 days, and a further request for the\n" +
+			"same connection joins it. Stop then, tell the user what you asked for, and look at 'qconnect\n" +
+			"tools' later to see whether the tool is offered. Asking again does not hasten the decision. A tool the user blocked ends with\n" +
+			"request-blocked: do not request it again.\n\n" +
 			"The output is " + toonContract + " with LF line endings. --output json returns the same data as\n" +
 			"JSON.",
 		Args: func(_ *cobra.Command, args []string) error {

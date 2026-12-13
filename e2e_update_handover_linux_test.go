@@ -51,6 +51,9 @@ func TestUpdateHandsTheVaultOverToTheNewProgram(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the acceptance run builds the binary six times")
 	}
+	signer := releasetest.NewSigner(t)
+	rel := handoverRelease{signer, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))),
+		selfupdatetest.NewServer(t)}
 	for _, tc := range []struct {
 		name      string
 		behaviour vault.UpdateBehaviour
@@ -65,9 +68,17 @@ func TestUpdateHandsTheVaultOverToTheNewProgram(t *testing.T) {
 		{"handover from a release before the kit's channel", vault.UpdateHandover, false, false, kitlessTag},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			updateHandoverCase(t, tc.behaviour, tc.earlier, tc.atDefault, tc.fromTag)
+			updateHandoverCase(t, rel, tc.behaviour, tc.earlier, tc.atDefault, tc.fromTag)
 		})
 	}
+}
+
+// handoverRelease is the local release server with its signer, one for all cases, so that the cases' programs
+// built with the same version and tags are the same program and are built once.
+type handoverRelease struct {
+	signer   ssh.Signer
+	keyLine  string
+	releases *selfupdatetest.Server
 }
 
 // kitlessTag is the last release after the rename whose vault process speaks Connect's own protocol and
@@ -104,7 +115,8 @@ func taggedSource(t *testing.T, tag string) string {
 // updateHandoverCase runs one case; atDefault keeps the configuration in the earlier release's default
 // location instead of naming it in QCONNECT_CONFIG; fromTag builds the program the update starts from out of
 // the source of that release instead of this one.
-func updateHandoverCase(t *testing.T, behaviour vault.UpdateBehaviour, earlier, atDefault bool, fromTag string) {
+func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.UpdateBehaviour, earlier, atDefault bool,
+	fromTag string) {
 	const (
 		storedID     = "canary-handover-id-5d27a1"
 		storedSecret = "canary-handover-secret-93be60"
@@ -118,22 +130,21 @@ func updateHandoverCase(t *testing.T, behaviour vault.UpdateBehaviour, earlier, 
 	wiki := mock(t, "Token "+storedID+":"+storedSecret, []map[string]any{page(1, "Handover Runbook")}, "<p>x</p>")
 
 	// The local release server: a signed v3.1.0 whose program is built below.
-	signer := releasetest.NewSigner(t)
-	keyLine := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
-	releases := selfupdatetest.NewServer(t)
-
+	signer, keyLine, releases := rel.signer, rel.keyLine, rel.releases
 	build := func(path, version, tags, src string) {
 		t.Helper()
 		// Stripped like a release build: the updater refuses a program over its size limit.
-		cmd := exec.Command("go", "build", "-tags", tags, "-buildvcs=false", "-trimpath", "-ldflags",
-			"-s -w -X github.com/castrowithcee/qatlas-connect/internal/cli.version="+version+
-				" -X 'github.com/castrowithcee/qatlas-connect/internal/release.extraKeyLines="+keyLine+"'"+
-				" -X github.com/castrowithcee/qatlas-connect/internal/selfupdate.testBaseURL="+releases.RepositoryAPI(),
-			"-o", path, ".")
-		if src != "" {
-			cmd.Dir = src
-			cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
+		flags := []string{"-tags", tags, "-buildvcs=false", "-trimpath", "-ldflags",
+			"-s -w -X github.com/castrowithcee/qatlas-connect/internal/cli.version=" + version +
+				" -X 'github.com/castrowithcee/qatlas-connect/internal/release.extraKeyLines=" + keyLine + "'" +
+				" -X github.com/castrowithcee/qatlas-connect/internal/selfupdate.testBaseURL=" + releases.RepositoryAPI()}
+		if src == "" {
+			copyProgram(t, sharedProgram(t, flags...), path)
+			return
 		}
+		cmd := exec.Command("go", append(append([]string{"build"}, flags...), "-o", path, ".")...)
+		cmd.Dir = src
+		cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
 			t.Fatalf("building the binary: %v", err)

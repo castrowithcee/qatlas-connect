@@ -48,10 +48,7 @@ const userBody = `{"name":"accounts/7/users/person@example.com","state":"VERIFIE
 	`"email":"never held"}`
 
 func TestUserToolsAreListedConfirmedAndOutsideTheReadProfile(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, effect := range map[string]capability.Effect{usersUpdateID: capability.EffectUpdate,
 		usersDeleteID: capability.EffectDelete} {
@@ -114,10 +111,7 @@ func TestUserToolDescriptionsNameReplacementRevocationAndExclusions(t *testing.T
 }
 
 func TestUserToolsNeedTheAdvancedAccountTargetOfABoundConnection(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{usersListID, usersGetID, usersUpdateID, usersDeleteID} {
 		for _, c := range []struct {

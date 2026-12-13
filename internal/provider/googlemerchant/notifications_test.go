@@ -46,10 +46,7 @@ func subscriptionRow(account, id, extra string) string {
 }
 
 func TestNotificationToolsAreRegisteredWithTheRightEffectAndOfferedAsDocumented(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{notificationSubscriptionsListID, notificationSubscriptionsGetID} {
 		d, _, ok := reg.Lookup(id)

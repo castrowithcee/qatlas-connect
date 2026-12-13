@@ -83,6 +83,8 @@ type ServeOptions struct {
 	// TrustedKeys verify a release an update installs. Nil leaves the process without a handover, as on a
 	// platform that does not hand over: an update then locks it, and it reports no update setting.
 	TrustedKeys []ssh.PublicKey
+	// Clock is the time the invocation log entries of the process carry; nil means the system clock.
+	Clock func() time.Time
 }
 
 // Serve is the vault process, 'qconnect vault serve', through kitvaultproc.Run. The idle time, the maximum
@@ -110,7 +112,7 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 			}
 		}
 		vaultDir := vault.New(filepath.Dir(path)).Dir()
-		cfg, err := processConfig(vaultDir, key, opts.TrustedKeys, path)
+		cfg, err := processConfig(vaultDir, key, opts.TrustedKeys, path, opts.Clock)
 		if err != nil {
 			return kitvaultproc.Config{}, nil, err
 		}
@@ -138,7 +140,8 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 // processConfig is the kit configuration of the vault process of the vault in vaultDir, from settings.age
 // read with key. An untrusted settings.age gives the defaults: the default idle time, no maximum, no log
 // truncation, and lock on an update.
-func processConfig(vaultDir string, key *age.X25519Identity, trusted []ssh.PublicKey, configPath string) (
+func processConfig(vaultDir string, key *age.X25519Identity, trusted []ssh.PublicKey, configPath string,
+	clock func() time.Time) (
 	kitvaultproc.Config, error) {
 	endpoint, err := Endpoint(vaultDir)
 	if err != nil {
@@ -146,7 +149,7 @@ func processConfig(vaultDir string, key *age.X25519Identity, trusted []ssh.Publi
 	}
 	idle, maxUnlock, retention := processSettings(vaultDir, key)
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: true, retentionDays: retention, tokens: true,
-		update: trusted != nil})
+		update: trusted != nil, clock: clock})
 	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle, maxUnlock: maxUnlock})
 	if trusted != nil {
 		cfg.Handover = p.handover(trusted, configPath)

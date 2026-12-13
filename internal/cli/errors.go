@@ -156,18 +156,11 @@ func nextStep(err error, r route) string {
 		// The person decided; asking again would only press them.
 		return "do not request these tools again; tell the user if the task cannot go on without them"
 	case application.CodeUnsupportedCapability:
-		// The step is the same whatever the reason: pick a route that offers the tool, or change this one.
-		// Without a refused connection no route offers the tool at all, and nothing is left to pick.
-		var unsupported *capability.UnsupportedError
-		if !errors.As(err, &unsupported) || unsupported.Connection == "" {
-			return ""
-		}
-		if r == routeMCP {
-			return "call describe with operation " + unsupported.Capability +
-				" and without connection for the connections that offer it, or change the connection in 'qconnect tui'"
-		}
-		return "'qconnect describe " + unsupported.Capability + "' names the connections that offer it, " +
-			"or change the connection in 'qconnect tui'"
+		return unsupportedStep(err, r)
+	case application.CodeConnectionSelection:
+		return selectionStep(err, r)
+	case application.CodeUnknownOperation:
+		return unknownOperationStep(err, r)
 	case application.CodeUnknownConnection:
 		var (
 			unknown             *capability.UnknownConnectionError

@@ -57,10 +57,7 @@ const (
 var businessValidArgs = map[string]string{"info": validInfoUpdate, "identity": validIdentityUpdate}
 
 func TestBusinessToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{businessInfosGetID, businessIdentitiesGetID} {
 		d, handler, ok := reg.Lookup(id)

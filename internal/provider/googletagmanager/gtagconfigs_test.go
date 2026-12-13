@@ -26,10 +26,7 @@ const storedParameters = `[{"type":"template","key":"tagId","value":"G-EXAMPLE1"
 	`{"type":"boolean","key":"example-flag","value":"true"}]`
 
 func TestGtagConfigToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{gtagConfigsListID, gtagConfigsGetID} {
 		d := toolOf(t, id)
@@ -77,10 +74,7 @@ func TestGtagConfigToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestNoToolLinksDestinationsAndNoGtagConfigRevertExists(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	wantIDs := []string{gtagConfigsListID, gtagConfigsGetID, gtagConfigsCreateID, gtagConfigsUpdateID, gtagConfigsDeleteID}
 	var got []string
 	for _, d := range reg.Provider(Provider) {
@@ -126,10 +120,7 @@ func TestGtagConfigDescriptionsNameTheEffectAndTheUpdateCheck(t *testing.T) {
 }
 
 func TestConfirmationShowsOldAndNewDestinationID(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	update := reg.ConfirmationSummary(gtagConfigsUpdateID)
 	args := func(previous, current string) json.RawMessage {
 		return json.RawMessage(`{"gtag_config":"` + testGtagConfigPath + `","fingerprint":"1","type":"googtag",` +

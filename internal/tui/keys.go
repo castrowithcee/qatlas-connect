@@ -34,9 +34,16 @@ func (m *Model) typing() bool {
 			return !f.readOnly
 		}
 	case screenTargets:
-		return m.targetEdit >= 0 || m.targetAdd != nil || m.targetPick != nil || m.labelEdit
+		if m.targetPick != nil {
+			return m.targetPick.top().list.Searching()
+		}
+		return m.targetEdit >= 0 || m.targetAdd != nil || m.labelEdit
+	case screenTransfer:
+		return m.export != nil && m.export.step == exportSelect && m.export.list.Searching()
 	case screenLogs:
-		return m.logs.list.editing || m.logs.bar != nil && m.logs.bar.Open()
+		return m.logs.list.Searching() || m.logs.bar != nil && m.logs.bar.Open()
+	case screenLogDetail:
+		return m.logs.text != nil && m.logs.text.Searching()
 	}
 	return false
 }
@@ -53,10 +60,10 @@ func (m *Model) helpReachable() bool {
 		return m.payloadRemoveAsk
 	case screenTargets:
 		if m.targetPick != nil {
-			return m.targetPick.top().list.query() == ""
+			return !m.typing()
 		}
 		if m.targetAdd != nil {
-			return m.targetAdd.choices.query() == ""
+			return m.targetAdd.query() == ""
 		}
 	}
 	return !m.typing()

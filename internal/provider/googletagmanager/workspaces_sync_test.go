@@ -13,10 +13,7 @@ import (
 )
 
 func TestWorkspaceSyncToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {
@@ -53,10 +50,7 @@ func TestWorkspaceSyncToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestWorkspaceSyncConfirmationsNameTheWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for id, args := range map[string]string{
 		workspacesSyncID:         `{"workspace":"` + testWorkspace + `"}`,
 		workspacesQuickPreviewID: `{"workspace":"` + testWorkspace + `"}`,

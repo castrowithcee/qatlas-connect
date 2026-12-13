@@ -57,10 +57,7 @@ var customerAssetsAnswers = map[string]string{
 }
 
 func TestCustomerAssetsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{customerAssetsCreateID: capability.EffectCreate,
 		customerAssetsUpdateID: capability.EffectUpdate, customerAssetsRemoveID: capability.EffectDelete}

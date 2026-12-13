@@ -97,10 +97,7 @@ func TestCheckoutDescriptorsCarryRiskAndToolListRequirement(t *testing.T) {
 			t.Errorf("%s takes a program", d.ID)
 		}
 	}
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	tools := metadata.Profiles[0].Tools
 	if !slices.Contains(tools, checkoutSettingsGetID) || slices.Contains(tools, checkoutSettingsCreateID) ||

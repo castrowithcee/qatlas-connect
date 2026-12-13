@@ -377,7 +377,7 @@ defaults:
 	}
 	first := "qconnect: " + messageWithStep(stderr.String())
 	want := `qconnect: unsupported-capability: connection "alerts" does not offer tool "fake.messages.send" (effect-not-permitted); ` +
-		`'qconnect describe fake.messages.send' names the connections that offer it, or change the connection in 'qconnect tui'`
+		`'qconnect request fake.messages.send --connection alerts --reason "<why>"' asks for the tool`
 	if first != want {
 		t.Fatalf("first stderr line = %q, want %q", first, want)
 	}

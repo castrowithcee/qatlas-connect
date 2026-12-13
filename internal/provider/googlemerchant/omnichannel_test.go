@@ -94,10 +94,7 @@ func TestOmnichannelDescriptorsCarryRiskAndToolListRequirement(t *testing.T) {
 			}
 		}
 	}
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	tools := metadata.Profiles[0].Tools
 	if !slices.Contains(tools, omnichannelSettingsListID) || !slices.Contains(tools, omnichannelSettingsGetID) ||
@@ -469,10 +466,7 @@ func TestOmnichannelChangeIsSentOnceAndAnUnclearOutcomeIsSaid(t *testing.T) {
 }
 
 func TestOmnichannelConfirmationSummariesNameTheChange(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	registryOf(t)
 	summaries := omnichannelSummaries()
 	if len(summaries) != 3 || summaries[omnichannelSettingsListID] != nil || summaries[omnichannelSettingsGetID] != nil {
 		t.Fatalf("summaries = %v", summaries)

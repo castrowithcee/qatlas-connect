@@ -68,10 +68,7 @@ func methodsOf(sent []sentRequest) []string {
 }
 
 func TestVersionsPublishIsListedOnlyExecuteWithItsOwnScope(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	d := toolOf(t, versionsPublishID)
 	if d.Risk.Effect != capability.EffectExecute || d.Risk.Idempotency != capability.IdempotencyNonIdempotent ||
@@ -319,10 +316,7 @@ func TestVersionsPublishNeverRepeatsAnUnclearPublish(t *testing.T) {
 }
 
 func TestPublishSummaryNamesTheVersionAndTheEffect(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	summary := reg.ConfirmationSummary(versionsPublishID)(json.RawMessage(testPublishArgs))
 	for _, want := range []string{testVersionPath, "version 7", "fingerprint 99", "container GTM-EXAMPLE", testContainer,
 		"replacing version 3", "Custom HTML", "earlier version"} {

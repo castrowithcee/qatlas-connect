@@ -198,10 +198,7 @@ func TestRegisterDeclaresTokenScopeTargetsAndFixedToolIDs(t *testing.T) {
 }
 
 func TestDeveloperRegistrationNeedsTheAdvancedAccountTargetOfABoundConnection(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, c := range []struct {
 		targets []string

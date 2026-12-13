@@ -79,10 +79,7 @@ func campaignDraftsPosts(e *environment) []seen {
 }
 
 func TestCampaignDraftsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{campaignDraftsCreateID: capability.EffectCreate,
 		campaignDraftsUpdateID: capability.EffectUpdate, campaignDraftsRemoveID: capability.EffectDelete,

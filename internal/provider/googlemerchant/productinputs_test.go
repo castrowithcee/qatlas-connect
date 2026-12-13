@@ -32,10 +32,7 @@ const (
 )
 
 func TestProductInputToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	want := map[string]capability.Effect{productInputsInsertID: capability.EffectCreate,
 		productInputsUpdateID: capability.EffectUpdate, productInputsDeleteID: capability.EffectDelete}

@@ -46,10 +46,7 @@ var filterTreeArguments = filtersCall(`[{`+filterGroup+`,"temp_id":-1,"type":"SU
 	`"case_value":{"product_condition":{}}}]`, "")
 
 func TestListingGroupFilterToolsAreListedOnlyConfirmedAndNarrow(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, id := range listingGroupFilterToolIDs {
 		d, _, ok := reg.Lookup(id)
 		if !ok || !d.RequiresToolAllowList || d.Risk.Confirmation != capability.ConfirmationRequired || d.Version != 1 {

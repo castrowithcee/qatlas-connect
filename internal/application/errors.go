@@ -153,10 +153,15 @@ func (e *ConnectionAmbiguousError) Error() string {
 // ConnectionSelectionError reports a registered operation for which no connection can be selected.
 type ConnectionSelectionError struct {
 	Operation string
+	Advice    capability.Advice
 }
 
 func (e *ConnectionSelectionError) Error() string {
-	return fmt.Sprintf("no configured connection can invoke tool %q", e.Operation)
+	message := fmt.Sprintf("no configured connection can invoke tool %q", e.Operation)
+	if state := e.Advice.State(); state != "" {
+		message += fmt.Sprintf(": connection %q is off (%s)", e.Advice.Enable, state)
+	}
+	return message
 }
 
 // maxCandidateDescription bounds the description a diagnostic shows of each candidate route, so a message

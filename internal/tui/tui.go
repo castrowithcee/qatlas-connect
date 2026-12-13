@@ -489,7 +489,7 @@ type Model struct {
 	// targetList holds the entries of the focused target list while its screen is open; the row takes them
 	// over only when they are kept. targetEdit is the entry typed into targetInput: its index, the length of
 	// the list for a new one, or -1 while nothing is typed. targetRemove asks before the selected entry goes.
-	targetList  filterList
+	targetList  targetItems
 	targetInput textinput.Model
 	// targetLabels are the labels of the open target screen, labelInput the label being typed for the
 	// selected target while labelEdit is set. They reach the row only when the list is kept.
@@ -718,6 +718,8 @@ type Model struct {
 	drawn, verified bool
 	// tooSmall is set while the workspace is replaced by the size notice, which has nothing to click.
 	tooSmall bool
+	// selection is the text the mouse drags over in the parts of the kit; every key ends it.
+	selection kittui.TextSelection
 	// footerLog, when set, collects the footer lines a dialog draws, to make its keys clickable.
 	footerLog *[]footerLine
 	// screenKeys is the key text of the footer of the current screen, and screenPos the position in its list
@@ -829,8 +831,6 @@ func New(svc *manage.Service, store *config.Store, tester Tester, secrets Secret
 		prefs: kitprefs.Prefs{MouseEnabled: true},
 	}
 	m.refreshRequests()
-	m.targetList = newFilterList(func(target string) string { return target + " " + m.targetLabels[target] })
-	m.targetList.stops = true
 	m.targetInput = textField("", "", false).input
 	m.labelInput = textField("", "", false).input
 	m.logs = newLogView(time.Now())
@@ -999,6 +999,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.layoutWorkspace()
 		return m, nil
 	case tea.KeyPressMsg:
+		m.selection.Clear()
 		msg = legacyKey(msg)
 		if m.menu != nil && !m.terminalTooSmall() {
 			if keyIs(msg, actForceQuit) {
@@ -1157,15 +1158,10 @@ func (m *Model) updateNav(key tea.KeyPressMsg) tea.Cmd {
 
 // newEntry is n from the tab line or a list: the form of a new entry of the active section, unless a missing
 // prerequisite blocks it. In Credentials it first asks for a credential or a payload secret. A new agent
-// token is a managing action from the start (see newToken). In Connections n is the guided setup, the same
-// flow as g, because it creates a missing service or credential on the way instead of sending the person to
-// the Library.
+// token is a managing action from the start (see newToken). The guided setup is g, not n, also in
+// Connections.
 func (m *Model) newEntry() tea.Cmd {
 	if m.section.isPage() {
-		return nil
-	}
-	if m.section == sectionConnections {
-		m.askSetupTemplate()
 		return nil
 	}
 	if reason := m.newEntryBlocked(); reason != "" {
@@ -1427,6 +1423,16 @@ func (m *Model) newEntryBlockedFor(s section) string {
 		if len(m.cfg.Connections) == 0 {
 			return tr(tDefaultsNeedConnection, int(sectionConnections.area())+1)
 		}
+	case sectionConnections:
+		// The connection form chooses from existing services and credentials; g adds them on the way.
+		switch noService, noCredential := len(m.cfg.Services) == 0, len(m.cfg.Credentials) == 0; {
+		case noService && noCredential:
+			return tr(tConnectionsNeedBoth, sectionServices.ref(), sectionCredentials.ref())
+		case noService:
+			return tr(tConnectionsNeedService, sectionServices.ref())
+		case noCredential:
+			return tr(tConnectionsNeedCredential, sectionCredentials.ref())
+		}
 	case sectionApprovals:
 		return tr(tApprovalsNothingToAdd)
 	case sectionTokens:
@@ -1454,8 +1460,8 @@ func (m *Model) leaveScreen() tea.Cmd {
 		switch lv := m.logs; {
 		case lv.bar != nil && lv.bar.Open():
 			lv.setFocus(logFocusRows, false)
-		case lv.list.editing:
-			lv.list.clearFilter()
+		case lv.list.Searching():
+			lv.list.Act(actBack)
 		default:
 			m.focusNav()
 		}
@@ -2023,7 +2029,7 @@ func (m *Model) choiceChanged(previous string) tea.Cmd {
 		m.targetChosen()
 	case accessLabel:
 		m.accessModeChosen()
-	case stateLabel:
+	case stateLabel, activeForLabel:
 		m.syncActiveFor()
 	}
 	return nil
@@ -3111,7 +3117,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			textField("description", conn.Description, false).withHint(tr(tPayloadDescriptionHint)).withDetail(tr(tFormDescriptionDetail)),
 			choiceField(stateLabel, []string{stateActive, stateDisabled}, connectionState(conn.Disabled)).
 				withHint(tr(tFormStateHint)).withDetail(tr(tFormStateDetail)),
-			m.activeForField(conn),
+			m.activeForField(conn), customDurationField(),
 			field{label: profileLabel, kind: fieldChoice, hidden: true},
 		)
 		fields = append(fields, m.accessFields(provider, conn.Effects, conn.Tools)...)
@@ -3309,25 +3315,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 			reachable, exclude = row.reachable(), excludesOf(row.entries, row.excluded)
 		}
 		target, targets := manage.SplitTargets(reachable)
-		// No paths are written as none at all: an empty list would be refused.
-		var paths []string
-		if entries := pathEntries(m.fields); len(entries) > 0 {
-			paths = append(paths, entries...)
-		}
-		// Like paths, a direction without entries is written as none at all.
-		var files config.Files
-		if entries := filesEntries(m.fields, filesReadLabel); len(entries) > 0 {
-			files.Read = append(files.Read, entries...)
-		}
-		if entries := filesEntries(m.fields, filesWriteLabel); len(entries) > 0 {
-			files.Write = append(files.Write, entries...)
-		}
-		// A connection form without the forward row has none to keep: the row is there whenever a payload
-		// secret exists or the connection lists one.
-		var forward []string
-		if row := m.field(forwardLabel); row != nil {
-			forward = append(forward, row.marked()...)
-		}
+		paths, files, forward := m.connectionLists()
 		// No row edits the blocked tools of a form without the row, so it keeps those of its entry.
 		blocked := cfg.Connections[m.sourceEntry(name)].BlockedTools
 		if row := m.field(blockedLabel); row != nil {
@@ -3335,6 +3323,10 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 		}
 		// SetConnection drops the labels of targets the list no longer holds.
 		labels := targetLabelsOf(m.fields)
+		activeUntil, err := m.activeUntilValue()
+		if err != nil {
+			return err
+		}
 		return cfg.SetConnection(name, config.Connection{
 			Exclude:        exclude,
 			Service:        m.fieldValue("service"),
@@ -3349,7 +3341,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 			Files:          files,
 			ForwardSecrets: forward,
 			Disabled:       m.fieldValue(stateLabel) == stateDisabled,
-			ActiveUntil:    m.activeUntilValue(),
+			ActiveUntil:    activeUntil,
 			TargetLabels:   labels,
 			// No row edits the service account, so the form keeps the one of the entry it was started from.
 			ServiceAccount: cfg.Connections[m.sourceEntry(name)].ServiceAccount,
@@ -4555,20 +4547,8 @@ func (m *Model) keepScrollPosition() {
 		return
 	}
 	if m.section == sectionLogs && (m.screen == screenNav || m.screen == screenLogs) {
-		m.keepLogsScrollPosition()
+		// The list of the rows keeps its own scroll position.
 		return
-	}
-	switch m.screen {
-	case screenTargets:
-		if m.targetPick != nil {
-			m.targetPick.top().list.offset, _ = m.pickWindow()
-			return
-		}
-		if m.targetAdd != nil {
-			m.targetAdd.choices.offset, _ = m.addWindow()
-			return
-		}
-		m.targetList.offset, _ = m.targetWindow()
 	}
 }
 
@@ -4674,6 +4654,9 @@ func (m *Model) emptyHelp() string {
 	case sectionCredentials:
 		return tr(tFormNoCredentialsYetPressN)
 	case sectionConnections:
+		if reason := m.newEntryBlocked(); reason != "" {
+			return reason
+		}
 		return tr(tFormNoConnectionsYetPressN)
 	case sectionDefaults:
 		if reason := m.newEntryBlocked(); reason != "" {

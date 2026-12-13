@@ -42,10 +42,7 @@ var serviceHandlers = map[string]capability.Handler{"list": handleAccountService
 	"reject": handleAccountServicesReject}
 
 func TestServiceToolsAreDeclaredWithTheirRiskAndOmitProposeAndApprove(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{accountServicesListID, accountServicesGetID, accountRelationshipsListID} {
 		d, handler, ok := reg.Lookup(id)

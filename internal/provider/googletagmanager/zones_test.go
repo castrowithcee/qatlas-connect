@@ -17,10 +17,7 @@ import (
 const testZonePath = testWorkspace + "/zones/5"
 
 func TestZoneToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{zonesListID, zonesGetID} {
 		d := toolOf(t, id)
@@ -89,10 +86,7 @@ func TestZoneDescriptionsNameTheEffect(t *testing.T) {
 }
 
 func TestConfirmationSummaryNamesZoneWorkspaceAndChildContainers(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	args := `{"workspace":"` + testWorkspace + `","name":"Example zone","childContainer":[` +
 		`{"publicId":"GTM-EXAMPLE1","nickname":"one"},{"publicId":"GTM-EXAMPLE2"}],` +
 		`"boundary":{"condition":[{"type":"equals","parameter":[{"type":"template","key":"arg1","value":"synthetic-condition-value"}]}]}}`

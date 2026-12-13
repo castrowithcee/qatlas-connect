@@ -150,28 +150,28 @@ func TestProviderMetadataDrivesMultipleProviderConnections(t *testing.T) {
 	}
 	m.section = sectionConnections
 	// The connection form leads with the provider, then stands in sections: General (provider, name,
-	// description, state, active for), Service, Credential and Targets.
+	// description, state, active for, custom duration), Service, Credential and Targets.
 	connectionFields := m.buildFields("alerts")
 	if connectionFields[0].label != providerLabel || connectionFields[1].label != "name" ||
-		connectionFields[8].label != targetsLabel {
-		t.Fatalf("connection fields = %v, want provider, name, id, description, state, active for, service, credential, targets",
+		connectionFields[9].label != targetsLabel {
+		t.Fatalf("connection fields = %v, want provider, name, id, description, state, active for, custom duration, service, credential, targets",
 			labelsOf(connectionFields))
 	}
-	if connectionFields[8].value() != "-1001" || !strings.Contains(connectionFields[8].detail, "required for Telegram") ||
-		connectionFields[8].hint != "chat ID: required, several" {
-		t.Fatalf("target field = value %q, hint %q, detail %q", connectionFields[8].value(),
-			connectionFields[8].hint, connectionFields[8].detail)
+	if connectionFields[9].value() != "-1001" || !strings.Contains(connectionFields[9].detail, "required for Telegram") ||
+		connectionFields[9].hint != "chat ID: required, several" {
+		t.Fatalf("target field = value %q, hint %q, detail %q", connectionFields[9].value(),
+			connectionFields[9].hint, connectionFields[9].detail)
 	}
 	if got := m.describe("operations"); !strings.Contains(got, "-1002") {
 		t.Fatalf("list entry = %q, want distinct target", got)
 	}
 	lexwareFields := m.buildFields("books-primary")
-	if strings.Contains(lexwareFields[8].hint, "required") ||
-		lexwareFields[8].hint != "organization: optional, one" ||
-		strings.Contains(lexwareFields[8].detail, "required") ||
-		!strings.Contains(lexwareFields[8].detail, "optionally one organization") {
-		t.Fatalf("Lexware target hint = %q detail %q, want an optional target", lexwareFields[8].hint,
-			lexwareFields[8].detail)
+	if strings.Contains(lexwareFields[9].hint, "required") ||
+		lexwareFields[9].hint != "organization: optional, one" ||
+		strings.Contains(lexwareFields[9].detail, "required") ||
+		!strings.Contains(lexwareFields[9].detail, "optionally one organization") {
+		t.Fatalf("Lexware target hint = %q detail %q, want an optional target", lexwareFields[9].hint,
+			lexwareFields[9].detail)
 	}
 	for _, name := range []string{"books-primary", "books-audit"} {
 		if got := m.describe(name); !strings.Contains(got, name+"  active  lexware-main  ") {
@@ -187,10 +187,10 @@ func TestProviderMetadataDrivesMultipleProviderConnections(t *testing.T) {
 	// Two Twenty workspaces stay two visibly separate connections, each with its own origin and key, and
 	// neither needs a target.
 	twentyFields := m.buildFields("crm")
-	if strings.Contains(twentyFields[8].hint, "required") ||
-		twentyFields[8].hint != "object: optional, several" ||
-		!strings.Contains(twentyFields[8].detail, "optional objects") {
-		t.Fatalf("Twenty target hint = %q, want an optional target", twentyFields[8].hint)
+	if strings.Contains(twentyFields[9].hint, "required") ||
+		twentyFields[9].hint != "object: optional, several" ||
+		!strings.Contains(twentyFields[9].detail, "optional objects") {
+		t.Fatalf("Twenty target hint = %q, want an optional target", twentyFields[9].hint)
 	}
 	for name, want := range map[string]string{
 		"crm":          "crm  active  crm-cloud  ",
@@ -205,11 +205,11 @@ func TestProviderMetadataDrivesMultipleProviderConnections(t *testing.T) {
 	// table is required, the view is the optional part after the slash, and two tokens of the same base
 	// stay two visibly separate connections.
 	seatableFields := m.buildFields("sales-rows")
-	if seatableFields[8].value() != "Kunden" ||
-		!strings.Contains(seatableFields[8].detail, "required for SeaTable") ||
-		!strings.Contains(seatableFields[8].detail, "TABLE/VIEW") {
+	if seatableFields[9].value() != "Kunden" ||
+		!strings.Contains(seatableFields[9].detail, "required for SeaTable") ||
+		!strings.Contains(seatableFields[9].detail, "TABLE/VIEW") {
 		t.Fatalf("SeaTable target field = value %q, detail %q",
-			seatableFields[8].value(), seatableFields[8].detail)
+			seatableFields[9].value(), seatableFields[9].detail)
 	}
 	for name, want := range map[string]string{
 		"sales-rows":       "sales-rows  active  tables-cloud  ",
@@ -228,11 +228,11 @@ func TestProviderMetadataDrivesMultipleProviderConnections(t *testing.T) {
 	// the Files of that identity. The root folder is required, and two identities of the same instance
 	// stay two visibly separate connections.
 	nextcloudFields := m.buildFields("files-reports")
-	if nextcloudFields[8].value() != "Reports" ||
-		!strings.Contains(nextcloudFields[8].detail, "required for Nextcloud") ||
-		!strings.Contains(nextcloudFields[8].detail, "whole Files root") {
+	if nextcloudFields[9].value() != "Reports" ||
+		!strings.Contains(nextcloudFields[9].detail, "required for Nextcloud") ||
+		!strings.Contains(nextcloudFields[9].detail, "whole Files root") {
 		t.Fatalf("Nextcloud target field = value %q, detail %q",
-			nextcloudFields[8].value(), nextcloudFields[8].hint)
+			nextcloudFields[9].value(), nextcloudFields[9].hint)
 	}
 	for name, want := range map[string]string{
 		"files-reports": "files-reports  active  cloud-main  ",

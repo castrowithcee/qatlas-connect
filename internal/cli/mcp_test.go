@@ -1314,7 +1314,7 @@ func TestMisspelledNamesSuggestTheClosestOneOverCLIAndMCP(t *testing.T) {
 	// The next step of an unknown connection points to discovery, which differs between the two routes.
 	for _, tt := range []struct{ cli, mcp, want, cliStep, mcpStep string }{
 		{cli("describe", "fake.page.get"), mcp("describe", `{"operation":"fake.page.get"}`),
-			`unknown-operation: unknown tool "fake.page.get" (did you mean "fake.pages.get"?)`, "", ""},
+			`unknown-operation: unknown tool "fake.page.get" (did you mean "fake.pages.get"?)`, "", mcpSearchStep},
 		{cli("invoke", "fake.pages.get", "--connection", "primry"),
 			mcp("invoke", `{"operation":"fake.pages.get","connection":"primry"}`),
 			`unknown-connection: unknown connection "primry" (did you mean "primary"?); a connection is named by its name or id`,
@@ -1328,7 +1328,7 @@ func TestMisspelledNamesSuggestTheClosestOneOverCLIAndMCP(t *testing.T) {
 			"; call describe with operation fake.pages.get and without connection for the connections " +
 				"that can run it"},
 		{cli("describe", "zzz.unrelated.tool"), mcp("describe", `{"operation":"zzz.unrelated.tool"}`),
-			`unknown-operation: unknown tool "zzz.unrelated.tool"`, "", ""},
+			`unknown-operation: unknown tool "zzz.unrelated.tool"`, "", mcpSearchStep},
 	} {
 		if tt.cli != "qconnect: "+tt.want+tt.cliStep || tt.mcp != tt.want+tt.mcpStep {
 			t.Errorf("CLI = %q, MCP = %q, want %q with %q and %q", tt.cli, tt.mcp, tt.want, tt.cliStep, tt.mcpStep)

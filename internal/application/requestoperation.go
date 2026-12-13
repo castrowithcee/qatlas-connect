@@ -42,13 +42,11 @@ var requestOutputSchema = json.RawMessage(`{"type":"object","properties":{` +
 func requestDescriptor() capability.Descriptor {
 	return capability.Descriptor{
 		ID: OperationRequest, Version: 1, Title: "Request tools",
-		Description: "Ask the user for tools the connection does not offer (kind add-tools, the default), or ask " +
-			"that a connection stop offering tools it offers now (kind remove-tools), for example to narrow it, " +
-			"or ask the user to set up a new connection (kind create-connection, with provider, name, tools and " +
-			"optionally targets, and never a credential or secret: the user chooses those). " +
-			"A request changes nothing by itself: " +
-			"it stays open until the user decides, so stop and tell the user what you asked for, and look at the " +
-			"tools of the connection later to see whether they are offered.",
+		Description: "Ask the user for tools the connection does not offer (kind add-tools, the default), ask " +
+			"that a connection stop offering tools it offers now (kind remove-tools), or ask the user to set " +
+			"up a new connection (kind create-connection, with provider, name, tools and optionally targets, " +
+			"never a credential or secret: the user chooses those). A request changes nothing: stop, tell the " +
+			"user what you asked for, and look at the tools of the connection later.",
 		Tags: []string{"request"},
 		Risk: capability.Risk{
 			Effect: capability.EffectCreate, Idempotency: capability.IdempotencyIdempotent,

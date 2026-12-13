@@ -66,10 +66,7 @@ var exclusionAnswers = map[string]string{
 }
 
 func TestExclusionToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{customerNegativeCriteriaCreateID: capability.EffectCreate,
 		customerNegativeCriteriaRemoveID: capability.EffectDelete, sharedCriteriaCreateID: capability.EffectCreate,

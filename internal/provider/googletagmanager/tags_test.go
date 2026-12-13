@@ -64,10 +64,7 @@ func toolOf(t *testing.T, id string) capability.Descriptor {
 }
 
 func TestTagToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{tagsListID, tagsGetID} {
 		d := toolOf(t, id)
@@ -120,10 +117,7 @@ func TestTagToolsFollowScopesProfilesAndRisks(t *testing.T) {
 }
 
 func TestConfirmationSummaryNamesTagTypeAndWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(tagsCreateID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","name":"Example tag","type":"html"}`))
 	for _, want := range []string{"Example tag", "html", testWorkspace} {

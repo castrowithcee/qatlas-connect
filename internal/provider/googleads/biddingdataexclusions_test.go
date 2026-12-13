@@ -52,10 +52,7 @@ var bdeAnswers = map[string]string{
 }
 
 func TestBiddingDataExclusionsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, id := range bdeToolIDs {
 		d, _, ok := reg.Lookup(id)
 		if !ok || !d.RequiresToolAllowList || !strings.HasSuffix(d.Description, mutateListListedNote) {

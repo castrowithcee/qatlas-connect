@@ -59,10 +59,7 @@ func reviewItem(customer, id string) string {
 }
 
 func TestAccessToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, effect := range map[string]capability.Effect{customerUserAccessInvitationsListID: capability.EffectRead,
 		multiPartyAuthReviewsListID: capability.EffectRead, customerUserAccessInvitationsRemoveID: capability.EffectDelete,

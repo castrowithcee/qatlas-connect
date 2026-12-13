@@ -22,10 +22,7 @@ const fixtureFileUpload = `{"name":"accounts/1000001/dataSources/13/fileUploads/
 	`"unknownField":"never held"}`
 
 func TestDataSourceOperationToolsAreDeclaredWithTheirRisk(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, w := range []struct {
 		id          string
@@ -336,10 +333,7 @@ func TestFileUploadsGetRefusesAnAnswerThatIsNotAnObject(t *testing.T) {
 }
 
 func TestOperationSummariesNameWhatHappens(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, c := range []struct {
 		summary func(json.RawMessage) string
 		args    string

@@ -16,10 +16,7 @@ import (
 const testVariable = testWorkspace + "/variables/5"
 
 func TestVariableToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{variablesListID, variablesGetID} {
 		d := toolOf(t, id)
@@ -84,10 +81,7 @@ func TestVariableDescriptionsWarnAboutCodeAndConstants(t *testing.T) {
 }
 
 func TestConfirmationSummaryNamesVariableTypeAndWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(variablesCreateID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","name":"Example variable","type":"jsm","parameter":[{"type":"template","key":"javascript","value":"secret-body"}]}`))
 	for _, want := range []string{"Example variable", "jsm", testWorkspace, "variable"} {

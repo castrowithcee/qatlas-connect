@@ -12,7 +12,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -166,10 +165,7 @@ func browseAll(t *testing.T, base string, targets []string, req config.TargetLis
 }
 
 func TestBrowserRegistration(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatalf("Register() = %v", err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	if err := metadata.Target.ValidateKindParents(); err != nil {
 		t.Fatal(err)
@@ -232,10 +228,7 @@ func TestBrowseRepositoriesAndProjects(t *testing.T) {
 		repos[0].HasChildren || repos[0].Name == "" {
 		t.Errorf("first entry = %+v, want the wildcard of the owner", repos[0])
 	}
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	if !metadata.Target.ValidTarget("repository", repos[0].Target) {
 		t.Error("the wildcard entry is no valid target of the repository kind")

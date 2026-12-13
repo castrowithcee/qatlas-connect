@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -16,12 +17,24 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 )
 
+// pinnedVaultProcess starts a vault process on a fresh encrypted vault whose log entries, like those of this
+// process, carry one fixed time, so the entries of a run land on one day file whatever the time of day.
+func pinnedVaultProcess(t *testing.T) string {
+	t.Helper()
+	at := time.Now().UTC().Truncate(24 * time.Hour).Add(12 * time.Hour)
+	t.Setenv(invokeLogClockEnv, at.Format(time.RFC3339))
+	invokeLogClock = func() time.Time { return at }
+	t.Cleanup(func() { invokeLogClock = nil })
+	dir := encryptedVaultFixture(t, "")
+	withVaultProcess(t, dir)
+	return dir
+}
+
 // While a vault process holds the vault unlocked, it writes and signs every entry itself, and verify has it
 // check them: a check value changed by hand, on the last entry too, breaks the chain. Once it is locked,
 // the entries it signed stay signed, verify reports them unchecked, and the next entries are unverified.
 func TestInvokeLogSignedByTheVaultProcess(t *testing.T) {
-	dir := encryptedVaultFixture(t, "")
-	withVaultProcess(t, dir)
+	dir := pinnedVaultProcess(t)
 	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
 	if code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "unlock", "--config", configIn(dir)); code != exitOK {
 		t.Fatalf("unlock: exit %d, stdout %q, stderr %q", code, stdout, stderr)

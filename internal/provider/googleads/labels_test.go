@@ -50,10 +50,7 @@ var labelsAnswers = map[string]string{
 }
 
 func TestLabelsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{labelsCreateID: capability.EffectCreate,
 		labelsUpdateID: capability.EffectUpdate, labelsRemoveID: capability.EffectDelete}

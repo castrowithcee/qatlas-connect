@@ -175,10 +175,7 @@ func TestAgreementStatesRetrieveForApplicationProvesASubAccount(t *testing.T) {
 }
 
 func TestTermsToolsAreOfferedToEveryBindingAndAreReads(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, d := range termsDescriptors() {
 		for _, targets := range [][]string{nil, {"accounts/2"}, {"advanced-accounts/1"}, {"accounts/2", "advanced-accounts/1"}} {

@@ -110,10 +110,7 @@ func newCustomizerEnvironment(t *testing.T, targets []string, options map[string
 }
 
 func TestCustomizerToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{"create": capability.EffectCreate, "remove": capability.EffectDelete}
 	for _, c := range customizerCases() {

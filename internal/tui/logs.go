@@ -27,6 +27,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
+	"github.com/castrowithcee/qatlas-kit/i18n"
 	kit "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -109,7 +110,7 @@ func (m *Model) setLogTab(tab logTab) tea.Cmd {
 	case logTabActivity:
 		return m.setHeat(true)
 	case logTabDetails:
-		lv.stats, lv.sessions, lv.heat, lv.scroll = true, false, false, 0
+		lv.stats, lv.sessions, lv.heat = true, false, false
 	default:
 		lv.stats, lv.sessions, lv.heat = false, false, false
 	}
@@ -158,69 +159,6 @@ func logLabel(english string) string {
 	return labelText(english)
 }
 
-// logColumnTitles draws the column titles of a table of the Logs section in the editor's language, in capitals.
-func logColumnTitles(columns []column) []column {
-	out := make([]column, len(columns))
-	for i, c := range columns {
-		c.title = strings.ToUpper(columnText(c.title))
-		out[i] = c
-	}
-	return out
-}
-
-// logColumns are the columns of the log table. The status leads and is never cut; the tool is the free
-// text; the duration goes first in a narrow terminal, then the size, the connection, and the client.
-var logColumns = []column{
-	{title: "status", tone: logStatusTone}, {title: "time", tone: toneDim}, {title: "way", tone: toneDim},
-	{title: "client", optional: true, tone: toneText}, {title: "tool", flex: true, tone: toneText},
-	{title: "connection", optional: true, tone: toneText}, {title: "result", tone: logResultTone},
-	{title: "resp.", optional: true, tone: toneDim}, {title: "dur.", optional: true, right: true, tone: toneText},
-}
-
-// logStatusTone colours the status of a row by what it says; the word stays in the cell. Unverified is the
-// normal state of an unsigned log, so its rows are dimmed and only the summary above them warns.
-func logStatusTone(cell string) lipgloss.Style {
-	for s := logVerified; s <= logAltered; s++ {
-		if cell == s.label() {
-			if s == logUnverified {
-				return styles.hint
-			}
-			return s.style()
-		}
-	}
-	return styles.cell
-}
-
-// logResultOK is the result cell of a call that went through.
-const logResultOK = "ok"
-
-// logResultTone colours the result of a call: ok in the success colour, anything but ok in the failure colour.
-func logResultTone(cell string) lipgloss.Style {
-	if cell == logResultOK {
-		return styles.ok
-	}
-	if cell == "-" || cell == "" {
-		return styles.hint
-	}
-	return styles.fail
-}
-
-// logStatColumns are the columns of the summary s shows. The count leads and is never cut; the sizes are
-// token estimates (invokelog.EstimateTokens), and the bytes and the missing counters go in a narrow terminal.
-var logStatColumns = []column{
-	{title: "calls"}, {title: "tool", flex: true}, {title: "connection", optional: true},
-	{title: "~tok"}, {title: "max"}, {title: "p50", optional: true}, {title: "p95"},
-	{title: "bytes", optional: true}, {title: "no size", optional: true},
-}
-
-// logSessionColumns are the columns of the MCP session summary. The first column holds the session, its
-// areas, and their tools as indented text; the byte split of a request and a response goes in a narrow
-// terminal before the total and the token estimate do.
-var logSessionColumns = []column{
-	{title: "session / area / tool"}, {title: "calls"}, {title: "req B", optional: true},
-	{title: "resp B", optional: true}, {title: "total B"}, {title: "~tokens"},
-}
-
 // maxLogText bounds one field of a log line on screen; a well-formed entry never comes close.
 const maxLogText = 256
 
@@ -235,9 +173,10 @@ type logRow struct {
 
 // logView is the state of the Logs section.
 type logView struct {
-	// view scrolls the detail screen of one entry; page is how many of its lines the last drawing showed.
-	view textScroll
-	page int
+	// text is the detail screen of one entry, made anew on opening an entry and when the language changes
+	// (textLang); the rows it shows are replaced by a load.
+	text     *kit.TextView
+	textLang i18n.Lang
 	// position is the place of the marked row among the shown ones, as the full frame of the table names it.
 	position string
 	mode     logMode
@@ -263,13 +202,10 @@ type logView struct {
 	worst logStatus
 	// filters holds the value each filter keeps, "" for all.
 	filters [logFilterCount]string
-	// list holds the indexes of the rows the filters keep, as names, and the search over them.
-	list filterList
-	// table and its layout for layoutWidth are cached per load: laying out every row again on each frame
-	// would slow a long range down.
-	table       table
-	layout      layout
-	layoutWidth int
+	// list shows the rows the filters keep, by their index in rows, and holds the search over them; it is made
+	// anew when the language changed from listLang.
+	list     *kit.List
+	listLang i18n.Lang
 
 	// stats shows the summary of the shown rows instead of the rows themselves, heat the heatmap of their days;
 	// the tab says which (see tab).
@@ -279,9 +215,11 @@ type logView struct {
 	framed bool
 	// compact says that the last frame left out the panel and the explanations, which the info key gives.
 	compact bool
-	// sessions makes the summary the one of the MCP sessions, scrolled down by scroll lines.
+	// sessions makes the summary the one of the MCP sessions. The two summaries are kit lists (see kitlogs.go).
 	sessions bool
-	scroll   int
+	// statList and sessionList are the two summaries, made anew when the language changes (summaryLang).
+	statList, sessionList *kit.List
+	summaryLang           i18n.Lang
 	// bar is the filter bar of the mode, the date and the filters; barTargets are its targets in the last
 	// frame, counted from the left of its line.
 	bar        *kit.FilterBar
@@ -293,24 +231,12 @@ type logView struct {
 func newLogView(now time.Time) *logView {
 	today := now.In(time.Local)
 	lv := &logView{
-		day:   today.Format(logDateLayout),
-		from:  today.AddDate(0, 0, -6).Format(logDateLayout),
-		to:    today.Format(logDateLayout),
-		table: table{columns: logColumns, rows: map[string][]string{}},
+		day:  today.Format(logDateLayout),
+		from: today.AddDate(0, 0, -6).Format(logDateLayout),
+		to:   today.Format(logDateLayout),
 	}
-	lv.list = newFilterList(lv.searchText)
-	lv.list.stops = true
-	lv.list.input.Placeholder = tr(tLogSearchPlaceholder)
+	lv.syncList()
 	return lv
-}
-
-// searchText is what / finds a row by: every cell of it and its effect.
-func (lv *logView) searchText(name string) string {
-	row := lv.row(name)
-	if row == nil {
-		return ""
-	}
-	return strings.Join(row.cells, " ") + " " + row.values[logFilterEffect]
 }
 
 func (lv *logView) row(name string) *logRow {
@@ -459,9 +385,7 @@ func (m *Model) handleLogsLoaded(msg logsLoadedMsg) tea.Cmd {
 	if msg.note != "" {
 		lv.note = m.redactor.Apply(msg.note)
 	}
-	lv.rows, lv.worst = nil, logVerified
-	lv.table = table{columns: logColumnTitles(logColumns), rows: map[string][]string{}}
-	lv.layoutWidth = -1
+	lv.rows, lv.worst, lv.text = nil, logVerified, nil
 	for _, day := range msg.days {
 		for _, line := range day.Lines {
 			// An undated line cannot be assigned to a local day. Keep it with its overlapping UTC
@@ -473,13 +397,12 @@ func (m *Model) handleLogsLoaded(msg logsLoadedMsg) tea.Cmd {
 			}
 			row := m.logRowOf(day.Date, line, msg.from != msg.to || msg.from == "")
 			lv.worst = max(lv.worst, row.status)
-			lv.table.rows[strconv.Itoa(len(lv.rows))] = row.cells
 			lv.rows = append(lv.rows, row)
 		}
 	}
 	span := [2]string{msg.from, msg.to}
 	if span != lv.span {
-		lv.list.cursor, lv.list.offset = 0, 0
+		lv.list.Reset()
 	}
 	lv.span = span
 	lv.applyFilters()
@@ -607,20 +530,8 @@ func (m *Model) logText(s string) string {
 
 // applyFilters shows the rows every filter keeps, in file order; the search then narrows them further.
 func (lv *logView) applyFilters() {
-	names := make([]string, 0, len(lv.rows))
-	for i, row := range lv.rows {
-		keep := true
-		for k, want := range lv.filters {
-			if want != "" && row.values[k] != want {
-				keep = false
-				break
-			}
-		}
-		if keep {
-			names = append(names, strconv.Itoa(i))
-		}
-	}
-	lv.list.setItems(names)
+	lv.syncList()
+	lv.fill()
 }
 
 // openLogs shows the Logs section with the rows in focus and loads the selected days anew.
@@ -649,7 +560,7 @@ func (m *Model) reloadShownLogs() tea.Cmd {
 // updateLogs handles the keys of the Logs screen and of its bar.
 func (m *Model) updateLogs(key tea.KeyPressMsg) tea.Cmd {
 	lv := m.logs
-	if lv.list.editing {
+	if lv.list.Searching() {
 		return m.updateLogSearch(key)
 	}
 	if lv.focus == logFocusBar {
@@ -668,8 +579,7 @@ func (m *Model) updateLogs(key tea.KeyPressMsg) tea.Cmd {
 			lv.stats, lv.sessions = false, false
 			return nil
 		}
-		if lv.list.query() != "" {
-			lv.list.clearFilter()
+		if _, cleared := lv.list.Act(actBack); cleared {
 			return nil
 		}
 		m.focusNav()
@@ -689,15 +599,15 @@ func (m *Model) updateLogs(key tea.KeyPressMsg) tea.Cmd {
 		lv.stats, lv.sessions, lv.heat = !lv.stats, false, false
 	case keyIs(key, actSessions):
 		on := !(lv.stats && lv.sessions)
-		lv.stats, lv.sessions, lv.scroll, lv.heat = on, on, 0, false
+		lv.stats, lv.sessions, lv.heat = on, on, false
 	case keyIs(key, actEnter):
 		switch lv.focus {
 		case logFocusTabs:
 			lv.setFocus(logFocusRows, false)
 		case logFocusRows:
-			if row, ok := lv.list.selected(); ok && !lv.stats && !lv.heat {
-				lv.detail, _ = strconv.Atoi(row)
-				lv.view.reset()
+			if i, ok := lv.markedRow(); ok && !lv.stats && !lv.heat {
+				lv.detail = i
+				lv.text = nil
 				m.screen = screenLogDetail
 				m.clearMessages()
 			}
@@ -707,19 +617,11 @@ func (m *Model) updateLogs(key tea.KeyPressMsg) tea.Cmd {
 		if lv.heat {
 			break
 		}
-		if lv.stats && lv.sessions {
-			m.scrollSessions(key)
+		if lv.stats {
+			m.summaryList().Update(key)
 			break
 		}
-		switch {
-		case keyIs(key, actUp):
-			lv.list.move(-1)
-		case keyIs(key, actDown):
-			lv.list.move(1)
-		default:
-			start, end := m.logsWindow()
-			lv.list.page(key, start, end)
-		}
+		lv.list.Update(key)
 	case keyIs(key, actFilter):
 		if lv.focus != logFocusBar {
 			m.logBar()
@@ -727,7 +629,7 @@ func (m *Model) updateLogs(key tea.KeyPressMsg) tea.Cmd {
 		}
 	case keyIs(key, actSearch):
 		lv.setFocus(logFocusRows, false)
-		lv.list.startFilter()
+		lv.list.Act(actSearch)
 	}
 	return nil
 }
@@ -746,35 +648,34 @@ func (lv *logView) moveFocus(by int) {
 
 // updateLogSearch is the Logs screen while its search is typed; every printable key is search text.
 func (m *Model) updateLogSearch(key tea.KeyPressMsg) tea.Cmd {
-	lv := m.logs
-	switch {
-	case keyIs(key, actBack):
-		lv.list.clearFilter()
-	case keyIs(key, actEnter):
-		lv.list.stopFilter()
-	case keyIs(key, actUp):
-		lv.list.move(-1)
-	case keyIs(key, actDown):
-		lv.list.move(1)
-	case keyIs(key, actPageUp) || keyIs(key, actPageDown) || keyIs(key, actHome) || keyIs(key, actEnd):
-		start, end := m.logsWindow()
-		lv.list.page(key, start, end)
-	default:
-		return lv.list.updateFilter(key)
+	if content, ok := pasted(key); ok {
+		m.logs.list.Paste(content)
+		return nil
 	}
+	m.logs.list.Update(key)
 	return nil
 }
 
-// updateLogDetail handles the detail screen of one entry.
+// updateLogDetail handles the detail screen of one entry. While its search is typed every key is text.
 func (m *Model) updateLogDetail(key tea.KeyPressMsg) tea.Cmd {
+	tv := m.logDetailTextView()
+	if tv != nil {
+		if content, ok := pasted(key); ok && tv.Paste(content) {
+			return nil
+		}
+		if tv.Searching() {
+			tv.Update(key)
+			return nil
+		}
+	}
 	if s, ok := sectionShortcut(key.String()); ok {
 		return m.openSection(s)
 	}
-	switch {
-	case keyIs(key, actBack):
+	if tv != nil && tv.Update(key) {
+		return nil
+	}
+	if keyIs(key, actBack) {
 		m.screen = screenLogs
-	default:
-		m.logs.view.scroll(key, m.logs.page)
 	}
 	return nil
 }
@@ -798,31 +699,40 @@ func (m *Model) logsView() string {
 		b.WriteString(foot)
 		return b.String()
 	}
-	if lv.stats && lv.loaded && lv.err == "" && len(lv.list.matches) > 0 {
-		if lv.sessions {
-			b.WriteString(m.logInside(m.sessionStatLines(m.logSessionStats(), room)))
-		} else {
-			b.WriteString(m.logInside(m.logStatLines(m.logStats(), room)))
-		}
+	if lv.stats && lv.loaded && lv.err == "" && lv.shownCount() > 0 {
+		m.writeLogList(&b, m.summaryList(), head, room)
 		m.zoneLogs(b.String())
 		b.WriteString(foot)
 		return b.String()
 	}
-	if lv.heat && lv.loaded && lv.err == "" && len(lv.list.matches) > 0 {
+	if lv.heat && lv.loaded && lv.err == "" && lv.shownCount() > 0 {
 		b.WriteString(m.logHeatLines(room))
 		m.zoneLogs(b.String())
 		b.WriteString(foot)
 		return b.String()
 	}
-	start, end := m.logsWindow()
-	l := m.logLayout()
-	for i := start; i < end; i++ {
-		b.WriteString(m.logRowLine(i, l) + "\n")
+	if lv.tab() == logTabTable && lv.loaded && lv.err == "" && len(lv.rows) > 0 {
+		lv.syncList()
+		m.writeLogList(&b, lv.list, head, room)
 	}
-	m.hitLogs(head, start, end)
 	m.zoneLogs(b.String())
 	b.WriteString(foot)
 	return b.String()
+}
+
+// writeLogList draws a kit list of the Logs in the panel and registers its click targets. The list fills its
+// height with blank lines; the panel closes below the last line it drew.
+func (m *Model) writeLogList(b *strings.Builder, l *kit.List, head string, room int) {
+	l.SetFocused(m.screen == screenLogs && m.logs.focus == logFocusRows)
+	view, targets := l.View(styles.Styles, m.logRoom(), room)
+	lines := strings.Split(view, "\n")
+	for len(lines) > 0 && strings.TrimSpace(ansi.Strip(lines[len(lines)-1])) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	for _, line := range lines {
+		b.WriteString(m.logSide(line) + "\n")
+	}
+	m.addLogRowTargets(targets, head, len(lines))
 }
 
 // zoneLogs registers the zones of the Logs screen, whose lines up to its foot are drawn: the panel with its
@@ -896,23 +806,34 @@ func (m *Model) logInside(text string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// logLayout lays the table out for the workspace, once per width and load.
-func (m *Model) logLayout() layout {
-	lv := m.logs
-	_, width := m.fitIn(m.logRoom(), "  ")
-	if lv.layoutWidth != width {
-		lv.layout, lv.layoutWidth = lv.table.layout(width), width
+// addLogRowTargets places the targets the list of the rows drew, from the first line below head, on the
+// screen: inside the frame of the panel where there is one, and cut to the lines the list drew.
+func (m *Model) addLogRowTargets(targets []kit.Target, head string, rows int) {
+	if m.backdrop || m.tooSmall {
+		return
 	}
-	return lv.layout
+	x, top := 0, m.hitTop(head)
+	if m.logs.framed {
+		x = 2
+	}
+	for _, t := range kit.OffsetTargets(targets, x, top) {
+		if t.Rect.Y >= top+rows {
+			continue
+		}
+		t.Rect.Height = min(t.Rect.Height, top+rows-t.Rect.Y)
+		m.listTargets = append(m.listTargets, t)
+	}
 }
 
-// logRowLine draws the shown row at index i. The marked row carries "> " and the full-width highlight while
-// the rows have the focus; the cells carry their own colours.
-func (m *Model) logRowLine(i int, l layout) string {
-	lv := m.logs
-	row := lv.row(lv.list.matches[i])
-	active := m.screen == screenLogs && lv.focus == logFocusRows && i == lv.list.cursor
-	return m.logSide(m.listRowIn(m.logRoom(), active, lv.table.line(row.cells, l)))
+// logSearchLine is the search line of the list for a tab that draws no rows, in width cells, or "" while the
+// search is neither typed nor kept. The list draws that line first in any room of two lines.
+func (lv *logView) logSearchLine(width int) string {
+	if !lv.list.Searching() && lv.list.Query() == "" {
+		return ""
+	}
+	view, _ := lv.list.View(styles.Styles, width, 2)
+	line, _, _ := strings.Cut(view, "\n")
+	return line
 }
 
 // logsFrame is everything of the Logs screen except its rows. The tab line carries the status of the chain;
@@ -930,10 +851,10 @@ func (m *Model) logsFrame() (string, string) {
 	// bar draws the tab line, the filter bar and, while it is typed or holds a text, the search under the bar,
 	// for a room of width cells: inside the panel where there is one.
 	bar := func(width int) (tabLine, filterRows, compactRows []string) {
-		strip, spans := tabStrip(logTabWords(), int(lv.tab()), focused && lv.focus == logFocusTabs)
+		strip, spans := styles.TabStrip(logTabWords(), int(lv.tab()), focused && lv.focus == logFocusTabs)
 		tabsPlain := make([]string, len(spans))
 		for i, span := range spans {
-			tabsPlain[i] = ansi.Cut(ansi.Strip(strip), span[0], span[1])
+			tabsPlain[i] = ansi.Cut(ansi.Strip(strip), span.Start, span.End)
 		}
 		tabItem := barMarker(focused && lv.focus == logFocusTabs) + strip
 		if !lv.compactSubject().empty() {
@@ -950,19 +871,24 @@ func (m *Model) logsFrame() (string, string) {
 		line, lv.barTargets = b.View(styles.Styles, width)
 		filterRows, compactRows = []string{line}, []string{line}
 		var search string
-		if lv.list.editing || lv.list.query() != "" {
-			search = searchField(searchContent(&lv.list, width-2), width-2)
-			filterRows = append(filterRows, search)
-			// A compact frame keeps one line: the search while it is typed.
-			compactRows = []string{search}
+		if lv.list.Searching() || lv.list.Query() != "" {
 			lv.barTargets = nil
+			if lv.tab() == logTabTable {
+				// The list draws its search line above its rows, and a compact frame leaves the bar to it.
+				compactRows = nil
+			} else {
+				search = lv.logSearchLine(width)
+				filterRows = append(filterRows, search)
+				// A compact frame keeps one line: the search while it is typed.
+				compactRows = []string{search}
+			}
 		}
 		m.logBarSpecs = m.logTabTargets(tabsPlain, ansi.Strip(search))
 		return tabLine, filterRows, compactRows
 	}
 	rule := styles.quietBorder.Render(strings.Repeat("─", width))
 
-	shown := len(lv.list.matches)
+	shown := lv.shownCount()
 	// body is the lines between the top and the bottom of the panel, drawn for the room of its inside.
 	body := func(room int, framed, compact bool) []string {
 		var lines []string
@@ -973,9 +899,6 @@ func (m *Model) logsFrame() (string, string) {
 			}
 			lines = append(lines, m.wrapped(style, text))
 		}
-		header := func(t table, l layout) string {
-			return styles.hint.Render(clipCells("  "+t.header(l), room))
-		}
 		switch {
 		case lv.err != "":
 			note(styles.fail, tr(tLogError, lv.err))
@@ -983,7 +906,8 @@ func (m *Model) logsFrame() (string, string) {
 			note(styles.hint, tr(tLogReading))
 		case len(lv.rows) == 0:
 			note(lipgloss.NewStyle(), lv.emptyText())
-		case shown == 0:
+		case shown == 0 && lv.tab() != logTabTable:
+			// The list of the rows says it itself.
 			note(styles.hint, tr(tLogNoMatch))
 		case lv.heat:
 			// The heatmap has no table header.
@@ -991,17 +915,10 @@ func (m *Model) logsFrame() (string, string) {
 			if !compact {
 				note(styles.hint, tr(tLogSessionsHelp))
 			}
-			if stats := m.logSessionStats(); len(stats.order) > 0 {
-				lines = append(lines, header(stats.table, stats.layout))
-			}
 		case lv.stats:
-			stats := m.logStats()
 			if !compact {
 				note(styles.hint, tr(tLogStatsHelp))
 			}
-			lines = append(lines, header(stats.table, stats.layout))
-		default:
-			lines = append(lines, header(lv.table, m.logLayout()))
 		}
 		if framed {
 			for i, line := range lines {
@@ -1056,8 +973,12 @@ func (m *Model) logsFrame() (string, string) {
 			return strings.Join(lines, "\n") + "\n", strings.TrimPrefix(keys, "\n") + m.notes()
 		}
 		foot := keys
-		if shown > 0 && focused && !lv.stats && !lv.heat {
-			lv.position = fmt.Sprintf("%d/%d · %d%%", lv.list.cursor+1, shown, (lv.list.cursor+1)*100/shown)
+		if shown > 0 && focused && !lv.heat {
+			if lv.stats {
+				lv.position = m.summaryList().Position()
+			} else {
+				lv.position = lv.list.Position()
+			}
 		}
 		if lv.note != "" && lv.loaded && lv.hasUnchecked() {
 			foot = "\n" + m.wrapped(styles.hint, lv.note) + foot
@@ -1086,7 +1007,7 @@ func (m *Model) logPosition() string {
 // compactSubject is the explanation the compact frame left out of the summary tab, or none: the full frame
 // shows it only above a table, so it exists only where there are rows.
 func (lv *logView) compactSubject() infoSubject {
-	if !lv.compact || !lv.stats || lv.heat || !lv.loaded || lv.err != "" || len(lv.list.matches) == 0 {
+	if !lv.compact || !lv.stats || lv.heat || !lv.loaded || lv.err != "" || lv.shownCount() == 0 {
 		return infoSubject{}
 	}
 	help := tLogStatsHelp
@@ -1123,11 +1044,11 @@ func (m *Model) logKeys() string {
 	if m.screen != screenNav && m.usable(0) < 60 {
 		// The short form names the same keys with shorter words.
 		switch {
-		case lv.stats && lv.sessions && !lv.list.editing:
+		case lv.stats && lv.sessions && !lv.list.Searching():
 			return "{up}/{down} scroll · {sessions} or {summary} rows · {filter} filter · {search} search · {area} section · {command} cmds · {help} help · {quit} quit"
-		case lv.stats && !lv.list.editing:
+		case lv.stats && !lv.list.Searching():
 			return "{summary} rows · {filter} filter · {search} search · {area} section · {command} cmds · {help} help · {quit} quit"
-		case lv.list.editing:
+		case lv.list.Searching():
 			return "type to search · {up}/{down} move · {enter} keep · {back} clear"
 		case lv.focus == logFocusBar && lv.bar != nil && lv.bar.Open():
 			return "type to search · {up}/{down} move · {enter} choose · {back} close"
@@ -1135,21 +1056,24 @@ func (m *Model) logKeys() string {
 			return "{left}/{right} change · {enter} open · {next} next · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
 		case lv.focus == logFocusTabs:
 			return "{left}/{right} tab · {next} next · {filter} filter · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
-		case len(lv.list.matches) == 0 || lv.heat:
+		case lv.shownCount() == 0 || lv.heat:
 			return "{next} next · {filter} filter · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
+		}
+		if lv.list.Query() == "" {
+			return lv.listHintText() + " · {next} next · {filter} filter · {summary} summary · {sessions} MCP sessions · {area} section · {command} cmds · {help} help · {quit} quit"
 		}
 		return "{enter} detail · {next} next · {filter} filter · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
 	}
-	if lv.stats && lv.sessions && m.screen != screenNav && !lv.list.editing {
+	if lv.stats && lv.sessions && m.screen != screenNav && !lv.list.Searching() {
 		return "{up}/{down} scroll · {sessions} or {summary} or {back} back to the rows · {filter} filter · {search} search · {area} section · {command} cmds · {help} help · {quit} quit"
 	}
-	if lv.stats && m.screen != screenNav && !lv.list.editing {
+	if lv.stats && m.screen != screenNav && !lv.list.Searching() {
 		return "{summary} or {back} back to the rows · {filter} filter · {search} search · {area} section · {command} cmds · {help} help · {quit} quit"
 	}
 	switch {
 	case m.screen == screenNav:
 		return m.navKeys()
-	case lv.list.editing:
+	case lv.list.Searching():
 		return "type to search · {up}/{down} move · {enter} keep search · {back} clear search"
 	case lv.focus == logFocusBar && lv.bar != nil && lv.bar.Open():
 		return "type to search · {up}/{down} move · {enter} choose · {back} close"
@@ -1157,222 +1081,26 @@ func (m *Model) logKeys() string {
 		return "{left}/{right} change · {enter} open · {next} next field · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
 	case lv.focus == logFocusTabs:
 		return "{left}/{right} change tab · {next} next field · {filter} filter · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
-	case len(lv.list.matches) == 0 || lv.heat:
+	case lv.shownCount() == 0 || lv.heat:
 		return "{next} next field · {left}/{right} change · {filter} filter · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
 	}
-	keys := "{enter} details · {next} next field · {left}/{right} change · {filter} filter · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} back · {command} cmds · {help} help · {quit} quit"
-	if lv.list.query() != "" {
-		keys = strings.Replace(keys, "{back} back", "{back} clear search", 1)
+	if lv.list.Query() == "" {
+		// The rows lead with the keys of the list, with the kit's labels.
+		return lv.listHintText() + " · {next} next field · {left}/{right} change · {filter} filter · {summary} summary · {sessions} MCP sessions · {area} section · {command} cmds · {help} help · {quit} quit"
 	}
-	return keys
+	return "{enter} details · {next} next field · {left}/{right} change · {filter} filter · {summary} summary · {sessions} MCP sessions · {search} search · {area} section · {back} clear search · {command} cmds · {help} help · {quit} quit"
 }
 
-// logStats is the summary of the rows the filters and the search keep: the table with a row per group and
-// its layout for the workspace.
-type logStats struct {
-	table  table
-	layout layout
-	groups []invokelog.SizeGroup
-}
-
-func (m *Model) logStats() logStats {
-	lv := m.logs
-	entries := make([]invokelog.Entry, 0, len(lv.list.matches))
-	for _, name := range lv.list.matches {
-		if row := lv.row(name); row != nil && row.line.Parsed {
+// shownEntries are the parsed entries of the rows the filters and the search keep.
+func (lv *logView) shownEntries() []invokelog.Entry {
+	rows := lv.shownRows()
+	entries := make([]invokelog.Entry, 0, len(rows))
+	for _, row := range rows {
+		if row.line.Parsed {
 			entries = append(entries, row.line.Entry)
 		}
 	}
-	s := logStats{groups: invokelog.Summarize(entries), table: table{columns: logColumnTitles(logStatColumns), rows: map[string][]string{}}}
-	num := func(n int64) string { return strconv.FormatInt(n, 10) }
-	for i, g := range s.groups {
-		cells := []string{strconv.Itoa(g.Calls), m.logText(g.Operation), orDash(m.logText(g.Connection)),
-			num(invokelog.EstimateTokens(g.Bytes)), num(invokelog.EstimateTokens(g.Max)),
-			num(invokelog.EstimateTokens(g.P50)), num(invokelog.EstimateTokens(g.P95)), num(g.Bytes),
-			strconv.Itoa(g.NoCounter)}
-		if g.Counted() == 0 {
-			// No invoke of the group has a recorded size; that is not a size of 0.
-			for k := 3; k <= 7; k++ {
-				cells[k] = "-"
-			}
-		}
-		s.table.rows[strconv.Itoa(i)] = cells
-	}
-	_, width := m.fitIn(m.logRoom(), "  ")
-	s.layout = s.table.layout(width)
-	return s
-}
-
-// logStatLines draws the groups of s as many lines as fit in room; a last line says how many it left out.
-func (m *Model) logStatLines(s logStats, room int) string {
-	if len(s.groups) > room {
-		room = max(room-1, 0)
-	}
-	var b strings.Builder
-	for i := range s.groups {
-		if i == room {
-			b.WriteString(styles.hint.Render(tr(tLogMore, len(s.groups)-i)) + "\n")
-			break
-		}
-		b.WriteString(m.listRowIn(m.logRoom(), false, s.table.line(s.table.rows[strconv.Itoa(i)], s.layout)) + "\n")
-	}
-	return b.String()
-}
-
-// logSessionStats is the table of the MCP sessions among the rows the filters and the search keep: a line
-// for each session, its areas, and their tools, as the cells of the table, in the order of order.
-type logSessionStats struct {
-	table  table
-	layout layout
-	order  []string
-}
-
-func (m *Model) logSessionStats() logSessionStats {
-	lv := m.logs
-	entries := make([]invokelog.Entry, 0, len(lv.list.matches))
-	for _, name := range lv.list.matches {
-		if row := lv.row(name); row != nil && row.line.Parsed {
-			entries = append(entries, row.line.Entry)
-		}
-	}
-	s := logSessionStats{table: table{columns: logColumnTitles(logSessionColumns), rows: map[string][]string{}}}
-	add := func(label string, t invokelog.ToolBytes) {
-		name := strconv.Itoa(len(s.order))
-		s.order = append(s.order, name)
-		s.table.rows[name] = []string{label, strconv.Itoa(t.Calls), strconv.FormatInt(t.ReqBytes, 10),
-			strconv.FormatInt(t.RespBytes, 10), strconv.FormatInt(t.Total(), 10),
-			strconv.FormatInt(invokelog.EstimateTokens(t.Total()), 10)}
-	}
-	for _, session := range invokelog.SummarizeSessions(entries) {
-		var sum invokelog.ToolBytes
-		for _, a := range session.Areas {
-			sum.Calls += a.Calls
-			sum.ReqBytes += a.ReqBytes
-			sum.RespBytes += a.RespBytes
-		}
-		add(tr(tLogSessionRow, m.logText(session.Session)), sum)
-		for _, a := range session.Areas {
-			add("  "+string(a.Area), a.ToolBytes)
-			for _, t := range a.Tools {
-				add("    "+orDash(m.logText(t.Operation)), t)
-			}
-		}
-	}
-	_, width := m.fitIn(m.logRoom(), "  ")
-	s.layout = s.table.layout(width)
-	return s
-}
-
-// sessionRoom is how many lines the session summary has room for between the frame of the Logs screen.
-func (m *Model) sessionRoom() int {
-	head, foot := m.logsFrame()
-	return m.height - strings.Count(head, "\n") - strings.Count(foot, "\n") - 1
-}
-
-// scrollSessions moves the shown part of the session summary; the view clamps it again for its own room.
-func (m *Model) scrollSessions(key tea.KeyPressMsg) {
-	lv := m.logs
-	room := max(m.sessionRoom()-1, 1)
-	last := max(len(m.logSessionStats().order)-room, 0)
-	by := 0
-	switch {
-	case keyIs(key, actUp):
-		by = -1
-	case keyIs(key, actDown):
-		by = 1
-	case keyIs(key, actPageUp):
-		by = -room
-	case keyIs(key, actPageDown):
-		by = room
-	}
-	switch {
-	case keyIs(key, actHome):
-		lv.scroll = 0
-	case keyIs(key, actEnd):
-		lv.scroll = last
-	default:
-		lv.scroll = min(max(lv.scroll+by, 0), last)
-	}
-}
-
-// sessionStatLines draws the lines of s from the scroll position as many as fit in room, or says that the
-// rows shown hold no MCP session; a last line says how many lines it left below.
-func (m *Model) sessionStatLines(s logSessionStats, room int) string {
-	if len(s.order) == 0 {
-		return render(lipgloss.NewStyle(), m.logRoom(), tr(tLogNoSession)) + "\n"
-	}
-	start := min(max(m.logs.scroll, 0), max(len(s.order)-1, 0))
-	if len(s.order)-start > room {
-		room = max(room-1, 0)
-	}
-	var b strings.Builder
-	for i := start; i < len(s.order); i++ {
-		if i-start == room {
-			b.WriteString(styles.hint.Render(tr(tLogMore, len(s.order)-i)) + "\n")
-			break
-		}
-		b.WriteString(m.listRowIn(m.logRoom(), false, s.table.line(s.table.rows[s.order[i]], s.layout)) + "\n")
-	}
-	return b.String()
-}
-
-// logsWindow is the range of shown rows that fits between the frame of the Logs screen; each row is one line.
-func (m *Model) logsWindow() (int, int) {
-	head, foot := m.logsFrame()
-	return m.windowIn(&m.logs.list, head, foot, func(int) string { return "" })
-}
-
-// logDetailView shows every field of one entry, and its status with the reason.
-func (m *Model) logDetailView() string {
-	lv := m.logs
-	if lv.detail < 0 || lv.detail >= len(lv.rows) {
-		return m.keyHint(keysBackOnly)
-	}
-	head, lines := m.logDetailLayout(lv.rows[lv.detail])
-	keys := keysLogDetail
-	// The lines after the last field are the key line and the notes, and at least the empty line the view
-	// ends in.
-	tail := func(keys string) int { return strings.Count(m.keyHint(keys)+m.notes(), "\n") + 1 }
-	room := m.height - strings.Count(head, "\n") - tail(keys)
-	position := ""
-	if total := len(lines); total > room {
-		keys = keysScroll + keys
-		room = max(m.height-strings.Count(head, "\n")-tail(keys)-1, 1)
-		lv.page = room
-		lines = lv.view.window(lines, room, false)
-		position = m.wrapped(styles.hint, lv.view.position(total, room)) + "\n"
-	} else {
-		lv.view.reset()
-	}
-	return head + strings.Join(lines, "\n") + "\n" + position + m.keyHint(keys)
-}
-
-// logDetailLayout is the heading and the laid out fields of the detail screen of one entry. The fields are
-// laid out first and shown from the scroll position on, so a long message scrolls and nothing is cut.
-func (m *Model) logDetailLayout(row logRow) (string, []string) {
-	var b strings.Builder
-	head := m.wrapped(styles.title, m.logDetailTitle(row)) + "\n\n"
-	m.formCol = m.labelColumn(logLabel("status"), logLabel("UTC file"), logLabel("sequence"), logLabel("day"), logLabel("kind"),
-		logLabel("through"), logLabel("way"), logLabel("client"), logLabel("tool"), logLabel("connection"),
-		logLabel("effect"), logLabel("result"), logLabel("duration"), logLabel("request"), logLabel("response"))
-	defer func() { m.formCol = 0 }()
-	for _, f := range m.logDetailFields(row) {
-		b.WriteString(m.formRow(false, f.label, f.value) + "\n")
-	}
-	return head, strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
-}
-
-// logDetailKeys is the key text of the detail screen: a text longer than the room gains the scroll keys.
-func (m *Model) logDetailKeys() string {
-	lv := m.logs
-	if lv.detail < 0 || lv.detail >= len(lv.rows) {
-		return keysBackOnly
-	}
-	head, lines := m.logDetailLayout(lv.rows[lv.detail])
-	if len(lines) > m.height-strings.Count(head, "\n")-strings.Count(m.notes(), "\n")-1 {
-		return keysScroll + keysLogDetail
-	}
-	return keysLogDetail
+	return entries
 }
 
 // logDetailTitle is the heading of the detail screen of one entry.
@@ -1463,6 +1191,3 @@ func (m *Model) logReason(line invokelog.LineResult) string {
 	}
 	return strings.Join(reasons, "; ")
 }
-
-// keepLogsScrollPosition is keepScrollPosition for the Logs screen.
-func (m *Model) keepLogsScrollPosition() { m.logs.list.offset, _ = m.logsWindow() }

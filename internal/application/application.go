@@ -266,6 +266,7 @@ type SearchResponse struct {
 	Groups      []ToolGroupHit `json:"groups,omitempty"`
 	HasMore     bool           `json:"has_more"`
 	NextCursor  string         `json:"next_cursor,omitempty"`
+	Hint        string         `json:"hint,omitempty"`
 }
 
 // MarshalJSON writes the grouped answer without operations and paging members, and every other answer as
@@ -385,7 +386,7 @@ func (c *Core) Search(request SearchRequest) (SearchResponse, error) {
 	if err != nil {
 		return SearchResponse{}, err
 	}
-	response := SearchResponse{HasMore: len(descriptors) > limit}
+	response := SearchResponse{HasMore: len(descriptors) > limit, Hint: c.notOfferedHint(request, len(descriptors))}
 	if response.HasMore {
 		descriptors = descriptors[:limit]
 		response.NextCursor = searchCursor(request, descriptors[limit-1].ID)
@@ -797,6 +798,7 @@ type ToolsResponse struct {
 	Connections []string       `json:"connections,omitempty"`
 	Tools       Hits           `json:"tools"`
 	Groups      []ToolGroupHit `json:"groups,omitempty"`
+	Hint        string         `json:"-"`
 }
 
 // MarshalJSON writes the grouped answer without tools, and every other answer as its fields declare.
@@ -842,7 +844,7 @@ func (c *Core) Tools(request SearchRequest) (ToolsResponse, error) {
 	if groups := c.groupBy(request, descriptors); groups != nil {
 		return ToolsResponse{Connections: connections, Groups: groups}, nil
 	}
-	return ToolsResponse{Connections: connections, Tools: tools}, nil
+	return ToolsResponse{Connections: connections, Tools: tools, Hint: c.notOfferedHint(request, len(tools))}, nil
 }
 
 // catalog filters the registry deterministically and returns the matching descriptors, which both discovery
@@ -1081,9 +1083,7 @@ func (c *Core) Describe(request DescribeRequest) (DescribeResponse, error) {
 			return DescribeResponse{}, unknownConnectionOf(err, descriptor.Provider, descriptor.ID)
 		}
 		if reason := c.connectionRefusal(resolved, descriptor); reason != "" {
-			return DescribeResponse{}, &capability.UnsupportedError{
-				Connection: name, Capability: request.Operation, Reason: reason,
-			}
+			return DescribeResponse{}, c.unsupported(name, descriptor, reason)
 		}
 		connections = []ConnectionRef{c.connectionRefFor(name, descriptor)}
 	}
@@ -1402,7 +1402,7 @@ func (c *Core) selectConnection(explicit string, descriptor capability.Descripto
 			return nil, err
 		}
 		if reason := c.connectionRefusal(resolved, descriptor); reason != "" {
-			return nil, &capability.UnsupportedError{Connection: name, Capability: descriptor.ID, Reason: reason}
+			return nil, c.unsupported(name, descriptor, reason)
 		}
 		return resolved, nil
 	}
@@ -1419,7 +1419,7 @@ func (c *Core) selectConnection(explicit string, descriptor capability.Descripto
 			return nil, err
 		}
 		if reason := c.connectionRefusal(resolved, descriptor); reason != "" {
-			return nil, &capability.UnsupportedError{Connection: name, Capability: descriptor.ID, Reason: reason}
+			return nil, c.unsupported(name, descriptor, reason)
 		}
 		return resolved, nil
 	}
@@ -1432,10 +1432,10 @@ func (c *Core) selectConnection(explicit string, descriptor capability.Descripto
 		if only := c.connectionNames(descriptor.Provider); len(only) == 1 {
 			reason := c.config.ConnectionRefusal(only[0], descriptor.Tool(), c.now())
 			if reason == config.RefusalDisabled || reason == config.RefusalTargetsOutdated {
-				return nil, &capability.UnsupportedError{Connection: only[0], Capability: descriptor.ID, Reason: reason}
+				return nil, c.unsupported(only[0], descriptor, reason)
 			}
 		}
-		return nil, &ConnectionSelectionError{Operation: descriptor.ID}
+		return nil, c.selectionError(descriptor)
 	case 1:
 		return c.connection(connections[0].Name)
 	default:

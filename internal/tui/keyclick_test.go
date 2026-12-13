@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -118,7 +117,61 @@ func clickScreens() []struct {
 			press(t, m, "enter")
 			return m
 		}},
+		{"export selection", func(t *testing.T) *Model {
+			return exportAfter(t, "down", " ", "down")
+		}},
+		{"export selection filtered", func(t *testing.T) *Model {
+			return exportAfter(t, "/", "w", "i", "enter", "down", " ")
+		}},
+		{"export mode", func(t *testing.T) *Model {
+			return exportAfter(t, "up", " ", "enter")
+		}},
+		{"target list", func(t *testing.T) *Model {
+			m, _, _ := plainTargetsModel(t)
+			openConnection(t, m, "gh")
+			openTargetList(t, m)
+			return m
+		}},
+		{"target add menu", func(t *testing.T) *Model {
+			m, _, _ := knownTargetsModel(t)
+			openConnection(t, m, "gh-a")
+			openTargetList(t, m)
+			press(t, m, "n")
+			return m
+		}},
+		{"target picker", func(t *testing.T) *Model {
+			// A kept filter that every entry matches shows the search line beside the rows and their boxes.
+			m := addMenuOn(t, listerRegistry(t), &listSource{list: pickPage(group("a"), group("b"), group("c"))})
+			deliver(m, m.startPick("group"))
+			pump(t, m, "space", "/", "g", "enter")
+			return m
+		}},
+		{"findings", func(t *testing.T) *Model {
+			s := newFindScene(t)
+			s.renameByHand(t, "credential", "reader", "reader2")
+			m := s.open(t)
+			sizedModel(m, 140, 40)
+			openSectionByName(t, m, sectionCredentials)
+			m.openFindings()
+			return m
+		}},
 	}
+}
+
+// exportAfter opens the export by the command line, with the keys in force, and presses keys on its selection.
+func exportAfter(t *testing.T, keys ...string) *Model {
+	t.Helper()
+	v, _ := plainExportModel(t)
+	// The file question shows the start directory, which would differ in every model.
+	v.m.startDir = filepath.Join(string(filepath.Separator), "start")
+	pump(t, v.m, firstKey(t, actCommand))
+	typeText(t, v.m, "export")
+	pump(t, v.m, "enter")
+	if v.m.screen != screenTransfer || v.m.export == nil {
+		t.Fatalf("the command export did not open the selection: screen %v", v.m.screen)
+	}
+	pump(t, v.m, keys...)
+	return v.m
 }
 
 // optionBar is the line of the navigation on the option bar, or with on false on the tab line.
@@ -137,10 +190,6 @@ func (m *Model) onOptionBar() bool { return m.navLine() == kittui.ZoneSubtabs }
 var shownConfigPath = regexp.MustCompile(`\S*config\.yaml`)
 
 var shownID = regexp.MustCompile(`[0-9a-f]{5,}`)
-
-// shownClock is the time in the header of the Overview, which turns to the next minute between the key and
-// the click when they straddle it.
-var shownClock = regexp.MustCompile(`\b[0-2][0-9]:[0-5][0-9]\b`)
 
 // fixIDs gives every entry an id of its own derived from its kind and name, the same in every model of a test,
 // where a view shows the ids in full and a narrow one wraps them at any character.
@@ -172,9 +221,6 @@ func clickState(m *Model) string {
 	// Each model has its own temporary directory, and a shortened path shows only its end; a seeded entry
 	// has an ID of its own in every model, which a narrow row wraps.
 	view = shownConfigPath.ReplaceAllString(view, "<config>")
-	if m.section == sectionOverview {
-		view = shownClock.ReplaceAllString(view, "<time>")
-	}
 	view = shownID.ReplaceAllStringFunc(view, func(s string) string {
 		if strings.ContainsAny(s, "0123456789") {
 			return "<id>"
@@ -205,7 +251,7 @@ func clickDialogs() []struct {
 	}
 	overForm := func(set func(m *Model)) func(t *testing.T) *Model {
 		return func(t *testing.T) *Model {
-			m, _ := startServiceForm(t)
+			m, _ := pasteServiceForm(t)
 			m.screen = screenConfirm
 			set(m)
 			return m
@@ -256,7 +302,7 @@ func questionCases() []struct {
 		build func(t *testing.T) *Model
 	}{
 		{"leave question", func(t *testing.T) *Model {
-			m, _ := startServiceForm(t)
+			m, _ := pasteServiceForm(t)
 			press(t, m, "esc")
 			if m.screen != screenLeave {
 				t.Fatalf("screen %v, want the leave question", m.screen)
@@ -264,7 +310,7 @@ func questionCases() []struct {
 			return m
 		}},
 		{"quit question", func(t *testing.T) *Model {
-			m, _ := startServiceForm(t)
+			m, _ := pasteServiceForm(t)
 			press(t, m, "esc", "ctrl+c")
 			if m.screen != screenLeave || !m.leaveQuit {
 				t.Fatalf("screen %v, want the leave question to quit", m.screen)
@@ -302,7 +348,7 @@ func questionCases() []struct {
 			return m
 		}},
 		{"restart question", func(t *testing.T) *Model {
-			m, _ := startServiceForm(t)
+			m, _ := pasteServiceForm(t)
 			m.updated, m.restartBack, m.screen = "v0.5.0", screenForm, screenRestart
 			return m
 		}},
@@ -425,200 +471,28 @@ func answerActions(q ask) []action {
 // and the choice field, whose click is enter on them. The dialog answers the key line names are targets as
 // well. The keys come from the keymap, also after the preferences rebound some, in every navigation form.
 func TestEveryScreenControlHasATargetAndClicksAsItsKey(t *testing.T) {
-	var backButtons, footerTargets atomic.Int32
-	var listTargets listTargetCount
-	var barTargets barTargetCount
-	var countMu sync.Mutex
+	var counts clickCounts
 	// The translators are built lazily; the screens below read them side by side.
 	translator(false)
 	for _, form := range PrefsSchema().Navigations {
-		for _, binding := range []struct {
-			name string
-			keys map[action]string
-		}{{"default keys", nil}, {"rebound keys", map[action]string{actInfo: "f3", actSave: "f4", actHelp: "ctrl+x", actCommand: "f6", actLock: "ctrl+l"}}} {
+		for _, binding := range clickBindings {
 			// The screens of a form and binding run side by side: they only read the keymap, which stays bound
 			// until the last of them is done.
 			t.Run(form+"/"+binding.name, func(t *testing.T) {
 				keepKeys(t)
 				applyKeys(binding.keys)
-				for _, screen := range keyLineScreens() {
-					build := func(t *testing.T) *Model {
-						m := screen.build(t)
-						m.prefs.Navigation = form
-						return m
-					}
-					t.Run(screen.name, func(t *testing.T) {
-						t.Parallel()
-						base := build(t)
-						base.render()
-						bars := assertBarTargetsClickAsKeys(t, base, build)
-						countMu.Lock()
-						barTargets.add(bars)
-						countMu.Unlock()
-						if base.modalShown() {
-							if len(base.frameKeys) > 0 {
-								t.Fatalf("the frame behind a modal has key targets: %+v", base.frameKeys)
-							}
-							return
-						}
-						assertFrameControlsAreTargets(t, base)
-						for _, target := range base.frameKeys {
-							x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
-							if target.Action == actBack && y == 0 {
-								backButtons.Add(1)
-							}
-							if y > 0 {
-								footerTargets.Add(1)
-							}
-							assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
-						}
-						lists := assertListTargetsClickAsKeys(t, base, build)
-						countMu.Lock()
-						listTargets.add(lists)
-						countMu.Unlock()
-						if base.screen != screenNav || base.onOptionBar() {
-							return
-						}
-						// On the focused tab line the arrows reach a tab as its click does: the area opens there and the
-						// line keeps the focus; the sub-tabs lie one line down. On the path left and right choose its
-						// section and enter opens it, as on the choice field.
-						active := base.section.area()
-						for _, target := range base.frameTabs {
-							a, _ := areaByName(string(target.Area))
-							keys := slices.Repeat([]string{"right"}, (int(a)-int(active)+int(areaCount))%int(areaCount))
-							switch {
-							case target.Zone == kittui.ZonePath && target.Tab == "":
-								keys = []string{"left", "enter"}
-							case target.Zone == kittui.ZonePath:
-								keys = []string{"right", "enter"}
-							case target.Zone == kittui.ZoneTabs && base.navForm() == kittui.NavHeaderChoice:
-								keys = []string{"enter"}
-							case target.Tab != "":
-								at := slices.IndexFunc(areaSections[a], func(s section) bool { return s.key() == string(target.Tab) })
-								keys = append([]string{"down"}, slices.Repeat([]string{"right"}, at-base.section.index())...)
-							}
-							assertClickActsAsKey(t, build, target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y, keys...)
-						}
-					})
-				}
-				// The help and the explanation turn the wheel, which sets the process-wide wheelClamp, so they run
-				// before the screens and dialogs, which wait until this function returns.
-				for _, help := range clickHelps() {
-					build := func(t *testing.T) *Model {
-						m := help.build(t)
-						m.prefs.Navigation = form
-						// The targets of the open help come from the last drawing, which the form changes.
-						m.render()
-						return m
-					}
-					t.Run(help.name, func(t *testing.T) {
-						assertHelpTargetsClickAsKeys(t, build, help.lists)
-					})
-				}
-				// The command line turns the wheel as well. It stands over the screen in the default form, where it
-				// covers the frame, and falls back to the workspace in every form.
-				lines := [][2]int{{43, 30}}
-				if form == PrefsSchema().DefaultNavigation {
-					lines = append(lines, [2]int{140, 40})
-				}
-				for _, size := range lines {
-					t.Run(fmt.Sprintf("command line %dx%d", size[0], size[1]), func(t *testing.T) {
-						assertCommandLineTargetsClickAsKeys(t, form, size[0], size[1])
-					})
-				}
-				if form == PrefsSchema().DefaultNavigation {
-					t.Run("explanation", assertExplanationTargetsClickAsKeys)
-				}
-				// The picker turns the wheel too. Over the screen it hides the frame of the form, so it stands
-				// there in the default form alone; in the workspace it stands under the frame of every form.
-				for _, size := range [][2]int{{100, 40}, {minimumWidth, minimumHeight}} {
-					if size[0] > minimumWidth && form != PrefsSchema().DefaultNavigation {
-						continue
-					}
-					t.Run(fmt.Sprintf("value picker %dx%d", size[0], size[1]), func(t *testing.T) {
-						assertPickerTargetsClickAsKeys(t, form, size[0], size[1])
-					})
-				}
-				// The tool picker stands over the form and hides its frame, so it is tested in the default form.
-				if form == PrefsSchema().DefaultNavigation {
-					t.Run("tool picker", assertToolPickerTargetsClickAsKeys)
-				}
-				// A popup covers the frame, so it is tested in the default form; the bar and the workspace stand
-				// below the frame of every form.
-				for _, date := range clickLogDates(form) {
-					if date.popup && form != PrefsSchema().DefaultNavigation {
-						continue
-					}
-					t.Run(date.name, func(t *testing.T) {
-						t.Parallel()
-						assertLogDateTargetsClickAsKeys(t, date.build, date.calendar)
-					})
-				}
-				for _, bar := range clickLogBars(form) {
-					if bar.popup && form != PrefsSchema().DefaultNavigation {
-						continue
-					}
-					t.Run(bar.name, func(t *testing.T) {
-						t.Parallel()
-						assertLogBarTargetsClickAsKeys(t, bar.build)
-					})
-				}
-				// The path list and the lists that are screens of their own turn the wheel too, so they run one
-				// after the other; the lists over the screen stand there in the default form alone.
-				for _, size := range [][2]int{{100, 40}, {minimumWidth, minimumHeight}} {
-					t.Run(fmt.Sprintf("path list %dx%d", size[0], size[1]), func(t *testing.T) {
-						assertPathTargetsClickAsKeys(t, form, size[0], size[1])
-					})
-				}
-				for _, list := range choiceLists() {
-					for _, size := range [][2]int{{100, 40}, {minimumWidth, minimumHeight}} {
-						if size[0] > minimumWidth && form != PrefsSchema().DefaultNavigation {
-							continue
-						}
-						t.Run(fmt.Sprintf("%s %dx%d", list.name, size[0], size[1]), func(t *testing.T) {
-							assertChoiceTargetsClickAsKeys(t, list.open, list.screen, list.search, form, size[0], size[1])
-						})
-					}
-				}
-				for _, dialog := range clickDialogs() {
-					build := func(t *testing.T) *Model {
-						m := dialog.build(t)
-						m.prefs.Navigation = form
-						return m
-					}
-					t.Run(dialog.name, func(t *testing.T) {
-						t.Parallel()
-						assertDialogTargetsClickAsKeys(t, build)
-					})
-				}
-				for _, dialog := range clickInputDialogs() {
-					// An input dialog over the screen covers the frame of the form; in the workspace it stands under it.
-					if form != PrefsSchema().DefaultNavigation && !strings.HasSuffix(dialog.name, " in the workspace") {
-						continue
-					}
-					build := func(t *testing.T) *Model {
-						m := dialog.build(t)
-						m.prefs.Navigation = form
-						return m
-					}
-					t.Run(dialog.name, func(t *testing.T) {
-						t.Parallel()
-						assertDialogTargetsClickAsKeys(t, build)
-					})
-				}
+				g := &clickGroup{form: form, counts: &counts}
+				// A notch of the wheel sets the process-wide wheelClamp, so the notches wait here until every
+				// parallel test of the group is done and then run one by one.
+				t.Cleanup(func() { g.wheels.run(t) })
+				g.screens(t)
+				g.overlays(t)
+				g.logs(t)
+				g.dialogs(t)
 			})
 		}
 	}
-	if backButtons.Load() == 0 || footerTargets.Load() == 0 {
-		t.Fatalf("back buttons %d, footer targets %d: the screens drew no such control", backButtons.Load(), footerTargets.Load())
-	}
-	if listTargets.rows == 0 || listTargets.groups == 0 || listTargets.search == 0 || listTargets.free == 0 {
-		t.Fatalf("list targets %+v: the lists drew no such target", listTargets)
-	}
-	if barTargets.fields == 0 || barTargets.values == 0 || barTargets.button == 0 || barTargets.modalFields == 0 ||
-		barTargets.modalValues == 0 || barTargets.search == 0 || barTargets.free == 0 || barTargets.keys == 0 {
-		t.Fatalf("filter bar targets %+v: the bars drew no such target", barTargets)
-	}
+	counts.check(t)
 }
 
 // barTargetCount counts the targets of the filter bars by kind.
@@ -745,10 +619,11 @@ func assertBarTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testin
 }
 
 // listTargetCount counts the targets of the lists by kind.
-type listTargetCount struct{ rows, groups, search, free int }
+type listTargetCount struct{ rows, groups, search, free, ticks, all int }
 
 func (c *listTargetCount) add(n listTargetCount) {
 	c.rows, c.groups, c.search, c.free = c.rows+n.rows, c.groups+n.groups, c.search+n.search, c.free+n.free
+	c.ticks, c.all = c.ticks+n.ticks, c.all+n.all
 }
 
 // assertListTargetsClickAsKeys clicks the middle of every target the list of a screen drew, while its rows
@@ -818,6 +693,70 @@ func assertListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 	return n
 }
 
+// assertWorkListTargetsClickAsKeys is assertListTargetsClickAsKeys for the kit list a screen shows in the
+// workspace (the export questions, the findings): a row acts as the moves to it and, on the marked row, as
+// enter; a tick box or the row of all as the moves to the row and, for a box, the toggle key; the search line
+// as the search key.
+func assertWorkListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testing.T) *Model) listTargetCount {
+	t.Helper()
+	var n listTargetCount
+	list := base.workspaceList()
+	if list == nil || list.Searching() {
+		return n
+	}
+	const all, box = "\x00a", "\x00t"
+	var rows []string
+	for _, target := range base.listTargets {
+		if target.Item == all {
+			rows = append(rows, all)
+		}
+	}
+	for _, id := range list.Shown() {
+		rows = append(rows, string(id))
+	}
+	from := 0
+	if id, ok := list.Selected(); ok {
+		from = slices.Index(rows, string(id))
+	}
+	for _, target := range base.listTargets {
+		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
+		var keys []string
+		if target.Action == actSearch && target.Item == "" {
+			n.search++
+			assertClickActsAsKey(t, build, x, y, firstKey(t, actSearch))
+			continue
+		}
+		name, tick := strings.CutPrefix(target.Item, box)
+		if target.Item == "" {
+			continue
+		}
+		to := slices.Index(rows, name)
+		if to < 0 || from < 0 {
+			t.Errorf("the row target %q is no shown row of %q", name, rows)
+			continue
+		}
+		move := firstKey(t, actDown)
+		if to < from {
+			move = firstKey(t, actUp)
+		}
+		keys = slices.Repeat([]string{move}, max(to-from, from-to))
+		switch {
+		case tick:
+			n.ticks++
+			keys = append(keys, firstKey(t, actSpace))
+		case name == all:
+			n.all++
+		default:
+			n.rows++
+			if to == from {
+				keys = append(keys, firstKey(t, actEnter))
+			}
+		}
+		assertClickActsAsKey(t, build, x, y, keys...)
+	}
+	return n
+}
+
 // clickHelps are the help over the screen, at the top of its first topic and at its end with the key lists,
 // and the help in the workspace, whose keys stand in the footer. lists tests only the lines of the key lists,
 // which the other cases leave out.
@@ -851,7 +790,7 @@ func clickHelps() []struct {
 // right key up to that topic, a key of the key line or the footer as that key, and a line of the key lists as
 // the back key that closes the help and then the key of the line; a notch of the wheel over the text is three
 // presses of down.
-func assertHelpTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model, lists bool) {
+func assertHelpTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model, lists bool, wheels *wheelNotches) {
 	t.Helper()
 	base := build(t)
 	h := helpOf(base)
@@ -893,12 +832,7 @@ func assertHelpTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model,
 	if lists && listed == 0 {
 		t.Error("no line of the key lists is a target")
 	}
-	pressed, wheeled := build(t), build(t)
-	press(t, pressed, firstKey(t, actDown), firstKey(t, actDown), firstKey(t, actDown))
-	wheelEvent(t, wheeled, base.termWidth/2, base.termHeight/2, tea.MouseWheelDown)
-	if want, got := clickState(pressed), clickState(wheeled); want != got {
-		t.Errorf("a notch of the wheel does not act as three presses of down:\nkey:\n%s\nwheel:\n%s", want, got)
-	}
+	wheels.add(t.Name(), build, base.termWidth/2, base.termHeight/2, firstKey(t, actDown), firstKey(t, actDown), firstKey(t, actDown))
 }
 
 // clickLogDates are the date form of the Logs over the screen, with its calendar open, and in the workspace,
@@ -1048,6 +982,99 @@ func clickLogBars(form string) []struct {
 		{"log bar modal in the workspace", open(40, 15, "f", "enter"), false}}
 }
 
+// clickLogRows are the rows of the Logs table in the navigation form form: as drawn, and with a kept search
+// whose line is a target of its own in a smaller terminal. The builds of one test share a log.
+func clickLogRows(form string) []struct {
+	name  string
+	build func(t *testing.T) *Model
+} {
+	var mu sync.Mutex
+	logs := map[*testing.T]*logFixture{}
+	// The summary keys get a log of three tools in one MCP session, so each list has lines to move over.
+	open := func(w, h int, search string, keys ...string) func(t *testing.T) *Model {
+		return func(t *testing.T) *Model {
+			mu.Lock()
+			f := logs[t]
+			if f == nil {
+				f = activityLog(t)
+				if slices.Contains(keys, "M") || slices.Contains(keys, "s") {
+					f = newLogFixture(t)
+					for i := range 3 {
+						f.appendSession(sessionNew, "wiki.tool"+strconv.Itoa(i), "success", 10, 100)
+					}
+				}
+				logs[t] = f
+			}
+			mu.Unlock()
+			m := f.model(false, f.localToday())
+			m.prefs.Navigation = form
+			m = sizedModel(m, w, h)
+			if search != "" {
+				press(t, m, "/")
+				typeText(t, m, search)
+				press(t, m, "enter")
+			}
+			press(t, m, keys...)
+			m.render()
+			return m
+		}
+	}
+	return []struct {
+		name  string
+		build func(t *testing.T) *Model
+	}{{"log rows", open(140, 40, "")}, {"log rows with a search", open(80, 24, "wiki")},
+		{"log summary", open(140, 40, "", "s")}, {"log sessions", open(80, 24, "", "M")}}
+}
+
+// assertLogRowTargetsClickAsKeys requires each target the list of the Logs drew to act as its keys while the
+// rows have the focus: a row as the moves to it, and the marked row as enter, which opens its entry; the
+// search line as the search key.
+func assertLogRowTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model) {
+	t.Helper()
+	base := build(t)
+	list := base.logs.list
+	if base.logs.stats {
+		list = base.summaryList()
+	}
+	shown := list.Shown()
+	at, _ := list.Selected()
+	from := slices.Index(shown, at)
+	rows, search := 0, 0
+	for _, target := range base.listTargets {
+		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
+		var keys []string
+		switch {
+		case target.Item != "":
+			to := slices.Index(shown, kittui.ItemID(target.Item))
+			if to < 0 || from < 0 {
+				t.Errorf("the row target %q is no shown row", target.Item)
+				continue
+			}
+			rows++
+			move := firstKey(t, actDown)
+			if to < from {
+				move = firstKey(t, actUp)
+			}
+			keys = slices.Repeat([]string{move}, max(to-from, from-to))
+			if to == from {
+				keys = append(keys, firstKey(t, actEnter))
+			}
+		case target.Action == actSearch:
+			search++
+			keys = []string{firstKey(t, actSearch)}
+		default:
+			continue
+		}
+		assertClickActsAsKey(t, build, x, y, keys...)
+	}
+	if rows < 2 {
+		t.Errorf("%d row targets were tested", rows)
+	}
+	if want := base.logs.list.Query() != ""; (search > 0) != want {
+		t.Errorf("%d search line targets with query %q", search, base.logs.list.Query())
+	}
+}
+
 // assertLogBarTargetsClickAsKeys requires each target of the bar of the Logs to act as its keys from the rows:
 // the bar as f, a field as f, tab to it and enter, the button as f and enter, a value of the open list as the
 // arrows to it and enter; in the modal a field as down to it, its value as down to it and right, and a key of
@@ -1112,7 +1139,7 @@ func assertLogBarTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 // assertCommandLineTargetsClickAsKeys requires each target of the command line opened by its key to act as
 // keys: a row as down up to that row and enter, a key of its key line or the footer as that key, and a click
 // outside its frame as the back key. A notch of the wheel down over the rows acts as down.
-func assertCommandLineTargetsClickAsKeys(t *testing.T, form string, w, h int) {
+func assertCommandLineTargetsClickAsKeys(t *testing.T, form string, w, h int, wheels *wheelNotches) {
 	t.Helper()
 	build := func(t *testing.T) *Model {
 		m := sizedModel(groupModel(t), w, h)
@@ -1156,12 +1183,7 @@ func assertCommandLineTargetsClickAsKeys(t *testing.T, form string, w, h int) {
 	if over := base.termWidth >= 44; outside != over {
 		t.Errorf("the screen outside the frame is a target %v, want %v", outside, over)
 	}
-	pressed, wheeled := build(t), build(t)
-	press(t, pressed, firstKey(t, actDown))
-	wheelEvent(t, wheeled, row.Rect.X+row.Rect.Width/2, row.Rect.Y, tea.MouseWheelDown)
-	if want, got := clickState(pressed), clickState(wheeled); want != got {
-		t.Errorf("a notch of the wheel over the rows does not act as down:\nkey:\n%s\nwheel:\n%s", want, got)
-	}
+	wheels.add(t.Name(), build, row.Rect.X+row.Rect.Width/2, row.Rect.Y, firstKey(t, actDown))
 }
 
 // clickExplanationURL is the address of the explanation of the click test.
@@ -1171,7 +1193,7 @@ const clickExplanationURL = "https://example.org/explained"
 // a click on its address, elsewhere in its frame and outside it to act as the back key that closes it, and a
 // notch of the wheel over it to act as three presses of down. The text is long enough to scroll; the key line
 // leaves out the keys that do not fit it.
-func assertExplanationTargetsClickAsKeys(t *testing.T) {
+func assertExplanationTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
 	t.Helper()
 	open := func(end bool) func(t *testing.T) *Model {
 		return func(t *testing.T) *Model {
@@ -1217,12 +1239,7 @@ func assertExplanationTargetsClickAsKeys(t *testing.T) {
 	}
 	x, y := cellOf(t, open(true)(t), clickExplanationURL)
 	assertClickActsAsKey(t, open(true), x+len(clickExplanationURL)/2, y, firstKey(t, actBack))
-	pressed, wheeled := build(t), build(t)
-	press(t, pressed, firstKey(t, actDown), firstKey(t, actDown), firstKey(t, actDown))
-	wheelEvent(t, wheeled, base.termWidth/2, base.termHeight/2, tea.MouseWheelDown)
-	if want, got := clickState(pressed), clickState(wheeled); want != got {
-		t.Errorf("a notch of the wheel does not act as three presses of down:\nkey:\n%s\nwheel:\n%s", want, got)
-	}
+	wheels.add(t.Name(), build, base.termWidth/2, base.termHeight/2, firstKey(t, actDown), firstKey(t, actDown), firstKey(t, actDown))
 }
 
 // assertPickerTargetsClickAsKeys requires each target of the picker of the effects, over the form or in the
@@ -1230,7 +1247,7 @@ func assertExplanationTargetsClickAsKeys(t *testing.T) {
 // a tick box as the moves and space, a button or a key as its key, and a click beside the frame as esc. A
 // click on the search line, which takes the typing anyway, changes nothing. A notch of the wheel over the rows
 // acts as down.
-func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int) {
+func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int, wheels *wheelNotches) {
 	t.Helper()
 	build := func(t *testing.T) *Model {
 		m := connectionForm(t, 100)
@@ -1289,13 +1306,8 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 	if width > minimumWidth && !seen["outside"] {
 		t.Errorf("the screen beside the picker is no target")
 	}
-	pressed, wheeled := build(t), build(t)
-	press(t, pressed, firstKey(t, actDown))
 	_, y := cellOf(t, base, "create")
-	wheelEvent(t, wheeled, base.termWidth/2, y, tea.MouseWheelDown)
-	if want, got := clickState(pressed), clickState(wheeled); want != got {
-		t.Errorf("a notch of the wheel does not act as down:\nkey:\n%s\nwheel:\n%s", want, got)
-	}
+	wheels.add(t.Name(), build, base.termWidth/2, y, firstKey(t, actDown))
 }
 
 // assertToolPickerTargetsClickAsKeys requires the targets of the tool picker, opened with one group unfolded
@@ -1304,7 +1316,7 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 // or a key as its key, a click beside the frame as esc and one on the search line as nothing. Rows and boxes
 // of one kind share their mechanism, so the first of each kind stands for the others. A notch of the wheel
 // over the rows acts as down.
-func assertToolPickerTargetsClickAsKeys(t *testing.T) {
+func assertToolPickerTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
 	var marked string
 	build := func(t *testing.T) *Model {
 		m, _ := toolsModel(t, wikiRegistry(t), map[string]config.Connection{"wiki": {Service: "wiki", Credential: "reader",
@@ -1393,12 +1405,7 @@ func assertToolPickerTargetsClickAsKeys(t *testing.T) {
 	if want, got := clickState(pressed), clickState(clicked); want != got || clicked.modal != nil {
 		t.Errorf("a click on the marked tool does not act as enter:\nkey:\n%s\nclick:\n%s", want, got)
 	}
-	pressed, wheeled := build(t), build(t)
-	press(t, pressed, firstKey(t, actDown))
-	wheelEvent(t, wheeled, base.termWidth/2, rowY[marked], tea.MouseWheelDown)
-	if want, got := clickState(pressed), clickState(wheeled); want != got {
-		t.Errorf("a notch of the wheel does not act as down:\nkey:\n%s\nclick:\n%s", want, got)
-	}
+	wheels.add(t.Name(), build, base.termWidth/2, rowY[marked], firstKey(t, actDown))
 }
 
 // pathListModel is the path list of a connection with three paths, the second marked, at width by height.
@@ -1416,7 +1423,7 @@ func pathListModel(t *testing.T, width, height int) *Model {
 // assertPathTargetsClickAsKeys requires each row of the path list to act as its key, the moves to it and enter
 // on the marked one, which opens the dialog of its path, and the free area below the rows to do nothing. A
 // notch of the wheel over the rows acts as down.
-func assertPathTargetsClickAsKeys(t *testing.T, form string, width, height int) {
+func assertPathTargetsClickAsKeys(t *testing.T, form string, width, height int, wheels *wheelNotches) {
 	t.Helper()
 	build := func(t *testing.T) *Model {
 		m := pathListModel(t, width, height)
@@ -1445,12 +1452,7 @@ func assertPathTargetsClickAsKeys(t *testing.T, form string, width, height int) 
 	if rows != len(base.pathList.all) {
 		t.Fatalf("the path list at %dx%d has %d row targets for %d paths", width, height, rows, len(base.pathList.all))
 	}
-	pressed, wheeled := build(t), build(t)
-	press(t, pressed, firstKey(t, actDown))
-	wheelEvent(t, wheeled, row.Rect.X+row.Rect.Width/2, row.Rect.Y, tea.MouseWheelDown)
-	if want, got := clickState(pressed), clickState(wheeled); want != got {
-		t.Errorf("a notch of the wheel does not act as down:\nkey:\n%s\nwheel:\n%s", want, got)
-	}
+	wheels.add(t.Name(), build, row.Rect.X+row.Rect.Width/2, row.Rect.Y, firstKey(t, actDown))
 }
 
 // choiceLists open the lists that are screens of their own: the provider table, the template question, its
@@ -1503,7 +1505,7 @@ func choiceLists() []struct {
 // to it, the marked row as enter, a button or a key as its key, and a click beside the frame as esc. A click
 // on the search line, which takes the typing anyway, changes nothing. A notch of the wheel over the rows acts
 // as down.
-func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model, on screen, search bool, form string, width, height int) {
+func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model, on screen, search bool, form string, width, height int, wheels *wheelNotches) {
 	t.Helper()
 	build := func(t *testing.T) *Model {
 		m := open(t)
@@ -1556,12 +1558,7 @@ func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model
 	if width > minimumWidth && !seen["outside"] {
 		t.Errorf("the screen beside the list is no target")
 	}
-	pressed, wheeled := build(t), build(t)
-	press(t, pressed, firstKey(t, actDown))
-	wheelEvent(t, wheeled, row.Rect.X+row.Rect.Width/2, row.Rect.Y, tea.MouseWheelDown)
-	if want, got := clickState(pressed), clickState(wheeled); want != got {
-		t.Errorf("a notch of the wheel does not act as down:\nkey:\n%s\nwheel:\n%s", want, got)
-	}
+	wheels.add(t.Name(), build, row.Rect.X+row.Rect.Width/2, row.Rect.Y, firstKey(t, actDown))
 }
 
 // firstKey is the name of the first key bound to an action, which a click on its hint stands for.
@@ -1643,11 +1640,44 @@ func assertFrameControlsAreTargets(t *testing.T, m *Model) {
 	}
 }
 
+// holdClock gives the models one shared clock unless a model has its own, so a minute or day change between
+// their renders cannot show in the header of the Overview.
+func holdClock(models ...*Model) {
+	at := time.Now()
+	for _, m := range models {
+		if m.now == nil {
+			m.now = func() time.Time { return at }
+		}
+	}
+}
+
+func TestHeldClockKeepsOverviewHeaderAlikeAcrossMidnight(t *testing.T) {
+	overview := func(at time.Time) *Model {
+		m := groupModel(t)
+		openSectionByName(t, m, sectionOverview)
+		m.now = func() time.Time { return at }
+		return m
+	}
+	before := time.Date(2026, 11, 27, 23, 59, 0, 0, time.Local)
+	after := before.Add(time.Minute)
+	if clickState(overview(before)) == clickState(overview(after)) {
+		t.Fatal("clocks across midnight draw the same header, so the test shows nothing")
+	}
+	a, b := groupModel(t), groupModel(t)
+	openSectionByName(t, a, sectionOverview)
+	openSectionByName(t, b, sectionOverview)
+	holdClock(a, b)
+	if clickState(a) != clickState(b) {
+		t.Fatal("models with a held clock draw different headers")
+	}
+}
+
 // assertClickActsAsKey builds two equal screens, presses the keys on one and clicks the cell on the other, and
 // requires the same screen, focus, selection and view.
 func assertClickActsAsKey(t *testing.T, build func(t *testing.T) *Model, x, y int, keys ...string) {
 	t.Helper()
 	pressed, clicked := build(t), build(t)
+	holdClock(pressed, clicked)
 	pressed.render()
 	clicked.render()
 	for _, key := range keys {
@@ -1657,5 +1687,61 @@ func assertClickActsAsKey(t *testing.T, build func(t *testing.T) *Model, x, y in
 	clickAt(t, clicked, x, y)
 	if want, got := clickState(pressed), clickState(clicked); want != got {
 		t.Errorf("a click at (%d,%d) does not act as the keys %q:\nkey:\n%s\nclick:\n%s", x, y, keys, want, got)
+	}
+}
+
+// clickLogDetails are the detail of a log entry in the navigation form form, as drawn and with a kept search,
+// which adds the two jumps to its status row, with the actions whose buttons each must show.
+func clickLogDetails(form string) []struct {
+	name  string
+	build func(t *testing.T) *Model
+	want  []action
+} {
+	// The detail shows the time of the entry to the second, and every build writes its own log: one clock for
+	// all of them keeps the copy given the key and the copy given the click alike under load.
+	at := time.Now()
+	open := func(search string) func(t *testing.T) *Model {
+		return func(t *testing.T) *Model {
+			f := newLogFixture(t)
+			f.logger = f.logger.WithClock(func() time.Time { return at })
+			f.append("cli", "client", "wiki.pages.read", "wiki", "success")
+			m := f.model(false, f.localToday())
+			m.prefs.Navigation = form
+			m = sizedModel(m, 100, 30)
+			press(t, m, "down", "enter")
+			if search != "" {
+				press(t, m, "/")
+				typeText(t, m, search)
+				press(t, m, "enter")
+			}
+			m.render()
+			return m
+		}
+	}
+	base := []action{actSearch, kittui.ActionLogWrap, kittui.ActionTextNumbers}
+	return []struct {
+		name  string
+		build func(t *testing.T) *Model
+		want  []action
+	}{{"log detail", open(""), base},
+		{"log detail with a search", open("wiki"), append([]action{kittui.ActionLogNextMatch, kittui.ActionLogPrevMatch}, base...)}}
+}
+
+// assertLogDetailTargetsClickAsKeys requires each button of the detail of a log entry to act as its key, and
+// the wheel over its text to scroll it.
+func assertLogDetailTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model, want []action) {
+	t.Helper()
+	var got []action
+	for _, target := range build(t).listTargets {
+		if target.Action == "" {
+			continue
+		}
+		got = append(got, target.Action)
+		assertClickActsAsKey(t, build, target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y, firstKey(t, target.Action))
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("the detail has the buttons %v, want %v", got, want)
 	}
 }

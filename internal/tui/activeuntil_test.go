@@ -36,7 +36,7 @@ func TestActiveForRowIsShownOnlyWhileActive(t *testing.T) {
 	if f := m.field(activeForLabel); f == nil || f.hidden || f.value() != activeForUnlimited {
 		t.Fatalf("active for row = %+v, want it shown on unlimited", f)
 	}
-	if got := strings.Join(m.field(activeForLabel).choices, " "); got != "unlimited 1h 4h 8h 24h" {
+	if got := strings.Join(m.field(activeForLabel).choices, " "); got != "unlimited 10m 15m 30m 1h 4h 8h 24h custom" {
 		t.Fatalf("choices = %q", got)
 	}
 	focusField(t, m, stateLabel)
@@ -54,7 +54,7 @@ func TestDurationBecomesActiveUntilAndUnlimitedRemovesIt(t *testing.T) {
 	m, path := timedModel(t, config.Connection{})
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, activeForLabel)
-	press(t, m, "right", "right")
+	press(t, m, "right", "right", "right", "right", "right")
 	if got := m.fieldValue(activeForLabel); got != "4h" {
 		t.Fatalf("row = %q, want 4h", got)
 	}
@@ -162,5 +162,46 @@ func TestApprovalDetailShowsTheActiveUntilChange(t *testing.T) {
 	got := strings.Join(approvalDetailRows(change), "\n")
 	if !strings.Contains(got, approval.FieldActiveUntil) || !strings.Contains(got, "unlimited") {
 		t.Fatalf("detail lacks the active until change:\n%s", got)
+	}
+}
+
+func TestCustomDurationBecomesActiveUntil(t *testing.T) {
+	m, path := timedModel(t, config.Connection{})
+	openEntryForm(t, m, sectionConnections, "wiki")
+	if f := m.field(customDurationLabel); f == nil || !f.hidden {
+		t.Fatalf("custom duration row = %+v, want it hidden until chosen", f)
+	}
+	focusField(t, m, activeForLabel)
+	press(t, m, "left")
+	if m.fieldValue(activeForLabel) != activeForCustom || m.field(customDurationLabel).hidden {
+		t.Fatalf("row = %q, custom row hidden = %v", m.fieldValue(activeForLabel), m.field(customDurationLabel).hidden)
+	}
+	focusField(t, m, customDurationLabel)
+	typeText(t, m, "2h30m")
+	if got := saveForm(t, m, path).ActiveUntil; got != "2030-01-02T11:30:00Z" {
+		t.Fatalf("active_until = %q, want now plus 2h30m", got)
+	}
+}
+
+func TestCustomDurationRefusesInvalidInput(t *testing.T) {
+	for _, text := range []string{"", "0m", "abc", "5", "5x", "h", "1h-5m", "99999d", "36500d36500d"} {
+		if _, err := parseCustomDuration(text); err == nil {
+			t.Errorf("parseCustomDuration(%q) accepted", text)
+		}
+	}
+	for text, want := range map[string]time.Duration{"45m": 45 * time.Minute, "3d": 72 * time.Hour, "1d2h3m": 26*time.Hour + 3*time.Minute} {
+		if got, err := parseCustomDuration(text); err != nil || got != want {
+			t.Errorf("parseCustomDuration(%q) = %v, %v, want %v", text, got, err, want)
+		}
+	}
+	m, path := timedModel(t, config.Connection{})
+	openEntryForm(t, m, sectionConnections, "wiki")
+	focusField(t, m, activeForLabel)
+	press(t, m, "left")
+	focusField(t, m, customDurationLabel)
+	typeText(t, m, "soon")
+	pump(t, m, "f2")
+	if m.fail == "" || savedConfig(t, path).Connections["wiki"].ActiveUntil != "" {
+		t.Fatalf("fail = %q, want a refusal that saves nothing", m.fail)
 	}
 }

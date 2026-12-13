@@ -91,9 +91,7 @@ func scratchDirs(t *testing.T, base string) []string {
 // installation byte- and mtime-identical, a configuration of an older schema included, which no other command
 // would leave alone. The scratch directory below --dir is gone afterwards.
 func TestSelftestLeavesInstallationUntouched(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the selftest builds the binary")
-	}
+	acceptanceInParallel(t, "the selftest builds the binary")
 	bin := buildBinary(t, t.TempDir())
 	home, env := selftestInstallation(t)
 	before := snapshotTree(t, home)

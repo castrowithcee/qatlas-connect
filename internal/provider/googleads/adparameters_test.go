@@ -51,10 +51,7 @@ var adParameterCalls = map[string]string{
 }
 
 func TestAdParameterToolsAreOfferedAsTheirEffectAndStayNarrow(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for id, listed := range map[string]bool{adParametersCreateID: false, adParametersUpdateID: false, adParametersRemoveID: true} {
 		d, _, ok := reg.Lookup(id)
 		if !ok || d.RequiresToolAllowList != listed || d.Risk.Confirmation != capability.ConfirmationRequired || d.Version != 1 {

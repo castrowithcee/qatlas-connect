@@ -247,7 +247,7 @@ func TestGuidesTeachTheRequestWay(t *testing.T) {
 	if !found || !ended {
 		t.Fatal("the agents topic has no section on asking for tools")
 	}
-	for _, want := range []string{"qconnect request", "requestable_on", "--reason", "request-blocked", "stop", "tell the user"} {
+	for _, want := range []string{"qconnect request", "requestable_on", "--reason", "stop", "tell the user"} {
 		if !strings.Contains(section, want) {
 			t.Errorf("the request section does not say %q", want)
 		}
@@ -256,6 +256,9 @@ func TestGuidesTeachTheRequestWay(t *testing.T) {
 		if strings.Contains(text, "config.yaml") || strings.Contains(text, "edit ") {
 			t.Errorf("the %s sends an agent to the configuration file", name)
 		}
+	}
+	if !strings.Contains(agents, "request-blocked: the user blocked") {
+		t.Error("the agents topic does not say that a blocked request is not repeated")
 	}
 	for _, want := range []string{"qconnect.request", "request-blocked", "stop"} {
 		if !strings.Contains(helptopics.MCP().Text, want) {

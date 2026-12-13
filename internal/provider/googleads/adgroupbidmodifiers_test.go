@@ -47,10 +47,7 @@ func bidModifierResults(names ...string) reply {
 const mobile = `,"bid_modifier":1.2,"device":{"type":"MOBILE"}`
 
 func TestAdGroupBidModifierToolsAreListedOnlyConfirmedAndNarrow(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	for _, id := range bidModifierToolIDs {
 		d, _, ok := reg.Lookup(id)
 		if !ok || !d.RequiresToolAllowList || d.Risk.Confirmation != capability.ConfirmationRequired {

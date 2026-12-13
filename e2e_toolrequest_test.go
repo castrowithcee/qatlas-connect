@@ -15,9 +15,7 @@ import (
 // to the invocation log, the discovery names the connection to ask, and neither the reason nor an invoke
 // entry reaches the log.
 func TestToolRequestEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
 	configPath := filepath.Join(dir, "config.yaml")
@@ -164,9 +162,7 @@ func newRemovalRunner(t *testing.T) (*runner, string) {
 // connection stop offering tools, both join one request of the kind remove-tools, the list names the kind, a
 // tool the connection does not offer is refused, and without a person at a terminal nothing is decided.
 func TestToolRemovalRequestEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 	c, dir := newRemovalRunner(t)
 	configPath := filepath.Join(dir, "config.yaml")
 
@@ -221,9 +217,7 @@ func TestToolRemovalRequestEndToEnd(t *testing.T) {
 // its kind, provider, name and tools, an unknown argument is refused, and without a person at a terminal
 // neither accepting nor declining decides anything.
 func TestConnectionCreateRequestEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 	c, dir := newRemovalRunner(t)
 	configPath := filepath.Join(dir, "config.yaml")
 	before, _ := os.ReadFile(configPath)

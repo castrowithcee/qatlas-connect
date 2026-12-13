@@ -248,6 +248,10 @@ func visualShots() []visualShot {
 		{"32-activity-heatmap-no-color", 150, 42, dark, true, activityHeatmap},
 		{"33-activity-table", 80, 24, dark, false, activityTable},
 		{"34-activity-heatmap", 80, 24, dark, false, activityHeatmap},
+		{"36-activity-entry", 150, 42, dark, false, func(t *testing.T, m *Model) {
+			activityTable(t, m)
+			pump(t, m, "down", "enter")
+		}},
 		{"35-activity-empty", 150, 42, dark, false, func(t *testing.T, m *Model) { pump(t, m, "4") }},
 		{"50-provider-picker", 150, 42, dark, false, func(t *testing.T, m *Model) {
 			openSectionByName(t, m, sectionConnections)
@@ -327,6 +331,14 @@ func visualShots() []visualShot {
 		}},
 		{"48-library-no-color", 150, 42, dark, true, func(t *testing.T, m *Model) { openSectionByName(t, m, sectionServices) }},
 		{"49-library-compact", 80, 24, dark, false, func(t *testing.T, m *Model) { openSectionByName(t, m, sectionServices) }},
+		{"26-export-select", 150, 42, dark, false, func(t *testing.T, m *Model) {
+			press(t, m, ":")
+			typeText(t, m, "export")
+			pump(t, m, "enter")
+			typeText(t, m, visualPassphrase)
+			pump(t, m, "enter")
+			press(t, m, "down", " ", "down", " ")
+		}},
 		{"55-export", 150, 42, dark, false, func(t *testing.T, m *Model) {
 			press(t, m, ":")
 			typeText(t, m, "export")
@@ -716,7 +728,7 @@ func visualTargetPicker(t *testing.T, m *Model) {
 	}
 	_, cmd := m.Update(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
 	deliver(m, cmd)
-	pump(t, m, "tab", "space", "down", "down", "space")
+	pump(t, m, "space", "down", "down", "space")
 }
 
 // visualSetupSummary walks the guided setup of a new connection to its summary.

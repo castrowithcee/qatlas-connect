@@ -17,10 +17,7 @@ import (
 const testClientPath = testWorkspace + "/clients/5"
 
 func TestClientToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{clientsListID, clientsGetID} {
 		d := toolOf(t, id)
@@ -83,10 +80,7 @@ func TestClientDescriptionsNameTheEffect(t *testing.T) {
 }
 
 func TestConfirmationSummaryNamesClientTypeAndWorkspace(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(clientsCreateID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","name":"Example client","type":"example-type","priority":10,` +
 			`"parameter":[{"type":"template","key":"k","value":"synthetic-parameter-value"}]}`))

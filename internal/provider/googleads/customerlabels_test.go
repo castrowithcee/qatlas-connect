@@ -33,10 +33,7 @@ func customerLabelsAnswer(customer string) string {
 }
 
 func TestCustomerLabelToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	wantEffect := map[string]capability.Effect{customerLabelsCreateID: capability.EffectCreate,
 		customerLabelsRemoveID: capability.EffectDelete}
 	for _, id := range customerLabelToolIDs {

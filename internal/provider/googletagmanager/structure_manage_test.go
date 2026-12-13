@@ -15,10 +15,7 @@ import (
 const testAccount = "accounts/1000001"
 
 func TestStructureToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {
@@ -353,10 +350,7 @@ func TestCombineRefusesContainersOutsideTheBindingBeforeAnyRequest(t *testing.T)
 }
 
 func TestConfirmationsNameBothContainersAndNeverShareData(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(containersCombineID)(json.RawMessage(
 		`{"container":"` + testContainer + `","source_container_id":"` + testSourceID + `","setting_source":"other"}`))
 	for _, want := range []string{testContainer, "accounts/1000001/containers/" + testSourceID, "source", "target"} {

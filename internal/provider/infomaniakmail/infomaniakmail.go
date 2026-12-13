@@ -438,6 +438,7 @@ func Register(reg *capability.Registry) error {
 				Name:        "mailbox",
 				Description: "the one mailbox this connection logs in to; required, exactly one",
 				Forms:       []string{"mailbox/ADDRESS"},
+				TopNeeds:    "mailbox",
 			}, {
 				Name:    "folder",
 				Parents: []string{"mailbox"},
@@ -451,6 +452,7 @@ func Register(reg *capability.Registry) error {
 					"against the From address of each message, case-insensitively; can be excluded",
 				Forms:        []string{"sender/ADDRESS"},
 				ExcludeForms: []string{"sender/ADDRESS"},
+				Unlisted:     true,
 			}},
 			Validate:       validateTarget,
 			ValidateSet:    func(values []string) error { _, err := parseScope(values); return err },

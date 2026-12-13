@@ -64,10 +64,13 @@ func mouseEvent(x, y int, button tea.MouseButton) tea.MouseMsg {
 	return tea.MouseClickMsg(event)
 }
 
-// clickAt sends a left click the way a terminal would and delivers the commands it produces.
+// clickAt sends a left click the way a terminal would, the press and its release, and delivers the commands
+// they produce.
 func clickAt(t *testing.T, m *Model, x, y int) {
 	t.Helper()
 	_, cmd := m.Update(mouseEvent(x, y, tea.MouseLeft))
+	deliver(m, cmd)
+	_, cmd = m.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
 	deliver(m, cmd)
 }
 
@@ -263,12 +266,12 @@ func TestClickOnALogRowMarksItAndASecondClickOpensIt(t *testing.T) {
 	m.setLogTab(logTabTable)
 	m.render()
 	clickOn(t, m, activityStamp(4, 2))
-	if m.screen != screenLogs || m.logs.list.cursor != 2 {
-		t.Fatalf("first click: screen %v cursor %d, want the table with row 2 marked", m.screen, m.logs.list.cursor)
+	if m.screen != screenLogs || markedLogRow(m) != 2 {
+		t.Fatalf("first click: screen %v cursor %d, want the table with row 2 marked", m.screen, markedLogRow(m))
 	}
 	clickOn(t, m, activityStamp(4, 1))
-	if m.screen != screenLogs || m.logs.list.cursor != 1 {
-		t.Fatalf("click on another row: screen %v cursor %d, want only row 1 marked", m.screen, m.logs.list.cursor)
+	if m.screen != screenLogs || markedLogRow(m) != 1 {
+		t.Fatalf("click on another row: screen %v cursor %d, want only row 1 marked", m.screen, markedLogRow(m))
 	}
 	clickOn(t, m, activityStamp(4, 1))
 	if m.screen != screenLogDetail {
@@ -390,8 +393,8 @@ func TestClickOnAGroupRowFoldsItAndItsBoxTicksIt(t *testing.T) {
 		t.Fatalf("a second click did not fold the group again:\n%s", pickerText(m))
 	}
 	clickItem(t, m, "\x00t\x00g"+key)
-	if len(m.pickerMarks) != 41 {
-		t.Fatalf("the click on the box of the group ticked %d tools, want 41", len(m.pickerMarks))
+	if len(m.pickerMarks) != 44 {
+		t.Fatalf("the click on the box of the group ticked %d tools, want 44", len(m.pickerMarks))
 	}
 }
 
@@ -687,7 +690,7 @@ func TestATooSmallTerminalIgnoresTheMouse(t *testing.T) {
 	m = sizedModel(heatModel(t, activityLog(t)), 40, minimumHeight)
 	m.setLogTab(logTabDetails)
 	// A note of several lines takes the rows the compact summary still needs.
-	m.status = strings.Repeat("a long note ", 12)
+	m.status = strings.Repeat("a long note ", 24)
 	m.render()
 	if !m.tooSmall {
 		t.Fatalf("the Details tab with a long note fits the smallest terminal; the notice is not shown:\n%s", ansi.Strip(m.render()))
@@ -941,23 +944,23 @@ func TestTheWheelStopsAtTheEndsOfTheActivityTable(t *testing.T) {
 	m.screen = screenLogs
 	m.setLogTab(logTabTable)
 	m.render()
-	n := len(m.logs.list.matches)
+	n := len(m.logs.list.Shown())
 	if n < 2 {
 		t.Fatalf("the log shows %d rows", n)
 	}
-	m.logs.list.cursor = n - 1
+	m.logs.list.Select(m.logs.list.Shown()[n-1])
 	wheelAt(t, m, 20, 10, tea.MouseWheelDown)
-	if m.logs.list.cursor != n-1 {
-		t.Errorf("the wheel down at the end moved the cursor to %d", m.logs.list.cursor)
+	if markedLogRow(m) != n-1 {
+		t.Errorf("the wheel down at the end moved the cursor to %d", markedLogRow(m))
 	}
-	m.logs.list.cursor = 0
+	m.logs.list.Select(m.logs.list.Shown()[0])
 	wheelAt(t, m, 20, 10, tea.MouseWheelUp)
-	if m.logs.list.cursor != 0 {
-		t.Errorf("the wheel up at the top moved the cursor to %d", m.logs.list.cursor)
+	if markedLogRow(m) != 0 {
+		t.Errorf("the wheel up at the top moved the cursor to %d", markedLogRow(m))
 	}
 	wheelAt(t, m, 20, 10, tea.MouseWheelDown)
-	if m.logs.list.cursor != 1 {
-		t.Errorf("the wheel down moved the cursor to %d, want 1", m.logs.list.cursor)
+	if markedLogRow(m) != 1 {
+		t.Errorf("the wheel down moved the cursor to %d, want 1", markedLogRow(m))
 	}
 }
 
@@ -1393,4 +1396,13 @@ func backOutranksTheKeys(t *testing.T, deep string) {
 	if !keysGone {
 		t.Error("the banner never took the room of the keys before the button's")
 	}
+}
+
+// markedLogRow is the place of the marked row of the log table among the rows it shows, -1 for none.
+func markedLogRow(m *Model) int {
+	id, ok := m.logs.list.Selected()
+	if !ok {
+		return -1
+	}
+	return slices.Index(m.logs.list.Shown(), id)
 }

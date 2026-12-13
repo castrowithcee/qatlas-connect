@@ -52,10 +52,7 @@ var campaignBudgetsAnswers = map[string]string{
 }
 
 func TestCampaignBudgetsToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{campaignBudgetsCreateID: capability.EffectCreate,
 		campaignBudgetsUpdateID: capability.EffectUpdate, campaignBudgetsRemoveID: capability.EffectDelete}
@@ -556,10 +553,7 @@ func TestCampaignBudgetsSummariesNameTheEffect(t *testing.T) {
 // The 12 hour spacing is a rule of account budget proposals. Campaign budgets are no account budgets, so no
 // descriptor, summary, or result of this group speaks of it.
 func TestCampaignBudgetsSayNothingOfAccountBudgetRules(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	var texts []string
 	for _, id := range campaignBudgetsToolIDs {
 		d, _, _ := reg.Lookup(id)

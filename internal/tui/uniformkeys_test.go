@@ -134,12 +134,12 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		openEntryForm(t, m, sectionConnections, "gh-a")
 		openTargetList(t, m)
 		press(t, m, "j")
-		if m.targetList.cursor != 1 {
-			t.Fatalf("j = cursor %d, want 1", m.targetList.cursor)
+		if targetCursor(m) != 1 {
+			t.Fatalf("j = cursor %d, want 1", targetCursor(m))
 		}
 		press(t, m, "k", "l", "h")
-		if m.targetList.cursor != 0 || m.screen != screenTargets {
-			t.Fatalf("k, l, h = cursor %d screen %v, want the first target on the list", m.targetList.cursor, m.screen)
+		if targetCursor(m) != 0 || m.screen != screenTargets {
+			t.Fatalf("k, l, h = cursor %d screen %v, want the first target on the list", targetCursor(m), m.screen)
 		}
 		press(t, m, "esc")
 
@@ -165,7 +165,7 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		openTargetList(t, m)
 		press(t, m, "n")
 		typeText(t, m, "jk")
-		if got := m.targetAdd.choices.query(); got != "jk" {
+		if got := m.targetAdd.query(); got != "jk" {
 			t.Fatalf("the add menu line = %q, want the letters as text", got)
 		}
 	})
@@ -173,8 +173,8 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 	t.Run("target picker search", func(t *testing.T) {
 		m := pickerModel(t, &listSource{list: pickPage(group("a"), group("b"))})
 		openPicker(t, m)
-		press(t, m, "j", "k")
-		if got := m.targetPick.top().list.query(); got != "jk" {
+		press(t, m, "/", "j", "k")
+		if got := m.targetPick.top().query(); got != "jk" {
 			t.Fatalf("picker search = %q, want the letters as text", got)
 		}
 	})
@@ -256,8 +256,8 @@ func TestQuestionMarkOpensTheHelpWhereNothingIsTyped(t *testing.T) {
 		}
 		helpRoundTrip(t, m, "the add menu")
 		press(t, m, "x", "?")
-		if m.screen != screenTargets || m.targetAdd.choices.query() != "x?" {
-			t.Fatalf("? with a line typed: screen %v line %q, want it as text", m.screen, m.targetAdd.choices.query())
+		if m.screen != screenTargets || m.targetAdd.query() != "x?" {
+			t.Fatalf("? with a line typed: screen %v line %q, want it as text", m.screen, m.targetAdd.query())
 		}
 		press(t, m, "esc", "esc") // the leave question
 		m.screen = screenTargets
@@ -280,10 +280,10 @@ func TestQuestionMarkOpensTheHelpWhereNothingIsTyped(t *testing.T) {
 		m := pickerModel(t, &listSource{list: pickPage(group("a"))})
 		openPicker(t, m)
 		helpRoundTrip(t, m, "the target picker")
-		press(t, m, "x", "?")
-		if m.screen != screenTargets || m.targetPick.top().list.query() != "x?" {
+		press(t, m, "/", "x", "?")
+		if m.screen != screenTargets || m.targetPick.top().query() != "x?" {
 			t.Fatalf("? with a search typed: screen %v search %q, want it as text", m.screen,
-				m.targetPick.top().list.query())
+				m.targetPick.top().query())
 		}
 	})
 
@@ -565,6 +565,6 @@ func TestTabNeverMeansBackOrTicking(t *testing.T) {
 	}
 	pump(t, m, "left")
 	if m.targetPick == nil || len(m.targetPick.levels) != 1 {
-		t.Fatal("left closed the picker or changed its level")
+		t.Fatal("left on the top level closed the picker or changed its level")
 	}
 }

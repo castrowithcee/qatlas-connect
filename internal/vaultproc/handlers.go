@@ -171,10 +171,10 @@ type process struct {
 type processOptions struct {
 	vaultDir string
 	// keepLog makes the process the writer of the invocation log of vaultDir, with retentionDays.
-	keepLog       bool
-	retentionDays int
-	tokens        bool
-	update        bool
+	keepLog        bool
+	retentionDays  int
+	tokens, update bool
+	clock          func() time.Time // time of the log entries; nil means the system clock
 }
 
 // newProcess derives the process's own state from key.
@@ -188,7 +188,7 @@ func newProcess(key *age.X25519Identity, opts processOptions) *process {
 	if logKey, err := invokelog.DeriveKey(key); err == nil {
 		p.logKey = logKey
 		if opts.keepLog {
-			p.log = invokelog.New(opts.vaultDir, opts.retentionDays).WithKey(logKey)
+			p.log = invokelog.New(opts.vaultDir, opts.retentionDays).WithClock(opts.clock).WithKey(logKey)
 		}
 	}
 	return p

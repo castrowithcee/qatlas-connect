@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-25
-updated: 2026-11-15
+updated: 2026-11-30
 ---
 
 # Set up GitHub
@@ -67,7 +67,7 @@ Give a token only what a connection needs. A connection that only reads should h
 The guided setup does all of this for you:
 
 1. Run `qconnect tui`.
-2. In the Connections area, press `n` and follow the steps: provider `github`, the service, a credential, the
+2. In the Connections area, press `g` and follow the steps: provider `github`, the service, a credential, the
    scope (targets), and the access (by effect or by tools).
 3. When the setup asks for the credential, choose where to keep it and paste the token as its `token` secret.
 
@@ -148,7 +148,10 @@ assignment; `repo` is the scope of the issue and pull request routes it changes.
 | --- | --- | --- |
 | Read pull requests, files, commits, diffs, reviews, review comments, review threads | `repo`, or `public_repo` for public repositories | Pull requests: read |
 | Read checks | `repo` | Checks: read, and Commit statuses: read |
+| Wait for checks (also reads the branch rules, so the required checks are awaited; unreadable rules are skipped) | `repo` for private repositories, none for public | Metadata: read, always included |
 | Read check runs, annotations, check suites | `repo` for private repositories, none for public | Checks: read |
+| Read commit statuses | `repo` for private repositories, none for public | Commit statuses: read |
+| Set a commit status | `repo:status`, or `repo` | Commit statuses: read and write |
 | Create, update, close, reopen, update the branch | `repo` | Pull requests: read and write |
 | Merge | `repo` | Pull requests: read and write, plus Contents: read and write |
 | Enable or disable auto-merge | `repo` | Pull requests: read and write, plus Contents: read and write |
@@ -205,7 +208,7 @@ your token holds. A repository or organization policy can forbid a run although 
 | Read environments, deployment branch policies, and deployment protection rules | `repo` for private repositories, none for public | Actions: read |
 | Create, change, or delete environments and deployment branch policies; disable deployment protection rules | `repo`, as a repository administrator for protection rules | Administration: read and write |
 | Read deployments and deployment statuses | `repo` for private repositories, none for public | Deployments: read |
-| Create or delete deployments | `repo`, or `repo_deployment` for deployments alone | Deployments: read and write |
+| Create or delete deployments, or set a deployment status | `repo`, or `repo_deployment` for deployments alone | Deployments: read and write |
 | Approve a workflow run of a fork | `repo` | Actions: read and write |
 | Approve or reject the pending deployments of a run, as a required reviewer of the environment | `repo` | Deployments: read and write, Actions: read |
 | Name a team as reviewer of an environment | `read:org` | Members: read (organization) |

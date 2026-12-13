@@ -66,10 +66,7 @@ func signalCall(verb string) string {
 func signalTool(verb string) string { return Provider + ".asset-group-signals." + verb }
 
 func TestAssetGroupSignalToolsAreRegisteredAsDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	wantEffect := map[string]capability.Effect{"create": capability.EffectCreate, "remove": capability.EffectDelete}
 	for verb, effect := range wantEffect {

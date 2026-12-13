@@ -56,10 +56,7 @@ var invoicesToolArguments = map[string]string{
 }
 
 func TestInvoicesToolsAreRegisteredAsReadOnlyAndWithholdAccessValues(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id := range invoicesToolArguments {
 		d, _, ok := reg.Lookup(id)

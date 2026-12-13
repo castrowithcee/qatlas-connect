@@ -16,10 +16,7 @@ import (
 const testTemplate = testWorkspace + "/templates/5"
 
 func TestTemplateToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range []string{templatesListID, templatesGetID} {
 		d := toolOf(t, id)
@@ -90,10 +87,7 @@ func TestTemplateDescriptionsWarnAboutCode(t *testing.T) {
 }
 
 func TestConfirmationSummaryNamesTemplateAndWorkspaceNeverTheCode(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(templatesCreateID)(json.RawMessage(
 		`{"workspace":"` + testWorkspace + `","name":"Example template","templateData":"synthetic-code-body"}`))
 	for _, want := range []string{"Example template", testWorkspace, "template"} {

@@ -462,10 +462,7 @@ func TestLocalInventoryListMapsGoogleErrors(t *testing.T) {
 }
 
 func TestLocalInventoryToolsAreDeclaredAndOfferedAsDocumented(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	d, _, ok := reg.Lookup(localInventoriesListID)
 	if !ok || d.Version != 1 || d.RequiresToolAllowList || d.Risk.Effect != capability.EffectRead ||
@@ -539,10 +536,7 @@ func TestLocalInventoryOutputSchemaCoversEveryDocumentedMember(t *testing.T) {
 }
 
 func TestLocalInventoryConfirmationNamesTheReplacementAndTheDelay(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(localInventoriesInsertID)(json.RawMessage(
 		`{"account":"1000001","product":"en~US~sku-1","store_code":"store-1","quantity":2,"availability":"IN_STOCK"}`))
 	for _, part := range []string{"1000001", `"store-1"`, `"en~US~sku-1"`, "availability, quantity",

@@ -22,9 +22,7 @@ func retentionEnv(t *testing.T, fake *fakeGoogle) *testEnv {
 		"gproperty": {"properties/200"}, "gmixed": {"accounts/100", "properties/901"}} {
 		env.cfg.Connections[name] = config.Connection{Service: "ga", Credential: "login", Targets: targets, Tools: tools}
 	}
-	if err := env.cfg.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	validateConfig(t, env.cfg)
 	return env
 }
 

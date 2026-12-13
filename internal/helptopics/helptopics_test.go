@@ -44,22 +44,16 @@ func TestWrapFitsEveryWidthAndKeepsTheText(t *testing.T) {
 }
 
 func TestTopicsExplainLocalFiles(t *testing.T) {
-	var configuration, agents string
+	var configuration string
 	for _, topic := range All() {
-		switch topic.Name {
-		case "configuration":
+		if topic.Name == "configuration" {
 			configuration = topic.Text
-		case "agents":
-			agents = topic.Text
 		}
 	}
 	for _, want := range []string{"files.read", "files.write", "no-local-files", "needs a new approval"} {
 		if !strings.Contains(configuration, want) {
 			t.Errorf("the configuration topic does not mention %q", want)
 		}
-	}
-	if !strings.Contains(agents, "no-local-files") {
-		t.Error("the agents topic does not name the refusal no-local-files")
 	}
 }
 

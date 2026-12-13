@@ -48,12 +48,7 @@ func (c *Config) ConnectionRenamings(name string) []Renaming {
 // still reports them. A mapped key that meets an existing one is an error rather than a silent merge.
 func (c *Config) applyRenames() error {
 	catalog := c.providerCatalog()
-	provider := func(id string) (string, bool) {
-		if _, known := catalog.ProviderMetadata(id); known {
-			return "", false
-		}
-		return CurrentProviderID(catalog, id)
-	}
+	provider := func(id string) (string, bool) { return formerProvider(catalog, id) }
 	record := func(section, name, kind, old, current string) {
 		c.renamings = append(c.renamings, Renaming{Section: section, Name: name, Kind: kind, Old: old, New: current})
 	}
@@ -148,4 +143,16 @@ func (r Renaming) warning() string {
 	}
 	return fmt.Sprintf("%s: %s %q was renamed to %q; it is read as the new name and saving writes it",
 		where, r.Kind, r.Old, r.New)
+}
+
+// formerProvider returns the current provider when id is a former provider ID. A credential may name no
+// provider, and no provider has an empty former ID: answering those here spares a copy of every provider.
+func formerProvider(catalog ProviderCatalog, id string) (string, bool) {
+	if id == "" {
+		return "", false
+	}
+	if _, known := catalog.ProviderMetadata(id); known {
+		return "", false
+	}
+	return CurrentProviderID(catalog, id)
 }

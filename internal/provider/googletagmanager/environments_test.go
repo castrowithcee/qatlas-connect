@@ -27,10 +27,7 @@ func storedEnvironment() string {
 }
 
 func TestEnvironmentToolsFollowScopesProfilesAndRisks(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {
@@ -94,10 +91,7 @@ func TestEnvironmentToolsAreExactlyFiveAndHaveNoReauthorize(t *testing.T) {
 }
 
 func TestEnvironmentConfirmationShowsTheURL(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	got := reg.ConfirmationSummary(environmentsCreateID)(json.RawMessage(`{"container":"` + testContainer +
 		`","name":"Example staging","url":"https://staging.example.com/","enableDebug":true,` +
 		`"description":"private-note-text"}`))

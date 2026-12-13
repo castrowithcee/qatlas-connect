@@ -95,10 +95,7 @@ func emptyBillingReply(id string) reply {
 func billingCall(id, customer string) string { return `{"customer_id":"` + customer + `"}` }
 
 func TestBillingToolsAreReadOnlyAndDescribed(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, id := range billingToolIDs {
 		d, _, ok := reg.Lookup(id)
@@ -124,10 +121,7 @@ func TestBillingToolsAreReadOnlyAndDescribed(t *testing.T) {
 // No tool of the provider creates, changes or removes billing, a budget proposal or a payments account, and no
 // tool of this group takes an argument that would: the group is reading only, in name, effect and arguments.
 func TestBillingHasNoWriteForm(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
+	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	families := []string{".billing-setups.", ".account-budgets.", ".account-budget-proposals.", ".payments-accounts.",
 		".invoices.", ".incentives.", ".reservations."}

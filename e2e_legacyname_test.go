@@ -50,9 +50,7 @@ func legacyCopy(t *testing.T, bin string) string {
 // The former program name keeps working: the answer is the same, and the note on the new name is on
 // stderr only, never in the JSON or the MCP stream.
 func TestFormerProgramNameWorksAndNotesOnStderrOnly(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the binary")
-	}
+	acceptanceInParallel(t, "builds the binary")
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
 	configPath := filepath.Join(dir, "config.yaml")

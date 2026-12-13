@@ -18,9 +18,7 @@ import (
 // vault logs verify' reports the chain intact, and once one entry is changed by hand it reports the break
 // instead.
 func TestInvokeLogEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("the acceptance run builds the binary")
-	}
+	acceptanceInParallel(t, "the acceptance run builds the binary")
 
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)

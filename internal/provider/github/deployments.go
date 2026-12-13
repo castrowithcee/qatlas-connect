@@ -12,12 +12,11 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
-// Deployments of a repository and their statuses: github.deployments.list and .get, and
-// github.deployment-statuses.list and .get read them; github.deployments.create and .delete, in
-// deploymentswrite.go, change them. Statuses are never written. Every route lies below the bound repository;
-// an answer is shown only when its repository_url, and for a status its deployment_url, name that repository
-// and the deployment the call asked for. The custom deployment protection rules of an environment live in
-// deploymentprotectionrules.go.
+// Deployments of a repository and their statuses: github.deployments.list and .get and
+// github.deployment-statuses.list and .get read them, github.deployments.create and .delete and
+// github.deployment-statuses.create (deploymentswrite.go, deploymentstatuswrite.go) change them. Every route
+// lies below the bound repository; an answer is shown only when its repository_url, and for a status its
+// deployment_url, name that repository and the deployment asked for. Protection rules: deploymentprotectionrules.go.
 
 const maxDeploymentTaskLength = 255
 
@@ -204,6 +203,7 @@ func deploymentsOperations() []capability.Operation {
 			checkDeploymentStatusID, func(ctx context.Context, c *Client, a *environmentsArguments) (any, error) {
 				return c.getDeploymentStatus(ctx, a)
 			})},
+		{Descriptor: deploymentStatusesCreate, Handler: deploymentStatusCreateHandler(deploymentStatusesCreate.ID)},
 		{Descriptor: protectionRulesList, Handler: environmentsHandler(protectionRulesList.ID, checkEnvironmentName,
 			func(ctx context.Context, c *Client, a *environmentsArguments) (any, error) {
 				return c.listProtectionRules(ctx, a.Environment)

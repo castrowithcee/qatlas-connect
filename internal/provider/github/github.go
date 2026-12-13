@@ -771,10 +771,10 @@ func Register(reg *capability.Registry) error {
 				pullChecksList.ID, pullChecksWait.ID, commitChecksList.ID, commitChecksWait.ID},
 		}, {
 			ID: "checks", Title: "Checks",
-			Description: "reads the check runs of a branch, tag, or commit, one check run, its annotations, the " +
-				"check suites of a commit, and the check runs of a check suite; changes nothing",
+			Description: "reads the check runs and commit statuses of a branch, tag, or commit, one check run, its " +
+				"annotations, the check suites of a commit, and the check runs of a check suite; changes nothing",
 			Tools: []string{checkRunsList.ID, checkRunsGet.ID, checkAnnotationsList.ID, checkSuitesList.ID,
-				checkSuiteRunsList.ID},
+				checkSuiteRunsList.ID, commitStatusesList.ID, commitStatusesGetCombined.ID},
 		}, {
 			ID: "pull-requests-operator", Title: "Pull requests operator",
 			Description: "reads the pull requests of a repository and creates, updates, closes, and reopens " +
@@ -945,7 +945,7 @@ func Register(reg *capability.Registry) error {
 		capability.Operation{Descriptor: projectIssuesCreate, Handler: capability.Handler(invokeProjectIssuesCreate)},
 	}, slices.Concat(itemOperations(), lifecycleOperations(), fieldOperations(), viewOperations(),
 		statusOperations(), accessOperations(), automationOperations(), actionsOperations(),
-		maintenanceOperations(), actionsSettingsOperations(), actionsOIDCPropertiesOperations(), runnersOperations(), runnerGroupOperations(), webhooksOperations(), deployKeysOperations(), pagesOperations(), pagesDeleteOperations(), repositoryHandoverOperations(), repositoryInvitationsOperations(), pullRequestOperations(), checkOperations(), releaseOperations(), releaseAssetOperations(), pullRequestCommentOperations(),
+		maintenanceOperations(), actionsSettingsOperations(), actionsOIDCPropertiesOperations(), runnersOperations(), runnerGroupOperations(), webhooksOperations(), deployKeysOperations(), pagesOperations(), pagesDeleteOperations(), repositoryHandoverOperations(), repositoryInvitationsOperations(), pullRequestOperations(), checkOperations(), commitStatusOperations(), releaseOperations(), releaseAssetOperations(), pullRequestCommentOperations(),
 		pullRequestReviewOperations(), pullRequestReviewMaintenanceOperations(), pullRequestReviewCommentOperations(),
 		pullRequestReviewCommentMaintenanceOperations(), pullRequestReviewThreadOperations(),
 		pullRequestReviewerOperations(), accountOperations(), accountSocialOperations(), organizationOperations(), organizationReadOperations(), organizationManagementOperations(), packagesOperations(), teamManagementOperations(), starOperations(), interactionLimitOperations(),
