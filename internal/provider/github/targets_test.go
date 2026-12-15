@@ -13,6 +13,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -735,7 +736,7 @@ connections:
     targets: [repos/octo/*]
     exclude: [repos/octo/secret]
 `
-	if _, err := config.Decode(strings.NewReader(yamlConfig), reg); err != nil {
+	if _, err := configtest.Decode(strings.NewReader(yamlConfig), reg); err != nil {
 		t.Errorf("connection with exclude = %v", err)
 	}
 }

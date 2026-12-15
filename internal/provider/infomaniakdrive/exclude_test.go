@@ -11,6 +11,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -747,7 +748,7 @@ func TestExcludeConfigurationIsCheckedByTheCore(t *testing.T) {
 		{"[account/1001]", "[drive/5001, drive/5001/files/7070]"},
 	}
 	for _, c := range valid {
-		if _, err := config.Decode(strings.NewReader(document(c[0], c[1])), reg); err != nil {
+		if _, err := configtest.Decode(strings.NewReader(document(c[0], c[1])), reg); err != nil {
 			t.Errorf("targets %s exclude %s: %v", c[0], c[1], err)
 		}
 	}
@@ -758,7 +759,7 @@ func TestExcludeConfigurationIsCheckedByTheCore(t *testing.T) {
 		{"[account/1001, drive/5001]", "[drive/5001/files/*]"},
 	}
 	for _, c := range invalid {
-		_, err := config.Decode(strings.NewReader(document(c[0], c[1])), reg)
+		_, err := configtest.Decode(strings.NewReader(document(c[0], c[1])), reg)
 		if err == nil {
 			t.Errorf("targets %s exclude %s were accepted", c[0], c[1])
 			continue

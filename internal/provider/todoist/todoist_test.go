@@ -18,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/ratelimit"
@@ -416,7 +417,7 @@ connections:
   work: {service: td, credential: td-reader, targets: ["` + ownProject + `", "#Secret Project"]}
   all: {service: td, credential: td-reader, targets: ["*", "` + ownProject + `"]}
 `
-	_, err := config.Decode(strings.NewReader(document), registry(t))
+	_, err := configtest.Decode(strings.NewReader(document), registry(t))
 	if err == nil || !strings.Contains(err.Error(), "connections.work.target") ||
 		!strings.Contains(err.Error(), "wildcard") || strings.Contains(err.Error(), "Secret Project") {
 		t.Fatalf("config validation = %v, want both connections refused without quoting a target", err)

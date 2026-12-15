@@ -10,6 +10,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -80,7 +81,7 @@ connections:
 defaults: {}
 `
 	decode := func(target string) error {
-		_, err := config.Decode(strings.NewReader(strings.Replace(prefix, "TARGET", target, 1)), reg)
+		_, err := configtest.Decode(strings.NewReader(strings.Replace(prefix, "TARGET", target, 1)), reg)
 		return err
 	}
 	if err := decode("organization/" + strings.ToUpper(orgA)); err != nil {
@@ -93,7 +94,7 @@ defaults: {}
 		}
 	}
 	list := strings.Replace(prefix, "target: TARGET", "targets: [organization/"+orgA+"]", 1)
-	if _, err := config.Decode(strings.NewReader(list), reg); err == nil {
+	if _, err := configtest.Decode(strings.NewReader(list), reg); err == nil {
 		t.Error("a target list was accepted")
 	}
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/ratelimit"
@@ -973,7 +974,7 @@ connections:
 		"    target: repos/octo-org/example\n", "    targets: [repos/octo-org/example, repos/octo-org/other]\n",
 		"    targets: [repos/octo-org/*, users/octocat/projects/*, orgs/octo-org/projects/7]\n",
 		"    target: users/octocat\n", "    targets: [orgs/octo-org, repos/octo-org/*, users/octocat]\n"} {
-		if _, err := config.Decode(strings.NewReader(document(target)), reg); err != nil {
+		if _, err := configtest.Decode(strings.NewReader(document(target)), reg); err != nil {
 			t.Errorf("target %q was refused: %v", target, err)
 		}
 	}
@@ -981,7 +982,7 @@ connections:
 		"    targets: [repos/octo-org/*x]\n", "    targets: [repos/*/example]\n", "    targets: [orgs/octo-org/projects/*/x]\n",
 		"    targets: [repos/octo-org/example, repos/octo-org/EXAMPLE]\n", "    targets: [users/*]\n",
 		"    targets: [orgs/octo-org, orgs/OCTO-ORG]\n"} {
-		_, err := config.Decode(strings.NewReader(document(target)), reg)
+		_, err := configtest.Decode(strings.NewReader(document(target)), reg)
 		if err == nil || !strings.Contains(err.Error(), "connections.planning") {
 			t.Errorf("target %q: err = %v, want a refused connection", target, err)
 		}
@@ -1012,7 +1013,7 @@ connections:
 		"    provider: github\n    base_url: https://ghe.example.invalid/api/v3\n",
 		"    provider: github\n", // no base_url: the provider default applies
 	} {
-		if _, err := config.Decode(strings.NewReader(document(service)), reg); err != nil {
+		if _, err := configtest.Decode(strings.NewReader(document(service)), reg); err != nil {
 			t.Errorf("service %q was refused: %v", service, err)
 		}
 	}
@@ -1021,7 +1022,7 @@ connections:
 		{"    provider: github\n    base_url: https://github.example.com\n",
 			"a GitHub service is https://api.github.com"},
 	} {
-		_, err := config.Decode(strings.NewReader(document(tc.service)), reg)
+		_, err := configtest.Decode(strings.NewReader(document(tc.service)), reg)
 		if err == nil || !strings.Contains(err.Error(), "services.gh.base_url: "+tc.want) {
 			t.Errorf("service %q: err = %v, want services.gh.base_url: %s", tc.service, err, tc.want)
 		}
