@@ -45,11 +45,6 @@ const (
 	exportUnencrypted
 )
 
-// exportModeRows are the answers of the mode step, in the order of exportKind.
-func exportModeRows() []string {
-	return []string{tr(tExportModeNone), tr(tExportModeEncrypted), tr(tExportModePlain)}
-}
-
 const (
 	exportDefaults = "defaults"
 	exportNotes    = "notes"
@@ -70,8 +65,10 @@ type exportState struct {
 	list    *kittui.List
 	// mode is the list of the mode step; secretsReason is why the rows with secrets are not possible ("" where
 	// they are), asked once when the step is entered because it reads the vault state.
-	mode          *kittui.List
-	kind          exportKind
+	mode *kittui.List
+	kind exportKind
+	// copy hands the export to the clipboard instead of writing it to target.
+	copy          bool
 	secretsReason string
 	// first is the first passphrase entry while it is typed again; passphrase is the confirmed one. Both
 	// only ever reach the core's ExportPassphrase and are cleared when the export ends.
@@ -90,6 +87,8 @@ type exportDoneMsg struct {
 	res  *manage.ExportResult
 	err  error
 	path string
+	// text is the export to copy, "" for one written to path.
+	text string
 }
 
 // askExport starts the export, once the admin session allows it.
@@ -306,45 +305,6 @@ func (m *Model) updateExportSelect(key tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// enterExportMode shows the secrets question.
-func (m *Model) enterExportMode() {
-	e := m.export
-	e.step = exportMode
-	e.secretsReason = m.secretsUnavailable()
-	e.mode = m.exportModeList(e.secretsReason != "", e.mode)
-}
-
-// exportModeList is the kit list of the mode step on its first row, or on the marked one of before. A row
-// with secrets is dimmed and says it is not possible where secretsReason holds; choosing it only says why.
-func (m *Model) exportModeList(blocked bool, before *kittui.List) *kittui.List {
-	spec := kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("MODE"), Tone: func(cell string) kittui.TextStyle {
-		if strings.HasSuffix(cell, tr(tExportNotPossible)) {
-			return kittui.StyleHint
-		}
-		return kittui.StyleText
-	}}}, Keys: listKeys(""), Search: kittui.SearchNone, Wrap: true, Empty: tFormNothingConfiguredYet}
-	list, err := kittui.NewList(spec, keymap, translator(false))
-	var items []kittui.ListItem
-	for i, row := range exportModeRows() {
-		if i > 0 && blocked {
-			row += tr(tExportNotPossible)
-		}
-		items = append(items, kittui.ListItem{ID: choiceID(i), Cells: []string{row}})
-	}
-	if err == nil {
-		err = list.SetItems(items)
-	}
-	if err != nil {
-		panic("the list of the export modes is invalid: " + err.Error())
-	}
-	if before != nil {
-		if id, ok := before.Selected(); ok {
-			list.Select(id)
-		}
-	}
-	return list
-}
-
 // askExportPassphrase shows the empty masked passphrase prompt.
 func (m *Model) askExportPassphrase() {
 	e := m.export
@@ -390,7 +350,11 @@ func (m *Model) exportBack() tea.Cmd {
 		m.enterExportMode()
 	case exportPlainConfirm:
 		m.enterExportMode()
-	case exportTarget:
+	case exportPreview, exportTarget:
+		if e.step == exportPreview && !e.copy {
+			m.askExportTarget()
+			return nil
+		}
 		e.target = strings.TrimSpace(e.target)
 		switch e.kind {
 		case exportEncrypted:
@@ -400,43 +364,10 @@ func (m *Model) exportBack() tea.Cmd {
 		default:
 			m.enterExportMode()
 		}
-	case exportPreview:
-		m.askExportTarget()
 	case exportResult:
 		m.closeExport()
 	}
 	return nil
-}
-
-func (m *Model) updateExportMode(key tea.KeyPressMsg) tea.Cmd {
-	e := m.export
-	if !keyIs(key, actEnter) {
-		e.mode.Update(key)
-		return nil
-	}
-	m.clearMessages()
-	i, ok := chosen(e.mode, len(exportModeRows()))
-	if !ok {
-		return nil
-	}
-	e.kind = exportKind(i)
-	if e.kind == exportWithout {
-		m.askExportTarget()
-		return nil
-	}
-	if e.secretsReason = m.secretsUnavailable(); e.secretsReason != "" {
-		m.fail = e.secretsReason
-		return nil
-	}
-	// The secrets are read under this window's admin session, which the vault passphrase proves.
-	return m.requireAdmin(func() tea.Cmd {
-		if e.kind == exportUnencrypted {
-			e.step = exportPlainConfirm
-			return nil
-		}
-		m.askExportPassphrase()
-		return nil
-	})
 }
 
 // transferAsk is the one-line dialog the export or the import is at, if it is at one.
@@ -506,7 +437,7 @@ func (m *Model) answerExportPassphrase(act action) tea.Cmd {
 		m.fail = tr(tPassphraseMismatch)
 	default:
 		e.passphrase, e.first, e.confirming = typed, "", false
-		m.askExportTarget()
+		return m.askExportDestination()
 	}
 	return nil
 }
@@ -547,18 +478,8 @@ func (m *Model) answerExportTarget(act action) tea.Cmd {
 		m.fail = tr(tExportNameFile)
 		return nil
 	}
-	path = absolutePath(path)
-	// Nothing is read or written yet: the preview never holds a secret value.
-	res, err := m.svc.ExportConfig(e.selection(), "")
-	if err != nil {
-		m.fail = m.redactor.Apply(err.Error())
-		return nil
-	}
-	e.target = path
-	e.view.reset()
-	e.lines = m.exportLines(res, true)
-	e.step = exportPreview
-	return nil
+	e.target = absolutePath(path)
+	return m.previewExport()
 }
 
 // runExport writes the file once the preview is confirmed. It runs as a command: reading the vault and
@@ -571,7 +492,7 @@ func (m *Model) runExport() tea.Cmd {
 	}
 	e.writing = true
 	m.busy = tr(tBusyExporting)
-	kind, sel, path, svc := e.kind, e.selection(), e.target, m.svc
+	kind, sel, path, svc, toCopy := e.kind, e.selection(), e.target, m.svc, e.copy
 	if kind != exportWithout {
 		m.vaultBusy = true
 	}
@@ -581,6 +502,9 @@ func (m *Model) runExport() tea.Cmd {
 			res *manage.ExportResult
 			err error
 		)
+		if kind == exportWithout && toCopy {
+			return copiedExport(svc, sel, nil)
+		}
 		if kind == exportWithout {
 			res, err = svc.ExportConfig(sel, path)
 			return exportDoneMsg{res: res, err: err, path: path}
@@ -592,6 +516,9 @@ func (m *Model) runExport() tea.Cmd {
 			opts.Unencrypted = true
 		} else {
 			opts.ExportPassphrase = func(string) (string, error) { return passphrase, nil }
+		}
+		if toCopy {
+			return copiedExport(svc, sel, &opts)
 		}
 		res, err = svc.ExportConfigWithSecrets(sel, path, opts)
 		return exportDoneMsg{res: res, err: err, path: path}
@@ -606,8 +533,11 @@ func (m *Model) handleExportDone(msg exportDoneMsg) tea.Cmd {
 	}
 	e.writing = false
 	if msg.err != nil {
-		// Back at the path, where an existing file is answered by another name; the choices stay.
-		m.askExportTarget()
+		// Back at the path, where an existing file is answered by another name; the choices stay. A copy has
+		// no path and stays at its preview.
+		if !e.copy {
+			m.askExportTarget()
+		}
 		m.fail = m.exportError(msg.err, msg.path)
 		return nil
 	}
@@ -616,7 +546,7 @@ func (m *Model) handleExportDone(msg exportDoneMsg) tea.Cmd {
 	e.lines = m.exportLines(msg.res, false)
 	e.step = exportResult
 	m.clearMessages()
-	return nil
+	return m.handOverExport(msg.text)
 }
 
 // exportError words a refused export; the core never replaces a file.
@@ -634,7 +564,7 @@ func (m *Model) exportLines(res *manage.ExportResult, preview bool) []string {
 	apply := m.redactor.Apply
 	names := func(list []string) string { return apply(strings.Join(list, ", ")) }
 	var lines []string
-	lines = append(lines, tr(tExLineFile, apply(e.target)))
+	lines = append(lines, m.exportDestinationLines(preview)...)
 	switch {
 	case e.kind == exportWithout:
 		lines = append(lines, tr(tExLineSecretsNone))
@@ -726,7 +656,7 @@ func (m *Model) exportView() string {
 	}
 	title, question := tr(tExportPreviewTitle), tr(tTransferPreviewQuestion)
 	if e.step == exportResult {
-		title, question = tr(tExportWrittenTitle), ""
+		title, question = tr(e.doneTitle()), ""
 	}
 	return m.linesView(title, question, m.exportKeys(), e.lines, &e.view, e.step == exportResult)
 }
@@ -753,6 +683,8 @@ func (m *Model) exportKeys() string {
 		return tr(tWorkWritingWait)
 	case e.step == exportResult:
 		return keysTransferDone
+	case e.copy:
+		return keysExportCopy
 	}
 	return keysTransferPreview
 }
@@ -838,6 +770,9 @@ func (m *Model) exportLeaveAsk() ask {
 	save := "{save} next step"
 	if m.export != nil && m.export.step == exportPreview {
 		save = "{save} write"
+		if m.export.copy {
+			save = "{save} copy"
+		}
 	}
 	if m.export != nil && m.export.step == exportPlainConfirm {
 		// F2 does not answer the plain text question; only y does.

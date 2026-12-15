@@ -106,7 +106,7 @@ func TestExportWithSecretsEncryptedAndImport(t *testing.T) {
 	}
 
 	dst := newTransferWorld(t, "")
-	plan, err := dst.svc.PlanImportFile(out, ImportModeCreate, asking(secExportP))
+	plan, err := dst.svc.PlanImportFile(ImportSource{Path: out}, ImportModeCreate, asking(secExportP))
 	if err != nil {
 		t.Fatalf("PlanImportFile() = %v", err)
 	}
@@ -234,7 +234,7 @@ func TestImportEncryptedFileFailures(t *testing.T) {
 	enc := lowCostEncrypted(t, string(text), secExportP)
 	dst := newTransferWorld(t, targetConfig)
 	before := dst.raw()
-	_, err := dst.svc.PlanImportFile(enc, ImportModeMerge, asking("wrong-phrase"))
+	_, err := dst.svc.PlanImportFile(ImportSource{Path: enc}, ImportModeMerge, asking("wrong-phrase"))
 	if !errors.Is(err, vault.ErrWrongExportPassphrase) {
 		t.Errorf("wrong passphrase = %v", err)
 	}
@@ -242,13 +242,13 @@ func TestImportEncryptedFileFailures(t *testing.T) {
 	if _, err := dst.svc.PlanImport(enc, ImportModeMerge); err == nil || !strings.Contains(err.Error(), "encrypted") {
 		t.Errorf("no passphrase function = %v", err)
 	}
-	if _, err := dst.svc.PlanImportFile(enc, ImportModeMerge, asking("")); err == nil {
+	if _, err := dst.svc.PlanImportFile(ImportSource{Path: enc}, ImportModeMerge, asking("")); err == nil {
 		t.Error("an empty passphrase was accepted")
 	}
 	if !bytes.Equal(before, dst.raw()) {
 		t.Error("a refused file changed the configuration")
 	}
-	if _, err := dst.svc.PlanImportFile(enc, ImportModeMerge, asking(secExportP)); err != nil {
+	if _, err := dst.svc.PlanImportFile(ImportSource{Path: enc}, ImportModeMerge, asking(secExportP)); err != nil {
 		t.Errorf("right passphrase = %v", err)
 	}
 }

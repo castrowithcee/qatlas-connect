@@ -25,6 +25,7 @@ const (
 	keysExportMode   = "{up}/{down} move · {save} or {enter} choose · {back} back · {command} cmds · {help} help"
 	keysExportPlain  = "{yes} write unencrypted · {no}/{back} back, nothing written · {command} cmds · {help} help"
 
+	keysExportCopy      = "{save} copy · {back} back · {up}/{down} scroll · {command} cmds · {help} help"
 	keysTransferPreview = "{save} write · {back} back · {up}/{down} scroll · {command} cmds · {help} help"
 	keysTransferDone    = "{enter} or {back} done · {up}/{down} scroll · {command} cmds · {help} help"
 

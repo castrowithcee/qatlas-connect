@@ -156,15 +156,16 @@ Renaming:
 - Each action shows what it would change first and acts only after y. A case that could belong to more than one entry is only shown.
 
 Export:
-- The command export, an admin action from the tab line or a list, writes configuration to a file in steps. Tick what to take (a connection comes with its service and credentials, and agent tokens, approvals, the log, and the vault settings are never exported, space ticks, also the row of all, / filters, and enter goes on), choose whether the file holds secrets, name the file, read the preview, and press F2 in the preview to write.
+- The command export, an admin action from the tab line or a list, writes configuration to a file, or copies it to the clipboard, in steps. Tick what to take (a connection comes with its service and credentials, and agent tokens, approvals, the log, and the vault settings are never exported, space ticks, also the row of all, / filters, and enter goes on), choose whether the export holds secrets and whether it goes to a file or to the clipboard, name the file, read the preview, and press F2 in the preview to write or copy.
 - F2 goes on and esc goes one step back, as in the guided setup, also in the dialogs of the passphrase and the file. On the first step esc cancels, asking first once something is ticked.
 - Nothing is written before that F2, and an existing file is never replaced.
 - Secrets are offered only where the vault has a passphrase and the admin session proves it. They are encrypted with an export passphrase that is typed twice and is not the vault passphrase, or, after a warning and an own y, written as plain text.
 - The preview and the result name credentials and roles, never a value.
-- The file is imported on another installation with the command import or qconnect config import.
+- A copy holds secrets only encrypted, never as plain text. The terminal does not confirm it and may cut a long text off. The import then refuses the text as incomplete, and a file is the way.
+- The file is imported on another installation with the command import or qconnect config import, a copy by pasting it in the command import.
 
 Import:
-- The command import, also an admin action, takes such a file over in steps. Name the file, type its export passphrase if it is encrypted, choose the mode (create stops where a name already exists, merge keeps existing entries, overwrite replaces them), read the preview, and press F2 in the preview to write.
+- The command import, also an admin action, takes such a file over in steps. Name the file or paste a copied export at that question, type its export passphrase if it is encrypted, choose the mode (create stops where a name already exists, merge keeps existing entries, overwrite replaces them), read the preview, and press F2 in the preview to write.
 - F2 and esc work as in the export, and nothing is written before that F2.
 - The preview lists every entry with its action and id, what a replacement changes in this installation, the local access a connection brings, and per credential the roles of the secrets the file brings, never a value, and where they go.
 - After the write it asks whether to approve the imported connections where the vault is encrypted and, for a file with plain-text secrets, whether to delete it. Only y does either, and esc or n leaves things as they are.

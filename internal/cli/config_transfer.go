@@ -168,7 +168,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			if err != nil {
 				return err
 			}
-			plan, err := svc.PlanImportFile(args[0], mode, askExportPassphrase(opts))
+			plan, err := svc.PlanImportFile(manage.ImportSource{Path: args[0]}, mode, askExportPassphrase(opts))
 			if err != nil {
 				return importError(err)
 			}

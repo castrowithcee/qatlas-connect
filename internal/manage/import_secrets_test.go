@@ -163,7 +163,7 @@ func TestImportSecretsRoundTrip(t *testing.T) {
 
 	t.Run("plain file into the keyring", func(t *testing.T) {
 		dst := newImportWorld(t, "")
-		plan, err := dst.svc.PlanImportFile(plain, ImportModeCreate, nil)
+		plan, err := dst.svc.PlanImportFile(ImportSource{Path: plain}, ImportModeCreate, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,7 +193,7 @@ func TestImportSecretsRoundTrip(t *testing.T) {
 
 	t.Run("encrypted file into a new vault", func(t *testing.T) {
 		dst := newImportWorld(t, "")
-		plan, err := dst.svc.PlanImportFile(encrypted, ImportModeCreate, asking(secExportP))
+		plan, err := dst.svc.PlanImportFile(ImportSource{Path: encrypted}, ImportModeCreate, asking(secExportP))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -243,7 +243,7 @@ func TestImportSecretsRollsBackEverySecret(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				plan, err := dst.svc.PlanImportFile(plain, ImportModeMerge, nil)
+				plan, err := dst.svc.PlanImportFile(ImportSource{Path: plain}, ImportModeMerge, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -299,7 +299,7 @@ func TestImportSecretsRollsBackEverySecret(t *testing.T) {
 // A rollback that cannot remove a secret it wrote names the credential and role, never a value.
 func TestImportSecretsRollbackNamesWhatStays(t *testing.T) {
 	dst := newImportWorld(t, targetConfig)
-	plan, err := dst.svc.PlanImportFile(plainSecretsExport(t), ImportModeMerge, nil)
+	plan, err := dst.svc.PlanImportFile(ImportSource{Path: plainSecretsExport(t)}, ImportModeMerge, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestImportSecretsStoreOption(t *testing.T) {
 	clearSSH(t)
 	plain := plainSecretsExport(t)
 	dst := newImportWorld(t, "")
-	plan, err := dst.svc.PlanImportFile(plain, ImportModeCreate, nil)
+	plan, err := dst.svc.PlanImportFile(ImportSource{Path: plain}, ImportModeCreate, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +422,7 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 	}
 	plan := func() *ImportPlan {
 		t.Helper()
-		p, err := dst.svc.PlanImportFile(file, ImportModeOverwrite, nil)
+		p, err := dst.svc.PlanImportFile(ImportSource{Path: file}, ImportModeOverwrite, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

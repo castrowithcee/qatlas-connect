@@ -62,9 +62,10 @@ func (m *Model) modalKey(msg tea.KeyPressMsg) tea.Cmd {
 	var act action
 	handled := true
 	if content, ok := pasted(msg); ok {
-		if p, ok := m.modal.(interface{ Paste(string) bool }); ok {
-			p.Paste(content)
+		if cmd, taken := m.pasteImport(content); taken {
+			return cmd
 		}
+		m.pasteModal(content)
 	} else {
 		act, handled = m.modal.Update(msg)
 	}
@@ -78,6 +79,13 @@ func (m *Model) modalKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	return m.modalAct(act)
+}
+
+// pasteModal gives a paste to the open modal, where it takes one.
+func (m *Model) pasteModal(content string) {
+	if p, ok := m.modal.(interface{ Paste(string) bool }); ok {
+		p.Paste(content)
+	}
 }
 
 // modalMouse gives a click or a notch of the wheel to the open modal, whose targets are the only ones.

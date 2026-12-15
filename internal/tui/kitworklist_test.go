@@ -78,7 +78,7 @@ func TestExportRowsAndCountsShowNoSecretValue(t *testing.T) {
 	v.startExport(testExportVaultPass)
 	e := v.m.export
 	v.pump("up", " ")
-	v.views = append(v.views, e.list.Position(), strings.Join(exportModeRows(), "\n"))
+	v.views = append(v.views, e.list.Position())
 	v.pump("enter", "down")
 	if e.step != exportMode {
 		t.Fatalf("step %v, want the mode question", e.step)
