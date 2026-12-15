@@ -3591,7 +3591,6 @@ internal/vault/create_test.go:TestFirstSetAndItsUndo 42 16
 internal/vault/legacylabels_test.go:TestLegacyVaultReadsWithoutAction 36 20
 internal/vault/legacylabels_test.go:TestLegacyVaultRewritesUnderNewLabels 56 19
 internal/vault/pending_test.go:TestRecordCredentialIDsInEveryState 111 34
-internal/vault/rename.go:(*Vault).renameUnlocked 57 21
 internal/vault/rename_test.go:TestRenameCredentialMarksTheEntryUntilCleared 68 18
 internal/vault/rename_test.go:TestRenameCredentialRenamesTheEntryAndCarriesValidApprovals 65 22
 internal/vault/rename_test.go:TestRenameCredentialResumesAStoppedRename 53 18

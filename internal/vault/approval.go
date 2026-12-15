@@ -1,15 +1,13 @@
 package vault
 
 import (
-	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	kitapproval "github.com/castrowithcee/qatlas-kit/approval"
 )
 
 // ErrApprovalRequired reports a connection whose current scope the encrypted vault has not approved for the
@@ -155,9 +153,7 @@ const legacyFingerprintLabel = "qatlas connection approval v1\x00"
 // keeps for that entry: a credential deleted and stored again under the same name gets a new id, and with it
 // a new fingerprint. It is deterministic: lists whose order does not matter are sorted first. The connection
 // name is not part of it; approvals are looked up by that name instead.
-//
-// The canonical form is a JSON object with a fixed field order. A field added later is added with omitempty,
-// so every connection that leaves it empty keeps the fingerprint it was approved with.
+// The canonical form is approvalState.
 func Fingerprint(scope Scope, credentialID string) string {
 	return fingerprintWith(fingerprintLabel, scope, credentialID)
 }
@@ -171,54 +167,59 @@ func FingerprintMatches(stored string, scope Scope, credentialID string) bool {
 	return current|legacy == 1
 }
 
-// upgradeFingerprints re-labels every approval whose fingerprint is the legacy one of its own recorded scope
-// and credential entry. An approval that matches neither label stays untouched and so stays unapproved.
-func (d *document) upgradeFingerprints() {
-	for name, approval := range d.Approvals {
-		legacy := fingerprintWith(legacyFingerprintLabel, approval.Scope, approval.CredentialID)
-		if subtle.ConstantTimeCompare([]byte(approval.Fingerprint), []byte(legacy)) == 1 {
-			approval.Fingerprint = Fingerprint(approval.Scope, approval.CredentialID)
-			d.Approvals[name] = approval
-		}
-	}
+// approvalState is the canonical form of an approved state, the one the fingerprint covers and the approvals
+// file holds. The field order and the JSON names are part of every fingerprint. A field added later is added
+// with omitempty, so every connection that leaves it empty keeps the fingerprint it was approved with.
+type approvalState struct {
+	CredentialID string   `json:"credential_id"`
+	Credential   string   `json:"credential"`
+	Provider     string   `json:"provider"`
+	Origin       string   `json:"origin"`
+	Effects      []string `json:"permissions"`
+	Targets      []string `json:"targets"`
+	Tools        []string `json:"tools"`
+	Exclude      []string `json:"exclude,omitempty"`
+	Paths        []string `json:"paths,omitempty"`
+	FilesRead    []string `json:"files_read,omitempty"`
+	FilesWrite   []string `json:"files_write,omitempty"`
+	// Forward holds the forward credentials with their fields: a change of either changes the fingerprint.
+	Forward        []ForwardSecret `json:"forward,omitempty"`
+	Disabled       bool            `json:"disabled,omitempty"`
+	ActiveUntil    string          `json:"active_until,omitempty"`
+	ServiceAccount string          `json:"service_account,omitempty"`
+}
+
+// stateOf returns the canonical state of scope for the credential entry credentialID.
+func stateOf(scope Scope, credentialID string) approvalState {
+	n := scope.Normalized()
+	return approvalState{credentialID, n.Credential, n.Provider, n.Origin, n.Effects, n.Targets, n.Tools, n.Exclude,
+		n.Paths, n.FilesRead, n.FilesWrite, n.Forward, n.Disabled, n.ActiveUntil, n.ServiceAccount}
+}
+
+// scope returns the scope of s for the connection it is approved under.
+func (s approvalState) scope(connection string) Scope {
+	return Scope{Connection: connection, Credential: s.Credential, Provider: s.Provider, Origin: s.Origin,
+		Effects: s.Effects, Targets: s.Targets, Tools: s.Tools, Exclude: s.Exclude, Paths: s.Paths,
+		FilesRead: s.FilesRead, FilesWrite: s.FilesWrite, Forward: s.Forward, Disabled: s.Disabled,
+		ActiveUntil: s.ActiveUntil, ServiceAccount: s.ServiceAccount}
 }
 
 func fingerprintWith(label string, scope Scope, credentialID string) string {
-	n := scope.Normalized()
-	canonical := struct {
-		CredentialID string   `json:"credential_id"`
-		Credential   string   `json:"credential"`
-		Provider     string   `json:"provider"`
-		Origin       string   `json:"origin"`
-		Effects      []string `json:"permissions"`
-		Targets      []string `json:"targets"`
-		Tools        []string `json:"tools"`
-		Exclude      []string `json:"exclude,omitempty"`
-		Paths        []string `json:"paths,omitempty"`
-		FilesRead    []string `json:"files_read,omitempty"`
-		FilesWrite   []string `json:"files_write,omitempty"`
-		// Forward holds the forward credentials with their fields: a change of either changes the fingerprint.
-		Forward        []ForwardSecret `json:"forward,omitempty"`
-		Disabled       bool            `json:"disabled,omitempty"`
-		ActiveUntil    string          `json:"active_until,omitempty"`
-		ServiceAccount string          `json:"service_account,omitempty"`
-	}{credentialID, n.Credential, n.Provider, n.Origin, n.Effects, n.Targets, n.Tools, n.Exclude, n.Paths,
-		n.FilesRead, n.FilesWrite, n.Forward, n.Disabled, n.ActiveUntil, n.ServiceAccount}
-	data, err := json.Marshal(canonical)
+	fingerprint, err := kitapproval.Fingerprint(label, stateOf(scope, credentialID))
 	if err != nil {
 		// Marshalling strings and string slices cannot fail.
 		panic("vault: cannot encode a connection scope: " + err.Error())
 	}
-	sum := sha256.Sum256(append([]byte(label), data...))
-	return hex.EncodeToString(sum[:])
+	return fingerprint
 }
 
 // Approval is what the vault keeps for one approved connection: the fingerprint an access must match, and the
 // scope and the credential entry it was given for, so a change can be shown field by field. It never holds a
-// secret. ConnectionID is the config id of the connection, recorded when it is approved (see ApproveConnections)
-// and by a rename (see CarryApproval), so an approval or a copy left behind by a rename that did not finish
-// names the connection it belongs to. An approval from before the id was recorded has none. It is no trust
-// anchor and no part of the fingerprint, and an older build ignores it.
+// secret. Its JSON is the form earlier releases kept in secrets.age. ConnectionID is the config id of the
+// connection, recorded when it is approved (see ApproveConnections) and by a rename (see CarryApproval), so
+// an approval or a copy left behind by a rename that did not finish names the connection it belongs to. An
+// approval from before the id was recorded has none. It is no trust anchor and no part of the fingerprint,
+// and an older build ignores it.
 type Approval struct {
 	Fingerprint  string    `json:"fingerprint"`
 	Scope        Scope     `json:"scope"`
@@ -262,13 +263,10 @@ func (s Scope) releasesForward(credential string) bool {
 	return false
 }
 
-// bindings derives the Bindings of a document.
-func (d *document) bindings() Bindings {
-	b := Bindings{IDs: map[string]string{}, Approvals: map[string]string{}}
-	for _, entry := range d.Entries {
-		b.IDs[entry.Name] = entry.ID
-	}
-	for name, approval := range d.Approvals {
+// bindings derives the Bindings of a document and the approvals given for it.
+func (d *document) bindings(approvals map[string]Approval) Bindings {
+	b := Bindings{IDs: d.ids(), Approvals: map[string]string{}}
+	for name, approval := range approvals {
 		b.Approvals[name] = approval.Fingerprint
 	}
 	return b
@@ -286,24 +284,17 @@ func (v *Vault) unlockedDocument() (*document, error) {
 // Bindings returns the bindings of the vault unlocked in this process, for a vault process to check accesses
 // with.
 func (v *Vault) Bindings() (Bindings, error) {
-	doc, err := v.unlockedDocument()
+	doc, approvals, err := v.unlockedApprovals()
 	if err != nil {
 		return Bindings{}, err
 	}
-	return doc.bindings(), nil
+	return doc.bindings(approvals), nil
 }
 
 // Approvals returns a copy of every approval the vault unlocked in this process holds, by connection name.
 func (v *Vault) Approvals() (map[string]Approval, error) {
-	doc, err := v.unlockedDocument()
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]Approval, len(doc.Approvals))
-	for name, approval := range doc.Approvals {
-		out[name] = approval
-	}
-	return out, nil
+	_, approvals, err := v.unlockedApprovals()
+	return approvals, err
 }
 
 // CredentialID returns the entry id of credential in the vault unlocked in this process, and whether the
@@ -328,116 +319,15 @@ func (v *Vault) CheckApproval(scope Scope) error {
 // CheckApprovalFor is CheckApproval for credential, which is the credential scope names or one of the forward
 // credentials it releases.
 func (v *Vault) CheckApprovalFor(scope Scope, credential string) error {
-	doc, err := v.unlockedDocument()
+	doc, approvals, err := v.unlockedApprovals()
 	if err != nil {
 		return err
 	}
 	if _, ok := doc.byName(credential); !ok {
 		return nil
 	}
-	if !doc.bindings().Allows(scope, credential) {
+	if !doc.bindings(approvals).Allows(scope, credential) {
 		return ErrApprovalRequired
 	}
 	return nil
-}
-
-// Approve records scopes as approved, each for the credential entry its credential names now, and writes the
-// vault. It needs the vault unlocked in this process. A scope whose credential the vault holds no entry for is
-// refused, and nothing is written then: there is no secret to approve access to yet.
-func (v *Vault) Approve(scopes []Scope) error {
-	return v.ApproveConnections(scopes, nil)
-}
-
-// ApproveConnections is Approve that also records the config id of each connection, from ids by connection
-// name; a connection without an entry, or with an empty id, is approved without one.
-func (v *Vault) ApproveConnections(scopes []Scope, ids map[string]string) error {
-	if _, err := v.unlockedDocument(); err != nil {
-		return err
-	}
-	if len(scopes) == 0 {
-		return nil
-	}
-	_, _, err := v.update(func(doc *document) (bool, error) {
-		now := time.Now().UTC()
-		approvals := make(map[string]Approval, len(scopes))
-		for _, scope := range scopes {
-			entry, ok := doc.byName(scope.Credential)
-			if !ok || entry.ID == "" {
-				return false, fmt.Errorf("connection %s cannot be approved: the vault holds no secret of credential %s",
-					scope.Connection, scope.Credential)
-			}
-			approvals[scope.Connection] = Approval{
-				Fingerprint: Fingerprint(scope, entry.ID), Scope: scope.Normalized(), CredentialID: entry.ID,
-				Approved: now, ConnectionID: ids[scope.Connection],
-			}
-		}
-		if doc.Approvals == nil {
-			doc.Approvals = make(map[string]Approval, len(approvals))
-		}
-		for name, approval := range approvals {
-			doc.Approvals[name] = approval
-		}
-		return true, nil
-	})
-	return err
-}
-
-// Revoke removes the approvals of the named connections, for a connection that was deleted or renamed, and
-// writes the vault when one was there. It reports how many it removed and needs the vault unlocked in this
-// process.
-func (v *Vault) Revoke(connections []string) (int, error) {
-	if _, err := v.unlockedDocument(); err != nil {
-		return 0, err
-	}
-	removed := 0
-	_, _, err := v.update(func(doc *document) (bool, error) {
-		for _, name := range connections {
-			if _, ok := doc.Approvals[name]; ok {
-				delete(doc.Approvals, name)
-				removed++
-			}
-		}
-		return removed > 0, nil
-	})
-	if err != nil {
-		return 0, err
-	}
-	return removed, nil
-}
-
-// ErrApprovalTaken reports a rename onto a name the vault already holds an approval for that belongs to
-// another connection.
-var ErrApprovalTaken = errors.New("the vault holds an approval of another connection under the new name")
-
-// CarryApproval copies the approval of the connection named from to the name to, for a rename of the
-// connection whose config id is connectionID, in the vault unlocked in this process. The copy and the
-// original both record connectionID, and the original stays until the caller revokes it once the rename is
-// committed: a rename cut short leaves only an extra approval that names its connection. An approval already
-// under to is replaced only when it records the same connectionID, the rest of such a rename; any other one
-// fails with ErrApprovalTaken. Without an approval under from nothing is written and carried is false. undo
-// takes back this call alone, without a passphrase: byte for byte while nobody wrote the vault since,
-// otherwise only what this call changed and nobody changed since. It is nil when err is not.
-func (v *Vault) CarryApproval(from, to, connectionID string) (carried bool, undo func() error, err error) {
-	if _, err := v.unlockedDocument(); err != nil {
-		return false, nil, err
-	}
-	undo, _, err = v.update(func(doc *document) (bool, error) {
-		if taken, ok := doc.Approvals[to]; ok && (taken.ConnectionID == "" || taken.ConnectionID != connectionID) {
-			return false, ErrApprovalTaken
-		}
-		approval, ok := doc.Approvals[from]
-		if !ok {
-			return false, nil
-		}
-		approval.ConnectionID = connectionID
-		doc.Approvals[from] = approval
-		approval.Scope.Connection = to
-		doc.Approvals[to] = approval
-		carried = true
-		return true, nil
-	})
-	if err != nil {
-		return false, nil, err
-	}
-	return carried, undo, nil
 }

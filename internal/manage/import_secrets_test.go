@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -430,23 +431,11 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 	}
 
 	t.Run("a failed commit keeps the approvals", func(t *testing.T) {
-		vaultFiles := treeOf(t, dst.v.Dir())
-		dst.sec.onWrite = func() {
-			dst.sec.onWrite = nil
-			cfg := dst.load()
-			cfg.Services["other"] = config.Service{Provider: "mail", BaseURL: "https://other.example.test"}
-			saveWithoutLock(t, dst.path, cfg, setupCatalog{})
-		}
-		if _, err := dst.svc.ApplyImportWith(plan(), ImportOptions{SecretStore: config.CredentialTypeVault}); !errors.Is(err, config.ErrConflict) {
-			t.Fatalf("ApplyImportWith() = %v, want a conflict", err)
-		}
-		if got := treeOf(t, dst.v.Dir()); !reflect.DeepEqual(got, vaultFiles) {
-			t.Error("the vault files changed")
-		}
-		if got, _ := dst.v.Approvals(); len(got) != 3 {
-			t.Errorf("approvals = %d, want the three of before", len(got))
-		}
+		failedImportKeepsApprovals(t, dst, plan(), approvedBefore)
 	})
+	if _, _, err := approval.Approve(ctx, dst.load(), dst.v, []string{"spare"}); err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := dst.svc.ApplyImportWith(plan(), ImportOptions{SecretStore: config.CredentialTypeVault})
 	if err != nil {
@@ -515,6 +504,49 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 			t.Errorf("ApproveImport() = %+v, want the locked vault reported", out)
 		}
 	})
+}
+
+// failedImportKeepsApprovals applies plan so that its commit fails while another process revokes the approval of
+// spare: the import takes back its own revocations, and the other one stays.
+func failedImportKeepsApprovals(t *testing.T, dst *importWorld, plan *ImportPlan, before map[string]vault.Approval) {
+	t.Helper()
+	// An undo seals approvals.age anew; what it holds is compared instead.
+	files := func() map[string]string {
+		tree := treeOf(t, dst.v.Dir())
+		delete(tree, filepath.Join(dst.v.Dir(), "approvals.age"))
+		return tree
+	}
+	vaultFiles := files()
+	dst.sec.onWrite = func() {
+		dst.sec.onWrite = nil
+		revokeElsewhere(t, dst.dir, "spare")
+		cfg := dst.load()
+		cfg.Services["other"] = config.Service{Provider: "mail", BaseURL: "https://other.example.test"}
+		saveWithoutLock(t, dst.path, cfg, setupCatalog{})
+	}
+	if _, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault}); !errors.Is(err, config.ErrConflict) {
+		t.Fatalf("ApplyImportWith() = %v, want a conflict", err)
+	}
+	if !reflect.DeepEqual(files(), vaultFiles) {
+		t.Error("the vault files changed")
+	}
+	want := maps.Clone(before)
+	delete(want, "spare")
+	if got, _ := dst.v.Approvals(); !reflect.DeepEqual(got, want) {
+		t.Errorf("approvals = %v, want those of before without the one another process revoked", got)
+	}
+}
+
+// revokeElsewhere revokes the approval of name the way another process does.
+func revokeElsewhere(t *testing.T, dir, name string) {
+	t.Helper()
+	other := vault.New(dir)
+	if _, err := other.Unlock(approvalPassphrase); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := other.Revoke([]string{name}); err != nil || removed != 1 {
+		t.Fatalf("Revoke(%s) = %d, %v", name, removed, err)
+	}
 }
 
 // saveWithoutLock replaces the configuration at path the way a writer that takes no lock does, so a test can

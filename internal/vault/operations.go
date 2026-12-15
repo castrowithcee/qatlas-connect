@@ -204,8 +204,8 @@ func (v *Vault) ensureUnlocked(ask PassphraseFunc) error {
 	if err != nil {
 		return err
 	}
-	_, err = v.kv.Unlock(passphrase)
-	return mapDocumentErr(err)
+	_, err = v.unlock(passphrase)
+	return err
 }
 
 // Unlock opens an encrypted, locked vault with passphrase, merges every pending entry into it, and caches
@@ -219,8 +219,23 @@ func (v *Vault) Unlock(passphrase string) (merged int, err error) {
 	if state != StateLocked {
 		return 0, nil
 	}
-	merged, err = v.kv.Unlock(passphrase)
-	return merged, mapDocumentErr(err)
+	return v.unlock(passphrase)
+}
+
+// unlock opens the locked vault with passphrase, which a person gave, keeps the proof of it for approving, and
+// takes over the approvals an earlier release kept in secrets.age. A takeover that fails changes nothing:
+// those approvals keep holding where they are, and the next change of an approval tries again.
+func (v *Vault) unlock(passphrase string) (merged int, err error) {
+	v.merged.Store(0)
+	admin, err := proofOf(v.kv, passphrase)
+	if err != nil {
+		return 0, mapDocumentErr(err)
+	}
+	v.setAdmin(admin)
+	if doc, err := v.load(); err == nil && len(doc.Approvals) > 0 {
+		_ = v.changeApprovals(func(*document, map[string]Approval) error { return v.adoptApprovals(nil) })
+	}
+	return int(v.merged.Load()), nil
 }
 
 // create makes the vault's first entry, and with it the vault itself, in one write: unencrypted when
@@ -243,6 +258,9 @@ func (v *Vault) create(passphrase, name, credentialID, role, value string) (func
 	}
 	if err != nil {
 		return nil, mapDocumentErr(err)
+	}
+	if passphrase != "" {
+		v.authorize(passphrase)
 	}
 	return func() error { return mapDocumentErr(kitUndo()) }, nil
 }

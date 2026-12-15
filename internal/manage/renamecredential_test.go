@@ -275,7 +275,7 @@ func TestRenameCredentialRollsBackWhenTheCommitFails(t *testing.T) {
 		if _, err := svc.Rename(context.Background(), plan); err == nil || !strings.Contains(err.Error(), "disk full") {
 			t.Fatalf("Rename(%s) = %v, want the write error", c.old, err)
 		}
-		if got := files(t, w.dir); !reflect.DeepEqual(got, before) {
+		if got := files(t, w.dir); !reflect.DeepEqual(withoutApprovals(got), withoutApprovals(before)) {
 			t.Errorf("%s: the configuration, the vault or the backups differ from before", c.old)
 		}
 		if approvals, _ := w.v.Approvals(); !reflect.DeepEqual(approvals, approvalsBefore) {

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	kitapproval "github.com/castrowithcee/qatlas-kit/approval"
 	"github.com/castrowithcee/qatlas-kit/projectpath"
 )
 
@@ -118,12 +119,20 @@ func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, conne
 		return TokenApproval{Token: token.Name}, ErrTokenExpired
 	}
 	var result TokenApproval
-	// The changes are decided on the document as it is on disk under the write lock, so an approval or a
-	// secret another process stored meanwhile is neither lost nor decided on from an older state.
-	_, _, err = v.update(func(doc *document) (bool, error) {
-		var written bool
-		result, written = approveWithToken(doc, token, tokens, current, connectionIDs, only, now)
-		return written, nil
+	// The changes are decided on the entries as they are on disk under the write lock and on the approvals
+	// as no other change of them can alter before this one is written, so nothing another process stored
+	// meanwhile is lost or decided on from an older state.
+	err = v.changeApprovals(func(_ *document, approvals map[string]Approval) error {
+		var covered []kitapproval.Item
+		var deleted []string
+		_, _, err := v.update(func(doc *document) (bool, error) {
+			result, covered, deleted = approveWithToken(doc.ids(), approvals, token, tokens, current, connectionIDs, only, now)
+			return len(covered) > 0, nil
+		})
+		if err != nil || len(covered) == 0 && len(deleted) == 0 {
+			return err
+		}
+		return v.writeCovered(token, covered, deleted)
 	})
 	if err != nil {
 		return TokenApproval{Token: token.Name}, err
@@ -131,15 +140,13 @@ func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, conne
 	return result, nil
 }
 
-// approveWithToken decides every change of ApproveWithTokenConnections on doc, applies the covered ones to its
-// approvals and reports whether it applied any.
-func approveWithToken(doc *document, token Token, tokens []Token, current []Scope, connectionIDs map[string]string,
-	only []string, now time.Time) (TokenApproval, bool) {
+// approveWithToken decides every change of ApproveWithTokenConnections on the entry ids and the approvals of
+// the vault, and returns the states the token covers approving and the connections whose approval it covers
+// removing.
+func approveWithToken(ids map[string]string, approvals map[string]Approval, token Token, tokens []Token,
+	current []Scope, connectionIDs map[string]string, only []string, now time.Time) (TokenApproval,
+	[]kitapproval.Item, []string) {
 	result := TokenApproval{Token: token.Name}
-	ids := map[string]string{}
-	for _, entry := range doc.Entries {
-		ids[entry.Name] = entry.ID
-	}
 	configured := map[string]Scope{}
 	for _, scope := range current {
 		configured[scope.Connection] = scope
@@ -147,7 +154,7 @@ func approveWithToken(doc *document, token Token, tokens []Token, current []Scop
 
 	var models []model
 	for _, name := range token.Models {
-		approval, approved := doc.Approvals[name]
+		approval, approved := approvals[name]
 		conf, exists := configured[name]
 		if !approved || !exists || ids[approval.Scope.Credential] != approval.CredentialID ||
 			approval.Scope.Disabled || conf.Disabled || approval.Scope.PastLimit(now) || conf.PastLimit(now) {
@@ -174,7 +181,7 @@ func approveWithToken(doc *document, token Token, tokens []Token, current []Scop
 		if !held || id == "" {
 			continue
 		}
-		approval, approved := doc.Approvals[name]
+		approval, approved := approvals[name]
 		switch {
 		case !approved:
 			changes = append(changes, open{TokenChange{Connection: name, Kind: ChangeCreate}, scope, id})
@@ -182,7 +189,7 @@ func approveWithToken(doc *document, token Token, tokens []Token, current []Scop
 			changes = append(changes, open{TokenChange{Connection: name, Kind: ChangeUpdate}, scope, id})
 		}
 	}
-	for name, approval := range doc.Approvals {
+	for name, approval := range approvals {
 		if _, exists := configured[name]; exists {
 			continue
 		}
@@ -210,11 +217,8 @@ func approveWithToken(doc *document, token Token, tokens []Token, current []Scop
 		sort.Strings(result.NotOpen)
 	}
 
-	next := make(map[string]Approval, len(doc.Approvals))
-	for name, approval := range doc.Approvals {
-		next[name] = approval
-	}
-	written := false
+	var covered []kitapproval.Item
+	var deleted []string
 	for _, c := range changes {
 		change := c.change
 		switch {
@@ -224,32 +228,26 @@ func approveWithToken(doc *document, token Token, tokens []Token, current []Scop
 			change.Gaps = bestCover(models, c.scope, c.id)
 		}
 		// Switching a connection on again widens what its credential reaches, whatever a model allows.
-		if old, ok := doc.Approvals[change.Connection]; ok && change.Kind == ChangeUpdate &&
+		if old, ok := approvals[change.Connection]; ok && change.Kind == ChangeUpdate &&
 			old.Scope.Disabled && !c.scope.Disabled {
 			change.Gaps = append(change.Gaps, GapState)
 		}
 		// A limit that is set, lengthened or lifted widens what the credential reaches in time.
-		if old, ok := doc.Approvals[change.Connection]; ok && change.Kind == ChangeUpdate &&
+		if old, ok := approvals[change.Connection]; ok && change.Kind == ChangeUpdate &&
 			c.scope.ActiveUntil != old.Scope.ActiveUntil && !shorterLimit(old.Scope.ActiveUntil, c.scope.ActiveUntil) {
 			change.Gaps = append(change.Gaps, GapActiveUntil)
 		}
 		if len(change.Gaps) == 0 {
-			change.Approved, written = true, true
+			change.Approved = true
 			if change.Kind == ChangeDelete {
-				delete(next, change.Connection)
+				deleted = append(deleted, change.Connection)
 			} else {
-				next[change.Connection] = Approval{
-					Fingerprint: Fingerprint(c.scope, c.id), Scope: c.scope.Normalized(), CredentialID: c.id,
-					Approved: now.UTC(), ConnectionID: connectionIDs[change.Connection],
-				}
+				covered = append(covered, itemOf(c.scope, c.id, connectionIDs[change.Connection]))
 			}
 		}
 		result.Changes = append(result.Changes, change)
 	}
-	if written {
-		doc.Approvals = next
-	}
-	return result, written
+	return result, covered, deleted
 }
 
 // bestCover returns nil when one of models covers scope, read with the credential entry id, and otherwise

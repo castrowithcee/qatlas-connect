@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,6 +119,13 @@ func files(t *testing.T, dir string) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return out
+}
+
+// withoutApprovals drops approvals.age from files: an undo seals it anew, so a test compares what it holds.
+func withoutApprovals(files map[string]string) map[string]string {
+	out := maps.Clone(files)
+	maps.DeleteFunc(out, func(path, _ string) bool { return filepath.Base(filepath.FromSlash(path)) == "approvals.age" })
 	return out
 }
 

@@ -54,8 +54,6 @@ func mergeFunc(dir string) kitvault.MergeFunc {
 		if err != nil {
 			return nil, nil, err
 		}
-		// Every write of an encrypted document re-labels approvals granted under the legacy fingerprint.
-		doc.upgradeFingerprints()
 		merged, err := encodeDocument(filepath.Join(dir, secretsFile), doc)
 		if err != nil {
 			return nil, nil, err

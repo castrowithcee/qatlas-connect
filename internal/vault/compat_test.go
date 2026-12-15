@@ -83,8 +83,32 @@ func mustValue(t *testing.T, v *Vault, name, role, want string) {
 	}
 }
 
+// wantTakenOver fails unless the unlock that turned the files before into after took the approvals over, under
+// the current label, and changed nothing else.
+func wantTakenOver(t *testing.T, v *Vault, before, after map[string][]byte) {
+	t.Helper()
+	for name, data := range before {
+		if name != secretsFile && !bytes.Equal(after[name], data) {
+			t.Errorf("the unlock changed %s", name)
+		}
+	}
+	if doc := heldDocument(t, v); len(doc.Approvals) != 0 {
+		t.Errorf("secrets.age still holds approvals: %v", doc.Approvals)
+	}
+	approvals, err := v.Approvals()
+	if err != nil || len(approvals) != 2 {
+		t.Fatalf("Approvals() = %v, %v", approvals, err)
+	}
+	for name, a := range approvals {
+		if a.Fingerprint != Fingerprint(a.Scope, a.CredentialID) {
+			t.Errorf("the approval of %s is not under the current label", name)
+		}
+	}
+}
+
 // A vault of either release unlocks and reads as it is: the secrets, the credential ids, both approvals,
-// the settings and the agent token, and a read writes nothing.
+// the settings and the agent token. The unlock takes the approvals over into approvals.age and writes nothing
+// else, and a read writes nothing.
 func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 	for _, release := range compatReleases {
 		t.Run(release, func(t *testing.T) {
@@ -93,6 +117,8 @@ func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 			if merged, err := v.Unlock(meta.Passphrase); err != nil || merged != 0 {
 				t.Fatalf("Unlock() = %d, %v", merged, err)
 			}
+			adopted := filesOf(t, v.Dir())
+			wantTakenOver(t, v, before, adopted)
 			mustValue(t, v, "gh-a", "token", "v-a")
 			mustValue(t, v, "fw-b", "user", "u-b")
 			ids, err := v.EntryCredentialIDs()
@@ -115,10 +141,6 @@ func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 			if err != nil || approvals["conn-a"].ConnectionID != "cid-conn-a" {
 				t.Fatalf("Approvals() = %v, %v", approvals, err)
 			}
-			current := approvals["conn-a"].Fingerprint == Fingerprint(scopeA, approvals["conn-a"].CredentialID)
-			if current != (release != "v2.2.0") {
-				t.Errorf("approval under the current label = %v, want it only from the current release", current)
-			}
 
 			if settings, err := v.Settings(); err != nil || settings != compatSettings {
 				t.Errorf("Settings() = %+v, %v", settings, err)
@@ -132,10 +154,7 @@ func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 				t.Errorf("ApproveWithToken() = %+v, %v; an approved connection must not read as open", result, err)
 			}
 
-			after := filesOf(t, v.Dir())
-			// ApproveWithToken decides under the write lock, whose empty file stays.
-			delete(after, writeLockFile)
-			if !sameFiles(before, after) {
+			if !sameFiles(adopted, filesOf(t, v.Dir())) {
 				t.Error("reading the vault changed its files")
 			}
 		})
@@ -187,42 +206,45 @@ func TestCompatPendingMergeAndRelabel(t *testing.T) {
 	}
 }
 
-// An approval whose fingerprint was made under a foreign label, or altered, is refused, and no write
-// re-labels it into one that holds.
+// An approval whose fingerprint was made under a foreign label, or altered, is refused, and neither a write nor
+// the takeover turns it into one that holds.
 func TestCompatForgedApprovalStaysRefused(t *testing.T) {
 	for _, release := range compatReleases {
-		t.Run(release, func(t *testing.T) {
-			v, meta := copyCompat(t, release, "encrypted", false)
-			if _, err := v.Unlock(meta.Passphrase); err != nil {
-				t.Fatal(err)
-			}
-			scopeA := meta.Scopes[0]
-			for name, forge := range map[string]func(Approval) string{
-				"foreign label": func(a Approval) string {
-					return fingerprintWith("qatlas-connect agent tokens v1\x00", scopeA, a.CredentialID)
-				},
-				"altered": func(a Approval) string {
-					b := []byte(a.Fingerprint)
-					b[0] ^= 1
-					return string(b)
-				},
-			} {
+		for name, forge := range map[string]func(Approval) string{
+			"foreign label": func(a Approval) string {
+				return fingerprintWith("qatlas-connect agent tokens v1\x00", a.Scope, a.CredentialID)
+			},
+			"altered": func(a Approval) string {
+				b := []byte(a.Fingerprint)
+				b[0] ^= 1
+				return string(b)
+			},
+		} {
+			t.Run(release+" "+name, func(t *testing.T) {
+				v, meta := openCompat(t, release)
 				doc := heldDocument(t, v)
 				approval := doc.Approvals["conn-a"]
 				approval.Fingerprint = forge(approval)
 				doc.Approvals["conn-a"] = approval
 				writeSecretsDoc(t, v, doc)
-				if err := v.CheckApproval(scopeA); !errors.Is(err, ErrApprovalRequired) {
-					t.Errorf("%s: CheckApproval() = %v, want ErrApprovalRequired", name, err)
+				refused := func(v *Vault, when string) {
+					t.Helper()
+					if err := v.CheckApproval(meta.Scopes[0]); !errors.Is(err, ErrApprovalRequired) {
+						t.Errorf("CheckApproval() %s = %v, want ErrApprovalRequired", when, err)
+					}
 				}
+				refused(v, "as forged")
 				if err := v.Set("other", "token", "x", nil); err != nil {
 					t.Fatal(err)
 				}
-				if err := v.CheckApproval(scopeA); !errors.Is(err, ErrApprovalRequired) {
-					t.Errorf("%s: CheckApproval() after a write = %v, want ErrApprovalRequired", name, err)
+				refused(v, "after a write")
+				person := New(filepath.Dir(v.Dir()))
+				if _, err := person.Unlock(meta.Passphrase); err != nil {
+					t.Fatal(err)
 				}
-			}
-		})
+				refused(person, "after the takeover")
+			})
+		}
 	}
 }
 
