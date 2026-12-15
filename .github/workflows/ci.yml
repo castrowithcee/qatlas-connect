@@ -37,12 +37,16 @@ jobs:
           - part: rest
             packages: ./... -./internal/tui -. -./internal/cli -./internal/manage -./internal/provider/...
           - part: build
+          # The test functions the pull request adds or changes, several times each.
+          - part: repeat
     steps:
       # Golden files are compared byte for byte, so Windows must not check them out with CRLF.
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          # The repeated tests are the ones that differ from the base, so that part needs the history.
+          fetch-depth: ${{ matrix.part == 'repeat' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
@@ -59,7 +63,7 @@ jobs:
             sleep "$delay"
           done
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
-        if: matrix.packages
+        if: matrix.packages || matrix.part == 'repeat'
       # Formatting, size limits, vet and tests. There is no budget on a runner: the value 0 lifts the limit, so
       # only the runner's parallelism and the limits of go test and the job apply.
       - name: Test
@@ -73,6 +77,26 @@ jobs:
           PACKAGES: ${{ matrix.packages }}
         # The package list is split on purpose.
         run: just test $PACKAGES
+      # Loaded here because the tests run offline.
+      - name: Install changedtests
+        if: matrix.part == 'repeat'
+        run: |
+          for delay in 10 30 0; do
+            go install github.com/castrowithcee/qatlas-kit/cmd/changedtests@v0.48.0 && exit 0
+            status=$?
+            [ "$delay" -eq 0 ] && exit "$status"
+            echo "go install failed with exit $status, retrying in ${delay}s"
+            sleep "$delay"
+          done
+      - name: Repeat changed tests
+        if: matrix.part == 'repeat'
+        env:
+          TEST_JOBS: 0
+          TEST_CPU: 0
+          TEST_MEM: 0
+          TEST_TIMEOUT: 0
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: just test-repeat "$BASE"
       - name: Build
         if: matrix.part == 'build'
         run: go build ./...

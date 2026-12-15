@@ -19,3 +19,8 @@ test-fast *args:
 # Formatting, size limits, vet and all tests of the given packages, default all.
 test *args:
     @{{run}} scripts/test-stage full "$@"
+
+# Runs the test functions that differ from a base (commit or branch) several times each; CI only, see
+# scripts/test-repeat.
+test-repeat base count="5":
+    @{{run}} scripts/test-repeat "$@"
