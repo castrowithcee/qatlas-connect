@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs the test functions that differ from a base several times each, to catch unstable new tests; started by
+# the justfile through scripts/test-run, never directly. Usage: scripts/test-repeat <base> <count>
+# Needs the kit command changedtests in PATH: go run cannot resolve pkg@version offline, even from the module
+# cache. It prints "<package><tab><name>|<name>..." per package.
+set -eu
+
+list=$(changedtests "$1")
+[ -n "$list" ] || { echo "test-repeat: no changed test functions"; exit 0; }
+
+tab=$(printf '\t')
+printf '%s\n' "$list" | while IFS=$tab read -r pkg names; do
+	echo "test-repeat: $2 runs of $pkg: $names"
+	go test -count="$2" -timeout 3m -run "^($names)\$" "$pkg" </dev/null
+done
