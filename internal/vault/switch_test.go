@@ -218,6 +218,8 @@ func TestDecryptWrongPassphraseLeavesTheVaultUntouched(t *testing.T) {
 	}
 
 	after := filesOf(t, v.Dir())
+	// The empty file of the lock stays.
+	delete(after, approvalsChangeLockFile)
 	if len(before) != len(after) {
 		t.Fatalf("the vault directory changed shape: had %v, has %v", before, after)
 	}

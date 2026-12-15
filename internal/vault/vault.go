@@ -3,8 +3,9 @@
 // the way a credential of type vault is filled and read.
 //
 // The mechanics, sealing, check values, locking, key derivation and pending entries, are those of the kit
-// vault; this package holds what Connect keeps in it: its file names, the document of credential entries
-// and approvals, how pending writes merge, the settings and the agent tokens.
+// vault, and those of the approvals the kit approval; this package holds what Connect keeps in it: its file
+// names, the document of credential entries, what an approval covers, how pending writes merge, the settings
+// and the agent tokens.
 //
 // A vault lives in a directory named vault beside config.yaml. Unencrypted, it holds one file,
 // secrets.json, a plain JSON document. Encrypted, it holds key.age, the vault's own X25519 private key
@@ -13,9 +14,9 @@
 // passphrase: it is written to pending/<id>.age and merged into secrets.age the next time the vault is
 // unlocked.
 //
-// An encrypted vault can also hold tokens.age, the agent tokens (see Token), and settings.age, its settings
-// (see Settings). Both carry a check value keyed from the vault's private key, so a document merely
-// encrypted to the public recipient is not trusted.
+// An encrypted vault can also hold approvals.age, the approved connections (see Approval), tokens.age, the
+// agent tokens (see Token), and settings.age, its settings (see Settings). Each carries a check value keyed
+// from the vault's private key, so a document merely encrypted to the public recipient is not trusted.
 package vault
 
 import (
@@ -23,9 +24,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 
 	"filippo.io/age"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	kitapproval "github.com/castrowithcee/qatlas-kit/approval"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
@@ -89,8 +93,16 @@ type PassphraseFunc func(prompt string) (string, error)
 
 // Vault is one vault directory. The zero value is not usable; use New.
 type Vault struct {
-	dir string
-	kv  *kitvault.Vault
+	dir   string
+	kv    *kitvault.Vault
+	store *kitapproval.Store
+	// merged counts the pending entries the last unlock merged.
+	merged atomic.Int64
+
+	mu sync.Mutex
+	// admin proves that a person gave this vault its passphrase in this process. Whether that person may
+	// approve right now, such as within an admin session, is the surface's to check before it asks.
+	admin kitapproval.Admin
 }
 
 // New returns the vault below dir, the directory holding config.yaml. The vault does not have to exist.
@@ -98,12 +110,23 @@ func New(dir string) *Vault { return newAt(filepath.Join(dir, DirName)) }
 
 // newAt returns the vault in the vault directory itself.
 func newAt(vaultDir string) *Vault {
-	kv, err := kitvault.New(options(vaultDir))
+	v := &Vault{dir: vaultDir}
+	opts := options(vaultDir)
+	merge := opts.Merge
+	opts.Merge = func(data []byte, pending []kitvault.Pending) ([]byte, []string, error) {
+		merged, done, err := merge(data, pending)
+		if err == nil {
+			v.merged.Store(int64(len(done)))
+		}
+		return merged, done, err
+	}
+	kv, err := kitvault.New(opts)
 	if err != nil {
 		// The options are fixed; only a programming error makes them invalid.
 		panic(err)
 	}
-	return &Vault{dir: vaultDir, kv: kv}
+	v.kv, v.store = kv, storeOf(kv)
+	return v
 }
 
 // options are the kit vault options of the vault directory dir.
@@ -112,7 +135,7 @@ func options(dir string) kitvault.Options {
 		Dir: dir,
 		Files: kitvault.Files{
 			Key: keyFile, Recipient: recipientFile, Document: secretsFile, Pending: pendingDir,
-			Plain: plainFile, Sealed: []string{tokensFile, settingsFile}, Lock: writeLockFile,
+			Plain: plainFile, Sealed: []string{approvalsFile, tokensFile, settingsFile}, Lock: writeLockFile,
 		},
 		Schemas:       []int{schemaVersion},
 		EmptyDocument: emptyDocument,
@@ -136,9 +159,12 @@ func (v *Vault) State() (State, error) { return v.kv.State() }
 // Forget drops the identity and document this process holds for an encrypted vault it unlocked, so a later
 // read asks for the passphrase again. It touches no file: a vault process outside this one is locked
 // separately (see vaultproc.LockProcess).
-func (v *Vault) Forget() { v.kv.Forget() }
+func (v *Vault) Forget() {
+	v.setAdmin(kitapproval.Admin{})
+	v.kv.Forget()
+}
 
-// Checkpoint records the files a write of secrets or approvals changes, the document, encrypted or not, the
+// Checkpoint records the files a write of secrets changes, the document, encrypted or not, the
 // key, the recipient and the pending entries, together with what this process holds of the vault, and
 // returns restore. It is for a change of several writes through this Vault that, when it fails, must be taken
 // back whole.
@@ -148,18 +174,26 @@ func (v *Vault) Forget() { v.kv.Forget() }
 // removes a pending entry this Vault queued. Otherwise it sets back what this Vault changed wherever nobody
 // changed it since, so a value another process stored meanwhile stays, and so does a rotation through
 // ReplaceRole of this Vault. A checkpoint across the creation of the vault or a switch between encrypted and
-// unencrypted puts the bytes back. restore needs no passphrase. Agent tokens and settings are not covered.
+// unencrypted puts the bytes back. restore needs no passphrase. Approvals, which RevokeUndoable takes back on
+// its own, agent tokens and settings are not covered.
 func (v *Vault) Checkpoint() (restore func() error, err error) { return v.kv.Checkpoint() }
 
 // load returns the document of an unencrypted vault or one unlocked in this process. Approvals in a
-// plaintext document are never trusted.
+// plaintext document are never trusted: they are kept only in what the kit hands out as the document of the
+// unlocked vault, which it decides in the same step, so a Decrypt or Forget in between cannot pass one off.
 func (v *Vault) load() (*document, error) {
 	state, err := v.kv.State()
 	if err != nil {
 		return nil, err
 	}
-	data, err := v.kv.Document()
-	if err != nil {
+	var data []byte
+	if state == StateUnlocked {
+		snap, err := v.kv.Snapshot()
+		if err != nil {
+			return nil, ErrNotUnlocked
+		}
+		data = snap.Document
+	} else if data, err = v.kv.Document(); err != nil {
 		return nil, mapDocumentErr(err)
 	}
 	defer clear(data)
@@ -217,7 +251,8 @@ func (v *Vault) Recipient() (string, error) {
 // OpenWithKey returns the encrypted vault in dir, the vault directory itself as Dir reports it, unlocked with
 // key, its own private key, the way a vault process holds it, without the passphrase. It reads secrets.age as
 // it is on disk now and leaves every pending entry where it is: a write of the document through the returned
-// vault merges them, as ReplaceRole does, and otherwise the next unlock with the passphrase does.
+// vault merges them, as ReplaceRole does, and otherwise the next unlock with the passphrase does. It approves
+// nothing but what an agent token covers.
 func OpenWithKey(dir string, key *age.X25519Identity) (*Vault, error) {
 	if key == nil {
 		return nil, ErrNotUnlocked
@@ -229,7 +264,7 @@ func OpenWithKey(dir string, key *age.X25519Identity) (*Vault, error) {
 		}
 		return nil, mapDocumentErr(err)
 	}
-	return &Vault{dir: dir, kv: kv}, nil
+	return &Vault{dir: dir, kv: kv, store: storeOf(kv)}, nil
 }
 
 // mapDocumentErr gives a kit document error, and the kit's report of a vault switched by another process, the

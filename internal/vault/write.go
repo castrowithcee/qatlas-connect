@@ -2,7 +2,6 @@ package vault
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -48,10 +47,7 @@ func (v *Vault) updatePending(change func(doc *document, pending []kitvault.Pend
 		if err != nil {
 			return nil, nil, err
 		}
-		if encrypted {
-			// Every write of an encrypted document re-labels approvals granted under the legacy fingerprint.
-			doc.upgradeFingerprints()
-		} else {
+		if !encrypted {
 			doc.Approvals = nil
 		}
 		before, err := encodeDocument(path, doc)
@@ -107,8 +103,6 @@ func revertFunc(dir string) kitvault.RevertFunc {
 			}
 			docs = append(docs, doc)
 		}
-		// The write re-labelled legacy fingerprints; that is no change of an approval to set back.
-		docs[0].upgradeFingerprints()
 		if !docs[2].revert(docs[0], docs[1]) {
 			return current, nil
 		}
@@ -117,8 +111,8 @@ func revertFunc(dir string) kitvault.RevertFunc {
 }
 
 // revert sets back in d what changed from base to result wherever d still holds result's version, and reports
-// whether it changed d. What another writer changed since stays as that writer left it, a role, a name or an
-// approval alike.
+// whether it changed d. What another writer changed since stays as that writer left it, a role or a name
+// alike. The approvals of an earlier release stay as d has them, since only their takeover changes them.
 func (d *document) revert(base, result *document) bool {
 	changed := false
 	now := time.Now().UTC()
@@ -181,36 +175,7 @@ func (d *document) revert(base, result *document) bool {
 		}
 		d.Entries[id] = e
 	}
-	for _, name := range unionKeys(base.Approvals, result.Approvals) {
-		b, bok := base.Approvals[name]
-		a, aok := result.Approvals[name]
-		c, cok := d.Approvals[name]
-		if sameApproval(b, bok, a, aok) || !sameApproval(c, cok, a, aok) {
-			continue
-		}
-		if bok {
-			if d.Approvals == nil {
-				d.Approvals = map[string]Approval{}
-			}
-			d.Approvals[name] = b
-		} else {
-			delete(d.Approvals, name)
-		}
-		changed = true
-	}
 	return changed
-}
-
-func sameApproval(x Approval, xok bool, y Approval, yok bool) bool {
-	if xok != yok {
-		return false
-	}
-	if !xok {
-		return true
-	}
-	a, errA := json.Marshal(x)
-	b, errB := json.Marshal(y)
-	return errA == nil && errB == nil && bytes.Equal(a, b)
 }
 
 func cloneEntry(e Entry) Entry {

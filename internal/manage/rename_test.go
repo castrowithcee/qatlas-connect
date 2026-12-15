@@ -410,7 +410,7 @@ func TestRenameRollsTheVaultBackWhenTheCommitFails(t *testing.T) {
 					t.Error("the other writer's file was overwritten")
 				}
 			}
-			if after := files(t, w.v.Dir()); !reflect.DeepEqual(after, vaultBefore) {
+			if after := files(t, w.v.Dir()); !reflect.DeepEqual(withoutApprovals(after), withoutApprovals(vaultBefore)) {
 				t.Error("the vault directory differs from before the rename")
 			}
 			approvalsAfter, _ := w.v.Approvals()

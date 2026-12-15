@@ -511,26 +511,9 @@ func (s *Service) ApplyImportWith(plan *ImportPlan, opts ImportOptions) (ImportR
 				"so the approvals that cover the secrets they replace can be withdrawn")
 		}
 		unlocked = state == vault.StateUnlocked
-		prepare = func() (func() error, error) {
-			restore, err := v.Checkpoint()
-			if err != nil {
-				return nil, err
-			}
-			if !unlocked {
-				return restore, nil
-			}
-			names, err := approvalsCovering(cand, v, sortedNames(plan.secrets))
-			if err == nil && len(names) > 0 {
-				_, err = v.Revoke(names)
-			}
-			if err != nil {
-				if restoreErr := restore(); restoreErr != nil {
-					err = fmt.Errorf("%w; the vault could not be put back as it was before: %v", err, restoreErr)
-				}
-				return nil, err
-			}
-			res.Withdrawn = names
-			return restore, nil
+		prepare = func() (restore func() error, err error) {
+			res.Withdrawn, restore, err = withdrawCovering(cand, v, sortedNames(plan.secrets), unlocked)
+			return restore, err
 		}
 	}
 	written, err := s.commitSecretSets(cand, plan.base, sets, opts.Offer, prepare)
@@ -561,6 +544,35 @@ func (s *Service) ApplyImportWith(plan *ImportPlan, opts ImportOptions) (ImportR
 		res.Warnings = append(res.Warnings, warning)
 	}
 	return res, nil
+}
+
+// withdrawCovering revokes the approvals of v that cover one of credentials, whose secrets an import is about to
+// replace, and returns their names. restore puts the vault back as it was before and takes back these
+// revocations alone, so an approval another process changed meanwhile stays. A vault not unlocked has none.
+func withdrawCovering(cfg *config.Config, v *vault.Vault, credentials []string, unlocked bool) (names []string,
+	restore func() error, err error) {
+	restoreSecrets, err := v.Checkpoint()
+	if err != nil || !unlocked {
+		return nil, restoreSecrets, err
+	}
+	undo := func() error { return nil }
+	names, err = approvalsCovering(cfg, v, credentials)
+	if err == nil && len(names) > 0 {
+		_, undo, err = v.RevokeUndoable(names)
+	}
+	if err != nil {
+		if restoreErr := restoreSecrets(); restoreErr != nil {
+			err = fmt.Errorf("%w; the vault could not be put back as it was before: %v", err, restoreErr)
+		}
+		return nil, nil, err
+	}
+	return names, func() error {
+		// The approvals come back only once the secrets they were given for are back.
+		if err := restoreSecrets(); err != nil {
+			return err
+		}
+		return undo()
+	}, nil
 }
 
 // SecretStoreFor returns where ApplyImportWith writes the secrets of the plan for the store option override:

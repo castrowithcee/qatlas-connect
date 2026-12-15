@@ -42,5 +42,9 @@ func (v *Vault) Snapshot() (Snapshot, error) {
 	for _, entry := range doc.Entries {
 		secrets[entry.Name] = entry.Roles
 	}
-	return Snapshot{Identity: snap.Identity.String(), Secrets: secrets, Bindings: doc.bindings()}, nil
+	approvals, err := v.approvalsWith(doc)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return Snapshot{Identity: snap.Identity.String(), Secrets: secrets, Bindings: doc.bindings(approvals)}, nil
 }

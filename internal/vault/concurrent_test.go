@@ -283,17 +283,9 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 			}
 		}},
 		{"checkpoint restore", true, true, func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
-			if e.encrypted {
-				approveScopes(t, e.a, wikiScope())
-			}
 			restore, err := e.a.Checkpoint()
 			if err != nil {
 				t.Fatal(err)
-			}
-			if e.encrypted {
-				if _, err := e.a.Revoke([]string{"wiki"}); err != nil {
-					t.Fatal(err)
-				}
 			}
 			if _, err := e.a.SetUndoable("wiki-reader", "token", "synthetic-imported", nil); err != nil {
 				t.Fatal(err)
@@ -301,11 +293,6 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 			return restore, rotCredential, func(t *testing.T) {
 				if got, _, _, _ := New(e.dir).Get("wiki-reader", "token", offering(concPassphrase)); got != "synthetic-token" {
 					t.Errorf("wiki-reader = %q after the restore, want its value from before", got)
-				}
-				if e.encrypted {
-					if err := e.a.CheckApproval(wikiScope()); err != nil {
-						t.Errorf("the revoked approval did not come back: %v", err)
-					}
 				}
 			}
 		}},

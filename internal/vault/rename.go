@@ -2,6 +2,7 @@ package vault
 
 import (
 	"errors"
+	"fmt"
 	"sort"
 
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -161,16 +162,16 @@ func (v *Vault) PendingWrites() (map[string]int, error) {
 	return counts, nil
 }
 
-// RenameCredential applies r to an unencrypted vault or one unlocked in this process, in one write. The entry
-// keeps its id and its secrets; nothing is copied. In an encrypted vault the pending writes for r.From are
-// merged into the entry first and removed, and the approval of each connection in r.Carry is replaced by one
-// for its After scope, but only where it is valid for its Before scope: an open approval stays as it is. It
-// keeps the time it was given. It reports the connections whose approvals it carried, sorted.
+// RenameCredential applies r to an unencrypted vault or one unlocked in this process. The entry keeps its id
+// and its secrets; nothing is copied. In an encrypted vault the pending writes for r.From are merged into the
+// entry first and removed, and the approval of each connection in r.Carry is replaced by one for its After
+// scope, but only where it is valid for its Before scope: an open approval stays as it is. It keeps the time
+// it was given. It reports the connections whose approvals it carried, sorted.
 //
 // An entry or a pending write under r.To fails with ErrEntryTaken, a locked vault with ErrNotUnlocked, and
-// nothing is written then. undo takes back this call alone, without a passphrase: byte for byte while nobody
-// wrote the vault since, otherwise only what this call changed and nobody changed since. It is nil when err
-// is not.
+// nothing is written then. undo takes back this call alone, without a passphrase: the secrets byte for byte
+// while nobody wrote them since, everything else only where this call changed it and nobody changed it since.
+// It is nil when err is not.
 func (v *Vault) RenameCredential(r CredentialRename) (carried []string, undo func() error, err error) {
 	unchanged := func() error { return nil }
 	state, err := v.State()
@@ -201,15 +202,69 @@ func (v *Vault) RenameCredential(r CredentialRename) (carried []string, undo fun
 	return nil, unchanged, nil
 }
 
-// renameUnlocked renames in the vault unlocked in this process through the kit's Update: the document and the
-// removal of the merged pending entries are one change, and its undo puts back the document file and exactly
-// those entries, byte for byte, leaving every other pending entry, also one another process added, alone.
+// renameUnlocked renames in the vault unlocked in this process, the entry through the kit's Update: the
+// document and the removal of the merged pending entries are one change, and its undo puts back the document
+// file and exactly those entries, byte for byte, leaving every other pending entry, also one another process
+// added, alone.
 func (v *Vault) renameUnlocked(r CredentialRename) ([]string, func() error, error) {
 	var carried []string
+	var undo func() error
+	err := v.changeApprovals(func(_ *document, approvals map[string]Approval) (err error) {
+		carried, undo, err = v.renameWithApprovals(r, approvals)
+		return err
+	})
+	return carried, undo, err
+}
+
+// renameWithApprovals is renameUnlocked with the approvals held. The entry is renamed first: a rename that
+// stops before the approvals follow is one that resuming finishes or reverting puts back, and until then they
+// release nothing.
+func (v *Vault) renameWithApprovals(r CredentialRename, approvals map[string]Approval) ([]string, func() error, error) {
+	undo, before, after, err := v.renameStored(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	carry := r.valid(approvals, before, after)
+	undoApprovals, err := v.carryRenamed(r, carry, after)
+	if err != nil {
+		if undoErr := undo(); undoErr != nil {
+			err = fmt.Errorf("%w; the vault entry could not be put back as it was: %v", err, undoErr)
+		}
+		return nil, nil, err
+	}
+	var carried []string
+	for _, c := range carry {
+		carried = append(carried, c.After.Connection)
+	}
+	sort.Strings(carried)
+	return carried, func() error { return errors.Join(undoApprovals(), undo()) }, nil
+}
+
+// valid returns the connections of r.Carry whose approval holds for their Before scope, with before and after
+// as the entry ids around the rename.
+func (r CredentialRename) valid(approvals map[string]Approval, before, after map[string]string) []ScopeRename {
+	var out []ScopeRename
+	for _, c := range r.Carry {
+		approval, ok := approvals[c.Before.Connection]
+		own := before[c.Before.Credential]
+		if r.Resume && c.Before.Credential == r.From {
+			own = before[r.To]
+		}
+		if ok && own != "" && own == after[c.After.Credential] &&
+			FingerprintMatches(approval.Fingerprint, c.Before, own) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// renameStored renames the entry and merges the pending writes for it, and returns the entry ids before and
+// after.
+func (v *Vault) renameStored(r CredentialRename) (undo func() error, before, after map[string]string, err error) {
 	// Only the pending writes for the old name are merged, into the renamed entry; any other one stays
 	// pending. A pending write left for the old name would bring its secrets back under that name on the
 	// next unlock, so the kit takes the write back when it cannot remove the merged ones.
-	undo, _, err := v.updatePending(func(next *document, pending []kitvault.Pending) (bool, []string, error) {
+	undo, _, err = v.updatePending(func(next *document, pending []kitvault.Pending) (bool, []string, error) {
 		if r.Resume && !next.resumable(r) {
 			return false, nil, ErrEntryTaken
 		}
@@ -232,54 +287,12 @@ func (v *Vault) renameUnlocked(r CredentialRename) ([]string, func() error, erro
 			return false, nil, err
 		}
 
-		before := next.bindings().IDs
+		before = next.ids()
 		renamed := r.Entry && next.renameEntry(r.From, r.To, r.CredentialID, r.mark())
-		after := next.bindings().IDs
-		carried = nil
-		for _, c := range r.Carry {
-			approval, ok := next.Approvals[c.Before.Connection]
-			own := before[c.Before.Credential]
-			if r.Resume && c.Before.Credential == r.From {
-				own = before[r.To]
-			}
-			if !ok || own == "" || !FingerprintMatches(approval.Fingerprint, c.Before, own) ||
-				after[c.After.Credential] == "" {
-				continue
-			}
-			id := after[c.After.Credential]
-			next.Approvals[c.After.Connection] = Approval{
-				Fingerprint: Fingerprint(c.After, id), Scope: c.After.Normalized(), CredentialID: id,
-				Approved: approval.Approved, ConnectionID: c.ConnectionID,
-			}
-			carried = append(carried, c.After.Connection)
-		}
-		sort.Strings(carried)
-		return renamed || len(merged) > 0 || len(carried) > 0, merged, nil
+		after = next.ids()
+		return renamed || len(merged) > 0, merged, nil
 	})
-	if err != nil {
-		return nil, nil, err
-	}
-	return carried, undo, nil
-}
-
-// clone returns a copy of d that shares no map with it.
-func (d *document) clone() *document {
-	out := &document{Schema: d.Schema, Entries: make(map[string]Entry, len(d.Entries))}
-	for id, entry := range d.Entries {
-		roles := make(map[string]string, len(entry.Roles))
-		for role, value := range entry.Roles {
-			roles[role] = value
-		}
-		entry.Roles = roles
-		out.Entries[id] = entry
-	}
-	if d.Approvals != nil {
-		out.Approvals = make(map[string]Approval, len(d.Approvals))
-		for name, approval := range d.Approvals {
-			out.Approvals[name] = approval
-		}
-	}
-	return out
+	return undo, before, after, err
 }
 
 // renameEntry gives the entry named from the name to, keeping its id, its secrets and its times, and records

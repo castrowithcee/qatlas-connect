@@ -31,9 +31,9 @@ type Entry struct {
 }
 
 // document is the JSON shape held by secrets.json and, encrypted, by secrets.age. Approvals, by connection
-// name, exist only in secrets.age: they sit in the same encrypted document as the secrets they release, so
-// nobody who can merely write files, and encrypt to the public recipient, can add one without also replacing
-// every secret. An unencrypted vault binds no connection and never keeps them.
+// name, are those an earlier release kept in secrets.age: they hold until approvals.age takes them over (see
+// adoptApprovals), and nothing adds one. Read until the next major release. An unencrypted vault binds no
+// connection and never keeps them.
 type document struct {
 	Schema    int                 `json:"schema"`
 	Entries   map[string]Entry    `json:"entries,omitempty"`
@@ -52,6 +52,15 @@ func (d *document) byName(name string) (Entry, bool) {
 		}
 	}
 	return Entry{}, false
+}
+
+// ids returns the id of every entry by credential name.
+func (d *document) ids() map[string]string {
+	ids := make(map[string]string, len(d.Entries))
+	for _, entry := range d.Entries {
+		ids[entry.Name] = entry.ID
+	}
+	return ids
 }
 
 // setRole stores one role's secret under the entry named name, creating the entry when it does not exist
