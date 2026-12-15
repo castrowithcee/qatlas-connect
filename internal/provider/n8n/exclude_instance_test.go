@@ -9,7 +9,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 )
 
 const (
@@ -41,7 +40,7 @@ connections:
 // an exclusion equal to a target.
 func TestCoreAcceptsOnlyValidExclusions(t *testing.T) {
 	decode := func(connection string) error {
-		_, err := configtest.Decode(strings.NewReader(configText(connection)), registry(t))
+		_, err := config.DecodeSound(strings.NewReader(configText(connection)), registry(t))
 		return err
 	}
 	for _, valid := range []string{

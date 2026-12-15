@@ -12,7 +12,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
@@ -579,13 +578,13 @@ connections:
 	}
 	for _, service := range []string{"    base_url: https://analytics.example.test/matomo\n",
 		"    base_url: https://acme.matomo.cloud\n"} {
-		if _, err := configtest.Decode(strings.NewReader(document(service)), reg); err != nil {
+		if _, err := config.DecodeSound(strings.NewReader(document(service)), reg); err != nil {
 			t.Errorf("service %q was refused: %v", service, err)
 		}
 	}
 	for _, service := range []string{"", "    base_url: http://analytics.example.test\n",
 		"    base_url: https://analytics.example.test?x=1\n"} {
-		_, err := configtest.Decode(strings.NewReader(document(service)), reg)
+		_, err := config.DecodeSound(strings.NewReader(document(service)), reg)
 		if err == nil || !strings.Contains(err.Error(), "services.analytics.base_url") {
 			t.Errorf("service %q: err = %v, want a base_url problem", service, err)
 		}

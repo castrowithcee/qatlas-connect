@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,16 +9,7 @@ import (
 	"testing"
 )
 
-// decodeStrict is Decode for a file that must hold no fault either: it returns the faults Decode admits.
-func decodeStrict(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
-	cfg, err := Decode(r, providers...)
-	if err == nil {
-		err = cfg.Validate()
-	}
-	return cfg, err
-}
-
-// loadStrict is Load as decodeStrict is Decode.
+// loadStrict is Load for a file that must hold no fault either.
 func loadStrict(path string, providers ...ProviderCatalog) (*Config, error) {
 	cfg, err := Load(path, providers...)
 	if err == nil {

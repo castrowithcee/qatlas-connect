@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -71,6 +72,15 @@ func (c *Config) AdmitFaults(admit func(Problem) bool) error {
 	}
 	c.faults = next
 	return nil
+}
+
+// DecodeSound is Decode for a configuration that must hold no fault either, such as the document of a test.
+func DecodeSound(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
+	cfg, err := Decode(r, providers...)
+	if err == nil {
+		err = cfg.Validate()
+	}
+	return cfg, err
 }
 
 // concernedBy reports whether p is a problem of the connection called name or of an entry it uses.

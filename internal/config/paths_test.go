@@ -43,7 +43,7 @@ func TestPathsAreValidated(t *testing.T) {
 		{"blanks at the edges", "    paths: [\" /repos/" + canary + "\"]\n", "must not start or end with blanks"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := decodeStrict(strings.NewReader(withPaths(tt.lines)), testProviders)
+			_, err := DecodeSound(strings.NewReader(withPaths(tt.lines)), testProviders)
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Decode() = %v, want %q", err, tt.want)
 			}

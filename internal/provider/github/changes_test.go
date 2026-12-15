@@ -15,7 +15,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/config/configtest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/ratelimit"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -274,16 +273,16 @@ connections:
 	for _, targets := range []string{"[orgs/octo-org/projects/7, repos/octo-org/example]",
 		"[repos/octo-org/example, repos/octo-org/other]", "[orgs/octo-org/projects/7, users/octocat/projects/1]",
 		"[repos/octo-org/*, orgs/octo-org/projects/*]"} {
-		if _, err := configtest.Decode(strings.NewReader(document(targets)), reg); err != nil {
+		if _, err := config.DecodeSound(strings.NewReader(document(targets)), reg); err != nil {
 			t.Errorf("targets %s were refused: %v", targets, err)
 		}
 	}
-	if _, err := configtest.Decode(strings.NewReader(strings.Replace(document("[]"), "    targets: []\n", "", 1)),
+	if _, err := config.DecodeSound(strings.NewReader(strings.Replace(document("[]"), "    targets: []\n", "", 1)),
 		reg); err != nil {
 		t.Errorf("a connection without targets was refused: %v", err)
 	}
 	for _, targets := range []string{"[repos/octo-org/example, repos/Octo-Org/Example]", "[repos/octo-org/ex*]"} {
-		if _, err := configtest.Decode(strings.NewReader(document(targets)), reg); err == nil ||
+		if _, err := config.DecodeSound(strings.NewReader(document(targets)), reg); err == nil ||
 			!strings.Contains(err.Error(), "connections.planning.target") {
 			t.Errorf("targets %s: err = %v, want a refused target list", targets, err)
 		}
