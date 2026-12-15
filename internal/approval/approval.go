@@ -288,7 +288,7 @@ func candidates(cfg *config.Config, v *vault.Vault) (map[string]candidate, error
 		if cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault {
 			continue
 		}
-		resolved, err := cfg.Resolve(name, "")
+		resolved, err := cfg.ResolveForApproval(name, "")
 		if err != nil {
 			return nil, err
 		}
@@ -721,7 +721,7 @@ func VaultScopes(cfg *config.Config) ([]vault.Scope, error) {
 		if cfg.Credentials[cfg.Connections[name].Credential].Type != config.CredentialTypeVault {
 			continue
 		}
-		resolved, err := cfg.Resolve(name, "")
+		resolved, err := cfg.ResolveForApproval(name, "")
 		if err != nil {
 			return nil, err
 		}

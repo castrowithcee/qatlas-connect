@@ -57,7 +57,7 @@ connections:
 
 func decodeFiles(t *testing.T, doc string) (*Config, error) {
 	t.Helper()
-	return Decode(strings.NewReader(doc), filesProviders{testProviders})
+	return DecodeSound(strings.NewReader(doc), filesProviders{testProviders})
 }
 
 func TestFilesAreValidated(t *testing.T) {

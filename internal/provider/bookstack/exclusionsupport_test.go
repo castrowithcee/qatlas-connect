@@ -45,7 +45,7 @@ func TestExcludeConfigurationIsCheckedByTheCore(t *testing.T) {
 			"connections:\n  c:\n    service: s\n    credential: k\n" + targets + "    exclude: " + excludes + "\n"
 	}
 	bookstack := func(targets, excludes string) error {
-		_, err := config.Decode(strings.NewReader(document(Provider, roleTokenID+": TEST_TOKEN_ID\n      "+roleTokenSecret,
+		_, err := config.DecodeSound(strings.NewReader(document(Provider, roleTokenID+": TEST_TOKEN_ID\n      "+roleTokenSecret,
 			targets, excludes)), reg)
 		return err
 	}
@@ -69,7 +69,7 @@ func TestExcludeConfigurationIsCheckedByTheCore(t *testing.T) {
 		}
 	}
 	// A provider that declares no exclusions keeps refusing them.
-	_, err := config.Decode(strings.NewReader(document("plain", "token", "", "[x]")), reg)
+	_, err := config.DecodeSound(strings.NewReader(document("plain", "token", "", "[x]")), reg)
 	if err == nil || !strings.Contains(err.Error(), "exclude") {
 		t.Errorf("exclusions of a provider without support: err = %v", err)
 	}

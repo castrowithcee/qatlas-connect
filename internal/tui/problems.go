@@ -242,6 +242,22 @@ func (m *Model) reportSaveError(err error, name string, form bool) {
 		m.fail = m.redactor.Apply(err.Error())
 		return
 	}
+	first := m.placeProblems(problems, name, form)
+	if first >= 0 {
+		// The row may lie outside the visible part of a long form.
+		m.focus = first
+		m.applyFocus()
+	}
+	count := tr(tProblemProblemsNothingWasSaved, len(problems))
+	if len(problems) == 1 {
+		count = tr(tProblemProblemNothingWasSaved, len(problems))
+	}
+	m.status, m.fail = "", count
+}
+
+// placeProblems puts each problem under the form row it concerns or, without one, in a line of its own. It
+// returns the first row that got one, -1 for none.
+func (m *Model) placeProblems(problems []config.Problem, name string, form bool) int {
 	state := problemState{rows: map[string][]string{}, at: map[string]string{}}
 	first := -1
 	for _, p := range problems {
@@ -265,16 +281,7 @@ func (m *Model) reportSaveError(err error, name string, form bool) {
 		}
 	}
 	m.problems = state
-	if first >= 0 {
-		// The row may lie outside the visible part of a long form.
-		m.focus = first
-		m.applyFocus()
-	}
-	count := tr(tProblemProblemsNothingWasSaved, len(problems))
-	if len(problems) == 1 {
-		count = tr(tProblemProblemNothingWasSaved, len(problems))
-	}
-	m.status, m.fail = "", count
+	return first
 }
 
 // fieldProblems are the lines of the refused save that still stand under a row: none once the row changed.

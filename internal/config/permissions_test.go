@@ -83,7 +83,7 @@ func TestConnectionEffectsRejectUnknownAndDuplicateValues(t *testing.T) {
 	for _, permissions := range []string{"[read, publish]", "[read, read]"} {
 		input := strings.Replace(minimal, "    credential: reader\n",
 			"    credential: reader\n    effects: "+permissions+"\n", 1)
-		if _, err := Decode(strings.NewReader(input), testProviders); err == nil {
+		if _, err := DecodeSound(strings.NewReader(input), testProviders); err == nil {
 			t.Fatalf("permissions %s were accepted", permissions)
 		}
 	}
@@ -193,13 +193,13 @@ func TestEffectsAndToolsTogetherAreAStructuredProblem(t *testing.T) {
 		"    effects: [read]\n    tools: [bookstack.pages.list]\n",
 		"    effects: []\n    tools: []\n",
 	} {
-		_, err := Decode(strings.NewReader(withTools(lines)), testProviders)
+		_, err := DecodeSound(strings.NewReader(withTools(lines)), testProviders)
 		var p Problem
 		if !errors.As(err, &p) || p.Code != CodeEffectsAndTools || p.Field != "effects" || p.Hint() == "" {
 			t.Errorf("%q: error = %v, want the problem %s with a hint", lines, err, CodeEffectsAndTools)
 		}
 	}
-	_, err := Decode(strings.NewReader(withTools("    permissions: [read]\n    effects: [read]\n")), testProviders)
+	_, err := DecodeSound(strings.NewReader(withTools("    permissions: [read]\n    effects: [read]\n")), testProviders)
 	var p Problem
 	if !errors.As(err, &p) || p.Code != CodePermissionsAndEffects || p.Hint() == "" {
 		t.Errorf("both field names: error = %v, want the problem %s", err, CodePermissionsAndEffects)
@@ -288,7 +288,7 @@ func TestConnectionToolsRejectUnknownForeignDuplicateAndFormerlyExcludedTools(t 
 			`connections.wiki.tools: tool "bookstack.pages.list" has effect read, which the former permissions ` +
 				`of the connection do not allow`},
 	} {
-		_, err := Decode(strings.NewReader(withTools(tc.lines)), testProviders)
+		_, err := DecodeSound(strings.NewReader(withTools(tc.lines)), testProviders)
 		if err == nil || err.Error() != tc.want {
 			t.Errorf("tools %q: error = %v, want %q", tc.lines, err, tc.want)
 		}
@@ -296,7 +296,7 @@ func TestConnectionToolsRejectUnknownForeignDuplicateAndFormerlyExcludedTools(t 
 			t.Errorf("the error quotes an unknown entry: %v", err)
 		}
 	}
-	if _, err := Decode(strings.NewReader(withTools(
+	if _, err := DecodeSound(strings.NewReader(withTools(
 		"    permissions: [read, create]\n    tools: [bookstack.pages.create, bookstack.pages.list]\n")),
 		testProviders); err != nil {
 		t.Fatalf("a valid tools list was refused: %v", err)
@@ -321,7 +321,7 @@ func TestRemovedToolsAreIgnoredWithAWarning(t *testing.T) {
 		t.Error("the remaining listed tool is not offered exactly")
 	}
 	// The removed entry is skipped even where the permissions exclude its former effect.
-	if _, err := Decode(strings.NewReader(withTools("    permissions: []\n    tools: [bookstack.pages.publish]\n")),
+	if _, err := DecodeSound(strings.NewReader(withTools("    permissions: []\n    tools: [bookstack.pages.publish]\n")),
 		testProviders); err != nil {
 		t.Errorf("a removed tool failed the former permission check: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestRemovedToolsAreIgnoredWithAWarning(t *testing.T) {
 	if got := plain.ToolWarnings(); len(got) != 0 {
 		t.Errorf("ToolWarnings() = %q on a file without a removed tool", got)
 	}
-	_, err = Decode(strings.NewReader(withTools("    tools: [bookstack.pages.publish, bookstack.pages.search]\n")),
+	_, err = DecodeSound(strings.NewReader(withTools("    tools: [bookstack.pages.publish, bookstack.pages.search]\n")),
 		testProviders)
 	if err == nil || err.Error() != `connections.wiki.tools: entry 2 is not a registered tool of provider "bookstack"` {
 		t.Errorf("another unknown entry: error = %v", err)
@@ -395,14 +395,14 @@ func TestToolsRequiringAnAllowListNeedTheirName(t *testing.T) {
 func TestFormerPermissionsInACurrentFileAreAStructuredProblem(t *testing.T) {
 	for _, lines := range []string{"    permissions: [read]\n", "    permissions: [read]\n    effects: [read]\n"} {
 		current := strings.Replace(withTools(lines), "version: 1", "version: 4", 1)
-		_, err := Decode(strings.NewReader(current), testProviders)
+		_, err := DecodeSound(strings.NewReader(current), testProviders)
 		var p Problem
 		if !errors.As(err, &p) || p.Code != CodePermissionsRenamed || p.Field != "effects" || !strings.Contains(p.Hint(), "effects") {
 			t.Errorf("%q: error = %v, want the problem %s with a hint", lines, err, CodePermissionsRenamed)
 		}
 	}
 	older := strings.Replace(withTools("    permissions: [read]\n"), "version: 1", "version: 2", 1)
-	if _, err := Decode(strings.NewReader(older), testProviders); err != nil {
+	if _, err := DecodeSound(strings.NewReader(older), testProviders); err != nil {
 		t.Errorf("a version 2 file with permissions is still read: %v", err)
 	}
 }

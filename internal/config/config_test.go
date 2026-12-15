@@ -102,7 +102,7 @@ func TestVaultCredentialTypeAndSecretStoreDefault(t *testing.T) {
 
 	withCred := strings.Replace(minimal, "type: env", "type: vault", 1)
 	withCred = strings.Replace(withCred, "values:\n      token-id: WIKI_TOKEN_ID\n      token-secret: WIKI_TOKEN_SECRET", "", 1)
-	if _, err := Decode(strings.NewReader(withCred), testProviders); err != nil {
+	if _, err := DecodeSound(strings.NewReader(withCred), testProviders); err != nil {
 		t.Fatalf("Decode() of a vault credential = %v, want nil", err)
 	}
 }
@@ -123,12 +123,12 @@ func TestVaultIdleTimeout(t *testing.T) {
 	}
 
 	for _, value := range []string{"0", "0s", "-1h", "12", "twelve hours", "1d"} {
-		_, err := Decode(strings.NewReader(minimal+"vault:\n  idle_timeout: \""+value+"\"\n"), testProviders)
+		_, err := DecodeSound(strings.NewReader(minimal+"vault:\n  idle_timeout: \""+value+"\"\n"), testProviders)
 		if err == nil || !strings.Contains(err.Error(), "vault.idle_timeout: ") {
 			t.Errorf("Decode() with idle_timeout %q error = %v, want it refused by its key", value, err)
 		}
 	}
-	if _, err := Decode(strings.NewReader(minimal+"vault:\n  unknown: 1\n"), testProviders); err == nil {
+	if _, err := DecodeSound(strings.NewReader(minimal+"vault:\n  unknown: 1\n"), testProviders); err == nil {
 		t.Errorf("Decode() accepted an unknown key under vault")
 	}
 }
@@ -147,7 +147,7 @@ func TestVaultAdminTimeout(t *testing.T) {
 	}
 
 	for _, value := range []string{"-1h", "-1s", "twelve minutes", "1d"} {
-		_, err := Decode(strings.NewReader(minimal+"vault:\n  admin_timeout: \""+value+"\"\n"), testProviders)
+		_, err := DecodeSound(strings.NewReader(minimal+"vault:\n  admin_timeout: \""+value+"\"\n"), testProviders)
 		if err == nil || !strings.Contains(err.Error(), "vault.admin_timeout: ") {
 			t.Errorf("Decode() with admin_timeout %q error = %v, want it refused by its key", value, err)
 		}
@@ -186,12 +186,12 @@ func TestLogRetentionDays(t *testing.T) {
 	}
 
 	for _, value := range []string{"-1", "-30"} {
-		_, err := Decode(strings.NewReader(minimal+"logs:\n  retention_days: "+value+"\n"), testProviders)
+		_, err := DecodeSound(strings.NewReader(minimal+"logs:\n  retention_days: "+value+"\n"), testProviders)
 		if err == nil || !strings.Contains(err.Error(), "logs.retention_days: ") {
 			t.Errorf("Decode() with retention_days %q error = %v, want it refused by its key", value, err)
 		}
 	}
-	if _, err := Decode(strings.NewReader(minimal+"logs:\n  unknown: 1\n"), testProviders); err == nil {
+	if _, err := DecodeSound(strings.NewReader(minimal+"logs:\n  unknown: 1\n"), testProviders); err == nil {
 		t.Errorf("Decode() accepted an unknown key under logs")
 	}
 }
@@ -252,7 +252,7 @@ func TestConnectionDescriptionIsOneShortNormalizedLine(t *testing.T) {
 	}
 	for _, tt := range refusals {
 		t.Run(tt.name+" is refused", func(t *testing.T) {
-			_, err := Decode(strings.NewReader(withDescription(tt.lines)), testProviders)
+			_, err := DecodeSound(strings.NewReader(withDescription(tt.lines)), testProviders)
 			if err == nil {
 				t.Fatal("Decode() = nil error")
 			}
@@ -316,7 +316,7 @@ func TestProviderNoteIsOptionalAndOneShortNormalizedLine(t *testing.T) {
 		{"an unknown provider", "  unknown: " + canary + "\n", "provider_notes.unknown: ", "unknown provider"},
 	} {
 		t.Run(tt.name+" is refused", func(t *testing.T) {
-			_, err := Decode(strings.NewReader(withNotes(tt.lines)), testProviders)
+			_, err := DecodeSound(strings.NewReader(withNotes(tt.lines)), testProviders)
 			if err == nil {
 				t.Fatal("Decode() = nil error")
 			}
@@ -473,7 +473,7 @@ func TestDecodeRejects(t *testing.T) {
 				}
 			}
 
-			_, err := Decode(strings.NewReader(in), testProviders)
+			_, err := DecodeSound(strings.NewReader(in), testProviders)
 
 			if err == nil {
 				t.Fatal("Decode() = nil, want an error")
@@ -542,7 +542,7 @@ func TestADecodeErrorNeverQuotesTheFile(t *testing.T) {
 				t.Fatalf("replacement %q did not apply; the fixture drifted", tt.replace[0])
 			}
 
-			_, err := Decode(strings.NewReader(in), testProviders)
+			_, err := DecodeSound(strings.NewReader(in), testProviders)
 
 			if err == nil {
 				t.Fatal("Decode() = nil, want an error")
@@ -565,7 +565,7 @@ func TestValidateReportsAllProblems(t *testing.T) {
 		"knowledge: wiki", "knowledge: absent",
 	).Replace(minimal)
 
-	_, err := Decode(strings.NewReader(in), testProviders)
+	_, err := DecodeSound(strings.NewReader(in), testProviders)
 
 	if err == nil {
 		t.Fatal("Decode() = nil, want an error")
@@ -659,7 +659,7 @@ func TestPathPriority(t *testing.T) {
 func TestLoadMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "absent.yaml")
 
-	_, err := Load(path, testProviders)
+	_, err := loadStrict(path, testProviders)
 
 	var notFound *NotFoundError
 	if !errors.As(err, &notFound) {
@@ -765,7 +765,7 @@ func TestNoSecretValueLeaks(t *testing.T) {
 		strings.Replace(minimal, "credential: reader", "credential: absent", 1),
 	}
 	for _, in := range broken {
-		_, err := Decode(strings.NewReader(in), testProviders)
+		_, err := DecodeSound(strings.NewReader(in), testProviders)
 		if err == nil {
 			t.Fatal("Decode() = nil, want an error")
 		}
@@ -808,7 +808,7 @@ defaults:
 		t.Fatalf("write: %v", err)
 	}
 
-	_, err := Load(path, testProviders)
+	_, err := loadStrict(path, testProviders)
 
 	if err == nil {
 		t.Fatal("Load() = nil, want an error")
@@ -845,7 +845,7 @@ func TestNamesFollowTheNameRule(t *testing.T) {
 				t.Fatalf("replacement %q did not apply; the fixture drifted", tt.replace[0])
 			}
 
-			_, err := Decode(strings.NewReader(in), testProviders)
+			_, err := DecodeSound(strings.NewReader(in), testProviders)
 
 			if err == nil {
 				t.Fatal("Decode() = nil, want an error")
@@ -896,14 +896,14 @@ func TestCredentialProviderIsOptionalAndChecked(t *testing.T) {
 	})
 
 	t.Run("an unknown provider is refused", func(t *testing.T) {
-		_, err := Decode(strings.NewReader(withProvider("    provider: bookstck\n")), testProviders)
+		_, err := DecodeSound(strings.NewReader(withProvider("    provider: bookstck\n")), testProviders)
 		if err == nil || !strings.Contains(err.Error(), `credentials.reader: unknown provider "bookstck"`) {
 			t.Errorf("Decode() = %v, want it to name the unknown provider", err)
 		}
 	})
 
 	t.Run("a role the provider does not define is refused", func(t *testing.T) {
-		_, err := Decode(strings.NewReader(strings.Replace(withProvider("    provider: bookstack\n"),
+		_, err := DecodeSound(strings.NewReader(strings.Replace(withProvider("    provider: bookstack\n"),
 			"      token-id: WIKI_TOKEN_ID\n", "      bot-token: WIKI_BOT_TOKEN\n", 1)), testProviders)
 		if err == nil || !strings.Contains(err.Error(),
 			"credentials.reader.values.bot-token: bookstack does not define this secret role") {
@@ -918,14 +918,14 @@ func TestAConnectionMustNotMixProviders(t *testing.T) {
 	mixed := strings.Replace(minimal, "  reader:\n", "  reader:\n    provider: telegram\n", 1)
 	mixed = strings.Replace(mixed, "      token-id: WIKI_TOKEN_ID\n      token-secret: WIKI_TOKEN_SECRET\n",
 		"      bot-token: WIKI_BOT_TOKEN\n", 1)
-	_, err := Decode(strings.NewReader(mixed), testProviders)
+	_, err := DecodeSound(strings.NewReader(mixed), testProviders)
 	if err == nil || !strings.Contains(err.Error(),
 		`connections.wiki: service "wiki" belongs to provider "bookstack", credential "reader" to "telegram"`) {
 		t.Errorf("Decode() = %v, want it to name both sides of the mismatch", err)
 	}
 
 	// A credential that names no provider is not a mismatch: nothing places it anywhere yet.
-	if _, err := Decode(strings.NewReader(minimal), testProviders); err != nil {
+	if _, err := DecodeSound(strings.NewReader(minimal), testProviders); err != nil {
 		t.Errorf("Decode() = %v, want a credential without a provider to stay valid", err)
 	}
 }

@@ -74,6 +74,9 @@ type ImportEntry struct {
 	// Access names the local access a created or replaced connection brings: "paths", "files.read",
 	// "files.write" and "forward_secrets". It is there so a person sees what a foreign file grants.
 	Access []string
+	// Faults are what is wrong with a created or replaced service, credential or connection. The import takes
+	// such an entry over as it is, and the connections that use it stay locked until it is corrected.
+	Faults []config.Problem
 }
 
 // ImportPlan is what importing a file does, found without writing anything. PlanImport makes it and
@@ -158,10 +161,11 @@ type ImportResult struct {
 // PlanImport reads the export file at path, checks it completely and works out what mode does to the
 // current configuration, which does not exist yet on a fresh installation. It writes nothing.
 //
-// The file must be self-contained: every reference in it resolves inside it. The configuration that would
-// result - the file's entries as the plan places them, among the target's - must be valid as well, which
-// is how a skipped entry of the target that does not fit a connection of the file is found. Either failure,
-// and a mode conflict, is returned as an error; the text has passed the service's redaction.
+// The file must be self-contained: every reference in it resolves inside it. A fault in the content of an
+// entry, such as a path that is none on this system or a skipped entry of the target that does not fit, is
+// no failure: the entry is planned as it is and ImportEntry.Faults names the fault. Any other problem, one
+// the import would cause outside the file, and a mode conflict are returned as an error; the text has passed
+// the service's redaction.
 //
 // An id the file brings stays only if the target has no entry of that kind with it. Otherwise, and for an
 // entry without one, a new id is assigned.
@@ -383,7 +387,7 @@ func (s *Service) PlanImportFile(path string, mode ImportMode, ask vault.Passphr
 			plan.Entries[i].NewID = plan.Entries[i].ID != file.Connections[e.Name].ID
 		}
 	}
-	if err := cand.Validate(); err != nil {
+	if err := plan.admitFaults(); err != nil {
 		return nil, s.refuse(fmt.Errorf("the import would leave the configuration invalid: %w", &config.InvalidError{Path: s.store.Path(), Err: err}))
 	}
 	plan.noteUsedBy(file)
@@ -487,7 +491,7 @@ func (s *Service) ApplyImportWith(plan *ImportPlan, opts ImportOptions) (ImportR
 		sets = append(sets, secretSet{credential: name, toVault: store == config.CredentialTypeVault,
 			roles: sortedNames(values), values: values})
 	}
-	if err := cand.Validate(); err != nil {
+	if err := cand.ValidateChange(); err != nil {
 		return ImportResult{}, s.refuse(fmt.Errorf("the import would leave the configuration invalid: %w", &config.InvalidError{Path: s.store.Path(), Err: err}))
 	}
 
@@ -606,46 +610,6 @@ func (p *ImportPlan) connections() (imported, usedBy []string) {
 	return imported, usedBy
 }
 
-// approvalsCovering names, sorted, the connections of cfg the unlocked vault v holds an approval for that
-// read or forward one of credentials.
-func approvalsCovering(cfg *config.Config, v *vault.Vault, credentials []string) ([]string, error) {
-	approvals, err := v.Approvals()
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, name := range sortedNames(cfg.Connections) {
-		if _, ok := approvals[name]; !ok {
-			continue
-		}
-		conn := cfg.Connections[name]
-		for _, credential := range credentials {
-			if conn.Credential == credential || slices.Contains(conn.ForwardSecrets, credential) {
-				names = append(names, name)
-				break
-			}
-		}
-	}
-	return names, nil
-}
-
-// redactErr returns err with its text passed through the service's redaction; errors.Is and errors.As still
-// see err.
-func (s *Service) redactErr(err error) error {
-	if err == nil || s.redactor == nil {
-		return err
-	}
-	return &redactedError{msg: s.redact(err.Error()), err: err}
-}
-
-type redactedError struct {
-	msg string
-	err error
-}
-
-func (e *redactedError) Error() string { return e.msg }
-func (e *redactedError) Unwrap() error { return e.err }
-
 // ImportApproval is what ApproveImport did. Failing to approve never undoes the import.
 type ImportApproval struct {
 	// Approved lists the connections approved, sorted.
@@ -672,6 +636,9 @@ type ImportOpen struct {
 	// ForwardChanged says it is open for a changed release of payload secrets, which only an explicit
 	// approval releases.
 	ForwardChanged bool
+	// Faulty says a fault locks the connection. ApproveImport leaves it open: correcting it changes what an
+	// approval covers.
+	Faulty bool
 }
 
 // ApproveImport approves, after res succeeded, the connections the import created or replaced, each by the
@@ -700,7 +667,7 @@ func (s *Service) ApproveImport(ctx context.Context, res ImportResult, policy Ap
 		return out
 	}
 	if policy != ApprovalNone {
-		for _, name := range res.Connections {
+		for _, name := range res.approvable() {
 			r := ApproveAfterChange(ctx, v, ApprovalSnapshot{}, res.saved, name, ApprovalDirectOnly)
 			out.Approved = append(out.Approved, r.Approved...)
 			if r.Warning != "" {
@@ -726,7 +693,7 @@ func (s *Service) ApproveImport(ctx context.Context, res ImportResult, policy Ap
 			continue
 		}
 		out.Open = append(out.Open, ImportOpen{Connection: c.Connection, Reason: StaysOpenReason(c),
-			Imported: imported, ForwardChanged: releaseChanged(c)})
+			Imported: imported, ForwardChanged: releaseChanged(c), Faulty: res.saved.Faulty(c.Connection)})
 	}
 	return out
 }

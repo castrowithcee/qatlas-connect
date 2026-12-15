@@ -416,7 +416,7 @@ connections:
   work: {service: td, credential: td-reader, targets: ["` + ownProject + `", "#Secret Project"]}
   all: {service: td, credential: td-reader, targets: ["*", "` + ownProject + `"]}
 `
-	_, err := config.Decode(strings.NewReader(document), registry(t))
+	_, err := config.DecodeSound(strings.NewReader(document), registry(t))
 	if err == nil || !strings.Contains(err.Error(), "connections.work.target") ||
 		!strings.Contains(err.Error(), "wildcard") || strings.Contains(err.Error(), "Secret Project") {
 		t.Fatalf("config validation = %v, want both connections refused without quoting a target", err)

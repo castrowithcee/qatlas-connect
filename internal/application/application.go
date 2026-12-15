@@ -651,9 +651,10 @@ type ConnectionSummary struct {
 	Effects     string  `json:"effects"`
 	Tools       string  `json:"tools"`
 	Unusable    *string `json:"unusable,omitempty"`
-	// State is "disabled" while the connection is switched off or past its active_until, and empty for an
-	// active one. It is no unusable reason: a disabled connection keeps its selection and offers no tool by
-	// choice.
+	// State is "disabled" while the connection is switched off or past its active_until, "invalid" while it
+	// is faulty, and empty for an active one. It is no unusable reason: a disabled connection keeps its
+	// selection and offers no tool by choice. An invalid one is listed without its description, which may be
+	// what is wrong.
 	State string `json:"state,omitempty"`
 	// ActiveUntil is the instant the connection stops being active, as RFC 3339 in UTC; absent without a limit.
 	ActiveUntil string `json:"active_until,omitempty"`
@@ -770,8 +771,8 @@ func (c *Core) Connections(provider string, unusable func(*config.Resolved) erro
 			Effects: strings.Join(effects, " "), Tools: tools, Files: filesRef(connection.Files),
 			ForwardSecrets: c.forwardRefs(name, unusable != nil),
 		}
-		if connection.Off(now) {
-			summary.State = StateDisabled
+		if summary.State = c.connectionState(name, now); summary.State == StateInvalid {
+			summary.Description = ""
 		}
 		summary.ActiveUntil = connection.ActiveUntilCanonical()
 		if len(reasons) > 0 {
@@ -1427,11 +1428,10 @@ func (c *Core) selectConnection(explicit string, descriptor capability.Descripto
 	connections := c.connectionRefs(descriptor)
 	switch len(connections) {
 	case 0:
-		// A provider whose only connection is switched off or has outdated targets is refused for that
-		// reason, not as if it had none.
+		// A provider whose only connection is locked is refused for that reason, not as if it had none.
 		if only := c.connectionNames(descriptor.Provider); len(only) == 1 {
 			reason := c.config.ConnectionRefusal(only[0], descriptor.Tool(), c.now())
-			if reason == config.RefusalDisabled || reason == config.RefusalTargetsOutdated {
+			if config.LocksConnection(reason) {
 				return nil, c.unsupported(only[0], descriptor, reason)
 			}
 		}
@@ -1618,7 +1618,7 @@ func (c *Core) connectionRefusal(resolved *config.Resolved, descriptor capabilit
 // connection it is that connection's refusal. Otherwise a tool is offered when any connection of its
 // provider offers it; when none does, the refusal of the connection that comes closest wins, in the order
 // not-in-tools-list, requires-tool-allow-list, no-local-files, effect-not-permitted, outside-targets, with
-// connection-targets-outdated and connection-disabled ahead of all of them, and a provider without any
+// connection-targets-outdated, connection-invalid and connection-disabled ahead of all of them, and a provider without any
 // connection is refused as no-connection. The choice is deterministic and names the smallest change that would offer the tool.
 func (c *Core) refusal(request SearchRequest, descriptor capability.Descriptor) config.Refusal {
 	if request.Connection != "" {
@@ -1648,7 +1648,7 @@ func (c *Core) refusal(request SearchRequest, descriptor capability.Descriptor) 
 // refusalRank orders the refusals of one tool across connections: the lower, the closer the connection is
 // to offering the tool, and the one that wins.
 func refusalRank(reason config.Refusal) int {
-	order := []config.Refusal{config.RefusalTargetsOutdated, config.RefusalDisabled, config.RefusalToolsList,
+	order := []config.Refusal{config.RefusalTargetsOutdated, config.RefusalInvalid, config.RefusalDisabled, config.RefusalToolsList,
 		config.RefusalToolAllowList, config.RefusalNoLocalFiles, config.RefusalEffect, config.RefusalOutsideTargets}
 	if i := slices.Index(order, reason); i >= 0 {
 		return i

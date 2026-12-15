@@ -50,7 +50,7 @@ func TestForwardCredentialValidation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := Decode(strings.NewReader(tt.in), testProviders)
+			_, err := DecodeSound(strings.NewReader(tt.in), testProviders)
 			switch {
 			case tt.want == "" && err != nil:
 				t.Fatalf("Decode() = %v, want valid", err)

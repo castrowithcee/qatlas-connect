@@ -83,7 +83,7 @@ func TestActiveUntilRoundTripsCanonicalAndLoadsOnceExpired(t *testing.T) {
 }
 
 func TestActiveUntilWithUnknownFormatIsAProblem(t *testing.T) {
-	_, err := Decode(strings.NewReader(strings.Replace(minimal,
+	_, err := DecodeSound(strings.NewReader(strings.Replace(minimal,
 		"    credential: reader\n", "    credential: reader\n    active_until: \"next week\"\n", 1)), testProviders)
 	problems := Problems(err)
 	if len(problems) != 1 || problems[0].Code != CodeInvalidActiveUntil || problems[0].Hint() == "" {

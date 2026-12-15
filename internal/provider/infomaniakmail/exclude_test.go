@@ -81,7 +81,7 @@ connections:
 		"wildcard":      {box, "folder/*", false},
 		"provider star": {box, "'*'", false},
 	} {
-		_, err := config.Decode(strings.NewReader(document(tc.targets, tc.exclude)), reg)
+		_, err := config.DecodeSound(strings.NewReader(document(tc.targets, tc.exclude)), reg)
 		if (err == nil) != tc.valid {
 			t.Errorf("%s: err = %v, valid %t", name, err, tc.valid)
 		}

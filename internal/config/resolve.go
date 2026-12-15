@@ -102,8 +102,19 @@ func (c *Config) ForwardCredentials(conn Connection) map[string]Credential {
 }
 
 // Resolve returns the connection to use for a domain. An explicitly requested name wins; otherwise the
-// domain default decides. Resolution is purely local and never contacts a provider.
+// domain default decides. Resolution is purely local and never contacts a provider. A faulty connection is a
+// *FaultyConnectionError, so no caller reaches a provider or a secret with it.
 func (c *Config) Resolve(name, domain string) (*Resolved, error) {
+	resolved, err := c.ResolveForApproval(name, domain)
+	if err == nil && c.Faulty(resolved.Name) {
+		return nil, &FaultyConnectionError{Name: resolved.Name, Problems: c.ConnectionFaults(resolved.Name)}
+	}
+	return resolved, err
+}
+
+// ResolveForApproval is Resolve for a caller that only compares or stores what an approval covers: it also
+// returns a faulty connection, which must never be used to reach a provider or a secret.
+func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 	if name == "" {
 		name = c.Defaults.Connections[domain]
 	}

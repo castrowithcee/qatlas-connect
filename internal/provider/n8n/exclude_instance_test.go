@@ -40,7 +40,7 @@ connections:
 // an exclusion equal to a target.
 func TestCoreAcceptsOnlyValidExclusions(t *testing.T) {
 	decode := func(connection string) error {
-		_, err := config.Decode(strings.NewReader(configText(connection)), registry(t))
+		_, err := config.DecodeSound(strings.NewReader(configText(connection)), registry(t))
 		return err
 	}
 	for _, valid := range []string{

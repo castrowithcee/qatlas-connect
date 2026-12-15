@@ -38,6 +38,7 @@ func (c *Config) Clone() *Config {
 	out := New()
 	out.providers = c.providers
 	out.Version = c.Version
+	out.faults = c.faults
 	for name, s := range c.Services {
 		copied := s
 		copied.Options = cloneStrings(s.Options)

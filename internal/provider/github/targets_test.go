@@ -735,7 +735,7 @@ connections:
     targets: [repos/octo/*]
     exclude: [repos/octo/secret]
 `
-	if _, err := config.Decode(strings.NewReader(yamlConfig), reg); err != nil {
+	if _, err := config.DecodeSound(strings.NewReader(yamlConfig), reg); err != nil {
 		t.Errorf("connection with exclude = %v", err)
 	}
 }

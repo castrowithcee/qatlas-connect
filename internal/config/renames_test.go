@@ -141,7 +141,7 @@ func TestOldAndNewToolNameInOneListIsADuplicate(t *testing.T) {
 	text := strings.Replace(renamedConfig,
 		"tools: [acmechat.messages.fetch, acme.chat.messages.list, acmechat.messages.purge]",
 		"tools: [acmechat.messages.fetch, acme.chat.messages.get]", 1)
-	_, err := Load(writeRenamed(t, text), renameProviders)
+	_, err := loadStrict(writeRenamed(t, text), renameProviders)
 	if err == nil || !strings.Contains(err.Error(), `tool "acme.chat.messages.get" is listed more than once`) {
 		t.Errorf("Load() = %v, want a duplicate tool error", err)
 	}

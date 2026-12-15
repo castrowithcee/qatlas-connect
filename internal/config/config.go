@@ -62,6 +62,7 @@ type Config struct {
 	Logs          LogSettings           `yaml:"logs,omitempty"`
 	providers     ProviderCatalog       `yaml:"-"`
 	renamings     []Renaming            `yaml:"-"`
+	faults        faults                `yaml:"-"`
 }
 
 // Service is a technical API endpoint of one provider. BaseURL may be left out for a provider that declares
@@ -461,8 +462,8 @@ func Decode(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
 	return decode(r, providers...)
 }
 
-// decode is Decode. A configuration whose only problems are connections marked TargetsOutdated loads: such a
-// connection locks itself (see RefusalTargetsOutdated), and Validate still reports it.
+// decode is Decode. A configuration whose only problems are faults of single entries loads: a fault locks the
+// connections it concerns (see AdmitFaults), and Validate still reports it.
 func decode(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
 	cfg, err := decodeRaw(r, providers...)
 	if err != nil {
@@ -473,7 +474,7 @@ func decode(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
 		return nil, err
 	}
 	cfg.migrateTargets()
-	if err := cfg.Validate(); err != nil && !onlyOutdatedTargets(err) {
+	if err := cfg.AdmitFaults(nil); err != nil {
 		return nil, err
 	}
 	// A decoded configuration is directly editable, and an absent section round-trips to the same model
@@ -1524,18 +1525,6 @@ func (c *Config) OutdatedTargets() []string {
 	return names
 }
 
-// onlyOutdatedTargets reports whether err holds problems and each of them is a connection marked
-// TargetsOutdated.
-func onlyOutdatedTargets(err error) bool {
-	problems := Problems(err)
-	for _, p := range problems {
-		if p.Code != CodeTargetsOutdated {
-			return false
-		}
-	}
-	return len(problems) > 0
-}
-
 // Refusal names why a connection does not offer a tool. The values are stable: discovery publishes them
 // and an unsupported-capability diagnostic carries them, so a caller branches on the value, not the text.
 type Refusal string
@@ -1561,6 +1550,9 @@ const (
 	// RefusalTargetsOutdated: the connection's targets keep a former meaning (Connection.TargetsOutdated), so
 	// it offers no tool until they are chosen again.
 	RefusalTargetsOutdated Refusal = "connection-targets-outdated"
+	// RefusalInvalid: the connection, its service, or a credential of it is faulty (see ConnectionFaults), so
+	// it offers no tool until a person corrects the entry.
+	RefusalInvalid Refusal = "connection-invalid"
 	// RefusalDisabled: the connection is switched off or past its active_until, and would offer the tool
 	// otherwise.
 	RefusalDisabled Refusal = "connection-disabled"
@@ -1588,6 +1580,9 @@ func (c *Config) selectionRefusal(conn Connection, name string, tool ToolMetadat
 	// Judged first and without the stored targets and exclusions, which no longer mean what they say.
 	if conn.TargetsOutdated {
 		return RefusalTargetsOutdated
+	}
+	if c.Faulty(name) {
+		return RefusalInvalid
 	}
 	if refusal := c.listRefusal(conn, name, tool); refusal != "" {
 		return refusal
@@ -1646,8 +1641,8 @@ func (c *Config) ConnectionAllows(name string, tool ToolMetadata, now time.Time)
 // secret, and is the same wherever it is shown.
 func (c *Config) IdleWarning(name string) string {
 	conn, ok := c.Connections[name]
-	if !ok || conn.Disabled || conn.TargetsOutdated {
-		// A connection with outdated targets is reported by Validate. A disabled connection is switched off
+	if !ok || conn.Disabled || conn.TargetsOutdated || c.Faulty(name) {
+		// A faulty connection and one with outdated targets are reported by Validate. A disabled connection is switched off
 		// on purpose, which is no problem to warn about. A connection past its active_until is judged by its
 		// selection alone, as it is not idle for being expired.
 		return ""

@@ -231,7 +231,7 @@ defaults: {}
 
 	for _, provider := range []string{"bookstack", "lexware", "nextcloud", "telegram", "twenty-crm"} {
 		input := strings.Replace(prefix, "PROVIDER", provider, 1)
-		if _, err := Decode(strings.NewReader(input), testProviders); err == nil ||
+		if _, err := DecodeSound(strings.NewReader(input), testProviders); err == nil ||
 			!strings.Contains(err.Error(), "accepts only one") {
 			t.Errorf("provider %s allow-list error = %v", provider, err)
 		}
@@ -252,12 +252,12 @@ connections:
     target: TARGET
 defaults: {}
 `
-	if _, err := Decode(strings.NewReader(strings.Replace(prefix, "TARGET", "repos/octo-org/example", 1)),
+	if _, err := DecodeSound(strings.NewReader(strings.Replace(prefix, "TARGET", "repos/octo-org/example", 1)),
 		testProviders); err != nil {
 		t.Fatalf("valid target = %v", err)
 	}
 	const canary = "canary-target-7c1d"
-	_, err := Decode(strings.NewReader(strings.Replace(prefix, "TARGET", canary, 1)), testProviders)
+	_, err := DecodeSound(strings.NewReader(strings.Replace(prefix, "TARGET", canary, 1)), testProviders)
 	if err == nil || !strings.Contains(err.Error(), "connections.route.target: a GitHub target must name") ||
 		strings.Contains(err.Error(), canary) {
 		t.Fatalf("malformed target error = %v", err)
@@ -279,17 +279,17 @@ connections:
     targets: TARGETS
 defaults: {}
 `
-	if _, err := Decode(strings.NewReader(strings.Replace(prefix, "TARGETS", "[orgs/octo-org/projects/7, "+
+	if _, err := DecodeSound(strings.NewReader(strings.Replace(prefix, "TARGETS", "[orgs/octo-org/projects/7, "+
 		"repos/octo-org/example]", 1)), testProviders); err != nil {
 		t.Fatalf("valid target list = %v", err)
 	}
-	_, err := Decode(strings.NewReader(strings.Replace(prefix, "TARGETS", "[repos/octo-org/canary-set-3f1a, "+
+	_, err := DecodeSound(strings.NewReader(strings.Replace(prefix, "TARGETS", "[repos/octo-org/canary-set-3f1a, "+
 		"orgs/octo-org/projects/7]", 1)), testProviders)
 	if err == nil || !strings.Contains(err.Error(), "connections.route.targets: several GitHub targets") ||
 		strings.Contains(err.Error(), "canary-set-3f1a") {
 		t.Fatalf("refused target list error = %v", err)
 	}
-	_, err = Decode(strings.NewReader(strings.Replace(prefix, "TARGETS", "[orgs/octo-org/projects/7, bad]", 1)),
+	_, err = DecodeSound(strings.NewReader(strings.Replace(prefix, "TARGETS", "[orgs/octo-org/projects/7, bad]", 1)),
 		testProviders)
 	if err == nil || strings.Contains(err.Error(), "several GitHub targets") ||
 		!strings.Contains(err.Error(), "must name a project or a repository") {
@@ -312,7 +312,7 @@ connections:
     targets: ["repos/octo-org/example", "", "repos/octo-org/example", "bad"]
 defaults: {}
 `
-	_, err := Decode(strings.NewReader(document), testProviders)
+	_, err := DecodeSound(strings.NewReader(document), testProviders)
 	if err == nil {
 		t.Fatal("Decode() = nil, want an error")
 	}
@@ -344,11 +344,11 @@ connections:
   route: {service: main, credential: reader, target: repos/octo-org/example}
 defaults: {}
 `
-	if _, err := Decode(strings.NewReader(strings.Replace(document, "BASEURL", "https://api.github.com", 1)),
+	if _, err := DecodeSound(strings.NewReader(strings.Replace(document, "BASEURL", "https://api.github.com", 1)),
 		testProviders); err != nil {
 		t.Fatalf("valid base_url = %v", err)
 	}
-	_, err := Decode(strings.NewReader(strings.Replace(document, "BASEURL", "https://github.example.com", 1)),
+	_, err := DecodeSound(strings.NewReader(strings.Replace(document, "BASEURL", "https://github.example.com", 1)),
 		testProviders)
 	if err == nil || !strings.Contains(err.Error(), "services.main.base_url: a GitHub base URL must be an API host") {
 		t.Fatalf("invalid base_url error = %v", err)
@@ -368,7 +368,7 @@ connections:
     targets: ["*", id:0000]
 defaults: {}
 `
-	if _, err := Decode(strings.NewReader(input), testProviders); err == nil ||
+	if _, err := DecodeSound(strings.NewReader(input), testProviders); err == nil ||
 		!strings.Contains(err.Error(), "must be the only target") {
 		t.Fatalf("mixed wildcard error = %v", err)
 	}
@@ -410,7 +410,7 @@ defaults:
 	}
 
 	missing := strings.Replace(valid, `    target: "-1001111111111"`, `    target: ""`, 1)
-	if _, err := Decode(strings.NewReader(missing), testProviders); err == nil ||
+	if _, err := DecodeSound(strings.NewReader(missing), testProviders); err == nil ||
 		!strings.Contains(err.Error(), `provider "telegram" requires chat ID`) {
 		t.Fatalf("Decode() error = %v, want required Telegram target", err)
 	}
@@ -470,7 +470,7 @@ defaults: {}
 
 	for _, provider := range []string{"bookstack", "nextcloud"} {
 		input := strings.NewReplacer("PROVIDER", provider, "TARGET", "books").Replace(prefix)
-		if _, err := Decode(strings.NewReader(input), testProviders); err == nil ||
+		if _, err := DecodeSound(strings.NewReader(input), testProviders); err == nil ||
 			!strings.Contains(err.Error(), "services.main.base_url: must not be empty") {
 			t.Errorf("provider %s without base_url error = %v", provider, err)
 		}
@@ -494,11 +494,11 @@ connections:
     FIELD
 defaults: {}
 `
-	if _, err := Decode(strings.NewReader(strings.Replace(document, "FIELD", "target: repos/o/r", 1)), catalog); err == nil ||
+	if _, err := DecodeSound(strings.NewReader(strings.Replace(document, "FIELD", "target: repos/o/r", 1)), catalog); err == nil ||
 		!strings.Contains(err.Error(), "connections.route.target: single refused") {
 		t.Errorf("single field error = %v", err)
 	}
-	if _, err := Decode(strings.NewReader(strings.Replace(document, "FIELD", "targets: [repos/o/r]", 1)), catalog); err != nil {
+	if _, err := DecodeSound(strings.NewReader(strings.Replace(document, "FIELD", "targets: [repos/o/r]", 1)), catalog); err != nil {
 		t.Errorf("targets list = %v", err)
 	}
 }

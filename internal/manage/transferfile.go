@@ -171,7 +171,7 @@ func (s *Service) readTransfer(path string, ask vault.PassphraseFunc) (*transfer
 	if err != nil {
 		return nil, nil, s.refuse(err)
 	}
-	if err := cfg.Validate(); err != nil {
+	if err := cfg.AdmitFaults(nil); err != nil {
 		return nil, nil, s.refuse(&config.InvalidError{Path: path, Err: err})
 	}
 	if err := checkTransferSecrets(cfg, f.Secrets); err != nil {

@@ -114,8 +114,9 @@ func (s *Service) export(sel ExportSelection, path string, withSecrets *SecretEx
 	if err != nil {
 		return nil, err
 	}
-	// What an import would reject must not be written.
-	if err := part.Validate(); err != nil {
+	// What an import would reject must not be written; a faulty entry is taken over as it is.
+	part.CopyFaults(cfg)
+	if err := part.ValidateChange(); err != nil {
 		return nil, s.refuse(&config.InvalidError{Path: s.store.Path(), Err: err})
 	}
 	if path == "" {

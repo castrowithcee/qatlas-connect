@@ -37,7 +37,7 @@ func TestExcludeConfigurationIsCheckedByTheCore(t *testing.T) {
 		{"[account]", "[folder/Private, notes/Secret, calendar/work, addressbook/book, deck/42, talk/abcd1234]"},
 		{"[folder/Team, account]", "[folder/Team/Private, calendar/work]"},
 	} {
-		if _, err := config.Decode(strings.NewReader(document(c[0], c[1])), reg); err != nil {
+		if _, err := config.DecodeSound(strings.NewReader(document(c[0], c[1])), reg); err != nil {
 			t.Errorf("targets %s exclude %s: %v", c[0], c[1], err)
 		}
 	}
@@ -51,7 +51,7 @@ func TestExcludeConfigurationIsCheckedByTheCore(t *testing.T) {
 		{"[folder/Team]", "[folder/Team/A, folder/Team/A]"},
 		{"[folder/Team]", "[\"\"]"},
 	} {
-		_, err := config.Decode(strings.NewReader(document(c[0], c[1])), reg)
+		_, err := config.DecodeSound(strings.NewReader(document(c[0], c[1])), reg)
 		if err == nil {
 			t.Errorf("targets %s exclude %s were accepted", c[0], c[1])
 			continue

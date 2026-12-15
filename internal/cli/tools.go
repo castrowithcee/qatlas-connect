@@ -89,7 +89,7 @@ func newConnectionsCommand(opts *Options, registry *capability.Registry) *cobra.
 			"A connection a person switched off, or whose active_until has passed, gets state: disabled, a column\n" +
 			"of its own that is left out while none is; active_until, the instant of the limit, is shown for\n" +
 			"every connection that has one. It keeps its selection and offers no tool; naming it fails with\n" +
-			"unsupported-capability and the reason connection-disabled.\n\n" +
+			"unsupported-capability and the reason connection-disabled. A faulty one gets state: invalid.\n\n" +
 			"It is answered from the local configuration and the vault's state alone: no provider is\n" +
 			"contacted, no secret is read, and no passphrase is asked for. No URL, credential, target, or\n" +
 			"secret source is published. The tools one connection offers are one 'qconnect tools <provider>\n" +
@@ -156,6 +156,7 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 			"  outside-targets           the connection's targets do not reach the tool\n" +
 			"  connection-targets-outdated\n" +
 			"                            the targets keep a former meaning; a person chooses them again\n" +
+			"  connection-invalid        the connection is faulty; a person corrects it\n" +
 			"  connection-disabled       a person switched the connection off, or its active_until passed\n" +
 			"  no-connection             the provider has no configured connection\n\n" +
 			"The output is " + toonContract + " with LF line endings. --output json returns the same data as\n" +

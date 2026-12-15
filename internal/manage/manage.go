@@ -141,7 +141,7 @@ func (s *Service) SaveConfig(before, after *config.Config, base config.Revision)
 
 // CommitSecrets stores the secrets of roles named in values for credential, in the vault when toVault,
 // otherwise the system keyring, and then saves cfg. cfg must already have the credential entry set and have
-// passed cfg.Validate(), so the only way the save can still fail is the file itself; the secrets written
+// passed cfg.ValidateChange(), so the only way the save can still fail is the file itself; the secrets written
 // for it are rolled back then, so no store entry is left without a credential that names it.
 //
 // base is the revision cfg was derived from (see Load). The commit is one config.Store.Transact: if the

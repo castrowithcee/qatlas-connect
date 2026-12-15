@@ -80,7 +80,7 @@ connections:
 defaults: {}
 `
 	decode := func(target string) error {
-		_, err := config.Decode(strings.NewReader(strings.Replace(prefix, "TARGET", target, 1)), reg)
+		_, err := config.DecodeSound(strings.NewReader(strings.Replace(prefix, "TARGET", target, 1)), reg)
 		return err
 	}
 	if err := decode("organization/" + strings.ToUpper(orgA)); err != nil {
@@ -93,7 +93,7 @@ defaults: {}
 		}
 	}
 	list := strings.Replace(prefix, "target: TARGET", "targets: [organization/"+orgA+"]", 1)
-	if _, err := config.Decode(strings.NewReader(list), reg); err == nil {
+	if _, err := config.DecodeSound(strings.NewReader(list), reg); err == nil {
 		t.Error("a target list was accepted")
 	}
 }

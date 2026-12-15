@@ -209,13 +209,13 @@ func buildOverview(registry *capability.Registry, cfg *config.Config) web.Overvi
 	for _, name := range sortedKeys(cfg.Services) {
 		service := cfg.Services[name]
 		overview.Services = append(overview.Services, web.ServiceRow{
-			Name: name, Provider: service.Provider, BaseURL: config.MaskURL(cfg.ServiceBaseURL(service)),
+			Name: name, Provider: service.Provider, BaseURL: web.WithFaults(cfg, config.SectionServices, name, config.MaskURL(cfg.ServiceBaseURL(service))),
 		})
 	}
 	for _, name := range sortedKeys(cfg.Credentials) {
 		credential := cfg.Credentials[name]
 		overview.Credentials = append(overview.Credentials, web.CredentialRow{
-			Name: name, Provider: credential.Provider, Type: credential.Type,
+			Name: name, Provider: credential.Provider, Type: web.WithFaults(cfg, config.SectionCredentials, name, credential.Type),
 		})
 	}
 	for _, cn := range connections {

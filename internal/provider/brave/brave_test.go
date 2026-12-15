@@ -267,7 +267,7 @@ func TestAConnectionTakesNoTarget(t *testing.T) {
 			"    values:\n      token: " + tokenEnv + "\nconnections:\n  search:\n    service: brave\n" +
 			"    credential: key\n" + target
 	}
-	if _, err := config.Decode(strings.NewReader(document("")), reg); err != nil {
+	if _, err := config.DecodeSound(strings.NewReader(document("")), reg); err != nil {
 		t.Fatalf("a connection without a target is refused: %v", err)
 	}
 	for name, target := range map[string]string{
@@ -275,7 +275,7 @@ func TestAConnectionTakesNoTarget(t *testing.T) {
 		"targets": "    targets: [a, b]\n",
 		"one":     "    targets: [a]\n",
 	} {
-		_, err := config.Decode(strings.NewReader(document(target)), reg)
+		_, err := config.DecodeSound(strings.NewReader(document(target)), reg)
 		if err == nil || strings.Contains(err.Error(), "somewhere") {
 			t.Errorf("%s: err = %v, want a refusal that does not quote the target", name, err)
 		}
