@@ -123,7 +123,7 @@ func TestInvalidFileNamesItsPath(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("version: 1\nservices:\n  wiki:\n    provider: nope\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("version: 1\nservices:\n  \"-\":\n    provider: nope\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := buildModel(m.store, nil, m.secrets, nil)

@@ -11,7 +11,7 @@ import (
 
 // pathRule states what a paths entry must look like. Like the other rules it never quotes the entry: an
 // entry is named by its position.
-const pathRule = "must name a directory, either absolute or starting with '~/', without glob patterns"
+const pathRule = "must name a directory, either absolute on this system or starting with '~/', without glob patterns"
 
 // validatePaths checks the paths list of one connection. An explicit empty list is refused: it would read
 // like a binding to nothing, while leaving paths out is what makes a connection apply everywhere.

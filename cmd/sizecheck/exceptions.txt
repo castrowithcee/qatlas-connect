@@ -3519,7 +3519,6 @@ internal/tui/transfer.go:(*Model).exportLines 54 17
 internal/tui/transfer.go:(*Model).updateExport 60 18
 internal/tui/transfer_import.go 841
 internal/tui/transfer_import.go:(*Model).importApprovalLines 40 18
-internal/tui/transfer_import.go:(*Model).importPlanLines 53 16
 internal/tui/transfer_import.go:(*Model).updateImport 62 19
 internal/tui/transfer_import_test.go:TestImportFooterNamesHelpAndCommandsOnlyWhereTheyWork 66 15
 internal/tui/transfer_import_test.go:TestImportModesAgainstATargetThatHasTheNames 85 15

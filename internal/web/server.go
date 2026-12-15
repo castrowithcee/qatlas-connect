@@ -489,7 +489,7 @@ func (s *Server) credentialRows() ([]CredentialRow, error) {
 	rows := make([]CredentialRow, 0, len(cfg.Credentials))
 	for _, name := range sortedNames(cfg.Credentials) {
 		cred := cfg.Credentials[name]
-		rows = append(rows, CredentialRow{Name: name, Provider: cred.Provider, Type: cred.Type})
+		rows = append(rows, CredentialRow{Name: name, Provider: cred.Provider, Type: s.redact(credentialTypeText(cfg, name))})
 	}
 	return rows, nil
 }

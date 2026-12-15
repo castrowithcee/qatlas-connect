@@ -36,10 +36,11 @@ func (e *UnknownConnectionError) Error() string {
 // Advice is what a person's decision can do about a refusal, as the core decided it from the reason. At
 // most one member is set. Request names the connection a tool request can ask on; Enable names the
 // connection the user switches on, and Expired says its active_until has passed instead of the user having
-// switched it off.
+// switched it off. Correct names the faulty connection the user corrects.
 type Advice struct {
 	Request string
 	Enable  string
+	Correct string
 	Expired bool
 }
 

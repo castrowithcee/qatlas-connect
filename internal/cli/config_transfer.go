@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -121,9 +120,9 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			"lists and stops, --yes confirms in advance. An import changes data, so --confirm is required in\n" +
 			"addition; without it nothing is written and the command fails as confirmation-required.\n" +
 			"With --output json, compact, or toon the list goes to\n" +
-			"stderr before the question, and stdout keeps the document. The file must be complete in itself,\n" +
-			"and the configuration that results must be valid, or nothing is written. If the configuration\n" +
-			"changed since the list was made, nothing is written either.\n\n" +
+			"stderr before the question, and stdout keeps the document. A faulty entry, such as one with a path\n" +
+			"that is none on this system, is taken over and locks its connections until a person corrects it.\n" +
+			"If the file is incomplete or the configuration changed meanwhile, nothing is written.\n\n" +
 			"A file can bring secrets. The command then asks for the export passphrase if the file is\n" +
 			"encrypted (a wrong one stops it before anything changes) and lists per credential the roles it\n" +
 			"brings, never a value, whether the file was encrypted, and where the secrets go: the system keyring\n" +
@@ -143,7 +142,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			"is encrypted it asks for the passphrase first. No terminal fails with admin-required; an agent\n" +
 			"never imports.\n\n" +
 			"--output json writes one document with the fields source, mode, entries (section, name, action,\n" +
-			"id, new_id, uses_target, used_by, access), created, replaced, skipped, credentials_without_secret,\n" +
+			"id, new_id, uses_target, used_by, access, faults), created, replaced, skipped, credentials_without_secret,\n" +
 			"credentials_keep_secret, secrets (credential, roles), source_encrypted, secret_store,\n" +
 			"keyring_over_ssh, withdrawn, approved, open (connection, reason, imported), source_deleted,\n" +
 			"dry_run, and imported.",
@@ -256,6 +255,7 @@ func applyImport(c *cobra.Command, opts *Options, svc *manage.Service, plan *man
 	}
 	doc.Imported = true
 	fmt.Fprintf(out, "created %d, replaced %d, skipped %d\n", res.Created, res.Replaced, res.Skipped)
+	writeImportLocked(out, opts, res)
 	if res.SecretStore != "" {
 		fmt.Fprintf(out, "secrets written to the %s for: %s\n", res.SecretStore,
 			redactAll(opts.Redactor, secretCredentials(plan.SecretRoles)))
@@ -301,13 +301,11 @@ func approveImported(c *cobra.Command, opts *Options, svc *manage.Service, res m
 	errOut := c.ErrOrStderr()
 	report := svc.ApproveImport(contextOrBackground(c.Context()), res, manage.ApprovalNone)
 	asked := false
-	if hasImportedOpen(report) && !yes {
+	if approvable := report.Approvable(); len(approvable) > 0 && !yes {
 		asked = true
 		// The person sees which connections the answer approves before giving it.
-		for _, o := range report.Open {
-			if o.Imported {
-				fmt.Fprintf(askOut, "to approve: %s, %s\n", opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason))
-			}
+		for _, o := range approvable {
+			fmt.Fprintf(askOut, "to approve: %s, %s\n", opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason))
 		}
 		confirmed, err := readVaultConfirm("approve the imported connections now? [y/N] ")
 		if err == nil && confirmed {
@@ -362,15 +360,6 @@ func vaultIsEncrypted(opts *Options) bool {
 	}
 	state, err := v.State()
 	return err == nil && (state == vault.StateLocked || state == vault.StateUnlocked)
-}
-
-func hasImportedOpen(report manage.ImportApproval) bool {
-	for _, o := range report.Open {
-		if o.Imported {
-			return true
-		}
-	}
-	return false
 }
 
 // offerSourceDeletion asks whether to delete the import file after a file with plain-text secrets was
@@ -490,15 +479,7 @@ func writeImportPlan(out io.Writer, opts *Options, plan *manage.ImportPlan, stor
 			line += ")"
 		}
 		fmt.Fprintln(out, line)
-		if len(e.UsesTarget) > 0 {
-			fmt.Fprintf(out, "           uses this installation's %s\n", redactAll(opts.Redactor, e.UsesTarget))
-		}
-		if len(e.UsedBy) > 0 {
-			fmt.Fprintf(out, "           changes connections of this installation: %s\n", redactAll(opts.Redactor, e.UsedBy))
-		}
-		if len(e.Access) > 0 {
-			fmt.Fprintf(out, "           brings local access from the file: %s\n", strings.Join(e.Access, ", "))
-		}
+		writeImportEntryNotes(out, opts, e)
 	}
 	if len(plan.CredentialsWithoutSecret) > 0 {
 		fmt.Fprintf(out, "  without secret here until one is set: %s\n", redactAll(opts.Redactor, plan.CredentialsWithoutSecret))
@@ -587,6 +568,7 @@ type importEntryDocument struct {
 	UsesTarget []string `json:"uses_target"`
 	UsedBy     []string `json:"used_by"`
 	Access     []string `json:"access"`
+	Faults     []string `json:"faults"`
 }
 
 type importDocument struct {
@@ -639,6 +621,7 @@ func importDocumentOf(opts *Options, plan *manage.ImportPlan, dryRun bool) impor
 		doc.Entries = append(doc.Entries, importEntryDocument{
 			Section: e.Section, Name: r.Apply(e.Name), Action: e.Action, ID: e.ID, NewID: e.NewID,
 			UsesTarget: redactEach(r, e.UsesTarget), UsedBy: redactEach(r, e.UsedBy), Access: redactEach(r, e.Access),
+			Faults: redactEach(r, faultTexts(e.Faults)),
 		})
 	}
 	return doc

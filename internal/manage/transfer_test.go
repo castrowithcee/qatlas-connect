@@ -453,19 +453,17 @@ func TestImportMergeSkipsExistingAndUsesTargetEntries(t *testing.T) {
 	}
 }
 
-func TestImportMergeRefusesTargetEntryThatDoesNotFit(t *testing.T) {
+func TestImportMergeLocksAConnectionThatDoesNotFitTheTarget(t *testing.T) {
 	path, _ := exported(t, ExportSelection{Connections: []string{"wiki"}})
 	// The target's service of that name belongs to another provider than the file's credential.
 	text := strings.Replace(targetConfig, "provider: docs\n        base_url: https://target-wiki.example.test", "provider: mail\n        base_url: https://target-wiki.example.test", 1)
 	dst := newTransferWorld(t, text)
-	before := dst.raw()
-	_, err := dst.svc.PlanImport(path, ImportModeMerge)
-	var refused *ImportRefusedError
-	if !errors.As(err, &refused) || !strings.Contains(err.Error(), "invalid") {
-		t.Fatalf("PlanImport() = %v, want a refusal for an invalid result", err)
+	plan := mustPlan(t, dst, path, ImportModeMerge)
+	if _, err := dst.svc.ApplyImport(plan); err != nil {
+		t.Fatal(err)
 	}
-	if !bytes.Equal(before, dst.raw()) {
-		t.Error("the configuration changed")
+	if faults := dst.load().ConnectionFaults("wiki"); len(faults) == 0 || faults[0].Code != config.CodeProviderMismatch {
+		t.Errorf("faults = %v, want the provider mismatch", faults)
 	}
 }
 

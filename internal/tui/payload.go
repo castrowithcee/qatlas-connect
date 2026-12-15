@@ -201,7 +201,7 @@ func (m *Model) savePayload() tea.Cmd {
 		m.reportSaveError(err, name, true)
 		return nil
 	}
-	if err := candidate.Validate(); err != nil {
+	if err := candidate.ValidateChange(); err != nil {
 		m.reportSaveError(err, name, true)
 		return nil
 	}

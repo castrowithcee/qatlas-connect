@@ -162,7 +162,25 @@ func BuildConnectionCandidate(cfg *config.Config, d ConnectionDraft, stage Conne
 	if err != nil {
 		return ConnectionCandidate{}, err
 	}
+	if err := faultyParts(cand.Config, d, stage); err != nil {
+		return ConnectionCandidate{}, err
+	}
 	return cand, nil
+}
+
+// faultyParts refuses a saved service or credential of the draft that is faulty: the setup reads targets with
+// them before anything is saved, and nothing may reach a provider through a faulty entry.
+func faultyParts(cfg *config.Config, d ConnectionDraft, stage ConnectionStage) error {
+	var found []error
+	for _, p := range cfg.EntryFaults(config.SectionServices, d.Service) {
+		found = append(found, p)
+	}
+	if stage >= StageCredential {
+		for _, p := range cfg.EntryFaults(config.SectionCredentials, d.Credential) {
+			found = append(found, p)
+		}
+	}
+	return errors.Join(found...)
 }
 
 func buildCandidate(cfg *config.Config, d ConnectionDraft, stage ConnectionStage) (ConnectionCandidate, error) {
@@ -256,7 +274,7 @@ func buildCandidate(cfg *config.Config, d ConnectionDraft, stage ConnectionStage
 	}
 
 	cand.Config.ReleaseCoveredBlocks()
-	if err := cand.Config.Validate(); err != nil {
+	if err := cand.Config.ValidateChange(); err != nil {
 		return cand, err
 	}
 	return cand, nil

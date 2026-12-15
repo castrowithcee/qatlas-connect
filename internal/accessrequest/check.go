@@ -142,6 +142,7 @@ var reasonText = map[config.Refusal]string{
 	config.RefusalOtherProvider:   "the tool belongs to another provider than the connection",
 	config.RefusalOutsideTargets:  "the connection's targets do not reach this tool",
 	config.RefusalTargetsOutdated: "the connection's targets are outdated",
+	config.RefusalInvalid:         "the connection is faulty until a person corrects it",
 	config.RefusalNoConnection:    "the connection does not exist",
 	config.RefusalDisabled:        "the connection is disabled",
 }
@@ -366,7 +367,8 @@ func (e Env) alive(kind Kind, name, provider, entry string) bool {
 		}
 		// Only what a person's decision on the list, the effects, or the allow-list can still offer is alive.
 		switch e.Config.ConnectionRefusal(name, tool.ToolMetadata, e.Now) {
-		case config.RefusalToolsList, config.RefusalEffect, config.RefusalToolAllowList, config.RefusalTargetsOutdated:
+		case config.RefusalToolsList, config.RefusalEffect, config.RefusalToolAllowList, config.RefusalTargetsOutdated,
+			config.RefusalInvalid:
 			if !e.Config.BlocksTool(name, tool.ID) {
 				return true
 			}

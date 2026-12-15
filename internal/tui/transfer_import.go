@@ -426,15 +426,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 			line += ")"
 		}
 		lines = append(lines, line)
-		if len(e.UsesTarget) > 0 {
-			lines = append(lines, tr(tImLineUses, names(e.UsesTarget)))
-		}
-		if len(e.UsedBy) > 0 {
-			lines = append(lines, tr(tImLineUsedBy, names(e.UsedBy)))
-		}
-		if len(e.Access) > 0 {
-			lines = append(lines, tr(tImLineAccess, strings.Join(e.Access, ", ")))
-		}
+		lines = append(lines, m.importEntryNotes(e)...)
 	}
 	if len(plan.CredentialsWithoutSecret) > 0 {
 		lines = append(lines, tr(tImLineWithoutSecret, names(plan.CredentialsWithoutSecret)))
@@ -546,11 +538,9 @@ func (m *Model) handleImportDone(msg importDoneMsg) tea.Cmd {
 	e.view.reset()
 	e.lines = m.importResultLines(plan, msg.res)
 	if msg.reported {
-		if hasImportedOpen(msg.report) {
-			for _, o := range msg.report.Open {
-				if o.Imported {
-					e.toApprove = append(e.toApprove, tr(tImportToApprove, m.redactor.Apply(o.Connection), m.redactor.Apply(openReasonText(o.Reason))))
-				}
+		if approvable := msg.report.Approvable(); len(approvable) > 0 {
+			for _, o := range approvable {
+				e.toApprove = append(e.toApprove, tr(tImportToApprove, m.redactor.Apply(o.Connection), m.redactor.Apply(openReasonText(o.Reason))))
 			}
 			e.pendingApprove = true
 		} else {
@@ -568,6 +558,9 @@ func (m *Model) importResultLines(plan *manage.ImportPlan, res manage.ImportResu
 	apply := m.redactor.Apply
 	names := func(list []string) string { return apply(strings.Join(list, ", ")) }
 	lines := []string{tr(tImLineResult, res.Created, res.Replaced, res.Skipped)}
+	if locked := res.Locked(); len(locked) > 0 {
+		lines = append(lines, tr(tImLineFaulty, names(locked)))
+	}
 	if res.SecretStore != "" {
 		lines = append(lines, tr(tImLineWritten, storeText(res.SecretStore),
 			names(slices.Sorted(maps.Keys(plan.SecretRoles)))))
@@ -582,11 +575,6 @@ func (m *Model) importResultLines(plan *manage.ImportPlan, res manage.ImportResu
 		lines = append(lines, tr(tExLineWarning, apply(w)))
 	}
 	return lines
-}
-
-// hasImportedOpen reports whether the vault holds an imported connection open.
-func hasImportedOpen(report manage.ImportApproval) bool {
-	return slices.ContainsFunc(report.Open, func(o manage.ImportOpen) bool { return o.Imported })
 }
 
 // importApprovalLines say what approving did or why it did not, in the order of 'qconnect config import'.

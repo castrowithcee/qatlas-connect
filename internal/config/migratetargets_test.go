@@ -245,7 +245,7 @@ func TestAMisshapenMigrationIsARefusal(t *testing.T) {
 			}
 			err = cfg.Validate()
 			problems := Problems(err)
-			if !onlyOutdatedTargets(err) || !slices.ContainsFunc(problems, func(p Problem) bool {
+			if slices.ContainsFunc(problems, func(p Problem) bool { return p.Code != CodeTargetsOutdated }) || !slices.ContainsFunc(problems, func(p Problem) bool {
 				return p.Location() == "connections.tree.targets"
 			}) {
 				t.Errorf("problems = %+v, want tree refused", problems)

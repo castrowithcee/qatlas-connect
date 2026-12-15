@@ -94,7 +94,7 @@ func TestIDAssignmentIsNoConnectionChange(t *testing.T) {
 
 func TestVersionNinetyNineReportsVersion(t *testing.T) {
 	in := strings.Replace(minimal, "version: 1", "version: 99\nsurprise: true", 1)
-	_, err := Decode(strings.NewReader(in), testProviders)
+	_, err := decodeStrict(strings.NewReader(in), testProviders)
 	if err == nil || !strings.Contains(err.Error(), "version: got 99") || strings.Contains(err.Error(), "unknown key") {
 		t.Fatalf("Decode() = %v, want a version message only", err)
 	}

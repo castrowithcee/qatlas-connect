@@ -53,13 +53,13 @@ var columnShown = map[section]map[int]func(string) string{
 	sectionCredentials: {1: func(place string) string { return valueText(storageLabel, place) }},
 }
 
-// connectionStateTone colours the state of a connection: active green, expired red, anything else (disabled)
+// connectionStateTone colours the state of a connection: active green, expired and faulty red, anything else (disabled)
 // dimmed. The word stays in the cell.
 func connectionStateTone(cell string) kit.TextStyle {
 	switch {
 	case strings.HasPrefix(cell, valueText(stateLabel, stateActive)):
 		return kit.StyleOK
-	case strings.HasPrefix(cell, valueText(stateLabel, expiredText)):
+	case strings.HasPrefix(cell, valueText(stateLabel, expiredText)), strings.HasPrefix(cell, valueText(stateLabel, faultyText)):
 		return kit.StyleFail
 	}
 	return kit.StyleHint

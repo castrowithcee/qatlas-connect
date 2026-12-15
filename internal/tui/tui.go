@@ -2894,6 +2894,7 @@ func (m *Model) openEntry(name, source string) tea.Cmd {
 	m.focus = m.firstEditable()
 	m.applyFocus()
 	m.pristine = m.formState()
+	m.showFaults(name)
 	if m.section == sectionCredentials && !m.isPayloadForm() && m.credentialType() == config.CredentialTypeKeyring {
 		return m.refreshSources(m.editedQuery())
 	}
@@ -4316,15 +4317,13 @@ func (m *Model) listFoot(finds []renameFinding, total, drop int) string {
 		if drop < 2 && slices.ContainsFunc(m.names, m.needsDescription) {
 			foot = m.hint(tr(tFormUndescribedHint)) + foot
 		}
-		// A connection that offers no tool is valid, so it is named rather than refused, with the same
-		// words 'qconnect config validate' uses.
-		var idle strings.Builder
-		for _, name := range m.names {
-			if warning := m.cfg.IdleWarning(name); warning != "" && drop < 1 {
-				idle.WriteString("\n" + m.wrapped(styles.warning, warningLine(warning)))
-			}
+		if drop < 1 {
+			foot = m.idleNotes() + foot
 		}
-		foot = m.testLine() + idle.String() + foot
+		foot = m.testLine() + foot
+	}
+	if drop < 1 {
+		foot = m.faultNotes() + foot
 	}
 	if m.section == sectionApprovals {
 		foot = m.requestsNote(total) + foot
@@ -4897,7 +4896,7 @@ func (m *Model) cells(name string) []string {
 		if description == "" && m.needsDescription(name) {
 			description = tr(tFormUndescribedMarker)
 		}
-		return []string{name, connectionStateCell(m.connectionStateText(conn)), conn.Service, strings.Join(effects, ","), tools,
+		return []string{name, connectionStateCell(m.connectionStateOf(name)), conn.Service, strings.Join(effects, ","), tools,
 			targets, description}
 	case sectionDefaults:
 		return []string{name, m.cfg.Defaults.Connections[name]}

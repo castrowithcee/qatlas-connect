@@ -302,7 +302,7 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 		fail(s.redact(err.Error()))
 		return
 	}
-	if err := candidate.Validate(); err != nil {
+	if err := candidate.ValidateChange(); err != nil {
 		fail(s.redact(err.Error()))
 		return
 	}

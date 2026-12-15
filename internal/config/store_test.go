@@ -520,7 +520,7 @@ func TestMissingFileIsNeverRetried(t *testing.T) {
 	retries := 0
 	store := NewStore(path, testProviders).Observed(Observer{FileRetry: func(time.Duration) { retries++ }})
 
-	if _, err := Load(path, testProviders); !errors.As(err, new(*NotFoundError)) {
+	if _, err := loadStrict(path, testProviders); !errors.As(err, new(*NotFoundError)) {
 		t.Errorf("Load err = %v, want NotFoundError", err)
 	}
 	if _, rev, err := store.LoadVersioned(); !errors.As(err, new(*NotFoundError)) || rev != RevisionAbsent {

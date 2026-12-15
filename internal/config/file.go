@@ -88,7 +88,7 @@ func NewStore(path string, providers ...ProviderCatalog) *Store {
 	s := &Store{path: path, providers: providerCatalog(providers), marshal: yaml.Marshal}
 	s.file, s.fileErr = configfile.NewStore(path, configfile.Codec[*Config]{
 		Validate: func(cfg *Config) error {
-			if err := cfg.Validate(); err != nil && !onlyOutdatedTargets(err) {
+			if err := cfg.AdmitFaults(cfg.KnownFault); err != nil {
 				return &InvalidError{Path: s.path, Err: err}
 			}
 			return nil

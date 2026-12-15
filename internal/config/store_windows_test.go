@@ -96,7 +96,7 @@ func TestReadsWaitForExclusiveHandle(t *testing.T) {
 
 	t.Run("Load", func(t *testing.T) {
 		hold(t)
-		if _, err := Load(path, testProviders); err != nil {
+		if _, err := loadStrict(path, testProviders); err != nil {
 			t.Fatal(err)
 		}
 	})

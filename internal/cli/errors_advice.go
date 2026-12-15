@@ -35,8 +35,8 @@ func selectionStep(err error, r route) string {
 	return adviceStep(selection.Advice, selection.Operation, r)
 }
 
-// adviceStep words the advice of the core for the route. A connection that is off is the user's to switch
-// on, so no request is needed; any other advice is a request on the connection it names.
+// adviceStep words the advice of the core for the route. A connection that is off or faulty is the user's to
+// switch on or correct, so no request is needed; any other advice is a request on the connection it names.
 func adviceStep(advice capability.Advice, tool string, r route) string {
 	if advice.Enable != "" {
 		do := "switch on connection " + advice.Enable
@@ -45,6 +45,13 @@ func adviceStep(advice capability.Advice, tool string, r route) string {
 		}
 		if r == routeCLI {
 			return do + " in 'qconnect tui'; no request is needed"
+		}
+		return "ask the user to " + do + " in 'qconnect tui'; do not request the tool"
+	}
+	if advice.Correct != "" {
+		do := "correct the faulty connection " + advice.Correct
+		if r == routeCLI {
+			return do + " in 'qconnect tui'; 'qconnect config validate' names the fault"
 		}
 		return "ask the user to " + do + " in 'qconnect tui'; do not request the tool"
 	}

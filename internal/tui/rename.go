@@ -89,7 +89,7 @@ func (m *Model) askFormRename(to string) tea.Cmd {
 		m.problems = problemState{}
 		err := m.apply(candidate, m.editing)
 		if err == nil {
-			err = candidate.Validate()
+			err = candidate.ValidateChange()
 		}
 		if err != nil {
 			m.reportSaveError(err, m.editing, true)

@@ -137,7 +137,7 @@ func (s *Service) planRename(cfg *config.Config, rev config.Revision, kind, old,
 	if err != nil {
 		return nil, &RenameRefusedError{err}
 	}
-	if err := cand.Validate(); err != nil {
+	if err := cand.ValidateChange(); err != nil {
 		return nil, &config.InvalidError{Path: s.store.Path(), Err: err}
 	}
 	switch kind {

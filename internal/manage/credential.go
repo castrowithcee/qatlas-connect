@@ -453,7 +453,7 @@ func (s *Service) CreateCredential(cfg *config.Config, rev config.Revision, n Ne
 	if err := candidate.SetCredential(n.Name, cred); err != nil {
 		return res, err
 	}
-	if err := candidate.Validate(); err != nil {
+	if err := candidate.ValidateChange(); err != nil {
 		return res, err
 	}
 

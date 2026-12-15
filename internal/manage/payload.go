@@ -236,7 +236,7 @@ func (s *Service) SaveForwardRelease(cfg *config.Config, rev config.Revision, na
 	if err := cand.SetConnection(name, conn); err != nil {
 		return res, &RefusedReleaseError{Err: err}
 	}
-	if err := cand.Validate(); err != nil {
+	if err := cand.ValidateChange(); err != nil {
 		return res, &RefusedReleaseError{Err: err}
 	}
 	logged, err := s.SaveConfig(cfg, cand, rev)

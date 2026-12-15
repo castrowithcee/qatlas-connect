@@ -830,7 +830,7 @@ func (s *Server) renderConnectionResult(w http.ResponseWriter, cfg *config.Confi
 		Description: conn.Description, Targets: targets, Exclude: exclude,
 		Files:   approval.FilesText(conn.Files.Read, conn.Files.Write),
 		Effects: config.FormatEffects(cfg.ConnectionEffects(name)), Tools: tools,
-		Notice: notice, CSRF: s.csrfValue(), TesterAvailable: s.tester != nil, TestResult: testResult,
+		Notice: s.redact(faultNotice(cfg, name, notice)), CSRF: s.csrfValue(), TesterAvailable: s.tester != nil, TestResult: testResult,
 		Findings: s.findingViews(cfg, manage.RenameConnection, name),
 	}
 	choices := manage.ForwardChoices(cfg)
@@ -877,7 +877,7 @@ func (s *Server) connectionRows() ([]ConnectionRow, error) {
 		rows = append(rows, ConnectionRow{
 			Name: name, Provider: cfg.Services[conn.Service].Provider, Description: conn.Description,
 			Effects: config.FormatEffects(cfg.ConnectionEffects(name)),
-			Tools:   toolsSummary(cfg, conn), State: stateText(conn.Off(now)),
+			Tools:   toolsSummary(cfg, conn), State: s.redact(connectionStateText(cfg, name, now)),
 			ActiveUntil: conn.ActiveUntilCanonical(),
 		})
 	}
