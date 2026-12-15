@@ -170,18 +170,18 @@ type ImportResult struct {
 // An id the file brings stays only if the target has no entry of that kind with it. Otherwise, and for an
 // entry without one, a new id is assigned.
 func (s *Service) PlanImport(path string, mode ImportMode) (*ImportPlan, error) {
-	return s.PlanImportFile(path, mode, nil)
+	return s.PlanImportFile(ImportSource{Path: path}, mode, nil)
 }
 
-// PlanImportFile is PlanImport for a file that may hold secrets and be encrypted. ask returns the export
+// PlanImportFile is PlanImport for a file or a pasted text that may hold secrets and be encrypted. ask returns the export
 // passphrase and is called only for an encrypted file; with a nil ask such a file is refused. A wrong
 // passphrase is a refusal (errors.Is(err, vault.ErrWrongExportPassphrase)) with nothing planned. The
 // secrets are checked together with the rest of the file and kept in the plan, never in its text.
-func (s *Service) PlanImportFile(path string, mode ImportMode, ask vault.PassphraseFunc) (*ImportPlan, error) {
+func (s *Service) PlanImportFile(src ImportSource, mode ImportMode, ask vault.PassphraseFunc) (*ImportPlan, error) {
 	if _, err := ParseImportMode(string(mode)); err != nil {
 		return nil, err
 	}
-	file, fileCfg, err := s.readTransfer(path, ask)
+	file, fileCfg, err := s.readTransfer(src, ask)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +195,7 @@ func (s *Service) PlanImportFile(path string, mode ImportMode, ask vault.Passphr
 	}
 	before := target
 	cand := target.Clone()
-	plan := &ImportPlan{Mode: mode, Source: path, SourceEncrypted: file.encrypted, before: before, cfg: cand, base: rev}
+	plan := &ImportPlan{Mode: mode, Source: src.name(), SourceEncrypted: file.encrypted, before: before, cfg: cand, base: rev}
 	var exists []string
 
 	// decide gives the action for one entry and records a conflict of ImportModeCreate.

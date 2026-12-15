@@ -101,12 +101,12 @@ func (s *Service) toConfig(f *transferFile) (*config.Config, error) {
 // exportPassphrasePrompt is what an import asks the passphrase function when the file is encrypted.
 const exportPassphrasePrompt = "Export passphrase"
 
-// readTransfer reads, decodes and validates the export file at path. The sections are validated as a
+// readTransfer reads, decodes and validates the export src names. The sections are validated as a
 // configuration of their own, so every reference inside the file must resolve inside the file. An
 // encrypted file is decrypted with the passphrase ask returns, which is asked for only then; a nil ask
 // refuses such a file.
-func (s *Service) readTransfer(path string, ask vault.PassphraseFunc) (*transferFile, *config.Config, error) {
-	data, err := readLimited(path)
+func (s *Service) readTransfer(src ImportSource, ask vault.PassphraseFunc) (*transferFile, *config.Config, error) {
+	path, data, err := src.read()
 	if err != nil {
 		return nil, nil, s.refuse(err)
 	}

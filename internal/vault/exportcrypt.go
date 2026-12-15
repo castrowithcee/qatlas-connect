@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"filippo.io/age"
+	"filippo.io/age/armor"
 )
 
 // ErrEmptyExportPassphrase reports an empty passphrase for an encrypted export.
@@ -21,10 +22,33 @@ var ErrExportTooLarge = errors.New("the decrypted export is too large")
 // exportMagic starts every binary age file.
 const exportMagic = "age-encryption.org/v1\n"
 
-// IsEncryptedExport reports whether data starts like an age file, which is how an encrypted export differs
-// from the YAML of a plain one.
+// IsEncryptedExport reports whether data starts like an age file, binary or as text, which is how an encrypted
+// export differs from the YAML of a plain one.
 func IsEncryptedExport(data []byte) bool {
-	return bytes.HasPrefix(data, []byte(exportMagic))
+	return bytes.HasPrefix(data, []byte(exportMagic)) || isArmored(data)
+}
+
+func isArmored(data []byte) bool {
+	return bytes.HasPrefix(bytes.TrimSpace(data), []byte(armor.Header))
+}
+
+// ArmorExport is the text form of an encrypted export, age's own, which a clipboard carries and `age -d` reads.
+func ArmorExport(data []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	w := armor.NewWriter(&buf)
+	if _, err := w.Write(data); err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// IsCutOffExport reports whether data is the text form of an encrypted export without its end. It needs no
+// passphrase.
+func IsCutOffExport(data []byte) bool {
+	return isArmored(data) && !bytes.HasSuffix(bytes.TrimSpace(data), []byte(armor.Footer))
 }
 
 // EncryptExport encrypts plaintext with an own passphrase into a standard age file that `age -d` reads. The
@@ -52,7 +76,7 @@ func EncryptExport(plaintext []byte, passphrase string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// DecryptExport decrypts a file EncryptExport made. A wrong passphrase is ErrWrongExportPassphrase; more than
+// DecryptExport decrypts what EncryptExport made, also in the text form of ArmorExport. A wrong passphrase is ErrWrongExportPassphrase; more than
 // maxPlain bytes of plaintext is ErrExportTooLarge. The work factor the file asks for is capped by age's own
 // default limit, so a hostile file cannot make the decryption run for long.
 func DecryptExport(data []byte, passphrase string, maxPlain int) ([]byte, error) {
@@ -63,7 +87,11 @@ func DecryptExport(data []byte, passphrase string, maxPlain int) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	r, err := age.Decrypt(bytes.NewReader(data), id)
+	var src io.Reader = bytes.NewReader(data)
+	if isArmored(data) {
+		src = armor.NewReader(src)
+	}
+	r, err := age.Decrypt(src, id)
 	if err != nil {
 		if errors.Is(err, age.ErrIncorrectIdentity) {
 			return nil, ErrWrongExportPassphrase

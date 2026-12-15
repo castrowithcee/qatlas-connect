@@ -68,8 +68,10 @@ type importState struct {
 	// path is the file as asked for; passphrase is the typed export passphrase. It only ever reaches the
 	// core's passphrase function and is cleared when the import ends.
 	path, passphrase string
-	encrypted        bool
-	modeCursor       int
+	// text is a pasted export, read instead of path where it is set.
+	text       string
+	encrypted  bool
+	modeCursor int
 	// plan is what the preview shows, and carries the secret values of the file until the import ends.
 	plan  *manage.ImportPlan
 	store string
@@ -127,7 +129,7 @@ func (m *Model) askImportFile() {
 	e := m.imp
 	m.dropQuestion()
 	e.step = importFile
-	e.encrypted, e.passphrase = false, ""
+	e.encrypted, e.passphrase, e.text = false, "", ""
 }
 
 // askImportPassphrase shows the empty masked export passphrase prompt.
@@ -144,7 +146,7 @@ func (m *Model) closeImport() {
 	m.imp = nil
 	m.screen = screenList
 	if e != nil {
-		e.passphrase, e.plan = "", nil
+		e.passphrase, e.plan, e.text = "", nil, ""
 		m.screen = e.from
 	}
 }
@@ -353,7 +355,7 @@ func (m *Model) planImport(mode manage.ImportMode, stage importPlanStage) tea.Cm
 	e := m.imp
 	e.working = "reading"
 	m.busy = tr(tBusyReadingImport)
-	path, passphrase, svc := e.path, e.passphrase, m.svc
+	src, passphrase, svc := manage.ImportSource{Path: e.path, Text: e.text}, e.passphrase, m.svc
 	return func() tea.Msg {
 		ask := func(string) (string, error) {
 			if passphrase == "" {
@@ -361,7 +363,7 @@ func (m *Model) planImport(mode manage.ImportMode, stage importPlanStage) tea.Cm
 			}
 			return passphrase, nil
 		}
-		plan, err := svc.PlanImportFile(path, mode, ask)
+		plan, err := svc.PlanImportFile(src, mode, ask)
 		return importPlannedMsg{plan: plan, err: err, stage: stage}
 	}
 }
@@ -402,6 +404,7 @@ func (m *Model) handleImportPlanned(msg importPlannedMsg) tea.Cmd {
 		m.askImportPassphrase()
 		m.fail = tr(tImportNothingChanged, m.redactor.Apply(msg.err.Error()))
 	default:
+		e.text = ""
 		m.fail = m.redactor.Apply(msg.err.Error())
 	}
 	return nil
@@ -412,7 +415,7 @@ func (m *Model) handleImportPlanned(msg importPlannedMsg) tea.Cmd {
 func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH bool) []string {
 	apply := m.redactor.Apply
 	names := func(list []string) string { return apply(strings.Join(list, ", ")) }
-	lines := []string{tr(tExLineFile, apply(plan.Source)), tr(tImLineMode, string(plan.Mode))}
+	lines := []string{m.importSourceLine(plan), tr(tImLineMode, string(plan.Mode))}
 	for _, e := range plan.Entries {
 		line := fmt.Sprintf("%-8s  %s %s", e.Action, e.Section, apply(e.Name))
 		if e.ID != "" {
@@ -547,7 +550,7 @@ func (m *Model) handleImportDone(msg importDoneMsg) tea.Cmd {
 			e.lines = append(e.lines, m.importApprovalLines(msg.res, msg.report, false)...)
 		}
 	}
-	e.pendingDelete = e.hasSecrets && !e.sourceEncrypted
+	e.pendingDelete = e.hasSecrets && !e.sourceEncrypted && e.text == ""
 	e.step = importResult
 	m.clearMessages()
 	return nil

@@ -10,7 +10,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-kit/configfile"
 	yaml "go.yaml.in/yaml/v3"
 )
 
@@ -83,7 +82,7 @@ type SecretExport struct {
 // An unknown name is an error that names every one. A default that points at a connection outside the
 // selection is left out of the file and named in DefaultsOmitted, so the file always resolves by itself.
 func (s *Service) ExportConfig(sel ExportSelection, path string) (*ExportResult, error) {
-	return s.export(sel, path, nil)
+	return s.export(sel, nil, toNewFile(path))
 }
 
 // ExportConfigWithSecrets is ExportConfig that also puts the secrets of the exported keyring and vault
@@ -102,10 +101,11 @@ func (s *Service) ExportConfigWithSecrets(sel ExportSelection, path string, opts
 	if opts.Unencrypted == (opts.ExportPassphrase != nil) {
 		return nil, errors.New("an export with secrets is either encrypted with an export passphrase or expressly unencrypted")
 	}
-	return s.export(sel, path, &opts)
+	return s.export(sel, &opts, toNewFile(path))
 }
 
-func (s *Service) export(sel ExportSelection, path string, withSecrets *SecretExport) (*ExportResult, error) {
+// export puts together what sel names and hands it to write, which a preview leaves nil.
+func (s *Service) export(sel ExportSelection, withSecrets *SecretExport, write exportWriter) (*ExportResult, error) {
 	cfg, _, err := s.Load()
 	if err != nil {
 		return nil, err
@@ -119,7 +119,7 @@ func (s *Service) export(sel ExportSelection, path string, withSecrets *SecretEx
 	if err := part.ValidateChange(); err != nil {
 		return nil, s.refuse(&config.InvalidError{Path: s.store.Path(), Err: err})
 	}
-	if path == "" {
+	if write == nil {
 		return res, nil
 	}
 	f := transferFile{Format: TransferFormat, FormatVersion: TransferFormatVersion, Services: part.Services,
@@ -156,10 +156,9 @@ func (s *Service) export(sel ExportSelection, path string, withSecrets *SecretEx
 			res.Warnings = append(res.Warnings, "the file holds secrets in plain text: delete it after the import")
 		}
 	}
-	if err := configfile.WriteNewPrivateFile(path, data); err != nil {
+	if err := write(data, res); err != nil {
 		return nil, err
 	}
-	res.Path = path
 	return res, nil
 }
 
