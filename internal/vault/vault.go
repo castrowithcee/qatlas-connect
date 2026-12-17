@@ -242,6 +242,17 @@ func (v *Vault) LogKey() (*invokelog.Key, error) {
 	return invokelog.DeriveKey(key)
 }
 
+// EarlierRecipient returns the recipient of the X25519 key the vault had before it moved to a hybrid key, as
+// age text, for a vault unlocked in this process that holds that key beside its own; false otherwise. A vault
+// process started before the move still holds that key alone and proves only it.
+func (v *Vault) EarlierRecipient() (string, bool) {
+	key, err := v.kv.Identity()
+	if err != nil || key.Previous() == nil {
+		return "", false
+	}
+	return key.Previous().Recipient().String(), true
+}
+
 // Recipient returns the public key an encrypted vault encrypts to, as age text. It needs no passphrase and
 // fails with ErrNotEncrypted for a vault without one.
 func (v *Vault) Recipient() (string, error) {

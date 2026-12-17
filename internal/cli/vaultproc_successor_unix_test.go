@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"filippo.io/age"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -177,4 +178,40 @@ func treeOf(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// A successor serves the vault its key opens: the key's own recipient, or, while a move to a hybrid key has
+// not written the new recipient yet, that of the key's previous key; never another one.
+func TestOpensRecipientFollowsTheKeyMove(t *testing.T) {
+	generate := func() *kitvault.Key {
+		key, err := kitvault.GenerateKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	hybrid, other := generate(), generate()
+	earlier, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, err := kitvault.ParseKey(hybrid.Text() + "\n" + earlier.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		key       *kitvault.Key
+		recipient string
+		want      bool
+	}{
+		"own":                      {hybrid, hybrid.Recipient().String(), true},
+		"moved, new recipient":     {moved, hybrid.Recipient().String(), true},
+		"moved, earlier recipient": {moved, earlier.Recipient().String(), true},
+		"another":                  {moved, other.Recipient().String(), false},
+		"earlier without the move": {hybrid, earlier.Recipient().String(), false},
+	} {
+		if got := opensRecipient(c.key, c.recipient); got != c.want {
+			t.Errorf("%s: opensRecipient() = %v, want %v", name, got, c.want)
+		}
+	}
 }

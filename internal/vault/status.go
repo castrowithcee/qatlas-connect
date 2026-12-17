@@ -1,5 +1,7 @@
 package vault
 
+import kitvault "github.com/castrowithcee/qatlas-kit/vault"
+
 // Status reports what qconnect vault status shows: no secret value ever appears in it.
 type Status struct {
 	State State
@@ -11,6 +13,9 @@ type Status struct {
 	Pending int
 	// Warning explains a state worth a person's attention, such as an unencrypted vault, or "" otherwise.
 	Warning string
+	// KeyStale reports an encrypted vault that still has an X25519 key, which the next unlock with the
+	// passphrase moves to a hybrid post-quantum key.
+	KeyStale bool
 }
 
 // Status reports the vault's state without asking for a passphrase. A locked vault does not unlock to
@@ -21,7 +26,7 @@ func (v *Vault) Status() (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	st := Status{State: kst.State, Dir: v.dir, Pending: kst.Pending}
+	st := Status{State: kst.State, Dir: v.dir, Pending: kst.Pending, KeyStale: kst.Key == kitvault.KeyStale}
 	switch kst.State {
 	case StateAbsent:
 		st.Pending = 0

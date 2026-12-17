@@ -195,7 +195,8 @@ func (c *Client) Delete(ctx context.Context, credential, role string) error {
 // Lock asks the vault process to overwrite its secrets and end. ErrNotRunning means there was none.
 //
 // A vault process of another protocol version, one left from before an update, cannot be asked, and neither
-// can one that still answers replaced once the kit asked again: its handover did not finish. Such a process
+// can one that still answers replaced once the kit asked again, whose handover did not finish, or one that
+// cannot prove the vault's key, such as one holding the key from before the vault moved. Such a process
 // is ended with localipc's EndHolder, which signals it only as another process of this user behind a private
 // channel whose lock it holds, checked again just before the signal; on SIGTERM it overwrites its secrets
 // as on a lock, and on Windows TerminateProcess takes its memory with it.
@@ -210,7 +211,8 @@ func (c *Client) lock(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	err := c.kit().Lock(ctx)
-	if !errors.Is(err, kitvaultproc.ErrVersion) && !errors.Is(err, kitvaultproc.ErrReplaced) {
+	if !errors.Is(err, kitvaultproc.ErrVersion) && !errors.Is(err, kitvaultproc.ErrReplaced) &&
+		!errors.Is(err, kitvaultproc.ErrUnproven) {
 		return 0, c.tell(ctx, err)
 	}
 	// Whatever answered but is no process EndHolder accepts, a socket without its lock among them, is left

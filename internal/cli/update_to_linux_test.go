@@ -50,7 +50,7 @@ func chosenUpdater(t *testing.T, executable string, releases []chosenRelease, re
 }
 
 var chosenReleases = []chosenRelease{
-	{tag: "v4.2.0"}, {tag: "v4.3.0-rc.1", prerelease: true}, {tag: "v4.0.0"}, {tag: "v3.9.0"},
+	{tag: "v4.2.0"}, {tag: "v4.3.0-rc.1", prerelease: true}, {tag: "v4.0.0"}, {tag: "v3.11.0"},
 	{tag: "v4.4.0", unsigned: true}, {tag: "v0.29.0"},
 }
 
@@ -78,7 +78,7 @@ func TestUpdateListShowsTheChoosableReleases(t *testing.T) {
 	for _, row := range rows {
 		got = append(got, fmt.Sprintf("%v/%v/%v/%v", row["version"], row["prerelease"], row["current"], row["older"]))
 	}
-	want := "v4.3.0-rc.1/true/false/false v4.2.0/false/false/false v4.0.0/false/true/false v3.9.0/false/false/true"
+	want := "v4.3.0-rc.1/true/false/false v4.2.0/false/false/false v4.0.0/false/true/false v3.11.0/false/false/true"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("list = %v, want %s", got, want)
 	}

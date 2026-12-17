@@ -130,6 +130,7 @@ func TestResolveFromTheVaultProcess(t *testing.T) {
 
 // A process at the vault's socket that cannot prove it holds this vault's key is an error of its own. It
 // is never answered by asking for the passphrase, and it is told nothing, the credential name included.
+// 'qconnect vault lock' ends it.
 func TestResolveRefusesAVaultProcessWithAnotherKey(t *testing.T) {
 	r, dir := processFixture(t)
 	other, err := kitvault.GenerateKey()
@@ -144,7 +145,7 @@ func TestResolveRefusesAVaultProcessWithAnotherKey(t *testing.T) {
 	if !errors.As(err, &process) || !errors.Is(err, vaultproc.ErrRefused) || !errors.As(err, &peer) {
 		t.Fatalf("Resolve() = %v, want *VaultProcessError refusing the process", err)
 	}
-	if !strings.Contains(err.Error(), "kill ") || strings.Contains(err.Error(), canaryVault) {
+	if !strings.Contains(err.Error(), "'qconnect vault lock'") || strings.Contains(err.Error(), canaryVault) {
 		t.Errorf("Resolve() error = %q, want how to end the process and no secret", err)
 	}
 	// Listed as locked, the connection would send the user to unlock a vault that is unlocked already.

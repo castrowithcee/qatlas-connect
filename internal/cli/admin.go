@@ -72,6 +72,9 @@ func requireAdmin(opts *Options) error {
 		}
 		return classifyUserError(err)
 	}
+	if vaultProcessSupported {
+		followKeyMove(opts, v)
+	}
 	return nil
 }
 

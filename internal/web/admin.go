@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"errors"
 	"net/http"
@@ -104,8 +105,15 @@ func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	v := s.vault
 	s.mu.Unlock()
 
+	_, locked, _ := manage.AdminRequired(v)
 	if err := manage.VerifyAdmin(v, passphrase); err != nil {
 		return err
+	}
+	// An unlock moves the vault to a post-quantum key; a vault process with the earlier key is replaced.
+	if locked && s.svc != nil {
+		if notice := s.svc.FollowKeyMove(context.Background()); notice != "" {
+			s.setNotice(notice)
+		}
 	}
 
 	s.mu.Lock()
