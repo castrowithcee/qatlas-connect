@@ -134,7 +134,7 @@ var keyTable = slices.Concat(kit.StandardActions(), detailActions(), []kit.Actio
 	row(actSpace, kit.LevelMove, tKeyHelpSpace, "space"),
 	row(actArea, kit.LevelMove, tKeyHelpArea, areaKeys()...),
 
-	row(actVimUp, kit.LevelVim, tKeyHelpUp, "k"),
+	row(actVimUp, kit.LevelVim, tKeyHelpUp, "K"),
 	row(actVimDown, kit.LevelVim, tKeyHelpDown, "j"),
 	row(actVimLeft, kit.LevelVim, tKeyHelpLeft, "h"),
 	row(actVimRight, kit.LevelVim, tKeyHelpRight, "l"),

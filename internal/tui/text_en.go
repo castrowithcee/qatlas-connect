@@ -28,7 +28,6 @@ var textEN = map[textID]string{
 	tHeaderTitle:                           "Qatlas Connect",
 	tHeaderTitleShort:                      "Qatlas",
 	tHeaderHelp:                            "help",
-	tHeaderCmd:                             "cmd",
 	tHeaderBack:                            "back",
 	tHeaderCreated:                         " (created on first save)",
 	tTabSetup:                              "{setup} setup",

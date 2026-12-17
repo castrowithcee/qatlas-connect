@@ -102,6 +102,10 @@ func (m *Model) modalMouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if r.Item == "" && (r.Action == actActions || r.Action == actActionsF4) && m.modalLeavesActions() {
+		m.openActions()
+		return nil
+	}
 	if f, form := m.modal.(*kittui.Form); form && r.Item == "" && r.Action != "" {
 		// A form leaves the keys of its key line and of the footer to the application, as the kit's log view does.
 		act, _ := f.Act(r.Action)
@@ -179,7 +183,7 @@ func (m *Model) modalFrame() string {
 		if t, ok := m.modal.(interface{ Input() kittui.InputFocus }); ok {
 			spec.Input = t.Input()
 		}
-		spec.HeaderKeys, spec.Back, spec.Position = nil, nil, ""
+		spec.Back, spec.Position = nil, ""
 		frame := m.kitFrame()
 		room := frame.Workspace(spec)
 		var body []kittui.Target

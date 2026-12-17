@@ -267,8 +267,8 @@ func TestTheBannerKeepsTheFrameInLine(t *testing.T) {
 				continue
 			}
 			covered := screen == "question" && tt.height < 28
-			if !strings.Contains(lines[1], "[2 Library]") ||
-				!covered && (!strings.Contains(lines[2], "[Services]") || !strings.Contains(lines[3], "─")) {
+			if !strings.Contains(lines[1], "[Library]") ||
+				!covered && (!strings.Contains(lines[2], "(Services)") || !strings.Contains(lines[3], "─")) {
 				t.Errorf("%dx%d %s: the tab line, option bar and rule do not follow the banner: %q", tt.width, tt.height, screen, lines[1:4])
 			}
 		}
@@ -408,7 +408,7 @@ func TestALongQuestionLeavesTheTabLineInView(t *testing.T) {
 	press(t, m, "U")
 	m.updateText = strings.Repeat("A long line about the processes that keep running on this machine. ", 12) + "Restart them."
 	lines := strings.Split(m.render(), "\n")
-	if !strings.Contains(lines[1], "[2 Library]") {
+	if !strings.Contains(lines[1], "[Library]") {
 		t.Fatalf("the question covers the tab line: %q", lines[:3])
 	}
 }

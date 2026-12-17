@@ -22,7 +22,7 @@ func TestTabClickEndsATypedLine(t *testing.T) {
 	m := targetsScreen(t)
 	press(t, m, "n")
 	typeText(t, m, "repos/octo/x")
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.typing() || m.screen == screenTargets {
 		t.Errorf("a click while a target is typed: screen %v typing %v", m.screen, m.typing())
 	}
@@ -37,7 +37,7 @@ func TestTabClickEndsATypedLine(t *testing.T) {
 	if !m.typing() {
 		t.Fatal("the filter is not typed")
 	}
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if !atSettingsBar(m) {
 		t.Errorf("a click while a filter is typed: screen %v section %v", m.screen, m.section)
 	}
@@ -49,11 +49,11 @@ func TestTabClickOverATypedFormAsks(t *testing.T) {
 	openSectionByName(t, m, sectionServices)
 	pressNew(t, m)
 	typeText(t, m, "draft")
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenLeave || m.section != sectionServices {
 		t.Fatalf("a click over typed text: screen %v section %v, want the leave question", m.screen, m.section)
 	}
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenLeave {
 		t.Errorf("a click over the question: screen %v, want it still open", m.screen)
 	}
@@ -73,7 +73,7 @@ func TestTabClickDoesNothingWhileAsked(t *testing.T) {
 		t.Fatalf("d did not ask: screen %v", m.screen)
 	}
 	asked := m.screen
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != asked || m.section != sectionServices {
 		t.Errorf("a click over a confirmation: screen %v section %v", m.screen, m.section)
 	}
@@ -89,7 +89,7 @@ func TestTabClickDoesNothingWhileAsked(t *testing.T) {
 	if m.screen != screenAdminAuth {
 		t.Fatalf("saving did not ask for the passphrase: screen %v", m.screen)
 	}
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenForm || m.section != sectionServices || m.status != tr(tCancelled) {
 		t.Errorf("a click beside a passphrase prompt: screen %v section %v status %q", m.screen, m.section, m.status)
 	}
@@ -103,7 +103,7 @@ func TestTabClickDoesNothingWhileAsked(t *testing.T) {
 	if !m.keyCapture() {
 		t.Fatal("enter did not start the capture")
 	}
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if !m.keyCapture() || m.screen != screenForm {
 		t.Errorf("a click while a key is captured: capture %v screen %v", m.keyCapture(), m.screen)
 	}
@@ -129,7 +129,7 @@ func TestTabClickClosesAnOverlayAndActs(t *testing.T) {
 		if !c.isOpen(m) {
 			t.Fatalf("%s: not open:\n%s", c.name, screenOf(m))
 		}
-		clickOn(t, m, "6 Settings")
+		clickOn(t, m, "Settings")
 		if c.isOpen(m) || !atSettingsBar(m) {
 			t.Errorf("%s: after the click: screen %v section %v", c.name, m.screen, m.section)
 		}
@@ -201,10 +201,10 @@ func TestClicksBesideTheHelpCloseItAndRunNothing(t *testing.T) {
 	if inside == 0 || outside == 0 {
 		t.Errorf("%d tabs under and %d beside the frame of the help: the test reaches no case", inside, outside)
 	}
-	for _, text := range []string{"[?] help", "[:] cmd"} {
+	for _, text := range []string{"k actions"} {
 		m := open(t, 160, 40)
 		clickOn(t, m, text)
-		unchanged(t, m, "a click on the header key "+text, false)
+		unchanged(t, m, "a click on the footer hint "+text, false)
 	}
 	m := open(t, 160, 40)
 	lines := frameLines(m)
@@ -273,10 +273,10 @@ func TestClicksBesideTheCommandLineCloseItAndRunNothing(t *testing.T) {
 	if inside == 0 || outside == 0 {
 		t.Errorf("%d tabs under and %d beside the frame of the command line: the test reaches no case", inside, outside)
 	}
-	for _, text := range []string{"[?] help", "[:] cmd"} {
+	for _, text := range []string{"k actions"} {
 		m := open(t, 160, 40)
 		clickOn(t, m, text)
-		unchanged(t, m, "a click on the header key "+text, false)
+		unchanged(t, m, "a click on the footer hint "+text, false)
 	}
 	m := open(t, 160, 40)
 	lines := frameLines(m)
@@ -333,10 +333,10 @@ func TestClicksBesideTheExplanationCloseItAndRunNothing(t *testing.T) {
 		clickAt(t, m, tab.Rect.X+(tab.Rect.Width-1)/2, tab.Rect.Y)
 		unchanged(t, m, fmt.Sprintf("a click on the tab %s/%s", tab.Area, tab.Tab), false)
 	}
-	for _, text := range []string{"[?] help", "[:] cmd"} {
+	for _, text := range []string{"k actions"} {
 		m := open(t)
 		clickOn(t, m, text)
-		unchanged(t, m, "a click on the header key "+text, false)
+		unchanged(t, m, "a click on the footer hint "+text, false)
 	}
 	m := open(t)
 	lines := frameLines(m)
@@ -371,7 +371,7 @@ func TestTabClickInTheGuidedSetup(t *testing.T) {
 	}
 	// Nothing chosen yet: the provider table stands over the setup, so a click on a tab is a click beside
 	// it, which acts as esc and leaves the setup at once.
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.wizard != nil || m.screen == screenLeave || atSettingsBar(m) {
 		t.Errorf("a click in an untouched setup: wizard %v screen %v", m.wizard != nil, m.screen)
 	}
@@ -379,11 +379,11 @@ func TestTabClickInTheGuidedSetup(t *testing.T) {
 	m, _, _, _, _ = newStoreModel(t)
 	sizedModel(m, 160, 40)
 	walkSetup(t, m, stepService)
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenLeave || m.wizard == nil {
 		t.Fatalf("a click in a started setup: screen %v, want the leave question", m.screen)
 	}
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenLeave {
 		t.Errorf("a click over the leave question: screen %v", m.screen)
 	}
@@ -397,7 +397,7 @@ func TestTabClickInTheGuidedSetup(t *testing.T) {
 	sizedModel(m, 160, 40)
 	walkSetup(t, m, stepSummary)
 	m.wizard.saving = true
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.wizard == nil || m.screen != screenSummary {
 		t.Errorf("a click while saving: screen %v", m.screen)
 	}
@@ -408,7 +408,7 @@ func TestTabClickInTheGuidedSetup(t *testing.T) {
 	if m.wizard == nil || m.wizard.saved == "" {
 		t.Fatalf("the setup was not saved: %q", m.fail)
 	}
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.wizard != nil || !atSettingsBar(m) {
 		t.Errorf("a click after saving: wizard %v screen %v section %v", m.wizard != nil, m.screen, m.section)
 	}

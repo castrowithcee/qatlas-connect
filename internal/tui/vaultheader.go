@@ -51,7 +51,7 @@ func (m *Model) vaultSegments() []string {
 }
 
 // headerMark is a status mark of the header as data: its kind and its words. A mark that tells what is wrong
-// with the vault is urgent: it stands ahead of the keys at the right end of the header, so it stays in a
+// with the vault is urgent: it stands at every width of the header, shortened but never left out, so it stays in a
 // narrow terminal.
 type headerMark struct {
 	kind   statusKind

@@ -178,7 +178,7 @@ func TestHeaderMarksAreKitStatusMarks(t *testing.T) {
 		t.Fatalf("%d kit marks for %d header marks", len(marks), len(data))
 	}
 	for i, d := range data {
-		if marks[i].Text != d.text || (marks[i].Rank == kit.MarkBeforeKeys) != d.urgent {
+		if marks[i].Text != d.text || (marks[i].Rank == kit.MarkAlways) != d.urgent {
 			t.Errorf("mark %d = %+v, header mark %+v", i, marks[i], d)
 		}
 		if drawn := m.vaultSegments()[i]; !strings.HasSuffix(drawn, d.text) {

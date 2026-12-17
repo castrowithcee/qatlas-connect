@@ -120,6 +120,11 @@ func (m *Model) clickNavField(r kit.MouseResult) tea.Cmd {
 	if m.screen != screenNav {
 		m.focusNav()
 	}
+	if r.Item == kit.ItemTabsMore {
+		// The counter of the tabs a narrow line hides opens the choice of them.
+		m.openMenu(func(p *kit.PathNav, spec kit.FrameSpec) bool { return p.OpenClick(spec, r) })
+		return lead
+	}
 	m.navZone = r.Zone
 	if r.Zone == kit.ZonePath {
 		m.pathArea = r.Tab == ""
@@ -188,7 +193,7 @@ func (m *Model) menuView() string {
 		return view
 	}
 	spec := m.spec
-	spec.Back, spec.HeaderKeys, spec.Footer, spec.Input = nil, nil, m.menu.Hints(), kit.InputNavigation
+	spec.Back, spec.Footer, spec.Input = nil, m.menu.Hints(), kit.InputNavigation
 	frame := m.kitFrame()
 	room := frame.Workspace(spec)
 	body, bodyTargets := m.menu.View(styles.Styles, room.Width, room.Height)

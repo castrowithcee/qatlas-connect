@@ -1042,7 +1042,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.endKeyCapture()
 		}
 		if m.modal != nil {
-			return m, m.modalKey(msg)
+			return m, m.modalPress(msg)
 		}
 		if keyIs(msg, actLock) && m.vaultLockKeyAllowed() {
 			return m, m.handleVaultLockKey()
@@ -1050,15 +1050,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if keyIs(msg, actForceQuit) {
 			return m, m.interrupt()
 		}
-		if m.barOpen() {
+		if m.barOpen() && !m.actionsPressed(msg) {
 			return m, m.updateOpenBar(msg)
 		}
-		if keyIs(msg, actHelp) && m.helpReachable() || m.helpF9Pressed(msg) {
-			m.openHelp()
-			return m, nil
-		}
-		if keyIs(msg, actCommand) && m.helpReachable() {
-			m.openCommandLine()
+		if m.openOverlayKey(msg) {
 			return m, nil
 		}
 		if m.infoPressed(msg) && m.openInfo() {

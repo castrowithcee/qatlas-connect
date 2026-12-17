@@ -355,7 +355,7 @@ func TestEscAsksBeforeDroppingTargetChanges(t *testing.T) {
 		t.Fatalf("esc on a changed list did not ask: screen %v\n%s", m.screen, view)
 	}
 	// enter is no stray key: it keeps editing, as esc does.
-	press(t, m, "y", "n", "s", "k", "backspace", "f3")
+	press(t, m, "y", "n", "s", "z", "backspace", "f3")
 	if m.screen != screenLeave {
 		t.Fatalf("a stray key answered the question: screen %v", m.screen)
 	}

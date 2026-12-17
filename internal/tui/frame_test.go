@@ -177,41 +177,6 @@ func TestHeaderNamesEveryStateAndTheHeightFollows(t *testing.T) {
 	}
 }
 
-// The header names the keys of help and the command line as they are bound.
-func TestHeaderNamesTheBoundKeys(t *testing.T) {
-	m, _, _ := newModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 200, Height: 30})
-	if got := headerLine(m); !strings.Contains(got, "[?] help") || !strings.Contains(got, "[:] cmd") {
-		t.Fatalf("header %q lacks the default keys", got)
-	}
-	rebind(t, actHelp, "ctrl+x")
-	rebind(t, actCommand, "f3")
-	got := headerLine(m)
-	if !strings.Contains(got, "[ctrl+x] help") || !strings.Contains(got, "[F3] cmd") || strings.Contains(got, "[?]") {
-		t.Errorf("header %q does not follow the keymap", got)
-	}
-	m.Update(tea.WindowSizeMsg{Width: 30, Height: 30})
-	if got := headerLine(m); strings.Contains(got, "cmd") {
-		t.Errorf("header %q keeps the hints although they do not fit", got)
-	}
-}
-
-// The help and command keys stand in the header only where they act: a text field takes ? and : as text.
-func TestHeaderKeysStandWhereTheyAct(t *testing.T) {
-	m := sizedModel(groupModel(t), 140, 40)
-	openSectionByName(t, m, sectionConnections)
-	if got := ansi.Strip(headerLine(m)); !strings.Contains(got, "[?] help") || !strings.Contains(got, "[:] cmd") {
-		t.Fatalf("list header %q lacks the keys", got)
-	}
-	pressNew(t, m)
-	if !m.typing() {
-		t.Fatalf("the new form does not start on a text field")
-	}
-	if got := ansi.Strip(headerLine(m)); strings.Contains(got, "[?]") || strings.Contains(got, "[:]") {
-		t.Errorf("header %q names keys that type text in the field", got)
-	}
-}
-
 // The footer takes a second row before it gives up groups, then gives them up navigation first, never the
 // help key, and never exceeds the width.
 func TestFooterGivesUpGroupsByRankAndKeepsHelp(t *testing.T) {
@@ -300,16 +265,16 @@ func TestFrameReadsWithoutColour(t *testing.T) {
 			t.Errorf("%s carries a colour under NO_COLOR: %q", name, line)
 		}
 	}
-	for _, want := range []string{"vault unlocked", "admin off", "[?] help"} {
+	for _, want := range []string{"vault unlocked", "admin off"} {
 		if !strings.Contains(ansi.Strip(header), want) {
 			t.Errorf("header %q lacks %q", header, want)
 		}
 	}
-	if !strings.Contains(ansi.Strip(tabs), "[2 Library]") {
+	if !strings.Contains(ansi.Strip(tabs), "[Library]") {
 		t.Errorf("tab line %q does not mark the active tab", tabs)
 	}
 	// The list of services is empty, so its search key, which stands in the filter bar of the list, is left out.
-	if plain := ansi.Strip(footer); !strings.Contains(plain, "? help") || !strings.Contains(plain, "n new") || strings.Contains(plain, "/ search") {
+	if plain := ansi.Strip(footer); !strings.Contains(plain, "? help") || !strings.Contains(plain, "k actions") || !strings.Contains(plain, "n new") || strings.Contains(plain, "/ search") {
 		t.Errorf("footer %q lacks its keys", footer)
 	}
 	if !strings.Contains(ansi.Strip(header), "●") {
@@ -318,11 +283,11 @@ func TestFrameReadsWithoutColour(t *testing.T) {
 }
 
 // The header names the product in full at a usual width and gives way to the short name where the name and
-// the keys at its right end do not fit beside each other, staying one row.
+// the warning that always stands do not fit beside each other, staying one row.
 func TestHeaderNameFollowsTheWidth(t *testing.T) {
 	eachLanguage(t, func(t *testing.T) {
 		for _, vc := range vaultCases(t) {
-			if len(vc.words) == 0 {
+			if !vc.warning {
 				continue
 			}
 			t.Run(vc.name, func(t *testing.T) {

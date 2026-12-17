@@ -20,7 +20,7 @@ var clickBindings = []struct {
 	keys map[action]string
 }{
 	{"default keys", nil},
-	{"rebound keys", map[action]string{actInfo: "f3", actSave: "f4", actHelp: "ctrl+x", actCommand: "f6", actLock: "ctrl+l"}},
+	{"rebound keys", map[action]string{actInfo: "f3", actSave: "f7", actHelp: "ctrl+x", actCommand: "f6", actLock: "ctrl+l"}},
 }
 
 // clickCounts sums what the screens of the click test drew, so the test can tell that no kind of control went
@@ -169,6 +169,9 @@ func assertTabTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testin
 	t.Helper()
 	active := base.section.area()
 	for _, target := range base.frameTabs {
+		if target.Item == kittui.ItemTabsMore {
+			continue
+		}
 		a, _ := areaByName(string(target.Area))
 		keys := slices.Repeat([]string{"right"}, (int(a)-int(active)+int(areaCount))%int(areaCount))
 		switch {

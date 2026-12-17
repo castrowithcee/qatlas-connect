@@ -3390,7 +3390,6 @@ internal/tui/german_manage_test.go:updateGermanScreens 64 1
 internal/tui/german_test.go:accessGermanScreens 118 1
 internal/tui/german_test.go:vaultGermanScreens 84 2
 internal/tui/help_test.go:TestHelpShowsEveryTopicAndClosesWithEscape 52 20
-internal/tui/helpkeys_test.go:TestHelpListsEveryKeyGroupOfTheScreenItWasOpenedFrom 65 9
 internal/tui/inputmodal_test.go:TestAdminPassphraseModal 57 19
 internal/tui/keyclick_test.go 1836
 internal/tui/keyclick_test.go:assertBarTargetsClickAsKeys 94 30

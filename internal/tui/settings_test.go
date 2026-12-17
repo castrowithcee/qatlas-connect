@@ -56,7 +56,7 @@ func TestGeneralSavesWithoutAdminSession(t *testing.T) {
 	}
 	got, warnings := kitprefs.Load(path, PrefsSchema())
 	want := kitprefs.Prefs{Theme: uiprefs.ThemeQatlasLight, Start: "library", Icons: kitprefs.IconsNerdFont,
-		Language: kitprefs.LanguageEnglish, MouseEnabled: true, Navigation: kitprefs.NavigationTabs}
+		Language: kitprefs.LanguageEnglish, MouseEnabled: true, Navigation: kitprefs.NavigationTabs, FooterRows: 1}
 	if !reflect.DeepEqual(got, want) || len(warnings) != 0 {
 		t.Fatalf("stored = %+v %v, want %+v", got, warnings, want)
 	}
@@ -232,7 +232,7 @@ func TestSettingsSubTabsInOrderWithAdvancedBar(t *testing.T) {
 		t.Fatalf("digit 6 opened %v, want General first", m.section.title())
 	}
 	m.screen = screenNav
-	if line := shown(subTabLine(m)); !strings.Contains(strings.Join(strings.Fields(line), " "), "[General] | Vault Defaults Transfer Update Self-test") {
+	if line := shown(subTabLine(m)); !strings.Contains(strings.Join(strings.Fields(line), " "), "(General) | Vault Defaults Transfer Update Self-test") {
 		t.Errorf("option bar = %q", line)
 	}
 	m.screen, m.navZone = screenNav, optionBar(true)
@@ -248,7 +248,7 @@ func TestSettingsSubTabsInOrderWithAdvancedBar(t *testing.T) {
 	}
 	// At 40 columns the bar falls back to the active page alone and stays within the width.
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 14})
-	if line := subTabLine(m); lipgloss.Width(line) > 40 || !strings.Contains(line, "[General]") {
+	if line := subTabLine(m); lipgloss.Width(line) > 40 || !strings.Contains(ansi.Strip(line), "(General)") {
 		t.Errorf("narrow option bar = %q", line)
 	}
 }
