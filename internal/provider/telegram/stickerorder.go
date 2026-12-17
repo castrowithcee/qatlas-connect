@@ -180,7 +180,7 @@ func stickerTarget(op string, resolved *config.Resolved, name, fileRef string) (
 
 func invokeStickersSetPosition(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersSetPositionWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersSetPositionWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersSetPositionWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -228,7 +228,7 @@ func invokeStickersSetPositionWith(ctx context.Context, resolved *config.Resolve
 
 func invokeStickersReplace(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersReplaceWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersReplaceWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersReplaceWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -283,7 +283,7 @@ func invokeStickersReplaceWith(ctx context.Context, resolved *config.Resolved, s
 
 func invokeStickersDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersDeleteWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersDeleteWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersDeleteWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

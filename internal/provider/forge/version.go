@@ -115,9 +115,10 @@ func remember(p *product, origin string, v version) {
 //     instance refuses anonymous access. A version with the Forgejo marker is not Gitea.
 //
 // A mismatch or a version below the minimum fails closed. token is called only for that second attempt.
-func probe(ctx context.Context, p *product, origin string, token func() (string, error)) (version, error) {
+func probe(ctx context.Context, p *product, origin string, token func() (string, provider.Trust, error)) (version, error) {
 	const op = "read version"
-	client := provider.NoRedirectClient(defaultTimeout, transport)
+	// The first requests carry no credential, so they need no trust of their own.
+	client := provider.NoRedirectClient(defaultTimeout, transport, provider.Trust{})
 	limiter := limiters.For("origin " + origin)
 	var answer struct {
 		Version string `json:"version"`
@@ -137,12 +138,12 @@ func probe(ctx context.Context, p *product, origin string, token func() (string,
 		answer.Version = ""
 		status, _, err = send(ctx, client, limiter, p, origin+apiPrefix, "", op, "/version", nil, &answer)
 		if (status == http.StatusUnauthorized || status == http.StatusForbidden) && token != nil {
-			value, tokenErr := token()
+			value, trust, tokenErr := token()
 			if tokenErr != nil {
 				return version{}, tokenErr
 			}
-			_, _, err = send(ctx, client, limiters.For(value), p, origin+apiPrefix, "token "+value, op, "/version", nil,
-				&answer)
+			_, _, err = send(ctx, provider.NoRedirectClient(defaultTimeout, transport, trust), limiters.For(value), p,
+				origin+apiPrefix, "token "+value, op, "/version", nil, &answer)
 		}
 		if err != nil {
 			return version{}, err
@@ -167,8 +168,8 @@ func (c *Client) knownVersion(ctx context.Context) (version, error) {
 	if v, ok := cachedVersionOf(c.product, c.origin); ok {
 		return v, nil
 	}
-	return probe(ctx, c.product, c.origin, func() (string, error) {
-		return strings.TrimPrefix(c.auth, "token "), nil
+	return probe(ctx, c.product, c.origin, func() (string, provider.Trust, error) {
+		return strings.TrimPrefix(c.auth, "token "), c.trust, nil
 	})
 }
 
@@ -183,9 +184,7 @@ func requireVersion(ctx context.Context, p *product, resolved *config.Resolved, 
 	}
 	current, ok := cachedVersionOf(p, origin)
 	if !ok {
-		current, err = probe(ctx, p, origin, func() (string, error) {
-			return resolveToken(ctx, p, resolved, secrets, red)
-		})
+		current, err = probe(ctx, p, origin, tokenOf(ctx, p, resolved, secrets, red))
 		if err != nil {
 			return err
 		}

@@ -148,7 +148,7 @@ func newSampleHarness() *sampleHarness {
 }
 
 func (h *sampleHarness) client() *http.Client {
-	return provider.NoRedirectClient(5*time.Second, h.server)
+	return provider.NoRedirectClient(5*time.Second, h.server, provider.Trust{})
 }
 
 func (h *sampleHarness) resolved(t *testing.T) *config.Resolved {

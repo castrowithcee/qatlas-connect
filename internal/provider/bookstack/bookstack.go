@@ -627,11 +627,11 @@ func Open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 		return nil, &provider.Error{Class: provider.ClassProviderError, Op: "open", Message: err.Error()}
 	}
 
-	tokenID, err := role(ctx, resolved, secrets, roleTokenID)
+	tokenID, _, err := role(ctx, resolved, secrets, roleTokenID)
 	if err != nil {
 		return nil, err
 	}
-	tokenSecret, err := role(ctx, resolved, secrets, roleTokenSecret)
+	tokenSecret, trust, err := role(ctx, resolved, secrets, roleTokenSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -643,7 +643,7 @@ func Open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 		scope: bound,
 		base:  base,
 		auth:  "Token " + tokenID + ":" + tokenSecret,
-		http:  provider.NoRedirectClient(defaultTimeout, transport),
+		http:  provider.NoRedirectClient(defaultTimeout, transport, trust),
 	}, nil
 }
 
@@ -663,18 +663,15 @@ func baseOf(raw string) (*url.URL, error) {
 
 // role resolves one secret role of the connection. Which stage delivers is not this provider's business:
 // it needs the value, and the resolver decides where it comes from.
-func role(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, name string) (string, error) {
+func role(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, name string) (string, provider.Trust, error) {
 	if secrets == nil {
-		return "", &provider.Error{
+		return "", provider.Trust{}, &provider.Error{
 			Class: provider.ClassProviderError, Op: "open",
 			Message: "no credential resolver was configured",
 		}
 	}
 	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, name)
-	if err != nil {
-		return "", err
-	}
-	return value.Secret, nil
+	return value.Secret, provider.TrustOf(value), err
 }
 
 // pageJSON mirrors the BookStack API fields this provider reads.

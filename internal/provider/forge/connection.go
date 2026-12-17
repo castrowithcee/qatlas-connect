@@ -28,9 +28,7 @@ func (p *product) testConnection(ctx context.Context, resolved *config.Resolved,
 	if err != nil {
 		return provider.ClassProviderError, nil
 	}
-	if _, err := probe(ctx, p, origin, func() (string, error) {
-		return resolveToken(ctx, p, resolved, secrets, red)
-	}); err != nil {
+	if _, err := probe(ctx, p, origin, tokenOf(ctx, p, resolved, secrets, red)); err != nil {
 		return classOf(err)
 	}
 	client, err := open(ctx, p, resolved, secrets, red)

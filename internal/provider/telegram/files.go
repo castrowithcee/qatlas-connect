@@ -118,7 +118,7 @@ type fileInfo struct {
 
 func invokeFilesGet(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeFilesGetWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeFilesGetWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeFilesGetWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -183,7 +183,7 @@ func (c *Client) getFileByID(ctx context.Context, op, fileID string) (fileInfo, 
 
 func invokeFilesDownload(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeFilesDownloadWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeFilesDownloadWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeFilesDownloadWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

@@ -444,7 +444,7 @@ func operations() []capability.Operation {
 
 func invokeMessagesSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeMessagesSendWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeMessagesSendWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeMessagesSendWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -532,7 +532,7 @@ func invokeMessagesDelete(ctx context.Context, resolved *config.Resolved, secret
 // openChat selects the chat from the bound chat targets before any credential is resolved.
 func openChat(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
 	requested string) (*Client, error) {
-	return openChatWithHTTP(ctx, resolved, secrets, red, requested, newHTTPClient())
+	return openChatWithHTTP(ctx, resolved, secrets, red, requested, nil)
 }
 
 func openChatWithHTTP(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
@@ -551,7 +551,7 @@ func openChatWithHTTP(ctx context.Context, resolved *config.Resolved, secrets *s
 // the topic the request then carries and reply the message it replies to, or 0.
 func openThread(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
 	requested string, thread *int64, reply int64) (*Client, error) {
-	return openThreadWithHTTP(ctx, resolved, secrets, red, requested, thread, reply, newHTTPClient())
+	return openThreadWithHTTP(ctx, resolved, secrets, red, requested, thread, reply, nil)
 }
 
 func openThreadWithHTTP(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -600,7 +600,7 @@ func (c *Client) refBinding() string {
 
 // Open resolves the bot token only after the application core selected and confirmed the exact request.
 func Open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor) (*Client, error) {
-	return openWithHTTP(ctx, resolved, secrets, red, newHTTPClient())
+	return openWithHTTP(ctx, resolved, secrets, red, nil)
 }
 
 func openWithHTTP(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
@@ -630,22 +630,14 @@ func openWithHTTP(ctx context.Context, resolved *config.Resolved, secrets *secre
 		red.Add(value.Secret, "bot"+value.Secret)
 	}
 	if httpClient == nil {
-		httpClient = newHTTPClient()
+		// A refused redirect keeps the bot token, part of Telegram's URL path, from reaching a second URL.
+		httpClient = provider.NoRedirectClient(defaultTimeout, nil, provider.TrustOf(value))
 	}
 	client := &Client{base: base, token: value.Secret, http: httpClient, set: set}
 	if len(set.chats) == 1 {
 		client.target = set.chats[0]
 	}
 	return client, nil
-}
-
-func newHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout: defaultTimeout,
-		// The bot token is part of Telegram's required URL path. Refusing every redirect guarantees that
-		// it is never replayed to a second URL, even on the configured origin.
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
-	}
 }
 
 // TestConnection calls getMe, Telegram's read-only authentication check. It never sends to Target.

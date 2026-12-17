@@ -57,27 +57,27 @@ func isAPIRoot(raw string) bool {
 func validSecret(value string) bool { return provider.ValidHeaderToken(value) }
 
 // open resolves the secret and registers it with the redactor at once.
-func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor) (string, error) {
+func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor) (secret.Value, error) {
 	if secrets == nil {
-		return "", failure("open", "no credential resolver was configured")
+		return secret.Value{}, failure("open", "no credential resolver was configured")
 	}
 	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, roleSecret)
 	if err != nil {
-		return "", err
+		return secret.Value{}, err
 	}
 	if red != nil {
 		red.Add(value.Secret)
 	}
 	if !validSecret(value.Secret) {
-		return "", &provider.Error{Class: provider.ClassAuth, Op: "open", Message: "the Google Measurement Protocol API secret is unusable"}
+		return secret.Value{}, &provider.Error{Class: provider.ClassAuth, Op: "open", Message: "the Google Measurement Protocol API secret is unusable"}
 	}
-	return value.Secret, nil
+	return value, nil
 }
 
 // collect sends one body once. The URL carries the secret and stays inside this function: Go's url.Error would
 // quote it, and every error built here omits it. A 2xx answer is only "sent": Google reports nothing else.
-func collect(ctx context.Context, op, id, apiSecret string, body []byte) error {
-	endpoint := apiRoot + collectPath + "?" + url.Values{"measurement_id": {id}, "api_secret": {apiSecret}}.Encode()
+func collect(ctx context.Context, op, id string, apiSecret secret.Value, body []byte) error {
+	endpoint := apiRoot + collectPath + "?" + url.Values{"measurement_id": {id}, "api_secret": {apiSecret.Secret}}.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return failure(op, "the request could not be built")
@@ -89,7 +89,7 @@ func collect(ctx context.Context, op, id, apiSecret string, body []byte) error {
 	if err := limiter.Wait(ctx); err != nil {
 		return provider.Waited(op, "Google Analytics", err)
 	}
-	response, err := provider.NoRedirectClient(defaultTimeout, transport).Do(req)
+	response, err := provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(apiSecret)).Do(req)
 	if err != nil {
 		failed := provider.Transport(op, "Google Analytics", err)
 		if failed.MayHaveArrived() {

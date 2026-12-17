@@ -302,7 +302,7 @@ func storyID(raw json.RawMessage) (int64, bool) {
 
 func invokeStoriesPost(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStoriesPostWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStoriesPostWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStoriesPostWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -411,7 +411,7 @@ func (c *Client) sendStory(ctx context.Context, s spec, fields []field, item sto
 
 func invokeStoriesEdit(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStoriesEditWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStoriesEditWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStoriesEditWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -481,7 +481,7 @@ func (c *Client) EditStory(ctx context.Context, id string, storyID int64, item s
 
 func invokeStoriesRepost(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStoriesRepostWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStoriesRepostWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStoriesRepostWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -560,7 +560,7 @@ func (c *Client) RepostStory(ctx context.Context, id, fromID string, fromStoryID
 
 func invokeStoriesDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStoriesDeleteWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStoriesDeleteWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStoriesDeleteWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

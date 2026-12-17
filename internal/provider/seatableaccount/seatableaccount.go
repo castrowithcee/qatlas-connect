@@ -111,7 +111,7 @@ func openAccount(ctx context.Context, resolved *config.Resolved, secrets *secret
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{origin: origin, token: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim}, nil
+	return &Client{origin: origin, token: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim}, nil
 }
 
 // originOf accepts a bare https origin: cloud or self-hosted, but never user info, a path, a query, or a

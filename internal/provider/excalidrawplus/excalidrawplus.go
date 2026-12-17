@@ -116,7 +116,7 @@ func Open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	if red != nil {
 		red.Add(value.Secret, "Bearer "+value.Secret)
 	}
-	return &Client{scope: bound, origin: origin, key: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport),
+	return &Client{scope: bound, origin: origin, key: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)),
 		limiter: limiters.For(value.Secret)}, nil
 }
 

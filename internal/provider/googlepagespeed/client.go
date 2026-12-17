@@ -112,7 +112,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{key: value.Secret, http: provider.NoRedirectClient(timeout, transport), limiter: lim}, nil
+	return &Client{key: value.Secret, http: provider.NoRedirectClient(timeout, transport, provider.TrustOf(value)), limiter: lim}, nil
 }
 
 // apiCall is one request. root and path are constants of this package; query holds the arguments and never

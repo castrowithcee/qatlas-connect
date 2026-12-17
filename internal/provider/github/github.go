@@ -1378,7 +1378,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	client := &Client{endpoints: api, allowed: allowed, auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport),
+	client := &Client{endpoints: api, allowed: allowed, auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)),
 		limiter: lim}
 	for _, entry := range allowed.targets {
 		if !entry.pattern() && entry.kind != kindOwner && entry.kind != kindRegistryHost {

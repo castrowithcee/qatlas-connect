@@ -81,7 +81,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 // impersonation, the service account whose quota the requests use.
 func newClient(resolved *config.Resolved, source *provider.TokenSource, bind binding) *client {
 	identity := resolved.Credential + "\x00" + resolved.ServiceAccount
-	return &client{source: source, http: provider.NoRedirectClient(timeout, transport),
+	return &client{source: source, http: provider.NoRedirectClient(timeout, transport, source.Trust()),
 		limiter: limiters.For(identity), bind: bind, identity: identity}
 }
 

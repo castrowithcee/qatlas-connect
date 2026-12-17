@@ -149,7 +149,7 @@ func withSource(ctx context.Context, resolved *config.Resolved, secrets *secret.
 		return nil, &provider.Error{Class: provider.ClassCredentialUnusable, Op: "open",
 			Message: "the credential holds no client ID; this provider takes only a consent through an OAuth client"}
 	}
-	return &client{scope: bound, source: source, http: provider.NoRedirectClient(timeout, transport),
+	return &client{scope: bound, source: source, http: provider.NoRedirectClient(timeout, transport, source.Trust()),
 		limiter: limiters.For("client:" + value.Secret)}, nil
 }
 

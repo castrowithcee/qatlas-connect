@@ -85,7 +85,7 @@ var joinrequestqueriesAnswer = capability.Descriptor{
 
 func invokeCallbacksAnswer(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeCallbacksAnswerWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeCallbacksAnswerWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeCallbacksAnswerWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -140,7 +140,7 @@ func (c *Client) AnswerCallback(ctx context.Context, parsed parsedRef, text stri
 
 func invokeJoinRequestQueriesAnswer(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeJoinRequestQueriesAnswerWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeJoinRequestQueriesAnswerWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeJoinRequestQueriesAnswerWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

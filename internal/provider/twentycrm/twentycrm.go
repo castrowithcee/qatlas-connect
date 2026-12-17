@@ -552,7 +552,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{origin: origin, auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim, scope: bound, red: red}, nil
+	return &Client{origin: origin, auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim, scope: bound, red: red}, nil
 }
 
 // originOf validates the configured service origin and returns it without a trailing slash. Twenty Cloud

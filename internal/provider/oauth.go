@@ -130,7 +130,7 @@ func (o OAuth) redeem(ctx context.Context, op string, secrets TokenSecrets, form
 	if secrets.ClientSecret != "" {
 		form.Set("client_secret", secrets.ClientSecret)
 	}
-	resp, err := o.post(ctx, op, tokenSubject, o.TokenURL, form)
+	resp, err := o.post(ctx, op, tokenSubject, o.TokenURL, form, secrets.Trust)
 	if err != nil {
 		return Token{}, err
 	}
@@ -149,7 +149,7 @@ func (o OAuth) Revoke(ctx context.Context, secrets TokenSecrets) error {
 	if secrets.ClientSecret != "" {
 		form.Set("client_secret", secrets.ClientSecret)
 	}
-	resp, err := o.post(ctx, revokeOp, revokeSubject, o.RevokeURL, form)
+	resp, err := o.post(ctx, revokeOp, revokeSubject, o.RevokeURL, form, secrets.Trust)
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,8 @@ func (o OAuth) Revoke(ctx context.Context, secrets TokenSecrets) error {
 }
 
 // post sends form to one fixed endpoint. Every value travels in the body, never in the address.
-func (o OAuth) post(ctx context.Context, op, subject, endpoint string, form url.Values) (*http.Response, error) {
+func (o OAuth) post(ctx context.Context, op, subject, endpoint string, form url.Values,
+	trust Trust) (*http.Response, error) {
 	if err := o.Validate(); err != nil {
 		return nil, Fail(op, "the provider declares no usable endpoints for a consent")
 	}
@@ -172,7 +173,7 @@ func (o OAuth) post(ctx context.Context, op, subject, endpoint string, form url.
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	resp, err := NoRedirectClient(oauthTimeout, o.Transport).Do(req)
+	resp, err := NoRedirectClient(oauthTimeout, o.Transport, trust).Do(req)
 	if err != nil {
 		return nil, Transport(op, subject, err)
 	}

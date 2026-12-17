@@ -95,14 +95,14 @@ func openWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Re
 	if secrets == nil {
 		return nil, providerError(op, "no credential resolver was configured")
 	}
-	userID, err := role(ctx, resolved, secrets, roleUserID)
+	userID, _, err := role(ctx, resolved, secrets, roleUserID)
 	if err != nil {
 		return nil, err
 	}
 	if !validUserID(userID) {
 		return nil, &provider.Error{Class: provider.ClassAuth, Op: op, Message: "the Infomaniak user name is unusable"}
 	}
-	password, err := role(ctx, resolved, secrets, roleAppPassword)
+	password, trust, err := role(ctx, resolved, secrets, roleAppPassword)
 	if err != nil {
 		return nil, err
 	}
@@ -116,16 +116,13 @@ func openWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Re
 		red.Add(password, pair, encoded, header)
 	}
 	return &Client{
-		scope: bound, auth: header, http: newHTTPClient(), limiter: limiters.For(userID + "\x00" + password),
+		scope: bound, auth: header, http: newSyncClient(trust), limiter: limiters.For(userID + "\x00" + password),
 	}, nil
 }
 
-func role(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, name string) (string, error) {
+func role(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, name string) (string, provider.Trust, error) {
 	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, name)
-	if err != nil {
-		return "", err
-	}
-	return value.Secret, nil
+	return value.Secret, provider.TrustOf(value), err
 }
 
 func boundScope(resolved *config.Resolved) (scope, error) {
@@ -139,16 +136,11 @@ func boundScope(resolved *config.Resolved) (scope, error) {
 	return bound, nil
 }
 
-// newHTTPClient bounds every request in time and refuses every redirect.
-func newHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout:   defaultTimeout,
-		Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return &provider.RedirectRefused{
-				Message: "refused to follow a redirect from the Infomaniak sync service"}
-		},
-	}
+// newSyncClient bounds every request in time and refuses every redirect.
+func newSyncClient(trust provider.Trust) *http.Client {
+	return provider.RedirectClient(defaultTimeout, transport, trust, func(*http.Request, []*http.Request) error {
+		return &provider.RedirectRefused{Message: "refused to follow a redirect from the Infomaniak sync service"}
+	})
 }
 
 // request is the single read path of this provider; writes go through mutate. The method is one of the three

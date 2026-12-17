@@ -21,7 +21,7 @@ func sendWith(t *testing.T, idem capability.Idempotency, answer func(sent, int) 
 	old := retryPolicy
 	retryPolicy.Jitter = func() float64 { return 0.5 }
 	t.Cleanup(func() { retryPolicy = old })
-	client := &Client{name: "prod", http: provider.NoRedirectClient(time.Second, f)}
+	client := &Client{name: "prod", http: provider.NoRedirectClient(time.Second, f, provider.Trust{})}
 	failure := client.send(t.Context(), "test op", endpoints.STS, testRegion,
 		sigv4.Credentials{AccessKeyID: testKeyID, SecretAccessKey: testSecret}, idem,
 		awsquery.Call{Action: "GetAccessKeyInfo", Version: stsVersion}, nil)

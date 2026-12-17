@@ -152,7 +152,7 @@ func invokeTrackingRecordBotRequest(ctx context.Context, resolved *config.Resolv
 	}
 	var auth *trackingAuth
 	if len(stamp) > 0 {
-		auth = &trackingAuth{token: client.token, overrides: stamp}
+		auth = &trackingAuth{token: client.token, trust: client.trust, overrides: stamp}
 	}
 	if err := uncertainChange(sender.send(ctx, op, site, form, auth), botSentOnce); err != nil {
 		return nil, err

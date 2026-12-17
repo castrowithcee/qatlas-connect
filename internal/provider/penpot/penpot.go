@@ -182,7 +182,7 @@ func openScoped(ctx context.Context, resolved *config.Resolved, secrets *secret.
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{origin: origin, token: value.Secret, scope: bound, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim}, nil
+	return &Client{origin: origin, token: value.Secret, scope: bound, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim}, nil
 }
 
 // originOf accepts an https URL of a Penpot instance: Cloud or self-hosted, optionally below an installation

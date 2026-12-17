@@ -134,7 +134,7 @@ var businessStarBalance = capability.Descriptor{
 
 func invokeBusinessSetPhoto(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessSetPhotoWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessSetPhotoWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessSetPhotoWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -212,7 +212,7 @@ func (c *Client) SetBusinessPhoto(ctx context.Context, id string, item mediaItem
 
 func invokeBusinessRemovePhoto(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessRemovePhotoWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessRemovePhotoWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessRemovePhotoWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -253,7 +253,7 @@ func (c *Client) RemoveBusinessPhoto(ctx context.Context, id string, isPublic *b
 
 func invokeBusinessGifts(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessGiftsWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessGiftsWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessGiftsWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -310,7 +310,7 @@ func (c *Client) ListBusinessGifts(ctx context.Context, id string, limit *int, o
 
 func invokeBusinessStarBalance(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessStarBalanceWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessStarBalanceWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessStarBalanceWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
