@@ -84,6 +84,8 @@ func listFields(before, after vault.Scope, providerRenamed bool, catalog config.
 		FilesText(before.FilesRead, before.FilesWrite), FilesText(after.FilesRead, after.FilesWrite))
 	addList(FieldForward, false, ForwardItems(before.Forward), ForwardItems(after.Forward),
 		ForwardText(before.Forward), ForwardText(after.Forward))
+	addList(FieldCACertificates, false, before.CACertificates, after.CACertificates,
+		list(before.CACertificates), list(after.CACertificates))
 	return fields
 }
 

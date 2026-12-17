@@ -765,7 +765,7 @@ func (m *Model) clickField(i int) tea.Cmd {
 		m.syncProfile()
 	}
 	switch f.kind {
-	case fieldChoice, fieldMultiChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret:
+	case fieldChoice, fieldMultiChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret, fieldCerts:
 		return m.press(tea.KeyPressMsg{Code: tea.KeyEnter})
 	}
 	return nil

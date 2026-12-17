@@ -37,6 +37,8 @@ const (
 	FieldForward     = "forward"
 	FieldState       = "state"
 	FieldActiveUntil = "active until"
+	// FieldCACertificates lists the SHA-256 digests of the service's extra CA certificates.
+	FieldCACertificates = "certificates"
 	// FieldServiceAccount is the service account a token credential impersonates. No form shows it, so a
 	// direct save never approves a change of it (see DirectApprovable).
 	FieldServiceAccount = "service account"

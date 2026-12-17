@@ -163,6 +163,8 @@ func (m *Model) rowKeyLeft(key tea.KeyPressMsg) tea.Cmd {
 	switch f := m.fields[m.focus]; f.kind {
 	case fieldSecret:
 		return m.secretRowKey(f.label, key)
+	case fieldCerts:
+		return m.certsRowKey(key)
 	case fieldKey:
 		if m.removeKeyRowBinding(key) {
 			m.syncKitForm()
@@ -208,6 +210,9 @@ func (m *Model) openListEditor() tea.Cmd {
 		m.openTargets()
 	case fieldPaths:
 		m.openPaths()
+	case fieldCerts:
+		enter, _ := keyOf(actEnter)
+		return m.certsRowKey(enter)
 	}
 	return nil
 }

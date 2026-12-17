@@ -57,7 +57,7 @@ func Explain(class Class, subject string) string {
 	case ClassUnreachable:
 		return "the server did not answer; check the base URL and network"
 	case ClassTLS:
-		return "the secure connection failed; check the server certificate and URL"
+		return "the secure connection failed; check the server certificate and URL, or add its CA certificate to the service and approve its connections"
 	case ClassAuth:
 		return subject + " rejected the credential or it lacks permission"
 	case ClassPermission:

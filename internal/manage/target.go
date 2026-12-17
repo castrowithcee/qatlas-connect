@@ -285,7 +285,7 @@ func draftResolved(cfg *config.Config, draft ConnectionDraft) (*config.Resolved,
 	return &config.Resolved{
 		Provider: draft.Provider, BaseURL: cand.Config.ServiceBaseURL(service), Options: maps.Clone(service.Options),
 		Target: target, Targets: targets, Service: draft.Service, Credential: draft.Credential,
-		Secrets: cand.Config.Credentials[draft.Credential],
+		Secrets: cand.Config.Credentials[draft.Credential], CACertificates: service.CACertificates,
 	}, nil
 }
 

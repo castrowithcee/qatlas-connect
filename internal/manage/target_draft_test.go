@@ -374,3 +374,21 @@ func TestDraftTargetsWithoutConfigurationFile(t *testing.T) {
 		t.Error("a saved connection was chosen without a configuration file")
 	}
 }
+
+// A draft for an existing service trusts the certificates of that service, which the draft's call needs to
+// reach an endpoint with its own CA.
+func TestDraftResolvedCarriesTheServiceCertificates(t *testing.T) {
+	f := newBrowseFixture(t, nil)
+	cfg, err := f.svc.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := cfg.Services["wiki-svc"]
+	certs := importCertsPEM(t)
+	service.CACertificates = certs
+	cfg.Services["wiki-svc"] = service
+	resolved, err := draftResolved(cfg, ConnectionDraft{Provider: "wiki", Service: "wiki-svc", Credential: "wiki-cred"})
+	if err != nil || resolved.CACertificates != certs {
+		t.Errorf("draftResolved() = %+v, %v, want the service's certificates", resolved, err)
+	}
+}

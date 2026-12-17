@@ -114,6 +114,8 @@ const (
 	screenForm
 	screenConfirm
 	screenSecret
+	// screenCerts is the dialog that takes the CA certificates of the service being edited.
+	screenCerts
 	// screenVaultOffer is the passphrase offer that follows a vault's very first secret, over the form or
 	// the guided setup summary that led to it.
 	screenVaultOffer
@@ -199,6 +201,9 @@ const (
 	// fieldPayloadNew is the row of a payload secret that takes the name of a field to add; enter turns the
 	// name into a masked value row (see payload.go). It is typed like a text row.
 	fieldPayloadNew
+	// fieldCerts holds the CA certificates of a service as PEM text. It is set in a dialog of its own, since a
+	// single line cannot take a pasted block; the row shows a summary only (see certs.go).
+	fieldCerts
 	// fieldKey holds the key of one global action in the General form; see keybinding.go.
 	fieldKey
 )
@@ -245,6 +250,8 @@ type field struct {
 	stored bool
 	// bound is the key a fieldKey row holds.
 	bound string
+	// pem is the text a fieldCerts row holds.
+	pem string
 	// section is the form section the row belongs to ("" in a form without sections); see sections.go.
 	section string
 }
@@ -601,6 +608,8 @@ type Model struct {
 	probeID    int
 	guardID    int
 	secretRole string
+	// certsDraft is the text typed into the certificates dialog, kept while a question stands over it.
+	certsDraft string
 	// vaultOffer holds the passphrase offer that follows a vault's very first secret while it is open, and
 	// nil otherwise. vaultBusy is true while a vault write, or the offer that may lead to one, is in flight,
 	// so a second one cannot start before it is done.
@@ -1687,7 +1696,7 @@ func (m *Model) unsaved() bool {
 			return m.imp.dirty()
 		}
 		return m.export.dirty()
-	case screenForm, screenSummary, screenProviders, screenSecret, screenVaultOffer:
+	case screenForm, screenSummary, screenProviders, screenSecret, screenCerts, screenVaultOffer:
 	default:
 		return false
 	}
@@ -1922,6 +1931,10 @@ func (m *Model) updateForm(key tea.KeyPressMsg) tea.Cmd {
 		if keyIs(key, actEnter) {
 			return m.secretRowKey(m.fields[m.focus].label, key)
 		}
+	case fieldCerts:
+		if keyIs(key, actEnter) || keyIs(key, actDelete) {
+			return m.certsRowKey(key)
+		}
 	}
 	if m.isPayloadForm() && m.payloadKey(key) {
 		return nil
@@ -1968,7 +1981,7 @@ func (m *Model) updateForm(key tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 		return m.choiceChanged(previous)
-	case fieldProvider, fieldMultiChoice, fieldToolList, fieldTargets, fieldPaths:
+	case fieldProvider, fieldMultiChoice, fieldToolList, fieldTargets, fieldPaths, fieldCerts:
 		// Their values opened above; no other key changes them.
 		return nil
 	case fieldSecret:
@@ -3040,7 +3053,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 		fields = append(fields,
 			providerField(m.cfg.Providers(), s.Provider),
 			textField("base url", s.BaseURL, false).withHint(tr(tFormBaseURLHint)).withDetail(tr(tFormBaseURLDetail)),
-		)
+			certsField(s.CACertificates))
 		if name == "" && source == "" {
 			metadata, _ := m.cfg.ProviderMetadata(fields[1].value())
 			fields[2].input.SetValue(metadata.DefaultBaseURL)
@@ -3251,9 +3264,9 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
 		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
-		// No row edits the options or the CA certificates, so the form keeps those of the entry it started from.
+		// No row edits the options, so the form keeps those of the entry it started from.
 		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
-			Options: maps.Clone(kept.Options), CACertificates: kept.CACertificates,
+			Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
 		}); err != nil {
 			return err
 		}
@@ -3485,7 +3498,7 @@ func (m *Model) trimFields() {
 		f := &m.fields[i]
 		if f.kind == fieldChoice || f.kind == fieldProvider || f.kind == fieldMultiChoice || f.kind == fieldToolList ||
 			f.kind == fieldMasked || f.kind == fieldTargets || f.kind == fieldPaths || f.kind == fieldVaultState ||
-			f.kind == fieldVaultAction || f.kind == fieldKey {
+			f.kind == fieldVaultAction || f.kind == fieldKey || f.kind == fieldCerts {
 			continue
 		}
 		if trimmed := strings.TrimSpace(f.input.Value()); trimmed != f.input.Value() {
@@ -3499,7 +3512,7 @@ func (m *Model) applyFocus() {
 		if i == m.focus && m.fields[i].kind != fieldChoice && m.fields[i].kind != fieldProvider &&
 			m.fields[i].kind != fieldMultiChoice && m.fields[i].kind != fieldToolList &&
 			m.fields[i].kind != fieldTargets && m.fields[i].kind != fieldPaths && m.fields[i].kind != fieldVaultAction &&
-			m.fields[i].kind != fieldKey && !m.fields[i].readOnly {
+			m.fields[i].kind != fieldKey && m.fields[i].kind != fieldCerts && !m.fields[i].readOnly {
 			m.fields[i].input.Focus()
 			continue
 		}
@@ -4005,6 +4018,8 @@ func (m *Model) rowKeys(kind fieldKind) string {
 		return "{enter} edit list"
 	case fieldVaultAction:
 		return "{enter} run"
+	case fieldCerts:
+		return "{enter} set · {delete} remove"
 	case fieldKey:
 		return "{enter} press new key · {delete} standard"
 	}
@@ -4693,6 +4708,9 @@ func (m *Model) fieldHint(f field) string { return m.fieldHintText(f, false) }
 // fieldDetail is the whole hint of a row, which fieldHint may show shortened. The text is the same for
 // every terminal size.
 func (m *Model) fieldDetail(f field) string {
+	if f.kind == fieldCerts {
+		return strings.TrimSpace(m.fieldHintText(f, true) + " " + certsDetail(f.pem))
+	}
 	return m.fieldHintText(f, true)
 }
 

@@ -211,6 +211,8 @@ func (m *Model) renderField(f field, focused bool) string {
 		value = styles.hint.Render(tr(tRenderStoredUnchanged))
 	case f.kind == fieldMasked:
 		value = emptyValue(wordEmpty)
+	case f.kind == fieldCerts:
+		value = certsSummary(f.pem)
 	case f.kind == fieldProvider:
 		value = m.providerValue(f)
 	case f.kind == fieldChoice && len(f.choices) == 0:

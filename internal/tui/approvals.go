@@ -9,7 +9,6 @@ package tui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -19,7 +18,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-kit/redact"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -79,28 +77,8 @@ func approvalSummary(c approval.Change) string {
 var approvalFields = []string{
 	approval.FieldCredential, approval.FieldProvider, approval.FieldOrigin,
 	approval.FieldEffects, approval.FieldTargets, approval.FieldExclude, approval.FieldTools, approval.FieldPaths,
-	approval.FieldFiles, approval.FieldForward, approval.FieldState, approval.FieldActiveUntil,
+	approval.FieldFiles, approval.FieldForward, approval.FieldCACertificates, approval.FieldState, approval.FieldActiveUntil,
 	approval.FieldServiceAccount,
-}
-
-// approvalRow is one line of the Approvals detail screen: text as plain words, and, split for drawing, the
-// label of its field and the value behind it. item rows are the entries of a list change, drawn under the
-// field they belong to; tone marks what an entry does to the scope: '+' asks for it, '-' drops it, 'k' keeps it.
-type approvalRow struct {
-	text         string
-	label, value string
-	item         bool
-	tone         byte
-}
-
-// fieldRow is the row of a field with its value.
-func fieldRow(label, value string) approvalRow {
-	return approvalRow{text: fmt.Sprintf("%-11s %s", label, value), label: label, value: value}
-}
-
-// itemRow is an entry under its field.
-func itemRow(text string, tone byte) approvalRow {
-	return approvalRow{text: text, value: text, item: true, tone: tone}
 }
 
 // approvalDetailRows is the detail screen's text with unchanged entries folded away: see approvalBody.
@@ -129,52 +107,16 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 	for _, f := range c.Fields {
 		changed[f.Field] = f
 	}
-	current := map[string]string{
-		approval.FieldCredential:     choiceText(c.After.Credential),
-		approval.FieldProvider:       choiceText(c.After.Provider),
-		approval.FieldOrigin:         choiceText(approval.OriginText(c.After.Origin)),
-		approval.FieldEffects:        approvalList(c.After.Effects),
-		approval.FieldTargets:        approvalList(c.After.Targets),
-		approval.FieldExclude:        approvalList(c.After.Exclude),
-		approval.FieldTools:          labelEntries(approvalTools(c.After.Tools), tools),
-		approval.FieldPaths:          approval.PathsText(c.After.Paths),
-		approval.FieldFiles:          approval.FilesText(c.After.FilesRead, c.After.FilesWrite),
-		approval.FieldForward:        approval.ForwardText(c.After.Forward),
-		approval.FieldState:          approval.StateText(c.After.Disabled),
-		approval.FieldActiveUntil:    approval.ActiveUntilText(c.After.ActiveUntil),
-		approval.FieldServiceAccount: approval.ServiceAccountText(c.After.ServiceAccount),
-	}
+	current := approvalCurrent(c, tools)
 	rows := make([]approvalRow, 0, len(approvalFields))
 	for _, field := range approvalFields {
 		f, ok := changed[field]
-		// Most connections exclude nothing, so the row appears only once there is something to say.
-		if field == approval.FieldExclude && !ok && len(c.After.Exclude) == 0 {
-			continue
-		}
-		// Only a connection that impersonates has a service account to show.
-		if field == approval.FieldServiceAccount && !ok && c.After.ServiceAccount == "" {
+		if !ok && approvalFieldHidden(c, field) {
 			continue
 		}
 		switch {
 		case ok && f.IsListChange():
-			rows = append(rows, fieldRow(field, approvalCounts(f)))
-			for _, r := range f.Renamed {
-				rows = append(rows, itemRow(tr(tApprovalRenamedItem, r.Old, r.New), 0))
-			}
-			for _, v := range f.Added {
-				rows = append(rows, itemRow("+ "+itemText(field, v, tools), '+'))
-			}
-			for _, v := range f.Removed {
-				rows = append(rows, itemRow("- "+itemText(field, v, tools), '-'))
-			}
-			if len(f.Kept) > 0 {
-				rows = append(rows, itemRow(tr(tApprovalUnchangedCount, len(f.Kept)), 'k'))
-				if expanded {
-					for _, v := range f.Kept {
-						rows = append(rows, itemRow("  "+itemText(field, v, tools), 'k'))
-					}
-				}
-			}
+			rows = append(rows, listRows(field, f, expanded, tools)...)
 		case ok && f.CredentialsChanged:
 			rows = append(rows, fieldRow(field, tr(tApprovalCredentialsChanged)))
 		case ok && f.IsRename:
@@ -189,6 +131,63 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 			rows = append(rows, fieldRow(field, current[field]))
 		default:
 			rows = append(rows, fieldRow(field, tr(tApprovalValueUnchanged)))
+		}
+	}
+	return rows
+}
+
+// approvalCurrent is the current value of every field of c's scope as text.
+func approvalCurrent(c approval.Change, tools func(string) string) map[string]string {
+	return map[string]string{
+		approval.FieldCredential:     choiceText(c.After.Credential),
+		approval.FieldProvider:       choiceText(c.After.Provider),
+		approval.FieldOrigin:         choiceText(approval.OriginText(c.After.Origin)),
+		approval.FieldEffects:        approvalList(c.After.Effects),
+		approval.FieldTargets:        approvalList(c.After.Targets),
+		approval.FieldExclude:        approvalList(c.After.Exclude),
+		approval.FieldTools:          labelEntries(approvalTools(c.After.Tools), tools),
+		approval.FieldPaths:          approval.PathsText(c.After.Paths),
+		approval.FieldFiles:          approval.FilesText(c.After.FilesRead, c.After.FilesWrite),
+		approval.FieldForward:        approval.ForwardText(c.After.Forward),
+		approval.FieldCACertificates: approvalList(c.After.CACertificates),
+		approval.FieldState:          approval.StateText(c.After.Disabled),
+		approval.FieldActiveUntil:    approval.ActiveUntilText(c.After.ActiveUntil),
+		approval.FieldServiceAccount: approval.ServiceAccountText(c.After.ServiceAccount),
+	}
+}
+
+// approvalFieldHidden reports whether an unchanged field has nothing to say: most connections exclude nothing,
+// only one that impersonates has a service account, and most services trust no extra certificates.
+func approvalFieldHidden(c approval.Change, field string) bool {
+	switch field {
+	case approval.FieldExclude:
+		return len(c.After.Exclude) == 0
+	case approval.FieldServiceAccount:
+		return c.After.ServiceAccount == ""
+	case approval.FieldCACertificates:
+		return len(c.After.CACertificates) == 0
+	}
+	return false
+}
+
+// listRows is the rows of a list change: its counts, then the entries asked for, dropped and kept.
+func listRows(field string, f approval.FieldChange, expanded bool, tools func(string) string) []approvalRow {
+	rows := []approvalRow{fieldRow(field, approvalCounts(f))}
+	for _, r := range f.Renamed {
+		rows = append(rows, itemRow(tr(tApprovalRenamedItem, r.Old, r.New), 0))
+	}
+	for _, v := range f.Added {
+		rows = append(rows, itemRow("+ "+itemText(field, v, tools), '+'))
+	}
+	for _, v := range f.Removed {
+		rows = append(rows, itemRow("- "+itemText(field, v, tools), '-'))
+	}
+	if len(f.Kept) > 0 {
+		rows = append(rows, itemRow(tr(tApprovalUnchangedCount, len(f.Kept)), 'k'))
+		if expanded {
+			for _, v := range f.Kept {
+				rows = append(rows, itemRow("  "+itemText(field, v, tools), 'k'))
+			}
 		}
 	}
 	return rows
@@ -219,18 +218,12 @@ func approvalHasKept(c approval.Change) bool {
 	return false
 }
 
-func approvalList(values []string) string {
-	if len(values) == 0 {
-		return tr(tApprovalNone)
+// itemText is one entry of a list change; only the tools list labels its entries.
+func itemText(field, value string, tools func(string) string) string {
+	if field == approval.FieldTools {
+		return tools(value)
 	}
-	return strings.Join(values, " ")
-}
-
-func approvalTools(values []string) string {
-	if values == nil {
-		return tr(tApprovalEveryTool)
-	}
-	return approvalList(values)
+	return value
 }
 
 // approvalDetailView draws the Approvals detail screen: what would change if the named connection were
@@ -476,64 +469,6 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	return cmd
 }
 
-// approvalSweepMsg carries the outcome of autoApprove or revokeApproval back into the event loop: both run
-// asynchronously, like every other write this editor sends to the vault (see runVaultActionField,
-// writeVaultSecret), as the automatic side effect of a save or delete that already succeeded on its own.
-// note is appended to m.status once it lands, "" says nothing; neither ever sets m.fail; see their own
-// comments for why.
-type approvalSweepMsg struct{ note string }
-
-// autoApprove approves, in an encrypted and unlocked vault only, what the core decides a managing action
-// that just succeeded opened (manage.ApprovalSweepNewlyOpened): the connections newly open compared with
-// before, plus direct, a connection saved directly by name in its own form or created by the guided setup,
-// unless it is open for a reason that form never displayed. That one stays open, and the status names the
-// Approvals section as the way to review and release it. Nothing runs when before has nothing to compare
-// with (see manage.SnapshotApprovals). A failure to approve never undoes the action that already
-// succeeded; it is reported as a warning appended to m.status once the write lands, and never carries a
-// secret value.
-func (m *Model) autoApprove(before manage.ApprovalSnapshot, direct string) tea.Cmd {
-	if !before.Valid() {
-		return nil
-	}
-	v := m.secrets.Vault()
-	if v == nil {
-		return nil
-	}
-	cfg, redactor := m.cfg, m.redactor
-	m.vaultBusy = true
-	m.writes++
-	m.busy = tr(tBusyApprovalCheck)
-	return func() tea.Msg {
-		res := manage.ApproveAfterChange(context.Background(), v, before, cfg, direct,
-			manage.ApprovalSweepNewlyOpened)
-		return approvalSweepMsg{note: approvalNote(res, redactor)}
-	}
-}
-
-// approvalNote words what an approval after a change did, to join the status the change reported: "" when
-// nothing is worth saying, otherwise a part that starts with "; ". It names no secret value.
-func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
-	if res.CheckErr != nil {
-		return ""
-	}
-	note := ""
-	if res.StayedOpen != "" && res.ForwardChanged {
-		// A release of payload secrets is a decision of its own, never approved in passing.
-		note = tr(tApprovalForwardOpen, res.StayedOpen, sectionApprovals.ref())
-	} else if res.StayedOpen != "" {
-		note = tr(tApprovalOutsideOpen, res.StayedOpen, sectionApprovals.ref())
-	}
-	switch {
-	case res.ApproveErr != nil:
-		return note + tr(tNoteApproveFailed, redactor.Apply(res.ApproveErr.Error()))
-	case res.Warning != "":
-		return note + tr(tNoteWarning, res.Warning)
-	case len(res.Approved) > 0:
-		return note + tr(tNoteApproved, len(res.Approved), strings.Join(res.Approved, ", "))
-	}
-	return note
-}
-
 // revokeApproval removes the approval of a connection just deleted, in an encrypted vault only; an
 // unencrypted or missing vault binds no connection, so there is nothing to revoke there either, and this
 // returns nothing to run. A failure to revoke is reported as a warning appended to m.status once the write
@@ -695,25 +630,4 @@ func (m *Model) approvalDetailText() string {
 	}
 	lines := append([]string{tr(tApprovalTitle, m.approvalDetail), ""}, factsText(m.approvalFacts(*change))...)
 	return strings.Join(lines, "\n")
-}
-
-// itemText is one entry of a list change; only the tools list labels its entries.
-func itemText(field, value string, tools func(string) string) string {
-	if field == approval.FieldTools {
-		return tools(value)
-	}
-	return value
-}
-
-// labelEntries applies label to every space-separated word of a tools text, which holds entries and, for a
-// selection by effect, a sentence whose words are no prefix and stay as they are.
-func labelEntries(text string, label func(string) string) string {
-	if !strings.Contains(text, "*") {
-		return text
-	}
-	words := strings.Fields(text)
-	for i, w := range words {
-		words[i] = label(w)
-	}
-	return strings.Join(words, " ")
 }

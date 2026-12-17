@@ -958,3 +958,21 @@ func TestApprovalDetailMasksTheOrigin(t *testing.T) {
 		t.Errorf("host change rows lack both masked origins:\n%s", strings.Join(approvalDetailRows(host), "\n"))
 	}
 }
+
+func TestApprovalDetailShowsCertificateChange(t *testing.T) {
+	change := approval.Change{
+		After: vault.Scope{CACertificates: []string{"cc33"}},
+		Fields: []approval.FieldChange{{Field: approval.FieldCACertificates, Before: "aa11", After: "cc33",
+			Added: []string{"cc33"}, Removed: []string{"aa11"}}},
+	}
+	got := strings.Join(approvalDetailRows(change), "\n")
+	for _, want := range []string{"certificates", "+ cc33", "- aa11"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("detail rows lack %q:\n%s", want, got)
+		}
+	}
+	plain := strings.Join(approvalDetailRows(approval.Change{Fields: []approval.FieldChange{}}), "\n")
+	if strings.Contains(plain, "certificates") {
+		t.Errorf("a connection without certificates shows the row:\n%s", plain)
+	}
+}
