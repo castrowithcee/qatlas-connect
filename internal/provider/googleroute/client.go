@@ -104,7 +104,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 }
 
 func withSource(resolved *config.Resolved, source *provider.TokenSource) *client {
-	return &client{http: provider.NoRedirectClient(defaultTimeout, transport), source: source,
+	return &client{http: provider.NoRedirectClient(defaultTimeout, transport, source.Trust()), source: source,
 		limiter: limiters.For(resolved.Credential)}
 }
 

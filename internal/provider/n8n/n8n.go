@@ -205,7 +205,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{scope: bound, origin: origin, apiKey: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim}, nil
+	return &Client{scope: bound, origin: origin, apiKey: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim}, nil
 }
 
 // instanceReason is the one refusal message of a malformed base URL. It never quotes the value that was

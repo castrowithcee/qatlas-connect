@@ -7,8 +7,12 @@ package provider_test
 // longer matches anything.
 //
 // A provider package must not declare a top-level function, method or type with the name of a shared helper,
-// build an http.Client literal, spell the "Retry-After" header, or name provider.CauseConnectionReset. The
-// files directly in internal/provider, the ratelimit package, and test files are not checked.
+// build an http.Client literal, spell the "Retry-After" header, or name provider.CauseConnectionReset. No
+// file in internal/provider or below, except transport.go, builds an http.Transport, http.Client or
+// tls.Config or uses http.DefaultClient, http.DefaultTransport, or the package-level request functions: every
+// client and TLS configuration comes from the shared constructors there, which decide whom it trusts. Apart from these, the files directly in internal/provider, the ratelimit
+// package, the googleads/gen generator (a hand-run tool that never ships in the binary), and test files are
+// not checked.
 
 import (
 	"fmt"
@@ -44,9 +48,17 @@ var guardedNames = map[string]bool{
 
 const (
 	nameHTTPClient = "http.Client"
+	nameHTTPTrans  = "http.Transport"
+	nameTLSConfig  = "tls.Config"
 	nameRetryAfter = `"Retry-After"`
 	nameConnReset  = "provider.CauseConnectionReset"
 )
+
+// sharedClientFile is the one file in internal/provider that builds HTTP clients.
+const sharedClientFile = "transport.go"
+
+// httpGlobals are the package-level net/http values and functions that bypass a constructed client.
+var httpGlobals = []string{"DefaultClient", "DefaultTransport", "Get", "Head", "Post", "PostForm"}
 
 // guardFinding is one use of a guarded construct: the provider directory relative to internal/provider, the
 // slash-separated file path, and the guarded name.
@@ -68,8 +80,6 @@ const (
 	keepResp    = "kept: the package-local invalid-response constructor keeps its own name; renaming it is deferred"
 	keepReq     = "kept: the package-local invalid-request constructor keeps its own name; renaming it is deferred"
 	noRedirect  = "differs: the client refuses every redirect with a provider-specific error"
-	tgClient    = "differs: the client returns every redirect response unfollowed and sets no transport; a test builds it directly"
-	driveClient = "differs: the download client follows at most one https redirect"
 	driveRetry  = "differs: the hold is capped at a provider-specific limit"
 	ghRetry     = "differs: the hold also reads X-RateLimit-Reset when the quota is spent"
 	ghCap       = "differs: the cap uses the provider's own maximum hold"
@@ -115,13 +125,10 @@ var guardExceptions = []guardException{
 	{"infomaniakchat", "invalidRequest", keepReq},
 	{"infomaniakchat", "providerError", keepName},
 	{"infomaniakchat", "statusError", chMap},
-	{"infomaniakdav", "http.Client", noRedirect},
 	{"infomaniakdav", "invalidResponse", keepResp},
-	{"infomaniakdav", "newHTTPClient", noRedirect},
 	{"infomaniakdav", "providerError", keepName},
 	{"infomaniakdav", "statusError", dvMap},
 	{"infomaniakdrive", `"Retry-After"`, driveRetry},
-	{"infomaniakdrive", "http.Client", driveClient},
 	{"infomaniakdrive", "invalidRequest", keepReq},
 	{"infomaniakdrive", "invalidResponse", keepResp},
 	{"infomaniakdrive", "providerError", keepName},
@@ -151,9 +158,7 @@ var guardExceptions = []guardException{
 	{"seatableaccount", "invalidRequest", keepReq},
 	{"seatableaccount", "invalidResponse", keepResp},
 	{"seatableaccount", "providerError", keepName},
-	{"telegram", "http.Client", tgClient},
 	{"telegram", "invalidResponse", keepResp},
-	{"telegram", "newHTTPClient", tgClient},
 	{"telegram", "providerError", keepName},
 	{"telegram", "validToken", tgToken},
 	{"telegram", "statusError", tgMap},
@@ -228,13 +233,14 @@ func guardFindings(fsys fs.FS) ([]guardFinding, error) {
 			return err
 		}
 		if d.IsDir() {
-			if p != "." && (skipGuardDir(d.Name()) || p == "ratelimit") {
+			if p != "." && (skipGuardDir(d.Name()) || p == "ratelimit" || p == "googleads/gen") {
 				return fs.SkipDir
 			}
 			return nil
 		}
 		dir := path.Dir(p)
-		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || dir == "." {
+		root := dir == "."
+		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || p == sharedClientFile {
 			return nil
 		}
 		src, err := fs.ReadFile(fsys, p)
@@ -246,41 +252,7 @@ func guardFindings(fsys fs.FS) ([]guardFinding, error) {
 			return fmt.Errorf("parse %s: %w", p, err)
 		}
 		add := func(name string) { findings = append(findings, guardFinding{dir, p, name}) }
-		for _, decl := range file.Decls {
-			switch decl := decl.(type) {
-			case *ast.FuncDecl:
-				if guardedNames[decl.Name.Name] {
-					add(decl.Name.Name)
-				}
-			case *ast.GenDecl:
-				for _, spec := range decl.Specs {
-					if ts, ok := spec.(*ast.TypeSpec); ok && guardedNames[ts.Name.Name] {
-						add(ts.Name.Name)
-					}
-				}
-			}
-		}
-		ast.Inspect(file, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.ImportSpec:
-				return false
-			case *ast.CompositeLit:
-				if isSelector(n.Type, "http", "Client") {
-					add(nameHTTPClient)
-				}
-			case *ast.BasicLit:
-				if n.Kind == token.STRING {
-					if v, err := strconv.Unquote(n.Value); err == nil && v == "Retry-After" {
-						add(nameRetryAfter)
-					}
-				}
-			case *ast.SelectorExpr:
-				if isSelector(n, "provider", "CauseConnectionReset") {
-					add(nameConnReset)
-				}
-			}
-			return true
-		})
+		inspectGuardFile(file, root, add)
 		return nil
 	})
 	if err != nil {
@@ -300,6 +272,70 @@ func guardFindings(fsys fs.FS) ([]guardFinding, error) {
 		}
 	}
 	return out, nil
+}
+
+// inspectGuardFile reports every guarded construct of one parsed file to add. A file directly in
+// internal/provider (root) is checked for HTTP client construction only.
+func inspectGuardFile(file *ast.File, root bool, add func(name string)) {
+	if !root {
+		inspectHelperCopies(file, add)
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.ImportSpec:
+			return false
+		case *ast.CompositeLit:
+			if isSelector(n.Type, "http", "Client") {
+				add(nameHTTPClient)
+			}
+			if isSelector(n.Type, "http", "Transport") {
+				add(nameHTTPTrans)
+			}
+			if isSelector(n.Type, "tls", "Config") {
+				add(nameTLSConfig)
+			}
+		case *ast.SelectorExpr:
+			for _, name := range httpGlobals {
+				if isSelector(n, "http", name) {
+					add("http." + name)
+				}
+			}
+		}
+		return true
+	})
+}
+
+// inspectHelperCopies reports the copies of shared helpers, header names, and causes in a provider package.
+func inspectHelperCopies(file *ast.File, add func(name string)) {
+	for _, decl := range file.Decls {
+		switch decl := decl.(type) {
+		case *ast.FuncDecl:
+			if guardedNames[decl.Name.Name] {
+				add(decl.Name.Name)
+			}
+		case *ast.GenDecl:
+			for _, spec := range decl.Specs {
+				if ts, ok := spec.(*ast.TypeSpec); ok && guardedNames[ts.Name.Name] {
+					add(ts.Name.Name)
+				}
+			}
+		}
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.ImportSpec:
+			return false
+		case *ast.BasicLit:
+			if v, err := strconv.Unquote(n.Value); n.Kind == token.STRING && err == nil && v == "Retry-After" {
+				add(nameRetryAfter)
+			}
+		case *ast.SelectorExpr:
+			if isSelector(n, "provider", "CauseConnectionReset") {
+				add(nameConnReset)
+			}
+		}
+		return true
+	})
 }
 
 // isSelector reports whether e is the qualified identifier pkg.name.
@@ -329,6 +365,10 @@ func TestProviderHelperGuardRules(t *testing.T) {
 		"alpha/x_test.go":     {Data: []byte("package alpha\nfunc providerError() {}\n")},
 		"ratelimit/rate.go":   {Data: []byte("package ratelimit\nfunc retryAfter() {}\n")},
 		"helpers.go":          {Data: []byte("package provider\nfunc retryAfter() {}\nvar h = \"Retry-After\"\n")},
+		"oauth.go":            {Data: []byte("package provider\nimport \"net/http\"\nvar c = &http.Client{}\n")},
+		"transport.go":        {Data: []byte("package provider\nimport \"net/http\"\nvar c = &http.Client{}\n")},
+		"delta/net.go":        {Data: []byte("package delta\nimport \"net/http\"\nvar t = &http.Transport{}\nvar d = http.DefaultClient\nvar e = http.DefaultTransport\nvar f, _ = http.Get(\"\")\nvar g = &tls.Config{}\n")},
+		"googleads/gen/m.go":  {Data: []byte("package main\nimport \"net/http\"\nvar d = http.DefaultClient\n")},
 		"alpha/testdata/a.go": {Data: []byte("package a\nfunc retryAfter() {}\n")},
 	}
 	findings, err := guardFindings(fsys)
@@ -346,12 +386,22 @@ func TestProviderHelperGuardRules(t *testing.T) {
 		"alpha/type.go validToken",
 		"beta/client.go http.Client",
 		"beta/header.go \"Retry-After\"",
+		"delta/net.go http.DefaultClient",
+		"delta/net.go http.DefaultTransport",
+		"delta/net.go http.Get",
+		"delta/net.go http.Transport",
+		"delta/net.go tls.Config",
 		"gamma/cause.go provider.CauseConnectionReset",
+		"oauth.go http.Client",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("findings:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+	checkGuardProblems(t, findings)
+}
 
+func checkGuardProblems(t *testing.T, findings []guardFinding) {
+	t.Helper()
 	excepted := []guardException{{"alpha", "retryAfter", "x"}}
 	problems := guardProblems(findings[:1], excepted)
 	if len(problems) != 0 {

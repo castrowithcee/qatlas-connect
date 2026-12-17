@@ -66,6 +66,8 @@ type Value struct {
 	Secret  string
 	Source  Source
 	Checked []string
+	// Sealed is set for a secret read from an encrypted vault; see Sealed for the request it was read for.
+	Sealed bool
 }
 
 // MissingSecretError reports that a credential does not yield a secret for a role. It is a usage problem.
@@ -184,26 +186,18 @@ func (e *ApprovalRequiredError) Error() string {
 
 func (e *ApprovalRequiredError) Unwrap() error { return vault.ErrApprovalRequired }
 
-// scopeKey marks the connection a request resolves its secrets for.
-type scopeKey struct{}
-
 // ForConnection returns ctx bound to the connection resolved describes, the one whose operation runs with
 // it. A secret of an encrypted vault is handed out only to a request bound this way, and only when the vault
 // approved that connection as it is now. The application core and the connection test bind every request
-// they hand to a provider; nothing a caller chooses decides which connection is presented.
+// they hand to a provider; nothing a caller chooses decides which connection is presented. See also Sealed.
 func ForConnection(ctx context.Context, resolved *config.Resolved) context.Context {
-	return context.WithValue(ctx, scopeKey{}, ScopeOf(resolved))
-}
-
-func scopeFrom(ctx context.Context) (vault.Scope, bool) {
-	scope, ok := ctx.Value(scopeKey{}).(vault.Scope)
-	return scope, ok
+	return context.WithValue(ctx, scopeKey{}, bindingOf(resolved))
 }
 
 // ScopeOf returns the scope an approval of the connection resolved describes is given for: its name, its
 // credential, its provider, its effective endpoint, its effective permissions, its targets, its exclusions, its tools list,
 // its paths, its local file directories, the forward credentials it releases with their fields, whether it is
-// switched off, and its active_until limit.
+// switched off, its active_until limit, and the digests of its service's CA certificates.
 func ScopeOf(resolved *config.Resolved) vault.Scope {
 	permissions := make([]string, len(resolved.Effects))
 	for i, permission := range resolved.Effects {
@@ -229,6 +223,7 @@ func ScopeOf(resolved *config.Resolved) vault.Scope {
 		Paths:   append([]string(nil), resolved.Paths...), FilesRead: append([]string(nil), resolved.Files.Read...),
 		FilesWrite: append([]string(nil), resolved.Files.Write...), Forward: forwardOf(resolved),
 		Disabled: resolved.Disabled, ActiveUntil: resolved.ActiveUntil, ServiceAccount: resolved.ServiceAccount,
+		CACertificates: config.CACertificateDigests(resolved.CACertificates),
 	}
 }
 
@@ -468,6 +463,8 @@ type Resolver struct {
 	// where the platform runs one.
 	process  bool
 	redactor *redact.Redactor
+	// encrypted marks every value this resolver delivers as read from an encrypted vault; see FromEncryptedVault.
+	encrypted bool
 	// lockDir holds the lock a refresh token written to the store is replaced under; see StoreRefreshToken.
 	lockDir string
 
@@ -551,7 +548,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 		// configured at all. The message names the stage, never the text behind the key.
 		checked = append(checked, stage(SourceEnv, "not named"))
 	case value != "":
-		return r.deliver(value, SourceEnv, checked), nil
+		return r.deliver(ctx, value, SourceEnv, false, checked), nil
 	default:
 		checked = append(checked, stage(SourceEnv, "not set"))
 	}
@@ -566,7 +563,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	// A vault credential is resolved from the vault alone: it never falls through to the system keyring or
 	// to the plaintext fallback, the same way env stops after stage one.
 	if cred.Type == config.CredentialTypeVault {
-		value, found, err := r.fromVault(ctx, credential, role)
+		value, found, sealed, err := r.fromVault(ctx, credential, role)
 		var process *VaultProcessError
 		var approval *ApprovalRequiredError
 		switch {
@@ -583,7 +580,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 			}
 			return Value{}, missing(credential, cred, role, checked, err)
 		case found:
-			return r.deliver(value, SourceVault, checked), nil
+			return r.deliver(ctx, value, SourceVault, sealed, checked), nil
 		default:
 			checked = append(checked, stage(SourceVault, "no entry"))
 			return Value{}, absent(missing(credential, cred, role, checked, nil))
@@ -595,7 +592,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	settled := true
 	switch value, state := r.fromStore(ctx, StoreKey(credential, role)); {
 	case state == StoreHolds && value != "":
-		return r.deliver(value, SourceStore, checked), nil
+		return r.deliver(ctx, value, SourceStore, false, checked), nil
 	case state == StoreHolds:
 		checked = append(checked, stage(SourceStore, string(StoreEmpty)))
 	default:
@@ -610,7 +607,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	var tooOpen *PermissionError
 	switch {
 	case err == nil && value != "":
-		return r.deliver(value, SourcePlaintext, checked), nil
+		return r.deliver(ctx, value, SourcePlaintext, false, checked), nil
 	case errors.Is(err, ErrNoEntry):
 		checked = append(checked, stage(SourcePlaintext, "no entry"))
 	case errors.Is(err, ErrDisabled):
@@ -732,7 +729,7 @@ func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, fi
 		if r.vault == nil {
 			return "", missing(ref.Name, ref.Cred, field, []string{stage(SourceVault, "unavailable")}, nil)
 		}
-		value, found, err := r.fromVault(ctx, ref.Name, field)
+		value, found, _, err := r.fromVault(ctx, ref.Name, field)
 		var process *VaultProcessError
 		var approval *ApprovalRequiredError
 		switch {
@@ -803,19 +800,16 @@ var errNoVault = errors.New("no vault is configured for this resolver")
 //
 // An encrypted vault hands a secret only to the connection ctx is bound to (see ForConnection), and only
 // when it approved that connection as it is now; the vault process and a vault unlocked here make the same
-// check. An unencrypted vault binds no connection.
-func (r *Resolver) fromVault(ctx context.Context, credential, role string) (string, bool, error) {
+// check, and the third result marks such a secret sealed. An unencrypted vault binds no connection.
+func (r *Resolver) fromVault(ctx context.Context, credential, role string) (string, bool, bool, error) {
 	if r.vault == nil {
-		return "", false, errNoVault
+		return "", false, false, errNoVault
 	}
 	scope, bound := scopeFrom(ctx)
-	refused := &ApprovalRequiredError{Credential: credential}
-	if bound {
-		refused.Connection = scope.Connection
-	}
+	refused := &ApprovalRequiredError{Credential: credential, Connection: scope.Connection}
 	if client := r.processClient(); client != nil {
 		if !bound || !scope.Releases(credential, role) {
-			return "", false, refused
+			return "", false, false, refused
 		}
 		// The client sends nothing, not even the credential name, before the process proved that it holds
 		// this vault's key. Every call is a connection of its own, so a process started or locked after
@@ -823,11 +817,12 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 		value, found, err := client.Get(ctx, credential, role, scope)
 		switch {
 		case err == nil:
-			return value, found, nil
+			markSealed(ctx)
+			return value, found, true, nil
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", false, refused
+			return "", false, false, refused
 		case !errors.Is(err, vaultproc.ErrNotRunning):
-			return "", false, &VaultProcessError{Credential: credential, Role: role, Err: err}
+			return "", false, false, &VaultProcessError{Credential: credential, Role: role, Err: err}
 		}
 	}
 	ask := r.passphrase
@@ -839,21 +834,22 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 	}
 	value, found, state, err := r.vault.Get(credential, role, ask)
 	if err != nil {
-		return "", false, err
+		return "", false, false, err
 	}
 	if state == vault.StateUnlocked {
 		// Unlocked means encrypted: the value read is dropped unless the connection is approved.
 		if !bound || !scope.Releases(credential, role) {
-			return "", false, refused
+			return "", false, false, refused
 		}
 		switch err := r.vault.CheckApprovalFor(scope, credential); {
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", false, refused
+			return "", false, false, refused
 		case err != nil:
-			return "", false, err
+			return "", false, false, err
 		}
+		markSealed(ctx)
 	}
-	return value, found, nil
+	return value, found, state == vault.StateUnlocked, nil
 }
 
 // processClient returns the client of the vault process that would hold r's vault unlocked, or nil where
@@ -1214,9 +1210,12 @@ func (r *Resolver) fallback(credential, role string) (string, error) {
 
 // deliver registers the value with the redactor before it leaves the resolver, so everything printed after
 // this point is covered even if a provider echoes the credential back.
-func (r *Resolver) deliver(value string, source Source, checked []string) Value {
+func (r *Resolver) deliver(ctx context.Context, value string, source Source, sealed bool, checked []string) Value {
 	r.register(value)
-	return Value{Secret: value, Source: source, Checked: checked}
+	if sealed = sealed || r.encrypted; sealed {
+		markSealed(ctx)
+	}
+	return Value{Secret: value, Source: source, Checked: checked, Sealed: sealed}
 }
 
 func (r *Resolver) register(value string) {

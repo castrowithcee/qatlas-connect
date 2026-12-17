@@ -42,7 +42,7 @@ func sendRestWith(t *testing.T, service endpoints.Service, idem capability.Idemp
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := &Client{name: "prod", http: provider.NoRedirectClient(time.Second, f)}
+	client := &Client{name: "prod", http: provider.NoRedirectClient(time.Second, f, provider.Trust{})}
 	var out map[string]any
 	_, failure := client.sendRest(t.Context(), "get contact", service, testRegion,
 		sigv4.Credentials{AccessKeyID: testKeyID, SecretAccessKey: testSecret}, idem, restjson.Codec{}, o, req, &out)

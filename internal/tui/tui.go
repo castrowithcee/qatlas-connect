@@ -3245,11 +3245,10 @@ func (m *Model) save(name string) tea.Cmd {
 func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
-		provider := m.fieldValue("provider")
-		if err := cfg.SetService(name, config.Service{
-			Provider: provider,
-			BaseURL:  m.fieldValue("base url"),
-			Options:  maps.Clone(cfg.Services[m.sourceEntry(name)].Options),
+		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
+		// No row edits the options or the CA certificates, so the form keeps those of the entry it started from.
+		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
+			Options: maps.Clone(kept.Options), CACertificates: kept.CACertificates,
 		}); err != nil {
 			return err
 		}

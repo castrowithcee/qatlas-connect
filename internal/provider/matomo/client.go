@@ -40,6 +40,7 @@ var transport http.RoundTripper
 type Client struct {
 	origin     string
 	token      string
+	trust      provider.Trust
 	connection string
 	scope      scope
 	http       *http.Client
@@ -84,8 +85,8 @@ func build(ctx context.Context, resolved *config.Resolved, secrets *secret.Resol
 		red.Add(value.Secret, "Bearer "+value.Secret)
 	}
 	return &Client{
-		origin: origin, token: value.Secret, connection: resolved.Name, scope: bound,
-		http: provider.NoRedirectClient(defaultTimeout, transport), limiter: limiters.For(value.Secret),
+		origin: origin, token: value.Secret, trust: provider.TrustOf(value), connection: resolved.Name, scope: bound,
+		http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: limiters.For(value.Secret),
 		key: instanceKeyOf(origin, value.Secret),
 	}, nil
 }

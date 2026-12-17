@@ -220,7 +220,7 @@ func invokeMessagesCopy(ctx context.Context, resolved *config.Resolved, secrets 
 // alone, so its topic cannot be told without reading it.
 func openChatPair(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
 	chat, from string, thread *int64) (*Client, string, error) {
-	return openChatPairWithHTTP(ctx, resolved, secrets, red, chat, from, thread, newHTTPClient())
+	return openChatPairWithHTTP(ctx, resolved, secrets, red, chat, from, thread, nil)
 }
 
 func openChatPairWithHTTP(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

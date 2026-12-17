@@ -181,7 +181,7 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 			return nil, err
 		}
 		if found {
-			*role.value = value.Secret
+			*role.value, values.Trust = value.Secret, values.Trust.join(TrustOf(value))
 			if role.name == config.RoleRefreshToken {
 				refreshSource = value.Source
 			}
@@ -447,3 +447,6 @@ func sendWithToken(client *http.Client, build func(string) (*http.Request, error
 	}
 	return client.Do(req)
 }
+
+// Trust is the Trust of the secret behind the access tokens of this source, for the client that sends them.
+func (s *TokenSource) Trust() Trust { return s.request.Secrets.Trust }

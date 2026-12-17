@@ -160,6 +160,19 @@ func TestDraftTargetsReadTheVaultWithAdminProofAndApproveNothing(t *testing.T) {
 	}
 }
 
+// A draft's secret read from the encrypted vault is sent as one, trusting no certificate the environment
+// names.
+func TestDraftTargetsSendTheVaultSecretSealed(t *testing.T) {
+	f := newBrowseFixture(t, draftVault(t))
+	f.readSecret = true
+	f.list = func(config.TargetListRequest) (config.TargetPage, error) { return config.TargetPage{}, nil }
+	_, _, err := f.svc.ListDraftTargets(context.Background(), grantedProof(t), vaultDraft(),
+		config.TargetListRequest{Kind: "space"})
+	if err != nil || f.seen != canarySecret || !f.sealed {
+		t.Fatalf("list = %v, secret read %v, sealed %v; want the secret sent sealed", err, f.seen == canarySecret, f.sealed)
+	}
+}
+
 func TestDraftTargetsRefuseABadDraft(t *testing.T) {
 	f := newBrowseFixture(t, nil)
 	f.list = func(config.TargetListRequest) (config.TargetPage, error) { return config.TargetPage{}, nil }

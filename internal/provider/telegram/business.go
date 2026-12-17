@@ -169,7 +169,7 @@ func scopeBusiness(op string, resolved *config.Resolved, id string) error {
 
 func invokeBusinessGet(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessGetWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessGetWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessGetWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -223,7 +223,7 @@ func (c *Client) fetchBusinessConnection(ctx context.Context, op, id string) (*t
 
 func invokeBusinessMarkRead(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessMarkReadWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessMarkReadWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessMarkReadWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -294,7 +294,7 @@ func (c *Client) MarkBusinessRead(ctx context.Context, id string, parsed parsedR
 
 func invokeBusinessDeleteMessages(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessDeleteMessagesWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessDeleteMessagesWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessDeleteMessagesWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

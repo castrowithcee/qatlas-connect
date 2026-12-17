@@ -170,7 +170,7 @@ func prepareChecklist(op string, resolved *config.Resolved, raw json.RawMessage,
 
 func invokeChecklistsSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeChecklistsSendWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeChecklistsSendWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeChecklistsSendWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -188,7 +188,7 @@ func invokeChecklistsSendWith(ctx context.Context, resolved *config.Resolved, se
 
 func invokeChecklistsEdit(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeChecklistsEditWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeChecklistsEditWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeChecklistsEditWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

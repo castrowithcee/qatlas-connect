@@ -27,6 +27,7 @@ type Client struct {
 	product *product
 	origin  string
 	auth    string
+	trust   provider.Trust
 	http    *http.Client
 	limiter *ratelimit.Limiter
 }
@@ -59,31 +60,13 @@ func open(ctx context.Context, p *product, resolved *config.Resolved, secrets *s
 	if _, err := allowlistOf(resolved); err != nil {
 		return nil, err
 	}
-	token, err := resolveToken(ctx, p, resolved, secrets, red)
+	value, err := resolveToken(ctx, p, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
-	return &Client{product: p, origin: origin, auth: "token " + token,
-		http: provider.NoRedirectClient(defaultTimeout, transport), limiter: limiters.For(token)}, nil
-}
-
-// resolveToken reads the token of the connection and registers it with the redactor.
-func resolveToken(ctx context.Context, p *product, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor) (string, error) {
-	if secrets == nil {
-		return "", provider.Fail("open", "no credential resolver was configured")
-	}
-	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, roleToken)
-	if err != nil {
-		return "", err
-	}
-	if !provider.ValidHeaderToken(value.Secret) {
-		return "", &provider.Error{Class: provider.ClassAuth, Op: "open", Message: "the " + p.name + " token is unusable"}
-	}
-	if red != nil {
-		red.Add(value.Secret, "token "+value.Secret)
-	}
-	return value.Secret, nil
+	trust := provider.TrustOf(value)
+	return &Client{product: p, origin: origin, auth: "token " + value.Secret, trust: trust,
+		http: provider.NoRedirectClient(defaultTimeout, transport, trust), limiter: limiters.For(value.Secret)}, nil
 }
 
 // forbiddenQuery are query parameters no request carries: they would act as another user or authenticate

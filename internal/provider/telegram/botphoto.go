@@ -60,7 +60,7 @@ var profileRemovePhoto = capability.Descriptor{
 
 func invokeProfileSetPhoto(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeProfileSetPhotoWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeProfileSetPhotoWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeProfileSetPhotoWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

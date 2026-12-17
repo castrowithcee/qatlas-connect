@@ -472,8 +472,8 @@ func TestAnUnclearOutcomeIsReportedAndNeverRepeated(t *testing.T) {
 			validity := validityOf(t, e, "INBOX")
 			var writes atomic.Int32
 			real := dialIMAP
-			dialIMAP = func(ctx context.Context) (net.Conn, error) {
-				conn, err := real(ctx)
+			dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+				conn, err := real(ctx, trust)
 				if err != nil {
 					return nil, err
 				}

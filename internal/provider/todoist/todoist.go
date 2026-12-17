@@ -480,7 +480,7 @@ func build(ctx context.Context, resolved *config.Resolved, secrets *secret.Resol
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{scope: bound, auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim}, nil
+	return &Client{scope: bound, auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim}, nil
 }
 
 // isAPIRoot reports whether a configured base URL names the official API root. An empty value and a

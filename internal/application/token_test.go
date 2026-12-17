@@ -65,7 +65,7 @@ func (s *tokenSampleTransport) RoundTrip(req *http.Request) (*http.Response, err
 func tokenSampleCore(t *testing.T, values map[string]string) (*Core, *tokenSampleTransport) {
 	t.Helper()
 	transport := &tokenSampleTransport{}
-	client := provider.NoRedirectClient(5*time.Second, transport)
+	client := provider.NoRedirectClient(5*time.Second, transport, provider.Trust{})
 	token := &config.TokenMetadata{Scopes: map[string][]string{"sample.items.get": {"items.read"}}}
 	grant := func(ctx context.Context, req provider.TokenRequest) (provider.Token, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenSampleEndpoint,

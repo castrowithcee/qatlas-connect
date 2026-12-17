@@ -130,26 +130,8 @@ func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.Updat
 	wiki := mock(t, "Token "+storedID+":"+storedSecret, []map[string]any{page(1, "Handover Runbook")}, "<p>x</p>")
 
 	// The local release server: a signed v3.1.0 whose program is built below.
-	signer, keyLine, releases := rel.signer, rel.keyLine, rel.releases
-	build := func(path, version, tags, src string) {
-		t.Helper()
-		// Stripped like a release build: the updater refuses a program over its size limit.
-		flags := []string{"-tags", tags, "-buildvcs=false", "-trimpath", "-ldflags",
-			"-s -w -X github.com/castrowithcee/qatlas-connect/internal/cli.version=" + version +
-				" -X 'github.com/castrowithcee/qatlas-connect/internal/release.extraKeyLines=" + keyLine + "'" +
-				" -X github.com/castrowithcee/qatlas-connect/internal/selfupdate.testBaseURL=" + releases.RepositoryAPI()}
-		if src == "" {
-			copyProgram(t, sharedProgram(t, flags...), path)
-			return
-		}
-		cmd := exec.Command("go", append(append([]string{"build"}, flags...), "-o", path, ".")...)
-		cmd.Dir = src
-		cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
-		cmd.Stderr = os.Stderr
-		if err := cmd.Run(); err != nil {
-			t.Fatalf("building the binary: %v", err)
-		}
-	}
+	signer, releases := rel.signer, rel.releases
+	build := func(path, version, tags, src string) { buildHandoverProgram(t, rel, path, version, tags, src) }
 	tags := "e2e"
 	if earlier {
 		tags += ",legacy_vault_names"
@@ -180,7 +162,7 @@ services:
   wiki:
     provider: bookstack
     base_url: %s
-credentials:
+%scredentials:
   vault-reader:
     type: vault
 connections:
@@ -190,7 +172,7 @@ connections:
 defaults:
   connections:
     bookstack: wiki
-`, wiki.URL)
+`, wiki.URL, handoverCertificates(t, fromTag))
 	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -305,6 +287,7 @@ defaults:
 		t.Fatal("the installed program is not the release's")
 	}
 
+	catchUpCertificates(t, c, configPath, passphrase, fromTag)
 	call := broker.call(t, pages, "invoke")
 	if exe, err := os.Readlink(fmt.Sprintf("/proc/%d/exe", mcpPID)); err != nil || exe != bin {
 		t.Errorf("MCP server %d runs %q (%v), want the new program at %s", mcpPID, exe, err, bin)
@@ -374,6 +357,75 @@ defaults:
 		if strings.Contains(seen.String(), canary) {
 			t.Errorf("a secret reached the output: %s", canary)
 		}
+	}
+}
+
+// buildHandoverProgram builds the program of version with tags from src, this source where empty, set up for
+// the local release server of rel. It is stripped like a release build: the updater refuses a program over
+// its size limit.
+func buildHandoverProgram(t *testing.T, rel handoverRelease, path, version, tags, src string) {
+	t.Helper()
+	flags := []string{"-tags", tags, "-buildvcs=false", "-trimpath", "-ldflags",
+		"-s -w -X github.com/castrowithcee/qatlas-connect/internal/cli.version=" + version +
+			" -X 'github.com/castrowithcee/qatlas-connect/internal/release.extraKeyLines=" + rel.keyLine + "'" +
+			" -X github.com/castrowithcee/qatlas-connect/internal/selfupdate.testBaseURL=" + rel.releases.RepositoryAPI()}
+	if src == "" {
+		copyProgram(t, sharedProgram(t, flags...), path)
+		return
+	}
+	cmd := exec.Command("go", append(append([]string{"build"}, flags...), "-o", path, ".")...)
+	cmd.Dir = src
+	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("building the binary: %v", err)
+	}
+}
+
+// handoverCertificates is the service's certificate line of a case: none for a program built from an
+// earlier tag, which refuses the field; its successor gets it after the update, see catchUpCertificates.
+func handoverCertificates(t *testing.T, fromTag string) string {
+	if fromTag != "" {
+		return ""
+	}
+	return mockCertificates(t)
+}
+
+// catchUpCertificates gives the successor of a program built from an earlier tag the mocks' certificate.
+func catchUpCertificates(t *testing.T, c *runner, path, passphrase, fromTag string) {
+	t.Helper()
+	if fromTag != "" {
+		approveMockCertificates(t, c, path, passphrase)
+	}
+}
+
+// approveMockCertificates gives the service wiki of the configuration at path the mocks' certificate and
+// approves its connection at a terminal, the way a program from before service certificates is upgraded
+// whose vault secret goes to a server the operating system does not trust.
+func approveMockCertificates(t *testing.T, c *runner, path, passphrase string) {
+	t.Helper()
+	reg := capability.NewRegistry()
+	if err := bookstack.Register(reg); err != nil {
+		t.Fatal(err)
+	}
+	store := qconfig.NewStore(path, reg)
+	cfg, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificates, err := os.ReadFile(testCA(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wiki := cfg.Services["wiki"]
+	wiki.CACertificates = string(certificates)
+	cfg.Services["wiki"] = wiki
+	if err := store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := runAtTerminal(t, c, passphrase+"\n", "vault", "approve"); code != 0 ||
+		!strings.Contains(out, "approved 1 connection: wiki") {
+		t.Fatalf("vault approve with the mocks' certificate: exit %d, output %q", code, out)
 	}
 }
 

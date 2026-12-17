@@ -175,7 +175,7 @@ func invokeGamesSend(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err := requireNumericChat("sendGame", chat); err != nil {
 		return nil, err
 	}
-	client, err := openSelected(ctx, resolved, secrets, red, chat, binding, newHTTPClient())
+	client, err := openSelected(ctx, resolved, secrets, red, chat, binding, nil)
 	if err != nil {
 		return nil, err
 	}

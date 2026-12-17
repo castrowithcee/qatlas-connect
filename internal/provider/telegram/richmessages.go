@@ -111,7 +111,7 @@ type richSendOptions struct {
 
 func invokeRichMessagesSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeRichMessagesSendWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeRichMessagesSendWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeRichMessagesSendWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

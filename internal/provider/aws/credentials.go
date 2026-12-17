@@ -42,6 +42,7 @@ type credentials struct {
 	key        sigv4.Credentials
 	roleARN    string
 	externalID string
+	trust      provider.Trust
 }
 
 // roleAccount is the account the role ARN names, or empty without a role.
@@ -78,9 +79,11 @@ func resolveCredentials(ctx context.Context, resolved *config.Resolved, secrets 
 	if c.key.AccessKeyID, err = required(roleAccessKeyID); err != nil {
 		return credentials{}, err
 	}
-	if c.key.SecretAccessKey, err = required(roleSecretAccessKey); err != nil {
+	secretKey, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, roleSecretAccessKey)
+	if err != nil {
 		return credentials{}, err
 	}
+	c.key.SecretAccessKey, c.trust = secretKey.Secret, provider.TrustOf(secretKey)
 	if c.key.SessionToken, err = optional(roleSessionToken); err != nil {
 		return credentials{}, err
 	}

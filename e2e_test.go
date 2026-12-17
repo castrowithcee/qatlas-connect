@@ -153,7 +153,7 @@ func mock(t *testing.T, wantAuth string, pages []map[string]any, content string)
 		p["markdown"] = "# Title\n\n- a\\b\n- c|d"
 		_ = json.NewEncoder(w).Encode(p)
 	})
-	// BookStack is https-only: the e2e build trusts httptest's certificate through QATLAS_E2E_CA_FILE.
+	// BookStack is https-only: the e2e build trusts httptest's certificate, see testCA and mockCertificates.
 	server := httptest.NewTLSServer(mux)
 	t.Cleanup(server.Close)
 	return server
@@ -184,6 +184,17 @@ func testCA(t *testing.T) string {
 		t.Fatal("writing the test CA")
 	}
 	return testCAPath
+}
+
+// mockCertificates is the configuration line that has a service trust the mocks' certificate, for a service
+// whose secret comes from an encrypted vault: such a secret trusts no certificate the environment names.
+func mockCertificates(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(testCA(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "    ca_certificates: |\n      " + strings.ReplaceAll(strings.TrimSpace(string(data)), "\n", "\n      ") + "\n"
 }
 
 // environ is the binary's environment: the runner's own, plus trust in the mock servers' certificate.

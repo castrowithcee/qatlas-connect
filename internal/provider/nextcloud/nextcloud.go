@@ -790,7 +790,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 		return nil, providerError(op, "no credential resolver was configured")
 	}
 
-	userID, err := role(ctx, resolved, secrets, roleUserID)
+	userID, _, err := role(ctx, resolved, secrets, roleUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -799,7 +799,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 			Class: provider.ClassAuth, Op: op, Message: "the Nextcloud user ID is unusable",
 		}
 	}
-	password, err := role(ctx, resolved, secrets, roleAppPassword)
+	password, trust, err := role(ctx, resolved, secrets, roleAppPassword)
 	if err != nil {
 		return nil, err
 	}
@@ -826,7 +826,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	trashbin = append(trashbin, userID)
 	client := &Client{origin: origin, prefix: prefix, uploads: uploads, trashbin: trashbin, install: install,
 		user: userID, root: root, scope: bound, auth: header}
-	client.http = provider.NoRedirectClient(defaultTimeout, transport)
+	client.http = provider.NoRedirectClient(defaultTimeout, transport, trust)
 	if err := client.deriveCross(ctx); err != nil {
 		return nil, err
 	}
@@ -835,12 +835,9 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 
 // role resolves one secret role of the connection. Which stage of the cascade delivers is not this
 // provider's business: it needs the value, and the resolver decides where it comes from.
-func role(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, name string) (string, error) {
+func role(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, name string) (string, provider.Trust, error) {
 	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, name)
-	if err != nil {
-		return "", err
-	}
-	return value.Secret, nil
+	return value.Secret, provider.TrustOf(value), err
 }
 
 // parseInstance validates the configured service and splits it into the origin and the optional

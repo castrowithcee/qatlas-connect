@@ -565,7 +565,7 @@ func (c *Client) exchange(ctx context.Context, op string, spec exchangeSpec) (*e
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "qatlas-connect")
 
-	client := provider.NoRedirectClient(defaultTimeout, transport)
+	client := provider.NoRedirectClient(defaultTimeout, transport, c.trust)
 	client.Timeout = transferTimeout
 	response, err := client.Do(req)
 	if err != nil {

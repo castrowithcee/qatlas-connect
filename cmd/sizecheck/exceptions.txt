@@ -3348,7 +3348,6 @@ internal/secret/forward_vault_test.go:TestResolveForwardedFromAnEncryptedVault 6
 internal/secret/optional_test.go:TestResolveOptional 140 37
 internal/secret/secret.go 1230
 internal/secret/secret.go:(*Resolver).Resolve 99 22
-internal/secret/secret.go:(*Resolver).fromVault 51 16
 internal/secret/secret_test.go 1101
 internal/secret/secret_test.go:TestDeleteReportsWhatItCouldNotClear 109 26
 internal/secret/secret_test.go:TestMissingSecretMessage 66 14

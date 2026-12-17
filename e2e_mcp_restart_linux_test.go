@@ -58,7 +58,7 @@ services:
   wiki:
     provider: bookstack
     base_url: %s
-credentials:
+%scredentials:
   vault-reader:
     type: vault
 connections:
@@ -68,7 +68,7 @@ connections:
 defaults:
   connections:
     bookstack: wiki
-`, server.URL)
+`, server.URL, mockCertificates(t))
 	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}

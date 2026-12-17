@@ -597,7 +597,7 @@ func build(ctx context.Context, resolved *config.Resolved, secrets *secret.Resol
 		lim = limiters.For(value.Secret)
 	}
 	return &Client{
-		origin: origin, apiToken: value.Secret, scope: bound, http: provider.NoRedirectClient(defaultTimeout, transport),
+		origin: origin, apiToken: value.Secret, scope: bound, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)),
 		limiter: lim, redactor: red,
 	}, nil
 }

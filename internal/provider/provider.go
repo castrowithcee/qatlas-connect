@@ -143,6 +143,7 @@ func Transport(op, subject string, err error) *Error {
 		invalidErr x509.CertificateInvalidError
 	)
 	var refused *RedirectRefused
+	var ignored *envRootsIgnored
 	switch {
 	case errors.As(err, &refused):
 		return &Error{Class: ClassProviderError, Op: op, Message: refused.Message}
@@ -150,7 +151,11 @@ func Transport(op, subject string, err error) *Error {
 		return &Error{Class: ClassTimeout, Op: op, Message: subject + " did not answer in time"}
 	case errors.As(err, &certErr), errors.As(err, &hostErr), errors.As(err, &authErr),
 		errors.As(err, &recordErr), errors.As(err, &invalidErr):
-		return &Error{Class: ClassTLS, Op: op, Message: "the TLS connection could not be established"}
+		message := "the TLS connection could not be established"
+		if errors.As(err, &ignored) {
+			message += envRootsHint
+		}
+		return &Error{Class: ClassTLS, Op: op, Message: message}
 	}
 	return &Error{
 		Class: ClassUnreachable, Op: op, Message: subject + " could not be reached", Cause: TransportCause(err),

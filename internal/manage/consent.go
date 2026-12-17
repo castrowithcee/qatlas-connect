@@ -232,7 +232,7 @@ func (s *Service) startConsent(ctx context.Context, proof AdminProof, credential
 	if !ok {
 		return nil, &ConsentError{Reason: ConsentNoProvider, Credential: credential}
 	}
-	var secrets provider.TokenSecrets
+	secrets := provider.TokenSecrets{Trust: s.consentTrust(entry)}
 	var key string
 	for _, role := range []struct {
 		name  string
@@ -560,7 +560,7 @@ func (s *Service) RevokeConsent(ctx context.Context, proof AdminProof, credentia
 // the removal goes ahead all the same. A refresh token that cannot be read stops the removal, so no consent
 // is ever removed here unrevoked.
 func (s *Service) revokeStored(ctx context.Context, credential string, entry config.Credential) (*Revocation, error) {
-	var secrets provider.TokenSecrets
+	secrets := provider.TokenSecrets{Trust: s.consentTrust(entry)}
 	var found bool
 	var err error
 	if secrets.RefreshToken, found, err = s.storedRole(ctx, credential, entry, config.RoleRefreshToken); err != nil || !found {

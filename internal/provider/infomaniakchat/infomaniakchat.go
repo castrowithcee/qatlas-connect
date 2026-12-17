@@ -225,7 +225,7 @@ func connect(ctx context.Context, resolved *config.Resolved, secrets *secret.Res
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{scope: bound, origin: origin, auth: auth, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim}, nil
+	return &Client{scope: bound, origin: origin, auth: auth, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim}, nil
 }
 
 // kchatDomain is the fixed domain every kChat instance lives directly below. Infomaniak's own kChat MCP

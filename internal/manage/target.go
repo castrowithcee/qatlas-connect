@@ -332,8 +332,10 @@ func (s *Service) draftSecrets(cfg *config.Config, newCredential bool,
 		values[secret.EnvName(resolved.Credential, cred, role)] = value
 	}
 	// The values stand in for the first stage of the cascade; the resolver has no store, file or vault, so
-	// it answers nothing else, a forward credential included.
-	return secret.NewWith(func(name string) string { return values[name] }, nil, nil, s.redactor), nil
+	// it answers nothing else, a forward credential included. They are sent as secrets of the encrypted
+	// vault they come from.
+	return secret.NewWith(func(name string) string { return values[name] }, nil, nil, s.redactor).
+		FromEncryptedVault(), nil
 }
 
 // unsavedSecret reports whether err says that a credential has no secret stored for a role yet: a vault

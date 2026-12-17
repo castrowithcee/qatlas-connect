@@ -72,7 +72,7 @@ func keyFile(t *testing.T, mutate func(map[string]any)) (string, *rsa.PrivateKey
 
 func bearerOptions(server *bearerServer, now time.Time) provider.TokenOptions {
 	grant := provider.ServiceAccountGrant(provider.ServiceAccountOptions{
-		Endpoint: sampleToken, Client: provider.NoRedirectClient(5*time.Second, server),
+		Endpoint: sampleToken, Transport: server, Timeout: 5 * time.Second,
 		Now: func() time.Time { return now },
 	})
 	return provider.TokenOptions{

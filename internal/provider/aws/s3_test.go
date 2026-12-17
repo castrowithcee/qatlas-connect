@@ -448,7 +448,7 @@ var streamCreds = sigv4.Credentials{AccessKeyID: testKeyID, SecretAccessKey: tes
 func streamClient(t *testing.T, rt http.RoundTripper) *Client {
 	t.Helper()
 	install(t, direct(nil))
-	return &Client{name: "prod", http: provider.NoRedirectClient(time.Minute, rt)}
+	return &Client{name: "prod", http: provider.NoRedirectClient(time.Minute, rt, provider.Trust{})}
 }
 
 func putObject(t *testing.T) (*httpbind.Operation, httpbind.Request) {

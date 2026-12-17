@@ -1534,7 +1534,7 @@ func (c *Core) connection(name string) (*config.Resolved, error) {
 		Name: name, ID: connection.ID, Provider: service.Provider, BaseURL: c.config.ServiceBaseURL(service), Options: service.Options,
 		Target: connection.Target, Targets: append([]string(nil), connection.Targets...),
 		Exclude: connection.ExcludeValues(),
-		Service: connection.Service, Credential: connection.Credential,
+		Service: connection.Service, Credential: connection.Credential, CACertificates: service.CACertificates,
 		Secrets:        c.config.Credentials[connection.Credential],
 		Effects:        c.config.ConnectionEffects(name),
 		Tools:          connection.ToolsList(),

@@ -291,14 +291,13 @@ func TestProblemsAreStructured(t *testing.T) {
 		{"malformed id", func(c *Config) { c.Services["gh"] = Service{ID: "zz", Provider: "github"} },
 			"services.gh.id", CodeInvalidID, "services.gh.id: must be 32 lower-case hex digits", "id", -1},
 		{"duplicate id", func(c *Config) {
-			id := strings.Repeat("a", 32)
-			s := c.Services["gh"]
-			s.ID = id
-			c.Services["gh"] = s
-			w := c.Services["wiki"]
-			w.ID = id
-			c.Services["wiki"] = w
+			s, w := c.Services["gh"], c.Services["wiki"]
+			s.ID, w.ID = strings.Repeat("a", 32), strings.Repeat("a", 32)
+			c.Services["gh"], c.Services["wiki"] = s, w
 		}, "services.wiki.id", CodeDuplicateID, "services.wiki.id: duplicate of services.gh.id", "id", -1},
+		{"ca certificates", func(c *Config) { c.Services["gh"] = Service{Provider: "github", CACertificates: "pasted"} },
+			"services.gh.ca_certificates", CodeInvalidCACertificates, "services.gh.ca_certificates: hold text outside",
+			"ca_certificates", -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := problemsBase(t)
