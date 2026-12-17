@@ -118,7 +118,7 @@ type transactionOut struct {
 
 func invokePaymentsStarBalance(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
 	raw json.RawMessage) (any, error) {
-	return invokePaymentsStarBalanceWith(ctx, r, s, red, raw, newHTTPClient())
+	return invokePaymentsStarBalanceWith(ctx, r, s, red, raw, nil)
 }
 
 func invokePaymentsStarBalanceWith(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
@@ -132,7 +132,7 @@ func invokePaymentsStarBalanceWith(ctx context.Context, r *config.Resolved, s *s
 
 func invokePaymentsStarTransactions(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
 	raw json.RawMessage) (any, error) {
-	return invokePaymentsStarTransactionsWith(ctx, r, s, red, raw, newHTTPClient())
+	return invokePaymentsStarTransactionsWith(ctx, r, s, red, raw, nil)
 }
 
 func invokePaymentsStarTransactionsWith(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
@@ -160,7 +160,7 @@ func invokePaymentsStarTransactionsWith(ctx context.Context, r *config.Resolved,
 
 func invokeGiftsAvailable(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
 	raw json.RawMessage) (any, error) {
-	return invokeGiftsAvailableWith(ctx, r, s, red, raw, newHTTPClient())
+	return invokeGiftsAvailableWith(ctx, r, s, red, raw, nil)
 }
 
 func invokeGiftsAvailableWith(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
@@ -224,7 +224,7 @@ func (a giftPageArgs) check(op string) error {
 
 func invokeGiftsChat(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
 	raw json.RawMessage) (any, error) {
-	return invokeGiftsChatWith(ctx, r, s, red, raw, newHTTPClient())
+	return invokeGiftsChatWith(ctx, r, s, red, raw, nil)
 }
 
 func invokeGiftsChatWith(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
@@ -252,7 +252,7 @@ func invokeGiftsChatWith(ctx context.Context, r *config.Resolved, s *secret.Reso
 
 func invokeGiftsUser(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,
 	raw json.RawMessage) (any, error) {
-	return invokeGiftsUserWith(ctx, r, s, red, raw, newHTTPClient())
+	return invokeGiftsUserWith(ctx, r, s, red, raw, nil)
 }
 
 func invokeGiftsUserWith(ctx context.Context, r *config.Resolved, s *secret.Resolver, red *redact.Redactor,

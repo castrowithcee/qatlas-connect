@@ -106,7 +106,7 @@ func validRunes(s string, minRunes, maxRunes int) bool {
 
 func invokeInlineAnswer(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeInlineAnswerWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeInlineAnswerWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeInlineAnswerWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

@@ -101,7 +101,7 @@ func feedServer(t *testing.T, c *Client, f feedRoutes) *[]call {
 		t.Errorf("unexpected request %s %s", r.Method, p)
 		return status(500), nil
 	})
-	c.http = provider.NoRedirectClient(defaultTimeout, transport)
+	c.http = provider.NoRedirectClient(defaultTimeout, transport, provider.Trust{})
 	return calls
 }
 
@@ -227,7 +227,7 @@ func TestActivityObjectFilterOnAnExcludedObjectIsMissingWithoutIO(t *testing.T) 
 		{Filter: activityAll, ObjectType: "chat", ObjectID: "TOKX1234"},
 	} {
 		refuse(t)
-		c.http = provider.NoRedirectClient(defaultTimeout, transport)
+		c.http = provider.NoRedirectClient(defaultTimeout, transport, provider.Trust{})
 		_, err := c.ListActivity(context.Background(), q, 25, "")
 		perr := providerFailure(t, err)
 		if perr.Class != provider.ClassNotFound || perr.Original == nil || perr.Original.Status != http.StatusNotFound ||

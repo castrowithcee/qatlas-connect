@@ -186,7 +186,7 @@ func (o stickerOptions) mediaOptions() mediaOptions {
 
 func invokeStickersSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersSendWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersSendWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersSendWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -443,7 +443,7 @@ func (c *Client) stickersOf(in []tgSticker) []stickerOut {
 
 func invokeStickersetsGet(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsGetWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersetsGetWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersetsGetWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -486,7 +486,7 @@ func invokeStickersetsGetWith(ctx context.Context, resolved *config.Resolved, se
 
 func invokeStickersCustomEmoji(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersCustomEmojiWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersCustomEmojiWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersCustomEmojiWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -515,7 +515,7 @@ func invokeStickersCustomEmojiWith(ctx context.Context, resolved *config.Resolve
 
 func invokeTopicsIconStickers(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeTopicsIconStickersWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeTopicsIconStickersWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeTopicsIconStickersWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

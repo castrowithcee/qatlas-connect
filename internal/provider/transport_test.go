@@ -20,7 +20,7 @@ func TestNoRedirectClientBoundsTimeAndUsesTransport(t *testing.T) {
 		used = true
 		return nil, errors.New("stop")
 	})
-	client := provider.NoRedirectClient(7*time.Second, rt)
+	client := provider.NoRedirectClient(7*time.Second, rt, provider.Trust{})
 	if client.Timeout != 7*time.Second {
 		t.Fatalf("timeout = %v", client.Timeout)
 	}
@@ -28,7 +28,7 @@ func TestNoRedirectClientBoundsTimeAndUsesTransport(t *testing.T) {
 	if _, err := client.Do(req); err == nil || !used {
 		t.Fatalf("transport not used: used=%v err=%v", used, err)
 	}
-	if provider.NoRedirectClient(time.Second, nil).Transport != nil {
+	if provider.NoRedirectClient(time.Second, nil, provider.Trust{}).Transport != nil {
 		t.Fatal("a nil round tripper must stay nil")
 	}
 }
@@ -43,7 +43,7 @@ func TestNoRedirectClientReturnsTheRedirectResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	response, err := provider.NoRedirectClient(time.Second, nil).Get(server.URL)
+	response, err := provider.NoRedirectClient(time.Second, nil, provider.Trust{}).Get(server.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

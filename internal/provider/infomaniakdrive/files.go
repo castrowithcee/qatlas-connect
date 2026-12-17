@@ -551,7 +551,7 @@ func (c *Client) openDownload(ctx context.Context, op string, driveID, fileID in
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("User-Agent", "qatlas-connect")
 
-	response, err := newDownloadClient().Do(req)
+	response, err := newDownloadClient(c.trust).Do(req)
 	if err != nil {
 		return nil, provider.Transport(op, "Infomaniak", err)
 	}

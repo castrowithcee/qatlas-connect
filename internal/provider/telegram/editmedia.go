@@ -219,7 +219,7 @@ func invokeMessagesEditCaption(ctx context.Context, resolved *config.Resolved, s
 
 func invokeMessagesEditMedia(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeMessagesEditMediaWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeMessagesEditMediaWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeMessagesEditMediaWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

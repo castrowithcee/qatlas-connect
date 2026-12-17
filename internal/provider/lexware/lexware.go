@@ -877,7 +877,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	c := &Client{auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim}
+	c := &Client{auth: "Bearer " + value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim}
 	if want != "" {
 		c.binding = &binding{want: want, entry: organizationEntryFor(resolved.Name, value.Secret)}
 	}

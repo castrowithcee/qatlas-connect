@@ -121,7 +121,7 @@ func build(ctx context.Context, resolved *config.Resolved, secrets *secret.Resol
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{origin: origin, token: value.Secret, scope: bound, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim, red: red}, nil
+	return &Client{origin: origin, token: value.Secret, scope: bound, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)), limiter: lim, red: red}, nil
 }
 
 // originOf accepts an https URL of a Baserow instance: Cloud or self-hosted, optionally below an installation

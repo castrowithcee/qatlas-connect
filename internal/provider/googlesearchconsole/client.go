@@ -118,7 +118,7 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 // impersonates, never a token value.
 func newClient(source *provider.TokenSource, resolved *config.Resolved) *client {
 	key := credentialKey(resolved)
-	return &client{source: source, http: provider.NoRedirectClient(timeout, transport), limiter: limiters.For(key), key: key}
+	return &client{source: source, http: provider.NoRedirectClient(timeout, transport, source.Trust()), limiter: limiters.For(key), key: key}
 }
 
 // credentialKey names the credential and the service account a rate limit follows.

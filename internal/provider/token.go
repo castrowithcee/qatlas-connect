@@ -25,6 +25,8 @@ type Token struct {
 // TokenSecrets are the values of the token roles of a credential; an empty field is a role without a value.
 type TokenSecrets struct {
 	ClientID, ClientSecret, RefreshToken, ServiceAccountKey string
+	// Trust is the Trust of the secret that authorizes the token request; the zero value is unknown.
+	Trust Trust
 }
 
 // TokenRequest is what a grant obtains an access token for: the procedure of the credential, its secrets,

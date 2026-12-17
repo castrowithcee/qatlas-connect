@@ -122,6 +122,7 @@ var limiters = ratelimit.NewRegistry(minInterval)
 type Client struct {
 	scope   scope
 	auth    string
+	trust   provider.Trust
 	http    *http.Client
 	limiter *ratelimit.Limiter
 	// ancestors holds, per drive, the folders above its excluded objects once a call has read them.
@@ -173,7 +174,9 @@ func build(ctx context.Context, resolved *config.Resolved, secrets *secret.Resol
 	if lim == nil {
 		lim = limiters.For(value.Secret)
 	}
-	return &Client{scope: bound, auth: auth, http: provider.NoRedirectClient(defaultTimeout, transport), limiter: lim}, nil
+	trust := provider.TrustOf(value)
+	return &Client{scope: bound, auth: auth, trust: trust, http: provider.NoRedirectClient(defaultTimeout, transport, trust),
+		limiter: lim}, nil
 }
 
 // isAPIRoot reports whether a configured base URL names the official API root. An empty value and a
@@ -191,11 +194,9 @@ var transport http.RoundTripper
 // to the actual storage location of a file's content. At most one redirect is followed, only to an https
 // location, and the Authorization header is removed before the redirected request is sent to any host other
 // than the configured API host: the foreign storage location this may point to never receives the token.
-func newDownloadClient() *http.Client {
-	return &http.Client{
-		Timeout:   defaultTimeout,
-		Transport: transport,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+func newDownloadClient(trust provider.Trust) *http.Client {
+	return provider.RedirectClient(defaultTimeout, transport, trust,
+		func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 2 {
 				return &provider.RedirectRefused{Message: "refused to follow more than one redirect for a file download"}
 			}
@@ -206,8 +207,7 @@ func newDownloadClient() *http.Client {
 				req.Header.Del("Authorization")
 			}
 			return nil
-		},
-	}
+		})
 }
 
 // envelope is the generic Infomaniak response shape: result is "success", "error", or "asynchronous", and

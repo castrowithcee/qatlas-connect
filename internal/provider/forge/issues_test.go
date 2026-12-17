@@ -613,7 +613,7 @@ func TestChangeAllowsOnlyTheMutatingMethods(t *testing.T) {
 	// PUT is a mutating method and reaches the transport with its body.
 	var calls []call
 	serve(t, &calls, func(call) *http.Response { return jsonResponse(200, `[]`) })
-	c = &Client{product: gitea, origin: baseURL, auth: "token " + tokenValue, http: provider.NoRedirectClient(time.Second, transport),
+	c = &Client{product: gitea, origin: baseURL, auth: "token " + tokenValue, http: provider.NoRedirectClient(time.Second, transport, provider.Trust{}),
 		limiter: limiters.For(tokenValue)}
 	var out []object
 	if err := c.change(context.Background(), "test", http.MethodPut, "/repos/a/b/issues/1/labels",

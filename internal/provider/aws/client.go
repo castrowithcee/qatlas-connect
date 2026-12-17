@@ -82,7 +82,7 @@ func openBound(ctx context.Context, resolved *config.Resolved, b binding, secret
 	}
 	return &Client{
 		name: resolved.Name, binding: b, creds: creds, red: red,
-		http: provider.NoRedirectClient(requestTimeout, transport),
+		http: provider.NoRedirectClient(requestTimeout, transport, creds.trust),
 	}, nil
 }
 

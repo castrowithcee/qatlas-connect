@@ -31,6 +31,7 @@ var overrideParameters = map[string]bool{"cip": true, "cdt": true, "country": tr
 // that lets Matomo accept them. It exists only when at least one override is set.
 type trackingAuth struct {
 	token     string
+	trust     provider.Trust
 	overrides url.Values
 }
 
@@ -52,7 +53,7 @@ func openTracking(resolved *config.Resolved) (*trackingSender, error) {
 	if err != nil {
 		return nil, provider.Fail("open", err.Error())
 	}
-	return &trackingSender{origin: origin, http: provider.NoRedirectClient(defaultTimeout, transport),
+	return &trackingSender{origin: origin, http: provider.NoRedirectClient(defaultTimeout, transport, provider.Trust{}),
 		limiter: limiters.For("tracking\x00" + origin)}, nil
 }
 
@@ -96,7 +97,9 @@ func (s *trackingSender) send(ctx context.Context, op string, site int, params u
 	if err != nil {
 		return err
 	}
+	client := s.http
 	if auth != nil {
+		client = provider.NoRedirectClient(defaultTimeout, transport, auth.trust)
 		if auth.token == "" || len(auth.overrides) == 0 {
 			return provider.Fail(op, "the request carries a token without an override")
 		}
@@ -118,7 +121,7 @@ func (s *trackingSender) send(ctx context.Context, op string, site int, params u
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", "qatlas-connect")
-	response, err := s.http.Do(req)
+	response, err := client.Do(req)
 	if err != nil {
 		return provider.Transport(op, subject, err)
 	}

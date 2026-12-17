@@ -227,7 +227,7 @@ func openOwnSticker(ctx context.Context, op string, resolved *config.Resolved, s
 
 func invokeStickersSetEmojiList(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersSetEmojiListWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersSetEmojiListWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersSetEmojiListWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -264,7 +264,7 @@ func invokeStickersSetEmojiListWith(ctx context.Context, resolved *config.Resolv
 
 func invokeStickersSetKeywords(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersSetKeywordsWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersSetKeywordsWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersSetKeywordsWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -339,7 +339,7 @@ func checkMaskPosition(op string, m *maskPosition) (*maskPositionBody, error) {
 
 func invokeStickersSetMaskPosition(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersSetMaskPositionWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersSetMaskPositionWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersSetMaskPositionWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -402,7 +402,7 @@ func botSetScope(op string, resolved *config.Resolved, name string) error {
 
 func invokeStickersetsSetTitle(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsSetTitleWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersetsSetTitleWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersetsSetTitleWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -437,7 +437,7 @@ func invokeStickersetsSetTitleWith(ctx context.Context, resolved *config.Resolve
 
 func invokeStickersetsSetThumbnail(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsSetThumbnailWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersetsSetThumbnailWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersetsSetThumbnailWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -522,7 +522,7 @@ func invokeStickersetsSetThumbnailWith(ctx context.Context, resolved *config.Res
 
 func invokeStickersetsSetCustomEmojiThumbnail(ctx context.Context, resolved *config.Resolved,
 	secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsSetCustomEmojiThumbnailWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersetsSetCustomEmojiThumbnailWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersetsSetCustomEmojiThumbnailWith(ctx context.Context, resolved *config.Resolved,

@@ -34,8 +34,9 @@ type ServiceAccountOptions struct {
 	// Endpoint is the fixed token endpoint of the provider. The key file must name exactly this address, and
 	// the exchange always goes there.
 	Endpoint string
-	// Client sends the exchange; build it with NoRedirectClient.
-	Client *http.Client
+	// Transport carries the exchange, bounded by Timeout; nil is Go's default transport.
+	Transport http.RoundTripper
+	Timeout   time.Duration
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -162,7 +163,7 @@ func ServiceAccountGrant(opts ServiceAccountOptions) TokenGrant {
 		}
 		httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		httpReq.Header.Set("Accept", "application/json")
-		resp, err := opts.Client.Do(httpReq)
+		resp, err := NoRedirectClient(opts.Timeout, opts.Transport, req.Secrets.Trust).Do(httpReq)
 		if err != nil {
 			return Token{}, Transport(tokenOp, tokenSubject, err)
 		}

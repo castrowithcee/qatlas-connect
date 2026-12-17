@@ -137,7 +137,7 @@ func (c *Client) setBusinessProfile(ctx context.Context, op, id, method string, 
 
 func invokeBusinessSetName(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessSetNameWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessSetNameWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessSetNameWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -157,7 +157,7 @@ func invokeBusinessSetNameWith(ctx context.Context, resolved *config.Resolved, s
 
 func invokeBusinessSetUsername(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessSetUsernameWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessSetUsernameWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessSetUsernameWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -176,7 +176,7 @@ func invokeBusinessSetUsernameWith(ctx context.Context, resolved *config.Resolve
 
 func invokeBusinessSetBio(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeBusinessSetBioWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeBusinessSetBioWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeBusinessSetBioWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

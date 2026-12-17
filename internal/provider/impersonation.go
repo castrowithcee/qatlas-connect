@@ -114,7 +114,7 @@ func (o OAuth) ImpersonationGrant() TokenGrant {
 		httpReq.Header.Set("Authorization", "Bearer "+user.Access)
 		httpReq.Header.Set("Content-Type", "application/json")
 		httpReq.Header.Set("Accept", "application/json")
-		resp, err := NoRedirectClient(oauthTimeout, o.Transport).Do(httpReq)
+		resp, err := NoRedirectClient(oauthTimeout, o.Transport, req.Secrets.Trust).Do(httpReq)
 		if err != nil {
 			return Token{Refresh: refresh}, Transport(tokenOp, impersonateSubject, err)
 		}

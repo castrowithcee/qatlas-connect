@@ -298,7 +298,7 @@ func validUserID(op string, id int64) error {
 
 func invokeStickersUploadFile(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersUploadFileWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersUploadFileWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersUploadFileWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -366,7 +366,7 @@ func invokeStickersUploadFileWith(ctx context.Context, resolved *config.Resolved
 
 func invokeStickersetsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsCreateWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersetsCreateWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersetsCreateWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -441,7 +441,7 @@ func invokeStickersetsCreateWith(ctx context.Context, resolved *config.Resolved,
 
 func invokeStickersetsAddSticker(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsAddStickerWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersetsAddStickerWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersetsAddStickerWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -495,7 +495,7 @@ func invokeStickersetsAddStickerWith(ctx context.Context, resolved *config.Resol
 
 func invokeStickersetsDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsDeleteWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeStickersetsDeleteWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeStickersetsDeleteWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

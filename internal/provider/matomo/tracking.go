@@ -477,21 +477,21 @@ func (c *trackingContext) overrides() (url.Values, error) {
 
 // trackingToken resolves the token for a request with overrides and registers it for redaction before use.
 func trackingToken(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
-	op string) (string, error) {
+	op string) (secret.Value, error) {
 	if secrets == nil {
-		return "", provider.Fail(op, "no credential resolver was configured")
+		return secret.Value{}, provider.Fail(op, "no credential resolver was configured")
 	}
 	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, roleToken)
 	if err != nil {
-		return "", err
+		return secret.Value{}, err
 	}
 	if !provider.ValidHeaderToken(value.Secret) {
-		return "", &provider.Error{Class: provider.ClassAuth, Op: op, Message: "the Matomo token is unusable"}
+		return secret.Value{}, &provider.Error{Class: provider.ClassAuth, Op: op, Message: "the Matomo token is unusable"}
 	}
 	if red != nil {
 		red.Add(value.Secret)
 	}
-	return value.Secret, nil
+	return value, nil
 }
 
 // record validates the arguments, settles the website before any I/O, reads the token only when an override
@@ -527,7 +527,7 @@ func record(ctx context.Context, resolved *config.Resolved, secrets *secret.Reso
 		if err != nil {
 			return nil, err
 		}
-		auth = &trackingAuth{token: token, overrides: overrides}
+		auth = &trackingAuth{token: token.Secret, trust: provider.TrustOf(token), overrides: overrides}
 	}
 	if err := uncertainChange(sender.send(ctx, op, site, form, auth), trackingSentOnce); err != nil {
 		return nil, err

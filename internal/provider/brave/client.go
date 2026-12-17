@@ -95,8 +95,8 @@ func open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 		lim = limiters.For(value.Secret)
 	}
 	// The streaming client has no timeout: the context of stream is its only bound.
-	return &Client{token: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport),
-		streaming: provider.NoRedirectClient(0, transport), limiter: lim}, nil
+	return &Client{token: value.Secret, http: provider.NoRedirectClient(defaultTimeout, transport, provider.TrustOf(value)),
+		streaming: provider.NoRedirectClient(0, transport, provider.TrustOf(value)), limiter: lim}, nil
 }
 
 // checkConnection refuses what no request may start from: no connection, a base URL other than the official

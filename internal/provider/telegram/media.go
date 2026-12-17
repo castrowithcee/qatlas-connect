@@ -372,42 +372,42 @@ func neutralName(index, count int, local string) string {
 
 func invokePhotosSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeSingleSend(ctx, resolved, secrets, red, raw, newHTTPClient(), kindPhoto)
+	return invokeSingleSend(ctx, resolved, secrets, red, raw, nil, kindPhoto)
 }
 
 func invokeDocumentsSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeSingleSend(ctx, resolved, secrets, red, raw, newHTTPClient(), kindDocument)
+	return invokeSingleSend(ctx, resolved, secrets, red, raw, nil, kindDocument)
 }
 
 func invokeVideosSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeSingleSend(ctx, resolved, secrets, red, raw, newHTTPClient(), kindVideo)
+	return invokeSingleSend(ctx, resolved, secrets, red, raw, nil, kindVideo)
 }
 
 func invokeAnimationsSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeSingleSend(ctx, resolved, secrets, red, raw, newHTTPClient(), kindAnimation)
+	return invokeSingleSend(ctx, resolved, secrets, red, raw, nil, kindAnimation)
 }
 
 func invokeVideoNotesSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeSingleSend(ctx, resolved, secrets, red, raw, newHTTPClient(), kindVideoNote)
+	return invokeSingleSend(ctx, resolved, secrets, red, raw, nil, kindVideoNote)
 }
 
 func invokeAudioSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeSingleSend(ctx, resolved, secrets, red, raw, newHTTPClient(), kindAudio)
+	return invokeSingleSend(ctx, resolved, secrets, red, raw, nil, kindAudio)
 }
 
 func invokeVoiceSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeSingleSend(ctx, resolved, secrets, red, raw, newHTTPClient(), kindVoice)
+	return invokeSingleSend(ctx, resolved, secrets, red, raw, nil, kindVoice)
 }
 
 func invokeLivePhotosSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeLivePhotosSendWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeLivePhotosSendWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeLivePhotosSendWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -507,7 +507,7 @@ func closeUploads(prepared []preparedSource) {
 
 func invokeMediaGroupsSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeMediaGroupsSendWith(ctx, resolved, secrets, red, raw, newHTTPClient())
+	return invokeMediaGroupsSendWith(ctx, resolved, secrets, red, raw, nil)
 }
 
 func invokeMediaGroupsSendWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

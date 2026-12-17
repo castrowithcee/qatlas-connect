@@ -176,7 +176,7 @@ func (h *impersonationHarness) call(t *testing.T, red *redact.Redactor, name, ac
 	if err != nil {
 		return err
 	}
-	resp, err := source.Read(ctx, provider.NoRedirectClient(5*time.Second, h.server), "sample.items.get",
+	resp, err := source.Read(ctx, provider.NoRedirectClient(5*time.Second, h.server, provider.Trust{}), "sample.items.get",
 		func(access string) (*http.Request, error) {
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet, sampleAPI, nil)
 			if err == nil {

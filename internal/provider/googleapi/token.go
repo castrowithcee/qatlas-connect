@@ -36,8 +36,9 @@ func TokenGrants(rt http.RoundTripper) map[config.TokenProcedure]provider.TokenG
 		config.TokenConsent:       oauth.RefreshGrant(),
 		config.TokenImpersonation: oauth.ImpersonationGrant(),
 		config.TokenServiceAccount: provider.ServiceAccountGrant(provider.ServiceAccountOptions{
-			Endpoint: OAuth.TokenURL,
-			Client:   provider.NoRedirectClient(tokenTimeout, rt),
+			Endpoint:  OAuth.TokenURL,
+			Transport: rt,
+			Timeout:   tokenTimeout,
 		}),
 	}
 }

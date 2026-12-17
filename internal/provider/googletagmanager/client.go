@@ -129,7 +129,7 @@ func withSource(ctx context.Context, resolved *config.Resolved, secrets *secret.
 		return nil, &provider.Error{Class: provider.ClassCredentialUnusable, Op: "open",
 			Message: "the credential holds neither a client ID nor a service account key"}
 	}
-	return &client{scope: bound, source: source, http: provider.NoRedirectClient(timeout, transport),
+	return &client{scope: bound, source: source, http: provider.NoRedirectClient(timeout, transport, source.Trust()),
 		limiter: limiters.For(key)}, nil
 }
 
