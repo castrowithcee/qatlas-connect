@@ -67,7 +67,6 @@ internal/application/toolrequest_test.go:TestRequestExpiryDropAndRenameAreLogged
 internal/application/toolrequest_test.go:TestRequestToolsStoresAndLogsOneEntryPerTool 43 31
 internal/application/toolrequestkind_test.go:TestRequestToolsToRemoveStoresLogsAndNeverLogsTheReason 43 22
 internal/approval/approval.go 778
-internal/approval/approval.go:diff 69 14
 internal/approval/approval.go:handRenames 58 21
 internal/approval/approval_test.go:TestDiffListsAddedRemovedKept 43 16
 internal/approval/approval_test.go:TestPendingAndApproveAll 31 16
