@@ -40,9 +40,9 @@ func approvalsFileExists(t *testing.T, v *Vault) bool {
 }
 
 // The approvals of an earlier release hold in a vault process before anybody unlocked with the passphrase,
-// and after the unlock that takes them over.
+// and after the unlock that takes them over, in the vault process started with the key that unlock left.
 func TestApprovalsHoldBeforeAndAfterTheTakeover(t *testing.T) {
-	for _, release := range compatReleases {
+	for _, release := range documentApprovalReleases {
 		t.Run(release, func(t *testing.T) {
 			v, meta := openCompat(t, release)
 			holds := func(v *Vault, when string) {
@@ -82,7 +82,11 @@ func TestApprovalsHoldBeforeAndAfterTheTakeover(t *testing.T) {
 					t.Errorf("%s = %+v, want the time and the id kept", name, a)
 				}
 			}
-			holds(v, "in the vault process after the takeover")
+			restarted, err := OpenWithKey(v.Dir(), testKey(t, person))
+			if err != nil {
+				t.Fatal(err)
+			}
+			holds(restarted, "in the vault process after the takeover")
 		})
 	}
 }
@@ -90,7 +94,7 @@ func TestApprovalsHoldBeforeAndAfterTheTakeover(t *testing.T) {
 // An agent token approves in a vault nobody unlocked with the passphrase since the update: the other
 // approvals are taken over with it, none is lost and none is added.
 func TestTokenApprovesBeforeTheTakeover(t *testing.T) {
-	for _, release := range compatReleases {
+	for _, release := range documentApprovalReleases {
 		t.Run(release, func(t *testing.T) {
 			v, meta := openCompat(t, release)
 			tokens, err := v.Tokens()

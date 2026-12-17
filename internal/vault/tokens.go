@@ -104,7 +104,8 @@ func CheckTokenName(name string) error {
 func (v *Vault) tokensPath() string { return filepath.Join(v.dir, tokensFile) }
 
 // loadTokens reads tokens.age with the identity of this vault. A missing file holds no token. The check
-// value is verified under the current label and the legacy one, both in constant time and both always.
+// value is verified under the current label and the legacy one, both in constant time and both always, and
+// one of the key the vault had before it moved to a hybrid key counts until the tokens are written anew.
 func (v *Vault) loadTokens() ([]Token, error) {
 	key, err := v.kv.Identity()
 	if err != nil {
@@ -134,8 +135,8 @@ func (v *Vault) loadTokens() ([]Token, error) {
 		return nil, err
 	}
 	defer clear(data)
-	current := kitvault.VerifyMAC(key, tokenMACLabel, data, doc.MAC)
-	legacy := kitvault.VerifyMAC(key, legacyTokenMACLabel, data, doc.MAC)
+	current := kitvault.VerifyMACWithOptions(key, tokenMACLabel, data, doc.MAC, kitvault.AllowPreviousKey())
+	legacy := kitvault.VerifyMACWithOptions(key, legacyTokenMACLabel, data, doc.MAC, kitvault.AllowPreviousKey())
 	if current == nil || legacy == nil {
 		return doc.Tokens, nil
 	}

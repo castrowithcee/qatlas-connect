@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
@@ -15,7 +15,7 @@ import (
 
 // successorHome is a home directory with an encrypted vault in the default location of the release before
 // qatlas-connect, and a runtime directory of the test's own. It returns home and the vault's key.
-func successorHome(t *testing.T) (string, *age.X25519Identity) {
+func successorHome(t *testing.T) (string, *kitvault.Key) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -26,7 +26,7 @@ func successorHome(t *testing.T) (string, *age.X25519Identity) {
 }
 
 // encryptedVault creates the configuration directory dir with an encrypted vault and returns the vault's key.
-func encryptedVault(t *testing.T, dir string) *age.X25519Identity {
+func encryptedVault(t *testing.T, dir string) *kitvault.Key {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func encryptedVault(t *testing.T, dir string) *age.X25519Identity {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := age.ParseX25519Identity(snap.Identity)
+	key, err := kitvault.ParseKey(snap.Identity)
 	if err != nil {
 		t.Fatal(err)
 	}

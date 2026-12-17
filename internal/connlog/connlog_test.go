@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
@@ -80,7 +80,7 @@ func TestRecordWritesOneValuelessEntryPerChangedConnection(t *testing.T) {
 
 func TestRecordedEntriesVerifyWhenSigned(t *testing.T) {
 	dir := t.TempDir()
-	id, err := age.GenerateX25519Identity()
+	id, err := kitvault.GenerateKey()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestRecordedExclusionChangeCarriesNoValue(t *testing.T) {
 
 func TestRecordRequestWritesOneEntryPerTool(t *testing.T) {
 	dir := t.TempDir()
-	id, err := age.GenerateX25519Identity()
+	id, err := kitvault.GenerateKey()
 	if err != nil {
 		t.Fatal(err)
 	}

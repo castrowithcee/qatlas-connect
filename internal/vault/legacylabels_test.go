@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
 // legacyFixture is a vault written by the build that still used the legacy labels. Its secrets are synthetic
@@ -79,22 +81,25 @@ func rawTokens(t *testing.T, v *Vault) tokenDocument {
 	return doc
 }
 
+// settingsMACIs reports whether doc carries a check value under label, of the vault key or of the key the
+// vault had before the unlock moved it to a hybrid key.
 func settingsMACIs(t *testing.T, v *Vault, doc settingsDocument, label string) bool {
 	t.Helper()
-	mac, err := settingsMACWith(testKey(t, v), doc, label)
-	if err != nil {
-		t.Fatal(err)
+	input, ok := settingsMACInput(doc)
+	if !ok {
+		t.Fatal("unknown settings schema")
 	}
-	return mac == doc.MAC
+	return kitvault.VerifyMACWithOptions(testKey(t, v), label, input, doc.MAC, kitvault.AllowPreviousKey()) == nil
 }
 
+// tokensMACIs is settingsMACIs for tokens.age.
 func tokensMACIs(t *testing.T, v *Vault, doc tokenDocument, label string) bool {
 	t.Helper()
-	mac, err := tokenMACWith(testKey(t, v), doc.Tokens, label)
+	data, err := json.Marshal(doc.Tokens)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return mac == doc.MAC
+	return kitvault.VerifyMACWithOptions(testKey(t, v), label, data, doc.MAC, kitvault.AllowPreviousKey()) == nil
 }
 
 func writeSettingsDoc(t *testing.T, v *Vault, doc settingsDocument) {

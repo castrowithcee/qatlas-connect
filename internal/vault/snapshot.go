@@ -9,7 +9,8 @@ import "time"
 // to its successor of the next (see vaultproc.Client.PrepareHandover): the field names below are a contract
 // between consecutive releases, and a change keeps what an older release writes readable.
 type Snapshot struct {
-	// Identity is the vault's private key as age text. It is as secret as the secrets it decrypts.
+	// Identity is the vault's private key as age text, as kitvault.Key.Text gives it: for a vault that moved to
+	// a hybrid key, the key it had before follows on a second line. It is as secret as the secrets it decrypts.
 	Identity string `json:"identity"`
 	// Secrets holds every role of every credential the vault holds.
 	Secrets map[string]map[string]string `json:"secrets"`
@@ -46,5 +47,5 @@ func (v *Vault) Snapshot() (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	return Snapshot{Identity: snap.Identity.String(), Secrets: secrets, Bindings: doc.bindings(approvals)}, nil
+	return Snapshot{Identity: snap.Identity.Text(), Secrets: secrets, Bindings: doc.bindings(approvals)}, nil
 }

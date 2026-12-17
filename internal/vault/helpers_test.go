@@ -15,7 +15,7 @@ import (
 )
 
 // testKey returns the private key of the vault unlocked in this process.
-func testKey(t *testing.T, v *Vault) *age.X25519Identity {
+func testKey(t *testing.T, v *Vault) *kitvault.Key {
 	t.Helper()
 	key, err := v.kv.Identity()
 	if err != nil {
@@ -79,7 +79,7 @@ func plainDocument(t *testing.T, v *Vault) *document {
 	return doc
 }
 
-func settingsMACWith(key *age.X25519Identity, doc settingsDocument, label string) (string, error) {
+func settingsMACWith(key *kitvault.Key, doc settingsDocument, label string) (string, error) {
 	input, ok := settingsMACInput(doc)
 	if !ok {
 		return "", errors.New("unknown settings schema")
@@ -87,7 +87,7 @@ func settingsMACWith(key *age.X25519Identity, doc settingsDocument, label string
 	return kitvault.MAC(key, label, input)
 }
 
-func tokenMACWith(key *age.X25519Identity, tokens []Token, label string) (string, error) {
+func tokenMACWith(key *kitvault.Key, tokens []Token, label string) (string, error) {
 	data, err := json.Marshal(tokens)
 	if err != nil {
 		return "", err
@@ -131,7 +131,7 @@ func loadPlainDocument(path string) (*document, error) {
 // encryptToRecipient encrypts plaintext to the public recipient alone, as anyone who can write the vault
 // directory can.
 func encryptToRecipient(plaintext string, recipientText []byte) ([]byte, error) {
-	recipient, err := age.ParseX25519Recipient(strings.TrimSpace(string(recipientText)))
+	recipient, err := kitvault.ParseRecipient(strings.TrimSpace(string(recipientText)))
 	if err != nil {
 		return nil, err
 	}
@@ -149,6 +149,6 @@ func encryptToRecipient(plaintext string, recipientText []byte) ([]byte, error) 
 	return buf.Bytes(), nil
 }
 
-func settingsMAC(key *age.X25519Identity, doc settingsDocument) (string, error) {
+func settingsMAC(key *kitvault.Key, doc settingsDocument) (string, error) {
 	return settingsMACWith(key, doc, settingsMACLabel)
 }

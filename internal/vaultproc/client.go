@@ -6,13 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"filippo.io/age"
-
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
 	"github.com/castrowithcee/qatlas-kit/selfupdate"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 	kitvaultproc "github.com/castrowithcee/qatlas-kit/vaultproc"
 )
 
@@ -49,7 +48,7 @@ func (c *Client) check() error {
 	if text == "" {
 		return ErrNoRecipient
 	}
-	if _, err := age.ParseX25519Recipient(text); err != nil {
+	if _, err := kitvault.ParseRecipient(text); err != nil {
 		return errors.New("the vault recipient cannot be read; the vault process is not asked")
 	}
 	return nil

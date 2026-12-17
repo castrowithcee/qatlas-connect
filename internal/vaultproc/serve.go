@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"filippo.io/age"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/castrowithcee/qatlas-connect/internal/release"
@@ -49,7 +48,7 @@ func StartProcess(ctx context.Context, configPath string, snap vault.Snapshot, c
 	if !Supported {
 		return Status{}, ErrUnsupported
 	}
-	key, err := age.ParseX25519Identity(snap.Identity)
+	key, err := kitvault.ParseKey(snap.Identity)
 	if err != nil {
 		return Status{}, errors.New("the vault key cannot be read")
 	}
@@ -79,7 +78,7 @@ type ServeOptions struct {
 	Successor bool
 	// SuccessorConfig, with Successor, returns the configuration a successor serves, from the one it was
 	// started with and the vault's key; nil keeps ConfigPath.
-	SuccessorConfig func(configPath string, key *age.X25519Identity) (string, error)
+	SuccessorConfig func(configPath string, key *kitvault.Key) (string, error)
 	// TrustedKeys verify a release an update installs. Nil leaves the process without a handover, as on a
 	// platform that does not hand over: an update then locks it, and it reports no update setting.
 	TrustedKeys []ssh.PublicKey
@@ -101,7 +100,7 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 		run.DecodeEarlier = decodeEarlier
 	}
 	var configureErr error
-	run.Configure = func(key *age.X25519Identity, _ kitvaultproc.Config, _ *localipc.Endpoint) (kitvaultproc.Config,
+	run.Configure = func(key *kitvault.Key, _ kitvaultproc.Config, _ *localipc.Endpoint) (kitvaultproc.Config,
 		*localipc.Endpoint, error) {
 		path := opts.ConfigPath
 		fromDir := vault.New(filepath.Dir(path)).Dir()
@@ -140,7 +139,7 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 // processConfig is the kit configuration of the vault process of the vault in vaultDir, from settings.age
 // read with key. An untrusted settings.age gives the defaults: the default idle time, no maximum, no log
 // truncation, and lock on an update.
-func processConfig(vaultDir string, key *age.X25519Identity, trusted []ssh.PublicKey, configPath string,
+func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, configPath string,
 	clock func() time.Time) (
 	kitvaultproc.Config, error) {
 	endpoint, err := Endpoint(vaultDir)
@@ -160,7 +159,7 @@ func processConfig(vaultDir string, key *age.X25519Identity, trusted []ssh.Publi
 // processSettings are the idle time, the maximum unlock time and the log retention authenticated in
 // settings.age, read with key. An untrusted settings.age gives the default idle time, no maximum and a
 // retention of zero, which never truncates.
-func processSettings(vaultDir string, key *age.X25519Identity) (idle, maxUnlock time.Duration, retention int) {
+func processSettings(vaultDir string, key *kitvault.Key) (idle, maxUnlock time.Duration, retention int) {
 	settings, _ := vault.ReadSettings(vaultDir, key)
 	idle = settings.IdleTimeout
 	if idle <= 0 {
@@ -204,7 +203,7 @@ type Server struct {
 // NewServer listens on the channel of the vault in vaultDir and serves what snap holds from this process
 // until Close.
 func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Server, error) {
-	key, err := age.ParseX25519Identity(snap.Identity)
+	key, err := kitvault.ParseKey(snap.Identity)
 	if err != nil {
 		return nil, errors.New("the vault key cannot be read")
 	}

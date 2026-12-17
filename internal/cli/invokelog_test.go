@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -148,7 +148,7 @@ func TestInvokeLogStaysUnsignedWithoutAnEncryptedVault(t *testing.T) {
 // A retention cut is a line of the log but no invocation: verify counts it as neither unverified nor
 // unchecked, signed or not, in the text output and in JSON.
 func TestLogsVerifyCountsOnlyInvocationsAsUnverified(t *testing.T) {
-	id, err := age.GenerateX25519Identity()
+	id, err := kitvault.GenerateKey()
 	if err != nil {
 		t.Fatal(err)
 	}

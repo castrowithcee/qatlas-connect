@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"filippo.io/age"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
@@ -140,14 +139,15 @@ func settingsMACInput(doc settingsDocument) ([]byte, bool) {
 }
 
 // settingsMACValid checks the document's check value under the current label and the legacy one. Both are
-// verified in constant time, and both always, so neither outcome leaks through timing.
-func settingsMACValid(key *age.X25519Identity, doc settingsDocument) bool {
+// verified in constant time, and both always, so neither outcome leaks through timing. A check value of the
+// key the vault had before it moved to a hybrid key counts until the settings are written anew.
+func settingsMACValid(key *kitvault.Key, doc settingsDocument) bool {
 	input, ok := settingsMACInput(doc)
 	if !ok {
 		return false
 	}
-	current := kitvault.VerifyMAC(key, settingsMACLabel, input, doc.MAC)
-	legacy := kitvault.VerifyMAC(key, legacySettingsMACLabel, input, doc.MAC)
+	current := kitvault.VerifyMACWithOptions(key, settingsMACLabel, input, doc.MAC, kitvault.AllowPreviousKey())
+	legacy := kitvault.VerifyMACWithOptions(key, legacySettingsMACLabel, input, doc.MAC, kitvault.AllowPreviousKey())
 	return current == nil || legacy == nil
 }
 
@@ -158,14 +158,14 @@ func settingsMACValid(key *age.X25519Identity, doc settingsDocument) bool {
 // invalid value reads as SafeSettings with ErrSettingsUntrusted, so the caller can warn and still act on
 // the safe values; a file that cannot be read for another reason does the same. Without a key the safe
 // settings come with ErrNotUnlocked.
-func ReadSettings(dir string, key *age.X25519Identity) (Settings, error) {
+func ReadSettings(dir string, key *kitvault.Key) (Settings, error) {
 	settings, _, err := readSettings(dir, key)
 	return settings, err
 }
 
 // readSettings is ReadSettings that also returns the schema of the trusted file it read: 0 for a missing
 // file and for any result that is not trusted.
-func readSettings(dir string, key *age.X25519Identity) (Settings, int, error) {
+func readSettings(dir string, key *kitvault.Key) (Settings, int, error) {
 	if key == nil {
 		return SafeSettings(), 0, ErrNotUnlocked
 	}
@@ -282,7 +282,7 @@ func (v *Vault) SetSettings(settings Settings) error {
 }
 
 // ReadUpdateBehaviour returns the update behaviour of ReadSettings.
-func ReadUpdateBehaviour(dir string, key *age.X25519Identity) (UpdateBehaviour, error) {
+func ReadUpdateBehaviour(dir string, key *kitvault.Key) (UpdateBehaviour, error) {
 	settings, err := ReadSettings(dir, key)
 	return settings.Update, err
 }

@@ -6,12 +6,11 @@ import (
 	"errors"
 	"time"
 
-	"filippo.io/age"
-
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 	kitvaultproc "github.com/castrowithcee/qatlas-kit/vaultproc"
 )
 
@@ -178,7 +177,7 @@ type processOptions struct {
 }
 
 // newProcess derives the process's own state from key.
-func newProcess(key *age.X25519Identity, opts processOptions) *process {
+func newProcess(key *kitvault.Key, opts processOptions) *process {
 	p := &process{update: opts.update}
 	if opts.tokens || opts.update {
 		p.vaultDir = opts.vaultDir
@@ -522,7 +521,7 @@ func (p *process) updateSetting(_ context.Context, held *kitvaultproc.Held, _ js
 }
 
 // handsOver is the kit's HandoverConfig.HandsOver: whether settings.age asks an update to hand over.
-func (p *process) handsOver(key *age.X25519Identity) bool {
+func (p *process) handsOver(key *kitvault.Key) bool {
 	p.verified = true
 	behaviour, _ := vault.ReadUpdateBehaviour(p.vaultDir, key)
 	return behaviour == vault.UpdateHandover
