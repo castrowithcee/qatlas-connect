@@ -48,7 +48,7 @@ func (m *Model) kitMarks() []kit.StatusMark {
 			km.Kind = kit.StatusFail
 		}
 		if mark.urgent {
-			km.Rank = kit.MarkBeforeKeys
+			km.Rank = kit.MarkAlways
 		}
 		marks = append(marks, km)
 	}

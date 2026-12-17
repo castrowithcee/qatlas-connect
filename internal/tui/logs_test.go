@@ -152,7 +152,7 @@ func TestLogsSectionShowsTheDayVerified(t *testing.T) {
 	m := f.wideModel(true, f.localToday())
 
 	view := m.render()
-	for _, want := range []string{"[4 Activity]", "5 Access", "Mode: Day ▾", "Date: " + f.localToday() + " ▾",
+	for _, want := range []string{"[Activity]", "Access", "Mode: Day ▾", "Date: " + f.localToday() + " ▾",
 		"STATUS", "TIME", "WAY", "CLIENT", "TOOL", "CONNECTION", "RESULT", "DUR.", "codex", "MCP", "CLI",
 		"12ms", "Way: all ▾", "Client: all ▾", "Conn: all ▾", "Result: all ▾"} {
 		if !strings.Contains(view, want) {
@@ -658,7 +658,7 @@ func TestTokensSectionWithoutAVault(t *testing.T) {
 		t.Fatalf("4 = screen %v section %v", m.screen, m.section)
 	}
 	view := m.render()
-	if !strings.Contains(view, noVault) || !strings.Contains(view, "[Tokens]") {
+	if !strings.Contains(view, noVault) || !strings.Contains(view, "(Tokens)") {
 		t.Errorf("Tokens does not say that there is no vault:\n%s", view)
 	}
 	for _, action := range []string{"n new", "enter show", "d revoke", "d delete", "/ filter"} {

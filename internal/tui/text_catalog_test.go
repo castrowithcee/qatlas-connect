@@ -75,13 +75,13 @@ func TestProseNamesTheKeysInForce(t *testing.T) {
 	eachLanguage(t, func(t *testing.T) {
 		rebind(t, actSetup, "G")
 		rebind(t, actBack, "ctrl+x")
-		applyKeys(map[action]string{actSave: "f4", actLock: "f6"})
+		applyKeys(map[action]string{actSave: "f7", actLock: "f6"})
 		for _, c := range []struct {
 			id        textID
 			want, not string
 		}{
 			{tVaultLockedUnlockKey, "F6", "ctrl+l"},
-			{tFormSaveTheCredentialWithF2, "F4", "F2"},
+			{tFormSaveTheCredentialWithF2, "F7", "F2"},
 			{tStepSetup, "G", " g"},
 			{tKeyDetailSuffix, "ctrl+x", "esc"},
 			{tSearchField, "/", ""},

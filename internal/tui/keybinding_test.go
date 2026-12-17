@@ -103,19 +103,19 @@ func TestSettingsBindsKeysAndFootersFollow(t *testing.T) {
 	if view := m.render(); !strings.Contains(view, "i and F3") {
 		t.Fatalf("the row does not name the binding:\n%s", view)
 	}
-	bindKey(t, m, "save key", "f4")
+	bindKey(t, m, "save key", "f7")
 	pump(t, m, "f2") // the old key saves; the new one applies from then on
 	if !strings.HasPrefix(m.status, "Saved") || m.fail != "" {
 		t.Fatalf("the new save key did not save: status %q fail %q", m.status, m.fail)
 	}
 	got, warnings := kitprefs.Load(path, PrefsSchema())
-	if got.Keys[actInfo] != "f3" || got.Keys[actSave] != "f4" || len(got.Keys) != 2 || len(warnings) != 0 {
+	if got.Keys[actInfo] != "f3" || got.Keys[actSave] != "f7" || len(got.Keys) != 2 || len(warnings) != 0 {
 		t.Fatalf("stored keys = %+v %v", got.Keys, warnings)
 	}
-	if infoExtraLabel() != "F3" || keyLabel(actSave) != "F4" {
+	if infoExtraLabel() != "F3" || keyLabel(actSave) != "F7" {
 		t.Fatalf("keymap not applied: info extra %q, save %q", infoExtraLabel(), keyLabel(actSave))
 	}
-	if view := m.render(); !strings.Contains(view, "F4 save") || strings.Contains(view, "F2 save") {
+	if view := m.render(); !strings.Contains(view, "F7 save") || strings.Contains(view, "F2 save") {
 		t.Fatalf("the footer does not show the new save key:\n%s", view)
 	}
 	focusKeyRow(t, m, "save key")
@@ -161,7 +161,7 @@ func TestSettingsRefusesReservedStandardKeys(t *testing.T) {
 	m, _ := lockedVaultModel(t)
 	openSectionByName(t, m, sectionGeneral)
 	bindKey(t, m, "lock key", "f6")
-	bindKey(t, m, "save key", "f4")
+	bindKey(t, m, "save key", "f7")
 	for _, c := range []struct{ row, key string }{{"command key", "ctrl+l"}, {"lock key", "f2"}} {
 		before := m.fieldValue(c.row)
 		bindKey(t, m, c.row, c.key)
@@ -193,18 +193,16 @@ func TestStandardKeysNeedNoExtra(t *testing.T) {
 	}
 }
 
-func TestHelpListsTheKeysInForce(t *testing.T) {
+func TestActionOverviewListsTheKeysInForce(t *testing.T) {
 	keepKeys(t)
-	applyKeys(map[action]string{actInfo: "f3", actSave: "f4"})
+	applyKeys(map[action]string{actInfo: "f3", actSave: "f7"})
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 80})
-	press(t, m, "?")
-	m.render()
-	press(t, m, "end")
+	press(t, m, "k")
 	text := ansi.Strip(m.render())
-	for _, want := range []string{"i/F3 ", "F4 ", "? ", "ctrl+l ", "F-keys"} {
+	for _, want := range []string{"i/F3 ", "F7 ", "? ", "ctrl+l "} {
 		if !strings.Contains(text, want) {
-			t.Errorf("the help lacks %q", want)
+			t.Errorf("the action overview lacks %q:\n%s", want, text)
 		}
 	}
 }
@@ -229,14 +227,14 @@ func TestStoredKeyNamesReachTheEditorUnchanged(t *testing.T) {
 		sequence, name string
 		action         action
 	}{
-		{"\x1bOQ", "f2", actSave}, {"\x1bOR", "f3", actSave}, {"\x1bOS", "f4", actSave},
+		{"\x1bOQ", "f2", actSave}, {"\x1bOR", "f3", actSave}, {"\x1bOS", "f4", ""},
 		{"\x1b[17~", "f6", actSave}, {"\x1b[18~", "f7", actSave},
 		{"\x1b[19~", "f8", ""}, {"\x1b[20~", "f9", ""},
 		{"\x1b[25~", "f13", actSave}, {"\x1b[1;2P", "f13", actSave},
 		{"\x1b[1;2Q", "f14", actSave}, {"\x1b[1;2R", "f15", actSave},
 		{"\x1b[1;2S", "f16", actSave}, {"\x1b[15;2~", "f17", actSave},
 		{"\x1b[17;2~", "f18", actSave}, {"\x1b[18;2~", "f19", actSave},
-		{"\x1b[19;2~", "f20", actSave}, {"\x1b[[B", "f2", actSave}, {"\x1b[[D", "f4", actSave},
+		{"\x1b[19;2~", "f20", actSave}, {"\x1b[[B", "f2", actSave}, {"\x1b[[D", "f4", ""},
 		{"\x0c", "ctrl+l", actLock},
 		{"\x12", "ctrl+r", ""}, {"\x19", "ctrl+y", ""}, {"\x18", "ctrl+x", actSave},
 		{"?", "?", actHelp}, {":", ":", actCommand}, {"!", "!", actHelp},
@@ -244,8 +242,8 @@ func TestStoredKeyNamesReachTheEditorUnchanged(t *testing.T) {
 	var stream strings.Builder
 	var want []string
 	for _, k := range keys {
-		// ctrl+y belongs to the target picker, ctrl+r is free, f8 to the payload form and f9 to the help as its
-		// second way: they reach the editor by name, but no binding holds them.
+		// ctrl+y belongs to the target picker, ctrl+r is free, f4 and f9 are the second ways of the action overview
+		// and the help, f8 belongs to the payload form: they reach the editor by name, but no binding holds them.
 		if _, err := keymap.CheckBinding(k.action, k.name, nil); err != nil && k.action != "" {
 			t.Errorf("%s is no key a binding may hold: %v", k.name, err)
 		}

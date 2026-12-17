@@ -28,7 +28,6 @@ const (
 	tHeaderTitle                             textID = "HeaderTitle"
 	tHeaderTitleShort                        textID = "HeaderTitleShort"
 	tHeaderHelp                              textID = "HeaderHelp"
-	tHeaderCmd                               textID = "HeaderCmd"
 	tHeaderBack                              textID = "HeaderBack"
 	tHeaderCreated                           textID = "HeaderCreated"
 	tTabSetup                                textID = "TabSetup"

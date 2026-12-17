@@ -66,9 +66,10 @@ func TestOpenOverlayLocksTheScreenBehindIt(t *testing.T) {
 	for _, form := range overlayForms {
 		m := navModel(t, form, 150, 42)
 		pump(t, m, "m")
-		help := strings.Index(frameLines(m)[0], "[?] help")
+		lines := frameLines(m)
+		last := lines[len(lines)-1]
 		pump(t, m, "q", "3", keyLabel(actHelp))
-		clickAt(t, m, help+1, 0)
+		clickAt(t, m, ansi.StringWidth(last[:strings.Index(last, "k actions")])+1, len(lines)-1)
 		if m.menu == nil || m.quitting || m.section != sectionCredentials || m.screen != screenNav {
 			t.Fatalf("%s: behind the overlay: menu %v quit %v section %v screen %v", form, m.menu != nil, m.quitting, m.section, m.screen)
 		}

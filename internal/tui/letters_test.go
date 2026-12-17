@@ -79,7 +79,7 @@ var helpWording = map[string]string{
 	"g": "g starts", "n": "n creates", "e": "e edits", "r": "r renames", "d": "d deletes", "C": "C clones", "R": "R reads",
 	"t": "t tests", "U": "U installs", "A": "A approves", "V": "V shows or hides", "s": "s shows", "f": "f moves the focus to the filter bar",
 	"M": "M shows the MCP sessions", "o": "o opens", "W": "W saves", "B": "B puts", "i": "i opens", "q": "q quits",
-	"c": "c hands", "x": "x declines", "b": "b blocks", "a": "a ticks", "y": "y confirms", "m": "m opens the overview", "w": "w switches the wrapping", "h": "h, j, k, and l", "j": "h, j, k, and l", "k": "h, j, k, and l", "l": "h, j, k, and l",
+	"c": "c hands", "x": "x declines", "b": "b blocks", "a": "a ticks", "y": "y confirms", "m": "m opens the overview", "w": "w switches the wrapping", "h": "h, j, and l", "j": "h, j, and l", "l": "h, j, and l", "K": "K moves up", "k": "k opens the action overview",
 }
 
 func TestHelpNamesEveryLetterOfTheTable(t *testing.T) {
@@ -326,12 +326,11 @@ func TestChangedFootersFitTheSmallestTerminalInBothLanguages(t *testing.T) {
 			assertViewFits(t, view, minimumWidth, minimumHeight)
 			lines := strings.Split(view, "\n")
 			footer := strings.Join(lines[len(lines)-footerRows(m):], "\n")
-			// The key row has no room for more than its own answer at this width, and the kind question
-			// stands as the kit's list in the workspace, whose footer holds its keys in up to two lines.
+			// The key row has room for the way out alone, the kind question stands as the kit's list in the workspace.
 			want := keyLabel(actHelp)
 			switch name {
 			case "key row":
-				want = keyLabel(actEnter)
+				want = keyLabel(actBack)
 			case "kind question":
 				footer, want = strings.Join(lines[len(lines)-2:], "\n"), keyLabel(actEnter)
 			}

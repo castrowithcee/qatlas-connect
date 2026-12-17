@@ -482,7 +482,7 @@ func TestNarrowNavigation(t *testing.T) {
 						key, m.section, m.screen)
 				}
 			}
-			for _, key := range []string{"up", "k"} {
+			for _, key := range []string{"up", "K"} {
 				m.screen, m.section, m.navZone = screenNav, sectionServices, optionBar(false)
 				press(t, m, key)
 				if m.section != sectionServices || m.screen != screenNav || m.onOptionBar() {
@@ -568,9 +568,9 @@ func TestNarrowListFocus(t *testing.T) {
 				}
 			}
 
-			press(t, m, "k", "k", "k")
+			press(t, m, "K", "K", "K")
 			if m.screen != screenNav {
-				t.Errorf("k to the first entry and past it = screen %v, want the tab line", m.screen)
+				t.Errorf("K to the first entry and past it = screen %v, want the tab line", m.screen)
 			}
 
 			m.screen = screenList
@@ -584,7 +584,7 @@ func TestNarrowListFocus(t *testing.T) {
 }
 
 // areaLabels are how the tab line names the six areas in full.
-var areaLabels = []string{"1 Overview", "2 Library", "3 Connections", "4 Activity", "5 Access", "6 Settings"}
+var areaLabels = []string{"Overview", "Library", "Connections", "Activity", "Access", "Settings"}
 
 func TestLayoutsFitTheirTerminal(t *testing.T) {
 	m, _, _ := newEnvModel(t, map[string]string{
@@ -603,14 +603,14 @@ func TestLayoutsFitTheirTerminal(t *testing.T) {
 		tabs string
 	}{
 		{name: "wide terminal", width: 160, height: 28,
-			tabs: "1 Overview   [2 Library]  3 Connections   4 Activity   5 Access   6 Settings"},
+			tabs: "Overview [Library] Connections Activity Access Settings"},
 		{name: "standard terminal", width: 100, height: 24,
-			tabs: "1 Overview [2 Library] 3 Connections 4 Activity 5 Access 6 Settings"},
+			tabs: "Overview [Library] Connections Activity Access Settings"},
 		{name: "names without gaps", width: 90, height: 24,
-			tabs: "1 Overview [2 Library] 3 Connections 4 Activity 5 Access 6 Settings"},
-		{name: "standard width", width: 80, height: 24, tabs: "1 Overview [2 Library] 3 Connections 4 Activity 5 Access 6 Settings"},
-		{name: "names give way to digits", width: 60, height: 24, tabs: "1 [2 Library] 3 4 5 6"},
-		{name: "compact", width: 40, height: minimumHeight, tabs: "1 [2 Library] 3 4 5 6"},
+			tabs: "Overview [Library] Connections Activity Access Settings"},
+		{name: "standard width", width: 80, height: 24, tabs: "Overview [Library] Connections Activity Access Settings"},
+		{name: "tabs without gaps", width: 60, height: 24, tabs: "Overview[Library]Connections Activity Access Settings"},
+		{name: "compact", width: 40, height: minimumHeight, tabs: "Overview[Library]Connections +3›"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -623,7 +623,7 @@ func TestLayoutsFitTheirTerminal(t *testing.T) {
 				tabs = 2
 			}
 			if !strings.Contains(strings.Join(strings.Fields(lines[tabs]), " "), strings.Join(strings.Fields(tt.tabs), " ")) ||
-				!strings.Contains(lines[tabs+1], "[Services]  Credentials") || !strings.Contains(lines[tabs+2], "─") {
+				!strings.Contains(lines[tabs+1], "(Services)  Credentials") || !strings.Contains(lines[tabs+2], "─") {
 				t.Errorf("the tab line %q does not stand above the option bar, a rule and the workspace:\n%s", tt.tabs, view)
 			}
 			// The table stands in a frame where the terminal has room for it, and in the compact form without.
@@ -677,7 +677,7 @@ func TestTabLineKeepsTheActiveTabWhole(t *testing.T) {
 				t.Errorf("width %d: the tab line is %d cells wide: %q", width, got, line)
 			}
 			m.screen = screenNav
-			if line := shown(tabLine(m)); !strings.HasPrefix(line, "> ") {
+			if line := shown(tabLine(m)); !strings.HasPrefix(line, ">") {
 				t.Errorf("width %d: the focused tab line has no marker: %q", width, line)
 			}
 		}
@@ -820,7 +820,7 @@ func TestRebuildWithoutADashboard(t *testing.T) {
 		t.Fatalf("saved configuration = %+v, %v", saved, err)
 	}
 	if view := m.render(); !strings.Contains(view, "wiki  active  wiki     read") ||
-		!strings.Contains(view, "[3 Connections]") {
+		!strings.Contains(view, "[Connections]") {
 		t.Errorf("the workspace or the tab line does not show the result:\n%s", view)
 	}
 }
@@ -854,7 +854,7 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 			}
 		}
 		// Keys that are no answer change nothing; enter keeps editing as esc does.
-		press(t, m, "x", "2", "q", "n", "y", "s", "k", "f3", "backspace")
+		press(t, m, "x", "2", "q", "n", "y", "s", "z", "f3", "backspace")
 		if m.screen != screenLeave || m.quitting {
 			t.Fatalf("a stray key answered the question: screen %v quitting %v", m.screen, m.quitting)
 		}
@@ -930,7 +930,7 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if view := m.render(); !strings.Contains(view, "F2 next step") || !strings.Contains(view, "d discard") {
 			t.Errorf("the setup question offers the wrong answers:\n%s", view)
 		}
-		press(t, m, "s", "k")
+		press(t, m, "s", "z")
 		if m.screen != screenLeave {
 			t.Fatalf("a stray key answered the setup question: screen %v", m.screen)
 		}
@@ -982,17 +982,17 @@ func TestTheScreenReadsWithoutColour(t *testing.T) {
 	if strings.Contains(view, "\x1b") {
 		t.Fatalf("a terminal without colour got escape sequences:\n%q", view)
 	}
-	for _, want := range []string{"[3 Connections]", ">     wiki"} {
+	for _, want := range []string{"[Connections]", ">     wiki"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the list in focus does not show %q:\n%s", want, view)
 		}
 	}
-	if strings.Contains(view, "> 1 Overview") || strings.Contains(view, "> [3 Connections]") {
+	if strings.Contains(view, "> Overview") || strings.Contains(view, "> [Connections]") {
 		t.Errorf("the tab line is marked although the list has the focus:\n%s", view)
 	}
 	press(t, m, "shift+tab")
 	view = m.render()
-	if !strings.Contains(strings.Join(strings.Fields(view), " "), "> 1 Overview 2 Library [3 Connections] 4 Activity") ||
+	if !strings.Contains(strings.Join(strings.Fields(view), " "), "> Overview Library [Connections] Activity") ||
 		strings.Contains(view, "> wiki") ||
 		strings.Count(view, "> ") != 1 {
 		t.Errorf("the tab line in focus is not the one marked line:\n%s", view)
@@ -1109,8 +1109,8 @@ func TestTinyTerminalIsBoundedAndResizePreservesState(t *testing.T) {
 		t.Fatalf("resize lost the tab line state: screen %v section %v", m.screen, m.section)
 	}
 	lines := strings.Split(m.render(), "\n")
-	if !strings.Contains(lines[1], "[6 Settings]") || !strings.HasPrefix(lines[2], "> ") ||
-		!strings.Contains(lines[2], "[Defaults]") {
+	if !strings.Contains(lines[1], "[Settings]") || !strings.HasPrefix(lines[2], "> ") ||
+		!strings.Contains(lines[2], "(Defaults)") {
 		t.Errorf("restored navigation lost focus:\n%s", m.render())
 	}
 
@@ -1859,10 +1859,10 @@ func TestStartsWithoutAConfigurationFile(t *testing.T) {
 	}
 	for _, want := range []string{
 		"g setup",
-		"1 Overview",
-		"2 Library",
-		"3 Connections",
-		"4 Activity",
+		"Overview",
+		"Library",
+		"Connections",
+		"Activity",
 	} {
 		if !strings.Contains(view, want) {
 			t.Errorf("first-run view does not contain %q:\n%s", want, view)

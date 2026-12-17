@@ -22,7 +22,7 @@ func TestAClickBesideThePickerActsAsEscAndReachesNoTab(t *testing.T) {
 	for _, typed := range []bool{false, true} {
 		m := open(typed)
 		before := m.formState()
-		clickOn(t, m, "6 Settings")
+		clickOn(t, m, "Settings")
 		if m.screen != screenForm || m.modal != nil || m.section != sectionServices || m.formState() != before {
 			t.Errorf("typed %v: screen %v section %v ticks %v, want the form unchanged without the picker", typed,
 				m.screen, m.section, rowTicks(m))

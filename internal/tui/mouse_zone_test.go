@@ -151,7 +151,7 @@ func TestClickIntoTheWorkspaceOfASettingsPageEntersIt(t *testing.T) {
 	for _, s := range []section{sectionGeneral, sectionVault, sectionTransfer, sectionUpdate, sectionSelftest} {
 		t.Run(fmt.Sprint(s), func(t *testing.T) {
 			m := sizedModel(groupModel(t), 120, 40)
-			clickOn(t, m, "6 Settings")
+			clickOn(t, m, "Settings")
 			if m.screen != screenNav || m.section != sectionGeneral {
 				t.Fatalf("after the click on the tab: screen %v section %v", m.screen, m.section)
 			}
