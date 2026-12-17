@@ -61,6 +61,8 @@ type browseFixture struct {
 	readSecret bool
 	resolved   *config.Resolved
 	seen       string
+	// sealed is whether the last read was handed a secret of an encrypted vault.
+	sealed bool
 }
 
 // emptyStore is a system keyring that answers and holds nothing.
@@ -79,8 +81,9 @@ func (f *browseFixture) read(ctx context.Context, resolved *config.Resolved, sec
 	if secrets == nil {
 		secrets = f.own
 	}
-	value, err := secrets.Resolve(secret.ForConnection(ctx, resolved), resolved.Credential, resolved.Secrets, "token")
-	f.seen = value.Secret
+	bound := secret.ForConnection(ctx, resolved)
+	value, err := secrets.Resolve(bound, resolved.Credential, resolved.Secrets, "token")
+	f.seen, f.sealed = value.Secret, secret.Sealed(bound)
 	return err
 }
 

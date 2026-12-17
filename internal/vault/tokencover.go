@@ -275,7 +275,7 @@ func bestCover(models []model, scope Scope, id string) []string {
 func coverGaps(vorbild Approval, scope Scope, id string) []string {
 	ceiling, change := vorbild.Scope.Normalized(), scope.Normalized()
 	var gaps []string
-	if change.Provider != ceiling.Provider || change.Origin != ceiling.Origin {
+	if !sameService(change, ceiling) {
 		gaps = append(gaps, GapService)
 	}
 	if change.Credential != ceiling.Credential || id != vorbild.CredentialID {
@@ -342,6 +342,12 @@ func subset(values, of []string) bool {
 		}
 	}
 	return true
+}
+
+// sameService reports whether a and b name the same provider, endpoint and CA certificates: a model covers
+// no other service and no other trust in its endpoint.
+func sameService(a, b Scope) bool {
+	return a.Provider == b.Provider && a.Origin == b.Origin && slices.Equal(a.CACertificates, b.CACertificates)
 }
 
 // filesWithin reports whether every entry of files lies inside one of bases, the entries of the same

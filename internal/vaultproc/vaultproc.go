@@ -29,8 +29,10 @@ import (
 
 // Version is Connect's protocol version within the kit's protocol (kitvaultproc.Config.Version). Either side
 // refuses a message of another version. Version 11 is the first on the kit's channel; versions up to 10
-// spoke Connect's own protocol, which a client of this release answers as ErrVersion.
-const Version = 11
+// spoke Connect's own protocol, which a client of this release answers as ErrVersion. Version 12 lets a
+// connection's scope carry the digests of its service's CA certificates; an older process would drop them
+// and match an approval given without them.
+const Version = 12
 
 // DefaultIdleTimeout is how long the process holds the vault without a get before it locks itself, where
 // settings.age names no idle time.

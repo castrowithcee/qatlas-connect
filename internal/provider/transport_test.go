@@ -28,8 +28,8 @@ func TestNoRedirectClientBoundsTimeAndUsesTransport(t *testing.T) {
 	if _, err := client.Do(req); err == nil || !used {
 		t.Fatalf("transport not used: used=%v err=%v", used, err)
 	}
-	if provider.NoRedirectClient(time.Second, nil, provider.Trust{}).Transport != nil {
-		t.Fatal("a nil round tripper must stay nil")
+	if provider.NoRedirectClient(time.Second, nil, provider.Trust{}).Transport == nil {
+		t.Fatal("a nil round tripper must become the transport that applies trust")
 	}
 }
 

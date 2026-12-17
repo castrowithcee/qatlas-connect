@@ -97,7 +97,7 @@ func newFixtureWith(t *testing.T, caps imap.CapSet) *fixture {
 	t.Cleanup(func() { _ = server.Close() })
 
 	previous := dialIMAP
-	dialIMAP = func(ctx context.Context) (net.Conn, error) {
+	dialIMAP = func(ctx context.Context, _ provider.Trust) (net.Conn, error) {
 		f.dials.Add(1)
 		return (&net.Dialer{}).DialContext(ctx, "tcp", listener.Addr().String())
 	}
@@ -304,7 +304,7 @@ func TestEndpointIsFixed(t *testing.T) {
 	if imapAddr != "mail.infomaniak.com:993" {
 		t.Errorf("imapAddr = %q", imapAddr)
 	}
-	cfg := tlsConfig()
+	cfg := provider.TLSConfig(context.Background(), provider.Trust{}, imapHost, imapAddr)
 	if cfg.ServerName != "mail.infomaniak.com" || cfg.InsecureSkipVerify || cfg.MinVersion < 0x0303 {
 		t.Errorf("tls config = %+v", cfg)
 	}
@@ -347,7 +347,9 @@ func TestTestConnection(t *testing.T) {
 	}
 
 	e.f.password.Store(passwordVal)
-	dialIMAP = func(context.Context) (net.Conn, error) { return nil, &net.DNSError{Err: "no such host", Name: "x"} }
+	dialIMAP = func(context.Context, provider.Trust) (net.Conn, error) {
+		return nil, &net.DNSError{Err: "no such host", Name: "x"}
+	}
 	class, err = TestConnection(context.Background(), resolved, secrets, e.red)
 	if err != nil || class != provider.ClassUnreachable {
 		t.Errorf("unreachable: TestConnection() = %q, %v, want unreachable", class, err)

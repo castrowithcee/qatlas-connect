@@ -1,0 +1,71 @@
+package secret
+
+import (
+	"context"
+	"crypto/x509"
+	"sync/atomic"
+
+	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/vault"
+)
+
+// scopeKey marks the connection a request resolves its secrets for.
+type scopeKey struct{}
+
+// binding is what ForConnection binds a request to: the scope the vault checks it against, and what the
+// clients that send the connection's secrets may trust.
+type binding struct {
+	scope  vault.Scope
+	origin string
+	roots  []*x509.Certificate
+	// sealed is set once a secret of an encrypted vault was handed out for the request.
+	sealed atomic.Bool
+}
+
+func bindingOf(resolved *config.Resolved) *binding {
+	// Certificates that do not parse make the connection faulty; none of them is trusted.
+	roots, _ := config.ParseCACertificates(resolved.CACertificates)
+	return &binding{scope: ScopeOf(resolved), origin: resolved.BaseURL, roots: roots}
+}
+
+func bindingFrom(ctx context.Context) *binding {
+	b, _ := ctx.Value(scopeKey{}).(*binding)
+	return b
+}
+
+func scopeFrom(ctx context.Context) (vault.Scope, bool) {
+	if b := bindingFrom(ctx); b != nil {
+		return b.scope, true
+	}
+	return vault.Scope{}, false
+}
+
+// markSealed records that a secret of an encrypted vault was handed out for the request ctx is bound to.
+func markSealed(ctx context.Context) {
+	if b := bindingFrom(ctx); b != nil {
+		b.sealed.Store(true)
+	}
+}
+
+// Sealed reports whether a secret of an encrypted vault was handed out for the request ctx is bound to (see
+// ForConnection), its own or one it forwards. Such a request trusts no certificate the environment names.
+func Sealed(ctx context.Context) bool {
+	b := bindingFrom(ctx)
+	return b != nil && b.sealed.Load()
+}
+
+// ServiceRoots returns the endpoint of the service of the connection ctx is bound to and the CA
+// certificates the service trusts for it besides the operating system's; both are empty for an unbound ctx.
+func ServiceRoots(ctx context.Context) (string, []*x509.Certificate) {
+	if b := bindingFrom(ctx); b != nil {
+		return b.origin, b.roots
+	}
+	return "", nil
+}
+
+// FromEncryptedVault marks every value r delivers as a secret of an encrypted vault, for a resolver whose
+// values were read from one before it was built.
+func (r *Resolver) FromEncryptedVault() *Resolver {
+	r.encrypted = true
+	return r
+}

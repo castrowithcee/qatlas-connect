@@ -33,12 +33,12 @@ const (
 // STARTTLS upgrade. It is the package's only SMTP seam: the default dials the fixed host in plain text, as
 // STARTTLS requires, and verifies the certificate and host name afterwards. Only the package's own tests
 // replace it, so no test ever reaches Infomaniak.
-var dialSMTP = func(ctx context.Context) (net.Conn, *tls.Config, error) {
+var dialSMTP = func(ctx context.Context, trust provider.Trust) (net.Conn, *tls.Config, error) {
 	conn, err := (&net.Dialer{Timeout: defaultTimeout}).DialContext(ctx, "tcp", smtpAddr)
 	if err != nil {
 		return nil, nil, err
 	}
-	return conn, tlsConfig(), nil
+	return conn, provider.TLSConfig(ctx, trust, smtpHost, smtpAddr), nil
 }
 
 // outgoing is a message ready to be sent: the bytes without any Bcc header, the envelope sender, and every
@@ -121,7 +121,7 @@ func smtpFailure(op string, err error, step, suffix string) error {
 func (c *Client) smtpSend(ctx context.Context, op string, msg *outgoing, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	conn, tlsCfg, err := dialSMTP(ctx)
+	conn, tlsCfg, err := dialSMTP(ctx, c.trust)
 	if err != nil {
 		return smtpFailure(op, err, "the connection", notSent)
 	}
@@ -131,7 +131,7 @@ func (c *Client) smtpSend(ctx context.Context, op string, msg *outgoing, timeout
 	}
 	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
 	if tlsCfg == nil {
-		tlsCfg = tlsConfig()
+		tlsCfg = provider.TLSConfig(ctx, c.trust, smtpHost, smtpAddr)
 	}
 
 	client, err := smtp.NewClient(conn, smtpHost)
@@ -146,7 +146,7 @@ func (c *Client) smtpSend(ctx context.Context, op string, msg *outgoing, timeout
 		return providerError(op, "Infomaniak Mail did not offer STARTTLS, so no credential was sent"+notSent)
 	}
 	if err := client.StartTLS(tlsCfg); err != nil {
-		return smtpFailure(op, err, "STARTTLS", notSent)
+		return smtpFailure(op, provider.TLSError(ctx, c.trust, err), "STARTTLS", notSent)
 	}
 	ok, params := client.Extension("AUTH")
 	if !ok {

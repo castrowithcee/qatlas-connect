@@ -13,9 +13,11 @@ type Resolved struct {
 	ID       string
 	Provider string
 	BaseURL  string
-	Options  map[string]string
-	Target   string
-	Targets  []string
+	// CACertificates is the service's CA certificates as PEM text (see ParseCACertificates).
+	CACertificates string
+	Options        map[string]string
+	Target         string
+	Targets        []string
 	// Exclude is the connection's exclusions; read through provider.ExcludesOf, never part of the targets.
 	Exclude    []string
 	Service    string
@@ -135,6 +137,7 @@ func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 		ID:             conn.ID,
 		Provider:       service.Provider,
 		BaseURL:        c.ServiceBaseURL(service),
+		CACertificates: service.CACertificates,
 		Options:        service.Options,
 		Target:         conn.Target,
 		Targets:        append([]string(nil), conn.Targets...),

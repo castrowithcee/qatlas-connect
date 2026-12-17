@@ -8,9 +8,9 @@ package provider_test
 //
 // A provider package must not declare a top-level function, method or type with the name of a shared helper,
 // build an http.Client literal, spell the "Retry-After" header, or name provider.CauseConnectionReset. No
-// file in internal/provider or below, except transport.go, builds an http.Transport or http.Client or uses
-// http.DefaultClient, http.DefaultTransport, or the package-level request functions: every client comes from
-// the shared constructors there. Apart from these, the files directly in internal/provider, the ratelimit
+// file in internal/provider or below, except transport.go, builds an http.Transport, http.Client or
+// tls.Config or uses http.DefaultClient, http.DefaultTransport, or the package-level request functions: every
+// client and TLS configuration comes from the shared constructors there, which decide whom it trusts. Apart from these, the files directly in internal/provider, the ratelimit
 // package, the googleads/gen generator (a hand-run tool that never ships in the binary), and test files are
 // not checked.
 
@@ -49,6 +49,7 @@ var guardedNames = map[string]bool{
 const (
 	nameHTTPClient = "http.Client"
 	nameHTTPTrans  = "http.Transport"
+	nameTLSConfig  = "tls.Config"
 	nameRetryAfter = `"Retry-After"`
 	nameConnReset  = "provider.CauseConnectionReset"
 )
@@ -290,6 +291,9 @@ func inspectGuardFile(file *ast.File, root bool, add func(name string)) {
 			if isSelector(n.Type, "http", "Transport") {
 				add(nameHTTPTrans)
 			}
+			if isSelector(n.Type, "tls", "Config") {
+				add(nameTLSConfig)
+			}
 		case *ast.SelectorExpr:
 			for _, name := range httpGlobals {
 				if isSelector(n, "http", name) {
@@ -363,7 +367,7 @@ func TestProviderHelperGuardRules(t *testing.T) {
 		"helpers.go":          {Data: []byte("package provider\nfunc retryAfter() {}\nvar h = \"Retry-After\"\n")},
 		"oauth.go":            {Data: []byte("package provider\nimport \"net/http\"\nvar c = &http.Client{}\n")},
 		"transport.go":        {Data: []byte("package provider\nimport \"net/http\"\nvar c = &http.Client{}\n")},
-		"delta/net.go":        {Data: []byte("package delta\nimport \"net/http\"\nvar t = &http.Transport{}\nvar d = http.DefaultClient\nvar e = http.DefaultTransport\nvar f, _ = http.Get(\"\")\n")},
+		"delta/net.go":        {Data: []byte("package delta\nimport \"net/http\"\nvar t = &http.Transport{}\nvar d = http.DefaultClient\nvar e = http.DefaultTransport\nvar f, _ = http.Get(\"\")\nvar g = &tls.Config{}\n")},
 		"googleads/gen/m.go":  {Data: []byte("package main\nimport \"net/http\"\nvar d = http.DefaultClient\n")},
 		"alpha/testdata/a.go": {Data: []byte("package a\nfunc retryAfter() {}\n")},
 	}
@@ -386,6 +390,7 @@ func TestProviderHelperGuardRules(t *testing.T) {
 		"delta/net.go http.DefaultTransport",
 		"delta/net.go http.Get",
 		"delta/net.go http.Transport",
+		"delta/net.go tls.Config",
 		"gamma/cause.go provider.CauseConnectionReset",
 		"oauth.go http.Client",
 	}

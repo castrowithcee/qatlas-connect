@@ -88,7 +88,7 @@ func newSMTPServer(t *testing.T, trusted bool, configure func(*smtpServer)) *smt
 	if configure != nil {
 		configure(s)
 	}
-	s.client = tlsConfig()
+	s.client = provider.TLSConfig(context.Background(), provider.Trust{}, smtpHost, smtpAddr)
 	if trusted {
 		s.client.RootCAs = pool
 	}
@@ -108,7 +108,7 @@ func newSMTPServer(t *testing.T, trusted bool, configure func(*smtpServer)) *smt
 	}()
 	t.Cleanup(func() { _ = listener.Close() })
 	previous := dialSMTP
-	dialSMTP = func(ctx context.Context) (net.Conn, *tls.Config, error) {
+	dialSMTP = func(ctx context.Context, _ provider.Trust) (net.Conn, *tls.Config, error) {
 		s.dials.Add(1)
 		conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.addr)
 		return conn, s.client, err
@@ -689,8 +689,8 @@ func TestSendReportsAFailedCopyAndDoesNotRepeat(t *testing.T) {
 	server := newSMTPServer(t, true, nil)
 	var writes atomic.Int32
 	real := dialIMAP
-	dialIMAP = func(ctx context.Context) (net.Conn, error) {
-		conn, err := real(ctx)
+	dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+		conn, err := real(ctx, trust)
 		if err != nil {
 			return nil, err
 		}

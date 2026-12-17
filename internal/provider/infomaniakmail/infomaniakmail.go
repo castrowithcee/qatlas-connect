@@ -137,19 +137,17 @@ var limiters = ratelimit.NewRegistry(0)
 // dialIMAP opens the transport connection. It is the package's only network seam: the default dials the
 // fixed host with implicit TLS, certificate and host name verification, and TLS 1.2 or newer. Only the
 // package's own tests replace it, so no test ever reaches Infomaniak.
-var dialIMAP = func(ctx context.Context) (net.Conn, error) {
-	dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: defaultTimeout}, Config: tlsConfig()}
+var dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+	dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: defaultTimeout},
+		Config: provider.TLSConfig(ctx, trust, imapHost, imapAddr)}
 	return dialer.DialContext(ctx, "tcp", imapAddr)
-}
-
-func tlsConfig() *tls.Config {
-	return &tls.Config{ServerName: imapHost, MinVersion: tls.VersionTLS12}
 }
 
 // Client binds one mailbox login to the folder and sender scope of its connection.
 type Client struct {
 	scope    scope
 	password string
+	trust    provider.Trust
 	limiter  *ratelimit.Limiter
 }
 
@@ -180,7 +178,8 @@ func newClient(ctx context.Context, bound scope, resolved *config.Resolved, secr
 		red.Add(value.Secret)
 	}
 	return &Client{
-		scope: bound, password: value.Secret, limiter: limiters.For(bound.mailbox + "\x00" + value.Secret),
+		scope: bound, password: value.Secret, trust: provider.TrustOf(value),
+		limiter: limiters.For(bound.mailbox + "\x00" + value.Secret),
 	}, nil
 }
 
@@ -267,10 +266,10 @@ func (c *Client) connectWithin(ctx context.Context, op string, timeout time.Dura
 		return nil, provider.Waited(op, "Infomaniak Mail", err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
-	conn, err := dialIMAP(ctx)
+	conn, err := dialIMAP(ctx, c.trust)
 	if err != nil {
 		cancel()
-		return nil, provider.Transport(op, "Infomaniak Mail", err)
+		return nil, provider.Transport(op, "Infomaniak Mail", provider.TLSError(ctx, c.trust, err))
 	}
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)

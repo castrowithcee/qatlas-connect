@@ -75,6 +75,9 @@ type Service struct {
 	Provider string            `yaml:"provider"`
 	BaseURL  string            `yaml:"base_url,omitempty"`
 	Options  map[string]string `yaml:"options,omitempty"`
+	// CACertificates are PEM certificates trusted for the service's endpoint besides the operating system's,
+	// see ParseCACertificates; they are part of the approval of every connection of the service.
+	CACertificates string `yaml:"ca_certificates,omitempty"`
 }
 
 // Credential names the source of the secrets a provider needs, never a secret itself.
@@ -620,16 +623,7 @@ func (c *Config) Validate() error {
 				"unknown provider %q, known providers are %s", s.Provider, strings.Join(c.Providers(), ", ")).
 				refined("provider").with("known", strings.Join(c.Providers(), ", ")))
 		}
-		if err := validateBaseURL(c.ServiceBaseURL(s)); err != nil {
-			report(problem(SectionServices, name, "base_url", CodeInvalidBaseURL, "%v", err))
-		} else if metaOK && metadata.ValidateBaseURL != nil {
-			// The generic check above already ensured a well-formed http(s) URL; this second, provider-owned
-			// check catches a base URL that its own client would still refuse, such as a GitHub host without
-			// /api/v3, before the first call instead of at it.
-			if err := metadata.ValidateBaseURL(c.ServiceBaseURL(s)); err != nil {
-				report(problem(SectionServices, name, "base_url", CodeInvalidBaseURL, "%v", err).because(err))
-			}
-		}
+		c.validateEndpoint(name, s, metadata, metaOK, report)
 	}
 
 	for _, name := range sortedKeys(c.Credentials) {
