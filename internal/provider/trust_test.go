@@ -124,10 +124,37 @@ func TestSealedHTTPRequestBypassesTheEnvironmentProxy(t *testing.T) {
 	if proxied.Load() != 0 || direct.Load() != 1 {
 		t.Errorf("proxied %d, direct %d, want the request sent direct", proxied.Load(), direct.Load())
 	}
-	req := httptest.NewRequest(http.MethodGet, "https://wiki.example.invalid/", nil)
-	if got, err := sealedProxy(req); err != nil || got != proxyURL {
-		t.Errorf("proxy of an https request = %v, %v, want the environment's", got, err)
+	roots, err := config.ParseCACertificates(serverPEM(newTLS(t)))
+	if err != nil {
+		t.Fatal(err)
 	}
+	for _, tc := range []struct {
+		sealed bool
+		target string
+		want   *url.URL
+	}{
+		{true, server.URL, nil},
+		{true, "https://wiki.example.invalid/", proxyURL},
+		{false, server.URL, proxyURL},
+		{false, "https://wiki.example.invalid/", proxyURL},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
+		rt, err := trustedTransport(tc.sealed, req.URL, roots)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := rt.Proxy(req); err != nil || got != tc.want {
+			t.Errorf("proxy of %s, sealed %v = %v, %v; want %v", tc.target, tc.sealed, got, err, tc.want)
+		}
+	}
+}
+
+// newTLS is a TLS test server that answers nothing.
+func newTLS(t *testing.T) *httptest.Server {
+	t.Helper()
+	server := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(server.Close)
+	return server
 }
 
 // One trust uses one transport, and two trusts never share one.

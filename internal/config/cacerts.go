@@ -14,15 +14,15 @@ import (
 )
 
 // MaxCACertificatesSize bounds the PEM text of a service's CA certificates, and MaxCACertificates their
-// number: enough for a private CA chain, little for an attacker who controls the file.
+// number: enough for a private CA chain.
 const (
 	MaxCACertificatesSize = 64 << 10
 	MaxCACertificates     = 16
 )
 
 // CACertificate describes one CA certificate of a service for a person. Subject and Issuer are the names
-// the certificate carries, with control characters replaced; SHA256 is the hex digest of its DER encoding,
-// the value an approval binds.
+// the certificate carries, made printable (see printable); SHA256 is the hex digest of its DER encoding, the
+// value an approval binds.
 type CACertificate struct {
 	Subject, Issuer string
 	NotAfter        time.Time
@@ -125,10 +125,11 @@ func certificateDigest(cert *x509.Certificate) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// printable replaces every control character of s, which a certificate may carry in its names.
+// printable replaces every character of s but printable ones and the plain space, such as control,
+// direction and zero-width characters, which a certificate may carry in its names.
 func printable(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if !unicode.IsPrint(r) {
 			return '?'
 		}
 		return r

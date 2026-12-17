@@ -650,6 +650,8 @@ defaults:
 	// Migrated: the vault with its secrets and approval, read after an unlock with the same passphrase, and
 	// the log with the former call.
 	unlock(current)
+	// The former release refuses service certificates; the vault secret now trusts only the service's.
+	approveMockCertificates(t, current, filepath.Join(currentHome, "config.yaml"), passphrase)
 	if stderr := invoke(current); strings.Contains(stderr, adoptedNote) {
 		t.Errorf("qconnect said the adoption again: %q", stderr)
 	}

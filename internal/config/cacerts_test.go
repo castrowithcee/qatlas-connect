@@ -80,8 +80,8 @@ func TestDescribeAndDigestCACertificates(t *testing.T) {
 	if _, err := DescribeCACertificates("synthetic"); err == nil {
 		t.Error("DescribeCACertificates() accepted text outside a block")
 	}
-	if printable("a\x1bb\nc") != "a?b?c" {
-		t.Error("control characters are kept")
+	if got := printable("a\x1bb\nc d\u202ee\u200bf\u2066g"); got != "a?b?c d?e?f?g" {
+		t.Errorf("printable() = %q, want control, direction and zero-width characters replaced", got)
 	}
 }
 

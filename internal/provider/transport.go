@@ -147,7 +147,7 @@ func trustedTransport(sealed bool, u *url.URL, roots []*x509.Certificate) (*http
 	if err != nil {
 		return nil, err
 	}
-	proxy := http.ProxyFromEnvironment
+	proxy := openProxy
 	if sealed {
 		proxy = sealedProxy
 	}
@@ -196,6 +196,9 @@ func basePool(sealed bool) (*x509.CertPool, error) {
 
 // envProxy is the proxy the environment names for a request.
 var envProxy = http.ProxyFromEnvironment
+
+// openProxy sends every request through the proxy the environment names, as Go's default transport does.
+func openProxy(req *http.Request) (*url.URL, error) { return envProxy(req) }
 
 // sealedProxy sends only https requests through a proxy from the environment, which cannot read them
 // without a certificate the request trusts; an http request goes direct.

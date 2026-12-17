@@ -26,8 +26,8 @@ var (
 var osRoots = sync.OnceValues(func() (*x509.CertPool, error) { return loadRoots(osCertFiles, osCertDirs) })
 
 // loadRoots reads certificates the way crypto/x509 does on Linux, from the first of files that can be read
-// and every file in dirs, but never from SSL_CERT_FILE or SSL_CERT_DIR: whoever starts this program can set
-// them, so they must not decide whom a secret of an encrypted vault is sent to.
+// and every file in dirs, but never from SSL_CERT_FILE or SSL_CERT_DIR: a secret of an encrypted vault
+// trusts the operating system's certificates and those of its service only.
 func loadRoots(files, dirs []string) (*x509.CertPool, error) {
 	roots := x509.NewCertPool()
 	found := false
