@@ -536,8 +536,8 @@ func TestDraftChangesWithAnUnclearOutcomeAreReportedAndNeverRepeated(t *testing.
 			}
 			var writes atomic.Int32
 			real := dialIMAP
-			dialIMAP = func(ctx context.Context) (net.Conn, error) {
-				conn, err := real(ctx)
+			dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+				conn, err := real(ctx, trust)
 				if err != nil {
 					return nil, err
 				}
@@ -571,8 +571,8 @@ func TestDraftsUpdateRemovalRefusedAfterTheNewDraftExists(t *testing.T) {
 	uid := e.f.addRaw(t, "Drafts", header(mailbox, "d")+"\r\nbody\r\n", imap.FlagDraft)
 	validity := validityOf(t, e, "Drafts")
 	real := dialIMAP
-	dialIMAP = func(ctx context.Context) (net.Conn, error) {
-		conn, err := real(ctx)
+	dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+		conn, err := real(ctx, trust)
 		if err != nil {
 			return nil, err
 		}

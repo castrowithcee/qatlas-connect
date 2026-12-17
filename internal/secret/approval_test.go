@@ -21,6 +21,7 @@ func scopeChanges() map[string]func(*config.Resolved) {
 		"targets":     func(r *config.Resolved) { r.Targets = []string{"shelf-1", "shelf-2"} },
 		"tools":       func(r *config.Resolved) { r.Tools = []string{"bookstack.pages.list"} },
 		"empty tools": func(r *config.Resolved) { r.Tools = []string{} },
+		"certificate": func(r *config.Resolved) { r.CACertificates = testCertPEM() },
 	}
 }
 

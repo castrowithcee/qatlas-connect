@@ -98,6 +98,7 @@ const (
 	CodeUnknownTargetLabel           = "unknown-target-label"
 	CodeEmptyTargetLabel             = "empty-target-label"
 	CodeInvalidTargetLabel           = "invalid-target-label"
+	CodeInvalidCACertificates        = "invalid-ca-certificates"
 )
 
 // hints maps every code to the English advice that resolves it. The rules live here, in the core, so every
@@ -181,6 +182,7 @@ var hints = map[string]string{
 	CodeEmptyTargetLabel:             "Give the label a text, or remove it.",
 	CodeInvalidTargetLabel:           "Shorten the label to a single line within the length limit.",
 	CodeDuplicateID:                  "Remove the identifier from one of the entries; a new one is assigned when the file is saved.",
+	CodeInvalidCACertificates:        "Keep only PEM certificates (BEGIN CERTIFICATE) under ca_certificates, or remove the field.",
 }
 
 // Problem is one validation finding, structured so that a surface can attach it to a form row and offer a

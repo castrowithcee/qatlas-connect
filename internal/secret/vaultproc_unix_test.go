@@ -104,9 +104,12 @@ func TestResolveFromTheVaultProcess(t *testing.T) {
 		}
 
 		s := startProcess(t, dir, nil)
+		if Sealed(ctx) {
+			t.Fatal("sealed before the vault process delivered")
+		}
 		got, err := r.Resolve(ctx, credName, vaultCred(), role)
-		if err != nil || got.Source != SourceVault || got.Secret != canaryVault {
-			t.Fatalf("Resolve() from the vault process = %+v, %v, want the vault to deliver", got, err)
+		if err != nil || got.Source != SourceVault || got.Secret != canaryVault || !Sealed(ctx) || !got.Sealed {
+			t.Fatalf("Resolve() from the vault process = %+v, %v, want the vault to deliver it sealed", got, err)
 		}
 		if err := r.Usable(ctx, wikiConnection()); err != nil {
 			t.Errorf("Usable() with a vault process = %v", err)

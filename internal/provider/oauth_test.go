@@ -293,3 +293,29 @@ func TestRevokeConfirmsOnlyASuccess(t *testing.T) {
 		}
 	}
 }
+
+// A token source whose roles come from the encrypted vault is sealed, so every client of its tokens is too.
+func TestTokenSourceTrustFollowsItsSecrets(t *testing.T) {
+	cfg := config.New(sampleCatalog{})
+	cfg.Services = map[string]config.Service{"svc": {Provider: "sample", BaseURL: "https://api.sample.invalid"}}
+	cfg.Credentials = map[string]config.Credential{"cred": {Provider: "sample", Type: config.CredentialTypeEnv,
+		Values: map[string]string{config.RoleClientID: "OAUTH_TEST_CLIENT", config.RoleRefreshToken: "OAUTH_TEST_REFRESH"}}}
+	cfg.Connections = map[string]config.Connection{"conn": {Service: "svc", Credential: "cred"}}
+	resolved, err := cfg.Resolve("conn", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"OAUTH_TEST_CLIENT": sampleClientID, "OAUTH_TEST_REFRESH": sampleRefresh}
+	options := provider.TokenOptions{Token: *sampleMetadata.Token, Cache: provider.NewTokenCache(time.Now),
+		Grants: map[config.TokenProcedure]provider.TokenGrant{config.TokenConsent: sampleOAuth(&oauthServer{}).RefreshGrant()}}
+	for _, sealed := range []bool{false, true} {
+		secrets := secret.NewWith(func(name string) string { return env[name] }, nil, nil, nil)
+		if sealed {
+			secrets.FromEncryptedVault()
+		}
+		source, err := provider.OpenTokenSource(context.Background(), resolved, secrets, nil, options)
+		if err != nil || source.Trust().Sealed != sealed {
+			t.Errorf("OpenTokenSource() = %v, sealed %v, want %v", err, source.Trust().Sealed, sealed)
+		}
+	}
+}

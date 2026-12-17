@@ -482,7 +482,12 @@ func buildFormer(t *testing.T, src, path, keyLine, releasesURL string) []byte {
 	download := exec.Command("go", "mod", "download")
 	download.Dir = src
 	download.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
-	if out, err := download.CombinedOutput(); err != nil {
+	out, err := download.CombinedOutput()
+	if err != nil && bytes.Contains(out, []byte("module lookup disabled")) {
+		// An offline run reaches only the modules already in its cache, like a checkout without the tag.
+		t.Skipf("the modules of %s are not available offline", formerTag)
+	}
+	if err != nil {
 		t.Fatalf("downloading the modules of %s: %v: %s", formerTag, err, out)
 	}
 	const module = "github.com/castrowithcee/qatlas-cli"
@@ -650,6 +655,8 @@ defaults:
 	// Migrated: the vault with its secrets and approval, read after an unlock with the same passphrase, and
 	// the log with the former call.
 	unlock(current)
+	// The former release refuses service certificates; the vault secret now trusts only the service's.
+	approveMockCertificates(t, current, filepath.Join(currentHome, "config.yaml"), passphrase)
 	if stderr := invoke(current); strings.Contains(stderr, adoptedNote) {
 		t.Errorf("qconnect said the adoption again: %q", stderr)
 	}

@@ -68,6 +68,10 @@ type Scope struct {
 	// It decides what the credential's tokens may do, so a change needs approval. A connection that names none
 	// keeps the fingerprint it had before the field existed.
 	ServiceAccount string `json:"service_account,omitempty"`
+	// CACertificates are the SHA-256 digests of the CA certificates the connection's service is trusted with
+	// besides the operating system's. A secret is sent under that trust, so a change needs approval. A
+	// service without them keeps the fingerprint it had before they existed.
+	CACertificates []string `json:"ca_certificates,omitempty"`
 }
 
 // ForwardSecret is one forward credential a connection releases: its name and the names of the fields whose
@@ -113,6 +117,7 @@ func (s Scope) Normalized() Scope {
 	s.Exclude = sortedOrNil(s.Exclude)
 	s.FilesRead = sortedOrNil(s.FilesRead)
 	s.FilesWrite = sortedOrNil(s.FilesWrite)
+	s.CACertificates = sortedOrNil(s.CACertificates)
 	s.Forward = normalizedForward(s.Forward)
 	return s
 }
@@ -187,13 +192,14 @@ type approvalState struct {
 	Disabled       bool            `json:"disabled,omitempty"`
 	ActiveUntil    string          `json:"active_until,omitempty"`
 	ServiceAccount string          `json:"service_account,omitempty"`
+	CACertificates []string        `json:"ca_certificates,omitempty"`
 }
 
 // stateOf returns the canonical state of scope for the credential entry credentialID.
 func stateOf(scope Scope, credentialID string) approvalState {
 	n := scope.Normalized()
 	return approvalState{credentialID, n.Credential, n.Provider, n.Origin, n.Effects, n.Targets, n.Tools, n.Exclude,
-		n.Paths, n.FilesRead, n.FilesWrite, n.Forward, n.Disabled, n.ActiveUntil, n.ServiceAccount}
+		n.Paths, n.FilesRead, n.FilesWrite, n.Forward, n.Disabled, n.ActiveUntil, n.ServiceAccount, n.CACertificates}
 }
 
 // scope returns the scope of s for the connection it is approved under.
@@ -201,7 +207,7 @@ func (s approvalState) scope(connection string) Scope {
 	return Scope{Connection: connection, Credential: s.Credential, Provider: s.Provider, Origin: s.Origin,
 		Effects: s.Effects, Targets: s.Targets, Tools: s.Tools, Exclude: s.Exclude, Paths: s.Paths,
 		FilesRead: s.FilesRead, FilesWrite: s.FilesWrite, Forward: s.Forward, Disabled: s.Disabled,
-		ActiveUntil: s.ActiveUntil, ServiceAccount: s.ServiceAccount}
+		ActiveUntil: s.ActiveUntil, ServiceAccount: s.ServiceAccount, CACertificates: s.CACertificates}
 }
 
 func fingerprintWith(label string, scope Scope, credentialID string) string {

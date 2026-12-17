@@ -181,7 +181,7 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 			return nil, err
 		}
 		if found {
-			*role.value = value.Secret
+			*role.value, values.Trust = value.Secret, values.Trust.join(TrustOf(value))
 			if role.name == config.RoleRefreshToken {
 				refreshSource = value.Source
 			}
