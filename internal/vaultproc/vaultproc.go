@@ -31,8 +31,9 @@ import (
 // refuses a message of another version. Version 11 is the first on the kit's channel; versions up to 10
 // spoke Connect's own protocol, which a client of this release answers as ErrVersion. Version 12 lets a
 // connection's scope carry the digests of its service's CA certificates; an older process would drop them
-// and match an approval given without them.
-const Version = 12
+// and match an approval given without them. Version 13 lets a token approval carry the tools a connection
+// offers only when its tools list names them; an older process would drop them and approve such a tool.
+const Version = 13
 
 // DefaultIdleTimeout is how long the process holds the vault without a get before it locks itself, where
 // settings.age names no idle time.
