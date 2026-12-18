@@ -23,6 +23,13 @@ type longInputCase struct {
 	open func(t *testing.T, long string) (m *Model, confirm func(t *testing.T, m *Model))
 }
 
+// inLastSection puts row in the section of the last row of m, as the kit form takes the rows of one form in
+// sections or in none.
+func inLastSection(m *Model, row field) field {
+	row.section = m.fields[len(m.fields)-1].section
+	return row
+}
+
 func sizedModel(m *Model, w, h int) *Model {
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	return m
@@ -121,10 +128,10 @@ func longInputCases() []longInputCase {
 				m, _, _ := newModel(t)
 				openSectionByName(t, m, sectionCredentials)
 				pressNew(t, m)
-				m.fields = append(m.fields, m.maskedField("bookstack", "api-key", true))
+				m.fields = append(m.fields, inLastSection(m, m.maskedField("bookstack", "api-key", true)))
 				focusField(t, m, "api-key")
 				return m, func(t *testing.T, m *Model) {
-					if got := m.fields[m.focus].input.Value(); got != long {
+					if got := m.fields[m.focus].text; got != long {
 						t.Errorf("field holds %d characters, want %d", len(got), len(long))
 					}
 				}
@@ -135,7 +142,7 @@ func longInputCases() []longInputCase {
 				openSectionByName(t, m, sectionServices)
 				pressNew(t, m)
 				return m, func(t *testing.T, m *Model) {
-					if got := m.fields[m.focus].input.Value(); got != long {
+					if got := m.fields[m.focus].text; got != long {
 						t.Errorf("field holds %d characters, want %d", len(got), len(long))
 					}
 				}
@@ -148,7 +155,7 @@ func longInputCases() []longInputCase {
 				m.fields = append(m.fields, textField("a label over twelve", "", false))
 				focusField(t, m, "a label over twelve")
 				return m, func(t *testing.T, m *Model) {
-					if got := m.fields[m.focus].input.Value(); got != long {
+					if got := m.fields[m.focus].text; got != long {
 						t.Errorf("field holds %d characters, want %d", len(got), len(long))
 					}
 				}
@@ -199,10 +206,7 @@ func TestLongInputStaysOneScrollingLine(t *testing.T) {
 
 					want := longMark
 					if c.masked {
-						want = "**"
-						if m.question != nil {
-							want = masked(2)
-						}
+						want = masked(2)
 						if strings.Contains(view, longMark) {
 							t.Errorf("the masked value reached the screen:\n%s", view)
 						}

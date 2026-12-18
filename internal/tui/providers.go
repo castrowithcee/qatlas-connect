@@ -2,6 +2,8 @@ package tui
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-kit/i18n"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -33,9 +35,19 @@ func (m *Model) providerName(id string) string {
 		return choiceText(id)
 	}
 	if metadata, _ := m.cfg.ProviderMetadata(id); metadata.Name != "" {
-		return metadata.Name
+		return providerNameOf(metadata)
 	}
 	return id
+}
+
+// providerNameOf is the name of a provider in the language of the editor.
+func providerNameOf(metadata config.ProviderMetadata) string {
+	return metadata.NameIn(uiLang == i18n.German)
+}
+
+// providerSearch holds both names of a provider, so a search finds it in either language.
+func providerSearch(metadata config.ProviderMetadata) string {
+	return metadata.Name + " " + metadata.NameDE
 }
 
 // openProviderTable opens the table of the focused provider row on the provider in force. In the guided
@@ -57,7 +69,9 @@ func (m *Model) openProviderTable() {
 		if id == f.value() {
 			current, mark = i, tr(tFormCurrent)
 		}
-		items[i] = kittui.ListItem{ID: choiceID(i), Cells: []string{m.logText(m.providerName(id)), shown, mark}}
+		metadata, _ := m.cfg.ProviderMetadata(id)
+		items[i] = kittui.ListItem{ID: choiceID(i), Cells: []string{m.logText(m.providerName(id)), shown, mark},
+			SearchText: providerSearch(metadata)}
 	}
 	title, enter, back := tr(tProviderChooseProvider), "{enter} choose", "{back} cancel"
 	if w := m.wizard; w != nil {
@@ -107,24 +121,10 @@ func (m *Model) providerAnswer(act action) tea.Cmd {
 	return nil
 }
 
-// providerValue is how a provider row of the form reads: the name and ID of the provider it holds, cut
-// to what the terminal leaves beside the label; its field ends in the arrow that shows it is opened.
-func (m *Model) providerValue(f field) string {
-	if len(f.choices) == 0 {
-		return emptyValue(wordNone)
-	}
-	text := m.providerShown(f.value())
-	if m.width > 0 {
-		// The arrow of the field ends the row.
-		text = truncateCells(text, m.valueRoom(f.label)-2)
-	}
-	return text
-}
-
 // providerShown is how a provider reads in its row: its name and ID, or the empty value.
 func (m *Model) providerShown(id string) string {
 	if metadata, ok := m.cfg.ProviderMetadata(id); ok && id != "" {
-		return metadata.Name + " (" + id + ")"
+		return providerNameOf(metadata) + " (" + id + ")"
 	}
 	return choiceText(id)
 }

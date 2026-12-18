@@ -202,7 +202,6 @@ func TestPayloadFormShowsProblemUnderItsRow(t *testing.T) {
 	h.neverShown(t, "zq9-valid-value")
 
 	h.m.focus = 0
-	h.m.applyFocus()
 	typeText(t, h.m, "x")
 	if strings.Contains(screenOf(h.m), "[!] ") {
 		t.Errorf("the problem stayed after the row changed:\n%s", screenOf(h.m))

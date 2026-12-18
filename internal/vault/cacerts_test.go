@@ -54,13 +54,13 @@ func TestApprovalCoversTheCertificates(t *testing.T) {
 func TestTokenCoverNeedsTheSameCertificates(t *testing.T) {
 	model := Approval{Scope: wikiScope(), CredentialID: "id-1"}
 	model.Scope.CACertificates = []string{"aa01"}
-	if gaps := coverGaps(model, model.Scope, "id-1"); len(gaps) != 0 {
+	if gaps := coverGaps(model, model.Scope, "id-1", nil); len(gaps) != 0 {
 		t.Fatalf("gaps of the model itself = %q", gaps)
 	}
 	for _, certificates := range [][]string{nil, {"aa01", "bb02"}, {"bb02"}} {
 		change := model.Scope
 		change.CACertificates = certificates
-		if gaps := coverGaps(model, change, "id-1"); !slices.Equal(gaps, []string{GapService}) {
+		if gaps := coverGaps(model, change, "id-1", nil); !slices.Equal(gaps, []string{GapService}) {
 			t.Errorf("gaps with certificates %q = %q, want the service", certificates, gaps)
 		}
 	}

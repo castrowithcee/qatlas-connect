@@ -14,8 +14,47 @@ import (
 )
 
 // Server names the DAV server a parser talks to. Name appears in error messages and Origin is the only host
-// a node location may name.
-type Server struct{ Name, Origin string }
+// a node location may name. Generic marks a server the person named by address: the name stands for "the
+// server", a location compares by host and port, and a location on another server is its own failure class.
+type Server struct {
+	Name, Origin string
+	Generic      bool
+}
+
+// subject is the name that leads a message.
+func (s Server) subject() string {
+	if s.Generic {
+		return "the " + s.Name
+	}
+	return s.Name
+}
+
+// onOrigin reports whether a location names the origin of the server. A generic server compares scheme and
+// host without case and leaves out the port 443; every other server compares the text exactly.
+func (s Server) onOrigin(u *url.URL) bool {
+	if !s.Generic {
+		return u.Scheme+"://"+u.Host == s.Origin
+	}
+	o, err := url.Parse(s.Origin)
+	return err == nil && u.Scheme == "https" && endpoint(u) == endpoint(o)
+}
+
+func endpoint(u *url.URL) string {
+	port := u.Port()
+	if port == "" {
+		port = "443"
+	}
+	return strings.ToLower(u.Hostname()) + ":" + port
+}
+
+// foreign is the failure of a location that leaves the server.
+func (s Server) foreign(op string) error {
+	if s.Generic {
+		return &provider.Error{Class: provider.ClassForeignServer, Op: op,
+			Message: "the provider points to another server or to an address without https, which is never contacted"}
+	}
+	return provider.InvalidResponse(op, s.Name+" answered with a node of a different host")
+}
 
 // Namespaces and elements this parser reads. Everything else in an answer is dropped, so a server cannot
 // widen the result by returning more than was asked for.
@@ -181,7 +220,7 @@ func (s Server) ParseMultiStatus(op string, body []byte) ([]Resource, error) {
 			break
 		}
 		if err != nil {
-			return nil, provider.InvalidResponse(op, s.Name+" returned an invalid multi-status document")
+			return nil, provider.InvalidResponse(op, s.subject()+" returned an invalid multi-status document")
 		}
 		switch element := token.(type) {
 		case xml.StartElement:
@@ -192,10 +231,10 @@ func (s Server) ParseMultiStatus(op string, body []byte) ([]Resource, error) {
 			text.Reset()
 			switch {
 			case len(stack) == 1 && element.Name != elemMultistatus:
-				return nil, provider.InvalidResponse(op, s.Name+" did not answer with a multi-status document")
+				return nil, provider.InvalidResponse(op, s.subject()+" did not answer with a multi-status document")
 			case len(stack) == 2 && element.Name == elemResponse:
 				if len(resources) >= MaxEntries {
-					return nil, provider.InvalidResponse(op, s.Name+" reported more nodes than one read may handle")
+					return nil, provider.InvalidResponse(op, s.subject()+" reported more nodes than one read may handle")
 				}
 				current = &Resource{Text: map[string]string{}, Links: map[xml.Name][]string{}}
 			case len(stack) == 3 && current != nil && element.Name == elemPropstat:
@@ -204,12 +243,12 @@ func (s Server) ParseMultiStatus(op string, body []byte) ([]Resource, error) {
 			case len(stack) == 7 && pending != nil && stack[4] == elemPrivilegeSet && stack[5] == elemPrivilege &&
 				element.Name.Space == davNS:
 				if len(pending.Privileges) >= maxFlags {
-					return nil, provider.InvalidResponse(op, s.Name+" answered with too many privileges")
+					return nil, provider.InvalidResponse(op, s.subject()+" answered with too many privileges")
 				}
 				pending.Privileges = append(pending.Privileges, element.Name.Local)
 			case len(stack) == 6 && pending != nil && stack[4] == elemCompSet && element.Name == elemComp:
 				if len(pending.Components) >= maxFlags {
-					return nil, provider.InvalidResponse(op, s.Name+" answered with too many components")
+					return nil, provider.InvalidResponse(op, s.subject()+" answered with too many components")
 				}
 				for _, attr := range element.Attr {
 					if attr.Name.Local == "name" && len(attr.Value) <= 32 {
@@ -253,7 +292,7 @@ func (s Server) ParseMultiStatus(op string, body []byte) ([]Resource, error) {
 			} else if len(stack) > 0 && (stack[len(stack)-1] == propCalendarData || stack[len(stack)-1] == propAddressData) {
 				// An event or contact is never cut: one beyond its cap refuses the answer.
 				if text.Len()+len(element) > MaxEventBytes {
-					return nil, provider.InvalidResponse(op, s.Name+" returned an item larger than one read may handle")
+					return nil, provider.InvalidResponse(op, s.subject()+" returned an item larger than one read may handle")
 				}
 				text.Write(element)
 			} else if text.Len()+len(element) <= maxTextBytes {
@@ -302,7 +341,7 @@ func (s Server) ParseMultiStatus(op string, body []byte) ([]Resource, error) {
 				name := stack[4]
 				if name == PropPrincipal || name == PropCalHome || name == PropBookHome || name == PropOwner {
 					if len(pending.Links[name]) >= maxLinks {
-						return nil, provider.InvalidResponse(op, s.Name+" answered with too many locations")
+						return nil, provider.InvalidResponse(op, s.subject()+" answered with too many locations")
 					}
 					pending.Links[name] = append(pending.Links[name], strings.TrimSpace(text.String()))
 				}
@@ -339,22 +378,14 @@ func StatusCodeOf(line string) (int, bool) {
 // Segments turns an untrusted href into decoded path segments. The href must be on the fixed origin or
 // a plain absolute path; a query, fragment, userinfo, opaque form, relative or percent-encoded separator,
 // "." or ".." component, or control character refuses it.
-func (s Server) Segments(op, href string) ([]string, error) {
-	unusable := s.Name + " answered with an unusable node location"
-	trimmed := strings.TrimSpace(href)
-	if trimmed == "" {
-		return nil, provider.InvalidResponse(op, s.Name+" answered with a node without a location")
-	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return nil, provider.InvalidResponse(op, unusable)
-	}
-	if (parsed.Scheme != "" || parsed.Host != "") && parsed.Scheme+"://"+parsed.Host != s.Origin {
-		return nil, provider.InvalidResponse(op, s.Name+" answered with a node of a different host")
-	}
-	escaped := parsed.EscapedPath()
-	if !strings.HasPrefix(escaped, "/") {
-		return nil, provider.InvalidResponse(op, unusable)
+func (s Server) Segments(op, href string) ([]string, error) { return s.segments(op, href, false) }
+
+// segments is Segments; with lastMayFail an unusable last segment becomes an empty one instead of a failure.
+func (s Server) segments(op, href string, lastMayFail bool) ([]string, error) {
+	unusable := s.subject() + " answered with an unusable node location"
+	escaped, err := s.pathOf(op, href, unusable)
+	if err != nil {
+		return nil, err
 	}
 	trimmedPath := strings.Trim(escaped, "/")
 	if trimmedPath == "" {
@@ -365,20 +396,54 @@ func (s Server) Segments(op, href string) ([]string, error) {
 		return nil, provider.InvalidResponse(op, unusable)
 	}
 	segments := make([]string, 0, len(raw))
-	for _, part := range raw {
-		decoded, err := url.PathUnescape(part)
-		if err != nil || decoded == "" || decoded == "." || decoded == ".." || len(decoded) > maxSegmentLen ||
-			!utf8.ValidString(decoded) {
+	for i, part := range raw {
+		decoded, ok := segmentOf(part)
+		switch {
+		case ok:
+			segments = append(segments, decoded)
+		case lastMayFail && i == len(raw)-1:
+			// The last segment names an object that cannot be addressed; the caller leaves it out.
+			segments = append(segments, "")
+		default:
 			return nil, provider.InvalidResponse(op, unusable)
 		}
-		for _, r := range decoded {
-			if r == '/' || r == '\\' || r < 0x20 || r == 0x7f {
-				return nil, provider.InvalidResponse(op, unusable)
-			}
-		}
-		segments = append(segments, decoded)
 	}
 	return segments, nil
+}
+
+// pathOf checks a location against the server and returns its escaped path.
+func (s Server) pathOf(op, href, unusable string) (string, error) {
+	trimmed := strings.TrimSpace(href)
+	if trimmed == "" {
+		return "", provider.InvalidResponse(op, s.subject()+" answered with a node without a location")
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", provider.InvalidResponse(op, unusable)
+	}
+	if (parsed.Scheme != "" || parsed.Host != "") && !s.onOrigin(parsed) {
+		return "", s.foreign(op)
+	}
+	if escaped := parsed.EscapedPath(); strings.HasPrefix(escaped, "/") {
+		return escaped, nil
+	}
+	return "", provider.InvalidResponse(op, unusable)
+}
+
+// segmentOf decodes one path segment; it is not usable when it is empty, relative, too long, not UTF-8, or
+// carries a separator or a control character.
+func segmentOf(part string) (string, bool) {
+	decoded, err := url.PathUnescape(part)
+	if err != nil || decoded == "" || decoded == "." || decoded == ".." || len(decoded) > maxSegmentLen ||
+		!utf8.ValidString(decoded) {
+		return "", false
+	}
+	for _, r := range decoded {
+		if r == '/' || r == '\\' || r < 0x20 || r == 0x7f {
+			return "", false
+		}
+	}
+	return decoded, true
 }
 
 // formatOf reads the content-type and version attributes of one data format entry.

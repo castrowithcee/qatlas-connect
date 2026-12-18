@@ -86,7 +86,7 @@ func (c *Client) homeChild(op, href string, home []string) ([]string, error) {
 		return nil, err
 	}
 	if len(segments) < len(home) || !equalSegments(segments[:len(home)], home) || len(segments) > len(home)+1 {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" answered with a node outside the discovered home set")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" answered with a node outside the discovered home set")
 	}
 	return segments, nil
 }

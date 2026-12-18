@@ -67,6 +67,10 @@ func StartProcess(ctx context.Context, configPath string, snap vault.Snapshot, c
 	if err != nil {
 		return Status{}, translateStart(ctx, err)
 	}
+	// The process's own answer carries the settings; the kit's start status alone does not.
+	if full, err := client.Status(ctx); err == nil {
+		return full, nil
+	}
 	return statusOf(st), nil
 }
 
@@ -157,15 +161,15 @@ func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, 
 }
 
 // processSettings are the idle time, the maximum unlock time and the log retention authenticated in
-// settings.age, read with key. An untrusted settings.age gives the default idle time, no maximum and a
-// retention of zero, which never truncates.
+// settings.age, read with key; a vault kept unlocked has neither limit. An untrusted settings.age gives the
+// default idle time, no maximum and a retention of zero, which never truncates.
 func processSettings(vaultDir string, key *kitvault.Key) (idle, maxUnlock time.Duration, retention int) {
 	settings, _ := vault.ReadSettings(vaultDir, key)
-	idle = settings.IdleTimeout
+	idle, maxUnlock = settings.Limits()
 	if idle <= 0 {
 		idle = DefaultIdleTimeout
 	}
-	return idle, settings.MaxUnlock, settings.RetentionDays
+	return idle, maxUnlock, settings.RetentionDays
 }
 
 // handover is what the process needs to hand the vault over to a successor: the release keys and namespace

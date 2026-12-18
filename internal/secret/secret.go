@@ -91,6 +91,8 @@ type MissingSecretError struct {
 	// absent is whether every stage answered that it holds nothing, as opposed to a stage that could not be
 	// asked and may hold the value; only then is an optional role simply not set (see ResolveOptional).
 	absent bool
+	// forward is whether the credential is a forward credential, which no environment variable delivers.
+	forward bool
 }
 
 func (e *MissingSecretError) Error() string {
@@ -108,7 +110,10 @@ func (e *MissingSecretError) Error() string {
 	if e.Err != nil {
 		parts = append(parts, e.Err.Error())
 	}
-	return strings.Join(append(parts, e.remedy()), "; ")
+	if remedy := e.remedy(); remedy != "" {
+		parts = append(parts, remedy)
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (e *MissingSecretError) Unwrap() error { return e.Err }
@@ -121,6 +126,9 @@ func (e *MissingSecretError) Unwrap() error { return e.Err }
 // storing the secret again would run into the same keyring. The variable is the way that works in a session
 // without a desktop, such as SSH, where nobody can unlock the keyring.
 func (e *MissingSecretError) remedy() string {
+	if e.forward {
+		return e.forwardRemedy()
+	}
 	if e.Type == config.CredentialTypeKeyring {
 		env := DerivedEnvName(e.Credential, e.Role)
 		switch state := StoreStage(e.Checked); state {
@@ -156,12 +164,16 @@ type VaultLockedError struct {
 	Role       string
 }
 
+// lockedKeptNote names the case of a vault set to stay unlocked that is locked anyway: a lock takes its
+// machine key away, so it opens again only with the passphrase.
+const lockedKeptNote = "; a vault set to stay unlocked that was locked stays locked until its passphrase is given"
+
 func (e *VaultLockedError) Error() string {
 	if e.Credential == "" {
-		return "the vault is locked, and no terminal is attached to ask for its passphrase"
+		return "the vault is locked, and no terminal is attached to ask for its passphrase" + lockedKeptNote
 	}
 	return fmt.Sprintf("the vault holding the secret of %s.%s is locked, and no terminal is attached to ask "+
-		"for its passphrase", e.Credential, e.Role)
+		"for its passphrase%s", e.Credential, e.Role, lockedKeptNote)
 }
 
 // ForConnection returns ctx bound to the connection resolved describes, the one whose operation runs with
@@ -445,6 +457,8 @@ type Resolver struct {
 	encrypted bool
 	// lockDir holds the lock a refresh token written to the store is replaced under; see StoreRefreshToken.
 	lockDir string
+	// configPath is the configuration whose locked vault opens with its machine key; see OpenWithMachineKey.
+	configPath string
 
 	mu         sync.Mutex
 	unattended bool
@@ -494,6 +508,14 @@ func NewWith(env func(string) string, store Store, plaintext *File, red *redact.
 func (r *Resolver) WithVault(v *vault.Vault, ask vault.PassphraseFunc) *Resolver {
 	r.vault = v
 	r.passphrase = ask
+	return r
+}
+
+// OpenWithMachineKey lets a read find the vault open where no vault process holds it, as the vault's own
+// settings allow: the vault of the configuration at configPath, the one of r, then opens with its machine key
+// and starts its vault process (see vaultproc.OpenWithMachineKey). It returns r.
+func (r *Resolver) OpenWithMachineKey(configPath string) *Resolver {
+	r.configPath = configPath
 	return r
 }
 
@@ -704,9 +726,6 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, field string) (string, error) {
 	switch ref.Cred.Type {
 	case config.CredentialTypeVault:
-		if r.vault == nil {
-			return "", missing(ref.Name, ref.Cred, field, []string{stage(SourceVault, "unavailable")}, nil)
-		}
 		value, found, _, err := r.fromVault(ctx, ref.Name, field)
 		var process *VaultProcessError
 		var approval *ApprovalRequiredError
@@ -716,7 +735,7 @@ func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, fi
 		case errors.As(err, &process), errors.As(err, &approval):
 			return "", err
 		case err != nil:
-			return "", missing(ref.Name, ref.Cred, field, []string{stage(SourceVault, "unavailable")}, nil)
+			return "", missing(ref.Name, ref.Cred, field, []string{stage(SourceVault, "unavailable")}, err)
 		case !found || value == "":
 			return "", missing(ref.Name, ref.Cred, field, []string{stage(SourceVault, "no entry")}, nil)
 		}
@@ -849,6 +868,9 @@ func (r *Resolver) processClient() *vaultproc.Client {
 	if err != nil {
 		return nil
 	}
+	if r.configPath != "" {
+		return client.OpeningWithMachineKey(r.configPath)
+	}
 	return client
 }
 
@@ -896,6 +918,7 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 func missing(credential string, cred config.Credential, role string, checked []string, cause error) *MissingSecretError {
 	return &MissingSecretError{
 		Credential: credential, Role: role, Type: cred.Type, Checked: checked, Err: cause,
+		forward: cred.Forward,
 	}
 }
 

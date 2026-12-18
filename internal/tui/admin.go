@@ -221,6 +221,7 @@ func (m *Model) adminTimeout() time.Duration {
 func (m *Model) RefreshAdminTimeout() {
 	m.adminTimeoutValue, m.adminTimeoutRead = manage.AdminTimeout(m.secrets.Vault()), true
 	m.vaultMaxUnlock = manage.MaxUnlock(m.secrets.Vault())
+	m.vaultKeptHere = manage.KeepUnlocked(m.secrets.Vault())
 }
 
 // adminSessionActive reports whether this window's admin session is active right now.

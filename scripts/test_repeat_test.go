@@ -22,12 +22,12 @@ func TestTestRepeat(t *testing.T) {
 		{
 			name:  "each package",
 			list:  ".\tTestA\n./b\tTestB|TestC\n",
-			calls: "test -count=5 -timeout 3m -run ^(TestA)$ .\ntest -count=5 -timeout 3m -run ^(TestB|TestC)$ ./b\n",
+			calls: "test -count=5 -timeout 15m -run ^(TestA)$ .\ntest -count=5 -timeout 15m -run ^(TestB|TestC)$ ./b\n",
 		},
 		{
 			name:  "failure before the last package",
 			list:  "./bad\tTestA\n./b\tTestB\n",
-			calls: "test -count=5 -timeout 3m -run ^(TestA)$ ./bad\n",
+			calls: "test -count=5 -timeout 15m -run ^(TestA)$ ./bad\n",
 			fails: true,
 		},
 	} {

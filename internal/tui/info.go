@@ -385,25 +385,3 @@ func truncateDots(text string, width int) string {
 	}
 	return strings.TrimRight(ansi.Truncate(text, width-1, ""), " ") + "…"
 }
-
-// hintLine is the one-line hint under the focused row: cut to the workspace with "…" at its right and,
-// where the pane is not shown, ending in the info mark when a longer explanation is behind the info key.
-func (m *Model) hintLine(hint string, more bool) string {
-	indent, width := m.fit(m.hintIndent())
-	hint = strings.Join(strings.Fields(hint), " ")
-	mark := ""
-	if more && !m.paneShown() && m.infoReachable() {
-		mark = infoMark
-	}
-	return indent + styles.hint.Render(truncateDots(hint, width-lipgloss.Width(mark))+mark)
-}
-
-// moreBehind reports whether the long explanation of f is more than the one line under the row: it is a
-// text of its own, it does not fit the line, or a term belongs to the row.
-func (m *Model) moreBehind(f field, hint string) bool {
-	s := infoSubject{long: m.fieldDetail(f)}.withTerm(m.fieldTerm(f))
-	_, width := m.fit(m.hintIndent())
-	one := strings.Join(strings.Fields(hint), " ")
-	return s.term.ID != "" || (strings.TrimSpace(s.long) != "" &&
-		(f.detail != "" || lipgloss.Width(one) > width-lipgloss.Width(infoMark)))
-}
