@@ -12,6 +12,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 func certificatePEM(t *testing.T) string {
@@ -125,5 +126,14 @@ func TestVaultApproveNamesTheCertificates(t *testing.T) {
 	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "approve", "--config", configIn(dir))
 	if code != exitOK || !strings.Contains(stdout, "is trusted with extra certificates issued by: O=Acme Co") {
 		t.Errorf("approve: exit %d, stdout %q, stderr %q, want the issuer", code, stdout, stderr)
+	}
+}
+
+func TestApprovalDocumentNamesUnconfirmedCertificates(t *testing.T) {
+	change := approval.Change{New: true, UnconfirmedCertificates: true, Certificates: []config.CACertificate{{Issuer: "CN=device", SHA256: "aa11"}}}
+	change.After.Origin = "https://wiki.example.test"
+	got := approvalChangeJSON(&redact.Redactor{}, change, approval.Origin{}).Certificates
+	if len(got) != 1 || got[0].Address != "https://wiki.example.test" || got[0].Issuer != "CN=device" || got[0].SHA256 != "aa11" {
+		t.Errorf("certificates = %+v", got)
 	}
 }

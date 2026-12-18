@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -377,18 +378,50 @@ func TestDraftTargetsWithoutConfigurationFile(t *testing.T) {
 
 // A draft for an existing service trusts the certificates of that service, which the draft's call needs to
 // reach an endpoint with its own CA.
-func TestDraftResolvedCarriesTheServiceCertificates(t *testing.T) {
-	f := newBrowseFixture(t, nil)
-	cfg, err := f.svc.store.Load()
-	if err != nil {
-		t.Fatal(err)
+// A draft trusts the extra certificates of its service. It reads the encrypted vault only where an approval
+// holds exactly these certificates for that address, so one written into the file alone receives no secret.
+func TestDraftReadsNoSecretForUnconfirmedCertificates(t *testing.T) {
+	v := draftVault(t)
+	f := newBrowseFixture(t, v)
+	f.readSecret = true
+	f.list = func(config.TargetListRequest) (config.TargetPage, error) { return config.TargetPage{}, nil }
+	trust := func(certs string, approve bool) {
+		cfg, rev, err := f.svc.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		service := cfg.Services["wiki-svc"]
+		service.CACertificates = certs
+		cfg.Services["wiki-svc"] = service
+		cfg.Connections["approved"] = config.Connection{Service: "wiki-svc", Credential: "vault-cred"}
+		if err := f.svc.store.SaveIfUnchanged(cfg, rev); err != nil {
+			t.Fatal(err)
+		}
+		if approve {
+			if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	service := cfg.Services["wiki-svc"]
-	certs := importCertsPEM(t)
-	service.CACertificates = certs
-	cfg.Services["wiki-svc"] = service
-	resolved, err := draftResolved(cfg, ConnectionDraft{Provider: "wiki", Service: "wiki-svc", Credential: "wiki-cred"})
-	if err != nil || resolved.CACertificates != certs {
-		t.Errorf("draftResolved() = %+v, %v, want the service's certificates", resolved, err)
+	one, two := importCertsPEM(t), selfSignedPEM(t, "two")
+	for _, step := range []struct {
+		what, certs string
+		approve     bool
+		want        string
+	}{
+		{"unconfirmed", one, false, "certificates-unconfirmed"},
+		{"confirmed", one, true, ""},
+		{"replaced in the file", two, false, "certificates-unconfirmed"},
+		{"one more in the file", one + two, false, "certificates-unconfirmed"},
+		{"replaced and confirmed", two, true, ""},
+		{"the earlier one back in the file", one, false, "certificates-unconfirmed"},
+		{"none", "", false, ""},
+	} {
+		trust(step.certs, step.approve)
+		f.seen, f.calls = "", 0
+		_, _, err := f.svc.ListDraftTargets(context.Background(), grantedProof(t), vaultDraft(), config.TargetListRequest{Kind: "space"})
+		if choiceCode(err) != step.want || (step.want != "") != (f.seen == "") {
+			t.Errorf("%s: err %v, secret read %v, want code %q", step.what, err, f.seen != "", step.want)
+		}
 	}
 }

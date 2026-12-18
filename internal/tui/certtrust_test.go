@@ -267,5 +267,9 @@ func TestApprovalNamesAddressAndIssuer(t *testing.T) {
 				t.Errorf("%s: the approval lacks %q:\n%s", lang, part, text)
 			}
 		}
+		if line := w.m.approveAllAsk().details; len(line) != 1 || !strings.Contains(line[0].Text, want) ||
+			!strings.Contains(line[0].Text, "CN=my-nas") {
+			t.Errorf("%s: approving all names no certificate: %v", lang, line)
+		}
 	}
 }

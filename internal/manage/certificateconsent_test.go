@@ -121,6 +121,31 @@ func TestNewConnectionNeedsConfirmedCertificates(t *testing.T) {
 	}
 }
 
+// Certificates a person replaced are confirmed no longer, even while the vault still holds an approval with them.
+func TestReplacedCertificatesAreNoLongerConfirmed(t *testing.T) {
+	w := newApprovalWorld(t)
+	base := w.base.Clone()
+	second := base.Connections["b"]
+	second.Service = "s-a"
+	base.Connections["b"] = second
+	one := trusting(base, "a", "", selfSignedPEM(t, "one"))
+	approveAll(t, w, one)
+	two := trusting(base, "a", "", selfSignedPEM(t, "two"))
+	delete(two.Connections, "b")
+	if _, _, err := approval.Approve(context.Background(), two, w.v, []string{"a"}); err != nil {
+		t.Fatal(err)
+	}
+	back := one.Clone()
+	delete(back.Connections, "b")
+	after := back.Clone()
+	after.Connections["fresh"] = config.Connection{Service: "s-a", Credential: "c-b",
+		Effects: []config.Effect{config.EffectRead}}
+	res := ApproveAfterChange(context.Background(), w.v, SnapshotApprovals(w.v, back), after, "fresh", ApprovalSweepNewlyOpened)
+	if len(res.Approved) != 0 {
+		t.Errorf("approved %v for certificates that were replaced", res.Approved)
+	}
+}
+
 // A yes approves exactly the connections the question named: what it showed, for the address it showed.
 func TestConsentApprovesWhatItShowed(t *testing.T) {
 	w := newApprovalWorld(t)

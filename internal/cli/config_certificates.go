@@ -191,3 +191,23 @@ func writeCertificateChange(out io.Writer, redactor *redact.Redactor, change app
 	fmt.Fprintf(out, "  %s is trusted with extra certificates issued by: %s\n", address,
 		redactor.Apply(strings.Join(issuers, " | ")))
 }
+
+type approvalCertificateDocument struct {
+	Address  string `json:"address"`
+	Issuer   string `json:"issuer"`
+	NotAfter string `json:"not_after"`
+	SHA256   string `json:"sha256"`
+}
+
+// approvalCertificatesJSON is writeCertificateChange for the JSON document.
+func approvalCertificatesJSON(redactor *redact.Redactor, change approval.Change) []approvalCertificateDocument {
+	if !change.UnconfirmedCertificates {
+		return nil
+	}
+	var out []approvalCertificateDocument
+	for _, cert := range change.Certificates {
+		out = append(out, approvalCertificateDocument{Address: redactor.Apply(approval.OriginText(change.After.Origin)),
+			Issuer: redactor.Apply(cert.Issuer), NotAfter: cert.NotAfter.UTC().Format("2006-01-02"), SHA256: cert.SHA256})
+	}
+	return out
+}
