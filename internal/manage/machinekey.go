@@ -39,3 +39,18 @@ func VaultKept(ctx context.Context, v *vault.Vault) bool {
 	status, err := client.Status(ctx)
 	return err == nil && status.KeepUnlocked
 }
+
+// SetVaultSettings stores next as the settings of v, unlocked in this process (see vault.Vault.SetSettings).
+// A vault no longer kept unlocked is locked again: its vault process, started without limits, is locked, and
+// note says so as LockVaultProcess does with why and then, "" when none ran.
+func (s *Service) SetVaultSettings(ctx context.Context, v *vault.Vault, next vault.Settings, why, then string) (
+	note string, err error) {
+	before, _ := v.Settings()
+	if err := v.SetSettings(next); err != nil {
+		return "", err
+	}
+	if s != nil && before.KeepUnlocked && !next.KeepUnlocked {
+		return s.LockVaultProcess(ctx, why, then), nil
+	}
+	return "", nil
+}

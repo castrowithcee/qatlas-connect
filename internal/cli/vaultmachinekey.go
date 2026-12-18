@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 
 	"github.com/castrowithcee/qatlas-kit/output"
@@ -83,3 +84,19 @@ const (
 	keepLockHelp = "\n\nLocking also removes the machine key of a vault set to stay unlocked ('vault settings " +
 		"--keep-unlocked'): it then stays locked until its passphrase is given, also after a restart."
 )
+
+// removeMachineKeyAfterLock takes the machine key of v away once its vault process locked itself, and locks
+// again a vault process that a call opened with that key in between. It returns the warning to print, or "".
+func removeMachineKeyAfterLock(ctx context.Context, v *vault.Vault, client *vaultproc.Client) string {
+	note := removeMachineKey(v)
+	ctx = contextOrBackground(ctx)
+	if _, err := client.Status(ctx); err != nil {
+		return note
+	}
+	if err := client.Lock(ctx); err != nil {
+		return joinNotes(note, "qconnect: warning: the vault was opened again with its machine key while it "+
+			"was locked and could not be locked once more: "+err.Error())
+	}
+	awaitLocked(ctx, client)
+	return note
+}

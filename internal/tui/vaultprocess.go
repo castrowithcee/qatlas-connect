@@ -167,11 +167,12 @@ func (m *Model) beginVaultLock() tea.Cmd {
 	m.vaultBusy = true
 	m.busy = tr(tBusyLocking)
 	return func() tea.Msg {
+		// The machine key goes first, so no call opens the vault again once its vault process is locked.
+		keyErr := v.RemoveMachineKey()
 		_, err := vaultproc.LockProcess(context.Background(), v)
 		// Locking only takes access away, so a vault process of the earlier release is ended whatever became
-		// of this release's own, as 'qconnect vault lock' does, and so is the machine key.
+		// of this release's own, as 'qconnect vault lock' does.
 		earlier, endErr := endEarlierFn(context.Background(), m.svc, v)
-		keyErr := v.RemoveMachineKey()
 		v.Forget()
 		return vaultLockedMsg{err: errors.Join(err, endErr, keyErr), earlier: earlier}
 	}

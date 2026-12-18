@@ -80,8 +80,9 @@ func (v *Vault) requireEncrypted() error {
 
 // ChangePassphrase wraps the vault's key with a new passphrase after verifying the old one fresh against
 // key.age, never from a passphrase cached earlier in the process. The key pair, the recipient and every
-// stored secret stay as they were: only key.age changes, and a machine key, which the kit leaves valid, is
-// replaced, for which a vault locked here is unlocked with the new passphrase.
+// stored secret stay as they were: only key.age changes, and a machine key in use, which the kit leaves valid,
+// is replaced, for which a vault locked here is unlocked with the new passphrase. A vault whose machine key a
+// lock removed gets none.
 func (v *Vault) ChangePassphrase(oldPassphrase, newPassphrase string) error {
 	if newPassphrase == "" {
 		return ErrEmptyPassphrase
@@ -93,6 +94,7 @@ func (v *Vault) ChangePassphrase(oldPassphrase, newPassphrase string) error {
 	if state != StateLocked && state != StateUnlocked {
 		return ErrNotEncrypted
 	}
+	kept := v.KeepsMachineKey()
 	if err := v.kv.ChangePassphrase(oldPassphrase, newPassphrase); err != nil {
 		return err
 	}
@@ -102,12 +104,14 @@ func (v *Vault) ChangePassphrase(oldPassphrase, newPassphrase string) error {
 		_, _ = v.kv.Update(func([]byte, []kitvault.Pending) ([]byte, []string, error) {
 			return nil, nil, kitvault.ErrNoChange
 		})
-		return changedWithoutMachineKey(v.syncMachineKey())
+		return changedWithoutMachineKey(v.syncMachineKey(kept))
 	}
-	if !v.hasMachineKey() {
+	if !kept {
 		return nil
 	}
-	_, err = v.unlock(newPassphrase)
+	if _, err = v.unlock(newPassphrase); err == nil {
+		err = v.syncMachineKey(true)
+	}
 	return changedWithoutMachineKey(err)
 }
 

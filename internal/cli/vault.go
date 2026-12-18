@@ -851,7 +851,7 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 		}
 		return err
 	}
-	merged, err := v.Unlock(passphrase)
+	merged, err := v.UnlockForVaultProcess(passphrase)
 	if err != nil {
 		if errors.Is(err, vault.ErrWrongPassphrase) {
 			return &UsageError{err}

@@ -362,9 +362,11 @@ func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Releas
 	if err != nil || v == nil {
 		return
 	}
-	why := "before qconnect was replaced"
+	why, keyNote := "before qconnect was replaced", ""
 	if r.lock || release.Rollback {
 		why = "because an older version cannot take over an unlocked vault, before qconnect was replaced"
+		// The machine key goes before the lock, so no call opens the vault again in between.
+		keyNote = removeMachineKey(v)
 	} else if !vaultHandoverPlatform {
 		// Windows has no handover, so neither the update behaviour nor the signature matters here: the vault
 		// process is locked.
@@ -386,14 +388,11 @@ func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Releas
 		case err == nil:
 			// The vault process locked itself, as the update behaviour lock says.
 			r.note = joinNotes("qconnect: the vault process was locked as the update behaviour says, before "+
-				"qconnect was replaced; "+unlockAgain, removeMachineKey(v))
+				"qconnect was replaced; "+unlockAgain, removeMachineKeyAfterLock(ctx, v, client))
 			return
 		}
 	}
-	r.note = lockVaultProcess(ctx, r.opts, v, why, unlockAgain)
-	if r.lock || release.Rollback {
-		r.note = joinNotes(r.note, removeMachineKey(v))
-	}
+	r.note = joinNotes(lockVaultProcess(ctx, r.opts, v, why, unlockAgain), keyNote)
 }
 
 // after hands the vault over once the program is replaced.

@@ -168,6 +168,7 @@ func TestVaultLockKeepsAKeptVaultLocked(t *testing.T) {
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("the machine key file after a lock: %v, want it gone", err)
 	}
+	noMachineKeyAfterAManagingAction(t, dir, path)
 	for i := 0; i < 2; i++ {
 		if code, _, stderr := invokeAsProcess(t, dir); code == 0 || !strings.Contains(stderr, "vault-locked") {
 			t.Fatalf("invoke %d after the lock: exit %d, stderr %q, want vault-locked", i, code, stderr)
@@ -291,4 +292,56 @@ func noMachineKeyBelow(t *testing.T, dir, path string, key []byte) {
 		noMachineKeyIn(t, path, key, string(data))
 		return nil
 	})
+}
+
+// Turning keeping unlocked off locks the vault again: its vault process, started without limits, is locked,
+// and the machine key is gone.
+func TestTurningKeepUnlockedOffLocksTheVault(t *testing.T) {
+	dir, client, path := keptVaultFixture(t)
+	if code, stdout, stderr := invokeAsProcess(t, dir); code != 0 {
+		t.Fatalf("invoke: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "settings", "--keep-unlocked=false",
+		"--config", configIn(dir))
+	if code != exitOK || !strings.Contains(stderr, "locked because the vault is no longer kept unlocked") {
+		t.Fatalf("settings --keep-unlocked=false: exit %d, stdout %q, stderr %q, want the lock named", code, stdout, stderr)
+	}
+	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
+		t.Fatalf("Status() after turning it off = %v, want no vault process", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the machine key file after turning it off: %v, want it gone", err)
+	}
+}
+
+// After the vault process locked itself on an update, the machine key goes, and a vault process a call opened
+// with it in between is locked again.
+func TestAnUpdateLockLocksAProcessOpenedInBetween(t *testing.T) {
+	dir, client, path := keptVaultFixture(t)
+	if code, stdout, stderr := invokeAsProcess(t, dir); code != 0 {
+		t.Fatalf("invoke: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if note := removeMachineKeyAfterLock(context.Background(), vault.New(dir), client); note != "" {
+		t.Fatalf("removeMachineKeyAfterLock() = %q", note)
+	}
+	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
+		t.Fatalf("Status() = %v, want the vault process opened in between locked", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the machine key file: %v, want it gone", err)
+	}
+}
+
+// noMachineKeyAfterAManagingAction fails if proving the passphrase for a managing action brings the machine
+// key back after a lock.
+func noMachineKeyAfterAManagingAction(t *testing.T, dir, path string) {
+	t.Helper()
+	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+	if code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "settings", "--config", configIn(dir)); code != exitOK {
+		t.Fatalf("settings: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the machine key file after a managing action: %v, want it still gone", err)
+	}
 }

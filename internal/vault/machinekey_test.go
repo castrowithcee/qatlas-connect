@@ -216,7 +216,7 @@ func TestAnEarlierMachineKeyOpensNothing(t *testing.T) {
 			}
 		},
 		"unlock": func(t *testing.T, v *Vault) {
-			if _, err := New(filepath.Dir(v.Dir())).Unlock("s3cret-phrase"); err != nil {
+			if _, err := New(filepath.Dir(v.Dir())).UnlockForVaultProcess("s3cret-phrase"); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -256,7 +256,9 @@ func TestAnEarlierMachineKeyOpensNothing(t *testing.T) {
 }
 
 // A lock in a process that holds the vault locked takes the machine key file away, so the vault stays
-// locked for this program until the passphrase is given again.
+// locked for this program until the passphrase is given to unlock it again. An unlock that only proves the
+// passphrase, as a managing action does, and a change of passphrase make no machine key; they take the key
+// file the lock left in the vault away. The unlock that hands the vault to a vault process makes a new one.
 func TestLockingALockedVaultTakesTheMachineKeyAway(t *testing.T) {
 	v, path := keptVault(t)
 	configDir := filepath.Dir(v.Dir())
@@ -266,14 +268,22 @@ func TestLockingALockedVaultTakesTheMachineKeyAway(t *testing.T) {
 	if ok, err := New(configDir).UnlockWithMachineKey(); ok || err != nil {
 		t.Fatalf("UnlockWithMachineKey() after a lock = %v, %v, want the vault locked", ok, err)
 	}
-	if _, err := New(configDir).Unlock("s3cret-phrase"); err != nil {
+	if err := New(configDir).ChangePassphrase("s3cret-phrase", "other-phrase"); err != nil {
+		t.Fatal(err)
+	}
+	admin := New(configDir)
+	if _, err := admin.Unlock("other-phrase"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) || admin.hasMachineKey() {
+		t.Fatalf("a managing unlock after the lock: machine key file %v, key file in the vault %v, want neither",
+			err, admin.hasMachineKey())
+	}
+	if _, err := New(configDir).UnlockForVaultProcess("other-phrase"); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := New(configDir).UnlockWithMachineKey(); !ok || err != nil {
-		t.Fatalf("UnlockWithMachineKey() after the passphrase = %v, %v, want the vault open", ok, err)
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatal(err)
+		t.Fatalf("UnlockWithMachineKey() after the unlock = %v, %v, want the vault open", ok, err)
 	}
 }
 

@@ -11,8 +11,9 @@ import (
 // it to a vault process (see StartProcess), where the vault's own sealed settings keep it unlocked. The vault
 // is opened in a value of its own that it forgets again, so no caller's vault is unlocked by it and nothing
 // it opens proves a person. Calls at once start one process: StartProcess starts none while one answers,
-// and a second process for the same channel ends by itself. It reports whether a vault process holds the
-// vault now; false with a nil error means there is no machine key to use.
+// and a second process for the same channel ends by itself. A lock that took the machine key away while the
+// process started locks that process again. It reports whether a vault process holds the vault now; false
+// with a nil error means there is no machine key to use.
 func OpenWithMachineKey(ctx context.Context, configPath string, client *Client) (bool, error) {
 	if !Supported {
 		return false, nil
@@ -27,11 +28,18 @@ func OpenWithMachineKey(ctx context.Context, configPath string, client *Client) 
 	if err != nil {
 		return false, err
 	}
-	if _, err := StartProcess(ctx, configPath, snap, client); err != nil {
+	if _, err := startProcess(ctx, configPath, snap, client); err != nil {
 		return false, err
+	}
+	// A lock removes the machine key before it locks the process; one started after that lock is locked here.
+	if !v.KeepsMachineKey() {
+		return false, client.Lock(ctx)
 	}
 	return true, nil
 }
+
+// startProcess is StartProcess; a test replaces it to lock the vault while the process starts.
+var startProcess = StartProcess
 
 // OpeningWithMachineKey returns a copy of c that, where no vault process answers one of Connect's operations,
 // opens the vault of the configuration at configPath with its machine key once (see OpenWithMachineKey) and

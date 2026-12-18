@@ -298,7 +298,7 @@ func (v *Vault) SetSettings(settings Settings) error {
 		return err
 	}
 	if settings.KeepUnlocked != before.KeepUnlocked {
-		return v.syncMachineKey()
+		return v.syncMachineKey(settings.KeepUnlocked)
 	}
 	return nil
 }

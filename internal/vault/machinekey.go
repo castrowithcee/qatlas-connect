@@ -68,16 +68,36 @@ func (v *Vault) hasMachineKey() bool {
 	return err == nil
 }
 
-// syncMachineKey gives the vault unlocked in this process a new machine key while its settings keep it
-// unlocked, and takes the machine key away otherwise. A new key replaces the earlier one, so a copy of that
-// one opens nothing any more.
-func (v *Vault) syncMachineKey() error {
+// KeepsMachineKey reports whether the vault has a machine key in use: its key file in the vault and the file
+// that keeps the machine key. After a lock the second is gone; the first is not looked for outside the vault
+// unless it is there.
+func (v *Vault) KeepsMachineKey() bool {
+	if !v.hasMachineKey() {
+		return false
+	}
+	path, err := MachineKeyPath(v.dir)
+	if err != nil {
+		return false
+	}
+	_, err = os.Lstat(path)
+	return err == nil
+}
+
+// syncMachineKey takes the machine key of the vault unlocked in this process away while its settings do not
+// keep it unlocked, and also a key file in the vault whose machine key a lock removed. With renew it gives a
+// vault kept unlocked a new machine key; the new key replaces the earlier one, so a copy of that one opens
+// nothing any more. Without renew a machine key in use stays as it is, so no unlock that only proves the
+// passphrase brings back a machine key a lock removed.
+func (v *Vault) syncMachineKey(renew bool) error {
 	settings, err := v.Settings()
 	if err != nil && !errors.Is(err, ErrSettingsUntrusted) {
 		return err
 	}
-	if !settings.KeepUnlocked {
+	if !settings.KeepUnlocked || !renew && !v.KeepsMachineKey() {
 		return v.RemoveMachineKey()
+	}
+	if !renew {
+		return nil
 	}
 	path, err := MachineKeyPath(v.dir)
 	if err != nil {
@@ -89,6 +109,17 @@ func (v *Vault) syncMachineKey() error {
 	}
 	defer clear(key)
 	return writeMachineKey(path, key)
+}
+
+// UnlockForVaultProcess is Unlock by a person who unlocks the vault to hand it to a vault process, as
+// 'qconnect vault unlock' and the terminal interface do: for a vault kept unlocked, also one locked since, it
+// makes a new machine key. A machine key that cannot be made leaves the vault to the passphrase; the unlock
+// stands.
+func (v *Vault) UnlockForVaultProcess(passphrase string) (merged int, err error) {
+	if merged, err = v.Unlock(passphrase); err == nil {
+		_ = v.syncMachineKey(true)
+	}
+	return merged, err
 }
 
 // RemoveMachineKey takes the vault's machine key away, as locking the vault does: the file that keeps it

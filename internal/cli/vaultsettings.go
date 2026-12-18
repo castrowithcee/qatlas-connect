@@ -108,9 +108,13 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 	if current.KeepUnlocked && !keptBefore && !confirmKeepUnlocked(c) {
 		return &UsageError{errKeepUnlockedDeclined}
 	}
-	if err := v.SetSettings(current); err != nil {
+	note, err := vaultService(opts, nil, v).SetVaultSettings(contextOrBackground(c.Context()), v, current,
+		"because the vault is no longer kept unlocked",
+		"run 'qconnect vault unlock' to unlock it again with the passphrase")
+	if err != nil {
 		return classifyUserError(err)
 	}
+	defer printNote(c, withQatlasPrefix(note))
 	printSettings(c, current)
 	return nil
 }

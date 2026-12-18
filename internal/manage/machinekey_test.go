@@ -78,3 +78,20 @@ func TestKeptUnlockedVaultHasNoMaximumAndProvesNoPerson(t *testing.T) {
 		t.Fatalf("VerifyAdmin(wrong) on a vault opened with its machine key = %v, want ErrWrongPassphrase", err)
 	}
 }
+
+// After a lock took the machine key away, proving the passphrase for a managing action brings none back.
+func TestAdminPassphraseMakesNoMachineKeyAfterALock(t *testing.T) {
+	w, _, path := keptTransferWorld(t)
+	if err := vault.New(w.dir).RemoveMachineKey(); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyAdmin(vault.New(w.dir), secVaultPP); err != nil {
+		t.Fatalf("VerifyAdmin() = %v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the machine key file after a managing action: %v, want it gone", err)
+	}
+	if ok, err := vault.New(w.dir).UnlockWithMachineKey(); ok || err != nil {
+		t.Fatalf("UnlockWithMachineKey() = %v, %v, want the vault locked", ok, err)
+	}
+}

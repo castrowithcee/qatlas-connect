@@ -263,7 +263,9 @@ func (m *Model) writeVaultSettings(next shownSettings) tea.Cmd {
 		m.fail = tr(tVaultNone)
 		return nil
 	}
-	if err := m.secrets.Vault().SetSettings(next); err != nil {
+	// A vault no longer kept unlocked has its vault process locked, which is a quick local round trip.
+	note, err := m.svc.SetVaultSettings(context.Background(), m.secrets.Vault(), next, "", tr(tVaultUnlockAgain))
+	if err != nil {
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
 	}
@@ -272,6 +274,9 @@ func (m *Model) writeVaultSettings(next shownSettings) tea.Cmd {
 	m.refreshLogRetention()
 	m.clearMessages()
 	m.status = tr(tSaved)
+	if note != "" {
+		m.status += "; " + note
+	}
 	return m.openVaultForm()
 }
 

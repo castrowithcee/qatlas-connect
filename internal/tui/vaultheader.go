@@ -312,7 +312,7 @@ func (m *Model) beginVaultUnlock(passphrase string, back screen) tea.Cmd {
 	m.vaultBusy = true
 	m.busy = tr(tBusyUnlocking)
 	return func() tea.Msg {
-		merged, err := v.Unlock(passphrase)
+		merged, err := v.UnlockForVaultProcess(passphrase)
 		return vaultUnlockedMsg{err: err, back: back, merged: merged}
 	}
 }
