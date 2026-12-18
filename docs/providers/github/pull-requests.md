@@ -108,7 +108,9 @@ without its filters, until the checks at one head commit have finished. `result`
 | `pending` | only the broker: the 50 seconds of one call passed |
 | `head-changed` | the pull request moved to another head commit, reported as `current_head_sha`; no check of either run is reported |
 
-A check counts only once it reports its completion. When a ruleset of the base branch has a
+A check counts only once it reports its completion: the status `completed`, or both a conclusion and an end,
+since GitHub can keep reporting a finished run as `in_progress`. `overall` follows the same rule, and the
+reported `status` stays as GitHub sent it. When a ruleset of the base branch has a
 `required_status_checks` rule, the wait reads the rules once per call (`github.branch-rules.get`, all pages) and
 waits until every required context exists at the head commit, as a check run of that name or a commit status of
 that context. Until then it answers neither `none` nor `pass`, and ends at the limit as `pending` (broker) or
