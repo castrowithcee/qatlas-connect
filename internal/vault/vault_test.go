@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // lowWorkFactor keeps every encrypted-vault test fast: scrypt at the real work factor would make the whole
@@ -138,6 +139,33 @@ func TestForget(t *testing.T) {
 	}
 	if _, _, _, err := v.Get("wiki-reader", "token-id", offering("s3cret-phrase")); err != nil {
 		t.Fatalf("Get() after Forget(), with the right passphrase, error = %v", err)
+	}
+}
+
+// TestPendingMergeKeepsTheLastValueSet repeats, since pending entries lie under random file names.
+func TestPendingMergeKeepsTheLastValueSet(t *testing.T) {
+	lowWorkFactor(t)
+	for range 12 {
+		dir := t.TempDir()
+		if err := New(dir).Set("other", "token", "x", offering("s3cret-phrase")); err != nil {
+			t.Fatal(err)
+		}
+		locked := New(dir)
+		for _, value := range []string{"mistyped", "correct"} {
+			if err := locked.Set("wiki-reader", "token-id", value, nil); err != nil {
+				t.Fatal(err)
+			}
+			// The next write gets a later time even on a coarse clock.
+			for written := time.Now(); !time.Now().Round(0).After(written.Round(0)); {
+				time.Sleep(time.Millisecond)
+			}
+		}
+		if _, err := locked.Unlock("s3cret-phrase"); err != nil {
+			t.Fatal(err)
+		}
+		if value, _, _, err := locked.Get("wiki-reader", "token-id", nil); err != nil || value != "correct" {
+			t.Fatalf("Get() after Unlock() = %q, %v, want the value set last", value, err)
+		}
 	}
 }
 

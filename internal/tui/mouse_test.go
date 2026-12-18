@@ -890,13 +890,11 @@ func TestTheWheelStopsAtTheEnds(t *testing.T) {
 		}
 	}
 	m.focus = editable[len(editable)-1]
-	m.applyFocus()
 	wheelAt(t, m, 60, 10, tea.MouseWheelDown)
 	if m.focus != editable[len(editable)-1] {
 		t.Errorf("the wheel down on the last field moved the focus to %d", m.focus)
 	}
 	m.focus = editable[0]
-	m.applyFocus()
 	wheelAt(t, m, 60, 10, tea.MouseWheelUp)
 	if m.focus != editable[0] {
 		t.Errorf("the wheel up on the first field moved the focus to %d", m.focus)

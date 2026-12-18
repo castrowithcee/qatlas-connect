@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -139,7 +138,6 @@ func (m *Model) setupShow(step int) {
 	}
 	m.setupRefresh()
 	m.focus = m.firstEditable()
-	m.applyFocus()
 	if step == stepProvider {
 		// The provider step is its table: every provider is shown with the search before anything is chosen.
 		m.openProviderTable()
@@ -205,7 +203,6 @@ func (m *Model) setupRows(step int) []field {
 func (m *Model) maskedField(provider, role string, lead bool) field {
 	f := textField(role, "", false)
 	f.kind, f.roleLead = fieldMasked, lead
-	f.input.EchoMode = textinput.EchoPassword
 	f.hint = m.roleHintText(provider, role, tSetupMaskedHint, lead, false)
 	f.detail = m.roleDetail(provider, role, tSetupMaskedHint, lead)
 	return f
@@ -665,7 +662,7 @@ func (m *Model) summaryRows() []summaryPair {
 	}
 
 	rows := []summaryPair{
-		line("provider", metadata.Name),
+		line("provider", providerNameOf(metadata)),
 		line("service", fmt.Sprintf("%s %s · %s", plan.service, state(plan.newService), config.MaskURL(cfg.Services[plan.service].BaseURL))),
 		line("credential", fmt.Sprintf("%s %s · %s", plan.credential, state(plan.newCredential), secrets)),
 		line("connection", plan.connection),

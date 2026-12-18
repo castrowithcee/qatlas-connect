@@ -74,8 +74,17 @@ func (s VaultState) WithWindowKey(key WindowKey, maxUnlock time.Duration) VaultS
 }
 
 // MaxUnlock is the maximum unlock duration in force for v (see vault.EffectiveSettings): zero, meaning no
-// limit, for a vault that is locked, unencrypted or absent, whose key a window does not hold anyway.
+// limit, for a vault that is locked, unencrypted or absent, whose key a window does not hold anyway, and for
+// a vault kept unlocked.
 func MaxUnlock(v *vault.Vault) time.Duration {
 	settings, _ := vault.EffectiveSettings(v)
-	return settings.MaxUnlock
+	_, maxUnlock := settings.Limits()
+	return maxUnlock
+}
+
+// KeepUnlocked reports whether the settings of v in force keep the vault unlocked; false for a vault whose
+// settings cannot be read, which is every vault not unlocked in this process.
+func KeepUnlocked(v *vault.Vault) bool {
+	settings, _ := vault.EffectiveSettings(v)
+	return settings.KeepUnlocked
 }

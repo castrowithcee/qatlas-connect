@@ -51,7 +51,7 @@ func withProps(t *testing.T, home, kind, props string) {
 func TestCalendarsReportEveryCollectionProperty(t *testing.T) {
 	withProps(t, calHome, "c:calendar", calendarProps)
 	c, _ := open(t, "calendar/work")
-	page, err := c.list(context.Background(), true)
+	page, err := c.List(context.Background(), true)
 	if err != nil || len(page.Collections) != 1 {
 		t.Fatalf("page = %+v, err = %v", page, err)
 	}
@@ -72,7 +72,7 @@ func TestCalendarsReportEveryCollectionProperty(t *testing.T) {
 func TestAddressbooksReportEveryCollectionProperty(t *testing.T) {
 	withProps(t, bookHome, "card:addressbook", bookProps)
 	c, _ := open(t, "addressbook/work")
-	page, err := c.list(context.Background(), false)
+	page, err := c.List(context.Background(), false)
 	if err != nil || len(page.Collections) != 1 {
 		t.Fatalf("page = %+v, err = %v", page, err)
 	}
@@ -90,7 +90,7 @@ func TestAddressbooksReportEveryCollectionProperty(t *testing.T) {
 func TestCollectionsWithoutNewPropertiesKeepTheirOutput(t *testing.T) {
 	serve(t, davFake(t))
 	c, _ := open(t, "calendar/work", "addressbook/main")
-	cal, err := c.list(context.Background(), true)
+	cal, err := c.List(context.Background(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestCollectionsWithoutNewPropertiesKeepTheirOutput(t *testing.T) {
 	if want := `{"id":"work","name":"Work","description":"desc Work","color":"#FF8800FF"}`; string(raw) != want {
 		t.Errorf("calendar = %s", raw)
 	}
-	book, err := c.list(context.Background(), false)
+	book, err := c.List(context.Background(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestCollectionPropfindAsksForEveryPropertyInThreeRequests(t *testing.T) {
 	for _, calendars := range []bool{true, false} {
 		calls := serve(t, davFake(t))
 		c, _ := open(t, "calendar/work", "addressbook/main")
-		if _, err := c.list(context.Background(), calendars); err != nil {
+		if _, err := c.List(context.Background(), calendars); err != nil {
 			t.Fatal(err)
 		}
 		if len(*calls) != 3 {
@@ -153,7 +153,7 @@ func TestCollectionPropertiesAreCappedAndInvalidValuesDropped(t *testing.T) {
 		`<d:sync-token>` + strings.Repeat("t", 2000) + `</d:sync-token>`
 	withProps(t, calHome, "c:calendar", props)
 	c, _ := open(t, "calendar/work")
-	page, err := c.list(context.Background(), true)
+	page, err := c.List(context.Background(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,8 +165,8 @@ func TestCollectionPropertiesAreCappedAndInvalidValuesDropped(t *testing.T) {
 		got.MaxAttendeesPerInstance != nil || got.Timezone != "" {
 		t.Errorf("invalid values were reported: %+v", got)
 	}
-	if len(got.SyncToken) != maxTokenLength {
-		t.Errorf("sync token = %d bytes, want it cut at %d", len(got.SyncToken), maxTokenLength)
+	if len(got.SyncToken) != dav.MaxSyncTokenLength {
+		t.Errorf("sync token = %d bytes, want it cut at %d", len(got.SyncToken), dav.MaxSyncTokenLength)
 	}
 }
 
@@ -198,7 +198,7 @@ func TestTooManyComponentsOrPrivilegesRefuseTheAnswer(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			withProps(t, calHome, "c:calendar", props)
 			c, _ := open(t, "calendar/work")
-			if _, err := c.list(context.Background(), true); classOf(err) != provider.ClassInvalidResponse {
+			if _, err := c.List(context.Background(), true); classOf(err) != provider.ClassInvalidResponse {
 				t.Errorf("err = %v", err)
 			}
 		})
@@ -209,7 +209,7 @@ func TestPrivilegesOutsideTheDAVNamespaceAreDropped(t *testing.T) {
 	withProps(t, calHome, "c:calendar", `<d:current-user-privilege-set><d:privilege><c:read-free-busy/></d:privilege>`+
 		`<d:privilege><d:all/></d:privilege></d:current-user-privilege-set>`)
 	c, _ := open(t, "calendar/work")
-	page, err := c.list(context.Background(), true)
+	page, err := c.List(context.Background(), true)
 	if err != nil || !reflect.DeepEqual(page.Collections[0].Privileges, []string{"all"}) {
 		t.Errorf("page = %+v, err = %v", page, err)
 	}
@@ -242,7 +242,7 @@ func TestCollectionFieldsMatchSchemaAndFields(t *testing.T) {
 		{bookHome, "card:addressbook", bookProps, false, "addressbook/work"}} {
 		withProps(t, tc.home, tc.kind, tc.props)
 		c, _ := open(t, tc.target)
-		page, err := c.list(context.Background(), tc.calendars)
+		page, err := c.List(context.Background(), tc.calendars)
 		if err != nil {
 			t.Fatal(err)
 		}

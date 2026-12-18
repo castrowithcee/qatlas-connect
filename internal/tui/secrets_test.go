@@ -462,8 +462,8 @@ func TestTypedSecretIsMaskedAndLeavesTheModel(t *testing.T) {
 		t.Errorf("the model still holds the typed secret: %q", got)
 	}
 	for _, f := range m.fields {
-		if strings.Contains(f.input.Value(), canary) {
-			t.Errorf("a form field holds the typed secret: %q", f.input.Value())
+		if strings.Contains(f.text, canary) {
+			t.Errorf("a form field holds the typed secret: %q", f.text)
 		}
 	}
 	for _, s := range []string{m.status, m.fail, m.busy, m.probing, screenOf(m)} {

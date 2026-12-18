@@ -246,7 +246,6 @@ func (m *Model) reportSaveError(err error, name string, form bool) {
 	if first >= 0 {
 		// The row may lie outside the visible part of a long form.
 		m.focus = first
-		m.applyFocus()
 	}
 	count := tr(tProblemProblemsNothingWasSaved, len(problems))
 	if len(problems) == 1 {

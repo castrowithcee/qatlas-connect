@@ -15,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/dav"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -44,7 +45,7 @@ func TestContactsCreateSendsOneConditionalPut(t *testing.T) {
 		t.Fatalf("create = %v", err)
 	}
 	result := out.(*ContactWriteResult)
-	if !result.Created || result.ETag != "n1" || result.ID != result.UID+".vcf" || !validCollectionID(result.ID) {
+	if !result.Created || result.ETag != "n1" || result.ID != result.UID+".vcf" || !dav.ValidCollectionID(result.ID) {
 		t.Fatalf("result = %+v", result)
 	}
 	puts := writesOf(calls)

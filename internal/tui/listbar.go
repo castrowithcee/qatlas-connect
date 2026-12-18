@@ -129,15 +129,3 @@ func (m *Model) barNames(s section, names []string) []string {
 	}
 	return names
 }
-
-// searchContent is what the search field of a filter list shows: "/ " and the query, or the input being
-// typed, and nothing while the search is idle, which shows the placeholder.
-func searchContent(l *filterList, room int) string {
-	switch {
-	case l.editing:
-		return keyLabel(actSearch) + " " + inputView(fitInput(l.input, max(room-3, 1)))
-	case l.query() != "":
-		return keyLabel(actSearch) + " " + truncateCells(l.query(), max(room-3, 1))
-	}
-	return ""
-}

@@ -462,7 +462,6 @@ func TestConnectionFormOffersOnlyPayloadSecretsAndSavesTheList(t *testing.T) {
 			h.m.focus = i
 		}
 	}
-	h.m.applyFocus()
 	press(t, h.m, "enter")
 	if !valuePickerOpen(h.m) {
 		t.Fatalf("enter on the forward row = screen %v, want the picker", h.m.screen)
@@ -533,7 +532,6 @@ func TestWeakBindingNoteWithoutAnEncryptedVault(t *testing.T) {
 			h.m.focus = i
 		}
 	}
-	h.m.applyFocus()
 	press(t, h.m, "enter")
 	// The note is the picker's own and stands as long as it is open, also while a search finds nothing.
 	for _, search := range []string{"", "zzz"} {
@@ -569,7 +567,6 @@ func TestSavingAConnectionNeverApprovesAChangedRelease(t *testing.T) {
 			m.focus = i
 		}
 	}
-	m.applyFocus()
 	press(t, m, "enter", " ", "enter")
 	pump(t, m, "f2")
 	unlockWithAdminPassphrase(t, m, passphrase)
@@ -710,17 +707,17 @@ func TestCtrlDInAPayloadValueDeletesOneCharacterToTheRight(t *testing.T) {
 	h.addField(t, "token", canaryPayload)
 	h.press(t, "shift+tab")
 	row := &h.m.fields[h.m.focus]
-	if row.label != "token" || row.input.Value() == "" {
-		t.Fatalf("focus on %q holding %d characters, want the typed value row", row.label, len(row.input.Value()))
+	if row.label != "token" || row.text == "" {
+		t.Fatalf("focus on %q holding %d characters, want the typed value row", row.label, len(row.text))
 	}
-	before := len(row.input.Value())
+	before := len(row.text)
 	// The kit form keeps the cursor of the row; home puts it before the first character.
 	h.press(t, "home")
 	h.m.Update(ctrlD())
 	if h.m.payloadRemoveAsk || len(h.m.payloadRows()) != 1 {
 		t.Fatal("ctrl+d in the value asked to remove the field")
 	}
-	if got := len(h.m.fields[h.m.focus].input.Value()); got != before-1 {
+	if got := len(h.m.fields[h.m.focus].text); got != before-1 {
 		t.Fatalf("ctrl+d left %d characters, want %d", got, before-1)
 	}
 }
