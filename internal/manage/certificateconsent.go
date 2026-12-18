@@ -11,22 +11,27 @@ import (
 
 // CertificateConsent is what one question asks a person about the extra certificates of a service: to trust
 // exactly Certificates for exactly Address. A surface shows all of it and hands it to ApproveConsented only
-// for a yes; it never outlives the save it was given for.
+// for a yes; Service.Agree remembers a yes for a service without an approved connection.
 type CertificateConsent struct {
 	// Address is the address of the service as a person may read it.
 	Address      string
 	Certificates []config.CACertificate
 	// Connections are the connections a yes approves, sorted: those the change opens for nothing but the
-	// certificates and the address. Without any, there is nothing to approve and nothing to ask.
+	// certificates and the address.
 	Connections []string
+	// Ask says that the question is due: the vault, encrypted and unlocked, would leave a connection of the
+	// service open without a yes, one of Connections or the next one saved.
+	Ask bool
 
 	origin  string
 	digests []string
+	// pem is the text of Certificates for a service that is not saved yet (see ServerCheck.Consent).
+	pem string
 }
 
-// CertificateConsentFor is the question that saving changed over saved needs for service: none (no
-// Connections) where the change leaves the certificates and the address of the service alone, removes the
-// certificates, or opens no connection for them in v, encrypted and unlocked. It writes nothing.
+// CertificateConsentFor is the question that saving changed over saved needs for service: none (no Ask)
+// where the change leaves the certificates and the address of the service alone or removes the certificates,
+// and where v is not encrypted and unlocked, since nothing binds a connection then. It writes nothing.
 func CertificateConsentFor(v *vault.Vault, saved, changed *config.Config, service string) CertificateConsent {
 	now, was := serviceTrust(changed, service), serviceTrust(saved, service)
 	certs, err := config.DescribeCACertificates(changed.Services[service].CACertificates)
@@ -39,8 +44,9 @@ func CertificateConsentFor(v *vault.Vault, saved, changed *config.Config, servic
 	if !before.ok {
 		return consent
 	}
-	// A failed check leaves nothing to ask; the save then approves nothing either.
-	report, _ := approval.Pending(changed, v)
+	// A failed check, as without any vault, leaves nothing to ask; the save then approves nothing either.
+	report, err := approval.Pending(changed, v)
+	consent.Ask = err == nil
 	for _, c := range report.Open {
 		if changed.Connections[c.Connection].Service == service && consent.allows(c, before.report) {
 			consent.Connections = append(consent.Connections, c.Connection)

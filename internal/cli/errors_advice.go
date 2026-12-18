@@ -93,10 +93,10 @@ func stepOfCode(err error, r route) string {
 // service's certificates are part of the approval of its connections.
 func tlsStep(r route) string {
 	if r == routeMCP || r == routeAgent {
-		return "an agent cannot trust a certificate; ask the user to check the server certificate and URL, or to " +
-			"add its CA certificate to the service and approve its connections, or to install it in the operating system"
+		return "an agent cannot trust a certificate; ask the user to test the connection in 'qconnect tui', which " +
+			"checks the certificate and asks whether it is their own device, or to check the server certificate and URL"
 	}
-	return "check the server certificate and URL; for a private CA, add its certificate to the service with " +
-		"'qconnect config certificates set <service> <file>' or in 'qconnect tui' and approve its connections, " +
-		"or install it in the operating system"
+	return "test the connection in 'qconnect tui', which checks the certificate and asks whether it is your own " +
+		"device, or check the server certificate and URL; with a certificate file, use " +
+		"'qconnect config certificates set <service> <file>' and approve the connections of the service"
 }

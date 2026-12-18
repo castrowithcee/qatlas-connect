@@ -140,7 +140,7 @@ type Change struct {
 	// certificates that cannot be read.
 	Certificates []config.CACertificate
 	// UnconfirmedCertificates is set when approving the connection would trust other extra certificates for
-	// its address than a person agreed to. Only a question that shows them may approve it, never a save.
+	// its address than a person agreed to. Only an explicit approval may release it, never a save.
 	UnconfirmedCertificates bool
 }
 
@@ -326,6 +326,7 @@ func Pending(cfg *config.Config, v *vault.Vault) (Report, error) {
 	}
 
 	var report Report
+	confirmed := confirmedTrustOf(current, approvals)
 	for _, name := range sortedKeys(current) {
 		c := current[name]
 		approved, ok := approvals[name]
@@ -339,7 +340,7 @@ func Pending(cfg *config.Config, v *vault.Vault) (Report, error) {
 			change.Fields = diff(approved, c.scope, c.id, cfg.ProviderCatalog())
 		}
 		change.Certificates, _ = config.DescribeCACertificates(c.certificates)
-		change.UnconfirmedCertificates = unconfirmedCertificates(change, approvals)
+		change.UnconfirmedCertificates = confirmed.unconfirmed(change)
 		report.Open = append(report.Open, change)
 	}
 	refs := make(map[string]approvalRef, len(approvals))

@@ -198,24 +198,29 @@ func certificateRows(c approval.Change, f approval.FieldChange, changed, expande
 	if !changed && !c.UnconfirmedCertificates && !c.New {
 		return []approvalRow{fieldRow(approval.FieldCACertificates, tr(tApprovalValueUnchanged))}
 	}
+	if !changed {
+		f = approval.FieldChange{Added: c.After.CACertificates}
+	}
+	rows := listRows(approval.FieldCACertificates, f, expanded, nil)
+	rows[0] = fieldRow(approval.FieldCACertificates, certificateSentence(c))
+	return rows
+}
+
+// certificateSentence says what approving c means for the extra certificates of its service: for which address
+// they count and who issued them.
+func certificateSentence(c approval.Change) string {
 	address := approval.OriginText(c.After.Origin)
 	issuers := make([]string, len(c.Certificates))
 	for i, cert := range c.Certificates {
 		issuers[i] = cert.Issuer
 	}
-	sentence := tr(tApprovalCertsTrusted, address, strings.Join(issuers, " | "))
 	switch {
 	case len(c.After.CACertificates) == 0:
-		sentence = tr(tApprovalCertsGone, address)
+		return tr(tApprovalCertsGone, address)
 	case len(issuers) == 0:
-		sentence = tr(tApprovalCertsUnreadable, address)
+		return tr(tApprovalCertsUnreadable, address)
 	}
-	if !changed {
-		f = approval.FieldChange{Added: c.After.CACertificates}
-	}
-	rows := listRows(approval.FieldCACertificates, f, expanded, nil)
-	rows[0] = fieldRow(approval.FieldCACertificates, sentence)
-	return rows
+	return tr(tApprovalCertsTrusted, address, strings.Join(issuers, " | "))
 }
 
 // approvalCounts is the one-line summary of a list change: "2 new, 1 removed".
@@ -370,6 +375,11 @@ func (m *Model) approveAllAsk() ask {
 		consequence: tr(tApproveAllConsequence),
 		answers:     yesNo("{yes} approve all", "{no}/{back} cancel"),
 		keep:        actNo,
+	}
+	for _, c := range report.Open {
+		if c.UnconfirmedCertificates {
+			q.details = append(q.details, kittui.DialogLine{Text: m.logText(c.Connection + ": " + certificateSentence(c))})
+		}
 	}
 	if stale := report.RevocableStale(); len(stale) > 0 {
 		q.details = append(q.details, kittui.DialogLine{Text: tr(tApproveAllStale, len(stale))})
@@ -535,6 +545,9 @@ func (m *Model) handleApprovalSweep(msg approvalSweepMsg) tea.Cmd {
 	}
 	if msg.note != "" {
 		m.status += msg.note
+	}
+	if msg.next != nil {
+		return msg.next()
 	}
 	return nil
 }

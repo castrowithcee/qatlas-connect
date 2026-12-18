@@ -69,6 +69,8 @@ type setup struct {
 	base   config.Revision
 	saving bool
 	saved  string
+	// agreed is the yes to the question about the own device the new service is, which is saved with it.
+	agreed manage.CertificateConsent
 	// before is what Pending found just before finishSetupSave ran, captured while m.cfg still held what was
 	// loaded, so setupSaved can tell autoApprove which connections this save newly opened, and, for the new
 	// connection itself, whether it was already open for a reason its own form never showed (see
@@ -347,7 +349,7 @@ func (m *Model) setupDraft(upto int) (manage.ConnectionDraft, manage.ConnectionS
 	plan.service = pageValue(page, "service")
 	if plan.service == newService {
 		plan.service, plan.newService = pageValue(page, "name"), true
-		draft.NewService, draft.BaseURL = true, pageValue(page, "base url")
+		draft.NewService, draft.BaseURL, draft.Consent = true, pageValue(page, "base url"), w.agreed
 	}
 	draft.Service = plan.service
 

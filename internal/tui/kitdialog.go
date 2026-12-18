@@ -134,13 +134,14 @@ func (m *Model) currentAsk() (ask, bool) {
 			return m.pathRemoveAsk(), true
 		}
 	case screenTargets:
+		if m.device != nil {
+			return m.deviceAsk(), true
+		}
 		if m.targetRemove {
 			return m.targetRemoveAsk(), true
 		}
 	case screenList, screenSummary:
-		if m.testResultShown() {
-			return m.testAsk(), true
-		}
+		return m.testAsks()
 	case screenSecret, screenCerts, screenCertTrust:
 		return m.rowAsk(), true
 	case screenVaultOffer:

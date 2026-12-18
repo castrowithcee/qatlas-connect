@@ -297,7 +297,6 @@ internal/manage/requestdecision_test.go:TestPreviewNamesTheConsequenceOfBothWays
 internal/manage/requestdecisionremove.go:(*decisionState).planRemove 71 21
 internal/manage/settingstakeover_test.go:TestTakeoverYes 32 22
 internal/manage/target.go:(*Service).chooseTargets 54 17
-internal/manage/target.go:(*Service).draftSecrets 40 17
 internal/manage/target_draft_test.go:TestDraftTargetsReadTheVaultWithAdminProofAndApproveNothing 65 23
 internal/manage/target_test.go:TestTargetReadsOfAMarkedConnectionGetNoStoredTargets 49 18
 internal/manage/transfer_test.go:TestImportOverwriteReplacesAndKeepsTargetIDs 32 16
@@ -3472,7 +3471,6 @@ internal/tui/target_builder.go 544
 internal/tui/target_builder.go:(*Model).refreshAdd 83 26
 internal/tui/target_builder.go:(*Model).updateAdd 47 18
 internal/tui/targetpick.go 770
-internal/tui/targetpick.go:(*Model).pickLoaded 63 21
 internal/tui/targetpick_test.go 1207
 internal/tui/targets.go:(*Model).updateTargets 108 34
 internal/tui/targets_test.go:TestAPatternNeedsAnExplicitChoice 60 20

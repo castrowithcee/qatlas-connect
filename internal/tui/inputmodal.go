@@ -7,9 +7,11 @@ import (
 
 // testResultShown reports whether a finished connection test waits to be read and closed.
 func (m *Model) testResultShown() bool {
-	if m.testing || m.testClass == "" {
-		return false
-	}
+	return !m.testing && m.testClass != "" && m.testScreen()
+}
+
+// testScreen reports whether the current screen is one a connection test runs from.
+func (m *Model) testScreen() bool {
 	switch m.screen {
 	case screenList:
 		return m.section == sectionConnections
@@ -17,6 +19,17 @@ func (m *Model) testResultShown() bool {
 		return m.wizard != nil && m.wizard.saved != ""
 	}
 	return false
+}
+
+// testAsks is the question about an own device that a connection test led to, else its result.
+func (m *Model) testAsks() (ask, bool) {
+	switch {
+	case m.device != nil && m.testScreen():
+		return m.deviceAsk(), true
+	case m.testResultShown():
+		return m.testAsk(), true
+	}
+	return ask{}, false
 }
 
 // testAsk is the result of a connection test as a notice under the name of the connection: the result line
@@ -37,8 +50,11 @@ func (m *Model) testAsk() ask {
 			{Action: actBack, Label: hintLabelID("{enter} or {back} close")}}}
 }
 
-// answerTest closes the result of a connection test.
+// answerTest closes the result of a connection test, or answers the question it led to.
 func (m *Model) answerTest(act action) tea.Cmd {
+	if m.device != nil {
+		return m.answerDevice(act)
+	}
 	if act == actEnter || act == actBack {
 		m.testClass = ""
 	}

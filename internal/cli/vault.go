@@ -1465,6 +1465,8 @@ type approvalChangeDocument struct {
 	New            bool                    `json:"new"`
 	OriginOfChange approvalOriginDocument  `json:"origin_of_change"`
 	Fields         []approvalFieldDocument `json:"fields"`
+	// Certificates are the extra certificates of the service that approving trusts for the first time.
+	Certificates []approvalCertificateDocument `json:"certificates,omitempty"`
 }
 
 // approvalOriginDocument is where a change came from: source is tui, web, or cli for a change qconnect
@@ -1533,7 +1535,8 @@ type approvalRenameDocument struct {
 func approvalChangeJSON(redactor *redact.Redactor, change approval.Change,
 	origin approval.Origin) approvalChangeDocument {
 	doc := approvalChangeDocument{Connection: redactor.Apply(change.Connection), New: change.New,
-		OriginOfChange: approvalOriginJSON(origin), Fields: []approvalFieldDocument{}}
+		OriginOfChange: approvalOriginJSON(origin), Fields: []approvalFieldDocument{},
+		Certificates: approvalCertificatesJSON(redactor, change)}
 	for _, field := range change.Fields {
 		if field.IsRename {
 			before, after := redactor.Apply(field.Before), redactor.Apply(field.After)

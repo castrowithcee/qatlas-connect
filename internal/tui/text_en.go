@@ -527,6 +527,8 @@ var textEN = map[textID]string{
 	footerID("{up}/{down} scroll"):                             "{up}/{down} scroll",
 	footerID("{pageup}/{pagedown} scroll"):                     "{pageup}/{pagedown} scroll",
 	footerID("{yes} trust"):                                    "{yes} trust",
+	footerID("{yes} yes, my device"):                           "{yes} yes, my device",
+	footerID("{info} details"):                                 "{info} details",
 	footerID("{enter} set"):                                    "{enter} set",
 	footerID("{yes} approve all"):                              "{yes} approve all",
 	tRenameLabelID:                                             "id",

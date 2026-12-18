@@ -121,6 +121,46 @@ func TestNewConnectionNeedsConfirmedCertificates(t *testing.T) {
 	}
 }
 
+// Another change of the only connection of a service leaves its confirmed certificates confirmed.
+func TestOtherChangesKeepCertificatesConfirmed(t *testing.T) {
+	for _, policy := range []ApprovalPolicy{ApprovalSweepNewlyOpened, ApprovalDirectOnly} {
+		w := newApprovalWorld(t)
+		cfg := trusting(w.base, "a", "", selfSignedPEM(t, "device"))
+		approveAll(t, w, cfg)
+		before, after := SnapshotApprovals(w.v, cfg), cfg.Clone()
+		widen(after, "a")
+		res := ApproveAfterChange(context.Background(), w.v, before, after, "a", policy)
+		if !reflect.DeepEqual(res.Approved, []string{"a"}) || len(res.CertificatesOpen) != 0 {
+			t.Errorf("policy %v: %+v, want a approved", policy, res)
+		}
+	}
+}
+
+// Certificates a person replaced are confirmed no longer, even while the vault still holds an approval with them.
+func TestReplacedCertificatesAreNoLongerConfirmed(t *testing.T) {
+	w := newApprovalWorld(t)
+	base := w.base.Clone()
+	second := base.Connections["b"]
+	second.Service = "s-a"
+	base.Connections["b"] = second
+	one := trusting(base, "a", "", selfSignedPEM(t, "one"))
+	approveAll(t, w, one)
+	two := trusting(base, "a", "", selfSignedPEM(t, "two"))
+	delete(two.Connections, "b")
+	if _, _, err := approval.Approve(context.Background(), two, w.v, []string{"a"}); err != nil {
+		t.Fatal(err)
+	}
+	back := one.Clone()
+	delete(back.Connections, "b")
+	after := back.Clone()
+	after.Connections["fresh"] = config.Connection{Service: "s-a", Credential: "c-b",
+		Effects: []config.Effect{config.EffectRead}}
+	res := ApproveAfterChange(context.Background(), w.v, SnapshotApprovals(w.v, back), after, "fresh", ApprovalSweepNewlyOpened)
+	if len(res.Approved) != 0 {
+		t.Errorf("approved %v for certificates that were replaced", res.Approved)
+	}
+}
+
 // A yes approves exactly the connections the question named: what it showed, for the address it showed.
 func TestConsentApprovesWhatItShowed(t *testing.T) {
 	w := newApprovalWorld(t)
@@ -193,8 +233,8 @@ func TestConsentAsksOnlyForSomethingToApprove(t *testing.T) {
 		"no vault":               CertificateConsentFor(nil, w.base, trusted, "s-a"),
 		"a service without name": CertificateConsentFor(w.v, w.base, trusted, "s-none"),
 	} {
-		if len(consent.Connections) != 0 {
-			t.Errorf("%s: asks for %v", name, consent.Connections)
+		if len(consent.Connections) != 0 || consent.Ask {
+			t.Errorf("%s: asks for %+v", name, consent)
 		}
 	}
 }

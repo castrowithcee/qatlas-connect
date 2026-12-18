@@ -321,9 +321,12 @@ func (m *Model) targetRemoveAsk() ask {
 		answers: yesNo("{yes} remove", "{no}/{back} keep"), keep: actNo, danger: actYes, save: true}
 }
 
-// answerTargetRemove answers the remove question: y takes the target out of the list, n and esc keep it, and
-// F2 keeps it and saves as from the list.
+// answerTargetRemove answers the question about an own device the picker led to, else the remove question: y
+// takes the target out of the list, n and esc keep it, and F2 keeps it and saves as from the list.
 func (m *Model) answerTargetRemove(act action) tea.Cmd {
+	if m.device != nil {
+		return m.answerDevice(act)
+	}
 	switch act {
 	case actYes:
 		m.removeTarget()

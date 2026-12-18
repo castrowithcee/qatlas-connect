@@ -45,6 +45,8 @@ type testDoneMsg struct {
 	id    int
 	class provider.Class
 	err   string
+	// server is what stands behind a failed secure connection, nil for any other outcome.
+	server *manage.ServerCheck
 }
 
 type section int
@@ -652,6 +654,11 @@ type Model struct {
 	testClass  provider.Class
 	testID     int
 	cancelTest context.CancelFunc
+	// testNote is what to do about a failed secure connection, "" for the general text of its class.
+	testNote string
+	// device is the open question whether the server is the person's own device, nil for none; see
+	// devicetrust.go.
+	device *deviceQuestion
 
 	// targetPick is the picker of the targets a provider lists while it is open over the add menu; pickSeq
 	// numbers its reads. See targetpick.go.
@@ -2692,12 +2699,15 @@ func (m *Model) testConnection(name string) tea.Cmd {
 	m.clearMessages()
 
 	id := m.testID
-	tester := m.tester
+	tester, svc := m.tester, m.svc
 	return func() tea.Msg {
 		class, err := tester(ctx, name)
 		msg := testDoneMsg{id: id, class: class}
 		if err != nil {
 			msg.err = connectionTestError(err)
+		} else if class == provider.ClassTLS {
+			check := svc.CheckServer(ctx, name, nil)
+			msg.server = &check
 		}
 		return msg
 	}
@@ -2745,8 +2755,15 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
 		return
 	}
+	m.testNote = ""
+	if done.server != nil {
+		name := m.testName
+		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
+			return
+		}
+		m.testNote = m.serverNote(*done.server)
+	}
 	m.testClass = done.class
-	return
 }
 
 // quit ends the editor. A running test is cancelled first, so its context never outlives the editor.
@@ -2768,6 +2785,7 @@ func (m *Model) stopTest() {
 	}
 	m.testing = false
 	m.testClass = ""
+	m.device = nil
 }
 
 // openSection shows a section from its first entry, without a filter.
@@ -3265,6 +3283,7 @@ func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 	m.status = tr(tSetupSaved, name)
 	m.addWarning(logged)
 	if consent != nil {
+		m.svc.Agree(*consent)
 		return tea.Batch(cmd, m.approveConsented(before, *consent))
 	}
 	return tea.Batch(cmd, m.autoApprove(before, direct))
@@ -4822,7 +4841,11 @@ func (m *Model) testResult() (line string, failed bool, guide string) {
 	case m.testClass == provider.ClassOK:
 		return tr(tFormOkOkAcceptedTheConnection, m.testName, providerName), false, ""
 	case m.testClass != "":
-		line = tr(tFormFailed, m.testName, m.testClass, provider.Explain(m.testClass, providerName))
+		why := m.testNote
+		if why == "" {
+			why = provider.Explain(m.testClass, providerName)
+		}
+		line = tr(tFormFailed, m.testName, m.testClass, why)
 		if failDocHelps(m.testClass) {
 			guide = m.docURL(m.testProvider())
 		}

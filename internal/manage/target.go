@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
@@ -56,8 +57,8 @@ func (s *Service) CanBrowseTargets(providerID string) bool {
 
 // TargetChoiceError is the only error a target choice returns for a failure of the read itself. Code is the
 // stable code of the failure (the provider class, or admin-required, invalid-request, unsupported-capability,
-// vault-locked, missing-secret, approval-required, runtime, and for a draft unsaved-secret and
-// vault-locked-here); the text is fixed per code and never carries anything a provider or a value said.
+// vault-locked, missing-secret, approval-required, runtime, and for a draft unsaved-secret,
+// certificates-unconfirmed and vault-locked-here); the text is fixed per code and never carries anything a provider or a value said.
 type TargetChoiceError struct{ Code string }
 
 func (e *TargetChoiceError) Error() string {
@@ -74,6 +75,9 @@ func (e *TargetChoiceError) Error() string {
 		return "a credential of the connection is missing"
 	case "approval-required":
 		return "the connection is not approved"
+	case "certificates-unconfirmed":
+		return "the service trusts certificates nobody confirmed for this address yet; save the connection without " +
+			"targets, approve it, then choose them"
 	case "unsaved-secret":
 		return "the credential has no saved secret yet; save the credential's secrets first"
 	case "vault-locked-here":
@@ -292,9 +296,10 @@ func draftResolved(cfg *config.Config, draft ConnectionDraft) (*config.Resolved,
 // draftSecrets returns the resolver a draft's read takes its credential's secrets from. A new credential
 // that keeps them in a store has none saved yet. A credential of an encrypted vault is read only from the
 // vault this process holds unlocked, which the surface's admin passphrase did (see VerifyAdmin), and only
-// for the roles of its provider: no approval is checked or written, a vault process is never asked, and a
-// pending entry is never read. Every other credential is read by the surface's own resolver (nil), the way a
-// connection test reads it.
+// for the roles of its provider: no approval is written, a vault process is never asked, and a pending entry is
+// never read. No approval is checked either, except that an approval, or an answer given in this process
+// (see Agree), holds the extra certificates of the service. Every other credential is read by the surface's own
+// resolver (nil), the way a connection test reads it.
 func (s *Service) draftSecrets(cfg *config.Config, newCredential bool,
 	resolved *config.Resolved) (*secret.Resolver, error) {
 	cred := resolved.Secrets
@@ -314,6 +319,24 @@ func (s *Service) draftSecrets(cfg *config.Config, newCredential bool,
 	case state != vault.StateUnlocked:
 		return nil, nil
 	}
+	if !s.agreed.holds(secret.ScopeOf(resolved)) {
+		if ok, err := approval.CertificatesConfirmed(cfg, v, resolved); err != nil || !ok {
+			return nil, &TargetChoiceError{Code: "certificates-unconfirmed"}
+		}
+	}
+	values, err := s.draftValues(cfg, v, resolved)
+	if err != nil {
+		return nil, err
+	}
+	// The values stand in for the first stage of the cascade; the resolver has no store, file or vault, so
+	// it answers nothing else, a forward credential included. They are sent as secrets of the encrypted
+	// vault they come from.
+	return secret.NewWith(func(name string) string { return values[name] }, nil, nil, s.redactor).
+		FromEncryptedVault(), nil
+}
+
+// draftValues reads the secrets of the credential's roles from v, by the variable name the resolver asks for.
+func (s *Service) draftValues(cfg *config.Config, v *vault.Vault, resolved *config.Resolved) (map[string]string, error) {
 	values := map[string]string{}
 	for _, role := range cfg.SecretRolesOf(resolved.Provider) {
 		// No passphrase is offered: a vault this process no longer holds unlocked stays locked.
@@ -329,13 +352,9 @@ func (s *Service) draftSecrets(cfg *config.Config, newCredential bool,
 		if s.redactor != nil {
 			s.redactor.Add(value)
 		}
-		values[secret.EnvName(resolved.Credential, cred, role)] = value
+		values[secret.EnvName(resolved.Credential, resolved.Secrets, role)] = value
 	}
-	// The values stand in for the first stage of the cascade; the resolver has no store, file or vault, so
-	// it answers nothing else, a forward credential included. They are sent as secrets of the encrypted
-	// vault they come from.
-	return secret.NewWith(func(name string) string { return values[name] }, nil, nil, s.redactor).
-		FromEncryptedVault(), nil
+	return values, nil
 }
 
 // unsavedSecret reports whether err says that a credential has no secret stored for a role yet: a vault
@@ -362,7 +381,7 @@ func classifyTargetError(err error) *TargetChoiceError {
 		choice      *TargetChoiceError
 		locked      *secret.VaultLockedError
 		missing     *secret.MissingSecretError
-		approval    *secret.ApprovalRequiredError
+		unapproved  *secret.ApprovalRequiredError
 	)
 	switch {
 	case err == nil:
@@ -379,7 +398,7 @@ func classifyTargetError(err error) *TargetChoiceError {
 		return &TargetChoiceError{Code: "vault-locked"}
 	case errors.As(err, &missing):
 		return &TargetChoiceError{Code: "missing-secret"}
-	case errors.As(err, &approval):
+	case errors.As(err, &unapproved):
 		return &TargetChoiceError{Code: "approval-required"}
 	}
 	return &TargetChoiceError{Code: "runtime"}
