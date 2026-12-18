@@ -189,7 +189,6 @@ internal/cli/update_rollback_linux_test.go:TestRollbackAsksForTheProgramAndSepar
 internal/cli/vault.go 1846
 internal/cli/vault.go:newVaultCommand 290 1
 internal/cli/vault.go:runVaultApprove 164 46
-internal/cli/vault.go:runVaultLock 49 17
 internal/cli/vault.go:runVaultMigrate 106 24
 internal/cli/vault.go:runVaultUnlock 105 23
 internal/cli/vault_test.go 1632
@@ -3540,8 +3539,6 @@ internal/tui/vault_test.go:TestStoragePreselectsTheConfiguredDefault 67 13
 internal/tui/vault_test.go:TestVaultOfferSetsAPassphrase 72 18
 internal/tui/vault_test.go:TestVaultRoleDeleteUnlocksTheVaultThenRemoves 76 21
 internal/tui/vault_test.go:TestVaultWriteIsAsyncAndNotDoubleTriggered 75 15
-internal/tui/vaultheader.go 622
-internal/tui/vaultsettings.go 544
 internal/tui/vaultsettings_test.go:TestVaultChangePassphrase 90 18
 internal/tui/vaultsettings_test.go:TestVaultDecrypt 93 21
 internal/tui/vaultsettings_test.go:TestVaultEncryptTurnsEncryptionOn 84 21

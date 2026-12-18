@@ -117,21 +117,23 @@ func (m *Model) vaultSettingFields() []field {
 			withHint(tr(tVaultAdminHint)).withDetail(tr(tVaultAdminDetail))
 		retention := textField(logRetentionLabel, strconv.Itoa(settings.RetentionDays), false).
 			withHint(tr(tVaultRetentionHint)).withDetail(tr(tVaultRetentionDetail))
-		rows := []*field{&behaviour, &idle, &maxUnlock, &admin, &retention}
+		keep := keepUnlockedField(settings.KeepUnlocked)
+		rows := []*field{&behaviour, &idle, &maxUnlock, &admin, &retention, &keep}
 		if untrusted {
 			for _, f := range rows {
 				f.hint = tr(tVaultSettingsUntrustedHint)
 				f.detail = tr(tVaultSettingsUntrustedDetail, f.detail)
 			}
 		}
-		return []field{behaviour, idle, maxUnlock, admin, retention}
+		return []field{behaviour, idle, maxUnlock, admin, retention, keep}
 	case vault.StateLocked:
 		reason = tr(tVaultLockedUnlockKey)
 	default:
 		reason = tr(tVaultNeedsPassphrase)
 	}
-	rows := make([]field, 0, 5)
-	for _, label := range []string{updateBehaviourLabel, idleTimeoutLabel, maxUnlockLabel, adminTimeoutLabel, logRetentionLabel} {
+	rows := make([]field, 0, 6)
+	for _, label := range []string{updateBehaviourLabel, idleTimeoutLabel, maxUnlockLabel, adminTimeoutLabel, logRetentionLabel,
+		keepUnlockedLabel} {
 		rows = append(rows, textField(label, "", true).withHint(reason))
 	}
 	return rows
@@ -220,6 +222,7 @@ func (m *Model) saveVault() tea.Cmd {
 		m.fail = tr(tVaultSettingBadNumber, labelText(logRetentionLabel))
 		return nil
 	}
+	next.KeepUnlocked = m.fieldValue(keepUnlockedLabel) == keepUnlockedOn
 	if next == *shown {
 		return nil
 	}
@@ -227,7 +230,21 @@ func (m *Model) saveVault() tea.Cmd {
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
 	}
-	if err := m.secrets.Vault().SetSettings(next); err != nil {
+	if next.KeepUnlocked && !shown.KeepUnlocked {
+		return m.askKeepUnlocked(next)
+	}
+	return m.writeVaultSettings(next)
+}
+
+// writeVaultSettings writes next to settings.age and rebuilds the form from what the vault holds now.
+func (m *Model) writeVaultSettings(next shownSettings) tea.Cmd {
+	if m.secrets.Vault() == nil {
+		m.fail = tr(tVaultNone)
+		return nil
+	}
+	// A vault no longer kept unlocked has its vault process locked, which is a quick local round trip.
+	note, err := m.svc.SetVaultSettings(context.Background(), m.secrets.Vault(), next, "", tr(tVaultUnlockAgain))
+	if err != nil {
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
 	}
@@ -236,6 +253,9 @@ func (m *Model) saveVault() tea.Cmd {
 	m.refreshLogRetention()
 	m.clearMessages()
 	m.status = tr(tSaved)
+	if note != "" {
+		m.status += "; " + note
+	}
 	return m.openVaultForm()
 }
 
@@ -323,160 +343,6 @@ func approveOnEncrypt(store *config.Store, v *vault.Vault) string {
 		return ""
 	}
 	return tr(tApproveOnEncryptDone, len(res.Approved), strings.Join(res.Approved, ", "))
-}
-
-// startVaultChangePassphrase asks for the current passphrase once, verifies it, then chains into asking for
-// the new one twice, and changes the passphrase with both. See startVaultCurrentPassphrase for why the
-// current passphrase is checked before anything else is asked.
-func (m *Model) startVaultChangePassphrase() tea.Cmd {
-	return m.startVaultCurrentPassphrase(
-		tVaultCurrentTitle,
-		tr(tVaultCurrentHintNew),
-		m.startVaultNewPassphrase,
-	)
-}
-
-// vaultPassphraseVerifiedMsg carries the outcome of checking the vault's current passphrase before asking
-// for anything a wrong one would make pointless: a new passphrase typed twice, or the explicit confirmation
-// before turning encryption off. See startVaultCurrentPassphrase.
-type vaultPassphraseVerifiedMsg struct {
-	passphrase string
-	err        error
-	title      textID
-	hint       string
-	next       func(passphrase string) tea.Cmd
-}
-
-// startVaultCurrentPassphrase asks for the vault's current passphrase and verifies it asynchronously, since
-// that decrypts key.age, before calling next with it. A wrong passphrase reopens this very prompt with the
-// error shown, instead of moving on to ask for a new passphrase or an explicit confirmation that would only
-// be typed for nothing; esc still cancels back to the vault form, unchanged, at any point. It is how
-// 'change passphrase' and 'turn off encryption' both start.
-func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func(string) tea.Cmd) tea.Cmd {
-	m.openVaultOffer(title, hint, false, false,
-		func(offer vault.PassphraseFunc) tea.Cmd {
-			current, _ := offer("")
-			// The offer's own prompt is gone the moment resume runs (see answerVaultOffer); the form is what
-			// shows the check running, the same way it shows every other vault write in flight.
-			m.screen = screenForm
-			return m.verifyVaultPassphrase(current, title, hint, next)
-		},
-		m.cancelVaultPrompt,
-	)
-	return nil
-}
-
-// verifyVaultPassphrase checks current against the vault's key.age, without unlocking or changing anything
-// else (see vault.Vault.VerifyPassphrase), as a command so the scrypt work it does never runs on the event
-// loop; vaultBusy blocks a second vault write, or another such offer, from starting before it is done.
-func (m *Model) verifyVaultPassphrase(current string, title textID, hint string, next func(string) tea.Cmd) tea.Cmd {
-	v := m.secrets.Vault()
-	if v == nil {
-		m.fail = tr(tVaultNone)
-		return nil
-	}
-	m.vaultBusy = true
-	m.busy = tr(tBusyVerifying)
-	return func() tea.Msg {
-		return vaultPassphraseVerifiedMsg{passphrase: current, err: v.VerifyPassphrase(current),
-			title: title, hint: hint, next: next}
-	}
-}
-
-// handleVaultPassphraseVerified decides what startVaultCurrentPassphrase's caller asked for once the check
-// answers. A wrong passphrase reopens the same prompt with the short error every wrong vault passphrase is
-// reported with; any other failure, such as an unreadable key.age, ends the flow on the form the same way
-// every other vault action failure does. The right passphrase starts, or renews, this window's admin session
-// (see startAdminSession) and runs next with it: this check is every bit the proof of admin requireAdmin's
-// own dialog would ask for, and asking twice over would only add friction, not security.
-func (m *Model) handleVaultPassphraseVerified(msg vaultPassphraseVerifiedMsg) tea.Cmd {
-	m.vaultBusy = false
-	m.busy = ""
-	if msg.err != nil {
-		if errors.Is(msg.err, vault.ErrWrongPassphrase) {
-			cmd := m.startVaultCurrentPassphrase(msg.title, msg.hint, msg.next)
-			m.fail = tr(tPassphraseWrong)
-			return cmd
-		}
-		m.fail = m.redactor.Apply(msg.err.Error())
-		return nil
-	}
-	m.startAdminSession()
-	return msg.next(msg.passphrase)
-}
-
-func (m *Model) startVaultNewPassphrase(current string) tea.Cmd {
-	m.openVaultOffer(
-		tVaultNewTitle,
-		tr(tVaultNewHint),
-		false, true,
-		func(offer vault.PassphraseFunc) tea.Cmd {
-			newPassphrase, _ := offer("")
-			m.screen = screenForm
-			return m.runVaultChangePassphrase(current, newPassphrase)
-		},
-		m.cancelVaultPrompt,
-	)
-	return nil
-}
-
-func (m *Model) runVaultChangePassphrase(current, newPassphrase string) tea.Cmd {
-	v := m.secrets.Vault()
-	if v == nil {
-		m.fail = tr(tVaultNone)
-		return nil
-	}
-	m.vaultBusy = true
-	m.writes++
-	m.busy = tr(tBusyChangingPassphrase)
-	svc := m.svc
-	unlockAgain := tr(tVaultUnlockAgain)
-	return func() tea.Msg {
-		// A passphrase is changed because the old one should no longer open the vault; a vault process
-		// unlocked with it would keep the vault open regardless, so it is locked first, the way 'qconnect
-		// vault passphrase' already does.
-		note := svc.LockVaultProcess(context.Background(), "", unlockAgain)
-		return vaultActionMsg{
-			action: vaultActionPassphrase, err: v.ChangePassphrase(current, newPassphrase), procNote: note,
-		}
-	}
-}
-
-// startVaultDecrypt asks for the current passphrase once, verifies it, then the explicit y/n confirmation,
-// and turns encryption off with the passphrase once it is answered y. See startVaultCurrentPassphrase for
-// why the current passphrase is checked before the confirmation is ever asked.
-func (m *Model) startVaultDecrypt() tea.Cmd {
-	return m.startVaultCurrentPassphrase(
-		tVaultCurrentTitle,
-		tr(tVaultCurrentHintOff),
-		func(current string) tea.Cmd {
-			m.decryptPassphrase = current
-			m.decryptConfirm = true
-			m.screen = screenConfirm
-			m.clearMessages()
-			return nil
-		},
-	)
-}
-
-func (m *Model) runVaultDecrypt(passphrase string) tea.Cmd {
-	v := m.secrets.Vault()
-	if v == nil {
-		m.fail = tr(tVaultNone)
-		return nil
-	}
-	m.vaultBusy = true
-	m.writes++
-	m.busy = tr(tBusyDecrypting)
-	svc := m.svc
-	noUnlock := tr(tVaultNoUnlocking)
-	return func() tea.Msg {
-		// Once the vault is decrypted, its recipient is gone and a vault process could not be checked, nor
-		// therefore asked to lock, any more; it would hold the secrets until its idle timeout. Locking first
-		// mirrors 'qconnect vault decrypt'.
-		note := svc.LockVaultProcess(context.Background(), "", noUnlock)
-		return vaultActionMsg{action: vaultActionDecrypt, err: v.Decrypt(passphrase), procNote: note}
-	}
 }
 
 // handleVaultAction applies the outcome of Encrypt, ChangePassphrase, or Decrypt. A wrong passphrase is

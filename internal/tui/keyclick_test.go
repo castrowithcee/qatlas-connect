@@ -271,6 +271,7 @@ func clickDialogs() []struct {
 		{"remove secret question", overForm(func(m *Model) { m.confirmRole, m.editing = "key", "reader" })},
 		{"lock question", over(func(m *Model) { m.vaultLockConfirm, m.vaultLockBack = true, screenList })},
 		{"encryption question", overForm(func(m *Model) { m.decryptConfirm = true })},
+		{"keep unlocked question", overForm(func(m *Model) { m.keepConfirm = &shownSettings{KeepUnlocked: true} })},
 		{"migrate question", overForm(func(m *Model) { m.migratePlanConfirm, m.migrate = true, &migratePlan{} })},
 		{"migrate delete question", overForm(func(m *Model) {
 			m.migrateDeleteConfirm, m.migrateResult = true, "2 entries were migrated"

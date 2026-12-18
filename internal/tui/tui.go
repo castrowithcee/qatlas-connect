@@ -619,6 +619,9 @@ type Model struct {
 	// the passphrase dropped, the moment the question is answered either way.
 	decryptConfirm    bool
 	decryptPassphrase string
+	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
+	// warning, is open; it is cleared the moment it is answered.
+	keepConfirm *shownSettings
 	// settingsShown are the vault settings the vault form's rows opened with, nil while they are not
 	// editable. Only a differing form is saved (see saveVault).
 	settingsShown *shownSettings
@@ -756,6 +759,11 @@ type Model struct {
 	vaultUnlock          *vaultUnlockPrompt
 	vaultLockConfirm     bool
 	vaultLockBack        screen
+
+	// vaultKeptByProcess and vaultKeptHere cache that the vault is kept unlocked, as the vault process reports
+	// it and as this window reads it from the settings it holds the key for: no deadline then applies.
+	vaultKeptByProcess, vaultKeptHere bool
+
 	// settingsTakeover is the open question of the first unlock after the vault settings moved out of
 	// config.yaml (see takeover.go); settingsTakeoverBack is the screen it returns to.
 	settingsTakeover     *manage.SettingsTakeover

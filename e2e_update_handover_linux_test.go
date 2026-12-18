@@ -85,33 +85,6 @@ type handoverRelease struct {
 // hands its successor the earlier format; the successor of this release takes the vault over from it.
 const kitlessTag = "v3.6.0"
 
-// taggedSource extracts the source of tag from this repository into a new directory, or skips the test
-// where the tag is not there, as in a shallow checkout without tags.
-func taggedSource(t *testing.T, tag string) string {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not installed")
-	}
-	if err := exec.Command("git", "rev-parse", "--verify", "--quiet", tag+"^{commit}").Run(); err != nil {
-		t.Skipf("the tag %s is not in this checkout, as in a shallow one without tags", tag)
-	}
-	src := t.TempDir()
-	archive := filepath.Join(t.TempDir(), "source.tar")
-	if out, err := exec.Command("git", "archive", "--format=tar", "--output="+archive, tag).CombinedOutput(); err != nil {
-		t.Fatalf("git archive %s: %v: %s", tag, err, out)
-	}
-	if out, err := exec.Command("tar", "-xf", archive, "-C", src).CombinedOutput(); err != nil {
-		t.Fatalf("extracting %s: %v: %s", tag, err, out)
-	}
-	download := exec.Command("go", "mod", "download")
-	download.Dir = src
-	download.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
-	if out, err := download.CombinedOutput(); err != nil {
-		t.Fatalf("downloading the modules of %s: %v: %s", tag, err, out)
-	}
-	return src
-}
-
 // updateHandoverCase runs one case; atDefault keeps the configuration in the earlier release's default
 // location instead of naming it in QCONNECT_CONFIG; fromTag builds the program the update starts from out of
 // the source of that release instead of this one.
@@ -177,22 +150,8 @@ defaults:
 		t.Fatal(err)
 	}
 	v := vault.New(configDir)
-	offer := func(string) (string, error) { return passphrase, nil }
-	for name, value := range map[string]string{"token-id": storedID, "token-secret": storedSecret} {
-		if err := v.Set("vault-reader", name, value, offer); err != nil {
-			t.Fatalf("seed %s: %v", name, err)
-		}
-	}
-	reg := capability.NewRegistry()
-	if err := bookstack.Register(reg); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := qconfig.Load(configPath, reg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if approved, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil || len(approved) != 1 {
-		t.Fatalf("approving the connection: %v, %v", approved, err)
+	if fromTag == "" {
+		seedVault(t, v, configPath, storedID, storedSecret, passphrase)
 	}
 	if behaviour != vault.UpdateHandover {
 		if _, err := v.Unlock(passphrase); err != nil {
@@ -219,6 +178,10 @@ defaults:
 		env = append(env, "QCONNECT_CONFIG="+configPath)
 	}
 	c := &runner{bin: bin, seen: &seen, env: env}
+	if fromTag != "" {
+		// This release's vault has a key no earlier release reads, so the program of the tag sets up its own.
+		seedVaultWith(t, c, storedID, storedSecret, passphrase)
+	}
 	var vaultPIDs []int
 	t.Cleanup(func() {
 		_, _, _ = c.run(t, "vault", "lock")
@@ -356,6 +319,49 @@ defaults:
 	for _, canary := range []string{storedID, storedSecret, passphrase} {
 		if strings.Contains(seen.String(), canary) {
 			t.Errorf("a secret reached the output: %s", canary)
+		}
+	}
+}
+
+// seedVault stores the two secrets of the credential vault-reader in v, encrypts it with passphrase, and
+// approves the one connection of the configuration at configPath.
+func seedVault(t *testing.T, v *vault.Vault, configPath, storedID, storedSecret, passphrase string) {
+	t.Helper()
+	offer := func(string) (string, error) { return passphrase, nil }
+	for name, value := range map[string]string{"token-id": storedID, "token-secret": storedSecret} {
+		if err := v.Set("vault-reader", name, value, offer); err != nil {
+			t.Fatalf("seed %s: %v", name, err)
+		}
+	}
+	reg := capability.NewRegistry()
+	if err := bookstack.Register(reg); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := qconfig.Load(configPath, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if approved, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil || len(approved) != 1 {
+		t.Fatalf("approving the connection: %v, %v", approved, err)
+	}
+}
+
+// seedVaultWith does what seedVault does with the program of r, at a terminal.
+func seedVaultWith(t *testing.T, r *runner, storedID, storedSecret, passphrase string) {
+	t.Helper()
+	ask := dialogStep{"passphrase: ", passphrase, true}
+	for _, step := range []struct {
+		stdin   string
+		answers []dialogStep
+		args    []string
+	}{
+		{storedID, []dialogStep{{"unencrypted: ", passphrase, true}, {"confirm the passphrase: ", passphrase, true}},
+			[]string{"credential", "set", "vault-reader", "token-id"}},
+		{storedSecret, []dialogStep{ask}, []string{"credential", "set", "vault-reader", "token-secret"}},
+		{"", []dialogStep{ask}, []string{"vault", "approve"}},
+	} {
+		if out, code := runDialog(t, r, step.stdin, step.answers, step.args...); code != 0 {
+			t.Fatalf("%v: exit %d, output %q", step.args, code, out)
 		}
 	}
 }
