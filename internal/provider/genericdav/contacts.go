@@ -81,7 +81,7 @@ var contactsList = capability.Descriptor{
 }
 
 var contactsGet = capability.Descriptor{
-	ID: Provider + ".contacts.get", Version: 1, Title: "Read an contact",
+	ID: Provider + ".contacts.get", Version: 1, Title: "Read a contact",
 	Description: "Read one contact of an allow-listed address book with its structured fields and entity tag; " +
 		"embedded binary data and embedded keys are never returned",
 	Tags: []string{"dav", "contacts", "contact", "get"}, Risk: contactRisk, Provider: Provider,

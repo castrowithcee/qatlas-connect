@@ -109,6 +109,8 @@ type Vault struct {
 	// earlier is the copy keepEarlier made of the approvals an earlier release left in the document, nil
 	// where this process may take none over.
 	earlier map[string]Approval
+	// seen is secrets.age as load last found it, nil until the first load after an unlock; see reload.
+	seen os.FileInfo
 }
 
 // New returns the vault below dir, the directory holding config.yaml. The vault does not have to exist.
@@ -168,6 +170,7 @@ func (v *Vault) State() (State, error) { return v.kv.State() }
 // separately (see vaultproc.LockProcess).
 func (v *Vault) Forget() {
 	v.setAdmin(kitapproval.Admin{})
+	v.setSeen(nil)
 	v.kv.Forget()
 }
 
@@ -185,10 +188,50 @@ func (v *Vault) Forget() {
 // its own, agent tokens and settings are not covered.
 func (v *Vault) Checkpoint() (restore func() error, err error) { return v.kv.Checkpoint() }
 
-// load returns the document of an unencrypted vault or one unlocked in this process. Approvals in a
+// load returns the document of an unencrypted vault or one unlocked in this process, as it is on disk now.
+func (v *Vault) load() (*document, error) {
+	if err := v.reload(); err != nil {
+		return nil, err
+	}
+	return v.held()
+}
+
+// reload makes this process hold the document of a vault unlocked in it as it is on disk now, where the file
+// changed since it last looked, so what another process stored is read here too. It does nothing for any
+// other vault, whose document is not held.
+func (v *Vault) reload() error {
+	if state, err := v.kv.State(); err != nil || state != StateUnlocked {
+		return err
+	}
+	// Looked at before it is read, so a write in between is found by the next load.
+	now, err := os.Stat(v.secretsPath())
+	if err != nil && !isNotExist(err) {
+		return err
+	}
+	v.mu.Lock()
+	seen := v.seen
+	v.mu.Unlock()
+	if err == nil && seen != nil && os.SameFile(seen, now) && seen.Size() == now.Size() &&
+		seen.ModTime().Equal(now.ModTime()) {
+		return nil
+	}
+	if err := v.refresh(); err != nil {
+		return err
+	}
+	v.setSeen(now)
+	return nil
+}
+
+func (v *Vault) setSeen(info os.FileInfo) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.seen = info
+}
+
+// held returns the document load returns as this process last read it. Approvals in a
 // plaintext document are never trusted: they are kept only in what the kit hands out as the document of the
 // unlocked vault, which it decides in the same step, so a Decrypt or Forget in between cannot pass one off.
-func (v *Vault) load() (*document, error) {
+func (v *Vault) held() (*document, error) {
 	state, err := v.kv.State()
 	if err != nil {
 		return nil, err

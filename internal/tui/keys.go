@@ -11,7 +11,7 @@ import (
 )
 
 // typing reports whether the current screen reads typed text right now, as a dialog with an input does.
-// Letters are text there, so neither the vim movement keys, ? nor : mean anything else.
+// Letters are text there, so neither ? nor : means anything else.
 func (m *Model) typing() bool {
 	if m.keyCapture() {
 		return true
@@ -82,28 +82,6 @@ func (m *Model) letterReachable() bool {
 		return m.payloadRemoveAsk
 	}
 	return !m.typing()
-}
-
-// moveKey turns the vim keys into the arrow keys on a screen that reads no text, so
-// every screen moves the same way and no handler needs to know the letters.
-func (m *Model) moveKey(key tea.KeyPressMsg) tea.KeyPressMsg {
-	if m.typing() {
-		return key
-	}
-	return vimArrow(key)
-}
-
-// vimArrow is the arrow key a vim letter stands for, and any other key as it is.
-func vimArrow(key tea.KeyPressMsg) tea.KeyPressMsg {
-	for _, d := range []struct {
-		act  action
-		code rune
-	}{{actVimLeft, tea.KeyLeft}, {actVimDown, tea.KeyDown}, {actVimUp, tea.KeyUp}, {actVimRight, tea.KeyRight}} {
-		if keyIs(key, d.act) {
-			return tea.KeyPressMsg{Code: d.code}
-		}
-	}
-	return key
 }
 
 // pasteCode is the code of the key a paste travels as; no key of a keyboard has it.

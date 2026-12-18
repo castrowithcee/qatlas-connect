@@ -18,7 +18,7 @@ func (v *Vault) keepEarlier() {
 	if !v.kv.UnlockedFromX25519() {
 		return
 	}
-	doc, err := v.load()
+	doc, err := v.held()
 	if err != nil || len(doc.Approvals) == 0 {
 		return
 	}

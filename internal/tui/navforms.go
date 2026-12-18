@@ -150,7 +150,7 @@ func (m *Model) menuReachable() bool {
 
 // updateMenu gives a key to the open overlay. The screen behind it takes none.
 func (m *Model) updateMenu(key tea.KeyPressMsg) tea.Cmd {
-	choice, _ := m.menu.Update(m.moveKey(key))
+	choice, _ := m.menu.Update(key)
 	return m.chooseMenu(choice)
 }
 

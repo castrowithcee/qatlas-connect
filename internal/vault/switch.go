@@ -47,9 +47,9 @@ func (v *Vault) Encrypt(passphrase string) error {
 	return nil
 }
 
-// encryptPlain encrypts the unencrypted vault. An approvals.age beside its plaintext document is what an
-// interrupted Decrypt, or the one of an earlier release, left behind; it is sealed to a key that is gone and
-// would stand in the way of every new approval.
+// encryptPlain encrypts the unencrypted vault. An approvals.age, tokens.age or settings.age beside its
+// plaintext document is what an interrupted Decrypt, or the one of an earlier release, left behind; it is
+// sealed to a key that is gone and would stand in the way of every new approval, agent token or setting.
 func (v *Vault) encryptPlain(passphrase string) error {
 	unlock, err := v.lockApprovals()
 	if err != nil {
@@ -59,8 +59,10 @@ func (v *Vault) encryptPlain(passphrase string) error {
 	if state, err := v.State(); err != nil {
 		return err
 	} else if state == StateUnencrypted {
-		if err := os.Remove(filepath.Join(v.dir, approvalsFile)); err != nil && !isNotExist(err) {
-			return err
+		for _, name := range []string{approvalsFile, tokensFile, settingsFile} {
+			if err := os.Remove(filepath.Join(v.dir, name)); err != nil && !isNotExist(err) {
+				return err
+			}
 		}
 	}
 	return mapDocumentErr(v.kv.Encrypt(passphrase))
