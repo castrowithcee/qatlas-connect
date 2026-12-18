@@ -149,7 +149,7 @@ func (c *Client) listTasks(ctx context.Context, calendar, state, from, to string
 			continue
 		}
 		task.ID = id
-		task.ETag = ETagOf(resources[i].Text[KeyETag])
+		task.ETag = c.Server.ETagOf(resources[i].Text[KeyETag])
 		page.Tasks = append(page.Tasks, *task)
 	}
 	sort.Slice(page.Tasks, func(i, j int) bool {
@@ -179,6 +179,6 @@ func (c *Client) getTask(ctx context.Context, calendar, id string) (*TaskResult,
 		return nil, provider.InvalidResponse(op, c.Server.subject()+" returned a task that is not a valid iCalendar object")
 	}
 	task.ID = id
-	task.ETag = ETagOf(header.Get("ETag"))
+	task.ETag = c.Server.ETagOf(header.Get("ETag"))
 	return &TaskResult{Calendar: calendar, Task: *task}, nil
 }
