@@ -34,7 +34,7 @@ func withStartServing(t *testing.T, tv *testVault, between func()) {
 	t.Cleanup(func() { startProcess = original })
 	startProcess = func(_ context.Context, _ string, snap vault.Snapshot, _ *Client) (Status, error) {
 		between()
-		server, err := NewServer(tv.vault.Dir(), snap, ServerOptions{})
+		server, err := NewServer(tv.vault.Dir(), snap, ServerOptions{Tokens: true})
 		if err != nil {
 			return Status{}, err
 		}
@@ -68,4 +68,20 @@ func TestAnOpenThatLosesItsMachineKeyLocksWhatItStarted(t *testing.T) {
 			_ = client.Lock(context.Background())
 		}
 	}
+}
+
+// A process that does not hand over, as on Windows, reports that the vault is kept unlocked all the same, and
+// no update setting.
+func TestAProcessWithoutHandoverReportsAVaultKeptUnlocked(t *testing.T) {
+	tv := keptTestVault(t)
+	withStartServing(t, tv, func() {})
+	client := tv.client(t)
+	if opened, err := OpenWithMachineKey(context.Background(), filepath.Join(tv.dir, "config.yaml"), client); !opened || err != nil {
+		t.Fatalf("opened %v, %v, want a vault process", opened, err)
+	}
+	status, err := client.Status(context.Background())
+	if err != nil || !status.KeepUnlocked || status.Update != "" || status.SettingsUntrusted {
+		t.Errorf("Status() = %+v, %v, want kept unlocked without an update setting", status, err)
+	}
+	_ = client.Lock(context.Background())
 }
