@@ -85,10 +85,12 @@ func (v *Vault) authorize(passphrase string) {
 	v.setAdmin(admin)
 }
 
+// setAdmin keeps admin as the proof of this process. A new proof, or none, ends what an earlier unlock kept
+// to take over (see keepEarlier).
 func (v *Vault) setAdmin(admin kitapproval.Admin) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.admin = admin
+	v.admin, v.earlier = admin, nil
 }
 
 func (v *Vault) adminProof() kitapproval.Admin {
@@ -107,23 +109,18 @@ func (v *Vault) hasApprovalsFile() (bool, error) {
 }
 
 // approvalsWith returns the approvals of the vault unlocked in this process, whose document is doc: those of
-// approvals.age, or, until it exists, those an earlier release left in the document, but only where this
-// process may take them over (see adoptable). Otherwise no connection is approved.
+// approvals.age, or, until it exists, those an earlier release left in the document that this process may
+// take over (see earlierIn). Otherwise no connection is approved.
 func (v *Vault) approvalsWith(doc *document) (map[string]Approval, error) {
-	out := map[string]Approval{}
 	exists, err := v.hasApprovalsFile()
 	if err != nil {
 		return nil, err
 	}
 	if !exists {
-		if !v.adoptable() {
-			return out, nil
-		}
-		for name, approval := range doc.Approvals {
-			out[name] = approval
-		}
-		return out, nil
+		return v.earlierIn(doc), nil
 	}
+	v.dropEarlier()
+	out := map[string]Approval{}
 	stored, err := v.store.Approvals()
 	if err != nil {
 		return nil, mapApprovalsErr(err)
@@ -194,60 +191,6 @@ func (v *Vault) lockApprovals() (unlock func(), err error) {
 		_ = filelock.Unlock(f)
 		_ = f.Close()
 	}, nil
-}
-
-// adoptable reports whether this process may take over the approvals an earlier release left in secrets.age:
-// only while the passphrase unlocked the vault here with a key file that held the X25519 key until then, so
-// this unlock moved it to a hybrid key, or would have but could not. That rests on what the passphrase
-// decrypted alone, never on a file anyone who can write the directory can replace.
-func (v *Vault) adoptable() bool { return v.kv.UnlockedFromX25519() }
-
-// adoptApprovals takes the approvals an earlier release left in secrets.age over into approvals.age, with
-// their times and config ids, and then removes them from secrets.age; it does nothing once that is done. An
-// approval whose fingerprint is not the one of its own recorded scope never held and is left out. Until
-// approvals.age exists, only a process for which adoptable holds takes them over, and every other one leaves
-// them where they are; once it exists, the document's approvals count for nothing and are removed, so a
-// removal that fails revives none. The takeover rests on the proof a person gave this process. It runs within
-// changeApprovals.
-func (v *Vault) adoptApprovals() error {
-	doc, err := v.unlockedDocument()
-	if err != nil || len(doc.Approvals) == 0 {
-		return err
-	}
-	exists, err := v.hasApprovalsFile()
-	if err != nil {
-		return err
-	}
-	if !exists {
-		if !v.adoptable() {
-			return nil
-		}
-		given := make(map[string]kitapproval.Approval, len(doc.Approvals))
-		for name, approval := range doc.Approvals {
-			if name == "" || approval.Approved.IsZero() ||
-				!FingerprintMatches(approval.Fingerprint, approval.Scope, approval.CredentialID) {
-				continue
-			}
-			state, err := json.Marshal(stateOf(approval.Scope, approval.CredentialID))
-			if err != nil {
-				return err
-			}
-			given[name] = kitapproval.Approval{Fingerprint: approval.Fingerprint, State: state,
-				Approved: approval.Approved, Tag: approval.ConnectionID}
-		}
-		// With nothing to take over, the document is cleared all the same, so a revocation counts.
-		if len(given) > 0 {
-			if err := v.store.Adopt(v.adminProof(), given); err != nil {
-				return mapApprovalsErr(err)
-			}
-		}
-	}
-	_, _, err = v.updatePending(func(doc *document, _ []kitvault.Pending) (bool, []string, error) {
-		held := len(doc.Approvals) > 0
-		doc.Approvals = nil
-		return held, nil, nil
-	}, kitvault.ExemptFromCheckpoints())
-	return err
 }
 
 // delegatedBy is the proof of token, which a person created, for the states covers accepts.
@@ -349,7 +292,9 @@ func (v *Vault) Revoke(connections []string) (int, error) {
 }
 
 // RevokeUndoable is Revoke that also returns undo, which puts back the approvals this call removed wherever
-// nobody approved the connection anew since, and leaves every other one alone. undo is nil when err is not.
+// nobody approved the connection anew since, and leaves every other one alone. An approval an earlier release
+// left in the document is removed there as well, whether or not it holds in this process, and counts; undo
+// does not put it back. undo is nil when err is not.
 func (v *Vault) RevokeUndoable(connections []string) (removed int, undo func() error, err error) {
 	undo = func() error { return nil }
 	err = v.changeApprovals(func(_ *document, approvals map[string]Approval) error {
@@ -359,7 +304,15 @@ func (v *Vault) RevokeUndoable(connections []string) (removed int, undo func() e
 				held[name] = true
 			}
 		}
-		if len(held) == 0 {
+		// Taken out of the document first, so that no process takes them over any more.
+		dropped, err := v.dropFromDocument(connections)
+		if err != nil {
+			return err
+		}
+		for _, name := range dropped {
+			held[name] = true
+		}
+		if removed = len(held); removed == 0 {
 			return nil
 		}
 		if err := v.adoptApprovals(); err != nil {
@@ -369,8 +322,6 @@ func (v *Vault) RevokeUndoable(connections []string) (removed int, undo func() e
 		if err != nil {
 			return mapApprovalsErr(err)
 		}
-		// An approval the takeover left out is gone as well and counts.
-		removed = len(held)
 		if kitUndo != nil {
 			undo = v.undoOf(kitUndo)
 		}

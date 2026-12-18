@@ -2,6 +2,7 @@ package vault
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -265,8 +266,8 @@ func TestTakeoverFailedAfterTheMove(t *testing.T) {
 	wantRefused(t, next, "after the next unlock", meta.Scopes...)
 	wantMissing(t, next, true)
 	wantMissing(t, New(filepath.Dir(v.Dir())), true)
-	if removed, err := next.Revoke([]string{meta.Scopes[0].Connection}); err != nil || removed != 0 {
-		t.Errorf("Revoke() = %d, %v, want nothing to revoke", removed, err)
+	if removed, err := next.Revoke([]string{meta.Scopes[0].Connection}); err != nil || removed != 1 {
+		t.Errorf("Revoke() = %d, %v, want the approval left in the document removed", removed, err)
 	}
 	approveScopes(t, next, meta.Scopes...)
 	wantApproved(t, next, "after approving again", meta.Scopes...)
@@ -293,6 +294,76 @@ func TestRevokeHoldsAcrossTheMove(t *testing.T) {
 		wantRefused(t, next, "after the move", meta.Scopes[0])
 		wantApproved(t, next, "after the move", meta.Scopes[1])
 	}
+}
+
+// fresh is a connection no fixture approved, which a test approves to change the approvals.
+func fresh(meta compatMeta) Scope {
+	scope := meta.Scopes[0]
+	scope.Connection = "fresh"
+	return scope
+}
+
+// wantOnlyApproved fails unless the approvals v holds are exactly those of names.
+func wantOnlyApproved(t *testing.T, v *Vault, names ...string) {
+	t.Helper()
+	approvals, err := v.Approvals()
+	got := slices.Sorted(maps.Keys(approvals))
+	if err != nil || !slices.Equal(got, slices.Sorted(slices.Values(names))) {
+		t.Errorf("Approvals() = %v, %v, want %v", got, err, names)
+	}
+}
+
+// In the process of the move, approvals the document gains on disk afterwards hold nothing and are never
+// taken over, whether that process took the approvals over or could not.
+func TestMovingProcessTakesNoLaterDocumentApprovals(t *testing.T) {
+	for _, takeover := range []bool{true, false} {
+		v, meta := copyCompat(t, "v3.3.0", "encrypted", false)
+		unblock := func() {}
+		if !takeover {
+			unblock = block(t, v, approvalsChangeLockFile)
+		}
+		if _, err := v.Unlock(meta.Passphrase); err != nil {
+			t.Fatal(err)
+		}
+		unblock()
+		all := append(forgeApprovals(t, v, meta), meta.Scopes...)
+		if err := os.Remove(filepath.Join(v.Dir(), approvalsFile)); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		wantRefused(t, v, "in the process of the move", all...)
+		approveScopes(t, v, fresh(meta))
+		wantOnlyApproved(t, v, "fresh")
+		wantRefused(t, v, "after a change of the approvals", all...)
+		wantOnlyApproved(t, unlocked(t, v, meta.Passphrase), "fresh")
+	}
+}
+
+// A revocation from another process while the process of the move could not take the approvals over holds in
+// that process too once it reads the document again, and its takeover leaves the revoked one out.
+func TestRevokeFromAnotherProcessHoldsInTheMovingOne(t *testing.T) {
+	v, meta := copyCompat(t, "v3.10.0", "encrypted", false)
+	unblock := block(t, v, approvalsChangeLockFile)
+	if _, err := v.Unlock(meta.Passphrase); err != nil {
+		t.Fatal(err)
+	}
+	unblock()
+	wantApproved(t, v, "in the process of the move", meta.Scopes...)
+	revoked, kept := meta.Scopes[0], meta.Scopes[1]
+
+	second := unlocked(t, v, meta.Passphrase)
+	if removed, err := second.Revoke([]string{revoked.Connection}); err != nil || removed != 1 {
+		t.Fatalf("Revoke() from another process = %d, %v", removed, err)
+	}
+	if err := v.refresh(); err != nil {
+		t.Fatal(err)
+	}
+	wantRefused(t, v, "after the revocation", revoked)
+	wantApproved(t, v, "after the revocation", kept)
+	approveScopes(t, v, fresh(meta))
+	wantOnlyApproved(t, v, kept.Connection, "fresh")
+	later := unlocked(t, v, meta.Passphrase)
+	wantRefused(t, later, "after the takeover", revoked)
+	wantApproved(t, later, "after the takeover", kept, fresh(meta))
 }
 
 // A vault created with a hybrid key has no approvals.age until its first approval, which is not reported as
