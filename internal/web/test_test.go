@@ -148,7 +148,8 @@ func TestConnectionTestButtonRequiresSessionAndCSRF(t *testing.T) {
 func TestTestResultTextUsesTheSharedExplanation(t *testing.T) {
 	for _, class := range []provider.Class{provider.ClassUnreachable, provider.ClassTLS, provider.ClassAuth,
 		provider.ClassPermission, provider.ClassTimeout, provider.ClassRateLimited,
-		provider.ClassInvalidResponse, provider.ClassProviderError, provider.ClassNotFound} {
+		provider.ClassInvalidResponse, provider.ClassProviderError, provider.ClassNotFound,
+		provider.ClassNoService, provider.ClassForeignServer} {
 		want := "Test failed (" + string(class) + "): " + provider.Explain(class, "Wiki")
 		if got := testResultText(class, nil, "Wiki", func(s string) string { return s }); got != want {
 			t.Errorf("class %q: got %q, want %q", class, got, want)

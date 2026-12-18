@@ -1065,7 +1065,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		msg = m.moveKey(msg)
 		var cmd tea.Cmd
 		switch m.screen {
 		case screenNav:
@@ -2074,7 +2073,7 @@ func (m *Model) providerTargetDetail(provider string) string {
 	metadata, _ := m.cfg.ProviderMetadata(provider)
 	hint := metadata.Target.Description
 	if metadata.Target.Required {
-		hint += tr(tFormRequiredForSoAnEmpty, metadata.Name)
+		hint += tr(tFormRequiredForSoAnEmpty, providerNameOf(metadata))
 	}
 	if !metadata.Target.Multiple {
 		hint += tr(tFormOneAtMost, metadata.Target.Label)
@@ -4245,7 +4244,7 @@ func (m *Model) listKeys() string {
 	case m.section == sectionApprovals && m.requestRowSelected():
 		keys = areas + tail
 	case m.section == sectionApprovals:
-		keys = "{approveall} approve all · " + areas + tail
+		keys = "{approve.all} approve all · " + areas + tail
 	case m.section == sectionTokens && m.tokensBlocked() != "" && total == 0:
 		keys = areas + tail
 	case m.section == sectionTokens:
@@ -4555,7 +4554,7 @@ func (m *Model) testResult() (line string, failed bool, guide string) {
 	providerName := tr(tFormTheProvider)
 	if connection, ok := m.cfg.Connections[m.testName]; ok {
 		if metadata, found := m.cfg.ProviderMetadata(m.cfg.Services[connection.Service].Provider); found {
-			providerName = metadata.Name
+			providerName = providerNameOf(metadata)
 		}
 	}
 	switch {

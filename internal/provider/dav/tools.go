@@ -23,6 +23,16 @@ type Tools struct {
 		bound Scope) (*Client, error)
 	// ProductID is the PRODID of the iCalendar objects it builds.
 	ProductID string
+	// LongIDs lets an event, task, or contact ID reach 255 bytes, where the default is 128.
+	LongIDs bool
+}
+
+// validObject checks the ID of an event, task, or contact.
+func (t Tools) validObject(id string) bool {
+	if t.LongIDs {
+		return validID(id, maxLongObjectID)
+	}
+	return ValidCollectionID(id)
 }
 
 // Bounds of the list tools.
@@ -153,7 +163,7 @@ func (c *Client) report(ctx context.Context, op string, calendars bool, collecti
 		var failure *provider.Error
 		if collation && errors.As(err, &failure) && failure.Class == provider.ClassPermission {
 			return nil, nil, &provider.Error{Class: provider.ClassProviderError, Op: op, Original: failure.Original,
-				Message: c.Server.Name + " rejected the filter, possibly because it does not support a collation"}
+				Message: c.Server.subject() + " rejected the filter, possibly because it does not support a collation"}
 		}
 		return nil, nil, err
 	}
@@ -172,18 +182,26 @@ func (c *Client) object(ctx context.Context, op string, calendars bool, collecti
 	return data, header, path, err
 }
 
-// childID binds an href of the answer to the collection: it must be a direct child with a valid id. The
-// message names a calendar for address books too, which providers already report.
+// childID binds an href of the answer to the collection: it must be a direct child. The message names a
+// calendar for address books too, which providers already report. A child whose id cannot be addressed ends
+// the call, except on a generic server, where it yields an empty id and the caller leaves the entry out.
 func (c *Client) childID(op, href string, base []string) (string, error) {
-	segments, err := c.Server.Segments(op, href)
+	segments, err := c.Server.segments(op, href, c.Server.Generic)
 	if err != nil {
 		return "", err
 	}
-	if len(segments) != len(base)+1 || !equalSegments(segments[:len(base)], base) ||
-		!ValidCollectionID(segments[len(base)]) {
-		return "", provider.InvalidResponse(op, c.Server.Name+" answered with a node outside the requested calendar")
+	outside := provider.InvalidResponse(op, c.Server.subject()+" answered with a node outside the requested calendar")
+	if len(segments) != len(base)+1 || !equalSegments(segments[:len(base)], base) {
+		return "", outside
 	}
-	return segments[len(base)], nil
+	id := segments[len(base)]
+	switch {
+	case c.Server.Generic && !validID(id, maxLongObjectID):
+		return "", nil
+	case c.Server.Generic || ValidCollectionID(id):
+		return id, nil
+	}
+	return "", outside
 }
 
 // truncate cuts a sorted list at limit and reports whether it did.

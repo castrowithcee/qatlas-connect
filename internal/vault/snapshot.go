@@ -27,9 +27,12 @@ type Snapshot struct {
 	MaxUnlock time.Duration `json:"max_unlock,omitempty"`
 }
 
-// Snapshot returns what this process unlocked, pending entries already merged in by Unlock. It fails with
-// ErrNotUnlocked unless the vault was unlocked, or created encrypted, in this process.
+// Snapshot returns the vault unlocked in this process as it is on disk now, pending entries already merged in
+// by Unlock. It fails with ErrNotUnlocked unless the vault was unlocked, or created encrypted, in this process.
 func (v *Vault) Snapshot() (Snapshot, error) {
+	if err := v.reload(); err != nil {
+		return Snapshot{}, err
+	}
 	snap, err := v.kv.Snapshot()
 	if err != nil {
 		return Snapshot{}, ErrNotUnlocked

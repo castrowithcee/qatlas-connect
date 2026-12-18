@@ -69,7 +69,7 @@ func TestAreaNumberErrorsCatchesAWrongNumber(t *testing.T) {
 	areas := tui.AreaNames()
 	for _, text := range []string{
 		"the tab line shows 2 Connections",
-		"o opens Activity (3), the log",
+		"l opens Activity (3), the log",
 		"an Approvals part (Access, 4) lists",
 		"approved in Access > Approvals (4).",
 		"Tokens (4, first part of Access) lists",
