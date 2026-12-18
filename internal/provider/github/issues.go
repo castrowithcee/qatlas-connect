@@ -265,7 +265,8 @@ type restIssueJSON struct {
 		Name string `json:"name"`
 	} `json:"labels"`
 	Milestone *struct {
-		Title string `json:"title"`
+		Number int    `json:"number"`
+		Title  string `json:"title"`
 	} `json:"milestone"`
 	Type *struct {
 		Name string `json:"name"`
@@ -276,7 +277,11 @@ type restIssueJSON struct {
 	UpdatedAt   string    `json:"updated_at"`
 	ClosedAt    *string   `json:"closed_at"`
 	PullRequest *struct{} `json:"pull_request"`
-	width       issueWidthRaw
+	// ParentIssueURL and IssueFieldValues are read only to prove a new issue's parent and field values; the
+	// values stay raw, so an unexpected shape never fails an issue read.
+	ParentIssueURL   string          `json:"parent_issue_url"`
+	IssueFieldValues json.RawMessage `json:"issue_field_values"`
+	width            issueWidthRaw
 }
 
 func (r *restIssueJSON) UnmarshalJSON(data []byte) error {
@@ -590,22 +595,8 @@ func (c *Client) CreateIssue(ctx context.Context, content IssueContent) (*Issue,
 
 // createIssue opens one issue in a repository of the connection and returns it with its node identifier.
 func (c *Client) createIssue(ctx context.Context, repository target, content IssueContent) (*Issue, string, error) {
-	const op = "create issue"
-	if err := content.check(true); err != nil {
-		return nil, "", err
-	}
-	var raw restIssueJSON
-	if err := c.restChange(ctx, op, http.MethodPost, issuesPath(repository), content.payload(), &raw); err != nil {
-		return nil, "", err
-	}
-	issue, err := issueOf(op, raw, 0, true)
-	if err != nil {
-		return nil, "", err
-	}
-	if raw.NodeID == "" {
-		return nil, "", invalidResponse(op, true)
-	}
-	return issue, raw.NodeID, nil
+	issue, raw, err := c.postIssue(ctx, repository, content, nil)
+	return issue, raw.NodeID, err
 }
 
 // UpdateIssue replaces the named content of one issue of the bound repository. GitHub offers no
