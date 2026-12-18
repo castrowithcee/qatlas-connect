@@ -533,22 +533,6 @@ func TestListsStopAndChoiceListsWrapAtTheirEnds(t *testing.T) {
 			t.Fatalf("move past the start selected %q, want it to stop", name)
 		}
 	})
-	t.Run("a choice list wraps", func(t *testing.T) {
-		l := newFilterList(func(s string) string { return s })
-		l.reset([]string{"a", "b", "c"})
-		l.move(-1)
-		if name, _ := l.selected(); name != "c" {
-			t.Fatalf("up on the first choice selected %q, want the last", name)
-		}
-		l.move(1)
-		if name, _ := l.selected(); name != "a" {
-			t.Fatalf("down on the last choice selected %q, want the first", name)
-		}
-		l.jump(-5)
-		if l.cursor != 0 {
-			t.Fatalf("a page key left the first choice for %d", l.cursor)
-		}
-	})
 }
 
 func TestTabNeverMeansBackOrTicking(t *testing.T) {

@@ -81,7 +81,7 @@ func dialogQuestions() []struct {
 // keepAndDanger are the answer enter gives and the one that destroys of each question of dialogQuestions.
 var keepAndDanger = map[string][2]action{
 	"delete question": {actNo, actYes}, "remove secret question": {actNo, actYes}, "lock question": {actNo, ""},
-	"encryption question": {actNo, ""}, "migrate question": {actNo, ""}, "migrate delete question": {actNo, actYes},
+	"encryption question": {actNo, ""}, "keep unlocked question": {actNo, ""}, "migrate question": {actNo, ""}, "migrate delete question": {actNo, actYes},
 	"approve all question": {actNo, ""}, "revoke question": {actNo, actYes}, "profile question": {actNo, ""},
 	"leave question": {actBack, actDiscard}, "quit question": {actBack, actDiscard}, "update question": {actNo, ""},
 	"version question": {actNo, ""}, "restore question": {actNo, ""}, "restart question": {actNo, actYes},

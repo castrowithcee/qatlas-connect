@@ -189,7 +189,6 @@ func TestNoFormRowOfAnyProviderBlocksTheFormAtUsualSizes(t *testing.T) {
 				continue
 			}
 			m.focus = i
-			m.applyFocus()
 			view := screenOf(m)
 			if strings.Contains(view, "Resize terminal") {
 				t.Errorf("%s %dx%d row %q: the form was replaced by the resize notice:\n%s",

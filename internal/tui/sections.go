@@ -205,30 +205,6 @@ func (e sectionEntry) text() string {
 	return text
 }
 
-// currentSection is the section of the focused row.
-func (m *Model) currentSection() string {
-	if m.focus < 0 || m.focus >= len(m.fields) {
-		return ""
-	}
-	return m.fields[m.focus].section
-}
-
-// sectionList draws the numbered list of the sections in a panel and returns it with its width. The section
-// of the focused row leads with ">" like a focused row does and stands as a filled bar.
-func (m *Model) sectionList(entries []sectionEntry) (string, int) {
-	current := m.currentSection()
-	texts := make([]string, len(entries))
-	dim := make([]bool, len(entries))
-	at := -1
-	for i, e := range entries {
-		texts[i], dim[i] = e.text(), e.closed
-		if e.name == current {
-			at = i
-		}
-	}
-	return numberedList(texts, dim, at)
-}
-
 // numberedList draws numbered entries in a panel and returns it with its width: the one at index current
 // leads with ">" and stands as a filled bar, a dimmed one is drawn faint. The list of the sections of a form
 // and the list of the steps of the guided setup are both drawn by it.
@@ -251,77 +227,4 @@ func numberedList(entries []string, dim []bool, current int) (string, int) {
 		lines[i] = line
 	}
 	return strings.Join(panel("", lines, inner, len(lines), panelOpts{}), "\n"), inner + 4
-}
-
-// sectionListFits reports whether the sections stand as a list beside the rows: there are two or more of them
-// and the workspace has the width and the height for the list.
-func (m *Model) sectionListFits(entries []sectionEntry) bool {
-	return len(entries) >= 2 && m.width >= sectionListMinWidth && m.height >= len(entries)+8
-}
-
-// sectionHeading is the heading above the rows of a section where the list does not fit.
-func (m *Model) sectionHeading(e sectionEntry) string {
-	if e.closed {
-		return styles.title.Render(sectionText(e.name)) + styles.hint.Render(tr(tSectionClosedMark))
-	}
-	return styles.title.Render(sectionText(e.name))
-}
-
-// jumpSection moves the focus to the first row of the previous or next section, opening it if it is closed.
-// It is the way to a section of the list; tab and shift+tab still go row by row.
-func (m *Model) jumpSection(by int) {
-	entries := m.formSections()
-	if len(entries) < 2 {
-		return
-	}
-	at := 0
-	for i, e := range entries {
-		if e.name == m.currentSection() {
-			at = i
-		}
-	}
-	next := min(max(at+by, 0), len(entries)-1)
-	if next == at {
-		return
-	}
-	m.enterSection(entries[next].name)
-}
-
-// enterSection moves the focus to the first row of the named section that takes input, opening the section if
-// it is closed.
-func (m *Model) enterSection(name string) {
-	m.trimFields()
-	if m.sectionPinned == nil {
-		m.sectionPinned = map[string]bool{}
-	}
-	m.sectionPinned[name] = true
-	target := -1
-	for i, f := range m.fields {
-		if f.section != name || f.hidden {
-			continue
-		}
-		if target < 0 {
-			target = i
-		}
-		if !f.readOnly {
-			target = i
-			break
-		}
-	}
-	if target >= 0 {
-		m.focus = target
-		m.applyFocus()
-	}
-}
-
-// fieldLabels are the labels of the rows a form shows, which set its label column. A row of a closed section
-// counts too, so opening the section moves no value.
-func (m *Model) fieldLabels() []string {
-	var labels []string
-	for _, f := range m.fields {
-		if !f.hidden {
-			labels = append(labels, f.label)
-		}
-	}
-	return labels
 }

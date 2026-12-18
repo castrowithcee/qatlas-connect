@@ -93,9 +93,8 @@ func endEarlierKeyProcess(c *cobra.Command, v *vault.Vault, before unlockProcess
 }
 
 func printAlreadyUnlocked(c *cobra.Command, status vaultproc.Status) {
-	fmt.Fprintf(c.OutOrStdout(), "the vault is already unlocked in a vault process (pid %d) until %s, "+
-		"later when it is read before; 'qconnect vault lock' locks it at once\n",
-		status.PID, formatLocksAt(status.LocksAt))
+	fmt.Fprintf(c.OutOrStdout(), "the vault is already unlocked in a vault process (pid %d), %s; "+
+		"'qconnect vault lock' locks it at once\n", status.PID, lockedAtText(status))
 }
 
 // followKeyMove replaces, after requireAdmin unlocked v, the vault process that still holds the key from

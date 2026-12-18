@@ -7,15 +7,16 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
+	kithelp "github.com/castrowithcee/qatlas-kit/helptopics"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
-// formArea draws the rows of the open form above tail, what the form screen shows below them: the kit form
-// where the form runs on it, else the editor's own rows.
+// formArea draws the rows of the open form above tail, what the form screen shows below them.
 func (m *Model) formArea(tail string) string {
 	m.syncKitForm()
 	if m.kf == nil {
-		return m.formBody()
+		return ""
 	}
 	return m.kitFormView(tail)
 }
@@ -35,8 +36,8 @@ func (m *Model) formTail() string {
 	return b.String()
 }
 
-// kitFormWarnings are the warnings of the rows of a kit form, which stand whether or not their row is focused,
-// as under the editor's own rows; the kit form has no place for them, so they stand below it, named by row.
+// kitFormWarnings are the warnings of the rows of a kit form, which stand whether or not their row is focused;
+// the kit form has no place for them, so they stand below it, named by row.
 func (m *Model) kitFormWarnings() string {
 	if !m.kitFormUsed() {
 		return ""
@@ -83,7 +84,7 @@ func (m *Model) kitFormView(tail string) string {
 // hitKitInfoMark makes the info mark of the focused row's hint clickable, as the info key. The hint may stand
 // in the panel of a section, so the mark is the first one on a line, not one that ends it.
 func (m *Model) hitKitInfoMark(view string) {
-	if m.focus < 0 || m.focus >= len(m.fields) || !strings.HasSuffix(m.kitHint(m.fields[m.focus].label), infoMark) {
+	if m.focus < 0 || m.focus >= len(m.fields) || !strings.HasSuffix(m.kitHint(string(m.kitRowID(m.focus))), infoMark) {
 		return
 	}
 	for row, line := range strings.Split(ansi.Strip(view), "\n") {
@@ -128,11 +129,19 @@ func (m *Model) wheelKitPane(r kittui.MouseResult) bool {
 	return true
 }
 
-// formKey hands a key on the form screen to the kit form, or to the editor's own rows.
+// formKey hands a key on the form screen to the kit form.
 func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
-	if m.syncKitForm(); m.kf == nil || m.payloadSaving || m.payloadRemoveAsk {
+	m.syncKitForm()
+	if m.payloadSaving || m.payloadRemoveAsk {
 		// A payload form being saved takes no key, and its question about a field takes the answers.
-		return m.updateForm(key)
+		return m.payloadFormKey(key)
+	}
+	if m.kf == nil {
+		// A form without a row the kit form can hold only leaves.
+		if keyIs(key, actBack) {
+			return m.kitFormAct(actBack)
+		}
+		return nil
 	}
 	onRow := !m.formButtonFocused() && !m.kf.form.Open()
 	if onRow && m.isPayloadForm() && m.payloadKey(key) {
@@ -305,4 +314,53 @@ func (m *Model) formTyping() bool {
 	}
 	f := m.fields[m.focus]
 	return f.takesText() && !f.readOnly
+}
+
+// formSectionTerms relates a form section to the term whose first sentence is its lead.
+var formSectionTerms = map[string]string{
+	secService: "term.service", secCredential: "term.credential", secTargets: "term.target",
+	secTools: "term.profile", secAccess: "term.effect",
+}
+
+// sectionLead is the line under the title of a section: the first sentence of the term the section is about.
+func (m *Model) sectionLead(name string) string {
+	id := formSectionTerms[name]
+	if name == secGeneral && m.section == sectionConnections && m.wizard == nil {
+		id = "term.connection"
+	}
+	if id == "" {
+		return ""
+	}
+	term, ok := kithelp.LookupTerm(helptopics.Terms(), id)
+	if !ok {
+		return ""
+	}
+	text := termText(term)
+	if i := strings.Index(text, ". "); i > 0 {
+		text = text[:i+1]
+	}
+	return text
+}
+
+// formTitle is the title line of a form: the title at the left and, where an entry is edited, its name and
+// state at the right.
+func (m *Model) formTitle(what string) string {
+	title := styles.title.Render(what)
+	if m.editing == "" || m.wizard != nil || m.section.isPage() {
+		return title
+	}
+	right := m.editing
+	if m.section == sectionConnections {
+		state := m.fieldValue(stateLabel)
+		kind := statusDim
+		if state == stateActive {
+			kind = statusOK
+		}
+		right += "  " + statusMark(kind, valueText(stateLabel, state))
+	}
+	room := m.usable(0) - lipgloss.Width(what) - 2
+	if lipgloss.Width(right) > room {
+		return title
+	}
+	return title + strings.Repeat(" ", room+2-lipgloss.Width(right)) + right
 }
