@@ -116,8 +116,8 @@ func (c *Core) invokeRequest(request InvokeRequest) (InvokeResponse, error) {
 	if len(request.Arguments) == 0 {
 		request.Arguments = json.RawMessage(`{}`)
 	}
-	if err := ValidateJSON(requestInputSchema, request.Arguments); err != nil {
-		return InvokeResponse{}, &InvalidRequestError{Message: err.Error()}
+	if err := validateArguments(requestDescriptor(), request.Arguments); err != nil {
+		return InvokeResponse{}, err
 	}
 	var arguments struct {
 		Kind     string   `json:"kind"`

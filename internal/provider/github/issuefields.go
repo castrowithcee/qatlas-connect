@@ -162,7 +162,7 @@ func selectIssueFieldsTarget(resolved *config.Resolved, raw json.RawMessage) (ta
 	hasRepository := strings.TrimSpace(arguments.Repository) != ""
 	hasOrganization := strings.TrimSpace(arguments.Organization) != ""
 	if hasRepository == hasOrganization {
-		return target{}, invalidRequest("give exactly one of repository or organization, never both or neither")
+		return target{}, invalidRequest(oneOwnerMessage)
 	}
 	if hasRepository {
 		return selectTarget(resolved, kindRepository, raw)

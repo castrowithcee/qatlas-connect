@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"errors"
@@ -17,7 +17,8 @@ const (
 	mailboxPrefix = "mailbox/"
 	folderPrefix  = "folder/"
 	senderPrefix  = "sender/"
-	childSuffix   = "/*"
+	// ChildSuffix ends the folder/PATH/* form.
+	ChildSuffix = "/*"
 
 	maxAddressLength    = 254
 	maxLocalPartLength  = 64
@@ -65,7 +66,7 @@ func (s scope) allowsFolder(name string) bool {
 		return true
 	}
 	name = normalizeFolder(name)
-	return slices.ContainsFunc(s.folders, longerPrefix(name)) || slices.ContainsFunc(s.children, longerPrefix(name))
+	return slices.ContainsFunc(s.folders, LongerPrefix(name)) || slices.ContainsFunc(s.children, LongerPrefix(name))
 }
 
 // allowsFolderDelim is the final check: the folder is a folder/PATH target itself, or a subfolder of a
@@ -87,27 +88,27 @@ func (s scope) allowsFolderDelim(name, delim string) bool {
 // folder/PATH exclusions that name the folder itself apply. An exclusion matches a leading INBOX in any case,
 // so it fails closed on a server that treats the parent INBOX case-insensitively.
 func (s scope) excludesFolder(name, delim string) bool {
-	name = inboxFolded(name)
-	if slices.ContainsFunc(s.exFolders, func(ex string) bool { return inboxFolded(ex) == name }) {
+	name = InboxFolded(name)
+	if slices.ContainsFunc(s.exFolders, func(ex string) bool { return InboxFolded(ex) == name }) {
 		return true
 	}
-	under := func(ex string) bool { return parentOf(name, delim)(inboxFolded(ex)) }
+	under := func(ex string) bool { return parentOf(name, delim)(InboxFolded(ex)) }
 	return slices.ContainsFunc(s.exFolders, under) || slices.ContainsFunc(s.exChildren, under)
 }
 
 // mayBeExcluded reports whether the folder is longer than and begins with the name of a folder exclusion,
 // which makes it a subfolder of it depending on the server's delimiter.
 func (s scope) mayBeExcluded(name string) bool {
-	name = inboxFolded(name)
-	under := func(ex string) bool { return longerPrefix(name)(inboxFolded(ex)) }
+	name = InboxFolded(name)
+	under := func(ex string) bool { return LongerPrefix(name)(InboxFolded(ex)) }
 	return slices.ContainsFunc(s.exFolders, under) || slices.ContainsFunc(s.exChildren, under)
 }
 
 // hasFolderExcludes reports whether any folder exclusion is configured.
 func (s scope) hasFolderExcludes() bool { return len(s.exFolders)+len(s.exChildren) > 0 }
 
-// longerPrefix returns a test whether name is longer than and begins with a given folder name.
-func longerPrefix(name string) func(string) bool {
+// LongerPrefix returns a test whether name is longer than and begins with a given folder name.
+func LongerPrefix(name string) func(string) bool {
 	return func(parent string) bool { return len(name) > len(parent) && strings.HasPrefix(name, parent) }
 }
 
@@ -119,8 +120,8 @@ func parentOf(name, delim string) func(string) bool {
 	}
 }
 
-// inboxFolded spells a leading INBOX in upper case, whatever follows it.
-func inboxFolded(name string) string {
+// InboxFolded spells a leading INBOX in upper case, whatever follows it.
+func InboxFolded(name string) string {
 	if len(name) >= len("INBOX") && strings.EqualFold(name[:len("INBOX")], "INBOX") {
 		return "INBOX" + name[len("INBOX"):]
 	}
@@ -154,29 +155,32 @@ func normalizeFolder(name string) string {
 }
 
 // scopeOf reads the mailbox, folder, and sender targets of one connection.
-func scopeOf(resolved *config.Resolved) (scope, error) {
-	return parseScopeExcluding(provider.TargetsOf(resolved), provider.ExcludesOf(resolved))
+func (s *Service) scopeOf(resolved *config.Resolved) (scope, error) {
+	return s.parseScopeExcluding(provider.TargetsOf(resolved), provider.ExcludesOf(resolved))
 }
 
-// parseScope reads the configured targets without exclusions.
-func parseScope(values []string) (scope, error) { return parseScopeExcluding(values, nil) }
+// ValidateTargets checks the targets and the exclusions of one connection together.
+func (s *Service) ValidateTargets(values, excludes []string) error {
+	_, err := s.parseScopeExcluding(values, excludes)
+	return err
+}
 
 // parseScopeExcluding reads the configured targets: exactly one mailbox/ADDRESS, and zero or more folder/PATH
 // and sender/ADDRESS entries, none named twice within its own kind. An exclusion is a folder/PATH,
 // folder/PATH/*, or sender/ADDRESS, named once and never equal to a target. It does not rely on the core
 // validation, so an invalid exclusion fails closed here too. No error ever quotes a configured value.
-func parseScopeExcluding(values, excludes []string) (scope, error) {
+func (s *Service) parseScopeExcluding(values, excludes []string) (scope, error) {
 	var bound scope
 	seenFolders, seenChildren, seenSenders := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, raw := range values {
-		kind, value, err := parseTarget(strings.TrimSpace(raw))
+		kind, value, err := s.ParseTarget(strings.TrimSpace(raw))
 		if err != nil {
 			return scope{}, err
 		}
 		switch kind {
 		case "mailbox":
 			if bound.mailbox != "" {
-				return scope{}, errors.New("an Infomaniak Mail connection may bind exactly one mailbox/ADDRESS target")
+				return scope{}, errors.New(s.withArticle() + " connection may bind exactly one mailbox/ADDRESS target")
 			}
 			bound.mailbox = value
 		case "folder":
@@ -200,24 +204,24 @@ func parseScopeExcluding(values, excludes []string) (scope, error) {
 		}
 	}
 	if bound.mailbox == "" {
-		return scope{}, errors.New("an Infomaniak Mail connection needs exactly one mailbox/ADDRESS target")
+		return scope{}, errors.New(s.withArticle() + " connection needs exactly one mailbox/ADDRESS target")
 	}
 	if len(bound.folders)+len(bound.children) > maxFolderTargets {
-		return scope{}, errors.New("an Infomaniak Mail connection may list at most 50 folder targets")
+		return scope{}, errors.New(s.withArticle() + " connection may list at most 50 folder targets")
 	}
 	if len(bound.senders) > maxSenderTargets {
-		return scope{}, errors.New("an Infomaniak Mail connection may list at most 50 sender targets")
+		return scope{}, errors.New(s.withArticle() + " connection may list at most 50 sender targets")
 	}
-	return bound.withExcludes(excludes)
+	return bound.withExcludes(s, excludes)
 }
 
 // withExcludes reads the exclusions of the connection into the scope.
-func (s scope) withExcludes(excludes []string) (scope, error) {
-	errInvalid := errors.New("an Infomaniak Mail exclusion must be folder/PATH, folder/PATH/*, or sender/ADDRESS, " +
+func (s scope) withExcludes(service *Service, excludes []string) (scope, error) {
+	errInvalid := errors.New(service.withArticle() + " exclusion must be folder/PATH, folder/PATH/*, or sender/ADDRESS, " +
 		"named once and different from every target")
 	named := func(list []string, value string) bool { return slices.Contains(list, value) }
 	for _, raw := range excludes {
-		kind, value, err := parseTarget(strings.TrimSpace(raw))
+		kind, value, err := service.ParseTarget(strings.TrimSpace(raw))
 		if err != nil {
 			return scope{}, errInvalid
 		}
@@ -244,45 +248,45 @@ func (s scope) withExcludes(excludes []string) (scope, error) {
 	return s, nil
 }
 
-// validateTarget checks the form of one configured target in isolation.
-func validateTarget(raw string) error {
-	_, _, err := parseTarget(strings.TrimSpace(raw))
+// ValidateTarget checks the form of one configured target in isolation.
+func (s *Service) ValidateTarget(raw string) error {
+	_, _, err := s.ParseTarget(strings.TrimSpace(raw))
 	return err
 }
 
-// parseTarget reads one target as mailbox/ADDRESS, folder/PATH, folder/PATH/* (kind children), or
+// ParseTarget reads one target as mailbox/ADDRESS, folder/PATH, folder/PATH/* (kind children), or
 // sender/ADDRESS. The mailbox keeps the spelling it was configured with, since it is the login name; a sender
 // address is lower-cased for comparison; a folder name is normalised only for INBOX.
-func parseTarget(raw string) (kind, value string, err error) {
+func (s *Service) ParseTarget(raw string) (kind, value string, err error) {
 	switch {
 	case strings.HasPrefix(raw, mailboxPrefix):
 		kind, raw = "mailbox", strings.TrimPrefix(raw, mailboxPrefix)
 		if !validAddress(raw) {
-			return "", "", errors.New("an Infomaniak Mail mailbox target must be a plain email address")
+			return "", "", errors.New(s.withArticle() + " mailbox target must be a plain email address")
 		}
 		return kind, raw, nil
 	case strings.HasPrefix(raw, senderPrefix):
 		kind, raw = "sender", strings.TrimPrefix(raw, senderPrefix)
 		if !validAddress(raw) {
-			return "", "", errors.New("an Infomaniak Mail sender target must be a plain email address")
+			return "", "", errors.New(s.withArticle() + " sender target must be a plain email address")
 		}
 		return kind, strings.ToLower(raw), nil
-	case strings.HasPrefix(raw, folderPrefix) && strings.HasSuffix(raw, childSuffix):
-		kind, raw = "children", strings.TrimSuffix(strings.TrimPrefix(raw, folderPrefix), childSuffix)
+	case strings.HasPrefix(raw, folderPrefix) && strings.HasSuffix(raw, ChildSuffix):
+		kind, raw = "children", strings.TrimSuffix(strings.TrimPrefix(raw, folderPrefix), ChildSuffix)
 		if !validFolderName(raw) {
-			return "", "", errors.New("an Infomaniak Mail folder/PATH/* target must name one folder without " +
+			return "", "", errors.New(s.withArticle() + " folder/PATH/* target must name one folder without " +
 				"control characters or the IMAP wildcards * and %")
 		}
 		return kind, normalizeFolder(raw), nil
 	case strings.HasPrefix(raw, folderPrefix):
 		kind, raw = "folder", strings.TrimPrefix(raw, folderPrefix)
 		if !validFolderName(raw) {
-			return "", "", errors.New("an Infomaniak Mail folder target must be a folder name of at most 255 " +
+			return "", "", errors.New(s.withArticle() + " folder target must be a folder name of at most 255 " +
 				"bytes without control characters or the IMAP wildcards * and %")
 		}
 		return kind, normalizeFolder(raw), nil
 	}
-	return "", "", errors.New("an Infomaniak Mail target must be mailbox/ADDRESS, folder/PATH, folder/PATH/*, or sender/ADDRESS")
+	return "", "", errors.New(s.withArticle() + " target must be mailbox/ADDRESS, folder/PATH, folder/PATH/*, or sender/ADDRESS")
 }
 
 // validFolderName keeps a folder name to one literal mailbox name: valid UTF-8 of bounded length, no control
@@ -312,18 +316,22 @@ func validAddress(address string) bool {
 		strings.Contains(domain, "@") {
 		return false
 	}
+	return validLocalPart(local) && validDomain(domain)
+}
+
+func validLocalPart(local string) bool {
 	if local[0] == '.' || local[len(local)-1] == '.' || strings.Contains(local, "..") {
 		return false
 	}
 	for i := 0; i < len(local); i++ {
-		c := local[i]
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9',
-			c == '.', c == '_', c == '%', c == '+', c == '-', c == '=':
-		default:
+		if c := local[i]; !alphanumeric(c) && strings.IndexByte("._%+-=", c) < 0 {
 			return false
 		}
 	}
+	return true
+}
+
+func validDomain(domain string) bool {
 	labels := strings.Split(domain, ".")
 	if len(labels) < 2 {
 		return false
@@ -333,11 +341,14 @@ func validAddress(address string) bool {
 			return false
 		}
 		for i := 0; i < len(label); i++ {
-			c := label[i]
-			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+			if c := label[i]; !alphanumeric(c) && c != '-' {
 				return false
 			}
 		}
 	}
 	return true
+}
+
+func alphanumeric(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }

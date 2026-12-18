@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"strconv"
@@ -12,22 +12,12 @@ import (
 
 // Bounds of the typed SEARCH filters of messages.list.
 const (
-	maxSearchText     = 256
-	maxHeaderName     = 64
-	maxHeaders        = 3
-	maxKeywords       = 5
-	maxKeywordLength  = 64
-	maxSearchSize     = 1<<32 - 1
-	searchTextSchema  = `{"type":"string","minLength":1,"maxLength":256}`
-	searchHeaderShape = `{"type":"array","maxItems":3,"items":{"type":"object","properties":{` +
-		`"name":{"type":"string","pattern":"^[!-9;-~]{1,64}$"},` +
-		`"value":{"type":"string","maxLength":256}},"required":["name","value"],"additionalProperties":false}}`
-	// keywordShape allows the printable ASCII atom characters of RFC 3501 except the atom-specials
-	// ( ) { % * " \ ] and so also a leading backslash.
-	keywordShape = `{"type":"array","maxItems":5,"items":{"type":"string","minLength":1,"maxLength":64,` +
-		`"pattern":"^[!#-$&-'+-\\[^-z|-~]+$"}}`
-	searchSizeSchema = `{"type":"integer","minimum":0,"maximum":4294967295}`
-	searchDateSchema = `{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}`
+	MaxSearchText    = 256
+	MaxHeaderName    = 64
+	MaxHeaders       = 3
+	MaxKeywords      = 5
+	MaxKeywordLength = 64
+	maxSearchSize    = 1<<32 - 1
 )
 
 // headerArgument is one HEADER search pair.
@@ -66,6 +56,25 @@ type searchArguments struct {
 // are the existing filters that on excludes, and unread the one that seen must not contradict.
 func searchFilters(in searchArguments, unread bool, since, before time.Time) (imap.SearchCriteria, error) {
 	var c imap.SearchCriteria
+	if err := addTextFilters(&c, in); err != nil {
+		return c, err
+	}
+	if err := addSizeFilters(&c, in); err != nil {
+		return c, err
+	}
+	if err := addDateFilters(&c, in, since, before); err != nil {
+		return c, err
+	}
+	if err := addFlagFilters(&c, in, unread); err != nil {
+		return c, err
+	}
+	if err := addKeywordFilters(&c, in); err != nil {
+		return c, err
+	}
+	return c, nil
+}
+
+func addTextFilters(c *imap.SearchCriteria, in searchArguments) error {
 	texts := []struct {
 		name  string
 		value *string
@@ -75,49 +84,59 @@ func searchFilters(in searchArguments, unread bool, since, before time.Time) (im
 		if t.value == nil {
 			continue
 		}
-		if !validSearchText(*t.value, 1) {
-			return c, invalidRequest(t.name + " must be 1 to " + strconv.Itoa(maxSearchText) + " bytes without control characters")
+		if err := checkSearchText(t.name, *t.value); err != nil {
+			return err
 		}
 		c.Header = append(c.Header, imap.SearchCriteriaHeaderField{Key: t.key, Value: *t.value})
 	}
-	if len(in.Header) > maxHeaders {
-		return c, invalidRequest("header takes at most " + strconv.Itoa(maxHeaders) + " pairs")
+	if len(in.Header) > MaxHeaders {
+		return invalidRequest("header takes at most " + strconv.Itoa(MaxHeaders) + " pairs")
 	}
 	for _, h := range in.Header {
 		if !validHeaderName(h.Name) {
-			return c, invalidRequest("header name must be 1 to " + strconv.Itoa(maxHeaderName) +
+			return invalidRequest("header name must be 1 to " + strconv.Itoa(MaxHeaderName) +
 				" printable ASCII characters without a colon")
 		}
 		if !validSearchText(h.Value, 0) {
-			return c, invalidRequest("header value must be at most " + strconv.Itoa(maxSearchText) +
+			return invalidRequest("header value must be at most " + strconv.Itoa(MaxSearchText) +
 				" bytes without control characters")
 		}
 		c.Header = append(c.Header, imap.SearchCriteriaHeaderField{Key: h.Name, Value: h.Value})
 	}
 	if in.Body != nil {
-		if !validSearchText(*in.Body, 1) {
-			return c, invalidRequest("body must be 1 to " + strconv.Itoa(maxSearchText) + " bytes without control characters")
+		if err := checkSearchText("body", *in.Body); err != nil {
+			return err
 		}
 		c.Body = []string{*in.Body}
 	}
 	if in.Text != nil {
-		if !validSearchText(*in.Text, 1) {
-			return c, invalidRequest("text must be 1 to " + strconv.Itoa(maxSearchText) + " bytes without control characters")
+		if err := checkSearchText("text", *in.Text); err != nil {
+			return err
 		}
 		c.Text = []string{*in.Text}
 	}
+	return nil
+}
 
+func checkSearchText(name, value string) error {
+	if !validSearchText(value, 1) {
+		return invalidRequest(name + " must be 1 to " + strconv.Itoa(MaxSearchText) + " bytes without control characters")
+	}
+	return nil
+}
+
+func addSizeFilters(c *imap.SearchCriteria, in searchArguments) error {
 	for _, size := range []struct {
 		name  string
 		value *int64
 	}{{"larger", in.Larger}, {"smaller", in.Smaller}} {
 		if size.value != nil && (*size.value < 0 || *size.value > maxSearchSize) {
-			return c, invalidRequest(size.name + " must be between 0 and 4294967295 bytes")
+			return invalidRequest(size.name + " must be between 0 and 4294967295 bytes")
 		}
 	}
 	if in.Smaller != nil && *in.Smaller == 0 {
 		// SMALLER 0 can match nothing, and the library sends no SMALLER for 0.
-		return c, invalidRequest("smaller must be at least 1 byte")
+		return invalidRequest("smaller must be at least 1 byte")
 	}
 	if in.Larger != nil {
 		c.Larger = *in.Larger
@@ -125,43 +144,43 @@ func searchFilters(in searchArguments, unread bool, since, before time.Time) (im
 	if in.Smaller != nil {
 		c.Smaller = *in.Smaller
 		if in.Larger != nil && *in.Smaller <= *in.Larger {
-			return c, invalidRequest("smaller must be greater than larger")
+			return invalidRequest("smaller must be greater than larger")
 		}
 	}
+	return nil
+}
 
+func addDateFilters(c *imap.SearchCriteria, in searchArguments, since, before time.Time) error {
 	if in.On != "" {
 		if !since.IsZero() || !before.IsZero() {
-			return c, invalidRequest("on cannot be combined with since or before")
+			return invalidRequest("on cannot be combined with since or before")
 		}
 		day, err := parseDate(in.On)
 		if err != nil {
-			return c, invalidRequest("on must be a date as YYYY-MM-DD")
+			return invalidRequest("on must be a date as YYYY-MM-DD")
 		}
 		c.Since, c.Before = day, day.AddDate(0, 0, 1)
 	}
 	var err error
-	if c.SentSince, err = parseDate(in.SentSince); err != nil {
-		return c, invalidRequest("sent_since must be a date as YYYY-MM-DD")
-	}
-	if c.SentBefore, err = parseDate(in.SentBefore); err != nil {
-		return c, invalidRequest("sent_before must be a date as YYYY-MM-DD")
-	}
-	if !c.SentSince.IsZero() && !c.SentBefore.IsZero() && !c.SentSince.Before(c.SentBefore) {
-		return c, invalidRequest("sent_since must be earlier than sent_before")
+	if c.SentSince, c.SentBefore, err = dateWindow("sent_since", in.SentSince, "sent_before", in.SentBefore); err != nil {
+		return err
 	}
 	if in.SentOn != "" {
 		if !c.SentSince.IsZero() || !c.SentBefore.IsZero() {
-			return c, invalidRequest("sent_on cannot be combined with sent_since or sent_before")
+			return invalidRequest("sent_on cannot be combined with sent_since or sent_before")
 		}
 		day, err := parseDate(in.SentOn)
 		if err != nil {
-			return c, invalidRequest("sent_on must be a date as YYYY-MM-DD")
+			return invalidRequest("sent_on must be a date as YYYY-MM-DD")
 		}
 		c.SentSince, c.SentBefore = day, day.AddDate(0, 0, 1)
 	}
+	return nil
+}
 
+func addFlagFilters(c *imap.SearchCriteria, in searchArguments, unread bool) error {
 	if unread && in.Seen != nil {
-		return c, invalidRequest("seen cannot be combined with unread")
+		return invalidRequest("seen cannot be combined with unread")
 	}
 	if unread {
 		c.NotFlag = append(c.NotFlag, imap.FlagSeen)
@@ -179,35 +198,41 @@ func searchFilters(in searchArguments, unread bool, since, before time.Time) (im
 			c.NotFlag = append(c.NotFlag, f.flag)
 		}
 	}
+	return nil
+}
 
-	if len(in.Keyword) > maxKeywords || len(in.Unkeyword) > maxKeywords {
-		return c, invalidRequest("keyword and unkeyword take at most " + strconv.Itoa(maxKeywords) + " entries each")
+func addKeywordFilters(c *imap.SearchCriteria, in searchArguments) error {
+	if len(in.Keyword) > MaxKeywords || len(in.Unkeyword) > MaxKeywords {
+		return invalidRequest("keyword and unkeyword take at most " + strconv.Itoa(MaxKeywords) + " entries each")
 	}
 	wanted := make(map[string]bool, len(in.Keyword))
 	for _, k := range in.Keyword {
 		if !validKeyword(k) {
-			return c, invalidRequest("a keyword must be 1 to " + strconv.Itoa(maxKeywordLength) +
-				" IMAP atom characters and must not start with a backslash")
+			return errKeyword()
 		}
 		wanted[strings.ToLower(k)] = true
 		c.Flag = append(c.Flag, imap.Flag(k))
 	}
 	for _, k := range in.Unkeyword {
 		if !validKeyword(k) {
-			return c, invalidRequest("a keyword must be 1 to " + strconv.Itoa(maxKeywordLength) +
-				" IMAP atom characters and must not start with a backslash")
+			return errKeyword()
 		}
 		if wanted[strings.ToLower(k)] {
-			return c, invalidRequest("a keyword cannot be in both keyword and unkeyword")
+			return invalidRequest("a keyword cannot be in both keyword and unkeyword")
 		}
 		c.NotFlag = append(c.NotFlag, imap.Flag(k))
 	}
-	return c, nil
+	return nil
 }
 
-// validSearchText accepts valid UTF-8 of min to maxSearchText bytes without control characters.
+func errKeyword() error {
+	return invalidRequest("a keyword must be 1 to " + strconv.Itoa(MaxKeywordLength) +
+		" IMAP atom characters and must not start with a backslash")
+}
+
+// validSearchText accepts valid UTF-8 of min to MaxSearchText bytes without control characters.
 func validSearchText(value string, min int) bool {
-	if len(value) < min || len(value) > maxSearchText || !utf8.ValidString(value) {
+	if len(value) < min || len(value) > MaxSearchText || !utf8.ValidString(value) {
 		return false
 	}
 	for _, r := range value {
@@ -220,7 +245,7 @@ func validSearchText(value string, min int) bool {
 
 // validHeaderName accepts an RFC 5322 field name: printable ASCII (33 to 126) without a colon.
 func validHeaderName(name string) bool {
-	if name == "" || len(name) > maxHeaderName {
+	if name == "" || len(name) > MaxHeaderName {
 		return false
 	}
 	for i := 0; i < len(name); i++ {
@@ -233,7 +258,7 @@ func validHeaderName(name string) bool {
 
 // validKeyword accepts an IMAP atom (RFC 3501 ATOM-CHAR) that is no system flag.
 func validKeyword(value string) bool {
-	if value == "" || len(value) > maxKeywordLength {
+	if value == "" || len(value) > MaxKeywordLength {
 		return false
 	}
 	for i := 0; i < len(value); i++ {

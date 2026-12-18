@@ -273,20 +273,21 @@ func validateFields(descriptor capability.Descriptor, fields []string) error {
 	if fields == nil {
 		return nil
 	}
-	names := SelectableFields(descriptor)
+	names, valid := SelectableFields(descriptor), "; valid fields: "
 	if len(names) == 0 {
 		names = resultMembers(descriptor.OutputSchema)
+		valid = "; fields selects only top-level members of this result: "
 	}
 	if len(names) == 0 {
 		return &InvalidRequestError{Message: fmt.Sprintf("fields is not supported: %s returns neither a result list nor an object", descriptor.ID)}
 	}
 	if len(fields) == 0 {
-		return &InvalidRequestError{Message: "fields must name at least one field; valid fields: " + strings.Join(names, ", ")}
+		return &InvalidRequestError{Message: "fields must name at least one field" + valid + strings.Join(names, ", ")}
 	}
 	for _, field := range fields {
 		if !containsString(names, field) {
-			return &InvalidRequestError{Message: fmt.Sprintf("unknown field %q", field) +
-				DidYouMean(Suggest(field, names)) + "; valid fields: " + strings.Join(names, ", ")}
+			return &InvalidRequestError{Message: "unknown field " + quoteName(field) +
+				DidYouMean(Suggest(field, names)) + valid + strings.Join(names, ", ")}
 		}
 	}
 	return nil
