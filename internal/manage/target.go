@@ -58,7 +58,8 @@ func (s *Service) CanBrowseTargets(providerID string) bool {
 // TargetChoiceError is the only error a target choice returns for a failure of the read itself. Code is the
 // stable code of the failure (the provider class, or admin-required, invalid-request, unsupported-capability,
 // vault-locked, missing-secret, approval-required, runtime, and for a draft unsaved-secret,
-// certificates-unconfirmed and vault-locked-here); the text is fixed per code and never carries anything a provider or a value said.
+// certificates-unconfirmed and vault-locked-here); the text is fixed per code and never carries anything a
+// provider or a value said.
 type TargetChoiceError struct{ Code string }
 
 func (e *TargetChoiceError) Error() string {
