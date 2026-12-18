@@ -177,6 +177,8 @@ func (v *Vault) refresh() error {
 	return err
 }
 
+// lockApprovals keeps every other change of the approvals, the agent tokens and the settings out, in this
+// process and any other, until unlock. It must not be taken again while it is held.
 func (v *Vault) lockApprovals() (unlock func(), err error) {
 	path := filepath.Join(v.dir, approvalsChangeLockFile)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)

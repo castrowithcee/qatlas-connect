@@ -282,15 +282,63 @@ func EffectiveSettings(v *Vault) (Settings, error) {
 // vault. Whether the caller proved the passphrase is the caller's to check, except for keeping the vault
 // unlocked: that is turned on only after a person gave the passphrase in this process. A change of it gives
 // the vault a machine key or takes it away.
+//
+// Every setting is replaced, a change another process made meanwhile included; ChangeSettings keeps it.
 func (v *Vault) SetSettings(settings Settings) error {
-	if err := settings.Validate(); err != nil {
-		return err
+	return v.changeSettings(func(Settings, bool) Settings { return settings })
+}
+
+// ChangeSettings is SetSettings of the settings in which next differs from base, the settings a person was
+// shown. The others stay as they are in the vault now. An untrusted settings.age is replaced by next whole.
+func (v *Vault) ChangeSettings(base, next Settings) error {
+	return v.changeSettings(func(current Settings, trusted bool) Settings {
+		if !trusted {
+			return next
+		}
+		return current.changed(base, next)
+	})
+}
+
+// changed returns s with the settings in which next differs from base.
+func (s Settings) changed(base, next Settings) Settings {
+	if next.Update != base.Update {
+		s.Update = next.Update
 	}
+	if next.IdleTimeout != base.IdleTimeout {
+		s.IdleTimeout = next.IdleTimeout
+	}
+	if next.AdminTimeout != base.AdminTimeout {
+		s.AdminTimeout = next.AdminTimeout
+	}
+	if next.RetentionDays != base.RetentionDays {
+		s.RetentionDays = next.RetentionDays
+	}
+	if next.MaxUnlock != base.MaxUnlock {
+		s.MaxUnlock = next.MaxUnlock
+	}
+	if next.KeepUnlocked != base.KeepUnlocked {
+		s.KeepUnlocked = next.KeepUnlocked
+	}
+	return s
+}
+
+// changeSettings writes what change makes of the settings as they are in settings.age now, or of SafeSettings
+// where that is not trusted. No other change of them runs until it returns.
+func (v *Vault) changeSettings(change func(current Settings, trusted bool) Settings) error {
 	key, err := v.identity()
 	if err != nil {
 		return err
 	}
-	before, _ := ReadSettings(v.dir, key)
+	unlock, err := v.lockApprovals()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	before, readErr := ReadSettings(v.dir, key)
+	settings := change(before, readErr == nil)
+	if err := settings.Validate(); err != nil {
+		return err
+	}
 	if settings.KeepUnlocked && !before.KeepUnlocked && v.adminProof() == (kitapproval.Admin{}) {
 		return ErrKeepUnlockedNeedsPassphrase
 	}
@@ -346,15 +394,13 @@ func (v *Vault) SetUpdateBehaviour(behaviour UpdateBehaviour) error {
 	if _, err := ParseUpdateBehaviour(string(behaviour)); err != nil {
 		return err
 	}
-	settings, err := v.Settings()
-	if errors.Is(err, ErrSettingsUntrusted) {
-		settings, err = DefaultSettings(), nil
-	}
-	if err != nil {
-		return err
-	}
-	settings.Update = behaviour
-	return v.SetSettings(settings)
+	return v.changeSettings(func(settings Settings, trusted bool) Settings {
+		if !trusted {
+			settings = DefaultSettings()
+		}
+		settings.Update = behaviour
+		return settings
+	})
 }
 
 // FormatTimeout writes d as a compact Go duration such as 12h, 10m or 0s: the trailing zero units
