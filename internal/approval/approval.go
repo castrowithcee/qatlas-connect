@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -562,7 +563,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // VaultScopes returns the scope of every connection of cfg that reads a credential of type vault, as it is
 // configured now and sorted by name: what an approval with an agent token is decided on (see
-// vault.Vault.ApproveWithToken), whether or not the vault holds an entry for its credential yet.
+// vault.Vault.ApproveWithTokenConnections), whether or not the vault holds an entry for its credential yet.
 func VaultScopes(cfg *config.Config) ([]vault.Scope, error) {
 	if cfg == nil {
 		return nil, nil
@@ -579,6 +580,21 @@ func VaultScopes(cfg *config.Config) ([]vault.Scope, error) {
 		scopes = append(scopes, secret.ScopeOf(resolved))
 	}
 	return scopes, nil
+}
+
+// ListedOnlyTools returns, sorted, the tools the tools lists of scopes name that a connection offers only when
+// its list names them, whatever its effects allow, as the provider of each scope in cfg declares them.
+func ListedOnlyTools(cfg *config.Config, scopes []vault.Scope) []string {
+	listed := map[string]bool{}
+	for _, scope := range scopes {
+		metadata, _ := cfg.ProviderMetadata(scope.Provider)
+		for _, tool := range metadata.Tools {
+			if tool.RequiresToolAllowList && slices.Contains(scope.Tools, tool.ID) {
+				listed[tool.ID] = true
+			}
+		}
+	}
+	return sortedKeys(listed)
 }
 
 // ConnectionIDs returns the config id of every connection of cfg that has one, by name.
@@ -600,8 +616,8 @@ func ConnectionIDs(cfg *config.Config) map[string]string {
 // from the vault; one the vault unlocked in this process holds no approval for; and one whose approval was
 // given for a credential entry since removed or stored anew; and one that is disabled or past its active_until
 // at now, as approved or as configured now. It is the same rule the vault applies when a token approves (see
-// vault.Vault.ApproveWithToken), so 'qconnect vault token list' and 'show' warn about exactly the models
-// an approval would skip.
+// vault.Vault.ApproveWithTokenConnections), so 'qconnect vault token list' and 'show' warn about exactly the
+// models an approval would skip.
 func LapsedModels(cfg *config.Config, v *vault.Vault, token vault.Token, now time.Time) ([]string, error) {
 	approvals, err := v.Approvals()
 	if err != nil {

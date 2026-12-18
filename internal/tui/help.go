@@ -26,7 +26,7 @@ func (m *Model) openHelp() {
 		h.SetTopic(m.helpTopic)
 	}
 	m.clearMessages()
-	m.showModal(vimHelp{h}, func(act action) tea.Cmd {
+	m.showModal(h, func(act action) tea.Cmd {
 		m.helpTopic = h.Topic()
 		m.closeModal()
 		if act == actBack || act == actHelp {
@@ -36,9 +36,3 @@ func (m *Model) openHelp() {
 		return m.pressAction(act)
 	})
 }
-
-// vimHelp is the kit's help that also takes the vim letters for the arrows, as every screen without a text
-// line does.
-type vimHelp struct{ *kittui.Help }
-
-func (h vimHelp) Update(msg tea.KeyPressMsg) (action, bool) { return h.Help.Update(vimArrow(msg)) }

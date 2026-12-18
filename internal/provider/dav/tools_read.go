@@ -189,7 +189,7 @@ func (c *Client) listEvents(ctx context.Context, calendar, body string, filter E
 		if c.Failure(&resources[i], op) != nil {
 			continue
 		}
-		page.Events = addEvents(page.Events, seen, id, &resources[i], filter.Expand)
+		page.Events = addEvents(page.Events, seen, id, c.Server.ETagOf(resources[i].Text[KeyETag]), &resources[i], filter.Expand)
 	}
 	sort.Slice(page.Events, func(i, j int) bool {
 		a, b := page.Events[i], page.Events[j]
@@ -207,8 +207,7 @@ func (c *Client) listEvents(ctx context.Context, calendar, body string, filter E
 }
 
 // addEvents parses the calendar object of one node into events; a node that does not parse adds none.
-func addEvents(events []Event, seen map[string]bool, id string, r *Resource, expand bool) []Event {
-	etag := ETagOf(r.Text[KeyETag])
+func addEvents(events []Event, seen map[string]bool, id, etag string, r *Resource, expand bool) []Event {
 	if expand {
 		// An expanded resource holds one VEVENT per occurrence; id and recurrence_id identify one.
 		occurrences, err := ParseOccurrences(r.Text[KeyCalendar])
@@ -249,7 +248,7 @@ func (c *Client) getEvent(ctx context.Context, calendar, id string) (*EventResul
 		return nil, provider.InvalidResponse(op, c.Server.subject()+" returned an event that is not a valid iCalendar object")
 	}
 	event.ID = id
-	event.ETag = ETagOf(header.Get("ETag"))
+	event.ETag = c.Server.ETagOf(header.Get("ETag"))
 	return &EventResult{Calendar: calendar, Event: *event}, nil
 }
 
@@ -281,7 +280,7 @@ func (c *Client) listContacts(ctx context.Context, book, body string, filter Con
 			contact.Email = contact.Emails[0].Value
 		}
 		contact.ID = id
-		contact.ETag = ETagOf(resources[i].Text[KeyETag])
+		contact.ETag = c.Server.ETagOf(resources[i].Text[KeyETag])
 		page.Contacts = append(page.Contacts, *contact)
 	}
 	sort.Slice(page.Contacts, func(i, j int) bool {
@@ -307,6 +306,6 @@ func (c *Client) getContact(ctx context.Context, book, id string) (*ContactResul
 		return nil, provider.InvalidResponse(op, c.Server.subject()+" returned a contact that is not a valid vCard")
 	}
 	contact.ID = id
-	contact.ETag = ETagOf(header.Get("ETag"))
+	contact.ETag = c.Server.ETagOf(header.Get("ETag"))
 	return &ContactResult{Addressbook: book, Contact: *contact}, nil
 }

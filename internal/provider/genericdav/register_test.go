@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -89,7 +90,14 @@ func TestOpenRegistersEveryFormOfTheSecret(t *testing.T) {
 
 func checkDescriptor(t *testing.T, d capability.Descriptor) {
 	t.Helper()
-	if d.Risk.Effect != capability.EffectRead || d.Risk.Confirmation != capability.ConfirmationNone || !d.Risk.OpenWorld {
+	parts := strings.Split(d.ID, ".")
+	effect, confirmation := capability.EffectRead, capability.ConfirmationNone
+	if change, ok := map[string]capability.Effect{"create": capability.EffectCreate, "update": capability.EffectUpdate,
+		"delete": capability.EffectDelete}[parts[2]]; ok {
+		effect, confirmation = change, capability.ConfirmationRequired
+	}
+	if d.Risk.Effect != effect || d.Risk.Confirmation != confirmation || !d.Risk.OpenWorld ||
+		d.RequiresToolAllowList != (parts[2] == "delete") {
 		t.Errorf("%s = %+v", d.ID, d.Risk)
 	}
 	sensitivity := map[string]string{"calendars": collectionsSensitivity, "address-books": collectionsSensitivity,
@@ -105,7 +113,7 @@ func checkDescriptor(t *testing.T, d capability.Descriptor) {
 	}
 }
 
-func TestRegisterPublishesTheReadTools(t *testing.T) {
+func TestRegisterPublishesTheTools(t *testing.T) {
 	reg := capability.NewRegistry()
 	if err := Register(reg); err != nil {
 		t.Fatalf("Register() = %v", err)
@@ -116,8 +124,10 @@ func TestRegisterPublishesTheReadTools(t *testing.T) {
 		checkDescriptor(t, d)
 	}
 	sort.Strings(got)
-	want := []string{"dav.address-books.list", "dav.calendars.list", "dav.contacts.get", "dav.contacts.list",
-		"dav.events.get", "dav.events.list", "dav.tasks.get", "dav.tasks.list"}
+	want := []string{"dav.address-books.list", "dav.calendars.list", "dav.contacts.create", "dav.contacts.delete",
+		"dav.contacts.get", "dav.contacts.list", "dav.contacts.update", "dav.events.create", "dav.events.delete",
+		"dav.events.get", "dav.events.list", "dav.events.update", "dav.tasks.create", "dav.tasks.delete",
+		"dav.tasks.get", "dav.tasks.list", "dav.tasks.update"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tool IDs = %v, want %v", got, want)
 	}
@@ -131,10 +141,11 @@ func checkMetadata(t *testing.T, reg *capability.Registry) {
 		!strings.Contains(meta.Description, "CalDAV") || !strings.Contains(meta.Description, "CardDAV") {
 		t.Errorf("metadata = %+v", meta)
 	}
-	if !meta.Target.Required || len(meta.Target.Kinds) != 2 || len(meta.Profiles) != 1 || !meta.Profiles[0].Recommended ||
+	if !meta.Target.Required || len(meta.Target.Kinds) != 2 || len(meta.Profiles) != 4 || !meta.Profiles[0].Recommended ||
 		len(meta.Profiles[0].Tools) != 8 {
 		t.Errorf("targets and profiles = %+v", meta)
 	}
+	checkWritingProfiles(t, meta.Profiles[1:])
 	if len(meta.SecretRoles) != 2 || meta.SecretRoles[0].Name != "username" || meta.SecretRoles[1].Name != "password" {
 		t.Errorf("roles = %+v", meta.SecretRoles)
 	}
@@ -155,5 +166,20 @@ func TestTargetsOfTheReadTools(t *testing.T) {
 	}
 	if ok, _ = reaches(tasksList.ID, []string{"calendar/work"}); !ok {
 		t.Error("a calendar target does not reach the task tools")
+	}
+}
+
+// checkWritingProfiles expects the read tools plus a create and an update, and never a delete.
+func checkWritingProfiles(t *testing.T, profiles []config.ToolProfile) {
+	t.Helper()
+	for _, profile := range profiles {
+		if profile.Recommended || len(profile.Tools) != 10 {
+			t.Errorf("profile %s = %+v", profile.ID, profile)
+		}
+		for _, id := range profile.Tools {
+			if strings.HasSuffix(id, ".delete") {
+				t.Errorf("profile %s grants %s", profile.ID, id)
+			}
+		}
 	}
 }

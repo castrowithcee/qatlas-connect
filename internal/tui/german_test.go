@@ -226,7 +226,7 @@ func accessGermanScreens() []germanScreen {
 		}},
 		{"approve all question", func(t *testing.T) *Model {
 			m := approvals(t)
-			pump(t, m, "A")
+			pump(t, m, "Y")
 			return m
 		}},
 		{"rename form", func(t *testing.T) *Model {

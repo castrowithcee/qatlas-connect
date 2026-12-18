@@ -24,201 +24,106 @@ func helpRoundTrip(t *testing.T, m *Model, what string) {
 	}
 }
 
-func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
-	t.Run("tab line and list", func(t *testing.T) {
-		m, _, _ := newModel(t)
-		m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-		seedServices(t, m, "a-one", "b-two", "c-three")
-		m.screen, m.navZone = screenNav, optionBar(true)
-		press(t, m, "l")
-		if m.section != sectionCredentials || m.screen != screenNav {
-			t.Fatalf("l = section %v screen %v, want Credentials on the option bar", m.section, m.screen)
-		}
-		press(t, m, "h", "K")
-		if m.section != sectionServices || m.onOptionBar() {
-			t.Fatalf("h, K = section %v bar %v, want Services on the tab line", m.section, m.onOptionBar())
-		}
-		press(t, m, "end")
-		if m.section != sectionGeneral {
-			t.Fatalf("end = section %v, want the last area", m.section)
-		}
-		press(t, m, "home")
-		if m.section != sectionOverview {
-			t.Fatalf("home = section %v, want the first area", m.section)
-		}
-		m.screen, m.section = screenNav, sectionServices
-		m.resetList(m.section)
-		press(t, m, "j", "j")
-		if m.screen != screenList {
-			t.Fatalf("j, j = screen %v, want the list", m.screen)
-		}
-		press(t, m, "j")
-		if name := selectedName(t, m); name != "b-two" {
-			t.Fatalf("j selected %q, want b-two", name)
-		}
-		press(t, m, "K")
-		if name := selectedName(t, m); name != "a-one" {
-			t.Fatalf("k selected %q, want a-one", name)
-		}
-		press(t, m, "l")
-		if m.screen != screenList {
-			t.Fatalf("l in the list = screen %v, want the list unchanged", m.screen)
-		}
-		press(t, m, "h")
-		if m.screen != screenList {
-			t.Fatalf("h in the list = screen %v, want the list unchanged", m.screen)
-		}
-		press(t, m, "K", "K")
-		if m.screen != screenNav {
-			t.Fatalf("k at the first entry = screen %v, want the tab line", m.screen)
-		}
-	})
+// freedLetters are letters no action holds, which move nothing either: the arrow keys do.
+var freedLetters = []string{"h", "j", "K", "o", "A"}
 
-	t.Run("list filter reads the letters as text", func(t *testing.T) {
+func TestFreedLettersDoNothingOnAnyKindOfScreen(t *testing.T) {
+	unmoved := func(t *testing.T, m *Model, what string) {
+		t.Helper()
+		before := m.render()
+		for _, k := range freedLetters {
+			press(t, m, k)
+			if after := m.render(); after != before {
+				t.Errorf("%s: %q changed the screen:\n%s", what, k, after)
+				return
+			}
+		}
+	}
+	lists, _, _ := newModel(t)
+	lists.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	seedServices(t, lists, "a-one", "b-two", "c-three")
+	for s := section(0); s < sectionCount; s++ {
+		lists.section = s
+		for _, bar := range []bool{false, true} {
+			lists.screen, lists.navZone = screenNav, optionBar(bar)
+			unmoved(t, lists, "tab line of "+s.title())
+		}
+	}
+	lists.screen, lists.section = screenNav, sectionServices
+	lists.resetList(lists.section)
+	press(t, lists, "down", "down")
+	if name := selectedName(t, lists); name != "b-two" {
+		t.Fatalf("down selected %q, want b-two", name)
+	}
+	unmoved(t, lists, "list")
+	press(t, lists, "d")
+	unmoved(t, lists, "question")
+	press(t, lists, "esc", "?")
+	unmoved(t, lists, "help")
+	press(t, lists, "esc", "k")
+	unmoved(t, lists, "action overview")
+
+	targets, _, _ := knownTargetsModel(t)
+	openEntryForm(t, targets, sectionConnections, "gh-a")
+	openTargetList(t, targets)
+	press(t, targets, "down")
+	unmoved(t, targets, "target list")
+
+	summary, _, _, _, _ := newStoreModel(t)
+	walkSetup(t, summary, stepSummary)
+	unmoved(t, summary, "setup summary")
+	helpRoundTrip(t, summary, "the setup summary")
+}
+
+func TestLettersAreTextWhereTextIsTyped(t *testing.T) {
+	t.Run("list filter", func(t *testing.T) {
 		m, _, _ := newModel(t)
 		seedServices(t, m, "a-one", "b-two")
 		m.screen = screenList
-		press(t, m, "/", "j", "k")
-		if got := m.list.Query(); got != "jk" {
+		press(t, m, "/", "l", "Y")
+		if got := m.list.Query(); got != "lY" {
 			t.Fatalf("filter = %q, want the typed letters", got)
 		}
 	})
-
-	t.Run("form rows", func(t *testing.T) {
+	t.Run("form row", func(t *testing.T) {
 		m, _, _ := newModel(t)
-		addService(t, m, "wiki", "https://wiki.example.invalid")
-		addCredential(t, m, "reader", "WIKI_ID", "WIKI_SECRET")
-		openSectionByName(t, m, sectionConnections)
+		openSectionByName(t, m, sectionServices)
 		pressNew(t, m)
+		focusField(t, m, "name")
 		clearField(t, m)
-		typeText(t, m, "hjkl")
-		if got := m.fieldValue("name"); got != "hjkl" {
+		typeText(t, m, "hjklY")
+		if got := m.fieldValue("name"); got != "hjklY" {
 			t.Fatalf("name = %q, want the letters typed as text", got)
 		}
-		// A choice row followed by another choice row: j and K move like the arrows there.
-		focusField(t, m, "service")
-		press(t, m, "j")
-		if m.fields[m.focus].label == "service" {
-			t.Fatal("j on a choice row did not move to the next row")
-		}
-		press(t, m, "K")
-		if m.fields[m.focus].label != "service" {
-			t.Fatalf("k reached %q, want the service row again", m.fields[m.focus].label)
-		}
 	})
-
-	t.Run("help topics and text", func(t *testing.T) {
-		m, _, _ := newModel(t)
-		m.Update(tea.WindowSizeMsg{Width: 60, Height: minimumHeight})
-		press(t, m, "?", "l")
-		if i := helpTopicIndex(t, m); i != 1 {
-			t.Fatalf("l = topic %d, want 1", i)
-		}
-		press(t, m, "h")
-		if i := helpTopicIndex(t, m); i != 0 {
-			t.Fatalf("h = topic %d, want 0", i)
-		}
-		m.render()
-		press(t, m, "j")
-		if got := helpOffset(t, m); got != 1 {
-			t.Fatalf("j = offset %d, want 1", got)
-		}
-		press(t, m, "K")
-		if got := helpOffset(t, m); got != 0 {
-			t.Fatalf("k = offset %d, want 0", got)
-		}
-	})
-
-	t.Run("target and path lists", func(t *testing.T) {
-		m, _, _ := knownTargetsModel(t)
-		openEntryForm(t, m, sectionConnections, "gh-a")
-		openTargetList(t, m)
-		press(t, m, "j")
-		if targetCursor(m) != 1 {
-			t.Fatalf("j = cursor %d, want 1", targetCursor(m))
-		}
-		press(t, m, "K", "l", "h")
-		if targetCursor(m) != 0 || m.screen != screenTargets {
-			t.Fatalf("K, l, h = cursor %d screen %v, want the first target on the list", targetCursor(m), m.screen)
-		}
-		press(t, m, "esc")
-
-		dir := t.TempDir()
-		p, _ := toolsModel(t, wikiRegistry(t), map[string]config.Connection{
-			"wiki": {Service: "wiki", Credential: "reader", Paths: []string{dir, dir + "/sub"}},
-		})
-		openEntryForm(t, p, sectionConnections, "wiki")
-		openPathList(t, p)
-		press(t, p, "j")
-		if p.pathList.cursor() != 1 {
-			t.Fatalf("j = cursor %d, want 1", p.pathList.cursor())
-		}
-		press(t, p, "K", "l", "h")
-		if p.pathList.cursor() != 0 || p.screen != screenPaths {
-			t.Fatalf("K, l, h = cursor %d screen %v, want the first path on the list", p.pathList.cursor(), p.screen)
-		}
-	})
-
-	t.Run("typed target and path lines", func(t *testing.T) {
+	t.Run("typed target line", func(t *testing.T) {
 		m, _, _ := knownTargetsModel(t)
 		openEntryForm(t, m, sectionConnections, "gh-a")
 		openTargetList(t, m)
 		press(t, m, "n")
-		typeText(t, m, "jk")
-		if got := m.targetAdd.query(); got != "jk" {
+		typeText(t, m, "lY")
+		if got := m.targetAdd.query(); got != "lY" {
 			t.Fatalf("the add menu line = %q, want the letters as text", got)
 		}
 	})
-
 	t.Run("target picker search", func(t *testing.T) {
 		m := pickerModel(t, &listSource{list: pickPage(group("a"), group("b"))})
 		openPicker(t, m)
-		press(t, m, "/", "j", "k")
-		if got := m.targetPick.top().query(); got != "jk" {
+		press(t, m, "/", "l", "Y")
+		if got := m.targetPick.top().query(); got != "lY" {
 			t.Fatalf("picker search = %q, want the letters as text", got)
 		}
 	})
-
 	t.Run("template choice", func(t *testing.T) {
 		m, _ := templateModel(t)
 		openSectionByName(t, m, sectionConnections)
-		press(t, m, "enter") // the list
+		press(t, m, "enter")
 		m.screen = screenList
-		press(t, m, "n")
-		if m.screen != screenTemplate {
-			t.Fatalf("n = screen %v, want the template question", m.screen)
-		}
-		index := func() int {
-			i, _ := chosen(m.template.list, 2)
-			return i
-		}
-		for _, step := range []struct {
-			key  string
-			want int
-		}{{"j", 1}, {"K", 0}, {"end", 1}, {"home", 0}} {
-			press(t, m, step.key)
-			if got := index(); got != step.want {
-				t.Fatalf("%s = index %d, want %d", step.key, got, step.want)
-			}
-		}
-		press(t, m, "j", "enter", "j", "k")
-		if !m.template.picking || m.template.list.Query() != "jk" {
+		press(t, m, "n", "down", "enter", "l", "Y")
+		if !m.template.picking || m.template.list.Query() != "lY" {
 			t.Fatalf("picking = %v search = %q, want the letters as search text", m.template.picking,
 				m.template.list.Query())
 		}
-	})
-
-	t.Run("setup summary", func(t *testing.T) {
-		m, _, _, _, _ := newStoreModel(t)
-		walkSetup(t, m, stepSummary)
-		if m.screen != screenSummary {
-			t.Fatalf("screen = %v, want the summary", m.screen)
-		}
-		press(t, m, "j", "K", "h", "l")
-		if m.screen != screenSummary || m.fail != "" {
-			t.Fatalf("the movement keys changed the summary: screen %v error %q", m.screen, m.fail)
-		}
-		helpRoundTrip(t, m, "the setup summary")
 	})
 }
 

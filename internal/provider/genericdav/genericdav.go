@@ -13,6 +13,10 @@
 // the last path segment of the collection below its home set. Only listed collections are reported. Display
 // names, descriptions, and the contents of events, tasks, and contacts arrive from the server and are
 // untrusted data.
+//
+// A write is one conditional request that is never repeated and never follows a redirect. Before it, a
+// replacement or a delete reads the object to prove its kind and its etag, since a calendar mixes events and
+// tasks; a weak etag is compared without its W/ prefix.
 package genericdav
 
 import (
@@ -205,7 +209,7 @@ func validPassword(value string) bool {
 	return true
 }
 
-// Register adds the metadata, the connection test, the target browser, and the read tools.
+// Register adds the metadata, the connection test, the target browser, and the tools.
 func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(metadata, TestConnection); err != nil {
 		return err
@@ -222,5 +226,14 @@ func Register(reg *capability.Registry) error {
 		capability.Operation{Descriptor: tasksGet, Handler: capability.Handler(tools.TasksGet)},
 		capability.Operation{Descriptor: contactsList, Handler: capability.Handler(tools.ContactsList)},
 		capability.Operation{Descriptor: contactsGet, Handler: capability.Handler(tools.ContactsGet)},
+		capability.Operation{Descriptor: eventsCreate, Handler: capability.Handler(tools.EventsCreate)},
+		capability.Operation{Descriptor: eventsUpdate, Handler: capability.Handler(tools.EventsUpdate)},
+		capability.Operation{Descriptor: eventsDelete, Handler: capability.Handler(tools.EventsDelete)},
+		capability.Operation{Descriptor: tasksCreate, Handler: capability.Handler(tools.TasksCreate)},
+		capability.Operation{Descriptor: tasksUpdate, Handler: capability.Handler(tools.TasksUpdate)},
+		capability.Operation{Descriptor: tasksDelete, Handler: capability.Handler(tools.TasksDelete)},
+		capability.Operation{Descriptor: contactsCreate, Handler: capability.Handler(tools.ContactsCreate)},
+		capability.Operation{Descriptor: contactsUpdate, Handler: capability.Handler(tools.ContactsUpdate)},
+		capability.Operation{Descriptor: contactsDelete, Handler: capability.Handler(tools.ContactsDelete)},
 	)
 }
