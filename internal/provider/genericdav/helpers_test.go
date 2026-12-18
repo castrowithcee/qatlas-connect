@@ -34,14 +34,16 @@ type reply struct {
 }
 
 // recorded is one request a fake server saw.
-type recorded struct{ method, path, auth string }
+type recorded struct{ method, path, auth, ifMatch, ifNoneMatch, body string }
 
 // fake is a TLS server on the loopback that answers by path and records what it saw.
 type fake struct {
 	*httptest.Server
 	mu      sync.Mutex
 	replies map[string]reply
-	seen    []recorded
+	// etags sets the ETag header of an answer, keyed like replies; "METHOD *" answers any path.
+	etags map[string]string
+	seen  []recorded
 }
 
 // newFake starts a fake server and routes the package transport to it for the test.
@@ -49,14 +51,25 @@ func newFake(t *testing.T, replies map[string]reply) *fake {
 	t.Helper()
 	f := &fake{replies: replies}
 	f.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.Copy(io.Discard, r.Body)
+		body, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
-		f.seen = append(f.seen, recorded{r.Method, r.URL.Path, r.Header.Get("Authorization")})
+		f.seen = append(f.seen, recorded{r.Method, r.URL.Path, r.Header.Get("Authorization"),
+			r.Header.Get("If-Match"), r.Header.Get("If-None-Match"), string(body)})
 		answer, ok := f.replies[r.Method+" "+r.URL.Path]
 		if !ok {
 			answer, ok = f.replies[r.URL.Path]
 		}
+		if !ok {
+			answer, ok = f.replies[r.Method+" *"]
+		}
+		etag, tagged := f.etags[r.Method+" "+r.URL.Path]
+		if !tagged {
+			etag = f.etags[r.Method+" *"]
+		}
 		f.mu.Unlock()
+		if etag != "" {
+			w.Header().Set("ETag", etag)
+		}
 		if !ok {
 			answer = reply{status: http.StatusNotFound}
 		}

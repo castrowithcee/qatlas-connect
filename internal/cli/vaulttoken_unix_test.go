@@ -97,3 +97,29 @@ func TestVaultApproveWithAnAgentToken(t *testing.T) {
 		t.Errorf("approve with a revoked token: exit %d, stderr %q, want admin-required", code, stderr)
 	}
 }
+
+// A model approved without a tools list does not offer a tool that must be named, so its token leaves a change
+// that names one open.
+func TestVaultApproveWithAnAgentTokenLeavesAToolThatNeedsListing(t *testing.T) {
+	dir := encryptedVaultFixture(t, "")
+	value := createAgentToken(t, dir, "kunde-a", "wiki")
+	serveVaultInProcessWith(t, dir, vaultproc.ServerOptions{Tokens: true})
+	config, _ := os.ReadFile(configIn(dir))
+	extended := strings.Replace(string(config), "defaults:", "  wiki-audit:\n    service: wiki\n"+
+		"    credential: wiki-vault\n    tools: [bookstack.audit-log.list]\n  wiki-pages:\n    service: wiki\n"+
+		"    credential: wiki-vault\n    tools: [bookstack.pages.list]\ndefaults:", 1)
+	if err := os.WriteFile(configIn(dir), []byte(extended), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	withInteractive(t, false)
+	original := lookupAgentToken
+	lookupAgentToken = func() (string, string, error) { return value, vault.AgentTokenEnv, nil }
+	t.Cleanup(func() { lookupAgentToken = original })
+
+	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "approve", "--config", configIn(dir))
+	if code != exitUsage || !strings.Contains(stdout, "kunde-a: wiki-pages (create)\n") ||
+		!strings.Contains(stderr, "open: wiki-audit (create): tools") {
+		t.Errorf("approve: exit %d, stdout %q, stderr %q, want wiki-pages approved and wiki-audit open for its tools",
+			code, stdout, stderr)
+	}
+}
