@@ -176,8 +176,8 @@ func formTargetKeys(t *testing.T, m *Model, target kittui.Target) []string {
 		for _, f := range m.fields {
 			if f.section == section && !f.readOnly && !f.hidden {
 				if open && f.label == m.fields[m.focus].label {
-					// The section starts on the row whose list is open: the focus stays there, and so does the list.
-					return nil
+					// The section starts on the row whose list is open: the focus stays there and the list closes.
+					return keys
 				}
 				return append(keys, tabsTo(t, m, f.label)...)
 			}
