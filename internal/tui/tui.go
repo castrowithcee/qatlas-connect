@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -1999,7 +2000,7 @@ func (m *Model) providerChosen(previous string) {
 	}
 	// The note row shows the note of the chosen provider, unless it holds text typed for the previous one.
 	if note := m.field(providerNoteLabel); note != nil && note.text == m.cfg.ProviderNotes[previous] {
-		note.text = m.cfg.ProviderNotes[m.fieldValue("provider")]
+		note.text = oneLine(m.cfg.ProviderNotes[m.fieldValue("provider")])
 	}
 }
 
@@ -3302,30 +3303,6 @@ func (m *Model) field(label string) *field {
 	return nil
 }
 
-// moveFocus steps to the next field that can be edited. A read-only field is stepped over rather than
-// stopped on: stopping there would show a cursor on a field that swallows every key, which is the
-// contradiction this is here to remove. The field stays drawn and readable, it just cannot be entered.
-//
-// The search runs at most once around the form, so a form made only of read-only fields keeps the focus
-// where it is instead of spinning; nothing traps the user, because esc and enter are handled before this.
-func (m *Model) moveFocus(by int) {
-	m.trimFields()
-	next := m.focus
-	for i := 0; i < len(m.fields); i++ {
-		prev := next
-		next = wrap(next+by, len(m.fields))
-		if wheelClamp && next == prev {
-			// The wheel stops at the end of the form; it never lands on a locked field there.
-			next = m.focus
-			break
-		}
-		if (!m.fields[next].readOnly || m.fields[next].copyable) && !m.skipped(next) {
-			break
-		}
-	}
-	m.focus = next
-}
-
 // firstEditable is where a form opens. A form whose first field is locked opens on the first field that
 // takes input, so the user starts where typing has an effect. A provider row is passed over while another
 // row takes input: it decides what every other row offers, and a form opened to change something else
@@ -3374,7 +3351,21 @@ func (m *Model) clearMessages() {
 }
 
 func textField(label, value string, readOnly bool) field {
-	return field{label: label, kind: fieldText, text: value, readOnly: readOnly}
+	return field{label: label, kind: fieldText, text: oneLine(value), readOnly: readOnly}
+}
+
+// oneLine is stored text as a text row holds it, which the kit form refuses with a control character: a line
+// break or tab becomes a space, any other control character is dropped.
+func oneLine(value string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\t':
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, value)
 }
 
 // roleField is the row of one secret role. Under a credential of type env it holds the NAME of an

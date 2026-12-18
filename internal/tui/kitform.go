@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -28,7 +29,8 @@ type kitForm struct {
 	problems string
 }
 
-// The text IDs of a kit form name a row by its label or a section by its name; formTexts resolves them.
+// The text IDs of a kit form name a row by its label, its hint by its ID, or a section by its name; formTexts
+// resolves them.
 const (
 	kitLabelText   = "kitform.label."
 	kitHintText    = "kitform.hint."
@@ -79,13 +81,14 @@ func (t formTexts) text(id textID) (string, bool) {
 	return "", false
 }
 
-// kitHint is the hint under the focused row, ending in the info mark where the info key explains more than it
-// says and the pane does not stand beside the form.
-func (m *Model) kitHint(label string) string {
-	f := m.visibleField(label)
-	if f == nil {
+// kitHint is the hint under the row with the ID when it has the focus, ending in the info mark where the info
+// key explains more than it says and the pane does not stand beside the form.
+func (m *Model) kitHint(id string) string {
+	at := m.kitRow(id)
+	if at < 0 {
 		return ""
 	}
+	f := &m.fields[at]
 	hint := strings.Join(strings.Fields(m.fieldHint(*f)), " ")
 	if f.copyable {
 		hint = tr(tFormKitIDHint)
@@ -213,13 +216,17 @@ func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 		spec.Buttons = spec.Buttons[1:]
 	}
 	declared := map[string]bool{}
-	for _, f := range m.fields {
+	for i, f := range m.fields {
 		if f.hidden {
 			continue
 		}
 		field, ok := m.kitField(f)
 		if !ok {
 			return spec, false
+		}
+		field.ID = m.kitRowID(i)
+		if field.Hint != "" {
+			field.Hint = textID(kitHintText + string(field.ID))
 		}
 		spec.Fields = append(spec.Fields, field)
 		if f.section == "" || declared[f.section] {
@@ -260,8 +267,8 @@ func (m *Model) kitFormState() string {
 // typeMasked types what the rows hold into the masked fields of a kit form built anew, which is never handed
 // a secret as a value: the person typed it there before.
 func (m *Model) typeMasked(form *kittui.Form) {
-	for _, f := range m.fields {
-		if f.kind == fieldMasked && !f.hidden && f.text != "" && form.Focus(kittui.FieldID(f.label)) {
+	for i, f := range m.fields {
+		if f.kind == fieldMasked && !f.hidden && f.text != "" && form.Focus(m.kitRowID(i)) {
 			form.Paste(f.text)
 		}
 	}
@@ -299,7 +306,7 @@ func (m *Model) syncKitForm() {
 		}
 	}
 	if m.focus != kf.focus && m.focus >= 0 && m.focus < len(m.fields) {
-		kf.form.Focus(kittui.FieldID(m.fields[m.focus].label))
+		kf.form.Focus(m.kitRowID(m.focus))
 		m.focus = m.kitFocus()
 		kf.focus = m.focus
 	}
@@ -309,12 +316,12 @@ func (m *Model) syncKitForm() {
 // above the form, as on every form.
 func (m *Model) kitProblems() []kittui.FormProblem {
 	var out []kittui.FormProblem
-	for _, f := range m.fields {
+	for i, f := range m.fields {
 		if f.hidden {
 			continue
 		}
 		for _, line := range m.fieldProblems(f) {
-			out = append(out, kittui.FormProblem{Field: kittui.FieldID(f.label), Cause: line})
+			out = append(out, kittui.FormProblem{Field: m.kitRowID(i), Cause: line})
 		}
 	}
 	return out
@@ -322,13 +329,32 @@ func (m *Model) kitProblems() []kittui.FormProblem {
 
 // kitFocus is the index of the row the kit form has the focus on.
 func (m *Model) kitFocus() int {
-	id := string(m.kf.form.Focused())
+	if at := m.kitRow(string(m.kf.form.Focused())); at >= 0 {
+		return at
+	}
+	return m.focus
+}
+
+// kitRowID is the ID of row i in the kit form: its label, or its position where the label is no ID of its own.
+// The fields of a payload secret are named by a person or a hand-written file, so such a label may equal that
+// of an earlier row, be empty or hold a control character.
+func (m *Model) kitRowID(i int) kittui.FieldID {
+	label := m.fields[i].label
+	if label == "" || strings.ContainsFunc(label, unicode.IsControl) ||
+		slices.ContainsFunc(m.fields[:i], func(f field) bool { return !f.hidden && f.label == label }) {
+		return kittui.FieldID("row " + strconv.Itoa(i))
+	}
+	return kittui.FieldID(label)
+}
+
+// kitRow is the index of the visible row with the ID in the kit form, -1 for none.
+func (m *Model) kitRow(id string) int {
 	for i, f := range m.fields {
-		if f.label == id && !f.hidden {
+		if !f.hidden && string(m.kitRowID(i)) == id {
 			return i
 		}
 	}
-	return m.focus
+	return -1
 }
 
 // pullKitForm takes the values and the focus of the kit form into the rows, and hands back what that changed
@@ -339,7 +365,7 @@ func (m *Model) pullKitForm() tea.Cmd {
 	changed, previous := -1, ""
 	for i := range m.fields {
 		f := &m.fields[i]
-		v, ok := values[kittui.FieldID(f.label)]
+		v, ok := values[m.kitRowID(i)]
 		switch {
 		case !ok || f.readOnly || f.hidden:
 		case f.takesText() && f.text != v.Text:

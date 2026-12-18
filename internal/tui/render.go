@@ -191,11 +191,9 @@ func (m *Model) indentedWith(style lipgloss.Style, text string) string {
 }
 
 // The words an empty row shows. The word itself carries the meaning, so the dimming is never the only
-// signal (NO_COLOR keeps the word): empty is a text with nothing in it, none a list or choice with nothing
-// in it, any a list whose being empty puts no limit on the connection, required a list that must not stay
-// empty.
+// signal (NO_COLOR keeps the word): none is a list or choice with nothing in it, any a list whose being
+// empty puts no limit on the connection, required a list that must not stay empty.
 const (
-	wordEmpty    = "empty"
 	wordNone     = "none"
 	wordAny      = "any"
 	wordRequired = "required"

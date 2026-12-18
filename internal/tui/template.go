@@ -333,7 +333,7 @@ func (m *Model) setupPrefill(step int, page []field) {
 				page[i] = targetsFieldOf(conn).withHint(page[i].hint).withDetail(page[i].detail).inSection(page[i].section)
 				page[i].labels = nil
 			case descriptionLabel:
-				page[i].text = conn.Description
+				page[i].text = oneLine(conn.Description)
 			}
 		}
 	case stepEffects:

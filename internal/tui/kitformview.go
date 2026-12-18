@@ -84,7 +84,7 @@ func (m *Model) kitFormView(tail string) string {
 // hitKitInfoMark makes the info mark of the focused row's hint clickable, as the info key. The hint may stand
 // in the panel of a section, so the mark is the first one on a line, not one that ends it.
 func (m *Model) hitKitInfoMark(view string) {
-	if m.focus < 0 || m.focus >= len(m.fields) || !strings.HasSuffix(m.kitHint(m.fields[m.focus].label), infoMark) {
+	if m.focus < 0 || m.focus >= len(m.fields) || !strings.HasSuffix(m.kitHint(string(m.kitRowID(m.focus))), infoMark) {
 		return
 	}
 	for row, line := range strings.Split(ansi.Strip(view), "\n") {

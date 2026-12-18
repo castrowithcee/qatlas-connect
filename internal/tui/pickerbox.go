@@ -46,14 +46,6 @@ func (m *Model) boxText(style lipgloss.Style, text string) string {
 	return b.String()
 }
 
-// boxLine is a finished line of a picker, cut to its room.
-func (m *Model) boxLine(text string) string {
-	if !m.boxed() {
-		return text + "\n"
-	}
-	return panelSide(text, m.boxRoom(), true) + "\n"
-}
-
 // boxRow is a finished row of a picker table.
 func (m *Model) boxRow(row string) string {
 	if !m.boxed() {
