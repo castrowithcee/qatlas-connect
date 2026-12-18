@@ -37,7 +37,6 @@ func focusKeyRow(t *testing.T, m *Model, label string) {
 	for i, f := range m.fields {
 		if f.label == label {
 			m.focus = i
-			m.applyFocus()
 			return
 		}
 	}

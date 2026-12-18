@@ -118,6 +118,7 @@ func deviceTester(store *config.Store, dir string) Tester {
 // "wiki" at address, which trusts certs. The vault is encrypted and unlocked, and the admin session is open.
 func deviceWorld(t *testing.T, address, certs string) certWorld {
 	t.Helper()
+	settleAtOnce(t)
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, certTrustPassphrase)
 	service := cfg.Services["wiki"]
@@ -283,6 +284,7 @@ func TestOwnDeviceIsNotThePresetAddress(t *testing.T) {
 // Outside an encrypted vault there is nothing to approve, yet the device is as unreachable: the question
 // comes there too, and a yes is enough.
 func TestOwnDeviceWithoutAnEncryptedVault(t *testing.T) {
+	settleAtOnce(t)
 	device := newOwnDevice(t, nil)
 	m := newTestableModel(t, nil, nil)
 	cfg := m.cfg.Clone()
@@ -339,5 +341,41 @@ func TestALateAnswerAsksNothing(t *testing.T) {
 	press(t, w.m, "esc")
 	if w.m.device != nil || askedText(w.m) != "" {
 		t.Errorf("the question stands on the list: %v", w.m.device)
+	}
+}
+
+// settleAtOnce lets the question take a yes as soon as it stands.
+func settleAtOnce(t *testing.T) {
+	t.Helper()
+	settle := deviceSettle
+	deviceSettle = 0
+	t.Cleanup(func() { deviceSettle = settle })
+}
+
+// A letter typed for the screen below never answers: while the list is searched no question opens, and one that
+// just opened takes no yes yet.
+func TestTypedLettersDoNotTrustADevice(t *testing.T) {
+	device := newOwnDevice(t, nil)
+	w := deviceWorld(t, device.URL, "")
+	_, cmd := w.m.Update(keyMsg("t"))
+	press(t, w.m, "/", "m")
+	w.m.Update(cmd())
+	if w.m.device != nil || !strings.Contains(w.m.testNote, "Try again") {
+		t.Errorf("question %v, note %q, want the note alone", w.m.device, w.m.testNote)
+	}
+	pump(t, w.m, "y")
+	if saved, _ := w.saved(t); saved.Services["wiki"].CACertificates != "" || device.requests.Load() != 0 {
+		t.Fatal("a typed letter trusted the device")
+	}
+
+	w = deviceWorld(t, device.URL, "")
+	deviceSettle = time.Hour
+	pump(t, w.m, "t", "y")
+	if saved, _ := w.saved(t); w.m.device == nil || saved.Services["wiki"].CACertificates != "" {
+		t.Errorf("question %v, saved %q, want it open and nothing saved", w.m.device, saved.Services["wiki"].CACertificates)
+	}
+	pump(t, w.m, "esc")
+	if w.m.device != nil {
+		t.Error("the question does not close at once")
 	}
 }

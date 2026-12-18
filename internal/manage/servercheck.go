@@ -119,6 +119,6 @@ func (s *Service) TrustServer(cfg *config.Config, rev config.Revision, check Ser
 		return ServerTrusted{}, err
 	}
 	res.Consent = CertificateConsentFor(v, cfg, res.Config, check.service)
-	s.Agree(check.Consent())
+	s.Agree(res.Consent)
 	return res, nil
 }

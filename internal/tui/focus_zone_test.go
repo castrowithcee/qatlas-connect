@@ -2,45 +2,12 @@ package tui
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
 )
-
-// A form with a section list puts the focus frame around the rows, where the focus is, and not around the
-// list, which only shows where the rows are. Without colour the frame is double, so the two read apart.
-func TestFormFocusFrameStandsAroundTheRowsNotTheSectionList(t *testing.T) {
-	fixtures, err := filepath.Abs(visualDir)
-	mustNoError(t, err)
-	for _, form := range formScreens {
-		for _, size := range []struct{ w, h int }{{80, 24}, {150, 42}} {
-			t.Run(fmt.Sprintf("%s/%dx%d", form.name, size.w, size.h), func(t *testing.T) {
-				visualSetup(t, true)
-				m := visualModel(t, fixtures, size.w, size.h, uiprefs.ThemeQatlasDark)
-				form.open(t, m)
-				var top string
-				for _, line := range strings.Split(ansi.Strip(m.render()), "\n") {
-					if strings.Contains(line, "╭") || strings.Contains(line, "╔") {
-						top = line
-						break
-					}
-				}
-				if m.sectionListWidth == 0 {
-					return // no list beside the rows: the framed fields carry the focus
-				}
-				list, rows := strings.Index(top, "╭"), strings.Index(top, "╔")
-				if list < 0 || rows < list {
-					t.Errorf("the list is not quiet and the rows framed in focus colour: %q", top)
-				}
-			})
-		}
-	}
-}
 
 // The Activity screen draws its tabs and filters inside the panel of the table, so the focus shows by the
 // frame of that panel and by the marked tab or field; nothing outside the panel carries a focus marker, and

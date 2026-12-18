@@ -14,7 +14,6 @@ import (
 	"net"
 	"net/http"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -463,6 +462,7 @@ type pageData struct {
 	Overview
 	AdminActive        bool
 	AdminUnprotected   bool
+	VaultKept          bool
 	AdminRemainingText string
 	AdminError         string
 	CSRF               string
@@ -547,6 +547,7 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		Overview:           overview,
 		AdminActive:        active,
 		AdminUnprotected:   unprotected,
+		VaultKept:          manage.VaultKept(context.Background(), s.vault),
 		AdminRemainingText: remaining,
 		AdminError:         adminError,
 		CSRF:               csrf,
@@ -560,94 +561,3 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }
-
-// overviewTemplate renders the secretfree overview, together with the admin status and its masked
-// passphrase form, inside the shared layout (see layoutTemplates), with no external asset, no inline style,
-// and no inline script, so the content security policy this server sends is never a compromise; the form's own
-// submission is the one thing form-action 'self' loosens.
-var overviewTemplate = strings.TrimSpace(`
-{{template "layout-top" (page "Overview" "overview")}}
-<h1>Overview</h1>
-
-<section class="section" id="admin" aria-labelledby="admin-heading">
-<h2 id="admin-heading">Admin</h2>
-{{if .AdminUnprotected}}
-<p class="notice notice-ok" role="status">This vault holds no passphrase: every coupled browser may manage without one.</p>
-{{else if .AdminActive}}
-<p class="notice notice-ok" role="status">Admin approval active{{if .AdminRemainingText}} ({{.AdminRemainingText}}){{end}}.</p>
-{{else}}
-<p class="notice" role="status">Admin approval not active. Enter the vault passphrase to change credentials or connections.</p>
-<form method="post" action="/admin">
-<input type="hidden" name="csrf" value="{{.CSRF}}">
-<div class="field">
-<label for="admin-passphrase">Vault passphrase</label>
-<input id="admin-passphrase" type="password" name="passphrase" autocomplete="off"{{if .AdminError}} aria-invalid="true" aria-describedby="admin-passphrase-error"{{end}}>
-{{if .AdminError}}<p class="field-error" id="admin-passphrase-error">{{.AdminError}}</p>{{end}}
-</div>
-<button type="submit">Approve</button>
-</form>
-{{end}}
-</section>
-
-{{if .Findings}}
-<section class="section" id="renames" aria-labelledby="renames-heading">
-<h2 id="renames-heading">Renames found in the vault</h2>
-{{template "findings" .Findings}}
-</section>
-{{end}}
-
-<section class="section" id="providers" aria-labelledby="providers-heading">
-<h2 id="providers-heading">Providers</h2>
-<div class="table-wrap" role="region" aria-labelledby="providers-heading" tabindex="0">
-<table>
-<thead><tr><th scope="col">Provider</th><th scope="col">Description</th><th scope="col">Note</th><th scope="col">Tools</th><th scope="col">Connections</th><th scope="col">Configured</th></tr></thead>
-<tbody>
-{{range .Providers}}<tr><td>{{.Provider}}</td><td>{{.Description}}</td><td>{{.Note}}</td><td>{{.Tools}}</td><td>{{.Connections}}</td><td>{{.Configured}}</td></tr>
-{{end}}</tbody>
-</table>
-{{if not .Providers}}<p class="empty">No providers.</p>{{end}}
-</div>
-</section>
-
-<section class="section" id="services" aria-labelledby="services-heading">
-<h2 id="services-heading">Services</h2>
-<div class="table-wrap" role="region" aria-labelledby="services-heading" tabindex="0">
-<table>
-<thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Base URL</th><th scope="col">Certificates</th></tr></thead>
-<tbody>
-{{range .Services}}<tr><td>{{.Name}}</td><td>{{.Provider}}</td><td>{{.BaseURL}}</td><td><a href="/services/{{.Name}}/certificates">Manage</a></td></tr>
-{{end}}</tbody>
-</table>
-{{if not .Services}}<p class="empty">No services.</p>{{end}}
-</div>
-</section>
-
-<section class="section" id="credentials" aria-labelledby="credentials-heading">
-<h2 id="credentials-heading">Credentials</h2>
-{{if .CredentialsUsable}}<p class="actions"><a href="/credentials/new">Add a credential</a> <a href="/credentials/new/payload">Add a payload credential</a></p>{{end}}
-<div class="table-wrap" role="region" aria-labelledby="credentials-heading" tabindex="0">
-<table>
-<thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Type</th></tr></thead>
-<tbody>
-{{range .Credentials}}<tr><td>{{if $.CredentialsUsable}}<a href="/credentials/{{.Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td>{{.Provider}}</td><td>{{.Type}}</td></tr>
-{{end}}</tbody>
-</table>
-{{if not .Credentials}}<p class="empty">No credentials yet.</p>{{end}}
-</div>
-</section>
-
-<section class="section" id="connections" aria-labelledby="connections-heading">
-<h2 id="connections-heading">Connections</h2>
-{{if .CredentialsUsable}}<p class="actions"><a href="/connections/new">Set up a connection</a></p>{{end}}
-<div class="table-wrap" role="region" aria-labelledby="connections-heading" tabindex="0">
-<table>
-<thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Description</th><th scope="col">Effects</th><th scope="col">Tools</th><th scope="col">State</th></tr></thead>
-<tbody>
-{{range .Connections}}<tr><td>{{.Name}}</td><td>{{.Provider}}</td><td>{{.Description}}</td><td>{{.Effects}}</td><td>{{.Tools}}</td><td>{{.State}}{{if .ActiveUntil}} (until {{.ActiveUntil}}){{end}}</td></tr>
-{{end}}</tbody>
-</table>
-{{if not .Connections}}<p class="empty">No connections yet.</p>{{end}}
-</div>
-</section>
-{{template "layout-bottom"}}
-`)

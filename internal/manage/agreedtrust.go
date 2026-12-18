@@ -28,6 +28,12 @@ func (a *agreedTrust) holds(scope vault.Scope) bool {
 	return slices.Equal(a.byOrigin[scope.Origin], scope.Normalized().CACertificates)
 }
 
+func (a *agreedTrust) drop(origin string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.byOrigin, origin)
+}
+
 // forget drops what a save from before to after took from a service.
 func (a *agreedTrust) forget(before, after *config.Config) {
 	if a == nil || before == nil {
@@ -40,18 +46,21 @@ func (a *agreedTrust) forget(before, after *config.Config) {
 			return now.Origin == was.Origin && slices.Equal(now.CACertificates, was.CACertificates)
 		})
 		if !kept && a.holds(was) {
-			a.mu.Lock()
-			delete(a.byOrigin, was.Origin)
-			a.mu.Unlock()
+			a.drop(was.Origin)
 		}
 	}
 }
 
 // Agree remembers, for this process only, a yes to the question about consent: the next connection saved for
-// exactly that address and those certificates is approved, and its targets can be read before. The last answer
-// for an address counts. Only a surface that asked a person at hand may call it.
+// exactly that address and those certificates is approved, and its targets can be read before. Where the yes
+// approves a connection itself, or once such a connection is approved, that approval holds the certificates and
+// nothing is remembered. The last answer for an address counts. Only a surface that asked a person at hand may call it.
 func (s *Service) Agree(consent CertificateConsent) {
 	if len(consent.digests) == 0 {
+		return
+	}
+	if len(consent.Connections) > 0 {
+		s.agreed.drop(consent.origin)
 		return
 	}
 	s.agreed.mu.Lock()
@@ -63,6 +72,12 @@ func (s *Service) Agree(consent CertificateConsent) {
 // person agreed to in this process count for direct.
 func (s *Service) ApproveSaved(ctx context.Context, v *vault.Vault, before ApprovalSnapshot, saved *config.Config,
 	direct string) ApprovalResult {
-	return approveAfterChange(ctx, v, saved,
+	res := approveAfterChange(ctx, v, saved,
 		approvalRule{before: before, direct: direct, policy: ApprovalSweepNewlyOpened, agreed: s.agreed})
+	if slices.Contains(res.Approved, direct) {
+		if trust := serviceTrust(saved, saved.Connections[direct].Service); s.agreed.holds(trust) {
+			s.agreed.drop(trust.Origin)
+		}
+	}
+	return res
 }

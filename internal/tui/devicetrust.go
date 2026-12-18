@@ -20,6 +20,8 @@ type deviceQuestion struct {
 	check manage.ServerCheck
 	// screen is where it was asked; anywhere else nothing it does goes on.
 	screen screen
+	// since is when it opened (see deviceSettle).
+	since time.Time
 	// details shows the certificate itself.
 	details bool
 	// retry repeats what failed, after a yes; cancelled runs after any other answer.
@@ -27,12 +29,17 @@ type deviceQuestion struct {
 	cancelled func()
 }
 
-// askDevice opens the question where check needs one, and reports whether it did.
+// deviceSettle is how long the question takes no yes after it opened. It opens on its own when the server has
+// answered, so a key pressed for the screen below could otherwise answer it. Tests set it to 0.
+var deviceSettle = 700 * time.Millisecond
+
+// askDevice opens the question where check needs one, and reports whether it did. While the person types, the
+// letters are no answer, so it stays closed and the note about the server stands instead.
 func (m *Model) askDevice(check manage.ServerCheck, retry func() tea.Cmd, cancelled func()) bool {
-	if check.Finding != provider.CertificateUnknown {
+	if check.Finding != provider.CertificateUnknown || m.typing() || m.commandLine() != nil {
 		return false
 	}
-	m.device = &deviceQuestion{check: check, screen: m.screen, retry: retry, cancelled: cancelled}
+	m.device = &deviceQuestion{check: check, since: time.Now(), screen: m.screen, retry: retry, cancelled: cancelled}
 	return true
 }
 
@@ -59,6 +66,9 @@ func (m *Model) answerDevice(act action) tea.Cmd {
 	d := m.device
 	if act == actInfo {
 		d.details = !d.details
+		return nil
+	}
+	if act == actYes && time.Since(d.since) < deviceSettle {
 		return nil
 	}
 	m.device = nil
@@ -128,7 +138,11 @@ func (m *Model) serverNote(check manage.ServerCheck) string {
 		if len(cert.Names) == 0 {
 			return tr(tDeviceNoName, address, address)
 		}
-		return tr(tDeviceWrongName, address, m.logText(strings.Join(cert.Names, ", ")))
+		note := tr(tDeviceWrongName, address, m.logText(strings.Join(cert.Names, ", ")))
+		if check.Changed {
+			note = tr(tDeviceChangedNote, address) + " " + note
+		}
+		return note
 	case provider.CertificateUnusable:
 		return tr(tDeviceUnusable, address)
 	case provider.CertificateUnknown:

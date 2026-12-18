@@ -16,6 +16,7 @@ const (
 	tDeviceExpired          textID = "DeviceExpired"
 	tDeviceNotYetValid      textID = "DeviceNotYetValid"
 	tDeviceWrongName        textID = "DeviceWrongName"
+	tDeviceChangedNote      textID = "DeviceChangedNote"
 	tDeviceNoName           textID = "DeviceNoName"
 	tDeviceUnusable         textID = "DeviceUnusable"
 	tDeviceUnknown          textID = "DeviceUnknown"
@@ -36,7 +37,8 @@ func init() {
 		tDeviceNotOwn:      "The secure connection to %s could not be confirmed. Maybe not the right server answers there. This is no address of a device of your own, so the connection stays refused. Check the address of the service.|Die sichere Verbindung zu %s ließ sich nicht bestätigen. Vielleicht antwortet dort nicht der richtige Server. Das ist keine Adresse eines eigenen Geräts, deshalb bleibt die Verbindung abgelehnt. Prüfe die Adresse des Service.",
 		tDeviceExpired:     "The certificate of %s expired on %s. Renew it on the device, then try again.|Das Zertifikat von %s ist am %s abgelaufen. Erneuere es auf dem Gerät und versuche es dann erneut.",
 		tDeviceNotYetValid: "The certificate of %s is valid only from %s. Check the date and time on this computer and on the device, then try again.|Das Zertifikat von %s gilt erst ab dem %s. Prüfe Datum und Uhrzeit auf diesem Computer und auf dem Gerät und versuche es dann erneut.",
-		tDeviceWrongName:   "The certificate does not apply to %s but to: %s. Enter one of these as the address of the service, then try again.|Das Zertifikat gilt nicht für %s, sondern für: %s. Trage eine dieser Adressen beim Service ein und versuche es dann erneut.",
+		tDeviceWrongName:   "The certificate does not apply to %s but to: %s. If one of these is the address of your own device, enter it at the service, then try again. If you do not know them, change nothing.|Das Zertifikat gilt nicht für %s, sondern für: %s. Ist eine davon die Adresse deines eigenen Geräts, trage sie beim Service ein und versuche es dann erneut. Kennst du sie nicht, ändere nichts.",
+		tDeviceChangedNote: "The certificate of %s has changed.|Das Zertifikat von %s hat sich geändert.",
 		tDeviceNoName:      "The certificate of %s names no address it applies to. Create a new one on the device that names %s, then try again.|Das Zertifikat von %s nennt keine Adresse, für die es gilt. Erstelle auf dem Gerät ein neues, das %s nennt, und versuche es dann erneut.",
 		tDeviceUnusable:    "The certificate of %s cannot be used for a secure connection. Create a new one on the device, then try again.|Das Zertifikat von %s taugt nicht für eine sichere Verbindung. Erstelle auf dem Gerät ein neues und versuche es dann erneut.",
 		tDeviceUnknown:     "%s identifies itself with a certificate it issued itself. Try again to confirm that this is your own device.|%s weist sich mit einem selbst ausgestellten Zertifikat aus. Versuche es erneut, um zu bestätigen, dass es dein eigenes Gerät ist.",

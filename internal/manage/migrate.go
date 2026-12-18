@@ -199,8 +199,9 @@ func reapprovalNeeded(cfg *config.Config, v *vault.Vault, changed []string) []st
 	return names
 }
 
-// backupVaultFiles copies every file at the top of the vault directory; the pending writes and the logs below
-// it are not part of the vault's state a migration changes. A vault that does not exist has nothing to copy.
+// backupVaultFiles copies every file at the top of the vault directory but the key file of the machine key;
+// the pending writes and the logs below it are not part of the vault's state a migration changes. A vault
+// that does not exist has nothing to copy.
 func (s *Service) backupVaultFiles(v *vault.Vault) ([]string, error) {
 	if v == nil {
 		return nil, nil
@@ -214,8 +215,9 @@ func (s *Service) backupVaultFiles(v *vault.Vault) ([]string, error) {
 	}
 	var copies []string
 	for _, e := range entries {
-		// Names starting with a dot are a write's temporary files.
-		if !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".") {
+		// Names starting with a dot are a write's temporary files. No copy carries a machine key: putting one
+		// back would open the vault to a machine key it took away since.
+		if !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".") || e.Name() == vault.MachineKeyFile {
 			continue
 		}
 		path, err := s.store.BackupCopy(filepath.Join(v.Dir(), e.Name()))

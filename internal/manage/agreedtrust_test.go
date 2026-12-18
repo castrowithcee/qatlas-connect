@@ -115,3 +115,38 @@ func TestAYesCountsForDraftsInThisProcessOnly(t *testing.T) {
 		t.Errorf("after it was taken away here: %q", got)
 	}
 }
+
+// Once an approval holds the certificates, the yes is over: after the approval is gone, the next connection is
+// asked for again.
+func TestAYesEndsWithTheApprovalItLedTo(t *testing.T) {
+	const here = "https://a.example.test"
+	certs := selfSignedPEM(t, "device")
+	w := newApprovalWorld(t)
+	svc := ForVault(nil, w.v, connlog.SurfaceTUI, nil)
+	base := trusting(w.base, "a", here, certs)
+	delete(base.Connections, "a")
+	with := func(name string) *config.Config {
+		cfg := base.Clone()
+		cfg.Connections[name] = config.Connection{Service: "s-a", Credential: "c-b", Effects: []config.Effect{config.EffectRead}}
+		return cfg
+	}
+	save := func(name string) []string {
+		return svc.ApproveSaved(context.Background(), w.v, SnapshotApprovals(w.v, base), with(name), name).Approved
+	}
+	svc.Agree(yesTo(here, certs))
+	if got := save("first"); !reflect.DeepEqual(got, []string{"first"}) {
+		t.Fatalf("approved %v, want first", got)
+	}
+	if got := save("second"); len(got) != 0 {
+		t.Errorf("approved %v after first is gone", got)
+	}
+
+	// A yes that approves a connection itself leaves nothing behind either.
+	consent := yesTo(here, certs)
+	consent.Connections = []string{"a"}
+	svc.Agree(yesTo(here, certs))
+	svc.Agree(consent)
+	if got := save("third"); len(got) != 0 {
+		t.Errorf("approved %v after a yes that named its connections", got)
+	}
+}

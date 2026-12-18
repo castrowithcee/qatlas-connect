@@ -1745,7 +1745,7 @@ func TestSpacesAtTheEdgesAreTrimmedVisibly(t *testing.T) {
 	typeText(t, m, "  wiki  ")
 	press(t, m, "tab")
 
-	if got := m.fields[0].input.Value(); got != "wiki" {
+	if got := m.fields[0].text; got != "wiki" {
 		t.Errorf("the field still holds %q after leaving it", got)
 	}
 	if view := screenOf(m); strings.Contains(view, "  wiki  ") {
@@ -1978,15 +1978,13 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 // it) rather than at the cells that fill it out.
 func formLines(m *Model) []string {
 	lines := strings.Split(roundFrame(screenOf(m)), "\n")
-	entries := m.formSections()
 	list := 0
 	full := m.width
 	if m.paneShown() {
 		m.width -= helpPaneWidth
 	}
-	if m.sectionListFits(entries) {
-		_, list = m.sectionList(entries)
-		list++
+	if width := m.sectionsWidth(); width > 0 {
+		list = width + 1
 	}
 	m.width = full
 	var out []string
@@ -2095,14 +2093,11 @@ func TestALockedNameSaysSoAndTakesNoEditingFocus(t *testing.T) {
 		t.Errorf("the locked field no longer shows its value:\n%s", view)
 	}
 
-	// Walking the form in both directions never stops on it, and the text input behind it stays blurred.
+	// Walking the form in both directions never stops on it.
 	for _, key := range []string{"tab", "tab", "shift+tab", "shift+tab", "down", "up"} {
 		press(t, m, key)
 		if m.focus == 0 {
 			t.Fatalf("%q put the focus on the locked field", key)
-		}
-		if m.fields[0].input.Focused() {
-			t.Fatalf("the locked field took editing focus after %q", key)
 		}
 	}
 
@@ -2444,7 +2439,6 @@ func sectionViews(m *Model) string {
 		}
 	}
 	m.focus = focus
-	m.applyFocus()
 	return b.String()
 }
 

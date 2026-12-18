@@ -115,7 +115,7 @@ func (m *Model) pathSuggestions(mode projectpath.Mode) func(string) []kittui.Sug
 func (m *Model) currentAsk() (ask, bool) {
 	switch m.screen {
 	case screenConfirm:
-		return m.confirmAsk()
+		return m.confirmQuestion()
 	case screenLeave:
 		return m.leaveAsk(), true
 	case screenUpdate:
@@ -166,7 +166,7 @@ func (m *Model) currentAsk() (ask, bool) {
 func (m *Model) answerAsk(act action) tea.Cmd {
 	switch m.screen {
 	case screenConfirm:
-		return m.answerConfirm(act)
+		return m.answerConfirmQuestion(act)
 	case screenLeave:
 		return m.answerLeave(act)
 	case screenUpdate:

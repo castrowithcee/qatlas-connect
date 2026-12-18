@@ -55,7 +55,6 @@ func (m *Model) openPayloadNew() tea.Cmd {
 	m.clearMessages()
 	m.fields = m.payloadFields("", "")
 	m.focus = m.firstEditable()
-	m.applyFocus()
 	m.pristine = m.formState()
 	return nil
 }
@@ -133,7 +132,7 @@ func (m *Model) payloadKey(key tea.KeyPressMsg) bool {
 func (m *Model) addPayloadField() {
 	m.clearMessages()
 	at := m.focus
-	name := strings.TrimSpace(m.fields[at].input.Value())
+	name := strings.TrimSpace(m.fields[at].text)
 	if name == "" {
 		m.fail = tr(tPayloadTypeTheNameOfThe)
 		return
@@ -148,11 +147,10 @@ func (m *Model) addPayloadField() {
 		m.fail = problem
 		return
 	}
-	m.fields[at].input.SetValue("")
+	m.fields[at].text = ""
 	row := m.payloadValueRow(name, false, len(m.payloadRows()) == 0)
 	m.fields = slices.Insert(m.fields, at, row)
 	m.focus = at
-	m.applyFocus()
 	m.status = tr(tPayloadAddedFieldTypeItsValue, name)
 }
 
@@ -167,7 +165,6 @@ func (m *Model) removePayloadField() {
 		m.fields[rows[0]].roleLead = true
 	}
 	m.focus = min(at, len(m.fields)-1)
-	m.applyFocus()
 	m.status = tr(tPayloadRemovedField, name)
 	if stored {
 		m.status += tr(tPayloadItsStoredValueIsDeleted)

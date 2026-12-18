@@ -33,6 +33,7 @@ func deviceLister(device *ownDevice) manage.TargetSource {
 // service is new at address, or the saved service "nas".
 func scopeWorld(t *testing.T, device *ownDevice, address string, saved bool) certWorld {
 	t.Helper()
+	settleAtOnce(t)
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := config.NewStore(filepath.Join(dir, "config.yaml"), listerRegistry(t))
 	cfg := store.New()
@@ -168,5 +169,26 @@ func TestALatePickAnswerAsksNothing(t *testing.T) {
 	deliver(w.m, cmd)
 	if w.m.targetPick != nil || w.m.device != nil || askedText(w.m) != "" {
 		t.Errorf("picker %v, question %v, want neither", w.m.targetPick, w.m.device)
+	}
+}
+
+// Letters typed into the search of the picker while it reads answer no question.
+func TestTypedLettersInThePickerDoNotTrustADevice(t *testing.T) {
+	device := newOwnDevice(t, nil)
+	w := setupWorld(t, device, device.URL, true)
+	if w.m.device != nil {
+		pump(t, w.m, "esc")
+	}
+	_, cmd := w.m.Update(keyMsg("R"))
+	press(t, w.m, "/", "m")
+	deliver(w.m, cmd)
+	if w.m.device != nil {
+		t.Error("the question opened over the search")
+	}
+	pump(t, w.m, "y")
+	cfg, err := w.store.Load()
+	mustNoError(t, err)
+	if cfg.Services["nas"].CACertificates != "" || device.requests.Load() != 0 {
+		t.Error("a typed letter trusted the device")
 	}
 }
