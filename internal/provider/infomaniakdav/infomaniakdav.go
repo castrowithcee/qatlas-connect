@@ -21,9 +21,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -55,11 +53,6 @@ const (
 	eventsSensitivity = "infomaniak-dav-events"
 	// contactsSensitivity classifies contact contents, which are personal data.
 	contactsSensitivity = "infomaniak-dav-contacts"
-	methodPropfind      = "PROPFIND"
-	methodReport        = "REPORT"
-	methodGet           = http.MethodGet
-	methodPut           = http.MethodPut
-	methodDelete        = http.MethodDelete
 	defaultTimeout      = 30 * time.Second
 	maxUserIDLen        = 64
 	maxSecretLen        = 1024
@@ -73,12 +66,10 @@ var limiters = ratelimit.NewRegistry(0)
 var transport http.RoundTripper
 
 // Client binds one identity to the fixed Infomaniak Sync origin and the allow-list of its connection.
-type Client struct {
-	scope   scope
-	auth    string
-	http    *http.Client
-	limiter *ratelimit.Limiter
-}
+type Client = dav.Client
+
+// tools runs the calendar and contact tools on the shared DAV client.
+var tools = dav.Tools{Bind: boundScope, Open: openWith, ProductID: productID}
 
 // Open resolves the identity of one selected connection and returns a client for its scope.
 func Open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor) (*Client, error) {
@@ -90,7 +81,7 @@ func Open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	return openWith(ctx, resolved, secrets, red, bound)
 }
 
-func openWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, bound scope) (*Client, error) {
+func openWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, bound dav.Scope) (*Client, error) {
 	const op = "open"
 	if secrets == nil {
 		return nil, providerError(op, "no credential resolver was configured")
@@ -116,7 +107,8 @@ func openWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Re
 		red.Add(password, pair, encoded, header)
 	}
 	return &Client{
-		scope: bound, auth: header, http: newSyncClient(trust), limiter: limiters.For(userID + "\x00" + password),
+		Server: server, Auth: header, HTTP: newSyncClient(trust), Limiter: limiters.For(userID + "\x00" + password),
+		Status: statusError, Identity: "this Infomaniak identity", Scope: bound,
 	}, nil
 }
 
@@ -125,13 +117,13 @@ func role(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	return value.Secret, provider.TrustOf(value), err
 }
 
-func boundScope(resolved *config.Resolved) (scope, error) {
+func boundScope(resolved *config.Resolved) (dav.Scope, error) {
 	if resolved == nil {
-		return scope{}, providerError("open", "no connection was selected")
+		return dav.Scope{}, providerError("open", "no connection was selected")
 	}
 	bound, err := scopeOf(resolved)
 	if err != nil {
-		return scope{}, providerError("open", err.Error())
+		return dav.Scope{}, providerError("open", err.Error())
 	}
 	return bound, nil
 }
@@ -141,80 +133,6 @@ func newSyncClient(trust provider.Trust) *http.Client {
 	return provider.RedirectClient(defaultTimeout, transport, trust, func(*http.Request, []*http.Request) error {
 		return &provider.RedirectRefused{Message: "refused to follow a redirect from the Infomaniak sync service"}
 	})
-}
-
-// request is the single read path of this provider; writes go through mutate. The method is one of the three
-// read constants and never comes from an argument. The path comes from the fixed root or from segments that Segments or
-// validCollectionID already validated; a collection path ends in a slash, an object path does not. A response
-// other than wantStatus is mapped to a class, its body goes to Original apart from the message, and a body beyond
-// limit is refused.
-func (c *Client) request(ctx context.Context, op, method string, segments []string, collection bool,
-	depth, body string, wantStatus, limit int) ([]byte, http.Header, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, nil, provider.Waited(op, "Infomaniak", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, origin+pathOf(segments, collection), strings.NewReader(body))
-	if err != nil {
-		return nil, nil, providerError(op, "the request could not be built")
-	}
-	req.ContentLength = int64(len(body))
-	req.Header.Set("Authorization", c.auth)
-	if body != "" {
-		req.Header.Set("Content-Type", "application/xml; charset=utf-8")
-	}
-	if method == methodGet {
-		req.Header.Set("Accept", "text/calendar, text/vcard")
-	} else {
-		req.Header.Set("Accept", "application/xml")
-		req.Header.Set("Depth", depth)
-	}
-
-	response, err := c.http.Do(req)
-	if err != nil {
-		return nil, nil, provider.Transport(op, "Infomaniak", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != wantStatus {
-		return nil, nil, statusErrorBody(op, response)
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
-	if err != nil || len(data) > limit {
-		return nil, nil, invalidResponse(op, "the Infomaniak response could not be read within the size limit")
-	}
-	return data, response.Header, nil
-}
-
-// pathOf escapes validated segments into a request path; a collection path ends in a slash.
-func pathOf(segments []string, collection bool) string {
-	if len(segments) == 0 {
-		return "/"
-	}
-	escaped := make([]string, len(segments))
-	for i, segment := range segments {
-		escaped[i] = url.PathEscape(segment)
-	}
-	path := "/" + strings.Join(escaped, "/")
-	if collection {
-		path += "/"
-	}
-	return path
-}
-
-// propfind sends a fixed PROPFIND body to a collection path and reads the multi-status answer.
-func (c *Client) propfind(ctx context.Context, op string, segments []string, depth, body string) ([]dav.Resource, error) {
-	data, _, err := c.request(ctx, op, methodPropfind, segments, true, depth, body, http.StatusMultiStatus,
-		maxResponseBytes)
-	if err != nil {
-		return nil, err
-	}
-	resources, err := server.ParseMultiStatus(op, data)
-	if err != nil {
-		return nil, err
-	}
-	if len(resources) == 0 {
-		return nil, invalidResponse(op, "Infomaniak answered without a single node")
-	}
-	return resources, nil
 }
 
 // TestConnection performs the smallest authenticated read: the principal discovery request.
@@ -228,7 +146,7 @@ func TestConnection(ctx context.Context, resolved *config.Resolved, secrets *sec
 		}
 		return "", err
 	}
-	if _, err := client.discoverPrincipal(ctx, "test connection"); err != nil {
+	if _, err := client.DiscoverPrincipal(ctx, "test connection"); err != nil {
 		var providerErr *provider.Error
 		if errors.As(err, &providerErr) {
 			return providerErr.Class, nil
@@ -303,38 +221,23 @@ func Register(reg *capability.Registry) error {
 	}, TestConnection); err != nil {
 		return err
 	}
-	if err := reg.RegisterTargetBrowser(Provider, capability.TargetBrowser{List: ListTargets, ResolveURL: ResolveTargetURL}); err != nil {
+	if err := reg.RegisterTargetBrowser(Provider, capability.TargetBrowser{List: tools.ListTargets, ResolveURL: ResolveTargetURL}); err != nil {
 		return err
 	}
 	return reg.Register(Provider,
-		capability.Operation{Descriptor: calendarsList, Handler: capability.Handler(invokeCalendarsList)},
-		capability.Operation{Descriptor: addressbooksList, Handler: capability.Handler(invokeAddressbooksList)},
-		capability.Operation{Descriptor: eventsList, Handler: capability.Handler(invokeEventsList)},
-		capability.Operation{Descriptor: eventsGet, Handler: capability.Handler(invokeEventsGet)},
-		capability.Operation{Descriptor: contactsList, Handler: capability.Handler(invokeContactsList)},
-		capability.Operation{Descriptor: contactsGet, Handler: capability.Handler(invokeContactsGet)},
-		capability.Operation{Descriptor: eventsCreate, Handler: capability.Handler(invokeEventsCreate)},
-		capability.Operation{Descriptor: eventsUpdate, Handler: capability.Handler(invokeEventsUpdate)},
-		capability.Operation{Descriptor: eventsDelete, Handler: capability.Handler(invokeEventsDelete)},
-		capability.Operation{Descriptor: contactsCreate, Handler: capability.Handler(invokeContactsCreate)},
-		capability.Operation{Descriptor: contactsUpdate, Handler: capability.Handler(invokeContactsUpdate)},
-		capability.Operation{Descriptor: contactsDelete, Handler: capability.Handler(invokeContactsDelete)},
+		capability.Operation{Descriptor: calendarsList, Handler: invokeCalendarsList},
+		capability.Operation{Descriptor: addressbooksList, Handler: invokeAddressbooksList},
+		capability.Operation{Descriptor: eventsList, Handler: invokeEventsList},
+		capability.Operation{Descriptor: eventsGet, Handler: invokeEventsGet},
+		capability.Operation{Descriptor: contactsList, Handler: invokeContactsList},
+		capability.Operation{Descriptor: contactsGet, Handler: invokeContactsGet},
+		capability.Operation{Descriptor: eventsCreate, Handler: invokeEventsCreate},
+		capability.Operation{Descriptor: eventsUpdate, Handler: invokeEventsUpdate},
+		capability.Operation{Descriptor: eventsDelete, Handler: invokeEventsDelete},
+		capability.Operation{Descriptor: contactsCreate, Handler: invokeContactsCreate},
+		capability.Operation{Descriptor: contactsUpdate, Handler: invokeContactsUpdate},
+		capability.Operation{Descriptor: contactsDelete, Handler: invokeContactsDelete},
 	)
-}
-
-// statusErrorBody is statusError for a failed response; its body goes to Original, never into the message.
-func statusErrorBody(op string, response *http.Response) error {
-	failure := statusError(op, response.StatusCode)
-	withOriginal(failure, response)
-	return failure
-}
-
-// withOriginal attaches the answer of the service to a provider error.
-func withOriginal(err error, response *http.Response) {
-	var providerErr *provider.Error
-	if errors.As(err, &providerErr) {
-		providerErr.Original = dav.ErrorOriginal(response.StatusCode, response.Body)
-	}
 }
 
 // statusError maps an HTTP status to a stable class. It never reads a body; the message has no provider text.
@@ -363,10 +266,6 @@ func statusError(op string, status int) error {
 
 func providerError(op, message string) error {
 	return &provider.Error{Class: provider.ClassProviderError, Op: op, Message: message}
-}
-
-func invalidResponse(op, message string) error {
-	return &provider.Error{Class: provider.ClassInvalidResponse, Op: op, Message: message}
 }
 
 func validUserID(value string) bool {
