@@ -60,7 +60,7 @@ func TestFormsStayUsableAtEverySizeAndWithoutColour(t *testing.T) {
 }
 
 // A form that does not fit with framed fields at 80x24 keeps the focused row on screen with its hint: the
-// editor's own rows fall back to one-line fields, the kit form keeps its frames and scrolls.
+// the kit form keeps its frames and scrolls.
 func TestAFormTooTallForFramesFallsBackWithoutLosingTheFocus(t *testing.T) {
 	fixtures, err := filepath.Abs(visualDir)
 	mustNoError(t, err)
@@ -79,9 +79,6 @@ func TestAFormTooTallForFramesFallsBackWithoutLosingTheFocus(t *testing.T) {
 		}
 		if !strings.Contains(view, "> "+label) {
 			t.Fatalf("the focused row %q is not marked on screen:\n%s", label, view)
-		}
-		if m.kf == nil && strings.Contains(view, "╭") {
-			t.Fatalf("framed fields at 80x24, where the section does not fit:\n%s", view)
 		}
 		pump(t, m, "tab")
 	}

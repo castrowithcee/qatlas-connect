@@ -58,7 +58,6 @@ func (m *Model) openRename() tea.Cmd {
 	for i := range m.fields {
 		if m.fields[i].label == "name" {
 			m.focus = i
-			m.applyFocus()
 			break
 		}
 	}

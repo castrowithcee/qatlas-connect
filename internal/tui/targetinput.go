@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"unicode"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
@@ -11,7 +12,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// inputStyles are the styles of every text field: plain prompt and text, and the placeholder and suggestion in
+// lineInput is the input line of the target list: the target being typed and its label.
+type lineInput = textinput.Model
+
+// inputStyles are the styles of the target input line: plain prompt and text, and the placeholder and suggestion in
 // the hint style of the active theme. The library's own defaults colour the prompt and a blurred text. The
 // cursor is the terminal's own (see cursorMark) and static: blinking would need the blink command threaded
 // through Init, through every focus change and through the timer messages this event loop drops.
@@ -23,7 +27,7 @@ func inputStyles() textinput.Styles {
 	return textinput.Styles{Focused: state, Blurred: state}
 }
 
-// inputKeys are the keys of every text field: the library's, without the word deletion on ctrl+backspace and
+// inputKeys are the keys of the target input line: the library's, without the word deletion on ctrl+backspace and
 // ctrl+delete it added, so a field edits as it always did.
 func inputKeys() textinput.KeyMap {
 	keys := textinput.DefaultKeyMap()
@@ -41,9 +45,11 @@ func inputBinds(k tea.KeyPressMsg) bool {
 		keys.AcceptSuggestion, keys.NextSuggestion, keys.PrevSuggestion)
 }
 
-// newTextInput is the only place text fields are created, so library defaults are set once.
-func newTextInput() textinput.Model {
+// newTargetInput is the only place the input line of a target list is created, so library defaults are set
+// once.
+func newTargetInput() lineInput {
 	in := textinput.New()
+	in.Prompt = ""
 	in.SetStyles(inputStyles())
 	in.SetVirtualCursor(false)
 	in.KeyMap = inputKeys()
@@ -53,28 +59,6 @@ func newTextInput() textinput.Model {
 // setInputWidth is the only place a text field width is set.
 func setInputWidth(in *textinput.Model, width int) {
 	in.SetWidth(width)
-}
-
-// cursorMark is a zero-width escape sequence that inputView leaves in the cell where the terminal cursor
-// belongs. Every layer that places a field (prefixes, panels, dialogs, the dimmed backdrop) keeps or drops it
-// like any escape sequence, so the position found in the finished frame is the drawn one with no offset of
-// its own to keep in step.
-const cursorMark = "\x1b_qatlas-cursor\x1b\\"
-
-// takeCursor removes the cursor marks from frame and returns the cell of the first one, or nil without a mark.
-func takeCursor(frame string) (string, *tea.Cursor) {
-	if !strings.Contains(frame, cursorMark) {
-		return frame, nil
-	}
-	var found *tea.Cursor
-	for y, line := range strings.Split(frame, "\n") {
-		if before, _, ok := strings.Cut(line, cursorMark); ok {
-			found = tea.NewCursor(ansi.StringWidth(before), y)
-			found.Blink = false
-			break
-		}
-	}
-	return strings.ReplaceAll(frame, cursorMark, ""), found
 }
 
 // cursorColumn is the cell of the line in.View draws where the cursor stands, found by drawing the field once
@@ -120,4 +104,41 @@ func inputView(in textinput.Model) string {
 	width := in.Width() - lipgloss.Width(prompt) - lipgloss.Width(cursor)
 	rest = ansi.Truncate(rest, width, "…")
 	return prompt + cursor + style.Render(rest) + strings.Repeat(" ", max(0, width-lipgloss.Width(rest)))
+}
+
+// fitInput returns in scrolling horizontally inside width cells, the cell of the cursor included. The
+// scroll state of a text input is only computed when it is edited or its cursor is set, so the cursor is
+// set again here: a width given to a copy alone would still draw the whole value. The value itself is
+// never cut, only what is drawn of it.
+func fitInput(in textinput.Model, width int) textinput.Model {
+	if lipgloss.Width(in.Value()) < width {
+		// Nothing scrolls, and a width would only pad the line with blanks behind the cursor.
+		return in
+	}
+	setInputWidth(&in, max(width-1, 1))
+	pos := in.Position()
+	in.CursorEnd()
+	in.SetCursor(pos)
+	return in
+}
+
+// inputLineIn draws in behind prefix on one line within the first room cells of the workspace.
+func (m *Model) inputLineIn(room int, prefix string, in textinput.Model) string {
+	prefix, width := m.fitIn(room, prefix)
+	return prefix + inputView(fitInput(in, width))
+}
+
+// inputMsg is what a text field is handed for key: a paste key as the paste it stands for, and alt with a
+// character the field binds nothing to as that character, which a field has always typed.
+func inputMsg(key tea.KeyPressMsg) tea.Msg {
+	if content, ok := pasted(key); ok {
+		return tea.PasteMsg{Content: content}
+	}
+	if key.Text != "" || key.Mod&^tea.ModShift != tea.ModAlt || !unicode.IsPrint(key.Code) || inputBinds(key) {
+		return key
+	}
+	if key.Mod.Contains(tea.ModShift) {
+		return textKey(string(unicode.ToUpper(key.Code)))
+	}
+	return textKey(string(key.Code))
 }

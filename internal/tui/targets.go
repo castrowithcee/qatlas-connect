@@ -72,7 +72,7 @@ func (m *Model) updateTargets(key tea.KeyPressMsg) tea.Cmd {
 		}
 		m.targetAsExclusion = false
 		m.keepTargets()
-		return m.updateForm(key)
+		return m.kitFormAct(actSave)
 	}
 	if m.targetPick != nil {
 		return m.updatePick(key)

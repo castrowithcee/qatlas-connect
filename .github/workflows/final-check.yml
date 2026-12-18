@@ -51,6 +51,8 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          # The root part builds old releases from their tags.
+          fetch-depth: ${{ matrix.part == 'root' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
@@ -66,6 +68,10 @@ jobs:
             echo "go mod download failed with exit $status, retrying in ${delay}s"
             sleep "$delay"
           done
+      # The tests that build an old release run offline.
+      - name: Load the old releases
+        if: matrix.part == 'root'
+        run: scripts/load-old-releases
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         if: matrix.packages
       # Formatting, size limits, vet and tests. There is no budget on a runner: the value 0 lifts the limit, so
@@ -78,6 +84,8 @@ jobs:
           TEST_CPU: 0
           TEST_MEM: 0
           TEST_TIMEOUT: 0
+          # A missing old release fails its tests instead of skipping them.
+          OLD_RELEASES: ${{ matrix.part == 'root' && 'required' || '' }}
           PACKAGES: ${{ matrix.packages }}
         # The package list is split on purpose.
         run: just test $PACKAGES
