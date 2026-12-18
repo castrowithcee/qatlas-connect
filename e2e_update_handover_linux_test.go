@@ -85,33 +85,6 @@ type handoverRelease struct {
 // hands its successor the earlier format; the successor of this release takes the vault over from it.
 const kitlessTag = "v3.6.0"
 
-// taggedSource extracts the source of tag from this repository into a new directory, or skips the test
-// where the tag is not there, as in a shallow checkout without tags.
-func taggedSource(t *testing.T, tag string) string {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not installed")
-	}
-	if err := exec.Command("git", "rev-parse", "--verify", "--quiet", tag+"^{commit}").Run(); err != nil {
-		t.Skipf("the tag %s is not in this checkout, as in a shallow one without tags", tag)
-	}
-	src := t.TempDir()
-	archive := filepath.Join(t.TempDir(), "source.tar")
-	if out, err := exec.Command("git", "archive", "--format=tar", "--output="+archive, tag).CombinedOutput(); err != nil {
-		t.Fatalf("git archive %s: %v: %s", tag, err, out)
-	}
-	if out, err := exec.Command("tar", "-xf", archive, "-C", src).CombinedOutput(); err != nil {
-		t.Fatalf("extracting %s: %v: %s", tag, err, out)
-	}
-	download := exec.Command("go", "mod", "download")
-	download.Dir = src
-	download.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
-	if out, err := download.CombinedOutput(); err != nil {
-		t.Fatalf("downloading the modules of %s: %v: %s", tag, err, out)
-	}
-	return src
-}
-
 // updateHandoverCase runs one case; atDefault keeps the configuration in the earlier release's default
 // location instead of naming it in QCONNECT_CONFIG; fromTag builds the program the update starts from out of
 // the source of that release instead of this one.

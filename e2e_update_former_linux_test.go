@@ -452,44 +452,10 @@ func runDialog(t *testing.T, c *runner, stdin string, steps []dialogStep, args .
 	return text(), code
 }
 
-// formerSource extracts the source of formerTag from this repository into a new directory, or skips the
-// test where the tag is not there, as in a shallow checkout without tags.
-func formerSource(t *testing.T) string {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not installed")
-	}
-	if err := exec.Command("git", "rev-parse", "--verify", "--quiet", formerTag+"^{commit}").Run(); err != nil {
-		t.Skipf("the tag %s is not in this checkout, as in a shallow one without tags; "+
-			"TestUpdateInTheFormerFormGetsTheCurrentName covers the same update form", formerTag)
-	}
-	src := t.TempDir()
-	archive := filepath.Join(t.TempDir(), "source.tar")
-	if out, err := exec.Command("git", "archive", "--format=tar", "--output="+archive, formerTag).CombinedOutput(); err != nil {
-		t.Fatalf("git archive %s: %v: %s", formerTag, err, out)
-	}
-	if out, err := exec.Command("tar", "-xf", archive, "-C", src).CombinedOutput(); err != nil {
-		t.Fatalf("extracting %s: %v: %s", formerTag, err, out)
-	}
-	return src
-}
-
 // buildFormer builds formerTag from src into path, trusting keyLine and updating from releasesURL, as the
-// release before the rename was built for its own tests. Its modules are downloaded first, since they need
-// not be the ones this module uses; the build itself then runs offline.
+// release before the rename was built for its own tests. The build runs offline.
 func buildFormer(t *testing.T, src, path, keyLine, releasesURL string) []byte {
 	t.Helper()
-	download := exec.Command("go", "mod", "download")
-	download.Dir = src
-	download.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
-	out, err := download.CombinedOutput()
-	if err != nil && bytes.Contains(out, []byte("module lookup disabled")) {
-		// An offline run reaches only the modules already in its cache, like a checkout without the tag.
-		t.Skipf("the modules of %s are not available offline", formerTag)
-	}
-	if err != nil {
-		t.Fatalf("downloading the modules of %s: %v: %s", formerTag, err, out)
-	}
 	const module = "github.com/castrowithcee/qatlas-cli"
 	// Stripped like a release build: the updater refuses a program over its size limit.
 	cmd := exec.Command("go", "build", "-tags", "e2e", "-buildvcs=false", "-trimpath", "-ldflags",
@@ -531,7 +497,7 @@ func TestUpdateFromTheFormerReleaseAndRollBack(t *testing.T) {
 		t.Skip("builds the former release and this one")
 	}
 	skipWithoutCertFile(t)
-	src := formerSource(t)
+	src := taggedSource(t, formerTag)
 	const (
 		storedID     = "canary-former-id-3f81c2"
 		storedSecret = "canary-former-secret-7a20d9"
