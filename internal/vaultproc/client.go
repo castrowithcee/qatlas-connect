@@ -235,10 +235,10 @@ func (c *Client) Log(ctx context.Context, f invokelog.Fields) error {
 // or only those of the connections names lists; see vault.Vault.ApproveWithTokenConnections. unlogged is
 // true when the process could not log a decision.
 func (c *Client) ApproveWithToken(ctx context.Context, token string, scopes []vault.Scope,
-	connectionIDs map[string]string, names []string) (vault.TokenApproval, bool, error) {
+	connectionIDs map[string]string, listedOnly, names []string) (vault.TokenApproval, bool, error) {
 	var result tokenResult
 	err := c.call(ctx, opApproveToken, tokenRequest{Token: token, Scopes: scopes, ConnectionIDs: connectionIDs,
-		Names: names}, &result)
+		ListedOnly: listedOnly, Names: names}, &result)
 	if errors.Is(err, kitvaultproc.ErrUnknownOperation) {
 		err = ErrNoTokens
 	}

@@ -242,6 +242,48 @@ func TestApproveWithTokenCoverage(t *testing.T) {
 	}
 }
 
+// A tool a connection offers only when its tools list names it is covered by a vorbild that names it too, never
+// by one without a tools list, which does not offer it. Removing the approval of such a connection stays covered.
+func TestApproveWithTokenToolsThatNeedListing(t *testing.T) {
+	const listed, plain = "github.workflow-run-logs.delete", "github.labels.delete"
+	v := tokenVault(t)
+	open := vorbildScope(t.TempDir())
+	open.Connection, open.Effects, open.Tools = "open", []string{"read", "delete"}, nil
+	naming := open
+	naming.Connection, naming.Tools = "naming", []string{plain, listed}
+	former := open
+	former.Connection, former.Tools = "former", []string{listed}
+	approveScopes(t, v, open, naming, former)
+	openToken, namingToken := createToken(t, v, "open", "open"), createToken(t, v, "naming", "naming")
+
+	for _, tc := range []struct {
+		name, token string
+		tools       []string
+		gaps        []string
+	}{
+		{"unnamed", openToken.Value, []string{plain, listed}, []string{GapTools}},
+		{"without-it", openToken.Value, []string{plain}, nil},
+		{"named", namingToken.Value, []string{listed}, nil},
+	} {
+		change := open
+		change.Connection, change.Tools = tc.name, tc.tools
+		result, err := v.ApproveWithTokenConnections(tc.token, []Scope{open, naming, former, change}, nil,
+			[]string{listed}, []string{tc.name}, time.Now())
+		if err != nil || len(result.Changes) != 1 {
+			t.Fatalf("%s: ApproveWithTokenConnections() = %+v, %v", tc.name, result, err)
+		}
+		if got := result.Changes[0]; got.Approved != (tc.gaps == nil) || !slices.Equal(got.Gaps, tc.gaps) {
+			t.Errorf("%s: change = %+v, want gaps %v", tc.name, got, tc.gaps)
+		}
+	}
+
+	result, err := v.ApproveWithTokenConnections(openToken.Value, []Scope{open, naming}, nil, []string{listed},
+		[]string{"former"}, time.Now())
+	if err != nil || len(result.Changes) != 1 || result.Changes[0].Kind != ChangeDelete || !result.Changes[0].Approved {
+		t.Errorf("deleting a connection that named the tool = %+v, %v, want it approved", result, err)
+	}
+}
+
 // A vorbild is never changed or deleted with a token, counts as it is approved rather than as it is
 // configured, and covers nothing once it is renamed, deleted, or reads a credential stored anew. A covered
 // delete removes the approval.
@@ -550,7 +592,7 @@ func TestCoverGapsFiles(t *testing.T) {
 		{"plain vorbild, read", plain, change([]string{in}, nil), false},
 		{"plain vorbild, write", plain, change(nil, []string{in}), false},
 	} {
-		gaps := coverGaps(tc.vorbild, tc.change, "id")
+		gaps := coverGaps(tc.vorbild, tc.change, "id", nil)
 		if covered := len(gaps) == 0; covered != tc.covered || (!covered && !reflect.DeepEqual(gaps, []string{GapFiles})) {
 			t.Errorf("%s: gaps = %v, want covered = %v", tc.name, gaps, tc.covered)
 		}
@@ -566,7 +608,7 @@ func TestApproveWithTokenRecordsConnectionID(t *testing.T) {
 	with, without := vorbild, vorbild
 	with.Connection, without.Connection = "with-id", "no-id"
 	result, err := v.ApproveWithTokenConnections(token.Value, []Scope{vorbild, with, without},
-		map[string]string{"with-id": "0123abcd"}, nil, time.Now())
+		map[string]string{"with-id": "0123abcd"}, nil, nil, time.Now())
 	if err != nil || len(result.Changes) != 2 {
 		t.Fatalf("ApproveWithTokenConnections() = %+v, %v", result, err)
 	}

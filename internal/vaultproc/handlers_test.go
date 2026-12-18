@@ -216,7 +216,7 @@ func TestServerTellsNamesOnlyWithTheVaultDirectory(t *testing.T) {
 	if _, ok := names.Entries["wiki"]; !ok {
 		t.Fatalf("Names() = %+v, want the entry wiki", names)
 	}
-	if _, _, err := client.ApproveWithToken(ctx, "not-a-token", nil, nil, nil); !errors.Is(err, vault.ErrTokenUnknown) {
+	if _, _, err := client.ApproveWithToken(ctx, "not-a-token", nil, nil, nil, nil); !errors.Is(err, vault.ErrTokenUnknown) {
 		t.Fatalf("ApproveWithToken() of an unknown token = %v, want ErrTokenUnknown", err)
 	}
 
@@ -225,8 +225,44 @@ func TestServerTellsNamesOnlyWithTheVaultDirectory(t *testing.T) {
 	if _, err := without.Names(ctx); !errors.Is(err, ErrNoNames) {
 		t.Fatalf("Names() = %v, want ErrNoNames", err)
 	}
-	if _, _, err := without.ApproveWithToken(ctx, "x", nil, nil, nil); !errors.Is(err, ErrNoTokens) {
+	if _, _, err := without.ApproveWithToken(ctx, "x", nil, nil, nil, nil); !errors.Is(err, ErrNoTokens) {
 		t.Fatalf("ApproveWithToken() = %v, want ErrNoTokens", err)
+	}
+}
+
+// The process decides on the tools that need listing as the vault itself does.
+func TestServerCoversNoToolTheModelDoesNotOffer(t *testing.T) {
+	const listed = "bookstack.audit-log.list"
+	tv := newTestVault(t)
+	naming := tv.scope
+	naming.Connection, naming.Tools = "naming", []string{listed}
+	if err := tv.vault.Approve([]vault.Scope{naming}); err != nil {
+		t.Fatal(err)
+	}
+	tokens := map[string]string{}
+	for _, model := range []string{"wiki", "naming"} {
+		token, err := tv.vault.CreateToken(model, []string{model}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[model] = token.Value
+	}
+	_, client := tv.serve(t, ServerOptions{Tokens: true})
+	for _, tc := range []struct {
+		name, model, tool string
+		approved          bool
+	}{
+		{"unnamed", "wiki", listed, false},
+		{"without-it", "wiki", "bookstack.pages.list", true},
+		{"named", "naming", listed, true},
+	} {
+		change := tv.scope
+		change.Connection, change.Tools = tc.name, []string{tc.tool}
+		result, _, err := client.ApproveWithToken(withTimeout(t), tokens[tc.model], []vault.Scope{tv.scope, naming, change},
+			nil, []string{listed}, []string{tc.name})
+		if err != nil || len(result.Changes) != 1 || result.Changes[0].Approved != tc.approved {
+			t.Errorf("%s: ApproveWithToken() = %+v, %v, want approved %v", tc.name, result, err, tc.approved)
+		}
 	}
 }
 

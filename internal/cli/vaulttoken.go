@@ -397,7 +397,7 @@ func runVaultApproveWithToken(c *cobra.Command, opts *Options, reg *capability.R
 		return classifyUserError(err)
 	}
 	result, unlogged, err := client.ApproveWithToken(contextOrBackground(c.Context()), token, scopes,
-		approval.ConnectionIDs(cfg), names)
+		approval.ConnectionIDs(cfg), approval.ListedOnlyTools(cfg, scopes), names)
 	switch {
 	case errors.Is(err, vaultproc.ErrNotRunning):
 		return &secret.VaultLockedError{}
