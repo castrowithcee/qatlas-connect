@@ -140,8 +140,8 @@ func options(dir string) kitvault.Options {
 	return kitvault.Options{
 		Dir: dir,
 		Files: kitvault.Files{
-			Key: keyFile, Bridge: bridgeFile, PreviousKey: previousFile, Recipient: recipientFile,
-			Document: secretsFile, Pending: pendingDir,
+			Key: keyFile, Bridge: bridgeFile, PreviousKey: previousFile, MachineKey: machineKeyFile,
+			Recipient: recipientFile, Document: secretsFile, Pending: pendingDir,
 			Plain: plainFile, Sealed: []string{approvalsFile, tokensFile, settingsFile}, Lock: writeLockFile,
 		},
 		Schemas:       []int{schemaVersion},
