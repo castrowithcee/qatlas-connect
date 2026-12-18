@@ -1,9 +1,12 @@
 package vault
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -63,18 +66,20 @@ func mergeFunc(dir string) kitvault.MergeFunc {
 }
 
 // mergeEntries merges the pending entries of the vault directory dir whose payload keep accepts into d, in
-// name order, a payload with only a credential id last, so it finds an entry a pending secret creates. keep
-// may rename the payload before it is merged, or refuse the merge with an error; a nil keep accepts every
-// entry. It returns the names of the entries it merged.
+// the order they were written, so the last value set for a role wins, a payload with only a credential id
+// last, so it finds an entry a pending secret creates. keep may rename the payload before it is merged, or
+// refuse the merge with an error; a nil keep accepts every entry. It returns the names of the entries it
+// merged.
 func (d *document) mergeEntries(dir string, pending []kitvault.Pending, keep func(p *pendingPayload) (bool, error)) (
 	[]string, error) {
+	entries, err := orderPending(dir, pending)
+	if err != nil {
+		return nil, err
+	}
 	var done []string
 	var idsOnly []pendingPayload
-	for _, p := range pending {
-		payload, err := decodePending(dir, p)
-		if err != nil {
-			return nil, err
-		}
+	for _, entry := range entries {
+		payload := entry.payload
 		if keep != nil {
 			if ok, err := keep(&payload); err != nil {
 				return nil, err
@@ -82,7 +87,7 @@ func (d *document) mergeEntries(dir string, pending []kitvault.Pending, keep fun
 				continue
 			}
 		}
-		done = append(done, p.Name)
+		done = append(done, entry.name)
 		if len(payload.Roles) == 0 {
 			idsOnly = append(idsOnly, payload)
 			continue
@@ -93,6 +98,29 @@ func (d *document) mergeEntries(dir string, pending []kitvault.Pending, keep fun
 		d.mergePending(payload)
 	}
 	return done, nil
+}
+
+// pendingEntry is one decoded pending entry and its file name.
+type pendingEntry struct {
+	name    string
+	payload pendingPayload
+}
+
+// orderPending decodes the pending entries of the vault directory dir, sorted by the time they were written
+// and then by file name, which alone is random.
+func orderPending(dir string, pending []kitvault.Pending) ([]pendingEntry, error) {
+	entries := make([]pendingEntry, 0, len(pending))
+	for _, p := range pending {
+		payload, err := decodePending(dir, p)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, pendingEntry{name: p.Name, payload: payload})
+	}
+	slices.SortFunc(entries, func(a, b pendingEntry) int {
+		return cmp.Or(a.payload.Modified.Compare(b.payload.Modified), strings.Compare(a.name, b.name))
+	})
+	return entries, nil
 }
 
 // mergePending applies one pending payload to the document: an existing entry of the same name gets the
