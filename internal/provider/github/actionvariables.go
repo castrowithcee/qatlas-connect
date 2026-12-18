@@ -373,7 +373,7 @@ func selectVariableTarget(resolved *config.Resolved, raw json.RawMessage, noun s
 			"an organization " + noun + " has no environment")
 	}
 	if hasRepository == hasOrganization {
-		return target{}, "", invalidRequest("give exactly one of repository or organization, never both or neither")
+		return target{}, "", invalidRequest(oneOwnerMessage)
 	}
 	environment := ""
 	if arguments.Environment != nil {
