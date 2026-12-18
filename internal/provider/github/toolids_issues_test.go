@@ -23,7 +23,7 @@ func init() {
 		{id: "github.issue-timeline.list", born: true, output: IssueTimelineList{}, risk: readRisk},
 		{id: "github.issue-types.list", output: IssueTypeList{}, risk: readRisk},
 		{id: "github.issues.close", output: Issue{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
-		{id: "github.issues.create", output: Issue{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
+		{id: "github.issues.create", output: CreatedIssue{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
 		{id: "github.issues.get", output: Issue{}, risk: readRisk},
 		{id: "github.issues.list", output: IssueList{}, risk: readRisk},
 		{id: "github.issues.lock", allow: true, output: IssueLock{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
