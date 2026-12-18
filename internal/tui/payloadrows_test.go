@@ -51,7 +51,7 @@ func TestStoredControlCharactersAreDroppedFromTextRows(t *testing.T) {
 	conn.Description = "one\atwo"
 	m.cfg.Connections["wiki-docs"] = conn
 	m.cfg.Credentials["synthetic-payload"] = config.Credential{Type: config.CredentialTypeKeyring, Forward: true,
-		Description: "one\ntwo", Fields: []string{"pin", "pin", "", "a\ab"}}
+		Description: "one\ntwo", Fields: []string{"pin", "pin", "", "row 5", "a\ab"}}
 	for sec, name := range map[section]string{sectionConnections: "wiki-docs", sectionCredentials: "synthetic-payload"} {
 		openSectionByName(t, m, sec)
 		m.openForm(name)

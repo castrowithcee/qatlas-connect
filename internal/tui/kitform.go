@@ -335,14 +335,17 @@ func (m *Model) kitFocus() int {
 	return m.focus
 }
 
+// kitRowPrefix leads the ID of a row that has only its position.
+const kitRowPrefix = "row "
+
 // kitRowID is the ID of row i in the kit form: its label, or its position where the label is no ID of its own.
 // The fields of a payload secret are named by a person or a hand-written file, so such a label may equal that
 // of an earlier row, be empty or hold a control character.
 func (m *Model) kitRowID(i int) kittui.FieldID {
 	label := m.fields[i].label
-	if label == "" || strings.ContainsFunc(label, unicode.IsControl) ||
+	if label == "" || strings.HasPrefix(label, kitRowPrefix) || strings.ContainsFunc(label, unicode.IsControl) ||
 		slices.ContainsFunc(m.fields[:i], func(f field) bool { return !f.hidden && f.label == label }) {
-		return kittui.FieldID("row " + strconv.Itoa(i))
+		return kittui.FieldID(kitRowPrefix + strconv.Itoa(i))
 	}
 	return kittui.FieldID(label)
 }
