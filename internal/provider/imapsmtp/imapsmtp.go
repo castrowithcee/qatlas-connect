@@ -2,8 +2,9 @@
 // holds the connection, the login, the checks of the connection's scope, and the handlers of the tools; a
 // provider declares the tools and describes its servers and its name in a Service.
 //
-// The IMAP connection uses implicit TLS and certificate verification. The servers come from the Service alone,
-// never from an argument of a tool; only tests replace the dialers, see Service.DialIMAP.
+// Every connection uses TLS with certificate and host name verification, from its start or by a mandatory
+// STARTTLS as the Server says; no credential leaves before. The servers come from the Service alone, never
+// from an argument of a tool; only tests replace the dialers, see Service.DialIMAP.
 //
 // A connection binds exactly one mailbox (mailbox/ADDRESS), plus optional allow-lists of folders and sender
 // addresses (sender/ADDRESS). folder/PATH is the folder with its subfolders, folder/PATH/* its subfolders
@@ -44,18 +45,16 @@
 // with UID EXPUNGE (UIDPLUS is checked before anything is written); drafts.update and drafts.delete touch
 // only a message that carries \Draft. Nothing is sent, and an outcome that is unknown is never repeated.
 //
-// A message is sent over SMTP. STARTTLS is mandatory and the certificate is verified like the IMAP one; the
-// login (the same name and password as for IMAP) is sent only after TLS, and a server without STARTTLS is
-// abandoned before any credential leaves. From and the envelope sender are the connection's mailbox, which must
-// be inside the sender targets when there are any; recipients are the typed To, Cc, and Bcc only, and Bcc
-// appears in no header. A reply carries In-Reply-To and References as validated Message-IDs. The submission has
-// exactly one DATA transfer and is never repeated: a failure before its end means nothing was sent, a refusal
-// by reply code after it means the server declined the message, and any other failure after it is reported as
-// maybe sent. The Sent folder (the one SPECIAL-USE \Sent folder inside the folder targets) is identified before
-// anything is sent; afterwards the sent message, without a Bcc header, is stored there with \Seen, and a failed
-// copy is reported without undoing the send. drafts.send reads the draft with BODY.PEEK, accepts only the
-// structure the draft tools write, rewrites its headers from checked values, drops Bcc, and leaves the draft in
-// place.
+// A message is sent over SMTP with the same name and password as for IMAP. From and the envelope sender are
+// the connection's mailbox, which must be inside the sender targets when there are any; recipients are the
+// typed To, Cc, and Bcc only, and Bcc appears in no header. A reply carries In-Reply-To and References as
+// validated Message-IDs. The submission has exactly one DATA transfer and is never repeated: a failure before
+// its end means nothing was sent, a refusal by reply code after it means the server declined the message, and
+// any other failure after it is reported as maybe sent. The Sent folder (the one SPECIAL-USE \Sent folder
+// inside the folder targets) is identified before anything is sent; afterwards the sent message, without a
+// Bcc header, is stored there with \Seen, and a failed copy is reported without undoing the send. drafts.send
+// reads the draft with BODY.PEEK, accepts only the structure the draft tools write, rewrites its headers from
+// checked values, drops Bcc, and leaves the draft in place.
 //
 // SEARCH uses fixed, typed criteria only (a since and before date, unread, and one validated sender address).
 // No free search string and no raw IMAP command ever comes from an argument. The UID window and the number
@@ -97,10 +96,21 @@ const (
 	maxPassword     = 1024
 )
 
+// Encryption is how a connection to a mail server gets its TLS.
+type Encryption int
+
+const (
+	// ImplicitTLS starts the connection with TLS.
+	ImplicitTLS Encryption = iota
+	// StartTLS switches a plain connection to TLS before any login; a server that refuses is abandoned.
+	StartTLS
+)
+
 // Server is one mail server.
 type Server struct {
-	Host string
-	Port int
+	Host       string
+	Port       int
+	Encryption Encryption
 }
 
 // Addr returns host and port in the form a dialer takes.
@@ -137,16 +147,43 @@ func (s *Service) login(mailbox string) string {
 	return mailbox
 }
 
-// dialIMAP opens the transport connection with implicit TLS, certificate and host name verification, and
-// TLS 1.2 or newer.
+func (s Server) tlsConfig(ctx context.Context, trust provider.Trust) *tls.Config {
+	return provider.TLSConfig(ctx, trust, s.Host, s.Addr())
+}
+
+// dial opens the transport connection: with ImplicitTLS a verified *tls.Conn, with StartTLS a plain one the
+// caller has to switch.
+func (s Server) dial(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+	plain := &net.Dialer{Timeout: defaultTimeout}
+	if s.Encryption == StartTLS {
+		return plain.DialContext(ctx, "tcp", s.Addr())
+	}
+	return (&tls.Dialer{NetDialer: plain, Config: s.tlsConfig(ctx, trust)}).DialContext(ctx, "tcp", s.Addr())
+}
+
 func (s *Service) dialIMAP(ctx context.Context, trust provider.Trust) (net.Conn, error) {
 	if s.DialIMAP != nil {
 		return s.DialIMAP(ctx, trust)
 	}
-	addr := s.IMAP.Addr()
-	dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: defaultTimeout},
-		Config: provider.TLSConfig(ctx, trust, s.IMAP.Host, addr)}
-	return dialer.DialContext(ctx, "tcp", addr)
+	return s.IMAP.dial(ctx, trust)
+}
+
+// imapClient starts the IMAP session on conn, for StartTLS after the switch to TLS.
+func (c *Client) imapClient(ctx context.Context, op string, conn net.Conn) (*imapclient.Client, error) {
+	server := c.service.IMAP
+	if server.Encryption != StartTLS {
+		return imapclient.New(conn, &imapclient.Options{}), nil
+	}
+	client, err := imapclient.NewStartTLS(conn, &imapclient.Options{TLSConfig: server.tlsConfig(ctx, c.trust)})
+	if err == nil {
+		return client, nil
+	}
+	var refused *imap.Error
+	if errors.As(err, &refused) && refused.Type != imap.StatusResponseTypeBye {
+		return nil, &provider.Error{Class: provider.ClassProviderError, Op: op, Original: imapOriginal(refused),
+			Message: c.service.Name + " did not offer STARTTLS, so no credential was sent"}
+	}
+	return nil, c.service.loginFailure(op, provider.TLSError(ctx, c.trust, err))
 }
 
 // Client binds one mailbox login to the folder and sender scope of its connection.
@@ -283,7 +320,13 @@ func (c *Client) connectWithin(ctx context.Context, op string, timeout time.Dura
 		_ = conn.SetDeadline(deadline)
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	client := imapclient.New(conn, &imapclient.Options{})
+	client, err := c.imapClient(ctx, op, conn)
+	if err != nil {
+		stop()
+		_ = conn.Close()
+		cancel()
+		return nil, err
+	}
 	closer := func() {
 		stop()
 		_ = client.Logout().Wait()

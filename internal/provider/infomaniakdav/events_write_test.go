@@ -15,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/dav"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -71,7 +72,7 @@ func TestEventsCreateSendsOneConditionalPut(t *testing.T) {
 	}
 	result := out.(*WriteResult)
 	if !result.Created || result.ETag != "n1" || !strings.HasSuffix(result.ID, ".ics") || result.ID != result.UID+".ics" ||
-		!validCollectionID(result.ID) {
+		!dav.ValidCollectionID(result.ID) {
 		t.Fatalf("result = %+v", result)
 	}
 	puts := writesOf(calls)
