@@ -484,7 +484,7 @@ func logCalls(t *testing.T, home string) int {
 
 // TestUpdateFromTheFormerReleaseAndRollBack replaces a program built from the tag of the release before the
 // rename with this release, installed manually, and then asks for a rollback to it from a local signed
-// release server, which is refused: that release lacks the transition step of the update. The updater of
+// release server, which is refused: that release cannot read the migrated vault. The updater of
 // that release refuses a program over 64 MiB, so its own update is no longer a supported way. The former
 // program sets up its configuration, vault secrets, approval, and a logged call at its own default place and
 // leaves its vault process unlocked. The manual installation puts this program in place as qatlas and hands
@@ -585,17 +585,7 @@ defaults:
 	}
 
 	// The former release sets up its own state: two vault secrets, the approval, an unlocked vault, a call.
-	if out, code := runDialog(t, former, storedID, []dialogStep{{"unencrypted: ", passphrase, true}, {"confirm the passphrase: ", passphrase, true}},
-		"credential", "set", "vault-reader", "token-id"); code != 0 {
-		t.Fatalf("former credential set token-id: exit %d, output %q", code, out)
-	}
-	if out, code := runDialog(t, former, storedSecret, []dialogStep{{"passphrase: ", passphrase, true}},
-		"credential", "set", "vault-reader", "token-secret"); code != 0 {
-		t.Fatalf("former credential set token-secret: exit %d, output %q", code, out)
-	}
-	if out, code := runDialog(t, former, "", []dialogStep{{"passphrase: ", passphrase, true}}, "vault", "approve"); code != 0 {
-		t.Fatalf("former vault approve: exit %d, output %q", code, out)
-	}
+	seedVaultWith(t, former, storedID, storedSecret, passphrase)
 	unlock(former)
 	invoke(former)
 	if logCalls(t, legacyHome) == 0 {
@@ -637,11 +627,12 @@ defaults:
 		}
 	}
 
-	// The former release has no transition step, which the update runs in the program it installs: the
-	// rollback to it is refused before anything is downloaded, and names the installer as the way.
+	// The former release cannot read the vault, whose key the unlock above moved to a post-quantum one: the
+	// rollback to it is refused before anything is downloaded.
 	code, stdout, stderr = current.run(t, "update", "--to", formerTag, "--yes", "--confirm")
-	if code == 0 || !strings.Contains(stderr, "QCONNECT_VERSION="+formerTag) || !strings.Contains(stderr, "nothing was changed") {
-		t.Fatalf("rollback: exit %d, stdout %q, stderr %q, want the refusal with the installer named", code, stdout, stderr)
+	if code == 0 || !strings.Contains(stderr, formerTag+" cannot be installed by a rollback, nothing was changed") ||
+		!strings.Contains(stderr, "post-quantum keys") {
+		t.Fatalf("rollback: exit %d, stdout %q, stderr %q, want the refusal for the moved vault", code, stdout, stderr)
 	}
 	for _, r := range []*runner{current, former} {
 		if got, _ := os.ReadFile(r.bin); !bytes.Equal(got, renamedProgram) {
