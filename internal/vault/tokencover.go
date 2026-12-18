@@ -56,7 +56,7 @@ type TokenChange struct {
 	Gaps []string `json:"gaps,omitempty"`
 }
 
-// TokenApproval is what ApproveWithToken did.
+// TokenApproval is what ApproveWithTokenConnections did.
 type TokenApproval struct {
 	// Token is the name of the token presented, empty when it matched none.
 	Token string `json:"token,omitempty"`
@@ -74,8 +74,8 @@ type model struct {
 	approval Approval
 }
 
-// ApproveWithToken approves, in the vault unlocked in this process, every open connection change the agent
-// token value covers, and writes the vault once. current holds the scope of every connection as configured
+// ApproveWithTokenConnections approves, in the vault unlocked in this process, every open connection change
+// the agent token value covers, and writes the vault once. current holds the scope of every connection as configured
 // now that reads a vault credential; one whose credential the vault holds no entry for has nothing to
 // approve. A connection without an approval is a change of kind create, one whose approval no longer matches
 // is an update, and an approval without a connection in current is a delete, which removes the approval.
@@ -83,8 +83,8 @@ type model struct {
 //
 // A change is covered when a model V of the token, as V is approved, not as it may be configured now, has
 // the same service (provider and endpoint) and the same credential entry, and the change stays inside V:
-// its effects a subset of V's; its tools a subset of V's tools list, where V has one; its targets among
-// V's, where V has any; its paths inside V's, where V is bound to any; its local file directories, per
+// its effects a subset of V's; its tools a subset of V's tools list, where V has one, and none of
+// listedOnly, where V has none; its targets among V's, where V has any; its paths inside V's, where V is bound to any; its local file directories, per
 // direction, inside V's of that direction, and none where V has none; its forward credentials a subset of
 // V's, each with the same fields. A delete is covered when the
 // approval it removes was. A model counts only while it is a connection in current and its approval still
@@ -95,15 +95,13 @@ type model struct {
 //
 // It fails with ErrTokenUnknown for a value that matches no token, and with ErrTokenExpired for an expired
 // one, in which case the returned approval names it; nothing is written then.
-func (v *Vault) ApproveWithToken(value string, current []Scope, only []string, now time.Time) (TokenApproval,
-	error) {
-	return v.ApproveWithTokenConnections(value, current, nil, only, now)
-}
-
-// ApproveWithTokenConnections is ApproveWithToken that also records the config id of each connection it
-// approves, from connectionIDs by connection name, as ApproveConnections does.
+//
+// connectionIDs holds the config id of each connection by name, which an approval records, as
+// ApproveConnections does. listedOnly holds the IDs of the tools a connection offers only when its tools list
+// names them, whatever its effects; the vault knows no provider, so the caller takes them from the providers'
+// metadata.
 func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, connectionIDs map[string]string,
-	only []string, now time.Time) (TokenApproval, error) {
+	listedOnly, only []string, now time.Time) (TokenApproval, error) {
 	if _, err := v.unlockedDocument(); err != nil {
 		return TokenApproval{}, err
 	}
@@ -126,7 +124,8 @@ func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, conne
 		var covered []kitapproval.Item
 		var deleted []string
 		_, _, err := v.update(func(doc *document) (bool, error) {
-			result, covered, deleted = approveWithToken(doc.ids(), approvals, token, tokens, current, connectionIDs, only, now)
+			result, covered, deleted = approveWithToken(doc.ids(), approvals, token, tokens, current, connectionIDs,
+				listedOnly, only, now)
 			return len(covered) > 0, nil
 		})
 		if err != nil || len(covered) == 0 && len(deleted) == 0 {
@@ -144,7 +143,7 @@ func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, conne
 // the vault, and returns the states the token covers approving and the connections whose approval it covers
 // removing.
 func approveWithToken(ids map[string]string, approvals map[string]Approval, token Token, tokens []Token,
-	current []Scope, connectionIDs map[string]string, only []string, now time.Time) (TokenApproval,
+	current []Scope, connectionIDs map[string]string, listedOnly, only []string, now time.Time) (TokenApproval,
 	[]kitapproval.Item, []string) {
 	result := TokenApproval{Token: token.Name}
 	configured := map[string]Scope{}
@@ -170,12 +169,7 @@ func approveWithToken(ids map[string]string, approvals map[string]Approval, toke
 		}
 	}
 
-	type open struct {
-		change TokenChange
-		scope  Scope
-		id     string
-	}
-	var changes []open
+	var changes []openChange
 	for name, scope := range configured {
 		id, held := ids[scope.Credential]
 		if !held || id == "" {
@@ -184,37 +178,24 @@ func approveWithToken(ids map[string]string, approvals map[string]Approval, toke
 		approval, approved := approvals[name]
 		switch {
 		case !approved:
-			changes = append(changes, open{TokenChange{Connection: name, Kind: ChangeCreate}, scope, id})
+			changes = append(changes, openChange{TokenChange{Connection: name, Kind: ChangeCreate}, scope, id,
+				common(scope.Tools, listedOnly)})
 		case !FingerprintMatches(approval.Fingerprint, scope, id):
-			changes = append(changes, open{TokenChange{Connection: name, Kind: ChangeUpdate}, scope, id})
+			changes = append(changes, openChange{TokenChange{Connection: name, Kind: ChangeUpdate}, scope, id,
+				common(scope.Tools, listedOnly)})
 		}
 	}
 	for name, approval := range approvals {
 		if _, exists := configured[name]; exists {
 			continue
 		}
-		changes = append(changes, open{TokenChange{Connection: name, Kind: ChangeDelete}, approval.Scope,
-			approval.CredentialID})
+		changes = append(changes, openChange{TokenChange{Connection: name, Kind: ChangeDelete}, approval.Scope,
+			approval.CredentialID, nil})
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].change.Connection < changes[j].change.Connection })
 
 	if len(only) > 0 {
-		wanted := map[string]bool{}
-		for _, name := range only {
-			wanted[name] = true
-		}
-		kept := changes[:0]
-		for _, c := range changes {
-			if wanted[c.change.Connection] {
-				kept = append(kept, c)
-				delete(wanted, c.change.Connection)
-			}
-		}
-		changes = kept
-		for name := range wanted {
-			result.NotOpen = append(result.NotOpen, name)
-		}
-		sort.Strings(result.NotOpen)
+		changes, result.NotOpen = limitTo(changes, only)
 	}
 
 	var covered []kitapproval.Item
@@ -225,7 +206,7 @@ func approveWithToken(ids map[string]string, approvals map[string]Approval, toke
 		case protected[change.Connection]:
 			change.Gaps = []string{GapVorbild}
 		default:
-			change.Gaps = bestCover(models, c.scope, c.id)
+			change.Gaps = bestCover(models, c.scope, c.id, c.listedOnly)
 		}
 		// Switching a connection on again widens what its credential reaches, whatever a model allows.
 		if old, ok := approvals[change.Connection]; ok && change.Kind == ChangeUpdate &&
@@ -250,16 +231,56 @@ func approveWithToken(ids map[string]string, approvals map[string]Approval, toke
 	return result, covered, deleted
 }
 
+// openChange is one open change under decision: the scope it approves or whose approval it removes, the
+// credential entry id that scope reads, and the tools among those of the scope that a connection offers only
+// when its tools list names them. A delete releases no tool, so it has none of them.
+type openChange struct {
+	change     TokenChange
+	scope      Scope
+	id         string
+	listedOnly []string
+}
+
+// limitTo keeps the changes of the connections only names, and returns, sorted, the names without a change.
+func limitTo(changes []openChange, only []string) (kept []openChange, notOpen []string) {
+	wanted := map[string]bool{}
+	for _, name := range only {
+		wanted[name] = true
+	}
+	for _, c := range changes {
+		if wanted[c.change.Connection] {
+			kept = append(kept, c)
+			delete(wanted, c.change.Connection)
+		}
+	}
+	for name := range wanted {
+		notOpen = append(notOpen, name)
+	}
+	sort.Strings(notOpen)
+	return kept, notOpen
+}
+
+// common returns the values that of holds too.
+func common(values, of []string) []string {
+	var both []string
+	for _, value := range values {
+		if slices.Contains(of, value) {
+			both = append(both, value)
+		}
+	}
+	return both
+}
+
 // bestCover returns nil when one of models covers scope, read with the credential entry id, and otherwise
 // the gaps of the model that comes closest, fewest gaps first and then by name, or GapNoVorbild when there
 // is no model at all.
-func bestCover(models []model, scope Scope, id string) []string {
+func bestCover(models []model, scope Scope, id string, listedOnly []string) []string {
 	if len(models) == 0 {
 		return []string{GapNoVorbild}
 	}
 	var best []string
 	for i, m := range models {
-		gaps := coverGaps(m.approval, scope, id)
+		gaps := coverGaps(m.approval, scope, id, listedOnly)
 		if len(gaps) == 0 {
 			return nil
 		}
@@ -271,8 +292,8 @@ func bestCover(models []model, scope Scope, id string) []string {
 }
 
 // coverGaps lists the fields of scope, read with the credential entry id, that the approved model does not
-// cover, in a fixed order.
-func coverGaps(vorbild Approval, scope Scope, id string) []string {
+// cover, in a fixed order. listedOnly are the tools of scope that need a tools list naming them.
+func coverGaps(vorbild Approval, scope Scope, id string, listedOnly []string) []string {
 	ceiling, change := vorbild.Scope.Normalized(), scope.Normalized()
 	var gaps []string
 	if !sameService(change, ceiling) {
@@ -287,9 +308,7 @@ func coverGaps(vorbild Approval, scope Scope, id string) []string {
 	if !subset(change.Effects, ceiling.Effects) {
 		gaps = append(gaps, GapEffects)
 	}
-	// A model without a tools list admits every tool of its effects; one with a list admits only a
-	// change whose own list stays inside it, never one without a list.
-	if ceiling.Tools != nil && (change.Tools == nil || !subset(change.Tools, ceiling.Tools)) {
+	if !toolsWithin(change.Tools, ceiling.Tools, listedOnly) {
 		gaps = append(gaps, GapTools)
 	}
 	// Targets compare by their exact entries: a provider's wildcard or pattern in the model covers only
@@ -315,6 +334,16 @@ func coverGaps(vorbild Approval, scope Scope, id string) []string {
 		gaps = append(gaps, GapForward)
 	}
 	return gaps
+}
+
+// toolsWithin reports whether a model with the tools list of covers a change with the list tools. A model
+// without a list admits every tool of its effects but those of listedOnly, which effects alone never offer; one
+// with a list admits only a change whose own list stays inside it, never one without a list.
+func toolsWithin(tools, of, listedOnly []string) bool {
+	if of == nil {
+		return len(listedOnly) == 0
+	}
+	return tools != nil && subset(tools, of)
 }
 
 // forwardWithin reports whether every forward credential of forward is released, with the same fields, by
