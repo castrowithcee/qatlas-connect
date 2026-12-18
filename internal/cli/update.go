@@ -350,7 +350,9 @@ func (r *vaultReplacement) hooked(base *selfupdate.Client) *selfupdate.Client {
 
 const unlockAgain = "run 'qconnect vault unlock' to unlock the vault again"
 
-// before prepares the handover, or locks the vault process.
+// before prepares the handover, or locks the vault process. The update behaviour lock and a rollback take
+// the machine key away as 'qconnect vault lock' does; a lock only because no handover is possible keeps it,
+// so the next call opens the vault again.
 func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Release) {
 	r.note, r.handover = "", nil
 	if !vaultProcessSupported {
@@ -383,12 +385,15 @@ func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Releas
 			return
 		case err == nil:
 			// The vault process locked itself, as the update behaviour lock says.
-			r.note = "qconnect: the vault process was locked as the update behaviour says, before qconnect was " +
-				"replaced; " + unlockAgain
+			r.note = joinNotes("qconnect: the vault process was locked as the update behaviour says, before "+
+				"qconnect was replaced; "+unlockAgain, removeMachineKey(v))
 			return
 		}
 	}
 	r.note = lockVaultProcess(ctx, r.opts, v, why, unlockAgain)
+	if r.lock || release.Rollback {
+		r.note = joinNotes(r.note, removeMachineKey(v))
+	}
 }
 
 // after hands the vault over once the program is replaced.

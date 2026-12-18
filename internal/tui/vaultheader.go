@@ -507,10 +507,11 @@ func (m *Model) beginVaultLock() tea.Cmd {
 	return func() tea.Msg {
 		_, err := vaultproc.LockProcess(context.Background(), v)
 		// Locking only takes access away, so a vault process of the earlier release is ended whatever became
-		// of this release's own, as 'qconnect vault lock' does.
+		// of this release's own, as 'qconnect vault lock' does, and so is the machine key.
 		earlier, endErr := endEarlierFn(context.Background(), m.svc, v)
+		keyErr := v.RemoveMachineKey()
 		v.Forget()
-		return vaultLockedMsg{err: errors.Join(err, endErr), earlier: earlier}
+		return vaultLockedMsg{err: errors.Join(err, endErr, keyErr), earlier: earlier}
 	}
 }
 
@@ -558,8 +559,8 @@ var vaultStatusFn = func(ctx context.Context, client *vaultproc.Client) (vaultpr
 // checkVaultProcess asks, off the event loop, whether a vault process holds the vault open right now, for
 // every encrypted vault on a platform that runs a vault process at all: the header shows "unlocked" for a
 // vault only a process holds open, and a window that holds the key itself learns of a lock elsewhere (see
-// handleVaultProcessCheck). Every other case returns nil, so vaultTick's own tea.Batch carries nothing for
-// it that tick.
+// handleVaultProcessCheck); a vault none holds opens with its machine key where its settings say so. Every
+// other case returns nil, so vaultTick's own tea.Batch carries nothing for it that tick.
 func (m *Model) checkVaultProcess() tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil || !vaultproc.Supported {
@@ -576,6 +577,10 @@ func (m *Model) checkVaultProcess() tea.Cmd {
 			return vaultProcessCheckMsg{err: err, gen: gen}
 		}
 		status, err := vaultStatusFn(context.Background(), client)
+		if errors.Is(err, vaultproc.ErrNotRunning) && state == vault.StateLocked &&
+			openWithMachineKeyFn(m.svc, context.Background(), client) {
+			status, err = vaultStatusFn(context.Background(), client)
+		}
 		return vaultProcessCheckMsg{status: status, err: err, gen: gen}
 	}
 }

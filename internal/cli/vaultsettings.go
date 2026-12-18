@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
@@ -51,38 +52,18 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 	cmd.Flags().Duration("max-unlock", 0, "longest time the vault stays unlocked, counted from the unlock; 0s turns it off")
 	cmd.Flags().Duration("admin-timeout", 0, "idle time of an admin session; 0s asks every time")
 	cmd.Flags().Int("retention-days", 0, "days of the invocation log to keep")
+	cmd.Flags().Bool("keep-unlocked", false, "open the vault with a machine key after a restart until it is locked; "+
+		"--keep-unlocked=false turns it off")
 	return cmd
 }
 
 func runVaultSettings(c *cobra.Command, opts *Options) error {
 	flags := c.Flags()
-	idleSet, adminSet, retentionSet := flags.Changed("idle-timeout"), flags.Changed("admin-timeout"),
-		flags.Changed("retention-days")
-	maxUnlockSet := flags.Changed("max-unlock")
-	maxUnlock, _ := flags.GetDuration("max-unlock")
-	idle, _ := flags.GetDuration("idle-timeout")
-	admin, _ := flags.GetDuration("admin-timeout")
-	retention, _ := flags.GetInt("retention-days")
-	setting := idleSet || adminSet || retentionSet || maxUnlockSet
-
-	if setting {
-		// Invalid values are refused before the passphrase is asked for.
-		probe := vault.DefaultSettings()
-		if idleSet {
-			probe.IdleTimeout = idle
-		}
-		if maxUnlockSet {
-			probe.MaxUnlock = maxUnlock
-		}
-		if adminSet {
-			probe.AdminTimeout = admin
-		}
-		if retentionSet {
-			probe.RetentionDays = retention
-		}
-		if err := probe.Validate(); err != nil {
-			return &UsageError{err}
-		}
+	probe := vault.DefaultSettings()
+	setting := applySettingFlags(flags, &probe)
+	// Invalid values are refused before the passphrase is asked for.
+	if err := probe.Validate(); setting && err != nil {
+		return &UsageError{err}
 	}
 	if err := requireAdmin(opts); err != nil {
 		return err
@@ -110,30 +91,47 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 		printSettings(c, current)
 		return nil
 	}
-	if untrusted && !retentionSet {
+	if untrusted && !flags.Changed("retention-days") {
 		return &UsageError{errRetentionNeeded}
 	}
 	if untrusted {
 		// The safe settings never truncate; every value not given stays as safe as it was.
 		current.RetentionDays = 0
 	}
-	if idleSet {
-		current.IdleTimeout = idle
-	}
-	if maxUnlockSet {
-		current.MaxUnlock = maxUnlock
-	}
-	if adminSet {
-		current.AdminTimeout = admin
-	}
-	if retentionSet {
-		current.RetentionDays = retention
+	keptBefore := current.KeepUnlocked
+	applySettingFlags(flags, &current)
+	if current.KeepUnlocked && !keptBefore && !confirmKeepUnlocked(c) {
+		return &UsageError{errKeepUnlockedDeclined}
 	}
 	if err := v.SetSettings(current); err != nil {
 		return classifyUserError(err)
 	}
 	printSettings(c, current)
 	return nil
+}
+
+// applySettingFlags sets in s every setting a flag was given for and reports whether there was one.
+func applySettingFlags(flags *pflag.FlagSet, s *vault.Settings) bool {
+	set := false
+	for _, name := range []string{"idle-timeout", "max-unlock", "admin-timeout", "retention-days", "keep-unlocked"} {
+		if !flags.Changed(name) {
+			continue
+		}
+		set = true
+		switch name {
+		case "idle-timeout":
+			s.IdleTimeout, _ = flags.GetDuration(name)
+		case "max-unlock":
+			s.MaxUnlock, _ = flags.GetDuration(name)
+		case "admin-timeout":
+			s.AdminTimeout, _ = flags.GetDuration(name)
+		case "retention-days":
+			s.RetentionDays, _ = flags.GetInt(name)
+		case "keep-unlocked":
+			s.KeepUnlocked, _ = flags.GetBool(name)
+		}
+	}
+	return set
 }
 
 func printSettings(c *cobra.Command, s vault.Settings) {

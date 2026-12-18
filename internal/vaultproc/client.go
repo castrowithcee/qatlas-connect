@@ -25,6 +25,9 @@ type Client struct {
 	Recipient string
 	// Timeout bounds one call; zero means DefaultRequestTimeout. The context of a call bounds it too.
 	Timeout time.Duration
+	// machineKeyConfig is the configuration whose vault a call opens with its machine key where no vault
+	// process answers; see OpeningWithMachineKey.
+	machineKeyConfig string
 }
 
 // ClientFor returns the client of the vault process for the vault in vaultDir, checked against recipient.
@@ -377,6 +380,9 @@ func (c *Client) call(ctx context.Context, op string, body, result any) error {
 		return err
 	}
 	err := c.kit().Call(ctx, op, body, result)
+	if errors.Is(err, kitvaultproc.ErrNotRunning) && c.openedWithMachineKey(ctx) {
+		err = c.kit().Call(ctx, op, body, result)
+	}
 	if told := answerError(err); told != err {
 		return told
 	}

@@ -445,6 +445,8 @@ type Resolver struct {
 	encrypted bool
 	// lockDir holds the lock a refresh token written to the store is replaced under; see StoreRefreshToken.
 	lockDir string
+	// configPath is the configuration whose locked vault opens with its machine key; see OpenWithMachineKey.
+	configPath string
 
 	mu         sync.Mutex
 	unattended bool
@@ -494,6 +496,14 @@ func NewWith(env func(string) string, store Store, plaintext *File, red *redact.
 func (r *Resolver) WithVault(v *vault.Vault, ask vault.PassphraseFunc) *Resolver {
 	r.vault = v
 	r.passphrase = ask
+	return r
+}
+
+// OpenWithMachineKey lets a read find the vault open where no vault process holds it, as the vault's own
+// settings allow: the vault of the configuration at configPath, the one of r, then opens with its machine key
+// and starts its vault process (see vaultproc.OpenWithMachineKey). It returns r.
+func (r *Resolver) OpenWithMachineKey(configPath string) *Resolver {
+	r.configPath = configPath
 	return r
 }
 
@@ -848,6 +858,9 @@ func (r *Resolver) processClient() *vaultproc.Client {
 	client, err := vaultproc.ClientFor(r.vault.Dir(), recipient)
 	if err != nil {
 		return nil
+	}
+	if r.configPath != "" {
+		return client.OpeningWithMachineKey(r.configPath)
 	}
 	return client
 }

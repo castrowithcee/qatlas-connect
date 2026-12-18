@@ -915,7 +915,8 @@ func pendingApprovalNotice(opts *Options, reg *capability.Registry, v *vault.Vau
 		plural(len(report.Open), "reads", "read"), plural(len(report.Open), "is", "are"))
 }
 
-// runVaultLock ends the vault process. No process to end is the vault already locked, not a failure.
+// runVaultLock ends the vault process and takes the machine key away. No process to end is the vault already
+// locked, not a failure.
 func runVaultLock(c *cobra.Command, opts *Options) error {
 	v, err := vaultOf(opts)
 	if err != nil {
@@ -926,11 +927,12 @@ func runVaultLock(c *cobra.Command, opts *Options) error {
 		return classifyUserError(err)
 	}
 	out := c.OutOrStdout()
-	switch {
-	case state != vault.StateLocked && state != vault.StateUnlocked:
+	if state != vault.StateLocked && state != vault.StateUnlocked {
 		fmt.Fprintln(out, "the vault is not encrypted, so there is nothing to lock")
 		return nil
-	case !vaultProcessSupported:
+	}
+	printNote(c, removeMachineKey(v))
+	if !vaultProcessSupported {
 		fmt.Fprintln(out, "the vault is already locked: no vault process runs on this platform")
 		return nil
 	}
@@ -953,17 +955,13 @@ func runVaultLock(c *cobra.Command, opts *Options) error {
 		fmt.Fprintf(out, "the vault is locked: ended the vault process of the release before qatlas-connect "+
 			"(pid %d)\n", pid)
 	}
-	switch {
-	case running && lockErr != nil && endErr != nil:
-		return errors.Join(lockErr, endErr)
-	case running && lockErr != nil:
-		return lockErr
-	case endErr != nil:
-		return endErr
-	case !running && len(ended) == 0:
-		fmt.Fprintln(out, "the vault is already locked: no vault process is running")
+	if !running {
+		lockErr = nil
+		if len(ended) == 0 && endErr == nil {
+			fmt.Fprintln(out, "the vault is already locked: no vault process is running")
+		}
 	}
-	return nil
+	return errors.Join(lockErr, endErr)
 }
 
 // awaitLocked waits a moment for a vault process that answered a lock to close its socket, which it does

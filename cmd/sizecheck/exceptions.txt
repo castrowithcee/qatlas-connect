@@ -189,7 +189,6 @@ internal/cli/update_rollback_linux_test.go:TestRollbackAsksForTheProgramAndSepar
 internal/cli/vault.go 1846
 internal/cli/vault.go:newVaultCommand 290 1
 internal/cli/vault.go:runVaultApprove 164 46
-internal/cli/vault.go:runVaultLock 49 17
 internal/cli/vault.go:runVaultMigrate 106 24
 internal/cli/vault.go:runVaultUnlock 105 23
 internal/cli/vault_test.go 1632

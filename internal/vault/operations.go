@@ -226,7 +226,7 @@ func (v *Vault) Unlock(passphrase string) (merged int, err error) {
 // when this unlock moved the vault from its X25519 key (see keepEarlier), takes over the approvals an earlier
 // release kept in secrets.age. A takeover that fails changes nothing: those approvals keep holding in this
 // process, the next change of an approval here tries again, and so does the next unlock while the key file
-// could not be moved.
+// could not be moved. It also gives the vault a new machine key, or takes it away, as its settings say.
 func (v *Vault) unlock(passphrase string) (merged int, err error) {
 	v.merged.Store(0)
 	admin, err := proofOf(v.kv, passphrase)
@@ -238,6 +238,8 @@ func (v *Vault) unlock(passphrase string) (merged int, err error) {
 	if doc, err := v.load(); err == nil && len(doc.Approvals) > 0 {
 		_ = v.changeApprovals(func(*document, map[string]Approval) error { return v.adoptApprovals() })
 	}
+	// A machine key that cannot be made leaves the vault to the passphrase; the unlock itself stands.
+	_ = v.syncMachineKey()
 	return int(v.merged.Load()), nil
 }
 

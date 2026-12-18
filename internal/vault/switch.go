@@ -2,6 +2,7 @@ package vault
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -79,7 +80,8 @@ func (v *Vault) requireEncrypted() error {
 
 // ChangePassphrase wraps the vault's key with a new passphrase after verifying the old one fresh against
 // key.age, never from a passphrase cached earlier in the process. The key pair, the recipient and every
-// stored secret stay as they were: only key.age changes.
+// stored secret stay as they were: only key.age changes, and a machine key, which the kit leaves valid, is
+// replaced, for which a vault locked here is unlocked with the new passphrase.
 func (v *Vault) ChangePassphrase(oldPassphrase, newPassphrase string) error {
 	if newPassphrase == "" {
 		return ErrEmptyPassphrase
@@ -100,8 +102,21 @@ func (v *Vault) ChangePassphrase(oldPassphrase, newPassphrase string) error {
 		_, _ = v.kv.Update(func([]byte, []kitvault.Pending) ([]byte, []string, error) {
 			return nil, nil, kitvault.ErrNoChange
 		})
+		return changedWithoutMachineKey(v.syncMachineKey())
 	}
-	return nil
+	if !v.hasMachineKey() {
+		return nil
+	}
+	_, err = v.unlock(newPassphrase)
+	return changedWithoutMachineKey(err)
+}
+
+// changedWithoutMachineKey tells that the passphrase did change when its machine key could not be replaced.
+func changedWithoutMachineKey(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("the passphrase is changed, but the machine key could not be replaced: %w", err)
 }
 
 // Decrypt turns an encrypted vault back into an unencrypted one, after merging every pending entry so
@@ -136,11 +151,16 @@ func (v *Vault) Decrypt(passphrase string) error {
 			return mapDocumentErr(err)
 		}
 	}
+	hadMachineKey := v.hasMachineKey()
 	err = v.kv.Decrypt(passphrase)
 	if state, stateErr := v.kv.State(); stateErr != nil || state != StateUnlocked {
 		v.setAdmin(kitapproval.Admin{})
 	}
-	return mapDocumentErr(err)
+	if err != nil || !hadMachineKey {
+		return mapDocumentErr(err)
+	}
+	// The kit removed the vault's key file for the machine key; the machine key goes with it.
+	return removeMachineKeyFile(v.dir)
 }
 
 // VerifyPassphrase checks passphrase against the vault's key.age and recipient without any side effect: no
