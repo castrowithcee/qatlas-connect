@@ -112,3 +112,18 @@ func TestConfigCertificatesRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// 'qconnect vault approve' names the address and the issuer of certificates it approves.
+func TestVaultApproveNamesTheCertificates(t *testing.T) {
+	dir := renameVault(t)
+	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+	if code, _, stderr := runWithInput(t, &Options{}, certificatePEM(t), "config", "certificates", "set", "wiki", "-",
+		"--config", configIn(dir)); code != exitOK {
+		t.Fatalf("set: exit %d, stderr %q", code, stderr)
+	}
+	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "approve", "--config", configIn(dir))
+	if code != exitOK || !strings.Contains(stdout, "is trusted with extra certificates issued by: O=Acme Co") {
+		t.Errorf("approve: exit %d, stdout %q, stderr %q, want the issuer", code, stdout, stderr)
+	}
+}

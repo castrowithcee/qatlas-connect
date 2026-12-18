@@ -1,12 +1,18 @@
 package web
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/pem"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 )
@@ -106,5 +112,48 @@ func TestServiceCertificatesPageNeedsTheAdminApproval(t *testing.T) {
 	}
 	if cfg, _ := store.Load(); cfg.Services["shelf-svc"].CACertificates != "" {
 		t.Error("the certificates were saved without the admin approval")
+	}
+}
+
+// The page takes certificates far larger than any other form, such as two with RSA-4096 keys, with the line
+// breaks a browser sends; every other form keeps the small limit.
+func TestServiceCertificatesPageTakesLargeCertificates(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var certs strings.Builder
+	for i := range int64(2) {
+		template := &x509.Certificate{SerialNumber: big.NewInt(i + 1), Subject: pkix.Name{CommonName: "device",
+			Organization: []string{"Home devices"}}, DNSNames: []string{"device.example.test", "www.device.example.test"},
+			NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour)}
+		der, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		certs.Write(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	}
+	s, store, v := newApprovalWebFixture(t)
+	cookie, csrf := coupleAndApprove(t, s, v)
+	path := "/services/shelf-svc/certificates"
+	page := s.request(t, http.MethodGet, path, s.addr, cookie, nil).Body.String()
+	form := url.Values{"cfgver": {extractHiddenValue(t, page, "cfgver")},
+		"pem": {strings.ReplaceAll(certs.String(), "\n", "\r\n")}}
+	if len(form.Encode()) < maxAdminFormBytes {
+		t.Fatalf("the form has %d bytes; the test would prove nothing", len(form.Encode()))
+	}
+	if rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form); rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
+	}
+	if cfg, _ := store.Load(); cfg.Services["shelf-svc"].CACertificates != certs.String() {
+		t.Error("the certificates were not saved as sent")
+	}
+	form.Set("pem", strings.Repeat("%", maxServiceCertsBytes))
+	if rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form); rec.Code != http.StatusForbidden {
+		t.Errorf("a body over the limit: status = %d, want 403", rec.Code)
+	}
+	if rec := s.postForm(t, "/admin", s.addr, cookie, "http://"+s.addr, csrf,
+		url.Values{"passphrase": {strings.Repeat("x", maxAdminFormBytes)}}); rec.Code == http.StatusSeeOther {
+		t.Errorf("another form takes %d bytes", maxAdminFormBytes)
 	}
 }

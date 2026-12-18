@@ -1333,6 +1333,7 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 func writeApprovalChange(out io.Writer, redactor *redact.Redactor, change approval.Change, origin approval.Origin) {
 	fmt.Fprintln(out, redactor.Apply(change.Connection))
 	fmt.Fprintf(out, "  source  %s\n", redactor.Apply(origin.Text()))
+	writeCertificateChange(out, redactor, change)
 	if change.New {
 		fmt.Fprintln(out, "  new connection, not yet approved")
 		return

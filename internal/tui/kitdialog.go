@@ -141,8 +141,8 @@ func (m *Model) currentAsk() (ask, bool) {
 		if m.testResultShown() {
 			return m.testAsk(), true
 		}
-	case screenSecret, screenCerts:
-		return m.valueAsk(), true
+	case screenSecret, screenCerts, screenCertTrust:
+		return m.rowAsk(), true
 	case screenVaultOffer:
 		if m.vaultOffer != nil {
 			return m.vaultOfferAsk(), true
@@ -183,8 +183,8 @@ func (m *Model) answerAsk(act action) tea.Cmd {
 		return m.answerTargetRemove(act)
 	case screenList, screenSummary:
 		return m.answerTest(act)
-	case screenSecret, screenCerts:
-		return m.answerValue(act)
+	case screenSecret, screenCerts, screenCertTrust:
+		return m.answerRow(act)
 	case screenVaultOffer:
 		return m.answerVaultOffer(act)
 	case screenAdminAuth:

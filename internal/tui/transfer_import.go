@@ -785,8 +785,10 @@ func (m *Model) importDialogKeys(keys string) string {
 // openReasonText words the reason the core gives for an open connection (manage.StaysOpenReason, in English)
 // the way the Approvals section words it.
 func openReasonText(reason string) string {
-	if reason == textEN[tApprovalNew] {
-		return tr(tApprovalNew)
+	for _, id := range []textID{tApprovalNew, tApprovalNewCerts} {
+		if reason == textEN[id] {
+			return tr(id)
+		}
 	}
 	if fields, ok := strings.CutSuffix(reason, " changed"); ok {
 		return tr(tApprovalChanged, fields)

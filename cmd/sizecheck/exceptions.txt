@@ -247,7 +247,6 @@ internal/localfile/localfile_test.go:TestDownloadIntegrity 87 18
 internal/localfile/localfile_test.go:TestOpenForUpload 172 15
 internal/localfile/upload.go:(*Upload).Read 45 16
 internal/localfile/upload.go:openUpload 70 19
-internal/manage/approval.go:ApproveAfterChange 68 22
 internal/manage/connection_setup.go:buildCandidate 96 30
 internal/manage/connection_setup_test.go:TestBuildConnectionCandidateErrors 71 13
 internal/manage/consent.go 755

@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -77,21 +78,25 @@ type approvalSweepMsg struct{ note string }
 // succeeded; it is reported as a warning appended to m.status once the write lands, and never carries a
 // secret value.
 func (m *Model) autoApprove(before manage.ApprovalSnapshot, direct string) tea.Cmd {
-	if !before.Valid() {
+	v, cfg := m.secrets.Vault(), m.cfg
+	return m.sweep(before, func() manage.ApprovalResult {
+		return manage.ApproveAfterChange(context.Background(), v, before, cfg, direct,
+			manage.ApprovalSweepNewlyOpened)
+	})
+}
+
+// sweep runs approve, the approval after a change, as a command, or nothing where before has nothing to
+// compare with.
+func (m *Model) sweep(before manage.ApprovalSnapshot, approve func() manage.ApprovalResult) tea.Cmd {
+	if !before.Valid() || m.secrets.Vault() == nil {
 		return nil
 	}
-	v := m.secrets.Vault()
-	if v == nil {
-		return nil
-	}
-	cfg, redactor := m.cfg, m.redactor
+	redactor := m.redactor
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tBusyApprovalCheck)
 	return func() tea.Msg {
-		res := manage.ApproveAfterChange(context.Background(), v, before, cfg, direct,
-			manage.ApprovalSweepNewlyOpened)
-		return approvalSweepMsg{note: approvalNote(res, redactor)}
+		return approvalSweepMsg{note: approvalNote(approve(), redactor)}
 	}
 }
 
@@ -105,8 +110,11 @@ func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
 	if res.StayedOpen != "" && res.ForwardChanged {
 		// A release of payload secrets is a decision of its own, never approved in passing.
 		note = tr(tApprovalForwardOpen, res.StayedOpen, sectionApprovals.ref())
-	} else if res.StayedOpen != "" {
+	} else if res.StayedOpen != "" && !slices.Contains(res.CertificatesOpen, res.StayedOpen) {
 		note = tr(tApprovalOutsideOpen, res.StayedOpen, sectionApprovals.ref())
+	}
+	if len(res.CertificatesOpen) > 0 {
+		note += tr(tApprovalCertsOpen, strings.Join(res.CertificatesOpen, ", "), sectionApprovals.ref())
 	}
 	switch {
 	case res.ApproveErr != nil:

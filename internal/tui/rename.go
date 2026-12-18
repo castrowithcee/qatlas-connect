@@ -26,6 +26,8 @@ type renameState struct {
 	// rest says that the form holds changes beside the name, which are saved under the new name once the
 	// rename went through.
 	rest bool
+	// consent is what the person agreed to about the certificates of the form, for saving the rest.
+	consent *manage.CertificateConsent
 }
 
 // renameKind is the core's kind of the active section, or "" where its entries cannot be renamed.
@@ -180,7 +182,7 @@ func (m *Model) runRename() tea.Cmd {
 		failed()
 		return nil
 	}
-	plan, rest := r.plan, r.rest
+	plan, rest, consent := r.plan, r.rest, r.consent
 	m.rename = nil
 	if err := m.reloadConfig(); err != nil {
 		m.rev = staleRevision
@@ -214,7 +216,7 @@ func (m *Model) runRename() tea.Cmd {
 		}
 		return cmd
 	}
-	cmd = m.save(name)
+	cmd = m.save(name, consent)
 	switch {
 	case m.fail != "":
 		// The rename stands even though the rest was refused.

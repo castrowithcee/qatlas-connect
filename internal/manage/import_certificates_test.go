@@ -54,40 +54,44 @@ connections:
 }
 
 // An import brings the certificates of a service along, yet nothing approves the change: the imported
-// connection stays open for a person, also after a direct-only approval.
+// connection stays open for a person, whether it replaced an approved one or is new to the approvals.
 func TestImportWithCertificatesStaysOpen(t *testing.T) {
-	ctx := context.Background()
-	dst := newImportWorld(t, overwriteTarget)
-	if err := dst.v.Set("mail-key", "api-key", secOldVault, asking(approvalPassphrase)); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := approval.Approve(ctx, dst.load(), dst.v, []string{"mail"}); err != nil {
-		t.Fatal(err)
-	}
-	certs := importCertsPEM(t)
-	plan, err := dst.svc.PlanImportFile(ImportSource{Path: importFileWithCertificates(t, certs)}, ImportModeOverwrite, nil)
-	if err != nil {
-		t.Fatalf("PlanImportFile() = %v", err)
-	}
-	res, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault})
-	if err != nil {
-		t.Fatalf("ApplyImportWith() = %v", err)
-	}
-	if got := dst.load().Services["mail-svc"].CACertificates; strings.TrimSpace(got) != strings.TrimSpace(certs) {
-		t.Fatalf("imported certificates = %q, want the file's", got)
-	}
-	out := dst.svc.ApproveImport(ctx, res, ApprovalDirectOnly)
-	if len(out.Approved) != 0 || out.Err != nil {
-		t.Fatalf("ApproveImport(direct) = %+v, want nothing approved", out)
-	}
-	var reason string
-	for _, o := range out.Open {
-		if o.Connection == "mail" {
-			reason = o.Reason
+	for _, approved := range []bool{true, false} {
+		ctx := context.Background()
+		dst := newImportWorld(t, overwriteTarget)
+		if err := dst.v.Set("mail-key", "api-key", secOldVault, asking(approvalPassphrase)); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if !strings.Contains(reason, approval.FieldCACertificates) {
-		t.Errorf("open = %+v, want mail open for the certificates", out.Open)
+		if approved {
+			if _, _, err := approval.Approve(ctx, dst.load(), dst.v, []string{"mail"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		certs := importCertsPEM(t)
+		plan, err := dst.svc.PlanImportFile(ImportSource{Path: importFileWithCertificates(t, certs)}, ImportModeOverwrite, nil)
+		if err != nil {
+			t.Fatalf("PlanImportFile() = %v", err)
+		}
+		res, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault})
+		if err != nil {
+			t.Fatalf("ApplyImportWith() = %v", err)
+		}
+		if got := dst.load().Services["mail-svc"].CACertificates; strings.TrimSpace(got) != strings.TrimSpace(certs) {
+			t.Fatalf("imported certificates = %q, want the file's", got)
+		}
+		out := dst.svc.ApproveImport(ctx, res, ApprovalDirectOnly)
+		if len(out.Approved) != 0 || out.Err != nil {
+			t.Fatalf("ApproveImport(direct) = %+v, want nothing approved", out)
+		}
+		var reason string
+		for _, o := range out.Open {
+			if o.Connection == "mail" {
+				reason = o.Reason
+			}
+		}
+		if !strings.Contains(reason, approval.FieldCACertificates) {
+			t.Errorf("open = %+v, want mail open for the certificates", out.Open)
+		}
 	}
 }
 
@@ -117,5 +121,32 @@ func TestImportReportsInvalidCertificatesAsAProblem(t *testing.T) {
 	}
 	if out := dst.svc.ApproveImport(ctx, res, ApprovalDirectOnly); len(out.Approved) != 0 {
 		t.Errorf("ApproveImport() approved %v, want nothing", out.Approved)
+	}
+}
+
+// An export takes the certificates of a service along, and another installation imports exactly them.
+func TestExportTakesCertificatesAlong(t *testing.T) {
+	src := newImportWorld(t, overwriteTarget)
+	plan, err := src.svc.PlanImportFile(ImportSource{Path: importFileWithCertificates(t, importCertsPEM(t))}, ImportModeOverwrite, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
+		t.Fatal(err)
+	}
+	certs := src.load().Services["mail-svc"].CACertificates
+	out := filepath.Join(t.TempDir(), "export.yaml")
+	if _, err := src.svc.ExportConfig(ExportSelection{All: true}, out); err != nil {
+		t.Fatal(err)
+	}
+	dst := newImportWorld(t, "")
+	if plan, err = dst.svc.PlanImportFile(ImportSource{Path: out}, ImportModeOverwrite, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
+		t.Fatal(err)
+	}
+	if got := dst.load().Services["mail-svc"].CACertificates; certs == "" || got != certs {
+		t.Errorf("certificates after export and import = %q, want %q", got, certs)
 	}
 }

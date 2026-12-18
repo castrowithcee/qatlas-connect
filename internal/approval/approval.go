@@ -136,6 +136,12 @@ type Change struct {
 	Fields []FieldChange
 	// Approved is when the connection was last approved; the zero time for a new connection.
 	Approved time.Time
+	// Certificates describes the extra certificates of the connection's service, nil for none and for
+	// certificates that cannot be read.
+	Certificates []config.CACertificate
+	// UnconfirmedCertificates is set when approving the connection would trust other extra certificates for
+	// its address than a person agreed to. Only a question that shows them may approve it, never a save.
+	UnconfirmedCertificates bool
 }
 
 // Report is what Pending finds.
@@ -276,6 +282,8 @@ func handRenames(cfg *config.Config, approvals map[string]approvalRef) []HandRen
 type candidate struct {
 	scope vault.Scope
 	id    string
+	// certificates is the PEM text behind the digests of the scope.
+	certificates string
 }
 
 // candidates returns every connection of cfg that reads a vault credential the vault holds an entry for, by
@@ -298,7 +306,7 @@ func candidates(cfg *config.Config, v *vault.Vault) (map[string]candidate, error
 			return nil, err
 		}
 		if ok {
-			out[name] = candidate{scope: secret.ScopeOf(resolved), id: id}
+			out[name] = candidate{scope: secret.ScopeOf(resolved), id: id, certificates: resolved.CACertificates}
 		}
 	}
 	return out, nil
@@ -321,16 +329,18 @@ func Pending(cfg *config.Config, v *vault.Vault) (Report, error) {
 	for _, name := range sortedKeys(current) {
 		c := current[name]
 		approved, ok := approvals[name]
-		switch {
-		case !ok:
-			report.Open = append(report.Open, Change{Connection: name, New: true, After: c.scope.Normalized()})
-		case !vault.FingerprintMatches(approved.Fingerprint, c.scope, c.id):
+		change := Change{Connection: name, New: !ok, After: c.scope.Normalized()}
+		if ok {
+			if vault.FingerprintMatches(approved.Fingerprint, c.scope, c.id) {
+				continue
+			}
 			before := approved.Scope
-			report.Open = append(report.Open, Change{
-				Connection: name, Before: &before, After: c.scope.Normalized(),
-				Fields: diff(approved, c.scope, c.id, cfg.ProviderCatalog()), Approved: approved.Approved,
-			})
+			change.Before, change.Approved = &before, approved.Approved
+			change.Fields = diff(approved, c.scope, c.id, cfg.ProviderCatalog())
 		}
+		change.Certificates, _ = config.DescribeCACertificates(c.certificates)
+		change.UnconfirmedCertificates = unconfirmedCertificates(change, approvals)
+		report.Open = append(report.Open, change)
 	}
 	refs := make(map[string]approvalRef, len(approvals))
 	for name, approved := range approvals {
@@ -448,13 +458,17 @@ func tools(values []string) string {
 // targets, exclusions, tools, its state, its active-until limit, or a plain rename of its credential, never one "stored
 // anew" (the vault holds a different entry under the same credential name), which a form cannot tell apart
 // from an ordinary rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form hid that
-// either. Anything else - a changed provider, a changed origin (a service's base_url), or a credential
-// replaced under the same name - left it open outside the fields the form shows, so saving unrelated fields
-// must never approve it in passing.
+// either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates). Anything
+// else - a changed provider, a changed origin (a service's base_url), or a credential replaced under the same
+// name - left it open outside the fields the form shows, so saving unrelated fields must never approve it in
+// passing.
 //
 // This is the one rule every caller that saves a connection directly by name uses to decide whether that
 // save may approve it on its own; nothing else decides that on its own.
 func DirectApprovable(change Change) bool {
+	if change.UnconfirmedCertificates {
+		return false
+	}
 	if change.New {
 		return true
 	}

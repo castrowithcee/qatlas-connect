@@ -30,9 +30,9 @@ type ServiceCertsSaved struct {
 
 // SetServiceCertificates sets the CA certificates of the existing service name in cfg, loaded at rev, to the
 // PEM text pem, or removes them with empty text. It writes the configuration only: the connections of an
-// approved service stay open until a person approves them, since the certificates are part of their
-// approval. Text the configuration refuses is a *RefusedCertificatesError; a file that changed since rev is a
-// *config.ConflictError. cfg is not changed.
+// approved service stay open until a person approves them, since the certificates are part of their approval; a
+// surface that asked the person approves them with ApproveConsented. Text the configuration refuses is a
+// *RefusedCertificatesError; a file that changed since rev is a *config.ConflictError. cfg is not changed.
 func (s *Service) SetServiceCertificates(cfg *config.Config, rev config.Revision, name,
 	pem string) (ServiceCertsSaved, error) {
 	var res ServiceCertsSaved

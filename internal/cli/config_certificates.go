@@ -9,10 +9,12 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-kit/output"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 func newConfigCertificatesCommand(opts *Options, reg *capability.Registry) *cobra.Command {
@@ -169,4 +171,23 @@ func readCertificates(c *cobra.Command, source string) (string, error) {
 		return "", &UsageError{errors.New("no certificates were given")}
 	}
 	return string(data), nil
+}
+
+// writeCertificateChange says in one line what approving change means for the extra certificates of its
+// service, and nothing where they stay as approved.
+func writeCertificateChange(out io.Writer, redactor *redact.Redactor, change approval.Change) {
+	if !change.UnconfirmedCertificates {
+		return
+	}
+	address := redactor.Apply(approval.OriginText(change.After.Origin))
+	if len(change.After.CACertificates) == 0 {
+		fmt.Fprintf(out, "  the extra certificates for %s were removed\n", address)
+		return
+	}
+	issuers := make([]string, len(change.Certificates))
+	for i, cert := range change.Certificates {
+		issuers[i] = cert.Issuer
+	}
+	fmt.Fprintf(out, "  %s is trusted with extra certificates issued by: %s\n", address,
+		redactor.Apply(strings.Join(issuers, " | ")))
 }

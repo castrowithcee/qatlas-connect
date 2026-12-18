@@ -43,14 +43,6 @@ func certsCount(pem string) string {
 	return tr(tFormCertsCount, len(certs))
 }
 
-// certsSummary is the one-line value of the row.
-func certsSummary(pem string) string {
-	if count := certsCount(pem); count != "" {
-		return count
-	}
-	return emptyValue(wordNone)
-}
-
 // certsDetail lists each certificate with subject, issuer, expiry and SHA-256, one per line.
 func certsDetail(pem string) string {
 	certs, err := config.DescribeCACertificates(pem)
@@ -59,7 +51,7 @@ func certsDetail(pem string) string {
 	}
 	lines := make([]string, len(certs))
 	for i, c := range certs {
-		lines[i] = tr(tFormCertsEntry, c.Subject, c.Issuer, c.NotAfter.UTC().Format("2006-01-02"), c.SHA256)
+		lines[i] = tr(tFormCertsEntry, c.Subject, c.Issuer, certsDay(c), c.SHA256)
 	}
 	return "\n" + strings.Join(lines, "\n")
 }
@@ -91,8 +83,8 @@ func (m *Model) certsAsk() ask {
 			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
 }
 
-// answerCerts checks the typed certificates and puts them into the row; they take effect when the form is saved
-// and the connections of the service are approved.
+// answerCerts checks the typed certificates and puts them into the row; they take effect when the form is
+// saved, which asks whether to trust them (see askCertTrust).
 func (m *Model) answerCerts(act action) tea.Cmd {
 	switch act {
 	case actBack:
@@ -163,18 +155,25 @@ func readLimited(path string) ([]byte, error) {
 	return data, nil
 }
 
-// valueAsk is the dialog of the screens that take one typed value for a row: a secret or the certificates.
-func (m *Model) valueAsk() ask {
-	if m.screen == screenCerts {
+// rowAsk is the dialog of the screens that stand over a row of the form: a secret, the certificates, or the
+// question whether to trust them.
+func (m *Model) rowAsk() ask {
+	switch m.screen {
+	case screenCerts:
 		return m.certsAsk()
+	case screenCertTrust:
+		return m.certTrustAsk()
 	}
 	return m.secretAsk()
 }
 
-// answerValue answers the dialog of valueAsk.
-func (m *Model) answerValue(act action) tea.Cmd {
-	if m.screen == screenCerts {
+// answerRow answers the dialog of rowAsk.
+func (m *Model) answerRow(act action) tea.Cmd {
+	switch m.screen {
+	case screenCerts:
 		return m.answerCerts(act)
+	case screenCertTrust:
+		return m.answerCertTrust(act)
 	}
 	return m.answerSecret(act)
 }

@@ -62,7 +62,7 @@ func (m *Model) hasOpenApprovals() bool {
 // or which fields of its scope changed since it was last approved.
 func approvalSummary(c approval.Change) string {
 	if c.New {
-		return tr(tApprovalNew)
+		return openReasonText(manage.StaysOpenReason(c))
 	}
 	fields := make([]string, len(c.Fields))
 	for i, f := range c.Fields {
@@ -83,7 +83,7 @@ var approvalFields = []string{
 
 // approvalDetailRows is the detail screen's text with unchanged entries folded away: see approvalBody.
 func approvalDetailRows(c approval.Change) []string {
-	rows := approvalBody(c, false, nil)
+	rows := approvalBody(c, false, func(entry string) string { return entry })
 	out := make([]string, len(rows))
 	for i, row := range rows {
 		out[i] = row.text
@@ -97,12 +97,8 @@ func approvalDetailRows(c approval.Change) []string {
 // expanded. A field that did not change is its current value under the same label, worded "unchanged"
 // unless the connection is new, which has nothing yet to compare with and shows its whole scope.
 //
-// tools labels one entry of a tools list, which is how a prefix shows the number of tools it covers; nil
-// shows the entries as they are.
+// tools labels one entry of a tools list, which is how a prefix shows the number of tools it covers.
 func approvalBody(c approval.Change, expanded bool, tools func(string) string) []approvalRow {
-	if tools == nil {
-		tools = func(entry string) string { return entry }
-	}
 	changed := map[string]approval.FieldChange{}
 	for _, f := range c.Fields {
 		changed[f.Field] = f
@@ -112,6 +108,10 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 	for _, field := range approvalFields {
 		f, ok := changed[field]
 		if !ok && approvalFieldHidden(c, field) {
+			continue
+		}
+		if field == approval.FieldCACertificates {
+			rows = append(rows, certificateRows(c, f, ok, expanded)...)
 			continue
 		}
 		switch {
@@ -149,7 +149,6 @@ func approvalCurrent(c approval.Change, tools func(string) string) map[string]st
 		approval.FieldPaths:          approval.PathsText(c.After.Paths),
 		approval.FieldFiles:          approval.FilesText(c.After.FilesRead, c.After.FilesWrite),
 		approval.FieldForward:        approval.ForwardText(c.After.Forward),
-		approval.FieldCACertificates: approvalList(c.After.CACertificates),
 		approval.FieldState:          approval.StateText(c.After.Disabled),
 		approval.FieldActiveUntil:    approval.ActiveUntilText(c.After.ActiveUntil),
 		approval.FieldServiceAccount: approval.ServiceAccountText(c.After.ServiceAccount),
@@ -190,6 +189,32 @@ func listRows(field string, f approval.FieldChange, expanded bool, tools func(st
 			}
 		}
 	}
+	return rows
+}
+
+// certificateRows are the rows of the certificates field of c: one sentence with the address and the issuers,
+// then the digests that changed, or all of them for a new connection.
+func certificateRows(c approval.Change, f approval.FieldChange, changed, expanded bool) []approvalRow {
+	if !changed && !c.UnconfirmedCertificates && !c.New {
+		return []approvalRow{fieldRow(approval.FieldCACertificates, tr(tApprovalValueUnchanged))}
+	}
+	address := approval.OriginText(c.After.Origin)
+	issuers := make([]string, len(c.Certificates))
+	for i, cert := range c.Certificates {
+		issuers[i] = cert.Issuer
+	}
+	sentence := tr(tApprovalCertsTrusted, address, strings.Join(issuers, " | "))
+	switch {
+	case len(c.After.CACertificates) == 0:
+		sentence = tr(tApprovalCertsGone, address)
+	case len(issuers) == 0:
+		sentence = tr(tApprovalCertsUnreadable, address)
+	}
+	if !changed {
+		f = approval.FieldChange{Added: c.After.CACertificates}
+	}
+	rows := listRows(approval.FieldCACertificates, f, expanded, nil)
+	rows[0] = fieldRow(approval.FieldCACertificates, sentence)
 	return rows
 }
 
