@@ -42,7 +42,7 @@ func TestDefaultKeymapKeepsTheKnownKeys(t *testing.T) {
 		actForceQuit: "ctrl+c", actUp: "up", actDown: "down", actLeft: "left", actRight: "right", actHome: "home",
 		actEnd: "end", actPageUp: "pgup", actPageDown: "pgdown", actNext: "tab", actPrev: "shift+tab",
 		actActions: "k", actActionsF4: "f4",
-		actTopicNext: "tab", actTopicPrev: "shift+tab",
+		actTopicNext: "tab", actTopicPrev: "shift+tab", actOutline: "o",
 		actEnter: "enter", actSpace: "space", actSearch: "/", actQuit: "q", actYes: "y", actNo: "n", actDiscard: "d",
 		actSetup: "g", actCopy: "c", actNew: "n", actApproveAll: "Y", actEdit: "e", actRename: "r", actReveal: "V",
 		actSummary: "s", actFilter: "f", actRevert: "B", actSessions: "M", actLogs: "l", actClone: "C",

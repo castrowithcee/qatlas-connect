@@ -45,6 +45,8 @@ const (
 
 	actTopicNext action = "topicnext"
 	actTopicPrev action = "topicprev"
+	// actOutline opens and closes the table of contents of the help pages.
+	actOutline action = "help.outline"
 
 	actYes     action = "yes"
 	actNo      action = "no"
@@ -89,7 +91,7 @@ func secondWayOf(a kit.Action, first action) kit.Action { a.SecondWayOf = first;
 
 // keyTable is the key table of the editor: every action with its level, default keys, and the catalog text
 // of its help, as the kit checks and binds it. The help level holds the keys only the help overlay knows; tab
-// there steps through topics, not fields. Within the main levels no two actions share a key; across them one
+// there steps through help pages, not fields. Within the main levels no two actions share a key; across them one
 // key may mean different things only where the levels never meet: the answers of a question (y, n, d) and the
 // keys only the help overlay knows.
 var keyTable = slices.Concat(kit.StandardActions(), suggestedActions(), detailActions(), []kit.Action{
@@ -128,6 +130,7 @@ var keyTable = slices.Concat(kit.StandardActions(), suggestedActions(), detailAc
 
 	row(actTopicNext, kit.LevelHelp, tKeyHelpTopicNext, "tab"),
 	row(actTopicPrev, kit.LevelHelp, tKeyHelpTopicPrev, "shift+tab"),
+	{ID: actOutline, Level: kit.LevelHelp, DefaultKeys: []string{"o"}, Help: kit.TextHelpOutline},
 
 	row(actYes, kit.LevelConfirm, tKeyHelpYes, "y"),
 	row(actNo, kit.LevelConfirm, tKeyHelpNo, "n"),

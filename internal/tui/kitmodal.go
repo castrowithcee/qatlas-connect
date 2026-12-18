@@ -72,8 +72,7 @@ func (m *Model) modalKey(msg tea.KeyPressMsg) tea.Cmd {
 	m.edited(typed)
 	if _, dialog := m.modal.(*kittui.Dialog); dialog && !handled {
 		for _, a := range dialogExtras {
-			// The second way of the help opens it over a question as its first way does.
-			if keyIs(msg, a) || a == actHelp && keyIs(msg, actHelpF9) && !m.askingInput() {
+			if keyIs(msg, a) {
 				act = a
 			}
 		}
