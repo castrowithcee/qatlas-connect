@@ -23,19 +23,14 @@ const (
 		"again; it is never repeated automatically"
 )
 
-// dialSMTP opens the transport connection of the submission and returns the TLS configuration for the
-// STARTTLS upgrade. It dials in plain text, as STARTTLS requires; the certificate and host name are verified
-// afterwards.
+// dialSMTP opens the transport connection of the submission and returns the TLS configuration for a switch
+// with STARTTLS.
 func (s *Service) dialSMTP(ctx context.Context, trust provider.Trust) (net.Conn, *tls.Config, error) {
 	if s.DialSMTP != nil {
 		return s.DialSMTP(ctx, trust)
 	}
-	addr := s.SMTP.Addr()
-	conn, err := (&net.Dialer{Timeout: defaultTimeout}).DialContext(ctx, "tcp", addr)
-	if err != nil {
-		return nil, nil, err
-	}
-	return conn, provider.TLSConfig(ctx, trust, s.SMTP.Host, addr), nil
+	conn, err := s.SMTP.dial(ctx, trust)
+	return conn, s.SMTP.tlsConfig(ctx, trust), err
 }
 
 // outgoing is a message ready to be sent: the bytes without any Bcc header, the envelope sender, and every
@@ -111,16 +106,16 @@ func (s *Service) smtpFailure(op string, err error, step, suffix string) error {
 	return failed
 }
 
-// smtpSend submits the message over one connection: greeting, EHLO, STARTTLS (required), AUTH, MAIL FROM,
-// RCPT TO for every recipient, and exactly one DATA transfer. It never retries. Every failure before the
-// terminating dot of DATA means the message was not sent; a refusal by reply code after it means the server
-// declined the message; any other failure after it leaves the outcome unknown and says so.
+// smtpSend submits the message over one connection: greeting, EHLO, STARTTLS unless the connection began with
+// TLS, AUTH, MAIL FROM, RCPT TO for every recipient, and exactly one DATA transfer. It never retries. Every
+// failure before the terminating dot of DATA means the message was not sent; a refusal by reply code after it
+// means the server declined the message; any other failure after it leaves the outcome unknown and says so.
 func (c *Client) smtpSend(ctx context.Context, op string, msg *outgoing, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	conn, tlsCfg, err := c.service.dialSMTP(ctx, c.trust)
 	if err != nil {
-		return c.service.smtpFailure(op, err, "the connection", notSent)
+		return c.service.smtpFailure(op, provider.TLSError(ctx, c.trust, err), "the connection", notSent)
 	}
 	defer conn.Close()
 	if deadline, ok := ctx.Deadline(); ok {
@@ -147,11 +142,13 @@ func (c *Client) smtpLogin(ctx context.Context, op string, client *smtp.Client, 
 	if err := client.Hello("localhost"); err != nil {
 		return c.service.smtpFailure(op, err, "the greeting", notSent)
 	}
-	if ok, _ := client.Extension("STARTTLS"); !ok {
-		return provider.Fail(op, c.service.Name+" did not offer STARTTLS, so no credential was sent"+notSent)
-	}
-	if err := client.StartTLS(tlsCfg); err != nil {
-		return c.service.smtpFailure(op, provider.TLSError(ctx, c.trust, err), "STARTTLS", notSent)
+	if _, encrypted := client.TLSConnectionState(); !encrypted {
+		if ok, _ := client.Extension("STARTTLS"); !ok {
+			return provider.Fail(op, c.service.Name+" did not offer STARTTLS, so no credential was sent"+notSent)
+		}
+		if err := client.StartTLS(tlsCfg); err != nil {
+			return c.service.smtpFailure(op, provider.TLSError(ctx, c.trust, err), "STARTTLS", notSent)
+		}
 	}
 	ok, params := client.Extension("AUTH")
 	if !ok {
