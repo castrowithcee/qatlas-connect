@@ -194,7 +194,7 @@ func (m *Model) vaultStateWarning() string {
 	return tr(tVaultStateWarning)
 }
 
-// saveVault writes the vault settings of the form into settings.age with one SetSettings, the only rows F2
+// saveVault writes the vault settings of the form into settings.age with one write, the only rows F2
 // saves on this form, and never touches config.yaml; every action row already ran on its own enter (see
 // runVaultActionField). Both callers reach it through requireAdmin, so it runs only inside a proven admin
 // session. Nothing is written for a value that does not parse or validate, or when nothing differs.
@@ -236,14 +236,15 @@ func (m *Model) saveVault() tea.Cmd {
 	return m.writeVaultSettings(next)
 }
 
-// writeVaultSettings writes next to settings.age and rebuilds the form from what the vault holds now.
+// writeVaultSettings writes what next changes in the settings shown to settings.age and rebuilds the form from what the vault holds now.
 func (m *Model) writeVaultSettings(next shownSettings) tea.Cmd {
-	if m.secrets.Vault() == nil {
+	shown := m.settingsShown
+	if m.secrets.Vault() == nil || shown == nil {
 		m.fail = tr(tVaultNone)
 		return nil
 	}
 	// A vault no longer kept unlocked has its vault process locked, which is a quick local round trip.
-	note, err := m.svc.SetVaultSettings(context.Background(), m.secrets.Vault(), next, "", tr(tVaultUnlockAgain))
+	note, err := m.svc.SetVaultSettings(context.Background(), m.secrets.Vault(), *shown, next, "", tr(tVaultUnlockAgain))
 	if err != nil {
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
