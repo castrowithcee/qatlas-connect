@@ -11,7 +11,7 @@ import (
 const mailbox = "box@example.com"
 
 var testService = &Service{Name: "Example Mail", IMAP: Server{Host: "imap.example.com", Port: 993},
-	SMTP: Server{Host: "smtp.example.com", Port: 587}}
+	SMTP: Server{Host: "smtp.example.com", Port: 587, Encryption: StartTLS}}
 
 func parseScope(values []string) (scope, error) { return testService.parseScopeExcluding(values, nil) }
 

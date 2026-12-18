@@ -46,7 +46,7 @@ var limiters = ratelimit.NewRegistry(0)
 var service = &imapsmtp.Service{
 	Name:     "Infomaniak Mail",
 	IMAP:     imapsmtp.Server{Host: mailHost, Port: 993},
-	SMTP:     imapsmtp.Server{Host: mailHost, Port: 587},
+	SMTP:     imapsmtp.Server{Host: mailHost, Port: 587, Encryption: imapsmtp.StartTLS},
 	Limiters: limiters,
 }
 
