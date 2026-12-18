@@ -17,7 +17,7 @@ func TestCredentialIDSurvivesPendingMergeAndUnlock(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Two locked writes to a new credential, merged in random file order: an id-less one never clears the id.
+	// Two locked writes to a new credential, whatever their file names: an id-less one never clears the id.
 	locked := New(dir)
 	if _, err := locked.SetUndoableWithID("reader", credID, "token", "s3cret", nil); err != nil {
 		t.Fatal(err)
