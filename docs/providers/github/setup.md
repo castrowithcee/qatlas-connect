@@ -113,6 +113,7 @@ Find your tool group, then add the scope or permission to the token. Each row is
 | Create or change labels or milestones, add, remove or reorder sub-issues, add or remove dependencies | `repo` | Issues: read and write, in every repository the call names |
 | Issue types and issue fields of an organization: read | `read:org` | Issue types: read, or Administration: read (organization); as far as GitHub documents it |
 | Set an issue's type or an issue field value | `repo` | Issues: read and write |
+| Create an issue with type, milestone, issue fields, or a parent issue | `repo`, plus `read:org` for `issue_fields` | Issues: read and write in the repository of the issue and of its parent, plus the issue field read right above for `issue_fields` |
 | React to an issue or an issue comment | `repo` | Issues: read and write |
 | Hide or show an issue comment | `repo` | Issues: read and write |
 | Lock or unlock an issue conversation | `repo`, or `public_repo` for public repositories, plus push access | Issues: read and write |

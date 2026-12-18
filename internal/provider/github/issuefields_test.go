@@ -21,6 +21,8 @@ type fakeIssueFieldOption struct {
 type fakeIssueFieldDef struct {
 	id, name, description, dataType, visibility string
 	options                                     []fakeIssueFieldOption
+	// numeric is the numeric identifier the REST routes name the field by; left out when empty.
+	numeric string
 }
 
 func (d fakeIssueFieldDef) json() string {
@@ -40,6 +42,9 @@ func (d fakeIssueFieldDef) json() string {
 				option.id, option.name, optionDescription, option.color))
 		}
 		options = `,"options":[` + strings.Join(items, ",") + `]`
+	}
+	if d.numeric != "" {
+		options += fmt.Sprintf(`,"fullDatabaseId":%q`, d.numeric)
 	}
 	return fmt.Sprintf(`{"id":%q,"name":%q,"description":%s,"dataType":%q,"visibility":%q%s}`,
 		d.id, d.name, description, d.dataType, d.visibility, options)
