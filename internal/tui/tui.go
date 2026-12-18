@@ -4320,7 +4320,7 @@ func (m *Model) listFoot(finds []renameFinding, total, drop int) string {
 		foot = m.faultNotes() + foot
 	}
 	if m.section == sectionApprovals {
-		foot = m.requestsNote(total) + foot
+		foot = m.approvalsMissingNote() + m.requestsNote(total) + foot
 	}
 	if m.noticeAt >= 0 {
 		m.noticeAt += strings.Count(foot, "\n") - lines

@@ -498,6 +498,7 @@ var textDE = map[textID]string{
 	tApprovalsNeedVault:                                        "Freigaben werden bei unverschlüsseltem Tresor nicht verwendet. %s öffnen, um eine Passphrase zu setzen.",
 	tApprovalsLocked:                                           "Der Tresor ist gesperrt, daher lassen sich offene Freigaben nicht auflisten; {enter} oder {lock} entsperrt ihn.",
 	tApprovalsProcessOnly:                                      "Der Tresor ist im Tresorprozess entsperrt, aber nicht in diesem Fenster, daher lassen sich offene Freigaben nicht auflisten. {enter} gibt die Passphrase für dieses Fenster ein.",
+	tApprovalsMissing:                                          "Der Tresor hält seit dem Umzug auf einen Post-Quanten-Schlüssel keine Freigaben mehr: Jede Connection, die ein Credential aus dem Tresor liest, bleibt abgelehnt, bis sie hier erneut freigegeben wird.",
 	tApprovalNew:                                               "neue Connection, noch nicht freigegeben",
 	tApprovalChanged:                                           "%s geändert",
 	tApprovalRenamedItem:                                       "umbenannt %s -> %s",

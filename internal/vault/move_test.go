@@ -91,8 +91,9 @@ func wantIntactLog(t *testing.T, v *Vault, entries int) {
 	}
 }
 
-// A vault process that holds the key from before the move reads the vault as it was, as an unlock does that
-// keeps the X25519 key on a file system without hard links. The log it signed and the log written after the
+// A vault process that holds the key from before the move reads the secrets and settings of the vault as it
+// was, as an unlock does that keeps the X25519 key on a file system without hard links, and approves none of
+// the connections the document of an earlier release names. The log it signed and the log written after the
 // move form one chain that checks under the moved key, in the process that moved the vault and in a later one.
 func TestMoveKeepsTheLogChain(t *testing.T) {
 	for _, release := range compatReleases {
@@ -102,7 +103,13 @@ func TestMoveKeepsTheLogChain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantCompatContent(t, process, meta)
+			wantCompatSecrets(t, process)
+			if s, err := process.Settings(); err != nil || s != compatSettings {
+				t.Errorf("Settings() = %+v, %v", s, err)
+			}
+			if slices.Contains(documentApprovalReleases, release) {
+				wantRefused(t, process, "before the move", meta.Scopes...)
+			}
 			appendSigned(t, process, "op.before")
 			if _, err := v.Unlock(meta.Passphrase); err != nil {
 				t.Fatal(err)

@@ -116,9 +116,8 @@ func wantTakenOver(t *testing.T, v *Vault, before, after map[string][]byte) {
 	}
 }
 
-// wantCompatContent fails unless v reads as the encrypted vault of the fixtures: the secrets, the credential
-// ids, both approvals, the settings and the agent token, which approves the approved connections as they are.
-func wantCompatContent(t *testing.T, v *Vault, meta compatMeta) {
+// wantCompatSecrets fails unless v holds the secrets and credential ids of the encrypted vault of the fixtures.
+func wantCompatSecrets(t *testing.T, v *Vault) {
 	t.Helper()
 	mustValue(t, v, "gh-a", "token", "v-a")
 	mustValue(t, v, "fw-b", "user", "u-b")
@@ -126,6 +125,13 @@ func wantCompatContent(t *testing.T, v *Vault, meta compatMeta) {
 	if err != nil || ids["gh-a"] != "cid-a" || ids["fw-b"] != "" {
 		t.Fatalf("EntryCredentialIDs() = %v, %v", ids, err)
 	}
+}
+
+// wantCompatContent fails unless v reads as the encrypted vault of the fixtures: the secrets, the credential
+// ids, both approvals, the settings and the agent token, which approves the approved connections as they are.
+func wantCompatContent(t *testing.T, v *Vault, meta compatMeta) {
+	t.Helper()
+	wantCompatSecrets(t, v)
 
 	scopeA, scopeF := meta.Scopes[0], meta.Scopes[1]
 	if err := v.CheckApproval(scopeA); err != nil {

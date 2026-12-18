@@ -32,7 +32,8 @@ var earlierScope = vault.Scope{Connection: "conn-a", Credential: "gh-a", Provide
 
 // earlierVault copies the vault of earlierRelease into a fresh configuration directory, privately as a vault
 // requires, and returns it as a testVault whose key and snapshot are the X25519 ones a vault process of that
-// release held, read without an unlock, which would move the vault.
+// release held, read without an unlock, which would move the vault. That release approved from its document,
+// which this one reads only in the unlock that moves the vault, so the approval is added as it held it.
 func earlierVault(t *testing.T) *testVault {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", shortTempDir(t))
@@ -69,6 +70,8 @@ func earlierVault(t *testing.T) *testVault {
 	if err != nil {
 		t.Fatal(err)
 	}
+	snap.Bindings.Approvals[earlierScope.Connection] = vault.Fingerprint(earlierScope,
+		snap.Bindings.IDs[earlierScope.Credential])
 	return &testVault{dir: dir, vault: v, key: key, snap: snap, scope: earlierScope}
 }
 

@@ -113,7 +113,7 @@ func (r *Resolver) replaceInVault(ctx context.Context, scope vault.Scope, creden
 			r.register(stored)
 			return stored, nil
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", &ApprovalRequiredError{Connection: scope.Connection, Credential: credential}
+			return "", r.refusal(scope.Connection, credential)
 		case errors.Is(err, vaultproc.ErrNotRunning):
 			return "", &VaultLockedError{Credential: credential, Role: role}
 		}
@@ -130,7 +130,7 @@ func (r *Resolver) replaceInVault(ctx context.Context, scope vault.Scope, creden
 		switch err := r.vault.CheckApprovalFor(scope, credential); {
 		case errors.Is(err, vault.ErrApprovalRequired):
 			r.logWrite(scope.Connection, "approval-required")
-			return "", &ApprovalRequiredError{Connection: scope.Connection, Credential: credential}
+			return "", r.refusal(scope.Connection, credential)
 		case err != nil:
 			return "", err
 		}

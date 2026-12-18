@@ -699,6 +699,11 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 		addWarning(&status.Warning, "while the vault is unencrypted, connections are not bound to approvals: "+
 			"any connection reading a vault credential gets its secret")
 	}
+	if status.ApprovalsMissing {
+		addWarning(&status.Warning, "the vault holds no approvals since it moved to a post-quantum key: every "+
+			"connection that reads a vault credential ends with approval-required until it is approved again with "+
+			"'qconnect vault approve' or in 'qconnect tui'")
+	}
 	if legacyCredentialsExist(v) {
 		addWarning(&status.Warning,
 			"credentials.yaml still holds plaintext secrets; run 'qconnect vault migrate' to move them into the vault")
