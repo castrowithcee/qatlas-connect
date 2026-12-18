@@ -101,8 +101,8 @@ const (
 // of an entry and the detail of one. A page section (Vault, General, Transfer, Update) and the Overview are
 // their tab alone, but the self-test also has the screen of a run.
 var sectionStates = [sectionCount][]string{
-	sectionServices:    {helpStateList, helpStateEmpty, helpStateForm},
-	sectionCredentials: {helpStateList, helpStateEmpty, helpStateForm, helpStatePayload},
+	sectionServices:    {helpStateList, helpStateEmpty, helpStateForm, helpStateDetail},
+	sectionCredentials: {helpStateList, helpStateEmpty, helpStateForm, helpStatePayload, helpStateDetail},
 	sectionConnections: {helpStateList, helpStateEmpty, helpStateForm, helpStateDetail},
 	sectionDefaults:    {helpStateList, helpStateEmpty, helpStateForm},
 	sectionApprovals:   {helpStateList, helpStateEmpty, helpStateDetail},
@@ -256,7 +256,7 @@ func (m *Model) stateHelp() string {
 			return ""
 		}
 		state = helpStateDetail
-	case m.screen == screenLogDetail:
+	case m.screen == screenLogDetail || m.detailFocused():
 		state = helpStateDetail
 	case m.screen == screenSelftest:
 		state = helpStateRun

@@ -291,3 +291,20 @@ func TestTheHelpLeadsToTheActionOverviewOverAQuestion(t *testing.T) {
 		t.Errorf("the question is not back: %T", m.modal)
 	}
 }
+
+// The detail pane beside a list is a state of its own while it has the focus.
+func TestTheFocusedDetailPaneNamesItsOwnScreen(t *testing.T) {
+	m := sizedModel(groupModel(t), 140, 40)
+	openSectionByName(t, m, sectionConnections)
+	m.render()
+	if ids := m.helpScreens(); ids[0] != "connections/list" {
+		t.Fatalf("the list names %q", ids)
+	}
+	m.detailFocus = true
+	if !m.detailFocused() {
+		t.Fatal("the pane took no focus")
+	}
+	if ids := m.helpScreens(); ids[0] != "connections/detail" {
+		t.Errorf("the focused pane names %q, want connections/detail first", ids)
+	}
+}
