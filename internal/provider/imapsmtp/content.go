@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"bytes"
@@ -21,12 +21,12 @@ import (
 
 // Bounds of messages.get and attachments.get.
 const (
-	// maxBodyChars caps the returned text of a message in characters.
-	maxBodyChars = 20000
+	// MaxBodyChars caps the returned text of a message in characters.
+	MaxBodyChars = 20000
 	// maxBodyFetch caps the bytes of the text part that are fetched, in their transfer encoding.
 	maxBodyFetch = 96 * 1024
-	// maxAttachments caps the attachment entries of one message; maxParts the MIME parts looked at.
-	maxAttachments = 50
+	// MaxAttachments caps the attachment entries of one message; maxParts the MIME parts looked at.
+	MaxAttachments = 50
 	maxParts       = 200
 	// maxPartDepth is the deepest part path that is listed or fetched.
 	maxPartDepth      = 8
@@ -217,19 +217,6 @@ func cleanBytes(value string, max int) string {
 	return value
 }
 
-// attachmentFieldsText lists the extra attachment members for the field description.
-const attachmentFieldsText = "disposition (inline or attachment, as sent), content_id, description, encoding " +
-	"(Content-Transfer-Encoding), language (at most 8 tags), location (Content-Location as text, never fetched; " +
-	"left out when it has user information, a query, or a fragment), and parameters (Content-Type parameters; " +
-	"left out with parameters_truncated true when there are more than 16 or a key exceeds 64 or a value 256 " +
-	"bytes); all of them untrusted"
-
-const attachmentExtraSchema = `"disposition":{"type":"string"},"content_id":{"type":"string"},` +
-	`"description":{"type":"string"},"encoding":{"type":"string"},` +
-	`"language":{"type":"array","items":{"type":"string"}},"location":{"type":"string"},` +
-	`"parameters":{"type":"object","additionalProperties":{"type":"string"}},` +
-	`"parameters_truncated":{"type":"boolean"}`
-
 // nameOf returns the cleaned and bounded file name, with RFC 2047 words decoded.
 func nameOf(p mimePart) string {
 	name := p.single.Filename()
@@ -285,7 +272,7 @@ func textOf(raw []byte, p mimePart, truncated bool) (text string, cut bool) {
 	if truncated && isUTF8(charset) {
 		decoded = trimIncompleteRune(decoded)
 	}
-	text, cutChars := cleanBody(decodeCharset(decoded, charset), maxBodyChars)
+	text, cutChars := cleanBody(decodeCharset(decoded, charset), MaxBodyChars)
 	return text, truncated || cutChars
 }
 
@@ -373,8 +360,8 @@ func cleanBody(value string, max int) (string, bool) {
 
 // errNoSuchMessage is what every refusal to show a message reports: a missing UID and a sender outside the
 // allow-list look the same.
-func errNoSuchMessage(op string) error {
-	return &provider.Error{Class: provider.ClassNotFound, Op: op, Message: "Infomaniak Mail holds no such message in this folder"}
+func (s *Service) errNoSuchMessage(op string) error {
+	return &provider.Error{Class: provider.ClassNotFound, Op: op, Message: s.Name + " holds no such message in this folder"}
 }
 
 // loadedMessage is the metadata of one message: envelope, flags, size, and structure.
@@ -395,7 +382,7 @@ func examine(conn *session, op string, ref messageRef) error {
 	}
 	selected, err := conn.client.Select(ref.folder, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
-		return failure(op, err)
+		return conn.service.failure(op, err)
 	}
 	if selected.UIDValidity != ref.uidValidity {
 		return invalidRequest("uidvalidity no longer matches this folder; list the folder again")
@@ -412,22 +399,22 @@ func (c *Client) load(conn *session, op string, ref messageRef) (*loadedMessage,
 		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 	}).Collect()
 	if err != nil {
-		return nil, failure(op, err)
+		return nil, c.service.failure(op, err)
 	}
 	for _, buffer := range buffers {
 		if buffer.UID != uid {
 			continue
 		}
 		if buffer.Envelope == nil || buffer.BodyStructure == nil {
-			return nil, invalidResponse(op, "Infomaniak Mail answered without an envelope or body structure")
+			return nil, provider.InvalidResponse(op, c.service.Name+" answered without an envelope or body structure")
 		}
 		if !c.fromAllowed(buffer.Envelope.From) {
-			return nil, errNoSuchMessage(op)
+			return nil, c.service.errNoSuchMessage(op)
 		}
 		return &loadedMessage{uid: uid, envelope: buffer.Envelope, flags: buffer.Flags, size: buffer.RFC822Size,
 			structure: buffer.BodyStructure, internalDate: buffer.InternalDate}, nil
 	}
-	return nil, errNoSuchMessage(op)
+	return nil, c.service.errNoSuchMessage(op)
 }
 
 // streamPart reads one part with BODY.PEEK, which never sets \Seen. partial, when set, asks for that byte
@@ -457,10 +444,10 @@ func streamPart(conn *session, op string, uid imap.UID, part []int, partial *ima
 		}
 	}
 	if err := command.Close(); err != nil {
-		return failure(op, err)
+		return conn.service.failure(op, err)
 	}
 	if !found {
-		return invalidResponse(op, "Infomaniak Mail answered without the requested part")
+		return provider.InvalidResponse(op, conn.service.Name+" answered without the requested part")
 	}
 	return nil
 }

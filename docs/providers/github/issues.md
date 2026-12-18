@@ -27,7 +27,8 @@ Every issue tool reads GitHub's issue in full without rendered body variants, th
 requests are refused), and the repository object where the call fixes it. `github.issues.get` answers by default
 the flat members with the full body, without the account, detail, and address members; `github.issues.create`,
 `github.issues.update`, `github.issues.close`, and `github.issues.reopen` answer only `id`, `number`, `state`,
-`state_reason`, `url`, and `repository`, and `github.comments.create` and `github.comments.update` only `id`,
+`state_reason`, `url`, and `repository` (`github.issues.create` adds `applied` and `not_applied` when the call
+asked for type, milestone, issue fields, or a parent), and `github.comments.create` and `github.comments.update` only `id`,
 `database_id`, `url`, and `repository`. `full` answers the whole issue or comment, and `fields` picks members. `github.issues.list` reads a page in
 several smaller queries, since one query for a page of 100 issues exceeds GitHub's resource limits; a
 failed query fails the whole call. Its lists take at most 10 entries per issue (20 labels), and it cuts the
@@ -37,7 +38,7 @@ body. It reads projects only with `project_details`; the token rights are listed
 
 | Tool | Does |
 | --- | --- |
-| `github.issues.create` | opens one issue |
+| `github.issues.create` | opens one issue, optionally with type, milestone, issue fields, and parent issue |
 | `github.issues.update` | replaces the given fields; left-out fields stay |
 | `github.issues.close` | closes an issue with a `state_reason` |
 | `github.issues.reopen` | opens a closed issue again |
@@ -50,6 +51,30 @@ body. It reads projects only with `project_details`; the token rights are listed
 | `github.comments.delete` | deletes one comment permanently; offered only where a connection's `tools` list names it |
 | `github.comments.hide` | hides one issue comment, pull request conversation comment, review, or pull request line comment with a reason |
 | `github.comments.unhide` | shows a hidden issue comment, pull request conversation comment, review, or pull request line comment again |
+
+`github.issues.create` takes four optional arguments that set more of the new issue in the same request:
+`type` and `milestone` as `github.issues.update` takes them, `issue_fields` as the entries of the `fields`
+argument of `github.issue-fields.set` (`delete` does not apply to a new issue), and `parent_number` with an
+optional `parent_repository` as `github.sub-issues.add` names a sub-issue's repository. GitHub's "Create an
+issue" route takes `type`, `milestone`, `issue_field_values`, and `parent_issue_id`
+(<https://docs.github.com/en/rest/issues/issues>). The route names a field by its numeric id and a select value
+by option name, and the parent by its numeric issue id, so Qatlas reads the issue fields of the repository and
+the parent issue before it creates anything and translates the node identifiers of `issue_fields`. An unknown
+field or option, a value of the wrong kind, an unreadable parent, a repository or parent outside the connection's
+targets, or one it excludes refuses the call before the create request, and a malformed value before any
+request. Every requested value is then proven from GitHub's answer, or from one read of the new issue when the
+answer lacks it, and compared by value for issue fields. GitHub drops a type, a milestone, or field values
+silently, for example without push access or with issue fields not enabled for the owner. The answer lists the
+proven values in `applied` and every other one in `not_applied` with `result` `not_set` or `not_verifiable`
+(the read failed) and the `tool` that sets it on the existing issue: `github.issues.update`,
+`github.issue-fields.set`, or `github.sub-issues.add`. The issue exists in both cases and the call is not an
+error; it is never repeated, since a repeat opens a second issue.
+
+```json
+{"number":101,"state":"open","url":"https://github.com/octo-org/example/issues/101","repository":"octo-org/example",
+ "applied":{"type":"Bug","milestone":3,"issue_fields":["IF_kwDOAxxxx"]},
+ "not_applied":[{"argument":"parent","result":"not_set","tool":"github.sub-issues.add"}]}
+```
 
 Issues and comments are written through REST. `labels` and `assignees` replace the whole set; `[]` removes
 every entry. GitHub creates a label the repository does not have yet, so a misspelled name adds a new label;

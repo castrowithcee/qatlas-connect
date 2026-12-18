@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"strings"
