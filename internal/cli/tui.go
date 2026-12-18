@@ -42,8 +42,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"connections, services, credentials, agent tokens, and open approvals (tokens and approvals need an\n" +
 			"unlocked, encrypted vault), the vault state, a newer release, and the next steps, such as open\n" +
 			"approvals or an unencrypted vault; down moves into these lines, up and down select one, and enter\n" +
-			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen, and\n" +
-			"h/j/k/l (left, down, up, right) do the same on every screen that takes no typed text; where text\n" +
+			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen. Where text\n" +
 			"is typed, a letter is text. pgup/pgdown and home/end jump in every list, picker, table, and the\n" +
 			"tab line. tab and shift+tab go to the next or previous field (in a form with buttons also to them),\n" +
 			"or between the option bar and the list; in a path being typed, tab takes the suggested directory.\n" +
@@ -351,8 +350,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"table, the add menu of targets, and the template search while the search is empty. A form and\n" +
 			"every typed line keep ? as text, and name their keys in the footer.\n" +
 			"left/right switch the topic, up/down and pgup/pgdown scroll, and esc or ? closes the help and\n" +
-			"returns to the screen it was opened from. Every footer names the keys of its screen, apart from the\n" +
-			"h/j/k/l letters; where the footer is too narrow for all of them, its help group reads '? all keys'.\n" +
+			"returns to the screen it was opened from. Every footer names the keys of its screen;\n" +
+			"where the footer is too narrow for all of them, its help group reads '? all keys'.\n" +
 			"The help starts, on the topic it opens on, with every key group of the screen it was opened from.\n\n" +
 			"At start the editor asks GitHub in the background, for at most five seconds, whether a newer\n" +
 			"stable release exists, and names it in the top line, for example Update available v0.4.0 →\n" +

@@ -62,7 +62,7 @@ func TestVaultSectionNavigatesLikeASingleLevel(t *testing.T) {
 
 	// enter, down, and tab from the tab line all open the form directly, the same as they open a list's own
 	// entry for any other section.
-	for _, key := range []string{"enter", "down", "j", "tab"} {
+	for _, key := range []string{"enter", "down", "tab"} {
 		m.screen, m.section = screenNav, sectionVault
 		press(t, m, key)
 		if m.screen != screenForm || m.section != sectionVault {
