@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	kitapproval "github.com/castrowithcee/qatlas-kit/approval"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -39,90 +38,6 @@ func approvalsFileExists(t *testing.T, v *Vault) bool {
 	return exists
 }
 
-// The approvals of an earlier release hold in a vault process before anybody unlocked with the passphrase,
-// and after the unlock that takes them over, in the vault process started with the key that unlock left.
-func TestApprovalsHoldBeforeAndAfterTheTakeover(t *testing.T) {
-	for _, release := range documentApprovalReleases {
-		t.Run(release, func(t *testing.T) {
-			v, meta := openCompat(t, release)
-			holds := func(v *Vault, when string) {
-				t.Helper()
-				for _, scope := range meta.Scopes {
-					if err := v.CheckApproval(scope); err != nil {
-						t.Errorf("%s: CheckApproval(%s) = %v", when, scope.Connection, err)
-					}
-				}
-			}
-			holds(v, "before")
-			if approvalsFileExists(t, v) {
-				t.Error("reading took the approvals over")
-			}
-			before, err := v.Approvals()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := v.Approve(meta.Scopes); !errors.Is(err, kitapproval.ErrNotAdmin) {
-				t.Errorf("Approve() without the passphrase = %v, want ErrNotAdmin", err)
-			}
-			if approvalsFileExists(t, v) {
-				t.Error("a refused approval took the approvals over")
-			}
-
-			person := New(filepath.Dir(v.Dir()))
-			if _, err := person.Unlock(meta.Passphrase); err != nil {
-				t.Fatal(err)
-			}
-			holds(person, "after")
-			after, err := person.Approvals()
-			if err != nil || len(after) != len(before) {
-				t.Fatalf("Approvals() = %v, %v", after, err)
-			}
-			for name, a := range after {
-				if !a.Approved.Equal(before[name].Approved) || a.ConnectionID != before[name].ConnectionID {
-					t.Errorf("%s = %+v, want the time and the id kept", name, a)
-				}
-			}
-			restarted, err := OpenWithKey(v.Dir(), testKey(t, person))
-			if err != nil {
-				t.Fatal(err)
-			}
-			holds(restarted, "in the vault process after the takeover")
-		})
-	}
-}
-
-// An agent token approves in a vault nobody unlocked with the passphrase since the update: the other
-// approvals are taken over with it, none is lost and none is added.
-func TestTokenApprovesBeforeTheTakeover(t *testing.T) {
-	for _, release := range documentApprovalReleases {
-		t.Run(release, func(t *testing.T) {
-			v, meta := openCompat(t, release)
-			tokens, err := v.Tokens()
-			if err != nil || len(tokens) != 1 {
-				t.Fatal(tokens, err)
-			}
-			copied := meta.Scopes[0]
-			copied.Connection = "copy"
-			result, err := v.ApproveWithToken(tokens[0].Value, append(slices.Clone(meta.Scopes), copied), nil, time.Now())
-			if err != nil || len(result.Changes) != 1 || !result.Changes[0].Approved {
-				t.Fatalf("ApproveWithToken() = %+v, %v", result, err)
-			}
-			approvals, err := v.Approvals()
-			if err != nil || len(approvals) != len(meta.Scopes)+1 {
-				t.Fatalf("Approvals() = %v, %v", approvals, err)
-			}
-			for _, scope := range append(slices.Clone(meta.Scopes), copied) {
-				if err := v.CheckApproval(scope); err != nil {
-					t.Errorf("CheckApproval(%s) = %v", scope.Connection, err)
-				}
-			}
-			if doc := heldDocument(t, v); len(doc.Approvals) != 0 {
-				t.Error("secrets.age still holds approvals")
-			}
-		})
-	}
-}
-
 // An approval forged in the document of an earlier release is not taken over, while the others are.
 func TestTakeoverLeavesForgedApprovalsOut(t *testing.T) {
 	v, meta := openCompat(t, "v3.3.0")
@@ -141,36 +56,6 @@ func TestTakeoverLeavesForgedApprovalsOut(t *testing.T) {
 	approvals, err := person.Approvals()
 	if _, held := approvals["conn-a"]; err != nil || held || len(approvals) != 1 {
 		t.Errorf("Approvals() = %v, %v, want the valid one alone", approvals, err)
-	}
-}
-
-// With no approval to take over, the forged ones are dropped all the same: revoking one counts, and it stays
-// revoked.
-func TestRevokeCountsAnApprovalNotTakenOver(t *testing.T) {
-	v := approvedVault(t)
-	approvals, err := v.Approvals()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(filepath.Join(v.Dir(), approvalsFile)); err != nil {
-		t.Fatal(err)
-	}
-	inconsistent := approvals["wiki"]
-	inconsistent.Scope.Targets = nil
-	doc := heldDocument(t, v)
-	doc.Approvals = map[string]Approval{"wiki": inconsistent}
-	writeSecretsDoc(t, v, doc)
-	if removed, err := v.Revoke([]string{"wiki"}); err != nil || removed != 1 {
-		t.Errorf("Revoke() = %d, %v, want 1", removed, err)
-	}
-	again := New(filepath.Dir(v.Dir()))
-	if _, err := again.Unlock("s3cret-phrase"); err != nil {
-		t.Fatal(err)
-	}
-	for _, vault := range []*Vault{v, again} {
-		if err := vault.CheckApproval(wikiScope()); !errors.Is(err, ErrApprovalRequired) {
-			t.Errorf("CheckApproval() after Revoke() = %v, want ErrApprovalRequired", err)
-		}
 	}
 }
 

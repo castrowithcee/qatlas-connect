@@ -352,6 +352,7 @@ const (
 	tApprovalsNeedVault                      textID = "ApprovalsNeedVault"
 	tApprovalsLocked                         textID = "ApprovalsLocked"
 	tApprovalsProcessOnly                    textID = "ApprovalsProcessOnly"
+	tApprovalsMissing                        textID = "ApprovalsMissing"
 	tApprovalNew                             textID = "ApprovalNew"
 	tApprovalChanged                         textID = "ApprovalChanged"
 	tApprovalRenamedItem                     textID = "ApprovalRenamedItem"

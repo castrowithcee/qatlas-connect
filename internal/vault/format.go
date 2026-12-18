@@ -31,8 +31,9 @@ type Entry struct {
 }
 
 // document is the JSON shape held by secrets.json and, encrypted, by secrets.age. Approvals, by connection
-// name, are those an earlier release kept in secrets.age: they hold until approvals.age takes them over (see
-// adoptApprovals), and nothing adds one. Read until the next major release. An unencrypted vault binds no
+// name, are those an earlier release kept in secrets.age: they hold only in the process whose unlock moved the
+// vault from its X25519 key, which takes them over into approvals.age (see adoptApprovals), and nothing adds
+// one. Read until the next major release. An unencrypted vault binds no
 // connection and never keeps them.
 type document struct {
 	Schema    int                 `json:"schema"`

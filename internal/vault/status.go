@@ -1,6 +1,11 @@
 package vault
 
-import kitvault "github.com/castrowithcee/qatlas-kit/vault"
+import (
+	"os"
+	"path/filepath"
+
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
+)
 
 // Status reports what qconnect vault status shows: no secret value ever appears in it.
 type Status struct {
@@ -16,6 +21,8 @@ type Status struct {
 	// KeyStale reports an encrypted vault that still has an X25519 key, which the next unlock with the
 	// passphrase moves to a hybrid post-quantum key.
 	KeyStale bool
+	// ApprovalsMissing reports a vault without approvals; see Vault.ApprovalsMissing.
+	ApprovalsMissing bool
 }
 
 // Status reports the vault's state without asking for a passphrase. A locked vault does not unlock to
@@ -27,6 +34,8 @@ func (v *Vault) Status() (Status, error) {
 		return Status{}, err
 	}
 	st := Status{State: kst.State, Dir: v.dir, Pending: kst.Pending, KeyStale: kst.Key == kitvault.KeyStale}
+	// Only an explanation: a file that cannot be checked leaves it out rather than failing the status.
+	st.ApprovalsMissing, _ = v.approvalsMissing(kst)
 	switch kst.State {
 	case StateAbsent:
 		st.Pending = 0
@@ -43,4 +52,29 @@ func (v *Vault) Status() (Status, error) {
 	}
 	st.Entries = len(doc.Entries)
 	return st, nil
+}
+
+// ApprovalsMissing reports an encrypted vault that moved from its X25519 key to a hybrid key and has no
+// approvals.age, outside the process whose unlock moved it: no connection is approved, and the approvals
+// given before have to be given again. It reads no secret and decides nothing, it only explains a refusal. A
+// vault created with a hybrid key has no approvals.age until its first approval and is not reported.
+func (v *Vault) ApprovalsMissing() (bool, error) {
+	kst, err := v.kv.Status()
+	if err != nil {
+		return false, err
+	}
+	return v.approvalsMissing(kst)
+}
+
+func (v *Vault) approvalsMissing(kst kitvault.Status) (bool, error) {
+	if kst.Key != kitvault.KeyCurrent || v.adoptable() {
+		return false, nil
+	}
+	if _, err := os.Stat(filepath.Join(v.dir, previousFile)); isNotExist(err) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	exists, err := v.hasApprovalsFile()
+	return !exists, err
 }

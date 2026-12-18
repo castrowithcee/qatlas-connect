@@ -480,6 +480,7 @@ var textEN = map[textID]string{
 	tApprovalsNeedVault:                                        "Approvals are not used while the vault is unencrypted. Open %s to set a passphrase.",
 	tApprovalsLocked:                                           "The vault is locked, so open approvals cannot be listed; press {enter} or {lock} to unlock it.",
 	tApprovalsProcessOnly:                                      "The vault is unlocked in the vault process, but not in this window, so open approvals cannot be listed. Press {enter} to enter the passphrase for this window.",
+	tApprovalsMissing:                                          "The vault holds no approvals since it moved to a post-quantum key: every connection that reads a vault credential stays refused until it is approved again here.",
 	tApprovalNew:                                               "new connection, not yet approved",
 	tApprovalChanged:                                           "%s changed",
 	tApprovalRenamedItem:                                       "renamed %s -> %s",

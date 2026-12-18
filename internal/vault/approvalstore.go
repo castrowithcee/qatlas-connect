@@ -107,7 +107,8 @@ func (v *Vault) hasApprovalsFile() (bool, error) {
 }
 
 // approvalsWith returns the approvals of the vault unlocked in this process, whose document is doc: those of
-// approvals.age, or, until it exists, those an earlier release left in the document.
+// approvals.age, or, until it exists, those an earlier release left in the document, but only where this
+// process may take them over (see adoptable). Otherwise no connection is approved.
 func (v *Vault) approvalsWith(doc *document) (map[string]Approval, error) {
 	out := map[string]Approval{}
 	exists, err := v.hasApprovalsFile()
@@ -115,6 +116,9 @@ func (v *Vault) approvalsWith(doc *document) (map[string]Approval, error) {
 		return nil, err
 	}
 	if !exists {
+		if !v.adoptable() {
+			return out, nil
+		}
 		for name, approval := range doc.Approvals {
 			out[name] = approval
 		}
@@ -192,15 +196,20 @@ func (v *Vault) lockApprovals() (unlock func(), err error) {
 	}, nil
 }
 
+// adoptable reports whether this process may take over the approvals an earlier release left in secrets.age:
+// only while the passphrase unlocked the vault here with a key file that held the X25519 key until then, so
+// this unlock moved it to a hybrid key, or would have but could not. That rests on what the passphrase
+// decrypted alone, never on a file anyone who can write the directory can replace.
+func (v *Vault) adoptable() bool { return v.kv.UnlockedFromX25519() }
+
 // adoptApprovals takes the approvals an earlier release left in secrets.age over into approvals.age, with
 // their times and config ids, and then removes them from secrets.age; it does nothing once that is done. An
-// approval whose fingerprint is not the one of its own recorded scope never held and is left out. Once
-// approvals.age exists the document's approvals count for nothing, so a removal that fails revives none.
-//
-// The takeover rests on the proof a person gave this process. Without one, in a vault process, cover must be
-// the agent token whose own change follows: it then stands for exactly the approvals the document holds, all
-// given by a person, and adds none. It runs within changeApprovals.
-func (v *Vault) adoptApprovals(cover *Token) error {
+// approval whose fingerprint is not the one of its own recorded scope never held and is left out. Until
+// approvals.age exists, only a process for which adoptable holds takes them over, and every other one leaves
+// them where they are; once it exists, the document's approvals count for nothing and are removed, so a
+// removal that fails revives none. The takeover rests on the proof a person gave this process. It runs within
+// changeApprovals.
+func (v *Vault) adoptApprovals() error {
 	doc, err := v.unlockedDocument()
 	if err != nil || len(doc.Approvals) == 0 {
 		return err
@@ -210,6 +219,9 @@ func (v *Vault) adoptApprovals(cover *Token) error {
 		return err
 	}
 	if !exists {
+		if !v.adoptable() {
+			return nil
+		}
 		given := make(map[string]kitapproval.Approval, len(doc.Approvals))
 		for name, approval := range doc.Approvals {
 			if name == "" || approval.Approved.IsZero() ||
@@ -223,18 +235,11 @@ func (v *Vault) adoptApprovals(cover *Token) error {
 			given[name] = kitapproval.Approval{Fingerprint: approval.Fingerprint, State: state,
 				Approved: approval.Approved, Tag: approval.ConnectionID}
 		}
-		switch {
-		case len(given) == 0:
-			// Nothing to take over; the document is cleared all the same, so a revocation counts.
-		case cover == nil:
-			err = v.store.Adopt(v.adminProof(), given)
-		default:
-			err = v.store.AdoptDelegated(v.delegatedBy(*cover, func(name string, state json.RawMessage) bool {
-				return string(state) == string(given[name].State)
-			}), given)
-		}
-		if err != nil {
-			return mapApprovalsErr(err)
+		// With nothing to take over, the document is cleared all the same, so a revocation counts.
+		if len(given) > 0 {
+			if err := v.store.Adopt(v.adminProof(), given); err != nil {
+				return mapApprovalsErr(err)
+			}
 		}
 	}
 	_, _, err = v.updatePending(func(doc *document, _ []kitvault.Pending) (bool, []string, error) {
@@ -299,7 +304,7 @@ func (v *Vault) ApproveConnections(scopes []Scope, ids map[string]string) error 
 		if err != nil {
 			return err
 		}
-		if err := v.adoptApprovals(nil); err != nil {
+		if err := v.adoptApprovals(); err != nil {
 			return err
 		}
 		return mapApprovalsErr(v.store.Approve(v.adminProof(), items...))
@@ -309,7 +314,7 @@ func (v *Vault) ApproveConnections(scopes []Scope, ids map[string]string) error 
 // writeCovered approves covered and removes the approvals of deleted on the proof of token: all of it or
 // nothing.
 func (v *Vault) writeCovered(token Token, covered []kitapproval.Item, deleted []string) error {
-	if err := v.adoptApprovals(&token); err != nil {
+	if err := v.adoptApprovals(); err != nil {
 		return err
 	}
 	_, undo, err := v.store.Revoke(deleted...)
@@ -357,7 +362,7 @@ func (v *Vault) RevokeUndoable(connections []string) (removed int, undo func() e
 		if len(held) == 0 {
 			return nil
 		}
-		if err := v.adoptApprovals(nil); err != nil {
+		if err := v.adoptApprovals(); err != nil {
 			return err
 		}
 		_, kitUndo, err := v.store.Revoke(connections...)
@@ -417,7 +422,7 @@ func (v *Vault) CarryApproval(from, to, connectionID string) (carried bool, undo
 		if _, ok := approvals[from]; !ok {
 			return nil
 		}
-		if err := v.adoptApprovals(nil); err != nil {
+		if err := v.adoptApprovals(); err != nil {
 			return err
 		}
 		kitUndo, err := v.store.Copy(from, to, connectionID)
@@ -449,7 +454,7 @@ func (v *Vault) carryRenamed(r CredentialRename, carry []ScopeRename, after map[
 	if len(carry) == 0 {
 		return func() error { return nil }, nil
 	}
-	if err := v.adoptApprovals(nil); err != nil {
+	if err := v.adoptApprovals(); err != nil {
 		return nil, err
 	}
 	// The kit renames at paths every item of one change shares, so the connections that read the credential,

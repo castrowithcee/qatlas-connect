@@ -164,28 +164,6 @@ func (e *VaultLockedError) Error() string {
 		"for its passphrase", e.Credential, e.Role)
 }
 
-// ApprovalRequiredError reports that the encrypted vault does not hand the secret of a vault credential to
-// the connection asking for it: the connection was never approved, or its endpoint, provider, permissions,
-// targets, tools list, or the credential entry changed since it was. Nothing was read or handed out. It is a
-// state only a person can change, by approving the connection as it is now; an agent cannot.
-//
-// Connection is empty only for an access that named no connection at all, which is refused the same way.
-type ApprovalRequiredError struct {
-	Connection string
-	Credential string
-}
-
-func (e *ApprovalRequiredError) Error() string {
-	if e.Connection == "" {
-		return fmt.Sprintf("the vault hands the secret of %s only to an approved connection, and this access "+
-			"names none", e.Credential)
-	}
-	return fmt.Sprintf("connection %s is not approved to read its vault credential %s as it is configured now",
-		e.Connection, e.Credential)
-}
-
-func (e *ApprovalRequiredError) Unwrap() error { return vault.ErrApprovalRequired }
-
 // ForConnection returns ctx bound to the connection resolved describes, the one whose operation runs with
 // it. A secret of an encrypted vault is handed out only to a request bound this way, and only when the vault
 // approved that connection as it is now. The application core and the connection test bind every request
@@ -699,11 +677,11 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 		return nil
 	}
 	scope := ScopeOf(resolved)
-	refused := &ApprovalRequiredError{Connection: resolved.Name, Credential: ref.Name}
+	refused := func() error { return r.refusal(resolved.Name, ref.Name) }
 	switch state {
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApprovalFor(scope, ref.Name), vault.ErrApprovalRequired) {
-			return refused
+			return refused()
 		}
 	case vault.StateLocked:
 		client := r.processClient()
@@ -713,7 +691,7 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 		switch err := client.CheckCredential(ctx, scope, ref.Name); {
 		case err == nil:
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return refused
+			return refused()
 		case errors.Is(err, vaultproc.ErrNotRunning):
 			return &VaultLockedError{}
 		default:
@@ -806,10 +784,10 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 		return "", false, false, errNoVault
 	}
 	scope, bound := scopeFrom(ctx)
-	refused := &ApprovalRequiredError{Credential: credential, Connection: scope.Connection}
+	refused := func() error { return r.refusal(scope.Connection, credential) }
 	if client := r.processClient(); client != nil {
 		if !bound || !scope.Releases(credential, role) {
-			return "", false, false, refused
+			return "", false, false, refused()
 		}
 		// The client sends nothing, not even the credential name, before the process proved that it holds
 		// this vault's key. Every call is a connection of its own, so a process started or locked after
@@ -820,7 +798,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 			markSealed(ctx)
 			return value, found, true, nil
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", false, false, refused
+			return "", false, false, refused()
 		case !errors.Is(err, vaultproc.ErrNotRunning):
 			return "", false, false, &VaultProcessError{Credential: credential, Role: role, Err: err}
 		}
@@ -839,11 +817,11 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 	if state == vault.StateUnlocked {
 		// Unlocked means encrypted: the value read is dropped unless the connection is approved.
 		if !bound || !scope.Releases(credential, role) {
-			return "", false, false, refused
+			return "", false, false, refused()
 		}
 		switch err := r.vault.CheckApprovalFor(scope, credential); {
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", false, false, refused
+			return "", false, false, refused()
 		case err != nil:
 			return "", false, false, err
 		}
@@ -891,11 +869,11 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 		return nil
 	}
 	scope := ScopeOf(resolved)
-	refused := &ApprovalRequiredError{Connection: resolved.Name, Credential: resolved.Credential}
+	refused := func() error { return r.refusal(resolved.Name, resolved.Credential) }
 	switch state {
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApproval(scope), vault.ErrApprovalRequired) {
-			return refused
+			return refused()
 		}
 	case vault.StateLocked:
 		client := r.processClient()
@@ -905,7 +883,7 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 		switch err := client.Check(ctx, scope); {
 		case err == nil:
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return refused
+			return refused()
 		case errors.Is(err, vaultproc.ErrNotRunning):
 			return &VaultLockedError{}
 		default:
