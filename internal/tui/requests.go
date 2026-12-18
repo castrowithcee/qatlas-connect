@@ -267,9 +267,9 @@ func (m *Model) updateRequestDetail(key tea.KeyPressMsg) tea.Cmd {
 	case keyIs(key, actBack):
 		m.closeRequest()
 		return m.returnToList(requestRowName(r.ID))
-	case keyIs(key, actUp) || keyIs(key, actVimUp):
+	case keyIs(key, actUp):
 		m.requestCursor = max(m.requestCursor-1, 0)
-	case keyIs(key, actDown) || keyIs(key, actVimDown):
+	case keyIs(key, actDown):
 		m.requestCursor = min(m.requestCursor+1, max(len(rows)-1, 0))
 	case keyIs(key, actHome):
 		m.requestCursor = 0

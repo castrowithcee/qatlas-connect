@@ -5,6 +5,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -121,5 +122,33 @@ func TestVaultApproveWithAnAgentTokenLeavesAToolThatNeedsListing(t *testing.T) {
 		!strings.Contains(stderr, "open: wiki-audit (create): tools") {
 		t.Errorf("approve: exit %d, stdout %q, stderr %q, want wiki-pages approved and wiki-audit open for its tools",
 			code, stdout, stderr)
+	}
+}
+
+// With more connections than one request to the vault process holds, no token approves; the message names the
+// cause, the number, and the approval with the passphrase.
+func TestVaultApproveWithAnAgentTokenTellsTooManyConnections(t *testing.T) {
+	dir := encryptedVaultFixture(t, "")
+	value := createAgentToken(t, dir, "kunde-a", "wiki")
+	serveVaultInProcessWith(t, dir, vaultproc.ServerOptions{Tokens: true})
+	var many strings.Builder
+	for i := range 500 {
+		fmt.Fprintf(&many, "  wiki-%04d:\n    service: wiki\n    credential: wiki-vault\n", i)
+	}
+	config, _ := os.ReadFile(configIn(dir))
+	if err := os.WriteFile(configIn(dir), []byte(strings.Replace(string(config), "defaults:", many.String()+"defaults:", 1)),
+		0o600); err != nil {
+		t.Fatal(err)
+	}
+	withInteractive(t, false)
+	original := lookupAgentToken
+	lookupAgentToken = func() (string, string, error) { return value, vault.AgentTokenEnv, nil }
+	t.Cleanup(func() { lookupAgentToken = original })
+
+	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "approve", "--config", configIn(dir))
+	if code != exitUsage || stdout != "" || !strings.Contains(stderr, "admin-required: no agent token can approve here: "+
+		"the 501 connections do not fit into one request") || !strings.Contains(stderr, "enter the passphrase") {
+		t.Errorf("approve: exit %d, stdout %q, stderr %q, want the cause and the approval with the passphrase", code,
+			stdout, stderr)
 	}
 }

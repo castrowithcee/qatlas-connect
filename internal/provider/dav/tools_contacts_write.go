@@ -51,7 +51,7 @@ func (t Tools) ContactsCreate(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	return &ContactWriteResult{Addressbook: input.Addressbook, ID: id, UID: uid, ETag: ETagOf(header.Get("ETag")),
+	return &ContactWriteResult{Addressbook: input.Addressbook, ID: id, UID: uid, ETag: client.Server.ETagOf(header.Get("ETag")),
 		Created: true}, nil
 }
 
@@ -83,7 +83,7 @@ func (t Tools) ContactsUpdate(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	if served := header.Get("ETag"); served != "" && ETagOf(served) != etag {
+	if served := header.Get("ETag"); served != "" && client.Server.ETagOf(served) != etag {
 		return nil, errPrecondition(op, contactKind.noun)
 	}
 	body, err := EncodeContact(op, card, uid)
@@ -94,7 +94,7 @@ func (t Tools) ContactsUpdate(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	return &ContactWriteResult{Addressbook: input.Addressbook, ID: input.ID, UID: uid, ETag: ETagOf(out.Get("ETag")),
+	return &ContactWriteResult{Addressbook: input.Addressbook, ID: input.ID, UID: uid, ETag: client.Server.ETagOf(out.Get("ETag")),
 		Updated: true}, nil
 }
 

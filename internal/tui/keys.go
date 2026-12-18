@@ -11,7 +11,7 @@ import (
 )
 
 // typing reports whether the current screen reads typed text right now, as a dialog with an input does.
-// Letters are text there, so neither the vim movement keys, ? nor : mean anything else.
+// Letters are text there, so neither ? nor : means anything else.
 func (m *Model) typing() bool {
 	if m.keyCapture() {
 		return true
@@ -63,15 +63,15 @@ func (m *Model) helpReachable() bool {
 }
 
 // helpF9Pressed reports whether the key is the second way of the help, which also reaches it from a text line
-// where ? is a character. A dialog with an input keeps it, as a dialog of the kit does.
+// where ? is a character, from a dialog with an input and from a list over the screen.
 func (m *Model) helpF9Pressed(key tea.KeyPressMsg) bool {
-	return keymap.Is(key, actHelpF9, kit.InputText) && !m.askingInput()
+	return keymap.Is(key, actHelpF9, kit.InputText)
 }
 
-// askingInput reports whether the current question is a dialog with an input line.
-func (m *Model) askingInput() bool {
-	q, ok := m.currentAsk()
-	return ok && q.input
+// helpShown reports whether the help is the open modal, which closes on its own keys.
+func (m *Model) helpShown() bool {
+	_, ok := m.modal.(*kit.Help)
+	return ok
 }
 
 // letterReachable reports whether a letter key (i, c) is a command on the current screen. A search line is
@@ -82,28 +82,6 @@ func (m *Model) letterReachable() bool {
 		return m.payloadRemoveAsk
 	}
 	return !m.typing()
-}
-
-// moveKey turns the vim keys into the arrow keys on a screen that reads no text, so
-// every screen moves the same way and no handler needs to know the letters.
-func (m *Model) moveKey(key tea.KeyPressMsg) tea.KeyPressMsg {
-	if m.typing() {
-		return key
-	}
-	return vimArrow(key)
-}
-
-// vimArrow is the arrow key a vim letter stands for, and any other key as it is.
-func vimArrow(key tea.KeyPressMsg) tea.KeyPressMsg {
-	for _, d := range []struct {
-		act  action
-		code rune
-	}{{actVimLeft, tea.KeyLeft}, {actVimDown, tea.KeyDown}, {actVimUp, tea.KeyUp}, {actVimRight, tea.KeyRight}} {
-		if keyIs(key, d.act) {
-			return tea.KeyPressMsg{Code: d.code}
-		}
-	}
-	return key
 }
 
 // pasteCode is the code of the key a paste travels as; no key of a keyboard has it.

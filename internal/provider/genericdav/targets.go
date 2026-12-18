@@ -36,6 +36,9 @@ var toolKinds = map[string]string{
 	calendarsList.ID: "calendar", eventsList.ID: "calendar", eventsGet.ID: "calendar",
 	tasksList.ID: "calendar", tasksGet.ID: "calendar",
 	addressbooksList.ID: "addressbook", contactsList.ID: "addressbook", contactsGet.ID: "addressbook",
+	eventsCreate.ID: "calendar", eventsUpdate.ID: "calendar", eventsDelete.ID: "calendar",
+	tasksCreate.ID: "calendar", tasksUpdate.ID: "calendar", tasksDelete.ID: "calendar",
+	contactsCreate.ID: "addressbook", contactsUpdate.ID: "addressbook", contactsDelete.ID: "addressbook",
 }
 
 var reaches = wording.Reaches(toolKinds)

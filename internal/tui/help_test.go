@@ -2,7 +2,6 @@ package tui
 
 import (
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -10,27 +9,17 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
-	kithelp "github.com/castrowithcee/qatlas-kit/helptopics"
+	"github.com/castrowithcee/qatlas-kit/i18n"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // helpOf is the help open over the screen, nil for none.
 func helpOf(m *Model) *kittui.Help {
-	h, _ := m.modal.(vimHelp)
-	return h.Help
+	h, _ := m.modal.(*kittui.Help)
+	return h
 }
 
 func helpOpen(m *Model) bool { return helpOf(m) != nil }
-
-// helpTopicIndex is the index of the topic the open help shows.
-func helpTopicIndex(t *testing.T, m *Model) int {
-	t.Helper()
-	if !helpOpen(m) {
-		t.Fatal("the help is not open")
-	}
-	return slices.IndexFunc(helptopics.All(), func(topic kithelp.Topic) bool { return topic.Name == helpOf(m).Topic() })
-}
 
 var helpPosition = regexp.MustCompile(`lines (\d+)-(\d+) of (\d+)`)
 
@@ -53,14 +42,9 @@ func helpOffset(t *testing.T, m *Model) int {
 	return offset
 }
 
-// firstWords is the start of a topic's text, short enough to stand on one line of any workspace.
-func firstWords(topic kithelp.Topic) string {
-	return strings.Join(strings.Fields(topic.Text)[:3], " ")
-}
-
-// ? opens the help from the tab line and from the list, every topic is one key away, and esc returns to where
-// it was opened.
-func TestHelpShowsEveryTopicAndClosesWithEscape(t *testing.T) {
+// ? opens the help on the page of the screen from the tab line and from the list, the pages turn with the arrow
+// keys, and esc returns to where it was opened.
+func TestHelpShowsThePageOfTheScreenAndClosesWithEscape(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
 	if keys := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(keys, ": cmds") || !namesHelp(keys) {
@@ -71,40 +55,37 @@ func TestHelpShowsEveryTopicAndClosesWithEscape(t *testing.T) {
 	if !helpOpen(m) || m.screen != screenNav {
 		t.Fatalf("? on the tab line: help %v over screen %v", helpOpen(m), m.screen)
 	}
-	topics := helptopics.All()
-	for i, key := range []string{"right", "right", "right", "right"} {
-		topic := topics[i%len(topics)]
-		view := m.render()
-		if !strings.Contains(view, "["+topic.Name+"]") || !strings.Contains(view, firstWords(topic)) {
-			t.Errorf("topic %s is not shown:\n%s", topic.Name, view)
-		}
-		if !strings.Contains(view, " Help ") {
-			t.Errorf("the help is not titled Help:\n%s", view)
-		}
-		press(t, m, key)
+	if topic, page := helpOf(m).Page(); topic != "start" || page != "index" {
+		t.Errorf("the Overview opened the page %s/%s, want start/index", topic, page)
 	}
-	if i := helpTopicIndex(t, m); i != 0 {
-		t.Errorf("right after the last topic shows topic %d, want the first", i)
+	view := m.render()
+	if !strings.Contains(view, "Welcome to Qatlas Connect") || !strings.Contains(view, " Help ") {
+		t.Errorf("the page of the Overview is not shown:\n%s", view)
+	}
+	press(t, m, "right")
+	if topic, _ := helpOf(m).Page(); topic != "common" {
+		t.Errorf("right shows the topic %q, want common", topic)
 	}
 	press(t, m, "left")
-	if last := topics[len(topics)-1]; !strings.Contains(screenOf(m), "["+last.Name+"]") {
-		t.Errorf("left from the first topic does not show the last one:\n%s", screenOf(m))
-	}
-	press(t, m, "tab")
-	if i := helpTopicIndex(t, m); i != 0 {
-		t.Errorf("tab does not switch the topic: %d", i)
+	if topic, page := helpOf(m).Page(); topic != "start" || page != "index" {
+		t.Errorf("left shows %s/%s, want the page before", topic, page)
 	}
 	press(t, m, "esc")
 	if helpOpen(m) || m.screen != screenNav {
 		t.Fatalf("esc returned to screen %v, help open %v, want the tab line", m.screen, helpOpen(m))
 	}
+}
 
+// ? offers itself in the footer of the list and opens the help there, and esc returns to the list.
+func TestHelpOpensFromTheListAndEscReturns(t *testing.T) {
+	m, _, _ := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
 	press(t, m, "enter")
 	if keys := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(keys, ": cmds") || !namesHelp(keys) {
 		t.Errorf("the list keys do not offer ? help:\n%s", screenOf(m))
 	}
-	press(t, m, "?", "right")
-	if !helpOpen(m) || !strings.Contains(screenOf(m), "[keys]") {
+	press(t, m, "?")
+	if !helpOpen(m) {
 		t.Fatalf("? in the list does not open the help:\n%s", screenOf(m))
 	}
 	press(t, m, "esc")
@@ -113,18 +94,58 @@ func TestHelpShowsEveryTopicAndClosesWithEscape(t *testing.T) {
 	}
 }
 
-// A topic longer than its room scrolls, over the screen and in the workspace, and the screen keeps its size
+// A screen without a page of its own shows the first page, and the search and the table of contents of the
+// pages open and close inside the help.
+func TestHelpHasASearchAndAContentsList(t *testing.T) {
+	m, _, _ := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	press(t, m, "?", "o")
+	view := m.render()
+	for _, want := range []string{"Welcome", "Dialogs and lists", "Delete", "Quit"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the contents lack %q:\n%s", want, view)
+		}
+	}
+	press(t, m, "esc", "/")
+	typeText(t, m, "unsaved")
+	if view := m.render(); !strings.Contains(view, "Unsaved changes") {
+		t.Errorf("the search finds no page for %q:\n%s", "unsaved", view)
+	}
+	press(t, m, "enter")
+	if topic, page := helpOf(m).Page(); topic != "common" || page != "leave" {
+		t.Errorf("enter on a hit opened %s/%s, want common/leave", topic, page)
+	}
+	press(t, m, "esc")
+	if helpOpen(m) {
+		t.Error("esc did not close the help")
+	}
+}
+
+// The help follows the language of the editor.
+func TestHelpPagesFollowTheLanguageOfTheEditor(t *testing.T) {
+	m, _, _ := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	lang := uiLang
+	t.Cleanup(func() { uiLang = lang })
+	uiLang = i18n.German
+	press(t, m, "?")
+	if view := m.render(); !strings.Contains(view, "Willkommen bei Qatlas Connect") {
+		t.Errorf("the page is not German:\n%s", view)
+	}
+}
+
+// A page longer than its room scrolls, over the screen and in the workspace, and the screen keeps its size
 // while it does.
 func TestHelpScrollsWithinItsRoom(t *testing.T) {
 	m, _, _ := newModel(t)
 	for _, size := range []struct{ width, height int }{{100, 28}, {60, 24}, {40, minimumHeight}} {
 		m.Update(tea.WindowSizeMsg{Width: size.width, Height: size.height})
 		m.screen = screenNav
-		press(t, m, "?", "right")
+		press(t, m, "?")
 		view := m.render()
 		assertViewFits(t, view, size.width, size.height)
 		if !strings.Contains(view, "lines 1-") {
-			t.Fatalf("%dx%d: the keys topic does not say it scrolls:\n%s", size.width, size.height, view)
+			t.Fatalf("%dx%d: the page does not say it scrolls:\n%s", size.width, size.height, view)
 		}
 		press(t, m, "down", "down")
 		if got := helpOffset(t, m); got != 2 {
@@ -150,7 +171,7 @@ func TestHelpScrollsWithinItsRoom(t *testing.T) {
 		}
 		press(t, m, "right")
 		if got := helpOffset(t, m); got != 0 {
-			t.Errorf("%dx%d: a new topic does not start at its top", size.width, size.height)
+			t.Errorf("%dx%d: a new page does not start at its top", size.width, size.height)
 		}
 		press(t, m, "esc")
 	}
@@ -211,8 +232,8 @@ func TestHelpIsAPanelOverTheScreenWhereThereIsRoom(t *testing.T) {
 			if framed != size.over {
 				t.Errorf("%dx%d: panel over the screen = %v:\n%s", size.width, size.height, framed, plain)
 			}
-			if !strings.Contains(plain, "["+helptopics.All()[0].Name+"]") || !strings.Contains(plain, "close") {
-				t.Errorf("%dx%d: the help lacks its topics or its keys:\n%s", size.width, size.height, plain)
+			if !strings.Contains(plain, "Welcome") || !strings.Contains(plain, "close") {
+				t.Errorf("%dx%d: the help lacks its page or its keys:\n%s", size.width, size.height, plain)
 			}
 			if noColor && plain != view {
 				t.Errorf("%dx%d: NO_COLOR still emits escape sequences", size.width, size.height)
@@ -225,11 +246,12 @@ func TestHelpIsAPanelOverTheScreenWhereThereIsRoom(t *testing.T) {
 	}
 }
 
-func TestHelpOpensOnTheTopicItLastShowed(t *testing.T) {
+// The help opens on the page of the screen every time, not on the page it showed last.
+func TestHelpOpensOnThePageOfTheScreen(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 150, Height: 42})
 	press(t, m, "?", "right", "right", "esc", "?")
-	if i := helpTopicIndex(t, m); i != 2 {
-		t.Fatalf("the help opens on topic %d, want the last shown topic 2", i)
+	if topic, page := helpOf(m).Page(); topic != "start" || page != "index" {
+		t.Fatalf("the help opens on %s/%s, want the page of the Overview", topic, page)
 	}
 }

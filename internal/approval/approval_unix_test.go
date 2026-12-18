@@ -5,6 +5,7 @@ package approval
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -100,5 +101,28 @@ func TestApproveWarnsWhenTheVaultProcessRefuses(t *testing.T) {
 	if !strings.Contains(warning, "vault process") || !strings.Contains(warning, "kill") ||
 		strings.Contains(warning, "synthetic-") || strings.Contains(warning, passphrase) {
 		t.Errorf("Approve() warning = %q, want the remedy and no secret", warning)
+	}
+}
+
+// More approvals than one request to the vault process holds are a warning that names the cause and the step
+// that hands them over.
+func TestSyncTellsTooManyApprovals(t *testing.T) {
+	cfg, v := fixture(t)
+	serve(t, v)
+	var scopes []vault.Scope
+	for i := range 520 {
+		scope := scopeOf(t, cfg, "wiki-read")
+		scope.Connection = fmt.Sprintf("wiki-%055d", i)
+		scopes = append(scopes, scope)
+	}
+	if err := v.Approve(scopes); err != nil {
+		t.Fatal(err)
+	}
+	warning := Sync(context.Background(), v)
+	for _, want := range []string{"the 520 connections do not fit into one request", "64 KiB",
+		"run 'qconnect vault lock', then 'qconnect vault unlock'"} {
+		if !strings.Contains(warning, want) {
+			t.Errorf("Sync() = %q, want %q", warning, want)
+		}
 	}
 }

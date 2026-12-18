@@ -270,3 +270,48 @@ func filesOf(t *testing.T, dir string) map[string][]byte {
 	}
 	return out
 }
+
+// TestEncryptDropsFilesOfAnEarlierKey puts back what a Decrypt that could not remove every file leaves.
+func TestEncryptDropsFilesOfAnEarlierKey(t *testing.T) {
+	lowWorkFactor(t)
+	v := New(t.TempDir())
+	if err := v.Set("wiki-reader", "token-id", "id-1", offering("old-phrase")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.CreateToken("agent", []string{"wiki"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.SetUpdateBehaviour(UpdateLock); err != nil {
+		t.Fatal(err)
+	}
+	stale := map[string][]byte{}
+	for _, name := range []string{tokensFile, settingsFile} {
+		data, err := os.ReadFile(filepath.Join(v.Dir(), name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stale[name] = data
+	}
+	if err := v.Decrypt("old-phrase"); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range stale {
+		if err := os.WriteFile(filepath.Join(v.Dir(), name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := v.Encrypt("new-phrase"); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened := New(filepath.Dir(v.Dir()))
+	if _, err := reopened.Unlock("new-phrase"); err != nil {
+		t.Fatal(err)
+	}
+	if settings, err := reopened.Settings(); err != nil || settings != DefaultSettings() {
+		t.Errorf("Settings() = %+v, %v, want the defaults", settings, err)
+	}
+	if _, err := reopened.CreateToken("agent", []string{"wiki"}, nil); err != nil {
+		t.Errorf("CreateToken() = %v", err)
+	}
+}

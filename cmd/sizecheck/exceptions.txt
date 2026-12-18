@@ -3366,7 +3366,6 @@ internal/tui/german_manage_test.go:transferGermanScreens 237 1
 internal/tui/german_manage_test.go:updateGermanScreens 64 1
 internal/tui/german_test.go:accessGermanScreens 118 1
 internal/tui/german_test.go:vaultGermanScreens 84 2
-internal/tui/help_test.go:TestHelpShowsEveryTopicAndClosesWithEscape 52 20
 internal/tui/inputmodal_test.go:TestAdminPassphraseModal 57 19
 internal/tui/keyclick_test.go 1836
 internal/tui/keyclick_test.go:assertBarTargetsClickAsKeys 94 30
@@ -3388,7 +3387,6 @@ internal/tui/kitinput_test.go:TestInputDialogsAnswerEnterEscAndTyping 38 19
 internal/tui/kitinput_test.go:inputDialogCases 68 4
 internal/tui/kitlist_behaviour_test.go:TestMainListsFitTheirColumns 34 16
 internal/tui/kitlistbar.go:(*Model).updateBar 27 18
-internal/tui/kitmodal.go:(*Model).modalKey 30 16
 internal/tui/kitworklist.go:(*Model).workspaceList 18 20
 internal/tui/leave_test.go:TestATypedTargetOrPathAsksBeforeItIsDropped 57 23
 internal/tui/leave_test.go:TestCtrlCAsksWhenSomethingIsUnsaved 79 25
@@ -3525,14 +3523,12 @@ internal/tui/tui_test.go:TestFieldHintsSayWhatAFieldExpects 72 15
 internal/tui/tui_test.go:TestLayoutsFitTheirTerminal 62 14
 internal/tui/tui_test.go:TestLeavingAChangedFormAsksFirst 129 43
 internal/tui/tui_test.go:TestNarrowNavigation 68 26
-internal/tui/tui_test.go:TestNavigation 70 20
 internal/tui/tui_test.go:TestResizePreservesState 52 19
 internal/tui/tui_test.go:TestTheScreenReadsWithoutColour 66 14
 internal/tui/tui_test.go:TestTinyTerminalIsBoundedAndResizePreservesState 55 17
 internal/tui/tui_test.go:formLines 38 18
 internal/tui/tui_test.go:keyMsg 43 22
 internal/tui/uniformkeys_test.go:TestQuestionMarkOpensTheHelpWhereNothingIsTyped 143 26
-internal/tui/uniformkeys_test.go:TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen 197 37
 internal/tui/update_test.go:TestUAsksBeforeItInstalls 52 20
 internal/tui/vault_test.go:TestStoragePreselectsTheConfiguredDefault 67 13
 internal/tui/vault_test.go:TestVaultOfferSetsAPassphrase 72 18

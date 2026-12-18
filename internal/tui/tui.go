@@ -160,6 +160,7 @@ const (
 	screenTransfer
 	// screenSelftest shows a selftest from its start to its result; see selftest.go.
 	screenSelftest
+	screenCount
 )
 
 type fieldKind int
@@ -667,8 +668,6 @@ type Model struct {
 	questionKey string
 	// modalsUnder are the modals the open one stands over, the last one right under it.
 	modalsUnder []openModal
-	// helpTopic is the topic the help showed when it last closed; it opens there again.
-	helpTopic string
 
 	// Self-update state. release is a newer stable release the check at start found; updated names the
 	// version installed since, which takes effect only after a restart. updateFrom is the screen the update
@@ -1038,6 +1037,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.endKeyCapture()
 		}
 		if m.modal != nil {
+			// f9 opens the help over every modal; the screen under it keeps what is typed and chosen.
+			if m.helpF9Pressed(msg) && !m.helpShown() {
+				m.openHelp()
+				return m, nil
+			}
 			return m, m.modalPress(msg)
 		}
 		if keyIs(msg, actLock) && m.vaultLockKeyAllowed() {
@@ -1046,7 +1050,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if keyIs(msg, actForceQuit) {
 			return m, m.interrupt()
 		}
-		if m.barOpen() && !m.actionsPressed(msg) {
+		if m.barOpen() && !m.actionsPressed(msg) && !m.helpF9Pressed(msg) {
 			return m, m.updateOpenBar(msg)
 		}
 		if m.openOverlayKey(msg) {
@@ -1065,7 +1069,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		msg = m.moveKey(msg)
 		var cmd tea.Cmd
 		switch m.screen {
 		case screenNav:
@@ -4245,7 +4248,7 @@ func (m *Model) listKeys() string {
 	case m.section == sectionApprovals && m.requestRowSelected():
 		keys = areas + tail
 	case m.section == sectionApprovals:
-		keys = "{approveall} approve all · " + areas + tail
+		keys = "{approve.all} approve all · " + areas + tail
 	case m.section == sectionTokens && m.tokensBlocked() != "" && total == 0:
 		keys = areas + tail
 	case m.section == sectionTokens:

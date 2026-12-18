@@ -18,9 +18,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/github"
-	kithelp "github.com/castrowithcee/qatlas-kit/helptopics"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -787,10 +785,9 @@ func clickHelps() []struct {
 		{"help in the workspace", open(43, 30, true), false}}
 }
 
-// assertHelpTargetsClickAsKeys requires each target of the help to act as its key: a topic tab as the
-// right key up to that topic, a key of the key line or the footer as that key, and a line of the key lists as
-// the back key that closes the help and then the key of the line; a notch of the wheel over the text is three
-// presses of down.
+// assertHelpTargetsClickAsKeys requires each target of the help to act as its key: a key of the key line or
+// the footer as that key, and a line of the key lists as the back key that closes the help and then the key of
+// the line; a notch of the wheel over the text is three presses of down.
 func assertHelpTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model, lists bool, wheels *wheelNotches) {
 	t.Helper()
 	base := build(t)
@@ -798,24 +795,12 @@ func assertHelpTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model,
 	if h == nil {
 		t.Fatal("the help is not open")
 	}
-	topics := helptopics.All()
-	nav := []action{actLeft, actRight, actTopicNext, actTopicPrev, actUp, actDown, actPageUp, actPageDown, actHome, actEnd, actBack, actHelp}
-	tabs, keys, listed := 0, 0, 0
+	nav := []action{actLeft, actRight, actTopicNext, actTopicPrev, actUp, actDown, actPageUp, actPageDown, actHome, actEnd,
+		actBack, actHelp, actOutline, actSearch}
+	keys, listed := 0, 0
 	for _, target := range base.modalTargets {
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
-		switch name, tab := strings.CutPrefix(target.Item, "\x00t"); {
-		case tab:
-			tabs++
-			if lists {
-				break
-			}
-			at := slices.IndexFunc(topics, func(topic kithelp.Topic) bool { return topic.Name == name })
-			// The tab of the topic shown starts it at its top again.
-			keys := []string{firstKey(t, actHome)}
-			if from := helpTopicIndex(t, base); at != from {
-				keys = slices.Repeat([]string{firstKey(t, actRight)}, (at-from+len(topics))%len(topics))
-			}
-			assertClickActsAsKey(t, build, x, y, keys...)
+		switch {
 		case target.Action == "":
 		case slices.Contains(nav, target.Action):
 			keys++
@@ -827,8 +812,8 @@ func assertHelpTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model,
 			assertClickActsAsKey(t, build, x, y, firstKey(t, actBack), firstKey(t, target.Action))
 		}
 	}
-	if tabs != len(topics) || keys == 0 {
-		t.Errorf("%d topic tabs and %d keys are targets", tabs, keys)
+	if keys == 0 {
+		t.Error("no key of the help is a target")
 	}
 	if lists && listed == 0 {
 		t.Error("no line of the key lists is a target")

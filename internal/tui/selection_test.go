@@ -50,9 +50,9 @@ func TestADragOverTheHelpAndAnExplanationCopiesTheDrawnText(t *testing.T) {
 		want     string
 	}{
 		"help, one row": {open: helpOverConnections, from: "Qatlas Connect reaches", to: "through named",
-			want: "Qatlas Connect reaches the services you already run through named"},
-		"help, a sentence over two rows": {open: helpOverConnections, from: "Qatlas Connect reaches", to: "a few minutes:",
-			want: "Qatlas Connect reaches the services you already run through named connections. A first session takes a few minutes:"},
+			want: "Qatlas Connect reaches the services you already run, such as a Nextcloud on your own NAS, through named"},
+		"help, a sentence over two rows": {open: helpOverConnections, from: "Qatlas Connect reaches", to: "connection joins the",
+			want: "Qatlas Connect reaches the services you already run, such as a Nextcloud on your own NAS, through named connections. A service is the program you reach, a credential is how you log in to it, and a connection joins the"},
 		"explanation": {open: func(t *testing.T) *Model {
 			m := sizedModel(groupModel(t), 120, 40)
 			openSectionByName(t, m, sectionConnections)
