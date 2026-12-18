@@ -17,6 +17,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/dav"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/ratelimit"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -170,7 +171,7 @@ func classOf(err error) provider.Class {
 func TestDiscoveryChainListsOnlyAllowlistedCalendars(t *testing.T) {
 	calls := serve(t, davFake(t))
 	c, _ := open(t, "calendar/work", "calendar/private", "calendar/missing", "addressbook/main")
-	page, err := c.list(context.Background(), true)
+	page, err := c.List(context.Background(), true)
 	if err != nil {
 		t.Fatalf("list() = %v", err)
 	}
@@ -209,7 +210,7 @@ func basic() string {
 func TestAddressbooksListOnlyAllowlisted(t *testing.T) {
 	serve(t, davFake(t))
 	c, _ := open(t, "calendar/work", "addressbook/main")
-	page, err := c.list(context.Background(), false)
+	page, err := c.List(context.Background(), false)
 	if err != nil {
 		t.Fatalf("list() = %v", err)
 	}
@@ -249,7 +250,7 @@ func TestHrefOutsideHomeSetIsRejected(t *testing.T) {
 				return davFake(t)(r)
 			})
 			c, _ := open(t, "calendar/work")
-			if _, err := c.list(context.Background(), true); classOf(err) != provider.ClassInvalidResponse {
+			if _, err := c.List(context.Background(), true); classOf(err) != provider.ClassInvalidResponse {
 				t.Errorf("err = %v, want an invalid response", err)
 			}
 		})
@@ -261,7 +262,7 @@ func TestDiscoveryLocationOnForeignHostIsRejected(t *testing.T) {
 		return xmlResponse(207, multistatus(linkXML("/", "d:current-user-principal", "https://evil.example/p/"))), nil
 	})
 	c, _ := open(t, "calendar/work")
-	if _, err := c.list(context.Background(), true); classOf(err) != provider.ClassInvalidResponse || len(*calls) != 1 {
+	if _, err := c.List(context.Background(), true); classOf(err) != provider.ClassInvalidResponse || len(*calls) != 1 {
 		t.Errorf("err = %v, calls = %d", err, len(*calls))
 	}
 }
@@ -273,7 +274,7 @@ func TestRedirectIsNotFollowed(t *testing.T) {
 		return resp, nil
 	})
 	c, _ := open(t, "calendar/work")
-	_, err := c.list(context.Background(), true)
+	_, err := c.List(context.Background(), true)
 	if classOf(err) != provider.ClassProviderError || len(*calls) != 1 || strings.Contains(err.Error(), "evil") {
 		t.Errorf("err = %v, calls = %d", err, len(*calls))
 	}
@@ -282,7 +283,7 @@ func TestRedirectIsNotFollowed(t *testing.T) {
 func TestUnauthorizedIsAuthWithoutProviderText(t *testing.T) {
 	serve(t, func(r *http.Request) (*http.Response, error) { return xmlResponse(401, bodyCanary), nil })
 	c, red := open(t, "calendar/work")
-	_, err := c.list(context.Background(), true)
+	_, err := c.List(context.Background(), true)
 	if classOf(err) != provider.ClassAuth || strings.Contains(err.Error(), bodyCanary) ||
 		strings.Contains(red.Apply("x "+passCanary+" "+basic()), passCanary) {
 		t.Errorf("err = %v", err)
@@ -295,10 +296,10 @@ func TestUnauthorizedIsAuthWithoutProviderText(t *testing.T) {
 
 func TestResponseSizeIsCapped(t *testing.T) {
 	serve(t, func(r *http.Request) (*http.Response, error) {
-		return xmlResponse(207, `<d:multistatus xmlns:d="DAV:">`+strings.Repeat(" ", maxResponseBytes+10)), nil
+		return xmlResponse(207, `<d:multistatus xmlns:d="DAV:">`+strings.Repeat(" ", dav.MaxResponseBytes+10)), nil
 	})
 	c, _ := open(t, "calendar/work")
-	if _, err := c.list(context.Background(), true); classOf(err) != provider.ClassInvalidResponse {
+	if _, err := c.List(context.Background(), true); classOf(err) != provider.ClassInvalidResponse {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -312,11 +313,11 @@ func TestProviderStringsAreBounded(t *testing.T) {
 		return davFake(t)(r)
 	})
 	c, _ := open(t, "calendar/work")
-	page, err := c.list(context.Background(), true)
+	page, err := c.List(context.Background(), true)
 	if err != nil || len(page.Collections) != 1 {
 		t.Fatalf("page = %+v, err = %v", page, err)
 	}
-	if got := page.Collections[0]; len(got.Name) > maxNameLength || len(got.Description) > maxDescriptionLength ||
+	if got := page.Collections[0]; len(got.Name) > dav.MaxNameLength || len(got.Description) > dav.MaxDescriptionLength ||
 		strings.ContainsRune(got.Name, 0x85) {
 		t.Errorf("collection = %d/%d bytes", len(got.Name), len(got.Description))
 	}

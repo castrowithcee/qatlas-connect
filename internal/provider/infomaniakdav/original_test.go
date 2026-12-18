@@ -83,7 +83,7 @@ func TestReadErrorWithoutBodyKeepsStatusOnly(t *testing.T) {
 }
 
 func TestMultiStatusResourceFailureHasNoOriginal(t *testing.T) {
-	err := failure(&dav.Resource{Status: "HTTP/1.1 404 Not Found"}, "op")
+	err := (&Client{Server: server, Status: statusError}).Failure(&dav.Resource{Status: "HTTP/1.1 404 Not Found"}, "op")
 	var providerErr *provider.Error
 	if !errors.As(err, &providerErr) || providerErr.Original != nil {
 		t.Errorf("err = %+v", err)

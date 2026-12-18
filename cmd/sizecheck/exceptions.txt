@@ -2301,17 +2301,14 @@ internal/provider/infomaniakchat/users_test.go:TestUsersGetBindsToTheBoundTeamsB
 internal/provider/infomaniakchat/users_test.go:TestUsersListFiltersAndRejectsForeignScopes 57 22
 internal/provider/infomaniakchat/users_test.go:TestUsersSearchSendsATypedBodyAndFiltersHits 47 18
 internal/provider/infomaniakchat/users_test.go:TestUsersStatusChecksAllIDsBeforeTheStatusRequest 54 18
-internal/provider/infomaniakdav/collections.go:(*Client).collect 50 17
 internal/provider/infomaniakdav/contactfields_test.go:TestContactsGetReportsEveryMemberInSchemaAndFields 62 19
 internal/provider/infomaniakdav/contacts_test.go:TestContactsGetReadsStructuredFieldsAndCapsThem 40 25
 internal/provider/infomaniakdav/contacts_test.go:TestContactsListReportsSortedContacts 25 17
 internal/provider/infomaniakdav/contacts_write_test.go:TestContactsCreateSendsOneConditionalPut 30 25
 internal/provider/infomaniakdav/contacts_write_test.go:TestContactsWritesRefuseBeforeAnyIO 100 18
 internal/provider/infomaniakdav/eventfields_test.go:TestEventsGetEveryMemberIsInSchemaAndFields 91 35
-internal/provider/infomaniakdav/events.go:(*Client).listEvents 77 19
 internal/provider/infomaniakdav/events_test.go:TestEventsGetReadsStructuredEventWithETag 31 19
 internal/provider/infomaniakdav/events_test.go:TestEventsListReportsStructuredEventsInRange 32 22
-internal/provider/infomaniakdav/events_write.go:(*Client).mutate 58 18
 internal/provider/infomaniakdav/events_write_test.go:TestEventsCreateSendsOneConditionalPut 49 27
 internal/provider/infomaniakdav/events_write_test.go:TestEventsWritesRefuseBeforeAnyIO 92 15
 internal/provider/infomaniakdav/infomaniakdav.go:Register 74 3
