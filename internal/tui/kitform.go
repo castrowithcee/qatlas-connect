@@ -131,7 +131,7 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 			out.Value.Text, out.Hint = m.logText(m.fieldHint(f)), ""
 		}
 	case f.kind == fieldText || f.kind == fieldEnvName || f.kind == fieldPayloadNew:
-		out.Kind, out.Value.Text = kittui.FieldText, f.input.Value()
+		out.Kind, out.Value.Text = kittui.FieldText, f.text
 	case f.kind == fieldChoice && len(f.choices) == 0:
 		// A choice with nothing to choose, such as a provider without credentials, only says so.
 		out.Kind, out.Value.Text = kittui.FieldReadOnly, wordText(wordNone)
@@ -167,9 +167,9 @@ func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, 
 		}
 	case fieldToolList, fieldTargets, fieldPaths:
 		out.Kind = kittui.FieldList
-		// The summary is the row's value as the editor's own rows draw it; an empty list is left to the kit
+		// The summary is the row's value as the list shows it; an empty list is left to the kit
 		// form, which says none, so an advanced section without entries stays closed.
-		if text := m.logText(ansi.Strip(m.renderField(f, false))); text != wordText(wordNone) {
+		if text := m.logText(ansi.Strip(m.listRowSummary(f))); text != wordText(wordNone) {
 			out.Value.Text = text
 		}
 	case fieldSecret:
@@ -242,7 +242,7 @@ func (m *Model) kitFormState() string {
 	var b strings.Builder
 	b.WriteString(string(uiLang))
 	for _, f := range m.fields {
-		input, summary := f.input.Value(), ""
+		input, summary := f.text, ""
 		switch f.kind {
 		case fieldMasked:
 			input = strconv.FormatBool(input != "")
@@ -261,15 +261,14 @@ func (m *Model) kitFormState() string {
 // a secret as a value: the person typed it there before.
 func (m *Model) typeMasked(form *kittui.Form) {
 	for _, f := range m.fields {
-		if f.kind == fieldMasked && !f.hidden && f.input.Value() != "" && form.Focus(kittui.FieldID(f.label)) {
-			form.Paste(f.input.Value())
+		if f.kind == fieldMasked && !f.hidden && f.text != "" && form.Focus(kittui.FieldID(f.label)) {
+			form.Paste(f.text)
 		}
 	}
 }
 
 // syncKitForm brings the kit form in line with the rows: it builds it anew where the rows changed, hands it the
-// problems of a new refused save and moves its focus to the focused row. A form whose rows the kit form
-// cannot hold yet stays on the editor's own drawing.
+// problems of a new refused save and moves its focus to the focused row.
 func (m *Model) syncKitForm() {
 	if !m.kitFormUsed() {
 		m.kf = nil
@@ -343,8 +342,8 @@ func (m *Model) pullKitForm() tea.Cmd {
 		v, ok := values[kittui.FieldID(f.label)]
 		switch {
 		case !ok || f.readOnly || f.hidden:
-		case f.takesText() && f.input.Value() != v.Text:
-			f.input.SetValue(v.Text)
+		case f.takesText() && f.text != v.Text:
+			f.text = v.Text
 		case f.kind == fieldChoice:
 			if at, err := strconv.Atoi(string(v.Choice)); err == nil && at != f.index {
 				changed, previous = i, f.value()
@@ -423,7 +422,7 @@ func (f field) takesText() bool {
 // was typed, which is all a comparison needs, since a masked row never starts with a value.
 func (f field) stateValue() string {
 	if f.kind == fieldMasked {
-		return strconv.FormatBool(f.input.Value() != "")
+		return strconv.FormatBool(f.text != "")
 	}
 	return f.value()
 }

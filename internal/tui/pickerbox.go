@@ -54,16 +54,6 @@ func (m *Model) boxLine(text string) string {
 	return panelSide(text, m.boxRoom(), true) + "\n"
 }
 
-// boxSearch is the search line of a picker: the search field of the lists inside the panel, and the labelled
-// line outside it.
-func (m *Model) boxSearch(l *filterList, label string) string {
-	if !m.boxed() {
-		return m.searchLine(l, label) + "\n"
-	}
-	l.input.Placeholder = tr(tLogSearchPlaceholder)
-	return m.boxLine(searchField(searchContent(l, m.boxRoom()), m.boxRoom()))
-}
-
 // boxRow is a finished row of a picker table.
 func (m *Model) boxRow(row string) string {
 	if !m.boxed() {

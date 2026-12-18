@@ -327,13 +327,13 @@ func (m *Model) setupPrefill(step int, page []field) {
 		for i := range page {
 			switch page[i].label {
 			case nameLabel:
-				page[i].input.SetValue(freeCopyName(w.template, taken))
+				page[i].text = freeCopyName(w.template, taken)
 			case targetsLabel:
 				// A copy is never broader than its template: the exclusions come along.
 				page[i] = targetsFieldOf(conn).withHint(page[i].hint).withDetail(page[i].detail).inSection(page[i].section)
 				page[i].labels = nil
 			case descriptionLabel:
-				page[i].input.SetValue(conn.Description)
+				page[i].text = conn.Description
 			}
 		}
 	case stepEffects:

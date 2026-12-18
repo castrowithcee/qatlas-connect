@@ -186,7 +186,6 @@ func TestAdvancedActionsStillNeedTheAdminSession(t *testing.T) {
 		for i, f := range m.fields {
 			if f.kind == fieldVaultAction && f.action == tc.action {
 				m.focus, found = i, true
-				m.applyFocus()
 			}
 		}
 		if !found {

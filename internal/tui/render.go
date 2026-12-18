@@ -5,8 +5,6 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 // boundView cuts plain text to the workspace.
@@ -174,6 +172,9 @@ func (m *Model) fitIn(room int, prefix string) (string, int) {
 	return prefix, max(room-len(prefix), 1)
 }
 
+// hintIndent is where the hint and the warnings under a row start.
+const hintIndent = "    "
+
 // indented draws a hint under the row it belongs to and keeps its continuation lines there too, so a hint
 // that needs two lines still reads as one hint rather than as a stray sentence at the left margin.
 func (m *Model) indented(text string) string {
@@ -181,124 +182,12 @@ func (m *Model) indented(text string) string {
 }
 
 func (m *Model) indentedWith(style lipgloss.Style, text string) string {
-	indent, width := m.fit(m.hintIndent())
+	indent, width := m.fit(hintIndent)
 	lines := strings.Split(render(style, width, text), "\n")
 	for i, l := range lines {
 		lines[i] = indent + l
 	}
 	return strings.Join(lines, "\n")
-}
-
-// renderField draws one form row. The focused text field is drawn by the text input itself, so the cursor
-// stands where it really stands, including in the middle of a url being corrected. Every other field is
-// drawn plainly from its value.
-func (m *Model) renderField(f field, focused bool) string {
-	value := f.value()
-	switch {
-	case f.kind == fieldVaultState:
-		// A vault form without a row that takes input, which the kit form needs, runs on the editor's own rows.
-		value = m.vaultStateMark()
-	case f.kind == fieldSecret:
-		// A secret row shows where the role resolves from and nothing else: there is no value to draw,
-		// and the resolver would not hand one out.
-		value = "(" + m.roleState(m.editing, f.label, m.credentialType()) + ")"
-	case f.kind == fieldMasked && focused:
-		// The input draws one mask character per typed character and never the characters themselves.
-		value = inputView(fitInput(f.input, m.valueRoom(f.label)))
-	case f.kind == fieldMasked && f.input.Value() != "":
-		value = tr(tRenderEnteredMasked)
-	case f.kind == fieldMasked && f.stored:
-		value = styles.hint.Render(tr(tRenderStoredUnchanged))
-	case f.kind == fieldMasked:
-		value = emptyValue(wordEmpty)
-	case f.kind == fieldProvider:
-		value = m.providerValue(f)
-	case f.kind == fieldChoice && len(f.choices) == 0:
-		value = emptyValue(wordNone)
-	case f.kind == fieldChoice && value == "":
-		value = emptyValue(wordNone)
-	case f.kind == fieldChoice:
-		value = valueText(f.label, value)
-	case f.label == "id" && f.readOnly && value == "":
-		value = styles.hint.Render(f.hint)
-	case f.kind == fieldText && f.readOnly && f.hint != "" && value == "":
-		// A read-only row without a value names the reason in its place, as on the kit form.
-		value = f.hint
-	case f.kind == fieldText && f.readOnly && f.hint != "":
-		// A read-only text field never takes focus, so its hint would never be the one shown; it explains
-		// itself on its own row instead, the way a read-only tool list already does below.
-		value += " (" + f.hint + ")"
-	case f.kind == fieldToolList && f.label == forwardLabel && len(f.marked()) == 0:
-		value = emptyValue(wordNone)
-	case f.kind == fieldToolList && f.label == forwardLabel:
-		value = strings.Join(f.marked(), ", ")
-	case f.kind == fieldToolList && f.label == vorbilderLabel && len(f.marked()) == 0:
-		value = emptyValue(wordNone)
-	case f.kind == fieldToolList && f.label == vorbilderLabel:
-		value = strings.Join(f.marked(), ", ")
-	case f.kind == fieldToolList && f.label == blockedLabel:
-		value = m.blockedSummary(f)
-	case f.kind == fieldToolList && len(f.marked()) == 0:
-		value = emptyValue(wordNone) + tr(tRenderNoToolIsOffered)
-	case f.kind == fieldToolList && f.label == toolListLabel:
-		metadata, _ := m.cfg.ProviderMetadata(m.formProvider())
-		value = tr(tRenderOf, len(f.marked()), len(f.choices))
-		if covered := m.toolsSelectedCount(m.formProvider(), f.marked()); covered != len(f.marked()) {
-			// A prefix is ticked: the entries say little, the tools they cover today are what is selected.
-			value = tr(tFormListedPrefix, covered)
-		}
-		if effects := config.EffectsOfTools(metadata, f.marked()); len(effects) > 0 {
-			names := make([]string, len(effects))
-			for i, effect := range effects {
-				names[i] = string(effect)
-			}
-			value += " · " + strings.Join(names, ", ")
-		}
-	case f.kind == fieldToolList:
-		value = tr(tRenderOfTicked, len(f.marked()), len(f.choices))
-	case f.kind == fieldTargets && len(f.entries) == 0:
-		metadata, _ := m.cfg.ProviderMetadata(m.formProvider())
-		value = emptyValue(wordAny)
-		if metadata.Target.Required {
-			value = emptyValue(wordRequired)
-		}
-	case f.kind == fieldTargets:
-		value = targetsSummary(f.entries, f.excluded)
-	case f.kind == fieldPaths && isFilesLabel(f.label) && len(f.entries) == 0:
-		value = emptyValue(wordNone)
-	case f.kind == fieldPaths && isFilesLabel(f.label):
-		value = listSummary(f.entries, "directories")
-	case f.kind == fieldPaths && len(f.entries) == 0:
-		value = emptyValue(wordAny)
-	case f.kind == fieldPaths:
-		value = listSummary(f.entries, "paths")
-	case f.kind == fieldMultiChoice:
-		parts := make([]string, len(f.choices))
-		for i, choice := range f.choices {
-			parts[i] = tickBox(f.selected[choice]) + " " + valueText(f.label, choice)
-		}
-		// A box is never split from its value: the row breaks between the values only.
-		var lines []string
-		for _, part := range parts {
-			if last := len(lines) - 1; last >= 0 && lipgloss.Width(lines[last]+"  "+part) <= m.rowRoom() {
-				lines[last] += "  " + part
-				continue
-			}
-			lines = append(lines, part)
-		}
-		value = strings.Join(lines, "\n")
-	case focused && !f.readOnly:
-		source := ""
-		if f.kind == fieldEnvName && f.value() != "" {
-			source = " (" + m.envSource(f.value()) + ")"
-		}
-		value = inputView(fitInput(f.input, m.valueRoom(f.label)-lipgloss.Width(source))) + source
-	case f.kind == fieldEnvName && value != "":
-		value += " (" + m.envSource(value) + ")"
-	case value == "":
-		value = emptyValue(wordEmpty)
-	}
-	return value
 }
 
 // The words an empty row shows. The word itself carries the meaning, so the dimming is never the only
@@ -319,59 +208,8 @@ func emptyValue(word string) string { return styles.hint.Render(wordText(word)) 
 // passes through here, for its width as well as for its text, so the label column fits the drawn label.
 func (m *Model) shownLabel(label string) string { return labelText(label) }
 
-// labelColumn is the width of the label column of a form with the given labels: the longest label, so that
-// no value is pushed aside by a label that does not fit. A column is never wider than a third of the
-// workspace; a label beyond that pushes its own value, as it always did.
-func (m *Model) labelColumn(labels ...string) int {
-	longest := 0
-	for _, label := range labels {
-		longest = max(longest, lipgloss.Width(m.shownLabel(label)))
-	}
-	return min(longest, max(minLabelColumn, m.usable(0)/3))
-}
-
 // minLabelColumn is the narrowest cap the label column is cut to in a narrow terminal.
 const minLabelColumn = 12
-
-// formIndent is where the value of a form row starts: the focus marker and the label column.
-func (m *Model) formIndent() int { return 2 + m.formCol + 1 }
-
-// formHead is the focus marker and the label of a form row, padded to the label column of the form. A
-// label longer than its column pushes the value further right.
-func (m *Model) formHead(active bool, label string) string {
-	marker := "  "
-	if active {
-		marker = "> "
-	}
-	label = m.shownLabel(label)
-	return marker + label + strings.Repeat(" ", max(m.formCol-lipgloss.Width(label), 0)) + " "
-}
-
-// valueRoom is the room a form row with the given label leaves for its value.
-func (m *Model) valueRoom(label string) int {
-	if m.formBox {
-		return m.formValueW - 4
-	}
-	_, width := m.fit(strings.Repeat(" ", lipgloss.Width(m.formHead(false, label))))
-	return width
-}
-
-// formRow draws one form row: the focus marker, the label, and the value, which continues under itself
-// when it does not fit instead of pushing past the right edge.
-func (m *Model) formRow(active bool, label, value string) string {
-	style := lipgloss.NewStyle()
-	if active {
-		style = styles.active
-	}
-	head := m.formHead(active, label)
-	indent, width := m.fit(strings.Repeat(" ", lipgloss.Width(head)))
-	lines := strings.Split(render(style, width, value), "\n")
-	lines[0] = style.Render(head) + lines[0]
-	for i := 1; i < len(lines); i++ {
-		lines[i] = indent + lines[i]
-	}
-	return strings.Join(lines, "\n")
-}
 
 // row draws one line of a list. A line that does not fit is continued under its own entry instead of being
 // cut off at the right edge: the list is where the source of every secret role stands, and that is the part
@@ -513,16 +351,6 @@ func (m *Model) keyHintLines(text string) []string {
 		}
 	}
 	return lines
-}
-
-// keyHintGroupFoot styles one "key action" group as the footer draws it: the key in the footer key style, its
-// action dimmed.
-func keyHintGroupFoot(group string) string {
-	key, action, ok := strings.Cut(group, " ")
-	if !ok {
-		return styles.footKey.Render(key)
-	}
-	return styles.footKey.Render(key) + styles.hint.Render(" "+action)
 }
 
 // keyHintGroup styles one "key action" hint: the key (its first word) bold, the action after it faint.

@@ -337,12 +337,6 @@ func (m *Model) wheel(event tea.Mouse, r kittui.MouseResult) tea.Cmd {
 	if m.textScreen() {
 		times = wheelText
 	}
-	if m.screen == screenForm && event.X < m.sectionListWidth {
-		key = tea.KeyPgDown
-		if up {
-			key = tea.KeyPgUp
-		}
-	}
 	wheelClamp = true
 	defer func() { wheelClamp = false }()
 	var cmds []tea.Cmd
@@ -646,20 +640,6 @@ func (m *Model) clickOverview(i int) tea.Cmd {
 	return markOrAct(&m.overviewCursor, i, focused, func() tea.Cmd { return m.press(tea.KeyPressMsg{Code: tea.KeyEnter}) })
 }
 
-// hitInfoMark makes the info mark that ends a line of text clickable: it opens the explanation, as the info
-// key does. The text starts on screen row y, in column x0.
-func (m *Model) hitInfoMark(text string, y, x0 int, act func() tea.Cmd) {
-	mark := strings.TrimSpace(infoMark)
-	for row, line := range strings.Split(text, "\n") {
-		plain := strings.TrimRight(ansi.Strip(line), " ")
-		if !strings.HasSuffix(plain, mark) {
-			continue
-		}
-		x := x0 + ansi.StringWidth(strings.TrimSuffix(plain, mark))
-		m.addHit(x, y+row, x+len(mark), y+row+1, act)
-	}
-}
-
 // logBarGuard prepares a click on the bar or the rows of the Logs screen: it is allowed where the keys reach
 // them, and hands the focus to the screen first. It reports whether the click may go on, with the command the
 // focus brought along.
@@ -730,43 +710,9 @@ func (m *Model) clickLogRows(r kittui.MouseResult) tea.Cmd {
 	return lead
 }
 
-// clickSection is a click on a section of a form, in the list of sections or on its heading: the focus goes to
-// the first row of the section, as pgup and pgdown do.
-func (m *Model) clickSection(name string) tea.Cmd {
-	if !m.formClickable() {
-		return nil
-	}
-	m.enterSection(name)
-	m.syncProfile()
-	return nil
-}
-
 // formClickable reports whether the rows of the form take clicks now: the form is the screen, and no question
 // or key capture of it is open.
 func (m *Model) formClickable() bool {
 	return m.screen == screenForm && m.fields != nil && !m.payloadRemoveAsk && !m.payloadSaving && !m.keyCapture() &&
 		m.focus >= 0 && m.focus < len(m.fields)
-}
-
-// clickField is a click on a row of the form. It takes the focus to the row, which types nothing; on a row that
-// opens a choice, a list or the masked prompt of a secret it also does what enter does.
-func (m *Model) clickField(i int) tea.Cmd {
-	if !m.formClickable() || i < 0 || i >= len(m.fields) {
-		return nil
-	}
-	f := m.fields[i]
-	if f.readOnly || f.hidden || m.skipped(i) {
-		return nil
-	}
-	if i != m.focus {
-		m.trimFields()
-		m.focus = i
-		m.applyFocus()
-		m.syncProfile()
-	}
-	switch f.kind {
-	case fieldChoice, fieldMultiChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret:
-		return m.press(tea.KeyPressMsg{Code: tea.KeyEnter})
-	}
-	return nil
 }

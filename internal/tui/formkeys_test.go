@@ -29,7 +29,6 @@ func TestEnterOnATextRowGoesOnAndNeverSaves(t *testing.T) {
 	}
 	last := len(m.fields) - 1
 	m.focus = last
-	m.applyFocus()
 	press(t, m, "enter")
 	if m.focus != last || m.screen != screenForm {
 		t.Errorf("enter on the last row: focus %d screen %v, want it to stay on row %d", m.focus, m.screen, last)
@@ -86,7 +85,6 @@ func TestF2SavesFromAnActionRow(t *testing.T) {
 	for i, f := range m.fields {
 		if f.kind == fieldVaultAction {
 			m.focus = i
-			m.applyFocus()
 			break
 		}
 	}
