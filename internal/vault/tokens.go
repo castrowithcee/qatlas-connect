@@ -183,6 +183,27 @@ func (v *Vault) tokensOf() ([]Token, error) {
 	return v.loadTokens()
 }
 
+// changeTokens writes what change makes of the tokens of the vault unlocked in this process as they are on disk
+// now. No other change of them, nor an approval with one of them, runs until it returns.
+func (v *Vault) changeTokens(change func(tokens []Token) ([]Token, error)) error {
+	if _, err := v.identity(); err != nil {
+		return err
+	}
+	unlock, err := v.lockApprovals()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	tokens, err := v.loadTokens()
+	if err != nil {
+		return err
+	}
+	if tokens, err = change(tokens); err != nil {
+		return err
+	}
+	return v.writeTokens(tokens)
+}
+
 // Tokens returns every agent token of the vault unlocked in this process, sorted by name, values included.
 // It fails with ErrNotUnlocked or ErrNotEncrypted where there are none to read.
 func (v *Vault) Tokens() ([]Token, error) {
@@ -211,15 +232,6 @@ func (v *Vault) CreateToken(name string, models []string, expires *time.Time) (T
 		return Token{}, ErrNoModels
 	}
 	sort.Strings(unique)
-	tokens, err := v.tokensOf()
-	if err != nil {
-		return Token{}, err
-	}
-	for _, token := range tokens {
-		if token.Name == name {
-			return Token{}, ErrTokenExists
-		}
-	}
 	value, err := newTokenValue()
 	if err != nil {
 		return Token{}, err
@@ -229,7 +241,13 @@ func (v *Vault) CreateToken(name string, models []string, expires *time.Time) (T
 		at := expires.UTC()
 		token.Expires = &at
 	}
-	if err := v.writeTokens(append(tokens, token)); err != nil {
+	err = v.changeTokens(func(tokens []Token) ([]Token, error) {
+		if slices.ContainsFunc(tokens, func(held Token) bool { return held.Name == name }) {
+			return nil, ErrTokenExists
+		}
+		return append(tokens, token), nil
+	})
+	if err != nil {
 		return Token{}, err
 	}
 	return token, nil
@@ -238,20 +256,18 @@ func (v *Vault) CreateToken(name string, models []string, expires *time.Time) (T
 // RevokeToken removes the agent token named name from the vault unlocked in this process. It fails with
 // ErrTokenNotFound for a name the vault holds no token for.
 func (v *Vault) RevokeToken(name string) error {
-	tokens, err := v.tokensOf()
-	if err != nil {
-		return err
-	}
-	kept := make([]Token, 0, len(tokens))
-	for _, token := range tokens {
-		if token.Name != name {
-			kept = append(kept, token)
+	return v.changeTokens(func(tokens []Token) ([]Token, error) {
+		kept := make([]Token, 0, len(tokens))
+		for _, token := range tokens {
+			if token.Name != name {
+				kept = append(kept, token)
+			}
 		}
-	}
-	if len(kept) == len(tokens) {
-		return ErrTokenNotFound
-	}
-	return v.writeTokens(kept)
+		if len(kept) == len(tokens) {
+			return nil, ErrTokenNotFound
+		}
+		return kept, nil
+	})
 }
 
 // newTokenValue returns a fresh agent token: TokenPrefix and 256 bits from crypto/rand, base64url encoded.

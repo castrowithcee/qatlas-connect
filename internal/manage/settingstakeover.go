@@ -153,7 +153,7 @@ func (t *SettingsTakeover) Apply(yes bool) (TakeoverResult, error) {
 	if yes {
 		settings = t.next
 	}
-	if err := t.v.SetSettings(settings); err != nil {
+	if err := t.v.ChangeSettings(t.current, settings); err != nil {
 		return TakeoverResult{}, err
 	}
 	backup, err := t.svc.removeSettingFields()

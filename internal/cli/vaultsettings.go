@@ -103,18 +103,21 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 		// The safe settings never truncate; every value not given stays as safe as it was.
 		current.RetentionDays = 0
 	}
-	keptBefore := current.KeepUnlocked
+	shown := current
 	applySettingFlags(flags, &current)
-	if current.KeepUnlocked && !keptBefore && !confirmKeepUnlocked(c) {
+	if current.KeepUnlocked && !shown.KeepUnlocked && !confirmKeepUnlocked(c) {
 		return &UsageError{errKeepUnlockedDeclined}
 	}
-	note, err := vaultService(opts, nil, v).SetVaultSettings(contextOrBackground(c.Context()), v, current,
+	note, err := vaultService(opts, nil, v).SetVaultSettings(contextOrBackground(c.Context()), v, shown, current,
 		"because the vault is no longer kept unlocked",
 		"run 'qconnect vault unlock' to unlock it again with the passphrase")
 	if err != nil {
 		return classifyUserError(err)
 	}
 	defer printNote(c, withQatlasPrefix(note))
+	if stored, err := v.Settings(); err == nil {
+		current = stored
+	}
 	printSettings(c, current)
 	return nil
 }

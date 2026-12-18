@@ -102,28 +102,19 @@ type model struct {
 // metadata.
 func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, connectionIDs map[string]string,
 	listedOnly, only []string, now time.Time) (TokenApproval, error) {
-	if _, err := v.unlockedDocument(); err != nil {
-		return TokenApproval{}, err
-	}
-	tokens, err := v.loadTokens()
-	if err != nil {
-		return TokenApproval{}, err
-	}
-	token, ok := matchToken(tokens, value)
-	if !ok {
-		return TokenApproval{}, ErrTokenUnknown
-	}
-	if token.Expired(now) {
-		return TokenApproval{Token: token.Name}, ErrTokenExpired
-	}
 	var result TokenApproval
-	// The changes are decided on the entries as they are on disk under the write lock and on the approvals
-	// as no other change of them can alter before this one is written, so nothing another process stored
-	// meanwhile is lost or decided on from an older state.
-	err = v.changeApprovals(func(_ *document, approvals map[string]Approval) error {
+	// The token is checked and the changes are decided on the entries as they are on disk under the write lock
+	// and on the approvals and tokens as no other change of them can alter before this one is written, so
+	// nothing another process stored meanwhile is lost or decided on from an older state, a revocation included.
+	err := v.changeApprovals(func(_ *document, approvals map[string]Approval) error {
+		token, tokens, err := v.presentedToken(value, now)
+		result.Token = token.Name
+		if err != nil {
+			return err
+		}
 		var covered []kitapproval.Item
 		var deleted []string
-		_, _, err := v.update(func(doc *document) (bool, error) {
+		_, _, err = v.update(func(doc *document) (bool, error) {
 			result, covered, deleted = approveWithToken(doc.ids(), approvals, token, tokens, current, connectionIDs,
 				listedOnly, only, now)
 			return len(covered) > 0, nil
@@ -134,9 +125,26 @@ func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, conne
 		return v.writeCovered(token, covered, deleted)
 	})
 	if err != nil {
-		return TokenApproval{Token: token.Name}, err
+		return TokenApproval{Token: result.Token}, err
 	}
 	return result, nil
+}
+
+// presentedToken returns the token whose value is value and every token the vault holds now. An expired one
+// comes with ErrTokenExpired. It runs within changeApprovals.
+func (v *Vault) presentedToken(value string, now time.Time) (Token, []Token, error) {
+	tokens, err := v.loadTokens()
+	if err != nil {
+		return Token{}, nil, err
+	}
+	token, ok := matchToken(tokens, value)
+	if !ok {
+		return Token{}, nil, ErrTokenUnknown
+	}
+	if token.Expired(now) {
+		return token, nil, ErrTokenExpired
+	}
+	return token, tokens, nil
 }
 
 // approveWithToken decides every change of ApproveWithTokenConnections on the entry ids and the approvals of
