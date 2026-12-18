@@ -124,6 +124,7 @@ func TestF9OpensThePageOfWhatStandsOnTheScreen(t *testing.T) {
 	})
 	t.Run("overview", func(t *testing.T) {
 		m := cmdModel(t)
+		m.section, m.screen = sectionOverview, screenNav
 		if topic, page := f9RoundTrip(t, m); topic != "start" || page != "index" {
 			t.Errorf("page %s/%s, want start/index", topic, page)
 		}
