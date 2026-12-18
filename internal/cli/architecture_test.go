@@ -104,6 +104,7 @@ var providerAllowed = map[string]bool{
 	"internal/provider":           true,
 	"internal/provider/dav":       true,
 	"internal/provider/googleapi": true,
+	"internal/provider/imapsmtp":  true,
 	"internal/capability":         true,
 	"internal/config":             true,
 	"internal/localfile":          true,

@@ -22,6 +22,14 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/imapsmtp"
+)
+
+// The limits of one message as the tools document them.
+const (
+	maxBodyFetch     = 96 * 1024
+	maxInlineBytes   = 4 << 20
+	maxInlineEncoded = 6 << 20
 )
 
 // addRaw appends a complete message source and returns its UID.
@@ -81,13 +89,13 @@ func attachmentArgs(folder string, uid, validity uint32, part string, extra stri
 	return fmt.Sprintf(`{"folder":%q,"uid":%d,"uidvalidity":%d,"part":%q%s}`, folder, uid, validity, part, extra)
 }
 
-func getMessage(t *testing.T, e *environment, connection, arguments string) MessageContent {
+func getMessage(t *testing.T, e *environment, connection, arguments string) imapsmtp.MessageContent {
 	t.Helper()
 	result, err := e.invoke("infomaniak.mail.messages.get", connection, arguments)
 	if err != nil {
 		t.Fatalf("messages.get %s: %v", arguments, err)
 	}
-	var out MessageContent
+	var out imapsmtp.MessageContent
 	if err := json.Unmarshal([]byte(result), &out); err != nil {
 		t.Fatalf("decode %q: %v", result, err)
 	}
@@ -148,18 +156,18 @@ func TestMessagesGetBoundsTheText(t *testing.T) {
 	e := newEnvironment(t)
 	e.f.folder(t, "INBOX")
 	long := e.f.addRaw(t, "INBOX", header("alice@example.net", "long")+
-		"Content-Type: text/plain; charset=utf-8\r\n\r\n"+strings.Repeat("é", maxBodyChars+500)+"\r\n")
+		"Content-Type: text/plain; charset=utf-8\r\n\r\n"+strings.Repeat("é", imapsmtp.MaxBodyChars+500)+"\r\n")
 	huge := e.f.addRaw(t, "INBOX", header("alice@example.net", "huge")+
 		"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"+
 		wrapBase64(bytes.Repeat([]byte("a"), 3*maxBodyFetch)))
 	validity := validityOf(t, e, "INBOX")
 
 	got := getMessage(t, e, "open", getArgs("INBOX", long, validity))
-	if !got.BodyTruncated || len([]rune(got.Body)) != maxBodyChars {
+	if !got.BodyTruncated || len([]rune(got.Body)) != imapsmtp.MaxBodyChars {
 		t.Errorf("long: truncated %t, %d characters", got.BodyTruncated, len([]rune(got.Body)))
 	}
 	got = getMessage(t, e, "open", getArgs("INBOX", huge, validity))
-	if !got.BodyTruncated || len([]rune(got.Body)) != maxBodyChars || strings.Trim(got.Body, "a") != "" {
+	if !got.BodyTruncated || len([]rune(got.Body)) != imapsmtp.MaxBodyChars || strings.Trim(got.Body, "a") != "" {
 		t.Errorf("huge: truncated %t, %d characters", got.BodyTruncated, len([]rune(got.Body)))
 	}
 	if e.f.wire.String() == "" || !strings.Contains(e.f.wire.String(), "BODY.PEEK[1]<0."+strconv.Itoa(maxBodyFetch)+">") {
@@ -171,19 +179,16 @@ func TestMessagesGetCleansAndCapsAttachmentMetadata(t *testing.T) {
 	e := newEnvironment(t)
 	e.f.folder(t, "INBOX")
 	var parts []string
-	for i := 0; i < maxAttachments+5; i++ {
+	for i := 0; i < imapsmtp.MaxAttachments+5; i++ {
 		parts = append(parts, pdfPart(fmt.Sprintf("f%d.pdf", i), []byte("x")))
 	}
 	parts[0] = pdfPart("=?utf-8?q?caf=C3=A9?=.pdf", []byte("x"))
 	uid := e.f.addRaw(t, "INBOX", mixed("alice@example.net", "many", parts...))
 	got := getMessage(t, e, "open", getArgs("INBOX", uid, validityOf(t, e, "INBOX")))
-	if got.AttachmentCount != maxAttachments+5 || len(got.Attachments) != maxAttachments || !got.AttachmentsTruncated ||
+	if got.AttachmentCount != imapsmtp.MaxAttachments+5 || len(got.Attachments) != imapsmtp.MaxAttachments || !got.AttachmentsTruncated ||
 		got.Attachments[0].Name != "café.pdf" {
 		t.Errorf("count %d, listed %d, truncated %t, first %+v", got.AttachmentCount, len(got.Attachments),
 			got.AttachmentsTruncated, got.Attachments[0])
-	}
-	if text, cut := cleanBody("a\x00b\r\nc d\te", 100); text != "a b\nc d\te" || cut {
-		t.Errorf("cleanBody = %q, %t", text, cut)
 	}
 }
 
@@ -323,7 +328,7 @@ func TestAttachmentsGetInline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out AttachmentContent
+	var out imapsmtp.AttachmentContent
 	if err := json.Unmarshal([]byte(result), &out); err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +388,7 @@ func TestAttachmentsGetInlineLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a 4 MiB attachment must pass: %v", err)
 	}
-	var out AttachmentContent
+	var out imapsmtp.AttachmentContent
 	_ = json.Unmarshal([]byte(result), &out)
 	if out.Size != maxInlineBytes {
 		t.Errorf("size = %d", out.Size)
@@ -427,7 +432,7 @@ func TestAttachmentsGetToLocalPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(content)
-	var out AttachmentContent
+	var out imapsmtp.AttachmentContent
 	if err := json.Unmarshal([]byte(result), &out); err != nil || out.ContentBase64 != "" || strings.Contains(result, "content_base64") ||
 		out.Size != int64(len(content)) || out.SHA256 != hex.EncodeToString(sum[:]) || out.Name != "big.pdf" || out.Part != "2" {
 		t.Fatalf("result = %.300s, %v", result, err)
@@ -508,46 +513,6 @@ func TestMailContentIsRedactedAndErrorsCarryNoServerText(t *testing.T) {
 		if text := e.red.Error(err); strings.Contains(text, "wrong-password-value") || strings.Contains(text, "imap") {
 			t.Errorf("error %q carries secret or server text", text)
 		}
-	}
-}
-
-func TestDecodeCharset(t *testing.T) {
-	for charset, want := range map[string]string{
-		"iso-8859-1": "é€\u0080", "windows-1252": "é€€", "iso-8859-15": "é€\u0080", "utf-8": "é€€", "x-unknown": "é€€",
-	} {
-		var in []byte
-		switch charset {
-		case "iso-8859-1":
-			in = []byte{0xE9, 0xA4 - 0x80 + 0x80, 0x80}
-			in = []byte{0xE9}
-			want = "é"
-		case "windows-1252":
-			in = []byte{0xE9, 0x80}
-			want = "é€"
-		case "iso-8859-15":
-			in = []byte{0xE9, 0xA4}
-			want = "é€"
-		default:
-			in = []byte("é€")
-			want = "é€"
-			if charset == "x-unknown" {
-				in = []byte{'a', 0xE9, 'b'}
-				want = "a\xe9b"
-			}
-		}
-		got := decodeCharset(in, charset)
-		if charset == "x-unknown" {
-			if cleaned, _ := cleanBody(got, 10); cleaned != "a�b" {
-				t.Errorf("%s = %q", charset, cleaned)
-			}
-			continue
-		}
-		if got != want {
-			t.Errorf("%s = %q, want %q", charset, got, want)
-		}
-	}
-	if got := trimIncompleteRune([]byte("a\xc3")); string(got) != "a" {
-		t.Errorf("trimIncompleteRune = %q", got)
 	}
 }
 
