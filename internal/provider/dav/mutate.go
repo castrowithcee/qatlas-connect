@@ -19,6 +19,7 @@ type writeKind struct{ noun, collection, contentType string }
 var (
 	eventKind   = writeKind{"event", "calendar", "text/calendar; charset=utf-8"}
 	contactKind = writeKind{"contact", "address book", "text/vcard; charset=utf-8"}
+	taskKind    = writeKind{"task", "calendar", "text/calendar; charset=utf-8"}
 )
 
 func errPrecondition(op, noun string) error {

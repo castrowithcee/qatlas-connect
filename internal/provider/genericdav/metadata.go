@@ -7,7 +7,7 @@ var metadata = config.ProviderMetadata{
 	ValidateBaseURL: validBaseURL,
 	DefaultEffects:  []config.Effect{config.EffectRead},
 	Description: "Any server with CalDAV and CardDAV, found from its address, calendars and address books listed, " +
-		"calendar events, tasks, and contacts read",
+		"calendar events, tasks, and contacts read, created, changed, and deleted",
 	SecretRoles: []config.SecretRole{{
 		Name:        roleUsername,
 		Description: "User name of the account on the server, often an e-mail address",
@@ -40,7 +40,28 @@ var metadata = config.ProviderMetadata{
 		ID: "read", Title: "Read calendars, address books, events, tasks, and contacts", Recommended: true,
 		Description: "lists the allow-listed calendars and address books and reads events and tasks of " +
 			"allow-listed calendars and contacts of allow-listed address books; changes nothing",
-		Tools: []string{calendarsList.ID, addressbooksList.ID, eventsList.ID, eventsGet.ID, tasksList.ID,
-			tasksGet.ID, contactsList.ID, contactsGet.ID},
+		Tools: readTools(),
+	}, {
+		ID: "events", Title: "Read and write calendar events",
+		Description: "also creates an event and replaces one event given its etag in an allow-listed calendar, " +
+			"with confirmation; an attendee may receive an invitation; never deletes, which only a tools list " +
+			"naming events.delete allows",
+		Tools: append(readTools(), eventsCreate.ID, eventsUpdate.ID),
+	}, {
+		ID: "tasks", Title: "Read and write calendar tasks",
+		Description: "also creates a task and replaces one task given its etag in an allow-listed calendar, " +
+			"with confirmation; never deletes, which only a tools list naming tasks.delete allows",
+		Tools: append(readTools(), tasksCreate.ID, tasksUpdate.ID),
+	}, {
+		ID: "contacts", Title: "Read and write contacts",
+		Description: "also creates a contact and replaces one contact given its etag in an allow-listed address " +
+			"book, with confirmation; never deletes, which only a tools list naming contacts.delete allows",
+		Tools: append(readTools(), contactsCreate.ID, contactsUpdate.ID),
 	}},
+}
+
+// readTools lists the tools of the read profile, which the writing profiles extend.
+func readTools() []string {
+	return []string{calendarsList.ID, addressbooksList.ID, eventsList.ID, eventsGet.ID, tasksList.ID,
+		tasksGet.ID, contactsList.ID, contactsGet.ID}
 }
