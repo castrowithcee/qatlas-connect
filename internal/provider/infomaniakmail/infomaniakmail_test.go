@@ -23,6 +23,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/imapsmtp"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/ratelimit"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -96,12 +97,12 @@ func newFixtureWith(t *testing.T, caps imap.CapSet) *fixture {
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 
-	previous := dialIMAP
-	dialIMAP = func(ctx context.Context, _ provider.Trust) (net.Conn, error) {
+	previous := service.DialIMAP
+	service.DialIMAP = func(ctx context.Context, _ provider.Trust) (net.Conn, error) {
 		f.dials.Add(1)
 		return (&net.Dialer{}).DialContext(ctx, "tcp", listener.Addr().String())
 	}
-	t.Cleanup(func() { dialIMAP = previous })
+	t.Cleanup(func() { service.DialIMAP = previous })
 	t.Cleanup(limiters.Replace(mailbox+"\x00"+passwordVal, freeLimiter()))
 	return f
 }
@@ -141,7 +142,7 @@ func registry(t *testing.T) *capability.Registry {
 var allEffects = config.Effects()
 
 func coreConfig() *config.Config {
-	credential := config.Credential{Type: config.CredentialTypeEnv, Values: map[string]string{roleMailPassword: passwordEnv}}
+	credential := config.Credential{Type: config.CredentialTypeEnv, Values: map[string]string{imapsmtp.RolePassword: passwordEnv}}
 	connection := func(targets ...string) config.Connection {
 		return config.Connection{Service: "mail", Credential: "mail-reader", Effects: allEffects,
 			Targets: append([]string{"mailbox/" + mailbox}, targets...)}
@@ -301,10 +302,10 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 // The endpoint is fixed: implicit TLS to the one Infomaniak host with verification, and no configuration can
 // name another host.
 func TestEndpointIsFixed(t *testing.T) {
-	if imapAddr != "mail.infomaniak.com:993" {
-		t.Errorf("imapAddr = %q", imapAddr)
+	if service.IMAP.Addr() != "mail.infomaniak.com:993" {
+		t.Errorf("imapAddr = %q", service.IMAP.Addr())
 	}
-	cfg := provider.TLSConfig(context.Background(), provider.Trust{}, imapHost, imapAddr)
+	cfg := provider.TLSConfig(context.Background(), provider.Trust{}, service.IMAP.Host, service.IMAP.Addr())
 	if cfg.ServerName != "mail.infomaniak.com" || cfg.InsecureSkipVerify || cfg.MinVersion < 0x0303 {
 		t.Errorf("tls config = %+v", cfg)
 	}
@@ -332,7 +333,7 @@ func TestTestConnection(t *testing.T) {
 		return ""
 	}, nil, nil, e.red)
 
-	class, err := TestConnection(context.Background(), resolved, secrets, e.red)
+	class, err := service.TestConnection(context.Background(), resolved, secrets, e.red)
 	if err != nil || class != provider.ClassOK {
 		t.Fatalf("TestConnection() = %q, %v, want ok", class, err)
 	}
@@ -341,16 +342,16 @@ func TestTestConnection(t *testing.T) {
 	}
 
 	e.f.password.Store("wrong-password-value")
-	class, err = TestConnection(context.Background(), resolved, secrets, e.red)
+	class, err = service.TestConnection(context.Background(), resolved, secrets, e.red)
 	if err != nil || class != provider.ClassAuth {
 		t.Errorf("wrong password: TestConnection() = %q, %v, want auth", class, err)
 	}
 
 	e.f.password.Store(passwordVal)
-	dialIMAP = func(context.Context, provider.Trust) (net.Conn, error) {
+	service.DialIMAP = func(context.Context, provider.Trust) (net.Conn, error) {
 		return nil, &net.DNSError{Err: "no such host", Name: "x"}
 	}
-	class, err = TestConnection(context.Background(), resolved, secrets, e.red)
+	class, err = service.TestConnection(context.Background(), resolved, secrets, e.red)
 	if err != nil || class != provider.ClassUnreachable {
 		t.Errorf("unreachable: TestConnection() = %q, %v, want unreachable", class, err)
 	}
@@ -381,15 +382,5 @@ func TestSecretIsRegisteredWithTheRedactor(t *testing.T) {
 	}
 	if got := e.red.Apply("x " + passwordVal + " y"); strings.Contains(got, passwordVal) {
 		t.Errorf("redactor leaves the password in %q", got)
-	}
-}
-
-func TestCleanBoundsAndSanitisesStrings(t *testing.T) {
-	got := clean("a\x00b\tc\nd e\xffz", 100)
-	if strings.ContainsAny(got, "\x00\t\n ") || !strings.Contains(got, "a b c d e") {
-		t.Errorf("clean() = %q", got)
-	}
-	if got := clean(strings.Repeat("é", 500), 10); len([]rune(got)) != 10 {
-		t.Errorf("clean() kept %d runes, want 10", len([]rune(got)))
 	}
 }

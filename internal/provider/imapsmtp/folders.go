@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -20,35 +19,6 @@ const (
 	maxAttributes    = 16
 	maxAttributeText = 32
 )
-
-var foldersList = capability.Descriptor{
-	ID:      Provider + ".folders.list",
-	Version: 1,
-	Title:   "List Infomaniak mailbox folders",
-	Description: "List the folders of the bound mailbox through IMAP LIST, limited to the folder allow-list of " +
-		"the connection when it has one; folders only, no messages",
-	Tags:        []string{"infomaniak", "mail", "folders", "list"},
-	Risk:        mailReadRisk(foldersSensitivity),
-	Provider:    Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` +
-		`"folders":{"type":"array","items":{"type":"object","properties":{` +
-		`"name":{"type":"string"},"delimiter":{"type":"string"},` +
-		`"attributes":{"type":"array","items":{"type":"string"}}},` +
-		`"required":["name"],"additionalProperties":false}},` +
-		`"count":{"type":"integer"},"truncated":{"type":"boolean"}},` +
-		`"required":["folders","count","truncated"],"additionalProperties":false}`),
-	Arguments: []capability.Argument{},
-	Fields: []capability.Field{
-		{Name: "name", Description: "Exact folder name, the folder argument of messages.list"},
-		{Name: "delimiter", Description: "Hierarchy delimiter of the folder, when the server reports one"},
-		{Name: "attributes", Description: "IMAP folder attributes such as \\Sent or \\Noselect, bounded"},
-		{Name: "count", Description: "Number of folders returned"},
-		{Name: "truncated", Description: "True when the mailbox has more folders than the " +
-			"500 this listing returns"},
-	},
-	Examples: []capability.Example{{Description: "List the folders", Arguments: json.RawMessage(`{}`)}},
-}
 
 // Folder is one folder of the bound mailbox.
 type Folder struct {
@@ -64,9 +34,9 @@ type FoldersPage struct {
 	Truncated bool     `json:"truncated"`
 }
 
-func invokeFoldersList(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeFoldersList(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, _ json.RawMessage) (any, error) {
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
@@ -84,15 +54,41 @@ func (c *Client) ListFolders(ctx context.Context) (*FoldersPage, error) {
 	}
 	defer conn.close()
 
+	all, err := c.listScope(conn, op)
+	if err != nil {
+		return nil, err
+	}
+	byName := c.visibleFolders(all)
+	if c.scope.hasFolderExcludes() {
+		refreshChildren(byName)
+	}
+	names := make([]string, 0, len(byName))
+	for name := range byName {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	page := &FoldersPage{Folders: make([]Folder, 0, len(names))}
+	for _, name := range names {
+		if len(page.Folders) >= maxFolders {
+			page.Truncated = true
+			break
+		}
+		page.Folders = append(page.Folders, byName[name])
+	}
+	page.Count = len(page.Folders)
+	return page, nil
+}
+
+// listScope asks the server for every folder, or for each folder target and its subfolders.
+func (c *Client) listScope(conn *session, op string) ([]*imap.ListData, error) {
 	patterns := []string{"*"}
 	if !c.scope.unrestricted() {
 		patterns = append(slices.Clone(c.scope.folders), c.scope.children...)
 	}
-	byName := map[string]Folder{}
 	collect := func(pattern string) ([]*imap.ListData, error) {
 		listed, err := conn.client.List("", pattern, nil).Collect()
 		if err != nil {
-			return nil, failure(op, err)
+			return nil, c.service.failure(op, err)
 		}
 		return listed, nil
 	}
@@ -118,6 +114,12 @@ func (c *Client) ListFolders(ctx context.Context) (*FoldersPage, error) {
 			}
 		}
 	}
+	return all, nil
+}
+
+// visibleFolders keeps the listed folders the scope admits, by name.
+func (c *Client) visibleFolders(all []*imap.ListData) map[string]Folder {
+	byName := map[string]Folder{}
 	for _, data := range all {
 		name := normalizeFolder(data.Mailbox)
 		// A folder this provider could not open again is never listed: its name must be a literal one,
@@ -137,24 +139,7 @@ func (c *Client) ListFolders(ctx context.Context) (*FoldersPage, error) {
 		}
 		byName[name] = folder
 	}
-	if c.scope.hasFolderExcludes() {
-		refreshChildren(byName)
-	}
-	names := make([]string, 0, len(byName))
-	for name := range byName {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	page := &FoldersPage{Folders: make([]Folder, 0, len(names))}
-	for _, name := range names {
-		if len(page.Folders) >= maxFolders {
-			page.Truncated = true
-			break
-		}
-		page.Folders = append(page.Folders, byName[name])
-	}
-	page.Count = len(page.Folders)
-	return page, nil
+	return byName
 }
 
 // refreshChildren decides \HasChildren and \HasNoChildren again from the folders that stay visible, so an

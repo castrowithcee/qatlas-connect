@@ -2,20 +2,21 @@ package infomaniakmail
 
 import (
 	"encoding/json"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/imapsmtp"
 	"strings"
 	"testing"
 )
 
-func decodeFolders(t *testing.T, raw string) FoldersPage {
+func decodeFolders(t *testing.T, raw string) imapsmtp.FoldersPage {
 	t.Helper()
-	var page FoldersPage
+	var page imapsmtp.FoldersPage
 	if err := json.Unmarshal([]byte(raw), &page); err != nil {
 		t.Fatalf("decode %q: %v", raw, err)
 	}
 	return page
 }
 
-func folderNames(page FoldersPage) []string {
+func folderNames(page imapsmtp.FoldersPage) []string {
 	names := []string{}
 	for _, folder := range page.Folders {
 		names = append(names, folder.Name)

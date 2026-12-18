@@ -22,7 +22,7 @@ func browseRequest(e *environment, targets []string, req config.TargetListReques
 		}
 		return ""
 	}, nil, nil, e.red)
-	return ListTargets(context.Background(), resolved, secrets, e.red, req)
+	return service.ListTargets(context.Background(), resolved, secrets, e.red, req)
 }
 
 func targetsOf(page config.TargetPage) []string {
@@ -117,7 +117,7 @@ func TestBrowseFolderLevelPages(t *testing.T) {
 	}
 	req := config.TargetListRequest{Kind: "folder", Parent: "mailbox/" + mailbox}
 	first, err := browseRequest(e, []string{"mailbox/" + mailbox}, req)
-	if err != nil || len(first.Entries) != browsePageSize || first.Next != "2" {
+	if err != nil || len(first.Entries) != 50 || first.Next != "2" {
 		t.Fatalf("first page: %d entries, next %q, err %v", len(first.Entries), first.Next, err)
 	}
 	req.Cursor = first.Next
@@ -160,55 +160,6 @@ func TestBrowseRefusesAForeignParentBeforeAnyLogin(t *testing.T) {
 	}
 }
 
-func TestFolderEntriesDelimiters(t *testing.T) {
-	folders := []Folder{
-		{Name: "INBOX", Delimiter: "."},
-		{Name: "Kunden", Delimiter: "."},
-		{Name: "Kunden.A", Delimiter: "."},
-		{Name: "Solo", Delimiter: ".", Attributes: []string{`\HasNoChildren`}},
-		{Name: "Marked", Delimiter: ".", Attributes: []string{`\HasChildren`}},
-		{Name: "Dotted.Name"},
-		{Name: "Kunde"},
-		{Name: "Kunde2", Delimiter: "."},
-		{Name: "bad*name", Delimiter: "."},
-	}
-	got := map[string]config.TargetEntry{}
-	var order []string
-	for _, entry := range folderEntries(folders) {
-		got[entry.Target] = entry
-		order = append(order, entry.Target)
-	}
-	wantOrder := []string{"folder/INBOX", "folder/Kunden", "folder/Kunden/*", "folder/Kunden.A", "folder/Solo",
-		"folder/Marked", "folder/Marked/*", "folder/Dotted.Name", "folder/Kunde", "folder/Kunde2"}
-	if !reflect.DeepEqual(order, wantOrder) {
-		t.Fatalf("targets = %q, want %q", order, wantOrder)
-	}
-	if e := got["folder/Kunden.A"]; e.Name != "A" || e.Path != "/Kunden" {
-		t.Errorf("dot delimiter entry = %+v", e)
-	}
-	// A flat hierarchy (NIL delimiter) keeps the whole name and offers no subfolders, even for a dotted name.
-	if e := got["folder/Dotted.Name"]; e.Name != "Dotted.Name" || e.Path != "/" {
-		t.Errorf("NIL delimiter entry = %+v", e)
-	}
-	if _, ok := got["folder/Kunde/*"]; ok {
-		t.Error("a folder without a delimiter got a subfolder entry")
-	}
-	if e := got["folder/Kunden"]; e.Name != "Kunden (with subfolders)" {
-		t.Errorf("folder entry = %+v", e)
-	}
-	if e := got["folder/Kunden/*"]; e.Name != "Kunden (subfolders only)" {
-		t.Errorf("subfolders entry = %+v", e)
-	}
-	if e := got["folder/Solo"]; e.Name != "Solo" {
-		t.Errorf("folder without subfolders = %+v", e)
-	}
-	// The slash is no delimiter of its own when the server uses another one.
-	slashed := folderEntries([]Folder{{Name: "a/b", Delimiter: "."}})
-	if len(slashed) != 1 || slashed[0].Name != "a/b" || slashed[0].Path != "/" {
-		t.Errorf("slash under a dot delimiter = %+v", slashed)
-	}
-}
-
 func TestBrowseLeavesExistingConfigsUnchanged(t *testing.T) {
 	cfg := coreConfig()
 	before := fmt.Sprintf("%+v", cfg.Connections)
@@ -222,31 +173,21 @@ func TestBrowseLeavesExistingConfigsUnchanged(t *testing.T) {
 		t.Error("browsing changed the connections")
 	}
 	for name, c := range coreConfig().Connections {
-		if err := validateTargets(c.Targets); err != nil {
+		if err := service.ValidateTargets(c.Targets, nil); err != nil {
 			t.Errorf("connection %s no longer validates: %v", name, err)
 		}
 	}
 }
 
-func validateTargets(targets []string) error { _, err := parseScope(targets); return err }
-
-// Every entry of the folder level must pass the core's form check, whatever the hierarchy delimiter.
+// Every entry of the folder level must pass the core's form check, whatever the hierarchy delimiter; package
+// imapsmtp checks that the level consists of these forms.
 func TestFolderEntriesPassTheCoreFormCheck(t *testing.T) {
 	metadata, _ := registry(t).ProviderMetadata(Provider)
 	for _, delim := range []string{"/", "."} {
-		folders := []Folder{
-			{Name: "INBOX", Delimiter: delim},
-			{Name: "Kunden", Delimiter: delim},
-			{Name: "Kunden" + delim + "A", Delimiter: delim},
-			{Name: "Kunden" + delim + "A" + delim + "2026", Delimiter: delim},
-		}
-		entries := folderEntries(folders)
-		if len(entries) != 6 {
-			t.Fatalf("delimiter %q: %d entries, want 6", delim, len(entries))
-		}
-		for _, entry := range entries {
-			if !metadata.Target.ValidTarget("folder", entry.Target) {
-				t.Errorf("delimiter %q: %q is no valid folder target", delim, entry.Target)
+		for _, target := range []string{"folder/INBOX", "folder/Kunden", "folder/Kunden/*", "folder/Kunden" + delim + "A",
+			"folder/Kunden" + delim + "A/*", "folder/Kunden" + delim + "A" + delim + "2026"} {
+			if !metadata.Target.ValidTarget("folder", target) {
+				t.Errorf("delimiter %q: %q is no valid folder target", delim, target)
 			}
 		}
 	}

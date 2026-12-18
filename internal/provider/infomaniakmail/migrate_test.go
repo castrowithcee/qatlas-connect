@@ -71,15 +71,30 @@ func TestMigrationRewritesFolderTargetsWithTheSameReach(t *testing.T) {
 		"exact": {"Kunde": true, "Kunde/A": false, "Kunden": false},
 		"tree":  {"Archive": true, "Archive/2026": true, "INBOX": true, "INBOX/Sub": false},
 	} {
-		c := cfg.Connections[name]
-		bound, err := parseScopeExcluding(c.Targets, c.Exclude)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		for folder, want := range folders {
-			if got := bound.allowsFolderDelim(folder, "/"); got != want {
-				t.Errorf("%s: %q = %t, want %t", name, folder, got, want)
-			}
+		checkFolderReach(t, name, cfg.Connections[name], folders)
+	}
+}
+
+// checkFolderReach lists the folders through the targets and exclusions of a connection.
+func checkFolderReach(t *testing.T, name string, connection config.Connection, folders map[string]bool) {
+	t.Helper()
+	e := newEnvironmentWith(t, func(c *config.Config) {
+		migrated := c.Connections["open"]
+		migrated.Targets = append([]string{"mailbox/" + mailbox}, connection.Targets[1:]...)
+		migrated.Exclude = connection.Exclude
+		c.Connections["migrated"] = migrated
+	})
+	for folder := range folders {
+		e.f.folder(t, folder)
+	}
+	result, err := e.invoke("infomaniak.mail.folders.list", "migrated", `{}`)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	listed := folderNames(decodeFolders(t, result))
+	for folder, want := range folders {
+		if got := slices.Contains(listed, folder); got != want {
+			t.Errorf("%s: %q = %t, want %t", name, folder, got, want)
 		}
 	}
 }
