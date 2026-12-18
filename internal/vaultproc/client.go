@@ -142,9 +142,10 @@ func (c *Client) CheckCredential(ctx context.Context, scope vault.Scope, credent
 	return c.call(ctx, opCheck, secretRequest{Credential: credential, Scope: &scope}, nil)
 }
 
-// Bind replaces the bindings the running process checks every get with. It does not write the vault.
+// Bind replaces the bindings the running process checks every get with. It does not write the vault. Bindings
+// too large for one request fail with a *TooManyConnectionsError, and the process keeps those it has.
 func (c *Client) Bind(ctx context.Context, bindings vault.Bindings) error {
-	return c.call(ctx, opBind, bindRequest{Bindings: &bindings}, nil)
+	return c.callSized(ctx, opBind, bindRequest{Bindings: &bindings}, nil, len(bindings.Approvals))
 }
 
 // Set stores or replaces the secret of one credential role in the running process. It does not write the
@@ -233,12 +234,13 @@ func (c *Client) Log(ctx context.Context, f invokelog.Fields) error {
 
 // ApproveWithToken asks the vault process to approve every open connection change the agent token covers,
 // or only those of the connections names lists; see vault.Vault.ApproveWithTokenConnections. unlogged is
-// true when the process could not log a decision.
+// true when the process could not log a decision. Scopes too large for one request fail with a
+// *TooManyConnectionsError, and nothing is approved.
 func (c *Client) ApproveWithToken(ctx context.Context, token string, scopes []vault.Scope,
 	connectionIDs map[string]string, names []string) (vault.TokenApproval, bool, error) {
 	var result tokenResult
-	err := c.call(ctx, opApproveToken, tokenRequest{Token: token, Scopes: scopes, ConnectionIDs: connectionIDs,
-		Names: names}, &result)
+	err := c.callSized(ctx, opApproveToken, tokenRequest{Token: token, Scopes: scopes, ConnectionIDs: connectionIDs,
+		Names: names}, &result, len(scopes))
 	if errors.Is(err, kitvaultproc.ErrUnknownOperation) {
 		err = ErrNoTokens
 	}

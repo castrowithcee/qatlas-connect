@@ -398,16 +398,8 @@ func runVaultApproveWithToken(c *cobra.Command, opts *Options, reg *capability.R
 	}
 	result, unlogged, err := client.ApproveWithToken(contextOrBackground(c.Context()), token, scopes,
 		approval.ConnectionIDs(cfg), names)
-	switch {
-	case errors.Is(err, vaultproc.ErrNotRunning):
-		return &secret.VaultLockedError{}
-	case errors.Is(err, vault.ErrTokenUnknown), errors.Is(err, vault.ErrTokenExpired):
-		return &UsageError{&application.AdminRequiredError{Reason: fmt.Sprintf("the agent token from %s is "+
-			"refused: %s", source, err)}}
-	case errors.Is(err, vaultproc.ErrNoTokens), errors.Is(err, vaultproc.ErrVersion):
-		return fmt.Errorf("%w; lock the vault and unlock it again with this qconnect", err)
-	case err != nil:
-		return fmt.Errorf("%w; %s", err, secret.VaultProcessRemedy(err))
+	if err != nil {
+		return tokenApprovalError(err, source)
 	}
 
 	out := c.OutOrStdout()
@@ -445,6 +437,23 @@ func runVaultApproveWithToken(c *cobra.Command, opts *Options, reg *capability.R
 			plural(len(refused), "stays", "stay"), strings.Join(refused, "; "))}}
 	}
 	return nil
+}
+
+// tokenApprovalError is err, a failed approval with the agent token from source, with the next step.
+func tokenApprovalError(err error, source string) error {
+	switch {
+	case errors.Is(err, vaultproc.ErrNotRunning):
+		return &secret.VaultLockedError{}
+	case errors.Is(err, vault.ErrTokenUnknown), errors.Is(err, vault.ErrTokenExpired):
+		return &UsageError{&application.AdminRequiredError{Reason: fmt.Sprintf("the agent token from %s is "+
+			"refused: %s", source, err)}}
+	case errors.As(err, new(*vaultproc.TooManyConnectionsError)):
+		// Approving with the passphrase writes the vault itself, whatever its size.
+		return &UsageError{&application.AdminRequiredError{Reason: "no agent token can approve here: " + err.Error()}}
+	case errors.Is(err, vaultproc.ErrNoTokens), errors.Is(err, vaultproc.ErrVersion):
+		return fmt.Errorf("%w; lock the vault and unlock it again with this qconnect", err)
+	}
+	return fmt.Errorf("%w; %s", err, secret.VaultProcessRemedy(err))
 }
 
 // gapsText is what a token does not cover of a change, as a person reads it.
