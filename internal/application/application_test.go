@@ -1668,15 +1668,15 @@ func TestConnectionsNameTheLockedVault(t *testing.T) {
 	}
 }
 
-// A suggestion is the closest name within a third of the typed one, ignoring case, and the first of equally
-// close names in sorted order; a name that is not that close gets none.
+// A suggestion is the closest name within a third of the typed one, ignoring case; a name that is not that
+// close, or as close to another one, gets none.
 func TestSuggestNamesOnlyALikelyTypo(t *testing.T) {
 	candidates := []string{"github", "bookstack", "telegram", "gitlab"}
 	for _, tt := range []struct{ name, want string }{
 		{"gitub", "github"},
 		{"GitHub", "github"},
 		{"bookstck", "bookstack"},
-		{"gitxxb", "github"},
+		{"gitxxb", ""},
 		{"git", ""},
 		{"nextcloud", ""},
 		{"github", ""},

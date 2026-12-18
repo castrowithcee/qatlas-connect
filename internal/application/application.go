@@ -1140,8 +1140,8 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	if len(request.Arguments) == 0 {
 		request.Arguments = json.RawMessage(`{}`)
 	}
-	if err := ValidateJSON(descriptor.InputSchema, request.Arguments); err != nil {
-		return InvokeResponse{}, &InvalidRequestError{Message: err.Error()}
+	if err := validateArguments(descriptor, request.Arguments); err != nil {
+		return InvokeResponse{}, err
 	}
 
 	if err := validateFields(descriptor, request.Fields); err != nil {
