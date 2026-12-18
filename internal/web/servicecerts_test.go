@@ -125,7 +125,7 @@ func TestServiceCertificatesPageTakesLargeCertificates(t *testing.T) {
 	var certs strings.Builder
 	for i := range int64(2) {
 		template := &x509.Certificate{SerialNumber: big.NewInt(i + 1), Subject: pkix.Name{CommonName: "device",
-			Organization: []string{"Home devices"}}, DNSNames: []string{"device.example.test", "www.device.example.test"},
+			Organization: []string{"Home devices"}}, DNSNames: []string{"device.example.test", strings.Repeat("long-name.", 20) + "example.test"},
 			NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour)}
 		der, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
 		if err != nil {
