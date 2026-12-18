@@ -29,6 +29,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/imapsmtp"
 )
 
 // smtpServer is a small in-test submission server on a loopback port. It logs every command, whether TLS was
@@ -63,7 +64,7 @@ func testCertificate(t *testing.T) (tls.Certificate, *x509.CertPool) {
 		t.Fatal(err)
 	}
 	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: smtpHost}, DNSNames: []string{smtpHost},
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: service.SMTP.Host}, DNSNames: []string{service.SMTP.Host},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true,
 		BasicConstraintsValid: true, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
@@ -88,7 +89,7 @@ func newSMTPServer(t *testing.T, trusted bool, configure func(*smtpServer)) *smt
 	if configure != nil {
 		configure(s)
 	}
-	s.client = provider.TLSConfig(context.Background(), provider.Trust{}, smtpHost, smtpAddr)
+	s.client = provider.TLSConfig(context.Background(), provider.Trust{}, service.SMTP.Host, service.SMTP.Addr())
 	if trusted {
 		s.client.RootCAs = pool
 	}
@@ -107,13 +108,13 @@ func newSMTPServer(t *testing.T, trusted bool, configure func(*smtpServer)) *smt
 		}
 	}()
 	t.Cleanup(func() { _ = listener.Close() })
-	previous := dialSMTP
-	dialSMTP = func(ctx context.Context, _ provider.Trust) (net.Conn, *tls.Config, error) {
+	previous := service.DialSMTP
+	service.DialSMTP = func(ctx context.Context, _ provider.Trust) (net.Conn, *tls.Config, error) {
 		s.dials.Add(1)
 		conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.addr)
 		return conn, s.client, err
 	}
-	t.Cleanup(func() { dialSMTP = previous })
+	t.Cleanup(func() { service.DialSMTP = previous })
 	return s
 }
 
@@ -313,13 +314,13 @@ func stored(t *testing.T, f *fixture, name string) [][]byte {
 	return out
 }
 
-func sendMessage(t *testing.T, e *environment, connection, arguments string) SendResult {
+func sendMessage(t *testing.T, e *environment, connection, arguments string) imapsmtp.SendResult {
 	t.Helper()
 	result, err := e.confirmed("infomaniak.mail.messages.send", connection, arguments)
 	if err != nil {
 		t.Fatalf("messages.send %s: %v", arguments, err)
 	}
-	var got SendResult
+	var got imapsmtp.SendResult
 	if err := json.Unmarshal([]byte(result), &got); err != nil {
 		t.Fatalf("decode %q: %v", result, err)
 	}
@@ -584,8 +585,8 @@ func TestSMTPUsesAuthLoginWhenPlainIsNotOffered(t *testing.T) {
 }
 
 func TestSMTPEndpointIsFixed(t *testing.T) {
-	if smtpAddr != "mail.infomaniak.com:587" || smtpHost != "mail.infomaniak.com" {
-		t.Errorf("smtpAddr = %q", smtpAddr)
+	if service.SMTP.Addr() != "mail.infomaniak.com:587" || service.SMTP.Host != "mail.infomaniak.com" {
+		t.Errorf("smtpAddr = %q", service.SMTP.Addr())
 	}
 }
 
@@ -688,15 +689,15 @@ func TestSendReportsAFailedCopyAndDoesNotRepeat(t *testing.T) {
 	e := sendEnvironment(t, t.TempDir())
 	server := newSMTPServer(t, true, nil)
 	var writes atomic.Int32
-	real := dialIMAP
-	dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+	real := service.DialIMAP
+	service.DialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
 		conn, err := real(ctx, trust)
 		if err != nil {
 			return nil, err
 		}
 		return &dropAfter{Conn: conn, match: regexp.MustCompile(`T\d+ APPEND `), writes: &writes}, nil
 	}
-	t.Cleanup(func() { dialIMAP = real })
+	t.Cleanup(func() { service.DialIMAP = real })
 	got := sendMessage(t, e, "send", `{"to":["a@example.net"]}`)
 	if got.CopyStored || got.SentFolder != "" || !strings.Contains(got.Note, "was sent") ||
 		!strings.Contains(got.Note, "do not send the message again") || got.MessageID == "" {
@@ -745,7 +746,7 @@ func TestDraftsSendSendsACheckedDraftWithoutBccAndKeepsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var draft DraftResult
+	var draft imapsmtp.DraftResult
 	_ = json.Unmarshal([]byte(created), &draft)
 	if !bytes.Contains(stored(t, e.f, "Drafts")[0], []byte("Bcc:")) {
 		t.Fatalf("the draft holds no Bcc header")
@@ -755,7 +756,7 @@ func TestDraftsSendSendsACheckedDraftWithoutBccAndKeepsIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("drafts.send: %v", err)
 	}
-	var got SendResult
+	var got imapsmtp.SendResult
 	_ = json.Unmarshal([]byte(result), &got)
 	if got.Recipients != 3 || !got.CopyStored || got.SentFolder != "Sent" || !got.DraftKept || len(got.Attachments) != 1 ||
 		got.Attachments[0].Name != "f.bin" || got.Attachments[0].Size != int64(len(file)) || got.MessageID == "" {

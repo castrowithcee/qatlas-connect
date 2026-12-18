@@ -8,9 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"mime"
 	"net"
-	"net/mail"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,13 +16,13 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/emersion/go-imap/v2"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/imapsmtp"
 )
 
 var appendCommand = regexp.MustCompile(`T\d+ APPEND\b`)
@@ -59,13 +57,13 @@ func draftEnvironment(t *testing.T, dir string) *environment {
 	return e
 }
 
-func createDraft(t *testing.T, e *environment, connection, arguments string) DraftResult {
+func createDraft(t *testing.T, e *environment, connection, arguments string) imapsmtp.DraftResult {
 	t.Helper()
 	result, err := e.confirmed("infomaniak.mail.drafts.create", connection, arguments)
 	if err != nil {
 		t.Fatalf("drafts.create %s: %v", arguments, err)
 	}
-	var got DraftResult
+	var got imapsmtp.DraftResult
 	if err := json.Unmarshal([]byte(result), &got); err != nil {
 		t.Fatalf("decode %q: %v", result, err)
 	}
@@ -296,81 +294,6 @@ func TestDraftsCreateRefusesHeaderInjectionInEveryField(t *testing.T) {
 	}
 }
 
-// build never lets a validated but hostile value escape its header: the parsed message has exactly the
-// headers Qatlas writes, and every value reads back as given.
-func TestDraftBuildWritesOnlyItsOwnHeaders(t *testing.T) {
-	now = func() time.Time { return time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC) }
-	t.Cleanup(func() { now = time.Now })
-	subject := "Bcc: evil@example.org; X-Injected: 1 " + strings.Repeat("Grüße ", 30)
-	name := `Ü "quoted"; filename=evil.exe.pdf`
-	spec := draftSpec{
-		from: mailbox, to: []string{"a@example.net", "b@example.net"}, cc: []string{"c@example.net"},
-		bcc: []string{"d@example.net"}, subject: subject, body: "line one\r\nline two\rline three\n.\n\nBcc: not a header\n",
-		attachments: []draftAttachment{{name: name, contentType: "application/pdf", content: bytes.Repeat([]byte{0, 1, 2, 255}, 100)}},
-	}
-	raw, summary, err := spec.build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(summary) != 1 || summary[0].Name != name || summary[0].Size != 400 {
-		t.Errorf("summary = %+v", summary)
-	}
-	message, err := mail.ReadMessage(bytes.NewReader(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var keys []string
-	for key := range message.Header {
-		keys = append(keys, key)
-	}
-	want := map[string]bool{"From": true, "To": true, "Cc": true, "Bcc": true, "Subject": true, "Date": true,
-		"Message-Id": true, "Mime-Version": true, "Content-Type": true}
-	if len(keys) != len(want) {
-		t.Errorf("headers = %v", keys)
-	}
-	for _, key := range keys {
-		if !want[key] {
-			t.Errorf("unexpected header %s", key)
-		}
-	}
-	decoded, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
-	if err != nil || decoded != subject {
-		t.Errorf("subject = %q, %v", decoded, err)
-	}
-	for key, wantList := range map[string][]string{"To": {"a@example.net", "b@example.net"}, "Cc": {"c@example.net"},
-		"Bcc": {"d@example.net"}, "From": {mailbox}} {
-		list, err := message.Header.AddressList(key)
-		if err != nil || len(list) != len(wantList) {
-			t.Errorf("%s = %v, %v", key, list, err)
-			continue
-		}
-		for i := range list {
-			if list[i].Address != wantList[i] || list[i].Name != "" {
-				t.Errorf("%s[%d] = %v", key, i, list[i])
-			}
-		}
-	}
-	if date, err := message.Header.Date(); err != nil || !date.Equal(now()) {
-		t.Errorf("date = %v, %v", date, err)
-	}
-	if id := message.Header.Get("Message-Id"); !regexp.MustCompile(`^<[0-9a-f]{32}@example\.com>$`).MatchString(id) {
-		t.Errorf("message id = %q", id)
-	}
-	for _, line := range strings.Split(string(raw[:bytes.Index(raw, []byte("\r\n\r\n"))]), "\r\n") {
-		if len(line) > 998 {
-			t.Errorf("header line of %d bytes", len(line))
-		}
-	}
-	if bytes.Contains(raw, []byte("\n")) && bytes.Contains(bytes.ReplaceAll(raw, []byte("\r\n"), nil), []byte("\n")) {
-		t.Errorf("a bare line feed in the message")
-	}
-	// The injected-looking text stays inside the one text part and is quoted-printable encoded.
-	mediaType, params, err := mime.ParseMediaType(message.Header.Get("Content-Type"))
-	if err != nil || mediaType != "multipart/mixed" || params["boundary"] == "" {
-		t.Fatalf("content type = %q, %v", mediaType, err)
-	}
-}
-
 func TestDraftsUpdateReplacesOneDraftWithOneAppendAndOneExpunge(t *testing.T) {
 	e := draftEnvironment(t, t.TempDir())
 	old := createDraft(t, e, "draft", `{"to":["a@example.net"],"subject":"old","body":"OLD-CANARY"}`)
@@ -385,7 +308,7 @@ func TestDraftsUpdateReplacesOneDraftWithOneAppendAndOneExpunge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got DraftResult
+	var got imapsmtp.DraftResult
 	if err := json.Unmarshal([]byte(result), &got); err != nil {
 		t.Fatal(err)
 	}
@@ -480,7 +403,7 @@ func TestDraftsDeleteRemovesOnlyThatDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got MessageState
+	var got imapsmtp.MessageState
 	if err := json.Unmarshal([]byte(result), &got); err != nil || got.Folder != "Drafts" || got.UID != gone.UID || got.UIDValidity != validity {
 		t.Fatalf("result = %s, %v", result, err)
 	}
@@ -535,15 +458,15 @@ func TestDraftChangesWithAnUnclearOutcomeAreReportedAndNeverRepeated(t *testing.
 				arguments = refArgs("Drafts", uid, validity, tc.extra)
 			}
 			var writes atomic.Int32
-			real := dialIMAP
-			dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+			real := service.DialIMAP
+			service.DialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
 				conn, err := real(ctx, trust)
 				if err != nil {
 					return nil, err
 				}
 				return &dropAfter{Conn: conn, match: regexp.MustCompile(`T\d+ ` + tc.command + ` `), writes: &writes}, nil
 			}
-			t.Cleanup(func() { dialIMAP = real })
+			t.Cleanup(func() { service.DialIMAP = real })
 			dials := e.f.dials.Load()
 
 			_, err := e.confirmed("infomaniak.mail.drafts."+tc.tool, "draft", arguments)
@@ -570,15 +493,15 @@ func TestDraftsUpdateRemovalRefusedAfterTheNewDraftExists(t *testing.T) {
 	e := draftEnvironment(t, t.TempDir())
 	uid := e.f.addRaw(t, "Drafts", header(mailbox, "d")+"\r\nbody\r\n", imap.FlagDraft)
 	validity := validityOf(t, e, "Drafts")
-	real := dialIMAP
-	dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+	real := service.DialIMAP
+	service.DialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
 		conn, err := real(ctx, trust)
 		if err != nil {
 			return nil, err
 		}
 		return &rewriteStore{Conn: conn}, nil
 	}
-	t.Cleanup(func() { dialIMAP = real })
+	t.Cleanup(func() { service.DialIMAP = real })
 	_, err := e.confirmed("infomaniak.mail.drafts.update", "draft", refArgs("Drafts", uid, validity, `,"to":["a@example.net"]`))
 	if err == nil || !strings.Contains(err.Error(), "new draft was created as uid") || !strings.Contains(err.Error(), "old draft may still exist") {
 		t.Fatalf("err = %v", err)

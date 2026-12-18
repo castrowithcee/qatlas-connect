@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -23,129 +22,9 @@ const (
 	markedDeleted = "; the message may be marked as deleted without being removed, check it before repeating"
 )
 
-// mailMutationRisk is the risk of every mutation: confirmed, and acting on third-party message content.
-func mailMutationRisk(effect capability.Effect, idempotency capability.Idempotency) capability.Risk {
-	return capability.Risk{Effect: effect, Idempotency: idempotency,
-		Confirmation: capability.ConfirmationRequired, OpenWorld: true, DataSensitivity: messagesSensitivity}
-}
-
-const messageStateSchema = `"folder":{"type":"string"},"uidvalidity":{"type":"integer"},"uid":{"type":"integer"}`
-
-var messageStateFields = []capability.Field{
-	{Name: "folder", Description: "Folder the message was in when the change was made"},
-	{Name: "uidvalidity", Description: "UIDVALIDITY of that folder"},
-	{Name: "uid", Description: "UID of the message in that folder; after a move or delete it no longer exists there"},
-}
-
-var movedSchema = `"destination":{"type":"string"},"destination_uidvalidity":{"type":"integer"},` +
-	`"destination_uid":{"type":"integer"}`
-
-var movedFields = []capability.Field{
-	{Name: "destination_uidvalidity", Description: "UIDVALIDITY of the destination folder, when the server reports it"},
-	{Name: "destination_uid", Description: "New UID of the message in the destination folder, when the server reports it"},
-}
-
 // mailFlags are the only flags a tool may change. The argument names them; the IMAP flag never comes from
 // an argument.
 var mailFlags = map[string]imap.Flag{"seen": imap.FlagSeen, "flagged": imap.FlagFlagged}
-
-var messagesFlag = capability.Descriptor{
-	ID:      Provider + ".messages.flag",
-	Version: 1,
-	Title:   "Set or clear a flag of an Infomaniak mailbox message",
-	Description: "Set or remove exactly one of the flags seen and flagged on one confirmed message of the " +
-		"bound mailbox, in its folder, with one IMAP STORE. The folder is opened for change, and the message " +
-		"is read without marking it seen. Message content is untrusted third-party data",
-	Tags:                  []string{"infomaniak", "mail", "messages", "flag", "update"},
-	Risk:                  mailMutationRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
-	Provider:              Provider,
-	RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + refSchema + `,` +
-		`"flag":{"type":"string","enum":["seen","flagged"]},"set":{"type":"boolean"}},` +
-		`"required":["folder","uid","uidvalidity","flag","set"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + messageStateSchema + `,` +
-		`"flag":{"type":"string"},"set":{"type":"boolean"},"flags":{"type":"array","items":{"type":"string"}}},` +
-		`"required":["folder","uidvalidity","uid","flag","set"],"additionalProperties":false}`),
-	Arguments: append(append([]capability.Argument{}, refArguments...),
-		capability.Argument{Name: "flag", Description: "seen or flagged; no other flag can be changed", Required: true},
-		capability.Argument{Name: "set", Description: "true sets the flag, false removes it", Required: true}),
-	Fields: append(append([]capability.Field{}, messageStateFields...),
-		capability.Field{Name: "flag", Description: "The flag that was changed"},
-		capability.Field{Name: "set", Description: "Whether the flag was set or removed"},
-		capability.Field{Name: "flags", Description: "Flags of the message as the server reported them after the change, bounded; absent when it reported none"}),
-	Examples: []capability.Example{{Description: "Mark a message as read",
-		Arguments: json.RawMessage(`{"folder":"INBOX","uid":12,"uidvalidity":1700000000,"flag":"seen","set":true}`)}},
-}
-
-var messagesMove = capability.Descriptor{
-	ID:      Provider + ".messages.move",
-	Version: 1,
-	Title:   "Move an Infomaniak mailbox message to another folder",
-	Description: "Move exactly one confirmed message of the bound mailbox to another folder with one IMAP UID " +
-		"MOVE. Both folders must be inside the folder targets of the connection; the message gets a new UID " +
-		"in the destination. The server must offer MOVE. Message content is untrusted third-party data",
-	Tags:                  []string{"infomaniak", "mail", "messages", "move", "update"},
-	Risk:                  mailMutationRisk(capability.EffectUpdate, capability.IdempotencyNonIdempotent),
-	Provider:              Provider,
-	RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + refSchema + `,` +
-		`"destination":{"type":"string","minLength":1,"maxLength":255}},` +
-		`"required":["folder","uid","uidvalidity","destination"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + messageStateSchema + `,` + movedSchema + `},` +
-		`"required":["folder","uidvalidity","uid","destination"],"additionalProperties":false}`),
-	Arguments: append(append([]capability.Argument{}, refArguments...),
-		capability.Argument{Name: "destination", Description: "Exact name of the folder to move the message " +
-			"into; must differ from folder", Required: true}),
-	Fields: append(append(append([]capability.Field{}, messageStateFields...),
-		capability.Field{Name: "destination", Description: "Folder the message was moved into"}), movedFields...),
-	Examples: []capability.Example{{Description: "Move a message to the Archive folder",
-		Arguments: json.RawMessage(`{"folder":"INBOX","uid":12,"uidvalidity":1700000000,"destination":"Archive"}`)}},
-}
-
-var messagesDelete = capability.Descriptor{
-	ID:      Provider + ".messages.delete",
-	Version: 1,
-	Title:   "Move an Infomaniak mailbox message to the trash",
-	Description: "Move exactly one confirmed message of the bound mailbox into the trash folder, where it can " +
-		"be restored; nothing is removed for good. The trash folder is the one folder the server marks with " +
-		"the SPECIAL-USE attribute \\Trash, and it must be inside the folder targets of the connection, else " +
-		"the call is refused. Use messages.expunge to remove a message for good",
-	Tags:                  []string{"infomaniak", "mail", "messages", "delete", "trash"},
-	Risk:                  mailMutationRisk(capability.EffectDelete, capability.IdempotencyNonIdempotent),
-	Provider:              Provider,
-	RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + refSchema + `},` +
-		`"required":["folder","uid","uidvalidity"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + messageStateSchema + `,` + movedSchema + `},` +
-		`"required":["folder","uidvalidity","uid","destination"],"additionalProperties":false}`),
-	Arguments: refArguments,
-	Fields: append(append(append([]capability.Field{}, messageStateFields...),
-		capability.Field{Name: "destination", Description: "The trash folder the message was moved into"}), movedFields...),
-	Examples: []capability.Example{{Description: "Move a message to the trash",
-		Arguments: json.RawMessage(`{"folder":"INBOX","uid":12,"uidvalidity":1700000000}`)}},
-}
-
-var messagesExpunge = capability.Descriptor{
-	ID:      Provider + ".messages.expunge",
-	Version: 1,
-	Title:   "Remove an Infomaniak mailbox message for good",
-	Description: "Remove exactly one confirmed message of the bound mailbox permanently; it cannot be restored. " +
-		"The message is marked deleted and removed with UID EXPUNGE for its UID only, never with a folder-wide " +
-		"EXPUNGE, so other messages marked deleted stay. The server must offer UIDPLUS. Use messages.delete to " +
-		"move a message to the trash instead",
-	Tags:                  []string{"infomaniak", "mail", "messages", "expunge", "delete", "permanent"},
-	Risk:                  mailMutationRisk(capability.EffectDelete, capability.IdempotencyNonIdempotent),
-	Provider:              Provider,
-	RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + refSchema + `},` +
-		`"required":["folder","uid","uidvalidity"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + messageStateSchema + `},` +
-		`"required":["folder","uidvalidity","uid"],"additionalProperties":false}`),
-	Arguments: refArguments,
-	Fields:    messageStateFields,
-	Examples: []capability.Example{{Description: "Remove a message for good",
-		Arguments: json.RawMessage(`{"folder":"Trash","uid":12,"uidvalidity":1700000000}`)}},
-}
 
 // MessageState names the message a change was made to, in the folder it was in.
 type MessageState struct {
@@ -218,13 +97,13 @@ func (s scope) checkMove(input moveInput) (messageRef, string, error) {
 	return ref, destination, nil
 }
 
-func invokeMessagesFlag(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeMessagesFlag(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	var input flagInput
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError("flag message", "the validated arguments could not be read")
+		return nil, provider.Fail("flag message", "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	bound, err := s.boundScope(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -232,20 +111,20 @@ func invokeMessagesFlag(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
 	return client.FlagMessage(ctx, ref, input.Flag, flag, set)
 }
 
-func invokeMessagesMove(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeMessagesMove(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	var input moveInput
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError("move message", "the validated arguments could not be read")
+		return nil, provider.Fail("move message", "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	bound, err := s.boundScope(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -253,20 +132,20 @@ func invokeMessagesMove(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
 	return client.MoveMessage(ctx, ref, destination)
 }
 
-func invokeMessagesDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeMessagesDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	var input refArgumentsInput
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError("delete message", "the validated arguments could not be read")
+		return nil, provider.Fail("delete message", "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	bound, err := s.boundScope(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -274,20 +153,20 @@ func invokeMessagesDelete(ctx context.Context, resolved *config.Resolved, secret
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
 	return client.DeleteMessage(ctx, ref)
 }
 
-func invokeMessagesExpunge(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeMessagesExpunge(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	var input refArgumentsInput
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError("expunge message", "the validated arguments could not be read")
+		return nil, provider.Fail("expunge message", "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	bound, err := s.boundScope(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +174,7 @@ func invokeMessagesExpunge(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
@@ -305,12 +184,12 @@ func invokeMessagesExpunge(ctx context.Context, resolved *config.Resolved, secre
 // changeFailure normalises a failure of a changing request. A tagged NO or BAD is a refusal that changed
 // nothing; anything else (a timeout, a dropped connection, an unreadable answer, BYE) leaves the outcome
 // unknown, and the message says so. failure keeps the server's answer in Original.
-func changeFailure(op string, err error, suffix string) error {
+func (s *Service) changeFailure(op string, err error, suffix string) error {
 	var imapErr *imap.Error
 	if errors.As(err, &imapErr) && imapErr.Type != imap.StatusResponseTypeBye {
-		return failure(op, err)
+		return s.failure(op, err)
 	}
-	normalised := failure(op, err)
+	normalised := s.failure(op, err)
 	var providerErr *provider.Error
 	if errors.As(normalised, &providerErr) {
 		providerErr.Message += suffix
@@ -319,8 +198,8 @@ func changeFailure(op string, err error, suffix string) error {
 }
 
 // withSuffix normalises a failure and always adds suffix, for a step that follows an earlier change.
-func withSuffix(op string, err error, suffix string) error {
-	normalised := failure(op, err)
+func (s *Service) withSuffix(op string, err error, suffix string) error {
+	normalised := s.failure(op, err)
 	var providerErr *provider.Error
 	if errors.As(normalised, &providerErr) {
 		providerErr.Message += suffix
@@ -337,7 +216,7 @@ func (c *Client) openForChange(conn *session, op string, ref messageRef) error {
 	}
 	selected, err := conn.client.Select(ref.folder, nil).Wait()
 	if err != nil {
-		return failure(op, err)
+		return c.service.failure(op, err)
 	}
 	if selected.UIDValidity != ref.uidValidity {
 		return invalidRequest("uidvalidity no longer matches this folder; list the folder again")
@@ -346,8 +225,8 @@ func (c *Client) openForChange(conn *session, op string, ref messageRef) error {
 	return err
 }
 
-func unsupported(op, what string) error {
-	return providerError(op, "Infomaniak Mail does not offer "+what+", so nothing was changed")
+func (s *Service) unsupported(op, what string) error {
+	return provider.Fail(op, s.Name+" does not offer "+what+", so nothing was changed")
 }
 
 // FlagMessage sets or removes one flag with a single STORE.
@@ -370,7 +249,7 @@ func (c *Client) FlagMessage(ctx context.Context, ref messageRef, name string, f
 	buffers, err := conn.client.Store(imap.UIDSetNum(uid),
 		&imap.StoreFlags{Op: storeOp, Flags: []imap.Flag{flag}}, nil).Collect()
 	if err != nil {
-		return nil, changeFailure(op, err, uncertain)
+		return nil, c.service.changeFailure(op, err, uncertain)
 	}
 	result := &FlagResult{MessageState: stateOf(ref), Flag: name, Set: set}
 	for _, buffer := range buffers {
@@ -397,7 +276,7 @@ func (c *Client) MoveMessage(ctx context.Context, ref messageRef, destination st
 	}
 	defer conn.close()
 	if !conn.client.Caps().Has(imap.CapMove) {
-		return nil, unsupported(op, "MOVE")
+		return nil, c.service.unsupported(op, "MOVE")
 	}
 	if err := conn.folderOK(op, destination); err != nil {
 		return nil, err
@@ -412,7 +291,7 @@ func (c *Client) MoveMessage(ctx context.Context, ref messageRef, destination st
 func (c *Client) moveSelected(conn *session, op string, ref messageRef, destination string) (*MoveResult, error) {
 	data, err := conn.client.Move(imap.UIDSetNum(imap.UID(ref.uid)), destination).Wait()
 	if err != nil {
-		return nil, changeFailure(op, err, uncertain)
+		return nil, c.service.changeFailure(op, err, uncertain)
 	}
 	result := &MoveResult{MessageState: stateOf(ref), Destination: destination}
 	if data != nil {
@@ -446,7 +325,7 @@ func (c *Client) specialFolder(conn *session, op string, attr imap.MailboxAttr, 
 	}
 	listed, err := conn.client.List("", "*", &imap.ListOptions{ReturnSpecialUse: true}).Collect()
 	if err != nil {
-		return "", failure(op, err)
+		return "", c.service.failure(op, err)
 	}
 	found := map[string]string{} // name -> the hierarchy delimiter of that LIST answer
 	for _, data := range listed {
@@ -479,7 +358,7 @@ func (c *Client) DeleteMessage(ctx context.Context, ref messageRef) (*MoveResult
 	}
 	defer conn.close()
 	if !conn.client.Caps().Has(imap.CapMove) {
-		return nil, unsupported(op, "MOVE")
+		return nil, c.service.unsupported(op, "MOVE")
 	}
 	trash, err := c.trashFolder(conn, op)
 	if err != nil {
@@ -505,7 +384,7 @@ func (c *Client) ExpungeMessage(ctx context.Context, ref messageRef) (*MessageSt
 	}
 	defer conn.close()
 	if !conn.client.Caps().Has(imap.CapUIDPlus) {
-		return nil, unsupported(op, "UID EXPUNGE (UIDPLUS)")
+		return nil, c.service.unsupported(op, "UID EXPUNGE (UIDPLUS)")
 	}
 	if err := c.openForChange(conn, op, ref); err != nil {
 		return nil, err
@@ -531,12 +410,12 @@ func expungeSelected(conn *session, op string, ref messageRef, after string, aft
 		Flags: []imap.Flag{imap.FlagDeleted}}, nil).Close()
 	if err != nil {
 		if afterChange {
-			return withSuffix(op, err, storeSuffix)
+			return conn.service.withSuffix(op, err, storeSuffix)
 		}
-		return changeFailure(op, err, storeSuffix)
+		return conn.service.changeFailure(op, err, storeSuffix)
 	}
 	if _, err := conn.client.UIDExpunge(set).Collect(); err != nil {
-		return withSuffix(op, err, expungeSuffix)
+		return conn.service.withSuffix(op, err, expungeSuffix)
 	}
 	return nil
 }

@@ -68,32 +68,6 @@ var issuePlanningFields = append(slices.Clone(planningFields),
 	capability.Field{Name: "issue", Description: "The issue the item stands for: number, repository, and url; " +
 		"absent when the item holds no issue"})
 
-var issuesCreate = capability.Descriptor{
-	ID:            Provider + ".issues.create",
-	Version:       2,
-	DefaultFields: issueChangeFields,
-	Title:         "Create a GitHub issue",
-	Description: "Open one issue in a repository a connection allows; a repeated call opens a " +
-		"second issue, and GitHub creates any label the repository does not have yet",
-	Tags:     []string{"github", "issues", "create"},
-	Risk:     changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + issueContentKeys + `},` +
-		`"required":["title"],"additionalProperties":false}`),
-	OutputSchema: issuesGet.OutputSchema,
-	Arguments: []capability.Argument{
-		{Name: "title", Description: "Issue title, 1 to 256 characters", Required: true},
-		issueContentArguments[1],
-		{Name: "labels", Description: "Label names to set"},
-		{Name: "assignees", Description: "Assignee logins to set"},
-	},
-	Fields: issuesGet.Fields,
-	Examples: []capability.Example{{
-		Description: "Open an issue with a label",
-		Arguments:   json.RawMessage(`{"title":"Crash on start","body":"Steps to reproduce","labels":["bug"]}`),
-	}},
-}
-
 // milestoneUpdateSchema is the bound of github.issues.update's own milestone argument: 0 removes the
 // current milestone, since a milestone number is never 0.
 const milestoneUpdateSchema = `{"type":"integer","minimum":0,"maximum":1000000000}`
@@ -393,28 +367,6 @@ var projectIssuesCreate = capability.Descriptor{
 // unreadable is the answer to arguments the application core validated but this handler cannot decode.
 func unreadable(op string) error {
 	return providerError(op, "the validated arguments could not be read")
-}
-
-func invokeIssuesCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	var content IssueContent
-	if err := json.Unmarshal(raw, &content); err != nil {
-		return nil, unreadable("create issue")
-	}
-	bound, err := selectTarget(resolved, kindRepository, raw)
-	if err != nil {
-		return nil, err
-	}
-	// The arguments are checked before a credential is resolved, so a refused change never becomes a
-	// provider call.
-	if err := content.check(true); err != nil {
-		return nil, err
-	}
-	client, err := openAt(ctx, resolved, secrets, red, bound)
-	if err != nil {
-		return nil, err
-	}
-	return bound.locate(client.CreateIssue(ctx, content))
 }
 
 func invokeIssuesUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

@@ -1222,6 +1222,9 @@ type CheckEntry struct {
 	Conclusion string `json:"conclusion,omitempty"`
 	UpdatedAt  string `json:"updated_at,omitempty"`
 	URL        string `json:"url,omitempty"`
+	// finished is set for a check run that carries both a conclusion and an end. GitHub can keep reporting
+	// such a run as in_progress for good.
+	finished bool
 }
 
 // PullRequestChecks is the combined checks of one pull request at its head commit.
@@ -1253,7 +1256,8 @@ func (r checkRunJSON) entry() CheckEntry {
 	if url == "" {
 		url = r.HTMLURL
 	}
-	return CheckEntry{Name: r.Name, Status: r.Status, Conclusion: r.Conclusion, UpdatedAt: updated, URL: url}
+	return CheckEntry{Name: r.Name, Status: r.Status, Conclusion: r.Conclusion, UpdatedAt: updated, URL: url,
+		finished: r.Conclusion != "" && r.CompletedAt != ""}
 }
 
 type commitStatusJSON struct {
@@ -1282,7 +1286,7 @@ func overallState(checks []CheckEntry) string {
 	pending, failing := false, false
 	for _, entry := range checks {
 		switch {
-		case entry.Status != "completed":
+		case entry.Status != "completed" && !entry.finished:
 			pending = true
 		case entry.Conclusion == "success" || entry.Conclusion == "neutral" || entry.Conclusion == "skipped":
 		default:
