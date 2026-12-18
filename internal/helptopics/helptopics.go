@@ -75,7 +75,7 @@ Areas and the tab line:
 - On the path left and right move between the area and the part. enter or a click on the area opens the overview of all areas with their parts, on the part the list of the parts, and on the field the list of the areas. A choice there acts as the click on its tab, and while such a list is open the screen behind it takes no key and no click.
 
 Moving:
-- The arrow keys move on every screen. h, j, and l do the same wherever no text is typed, and K moves up, because k opens the action overview.
+- The arrow keys move on every screen.
 - pgup, pgdown, home, and end jump in every list.
 - tab and shift+tab go to the next or previous field, zone, or area. Only a path line, where tab completes, and this help, where tab changes the topic, differ.
 - The choice lists, tab line, and command line wrap around at their ends, and so do the fields of a form without buttons. In a form with buttons, tab and shift-tab circle through the fields and buttons, and up and down stop at the first and last. Lists, pages, the end keys, and the wheel stop there.
@@ -103,14 +103,14 @@ Every other letter means one thing on every screen without a text line, and none
 - R reads the listing of the target picker again.
 - t tests a connection.
 - U installs an update.
-- A approves everything open in Approvals.
+- Y approves everything open in Approvals, after a question.
 - On the detail of a tool request in Approvals, a ticks all tools or none, x declines the ticked tools, b blocks them, and y accepts them, while a request to remove tools has no b, and y asks once more what the connection then offers; space ticks one tool or a whole group.
 - V shows or hides a token's value in its detail.
 - s shows the summary of the Logs, a list with a marked line that up, down, pgup, pgdown, home, and end move, and the position of it at the right end of the footer. s or esc goes back to the rows.
 - f moves the focus to the filter bar of a list and of the Logs. left and right change a field, enter opens its values with a search line that narrows them as you type, and where a narrow terminal has no room for the fields, one Filter (n) button opens them all at once.
 - M shows the MCP sessions of the Logs the same way, as a list with a marked line. M or esc goes back to the rows.
 - In the detail of a log entry, / searches its text, enter keeps the search and esc clears it, then leaves. ] and [ jump to the next and previous match, w switches the wrapping of long lines (on at first), # the line numbers, and up, down, pgup, pgdown, home, and end scroll.
-- o opens Activity on an approval's connection.
+- l opens Activity on an approval's connection.
 - c hands the full text of an open text or detail area (a log entry, the Raw tab, an explanation, an approval's detail) or, with none open, the name of the marked entry to the terminal for the clipboard. It hands over nothing but what is shown, no secret value and no control characters. It travels as an OSC 52 sequence, which also works over SSH but which the terminal does not confirm, and some terminals need it enabled (tmux needs set-clipboard on).
 - W saves a selftest result as a JSON file in the temporary directory, whose path is shown.
 - space ticks, in a picker also while its search is typed, and on the effects row of a connection the effect at the cursor, which left and right move. In the tool picker a group or the row of all ticks the tools it shows, and the row of an effect those of that effect except a tool that requires a tools list, which only its own box ticks; F2 keeps the ticks, as enter on a tool does. In an approval's detail it shows or hides the unchanged entries.

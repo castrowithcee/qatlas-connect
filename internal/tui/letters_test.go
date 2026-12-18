@@ -51,8 +51,8 @@ func TestNoKeyHasTwoMeaningsOutsideTheAnswerLevels(t *testing.T) {
 // the ones the contract names.
 func TestLetterActionsAreTheAgreedLetters(t *testing.T) {
 	want := map[string]action{
-		"g": actSetup, "c": actCopy, "n": actNew, "A": actApproveAll, "e": actEdit, "r": actRename, "d": actDelete,
-		"V": actReveal, "s": actSummary, "f": actFilter, "B": actRevert, "i": actInfo, "M": actSessions, "o": actLogs,
+		"g": actSetup, "c": actCopy, "n": actNew, "Y": actApproveAll, "e": actEdit, "r": actRename, "d": actDelete,
+		"V": actReveal, "s": actSummary, "f": actFilter, "B": actRevert, "i": actInfo, "M": actSessions, "l": actLogs,
 		"C": actClone, "R": actReload, "/": actSearch, "q": actQuit, "t": actTest, "U": actUpdate, "W": actWrite,
 		"x": actDecline, "b": actBlock, "a": actTickAll, "m": actMenu,
 		"w": kit.ActionLogWrap, "]": kit.ActionLogNextMatch, "[": kit.ActionLogPrevMatch, "#": kit.ActionTextNumbers,
@@ -77,9 +77,9 @@ func TestLetterActionsAreTheAgreedLetters(t *testing.T) {
 // table gains fails here until the help and this list both name it.
 var helpWording = map[string]string{
 	"g": "g starts", "n": "n creates", "e": "e edits", "r": "r renames", "d": "d deletes", "C": "C clones", "R": "R reads",
-	"t": "t tests", "U": "U installs", "A": "A approves", "V": "V shows or hides", "s": "s shows", "f": "f moves the focus to the filter bar",
-	"M": "M shows the MCP sessions", "o": "o opens", "W": "W saves", "B": "B puts", "i": "i opens", "q": "q quits",
-	"c": "c hands", "x": "x declines", "b": "b blocks", "a": "a ticks", "y": "y confirms", "m": "m opens the overview", "w": "w switches the wrapping", "h": "h, j, and l", "j": "h, j, and l", "l": "h, j, and l", "K": "K moves up", "k": "k opens the action overview",
+	"t": "t tests", "U": "U installs", "Y": "Y approves", "V": "V shows or hides", "s": "s shows", "f": "f moves the focus to the filter bar",
+	"M": "M shows the MCP sessions", "l": "l opens", "W": "W saves", "B": "B puts", "i": "i opens", "q": "q quits",
+	"c": "c hands", "x": "x declines", "b": "b blocks", "a": "a ticks", "y": "y confirms", "m": "m opens the overview", "w": "w switches the wrapping", "k": "k opens the action overview",
 }
 
 func TestHelpNamesEveryLetterOfTheTable(t *testing.T) {
@@ -365,9 +365,9 @@ func TestFooterGroupsNameOnlyBoundLetters(t *testing.T) {
 
 func isSingleLetter(k string) bool { return len(k) == 1 && k[0] >= 'a' && k[0] <= 'z' }
 
-// capitals are the actions a capital letter owns; the lowercase twin means nothing.
+// capitals are the actions a capital letter owns; the lowercase twin never fires them.
 var capitals = map[string]action{
-	"U": actUpdate, "W": actWrite, "A": actApproveAll, "V": actReveal, "B": actRevert, "M": actSessions,
+	"U": actUpdate, "W": actWrite, "Y": actApproveAll, "V": actReveal, "B": actRevert, "M": actSessions,
 }
 
 // A terminal without keyboard enhancements sends a capital as the plain character. The event is decoded the

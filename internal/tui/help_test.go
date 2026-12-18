@@ -17,8 +17,8 @@ import (
 
 // helpOf is the help open over the screen, nil for none.
 func helpOf(m *Model) *kittui.Help {
-	h, _ := m.modal.(vimHelp)
-	return h.Help
+	h, _ := m.modal.(*kittui.Help)
+	return h
 }
 
 func helpOpen(m *Model) bool { return helpOf(m) != nil }

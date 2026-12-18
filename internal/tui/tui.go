@@ -1065,7 +1065,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		msg = m.moveKey(msg)
 		var cmd tea.Cmd
 		switch m.screen {
 		case screenNav:
@@ -4245,7 +4244,7 @@ func (m *Model) listKeys() string {
 	case m.section == sectionApprovals && m.requestRowSelected():
 		keys = areas + tail
 	case m.section == sectionApprovals:
-		keys = "{approveall} approve all · " + areas + tail
+		keys = "{approve.all} approve all · " + areas + tail
 	case m.section == sectionTokens && m.tokensBlocked() != "" && total == 0:
 		keys = areas + tail
 	case m.section == sectionTokens:
