@@ -11,5 +11,6 @@ list=$(changedtests "$1")
 tab=$(printf '\t')
 printf '%s\n' "$list" | while IFS=$tab read -r pkg names; do
 	echo "test-repeat: $2 runs of $pkg: $names"
-	go test -count="$2" -timeout 3m -run "^($names)\$" "$pkg" </dev/null
+	# Long enough for the repeated tests that build an old release.
+	go test -count="$2" -timeout 15m -run "^($names)\$" "$pkg" </dev/null
 done

@@ -121,20 +121,6 @@ func (m *Model) providerAnswer(act action) tea.Cmd {
 	return nil
 }
 
-// providerValue is how a provider row of the form reads: the name and ID of the provider it holds, cut
-// to what the terminal leaves beside the label; its field ends in the arrow that shows it is opened.
-func (m *Model) providerValue(f field) string {
-	if len(f.choices) == 0 {
-		return emptyValue(wordNone)
-	}
-	text := m.providerShown(f.value())
-	if m.width > 0 {
-		// The arrow of the field ends the row.
-		text = truncateCells(text, m.valueRoom(f.label)-2)
-	}
-	return text
-}
-
 // providerShown is how a provider reads in its row: its name and ID, or the empty value.
 func (m *Model) providerShown(id string) string {
 	if metadata, ok := m.cfg.ProviderMetadata(id); ok && id != "" {
