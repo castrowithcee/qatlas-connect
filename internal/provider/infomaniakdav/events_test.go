@@ -154,7 +154,7 @@ func TestEventsListEmptyRangeAndSizeCaps(t *testing.T) {
 	if page := out.(*EventsPage); err != nil || page.Count != 0 || page.Events == nil {
 		t.Errorf("empty = %+v, %v", out, err)
 	}
-	big := icsOf(vevent("UID:x", "DTSTART:20260301T100000Z", "DESCRIPTION:"+strings.Repeat("a", maxEventBytes)))
+	big := icsOf(vevent("UID:x", "DTSTART:20260301T100000Z", "DESCRIPTION:"+strings.Repeat("a", dav.MaxEventBytes)))
 	serve(t, eventsFake(t, multistatus(eventEntry(workPath+"x.ics", "e", big)), nil))
 	if _, err := listEventsOf(t, []string{"calendar/work"}, allArgs); classOf(err) != provider.ClassInvalidResponse {
 		t.Errorf("big event err = %v", err)
