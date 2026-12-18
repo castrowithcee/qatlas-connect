@@ -319,3 +319,33 @@ func TestWaitDescriptionNamesTheCommandForAgentsWithAShell(t *testing.T) {
 		t.Errorf("descriptor = %+v, want the command named, Waits set, and the risk of the list", pullChecksWait)
 	}
 }
+
+// GitHub can keep reporting a finished run as in_progress; only a conclusion together with an end proves it
+// finished, and the reported fields stay as GitHub sent them.
+func TestWaitTakesARunWithConclusionAndEndAsFinished(t *testing.T) {
+	const end = "2026-01-02T03:04:05Z"
+	for name, tc := range map[string]struct {
+		run  fakeCheckRun
+		want string
+	}{
+		"success":         {fakeCheckRun{conclusion: "success", completedAt: end}, "pass"},
+		"failure":         {fakeCheckRun{conclusion: "failure", completedAt: end}, "fail"},
+		"conclusion only": {fakeCheckRun{conclusion: "success"}, "timeout"},
+		"end only":        {fakeCheckRun{completedAt: end}, "timeout"},
+		"running":         {fakeCheckRun{startedAt: end}, "timeout"},
+	} {
+		tc.run.name, tc.run.status = "build", "in_progress"
+		w := newWaitFixture(t, func(_ int, p *fakePulls) int {
+			p.runs = map[string][]fakeCheckRun{waitOldHead: {tc.run}}
+			return 0
+		})
+		got, err := w.wait(cliWait(50*time.Millisecond), `{"number":7}`)
+		if err != nil || got.Result != tc.want {
+			t.Errorf("%s: got %+v, %v, want %s", name, got, err, tc.want)
+			continue
+		}
+		if check := got.Checks[0]; check.Status != "in_progress" || check.Conclusion != tc.run.conclusion {
+			t.Errorf("%s: check %+v differs from what GitHub reported", name, check)
+		}
+	}
+}
