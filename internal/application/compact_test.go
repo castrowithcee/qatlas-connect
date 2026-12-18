@@ -202,7 +202,7 @@ func TestFieldsSelectOnlyEntriesOfTheResultList(t *testing.T) {
 	}{
 		{"fake.things.list", []string{"nme"}, `unknown field "nme" (did you mean "name"?); valid fields: id, name`},
 		{"fake.things.list", []string{}, "fields must name at least one field; valid fields: id, name"},
-		{"fake.pairs.list", []string{"x"}, `unknown field "x" (did you mean "a"?); valid fields: a, b`},
+		{"fake.pairs.list", []string{"x"}, `unknown field "x"; fields selects only top-level members of this result: a, b`},
 	} {
 		_, err := invoke(tt.id, tt.fields)
 		var invalid *InvalidRequestError
