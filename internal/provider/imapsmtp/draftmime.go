@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"bytes"
@@ -27,11 +27,11 @@ const (
 	maxDraftBody        = 256 << 10
 	maxDraftAttachments = 10
 	// maxDraftTotalBytes bounds all decoded attachments together; base64 makes the stored message a third
-	// larger, which stays below the 25 MB message size Infomaniak documents.
+	// larger, which stays below the 25 MB message size common mail services accept.
 	maxDraftTotalBytes = 15 << 20
 	maxDraftInline     = 4 << 20
-	// maxDraftInlineBase64 is the encoded length of maxDraftInline.
-	maxDraftInlineBase64 = (maxDraftInline + 2) / 3 * 4
+	// MaxDraftInlineBase64 is the encoded length of maxDraftInline.
+	MaxDraftInlineBase64 = (maxDraftInline + 2) / 3 * 4
 	maxDraftFileName     = 255
 	// draftTransferBytes is the message size above which the longer transfer timeout applies.
 	draftTransferBytes = 1 << 20
@@ -234,12 +234,25 @@ func (d draftSpec) build() ([]byte, []DraftAttachment, error) {
 		return nil, nil, errors.New("the message could not be built")
 	}
 	_, _ = textPart.Write(text)
+	summary, err := d.writeAttachments(writer)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := writer.Close(); err != nil {
+		return nil, nil, errors.New("the message could not be built")
+	}
+	out.Write(parts.Bytes())
+	return out.Bytes(), summary, nil
+}
+
+// writeAttachments writes each attachment as a base64 part and returns their metadata.
+func (d draftSpec) writeAttachments(writer *multipart.Writer) ([]DraftAttachment, error) {
 	summary := make([]DraftAttachment, 0, len(d.attachments))
 	for _, attachment := range d.attachments {
 		contentType := mime.FormatMediaType(attachment.contentType, map[string]string{"name": attachment.name})
 		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": attachment.name})
 		if contentType == "" || disposition == "" {
-			return nil, nil, errors.New("an attachment name cannot be encoded")
+			return nil, errors.New("an attachment name cannot be encoded")
 		}
 		part, err := writer.CreatePart(textproto.MIMEHeader{
 			"Content-Type":              {contentType},
@@ -247,16 +260,12 @@ func (d draftSpec) build() ([]byte, []DraftAttachment, error) {
 			"Content-Disposition":       {disposition},
 		})
 		if err != nil {
-			return nil, nil, errors.New("the message could not be built")
+			return nil, errors.New("the message could not be built")
 		}
 		_, _ = part.Write(base64Lines(attachment.content))
 		sum := sha256.Sum256(attachment.content)
 		summary = append(summary, DraftAttachment{Name: attachment.name, Type: attachment.contentType,
 			Size: int64(len(attachment.content)), SHA256: hex.EncodeToString(sum[:])})
 	}
-	if err := writer.Close(); err != nil {
-		return nil, nil, errors.New("the message could not be built")
-	}
-	out.Write(parts.Bytes())
-	return out.Bytes(), summary, nil
+	return summary, nil
 }

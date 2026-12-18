@@ -12,8 +12,7 @@ func TestDeclaredExclusionFormsMatchTheParser(t *testing.T) {
 		t.Fatal("provider is not registered")
 	}
 	for _, problem := range provider.ExcludeFormProblems(meta.Target, map[string]string{"folder/PATH": "folder/Trash", "folder/PATH/*": "folder/Trash/*", "sender/ADDRESS": "sender/a@example.com"}, []string{}, func(exclude string) error {
-		_, err := parseScopeExcluding([]string{"mailbox/me@example.com"}, []string{exclude})
-		return err
+		return service.ValidateTargets([]string{"mailbox/me@example.com"}, []string{exclude})
 	}) {
 		t.Error(problem)
 	}

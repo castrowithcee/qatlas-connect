@@ -17,6 +17,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/imapsmtp"
 )
 
 var (
@@ -128,7 +129,7 @@ func TestMessagesFlagSetsAndClearsOneFlagWithOneStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got FlagResult
+	var got imapsmtp.FlagResult
 	if err := json.Unmarshal([]byte(result), &got); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestMessagesMoveMovesExactlyOneMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got MoveResult
+	var got imapsmtp.MoveResult
 	if err := json.Unmarshal([]byte(result), &got); err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +280,7 @@ func TestMessagesDeleteMovesToTheTrashFolderOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got MoveResult
+	var got imapsmtp.MoveResult
 	if err := json.Unmarshal([]byte(result), &got); err != nil || got.Destination != "Trash" || got.UID != uid {
 		t.Fatalf("result = %s, err = %v", result, err)
 	}
@@ -351,7 +352,7 @@ func TestMessagesExpungeRemovesOnlyTheOneUID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got MessageState
+	var got imapsmtp.MessageState
 	if err := json.Unmarshal([]byte(result), &got); err != nil || got.UID != target || got.Folder != "Trash" || got.UIDValidity != validity {
 		t.Fatalf("result = %s, err = %v", result, err)
 	}
@@ -471,15 +472,15 @@ func TestAnUnclearOutcomeIsReportedAndNeverRepeated(t *testing.T) {
 			uid := e.f.add(t, "INBOX", "alice@example.net", "one", base)
 			validity := validityOf(t, e, "INBOX")
 			var writes atomic.Int32
-			real := dialIMAP
-			dialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
+			real := service.DialIMAP
+			service.DialIMAP = func(ctx context.Context, trust provider.Trust) (net.Conn, error) {
 				conn, err := real(ctx, trust)
 				if err != nil {
 					return nil, err
 				}
 				return &dropAfter{Conn: conn, match: regexp.MustCompile(`T\d+ ` + tc.command + ` `), writes: &writes}, nil
 			}
-			t.Cleanup(func() { dialIMAP = real })
+			t.Cleanup(func() { service.DialIMAP = real })
 			dials := e.f.dials.Load()
 
 			_, err := e.confirmed("infomaniak.mail.messages."+tc.tool, "change", refArgs("INBOX", uid, validity, tc.extra))

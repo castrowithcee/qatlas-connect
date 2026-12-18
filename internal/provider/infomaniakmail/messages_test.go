@@ -11,20 +11,21 @@ import (
 	"github.com/emersion/go-imap/v2"
 
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/imapsmtp"
 )
 
 var base = time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 
-func decodeMessages(t *testing.T, raw string) MessagesPage {
+func decodeMessages(t *testing.T, raw string) imapsmtp.MessagesPage {
 	t.Helper()
-	var page MessagesPage
+	var page imapsmtp.MessagesPage
 	if err := json.Unmarshal([]byte(raw), &page); err != nil {
 		t.Fatalf("decode %q: %v", raw, err)
 	}
 	return page
 }
 
-func uids(page MessagesPage) []uint32 {
+func uids(page imapsmtp.MessagesPage) []uint32 {
 	out := []uint32{}
 	for _, message := range page.Messages {
 		out = append(out, message.UID)
@@ -32,7 +33,7 @@ func uids(page MessagesPage) []uint32 {
 	return out
 }
 
-func list(t *testing.T, e *environment, connection, arguments string) MessagesPage {
+func list(t *testing.T, e *environment, connection, arguments string) imapsmtp.MessagesPage {
 	t.Helper()
 	result, err := e.invoke("infomaniak.mail.messages.list", connection, arguments)
 	if err != nil {
@@ -220,8 +221,8 @@ func TestResultCountIsCappedAndNewestFirst(t *testing.T) {
 	}
 
 	page := list(t, e, "open", `{"folder":"INBOX"}`)
-	if page.Count != defaultLimit || page.Matched != 130 || !page.HasMore || page.Messages[0].UID != all[129] ||
-		page.Messages[defaultLimit-1].UID != all[130-defaultLimit] {
+	if page.Count != imapsmtp.DefaultLimit || page.Matched != 130 || !page.HasMore || page.Messages[0].UID != all[129] ||
+		page.Messages[imapsmtp.DefaultLimit-1].UID != all[130-imapsmtp.DefaultLimit] {
 		t.Errorf("default page: count %d matched %d more %t first %d", page.Count, page.Matched, page.HasMore, page.Messages[0].UID)
 	}
 	if page := list(t, e, "open", `{"folder":"INBOX","limit":100}`); page.Count != 100 || !page.HasMore {
@@ -302,7 +303,7 @@ func TestSubjectAndAddressesAreBounded(t *testing.T) {
 	e.f.folder(t, "INBOX")
 	e.f.add(t, "INBOX", "alice@example.net", strings.Repeat("s", 1000), base)
 	m := list(t, e, "open", `{"folder":"INBOX"}`).Messages[0]
-	if len([]rune(m.Subject)) != maxSubject {
-		t.Errorf("subject has %d runes, want %d", len([]rune(m.Subject)), maxSubject)
+	if len([]rune(m.Subject)) != imapsmtp.MaxSubject {
+		t.Errorf("subject has %d runes, want %d", len([]rune(m.Subject)), imapsmtp.MaxSubject)
 	}
 }

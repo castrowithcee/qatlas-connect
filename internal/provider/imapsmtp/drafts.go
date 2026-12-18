@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"context"
@@ -13,9 +13,9 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/localfile"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -29,121 +29,6 @@ const (
 	draftUncertainUpdate = "; the new draft may have been created while the old draft still exists, read the " +
 		"drafts folder before repeating"
 )
-
-var draftFieldsSchema = `"to":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"string","minLength":3,"maxLength":254}},` +
-	`"cc":{"type":"array","maxItems":50,"items":{"type":"string","minLength":3,"maxLength":254}},` +
-	`"bcc":{"type":"array","maxItems":50,"items":{"type":"string","minLength":3,"maxLength":254}},` +
-	`"subject":{"type":"string","maxLength":256},` +
-	`"body":{"type":"string","maxLength":262144},` +
-	`"attachments":{"type":"array","maxItems":10,"items":{"type":"object","properties":{` +
-	`"name":{"type":"string","minLength":1,"maxLength":255},` +
-	`"` + localfile.LocalPathArgument + `":` + localfile.LocalPathSchema + `,` +
-	`"` + localfile.ContentArgument + `":{"type":"string","maxLength":` + strconv.Itoa(maxDraftInlineBase64) + `},` +
-	`"content_type":{"type":"string","minLength":3,"maxLength":100}},"additionalProperties":false}}`
-
-var draftFieldArguments = []capability.Argument{
-	{Name: "to", Description: "Recipient addresses, 1 to 50 in To, Cc, and Bcc together; plain addresses only, " +
-		"without display names", Required: true},
-	{Name: "cc", Description: "Cc addresses, plain addresses only"},
-	{Name: "bcc", Description: "Bcc addresses, plain addresses only; stored in the draft as a Bcc header"},
-	{Name: "subject", Description: "Subject, at most 256 characters, without control characters"},
-	{Name: "body", Description: "Plain text of the message as UTF-8, at most 256 KiB"},
-	{Name: "attachments", Description: "Up to 10 attachments, together at most 15 MiB decoded; each is an object " +
-		"with exactly one of local_path (a file in a directory the connection releases for reading) and " +
-		"content_base64 (up to 4 MiB), an optional name (required with content_base64; a file name without a " +
-		"path), and an optional content_type as type/subtype (else from the file extension, else " +
-		"application/octet-stream)"},
-}
-
-var draftResultSchema = `"folder":{"type":"string"},"uidvalidity":{"type":"integer"},"uid":{"type":"integer"},` +
-	`"size":{"type":"integer"},"replaced_uid":{"type":"integer"},` +
-	`"attachments":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},` +
-	`"type":{"type":"string"},"size":{"type":"integer"},"sha256":{"type":"string"}},` +
-	`"required":["name","type","size","sha256"],"additionalProperties":false}}`
-
-var draftResultFields = []capability.Field{
-	{Name: "folder", Description: "The drafts folder the draft was stored in"},
-	{Name: "uidvalidity", Description: "UIDVALIDITY of the drafts folder, when the server reports it"},
-	{Name: "uid", Description: "UID of the new draft in the drafts folder, when the server reports it"},
-	{Name: "size", Description: "Size of the stored message in bytes"},
-	{Name: "replaced_uid", Description: "UID of the old draft that drafts.update removed"},
-	{Name: "attachments", Description: "Name, type, decoded size, and SHA-256 of each attachment; never its content"},
-}
-
-var draftsCreate = capability.Descriptor{
-	ID:      Provider + ".drafts.create",
-	Version: 1,
-	Title:   "Create an Infomaniak mailbox draft",
-	Description: "Store one new draft message in the drafts folder of the bound mailbox with one IMAP APPEND and the " +
-		"flag \\Draft. The message is built from the typed arguments only: From is the mailbox of the connection, " +
-		"Date and Message-ID are generated, the text is quoted-printable UTF-8, and attachments come from " +
-		"local_path or content_base64. No header, flag, folder, or raw message comes from an argument, and a " +
-		"control character in any header value is refused. The drafts folder is the one folder the server marks " +
-		"with the SPECIAL-USE attribute \\Drafts and must be inside the folder targets of the connection. " +
-		"Nothing is sent. The answer holds metadata only",
-	Tags:                  []string{"infomaniak", "mail", "drafts", "create", "attachments", "local"},
-	Risk:                  mailMutationRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider:              Provider,
-	RequiresToolAllowList: true,
-	LocalFiles:            config.LocalFilesRead,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + draftFieldsSchema + `},` +
-		`"required":["to"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + draftResultSchema + `},` +
-		`"required":["folder","size","attachments"],"additionalProperties":false}`),
-	Arguments: draftFieldArguments,
-	Fields:    draftResultFields,
-	Examples: []capability.Example{{Description: "Draft a message with one attachment from a released directory",
-		Arguments: json.RawMessage(`{"to":["client@example.net"],"subject":"Invoice","body":"Please find the invoice attached.",` +
-			`"attachments":[{"local_path":"~/uploads/invoice.pdf"}]}`)}},
-}
-
-var draftsUpdate = capability.Descriptor{
-	ID:      Provider + ".drafts.update",
-	Version: 1,
-	Title:   "Replace an Infomaniak mailbox draft",
-	Description: "Replace one existing draft of the bound mailbox by a complete new one, built from the same typed " +
-		"arguments as drafts.create. IMAP cannot change a message, so the new draft is stored with one APPEND " +
-		"and the old draft is then removed with UID EXPUNGE for its UID only; the new draft gets a new UID. The " +
-		"server must offer UIDPLUS, checked before anything is written. The message must be in the drafts " +
-		"folder and carry the flag \\Draft, otherwise nothing happens. If the removal fails, the error says " +
-		"that the new draft exists and the old one may remain",
-	Tags:                  []string{"infomaniak", "mail", "drafts", "update", "attachments", "local"},
-	Risk:                  mailMutationRisk(capability.EffectUpdate, capability.IdempotencyNonIdempotent),
-	Provider:              Provider,
-	RequiresToolAllowList: true,
-	LocalFiles:            config.LocalFilesRead,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + refSchema + `,` + draftFieldsSchema + `},` +
-		`"required":["folder","uid","uidvalidity","to"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + draftResultSchema + `},` +
-		`"required":["folder","size","attachments"],"additionalProperties":false}`),
-	Arguments: append(append([]capability.Argument{}, refArguments...), draftFieldArguments...),
-	Fields:    draftResultFields,
-	Examples: []capability.Example{{Description: "Replace a draft",
-		Arguments: json.RawMessage(`{"folder":"Drafts","uid":12,"uidvalidity":1700000000,"to":["client@example.net"],` +
-			`"subject":"Invoice","body":"Corrected text."}`)}},
-}
-
-var draftsDelete = capability.Descriptor{
-	ID:      Provider + ".drafts.delete",
-	Version: 1,
-	Title:   "Remove an Infomaniak mailbox draft for good",
-	Description: "Remove exactly one draft of the bound mailbox permanently; it cannot be restored. The message must " +
-		"be in the drafts folder (the one folder the server marks \\Drafts) and carry the flag \\Draft, otherwise " +
-		"nothing happens, so no other message can be removed with this tool. It is marked deleted and removed " +
-		"with UID EXPUNGE for its UID only. The server must offer UIDPLUS",
-	Tags:                  []string{"infomaniak", "mail", "drafts", "delete", "permanent"},
-	Risk:                  mailMutationRisk(capability.EffectDelete, capability.IdempotencyNonIdempotent),
-	Provider:              Provider,
-	RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + refSchema + `},` +
-		`"required":["folder","uid","uidvalidity"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + messageStateSchema + `},` +
-		`"required":["folder","uidvalidity","uid"],"additionalProperties":false}`),
-	Arguments: refArguments,
-	Fields:    messageStateFields,
-	Examples: []capability.Example{{Description: "Remove a draft",
-		Arguments: json.RawMessage(`{"folder":"Drafts","uid":12,"uidvalidity":1700000000}`)}},
-}
 
 // DraftResult is the answer of drafts.create and drafts.update. It never carries message content.
 type DraftResult struct {
@@ -225,38 +110,12 @@ func readAttachment(ctx context.Context, resolved *config.Resolved, index int, i
 	}
 	var content []byte
 	if source == localfile.SourceContent {
-		if name == "" {
-			return draftAttachment{}, invalidRequest(label + ": name is required with " + localfile.ContentArgument)
-		}
-		if len(*input.Content) > maxDraftInlineBase64 {
-			return draftAttachment{}, invalidRequest(label + ": inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
-		}
-		content, err = base64.StdEncoding.DecodeString(*input.Content)
-		if err != nil {
-			return draftAttachment{}, invalidRequest(label + ": " + localfile.ContentArgument + " is not valid base64")
-		}
-		if len(content) > maxDraftInline {
-			return draftAttachment{}, invalidRequest(label + ": inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
-		}
+		content, err = inlineContent(label, name, *input.Content)
 	} else {
-		upload, err := localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
-		if err != nil {
-			return draftAttachment{}, err
-		}
-		defer upload.Close()
-		if upload.Size > remaining {
-			return draftAttachment{}, invalidRequest(label + ": the attachments of a draft are limited to 15 MiB together")
-		}
-		content, err = io.ReadAll(upload)
-		if err != nil {
-			return draftAttachment{}, err
-		}
-		if name == "" {
-			name = upload.Name
-			if !validFileName(name) {
-				return draftAttachment{}, invalidRequest(label + ": the local file name is not usable; pass name")
-			}
-		}
+		name, content, err = fileContent(ctx, resolved, label, name, *input.LocalPath, remaining)
+	}
+	if err != nil {
+		return draftAttachment{}, err
 	}
 	if int64(len(content)) > remaining {
 		return draftAttachment{}, invalidRequest(label + ": the attachments of a draft are limited to 15 MiB together")
@@ -266,6 +125,48 @@ func readAttachment(ctx context.Context, resolved *config.Resolved, index int, i
 		return draftAttachment{}, invalidRequest(label + ": content_type must be a plain type/subtype, not multipart or message")
 	}
 	return draftAttachment{name: name, contentType: contentType, content: content}, nil
+}
+
+// inlineContent decodes content_base64, which needs a name.
+func inlineContent(label, name, encoded string) ([]byte, error) {
+	if name == "" {
+		return nil, invalidRequest(label + ": name is required with " + localfile.ContentArgument)
+	}
+	if len(encoded) > MaxDraftInlineBase64 {
+		return nil, invalidRequest(label + ": inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
+	}
+	content, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, invalidRequest(label + ": " + localfile.ContentArgument + " is not valid base64")
+	}
+	if len(content) > maxDraftInline {
+		return nil, invalidRequest(label + ": inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
+	}
+	return content, nil
+}
+
+// fileContent reads a released local file. An empty name becomes the name of the file.
+func fileContent(ctx context.Context, resolved *config.Resolved, label, name, path string,
+	remaining int64) (string, []byte, error) {
+	upload, err := localfile.OpenForUpload(ctx, resolved, path)
+	if err != nil {
+		return "", nil, err
+	}
+	defer upload.Close()
+	if upload.Size > remaining {
+		return "", nil, invalidRequest(label + ": the attachments of a draft are limited to 15 MiB together")
+	}
+	content, err := io.ReadAll(upload)
+	if err != nil {
+		return "", nil, err
+	}
+	if name == "" {
+		name = upload.Name
+		if !validFileName(name) {
+			return "", nil, invalidRequest(label + ": the local file name is not usable; pass name")
+		}
+	}
+	return name, content, nil
 }
 
 // checkDraft validates the typed fields without any network access, reads the attachments, and builds the
@@ -282,7 +183,7 @@ func (s scope) checkDraft(ctx context.Context, resolved *config.Resolved, input 
 	}
 	raw, summary, err := spec.build()
 	if err != nil {
-		return nil, providerError("build draft", err.Error())
+		return nil, provider.Fail("build draft", err.Error())
 	}
 	return &draftPlan{raw: raw, attachments: summary}, nil
 }
@@ -314,13 +215,13 @@ func (s scope) messageSpec(ctx context.Context, resolved *config.Resolved, input
 	return spec, nil
 }
 
-func invokeDraftsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeDraftsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	var input draftFieldsInput
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError("create draft", "the validated arguments could not be read")
+		return nil, provider.Fail("create draft", "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	bound, err := s.boundScope(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -328,20 +229,20 @@ func invokeDraftsCreate(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
 	return client.CreateDraft(ctx, plan)
 }
 
-func invokeDraftsUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeDraftsUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	var input draftUpdateInput
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError("update draft", "the validated arguments could not be read")
+		return nil, provider.Fail("update draft", "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	bound, err := s.boundScope(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -353,20 +254,20 @@ func invokeDraftsUpdate(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
 	return client.UpdateDraft(ctx, ref, plan)
 }
 
-func invokeDraftsDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func (s *Service) InvokeDraftsDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	var input refArgumentsInput
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError("delete draft", "the validated arguments could not be read")
+		return nil, provider.Fail("delete draft", "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	bound, err := s.boundScope(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -374,7 +275,7 @@ func invokeDraftsDelete(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, resolved, secrets, red)
+	client, err := s.Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
@@ -393,14 +294,14 @@ func appendWithFlag(conn *session, folder string, raw []byte, flag imap.Flag, su
 	command := conn.client.Append(folder, int64(len(raw)), &imap.AppendOptions{Flags: []imap.Flag{flag}})
 	if _, err := command.Write(raw); err != nil {
 		_ = command.Close()
-		return nil, changeFailure(op, err, suffix)
+		return nil, conn.service.changeFailure(op, err, suffix)
 	}
 	if err := command.Close(); err != nil {
-		return nil, changeFailure(op, err, suffix)
+		return nil, conn.service.changeFailure(op, err, suffix)
 	}
 	data, err := command.Wait()
 	if err != nil {
-		return nil, changeFailure(op, err, suffix)
+		return nil, conn.service.changeFailure(op, err, suffix)
 	}
 	return data, nil
 }
@@ -427,7 +328,7 @@ func (c *Client) openDraft(conn *session, op string, ref messageRef) (*loadedMes
 	}
 	selected, err := conn.client.Select(ref.folder, nil).Wait()
 	if err != nil {
-		return nil, failure(op, err)
+		return nil, c.service.failure(op, err)
 	}
 	if selected.UIDValidity != ref.uidValidity {
 		return nil, invalidRequest("uidvalidity no longer matches this folder; list the folder again")
@@ -437,7 +338,7 @@ func (c *Client) openDraft(conn *session, op string, ref messageRef) (*loadedMes
 		return nil, err
 	}
 	if !hasDraftFlag(loaded.flags) {
-		return nil, errNoSuchMessage(op)
+		return nil, c.service.errNoSuchMessage(op)
 	}
 	return loaded, nil
 }
@@ -480,7 +381,7 @@ func (c *Client) UpdateDraft(ctx context.Context, ref messageRef, plan *draftPla
 	}
 	defer conn.close()
 	if !conn.client.Caps().Has(imap.CapUIDPlus) {
-		return nil, unsupported(op, "UID EXPUNGE (UIDPLUS)")
+		return nil, c.service.unsupported(op, "UID EXPUNGE (UIDPLUS)")
 	}
 	if _, err := c.openDraft(conn, op, ref); err != nil {
 		return nil, err
@@ -510,7 +411,7 @@ func (c *Client) DeleteDraft(ctx context.Context, ref messageRef) (*MessageState
 	}
 	defer conn.close()
 	if !conn.client.Caps().Has(imap.CapUIDPlus) {
-		return nil, unsupported(op, "UID EXPUNGE (UIDPLUS)")
+		return nil, c.service.unsupported(op, "UID EXPUNGE (UIDPLUS)")
 	}
 	if _, err := c.openDraft(conn, op, ref); err != nil {
 		return nil, err
