@@ -986,8 +986,8 @@ func (m *Model) logsFrame() (string, string) {
 		return strings.Join(lines, "\n") + "\n", bottom + foot + m.notes()
 	}
 	head, f := build(false)
-	// The full frame must leave a row for the rows or the note, whether or not there are rows to show.
-	if m.height-strings.Count(head, "\n")-strings.Count(f, "\n")-1 < 1 {
+	// The full frame must leave the table its header, its rule and a row, or the note a row.
+	if m.height-strings.Count(head, "\n")-strings.Count(f, "\n")-1 < 3 {
 		return build(true)
 	}
 	return head, f

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"path/filepath"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -46,8 +46,9 @@ func runVaultServe(opts *Options, _ *capability.Registry, successor bool) error 
 // nothing in the environment names an explicit place, and such a process serves the vault, the successor
 // migrates as a run from the default location does and serves the current default file. It does not start
 // when the migration fails or the migrated vault is not the one key opens, rather than serve a place no new
-// client reaches. Any other path stays as it is.
-func successorConfigPath(path string, key *age.X25519Identity) (string, error) {
+// client reaches: its recipient is key's own or, while a move to a hybrid key has not written the new one
+// yet, that of key's previous key. Any other path stays as it is.
+func successorConfigPath(path string, key *kitvault.Key) (string, error) {
 	vaultDir := vault.New(filepath.Dir(path)).Dir()
 	if !config.LegacyDefault(path) || !vaultproc.EarlierServes(vaultDir) {
 		return path, nil
@@ -56,9 +57,15 @@ func successorConfigPath(path string, key *age.X25519Identity) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if recipient, err := vault.New(filepath.Dir(current)).Recipient(); err != nil ||
-		recipient != key.Recipient().String() {
+	recipient, err := vault.New(filepath.Dir(current)).Recipient()
+	if err != nil || !opensRecipient(key, recipient) {
 		return "", errors.New("the vault in the current configuration directory is not the vault handed over")
 	}
 	return current, nil
+}
+
+// opensRecipient reports whether recipient is that of key or of its previous key.
+func opensRecipient(key *kitvault.Key, recipient string) bool {
+	previous := key.Previous()
+	return recipient == key.Recipient().String() || previous != nil && recipient == previous.Recipient().String()
 }

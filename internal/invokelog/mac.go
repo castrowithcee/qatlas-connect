@@ -3,8 +3,8 @@ package invokelog
 import (
 	"errors"
 
-	"filippo.io/age"
 	"github.com/castrowithcee/qatlas-kit/auditlog"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
 // keyLabel is the HKDF context the log key is derived with, so the log key is never the vault's key
@@ -27,15 +27,21 @@ type Key = auditlog.Key
 // answers without ever handing out the key.
 type Checker = auditlog.Checker
 
-// DeriveKey returns the log key of the vault whose private key is id, with the age text of id as the
-// secret, signing under keyLabel and checking older entries under legacyKeyLabel as well. The same vault
-// key always yields the same log key, in the vault process and in a process that unlocked the vault itself
-// alike; another vault key, a new one after 'vault encrypt' included, yields another.
-func DeriveKey(id *age.X25519Identity) (*Key, error) {
-	if id == nil {
+// DeriveKey returns the log key of the vault whose private key is key, signing under keyLabel and checking
+// older entries under legacyKeyLabel as well. The secret is the age text of the key's previous key when it
+// has one, else of the key itself, so a vault that moves to a hybrid key keeps its log key and every line
+// signed before the move stays checkable. The same vault key always yields the same log key, in the vault
+// process and in a process that unlocked the vault itself alike; another vault key, a new one after
+// 'vault encrypt' included, yields another.
+func DeriveKey(key *kitvault.Key) (*Key, error) {
+	if key == nil {
 		return nil, errors.New("no vault key to derive the log key from")
 	}
-	secret := []byte(id.String())
+	if previous := key.Previous(); previous != nil {
+		key = previous
+	}
+	// key has no previous key here, so Text holds the one key alone.
+	secret := []byte(key.Text())
 	defer clear(secret)
 	return auditlog.DeriveKeys(secret, auditlog.KeyLabel{Label: keyLabel, ID: currentMACKey},
 		auditlog.KeyLabel{Label: legacyKeyLabel})

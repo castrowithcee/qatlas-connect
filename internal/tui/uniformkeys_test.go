@@ -34,9 +34,9 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if m.section != sectionCredentials || m.screen != screenNav {
 			t.Fatalf("l = section %v screen %v, want Credentials on the option bar", m.section, m.screen)
 		}
-		press(t, m, "h", "k")
+		press(t, m, "h", "K")
 		if m.section != sectionServices || m.onOptionBar() {
-			t.Fatalf("h, k = section %v bar %v, want Services on the tab line", m.section, m.onOptionBar())
+			t.Fatalf("h, K = section %v bar %v, want Services on the tab line", m.section, m.onOptionBar())
 		}
 		press(t, m, "end")
 		if m.section != sectionGeneral {
@@ -56,7 +56,7 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if name := selectedName(t, m); name != "b-two" {
 			t.Fatalf("j selected %q, want b-two", name)
 		}
-		press(t, m, "k")
+		press(t, m, "K")
 		if name := selectedName(t, m); name != "a-one" {
 			t.Fatalf("k selected %q, want a-one", name)
 		}
@@ -68,7 +68,7 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if m.screen != screenList {
 			t.Fatalf("h in the list = screen %v, want the list unchanged", m.screen)
 		}
-		press(t, m, "k", "k")
+		press(t, m, "K", "K")
 		if m.screen != screenNav {
 			t.Fatalf("k at the first entry = screen %v, want the tab line", m.screen)
 		}
@@ -95,13 +95,13 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if got := m.fieldValue("name"); got != "hjkl" {
 			t.Fatalf("name = %q, want the letters typed as text", got)
 		}
-		// A choice row followed by another choice row: j and k move like the arrows there.
+		// A choice row followed by another choice row: j and K move like the arrows there.
 		focusField(t, m, "service")
 		press(t, m, "j")
 		if m.fields[m.focus].label == "service" {
 			t.Fatal("j on a choice row did not move to the next row")
 		}
-		press(t, m, "k")
+		press(t, m, "K")
 		if m.fields[m.focus].label != "service" {
 			t.Fatalf("k reached %q, want the service row again", m.fields[m.focus].label)
 		}
@@ -123,7 +123,7 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if got := helpOffset(t, m); got != 1 {
 			t.Fatalf("j = offset %d, want 1", got)
 		}
-		press(t, m, "k")
+		press(t, m, "K")
 		if got := helpOffset(t, m); got != 0 {
 			t.Fatalf("k = offset %d, want 0", got)
 		}
@@ -137,9 +137,9 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if targetCursor(m) != 1 {
 			t.Fatalf("j = cursor %d, want 1", targetCursor(m))
 		}
-		press(t, m, "k", "l", "h")
+		press(t, m, "K", "l", "h")
 		if targetCursor(m) != 0 || m.screen != screenTargets {
-			t.Fatalf("k, l, h = cursor %d screen %v, want the first target on the list", targetCursor(m), m.screen)
+			t.Fatalf("K, l, h = cursor %d screen %v, want the first target on the list", targetCursor(m), m.screen)
 		}
 		press(t, m, "esc")
 
@@ -153,9 +153,9 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if p.pathList.cursor() != 1 {
 			t.Fatalf("j = cursor %d, want 1", p.pathList.cursor())
 		}
-		press(t, p, "k", "l", "h")
+		press(t, p, "K", "l", "h")
 		if p.pathList.cursor() != 0 || p.screen != screenPaths {
-			t.Fatalf("k, l, h = cursor %d screen %v, want the first path on the list", p.pathList.cursor(), p.screen)
+			t.Fatalf("K, l, h = cursor %d screen %v, want the first path on the list", p.pathList.cursor(), p.screen)
 		}
 	})
 
@@ -195,7 +195,7 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		for _, step := range []struct {
 			key  string
 			want int
-		}{{"j", 1}, {"k", 0}, {"end", 1}, {"home", 0}} {
+		}{{"j", 1}, {"K", 0}, {"end", 1}, {"home", 0}} {
 			press(t, m, step.key)
 			if got := index(); got != step.want {
 				t.Fatalf("%s = index %d, want %d", step.key, got, step.want)
@@ -214,7 +214,7 @@ func TestVimKeysMoveLikeTheArrowsOnEveryKindOfScreen(t *testing.T) {
 		if m.screen != screenSummary {
 			t.Fatalf("screen = %v, want the summary", m.screen)
 		}
-		press(t, m, "j", "k", "h", "l")
+		press(t, m, "j", "K", "h", "l")
 		if m.screen != screenSummary || m.fail != "" {
 			t.Fatalf("the movement keys changed the summary: screen %v error %q", m.screen, m.fail)
 		}

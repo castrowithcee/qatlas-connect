@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
 // storedLine is a line decoded with the members the log owns, in the order they are written. The tests
@@ -84,4 +85,14 @@ func labelKey(t *testing.T, id *age.X25519Identity, label string) []byte {
 		t.Fatal(err)
 	}
 	return derived
+}
+
+// vaultKey is id as the key of a vault an earlier release created, which holds an X25519 key.
+func vaultKey(t *testing.T, id *age.X25519Identity) *kitvault.Key {
+	t.Helper()
+	key, err := kitvault.ParseKey(id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
 }

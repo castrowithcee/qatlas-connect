@@ -1,5 +1,5 @@
-[1m🌐 Qatlas Connect[m  [1;32m●[m vault unlocked  [90madmin off[m                                                                                       [90m[?] help[m  [90m[:] cmd[m
-[1;34m> [m[1;44m 1 🏠 Overview [m [90m 2 📚 Library [m [90m 3 🔗 Connections [m [90m 4 📈 Activity [m [90m 5 🔑 Access [m [90m 6 🔧 Settings [m                                                     
+[1;34m🌐 Qatlas Connect[m                                                                                                          [1;32m●[m vault unlocked  [90madmin off[m
+[1;34m> [m[1;44m 🏠 Overview [m [90m 📚 Library [m [90m 🔗 Connections [m [90m 📈 Activity [m [90m 🔑 Access [m [90m 🔧 Settings [m                                                                 
 [90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
 [1mOverview[m                                                                                                                       [90mWed, 18 Mar 2026  12:00[m
 [90mSetup and recent activity[m                                                                                                                             
@@ -39,4 +39,4 @@
                                                                                                                                                       
                                                                                                                                                       
                                                                                                                                                       
-[1;34m↓[m[1;34m/[m[1;34m1-6[m [90mopen[m  [1;34mg[m [90msetup[m  [1;34mctrl+l[m [90mlock vault[m  [1;34m:[m [90mcmds[m  [1;34m?[m [90mhelp[m  [1;34mq[m [90mquit[m                                                                                [90m←[m[90m/[m[90m→[m [90mmove[m
+[1;34m↓[m[1;34m/[m[1;34m1-6[m [90mopen[m  [1;34mg[m [90msetup[m  [1;34mctrl+l[m [90mlock vault[m  [1;34m:[m [90mcmds[m  [1;34m?[m [90mhelp[m  [1;34mq[m [90mquit[m  [1;34mk[m [90mactions[m                                                                     [90m←[m[90m/[m[90m→[m [90mmove[m

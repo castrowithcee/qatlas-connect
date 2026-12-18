@@ -3387,7 +3387,6 @@ internal/tui/german_manage_test.go:updateGermanScreens 64 1
 internal/tui/german_test.go:accessGermanScreens 118 1
 internal/tui/german_test.go:vaultGermanScreens 84 2
 internal/tui/help_test.go:TestHelpShowsEveryTopicAndClosesWithEscape 52 20
-internal/tui/helpkeys_test.go:TestHelpListsEveryKeyGroupOfTheScreenItWasOpenedFrom 65 9
 internal/tui/inputmodal_test.go:TestAdminPassphraseModal 57 19
 internal/tui/keyclick_test.go 1836
 internal/tui/keyclick_test.go:assertBarTargetsClickAsKeys 94 30
@@ -3578,7 +3577,6 @@ internal/tui/visual_test.go:visualShots 202 1
 internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
-internal/vault/compat_test.go:TestCompatEncryptedReadsAsItIs 56 24
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
 internal/vault/compat_test.go:TestPlainDocumentErrors 42 18
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17

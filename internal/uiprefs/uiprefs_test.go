@@ -53,8 +53,9 @@ func TestFileOfV200LoadsWithoutWarning(t *testing.T) {
 	}
 }
 
-// The files v2.2.0 wrote, the default one and one with every preference changed, load without a warning.
-func TestFileOfV220LoadsWithoutWarning(t *testing.T) {
+// The files v2.2.0 wrote, the default one and one with every preference changed, load. Only a key that is now
+// reserved for the action overview falls back to the standard with a warning.
+func TestFileOfV220Loads(t *testing.T) {
 	schema := testSchema(t)
 	path := kitprefs.Path(t.TempDir())
 	writeFile(t, path, "theme: terminal\nstart: overview\nicons: unicode\nlanguage: english\nmouse: true\nformat: 2\n")
@@ -66,9 +67,9 @@ func TestFileOfV220LoadsWithoutWarning(t *testing.T) {
 		"keys:\n  info: f3\n  save: f4\n")
 	got, warnings = kitprefs.LoadWarnings(path, schema)
 	want := kitprefs.Prefs{Theme: ThemeQatlasDark, Start: DefaultStart, Icons: kitprefs.IconsNerdFont,
-		Language: kitprefs.LanguageGerman, Keys: map[kittui.ActionID]string{kittui.ActionInfo: "f3", kittui.ActionSave: "f4"},
-		Navigation: kitprefs.NavigationTabs}
-	if !reflect.DeepEqual(got, want) || len(warnings) != 0 {
+		Language: kitprefs.LanguageGerman, Keys: map[kittui.ActionID]string{kittui.ActionInfo: "f3"},
+		Navigation: kitprefs.NavigationTabs, FooterRows: kitprefs.Default(schema).FooterRows}
+	if !reflect.DeepEqual(got, want) || len(warnings) != 1 || !strings.Contains(warnings[0].String(), "f4") {
 		t.Errorf("changed file = %+v %v; want %+v", got, warnings, want)
 	}
 }

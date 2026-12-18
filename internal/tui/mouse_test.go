@@ -114,7 +114,7 @@ func wheelEvent(t *testing.T, m *Model, x, y int, button tea.MouseButton) {
 
 func TestClickOnATabAndAPartOfTheOptionBar(t *testing.T) {
 	m := sizedModel(groupModel(t), 120, 40)
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.section.area() != areaSettings || m.screen != screenNav {
 		t.Fatalf("after the click on the Settings tab: section %v screen %v", m.section, m.screen)
 	}
@@ -124,7 +124,7 @@ func TestClickOnATabAndAPartOfTheOptionBar(t *testing.T) {
 	if m.section != sectionVault || !m.onOptionBar() {
 		t.Fatalf("after the click on Vault: section %v option bar %v", m.section, m.onOptionBar())
 	}
-	clickOn(t, m, "3 Connections")
+	clickOn(t, m, "Connections")
 	if m.section != sectionConnections {
 		t.Errorf("the Connections tab opened %v", m.section)
 	}
@@ -143,7 +143,7 @@ func TestLibrarySubTabsAreTabsForKeyAndClick(t *testing.T) {
 			m.screen = screenNav
 			row := len([]string{headerLine(m)}) + 1
 			line := ansi.Strip(frameLines(m)[row])
-			if !strings.Contains(line, "[Services]") || !strings.Contains(line, "Credentials") || strings.Contains(line, "Library:") {
+			if !strings.Contains(line, "(Services)") || !strings.Contains(line, "Credentials") || strings.Contains(line, "Library:") {
 				t.Fatalf("%dx%d: the sub-tabs read %q, want the active one in brackets", size.w, size.h, line)
 			}
 			if noColor && strings.Split(m.render(), "\n")[row] != line {
@@ -153,7 +153,7 @@ func TestLibrarySubTabsAreTabsForKeyAndClick(t *testing.T) {
 			if m.section != sectionCredentials || !m.onOptionBar() {
 				t.Fatalf("%dx%d: the click on Credentials opened %v", size.w, size.h, m.section)
 			}
-			if line := ansi.Strip(frameLines(m)[row]); !strings.Contains(line, "[Credentials]") {
+			if line := ansi.Strip(frameLines(m)[row]); !strings.Contains(line, "(Credentials)") {
 				t.Errorf("%dx%d: the sub-tabs after the click read %q", size.w, size.h, line)
 			}
 			press(t, m, "left")
@@ -169,7 +169,7 @@ func TestClickOnATabAsksBeforeUnsavedInputIsDropped(t *testing.T) {
 	openSectionByName(t, m, sectionServices)
 	pressNew(t, m)
 	typeText(t, m, "draft")
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenLeave || m.section != sectionServices {
 		t.Fatalf("a click on a tab over a changed form: screen %v section %v, want the leave question", m.screen, m.section)
 	}
@@ -645,7 +645,7 @@ func TestMouseEventsMakeNoCharactersInAFormField(t *testing.T) {
 
 func TestATooSmallTerminalIgnoresTheMouse(t *testing.T) {
 	m := sizedModel(groupModel(t), 120, 40)
-	x, y := cellOf(t, m, "6 Settings")
+	x, y := cellOf(t, m, "Settings")
 	sizedModel(m, minimumWidth-1, minimumHeight-1)
 	view := m.render()
 	clickAt(t, m, x%(minimumWidth-1), y)
@@ -684,7 +684,7 @@ func TestSwitchedOffMouseDoesNothing(t *testing.T) {
 	m.prefs.Icons = kitprefs.IconsNone
 	m.prefs.MouseEnabled = false
 	section := m.section
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.section != section {
 		t.Error("a click switched the area with the mouse off")
 	}
@@ -724,7 +724,7 @@ func TestTheMouseSettingAppliesAtOnce(t *testing.T) {
 	if got, _ := kitprefs.Load(path, PrefsSchema()); got.MouseEnabled {
 		t.Error("tui.yaml still has the mouse on")
 	}
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen == screenNav && m.onOptionBar() {
 		t.Error("a click after switching the mouse off acted")
 	}
@@ -833,16 +833,16 @@ func TestDialogButtonsWorkInTheFullScreenFallback(t *testing.T) {
 		t.Fatalf("screen %v: want the leave question without a modal:\n%s", m.screen, view)
 	}
 	// The tab line is drawn, and does not answer or leave the question.
-	clickOn(t, m, "6")
+	clickOn(t, m, "Activity")
 	if m.screen != screenLeave {
 		t.Fatalf("a click on a tab left the question: screen %v", m.screen)
 	}
-	clickOn(t, m, "keep editing")
+	clickOn(t, m, "keep")
 	if m.screen != screenForm || m.fields[0].value() != "draft" {
 		t.Fatalf("keep editing: screen %v name %q", m.screen, m.fields[0].value())
 	}
 	press(t, m, "esc")
-	clickOn(t, m, "d discard")
+	clickOn(t, m, "d dis")
 	if m.screen == screenLeave || m.screen == screenForm {
 		t.Fatalf("discard left screen %v", m.screen)
 	}
@@ -1069,13 +1069,13 @@ func TestBackButtonStandsOnTheDetailScreensOfAccess(t *testing.T) {
 	if !backInHeader(m) {
 		t.Errorf("approval detail has no back button:\n%s", frameLines(m)[0])
 	}
-	clickOn(t, m, "3 Connections")
+	clickOn(t, m, "Connections")
 	if m.section != sectionConnections || m.screen != screenNav || m.approvalDetail != "" {
 		t.Errorf("tab click from the approval detail: section %v screen %v detail %q", m.section, m.screen, m.approvalDetail)
 	}
 	m.openSection(sectionTokens)
 	m.tokenDetail, m.screen = "ci-valid", screenConfirm
-	clickOn(t, m, "3 Connections")
+	clickOn(t, m, "Connections")
 	if m.section != sectionConnections || m.screen != screenNav || m.tokenDetail != "" {
 		t.Errorf("tab click from the token detail: section %v screen %v detail %q", m.section, m.screen, m.tokenDetail)
 	}
@@ -1125,7 +1125,7 @@ func TestTabClickWorksFromEveryLevel(t *testing.T) {
 			continue
 		}
 		m := c.open(t)
-		clickOn(t, m, "6 Settings")
+		clickOn(t, m, "Settings")
 		if m.section.area() != areaSettings || m.screen != screenNav {
 			t.Errorf("%s: after the click on Settings: section %v screen %v", c.name, m.section, m.screen)
 		}
@@ -1260,58 +1260,57 @@ func TestBackButtonClickInTransferAndSelftestIsEsc(t *testing.T) {
 
 func TestTabClickInTransferAndSelftestStopsAtTheFirstQuestion(t *testing.T) {
 	m := sizedModel(exportAt(exportSelect, exportWithout)(t), 160, 40)
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.export != nil || m.section.area() != areaSettings || m.screen != screenNav {
 		t.Errorf("an untouched export: export %v section %v screen %v, want the Settings tab line", m.export != nil, m.section, m.screen)
 	}
 	m = sizedModel(exportAt(exportPreview, exportWithout)(t), 160, 40)
 	before := m.section
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenLeave || m.section != before {
 		t.Errorf("an export with ticks: screen %v section %v, want the leave question", m.screen, m.section)
 	}
 	m = sizedModel(exportAt(exportPreview, exportWithout)(t), 160, 40)
 	m.export.writing = true
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenTransfer || m.section != before {
 		t.Errorf("a write in flight: screen %v section %v, want no effect", m.screen, m.section)
 	}
 	m = sizedModel(selftestAt(func(_ *Model, _ chan struct{}) (*selftest.Report, error) { return fakeReport("alpha"), nil })(t), 160, 40)
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.st != nil || m.section.area() != areaSettings || m.screen != screenNav {
 		t.Errorf("a finished selftest: section %v screen %v, want the Settings tab line", m.section, m.screen)
 	}
 	m = sizedModel(selftestAt(nil)(t), 160, 40)
-	clickOn(t, m, "6 Settings")
+	clickOn(t, m, "Settings")
 	if m.screen != screenSelftest || !m.st.cancelling {
 		t.Errorf("a running selftest: screen %v, want it ending and still shown", m.screen)
 	}
 }
 
-// A long config path (the temporary directories of some systems are) does not touch the header; where the
-// banner of a release leaves too little room, the keys go before the button, and the header keeps one row.
-func TestBackButtonOutranksTheKeysBesideABannerAndIgnoresALongPath(t *testing.T) {
+// A long config path (the temporary directories of some systems are) does not touch the header, and the back
+// button stands beside the banner of a release, which keeps the header one row.
+func TestBackButtonStandsBesideABannerAndIgnoresALongPath(t *testing.T) {
 	deep := filepath.Join(t.TempDir(), strings.Repeat("deep-directory-", 7))
 	if err := os.MkdirAll(deep, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	// The temporary root of a test is made on first use, so the model is built in a subtest that finds the
 	// long directory first.
-	t.Run("long", func(t *testing.T) { backOutranksTheKeys(t, deep) })
+	t.Run("long", func(t *testing.T) { backBesideTheBanner(t, deep) })
 }
 
-func backOutranksTheKeys(t *testing.T, deep string) {
+func backBesideTheBanner(t *testing.T, deep string) {
 	t.Setenv("TMPDIR", deep)
 	m := sizedModel(groupModel(t), 120, 40)
 	fake := newerRelease()
 	m.updater, m.release = fake, fake.check
 	openSectionByName(t, m, sectionServices)
 	pressNew(t, m)
-	// The keys of the header stand where they act, which a text field they would type into is not.
 	focusField(t, m, providerLabel)
 	row := frameLines(m)[0]
-	if !strings.Contains(row, backText) || !strings.Contains(row, "["+keyLabel(actHelp)+"]") || strings.Contains(row, "deep-directory") {
-		t.Fatalf("header = %q, want the button and the keys and no path", row)
+	if !strings.Contains(row, backText) || !strings.Contains(row, "Update available") || strings.Contains(row, "deep-directory") {
+		t.Fatalf("header = %q, want the button and the banner and no path", row)
 	}
 	clickOn(t, m, backText)
 	if m.screen != screenList {
@@ -1319,22 +1318,11 @@ func backOutranksTheKeys(t *testing.T, deep string) {
 	}
 	pressNew(t, m)
 	focusField(t, m, providerLabel)
-	keysGone := false
 	for width := 120; width >= minimumWidth; width-- {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
-		row := frameLines(m)[0]
-		hints := strings.Contains(row, "["+keyLabel(actHelp)+"]")
-		button := strings.Contains(row, backText)
-		if ansi.StringWidth(row) > width {
+		if row := frameLines(m)[0]; ansi.StringWidth(row) > width {
 			t.Fatalf("width %d: the header is not one row within the terminal: %q", width, row)
 		}
-		if hints && !button {
-			t.Fatalf("width %d: keys without the button: %q", width, row)
-		}
-		keysGone = keysGone || (button && !hints)
-	}
-	if !keysGone {
-		t.Error("the banner never took the room of the keys before the button's")
 	}
 }
 

@@ -37,7 +37,7 @@ func fixtureKey(t *testing.T) (*Key, *age.X25519Identity) {
 	if id.Recipient().String() != fixtureRecipient {
 		t.Fatal("the fixed test vault key changed; the fixture can no longer be checked")
 	}
-	key, err := DeriveKey(id)
+	key, err := DeriveKey(vaultKey(t, id))
 	if err != nil {
 		t.Fatal(err)
 	}

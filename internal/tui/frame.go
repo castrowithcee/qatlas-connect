@@ -23,13 +23,12 @@ func (m *Model) frameSpec() kit.FrameSpec {
 	spec := kit.FrameSpec{
 		Width: max(m.termWidth, 1), Height: max(m.termHeight, 1),
 		Product: tr(tHeaderTitle), ProductShort: tr(tHeaderTitleShort), Icon: m.icon(iconLogo),
-		Status:     append(m.kitMarks(), m.bannerMarks()...),
-		HeaderKeys: m.headerKeys(),
-		Areas:      m.kitAreas(), ActiveArea: active, ActiveTab: tab, ModeTab: mode,
+		Status: append(m.kitMarks(), m.bannerMarks()...),
+		Areas:  m.kitAreas(), ActiveArea: active, ActiveTab: tab, ModeTab: mode,
 		Nav: m.navForm(), PathFocusArea: m.pathArea,
 		Focus: m.navFocus(), Input: m.inputFocus(),
 		Footer:   m.keyHints(m.screenKeys),
-		Position: m.screenPos,
+		Position: m.screenPos, FooterRows: m.prefs.FooterRows,
 	}
 	if m.backShown() {
 		spec.Back = &kit.Hint{Action: actBack, Label: tHeaderBack}
@@ -57,24 +56,14 @@ func (m *Model) inputFocus() kit.InputFocus {
 	return kit.InputNavigation
 }
 
-// headerKeys are the help and command keys at the right end of the header. A screen that reads text acts on
-// them first while its line is empty, so they stand there too.
-func (m *Model) headerKeys() []kit.Hint {
-	typed := m.helpReachable()
-	return []kit.Hint{
-		{Action: actHelp, Label: tHeaderHelp, WhileTyping: typed},
-		{Action: actCommand, Label: tHeaderCmd, WhileTyping: typed},
-	}
-}
-
 // bannerMarks is the banner of a newer release as a mark of the header, in its forms longest first. It takes
-// its room before the keys at the right end, as the warnings of the vault do.
+// its room before the back button, as the warnings of the vault do.
 func (m *Model) bannerMarks() []kit.StatusMark {
 	banners := m.updateBanners()
 	if len(banners) == 0 {
 		return nil
 	}
-	return []kit.StatusMark{{Kind: kit.StatusOK, Text: banners[0], Short: banners[1:], Rank: kit.MarkBeforeKeys, NoGlyph: true}}
+	return []kit.StatusMark{{Kind: kit.StatusOK, Text: banners[0], Short: banners[1:], Rank: kit.MarkBeforeBack, NoGlyph: true}}
 }
 
 // layoutWorkspace derives the room of the workspace from the terminal and the frame. The footer takes a
@@ -116,7 +105,7 @@ func (m *Model) frame(workspace string) string {
 	}
 	for _, t := range targets {
 		switch {
-		case t.Area != "":
+		case t.Area != "" || t.Item == kit.ItemTabsMore:
 			m.frameTabs = append(m.frameTabs, t)
 		case !m.backdrop:
 			m.frameKeys = append(m.frameKeys, t)
@@ -131,7 +120,7 @@ func (m *Model) clickFrame(r kit.MouseResult) tea.Cmd {
 	switch {
 	case r.Action != "":
 		return m.pressAction(r.Action)
-	case r.Zone == kit.ZonePath || r.Zone == kit.ZoneTabs && m.navForm() == kit.NavHeaderChoice:
+	case r.Zone == kit.ZonePath || r.Item == kit.ItemTabsMore || r.Zone == kit.ZoneTabs && m.navForm() == kit.NavHeaderChoice:
 		return m.clickNavField(r)
 	}
 	return m.clickPlace(r.Area, r.Tab)
@@ -158,7 +147,7 @@ func (m *Model) clickPlace(id kit.AreaID, tab kit.TabID) tea.Cmd {
 func (m *Model) clickTab(msg tea.MouseMsg) (tea.Cmd, bool) {
 	targets, acts := m.mouseTargets(true)
 	r := kit.NewMouseMap(targets, true).Handle(msg)
-	if !r.Handled || r.Area == "" {
+	if !r.Handled || r.Area == "" && r.Item != kit.ItemTabsMore {
 		return nil, false
 	}
 	return m.runTarget(r, acts), true
@@ -168,6 +157,10 @@ func (m *Model) clickTab(msg tea.MouseMsg) (tea.Cmd, bool) {
 // it. The hint names the action only where its key acts in the input focus of the screen, so the key goes to
 // the screen as typed.
 func (m *Model) pressAction(a action) tea.Cmd {
+	if a == actActions || a == actActionsF4 {
+		m.openActions()
+		return nil
+	}
 	key, ok := keyOf(a)
 	if !ok {
 		return nil

@@ -36,7 +36,7 @@ func TestEditorStartsOnTheOverview(t *testing.T) {
 	}
 	m.status = "Something happened"
 	view := m.render()
-	for _, want := range []string{"[1 Overview]", "Something happened", "Connections", "Next steps"} {
+	for _, want := range []string{"[Overview]", "Something happened", "Connections", "Next steps"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the Overview does not show %q:\n%s", want, view)
 		}

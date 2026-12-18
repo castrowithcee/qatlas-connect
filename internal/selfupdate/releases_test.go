@@ -353,12 +353,14 @@ func TestTargetQuestionNamesTheStateBeforeTheMigration(t *testing.T) {
 	}
 }
 
-// A rollback to LastWithoutTransition or older is refused, the version above it and any newer one pass, and
-// the update asks the program it installs for its transition step.
-func TestCheckRollbackRefusesVersionsWithoutTheTransitionStep(t *testing.T) {
-	for version, refused := range map[string]bool{"v0.30.0": true, "v2.2.0": true, "v3.8.0": true, "v3.8.0-rc.1": true, "v3.8.1": false, "v3.9.0": false, "v4.0.0": false} {
+// A rollback to LastWithoutHybridVault or older, which cannot read a vault moved to post-quantum keys, is
+// refused with that reason, the version above it and any newer one pass, and the update asks the program it
+// installs for its transition step.
+func TestCheckRollbackRefusesVersionsWithoutTheHybridVault(t *testing.T) {
+	for version, refused := range map[string]bool{"v0.30.0": true, "v3.8.0": true, "v3.9.0": true, "v3.10.0": true,
+		"v3.10.1-rc.1": false, "v3.10.1": false, "v3.11.0": false, "v4.0.0": false} {
 		err := CheckRollback(Target{Version: version, Older: true})
-		if refused != (err != nil) || (refused && !strings.Contains(err.Error(), "QCONNECT_VERSION="+version)) {
+		if refused != (err != nil) || (refused && !strings.Contains(err.Error(), "post-quantum")) {
 			t.Errorf("CheckRollback(%s) = %v, want refused %v", version, err, refused)
 		}
 	}

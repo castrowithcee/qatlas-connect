@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
 // A snapshot carries what the unlock opened, pending entries merged in, and a key that decrypts for the
@@ -50,7 +50,7 @@ func TestSnapshotAndRecipient(t *testing.T) {
 		t.Fatalf("changing a snapshot changed the vault")
 	}
 
-	key, err := age.ParseX25519Identity(snap.Identity)
+	key, err := kitvault.ParseKey(snap.Identity)
 	if err != nil {
 		t.Fatalf("Snapshot().Identity does not parse: %v", err)
 	}

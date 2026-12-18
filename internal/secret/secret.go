@@ -164,28 +164,6 @@ func (e *VaultLockedError) Error() string {
 		"for its passphrase", e.Credential, e.Role)
 }
 
-// ApprovalRequiredError reports that the encrypted vault does not hand the secret of a vault credential to
-// the connection asking for it: the connection was never approved, or its endpoint, provider, permissions,
-// targets, tools list, or the credential entry changed since it was. Nothing was read or handed out. It is a
-// state only a person can change, by approving the connection as it is now; an agent cannot.
-//
-// Connection is empty only for an access that named no connection at all, which is refused the same way.
-type ApprovalRequiredError struct {
-	Connection string
-	Credential string
-}
-
-func (e *ApprovalRequiredError) Error() string {
-	if e.Connection == "" {
-		return fmt.Sprintf("the vault hands the secret of %s only to an approved connection, and this access "+
-			"names none", e.Credential)
-	}
-	return fmt.Sprintf("connection %s is not approved to read its vault credential %s as it is configured now",
-		e.Connection, e.Credential)
-}
-
-func (e *ApprovalRequiredError) Unwrap() error { return vault.ErrApprovalRequired }
-
 // ForConnection returns ctx bound to the connection resolved describes, the one whose operation runs with
 // it. A secret of an encrypted vault is handed out only to a request bound this way, and only when the vault
 // approved that connection as it is now. The application core and the connection test bind every request
@@ -263,13 +241,13 @@ func (e *VaultProcessError) Unwrap() error { return e.Err }
 // VaultProcessRemedy names the way out of err, a failure of a running vault process. A long-running
 // command whose program an update replaced is told to restart (see updatedStep); a process that fails
 // another check or speaks another version cannot be asked to lock either, so it has to be ended by its
-// process id; any other failure, a vault process whose own program was replaced included, is fixed by
-// locking the vault and unlocking it again, which ends such a process.
+// process id; any other failure, a vault process whose own program was replaced or that cannot prove the
+// vault's key included, is fixed by locking the vault and unlocking it again, which ends such a process.
 func VaultProcessRemedy(err error) string {
 	if step, ok := updatedStep(err); ok {
 		return "qconnect was updated since this process started; " + step
 	}
-	if errors.Is(err, vaultproc.ErrReplaced) {
+	if errors.Is(err, vaultproc.ErrReplaced) || errors.Is(err, vaultproc.ErrUnproven) {
 		return EndVaultProcess(err) + ", then 'qconnect vault unlock'"
 	}
 	if errors.Is(err, vaultproc.ErrRefused) || errors.Is(err, vaultproc.ErrVersion) {
@@ -281,13 +259,13 @@ func VaultProcessRemedy(err error) string {
 // EndVaultProcess says how to end the vault process err came from: by its id where the error carries one,
 // otherwise by finding it first. Where the vault process only refused this process because an update
 // replaced its program, the step is the restart instead; no kill helps there. A vault process whose own
-// program was replaced is ended by 'qconnect vault lock'. On Windows a vault process has no console and no
+// program was replaced, or that cannot prove the vault's key, is ended by 'qconnect vault lock'. On Windows a vault process has no console and no
 // window to close, so it is ended with taskkill, and found by its program.
 func EndVaultProcess(err error) string {
 	if step, ok := updatedStep(err); ok {
 		return step
 	}
-	if errors.Is(err, vaultproc.ErrReplaced) {
+	if errors.Is(err, vaultproc.ErrReplaced) || errors.Is(err, vaultproc.ErrUnproven) {
 		return "run 'qconnect vault lock'"
 	}
 	var peer *vaultproc.PeerError
@@ -699,11 +677,11 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 		return nil
 	}
 	scope := ScopeOf(resolved)
-	refused := &ApprovalRequiredError{Connection: resolved.Name, Credential: ref.Name}
+	refused := func() error { return r.refusal(resolved.Name, ref.Name) }
 	switch state {
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApprovalFor(scope, ref.Name), vault.ErrApprovalRequired) {
-			return refused
+			return refused()
 		}
 	case vault.StateLocked:
 		client := r.processClient()
@@ -713,7 +691,7 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 		switch err := client.CheckCredential(ctx, scope, ref.Name); {
 		case err == nil:
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return refused
+			return refused()
 		case errors.Is(err, vaultproc.ErrNotRunning):
 			return &VaultLockedError{}
 		default:
@@ -806,10 +784,10 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 		return "", false, false, errNoVault
 	}
 	scope, bound := scopeFrom(ctx)
-	refused := &ApprovalRequiredError{Credential: credential, Connection: scope.Connection}
+	refused := func() error { return r.refusal(scope.Connection, credential) }
 	if client := r.processClient(); client != nil {
 		if !bound || !scope.Releases(credential, role) {
-			return "", false, false, refused
+			return "", false, false, refused()
 		}
 		// The client sends nothing, not even the credential name, before the process proved that it holds
 		// this vault's key. Every call is a connection of its own, so a process started or locked after
@@ -820,7 +798,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 			markSealed(ctx)
 			return value, found, true, nil
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", false, false, refused
+			return "", false, false, refused()
 		case !errors.Is(err, vaultproc.ErrNotRunning):
 			return "", false, false, &VaultProcessError{Credential: credential, Role: role, Err: err}
 		}
@@ -839,11 +817,11 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 	if state == vault.StateUnlocked {
 		// Unlocked means encrypted: the value read is dropped unless the connection is approved.
 		if !bound || !scope.Releases(credential, role) {
-			return "", false, false, refused
+			return "", false, false, refused()
 		}
 		switch err := r.vault.CheckApprovalFor(scope, credential); {
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", false, false, refused
+			return "", false, false, refused()
 		case err != nil:
 			return "", false, false, err
 		}
@@ -891,11 +869,11 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 		return nil
 	}
 	scope := ScopeOf(resolved)
-	refused := &ApprovalRequiredError{Connection: resolved.Name, Credential: resolved.Credential}
+	refused := func() error { return r.refusal(resolved.Name, resolved.Credential) }
 	switch state {
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApproval(scope), vault.ErrApprovalRequired) {
-			return refused
+			return refused()
 		}
 	case vault.StateLocked:
 		client := r.processClient()
@@ -905,7 +883,7 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 		switch err := client.Check(ctx, scope); {
 		case err == nil:
 		case errors.Is(err, vault.ErrApprovalRequired):
-			return refused
+			return refused()
 		case errors.Is(err, vaultproc.ErrNotRunning):
 			return &VaultLockedError{}
 		default:

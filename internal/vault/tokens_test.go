@@ -2,7 +2,7 @@ package vault
 
 import (
 	"errors"
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -386,7 +386,7 @@ func TestOpenWithKeyApprovesForTheVaultOnDisk(t *testing.T) {
 	if err := again.CheckApproval(change); err != nil {
 		t.Errorf("CheckApproval() after a token approval = %v, want it approved", err)
 	}
-	other, _ := age.GenerateX25519Identity()
+	other, _ := kitvault.GenerateKey()
 	if _, err := OpenWithKey(v.Dir(), other); err == nil {
 		t.Errorf("OpenWithKey() with another key succeeded")
 	}

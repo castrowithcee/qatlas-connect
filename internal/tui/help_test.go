@@ -225,34 +225,6 @@ func TestHelpIsAPanelOverTheScreenWhereThereIsRoom(t *testing.T) {
 	}
 }
 
-// The key lists stand at the end of the first topic, the keys of the screen under "This screen" and the
-// global actions under "Everywhere", with the keys bound now; the other topics end
-// without them.
-func TestHelpKeyListsEndTheFirstTopic(t *testing.T) {
-	keepKeys(t)
-	applyKeys(map[action]string{actCommand: "f6"})
-	m := sizedModel(groupModel(t), 120, 40)
-	openSectionByName(t, m, sectionConnections)
-	press(t, m, "?")
-	// The help learns the length of its text as it draws, as after every key of a run.
-	m.render()
-	press(t, m, "end")
-	plain := ansi.Strip(m.render())
-	screen, all := strings.Index(plain, "This screen"), strings.Index(plain, "Everywhere")
-	if screen < 0 || screen > all {
-		t.Fatalf("the keys of the screen do not come first:\n%s", plain)
-	}
-	if !strings.Contains(plain[all:], "F6") {
-		t.Errorf("the global keys do not name the command key in force:\n%s", plain)
-	}
-	press(t, m, "right")
-	m.render()
-	press(t, m, "end")
-	if plain := ansi.Strip(m.render()); strings.Contains(plain, "Everywhere") {
-		t.Errorf("the second topic ends with the key lists:\n%s", plain)
-	}
-}
-
 func TestHelpOpensOnTheTopicItLastShowed(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 150, Height: 42})

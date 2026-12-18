@@ -239,7 +239,7 @@ func (m *Model) runTarget(r kittui.MouseResult, acts []func() tea.Cmd) tea.Cmd {
 		}
 		return m.clickList(r)
 	}
-	if r.Area != "" || r.Action != "" {
+	if r.Area != "" || r.Action != "" || r.Item == kittui.ItemTabsMore {
 		m.touchAdminSessionIfActive()
 		return m.clickFrame(r)
 	}

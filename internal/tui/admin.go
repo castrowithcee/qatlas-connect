@@ -153,9 +153,12 @@ func (m *Model) handleAdminVerified(msg adminVerifiedMsg) tea.Cmd {
 	// exactly as an ungated call to action would have found it, before action runs and decides for itself
 	// where the screen goes from there.
 	m.screen = msg.back
-	// The passphrase may just have unlocked the vault in this window.
+	// The passphrase may just have unlocked the vault in this window, and moved it to a post-quantum key.
 	m.noteWindowKey()
 	m.startAdminSession()
+	if msg.locked {
+		return tea.Batch(msg.action(), m.followKeyMove())
+	}
 	return msg.action()
 }
 

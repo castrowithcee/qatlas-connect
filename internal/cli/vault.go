@@ -124,11 +124,11 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"entry that was queued in pending while it was locked. On Linux, macOS, and Windows it then starts a\n" +
 			"vault process that holds the unlocked vault in memory, detached from the terminal, so it outlives\n" +
 			"the session that started it; it locks itself after the idle timeout of 'vault settings' without a\n" +
-			"read, on 'qconnect vault lock', or when the machine restarts. A vault process that is already running is reported,\n" +
-			"not started a second time, and nothing is asked. A vault process of the release before\n" +
-			"qatlas-connect that still holds the vault unlocked is ended before the new one starts. Where\n" +
-			"systemd-logind would end the process at logout or remove its socket, a warning names the setting,\n" +
-			"such as 'loginctl enable-linger'.\n\n" +
+			"read, on 'qconnect vault lock', or when the machine restarts. A running vault process is reported and nothing\n" +
+			"is asked, unless the vault still has its X25519 key: the unlock moves it to a post-quantum key and replaces\n" +
+			"that process. A vault process of the release before qatlas-connect that still holds the vault unlocked is\n" +
+			"ended before the new one starts. Where systemd-logind would end the process at logout or remove its socket, a\n" +
+			"warning names the setting, such as 'loginctl enable-linger'.\n\n" +
 			"On Windows the process listens on a named pipe only this user can open, has no console, so closing\n" +
 			"the terminal, Windows Terminal or the console window alike, leaves it running, and ends at logout or\n" +
 			"restart at the latest. It keeps other processes of this user from reading its memory, but less\n" +
@@ -217,8 +217,8 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 		Short: "Switch the vault's encryption off",
 		Long: "Asks for the current passphrase on the terminal, merges every entry queued in pending first so\n" +
 			"nothing is lost, and then writes the document as plain secrets.json and removes key.age,\n" +
-			"recipient, and secrets.age. --confirm is required (without it the command fails as\n" +
-			"confirmation-required), and a wrong passphrase aborts without\n" +
+			"bridge.age, previous.age, recipient, and secrets.age. --confirm is required (without it the\n" +
+			"command fails as confirmation-required), and a wrong passphrase aborts without\n" +
 			"touching any file. Afterwards 'qconnect vault status' warns that the vault is unencrypted, the same\n" +
 			"way it does for a vault that was never encrypted at all. Run against a vault that is not\n" +
 			"encrypted, it refuses and says there is nothing to decrypt. A vault process that holds the vault\n" +
@@ -699,6 +699,11 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 		addWarning(&status.Warning, "while the vault is unencrypted, connections are not bound to approvals: "+
 			"any connection reading a vault credential gets its secret")
 	}
+	if status.ApprovalsMissing {
+		addWarning(&status.Warning, "the vault holds no approvals since it moved to a post-quantum key: every "+
+			"connection that reads a vault credential ends with approval-required until it is approved again with "+
+			"'qconnect vault approve' or in 'qconnect tui'")
+	}
 	if legacyCredentialsExist(v) {
 		addWarning(&status.Warning,
 			"credentials.yaml still holds plaintext secrets; run 'qconnect vault migrate' to move them into the vault")
@@ -750,6 +755,10 @@ func vaultProcessOf(ctx context.Context, v *vault.Vault, state vault.State, warn
 		return vaultProcessState{State: "none"}
 	}
 	addWarning(warning, "the vault process cannot be asked: "+err.Error())
+	if errors.Is(err, vaultproc.ErrUnproven) {
+		addWarning(warning, "it may hold the vault's key from before the vault moved to a post-quantum key; "+
+			"'qconnect vault unlock' replaces it and 'qconnect vault lock' ends it")
+	}
 	return vaultProcessState{State: "unknown"}
 }
 
@@ -826,45 +835,9 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 	}
 
 	ctx := contextOrBackground(c.Context())
-	var client *vaultproc.Client
-	var configPath string
+	var before unlockProcess
 	if vaultProcessSupported {
-		if client, err = vaultProcessClient(v); err != nil {
-			return classifyUserError(err)
-		}
-		// A running process already holds the vault: nothing is asked, and no second one is started.
-		status, err := client.Status(ctx)
-		if err == nil {
-			fmt.Fprintf(c.OutOrStdout(), "the vault is already unlocked in a vault process (pid %d) until %s, "+
-				"later when it is read before; 'qconnect vault lock' locks it at once\n",
-				status.PID, formatLocksAt(status.LocksAt))
-			return nil
-		}
-		if errors.Is(err, vaultproc.ErrReplaced) {
-			// Its program was replaced and no successor took over, so it cannot be asked to lock; ending it
-			// is what 'vault lock' does.
-			pid, endErr := vaultproc.EndReplaced(ctx, client, err)
-			if endErr != nil {
-				return endErr
-			}
-			if pid > 0 {
-				fmt.Fprintf(c.ErrOrStderr(), "qconnect: ended the vault process (pid %d), whose program was "+
-					"replaced since it started\n", pid)
-			}
-		} else if !errors.Is(err, vaultproc.ErrNotRunning) {
-			return err
-		}
-		// This release cannot ask a vault process of the earlier one; ended, it no longer holds the vault
-		// beside the process started here.
-		ended, err := manage.EndEarlier(ctx, opts.Config, v)
-		for _, pid := range ended {
-			fmt.Fprintf(c.ErrOrStderr(), "qconnect: ended the vault process of the release before qatlas-connect "+
-				"(pid %d), which held the vault unlocked\n", pid)
-		}
-		if err != nil {
-			return err
-		}
-		if configPath, err = absConfigPath(opts); err != nil {
+		if before, err = vaultProcessBeforeUnlock(c, opts, v); err != nil || before.done {
 			return err
 		}
 	}
@@ -898,11 +871,15 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 		return nil
 	}
 
+	if done, err := endEarlierKeyProcess(c, v, before); err != nil || done {
+		return err
+	}
 	snap, err := v.Snapshot()
 	if err != nil {
 		return err
 	}
-	status, err := vaultproc.StartProcess(ctx, configPath, snap, client)
+	client := before.client
+	status, err := vaultproc.StartProcess(ctx, before.configPath, snap, client)
 	if err != nil {
 		return fmt.Errorf("%s, but the vault stays locked for later invocations: %w", mergedText, err)
 	}

@@ -41,7 +41,7 @@ func TestDefaultKeymapKeepsTheKnownKeys(t *testing.T) {
 		actInfo: "i", actSave: "f2", actHelp: "?", actCommand: ":", actLock: "ctrl+l", actBack: "esc", actDelete: "d",
 		actForceQuit: "ctrl+c", actUp: "up", actDown: "down", actLeft: "left", actRight: "right", actHome: "home",
 		actEnd: "end", actPageUp: "pgup", actPageDown: "pgdown", actNext: "tab", actPrev: "shift+tab",
-		actVimUp: "k", actVimDown: "j", actVimLeft: "h", actVimRight: "l",
+		actVimUp: "K", actVimDown: "j", actVimLeft: "h", actVimRight: "l", actActions: "k", actActionsF4: "f4",
 		actTopicNext: "tab", actTopicPrev: "shift+tab",
 		actEnter: "enter", actSpace: "space", actSearch: "/", actQuit: "q", actYes: "y", actNo: "n", actDiscard: "d",
 		actSetup: "g", actCopy: "c", actNew: "n", actApproveAll: "A", actEdit: "e", actRename: "r", actReveal: "V",
@@ -70,7 +70,7 @@ func TestDefaultKeymapKeepsTheKnownKeys(t *testing.T) {
 func TestRebindingChangesFooterAndDispatchTogether(t *testing.T) {
 	rebind(t, actHelp, "ctrl+x")
 	rebind(t, actCommand, "f3")
-	rebind(t, actSave, "f4")
+	rebind(t, actSave, "f7")
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 
@@ -104,14 +104,14 @@ func TestRebindingChangesFooterAndDispatchTogether(t *testing.T) {
 	}
 
 	press(t, m, "2", "n")
-	if view := m.render(); !strings.Contains(view, "F4 save") || strings.Contains(view, "F2 save") {
+	if view := m.render(); !strings.Contains(view, "F7 save") || strings.Contains(view, "F2 save") {
 		t.Fatalf("the form footer does not follow the save key:\n%s", view)
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyF2})
 	if m.fail != "" || m.status != "" {
 		t.Fatalf("the old save key still saves: fail %q status %q", m.fail, m.status)
 	}
-	m.Update(tea.KeyPressMsg{Code: tea.KeyF4})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyF7})
 	if m.fail == "" && m.status == "" {
 		t.Fatal("the new save key does nothing")
 	}
@@ -158,11 +158,11 @@ func TestKeyTableIsValidAndRebindingKeepsItValid(t *testing.T) {
 		t.Error("delete and discard, new and no should share a key on different levels")
 	}
 	// A swap of two keys is valid as a whole, a collision is refused as a whole.
-	applyKeys(map[action]string{actInfo: "f3", actSave: "f4", actHelp: "ctrl+x", actCommand: "f7", actLock: "f6"})
-	if keyLabel(actCommand) != "F7" || keyLabel(actHelp) != "ctrl+x" || keyLabel(actLock) != "F6" || keyLabel(actSave) != "F4" {
+	applyKeys(map[action]string{actInfo: "f3", actSave: "f7", actHelp: "ctrl+x", actCommand: "f6", actLock: "ctrl+]"})
+	if keyLabel(actCommand) != "F6" || keyLabel(actHelp) != "ctrl+x" || keyLabel(actLock) != "ctrl+]" || keyLabel(actSave) != "F7" {
 		t.Errorf("the swapped keys are not in force: %s %s %s %s", keyLabel(actCommand), keyLabel(actHelp), keyLabel(actLock), keyLabel(actSave))
 	}
-	applyKeys(map[action]string{actSave: "f4", actLock: "f4"})
+	applyKeys(map[action]string{actSave: "f7", actLock: "f7"})
 	if keyLabel(actSave) != "F2" || keyLabel(actLock) != "ctrl+l" {
 		t.Errorf("two actions on one key were taken: %s %s", keyLabel(actSave), keyLabel(actLock))
 	}
@@ -189,8 +189,8 @@ func TestCheckRefusesReservedStandardKeys(t *testing.T) {
 	if _, err := keymap.CheckBinding(actInfo, "f3", nil); err != nil {
 		t.Errorf("Check(info, f3) = %v", err)
 	}
-	if _, err := keymap.CheckBinding(actSave, "f4", nil); err != nil {
-		t.Errorf("Check(save, f4) = %v", err)
+	if _, err := keymap.CheckBinding(actSave, "f7", nil); err != nil {
+		t.Errorf("Check(save, f7) = %v", err)
 	}
 	for _, k := range []string{"ctrl+]", "ctrl+\\"} {
 		if _, err := keymap.CheckBinding(actLock, k, nil); err != nil {
@@ -217,14 +217,14 @@ func TestLoadKeepsValidKeysBesideAReservedOne(t *testing.T) {
 	if keyLabel(actCommand) != ":" || keyLabel(actLock) != "F6" {
 		t.Errorf("the loaded keys are not in force: %s %s", keyLabel(actCommand), keyLabel(actLock))
 	}
-	if err := os.WriteFile(path, []byte("keys:\n  info: f3\n  save: f4\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("keys:\n  info: f3\n  save: f7\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if prefs, warnings = kitprefs.Load(path, PrefsSchema()); len(warnings) != 0 {
 		t.Fatalf("warnings = %v", warnings)
 	}
 	applyKeys(prefs.Keys)
-	if keyLabel(actSave) != "F4" {
+	if keyLabel(actSave) != "F7" {
 		t.Errorf("save = %s", keyLabel(actSave))
 	}
 }
@@ -394,9 +394,9 @@ func keyLiteralFindings(t *testing.T, glob string) []string {
 // The vim letters move only where nothing is typed: the movement bindings do not match them, and moveKey
 // leaves them alone on a screen that reads text.
 func TestVimLettersMoveOnlyWhereNothingIsTyped(t *testing.T) {
-	k := tea.KeyPressMsg{Code: 'k', Text: "k"}
+	k := tea.KeyPressMsg{Code: 'K', Text: "K"}
 	if keyIs(k, actUp) {
-		t.Fatal("k matches the movement binding up")
+		t.Fatal("K matches the movement binding up")
 	}
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
@@ -404,15 +404,15 @@ func TestVimLettersMoveOnlyWhereNothingIsTyped(t *testing.T) {
 	if !m.typing() {
 		t.Fatal("the secret dialog does not read text")
 	}
-	if got := m.moveKey(k); keyIs(got, actUp) || got.String() != "k" {
-		t.Errorf("k became %q on a text screen", got.String())
+	if got := m.moveKey(k); keyIs(got, actUp) || got.String() != "K" {
+		t.Errorf("K became %q on a text screen", got.String())
 	}
 	m.screen = screenList
 	if m.typing() {
 		t.Fatal("the list reads text")
 	}
 	if got := m.moveKey(k); !keyIs(got, actUp) || got.String() != "up" {
-		t.Errorf("k became %q on a screen without text, want up", got.String())
+		t.Errorf("K became %q on a screen without text, want up", got.String())
 	}
 }
 
@@ -485,13 +485,13 @@ func TestFooterNamesFixedKeysFromTheTable(t *testing.T) {
 	}
 }
 
-// The header names help and the command line through the binding in force.
-func TestHeaderNamesTheBoundCommandKey(t *testing.T) {
-	rebind(t, actCommand, "f3")
+// The footer names the action overview through the binding in force.
+func TestFooterNamesTheBoundActionsKey(t *testing.T) {
+	rebind(t, actActions, "f6")
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	if head := ansi.Strip(headerLine(m)); !strings.Contains(head, "[F3] cmd") || strings.Contains(head, "[:]") {
-		t.Errorf("header = %q", head)
+	if foot := ansi.Strip(footerText(m)); !strings.Contains(foot, "F6 actions") || strings.Contains(foot, "k actions") {
+		t.Errorf("footer = %q", foot)
 	}
 }
 

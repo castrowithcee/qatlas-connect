@@ -14,7 +14,7 @@ import (
 
 // The handover of a release before the kit's channel, the JSON of vault.Snapshot, becomes the kit's state:
 // the key, the secrets and bindings as the document, the lock time, the unlock time and the maximum. An
-// unlock time in the future counts from the successor's start.
+// unlock time in the future counts from the successor's start. Such a release held an X25519 key.
 func TestDecodeEarlierReadsTheEarlierHandover(t *testing.T) {
 	key, err := age.GenerateX25519Identity()
 	if err != nil {
@@ -31,7 +31,7 @@ func TestDecodeEarlierReadsTheEarlierHandover(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decodeEarlier() = %v", err)
 	}
-	if state.Identity.String() != key.String() || !state.LocksAt.Equal(locksAt) || !state.UnlockedAt.Equal(unlockedAt) ||
+	if state.Identity.Text() != key.String() || !state.LocksAt.Equal(locksAt) || !state.UnlockedAt.Equal(unlockedAt) ||
 		state.MaxUnlock != 2*time.Hour {
 		t.Fatalf("decodeEarlier() = %+v", state)
 	}

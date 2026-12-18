@@ -85,7 +85,7 @@ func translateIn(err error, commit bool) error {
 	case errors.Is(err, kitvaultproc.ErrProgramRefused):
 		told = tell(ErrProgramRefused, err, "")
 	case errors.Is(err, kitvaultproc.ErrUnproven):
-		told = tell(errUnproven, err, "")
+		told = tell(ErrUnproven, err, "")
 	case errors.Is(err, kitvaultproc.ErrVersion):
 		told = tell(ErrVersion, err, "")
 	case errors.Is(err, kitvaultproc.ErrHandover):

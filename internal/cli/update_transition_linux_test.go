@@ -33,7 +33,7 @@ func TestRollbackKeepsTheRestoreWhenTheTransitionStepFails(t *testing.T) {
 	if got, _ := os.ReadFile(f.config); string(got) != rollbackBackups()[newestReadable] {
 		t.Errorf("configuration = %q, want the restored backup", got)
 	}
-	for _, want := range []string{"v3.9.0 is installed", "transition step did not complete", "qconnect transition v4.0.0", newestReadable} {
+	for _, want := range []string{"v3.11.0 is installed", "transition step did not complete", "qconnect transition v4.0.0", newestReadable} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("stderr lacks %q: %q", want, stderr)
 		}

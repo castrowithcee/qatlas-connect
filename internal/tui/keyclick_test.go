@@ -1242,6 +1242,16 @@ func assertExplanationTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
 	wheels.add(t.Name(), build, base.termWidth/2, base.termHeight/2, firstKey(t, actDown), firstKey(t, actDown), firstKey(t, actDown))
 }
 
+// pickerTargetNames are the targets a picker must have: the one line footer of the smallest terminal drops the
+// group of space, and the tick boxes stay targets.
+func pickerTargetNames(width int) []string {
+	names := []string{"row", "tick", "search", string(actEnter), string(actBack)}
+	if width > minimumWidth {
+		names = append(names, string(actSpace))
+	}
+	return names
+}
+
 // assertPickerTargetsClickAsKeys requires each target of the picker of a row of ticked values, over
 // the form or in the workspace with its keys in the footer, to act as its key: a row as the moves to it, the
 // marked row as enter, a tick box as the moves and space, a button or a key as its key, and a click beside the
@@ -1296,7 +1306,7 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 			assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
 		}
 	}
-	for _, want := range []string{"row", "tick", "search", string(actEnter), string(actBack), string(actSpace)} {
+	for _, want := range pickerTargetNames(width) {
 		if !seen[want] {
 			t.Errorf("the picker at %dx%d has no target %q: %v", width, height, want, seen)
 		}
@@ -1631,8 +1641,7 @@ func (m *Model) modalShown() bool {
 	return m.modal != nil || d.x1 > d.x0 && d.y1 > d.y0
 }
 
-// assertFrameControlsAreTargets requires a target for each control the frame draws: the back button, the
-// header keys and each key of a footer group with its label, as cells of the drawn lines, and each tab.
+// assertFrameControlsAreTargets requires a target for each control the frame draws: the back button and each key of a footer group with its label, as cells of the drawn lines, and each tab.
 func assertFrameControlsAreTargets(t *testing.T, m *Model) {
 	t.Helper()
 	view, _ := m.kitFrame().Render(styles.Styles, m.spec)
@@ -1647,7 +1656,7 @@ func assertFrameControlsAreTargets(t *testing.T, m *Model) {
 		return false
 	}
 	text := translator(infoExtraLabel() != "" && !m.infoReachable())
-	keys := m.spec.HeaderKeys
+	var keys []kittui.Hint
 	if m.spec.Back != nil {
 		keys = append(keys, *m.spec.Back)
 	}
@@ -1683,14 +1692,21 @@ func assertFrameControlsAreTargets(t *testing.T, m *Model) {
 		}
 		return
 	}
+	assertAreaTabsAreTargets(t, m, lines[1])
+}
+
+// assertAreaTabsAreTargets requires every area tab of the line to be a target; a narrow line shows a window of
+// the tabs and a counter for the others.
+func assertAreaTabsAreTargets(t *testing.T, m *Model, line string) {
+	t.Helper()
 	tabs := 0
 	for _, target := range m.frameTabs {
-		if target.Tab == "" {
+		if target.Tab == "" && target.Item != kittui.ItemTabsMore {
 			tabs++
 		}
 	}
-	if tabs != int(areaCount) {
-		t.Errorf("%d of %d area tabs are targets:\n%s", tabs, areaCount, lines[1])
+	if tabs != int(areaCount) && !strings.ContainsAny(line, "‹›") {
+		t.Errorf("%d of %d area tabs are targets:\n%s", tabs, areaCount, line)
 	}
 }
 

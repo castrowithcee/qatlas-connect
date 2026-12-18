@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -61,7 +61,7 @@ func shortRuntimeDir(t *testing.T) string {
 
 // startProcess serves the vault in dir from this test process, the way 'qconnect vault unlock' hands it to a
 // vault process. key replaces the vault's own key when it is not nil.
-func startProcess(t *testing.T, dir string, key *age.X25519Identity) *vaultproc.Server {
+func startProcess(t *testing.T, dir string, key *kitvault.Key) *vaultproc.Server {
 	t.Helper()
 	v := vault.New(dir)
 	if _, err := v.Unlock(processPassphrase); err != nil {
@@ -72,7 +72,7 @@ func startProcess(t *testing.T, dir string, key *age.X25519Identity) *vaultproc.
 		t.Fatalf("Snapshot() = %v", err)
 	}
 	if key != nil {
-		snap.Identity = key.String()
+		snap.Identity = key.Text()
 	}
 	s, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
 	if err != nil {
@@ -130,9 +130,10 @@ func TestResolveFromTheVaultProcess(t *testing.T) {
 
 // A process at the vault's socket that cannot prove it holds this vault's key is an error of its own. It
 // is never answered by asking for the passphrase, and it is told nothing, the credential name included.
+// 'qconnect vault lock' ends it.
 func TestResolveRefusesAVaultProcessWithAnotherKey(t *testing.T) {
 	r, dir := processFixture(t)
-	other, err := age.GenerateX25519Identity()
+	other, err := kitvault.GenerateKey()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +145,7 @@ func TestResolveRefusesAVaultProcessWithAnotherKey(t *testing.T) {
 	if !errors.As(err, &process) || !errors.Is(err, vaultproc.ErrRefused) || !errors.As(err, &peer) {
 		t.Fatalf("Resolve() = %v, want *VaultProcessError refusing the process", err)
 	}
-	if !strings.Contains(err.Error(), "kill ") || strings.Contains(err.Error(), canaryVault) {
+	if !strings.Contains(err.Error(), "'qconnect vault lock'") || strings.Contains(err.Error(), canaryVault) {
 		t.Errorf("Resolve() error = %q, want how to end the process and no secret", err)
 	}
 	// Listed as locked, the connection would send the user to unlock a vault that is unlocked already.

@@ -629,7 +629,7 @@ func TestApprovalsNavigation(t *testing.T) {
 
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
 	view := m.render()
-	for _, want := range []string{"4", "[Approvals]"} {
+	for _, want := range []string{"[Access]", "(Approvals)"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the narrow navigation does not show %q:\n%s", want, view)
 		}

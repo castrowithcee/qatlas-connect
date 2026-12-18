@@ -44,7 +44,7 @@ func TestPassphraseDialogsFitMinimumSize(t *testing.T) {
 				assertViewFits(t, view, minimumWidth, minimumHeight)
 				esc := "esc cancel"
 				if uiLang == i18n.German {
-					esc = "esc abbrechen"
+					esc = "esc abbre" // the one line footer cuts the word
 				}
 				if !strings.Contains(view, esc) {
 					t.Errorf("view lacks the esc hint %q:\n%s", esc, view)

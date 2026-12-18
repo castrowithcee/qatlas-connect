@@ -23,9 +23,9 @@ func TestRebindingAKeyWritesTheSameFileForEveryVersion(t *testing.T) {
 		{"v2.0.0", "theme: dark\nstart: library\nicons: none\nlanguage: english\nmouse: true\n",
 			"theme: qatlas dark\nstart: library\nicons: unicode\nlanguage: english\nmouse: true\nnavigation: tabs\nkeys:\n  help: f6\nformat: 2\n"},
 		{"v2.2.0", "theme: qatlas dark\nstart: overview\nicons: nerdfont\nlanguage: deutsch\nmouse: false\nformat: 2\n" +
-			"keys:\n  info: f3\n  save: f4\n",
+			"keys:\n  info: f3\n  save: f7\n",
 			"theme: qatlas dark\nstart: overview\nicons: nerdfont\nlanguage: deutsch\nmouse: false\nnavigation: tabs\n" +
-				"keys:\n  help: f6\n  info: f3\n  save: f4\nformat: 2\n"},
+				"keys:\n  help: f6\n  info: f3\n  save: f7\nformat: 2\n"},
 		{"current", "",
 			"theme: terminal\nstart: overview\nicons: unicode\nlanguage: english\nmouse: true\nnavigation: tabs\nkeys:\n  help: f6\nformat: 2\n"},
 	} {
@@ -147,8 +147,8 @@ func TestAKeyRowTakesAKeyFromTheSecondClick(t *testing.T) {
 	if !m.keyCapture() || !strings.Contains(m.status, "Press the new key") {
 		t.Fatalf("the second click: capture %v status %q", m.keyCapture(), m.status)
 	}
-	press(t, m, "f4")
-	if m.keyCapture() || m.fieldValue("save key") != "f4" || !strings.Contains(ansi.Strip(m.render()), "F4") {
+	press(t, m, "f7")
+	if m.keyCapture() || m.fieldValue("save key") != "f7" || !strings.Contains(ansi.Strip(m.render()), "F7") {
 		t.Errorf("the key after the click: capture %v value %q", m.keyCapture(), m.fieldValue("save key"))
 	}
 }
