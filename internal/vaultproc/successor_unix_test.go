@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -29,7 +29,7 @@ func runSuccessorHelper(spec helperSpec) int {
 	}
 	opts := ServeOptions{ConfigPath: spec.ConfigPath, Successor: true, TrustedKeys: []ssh.PublicKey{key}}
 	if spec.ToConfig != "" {
-		opts.SuccessorConfig = func(string, *age.X25519Identity) (string, error) { return spec.ToConfig, nil }
+		opts.SuccessorConfig = func(string, *kitvault.Key) (string, error) { return spec.ToConfig, nil }
 	}
 	if err := Serve(context.Background(), opts); err != nil {
 		return 1

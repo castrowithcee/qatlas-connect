@@ -363,6 +363,9 @@ type vaultProcessStartedMsg struct {
 	pid int
 	// ended is the id of a vault process with a replaced program that was ended first, 0 if none was.
 	ended int
+	// rekeyed is the id of a vault process locked first because it held the key from before the vault moved
+	// to a post-quantum key, 0 if none was.
+	rekeyed int
 	// earlier are the ids of vault processes of the release before qatlas-connect that were ended first.
 	earlier []int
 }
@@ -372,15 +375,6 @@ type vaultProcessStartedMsg struct {
 // process of that release can stand in for one and no such helper exists in this package.
 var endEarlierFn = func(ctx context.Context, svc *manage.Service, v *vault.Vault) ([]int, error) {
 	return svc.EndEarlierProcesses(ctx, v)
-}
-
-// earlierEndedText is the status text for each vault process of the earlier release that was ended.
-func earlierEndedText(pids []int) []string {
-	var parts []string
-	for _, pid := range pids {
-		parts = append(parts, tr(tVaultEarlierEnded, pid))
-	}
-	return parts
 }
 
 // startVaultProcessFn is what startVaultProcess calls to actually hand the vault to a new vault process
@@ -416,6 +410,11 @@ func (m *Model) startVaultProcess() tea.Cmd {
 		if err != nil {
 			return vaultProcessStartedMsg{err: err}
 		}
+		// A process holding the key from before this unlock moved the vault is locked, so a new one starts.
+		rekeyed, err := vaultproc.EndEarlierKey(context.Background(), v)
+		if err != nil {
+			return vaultProcessStartedMsg{err: err}
+		}
 		if status, err := client.Status(context.Background()); err == nil {
 			// Another window, or another terminal's 'qconnect vault unlock', already started one: nothing more
 			// to do.
@@ -442,7 +441,7 @@ func (m *Model) startVaultProcess() tea.Cmd {
 			return vaultProcessStartedMsg{err: err, ended: ended, earlier: earlier}
 		}
 		status, err := startVaultProcessFn(context.Background(), configPath, snap, client)
-		return vaultProcessStartedMsg{err: err, pid: status.PID, ended: ended, earlier: earlier}
+		return vaultProcessStartedMsg{err: err, pid: status.PID, ended: ended, rekeyed: rekeyed, earlier: earlier}
 	}
 }
 
@@ -453,11 +452,7 @@ func (m *Model) handleVaultProcessStarted(msg vaultProcessStartedMsg) tea.Cmd {
 	m.vaultBusy, m.busy = false, ""
 	m.vaultKeyGen++
 	m.vaultSeenPID = m.windowKey(m.vaultPlace()).Seen(vaultproc.Status{PID: msg.pid}, msg.err).SeenPID
-	var ended []string
-	if msg.ended > 0 {
-		ended = append(ended, tr(tVaultProcessEnded, msg.ended))
-	}
-	ended = append(ended, earlierEndedText(msg.earlier)...)
+	ended := processEndedTexts(msg)
 	if msg.err == nil {
 		if len(ended) > 0 {
 			m.status = strings.Join(ended, "; ")

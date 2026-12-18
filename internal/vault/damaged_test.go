@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"filippo.io/age"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
@@ -39,7 +38,7 @@ func TestUndecryptableDocumentNamesItsCause(t *testing.T) {
 			return []byte(`{"schema":1}`)
 		}},
 		{"wrong key", "the file is encrypted to another key than this vault's", func(t *testing.T, _ []byte) []byte {
-			other, err := age.GenerateX25519Identity()
+			other, err := kitvault.GenerateKey()
 			if err != nil {
 				t.Fatal(err)
 			}

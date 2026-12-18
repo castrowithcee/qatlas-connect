@@ -5,9 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"filippo.io/age"
-
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 	kitvaultproc "github.com/castrowithcee/qatlas-kit/vaultproc"
 )
 
@@ -85,7 +84,7 @@ func decodeEarlier(data []byte) (kitvaultproc.State, error) {
 	if err := json.Unmarshal(data, &snap); err != nil || snap.Identity == "" {
 		return kitvaultproc.State{}, errors.New("the vault handed over cannot be read")
 	}
-	key, err := age.ParseX25519Identity(snap.Identity)
+	key, err := kitvault.ParseKey(snap.Identity)
 	snap.Identity = ""
 	if err != nil {
 		return kitvaultproc.State{}, errors.New("the vault key handed over cannot be read")

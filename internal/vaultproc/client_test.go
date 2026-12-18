@@ -132,7 +132,7 @@ func TestClientTellsRefusalsAsBefore(t *testing.T) {
 		"refused": {answer("refused"), ErrProgramRefused.Error(), []error{ErrProgramRefused, ErrRefused,
 			kitvaultproc.ErrProgramRefused}},
 		"version":          {`{"v":10,"error":"version"}` + "\n", ErrVersion.Error(), []error{ErrVersion, kitvaultproc.ErrVersion}},
-		"challenge":        {answer("challenge"), errUnproven.Error(), []error{ErrRefused, kitvaultproc.ErrUnproven}},
+		"challenge":        {answer("challenge"), ErrUnproven.Error(), []error{ErrRefused, kitvaultproc.ErrUnproven}},
 		"replaced":         {answer("replaced"), ErrReplaced.Error(), []error{ErrReplaced, ErrProgramRefused, kitvaultproc.ErrReplaced}},
 		"program-mismatch": {answer("program-mismatch"), ErrHandover.Error() + ": the program installed is not the one the release holds", []error{ErrHandover, kitvaultproc.ErrHandover}},
 		"handover-unsupported": {answer("handover-unsupported"), ErrHandover.Error() + ": no successor took the vault over",

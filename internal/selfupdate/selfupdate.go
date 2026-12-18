@@ -24,10 +24,10 @@ const (
 	repositoryAPI = "https://api.github.com/repos/castrowithcee/qatlas-connect"
 	// MinVersion is the oldest release that can be listed or installed.
 	MinVersion = "v0.30.0"
-	// LastWithoutTransition is the newest release without the transition step. The kit runs the step of the
-	// program it installs, so an older program without it fails after its installation: a rollback to this
-	// version or older is refused.
-	LastWithoutTransition = "v3.8.0"
+	// LastWithoutHybridVault is the newest release that cannot read a vault moved to a post-quantum key,
+	// which every unlock of a later one does: a rollback to this version or older is refused. It is newer
+	// than v3.8.0, the last release without the transition step the kit runs in the program it installs.
+	LastWithoutHybridVault = "v3.10.0"
 	// TransitionCommand is the hidden subcommand that answers the transition step (see TransitionArgs).
 	TransitionCommand = "transition"
 )
@@ -269,22 +269,23 @@ func (c *Client) Target(ctx context.Context, tag string) (Target, error) {
 	return Target{Version: t.Version, Prerelease: t.Prerelease, Current: t.Current, Older: t.Older, running: c.Version, target: t}, nil
 }
 
-// CheckRollback refuses a rollback to LastWithoutTransition or an older version, before anything is
-// downloaded or changed: the kit runs the transition step of the program it installs, and a program without it
-// fails there. The way back is the installer with QCONNECT_VERSION. Any other target passes. An unparsable
-// version counts as too old: the kit only hands out signed release versions, so this errs to the safe side.
+// CheckRollback refuses a rollback to LastWithoutHybridVault or an older version, before anything is
+// downloaded or changed: such a program cannot read the vault once it moved to a post-quantum key, and there
+// is no way back for a moved vault. Any other target passes.
+// An unparsable version counts as too old: the kit only hands out signed release versions, so this errs to
+// the safe side.
 func CheckRollback(t Target) error {
 	if !t.Older {
 		return nil
 	}
 	v, err := release.ParseVersion(t.Version)
-	last, _ := release.ParseVersion(LastWithoutTransition)
+	last, _ := release.ParseVersion(LastWithoutHybridVault)
 	if err == nil && v.Compare(last) > 0 {
 		return nil
 	}
-	return &TargetError{fmt.Sprintf("%s cannot be installed by a rollback, nothing was changed: it predates the transition step "+
-		"of the self-update, which %s and older lack. Install it with the installer instead, with QCONNECT_VERSION=%s",
-		t.Version, LastWithoutTransition, t.Version)}
+	return &TargetError{fmt.Sprintf("%s cannot be installed by a rollback, nothing was changed: %s and older "+
+		"cannot read the vault once it moved to post-quantum keys, which happens on the first unlock with this "+
+		"version", t.Version, LastWithoutHybridVault)}
 }
 
 // UpdateTo installs the release t names, through the same download, verification, and replacement as

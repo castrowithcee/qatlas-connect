@@ -266,6 +266,7 @@ const (
 	tVaultLockedUnlockKey                    textID = "VaultLockedUnlockKey"
 	tBusyVaultProcess                        textID = "BusyVaultProcess"
 	tVaultProcessEnded                       textID = "VaultProcessEnded"
+	tVaultProcessRekeyed                     textID = "VaultProcessRekeyed"
 	tVaultEarlierEnded                       textID = "VaultEarlierEnded"
 	tVaultProcessNotStarted                  textID = "VaultProcessNotStarted"
 	tVaultProcessNotLocked                   textID = "VaultProcessNotLocked"

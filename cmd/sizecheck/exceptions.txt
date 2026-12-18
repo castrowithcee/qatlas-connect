@@ -3578,7 +3578,6 @@ internal/tui/visual_test.go:visualShots 202 1
 internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
-internal/vault/compat_test.go:TestCompatEncryptedReadsAsItIs 56 24
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
 internal/vault/compat_test.go:TestPlainDocumentErrors 42 18
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17

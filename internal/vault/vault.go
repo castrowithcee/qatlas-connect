@@ -8,11 +8,13 @@
 // and the agent tokens.
 //
 // A vault lives in a directory named vault beside config.yaml. Unencrypted, it holds one file,
-// secrets.json, a plain JSON document. Encrypted, it holds key.age, the vault's own X25519 private key
+// secrets.json, a plain JSON document. Encrypted, it holds key.age, the vault's own private key
 // wrapped with a passphrase; recipient, the matching public key; and secrets.age, the document encrypted to
 // that public key. Because recipient is public, a new or changed entry can always be added without the
 // passphrase: it is written to pending/<id>.age and merged into secrets.age the next time the vault is
-// unlocked.
+// unlocked. The first unlock moves a vault created with an X25519 key to a hybrid post-quantum key; it then
+// holds previous.age, the earlier key encrypted to the new one, and bridge.age while the move is under way
+// (see the kit vault).
 //
 // An encrypted vault can also hold approvals.age, the approved connections (see Approval), tokens.age, the
 // agent tokens (see Token), and settings.age, its settings (see Settings). Each carries a check value keyed
@@ -27,7 +29,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"filippo.io/age"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	kitapproval "github.com/castrowithcee/qatlas-kit/approval"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -42,6 +43,8 @@ const schemaVersion = 1
 // Names of the files and the directory a vault is made of.
 const (
 	keyFile       = "key.age"
+	bridgeFile    = "bridge.age"
+	previousFile  = "previous.age"
 	recipientFile = "recipient"
 	secretsFile   = "secrets.age"
 	plainFile     = "secrets.json"
@@ -134,7 +137,8 @@ func options(dir string) kitvault.Options {
 	return kitvault.Options{
 		Dir: dir,
 		Files: kitvault.Files{
-			Key: keyFile, Recipient: recipientFile, Document: secretsFile, Pending: pendingDir,
+			Key: keyFile, Bridge: bridgeFile, PreviousKey: previousFile, Recipient: recipientFile,
+			Document: secretsFile, Pending: pendingDir,
 			Plain: plainFile, Sealed: []string{approvalsFile, tokensFile, settingsFile}, Lock: writeLockFile,
 		},
 		Schemas:       []int{schemaVersion},
@@ -213,7 +217,7 @@ func (v *Vault) load() (*document, error) {
 
 // identity returns the private key of the vault unlocked in this process without reading its document. A
 // locked vault fails with ErrNotUnlocked, any other with ErrNotEncrypted.
-func (v *Vault) identity() (*age.X25519Identity, error) {
+func (v *Vault) identity() (*kitvault.Key, error) {
 	state, err := v.kv.State()
 	if err != nil {
 		return nil, err
@@ -238,6 +242,17 @@ func (v *Vault) LogKey() (*invokelog.Key, error) {
 	return invokelog.DeriveKey(key)
 }
 
+// EarlierRecipient returns the recipient of the X25519 key the vault had before it moved to a hybrid key, as
+// age text, for a vault unlocked in this process that holds that key beside its own; false otherwise. A vault
+// process started before the move still holds that key alone and proves only it.
+func (v *Vault) EarlierRecipient() (string, bool) {
+	key, err := v.kv.Identity()
+	if err != nil || key.Previous() == nil {
+		return "", false
+	}
+	return key.Previous().Recipient().String(), true
+}
+
 // Recipient returns the public key an encrypted vault encrypts to, as age text. It needs no passphrase and
 // fails with ErrNotEncrypted for a vault without one.
 func (v *Vault) Recipient() (string, error) {
@@ -253,7 +268,7 @@ func (v *Vault) Recipient() (string, error) {
 // it is on disk now and leaves every pending entry where it is: a write of the document through the returned
 // vault merges them, as ReplaceRole does, and otherwise the next unlock with the passphrase does. It approves
 // nothing but what an agent token covers.
-func OpenWithKey(dir string, key *age.X25519Identity) (*Vault, error) {
+func OpenWithKey(dir string, key *kitvault.Key) (*Vault, error) {
 	if key == nil {
 		return nil, ErrNotUnlocked
 	}

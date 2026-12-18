@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/background"
@@ -230,7 +230,7 @@ func shortTempDir(t *testing.T) string {
 type testVault struct {
 	dir   string // the configuration directory
 	vault *vault.Vault
-	key   *age.X25519Identity
+	key   *kitvault.Key
 	snap  vault.Snapshot
 	scope vault.Scope
 }
@@ -268,7 +268,7 @@ func newTestVault(t *testing.T) *testVault {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := age.ParseX25519Identity(snap.Identity)
+	key, err := kitvault.ParseKey(snap.Identity)
 	if err != nil {
 		t.Fatal(err)
 	}

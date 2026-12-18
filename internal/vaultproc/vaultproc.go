@@ -58,8 +58,9 @@ var (
 	// ErrRefused reports a peer that is not this program run by this user. It wraps the reason, which never
 	// contains a secret.
 	ErrRefused = errors.New("the process at the other end of the vault socket is not this qconnect of this user")
-	// errUnproven reports a process that did not prove that it holds the vault's key.
-	errUnproven = fmt.Errorf("%w: it cannot prove that it holds this vault's key", ErrRefused)
+	// ErrUnproven reports a process that did not prove that it holds the vault's key, such as one that still
+	// holds the key the vault had before it moved to a hybrid key (see EndEarlierKey). It wraps ErrRefused.
+	ErrUnproven = fmt.Errorf("%w: it cannot prove that it holds this vault's key", ErrRefused)
 	// ErrProgramRefused reports that the vault process refused this program, as it refuses every program
 	// once its own was replaced. It wraps ErrRefused.
 	ErrProgramRefused = fmt.Errorf("%w: the vault process refused this program", ErrRefused)

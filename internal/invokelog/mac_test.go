@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
 func testKey(t *testing.T) (*Key, *age.X25519Identity) {
@@ -22,7 +23,7 @@ func testKey(t *testing.T) (*Key, *age.X25519Identity) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := DeriveKey(id)
+	key, err := DeriveKey(vaultKey(t, id))
 	if err != nil {
 		t.Fatalf("DeriveKey() error = %v", err)
 	}
@@ -97,7 +98,7 @@ func TestDeriveKeyIsStablePerVaultKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, _ := DeriveKey(parsed)
+	again, _ := DeriveKey(vaultKey(t, parsed))
 	other, _ := testKey(t)
 
 	dir := t.TempDir()
@@ -116,6 +117,45 @@ func TestDeriveKeyIsStablePerVaultKey(t *testing.T) {
 	}
 	if _, err := DeriveKey(nil); err == nil {
 		t.Fatal("DeriveKey(nil) succeeded")
+	}
+}
+
+// A vault that moves to a hybrid key keeps its log key: lines signed before and after the move form one
+// chain that checks under the moved key, while the hybrid key alone would not check them.
+func TestDeriveKeyKeepsTheLogKeyAcrossTheMove(t *testing.T) {
+	before, id := testKey(t)
+	hybrid, err := kitvault.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, err := kitvault.ParseKey(hybrid.Text() + "\n" + id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := DeriveKey(moved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alone, _ := DeriveKey(hybrid)
+
+	dir := t.TempDir()
+	at := time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)
+	logger, _ := signedLogger(t, dir, before, at)
+	mustAppend(t, logger, "op.before")
+	logger, _ = signedLogger(t, dir, after, at.Add(time.Minute))
+	mustAppend(t, logger, "op.after")
+
+	report := verifyWith(t, dir, after)
+	if report.Broken || !report.Checked || len(report.Days) != 1 || report.Days[0].Changed != 0 ||
+		report.Days[0].Unverified != 0 || report.Days[0].Unchecked != 0 {
+		t.Fatalf("report under the moved key = %+v, want an intact, checked chain", report)
+	}
+	if report := verifyWith(t, dir, alone); !report.Broken || report.Days[0].Changed != 2 {
+		t.Fatalf("report under the hybrid key alone = %+v, want both entries changed", report)
+	}
+	data := bytes.Join(allLines(t, dir), nil)
+	if bytes.Contains(data, []byte(hybrid.Text())) || bytes.Contains(data, []byte(id.String())) {
+		t.Fatal("the log holds key material")
 	}
 }
 

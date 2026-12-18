@@ -17,8 +17,12 @@ import (
 // The vaults in testdata/compat/<release> were written by that release (see generate.sh there): a plain
 // vault, and an encrypted one with entries, two approvals, settings, an agent token and three pending writes
 // another process queued while it found the vault locked. v2.2.0 still wrote under the labels from before the
-// rename, v3.3.0 under the current ones.
-var compatReleases = []string{"v2.2.0", "v3.3.0"}
+// rename, the others under the current ones. Every one has an X25519 key, which the first unlock moves to a
+// hybrid key. approvalstore keeps its approvals in approvals.age, the releases in the document.
+var compatReleases = []string{"v2.2.0", "v3.3.0", "v3.10.0", "approvalstore"}
+
+// documentApprovalReleases are the compatReleases that keep their approvals in the document.
+var documentApprovalReleases = []string{"v2.2.0", "v3.3.0", "v3.10.0"}
 
 type compatMeta struct {
 	Passphrase string  `json:"passphrase"`
@@ -83,14 +87,20 @@ func mustValue(t *testing.T, v *Vault, name, role, want string) {
 	}
 }
 
-// wantTakenOver fails unless the unlock that turned the files before into after took the approvals over, under
-// the current label, and changed nothing else.
+// wantTakenOver fails unless the unlock that turned the files before into after moved the vault to a hybrid
+// key, kept every file and took the approvals over, under the current label.
 func wantTakenOver(t *testing.T, v *Vault, before, after map[string][]byte) {
 	t.Helper()
-	for name, data := range before {
-		if name != secretsFile && !bytes.Equal(after[name], data) {
-			t.Errorf("the unlock changed %s", name)
+	for name := range before {
+		if _, ok := after[name]; !ok {
+			t.Errorf("the unlock removed %s", name)
 		}
+	}
+	if _, ok := after[previousFile]; !ok || !bytes.HasPrefix(after[recipientFile], []byte("age1pq1")) {
+		t.Error("the unlock did not move the vault to a hybrid key")
+	}
+	if _, ok := after[bridgeFile]; ok {
+		t.Error("the bridge file is left after an unlock with the passphrase")
 	}
 	if doc := heldDocument(t, v); len(doc.Approvals) != 0 {
 		t.Errorf("secrets.age still holds approvals: %v", doc.Approvals)
@@ -106,9 +116,55 @@ func wantTakenOver(t *testing.T, v *Vault, before, after map[string][]byte) {
 	}
 }
 
-// A vault of either release unlocks and reads as it is: the secrets, the credential ids, both approvals,
-// the settings and the agent token. The unlock takes the approvals over into approvals.age and writes nothing
-// else, and a read writes nothing.
+// wantCompatContent fails unless v reads as the encrypted vault of the fixtures: the secrets, the credential
+// ids, both approvals, the settings and the agent token, which approves the approved connections as they are.
+func wantCompatContent(t *testing.T, v *Vault, meta compatMeta) {
+	t.Helper()
+	mustValue(t, v, "gh-a", "token", "v-a")
+	mustValue(t, v, "fw-b", "user", "u-b")
+	ids, err := v.EntryCredentialIDs()
+	if err != nil || ids["gh-a"] != "cid-a" || ids["fw-b"] != "" {
+		t.Fatalf("EntryCredentialIDs() = %v, %v", ids, err)
+	}
+
+	scopeA, scopeF := meta.Scopes[0], meta.Scopes[1]
+	if err := v.CheckApproval(scopeA); err != nil {
+		t.Errorf("CheckApproval(conn-a) = %v, want the approval to hold", err)
+	}
+	if err := v.CheckApprovalFor(scopeF, "fw-b"); err != nil {
+		t.Errorf("CheckApprovalFor(conn-f, fw-b) = %v, want the approval to hold", err)
+	}
+	bindings, err := v.Bindings()
+	if err != nil || !bindings.AllowsRole(scopeF, "fw-b", "user") || bindings.AllowsRole(scopeF, "fw-b", "key") {
+		t.Errorf("Bindings() releases the wrong roles of the forward credential, err %v", err)
+	}
+	approvals, err := v.Approvals()
+	if err != nil || approvals["conn-a"].ConnectionID != "cid-conn-a" {
+		t.Fatalf("Approvals() = %v, %v", approvals, err)
+	}
+	wantCompatSettingsAndToken(t, v, meta)
+}
+
+// wantCompatSettingsAndToken is the part of wantCompatContent about settings.age and tokens.age.
+func wantCompatSettingsAndToken(t *testing.T, v *Vault, meta compatMeta) {
+	t.Helper()
+	if settings, err := v.Settings(); err != nil || settings != compatSettings {
+		t.Errorf("Settings() = %+v, %v", settings, err)
+	}
+	tokens, err := v.Tokens()
+	i := slices.IndexFunc(tokens, func(tk Token) bool { return tk.Name == "agent-a" })
+	if err != nil || i < 0 || !slices.Equal(tokens[i].Models, []string{"conn-a"}) {
+		t.Fatalf("Tokens() = %d tokens, %v, want agent-a", len(tokens), err)
+	}
+	result, err := v.ApproveWithToken(tokens[i].Value, meta.Scopes, nil, time.Now())
+	if err != nil || len(result.Changes) != 0 {
+		t.Errorf("ApproveWithToken() = %+v, %v; an approved connection must not read as open", result, err)
+	}
+}
+
+// A vault of every release unlocks, moves to a hybrid key and reads as it was (see wantCompatContent). The
+// unlock takes the approvals over into approvals.age, a read writes nothing, and the next unlock of the moved
+// vault reads the same and writes nothing either.
 func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 	for _, release := range compatReleases {
 		t.Run(release, func(t *testing.T) {
@@ -119,43 +175,18 @@ func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 			}
 			adopted := filesOf(t, v.Dir())
 			wantTakenOver(t, v, before, adopted)
-			mustValue(t, v, "gh-a", "token", "v-a")
-			mustValue(t, v, "fw-b", "user", "u-b")
-			ids, err := v.EntryCredentialIDs()
-			if err != nil || ids["gh-a"] != "cid-a" || ids["fw-b"] != "" {
-				t.Fatalf("EntryCredentialIDs() = %v, %v", ids, err)
-			}
-
-			scopeA, scopeF := meta.Scopes[0], meta.Scopes[1]
-			if err := v.CheckApproval(scopeA); err != nil {
-				t.Errorf("CheckApproval(conn-a) = %v, want the approval to hold", err)
-			}
-			if err := v.CheckApprovalFor(scopeF, "fw-b"); err != nil {
-				t.Errorf("CheckApprovalFor(conn-f, fw-b) = %v, want the approval to hold", err)
-			}
-			bindings, err := v.Bindings()
-			if err != nil || !bindings.AllowsRole(scopeF, "fw-b", "user") || bindings.AllowsRole(scopeF, "fw-b", "key") {
-				t.Errorf("Bindings() releases the wrong roles of the forward credential, err %v", err)
-			}
-			approvals, err := v.Approvals()
-			if err != nil || approvals["conn-a"].ConnectionID != "cid-conn-a" {
-				t.Fatalf("Approvals() = %v, %v", approvals, err)
-			}
-
-			if settings, err := v.Settings(); err != nil || settings != compatSettings {
-				t.Errorf("Settings() = %+v, %v", settings, err)
-			}
-			tokens, err := v.Tokens()
-			if err != nil || len(tokens) != 1 || tokens[0].Name != "agent-a" || !slices.Equal(tokens[0].Models, []string{"conn-a"}) {
-				t.Fatalf("Tokens() = %+v, %v", tokens, err)
-			}
-			result, err := v.ApproveWithToken(tokens[0].Value, meta.Scopes, nil, time.Now())
-			if err != nil || len(result.Changes) != 0 {
-				t.Errorf("ApproveWithToken() = %+v, %v; an approved connection must not read as open", result, err)
-			}
-
+			wantCompatContent(t, v, meta)
 			if !sameFiles(adopted, filesOf(t, v.Dir())) {
 				t.Error("reading the vault changed its files")
+			}
+
+			again := New(filepath.Dir(v.Dir()))
+			if _, err := again.Unlock(meta.Passphrase); err != nil {
+				t.Fatal(err)
+			}
+			wantCompatContent(t, again, meta)
+			if !sameFiles(adopted, filesOf(t, v.Dir())) {
+				t.Error("unlocking the moved vault again changed its files")
 			}
 		})
 	}
@@ -209,7 +240,7 @@ func TestCompatPendingMergeAndRelabel(t *testing.T) {
 // An approval whose fingerprint was made under a foreign label, or altered, is refused, and neither a write nor
 // the takeover turns it into one that holds.
 func TestCompatForgedApprovalStaysRefused(t *testing.T) {
-	for _, release := range compatReleases {
+	for _, release := range documentApprovalReleases {
 		for name, forge := range map[string]func(Approval) string{
 			"foreign label": func(a Approval) string {
 				return fingerprintWith("qatlas-connect agent tokens v1\x00", a.Scope, a.CredentialID)

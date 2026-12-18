@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"filippo.io/age"
+	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
 func wantBehaviour(t *testing.T, v *Vault, want UpdateBehaviour, wantErr error) {
@@ -86,7 +86,7 @@ func TestTamperedUpdateBehaviourLocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreign, err := age.GenerateX25519Identity()
+	foreign, err := kitvault.GenerateKey()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func TestTamperedSettingsAreUntrustedAsAWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	recipient, _ := v.Recipient()
-	foreign, err := age.GenerateX25519Identity()
+	foreign, err := kitvault.GenerateKey()
 	if err != nil {
 		t.Fatal(err)
 	}

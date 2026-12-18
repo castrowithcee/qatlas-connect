@@ -117,3 +117,36 @@ func ProcessClientOf(v *vault.Vault) (*Client, error) {
 	}
 	return ClientFor(v.Dir(), recipient)
 }
+
+// EndEarlierKey locks the vault process that still holds the key v had before an unlock in this process
+// moved v to a hybrid key, so the caller can start one with what v holds now. Such a process no longer proves
+// v's key and cannot read what is sealed to it, so it is reached through the recipient of the earlier key.
+// It returns the id of the process locked, 0 where none holds the earlier key alone: v did not move in this
+// process, no process runs, or the one that runs proves v's key.
+func EndEarlierKey(ctx context.Context, v *vault.Vault) (int, error) {
+	earlier, ok := v.EarlierRecipient()
+	if !ok {
+		return 0, nil
+	}
+	current, err := ProcessClientOf(v)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := current.Status(ctx); !errors.Is(err, ErrUnproven) {
+		return 0, nil
+	}
+	old, err := ClientFor(v.Dir(), earlier)
+	if err != nil {
+		return 0, err
+	}
+	status, err := old.Status(ctx)
+	if err != nil {
+		// Whatever answers proves neither key; it is not this vault's process to lock here.
+		return 0, nil
+	}
+	if err := old.Lock(ctx); err != nil && !errors.Is(err, ErrNotRunning) {
+		return 0, err
+	}
+	awaitProcessLocked(ctx, current)
+	return status.PID, nil
+}
