@@ -1,4 +1,4 @@
-package infomaniakmail
+package imapsmtp
 
 import (
 	"context"
@@ -30,12 +30,12 @@ const (
 // offers only the connection's mailbox/ADDRESS target, without any request. The folders are the whole IMAP
 // folder list of that mailbox, not filtered by the connection's folder or sender targets, behind a login with
 // the mailbox of the connection and no other address. The connection may still be a draft without folders.
-func ListTargets(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
+func (s *Service) ListTargets(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
 	req config.TargetListRequest) (config.TargetPage, error) {
 	if resolved == nil {
-		return config.TargetPage{}, providerError("open", "no connection was selected")
+		return config.TargetPage{}, provider.Fail("open", "no connection was selected")
 	}
-	bound, hasBound := boundMailbox(resolved)
+	bound, hasBound := s.boundMailbox(resolved)
 	switch req.Kind {
 	case "mailbox":
 		if req.Parent != "" || req.Cursor != "" {
@@ -51,15 +51,11 @@ func ListTargets(ctx context.Context, resolved *config.Resolved, secrets *secret
 	default:
 		return config.TargetPage{}, invalidRequest("the kind is not one this provider offers")
 	}
-	page := 1
-	if req.Cursor != "" {
-		n, err := strconv.Atoi(req.Cursor)
-		if err != nil || n < 1 || n > maxBrowsePage || strconv.Itoa(n) != req.Cursor {
-			return config.TargetPage{}, invalidRequest("the target cursor is not a page of this provider")
-		}
-		page = n
+	page, err := browsePage(req.Cursor)
+	if err != nil {
+		return config.TargetPage{}, err
 	}
-	kind, address, err := parseTarget(strings.TrimSpace(req.Parent))
+	kind, address, err := s.ParseTarget(strings.TrimSpace(req.Parent))
 	if err != nil || kind != "mailbox" {
 		return config.TargetPage{}, invalidRequest("the parent of a folder must be mailbox/ADDRESS")
 	}
@@ -67,7 +63,7 @@ func ListTargets(ctx context.Context, resolved *config.Resolved, secrets *secret
 	if !hasBound || address != bound {
 		return config.TargetPage{}, invalidRequest("the parent mailbox is not the mailbox of this connection")
 	}
-	client, err := newClient(ctx, scope{mailbox: bound}, resolved, secrets, red)
+	client, err := s.newClient(ctx, scope{mailbox: bound}, resolved, secrets, red)
 	if err != nil {
 		return config.TargetPage{}, err
 	}
@@ -75,17 +71,32 @@ func ListTargets(ctx context.Context, resolved *config.Resolved, secrets *secret
 	if err != nil {
 		return config.TargetPage{}, err
 	}
-	entries := folderEntries(folders.Folders)
+	return pageOf(folderEntries(folders.Folders), page), nil
+}
+
+// browsePage reads the cursor, the number of a page.
+func browsePage(cursor string) (int, error) {
+	if cursor == "" {
+		return 1, nil
+	}
+	n, err := strconv.Atoi(cursor)
+	if err != nil || n < 1 || n > maxBrowsePage || strconv.Itoa(n) != cursor {
+		return 0, invalidRequest("the target cursor is not a page of this provider")
+	}
+	return n, nil
+}
+
+func pageOf(entries []config.TargetEntry, page int) config.TargetPage {
 	start := (page - 1) * browsePageSize
 	if start >= len(entries) {
-		return config.TargetPage{Entries: []config.TargetEntry{}}, nil
+		return config.TargetPage{Entries: []config.TargetEntry{}}
 	}
 	end := min(start+browsePageSize, len(entries))
 	result := config.TargetPage{Entries: entries[start:end]}
 	if end < len(entries) {
 		result.Next = strconv.Itoa(page + 1)
 	}
-	return result, nil
+	return result
 }
 
 // ResolveTargetURL resolves nothing: a mailbox has no web address that names a folder.
@@ -96,10 +107,10 @@ func ResolveTargetURL(_ context.Context, _ *config.Resolved, _ *secret.Resolver,
 
 // boundMailbox returns the one mailbox/ADDRESS target of the connection. A connection with none, with
 // several, or with a malformed one has no usable mailbox here; the other targets are not looked at.
-func boundMailbox(resolved *config.Resolved) (string, bool) {
+func (s *Service) boundMailbox(resolved *config.Resolved) (string, bool) {
 	var found string
 	for _, raw := range provider.TargetsOf(resolved) {
-		kind, value, err := parseTarget(strings.TrimSpace(raw))
+		kind, value, err := s.ParseTarget(strings.TrimSpace(raw))
 		if err != nil || kind != "mailbox" {
 			continue
 		}
@@ -138,7 +149,7 @@ func folderEntries(folders []Folder) []config.TargetEntry {
 		entries = append(entries, config.TargetEntry{
 			Target: folderPrefix + f.Name, Name: name + withSubfoldersLabel, Kind: "folder", Path: path,
 		}, config.TargetEntry{
-			Target: folderPrefix + f.Name + childSuffix, Name: name + onlySubfoldersLabel, Kind: "folder", Path: path,
+			Target: folderPrefix + f.Name + ChildSuffix, Name: name + onlySubfoldersLabel, Kind: "folder", Path: path,
 		})
 	}
 	return entries
