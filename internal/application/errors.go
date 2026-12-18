@@ -3,9 +3,7 @@ package application
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -75,26 +73,6 @@ func (e *UnknownOperationError) Error() string {
 		return fmt.Sprintf("unknown tool %q: it was renamed to %q", e.Operation, e.RenamedTo)
 	}
 	return fmt.Sprintf("unknown tool %q", e.Operation) + DidYouMean(e.Suggestion)
-}
-
-// Suggest returns the candidate that name most likely misspells: the closest one by edit distance, ignoring
-// case, when at most a third of name's characters, and at least one, differ. It returns "" when none is that
-// close or name is itself a candidate. Ties go to the candidate that comes first in sorted order, so the
-// answer is deterministic. The candidates are names of the registry or the local configuration, never a
-// value.
-func Suggest(name string, candidates []string) string {
-	sorted := append([]string(nil), candidates...)
-	sort.Strings(sorted)
-	best, bestDistance := "", max(1, utf8.RuneCountInString(name)/3)+1
-	for _, candidate := range sorted {
-		if candidate == name {
-			return ""
-		}
-		if distance := editDistance(strings.ToLower(name), strings.ToLower(candidate)); distance < bestDistance {
-			best, bestDistance = candidate, distance
-		}
-	}
-	return best
 }
 
 // DidYouMean phrases a suggestion as the suffix of a diagnostic, or returns "" without one.
