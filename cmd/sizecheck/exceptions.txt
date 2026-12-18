@@ -2365,14 +2365,9 @@ internal/provider/infomaniakdrive/upload.go:checkUploadTarget 29 16
 internal/provider/infomaniakdrive/upload.go:invokeFilesUpload 85 25
 internal/provider/infomaniakdrive/upload_test.go:TestUploadAboveTheDirectLimitUsesASessionOfChunks 33 22
 internal/provider/infomaniakdrive/upload_test.go:TestUploadInlineSendsOneDirectRequestToANewFile 24 21
-internal/provider/infomaniakmail/browse.go:ListTargets 57 20
 internal/provider/infomaniakmail/content_test.go:TestAttachmentsGetInline 48 18
 internal/provider/infomaniakmail/content_test.go:TestAttachmentsGetToLocalPath 49 17
 internal/provider/infomaniakmail/content_test.go:TestMessagesGetReturnsDecodedTextAndAttachmentMetadata 30 21
-internal/provider/infomaniakmail/draftmime.go:(draftSpec).build 69 12
-internal/provider/infomaniakmail/drafts.go 523
-internal/provider/infomaniakmail/drafts.go:readAttachment 58 16
-internal/provider/infomaniakmail/drafts_test.go:TestDraftBuildWritesOnlyItsOwnHeaders 72 28
 internal/provider/infomaniakmail/drafts_test.go:TestDraftLimitsAndLocalFileRelease 61 19
 internal/provider/infomaniakmail/drafts_test.go:TestDraftsCreateStoresAStructuredDraftWithAttachments 51 31
 internal/provider/infomaniakmail/drafts_test.go:TestDraftsUpdateReplacesOneDraftWithOneAppendAndOneExpunge 44 26
@@ -2380,26 +2375,16 @@ internal/provider/infomaniakmail/envelope_test.go:TestEnvelopeAndAttachmentField
 internal/provider/infomaniakmail/envelope_test.go:TestEveryOutputMemberIsInSchemaAndFields 75 26
 internal/provider/infomaniakmail/exclude_test.go:TestExcludeSenderIsLeftOutAndNotFound 53 18
 internal/provider/infomaniakmail/exclude_test.go:TestExcludeSpecialFoldersRefuseTheirTools 64 15
-internal/provider/infomaniakmail/folders.go:(*Client).ListFolders 80 21
-internal/provider/infomaniakmail/infomaniakmail.go 510
 internal/provider/infomaniakmail/infomaniakmail.go:Register 89 3
 internal/provider/infomaniakmail/infomaniakmail_test.go:TestRegisterPublishesMetadataAndTools 65 43
-internal/provider/infomaniakmail/messages.go 557
-internal/provider/infomaniakmail/messages.go:(*Client).ListMessages 65 16
-internal/provider/infomaniakmail/messages.go:(scope).checkQuery 63 24
 internal/provider/infomaniakmail/messages_test.go:TestMessagesListReturnsOnlyEnvelopeData 23 19
 internal/provider/infomaniakmail/migrate.go:migrateTargets 42 21
-internal/provider/infomaniakmail/mutations.go 542
 internal/provider/infomaniakmail/mutations_test.go:TestMessagesFlagSetsAndClearsOneFlagWithOneStore 43 21
 internal/provider/infomaniakmail/mutations_test.go:TestMessagesMoveMovesExactlyOneMessage 31 16
-internal/provider/infomaniakmail/search.go:searchFilters 140 48
 internal/provider/infomaniakmail/search_test.go:TestInvalidSearchFiltersAreRefusedWithoutIO 68 6
 internal/provider/infomaniakmail/send_test.go:(*smtpServer).serve 120 30
 internal/provider/infomaniakmail/send_test.go:TestDraftsSendSendsACheckedDraftWithoutBccAndKeepsIt 56 29
 internal/provider/infomaniakmail/send_test.go:TestMessagesSendSubmitsOnceOverStartTLSAndStoresTheCopy 59 38
-internal/provider/infomaniakmail/senddraft.go:(scope).outgoingFromDraft 152 65
-internal/provider/infomaniakmail/smtp.go:(*Client).smtpSend 77 22
-internal/provider/infomaniakmail/targets.go:validAddress 38 30
 internal/provider/jwtbearer_test.go:TestServiceAccountGrantSignsAnAssertionAndExchangesIt 51 18
 internal/provider/lexware/articles_test.go:TestGetArticleAndItsFailures 63 18
 internal/provider/lexware/articles_test.go:TestListArticlesNormalizesPageAndPrice 28 23
