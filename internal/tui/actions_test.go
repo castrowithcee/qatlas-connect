@@ -57,16 +57,16 @@ func TestKIsALetterInATextFieldAndKMovesUp(t *testing.T) {
 		t.Errorf("the footer names the wrong key in a text field:\n%s", foot)
 	}
 	typeText(t, m, "k")
-	if overviewOpen(m) || m.fields[m.focus].input.Value() != "k" {
-		t.Fatalf("k in a text field: overview %v, text %q", overviewOpen(m), m.fields[m.focus].input.Value())
+	if overviewOpen(m) || m.fields[m.focus].text != "k" {
+		t.Fatalf("k in a text field: overview %v, text %q", overviewOpen(m), m.fields[m.focus].text)
 	}
 	press(t, m, "f4")
 	if !overviewOpen(m) {
 		t.Fatal("f4 did not open the action overview in a text field")
 	}
 	press(t, m, "esc")
-	if m.fields[m.focus].input.Value() != "k" {
-		t.Errorf("the overview changed the text to %q", m.fields[m.focus].input.Value())
+	if m.fields[m.focus].text != "k" {
+		t.Errorf("the overview changed the text to %q", m.fields[m.focus].text)
 	}
 }
 

@@ -90,7 +90,6 @@ func (m *Model) openPageForm() tea.Cmd {
 		m.fields = m.selftestFields()
 	}
 	m.focus = max(m.firstEditable(), 0)
-	m.applyFocus()
 	m.pristine = m.formState()
 	return nil
 }

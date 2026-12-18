@@ -1,0 +1,23 @@
+#!/bin/sh
+# Loads the modules of the releases listed in scripts/old-releases into the module cache, so that the tests
+# that build them run offline; CI only. Needs the network and a checkout with the tags.
+set -eu
+
+cd "$(dirname "$0")/.."
+src=$(mktemp -d)
+trap 'rm -rf "$src"' EXIT
+export GOFLAGS=-mod=mod GOWORK=off
+
+while read -r tag; do
+	mkdir "$src/$tag"
+	git archive --format=tar --output="$src/$tag.tar" "$tag"
+	tar -xf "$src/$tag.tar" -C "$src/$tag"
+	for delay in 10 30 0; do
+		status=0
+		(cd "$src/$tag" && go mod download) && break || status=$?
+		[ "$delay" -ne 0 ] || exit "$status"
+		echo "go mod download of $tag failed with exit $status, retrying in ${delay}s"
+		sleep "$delay"
+	done
+	echo "loaded the modules of $tag"
+done <scripts/old-releases

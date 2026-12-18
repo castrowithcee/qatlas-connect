@@ -100,7 +100,7 @@ func (m *Model) setupPrefillRequest(step int, page []field) {
 		for i := range page {
 			switch page[i].label {
 			case nameLabel:
-				page[i].input.SetValue(p.Name)
+				page[i].text = p.Name
 			case targetsLabel:
 				page[i] = targetsField(slices.Clone(p.Targets)).withHint(page[i].hint).withDetail(page[i].detail).inSection(page[i].section)
 			}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
@@ -30,8 +31,8 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 			"unless set); an older day is removed on the next invoke. The maximum unlock time is how long the\n" +
 			"vault stays unlocked at most, counted from the unlock and independent of reads; it is off unless\n" +
 			"set, and 0s turns it off. Durations are Go durations such as 12h or 30m.\n\n" +
-			"Without a flag the command shows the four values; with --idle-timeout, --max-unlock,\n" +
-			"--admin-timeout, or --retention-days it sets exactly those and keeps the others, including the\n" +
+			"Without a flag the command shows the five values; with --idle-timeout, --max-unlock,\n" +
+			"--admin-timeout, --retention-days, or --keep-unlocked it sets exactly those and keeps the others, including the\n" +
 			"update behaviour of 'qconnect vault handover'. The idle timeout and the retention must be positive\n" +
 			"and the admin session and maximum unlock timeouts must not be negative; nothing is written for an\n" +
 			"invalid value.\n\n" +
@@ -43,7 +44,12 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 			"passphrase every time, like every 'vault' command but status, unlock, and lock; without a terminal\n" +
 			"they fail with admin-required, with a wrong passphrase with usage, before anything is read or\n" +
 			"written. A vault that is not encrypted has no place for the settings and is refused.\n" +
-			"'qconnect vault passphrase' keeps the settings and 'qconnect vault decrypt' removes them.",
+			"'qconnect vault passphrase' keeps the settings and 'qconnect vault decrypt' removes them.\n\n" +
+			"--keep-unlocked keeps the vault unlocked across restarts: a call that finds no vault process opens\n" +
+			"the vault with a machine key stored on this device, and the idle timeout and the maximum unlock\n" +
+			"time do not apply. It is off unless set, turning it on needs the passphrase and a yes to the\n" +
+			"warning, and managing actions still ask for the passphrase. 'qconnect vault lock' removes the\n" +
+			"machine key: the vault then stays locked until the passphrase is given, also after a restart.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return runVaultSettings(c, opts) },
 	}
@@ -51,38 +57,18 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 	cmd.Flags().Duration("max-unlock", 0, "longest time the vault stays unlocked, counted from the unlock; 0s turns it off")
 	cmd.Flags().Duration("admin-timeout", 0, "idle time of an admin session; 0s asks every time")
 	cmd.Flags().Int("retention-days", 0, "days of the invocation log to keep")
+	cmd.Flags().Bool("keep-unlocked", false, "open the vault with a machine key after a restart until it is locked; "+
+		"--keep-unlocked=false turns it off")
 	return cmd
 }
 
 func runVaultSettings(c *cobra.Command, opts *Options) error {
 	flags := c.Flags()
-	idleSet, adminSet, retentionSet := flags.Changed("idle-timeout"), flags.Changed("admin-timeout"),
-		flags.Changed("retention-days")
-	maxUnlockSet := flags.Changed("max-unlock")
-	maxUnlock, _ := flags.GetDuration("max-unlock")
-	idle, _ := flags.GetDuration("idle-timeout")
-	admin, _ := flags.GetDuration("admin-timeout")
-	retention, _ := flags.GetInt("retention-days")
-	setting := idleSet || adminSet || retentionSet || maxUnlockSet
-
-	if setting {
-		// Invalid values are refused before the passphrase is asked for.
-		probe := vault.DefaultSettings()
-		if idleSet {
-			probe.IdleTimeout = idle
-		}
-		if maxUnlockSet {
-			probe.MaxUnlock = maxUnlock
-		}
-		if adminSet {
-			probe.AdminTimeout = admin
-		}
-		if retentionSet {
-			probe.RetentionDays = retention
-		}
-		if err := probe.Validate(); err != nil {
-			return &UsageError{err}
-		}
+	probe := vault.DefaultSettings()
+	setting := applySettingFlags(flags, &probe)
+	// Invalid values are refused before the passphrase is asked for.
+	if err := probe.Validate(); setting && err != nil {
+		return &UsageError{err}
 	}
 	if err := requireAdmin(opts); err != nil {
 		return err
@@ -110,34 +96,55 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 		printSettings(c, current)
 		return nil
 	}
-	if untrusted && !retentionSet {
+	if untrusted && !flags.Changed("retention-days") {
 		return &UsageError{errRetentionNeeded}
 	}
 	if untrusted {
 		// The safe settings never truncate; every value not given stays as safe as it was.
 		current.RetentionDays = 0
 	}
-	if idleSet {
-		current.IdleTimeout = idle
+	keptBefore := current.KeepUnlocked
+	applySettingFlags(flags, &current)
+	if current.KeepUnlocked && !keptBefore && !confirmKeepUnlocked(c) {
+		return &UsageError{errKeepUnlockedDeclined}
 	}
-	if maxUnlockSet {
-		current.MaxUnlock = maxUnlock
-	}
-	if adminSet {
-		current.AdminTimeout = admin
-	}
-	if retentionSet {
-		current.RetentionDays = retention
-	}
-	if err := v.SetSettings(current); err != nil {
+	note, err := vaultService(opts, nil, v).SetVaultSettings(contextOrBackground(c.Context()), v, current,
+		"because the vault is no longer kept unlocked",
+		"run 'qconnect vault unlock' to unlock it again with the passphrase")
+	if err != nil {
 		return classifyUserError(err)
 	}
+	defer printNote(c, withQatlasPrefix(note))
 	printSettings(c, current)
 	return nil
 }
 
+// applySettingFlags sets in s every setting a flag was given for and reports whether there was one.
+func applySettingFlags(flags *pflag.FlagSet, s *vault.Settings) bool {
+	set := false
+	for _, name := range []string{"idle-timeout", "max-unlock", "admin-timeout", "retention-days", "keep-unlocked"} {
+		if !flags.Changed(name) {
+			continue
+		}
+		set = true
+		switch name {
+		case "idle-timeout":
+			s.IdleTimeout, _ = flags.GetDuration(name)
+		case "max-unlock":
+			s.MaxUnlock, _ = flags.GetDuration(name)
+		case "admin-timeout":
+			s.AdminTimeout, _ = flags.GetDuration(name)
+		case "retention-days":
+			s.RetentionDays, _ = flags.GetInt(name)
+		case "keep-unlocked":
+			s.KeepUnlocked, _ = flags.GetBool(name)
+		}
+	}
+	return set
+}
+
 func printSettings(c *cobra.Command, s vault.Settings) {
-	fmt.Fprintf(c.OutOrStdout(), "idle timeout: %s\nmax unlock: %s\nadmin timeout: %s\nretention days: %d\n",
-		vault.FormatTimeout(s.IdleTimeout), vault.FormatTimeout(s.MaxUnlock), vault.FormatTimeout(s.AdminTimeout),
-		s.RetentionDays)
+	fmt.Fprintf(c.OutOrStdout(), "idle timeout: %s\nmax unlock: %s\nadmin timeout: %s\nretention days: %d\n"+
+		"keep unlocked: %s\n", vault.FormatTimeout(s.IdleTimeout), vault.FormatTimeout(s.MaxUnlock),
+		vault.FormatTimeout(s.AdminTimeout), s.RetentionDays, keepUnlockedText(s.KeepUnlocked))
 }

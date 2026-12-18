@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	kitapproval "github.com/castrowithcee/qatlas-kit/approval"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
@@ -17,6 +18,14 @@ const settingsFile = "settings.age"
 // settingsSchemaVersion is the version of the JSON document settings.age is written with. Version 1 held
 // only the update behaviour and still reads.
 const settingsSchemaVersion = 2
+
+// keepUnlockedSchemaVersion is the version written while the vault is kept unlocked, and only then: a release
+// that does not know the setting reads every other setting of a vault that is not kept unlocked.
+const keepUnlockedSchemaVersion = 3
+
+// keepUnlockedIdle is the idle time of a vault process while the vault is kept unlocked: the kit needs a
+// positive one, and this one never ends.
+const keepUnlockedIdle = 100 * 365 * 24 * time.Hour
 
 // settingsMACLabel is the HKDF context the key that authenticates settings.age is derived with. Like
 // tokens.age it is encrypted to the public recipient, so a check value keyed from the private key is what
@@ -51,6 +60,18 @@ type Settings struct {
 	// MaxUnlock is the longest the vault stays unlocked, counted from the unlock and independent of reads.
 	// Zero means off, the default and the safe value; no limit is invented.
 	MaxUnlock time.Duration
+	// KeepUnlocked lets the vault open with its machine key where no vault process holds it, so it stays
+	// unlocked across restarts until it is locked. Idle time and maximum unlock then do not apply.
+	KeepUnlocked bool
+}
+
+// Limits are the idle time and the maximum unlock time in force: neither applies while the vault is kept
+// unlocked.
+func (s Settings) Limits() (idle, maxUnlock time.Duration) {
+	if s.KeepUnlocked {
+		return keepUnlockedIdle, 0
+	}
+	return s.IdleTimeout, s.MaxUnlock
 }
 
 // DefaultSettings are the settings of a vault without settings.age.
@@ -113,7 +134,7 @@ func ParseUpdateBehaviour(text string) (UpdateBehaviour, error) {
 }
 
 // settingsDocument is the JSON shape settings.age holds. MAC is the check value of every other field.
-// Schema 1 has only UpdateHandover.
+// Schema 1 has only UpdateHandover, schema 2 everything but KeepUnlocked.
 type settingsDocument struct {
 	Schema         int    `json:"schema"`
 	UpdateHandover string `json:"update_handover"`
@@ -121,6 +142,7 @@ type settingsDocument struct {
 	AdminTimeoutNS int64  `json:"admin_timeout_ns"`
 	RetentionDays  int    `json:"retention_days"`
 	MaxUnlockNS    int64  `json:"max_unlock_ns"`
+	KeepUnlocked   bool   `json:"keep_unlocked,omitempty"`
 	MAC            string `json:"mac"`
 }
 
@@ -134,6 +156,9 @@ func settingsMACInput(doc settingsDocument) ([]byte, bool) {
 	case 2:
 		return fmt.Appendf(nil, "2\n%s\n%d\n%d\n%d\n%d", doc.UpdateHandover, doc.IdleTimeoutNS, doc.AdminTimeoutNS,
 			doc.RetentionDays, doc.MaxUnlockNS), true
+	case 3:
+		return fmt.Appendf(nil, "3\n%s\n%d\n%d\n%d\n%d\n%t", doc.UpdateHandover, doc.IdleTimeoutNS, doc.AdminTimeoutNS,
+			doc.RetentionDays, doc.MaxUnlockNS, doc.KeepUnlocked), true
 	}
 	return nil, false
 }
@@ -199,7 +224,7 @@ func readSettings(dir string, key *kitvault.Key) (Settings, int, error) {
 	settings := Settings{
 		Update: behaviour, IdleTimeout: time.Duration(doc.IdleTimeoutNS),
 		AdminTimeout: time.Duration(doc.AdminTimeoutNS), RetentionDays: doc.RetentionDays,
-		MaxUnlock: time.Duration(doc.MaxUnlockNS),
+		MaxUnlock: time.Duration(doc.MaxUnlockNS), KeepUnlocked: doc.Schema == keepUnlockedSchemaVersion && doc.KeepUnlocked,
 	}
 	if settings.Validate() != nil {
 		return SafeSettings(), 0, ErrSettingsUntrusted
@@ -209,7 +234,8 @@ func readSettings(dir string, key *kitvault.Key) (Settings, int, error) {
 
 // SettingsCurrent reports whether the vault unlocked in this process holds a trusted settings.age in the
 // current schema, the one that carries the idle time, the admin session time, the log retention and the
-// maximum unlock duration. A missing file and a schema 1 file are not current. A file that is not trusted
+// maximum unlock duration, with or without keeping the vault unlocked. A missing file and a schema 1 file
+// are not current. A file that is not trusted
 // fails with ErrSettingsUntrusted; without an unlocked vault the error is that of Settings.
 func (v *Vault) SettingsCurrent() (bool, error) {
 	key, err := v.identity()
@@ -217,7 +243,7 @@ func (v *Vault) SettingsCurrent() (bool, error) {
 		return false, err
 	}
 	_, schema, err := readSettings(v.dir, key)
-	return schema == settingsSchemaVersion, err
+	return schema >= settingsSchemaVersion, err
 }
 
 // Settings returns the settings of the vault unlocked in this process, with the semantics of ReadSettings.
@@ -253,7 +279,9 @@ func EffectiveSettings(v *Vault) (Settings, error) {
 }
 
 // SetSettings writes settings to settings.age of the vault unlocked in this process, authenticated for this
-// vault. Whether the caller proved the passphrase is the caller's to check.
+// vault. Whether the caller proved the passphrase is the caller's to check, except for keeping the vault
+// unlocked: that is turned on only after a person gave the passphrase in this process. A change of it gives
+// the vault a machine key or takes it away.
 func (v *Vault) SetSettings(settings Settings) error {
 	if err := settings.Validate(); err != nil {
 		return err
@@ -262,10 +290,29 @@ func (v *Vault) SetSettings(settings Settings) error {
 	if err != nil {
 		return err
 	}
+	before, _ := ReadSettings(v.dir, key)
+	if settings.KeepUnlocked && !before.KeepUnlocked && v.adminProof() == (kitapproval.Admin{}) {
+		return ErrKeepUnlockedNeedsPassphrase
+	}
+	if err := v.writeSettings(key, settings); err != nil {
+		return err
+	}
+	if settings.KeepUnlocked != before.KeepUnlocked {
+		return v.syncMachineKey(settings.KeepUnlocked)
+	}
+	return nil
+}
+
+// writeSettings writes settings.age; the schema stays the one earlier releases read unless the vault is kept
+// unlocked.
+func (v *Vault) writeSettings(key *kitvault.Key, settings Settings) error {
 	doc := settingsDocument{
 		Schema: settingsSchemaVersion, UpdateHandover: string(settings.Update),
 		IdleTimeoutNS: int64(settings.IdleTimeout), AdminTimeoutNS: int64(settings.AdminTimeout),
 		RetentionDays: settings.RetentionDays, MaxUnlockNS: int64(settings.MaxUnlock),
+	}
+	if settings.KeepUnlocked {
+		doc.Schema, doc.KeepUnlocked = keepUnlockedSchemaVersion, true
 	}
 	input, _ := settingsMACInput(doc)
 	mac, err := kitvault.MAC(key, settingsMACLabel, input)

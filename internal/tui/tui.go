@@ -17,9 +17,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -206,7 +206,7 @@ const (
 type field struct {
 	label    string
 	kind     fieldKind
-	input    textinput.Model
+	text     string
 	choices  []string
 	index    int
 	selected map[string]bool
@@ -381,9 +381,9 @@ func (f field) value() string {
 	}
 	if f.kind == fieldMasked {
 		// A secret is taken as typed, like in the masked prompt of a credential.
-		return f.input.Value()
+		return f.text
 	}
-	return strings.TrimSpace(f.input.Value())
+	return strings.TrimSpace(f.text)
 }
 
 // marked returns the ticked values of a tool list in the order it offers them. It is never nil, so a list
@@ -493,7 +493,7 @@ type Model struct {
 	// over only when they are kept. targetEdit is the entry typed into targetInput: its index, the length of
 	// the list for a new one, or -1 while nothing is typed. targetRemove asks before the selected entry goes.
 	targetList  targetItems
-	targetInput textinput.Model
+	targetInput lineInput
 	// targetLabels are the labels of the open target screen, labelInput the label being typed for the
 	// selected target while labelEdit is set. They reach the row only when the list is kept.
 	targetLabels map[string]string
@@ -501,7 +501,7 @@ type Model struct {
 	// the entries added next are taken as exclusions.
 	targetExcluded    map[string]bool
 	targetAsExclusion bool
-	labelInput        textinput.Model
+	labelInput        lineInput
 	labelEdit         bool
 	targetEdit        int
 	targetRemove      bool
@@ -619,6 +619,9 @@ type Model struct {
 	// the passphrase dropped, the moment the question is answered either way.
 	decryptConfirm    bool
 	decryptPassphrase string
+	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
+	// warning, is open; it is cleared the moment it is answered.
+	keepConfirm *shownSettings
 	// settingsShown are the vault settings the vault form's rows opened with, nil while they are not
 	// editable. Only a differing form is saved (see saveVault).
 	settingsShown *shownSettings
@@ -648,16 +651,6 @@ type Model struct {
 	// wizard is the guided setup while it runs, and nil otherwise.
 	wizard *setup
 
-	// window, while a form is being fitted to the terminal, is the first and last row index drawn; nil
-	// draws every row (see fittedEditorView).
-	window *[2]int
-	// formCol is the width of the label column of the form being drawn (see labelColumn); 0 outside a draw.
-	formCol int
-	// formFlat draws the rows of a form as one-line fields without a frame, for a form that is too tall to
-	// stand in frames. formBox says the rows being drawn stand in frames; formValueCol and formValueW are where
-	// their value column starts and how wide it is.
-	formFlat, formBox        bool
-	formValueCol, formValueW int
 	// sectionPinned holds the sections the user jumped into, which stay open while the form does even when
 	// nothing in them has a value (see sectionClosed).
 	sectionPinned map[string]bool
@@ -731,9 +724,8 @@ type Model struct {
 	// spec is the frame of the current screen without its workspace, and top the row its workspace starts in.
 	spec kittui.FrameSpec
 	top  int
-	// formTop and formLeft are where the rows of the form being drawn start; sectionListWidth is the width of
-	// the list of its sections, 0 where there is none.
-	formTop, formLeft, sectionListWidth int
+	// formTop is the row where the rows of the form being drawn start.
+	formTop int
 	// overviewHits are the cells of the Overview that select each of its items, in the order of the items.
 	overviewHits []overviewHit
 	// logBarSpecs are the tabs and the search line of the Logs screen as the last frame drew them.
@@ -767,6 +759,11 @@ type Model struct {
 	vaultUnlock          *vaultUnlockPrompt
 	vaultLockConfirm     bool
 	vaultLockBack        screen
+
+	// vaultKeptByProcess and vaultKeptHere cache that the vault is kept unlocked, as the vault process reports
+	// it and as this window reads it from the settings it holds the key for: no deadline then applies.
+	vaultKeptByProcess, vaultKeptHere bool
+
 	// settingsTakeover is the open question of the first unlock after the vault settings moved out of
 	// config.yaml (see takeover.go); settingsTakeoverBack is the screen it returns to.
 	settingsTakeover     *manage.SettingsTakeover
@@ -832,8 +829,7 @@ func New(svc *manage.Service, store *config.Store, tester Tester, secrets Secret
 		prefs: kitprefs.Prefs{MouseEnabled: true},
 	}
 	m.refreshRequests()
-	m.targetInput = textField("", "", false).input
-	m.labelInput = textField("", "", false).input
+	m.targetInput, m.labelInput = newTargetInput(), newTargetInput()
 	m.logs = newLogView(time.Now())
 	m.refreshLogRetention()
 	m.RefreshAdminTimeout()
@@ -1198,7 +1194,6 @@ func (m *Model) focusList() tea.Cmd {
 		// The form is already what the preview shows; only the focus moves into it.
 		m.screen = screenForm
 		m.clearMessages()
-		m.applyFocus()
 		return nil
 	}
 	if m.section.isPage() {
@@ -1866,116 +1861,22 @@ func (m *Model) saveAndLeave() tea.Cmd {
 	})
 }
 
-func (m *Model) updateForm(key tea.KeyPressMsg) tea.Cmd {
-	if m.payloadSaving {
+// payloadFormKey is a key on the form of a payload secret that the kit form does not take: the values are on
+// their way to the store, or the question about removing a field waits for its answer.
+func (m *Model) payloadFormKey(key tea.KeyPressMsg) tea.Cmd {
+	if !m.payloadRemoveAsk {
 		// The values are on their way to the store; nothing typed now could still take part.
 		return nil
 	}
-	if m.payloadRemoveAsk {
-		switch {
-		case keyIs(key, actYes):
-			m.payloadRemoveAsk = false
-			m.removePayloadField()
-		case keyIs(key, actNo) || keyIs(key, actBack):
-			m.payloadRemoveAsk = false
-			m.status = tr(tFormFieldKept)
-		}
-		return nil
-	}
-	if keyIs(key, actSave) {
-		// F2 saves, or goes on to the next setup step, from any row; enter never saves.
-		if m.wizard != nil {
-			m.setupNext()
-			return nil
-		}
-		return m.submit()
-	}
-	switch m.fields[m.focus].kind {
-	case fieldProvider, fieldMultiChoice, fieldToolList:
-		// A row of several values opens them on enter and /, the way a provider row opens its table.
-		switch {
-		case keyIs(key, actEnter) || keyIs(key, actSearch):
-			if m.fields[m.focus].kind == fieldProvider {
-				m.openProviderTable()
-			} else {
-				m.openPicker()
-			}
-			return nil
-		}
-	case fieldTargets, fieldPaths:
-		// A target or path list opens like a choice row.
-		if keyIs(key, actEnter) || keyIs(key, actSearch) {
-			if m.fields[m.focus].kind == fieldPaths {
-				m.openPaths()
-			} else {
-				m.openTargets()
-			}
-			return nil
-		}
-	case fieldSecret:
-		// enter opens the masked prompt of a role row.
-		if keyIs(key, actEnter) {
-			return m.secretRowKey(m.fields[m.focus].label, key)
-		}
-	}
-	if m.isPayloadForm() && m.payloadKey(key) {
-		return nil
-	}
 	switch {
-	case keyIs(key, actBack):
-		// Leaving a form never drops input silently: an unchanged form closes, a changed one asks first.
-		if m.wizard != nil {
-			return m.setupEsc()
-		}
-		return m.requestLeave()
-	case keyIs(key, actNext) || keyIs(key, actDown):
-		m.moveFocus(1)
-		return nil
-	case keyIs(key, actPrev) || keyIs(key, actUp):
-		m.moveFocus(-1)
-		return nil
-	case keyIs(key, actPageDown):
-		// Page keys are unused on a form row, text rows included: they pick the next or previous section.
-		m.jumpSection(1)
-		return nil
-	case keyIs(key, actPageUp):
-		m.jumpSection(-1)
-		return nil
-	case keyIs(key, actEnter):
-		// A text row goes on to the next row; on the last one enter does nothing.
-		if m.hasNextField() {
-			m.moveFocus(1)
-		}
-		return nil
+	case keyIs(key, actYes):
+		m.payloadRemoveAsk = false
+		m.removePayloadField()
+	case keyIs(key, actNo) || keyIs(key, actBack):
+		m.payloadRemoveAsk = false
+		m.status = tr(tFormFieldKept)
 	}
-
-	current := &m.fields[m.focus]
-	switch current.kind {
-	case fieldChoice:
-		// left/right step through the values in place, a quick way on a row of few values.
-		previous := current.value()
-		switch {
-		case keyIs(key, actLeft):
-			current.index = wrap(current.index-1, len(current.choices))
-		case keyIs(key, actRight):
-			current.index = wrap(current.index+1, len(current.choices))
-		default:
-			return nil
-		}
-		return m.choiceChanged(previous)
-	case fieldProvider, fieldMultiChoice, fieldToolList, fieldTargets, fieldPaths:
-		// Their values opened above; no other key changes them.
-		return nil
-	case fieldSecret:
-		// A secret row holds nothing to type into, so its keys are free for what a secret needs.
-		return m.secretRowKey(current.label, key)
-	}
-	if current.readOnly {
-		return nil
-	}
-	var cmd tea.Cmd
-	current.input, cmd = current.input.Update(inputMsg(key))
-	return cmd
+	return nil
 }
 
 // choiceChanged brings the rows that depend on the focused choice row in line with its new value, however
@@ -2102,12 +2003,12 @@ func (m *Model) providerChosen(previous string) {
 	}
 	old, _ := m.cfg.ProviderMetadata(previous)
 	metadata, _ := m.cfg.ProviderMetadata(m.fieldValue("provider"))
-	if strings.TrimSpace(base.input.Value()) == "" || base.input.Value() == old.DefaultBaseURL {
-		base.input.SetValue(metadata.DefaultBaseURL)
+	if strings.TrimSpace(base.text) == "" || base.text == old.DefaultBaseURL {
+		base.text = metadata.DefaultBaseURL
 	}
 	// The note row shows the note of the chosen provider, unless it holds text typed for the previous one.
-	if note := m.field(providerNoteLabel); note != nil && note.input.Value() == m.cfg.ProviderNotes[previous] {
-		note.input.SetValue(m.cfg.ProviderNotes[m.fieldValue("provider")])
+	if note := m.field(providerNoteLabel); note != nil && note.text == m.cfg.ProviderNotes[previous] {
+		note.text = oneLine(m.cfg.ProviderNotes[m.fieldValue("provider")])
 	}
 }
 
@@ -2887,7 +2788,6 @@ func (m *Model) openEntry(name, source string) tea.Cmd {
 		m.syncFilesRows()
 	}
 	m.focus = m.firstEditable()
-	m.applyFocus()
 	m.pristine = m.formState()
 	m.showFaults(name)
 	if m.section == sectionCredentials && !m.isPayloadForm() && m.credentialType() == config.CredentialTypeKeyring {
@@ -2955,7 +2855,6 @@ func (m *Model) credentialProviderChosen() tea.Cmd {
 	if m.focus >= len(m.fields) {
 		m.focus = len(m.fields) - 1
 	}
-	m.applyFocus()
 	if credType == config.CredentialTypeKeyring {
 		return m.refreshSources(m.editedQuery())
 	}
@@ -2988,7 +2887,6 @@ func (m *Model) credentialTypeChosen() tea.Cmd {
 			f.hint, f.detail = m.roleHints(m.formProvider(), f.label, f.roleLead)
 		}
 	}
-	m.applyFocus()
 	if credType == config.CredentialTypeKeyring {
 		return m.refreshSources(m.editedQuery())
 	}
@@ -3038,7 +2936,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 		)
 		if name == "" && source == "" {
 			metadata, _ := m.cfg.ProviderMetadata(fields[1].value())
-			fields[2].input.SetValue(metadata.DefaultBaseURL)
+			fields[2].text = metadata.DefaultBaseURL
 		}
 		// The note belongs to the provider, not to this service; it stands here because a service is
 		// where a provider is set up.
@@ -3219,7 +3117,8 @@ func (m *Model) save(name string) tea.Cmd {
 		cmd := m.openForm(name)
 		// Nothing is stored yet, so the reopened form cannot rediscover the choice from the resolver; it
 		// keeps the one that was made.
-		*m.field(storageLabel) = storageField(choice)
+		row := m.field(storageLabel)
+		*row = storageField(choice).inSection(row.section)
 		m.pristine = m.formState()
 		for i := range m.fields {
 			if m.fields[i].kind == fieldSecret {
@@ -3227,7 +3126,6 @@ func (m *Model) save(name string) tea.Cmd {
 				break
 			}
 		}
-		m.applyFocus()
 		where := valueText(storageLabel, placeKeyring)
 		if credType == config.CredentialTypeVault {
 			where = valueText(storageLabel, placeVault)
@@ -3413,41 +3311,6 @@ func (m *Model) field(label string) *field {
 	return nil
 }
 
-// hasNextField reports whether a row that takes focus follows the focused one.
-func (m *Model) hasNextField() bool {
-	for i := m.focus + 1; i < len(m.fields); i++ {
-		if (!m.fields[i].readOnly || m.fields[i].copyable) && !m.skipped(i) {
-			return true
-		}
-	}
-	return false
-}
-
-// moveFocus steps to the next field that can be edited. A read-only field is stepped over rather than
-// stopped on: stopping there would show a cursor on a field that swallows every key, which is the
-// contradiction this is here to remove. The field stays drawn and readable, it just cannot be entered.
-//
-// The search runs at most once around the form, so a form made only of read-only fields keeps the focus
-// where it is instead of spinning; nothing traps the user, because esc and enter are handled before this.
-func (m *Model) moveFocus(by int) {
-	m.trimFields()
-	next := m.focus
-	for i := 0; i < len(m.fields); i++ {
-		prev := next
-		next = wrap(next+by, len(m.fields))
-		if wheelClamp && next == prev {
-			// The wheel stops at the end of the form; it never lands on a locked field there.
-			next = m.focus
-			break
-		}
-		if (!m.fields[next].readOnly || m.fields[next].copyable) && !m.skipped(next) {
-			break
-		}
-	}
-	m.focus = next
-	m.applyFocus()
-}
-
 // firstEditable is where a form opens. A form whose first field is locked opens on the first field that
 // takes input, so the user starts where typing has an effect. A provider row is passed over while another
 // row takes input: it decides what every other row offers, and a form opened to change something else
@@ -3483,22 +3346,7 @@ func (m *Model) trimFields() {
 			f.kind == fieldVaultAction || f.kind == fieldKey {
 			continue
 		}
-		if trimmed := strings.TrimSpace(f.input.Value()); trimmed != f.input.Value() {
-			f.input.SetValue(trimmed)
-		}
-	}
-}
-
-func (m *Model) applyFocus() {
-	for i := range m.fields {
-		if i == m.focus && m.fields[i].kind != fieldChoice && m.fields[i].kind != fieldProvider &&
-			m.fields[i].kind != fieldMultiChoice && m.fields[i].kind != fieldToolList &&
-			m.fields[i].kind != fieldTargets && m.fields[i].kind != fieldPaths && m.fields[i].kind != fieldVaultAction &&
-			m.fields[i].kind != fieldKey && !m.fields[i].readOnly {
-			m.fields[i].input.Focus()
-			continue
-		}
-		m.fields[i].input.Blur()
+		f.text = strings.TrimSpace(f.text)
 	}
 }
 
@@ -3511,10 +3359,21 @@ func (m *Model) clearMessages() {
 }
 
 func textField(label, value string, readOnly bool) field {
-	in := newTextInput()
-	in.SetValue(value)
-	in.Prompt = ""
-	return field{label: label, kind: fieldText, input: in, readOnly: readOnly}
+	return field{label: label, kind: fieldText, text: oneLine(value), readOnly: readOnly}
+}
+
+// oneLine is stored text as a text row holds it, which the kit form refuses with a control character: a line
+// break or tab becomes a space, any other control character is dropped.
+func oneLine(value string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\t':
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, value)
 }
 
 // roleField is the row of one secret role. Under a credential of type env it holds the NAME of an
@@ -3846,7 +3705,7 @@ func (m *Model) renderFrame() string {
 // workspaceView is the current screen, or, when it cannot fit the workspace, what it needs and the way out
 // of it. The sections and the path stay on screen either way.
 func (m *Model) workspaceView() string {
-	view := m.fittedEditorView()
+	view := m.screenView()
 	if m.screen == screenLeave || m.viewFits(view) {
 		return view
 	}
@@ -4451,55 +4310,6 @@ func (m *Model) backToSectionsHint() string {
 	return "{area}/{next} areas"
 }
 
-// searchLine shows the filter of l behind the given label.
-func (m *Model) searchLine(l *filterList, label string) string {
-	return m.searchLineIn(m.usable(0), l, label)
-}
-
-// searchLineIn is searchLine within the first room cells of the workspace.
-func (m *Model) searchLineIn(room int, l *filterList, label string) string {
-	prefix, width := m.fitIn(room, label)
-	l.input.Placeholder = tr(tLogSearchPlaceholder)
-	if !l.editing {
-		return prefix + truncateCells(l.query(), width)
-	}
-	return prefix + inputView(fitInput(l.input, width))
-}
-
-// fitInput returns in scrolling horizontally inside width cells, the cell of the cursor included. The
-// scroll state of a text input is only computed when it is edited or its cursor is set, so the cursor is
-// set again here: a width given to a copy alone would still draw the whole value. The value itself is
-// never cut, only what is drawn of it.
-func fitInput(in textinput.Model, width int) textinput.Model {
-	if lipgloss.Width(in.Value()) < width {
-		// Nothing scrolls, and a width would only pad the line with blanks behind the cursor.
-		return in
-	}
-	setInputWidth(&in, max(width-1, 1))
-	pos := in.Position()
-	in.CursorEnd()
-	in.SetCursor(pos)
-	return in
-}
-
-// inputLineIn draws in behind prefix on one line within the first room cells of the workspace.
-func (m *Model) inputLineIn(room int, prefix string, in textinput.Model) string {
-	prefix, width := m.fitIn(room, prefix)
-	return prefix + inputView(fitInput(in, width))
-}
-
-// windowIn is the range of shown entries of l whose rows, drawn by row, fit between header and footer.
-func (m *Model) windowIn(l *filterList, header, footer string, row func(i int) string) (int, int) {
-	room := m.height - strings.Count(header, "\n") - strings.Count(footer, "\n") - 1
-	heights := map[int]int{}
-	return l.window(room, func(i int) int {
-		if _, ok := heights[i]; !ok {
-			heights[i] = strings.Count(row(i), "\n") + 1
-		}
-		return heights[i]
-	})
-}
-
 // keepScrollPosition remembers where the list or the picker is scrolled to, so the next frame keeps it as
 // long as the selection stays on screen instead of jumping to put the selection at an edge.
 func (m *Model) keepScrollPosition() {
@@ -4528,7 +4338,7 @@ func (m *Model) activeScreenTooSmall() bool {
 	if m.modal != nil {
 		return false
 	}
-	return !m.viewFits(m.fittedEditorView())
+	return !m.viewFits(m.screenView())
 }
 
 func (m *Model) viewFits(view string) bool {
@@ -4642,43 +4452,6 @@ func (m *Model) emptyHelp() string {
 		return tr(tTokensEmpty)
 	}
 	return tr(tFormNothingConfiguredYet)
-}
-
-// fittedEditorView is screenView, and for a form taller than the terminal, only as many rows around the
-// focused one as fit. The hint of the focused row is one line, so rows farther away give way first.
-func (m *Model) fittedEditorView() string {
-	view := m.screenView()
-	if (m.screen != screenForm && !m.pagePreview()) || m.viewFits(view) {
-		return view
-	}
-	defer func() { m.window, m.formFlat = nil, false }()
-	m.formFlat = true
-	if view = m.screenView(); m.viewFits(view) {
-		return view
-	}
-	lo, hi := 0, len(m.fields)-1
-	// Cutting the headings alone, which a window does, may be enough.
-	m.window = &[2]int{lo, hi}
-	if view = m.screenView(); m.viewFits(view) {
-		return view
-	}
-	for lo < m.focus || hi > m.focus {
-		if lo < m.focus {
-			lo++
-		}
-		m.window = &[2]int{lo, hi}
-		if view = m.screenView(); m.viewFits(view) {
-			return view
-		}
-		if hi > m.focus {
-			hi--
-			m.window = &[2]int{lo, hi}
-			if view = m.screenView(); m.viewFits(view) {
-				return view
-			}
-		}
-	}
-	return m.screenView()
 }
 
 // fieldHint is what one form row says about itself. A secret row adds the stages the resolver checked,
