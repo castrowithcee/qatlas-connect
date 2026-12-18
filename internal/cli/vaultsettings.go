@@ -31,8 +31,8 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 			"unless set); an older day is removed on the next invoke. The maximum unlock time is how long the\n" +
 			"vault stays unlocked at most, counted from the unlock and independent of reads; it is off unless\n" +
 			"set, and 0s turns it off. Durations are Go durations such as 12h or 30m.\n\n" +
-			"Without a flag the command shows the four values; with --idle-timeout, --max-unlock,\n" +
-			"--admin-timeout, or --retention-days it sets exactly those and keeps the others, including the\n" +
+			"Without a flag the command shows the five values; with --idle-timeout, --max-unlock,\n" +
+			"--admin-timeout, --retention-days, or --keep-unlocked it sets exactly those and keeps the others, including the\n" +
 			"update behaviour of 'qconnect vault handover'. The idle timeout and the retention must be positive\n" +
 			"and the admin session and maximum unlock timeouts must not be negative; nothing is written for an\n" +
 			"invalid value.\n\n" +
@@ -44,7 +44,12 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 			"passphrase every time, like every 'vault' command but status, unlock, and lock; without a terminal\n" +
 			"they fail with admin-required, with a wrong passphrase with usage, before anything is read or\n" +
 			"written. A vault that is not encrypted has no place for the settings and is refused.\n" +
-			"'qconnect vault passphrase' keeps the settings and 'qconnect vault decrypt' removes them.",
+			"'qconnect vault passphrase' keeps the settings and 'qconnect vault decrypt' removes them.\n\n" +
+			"--keep-unlocked keeps the vault unlocked across restarts: a call that finds no vault process opens\n" +
+			"the vault with a machine key stored on this device, and the idle timeout and the maximum unlock\n" +
+			"time do not apply. It is off unless set, turning it on needs the passphrase and a yes to the\n" +
+			"warning, and managing actions still ask for the passphrase. 'qconnect vault lock' removes the\n" +
+			"machine key: the vault then stays locked until the passphrase is given, also after a restart.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return runVaultSettings(c, opts) },
 	}
@@ -135,7 +140,7 @@ func applySettingFlags(flags *pflag.FlagSet, s *vault.Settings) bool {
 }
 
 func printSettings(c *cobra.Command, s vault.Settings) {
-	fmt.Fprintf(c.OutOrStdout(), "idle timeout: %s\nmax unlock: %s\nadmin timeout: %s\nretention days: %d\n",
-		vault.FormatTimeout(s.IdleTimeout), vault.FormatTimeout(s.MaxUnlock), vault.FormatTimeout(s.AdminTimeout),
-		s.RetentionDays)
+	fmt.Fprintf(c.OutOrStdout(), "idle timeout: %s\nmax unlock: %s\nadmin timeout: %s\nretention days: %d\n"+
+		"keep unlocked: %s\n", vault.FormatTimeout(s.IdleTimeout), vault.FormatTimeout(s.MaxUnlock),
+		vault.FormatTimeout(s.AdminTimeout), s.RetentionDays, keepUnlockedText(s.KeepUnlocked))
 }

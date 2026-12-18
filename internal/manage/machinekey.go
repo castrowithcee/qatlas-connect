@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 
+	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
@@ -20,4 +21,21 @@ func (s *Service) OpenWithMachineKey(ctx context.Context, client *vaultproc.Clie
 	}
 	opened, _ := vaultproc.OpenWithMachineKey(ctx, path, client)
 	return opened
+}
+
+// VaultKept reports whether v is kept unlocked, as the window that holds its key reads it from its settings
+// or as the running vault process reports it; false where neither can tell.
+func VaultKept(ctx context.Context, v *vault.Vault) bool {
+	if v == nil || !vaultproc.Supported {
+		return false
+	}
+	if KeepUnlocked(v) {
+		return true
+	}
+	client, err := vaultproc.ProcessClientOf(v)
+	if err != nil {
+		return false
+	}
+	status, err := client.Status(ctx)
+	return err == nil && status.KeepUnlocked
 }

@@ -67,6 +67,10 @@ func StartProcess(ctx context.Context, configPath string, snap vault.Snapshot, c
 	if err != nil {
 		return Status{}, translateStart(ctx, err)
 	}
+	// The process's own answer carries the settings; the kit's start status alone does not.
+	if full, err := client.Status(ctx); err == nil {
+		return full, nil
+	}
 	return statusOf(st), nil
 }
 

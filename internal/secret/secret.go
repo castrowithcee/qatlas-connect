@@ -156,12 +156,16 @@ type VaultLockedError struct {
 	Role       string
 }
 
+// lockedKeptNote names the case of a vault set to stay unlocked that is locked anyway: a lock takes its
+// machine key away, so it opens again only with the passphrase.
+const lockedKeptNote = "; a vault set to stay unlocked that was locked stays locked until its passphrase is given"
+
 func (e *VaultLockedError) Error() string {
 	if e.Credential == "" {
-		return "the vault is locked, and no terminal is attached to ask for its passphrase"
+		return "the vault is locked, and no terminal is attached to ask for its passphrase" + lockedKeptNote
 	}
 	return fmt.Sprintf("the vault holding the secret of %s.%s is locked, and no terminal is attached to ask "+
-		"for its passphrase", e.Credential, e.Role)
+		"for its passphrase%s", e.Credential, e.Role, lockedKeptNote)
 }
 
 // ForConnection returns ctx bound to the connection resolved describes, the one whose operation runs with

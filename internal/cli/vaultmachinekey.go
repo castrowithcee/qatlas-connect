@@ -3,9 +3,11 @@ package cli
 import (
 	"errors"
 
+	"github.com/castrowithcee/qatlas-kit/output"
 	"github.com/spf13/cobra"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // removeMachineKey takes the machine key of v away, as every lock does, so the vault stays locked until the
@@ -44,3 +46,40 @@ func confirmKeepUnlocked(c *cobra.Command) bool {
 	ok, err := readVaultConfirm("keep the vault unlocked? [y/N] ")
 	return err == nil && ok
 }
+
+// keepUnlockedText is how the settings and the status name keeping the vault unlocked.
+func keepUnlockedText(on bool) string {
+	if on {
+		return "on (the vault stays unlocked across restarts; idle timeout and max unlock do not apply)"
+	}
+	return "off"
+}
+
+// lockedAtText says when a vault process locks itself, or that it does not: a vault kept unlocked stays
+// unlocked, so no time is named.
+func lockedAtText(status vaultproc.Status) string {
+	if status.KeepUnlocked {
+		return "it is kept unlocked, so idle timeout and max unlock do not apply"
+	}
+	return "until " + formatLocksAt(status.LocksAt) + ", later when it is read before"
+}
+
+// lockField is the status field that says when the vault process locks itself; a vault kept unlocked has
+// no such time, so it says that instead of a time far in the future.
+func lockField(status vaultproc.Status) output.Field {
+	if status.KeepUnlocked {
+		return output.Field{Name: "keep_unlocked", Value: "the vault stays unlocked; idle timeout and max unlock do not apply"}
+	}
+	return output.Field{Name: "locks_at", Value: formatLocksAt(status.LocksAt)}
+}
+
+// The help of the vault commands for a vault set to stay unlocked.
+const (
+	keepStatusHelp = "\n\nA vault set to stay unlocked ('vault settings --keep-unlocked') is reported with the field " +
+		"keep_unlocked in place of the time it locks itself: its idle timeout and maximum unlock time do not apply."
+	keepUnlockHelp = "\n\nA vault set to stay unlocked ('vault settings --keep-unlocked') also opens by itself after a " +
+		"restart, with a machine key, until it is locked; unlocking with the passphrase makes the key again after " +
+		"a lock."
+	keepLockHelp = "\n\nLocking also removes the machine key of a vault set to stay unlocked ('vault settings " +
+		"--keep-unlocked'): it then stays locked until its passphrase is given, also after a restart."
+)

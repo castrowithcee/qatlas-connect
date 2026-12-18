@@ -108,10 +108,10 @@ func nextStep(err error, r route) string {
 		switch {
 		case vaultProcessPlatform && r == routeMCP:
 			return "agents cannot unlock the vault; ask the user to run 'qconnect vault unlock' in a terminal, " +
-				"which keeps it unlocked for later calls, then try again"
+				"which keeps it unlocked for later calls (a vault set to stay unlocked needs it after a lock too), then try again"
 		case vaultProcessPlatform:
-			return "run 'qconnect vault unlock' in a terminal, which keeps it unlocked for later commands, " +
-				"then try again"
+			return "run 'qconnect vault unlock' in a terminal, which keeps it unlocked for later commands " +
+				"(a vault set to stay unlocked needs it after a lock too), then try again"
 		case r == routeMCP:
 			return "agents cannot unlock the vault; ask the user to unlock it"
 		}

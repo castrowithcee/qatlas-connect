@@ -104,6 +104,7 @@ type (
 	updateResult struct {
 		Update            string `json:"update"`
 		SettingsUntrusted bool   `json:"settings_untrusted,omitempty"`
+		KeepUnlocked      bool   `json:"keep_unlocked,omitempty"`
 	}
 )
 
@@ -513,11 +514,11 @@ func (p *process) storeRefresh(_ context.Context, held *kitvaultproc.Held, body 
 	return getResult{Found: current != "", Value: current}, nil
 }
 
-// updateSetting answers the vault's update setting as the process reads it from settings.age with its own
-// key; a settings.age it cannot trust reads as lock.
+// updateSetting answers the update and keep-unlocked settings from settings.age; an untrusted one reads as lock.
 func (p *process) updateSetting(_ context.Context, held *kitvaultproc.Held, _ json.RawMessage) (any, error) {
-	behaviour, err := vault.ReadUpdateBehaviour(p.vaultDir, held.Identity())
-	return updateResult{Update: string(behaviour), SettingsUntrusted: errors.Is(err, vault.ErrSettingsUntrusted)}, nil
+	settings, err := vault.ReadSettings(p.vaultDir, held.Identity())
+	return updateResult{Update: string(settings.Update), SettingsUntrusted: errors.Is(err, vault.ErrSettingsUntrusted),
+		KeepUnlocked: settings.KeepUnlocked}, nil
 }
 
 // handsOver is the kit's HandoverConfig.HandsOver: whether settings.age asks an update to hand over.

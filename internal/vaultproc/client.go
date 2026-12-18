@@ -94,6 +94,9 @@ type Status struct {
 	// a process that does not hand over (Windows).
 	Update            vault.UpdateBehaviour
 	SettingsUntrusted bool
+	// KeepUnlocked reports that the vault is kept unlocked: LocksAt is then no real time, and idle time and
+	// maximum unlock do not apply.
+	KeepUnlocked bool
 }
 
 func statusOf(st kitvaultproc.Status) Status {
@@ -116,6 +119,7 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	switch err := kit.Call(ctx, opUpdate, nil, &update); {
 	case err == nil:
 		status.Update, status.SettingsUntrusted = vault.UpdateBehaviour(update.Update), update.SettingsUntrusted
+		status.KeepUnlocked = update.KeepUnlocked
 	case errors.Is(err, kitvaultproc.ErrUnknownOperation):
 	default:
 		return Status{}, c.tell(ctx, err)

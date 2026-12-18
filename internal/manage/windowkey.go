@@ -81,3 +81,10 @@ func MaxUnlock(v *vault.Vault) time.Duration {
 	_, maxUnlock := settings.Limits()
 	return maxUnlock
 }
+
+// KeepUnlocked reports whether the settings of v in force keep the vault unlocked; false for a vault whose
+// settings cannot be read, which is every vault not unlocked in this process.
+func KeepUnlocked(v *vault.Vault) bool {
+	settings, _ := vault.EffectiveSettings(v)
+	return settings.KeepUnlocked
+}
