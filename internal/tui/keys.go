@@ -3,7 +3,6 @@ package tui
 import (
 	"os"
 	"strings"
-	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -122,21 +121,6 @@ func pasted(key tea.KeyPressMsg) (string, bool) {
 		return "", false
 	}
 	return key.Text[1 : len(key.Text)-1], true
-}
-
-// inputMsg is what a text field is handed for key: a paste key as the paste it stands for, and alt with a
-// character the field binds nothing to as that character, which a field has always typed.
-func inputMsg(key tea.KeyPressMsg) tea.Msg {
-	if content, ok := pasted(key); ok {
-		return tea.PasteMsg{Content: content}
-	}
-	if key.Text != "" || key.Mod&^tea.ModShift != tea.ModAlt || !unicode.IsPrint(key.Code) || inputBinds(key) {
-		return key
-	}
-	if key.Mod.Contains(tea.ModShift) {
-		return textKey(string(unicode.ToUpper(key.Code)))
-	}
-	return textKey(string(key.Code))
 }
 
 // legacyKey names a key as the terminal library always named it where its input reader now names it

@@ -45,7 +45,7 @@ func TestRequestsOverAllConnectionsTellTheirLimit(t *testing.T) {
 		{"approve", func(n int) int {
 			return messageSize(opApproveToken, tokenRequest{Token: token.Value, Scopes: scopes(n)})
 		}, func(n int) error {
-			_, _, err := client.ApproveWithToken(withTimeout(t), token.Value, scopes(n), nil, nil)
+			_, _, err := client.ApproveWithToken(withTimeout(t), token.Value, scopes(n), nil, nil, nil)
 			return err
 		}},
 		{"bind", func(n int) int {

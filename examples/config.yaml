@@ -59,6 +59,12 @@ services:
     provider: nextcloud
     base_url: https://partner.example.invalid/nextcloud
 
+  # A generic DAV server is named by the address its provider gives for CalDAV and CardDAV, with or without a
+  # path. Qatlas finds the calendars and address books from there and contacts only that server.
+  dav-other:
+    provider: dav
+    base_url: https://dav.example.invalid/remote
+
   # GitHub is https://api.github.com, or https://HOST/api/v3 for GitHub Enterprise Server. Qatlas derives
   # the GraphQL endpoint from it; every request of a connection stays on this service.
   github:
@@ -181,6 +187,11 @@ credentials:
 
   partner-reader:
     provider: nextcloud
+    type: keyring
+
+  # A generic DAV server needs the roles username and password, where the password may be an app password.
+  dav-reader:
+    provider: dav
     type: keyring
 
   # GitHub needs the single role token. A reader gets a read-only token: classic with read:project plus
@@ -412,6 +423,14 @@ connections:
     service: cloud-partner
     credential: partner-reader
     target: Shared/Qatlas
+    effects: [read]
+
+  # A DAV connection lists the calendars (calendar/ID) and address books (addressbook/ID) it may reach, where
+  # ID is the last path segment of the collection. Tasks live in calendars that accept them.
+  calendar-main:
+    service: dav-other
+    credential: dav-reader
+    targets: [calendar/personal, addressbook/contacts]
     effects: [read]
 
   # A GitHub connection may list targets, an optional allow-list of repositories (repos/OWNER/REPO),

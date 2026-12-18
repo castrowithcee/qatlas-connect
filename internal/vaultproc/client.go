@@ -25,6 +25,9 @@ type Client struct {
 	Recipient string
 	// Timeout bounds one call; zero means DefaultRequestTimeout. The context of a call bounds it too.
 	Timeout time.Duration
+	// machineKeyConfig is the configuration whose vault a call opens with its machine key where no vault
+	// process answers; see OpeningWithMachineKey.
+	machineKeyConfig string
 }
 
 // ClientFor returns the client of the vault process for the vault in vaultDir, checked against recipient.
@@ -91,6 +94,9 @@ type Status struct {
 	// a process that does not hand over (Windows).
 	Update            vault.UpdateBehaviour
 	SettingsUntrusted bool
+	// KeepUnlocked reports that the vault is kept unlocked: LocksAt is then no real time, and idle time and
+	// maximum unlock do not apply.
+	KeepUnlocked bool
 }
 
 func statusOf(st kitvaultproc.Status) Status {
@@ -113,6 +119,7 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	switch err := kit.Call(ctx, opUpdate, nil, &update); {
 	case err == nil:
 		status.Update, status.SettingsUntrusted = vault.UpdateBehaviour(update.Update), update.SettingsUntrusted
+		status.KeepUnlocked = update.KeepUnlocked
 	case errors.Is(err, kitvaultproc.ErrUnknownOperation):
 	default:
 		return Status{}, c.tell(ctx, err)
@@ -237,10 +244,10 @@ func (c *Client) Log(ctx context.Context, f invokelog.Fields) error {
 // true when the process could not log a decision. Scopes too large for one request fail with a
 // *TooManyConnectionsError, and nothing is approved.
 func (c *Client) ApproveWithToken(ctx context.Context, token string, scopes []vault.Scope,
-	connectionIDs map[string]string, names []string) (vault.TokenApproval, bool, error) {
+	connectionIDs map[string]string, listedOnly, names []string) (vault.TokenApproval, bool, error) {
 	var result tokenResult
 	err := c.callSized(ctx, opApproveToken, tokenRequest{Token: token, Scopes: scopes, ConnectionIDs: connectionIDs,
-		Names: names}, &result, len(scopes))
+		ListedOnly: listedOnly, Names: names}, &result, len(scopes))
 	if errors.Is(err, kitvaultproc.ErrUnknownOperation) {
 		err = ErrNoTokens
 	}
@@ -379,6 +386,9 @@ func (c *Client) call(ctx context.Context, op string, body, result any) error {
 		return err
 	}
 	err := c.kit().Call(ctx, op, body, result)
+	if errors.Is(err, kitvaultproc.ErrNotRunning) && c.openedWithMachineKey(ctx) {
+		err = c.kit().Call(ctx, op, body, result)
+	}
 	if told := answerError(err); told != err {
 		return told
 	}

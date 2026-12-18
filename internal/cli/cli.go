@@ -84,6 +84,9 @@ func (o *Options) resolver() (*secret.Resolver, error) {
 		// An unusable store selector is a mistake in the invocation, not a runtime failure.
 		return nil, &UsageError{err}
 	}
+	if abs, err := filepath.Abs(path); err == nil {
+		resolver.OpenWithMachineKey(abs)
+	}
 	if o.unattended {
 		resolver.Unattended()
 	}

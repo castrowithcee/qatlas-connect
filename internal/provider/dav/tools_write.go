@@ -56,7 +56,7 @@ func (t Tools) writeTarget(op, noun string, resolved *config.Resolved, calendars
 	if err != nil || !withID {
 		return bound, "", err
 	}
-	if !ValidCollectionID(id) {
+	if !t.validObject(id) {
 		return bound, "", provider.Fail(op, "the "+noun+" id must be one literal path segment as the list tool reports it")
 	}
 	normal, ok := NormalETag(etag)

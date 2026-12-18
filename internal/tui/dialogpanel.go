@@ -87,7 +87,7 @@ func (p dialogPanel) textLines(style lipgloss.Style, text string) []string {
 
 // hint is a dimmed text indented under what it explains.
 func (p dialogPanel) hint(text string) string {
-	indent, width := p.m.fitIn(p.room, p.m.hintIndent())
+	indent, width := p.m.fitIn(p.room, hintIndent)
 	var b strings.Builder
 	for _, line := range strings.Split(render(styles.hint, width, text), "\n") {
 		b.WriteString(p.side(indent+line) + "\n")
