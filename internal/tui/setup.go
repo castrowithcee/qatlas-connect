@@ -662,7 +662,7 @@ func (m *Model) summaryRows() []summaryPair {
 	}
 
 	rows := []summaryPair{
-		line("provider", metadata.Name),
+		line("provider", providerNameOf(metadata)),
 		line("service", fmt.Sprintf("%s %s · %s", plan.service, state(plan.newService), config.MaskURL(cfg.Services[plan.service].BaseURL))),
 		line("credential", fmt.Sprintf("%s %s · %s", plan.credential, state(plan.newCredential), secrets)),
 		line("connection", plan.connection),

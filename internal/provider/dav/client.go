@@ -39,14 +39,29 @@ type Client struct {
 	Scope    Scope
 	// Discover finds a home set; nil runs the standard chain through the current-user-principal.
 	Discover HomeFunc
+	// Base is the path of the address a generic server was named by, as segments.
+	Base []string
+
+	homes map[bool][]string
 }
 
 // Home finds the home set of the calendars or of the address books.
 func (c *Client) Home(ctx context.Context, op string, calendars bool) ([]string, error) {
-	if c.Discover != nil {
-		return c.Discover(ctx, op, calendars)
+	if c.Discover == nil {
+		return c.PrincipalHome(ctx, op, calendars)
 	}
-	return c.PrincipalHome(ctx, op, calendars)
+	// A discovery of its own may take several requests, so one client asks only once for each kind.
+	if home, ok := c.homes[calendars]; ok {
+		return home, nil
+	}
+	home, err := c.Discover(ctx, op, calendars)
+	if err == nil {
+		if c.homes == nil {
+			c.homes = map[bool][]string{}
+		}
+		c.homes[calendars] = home
+	}
+	return home, err
 }
 
 // PrincipalHome runs the standard chain: the principal of the root, then its home set property.
@@ -85,14 +100,14 @@ func (c *Client) SingleLink(op string, resources []Resource, property xml.Name) 
 		hrefs = append(hrefs, resources[i].Links[property]...)
 	}
 	if len(hrefs) != 1 {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" did not name exactly one location during discovery")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" did not name exactly one location during discovery")
 	}
 	segments, err := c.Server.Segments(op, hrefs[0])
 	if err != nil {
 		return nil, err
 	}
 	if len(segments) == 0 {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" named the root as a discovery location")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" named the root as a discovery location")
 	}
 	return segments, nil
 }
@@ -103,7 +118,7 @@ func (c *Client) Failure(r *Resource, op string) error {
 		return c.Status(op, code)
 	}
 	if !r.Read {
-		return provider.InvalidResponse(op, c.Server.Name+" answered without readable properties for this node")
+		return provider.InvalidResponse(op, c.Server.subject()+" answered without readable properties for this node")
 	}
 	return nil
 }
@@ -115,13 +130,34 @@ func (c *Client) Failure(r *Resource, op string) error {
 // limit is refused.
 func (c *Client) request(ctx context.Context, op, method string, segments []string, collection bool,
 	depth, body string, wantStatus, limit int) ([]byte, http.Header, error) {
-	if err := c.Limiter.Wait(ctx); err != nil {
-		return nil, nil, provider.Waited(op, c.Server.Name, err)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.Server.Origin+pathOf(segments, collection),
-		strings.NewReader(body))
+	req, err := c.newRequest(ctx, op, method, c.Server.Origin+pathOf(segments, collection), depth, body)
 	if err != nil {
-		return nil, nil, provider.Fail(op, "the request could not be built")
+		return nil, nil, err
+	}
+	response, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, nil, provider.Transport(op, c.Server.subject(), err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != wantStatus {
+		return nil, nil, c.statusBody(op, response)
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
+	if err != nil || len(data) > limit {
+		return nil, nil, provider.InvalidResponse(op, "the "+c.Server.Name+" response could not be read within the size limit")
+	}
+	return data, response.Header, nil
+}
+
+// newRequest builds one read request to target and waits for the rate limit first; it carries the
+// credential, so only a caller that vetted target may use it.
+func (c *Client) newRequest(ctx context.Context, op, method, target, depth, body string) (*http.Request, error) {
+	if err := c.Limiter.Wait(ctx); err != nil {
+		return nil, provider.Waited(op, c.Server.subject(), err)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, strings.NewReader(body))
+	if err != nil {
+		return nil, provider.Fail(op, "the request could not be built")
 	}
 	req.ContentLength = int64(len(body))
 	req.Header.Set("Authorization", c.Auth)
@@ -134,20 +170,7 @@ func (c *Client) request(ctx context.Context, op, method string, segments []stri
 		req.Header.Set("Accept", "application/xml")
 		req.Header.Set("Depth", depth)
 	}
-
-	response, err := c.HTTP.Do(req)
-	if err != nil {
-		return nil, nil, provider.Transport(op, c.Server.Name, err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != wantStatus {
-		return nil, nil, c.statusBody(op, response)
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
-	if err != nil || len(data) > limit {
-		return nil, nil, provider.InvalidResponse(op, "the "+c.Server.Name+" response could not be read within the size limit")
-	}
-	return data, response.Header, nil
+	return req, nil
 }
 
 // pathOf escapes validated segments into a request path; a collection path ends in a slash.
@@ -178,7 +201,7 @@ func (c *Client) propfind(ctx context.Context, op string, segments []string, dep
 		return nil, err
 	}
 	if len(resources) == 0 {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" answered without a single node")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" answered without a single node")
 	}
 	return resources, nil
 }

@@ -13,6 +13,8 @@ const (
 	AddressbookPrefix = "addressbook/"
 
 	maxTargetIDLength = 128
+	// maxLongObjectID is what a generic server may use for the ID of an event, task, or contact.
+	maxLongObjectID   = 255
 	maxTargetsPerKind = 100
 )
 
@@ -92,8 +94,11 @@ func (w Wording) ParseTarget(raw string) (kind, id string, err error) {
 
 // ValidCollectionID accepts one literal, decoded path segment: never empty, relative, percent-encoded,
 // separated, or carrying a control character.
-func ValidCollectionID(id string) bool {
-	if id == "" || id == "." || id == ".." || len(id) > maxTargetIDLength || !utf8.ValidString(id) {
+func ValidCollectionID(id string) bool { return validID(id, maxTargetIDLength) }
+
+// validID is ValidCollectionID for a segment of at most max bytes.
+func validID(id string, max int) bool {
+	if id == "" || id == "." || id == ".." || len(id) > max || !utf8.ValidString(id) {
 		return false
 	}
 	for _, r := range id {

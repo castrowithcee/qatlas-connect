@@ -2074,7 +2074,7 @@ func (m *Model) providerTargetDetail(provider string) string {
 	metadata, _ := m.cfg.ProviderMetadata(provider)
 	hint := metadata.Target.Description
 	if metadata.Target.Required {
-		hint += tr(tFormRequiredForSoAnEmpty, metadata.Name)
+		hint += tr(tFormRequiredForSoAnEmpty, providerNameOf(metadata))
 	}
 	if !metadata.Target.Multiple {
 		hint += tr(tFormOneAtMost, metadata.Target.Label)
@@ -4555,7 +4555,7 @@ func (m *Model) testResult() (line string, failed bool, guide string) {
 	providerName := tr(tFormTheProvider)
 	if connection, ok := m.cfg.Connections[m.testName]; ok {
 		if metadata, found := m.cfg.ProviderMetadata(m.cfg.Services[connection.Service].Provider); found {
-			providerName = metadata.Name
+			providerName = providerNameOf(metadata)
 		}
 	}
 	switch {

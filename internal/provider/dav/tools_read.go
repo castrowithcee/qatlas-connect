@@ -107,7 +107,7 @@ func (t Tools) EventsGet(ctx context.Context, resolved *config.Resolved, secrets
 	if input.PropertyFilters != nil || input.AlarmRange != nil || input.Expand {
 		return nil, provider.Fail(op, "the get tool takes no filter arguments")
 	}
-	if !ValidCollectionID(input.ID) {
+	if !t.validObject(input.ID) {
 		return nil, provider.Fail(op, "the event id must be one literal path segment as the list tool reports it")
 	}
 	client, err := t.Open(ctx, resolved, secrets, red, bound)
@@ -160,7 +160,7 @@ func (t Tools) ContactsGet(ctx context.Context, resolved *config.Resolved, secre
 	if input.PropertyFilters != nil || input.Test != "" {
 		return nil, provider.Fail(op, "the get tool takes no filter arguments")
 	}
-	if !ValidCollectionID(input.ID) {
+	if !t.validObject(input.ID) {
 		return nil, provider.Fail(op, "the contact id must be one literal path segment as the list tool reports it")
 	}
 	client, err := t.Open(ctx, resolved, secrets, red, bound)
@@ -182,6 +182,9 @@ func (c *Client) listEvents(ctx context.Context, calendar, body string, filter E
 		id, err := c.childID(op, resources[i].Href, base)
 		if err != nil {
 			return nil, err
+		}
+		if id == "" {
+			continue
 		}
 		if c.Failure(&resources[i], op) != nil {
 			continue
@@ -243,7 +246,7 @@ func (c *Client) getEvent(ctx context.Context, calendar, id string) (*EventResul
 	}
 	event, err := ParseEvent(string(data), true)
 	if err != nil {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" returned an event that is not a valid iCalendar object")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" returned an event that is not a valid iCalendar object")
 	}
 	event.ID = id
 	event.ETag = ETagOf(header.Get("ETag"))
@@ -262,6 +265,9 @@ func (c *Client) listContacts(ctx context.Context, book, body string, filter Con
 		id, err := c.childID(op, resources[i].Href, base)
 		if err != nil {
 			return nil, err
+		}
+		if id == "" {
+			continue
 		}
 		if c.Failure(&resources[i], op) != nil || seen[id] {
 			continue
@@ -298,7 +304,7 @@ func (c *Client) getContact(ctx context.Context, book, id string) (*ContactResul
 	}
 	contact, err := ParseContact(string(data), true)
 	if err != nil {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" returned a contact that is not a valid vCard")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" returned a contact that is not a valid vCard")
 	}
 	contact.ID = id
 	contact.ETag = ETagOf(header.Get("ETag"))
