@@ -31,12 +31,19 @@ func trustKey(scope vault.Scope) string {
 
 // unconfirmed reports whether change opens its connection for extra certificates nobody agreed to for its
 // address: the certificates differ from what was approved, or the connection is new or moved to another address
-// and no approved connection trusts exactly these certificates for that address.
+// and no approved connection trusts exactly these certificates for that address. Where neither the certificates
+// nor the address changed, the connection's own approval holds them.
 func (t confirmedTrust) unconfirmed(change Change) bool {
-	if slices.ContainsFunc(change.Fields, func(f FieldChange) bool { return f.Field == FieldCACertificates }) {
+	changed := func(field string) bool {
+		return slices.ContainsFunc(change.Fields, func(f FieldChange) bool { return f.Field == field })
+	}
+	if changed(FieldCACertificates) {
 		return true
 	}
-	return len(change.After.CACertificates) > 0 && !t[trustKey(change.After)]
+	if len(change.After.CACertificates) == 0 || !change.New && !changed(FieldOrigin) {
+		return false
+	}
+	return !t[trustKey(change.After)]
 }
 
 // CertificatesConfirmed reports whether the vault unlocked in this process holds an approval of a connection of

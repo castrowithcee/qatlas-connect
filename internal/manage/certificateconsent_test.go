@@ -121,6 +121,21 @@ func TestNewConnectionNeedsConfirmedCertificates(t *testing.T) {
 	}
 }
 
+// Another change of the only connection of a service leaves its confirmed certificates confirmed.
+func TestOtherChangesKeepCertificatesConfirmed(t *testing.T) {
+	for _, policy := range []ApprovalPolicy{ApprovalSweepNewlyOpened, ApprovalDirectOnly} {
+		w := newApprovalWorld(t)
+		cfg := trusting(w.base, "a", "", selfSignedPEM(t, "device"))
+		approveAll(t, w, cfg)
+		before, after := SnapshotApprovals(w.v, cfg), cfg.Clone()
+		widen(after, "a")
+		res := ApproveAfterChange(context.Background(), w.v, before, after, "a", policy)
+		if !reflect.DeepEqual(res.Approved, []string{"a"}) || len(res.CertificatesOpen) != 0 {
+			t.Errorf("policy %v: %+v, want a approved", policy, res)
+		}
+	}
+}
+
 // Certificates a person replaced are confirmed no longer, even while the vault still holds an approval with them.
 func TestReplacedCertificatesAreNoLongerConfirmed(t *testing.T) {
 	w := newApprovalWorld(t)

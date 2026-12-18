@@ -376,8 +376,6 @@ func TestDraftTargetsWithoutConfigurationFile(t *testing.T) {
 	}
 }
 
-// A draft for an existing service trusts the certificates of that service, which the draft's call needs to
-// reach an endpoint with its own CA.
 // A draft trusts the extra certificates of its service. It reads the encrypted vault only where an approval
 // holds exactly these certificates for that address, so one written into the file alone receives no secret.
 func TestDraftReadsNoSecretForUnconfirmedCertificates(t *testing.T) {
