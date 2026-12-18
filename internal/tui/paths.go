@@ -97,7 +97,7 @@ func (m *Model) updatePaths(key tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 		m.keepPaths()
-		return m.updateForm(key)
+		return m.kitFormAct(actSave)
 	}
 	path, selected := m.pathList.selected()
 	switch {

@@ -1,4 +1,4 @@
 _(windows|darwin|linux|unix)(_test)?\.go$
 ^e2e_(invokelog_process|requests|vault_process|vaultwatch)
-^internal/(cli/(mcp\.go|mcp_restart|vaultproc_)|config/|localfile/|provider/osroots_|secret/|selfupdate/|vault/|vaultproc/)
+^internal/(cli/(mcp\.go|mcp_restart|vaultkeep|vaultproc_)|config/|localfile/|provider/osroots_|secret/|selfupdate/|vault/|vaultproc/)
 ^(scripts/(install\.sh|install\.ps1|test-run|test-stage|platform-paths)|go\.mod|go\.sum|justfile|\.github/workflows/ci\.yml)$

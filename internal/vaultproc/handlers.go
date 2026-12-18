@@ -105,6 +105,7 @@ type (
 	updateResult struct {
 		Update            string `json:"update"`
 		SettingsUntrusted bool   `json:"settings_untrusted,omitempty"`
+		KeepUnlocked      bool   `json:"keep_unlocked,omitempty"`
 	}
 )
 
@@ -155,12 +156,13 @@ var errBadBody = &kitvaultproc.Error{Code: codeBadRequest}
 // The kit runs its handlers and hooks one at a time, so it needs no lock of its own.
 type process struct {
 	// vaultDir is the vault directory the process serves, from its configuration, never from a request;
-	// empty where it answers no approve-token and no names.
+	// empty where it answers no approve-token, no names and no settings.
 	vaultDir string
 	// logKey signs and checks the invocation log; log writes it, nil where the process keeps none.
 	logKey *invokelog.Key
 	log    *invokelog.Logger
-	// update says whether the process answers the update setting, which a process that hands over does.
+	// update says whether the process answers its update setting, which one that hands over does; every
+	// process answers whether the vault is kept unlocked.
 	update bool
 	// verified is set once the release of the handover under way verified, which is when the kit asks for
 	// the update setting; onHandover tells by it in which phase a file was too large.
@@ -206,10 +208,7 @@ func (p *process) config(l limits) kitvaultproc.Config {
 	handlers := map[string]kitvaultproc.HandlerFunc{
 		opGet: p.get, opSet: p.set, opDelete: p.delete, opCheck: p.check, opBind: p.bind,
 		opLog: p.appendLog, opLogCheck: p.checkLog, opApproveToken: p.approveToken, opNames: p.names,
-		opStoreRefresh: p.storeRefresh,
-	}
-	if p.update {
-		handlers[opUpdate] = p.updateSetting
+		opStoreRefresh: p.storeRefresh, opUpdate: p.updateSetting,
 	}
 	return kitvaultproc.Config{
 		Endpoint: l.endpoint, Version: Version, ProofLabel: proofLabel, IdleTimeout: l.idleTimeout,
@@ -512,13 +511,6 @@ func (p *process) storeRefresh(_ context.Context, held *kitvaultproc.Held, body 
 	}
 	p.logDecision(fields)
 	return getResult{Found: current != "", Value: current}, nil
-}
-
-// updateSetting answers the vault's update setting as the process reads it from settings.age with its own
-// key; a settings.age it cannot trust reads as lock.
-func (p *process) updateSetting(_ context.Context, held *kitvaultproc.Held, _ json.RawMessage) (any, error) {
-	behaviour, err := vault.ReadUpdateBehaviour(p.vaultDir, held.Identity())
-	return updateResult{Update: string(behaviour), SettingsUntrusted: errors.Is(err, vault.ErrSettingsUntrusted)}, nil
 }
 
 // handsOver is the kit's HandoverConfig.HandsOver: whether settings.age asks an update to hand over.

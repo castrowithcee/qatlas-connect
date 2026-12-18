@@ -57,6 +57,8 @@ func TestConnectionTestClasses(t *testing.T) {
 		provider.ClassInvalidResponse: "returned an invalid response",
 		provider.ClassProviderError:   "check the root URL and API access",
 		provider.ClassNotFound:        "check the target and whether the credential may see it",
+		provider.ClassNoService:       "offers no service this provider supports",
+		provider.ClassForeignServer:   "points to another server",
 	}
 
 	for want, explanation := range classes {

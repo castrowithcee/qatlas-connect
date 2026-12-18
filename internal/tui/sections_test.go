@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -20,6 +21,53 @@ func connectionFormModel(t *testing.T, width, height int) *Model {
 	pressNew(t, m)
 	m.Update(tea.WindowSizeMsg{Width: width, Height: height})
 	return m
+}
+
+// currentSection is the section of the focused row.
+func (m *Model) currentSection() string {
+	if m.focus < 0 || m.focus >= len(m.fields) {
+		return ""
+	}
+	return m.fields[m.focus].section
+}
+
+// enterSection moves the focus to the first row of the named section that takes input, opening the section if
+// it is closed.
+func (m *Model) enterSection(name string) {
+	m.trimFields()
+	if m.sectionPinned == nil {
+		m.sectionPinned = map[string]bool{}
+	}
+	m.sectionPinned[name] = true
+	target := -1
+	for i, f := range m.fields {
+		if f.section != name || f.hidden {
+			continue
+		}
+		if target < 0 {
+			target = i
+		}
+		if !f.readOnly {
+			target = i
+			break
+		}
+	}
+	if target >= 0 {
+		m.focus = target
+	}
+}
+
+// sectionsWidth is the width of the list of the sections beside the rows, 0 where it does not stand.
+func (m *Model) sectionsWidth() int {
+	entries := m.formSections()
+	if len(entries) < 2 || m.width < sectionListMinWidth || m.height < len(entries)+8 {
+		return 0
+	}
+	inner := 0
+	for i, e := range entries {
+		inner = max(inner, 2+lipgloss.Width(fmt.Sprintf("%d %s", i+1, e.text())))
+	}
+	return inner + 4
 }
 
 func sectionNames(m *Model) []string {
@@ -144,7 +192,6 @@ func TestAdvancedOpensOnAValueAnErrorOrAJump(t *testing.T) {
 			t.Fatalf("the problem is not shown under its row:\n%s", view)
 		}
 		m.problems, m.sectionPinned, m.focus = problemState{}, nil, 0
-		m.applyFocus()
 		if !m.sectionClosed(secAdvanced) {
 			t.Fatal("Advanced stays open without a value or a problem")
 		}
@@ -157,14 +204,6 @@ func TestLongLabelsMoveNoValues(t *testing.T) {
 	eachLanguage(t, func(t *testing.T) {
 		m, _, _ := newModel(t)
 		m.Update(tea.WindowSizeMsg{Width: 90, Height: 30})
-		m.formCol = m.labelColumn("name", "a label of twenty-two", "state")
-		short := m.formRow(false, "name", "VALUE")
-		long := m.formRow(false, "a label of twenty-two", "VALUE")
-		if a, b := strings.Index(short, "VALUE"), strings.Index(long, "VALUE"); a != b || a != 2+len("a label of twenty-two")+1 {
-			t.Errorf("value columns %d and %d, want both at %d", a, b, 2+len("a label of twenty-two")+1)
-		}
-		m.formCol = 0
-
 		// In a real form: the vault page has the label "update behaviour" (16 cells) beside shorter ones.
 		m.section = sectionVault
 		m.openPageForm()

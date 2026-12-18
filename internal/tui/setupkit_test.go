@@ -50,7 +50,7 @@ func fillSetupStep(m *Model) {
 		stepCredential: {"name": "reader", "token-id": setupClickID, "token-secret": setupClickSecret},
 	}
 	for label, value := range values[m.wizard.step] {
-		m.field(label).input.SetValue(value)
+		m.field(label).text = value
 	}
 }
 
@@ -70,7 +70,7 @@ func setupScreens() []struct {
 		{"setup service step with the info mark", func(t *testing.T) *Model { return setupAt(t, stepService, 110, 40) }},
 		{"setup credential step", func(t *testing.T) *Model {
 			m := setupAt(t, stepCredential, 140, 40)
-			m.field("token-id").input.SetValue(setupClickID)
+			m.field("token-id").text = setupClickID
 			return m
 		}},
 		{"setup access step", func(t *testing.T) *Model {
