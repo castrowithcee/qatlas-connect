@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// windows returns n vaults on one directory, each unlocked on its own as a process of its own would.
-func windows(t *testing.T, n int) []*Vault {
+// unlockedVaults returns n vaults on one directory, each unlocked on its own as a process of its own would.
+func unlockedVaults(t *testing.T, n int) []*Vault {
 	t.Helper()
 	lowWorkFactor(t)
 	dir := t.TempDir()
@@ -58,7 +58,7 @@ func tokenNames(t *testing.T, v *Vault) map[string]bool {
 }
 
 func TestParallelTokensAreAllStored(t *testing.T) {
-	vaults := windows(t, 8)
+	vaults := unlockedVaults(t, 8)
 	var changes []func() error
 	for i, v := range vaults {
 		changes = append(changes, func() error {
@@ -73,7 +73,7 @@ func TestParallelTokensAreAllStored(t *testing.T) {
 }
 
 func TestRevokedTokenStaysRevoked(t *testing.T) {
-	vaults := windows(t, 4)
+	vaults := unlockedVaults(t, 4)
 	for round := range 10 {
 		revoked := fmt.Sprintf("revoked-%d", round)
 		if _, err := vaults[0].CreateToken(revoked, []string{"wiki"}, nil); err != nil {
@@ -98,7 +98,7 @@ func TestRevokedTokenStaysRevoked(t *testing.T) {
 
 // Changes of different settings, each from the settings its window showed before the other wrote, all hold.
 func TestParallelSettingsAllHold(t *testing.T) {
-	vaults := windows(t, 4)
+	vaults := unlockedVaults(t, 4)
 	for round := 1; round <= 10; round++ {
 		shown, err := vaults[0].Settings()
 		if err != nil {
@@ -122,7 +122,7 @@ func TestParallelSettingsAllHold(t *testing.T) {
 
 // A settings.age that is not trusted is replaced whole.
 func TestChangeSettingsReplacesUntrustedSettings(t *testing.T) {
-	v := windows(t, 1)[0]
+	v := unlockedVaults(t, 1)[0]
 	writeSealed(t, v, settingsFile, []byte("{}"))
 	next := DefaultSettings()
 	next.RetentionDays = 7
