@@ -47,6 +47,8 @@ func helpOffset(t *testing.T, m *Model) int {
 func TestHelpShowsThePageOfTheScreenAndClosesWithEscape(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	// The Library has pages of its own, so the walk starts on the Overview, whose page is the first one.
+	m.section, m.screen = sectionOverview, screenNav
 	if keys := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(keys, ": cmds") || !namesHelp(keys) {
 		t.Errorf("the tab line keys do not offer ? help:\n%s", screenOf(m))
 	}
@@ -63,8 +65,8 @@ func TestHelpShowsThePageOfTheScreenAndClosesWithEscape(t *testing.T) {
 		t.Errorf("the page of the Overview is not shown:\n%s", view)
 	}
 	press(t, m, "right")
-	if topic, _ := helpOf(m).Page(); topic != "common" {
-		t.Errorf("right shows the topic %q, want common", topic)
+	if topic, _ := helpOf(m).Page(); topic != "setup" {
+		t.Errorf("right shows the topic %q, want setup", topic)
 	}
 	press(t, m, "left")
 	if topic, page := helpOf(m).Page(); topic != "start" || page != "index" {
@@ -98,7 +100,8 @@ func TestHelpOpensFromTheListAndEscReturns(t *testing.T) {
 // pages open and close inside the help.
 func TestHelpHasASearchAndAContentsList(t *testing.T) {
 	m, _, _ := newModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	// High enough for the contents of every topic at once.
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 60})
 	press(t, m, "?", "o")
 	view := m.render()
 	for _, want := range []string{"Welcome", "Dialogs and lists", "Delete", "Quit"} {
@@ -125,6 +128,7 @@ func TestHelpHasASearchAndAContentsList(t *testing.T) {
 func TestHelpPagesFollowTheLanguageOfTheEditor(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	m.section, m.screen = sectionOverview, screenNav
 	lang := uiLang
 	t.Cleanup(func() { uiLang = lang })
 	uiLang = i18n.German
@@ -221,6 +225,7 @@ func TestHelpIsAPanelOverTheScreenWhereThereIsRoom(t *testing.T) {
 		for _, size := range sizes {
 			m.Update(tea.WindowSizeMsg{Width: size.width, Height: size.height})
 			m.screen = screenNav
+			m.section = sectionOverview
 			press(t, m, "?")
 			if m.fail != "" {
 				t.Fatalf("%dx%d: the help failed: %s", size.width, size.height, m.fail)
@@ -250,6 +255,7 @@ func TestHelpIsAPanelOverTheScreenWhereThereIsRoom(t *testing.T) {
 func TestHelpOpensOnThePageOfTheScreen(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 150, Height: 42})
+	m.section, m.screen = sectionOverview, screenNav
 	press(t, m, "?", "right", "right", "esc", "?")
 	if topic, page := helpOf(m).Page(); topic != "start" || page != "index" {
 		t.Fatalf("the help opens on %s/%s, want the page of the Overview", topic, page)

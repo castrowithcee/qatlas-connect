@@ -9,7 +9,7 @@ import (
 // helpMissing are the screens that have no help page yet, each with the reason. The list only shrinks: a
 // page for an entry, or an entry for a screen that is gone, fails TestHelpPagesCoverTheScreens.
 func helpMissing() []helppages.MissingPage {
-	return slices.Concat(missingSetup, missingVault, missingOperation)
+	return slices.Concat(missingVault, missingOperation)
 }
 
 // because excuses screens with one reason.
@@ -20,31 +20,6 @@ func because(reason string, screens ...string) []helppages.MissingPage {
 	}
 	return out
 }
-
-// missingSetup: the guided setup, services, credentials, connections, defaults and the choices they lead to.
-var missingSetup = slices.Concat(
-	because("step of the guided setup", "setup/provider", "setup/service", "setup/credential", "setup/scope",
-		"setup/access", "setup/summary"),
-	because("area and tabs of the library", "library", "library/services", "library/credentials"),
-	because("list of services", "library/services/list", "library/services/empty", "library/services/form",
-		"library/services/detail"),
-	because("list of credentials", "library/credentials/list", "library/credentials/empty", "library/credentials/form",
-		"library/credentials/detail"),
-	because("form of a payload secret", "library/credentials/payload"),
-	because("area of the connections", "connections"),
-	because("list of connections", "connections/list", "connections/empty", "connections/form", "connections/detail"),
-	because("defaults of the connections", "settings/defaults", "settings/defaults/list", "settings/defaults/empty",
-		"settings/defaults/form"),
-	because("table of providers", "choose/provider"),
-	because("picker of the tools of a connection", "choose/tools"),
-	because("list of targets of a connection", "targets", "targets/add", "targets/pick", "targets/edit", "targets/labels"),
-	because("list of paths of a connection", "paths", "dialog:PathAddTitle", "dialog:PathAddDirTitle",
-		"dialog:PathEditTitle", "dialog:PathEditDirTitle", "dialog:AskRemovePath"),
-	because("question before a target is removed", "dialog:AskRemoveTarget"),
-	because("dry run of a rename", "rename", "findings", "dialog:AskRename"),
-	because("question before a profile replaces the ticks", "dialog:AskProfile"),
-	because("result of a connection test", "dialog:ConnTestTitle"),
-)
 
 // missingVault: the vault, its passphrase dialogs, tokens and approvals.
 var missingVault = slices.Concat(

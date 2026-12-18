@@ -29,7 +29,8 @@ func TestClickOnAKeyOfTheHelpActsAsItsKeyInTheOverlayAndTheWorkspace(t *testing.
 				t.Fatalf("help framed over the screen = %v at %dx%d", framed, size.w, size.h)
 			}
 			clickOn(t, m, "overview")
-			if !strings.Contains(ansi.Strip(m.render()), "Dialogs and lists") {
+			// The list opens on the page of the screen, so it shows the column of the pages, not a fixed topic.
+			if !strings.Contains(ansi.Strip(m.render()), "PAGE") {
 				t.Fatalf("a click on the overview key did not open the list of pages:\n%s", ansi.Strip(m.render()))
 			}
 			press(t, m, "esc")
