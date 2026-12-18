@@ -63,15 +63,15 @@ func (m *Model) helpReachable() bool {
 }
 
 // helpF9Pressed reports whether the key is the second way of the help, which also reaches it from a text line
-// where ? is a character. A dialog with an input keeps it, as a dialog of the kit does.
+// where ? is a character, from a dialog with an input and from a list over the screen.
 func (m *Model) helpF9Pressed(key tea.KeyPressMsg) bool {
-	return keymap.Is(key, actHelpF9, kit.InputText) && !m.askingInput()
+	return keymap.Is(key, actHelpF9, kit.InputText)
 }
 
-// askingInput reports whether the current question is a dialog with an input line.
-func (m *Model) askingInput() bool {
-	q, ok := m.currentAsk()
-	return ok && q.input
+// helpShown reports whether the help is the open modal, which closes on its own keys.
+func (m *Model) helpShown() bool {
+	_, ok := m.modal.(*kit.Help)
+	return ok
 }
 
 // letterReachable reports whether a letter key (i, c) is a command on the current screen. A search line is

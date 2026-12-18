@@ -24,7 +24,7 @@ func helpRoundTrip(t *testing.T, m *Model, what string) {
 	}
 }
 
-// freedLetters are letters no action holds, which move nothing either: the arrow keys do.
+// freedLetters are letters that do nothing on a screen, such as move: the arrow keys do. Only the help reads o.
 var freedLetters = []string{"h", "j", "K", "o", "A"}
 
 func TestFreedLettersDoNothingOnAnyKindOfScreen(t *testing.T) {
@@ -58,8 +58,6 @@ func TestFreedLettersDoNothingOnAnyKindOfScreen(t *testing.T) {
 	unmoved(t, lists, "list")
 	press(t, lists, "d")
 	unmoved(t, lists, "question")
-	press(t, lists, "esc", "?")
-	unmoved(t, lists, "help")
 	press(t, lists, "esc", "k")
 	unmoved(t, lists, "action overview")
 

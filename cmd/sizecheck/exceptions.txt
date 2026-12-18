@@ -3366,7 +3366,6 @@ internal/tui/german_manage_test.go:transferGermanScreens 237 1
 internal/tui/german_manage_test.go:updateGermanScreens 64 1
 internal/tui/german_test.go:accessGermanScreens 118 1
 internal/tui/german_test.go:vaultGermanScreens 84 2
-internal/tui/help_test.go:TestHelpShowsEveryTopicAndClosesWithEscape 52 20
 internal/tui/inputmodal_test.go:TestAdminPassphraseModal 57 19
 internal/tui/keyclick_test.go 1836
 internal/tui/keyclick_test.go:assertBarTargetsClickAsKeys 94 30
@@ -3388,7 +3387,6 @@ internal/tui/kitinput_test.go:TestInputDialogsAnswerEnterEscAndTyping 38 19
 internal/tui/kitinput_test.go:inputDialogCases 68 4
 internal/tui/kitlist_behaviour_test.go:TestMainListsFitTheirColumns 34 16
 internal/tui/kitlistbar.go:(*Model).updateBar 27 18
-internal/tui/kitmodal.go:(*Model).modalKey 30 16
 internal/tui/kitworklist.go:(*Model).workspaceList 18 20
 internal/tui/leave_test.go:TestATypedTargetOrPathAsksBeforeItIsDropped 57 23
 internal/tui/leave_test.go:TestCtrlCAsksWhenSomethingIsUnsaved 79 25

@@ -79,7 +79,7 @@ var helpWording = map[string]string{
 	"g": "g starts", "n": "n creates", "e": "e edits", "r": "r renames", "d": "d deletes", "C": "C clones", "R": "R reads",
 	"t": "t tests", "U": "U installs", "Y": "Y approves", "V": "V shows or hides", "s": "s shows", "f": "f moves the focus to the filter bar",
 	"M": "M shows the MCP sessions", "l": "l opens", "W": "W saves", "B": "B puts", "i": "i opens", "q": "q quits",
-	"c": "c hands", "x": "x declines", "b": "b blocks", "a": "a ticks", "y": "y confirms", "m": "m opens the overview", "w": "w switches the wrapping", "k": "k opens the action overview",
+	"c": "c hands", "x": "x declines", "b": "b blocks", "a": "a ticks", "y": "y confirms", "m": "m opens the overview", "w": "w switches the wrapping", "k": "k opens the action overview", "o": "o shows the table of contents",
 }
 
 func TestHelpNamesEveryLetterOfTheTable(t *testing.T) {
