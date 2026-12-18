@@ -126,7 +126,6 @@ var guardExceptions = []guardException{
 	{"infomaniakchat", "invalidRequest", keepReq},
 	{"infomaniakchat", "providerError", keepName},
 	{"infomaniakchat", "statusError", chMap},
-	{"infomaniakdav", "invalidResponse", keepResp},
 	{"infomaniakdav", "providerError", keepName},
 	{"infomaniakdav", "statusError", dvMap},
 	{"infomaniakdrive", `"Retry-After"`, driveRetry},
