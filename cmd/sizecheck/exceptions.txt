@@ -3358,7 +3358,6 @@ internal/tui/detail.go 556
 internal/tui/detail.go:(*Model).detailFacts 84 15
 internal/tui/detailtabs_test.go:TestDetailFocusCycleAndTabs 49 19
 internal/tui/files_test.go:TestFilesListsAreEditedAndSaved 71 18
-internal/tui/formview.go:(*Model).formRows 75 27
 internal/tui/frame_test.go:TestHeaderNamesEveryStateAndTheHeightFollows 51 17
 internal/tui/german_forms_test.go:(*viewSet).forms 100 5
 internal/tui/german_forms_test.go:(*viewSet).targetsAndPaths 70 4
@@ -3446,8 +3445,6 @@ internal/tui/rename.go:(*Model).runRename 62 14
 internal/tui/rename_test.go:TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer 35 17
 internal/tui/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 54 19
 internal/tui/renamefind_test.go:TestUnfinishedCredentialRenameIsFinishedOrPutBack 65 15
-internal/tui/render.go 549
-internal/tui/render.go:(*Model).renderField 122 79
 internal/tui/requests.go 613
 internal/tui/requests.go:(*Model).handleRequestDecision 64 18
 internal/tui/requests.go:(*Model).updateRequestDetail 55 28
@@ -3519,7 +3516,6 @@ internal/tui/tui.go:(*Model).leaveScreen 129 38
 internal/tui/tui.go:(*Model).leaveSubject 38 16
 internal/tui/tui.go:(*Model).listFrame 66 19
 internal/tui/tui.go:(*Model).listKeys 62 28
-internal/tui/tui.go:(*Model).updateForm 132 43
 internal/tui/tui.go:(*Model).updateList 155 60
 internal/tui/tui.go:(*Model).updateNav 40 21
 internal/tui/tui.go:(field).value 50 20

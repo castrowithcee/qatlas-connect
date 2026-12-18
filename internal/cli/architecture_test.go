@@ -16,6 +16,8 @@ package cli
 //  4. Surfaces do not open the stores themselves: the qualified identifiers that construct or hold a config,
 //     vault or secret store handle are used only where listed, so store access runs through the management core
 //     (internal/manage). Types and constants of those packages stay free.
+//  5. Code under internal/ and cmd/ does not import the bubbles library or a package below it, except in the
+//     files listed with their reason.
 
 import (
 	"fmt"
@@ -42,6 +44,9 @@ const (
 	ruleProviderNames = 2
 	ruleProviderDeps  = 3
 	ruleStoreHandles  = 4
+	ruleBubbles       = 5
+
+	bubblesModule = "charm.land/bubbles/v2"
 
 	registryFile = "internal/cli/registry.go"
 	providerRoot = "internal/provider/"
@@ -126,15 +131,18 @@ var (
 const (
 	hintCore     = "move the logic into the core (internal/manage for management flows) and let the surface call it"
 	hintStore    = "route the store access through the management core (internal/manage)"
+	hintBubbles  = "build the control from the kit's terminal components instead of the bubbles library"
 	hintProvider = "keep provider specifics in internal/provider and let core and surfaces read them from the registry"
 )
 
 const (
-	debtSurface = "existing debt: the surface reaches the store directly instead of through the core"
-	debtHandle  = "existing debt: the surface holds or opens a store handle instead of calling the management core"
-	debtOutput  = "existing debt: provider code uses the shared output package instead of the provider contract"
-	debtName    = "existing debt: help or error text names a provider instead of reading it from the registry"
-	releaseHost = "permanent: the text names GitHub as the release host, not as a provider"
+	debtSurface  = "existing debt: the surface reaches the store directly instead of through the core"
+	debtHandle   = "existing debt: the surface holds or opens a store handle instead of calling the management core"
+	debtOutput   = "existing debt: provider code uses the shared output package instead of the provider contract"
+	keepInput    = "the input line of the target list stays on the library's text input, which the kit does not replace"
+	keepViewport = "scrolling of long texts stays on the library's viewport, which the kit does not replace"
+	debtName     = "existing debt: help or error text names a provider instead of reading it from the registry"
+	releaseHost  = "permanent: the text names GitHub as the release host, not as a provider"
 )
 
 var architectureExceptions = []archException{
@@ -173,6 +181,10 @@ var architectureExceptions = []archException{
 	{ruleStoreHandles, "internal/tui/logs.go", "vault.New", debtHandle},
 	{ruleStoreHandles, "internal/tui/tui.go", "config.Store", debtHandle},
 	{ruleStoreHandles, "internal/tui/vaultsettings.go", "config.Store", debtHandle},
+	// Rule 5: the bubbles library.
+	{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/key", keepInput},
+	{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/textinput", keepInput},
+	{ruleBubbles, "internal/tui/textscroll.go", bubblesModule + "/viewport", keepViewport},
 	// Rule 2: provider names in string literals.
 	{ruleProviderNames, "internal/cli/tui.go", "GitHub", debtName},
 	{ruleProviderNames, "internal/cli/tui.go", "SeaTable", debtName},
@@ -227,7 +239,11 @@ func TestArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, problem := range architectureProblems(findings, architectureExceptions) {
+	bubbles, err := bubbleFindings(os.DirFS(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range architectureProblems(append(findings, bubbles...), architectureExceptions) {
 		t.Error(problem)
 	}
 }
@@ -295,6 +311,8 @@ func describeFinding(f archFinding) string {
 		return fmt.Sprintf("rule 2 (provider neutrality): string literal names %q; %s", f.Item, hintProvider)
 	case ruleStoreHandles:
 		return fmt.Sprintf("rule 4 (surface store handles): uses %s; %s", f.Item, hintStore)
+	case ruleBubbles:
+		return fmt.Sprintf("rule 5 (bubbles library): imports %s; %s", f.Item, hintBubbles)
 	default:
 		return fmt.Sprintf("rule 3 (provider dependencies): imports %s; %s", f.Item, hintProvider)
 	}
@@ -398,6 +416,40 @@ func architectureFindings(fsys fs.FS, providers []config.ProviderMetadata) ([]ar
 		return nil, err
 	}
 	return dedupeFindings(findings), nil
+}
+
+// bubbleFindings returns every import of the bubbles library, or of a package below it, in a Go file under
+// internal/ or cmd/, tests included.
+func bubbleFindings(fsys fs.FS) ([]archFinding, error) {
+	var findings []archFinding
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir():
+			if p != "." && skipDir(d.Name()) {
+				return fs.SkipDir
+			}
+			return nil
+		case !strings.HasSuffix(p, ".go") || !(underDir(p, "internal") || underDir(p, "cmd")):
+			return nil
+		}
+		src, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), p, src, parser.ImportsOnly)
+		if err != nil {
+			return fmt.Errorf("parse %s: %w", p, err)
+		}
+		for _, imp := range file.Imports {
+			if target, err := strconv.Unquote(imp.Path.Value); err == nil && (target == bubblesModule || strings.HasPrefix(target, bubblesModule+"/")) {
+				findings = append(findings, archFinding{ruleBubbles, p, target})
+			}
+		}
+		return nil
+	})
+	return dedupeFindings(findings), err
 }
 
 // storeHandleFindings returns the protected qualified identifiers a file uses. A selector counts when its
@@ -719,7 +771,7 @@ func TestArchitectureChecksDetectViolations(t *testing.T) {
 		t.Errorf("vault and secret use: findings = %v, err = %v, want %v", got, err, wantBoth)
 	}
 
-	for rule := ruleSurfaceAccess; rule <= ruleStoreHandles; rule++ {
+	for rule := ruleSurfaceAccess; rule <= ruleBubbles; rule++ {
 		stale := []archException{{rule, "internal/x.go", "item", "reason"}}
 		problems := architectureProblems(nil, stale)
 		if len(problems) != 1 || !strings.Contains(problems[0], "stale") {
@@ -734,5 +786,48 @@ func TestArchitectureChecksDetectViolations(t *testing.T) {
 		if problems := architectureProblems(finding, exceptions); len(problems) == 0 {
 			t.Errorf("exceptions with %s are accepted", name)
 		}
+	}
+}
+
+func TestArchitectureBubblesRule(t *testing.T) {
+	tui := "package tui\n\nimport (\n\t_ \"charm.land/bubbles/v2/textinput\"\n\t_ \"charm.land/bubbles/v2/key\"\n)\n"
+	files := map[string]string{
+		"internal/tui/targetinput.go": tui,
+		"internal/tui/other.go":       "package tui\n\nimport _ \"charm.land/bubbles/v2/list\"\n",
+		"internal/tui/other_test.go":  "package tui\n\nimport _ \"charm.land/bubbles/v2\"\n",
+		"cmd/tool/main.go":            "package main\n\nimport _ \"charm.land/bubbles/v2/viewport\"\n",
+		"main.go":                     "package main\n\nimport _ \"charm.land/bubbles/v2/viewport\"\n",
+		"internal/tui/testdata/x.go":  "package x\n\nimport _ \"charm.land/bubbles/v2/viewport\"\n",
+	}
+	got, err := bubbleFindings(archFS(files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []archFinding{
+		{ruleBubbles, "cmd/tool/main.go", bubblesModule + "/viewport"},
+		{ruleBubbles, "internal/tui/other.go", bubblesModule + "/list"},
+		{ruleBubbles, "internal/tui/other_test.go", bubblesModule},
+		{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/key"},
+		{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/textinput"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("findings = %v, want %v", got, want)
+	}
+
+	// An import outside the listed files fails, and so does a listed file that no longer imports it.
+	listed := []archException{
+		{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/key", "reason"},
+		{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/textinput", "reason"},
+	}
+	problems := architectureProblems(got, listed)
+	if len(problems) != 3 || !strings.Contains(problems[0], "cmd/tool/main.go") {
+		t.Errorf("problems = %q, want the three imports outside the listed file", problems)
+	}
+	clean, err := bubbleFindings(archFS(map[string]string{"internal/tui/targetinput.go": "package tui\n"}))
+	if err != nil || len(clean) != 0 {
+		t.Fatalf("clean module: findings = %v, err = %v, want none", clean, err)
+	}
+	if problems := architectureProblems(clean, listed); len(problems) != 2 || !strings.Contains(problems[0], "stale") {
+		t.Errorf("problems = %q, want two stale exceptions", problems)
 	}
 }
