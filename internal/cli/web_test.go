@@ -77,20 +77,14 @@ func TestWebCommandNoArgs(t *testing.T) {
 }
 
 // TestWebCommandStartsCouplesAndStopsOnSignal exercises the command as a person would run it: it prints
-// the local coupling URL, calls the injected opener with it, never leaks the synthetic secret the fixture
-// configuration names, and a SIGINT (the same signal ctrl+c sends) stops it cleanly.
+// the local coupling URL, calls the injected opener with a file that leads to it, never leaks the
+// synthetic secret the fixture configuration names, and a SIGINT (the same signal ctrl+c sends) stops it cleanly.
 func TestWebCommandStartsCouplesAndStopsOnSignal(t *testing.T) {
 	path := writeWebConfig(t)
+	setLaunchHome(t)
 
-	var openedMu sync.Mutex
-	var openedURL string
-	opts := &Options{Redactor: &redact.Redactor{}}
-	opts.Opener = func(url string) error {
-		openedMu.Lock()
-		openedURL = url
-		openedMu.Unlock()
-		return nil
-	}
+	open, opened := fakeOpener(t)
+	opts := &Options{Redactor: &redact.Redactor{}, Opener: open}
 
 	var stdout bytes.Buffer
 	stderr := &syncBuffer{}
@@ -100,7 +94,9 @@ func TestWebCommandStartsCouplesAndStopsOnSignal(t *testing.T) {
 			stderr)
 	}()
 
-	waitForOutput(t, stderr, "http://127.0.0.1:")
+	couplingURL := waitForURL(t, stderr)
+	launchFile := opened()
+	assertLaunchFile(t, launchFile, couplingURL)
 
 	if runtime.GOOS == "windows" {
 		// os.Process.Signal(syscall.SIGINT) is not supported on Windows, so the signal-triggered stop
@@ -132,11 +128,98 @@ func TestWebCommandStartsCouplesAndStopsOnSignal(t *testing.T) {
 	if strings.Contains(stdout.String(), webSyntheticSecret) || strings.Contains(stderr.String(), webSyntheticSecret) {
 		t.Fatalf("synthetic secret leaked to process output: stdout=%q stderr=%q", stdout.String(), stderr.String())
 	}
+	if _, err := os.Stat(launchFile); !os.IsNotExist(err) {
+		t.Fatalf("launch file after the command ended: %v, want it gone", err)
+	}
+}
 
-	openedMu.Lock()
-	defer openedMu.Unlock()
-	if !strings.Contains(openedURL, "token=") {
-		t.Fatalf("opener was not called with a one-time coupling URL: %q", openedURL)
+// TestWebCommandRemovesTheLaunchFileOnceCoupled confirms that the file does not outlive its one use.
+func TestWebCommandRemovesTheLaunchFileOnceCoupled(t *testing.T) {
+	setLaunchHome(t)
+	open, opened := fakeOpener(t)
+	srv, err := web.New(web.Overview{}, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("web.New: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = srv.Run(ctx) }()
+	remove, err := launchBrowser(ctx, srv, open)
+	if err != nil {
+		t.Fatalf("launchBrowser: %v", err)
+	}
+	t.Cleanup(remove)
+	path := opened()
+	assertLaunchFile(t, path, srv.URL())
+
+	resp, err := http.Get(srv.URL())
+	if err != nil {
+		t.Fatalf("couple: %v", err)
+	}
+	resp.Body.Close()
+	deadline := time.Now().Add(webOutputTimeout)
+	for {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("launch file still exists after the browser was coupled")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestLaunchBrowserRemovesTheFileWhenOpeningFails confirms that a machine without a browser keeps nothing.
+func TestLaunchBrowserRemovesTheFileWhenOpeningFails(t *testing.T) {
+	setLaunchHome(t)
+	srv, err := web.New(web.Overview{}, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("web.New: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = srv.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	var path string
+	_, err = launchBrowser(ctx, srv, func(p string) error { path = p; return os.ErrNotExist })
+	if err == nil || path == "" {
+		t.Fatalf("launchBrowser = %v with file %q, want the opener's error", err, path)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("launch file after a failed start: %v, want it gone", err)
+	}
+}
+
+// setLaunchHome keeps launch files out of the real home and temporary directories.
+func setLaunchHome(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, dir)
+	}
+}
+
+// assertLaunchFile checks that the opener's argument names a private file that leads to url, and that the
+// argument itself carries nothing of the token.
+func assertLaunchFile(t *testing.T, path, url string) {
+	t.Helper()
+	_, token, _ := strings.Cut(url, "token=")
+	if token == "" || strings.Contains(path, token) || strings.Contains(path, "token=") {
+		t.Fatalf("opener argument %q must not carry the token of %q", path, url)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("launch file: %v", err)
+	}
+	if perm := info.Mode().Perm(); runtime.GOOS != "windows" && perm != 0o600 {
+		t.Fatalf("launch file mode = %o, want 600", perm)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read launch file: %v", err)
+	}
+	if !strings.Contains(string(content), `content="0;url=`+url+`"`) {
+		t.Fatalf("launch file does not lead to %q: %s", url, content)
 	}
 }
 
@@ -185,6 +268,7 @@ func TestWebCommandAdminApprovalBrowserAndTerminal(t *testing.T) {
 	red := &redact.Redactor{}
 	stdinR, stdinW := io.Pipe()
 	t.Cleanup(func() { stdinW.Close() })
+	setLaunchHome(t)
 	open, opened := fakeOpener(t)
 	opts := &Options{
 		Redactor: red,
@@ -204,9 +288,7 @@ func TestWebCommandAdminApprovalBrowserAndTerminal(t *testing.T) {
 	stopWebOnCleanup(t, codeCh)
 
 	couplingURL := waitForURL(t, stderr)
-	if got := opened(); got != couplingURL {
-		t.Fatalf("opener got %q, want the coupling URL %q", got, couplingURL)
-	}
+	assertLaunchFile(t, opened(), couplingURL)
 
 	waitForOutput(t, stderr, "press enter here to approve the coupled browser")
 
@@ -219,6 +301,11 @@ func TestWebCommandAdminApprovalBrowserAndTerminal(t *testing.T) {
 	resp, err := client.Get(couplingURL)
 	if err != nil {
 		t.Fatalf("couple: %v", err)
+	}
+	resp.Body.Close()
+	resp, err = client.Get(couplingURL[:strings.Index(couplingURL, "?")])
+	if err != nil {
+		t.Fatalf("overview: %v", err)
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
@@ -373,13 +460,13 @@ func waitForOutput(t *testing.T, buf *syncBuffer, want string) {
 	t.Fatalf("output never contained %q, output: %s", want, buf.String())
 }
 
-// fakeOpener stands in for the system browser so no test run opens a real window. wait returns the URL
-// the command handed to it.
+// fakeOpener stands in for the system browser so no test run opens a real window. wait returns the
+// argument the command handed to it.
 func fakeOpener(t *testing.T) (open func(string) error, wait func() string) {
 	opened := make(chan string, 1)
-	open = func(url string) error {
+	open = func(path string) error {
 		select {
-		case opened <- url:
+		case opened <- path:
 		default:
 		}
 		return nil
@@ -387,8 +474,8 @@ func fakeOpener(t *testing.T) (open func(string) error, wait func() string) {
 	wait = func() string {
 		t.Helper()
 		select {
-		case url := <-opened:
-			return url
+		case path := <-opened:
+			return path
 		case <-time.After(webOutputTimeout):
 			t.Fatal("'qconnect web' never called its opener")
 			return ""

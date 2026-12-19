@@ -29,28 +29,40 @@ var invokeTimeout = 60 * time.Second
 
 // deadlineError reports an invoke that reached its time limit. It keeps the error that surfaced then, so
 // the cause stays reachable, and its message names the next step.
-type deadlineError struct{ err error }
+type deadlineError struct {
+	err error
+	// unsure marks a change the provider may have applied, which must not be repeated unread.
+	unsure bool
+}
 
 func (e *deadlineError) Error() string { return e.err.Error() }
 func (e *deadlineError) Unwrap() error { return e.err }
 
-// pastDeadline turns what an invoke returned after its limit passed into a timeout that says how to go on.
-// A secret the keyring could not deliver in time already names the way out; a provider that did not answer
-// in time gets the next step added; anything else, such as a bare context error, is replaced by the limit
-// that was reached.
-func pastDeadline(err error, limit time.Duration) error {
-	const next = "check that the service answers, then try again"
+// pastDeadline turns what an invoke of operation returned after its limit passed into a timeout that says
+// how to go on. A secret the keyring could not deliver in time already names the way out; a provider error
+// keeps its text and gets the next step added; anything else, such as a bare context error, is replaced by
+// the limit that was reached. Only a tool that reads is safe to try again: a change may have been applied.
+func pastDeadline(err error, limit time.Duration, registry *capability.Registry, operation string) error {
 	var (
 		missing *secret.MissingSecretError
 		failure *provider.Error
 	)
-	switch {
-	case errors.As(err, &missing):
+	if errors.As(err, &missing) {
 		return &deadlineError{err: err}
-	case errors.As(err, &failure) && failure.Class == provider.ClassTimeout:
-		return &deadlineError{err: fmt.Errorf("%w; %s", err, next)}
 	}
-	return &deadlineError{err: fmt.Errorf("the request did not finish within %s; %s", seconds(limit), next)}
+	descriptor, _, known := registry.Lookup(operation)
+	unsure := known && descriptor.Risk.Effect != capability.EffectRead
+	next := "check that the service answers, then try again"
+	if unsure {
+		next = "read the current state before repeating it"
+	}
+	switch {
+	case !errors.As(err, &failure):
+		err = fmt.Errorf("the request did not finish within %s; %s", seconds(limit), next)
+	case !unsure || !strings.Contains(failure.Message, "before repeating it"):
+		err = fmt.Errorf("%w; %s", err, next)
+	}
+	return &deadlineError{err: err, unsure: unsure}
 }
 
 // seconds writes a limit the way a message names it.
