@@ -10,7 +10,7 @@ Qatlas Connect reaches the services you already run, such as a Nextcloud on your
 
 ## This screen
 
-The Overview counts your connections, services, credentials, agent tokens, requests and approvals. It shows the state of the vault, the protected file store for your passwords and keys, then the next steps and the latest calls. It changes nothing itself. {enter} on a line opens the area that deals with it.
+The Overview counts your connections, services, credentials, agent tokens, requests and approvals. It shows the state of the vault, the protected file store for your passwords and keys, then the next steps and the latest calls. It changes nothing itself. The next page explains it in detail. {enter} on a line opens the area that deals with it.
 
 ## The areas
 

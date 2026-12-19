@@ -65,8 +65,8 @@ func TestHelpShowsThePageOfTheScreenAndClosesWithEscape(t *testing.T) {
 		t.Errorf("the page of the Overview is not shown:\n%s", view)
 	}
 	press(t, m, "right")
-	if topic, _ := helpOf(m).Page(); topic != "setup" {
-		t.Errorf("right shows the topic %q, want setup", topic)
+	if topic, page := helpOf(m).Page(); topic != "start" || page != "overview" {
+		t.Errorf("right shows %s/%s, want start/overview", topic, page)
 	}
 	press(t, m, "left")
 	if topic, page := helpOf(m).Page(); topic != "start" || page != "index" {

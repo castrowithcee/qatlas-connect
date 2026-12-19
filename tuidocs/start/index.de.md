@@ -8,7 +8,7 @@ Qatlas Connect erreicht die Dienste, die du schon betreibst, etwa eine Nextcloud
 
 ## Dieser Bildschirm
 
-Die Übersicht zählt deine Connections, Services, Credentials, Agent-Tokens, Anfragen und Freigaben. Sie zeigt den Zustand des Tresors, der geschützten Ablage für deine Passwörter und Schlüssel, dann die nächsten Schritte und die letzten Aufrufe. Sie ändert selbst nichts. {enter} auf einer Zeile öffnet den Bereich, der dazu gehört.
+Die Übersicht zählt deine Connections, Services, Credentials, Agent-Tokens, Anfragen und Freigaben. Sie zeigt den Zustand des Tresors, der geschützten Ablage für deine Passwörter und Schlüssel, dann die nächsten Schritte und die letzten Aufrufe. Sie ändert selbst nichts. Die nächste Seite erklärt sie genauer. {enter} auf einer Zeile öffnet den Bereich, der dazu gehört.
 
 ## Die Bereiche
 
