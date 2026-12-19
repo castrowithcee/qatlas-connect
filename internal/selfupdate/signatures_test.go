@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,8 +23,8 @@ const notChosen = "is not signed or is incomplete and cannot be chosen"
 // the running version installed at executable in prefix: Update, Target, Prepare, and UpdateTo, with no
 // hook run, and the installation stays as it was. offered says whether the release may still be chosen, its
 // files being complete; then download and verification refuse it with cause, and an Update to it fails
-// where it is a stable release newer than the running version. Otherwise the list leaves it out, Target refuses it, and
-// Update passes it over.
+// where it is a stable release newer than the running version. The list still leaves out a version
+// that CheckRollback refuses. Otherwise the list leaves it out, Target refuses it, and Update passes it over.
 func refusedEverywhere(t *testing.T, client *Client, prefix, executable, tag string, offered bool, cause string) {
 	t.Helper()
 	forbidReplace(t, client)
@@ -33,13 +34,6 @@ func refusedEverywhere(t *testing.T, client *Client, prefix, executable, tag str
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed := false
-	for _, e := range entries {
-		listed = listed || e.Version == tag
-	}
-	if listed != offered {
-		t.Errorf("List() = %s, want %s offered %v", tags(entries), tag, offered)
-	}
 	refused := func(what string, err error) {
 		t.Helper()
 		if err == nil || !strings.Contains(err.Error(), "could not be downloaded and verified, nothing was changed") ||
@@ -48,6 +42,10 @@ func refusedEverywhere(t *testing.T, client *Client, prefix, executable, tag str
 		}
 	}
 	target, err := client.Target(context.Background(), tag)
+	listed := slices.ContainsFunc(entries, func(e Entry) bool { return e.Version == tag })
+	if want := offered && CheckRollback(target) == nil; listed != want {
+		t.Errorf("List() = %s, want %s listed %v", tags(entries), tag, want)
+	}
 	switch {
 	case !offered:
 		var refusal *TargetError
