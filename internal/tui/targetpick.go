@@ -48,6 +48,8 @@ type pickLoadedMsg struct {
 	retried bool
 	page    config.TargetPage
 	err     error
+	// server is what stands behind a failed secure connection, nil for any other outcome.
+	server *manage.ServerCheck
 }
 
 // pickSearchMsg is the pause after the last key of a search text of a level.
@@ -208,7 +210,7 @@ func (m *Model) closePick() {
 			}
 		}
 	}
-	m.targetPick = nil
+	m.targetPick, m.device = nil, nil
 }
 
 // freshProof is the proof for the one read that repeats a refused one right after the person proved the
@@ -227,52 +229,6 @@ func (m *Model) pickLoad(lv *pickLevel, cursor string) tea.Cmd {
 	// the core answers admin-required for an encrypted vault, which offers the login (see pickLoaded).
 	proof, _ := m.admin.Authorize(m.adminTimeout())
 	return m.pickRead(lv, cursor, proof, false)
-}
-
-// pickRead starts the read of a level, or of the URL of the picker, under proof.
-func (m *Model) pickRead(lv *pickLevel, cursor string, proof manage.AdminProof, retried bool) tea.Cmd {
-	if lv.cancel != nil {
-		lv.cancel()
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	lv.cancel = cancel
-	m.pickSeq++
-	lv.req, lv.loading, lv.err = m.pickSeq, true, ""
-	p := m.targetPick
-	svc, id := m.svc, lv.req
-	if p.url != "" {
-		connection, draft, rawURL := p.connection, p.draft, p.url
-		return func() tea.Msg {
-			var entries []config.TargetEntry
-			var err error
-			if draft != nil {
-				entries, _, err = svc.ResolveDraftTargetURL(ctx, proof, *draft, rawURL)
-			} else {
-				entries, _, err = svc.ResolveTargetURL(ctx, proof, connection, rawURL)
-			}
-			return pickLoadedMsg{req: id, replace: true, retried: retried, page: config.TargetPage{Entries: entries},
-				err: err}
-		}
-	}
-	query := ""
-	if lv.server {
-		query = lv.query()
-	}
-	if cursor == "" {
-		lv.sent = query
-	}
-	req := config.TargetListRequest{Kind: lv.kind(), Parent: lv.parent, Query: query, Cursor: cursor}
-	connection, draft := p.connection, p.draft
-	return func() tea.Msg {
-		var page config.TargetPage
-		var err error
-		if draft != nil {
-			page, _, err = svc.ListDraftTargets(ctx, proof, *draft, req)
-		} else {
-			page, _, err = svc.ListTargets(ctx, proof, connection, req)
-		}
-		return pickLoadedMsg{req: id, replace: req.Cursor == "", cursor: req.Cursor, retried: retried, page: page, err: err}
-	}
 }
 
 // startResolve opens the picker on the entries a web address of the provider's service stands for. It
@@ -317,26 +273,7 @@ func (m *Model) pickLoaded(msg pickLoadedMsg) tea.Cmd {
 		lv.cancel = nil
 	}
 	if msg.err != nil {
-		lv.err = m.pickError(msg.err)
-		var choice *manage.TargetChoiceError
-		if errors.As(msg.err, &choice) && choice.Code == "admin-required" {
-			if msg.retried || m.screen != screenTargets {
-				return nil
-			}
-			// Like every managing action, the read asks for the admin passphrase and repeats itself once.
-			return m.requireAdmin(func() tea.Cmd {
-				if m.targetPick == nil || !slices.Contains(m.targetPick.levels, lv) {
-					return nil
-				}
-				return m.pickRead(lv, msg.cursor, freshProof(), true)
-			})
-		}
-		if p.url != "" {
-			// The input stays typed in the add menu with the reason.
-			m.closePick()
-			m.fail = lv.err
-		}
-		return nil
+		return m.pickFailed(lv, msg)
 	}
 	lv.server = msg.page.ServerSearch
 	if msg.replace {

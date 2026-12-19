@@ -3462,7 +3462,6 @@ internal/tui/target_builder.go 544
 internal/tui/target_builder.go:(*Model).refreshAdd 83 26
 internal/tui/target_builder.go:(*Model).updateAdd 47 18
 internal/tui/targetpick.go 770
-internal/tui/targetpick.go:(*Model).pickLoaded 63 21
 internal/tui/targetpick_test.go 1207
 internal/tui/targets.go:(*Model).updateTargets 108 34
 internal/tui/targets_test.go:TestAPatternNeedsAnExplicitChoice 60 20

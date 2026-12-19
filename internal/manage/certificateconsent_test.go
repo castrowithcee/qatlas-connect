@@ -233,8 +233,8 @@ func TestConsentAsksOnlyForSomethingToApprove(t *testing.T) {
 		"no vault":               CertificateConsentFor(nil, w.base, trusted, "s-a"),
 		"a service without name": CertificateConsentFor(w.v, w.base, trusted, "s-none"),
 	} {
-		if len(consent.Connections) != 0 {
-			t.Errorf("%s: asks for %v", name, consent.Connections)
+		if len(consent.Connections) != 0 || consent.Ask {
+			t.Errorf("%s: asks for %+v", name, consent)
 		}
 	}
 }

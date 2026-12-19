@@ -20,16 +20,21 @@ const (
 	MaxCACertificates     = 16
 )
 
-// maxCertificateName is how many characters of a certificate's name a person is shown.
-const maxCertificateName = 200
+// maxCertificateName is how many characters of a certificate's name a person is shown, and
+// maxCertificateNames how many of the addresses it names.
+const (
+	maxCertificateName  = 200
+	maxCertificateNames = 10
+)
 
 // CACertificate describes one CA certificate of a service for a person. Subject and Issuer are the names
-// the certificate carries, made printable (see printable); SHA256 is the hex digest of its DER encoding, the
-// value an approval binds.
+// the certificate carries, Names the first addresses it is valid for, all made printable (see printable);
+// SHA256 is the hex digest of its DER encoding, the value an approval binds.
 type CACertificate struct {
-	Subject, Issuer string
-	NotAfter        time.Time
-	SHA256          string
+	Subject, Issuer     string
+	Names               []string
+	NotBefore, NotAfter time.Time
+	SHA256              string
 }
 
 // validateEndpoint checks what reaches and trusts the endpoint of service name: its base URL, generically
@@ -99,7 +104,7 @@ func DescribeCACertificates(text string) ([]CACertificate, error) {
 	out := make([]CACertificate, len(certs))
 	for i, cert := range certs {
 		out[i] = CACertificate{Subject: printable(cert.Subject.String()), Issuer: printable(cert.Issuer.String()),
-			NotAfter: cert.NotAfter, SHA256: certificateDigest(cert)}
+			Names: certificateNames(cert), NotBefore: cert.NotBefore, NotAfter: cert.NotAfter, SHA256: certificateDigest(cert)}
 	}
 	return out, nil
 }
@@ -121,6 +126,17 @@ func CACertificateDigests(text string) []string {
 		digests[i] = certificateDigest(cert)
 	}
 	return digests
+}
+
+func certificateNames(cert *x509.Certificate) []string {
+	var names []string
+	for _, name := range cert.DNSNames {
+		names = append(names, printable(name))
+	}
+	for _, ip := range cert.IPAddresses {
+		names = append(names, ip.String())
+	}
+	return names[:min(len(names), maxCertificateNames)]
 }
 
 func certificateDigest(cert *x509.Certificate) string {

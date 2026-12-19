@@ -79,6 +79,9 @@ type ConnectionDraft struct {
 	NewService bool
 	Service    string
 	BaseURL    string
+	// Consent is what a person agreed to about the certificate of the new service (see ServerCheck). It
+	// counts for the address it was given for only.
+	Consent CertificateConsent
 
 	// NewCredential adds the credential Credential with the secrets kept at Storage (a config credential
 	// type); otherwise Credential names a configured credential that may serve the provider. EnvNames are
@@ -106,6 +109,15 @@ type ConnectionDraft struct {
 	Forward       []string
 	// TargetLabels are the person's labels by target; the core keeps only those of a target in Targets.
 	TargetLabels map[string]string
+}
+
+// newService is the service the draft adds.
+func (d ConnectionDraft) newService() config.Service {
+	service := config.Service{Provider: d.Provider, BaseURL: d.BaseURL}
+	if d.BaseURL == d.Consent.origin {
+		service.CACertificates = d.Consent.pem
+	}
+	return service
 }
 
 // ConnectionCandidate is a validated copy of the configuration with the new connection, and what saving it
@@ -197,7 +209,7 @@ func buildCandidate(cfg *config.Config, d ConnectionDraft, stage ConnectionStage
 		if _, taken := cand.Config.Services[d.Service]; taken {
 			return cand, &NameTakenError{KindService, d.Service}
 		}
-		if err := cand.Config.SetService(d.Service, config.Service{Provider: d.Provider, BaseURL: d.BaseURL}); err != nil {
+		if err := cand.Config.SetService(d.Service, d.newService()); err != nil {
 			return cand, err
 		}
 	} else if svc, ok := cand.Config.Services[d.Service]; !ok || svc.Provider != d.Provider {
