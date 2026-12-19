@@ -224,7 +224,7 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 					"is accepted by setting the connection up in 'qconnect tui'; here it can only be declined"}}
 			}
 			if action == manage.RequestAccept {
-				if err := checkAcceptMode(svc, selection, mode); err != nil {
+				if err := checkAcceptMode(c.ErrOrStderr(), svc, selection, mode); err != nil {
 					return err
 				}
 			} else if preview, err := svc.PreviewRequestDecision(selection); err != nil {
@@ -273,8 +273,9 @@ var requestShort = map[manage.RequestAction]string{
 
 var requestLong = map[manage.RequestAction]string{
 	manage.RequestAccept: "Approve offers the requested tools on the request's connection and, where the connection\n" +
-		"reads a credential of an encrypted vault, approves the connection in the same step. If approving fails,\n" +
-		"the change stays saved and the output says that the connection is open under 'qconnect vault approve'.\n\n" +
+		"reads a credential of an encrypted vault, approves the connection in the same step, unless it was\n" +
+		"already open before the request. Then, and if approving fails, the change stays saved and the output\n" +
+		"says that the connection is open under 'qconnect vault approve'.\n\n" +
 		"A connection with a tools list gets the tools added to it. A connection that offers its tools by\n" +
 		"effect needs --as: 'effect' adds the effects of the tools, so every tool of those effects is offered,\n" +
 		"also tools added later; 'tools' switches the connection to a tools list of every tool it offers today\n" +
@@ -311,14 +312,10 @@ func parseAcceptMode(as string) (manage.AcceptMode, error) {
 	return "", &UsageError{&application.InvalidRequestError{Message: fmt.Sprintf("--as takes effect or tools, not %q", as)}}
 }
 
-// checkAcceptMode refuses what --as makes impossible before the passphrase is asked: the flag on a
+// acceptModeError refuses what --as makes impossible before the passphrase is asked: the flag on a
 // connection with a tools list, and no flag on a connection by effect, which names both ways with their
 // consequence from the preview.
-func checkAcceptMode(svc *manage.Service, sel manage.RequestSelection, mode manage.AcceptMode) error {
-	preview, err := svc.PreviewRequestDecision(sel)
-	if err != nil {
-		return requestFailure(err)
-	}
+func acceptModeError(preview manage.RequestPreview, mode manage.AcceptMode) error {
 	if len(preview.Entries) == 0 {
 		return nil
 	}

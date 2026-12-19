@@ -9,11 +9,9 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
-	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 // RequestAction is what a person decides on tools of an open request.
@@ -145,9 +143,11 @@ type RequestPreview struct {
 	SplitPrefixes []string
 	// EmptyList is true when accepting leaves the connection with a tools list that offers no tool.
 	EmptyList bool
-	// ApprovalExpected is true when accepting also approves the connection: its credential is in an
-	// encrypted vault.
+	// ApprovalExpected is true when the credential of the connection is in an encrypted vault, so that
+	// accepting approves it unless it was open before. Prior says whether it was.
 	ApprovalExpected bool
+	// Prior is set with ApprovalExpected: whether the connection is open under Approvals already.
+	Prior PriorApproval
 	// Create is set for a request to create a connection and is then the only other field besides Request
 	// and Kind that is filled.
 	Create *ConnectionPrefill
@@ -170,6 +170,8 @@ const (
 type RequestApproval struct {
 	State  ApprovalState
 	Detail string
+	// OpenBefore is true when the connection was open before the request, so nothing was tried.
+	OpenBefore bool
 }
 
 // RequestDecisionResult is the outcome of a decision. The decision counts as made when it returns without
@@ -432,20 +434,6 @@ func (d *decisionState) entries(metadata config.ProviderMetadata) []RequestTool 
 	return out
 }
 
-// encryptedVaultCredential reports whether the connection of cfg reads a credential of an encrypted vault,
-// which is what an approval is about.
-func (s *Service) encryptedVaultCredential(cfg *config.Config, name string) bool {
-	required, _, err := AdminRequired(s.vault())
-	if err != nil || !required {
-		return false
-	}
-	scopes, err := approval.VaultScopes(cfg)
-	if err != nil {
-		return false
-	}
-	return slices.ContainsFunc(scopes, func(scope vault.Scope) bool { return scope.Connection == name })
-}
-
 // PreviewRequestDecision says what accepting the selection of an open request would do, as data: the
 // selected entries with their groups, what no longer applies, and for a connection by effect both ways to
 // accept with the number of tools each one offers. It reads only, needs no admin proof, and writes nothing,
@@ -463,6 +451,7 @@ func (s *Service) PreviewRequestDecision(sel RequestSelection) (RequestPreview, 
 		Request: d.req.ID, Kind: d.req.Kind, Connection: d.name, ByEffects: d.cfg.Connections[d.name].Tools == nil,
 		Entries: d.entries(metadata), Dropped: d.dropped, ApprovalExpected: s.encryptedVaultCredential(d.cfg, d.name),
 	}
+	preview.Prior = s.priorApproval(d, preview.ApprovalExpected)
 	if len(d.selected) == 0 {
 		return preview, nil
 	}
@@ -486,8 +475,9 @@ func (s *Service) PreviewRequestDecision(sel RequestSelection) (RequestPreview, 
 // neither file. If the save succeeded and the queue then cannot be updated, the decision still counts: the
 // result carries a warning, and the request disappears when the queue is next opened, because the tools are
 // offered or blocked by then. Accepting a connection that reads a credential of an encrypted vault also
-// approves it through ApproveAfterChange in the same step; if that fails the configuration stays saved and
-// the result's Approval says the connection is open under Approvals.
+// approves it through ApproveAfterChange in the same step, unless the saved configuration it started from
+// had it open already (see priorApproval); if that fails the configuration stays saved and the result's
+// Approval says the connection is open under Approvals.
 //
 // Every decision on an encrypted vault needs proof from an admin session. The decisions are logged per
 // tool as config.request.accept, .decline and .block with the surface of s, which must be the terminal or
@@ -532,7 +522,6 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 		}
 	}
 	result := RequestDecisionResult{Action: in.Action, Request: d.req.ID, Connection: d.name, Decided: d.selected, Dropped: d.dropped}
-
 	var saved *config.Config
 	if len(d.selected) > 0 {
 		switch in.Action {
@@ -580,6 +569,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 			saved = d.withConnection(func(c *config.Connection) { c.BlockedTools = appendNew(c.BlockedTools, d.selected) })
 		}
 	}
+	prior := s.priorApproval(d, in.Action == RequestAccept)
 	if saved != nil {
 		warning, err := s.SaveConfig(d.cfg, saved, d.rev)
 		if err != nil {
@@ -608,8 +598,8 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	}
 
 	result.Approval = RequestApproval{State: ApprovalNotNeeded}
-	if in.Action == RequestAccept && saved != nil && s.encryptedVaultCredential(saved, d.name) {
-		s.approveAccepted(ctx, saved, d.name, &result)
+	if in.Action == RequestAccept && saved != nil {
+		s.approveAccepted(ctx, saved, d.name, prior, &result)
 	}
 
 	connID := d.cfg.Connections[d.name].ID
@@ -619,29 +609,6 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	}
 	result.Warnings = append(result.Warnings, s.recordRequestEvents(recorder, events)...)
 	return result, nil
-}
-
-// approveAccepted approves the accepted connection in the same step. A failure is no error of the decision:
-// the connection then stays open under Approvals.
-func (s *Service) approveAccepted(ctx context.Context, saved *config.Config, name string, result *RequestDecisionResult) {
-	res := ApproveAfterChange(ctx, s.vault(), ApprovalSnapshot{}, saved, name, ApprovalDirectOnly)
-	if res.Warning != "" {
-		result.Warnings = append(result.Warnings, s.redact(res.Warning))
-	}
-	if slices.Contains(res.Approved, name) {
-		result.Approval = RequestApproval{State: ApprovalGranted}
-		return
-	}
-	detail := "the vault is not unlocked here"
-	switch {
-	case res.CheckErr != nil:
-		detail = "the open approvals could not be read: " + res.CheckErr.Error()
-	case res.ApproveErr != nil:
-		detail = "approving failed: " + res.ApproveErr.Error()
-	case res.StayedOpen != "":
-		detail = res.StayReason
-	}
-	result.Approval = RequestApproval{State: ApprovalStaysOpen, Detail: s.redact(detail)}
 }
 
 var queueEventOperations = map[accessrequest.EventKind]string{

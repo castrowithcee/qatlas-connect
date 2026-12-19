@@ -10,7 +10,7 @@ Ein Agent, ein KI-Programm, das für dich arbeitet, bittet um eine Änderung an 
 
 Alle Tools sind angehakt. {space} ändert eines oder, auf einer Überschrift, deren Gruppe, {tickall} alle. Eine Antwort gilt für die angehakten Tools. Die übrigen bleiben offen.
 
-- {yes} nimmt an: Die Connection bietet diese Tools ab dann an oder nicht mehr an. Bei einem verschlüsselten Tresor, der geschützten Ablage für deine Secrets, ist die Änderung meist im selben Schritt freigegeben. Hat sich an der Connection noch anderes geändert, bleibt sie unter Freigaben offen, und die Meldung danach sagt das.
+- {yes} nimmt an: Die Connection bietet diese Tools ab dann an oder nicht mehr an. Bei einem verschlüsselten Tresor, der geschützten Ablage für deine Secrets, ist die Änderung im selben Schritt freigegeben, wenn die Connection nicht schon vorher offen war. War sie schon offen, etwa weil sich an ihr noch anderes geändert hat, bleibt sie unter Freigaben offen, und die Ansicht und die Meldung danach sagen das.
 - {decline} lehnt ab: Nichts ändert sich. Der Agent darf erneut fragen.
 - {block} blockiert: Nichts ändert sich, und der Agent darf diese Tools für diese Connection nicht mehr anfragen. Aufheben kannst du das im Formular der Connection. Beim Entfernen von Tools gibt es kein Blockieren.
 - {back} entscheidet nichts. Die Anfrage bleibt offen, bis sie verfällt.

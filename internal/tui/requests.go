@@ -432,12 +432,7 @@ func (m *Model) handleRequestDecision(msg requestDecisionMsg) tea.Cmd {
 	if n := len(res.Remaining); n > 0 {
 		status += tr(tRequestStayOpen, n)
 	}
-	switch res.Approval.State {
-	case manage.ApprovalGranted:
-		status += tr(tRequestApproved)
-	case manage.ApprovalStaysOpen:
-		status += tr(tRequestApprovalOpen, res.Connection)
-	}
+	status += requestApprovalStatus(res)
 	for _, w := range res.Warnings {
 		status += tr(tNoteWarning, m.redactor.Apply(w))
 	}
@@ -579,8 +574,8 @@ func (m *Model) requestChoiceView(r manage.OpenRequest) string {
 	if len(c.preview.AddEffectsBlockedBy) > 0 {
 		details = append(details, m.indentedWith(styles.warning, tr(tRequestAddBlocked, m.logText(c.preview.AddEffectsBlockedBy[0]))))
 	}
-	if c.preview.ApprovalExpected {
-		details = append(details, m.indentedWith(styles.hint, tr(tRequestApprovalExpected)))
+	if note := requestApprovalNote(c.preview); note != "" {
+		details = append(details, m.indentedWith(styles.hint, note))
 	}
 	return m.questionText(question{
 		title:       tr(tRequestChoiceTitle, m.logText(r.Connection)),
