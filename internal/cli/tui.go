@@ -42,8 +42,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"connections, services, credentials, agent tokens, and open approvals (tokens and approvals need an\n" +
 			"unlocked, encrypted vault), the vault state, a newer release, and the next steps, such as open\n" +
 			"approvals or an unencrypted vault; down moves into these lines, up and down select one, and enter\n" +
-			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen, and\n" +
-			"h/j/k/l (left, down, up, right) do the same on every screen that takes no typed text; where text\n" +
+			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen. Where text\n" +
 			"is typed, a letter is text. pgup/pgdown and home/end jump in every list, picker, table, and the\n" +
 			"tab line. tab and shift+tab go to the next or previous field (in a form with buttons also to them),\n" +
 			"or between the option bar and the list; in a path being typed, tab takes the suggested directory.\n" +
@@ -344,16 +343,17 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"profile is never applied to it on its own. A profile is a starting selection, not a role: the\n" +
 			"configuration keeps only the concrete tool IDs, so a tool a later version adds joins no saved\n" +
 			"connection unless the configuration file selects it by a prefix, and no local tick narrows what the credential itself may do at the provider.\n\n" +
-			"? shows the help topics start, keys, agents, and configuration, the same text as 'qconnect help\n" +
-			"start' and the others, with the keys of the editor in the topic keys, on every screen that takes\n" +
-			"no typed text: the tab line, the lists, every question, the target and path lists, the setup\n" +
-			"summary, and the details of an approval, a token, and a log entry. It also opens on the provider\n" +
-			"table, the add menu of targets, and the template search while the search is empty. A form and\n" +
-			"every typed line keep ? as text, and name their keys in the footer.\n" +
-			"left/right switch the topic, up/down and pgup/pgdown scroll, and esc or ? closes the help and\n" +
-			"returns to the screen it was opened from. Every footer names the keys of its screen, apart from the\n" +
-			"h/j/k/l letters; where the footer is too narrow for all of them, its help group reads '? all keys'.\n" +
-			"The help starts, on the topic it opens on, with every key group of the screen it was opened from.\n\n" +
+			"? shows the help page of the screen it was opened from, in the language of the editor, on every\n" +
+			"screen that takes no typed text: the tab line, the lists, every question, the target and path\n" +
+			"lists, the setup summary, and the details of an approval, a token, and a log entry. It also opens\n" +
+			"on the provider table, the add menu of targets, and the template search while the search is empty.\n" +
+			"A form and every typed line keep ? as text. F9 opens the help everywhere, also from a typed line,\n" +
+			"a form, a question with a text line, and a list over the screen, except while a key is being\n" +
+			"recorded. The screen under it keeps its input and choice, and a masked passphrase stays in its\n" +
+			"dialog. A screen without a page shows the next more general page that exists, else the first one.\n" +
+			"left/right turn the page, up/down and pgup/pgdown scroll, o shows the table of contents, / searches\n" +
+			"all pages, and esc, ?, or F9 closes the help and returns to the screen it was opened from. Every\n" +
+			"page ends with the line that points to the action overview, which lists the keys of the screen.\n\n" +
 			"At start the editor asks GitHub in the background, for at most five seconds, whether a newer\n" +
 			"stable release exists, and names it in the top line, for example Update available v0.4.0 →\n" +
 			"v0.5.0 · U update. U on the tab line or in a list asks first and then installs it the way\n" +

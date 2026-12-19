@@ -1,0 +1,33 @@
+---
+title: Connection test
+order: 9
+keywords: [test, connection test, result, ok, failed, check, credential, setup guide]
+screens: [dialog:ConnTestTitle]
+---
+# Connection test
+
+A test checks whether a **connection** works: whether the service answers and accepts the **credential**, the login you set up. It sends a small safe request to the service with that credential. Nothing in your configuration changes.
+
+## Starting it
+
+- On the Connections list, {test} tests the marked connection.
+- After the guided setup has saved a connection, {test} tests the new one.
+
+While it runs, {back} cancels it and nothing is reported. A test that cannot run says why, for example when a secret is missing or the vault is locked. The message names what to open and do next.
+
+## The result
+
+The result opens as a message under the name of the connection.
+
+- `[ok]` says that the service accepted the connection.
+- `[failed]` names a class of failure and explains it in plain words, for example that the server did not answer, that it rejected the credential or that the secure connection failed. For some failures, the message adds the link to the setup guide of the provider, which tells you what the token needs.
+
+{enter} or {back} closes the message. Other keys act only once the message is closed.
+
+## When a test fails
+
+- Server did not answer or secure connection failed: check the `base url` of the service and your network.
+- The service rejected the credential or refused: check the secrets of the credential and the rights of the token.
+- A secret is missing: open Credentials, edit the credential and store it.
+
+More on this: `qconnect help configuration`.

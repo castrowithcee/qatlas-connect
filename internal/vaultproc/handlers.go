@@ -93,6 +93,7 @@ type (
 		Scopes        []vault.Scope     `json:"scopes,omitempty"`
 		Names         []string          `json:"names,omitempty"`
 		ConnectionIDs map[string]string `json:"connection_ids,omitempty"`
+		ListedOnly    []string          `json:"listed_only,omitempty"`
 	}
 	tokenResult struct {
 		Approval *vault.TokenApproval `json:"approval,omitempty"`
@@ -400,7 +401,7 @@ func (p *process) approveToken(_ context.Context, held *kitvaultproc.Held, body 
 	if err != nil {
 		return nil, &kitvaultproc.Error{Code: codeTokenFailed}
 	}
-	result, err := v.ApproveWithTokenConnections(req.Token, req.Scopes, req.ConnectionIDs, req.Names, time.Now())
+	result, err := v.ApproveWithTokenConnections(req.Token, req.Scopes, req.ConnectionIDs, req.ListedOnly, req.Names, time.Now())
 	refused := invokelog.Fields{Path: "cli", Operation: invokelog.OperationApprove, Result: resultAdminRequired,
 		Token: result.Token}
 	switch {

@@ -34,6 +34,10 @@ const (
 	ClassRateLimited     Class = "rate-limited"
 	ClassInvalidResponse Class = "invalid-provider-response"
 	ClassProviderError   Class = "provider-error"
+	// ClassNoService is an address that serves nothing this provider supports. ClassForeignServer is a
+	// service that points to another server, which a connection never contacts.
+	ClassNoService     Class = "no-service"
+	ClassForeignServer Class = "foreign-server"
 )
 
 // Classes of a credential that issues access tokens. They name the state of the credential without a token
@@ -84,6 +88,17 @@ func Explain(class Class, subject string) string {
 		return subject + " refused to create tokens of the service account for the account that gave the consent; a person grants that account the role for it"
 	case ClassServiceAccountUnknown:
 		return subject + " does not know the service account the connection names; a person corrects the connection"
+	}
+	return explainService(class)
+}
+
+// explainService is Explain for the classes of a service named by address.
+func explainService(class Class) string {
+	switch class {
+	case ClassNoService:
+		return "the server offers no service this provider supports at this address; check the address and the kind of service"
+	case ClassForeignServer:
+		return "the server points to another server or to an address without https, which is never contacted; check the address with the provider"
 	}
 	return "see the class for what to check"
 }

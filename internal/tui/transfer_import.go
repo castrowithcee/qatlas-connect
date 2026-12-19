@@ -33,6 +33,7 @@ const (
 	importResult
 	importApprove
 	importDelete
+	importSteps
 )
 
 // importModeRows are the answers of the mode step.

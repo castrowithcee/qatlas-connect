@@ -41,6 +41,8 @@ type formCase struct {
 func (s *formScene) at(step string) {
 	s.t.Helper()
 	s.trail = append(s.trail, step)
+	// Every form and step of the runs names only screen IDs that the help knows.
+	assertKnownScreens(s.t, s.m, helpKnown)
 	if s.failed || s.m.fields == nil {
 		return
 	}

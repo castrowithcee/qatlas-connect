@@ -198,7 +198,7 @@ var managedTaskProps = map[string]bool{
 // carries a property or component that Qatlas does not model (recurrence, alarms, attachments, extensions),
 // so a replacement never silently drops content. The carried sequence is already the next one.
 func (s Server) ExistingTaskOf(op string, data []byte) (found ExistingTask, err error) {
-	notValid := s.Name + " returned a task that is not a valid iCalendar object"
+	notValid := s.subject() + " returned a task that is not a valid iCalendar object"
 	defer func() {
 		if recover() != nil {
 			found, err = ExistingTask{}, provider.InvalidResponse(op, notValid)
@@ -239,7 +239,7 @@ func (s Server) ExistingTaskOf(op string, data []byte) (found ExistingTask, err 
 	}
 	uid, ok := ValidText(textOf(chosen, ical.PropUID), maxEventTextLength, false)
 	if !ok || strings.TrimSpace(uid) == "" {
-		return ExistingTask{}, provider.InvalidResponse(op, s.Name+" returned a task without a usable UID")
+		return ExistingTask{}, provider.InvalidResponse(op, s.subject()+" returned a task without a usable UID")
 	}
 	found = ExistingTask{UID: uid}
 	if prop := chosen.Props.Get(ical.PropSequence); prop != nil {

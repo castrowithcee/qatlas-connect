@@ -148,7 +148,7 @@ func (m *Model) updateTargets(key tea.KeyPressMsg) tea.Cmd {
 			m.clearMessages()
 		}
 	default:
-		m.targetList.list.Update(vimArrow(key))
+		m.targetList.list.Update(key)
 	}
 	return nil
 }

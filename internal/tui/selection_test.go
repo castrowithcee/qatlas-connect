@@ -49,10 +49,10 @@ func TestADragOverTheHelpAndAnExplanationCopiesTheDrawnText(t *testing.T) {
 		from, to string
 		want     string
 	}{
-		"help, one row": {open: helpOverConnections, from: "Qatlas Connect reaches", to: "through named",
-			want: "Qatlas Connect reaches the services you already run through named"},
-		"help, a sentence over two rows": {open: helpOverConnections, from: "Qatlas Connect reaches", to: "a few minutes:",
-			want: "Qatlas Connect reaches the services you already run through named connections. A first session takes a few minutes:"},
+		"help, one row": {open: helpOverConnections, from: "This list shows", to: "the route an agent",
+			want: "This list shows every connection, the route an agent"},
+		"help, a sentence over two rows": {open: helpOverConnections, from: "This list shows", to: "to a service.",
+			want: "This list shows every connection, the route an agent takes to a service."},
 		"explanation": {open: func(t *testing.T) *Model {
 			m := sizedModel(groupModel(t), 120, 40)
 			openSectionByName(t, m, sectionConnections)
@@ -117,7 +117,7 @@ func TestADragActsOnNothingAndAClickActsAtItsRelease(t *testing.T) {
 func TestEveryKeyEndsTheSelection(t *testing.T) {
 	for _, key := range []string{"down", "x", "tab"} {
 		m := helpOverConnections(t)
-		if _, ok := dragOver(t, m, "Qatlas Connect reaches", "through named"); !ok || !m.selection.Active() {
+		if _, ok := dragOver(t, m, "This list shows", "the route an agent"); !ok || !m.selection.Active() {
 			t.Fatalf("the drag selected nothing")
 		}
 		press(t, m, key)
@@ -148,7 +148,7 @@ func TestADragDoesNothingWhereTheMouseDoesNot(t *testing.T) {
 	for name, set := range cases {
 		t.Run(name, func(t *testing.T) {
 			m := helpOverConnections(t)
-			x0, y0 := cellOf(t, m, "Qatlas Connect reaches")
+			x0, y0 := cellOf(t, m, "This list shows")
 			set(t, m)
 			modal, screen := m.modal, m.screen
 			if text, ok := drag(t, m, x0, y0, x0+30, y0+1); ok || m.selection.Active() {

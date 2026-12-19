@@ -186,7 +186,7 @@ func EncodeContact(op string, card vcard.Card, uid string) (string, error) {
 // StoredContactUID reads the UID of the stored card. It refuses a card that holds a group kind or any property
 // Qatlas does not model, such as a photo, so an update never silently drops data.
 func (s Server) StoredContactUID(op string, data []byte) (uid string, err error) {
-	notValid := s.Name + " returned a contact that is not a valid vCard"
+	notValid := s.subject() + " returned a contact that is not a valid vCard"
 	defer func() {
 		if recover() != nil {
 			uid, err = "", provider.InvalidResponse(op, notValid)
@@ -203,7 +203,7 @@ func (s Server) StoredContactUID(op string, data []byte) (uid string, err error)
 	}
 	uid, ok := ValidText(card.Value(vcard.FieldUID), MaxContactText, false)
 	if !ok || strings.TrimSpace(uid) == "" {
-		return "", provider.InvalidResponse(op, s.Name+" returned a contact without a usable UID")
+		return "", provider.InvalidResponse(op, s.subject()+" returned a contact without a usable UID")
 	}
 	return uid, nil
 }

@@ -41,11 +41,11 @@ func TestDefaultKeymapKeepsTheKnownKeys(t *testing.T) {
 		actInfo: "i", actSave: "f2", actHelp: "?", actCommand: ":", actLock: "ctrl+l", actBack: "esc", actDelete: "d",
 		actForceQuit: "ctrl+c", actUp: "up", actDown: "down", actLeft: "left", actRight: "right", actHome: "home",
 		actEnd: "end", actPageUp: "pgup", actPageDown: "pgdown", actNext: "tab", actPrev: "shift+tab",
-		actVimUp: "K", actVimDown: "j", actVimLeft: "h", actVimRight: "l", actActions: "k", actActionsF4: "f4",
-		actTopicNext: "tab", actTopicPrev: "shift+tab",
+		actActions: "k", actActionsF4: "f4",
+		actTopicNext: "tab", actTopicPrev: "shift+tab", actOutline: "o",
 		actEnter: "enter", actSpace: "space", actSearch: "/", actQuit: "q", actYes: "y", actNo: "n", actDiscard: "d",
-		actSetup: "g", actCopy: "c", actNew: "n", actApproveAll: "A", actEdit: "e", actRename: "r", actReveal: "V",
-		actSummary: "s", actFilter: "f", actRevert: "B", actSessions: "M", actLogs: "o", actClone: "C",
+		actSetup: "g", actCopy: "c", actNew: "n", actApproveAll: "Y", actEdit: "e", actRename: "r", actReveal: "V",
+		actSummary: "s", actFilter: "f", actRevert: "B", actSessions: "M", actLogs: "l", actClone: "C",
 		actTest: "t", actUpdate: "U", actWrite: "W", actDecline: "x", actBlock: "b", actTickAll: "a",
 		actRemoveField: "f8", actSuggestPrev: "ctrl+p", actSuggestNext: "ctrl+n", actNextKind: "ctrl+y",
 		actReload: "R", actArea: "1", actMenu: "m", action(kit.ActionHelpF9): "f9",
@@ -391,28 +391,20 @@ func keyLiteralFindings(t *testing.T, glob string) []string {
 	return found
 }
 
-// The vim letters move only where nothing is typed: the movement bindings do not match them, and moveKey
-// leaves them alone on a screen that reads text.
-func TestVimLettersMoveOnlyWhereNothingIsTyped(t *testing.T) {
-	k := tea.KeyPressMsg{Code: 'K', Text: "K"}
-	if keyIs(k, actUp) {
-		t.Fatal("K matches the movement binding up")
+// A letter of an own key binding cannot take the key of an action: tui.yaml keeps a letter from before the
+// table gained it, the editor drops the entry with a reason, and the other entries stay in force.
+func TestAnOwnLetterOnATakenKeyIsDroppedAndTheRestStays(t *testing.T) {
+	keepKeys(t)
+	own := map[action]string{actHelp: "l", actLock: "Y", actSave: "f7"}
+	usable, errs := keymap.Resolve(own)
+	if len(errs) != 2 || len(usable) != 1 || usable[actSave] != "f7" {
+		t.Fatalf("usable = %v, errors = %v, want f7 kept and both letters refused", usable, errs)
 	}
-	m, _, _ := newModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	m.screen = screenSecret
-	if !m.typing() {
-		t.Fatal("the secret dialog does not read text")
-	}
-	if got := m.moveKey(k); keyIs(got, actUp) || got.String() != "K" {
-		t.Errorf("K became %q on a text screen", got.String())
-	}
-	m.screen = screenList
-	if m.typing() {
-		t.Fatal("the list reads text")
-	}
-	if got := m.moveKey(k); !keyIs(got, actUp) || got.String() != "up" {
-		t.Errorf("K became %q on a screen without text, want up", got.String())
+	applyKeys(usable)
+	for a, key := range map[action]string{actLogs: "l", actApproveAll: "Y", actHelp: "?", actLock: "ctrl+l", actSave: "F7"} {
+		if got := keyLabel(a); got != key {
+			t.Errorf("%s acts on %q, want %q", a, got, key)
+		}
 	}
 }
 

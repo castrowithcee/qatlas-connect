@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
+	kit "github.com/castrowithcee/qatlas-kit/tui"
 	kitprefs "github.com/castrowithcee/qatlas-kit/uiprefs"
 	"github.com/charmbracelet/x/ansi"
 )
 
 // overviewOpen reports whether the action overview stands over the screen.
 func overviewOpen(m *Model) bool {
-	_, ok := m.modal.(vimActions)
+	_, ok := m.modal.(*kit.ActionOverview)
 	return ok
 }
 
@@ -37,18 +38,10 @@ func TestKeyKOpensTheActionOverviewOnEveryMainPage(t *testing.T) {
 	}
 }
 
-// Where text is typed k stays a letter and f4 opens the overview, which the footer names there; K moves up
-// where nothing is typed.
-func TestKIsALetterInATextFieldAndKMovesUp(t *testing.T) {
+// Where text is typed k stays a letter and f4 opens the overview, which the footer names there.
+func TestKIsALetterInATextField(t *testing.T) {
 	m := sizedModel(groupModel(t), 140, 40)
 	openSectionByName(t, m, sectionConnections)
-	first, _ := m.selected()
-	press(t, m, "down", "down")
-	moved, _ := m.selected()
-	press(t, m, "K")
-	if up, _ := m.selected(); up == moved || overviewOpen(m) {
-		t.Fatalf("K left the selection on %q (first %q), overview open %v", up, first, overviewOpen(m))
-	}
 	pressNew(t, m)
 	if !m.typing() {
 		t.Fatal("the new form does not start on a text field")
