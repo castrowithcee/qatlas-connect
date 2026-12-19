@@ -26,6 +26,9 @@ import (
 // transitionExitEnv names the environment variable with the exit code of the transition step.
 const transitionExitEnv = "QATLAS_SELFUPDATE_TRANSITION_EXIT"
 
+// transitionLockEnv, when set, makes the transition step take write access to the program's directory away.
+const transitionLockEnv = "QATLAS_SELFUPDATE_TRANSITION_LOCK"
+
 const helperMode = "QATLAS_SELFUPDATE_HELPER"
 
 func TestMain(m *testing.M) {
@@ -42,6 +45,11 @@ func TestMain(m *testing.M) {
 	// is a copy of this one.
 	if len(os.Args) > 1 && os.Args[1] == TransitionCommand {
 		// A test can make the step end with another code (see transitionExitEnv).
+		if os.Getenv(transitionLockEnv) != "" {
+			if exe, err := os.Executable(); err == nil {
+				_ = os.Chmod(filepath.Dir(exe), 0o555)
+			}
+		}
 		if code, err := strconv.Atoi(os.Getenv(transitionExitEnv)); err == nil {
 			os.Exit(code)
 		}

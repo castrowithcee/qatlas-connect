@@ -28,6 +28,7 @@ It shows a cell for each day: the darker, the more calls. The line above counts 
 
 - `×`: before the time that is kept, so nothing is known about the day.
 - `✗`: the day has entries that were changed afterwards.
+- `⚠`: a line of that day could not be read, and a note closes it.
 - `…`: entries are missing that day.
 
 The tab `Table` shows the rows again. The tab `Details` holds the summary and the sessions.

@@ -22,4 +22,6 @@ Das Formular zeigt, wie viele Zertifikate gesetzt sind. {info} auf der Zeile zei
 
 Liest eine Connection dieses Service ihr Secret aus dem verschlüsselten Tresor, fragt das Speichern einmal, ob du dem Zertifikat vertraust, siehe die Seite zum Vertrauen in ein Zertifikat.
 
+Bei einem eigenen Gerät musst du selten etwas von Hand eintragen. Scheitert der Test einer Connection am Zertifikat eines Geräts in deinem privaten Netz, fragt die TUI selbst „Ist das dein eigenes Gerät?“.
+
 Mehr dazu: `qconnect help configuration`.

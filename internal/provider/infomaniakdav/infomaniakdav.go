@@ -171,7 +171,7 @@ func Register(reg *capability.Registry) error {
 		DefaultEffects: []config.Effect{config.EffectRead},
 		Description:    "Infomaniak Sync over CalDAV and CardDAV, calendars and address books of one identity listed, calendar events read, created, changed, and deleted, contacts read",
 		SecretRoles: []config.SecretRole{{
-			Name: roleUserID,
+			Name: roleUserID, Identifier: true,
 			Description: "Personal user name of the Infomaniak sync identity, shown in the Infomaniak " +
 				"synchronisation settings (for example AB12345)",
 		}, {

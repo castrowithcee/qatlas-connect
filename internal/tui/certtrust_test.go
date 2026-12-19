@@ -18,6 +18,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
@@ -271,5 +272,37 @@ func TestApprovalNamesAddressAndIssuer(t *testing.T) {
 			!strings.Contains(line[0].Text, "CN=my-nas") {
 			t.Errorf("%s: approving all names no certificate: %v", lang, line)
 		}
+	}
+}
+
+// A service without a connection asks too, also a new one, since the first connection would stay open
+// otherwise: after the yes it is approved by its own save.
+func TestCertificatesOfAServiceWithoutConnectionsAreAsked(t *testing.T) {
+	w := newCertWorld(t, "")
+	certs := devicePEM(t, "my-nas")
+	openSectionByName(t, w.m, sectionServices)
+	pressNew(t, w.m)
+	focusField(t, w.m, "name")
+	typeText(t, w.m, "nas")
+	focusField(t, w.m, "base url")
+	clearField(t, w.m)
+	typeText(t, w.m, "https://nas.example.invalid")
+	w.pasteCerts(t, certs)
+	press(t, w.m, "f2")
+	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
+	if w.m.screen != screenCertTrust || !strings.Contains(strings.Join(strings.Fields(askedText(w.m)), " "), "connections you set up next") {
+		t.Fatalf("screen %v, question:\n%s", w.m.screen, askedText(w.m))
+	}
+	pump(t, w.m, "y")
+	before := manage.SnapshotApprovals(w.m.secrets.Vault(), w.m.cfg)
+	cfg := w.m.cfg.Clone()
+	mustNoError(t, cfg.SetConnection("first", config.Connection{Service: "nas", Credential: "reader",
+		Effects: []config.Effect{config.EffectRead}}))
+	mustNoError(t, w.store.Save(cfg))
+	mustNoError(t, w.m.reloadConfig())
+	deliver(w.m, w.m.autoApprove(before, "first"))
+	saved, _ := w.saved(t)
+	if saved.Services["nas"].CACertificates != certs || !isApproved(t, w.dir, certTrustPassphrase, saved, "first") {
+		t.Errorf("service %+v, status %q, want the first connection approved", saved.Services["nas"], w.m.status)
 	}
 }

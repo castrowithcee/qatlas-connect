@@ -548,7 +548,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 		// configured at all. The message names the stage, never the text behind the key.
 		checked = append(checked, stage(SourceEnv, "not named"))
 	case value != "":
-		return r.deliver(ctx, value, SourceEnv, false, checked), nil
+		return r.deliver(ctx, role, value, SourceEnv, false, checked), nil
 	default:
 		checked = append(checked, stage(SourceEnv, "not set"))
 	}
@@ -580,7 +580,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 			}
 			return Value{}, missing(credential, cred, role, checked, err)
 		case found:
-			return r.deliver(ctx, value, SourceVault, sealed, checked), nil
+			return r.deliver(ctx, role, value, SourceVault, sealed, checked), nil
 		default:
 			checked = append(checked, stage(SourceVault, "no entry"))
 			return Value{}, absent(missing(credential, cred, role, checked, nil))
@@ -592,7 +592,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	settled := true
 	switch value, state := r.fromStore(ctx, StoreKey(credential, role)); {
 	case state == StoreHolds && value != "":
-		return r.deliver(ctx, value, SourceStore, false, checked), nil
+		return r.deliver(ctx, role, value, SourceStore, false, checked), nil
 	case state == StoreHolds:
 		checked = append(checked, stage(SourceStore, string(StoreEmpty)))
 	default:
@@ -607,7 +607,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	var tooOpen *PermissionError
 	switch {
 	case err == nil && value != "":
-		return r.deliver(ctx, value, SourcePlaintext, false, checked), nil
+		return r.deliver(ctx, role, value, SourcePlaintext, false, checked), nil
 	case errors.Is(err, ErrNoEntry):
 		checked = append(checked, stage(SourcePlaintext, "no entry"))
 	case errors.Is(err, ErrDisabled):
@@ -1211,8 +1211,8 @@ func (r *Resolver) fallback(credential, role string) (string, error) {
 
 // deliver registers the value with the redactor before it leaves the resolver, so everything printed after
 // this point is covered even if a provider echoes the credential back.
-func (r *Resolver) deliver(ctx context.Context, value string, source Source, sealed bool, checked []string) Value {
-	r.register(value)
+func (r *Resolver) deliver(ctx context.Context, role, value string, source Source, sealed bool, checked []string) Value {
+	r.registerFor(ctx, role, value)
 	if sealed = sealed || r.encrypted; sealed {
 		markSealed(ctx)
 	}

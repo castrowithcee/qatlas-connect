@@ -546,6 +546,9 @@ func (m *Model) handleApprovalSweep(msg approvalSweepMsg) tea.Cmd {
 	if msg.note != "" {
 		m.status += msg.note
 	}
+	if msg.next != nil {
+		return msg.next()
+	}
 	return nil
 }
 

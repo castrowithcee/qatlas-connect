@@ -135,6 +135,8 @@ type approvalRule struct {
 	policy ApprovalPolicy
 	// consent is what a person agreed to about extra certificates, nil for nothing.
 	consent *CertificateConsent
+	// agreed is what a person agreed to in this process before direct was saved, nil for nothing.
+	agreed *agreedTrust
 }
 
 // applies reports whether the rule can approve anything in v at all.
@@ -153,7 +155,7 @@ func (r approvalRule) applies(v *vault.Vault) bool {
 
 // directApproves reports whether the rule approves c, the open change of the direct connection.
 func (r approvalRule) directApproves(c approval.Change) bool {
-	if releaseChanged(c) || c.UnconfirmedCertificates {
+	if releaseChanged(c) || c.UnconfirmedCertificates && !r.agreed.holds(c.After) {
 		return false
 	}
 	if r.policy == ApprovalDirectOnly {

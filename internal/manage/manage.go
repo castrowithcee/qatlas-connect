@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -51,8 +52,12 @@ type Service struct {
 	targets   TargetSource
 	consent   ConsentSource
 	requests  RequestSource
+	// lookup resolves the host of a server to read its certificate; nil is the system's resolver.
+	lookup func(ctx context.Context, host string) ([]netip.Addr, error)
 	// consentTimeout is how long a consent start waits; zero is ConsentTimeout.
 	consentTimeout time.Duration
+	// agreed is shared by every copy of the service (see Agree).
+	agreed *agreedTrust
 	// explicitConfig is the --config value, empty where the configuration is resolved from the default
 	// location; it decides which vault directories EndEarlierProcesses covers.
 	explicitConfig string
@@ -62,7 +67,8 @@ type Service struct {
 // caller that never stores secrets or reaches a vault; redactor may be nil to leave warnings unchanged. The
 // vault process is used where vaultproc.Supported says it runs.
 func New(store *config.Store, secrets Secrets, surface string, redactor *redact.Redactor) *Service {
-	return &Service{store: store, secrets: secrets, surface: surface, redactor: redactor, processOK: vaultproc.Supported}
+	return &Service{store: store, secrets: secrets, surface: surface, redactor: redactor, processOK: vaultproc.Supported,
+		agreed: &agreedTrust{byOrigin: map[string][]string{}}}
 }
 
 // ForVault returns the service for surface over exactly the vault v, for a caller that reaches no secret
@@ -136,6 +142,7 @@ func (s *Service) SaveConfig(before, after *config.Config, base config.Revision)
 	if err := s.store.SaveIfUnchanged(after, base); err != nil {
 		return "", err
 	}
+	s.agreed.forget(before, after)
 	return s.RecordConnections(before, after), nil
 }
 

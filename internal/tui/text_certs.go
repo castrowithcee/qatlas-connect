@@ -22,6 +22,8 @@ const (
 	tCertTrustQuestions   textID = "CertTrustQuestions"
 	tCertTrustConsequence textID = "CertTrustConsequence"
 	tCertTrustIssuer      textID = "CertTrustIssuer"
+	// tCertTrustConsequenceNext stands where no connection is there to name.
+	tCertTrustConsequenceNext textID = "CertTrustConsequenceNext"
 
 	tApprovalCertsTrusted    textID = "ApprovalCertsTrusted"
 	tApprovalCertsGone       textID = "ApprovalCertsGone"
@@ -47,11 +49,12 @@ func init() {
 		tFormCertsInvalid:      "The certificates %v|Nicht als Zertifikat angenommen. Meldung: %v",
 		tFormCertsSet:          "certificates set, F2 saves|Zertifikate gesetzt, F2 speichert",
 
-		tCertTrustTitle:       "Trust the certificate|Zertifikat vertrauen",
-		tCertTrustQuestion:    "Do you trust this certificate for %s?|Vertraust du diesem Zertifikat für %s?",
-		tCertTrustQuestions:   "Do you trust these %d certificates for %s?|Vertraust du diesen %d Zertifikaten für %s?",
-		tCertTrustConsequence: "Agree only if it comes from your own device or from someone you trust. These connections then use it and are approved: %s|Stimme nur zu, wenn es von deinem eigenen Gerät oder von jemandem stammt, dem du vertraust. Diese Connections nutzen es dann und sind freigegeben: %s",
-		tCertTrustIssuer:      "Certificate issued by %s, valid until %s|Zertifikat ausgestellt von %s, gültig bis %s",
+		tCertTrustTitle:           "Trust the certificate|Zertifikat vertrauen",
+		tCertTrustQuestion:        "Do you trust this certificate for %s?|Vertraust du diesem Zertifikat für %s?",
+		tCertTrustQuestions:       "Do you trust these %d certificates for %s?|Vertraust du diesen %d Zertifikaten für %s?",
+		tCertTrustConsequence:     "Agree only if it comes from your own device or from someone you trust. These connections then use it and are approved: %s|Stimme nur zu, wenn es von deinem eigenen Gerät oder von jemandem stammt, dem du vertraust. Diese Connections nutzen es dann und sind freigegeben: %s",
+		tCertTrustConsequenceNext: "Agree only if it comes from your own device or from someone you trust. The connections you set up next for this service then use it.|Stimme nur zu, wenn es von deinem eigenen Gerät oder von jemandem stammt, dem du vertraust. Die Connections, die du als Nächstes für diesen Service einrichtest, nutzen es dann.",
+		tCertTrustIssuer:          "Certificate issued by %s, valid until %s|Zertifikat ausgestellt von %s, gültig bis %s",
 
 		tApprovalCertsTrusted:    "%s is also trusted with a certificate issued by: %s|für %s gilt zusätzlich ein Zertifikat, ausgestellt von: %s",
 		tApprovalCertsGone:       "%s is trusted with the operating system's certificates only|für %s gelten nur noch die Zertifikate des Betriebssystems",

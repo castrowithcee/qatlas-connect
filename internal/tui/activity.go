@@ -31,15 +31,16 @@ type heatGlyphs struct {
 	levels  [invokelog.ActivityLevels]string
 	outside string
 	altered string
+	damaged string
 	gap     string
 }
 
 // heatGlyphSet is the set the terminal can draw: block characters where the locale is UTF-8, else ASCII.
 func heatGlyphSet() heatGlyphs {
-	g := heatGlyphs{zero: "·", levels: [...]string{"░", "▒", "▓", "█"}, outside: "×", altered: "✗", gap: "…"}
+	g := heatGlyphs{zero: "·", levels: [...]string{"░", "▒", "▓", "█"}, outside: "×", altered: "✗", damaged: "⚠", gap: "…"}
 	if !utf8Terminal() {
 		// The general table gives every glyph but the altered day, which keeps its own mark apart from outside.
-		g = heatGlyphs{zero: asciiOnly(g.zero), outside: asciiOnly(g.outside), altered: "!", gap: asciiOnly(g.gap)}
+		g = heatGlyphs{zero: asciiOnly(g.zero), outside: asciiOnly(g.outside), altered: "!", damaged: "?", gap: asciiOnly(g.gap)}
 		for i, l := range [...]string{"░", "▒", "▓", "█"} {
 			g.levels[i] = asciiOnly(l)
 		}
@@ -54,6 +55,8 @@ func (g heatGlyphs) cell(d invokelog.DayActivity, level int, retentionStart stri
 		return g.altered, styles.fail
 	case d.Gap:
 		return g.gap, styles.warning
+	case d.Damaged:
+		return g.damaged, styles.warning
 	case d.Calls == 0 && d.Date < retentionStart:
 		return g.outside, styles.hint
 	case level == 0:
@@ -116,7 +119,7 @@ func heatTotalsWith(days []invokelog.DayActivity, paint func(lipgloss.Style, str
 // heatLegendMarks explains the marks that stand in place of a level.
 func heatLegendMarks() string {
 	g := heatGlyphSet()
-	return tr(tHeatLegend, g.outside, g.altered, g.gap)
+	return tr(tHeatLegend, g.outside, g.altered, g.damaged, g.gap)
 }
 
 // localDay is t as a local day.
@@ -223,7 +226,7 @@ type overviewActivity struct {
 // hasActivity reports whether the log read holds a call, or an entry the check flagged, in the days shown.
 func (a overviewActivity) hasActivity() bool {
 	for _, d := range a.days {
-		if d.Calls > 0 || d.Altered || d.Gap {
+		if d.Calls > 0 || d.Altered || d.Damaged || d.Gap {
 			return true
 		}
 	}
