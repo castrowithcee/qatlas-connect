@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -104,6 +105,46 @@ func TLSConfig(ctx context.Context, trust Trust, serverName, addr string) *tls.C
 	}
 	cfg.RootCAs = pool
 	return cfg
+}
+
+// The bounds of peerCertificates: what it reads from a server nobody trusts yet, and how long it waits for one
+// address to take the connection.
+const (
+	maxHandshakeBytes = 256 << 10
+	peerDialTimeout   = 4 * time.Second
+)
+
+// peerCertificates returns the certificates the server at addr shows for serverName, unverified. It connects
+// to addr itself, never through a proxy, sends nothing but the handshake, and closes the connection before it
+// returns: the one unverified connection of this build never leaves this function, so nothing can be sent
+// over it.
+func peerCertificates(ctx context.Context, serverName string, addr netip.AddrPort) ([]*x509.Certificate, error) {
+	raw, err := (&net.Dialer{Timeout: peerDialTimeout}).DialContext(ctx, "tcp", addr.String())
+	if err != nil {
+		return nil, err
+	}
+	defer raw.Close()
+	conn := tls.Client(&boundedConn{Conn: raw, left: maxHandshakeBytes},
+		&tls.Config{ServerName: serverName, MinVersion: tls.VersionTLS12, InsecureSkipVerify: true})
+	if err := conn.HandshakeContext(ctx); err != nil {
+		return nil, err
+	}
+	return conn.ConnectionState().PeerCertificates, nil
+}
+
+// boundedConn fails once more than left bytes were read.
+type boundedConn struct {
+	net.Conn
+	left int
+}
+
+func (c *boundedConn) Read(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, errors.New("the server sent too much")
+	}
+	n, err := c.Conn.Read(p[:min(len(p), c.left)])
+	c.left -= n
+	return n, err
 }
 
 // TLSError marks err, a failure of a connection configured by TLSConfig for ctx and trust, so Transport
@@ -242,8 +283,9 @@ func (e *envRootsIgnored) Unwrap() error { return e.err }
 
 // envRootsHint names the ways to trust a certificate for a secret of an encrypted vault.
 const envRootsHint = "; a secret from the encrypted vault trusts no certificate from SSL_CERT_FILE or " +
-	"SSL_CERT_DIR: add the certificate to the service (ca_certificates) and approve its connections, or " +
-	"install it in the operating system"
+	"SSL_CERT_DIR: for your own device, test the connection in 'qconnect tui' and confirm the question, else " +
+	"add the certificate to the service (ca_certificates) and approve its connections, or install it in the " +
+	"operating system"
 
 // RedirectRefused reports a redirect a provider deliberately did not follow. Message is safe to publish:
 // it names neither the location nor a credential. Return it from an http.Client CheckRedirect; Transport

@@ -1,18 +1,11 @@
 package cli
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
-	"github.com/castrowithcee/qatlas-kit/cobracli"
 )
 
 // Exit codes of 'qconnect wait' beyond the three of every command. They tell the ends of a wait apart from
@@ -41,6 +34,12 @@ var (
 	waitGrace = time.Minute
 )
 
+// waitFlags are the flags of 'qconnect wait'.
+type waitFlags struct {
+	args              []string
+	timeout, interval time.Duration
+}
+
 // newWaitCommand runs a tool that waits for the end of something with a limit of its own instead of the
 // 60 seconds of an invoke. It selects the connection, checks the target, and resolves the secret exactly as
 // invoke does: the tool runs through the same core.
@@ -60,73 +59,19 @@ func newWaitCommand(opts *Options, registry *capability.Registry) *cobra.Command
 			"'qconnect invoke'. --timeout (default 45m, at most 2h) is how long the wait may take, not the\n" +
 			"60 seconds of an invoke, and --interval (default 20s, at least 5s) how often the tool checks. A\n" +
 			"wait that reaches --timeout ends with the result timeout. Interrupting the command ends it\n" +
-			"without a result.\n\n" +
+			"without a result: it cancels the call, still writes its log entry, and exits with 7.\n\n" +
 			"The exit code names how the wait ended:\n\n" +
 			"  0  pass          the awaited condition holds\n" +
 			"  3  fail          the awaited condition failed\n" +
 			"  4  timeout       --timeout passed\n" +
 			"  5  none          there was nothing to wait for\n" +
-			"  6  head-changed  what was awaited was replaced by something newer\n\n" +
+			"  6  head-changed  what was awaited was replaced by something newer\n" +
+			"  7  interrupted   the command was interrupted and has no result\n\n" +
 			"An error keeps its code: 1 for a runtime error, 2 for a request or a configuration to correct. The\n" +
 			"tool's contract, 'qconnect describe <tool-id>', defines the results.",
 		Args: exactlyOneArg("tool ID"),
 		RunE: func(c *cobra.Command, args []string) error {
-			if err := checkInvokeFormat(c, opts); err != nil {
-				return err
-			}
-			if timeout <= 0 || timeout > maxWaitTimeout {
-				return &UsageError{fmt.Errorf("--timeout must be longer than zero and at most %s", maxWaitTimeout)}
-			}
-			if interval < minWaitInterval {
-				return &UsageError{fmt.Errorf("--interval must be at least %s", minWaitInterval)}
-			}
-			if descriptor, _, ok := registry.Lookup(args[0]); ok && !descriptor.Waits {
-				return &UsageError{fmt.Errorf("tool %s does not wait; run it with 'qconnect invoke'", args[0])}
-			}
-			// Reading the arguments keeps the limit of an invoke; only the wait itself is longer.
-			readCtx, stop := context.WithTimeout(c.Context(), invokeTimeout)
-			arguments, err := invokeArguments(readCtx, c, registry, args[0], flagArgs)
-			stop()
-			if err != nil {
-				return err
-			}
-			ctx, cancel := context.WithTimeout(c.Context(), timeout+waitGrace)
-			defer cancel()
-			core, err := applicationCoreForInvoke(opts, registry, "cli", nil)
-			if err != nil {
-				return err
-			}
-			var audit bytes.Buffer
-			core.SetAudit(&audit)
-			response, err := core.Invoke(capability.WithWait(ctx, capability.WaitOptions{Limit: timeout, Interval: interval}),
-				application.InvokeRequest{Operation: args[0], Connection: opts.Connection, Arguments: arguments})
-			if err != nil {
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					err = pastDeadline(err, timeout+waitGrace, registry, args[0])
-				}
-				return withAudit(classifyUserError(err), audit.Bytes())
-			}
-			if err := writeEnvelope(c.OutOrStdout(), response); err != nil {
-				return err
-			}
-			var outcome struct {
-				Result string `json:"result"`
-			}
-			_ = json.Unmarshal(response.Result, &outcome)
-			code, known := waitResultCodes[outcome.Result]
-			if !known {
-				return fmt.Errorf("tool %s ended its wait with the result %q, which this command does not know",
-					args[0], outcome.Result)
-			}
-			if code != exitOK {
-				// The tool's own answer is the result already written; the code alone tells the outcome.
-				exit, err := cobracli.NewExit(code, nil)
-				if err != nil {
-					return err
-				}
-				return exit
-			}
-			return nil
+			return waitOnce(c, opts, registry, args[0], waitFlags{args: flagArgs, timeout: timeout, interval: interval})
 		},
 	}
 	cmd.Flags().StringArrayVar(&flagArgs, "arg", nil,

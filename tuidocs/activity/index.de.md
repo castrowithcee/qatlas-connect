@@ -1,6 +1,6 @@
 ---
 title: Aktivität, das Protokoll aller Aufrufe
-keywords: [Aktivität, Protokoll, Aufrufe, Agent, Tabelle, Status, Ergebnis, geprüft, ungeprüft, verändert, leer, Suche]
+keywords: [Aktivität, Protokoll, Aufrufe, Agent, Tabelle, Status, Ergebnis, geprüft, ungeprüft, beschädigt, verändert, leer, Suche]
 ---
 # Aktivität, das Protokoll aller Aufrufe
 
@@ -21,7 +21,8 @@ Zuerst siehst du heute. `Keine Einträge` heißt oft nur, dass heute nichts gesc
 
 - `✓ geprüft`: Der Eintrag ist unverändert.
 - `? ungeprüft`: Das Programm kann ihn nicht prüfen, weil der Tresor, die geschützte Ablage für deine Secrets, gesperrt oder nicht verschlüsselt ist oder es beim Schreiben war. Das ist üblich und kein Alarm.
-- `✗ verändert`: Der Eintrag oder einer daneben passt nicht. Die Datei wurde später geändert, oder ein Absturz hat sie abgeschnitten. Kannst du es nicht erklären, sieh deine Connections und Freigaben durch.
+- `✗ verändert`: Der Eintrag oder einer daneben passt nicht. Die Datei wurde später geändert, oder eine Zeile mittendrin lässt sich nicht lesen. Kannst du es nicht erklären, sieh deine Connections und Freigaben durch.
+- `⚠ beschädigt`: Eine Zeile der Datei lässt sich nicht lesen, meist weil ein Absturz oder eine volle Platte sie beim Schreiben abgeschnitten hat. Der nächste Eintrag hat sie mit einem Vermerk abgeschlossen, das Protokoll läuft von dort weiter. Der Rest der Kette ist intakt.
 - `… Lücke`: Es fehlen Einträge, die da sein müssten.
 
 ## Tasten

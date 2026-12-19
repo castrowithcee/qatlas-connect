@@ -9,7 +9,7 @@ import (
 // DayReport is one day file's part of a Report.
 type DayReport struct {
 	Date string
-	// Entries counts the invocation entries of the day; a retention-cut marker does not count as one.
+	// Entries counts the invocation entries of the day; a marker does not count as one.
 	Entries int
 	// Unverified counts the invocation entries of the day whose MAC is empty: written without the log key,
 	// which is expected while the vault is locked without a vault process, unencrypted, or absent, and
@@ -18,6 +18,9 @@ type DayReport struct {
 	// Unchecked counts the invocation entries of the day that carry a MAC nobody checked, because Verify
 	// was given no Checker.
 	Unchecked int
+	// Damaged counts the lines of the day that do not parse but that a damaged-line marker right after them
+	// documents, such as a last line a crash tore off. Such a line never breaks the chain.
+	Damaged int
 	// Changed counts the lines of the day, entries and retention-cut markers alike, whose MAC is malformed,
 	// does not match the line, or is one under the former label after one under the current label. Each
 	// one breaks the chain.
@@ -35,7 +38,7 @@ type Report struct {
 	Days []DayReport
 	// Checked is true when the check values were checked, which takes a Checker.
 	Checked bool
-	// Broken is true when the chain is broken somewhere that is not a documented retention cut: a changed
+	// Broken is true when the chain is broken somewhere that is not a documented retention cut or damaged line: a changed
 	// or deleted entry, a day file missing from the middle, or a check value that does not match.
 	Broken bool
 }
@@ -67,7 +70,7 @@ func VerifyWith(vaultDir string, checker Checker) (Report, error) {
 			unchecked = max(unchecked-markers[d.Date][MACUnchecked], 0)
 		}
 		report.Days = append(report.Days, DayReport{Date: d.Date, Entries: d.Entries, Unverified: unverified,
-			Unchecked: unchecked, Changed: d.Changed, Missing: d.Missing, Problem: problemText(d)})
+			Unchecked: unchecked, Damaged: d.Damaged, Changed: d.Changed, Missing: d.Missing, Problem: problemText(d)})
 	}
 	return report, nil
 }
@@ -139,6 +142,10 @@ const (
 	MACInvalid   = auditlog.MACInvalid
 )
 
+// KindDamage marks the marker Append writes right after a last line that does not parse, such as one a
+// crash tore off (see Entry.Kind). It carries no content beside the chain fields.
+const KindDamage = auditlog.KindDamage
+
 // ChainState is where, if anywhere, the hash chain breaks at one line.
 type ChainState = auditlog.ChainState
 
@@ -149,6 +156,7 @@ const (
 	ChainGenesis  = auditlog.ChainGenesis
 	ChainNext     = auditlog.ChainNext
 	ChainPrevious = auditlog.ChainPrevious
+	ChainDamaged  = auditlog.ChainDamaged
 )
 
 // LineResult is what VerifyLines found for one line of a day file.

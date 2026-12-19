@@ -18,15 +18,19 @@ import (
 // askCertTrust opens the question where saving the open service form needs one, and reports whether it did. A
 // form that would not save asks nothing: saving it reports why.
 func (m *Model) askCertTrust() bool {
-	if m.section != sectionServices || m.editing == "" || m.wizard != nil {
+	if m.section != sectionServices || m.wizard != nil {
 		return false
+	}
+	name := m.editing
+	if name == "" {
+		name = m.entryKey().value()
 	}
 	candidate := m.cfg.Clone()
-	if m.apply(candidate, m.editing) != nil || candidate.ValidateChange() != nil {
+	if m.apply(candidate, name) != nil || candidate.ValidateChange() != nil {
 		return false
 	}
-	consent := manage.CertificateConsentFor(m.secrets.Vault(), m.cfg, candidate, m.editing)
-	if len(consent.Connections) == 0 {
+	consent := manage.CertificateConsentFor(m.secrets.Vault(), m.cfg, candidate, name)
+	if !consent.Ask {
 		return false
 	}
 	m.clearMessages()
@@ -43,6 +47,9 @@ func (m *Model) certTrustAsk() ask {
 		consequence: tr(tCertTrustConsequence, strings.Join(c.Connections, ", ")),
 		answers:     yesNo("{yes} trust", "{no}/{back} cancel"),
 		keep:        actNo,
+	}
+	if len(c.Connections) == 0 {
+		q.consequence = tr(tCertTrustConsequenceNext)
 	}
 	if n := len(c.Certificates); n > 1 {
 		q.question = tr(tCertTrustQuestions, n, m.logText(c.Address))

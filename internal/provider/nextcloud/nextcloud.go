@@ -302,7 +302,7 @@ func Register(reg *capability.Registry) error {
 		ID: Provider, Name: "Nextcloud", DefaultEffects: []config.Effect{config.EffectRead},
 		Description: "Self-hosted file sync, sharing, and collaboration platform",
 		SecretRoles: []config.SecretRole{{
-			Name: roleUserID,
+			Name: roleUserID, Identifier: true,
 			Description: "Nextcloud user ID of the identity to act as: the value shown as username in " +
 				"Settings, Personal info, not the display name and not an email address unless the " +
 				"account uses one as its user ID",

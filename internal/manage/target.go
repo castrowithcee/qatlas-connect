@@ -57,8 +57,9 @@ func (s *Service) CanBrowseTargets(providerID string) bool {
 
 // TargetChoiceError is the only error a target choice returns for a failure of the read itself. Code is the
 // stable code of the failure (the provider class, or admin-required, invalid-request, unsupported-capability,
-// vault-locked, missing-secret, approval-required, runtime, and for a draft unsaved-secret, certificates-unconfirmed and
-// vault-locked-here); the text is fixed per code and never carries anything a provider or a value said.
+// vault-locked, missing-secret, approval-required, runtime, and for a draft unsaved-secret,
+// certificates-unconfirmed and vault-locked-here); the text is fixed per code and never carries anything a
+// provider or a value said.
 type TargetChoiceError struct{ Code string }
 
 func (e *TargetChoiceError) Error() string {
@@ -297,9 +298,9 @@ func draftResolved(cfg *config.Config, draft ConnectionDraft) (*config.Resolved,
 // that keeps them in a store has none saved yet. A credential of an encrypted vault is read only from the
 // vault this process holds unlocked, which the surface's admin passphrase did (see VerifyAdmin), and only
 // for the roles of its provider: no approval is written, a vault process is never asked, and a pending entry is
-// never read. No approval is checked either, except that an approval holds the extra certificates of the
-// service. Every other credential is read by the surface's own resolver (nil), the way a connection test reads
-// it.
+// never read. No approval is checked either, except that an approval, or an answer given in this process
+// (see Agree), holds the extra certificates of the service. Every other credential is read by the surface's own
+// resolver (nil), the way a connection test reads it.
 func (s *Service) draftSecrets(cfg *config.Config, newCredential bool,
 	resolved *config.Resolved) (*secret.Resolver, error) {
 	cred := resolved.Secrets
@@ -319,8 +320,10 @@ func (s *Service) draftSecrets(cfg *config.Config, newCredential bool,
 	case state != vault.StateUnlocked:
 		return nil, nil
 	}
-	if ok, err := approval.CertificatesConfirmed(cfg, v, resolved); err != nil || !ok {
-		return nil, &TargetChoiceError{Code: "certificates-unconfirmed"}
+	if !s.agreed.holds(secret.ScopeOf(resolved)) {
+		if ok, err := approval.CertificatesConfirmed(cfg, v, resolved); err != nil || !ok {
+			return nil, &TargetChoiceError{Code: "certificates-unconfirmed"}
+		}
 	}
 	values, err := s.draftValues(cfg, v, resolved)
 	if err != nil {

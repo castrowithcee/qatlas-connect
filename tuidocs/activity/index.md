@@ -1,7 +1,7 @@
 ---
 title: Activity, the log of all calls
 order: 7
-keywords: [activity, logs, log, calls, agent, table, status, result, verified, unverified, altered, empty, search]
+keywords: [activity, logs, log, calls, agent, table, status, result, verified, unverified, damaged, altered, empty, search]
 screens: [activity, activity/list, activity/empty]
 ---
 # Activity, the log of all calls
@@ -23,7 +23,8 @@ At first you see today. `No entries` often only means that nothing happened toda
 
 - `✓ verified`: the entry is unchanged.
 - `? unverified`: the program cannot check it, because the vault, the protected store for your secrets, is locked or not encrypted, or was when the entry was written. That is usual and no alarm.
-- `✗ altered`: the entry or one beside it does not fit. The file was changed later, or a crash cut it off. If you cannot explain it, look through your connections and approvals.
+- `✗ altered`: the entry or one beside it does not fit. The file was changed later, or a line in its middle cannot be read. If you cannot explain it, look through your connections and approvals.
+- `⚠ damaged`: a line of the file cannot be read, usually because a crash or a full disk cut it off while it was written. The next entry closed it with a note, and the log goes on from there. The rest of the chain is intact.
 - `… gap`: entries are missing that should be there.
 
 ## Keys

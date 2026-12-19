@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -54,7 +55,12 @@ func newTestStore(t *testing.T, path string) *config.Store {
 
 // testService returns the management service the editor under test works through.
 func testService(store *config.Store, secrets Secrets, redactor *redact.Redactor) *manage.Service {
-	return manage.New(store, secrets, connlog.SurfaceTUI, redactor)
+	// No test asks a name server: a host that is no address has none.
+	return manage.New(store, secrets, connlog.SurfaceTUI, redactor).WithServerLookup(
+		func(_ context.Context, host string) ([]netip.Addr, error) {
+			addr, err := netip.ParseAddr(host)
+			return []netip.Addr{addr}, err
+		})
 }
 
 // buildModel builds the editor over store the way the command does, with a service over the same secrets.

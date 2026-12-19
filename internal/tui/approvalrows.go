@@ -67,7 +67,11 @@ func labelEntries(text string, label func(string) string) string {
 // writeVaultSecret), as the automatic side effect of a save or delete that already succeeded on its own.
 // note is appended to m.status once it lands, "" says nothing; neither ever sets m.fail; see their own
 // comments for why.
-type approvalSweepMsg struct{ note string }
+type approvalSweepMsg struct {
+	note string
+	// next runs once the note is shown, nil for nothing.
+	next func() tea.Cmd
+}
 
 // autoApprove approves, in an encrypted and unlocked vault only, what the core decides a managing action
 // that just succeeded opened (manage.ApprovalSweepNewlyOpened): the connections newly open compared with
@@ -77,11 +81,12 @@ type approvalSweepMsg struct{ note string }
 // with (see manage.SnapshotApprovals). A failure to approve never undoes the action that already
 // succeeded; it is reported as a warning appended to m.status once the write lands, and never carries a
 // secret value.
+//
+// A certificate the person agreed to in this window counts for direct (see manage.Service.Agree).
 func (m *Model) autoApprove(before manage.ApprovalSnapshot, direct string) tea.Cmd {
-	v, cfg := m.secrets.Vault(), m.cfg
+	svc, v, cfg := m.svc, m.secrets.Vault(), m.cfg
 	return m.sweep(before, func() manage.ApprovalResult {
-		return manage.ApproveAfterChange(context.Background(), v, before, cfg, direct,
-			manage.ApprovalSweepNewlyOpened)
+		return svc.ApproveSaved(context.Background(), v, before, cfg, direct)
 	})
 }
 
@@ -115,6 +120,9 @@ func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
 	}
 	if len(res.CertificatesOpen) > 0 {
 		note += tr(tApprovalCertsOpen, strings.Join(res.CertificatesOpen, ", "), sectionApprovals.ref())
+	}
+	if len(res.SecretStored) > 0 {
+		note += tr(tApprovalSecretOpen, len(res.SecretStored), sectionApprovals.ref())
 	}
 	switch {
 	case res.ApproveErr != nil:

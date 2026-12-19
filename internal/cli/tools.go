@@ -295,7 +295,10 @@ func newInvokeCommand(opts *Options, registry *capability.Registry) *cobra.Comma
 			"selectable_fields of 'qconnect describe'; an unknown name is invalid-request. --full returns\n" +
 			"the whole result instead of the fields describe lists.\n\n" +
 			"Every invoke ends within 60 seconds. The result is written to stdout as JSON, the only format\n" +
-			"invoke writes. Diagnostics and the audit event of a confirmed mutation go to stderr.",
+			"invoke writes. Diagnostics and the audit event of a confirmed mutation go to stderr.\n\n" +
+			"An interrupt (Ctrl+C, SIGTERM) cancels the call, writes its log entry and audit event, and ends\n" +
+			"the command with exit code 7; a second one ends it at once. A change that was cancelled may have\n" +
+			"been applied: read the current state before you repeat it.",
 		Args: exactlyOneArg("tool ID"),
 		RunE: func(c *cobra.Command, args []string) error {
 			if err := checkInvokeFormat(c, opts); err != nil {
@@ -303,33 +306,9 @@ func newInvokeCommand(opts *Options, registry *capability.Registry) *cobra.Comma
 			}
 			// --confirm is the kit's flag; the contract of the tool decides whether a request needs it.
 			confirm, _ := c.Flags().GetBool("confirm")
-			ctx, cancel := context.WithTimeout(c.Context(), invokeTimeout)
-			defer cancel()
-			arguments, err := invokeArguments(ctx, c, registry, args[0], flagArgs)
-			if err != nil {
-				return err
-			}
-			core, err := applicationCoreForInvoke(opts, registry, "cli", nil)
-			if err != nil {
-				return err
-			}
-			var audit bytes.Buffer
-			core.SetAudit(&audit)
-			response, err := core.Invoke(ctx, application.InvokeRequest{
-				Operation: args[0], Connection: opts.Connection, Arguments: arguments, Confirmed: confirm,
-				Fields: fields.Names(), Full: full,
+			return invokeOnce(c, opts, registry, args[0], invokeFlags{
+				args: flagArgs, confirm: confirm, fields: fields.Names(), full: full,
 			})
-			if err != nil {
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					err = pastDeadline(err, invokeTimeout, registry, args[0])
-				}
-				return withAudit(classifyUserError(err), audit.Bytes())
-			}
-			if err := writeEnvelope(c.OutOrStdout(), response); err != nil {
-				return withAudit(err, audit.Bytes())
-			}
-			writeAudit(c.ErrOrStderr(), audit.Bytes(), opts.Redactor)
-			return nil
 		},
 	}
 	// A tool's contract, not the command, says whether a request changes data, so the application core checks
@@ -379,6 +358,9 @@ func invokeArguments(ctx context.Context, c *cobra.Command, registry *capability
 		}
 		return got.arguments, nil
 	case <-ctx.Done():
+		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, ctx.Err()
+		}
 		return nil, &deadlineError{err: fmt.Errorf("stdin did not end within %s; close it after the JSON "+
 			"arguments object, or pass the arguments with --arg", seconds(invokeTimeout))}
 	}

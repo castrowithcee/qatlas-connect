@@ -85,8 +85,9 @@ func (s *Service) CheckRollback(ctx context.Context, p *selfupdate.Prepared) (*R
 // offered backup in its place, and then installs, which runs client's hooks (the vault process is locked
 // there). Right before the program is replaced, the older program is checked once more against the
 // configuration it is going to read; if it does not read it, nothing is installed. Should the installation
-// fail, the configuration it replaced is put back from that new backup; should only its transition step not
-// complete, the older program stays installed and so does the restored configuration. The vault's files are never touched.
+// fail before the program is replaced, the configuration it replaced is put back from that new backup; once it is
+// replaced, the older program stays installed and so does the restored configuration, whatever step after the
+// replacement failed. The vault's files are never touched.
 // Before any change, a configuration that changed since CheckRollback ended the rollback with a
 // *config.ConflictError.
 func (s *Service) Rollback(ctx context.Context, client *selfupdate.Client, p *selfupdate.Prepared,
@@ -108,8 +109,7 @@ func (s *Service) Rollback(ctx context.Context, client *selfupdate.Client, p *se
 		return selfupdate.Result{}, err
 	}
 	result, err := client.InstallPrepared(ctx, p)
-	var incomplete *selfupdate.TransitionIncompleteError
-	if errors.As(err, &incomplete) {
+	if result.Updated {
 		// The older program is installed, so it reads the restored configuration, not the one it replaced.
 		return result, err
 	}

@@ -26,6 +26,8 @@ func newConfigCertificatesCommand(opts *Options, reg *capability.Registry) *cobr
 			"nothing else: the certificates of SSL_CERT_FILE and SSL_CERT_DIR do not count for it. The\n" +
 			"certificates are part of the approval of every connection of the service, so setting, changing, or\n" +
 			"removing them leaves those connections open until 'qconnect vault approve' approves them.\n\n" +
+			"For a device of your own you need no file: test its connection in 'qconnect tui', which reads the\n" +
+			"certificate and asks whether the device is yours. A yes trusts it and approves the connections.\n\n" +
 			"'set' and 'remove' run only from an interactive terminal and, where the vault is encrypted, ask for\n" +
 			"its passphrase first, like every management command; an agent never sets certificates. Without a\n" +
 			"terminal they fail as admin-required. 'show' changes nothing.",
