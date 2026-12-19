@@ -76,6 +76,9 @@ type Result struct {
 	// Signed reports that the installed release carries a valid signature over its checksums: set with
 	// Updated, since nothing unverified is installed.
 	Signed bool
+	// Notice is set with Updated when a step after the replacement failed. The program is installed and the
+	// notice says what is left to do; it carries no secret.
+	Notice string
 }
 
 // Entry is one release a person can choose.
@@ -118,7 +121,8 @@ type Client struct {
 	// is stopped there, or prepared for a successor. An error from it ends the update with nothing installed.
 	BeforeReplace func(ctx context.Context, release Release) error
 	// AfterReplace, when set, runs once the program is replaced and the names beside it are in order, with
-	// the same release. The update is done by then, so it has no error to return.
+	// the same release, whether or not putting those names in order succeeded. The update is done by then,
+	// so it has no error to return.
 	AfterReplace func(ctx context.Context, release Release)
 	// ValidateRollback must check the program of an older release against an isolated copy of the
 	// configuration (see Prepared.ReadsConfig) right before it is installed; without it an older release is
@@ -373,7 +377,9 @@ func (c *Client) InstallPrepared(ctx context.Context, p *Prepared) (Result, erro
 	}
 	var finishErr error
 	k.AfterReplace = func(ctx context.Context, files Release) {
-		if finishErr = inst.finish(files); finishErr == nil && c.AfterReplace != nil {
+		// The program is replaced, so the handover happens whatever the names beside it did.
+		finishErr = inst.finish(files)
+		if c.AfterReplace != nil {
 			c.AfterReplace(ctx, files)
 		}
 	}
@@ -392,10 +398,13 @@ func (c *Client) InstallPrepared(ctx context.Context, p *Prepared) (Result, erro
 		undo()
 		return Result{}, explain(err)
 	}
+	result := Result{Current: c.Version, Latest: p.Version(), UpdateAvailable: true, Updated: true, Signed: true}
 	if finishErr != nil {
-		return Result{}, finishErr
+		result.Notice = fmt.Sprintf("%s is installed, but putting the names beside it in order failed: %v. The program "+
+			"works as installed. Fix the cause, for example free disk space, and make the former name an alias of "+
+			"%s again, or leave it as it is", p.Version(), finishErr, currentName)
 	}
-	return Result{Current: c.Version, Latest: p.Version(), UpdateAvailable: true, Updated: true, Signed: true}, nil
+	return result, nil
 }
 
 // explain words the kit's errors about a release, the installation, or the running build for the person;
