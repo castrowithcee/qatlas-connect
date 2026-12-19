@@ -43,6 +43,8 @@ type Resolved struct {
 	ActiveUntil string
 	// ServiceAccount is the service account the connection's token credential impersonates, empty for none.
 	ServiceAccount string
+	// Identifiers is the roles of the provider that are only user identifiers (see SecretRole.Identifier).
+	Identifiers []string
 	// TargetsOutdated is set for a connection marked TargetsOutdated (see HoldOutdatedTargets).
 	TargetsOutdated bool
 	// FormerTarget, FormerTargets and FormerExclude hold the stored values of such a connection. They serve the
@@ -155,6 +157,7 @@ func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 		Disabled:       conn.Disabled,
 		ActiveUntil:    conn.ActiveUntilCanonical(),
 		ServiceAccount: conn.ServiceAccount,
+		Identifiers:    c.IdentifierRoles(service.Provider),
 	}
 	resolved.HoldOutdatedTargets(conn)
 	return resolved, nil

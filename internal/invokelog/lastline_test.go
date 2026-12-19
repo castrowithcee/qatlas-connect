@@ -84,31 +84,6 @@ func BenchmarkAppendParallel(b *testing.B) {
 	})
 }
 
-// TestAppendRefusesATornLastLine keeps a line that does not parse at the end of the log, torn by a crash or
-// changed, from being chained over: Append fails and writes nothing, and Verify reports the line.
-func TestAppendRefusesATornLastLine(t *testing.T) {
-	dir := t.TempDir()
-	logger, _ := clockAt(time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC))
-	logger.opts.Dir = logsDir(dir)
-	mustAppend(t, logger, "op.one")
-	path := filepath.Join(logger.opts.Dir, "2026-03-01.jsonl")
-	lines := readLines(t, path)
-	torn := append(append([]byte(nil), lines[0]...), "\n"...)
-	torn = append(torn, lines[0][:len(lines[0])/2]...)
-	if err := os.WriteFile(path, torn, fileMode); err != nil {
-		t.Fatal(err)
-	}
-	if err := logger.Append(benchFields()); err == nil {
-		t.Fatal("Append() chained over a torn last line")
-	}
-	if data, _ := os.ReadFile(path); !bytes.Equal(data, torn) {
-		t.Fatalf("Append() wrote after a torn last line: %q", data)
-	}
-	if report := verifyWith(t, dir, nil); !report.Broken || report.Days[0].Problem != "a line does not parse as a log entry" {
-		t.Fatalf("report = %+v, want the torn line reported", report)
-	}
-}
-
 // TestSeedDaysSmall checks SeedDayFiles at a size that costs next to nothing, including that
 // retention removes nothing and the empty newest file is skipped.
 func TestSeedDaysSmall(t *testing.T) {

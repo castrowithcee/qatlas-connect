@@ -60,13 +60,12 @@ func FormatEffects(permissions []Effect) string {
 }
 
 // SecretRole describes one provider-defined credential value without ever carrying that value. Optional
-// marks a role a credential may leave without a value: it is still a role of the provider, stored, resolved
-// and redacted like every other, but a connection is complete without it. The provider reads it with
-// secret.Resolver.ResolveOptional.
+// marks a role a credential may leave without a value, so a connection is complete without it (see
+// secret.Resolver.ResolveOptional). Identifier marks a role that is only a user identifier: it is not
+// redacted. Every other role is a secret, and only a role proven to be a plain identifier may carry it.
 type SecretRole struct {
-	Name        string
-	Description string
-	Optional    bool
+	Name, Description    string
+	Optional, Identifier bool
 }
 
 // TargetMetadata describes the non-secret target bound to a connection. Validate, when set, checks the

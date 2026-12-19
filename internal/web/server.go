@@ -133,6 +133,13 @@ type Server struct {
 	// two concurrent writes from the same session can never interleave.
 	writeMu sync.Mutex
 
+	// checkMu makes a request wait for a check of the vault key already in flight instead of passing it.
+	// It is taken before writeMu, never while holding it.
+	checkMu sync.Mutex
+
+	// key is this run's own hold on the vault key (see vaultkey.go). Its lock is taken before mu.
+	key *manage.KeyHold
+
 	overview Overview
 
 	// svc, secrets, and redactor back the credential forms (see credential.go). They are nil in a test
@@ -180,7 +187,7 @@ func New(overview Overview, v *vault.Vault, svc *manage.Service,
 		_ = listener.Close()
 		return nil, err
 	}
-	credTmpl, err := template.New("credentials").Funcs(layoutFuncs).Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + findingTemplates + consentTemplates)
+	credTmpl, err := template.New("credentials").Funcs(layoutFuncs).Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + findingTemplates + consentTemplates)
 	if err != nil {
 		_ = listener.Close()
 		return nil, err
@@ -201,6 +208,7 @@ func New(overview Overview, v *vault.Vault, svc *manage.Service,
 		tester:   tester,
 	}
 	s.admin = manage.NewAdminSession(true, func() time.Time { return s.now() })
+	s.key = manage.NewKeyHold(v, func() time.Time { return s.now() }, nil)
 	s.tokenAt = s.now()
 	s.http = &http.Server{Handler: s.mux()}
 	return s, nil
@@ -252,6 +260,10 @@ func (s *Server) Addr() string { return s.addr }
 func (s *Server) Run(ctx context.Context) error {
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.http.Serve(s.listener) }()
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	watched := make(chan struct{})
+	go func() { defer close(watched); s.watchVault(watchCtx) }()
+	defer func() { stopWatch(); <-watched }()
 	select {
 	case <-ctx.Done():
 		s.close()
@@ -318,7 +330,7 @@ func handleStart(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) mux() http.Handler {
-	mux := http.NewServeMux()
+	mux := s.serviceMux()
 	mux.HandleFunc("GET /{$}", s.handleRoot)
 	mux.HandleFunc("GET "+startPath, handleStart)
 	mux.HandleFunc("GET "+stylesheetPath, s.withSession(s.handleStylesheet))
@@ -349,7 +361,15 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("GET "+findingPlanPath, s.withSession(s.handleFindingPlan))
 	mux.HandleFunc("POST "+findingRunPath, s.withAdminGuard(s.handleFindingRun))
 	mux.HandleFunc("POST /connections/{name}/test", s.withSessionGuard(s.handleTestConnection))
-	return s.withSecurityHeaders(s.withLocalBoundary(mux))
+	return s.withSecurityHeaders(s.withLocalBoundary(s.withVaultRule(mux)))
+}
+
+// withVaultRule applies the vault key rules before any request is served.
+func (s *Server) withVaultRule(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.enforceVaultRule(r.Context())
+		next.ServeHTTP(w, r)
+	})
 }
 
 // withSession is the baseline every read-only credential page needs: this run's one coupled browser

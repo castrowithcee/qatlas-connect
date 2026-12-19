@@ -20,6 +20,9 @@ const (
 	MaxCACertificates     = 16
 )
 
+// maxCertificateName is how many characters of a certificate's name a person is shown.
+const maxCertificateName = 200
+
 // CACertificate describes one CA certificate of a service for a person. Subject and Issuer are the names
 // the certificate carries, made printable (see printable); SHA256 is the hex digest of its DER encoding, the
 // value an approval binds.
@@ -126,12 +129,17 @@ func certificateDigest(cert *x509.Certificate) string {
 }
 
 // printable replaces every character of s but printable ones and the plain space, such as control,
-// direction and zero-width characters, which a certificate may carry in its names.
+// direction and zero-width characters, which a certificate may carry in its names, and cuts a name longer than
+// maxCertificateName.
 func printable(s string) string {
-	return strings.Map(func(r rune) rune {
+	s = strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
 			return '?'
 		}
 		return r
 	}, s)
+	if runes := []rune(s); len(runes) > maxCertificateName {
+		return string(runes[:maxCertificateName-1]) + "…"
+	}
+	return s
 }

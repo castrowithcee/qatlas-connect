@@ -27,6 +27,7 @@ Er zeigt ein Feld je Tag: je dunkler, desto mehr Aufrufe. Die Zeile darüber zä
 
 - `×`: vor der Zeit, die aufbewahrt wird, über den Tag ist also nichts bekannt.
 - `✗`: An dem Tag gibt es Einträge, die nachträglich geändert wurden.
+- `⚠`: Eine Zeile des Tages ließ sich nicht lesen, ein Vermerk schließt sie ab.
 - `…`: An dem Tag fehlen Einträge.
 
 Der Reiter `Tabelle` zeigt wieder die Zeilen. Der Reiter `Details` enthält die Zusammenfassung und die Sitzungen.

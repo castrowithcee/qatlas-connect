@@ -33,6 +33,9 @@ type adminGrant struct {
 // checks, the approval spent the same way, and the mutation serialized behind writeMu.
 func (s *Server) withAdminProof(next func(w http.ResponseWriter, r *http.Request, grant adminGrant)) http.HandlerFunc {
 	return s.withSessionGuard(func(w http.ResponseWriter, r *http.Request) {
+		s.writeMu.Lock()
+		defer s.writeMu.Unlock()
+		s.applyVaultRule(r.Context())
 		s.mu.Lock()
 		grant, ok := s.adminGrantLocked()
 		s.mu.Unlock()
@@ -40,8 +43,6 @@ func (s *Server) withAdminProof(next func(w http.ResponseWriter, r *http.Request
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		s.writeMu.Lock()
-		defer s.writeMu.Unlock()
 		next(w, r, grant)
 	})
 }

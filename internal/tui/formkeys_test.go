@@ -61,7 +61,7 @@ func TestF2SavesFromTextAndChoiceRows(t *testing.T) {
 
 // On the service form, which runs on the kit form, F2 saves from either button too.
 func TestF2SavesFromAButtonOfTheServiceForm(t *testing.T) {
-	for _, steps := range [][]string{{"tab", "tab"}, {"tab", "tab", "tab"}} {
+	for _, steps := range [][]string{{"tab", "tab", "tab"}, {"tab", "tab", "tab", "tab"}} {
 		m, path := pasteServiceForm(t)
 		press(t, m, steps...)
 		if !m.formButtonFocused() {

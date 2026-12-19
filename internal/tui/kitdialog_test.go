@@ -8,6 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -62,6 +64,17 @@ func dialogQuestions() []struct {
 		{"export leave question", transfer(func(m *Model) { m.export = &exportState{step: exportPreview, from: screenList} })},
 		{"export plain leave question", transfer(func(m *Model) { m.export = &exportState{step: exportPlainConfirm, from: screenList} })},
 		{"import leave question", transfer(func(m *Model) { m.imp = &importState{step: importPreview, from: screenList} })},
+		{"certificate question", func(t *testing.T) *Model {
+			m, _, _ := newModel(t)
+			addService(t, m, "wiki", "https://wiki.example.invalid")
+			press(t, m, "enter")
+			certs, err := config.DescribeCACertificates(devicePEM(t, "my-nas"))
+			mustNoError(t, err)
+			m.certTrust = manage.CertificateConsent{Address: "https://wiki.example.invalid", Certificates: certs,
+				Connections: []string{"personal"}}
+			m.screen = screenCertTrust
+			return sizedModel(m, 140, 40)
+		}},
 	}...)
 }
 
@@ -75,6 +88,7 @@ var keepAndDanger = map[string][2]action{
 	"rename question": {actNo, ""}, "path remove question": {actNo, actYes}, "target remove question": {actNo, actYes},
 	"export leave question":       {actBack, actDiscard},
 	"export plain leave question": {actBack, actDiscard}, "import leave question": {actBack, actDiscard},
+	"certificate question": {actNo, ""},
 }
 
 // Enter gives the answer that keeps everything, as esc does; the answer that destroys is never it.

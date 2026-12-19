@@ -13,11 +13,25 @@ type DayActivity struct {
 	// Calls counts the invokes (see IsInvoke) of the day; Results counts them by their result.
 	Calls   int
 	Results map[string]int
-	// Altered is true when a line of the day does not parse, fails its check value, or breaks the chain.
+	// Altered is true when a line of the day does not parse without a marker documenting it, fails its check
+	// value, or breaks the chain.
 	Altered bool
+	// Damaged is true when a line of the day does not parse and a damaged-line marker documents it.
+	Damaged bool
 	// Gap is true when sequence numbers are missing right before a line of the day that no retention cut
 	// documents.
 	Gap bool
+}
+
+// mark records what the check found wrong with line.
+func (d *DayActivity) mark(line LineResult) {
+	switch {
+	case line.Chain == ChainDamaged:
+		d.Damaged = true
+	case !line.Parsed || line.MAC == MACInvalid || line.Chain != ChainIntact:
+		d.Altered = true
+	}
+	d.Gap = d.Gap || line.Missing > 0
 }
 
 // Succeeded counts the invokes of the day whose result is "success".
@@ -53,12 +67,7 @@ func DailyActivity(days []DayLines, from, to string) []DayActivity {
 				continue
 			}
 			a := touch(date)
-			if !line.Parsed || line.MAC == MACInvalid || line.Chain != ChainIntact {
-				a.Altered = true
-			}
-			if line.Missing > 0 {
-				a.Gap = true
-			}
+			a.mark(line)
 			if line.Parsed && IsInvoke(line.Entry) {
 				a.Calls++
 				if a.Results == nil {

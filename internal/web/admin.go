@@ -10,8 +10,8 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 )
 
-// maxAdminFormBytes bounds every mutating request's body, well beyond what a CSRF value and a typed
-// passphrase need, before it is ever parsed.
+// maxAdminFormBytes bounds every mutating request's body but that of the certificates page (see
+// maxServiceCertsBytes), well beyond what a CSRF value and a typed passphrase need, before it is ever parsed.
 const maxAdminFormBytes = 4 << 10
 
 // errNoCoupledSession reports that no browser is currently coupled to this run. The terminal admin path
@@ -97,6 +97,7 @@ func (s *Server) touchAdminIfActive() {
 // terminal use, so the two never check a passphrase two different ways, and it never grants anything
 // without a coupled session already in place, whatever the passphrase.
 func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
+	s.enforceVaultRule(context.Background())
 	s.mu.Lock()
 	if !s.sessionSet {
 		s.mu.Unlock()
@@ -104,10 +105,14 @@ func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	}
 	v := s.vault
 	s.mu.Unlock()
+	defer s.key.Begin()()
 
 	_, locked, _ := manage.AdminRequired(v)
 	if err := manage.VerifyAdmin(v, passphrase); err != nil {
 		return err
+	}
+	if locked {
+		s.key.Unlocked()
 	}
 	// An unlock moves the vault to a post-quantum key; a vault process with the earlier key is replaced.
 	if locked && s.svc != nil {
@@ -143,6 +148,11 @@ func (s *Server) validCSRF(token string) bool {
 // The request body is bounded and parsed here, before any handler reads it, so a request cannot exhaust
 // memory before any of these checks even run.
 func (s *Server) withSessionGuard(next http.HandlerFunc) http.HandlerFunc {
+	return s.withSessionGuardOf(maxAdminFormBytes, next)
+}
+
+// withSessionGuardOf is withSessionGuard for a form whose body may hold up to limit bytes.
+func (s *Server) withSessionGuardOf(limit int64, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") == "" {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -153,7 +163,7 @@ func (s *Server) withSessionGuard(next http.HandlerFunc) http.HandlerFunc {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxAdminFormBytes)
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
@@ -167,12 +177,21 @@ func (s *Server) withSessionGuard(next http.HandlerFunc) http.HandlerFunc {
 }
 
 // withAdminGuard wraps a handler that may touch config, keyring, or vault. It runs withSessionGuard first,
-// then requires this run's admin approval to be active right now, and finally serializes the mutation
-// behind writeMu so two concurrent writes from the same coupled session can never interleave. Every check
+// then serializes the mutation behind writeMu so two concurrent writes from the same coupled session can
+// never interleave, and requires this run's admin approval to be active once it is this one's turn, so a
+// lock of the vault during the write before it counts. Every check
 // fails before next ever runs, whatever this run's admin approval otherwise looks like: nothing here is
 // merely advisory. Every mutating credential and connection route wraps itself with it.
 func (s *Server) withAdminGuard(next http.HandlerFunc) http.HandlerFunc {
-	return s.withSessionGuard(func(w http.ResponseWriter, r *http.Request) {
+	return s.withAdminGuardOf(maxAdminFormBytes, next)
+}
+
+// withAdminGuardOf is withAdminGuard for a form whose body may hold up to limit bytes.
+func (s *Server) withAdminGuardOf(limit int64, next http.HandlerFunc) http.HandlerFunc {
+	return s.withSessionGuardOf(limit, func(w http.ResponseWriter, r *http.Request) {
+		s.writeMu.Lock()
+		defer s.writeMu.Unlock()
+		s.applyVaultRule(r.Context())
 		s.mu.Lock()
 		active := s.adminActiveLocked()
 		if active {
@@ -183,9 +202,6 @@ func (s *Server) withAdminGuard(next http.HandlerFunc) http.HandlerFunc {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-
-		s.writeMu.Lock()
-		defer s.writeMu.Unlock()
 		next(w, r)
 	})
 }

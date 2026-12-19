@@ -1173,7 +1173,7 @@ func TestLargeCatalogGrowsOnlyTheData(t *testing.T) {
 func TestPublicSurfaceIsTheToolTaxonomy(t *testing.T) {
 	root := DocumentationCommand("test")
 	want := []string{
-		"config", "config export", "config import", "config rename", "config validate", "connections", "credential",
+		"config", "config certificates", "config export", "config import", "config rename", "config validate", "connections", "credential",
 		"credential consent", "credential delete", "credential revoke", "credential set",
 		"describe", "invoke", "mcp", "providers", "request", "requests", "requests approve", "requests block",
 		"requests decline", "selftest", "selftest storage", "tools", "tui", "update", "vault",
