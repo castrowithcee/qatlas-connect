@@ -27,42 +27,60 @@ import (
 // waiting for a rate limit, and every provider request. It is a variable only so a test can shorten it.
 var invokeTimeout = 60 * time.Second
 
-// deadlineError reports an invoke that reached its time limit. It keeps the error that surfaced then, so
-// the cause stays reachable, and its message names the next step.
+// deadlineError reports an invoke that reached its time limit or that a signal cut short. It keeps the
+// error that surfaced then, so the cause stays reachable, and its message names the next step.
 type deadlineError struct {
 	err error
 	// unsure marks a change the provider may have applied, which must not be repeated unread.
 	unsure bool
+	// interrupted marks a call that a signal ended, not its time limit.
+	interrupted bool
 }
 
 func (e *deadlineError) Error() string { return e.err.Error() }
 func (e *deadlineError) Unwrap() error { return e.err }
 
+// ending names how an invoke ended early: what to say where nothing else is known, and the way on for a
+// tool that only reads.
+type ending struct {
+	bare, retry string
+	interrupted bool
+}
+
 // pastDeadline turns what an invoke of operation returned after its limit passed into a timeout that says
-// how to go on. A secret the keyring could not deliver in time already names the way out; a provider error
-// keeps its text and gets the next step added; anything else, such as a bare context error, is replaced by
-// the limit that was reached. Only a tool that reads is safe to try again: a change may have been applied.
+// how to go on, see endedEarly.
 func pastDeadline(err error, limit time.Duration, registry *capability.Registry, operation string) error {
+	return endedEarly(err, ending{
+		bare:  fmt.Sprintf("the request did not finish within %s", seconds(limit)),
+		retry: "check that the service answers, then try again",
+	}, registry, operation)
+}
+
+// endedEarly turns what an invoke of operation returned after it ended early into an error that says how to
+// go on. A secret the keyring could not deliver in time already names the way out; a provider error keeps
+// its text and gets the next step added; anything else, such as a bare context error, is replaced by what
+// ended the call. Only a tool that reads is safe to try again: a change may have been applied.
+func endedEarly(err error, how ending, registry *capability.Registry, operation string) error {
 	var (
 		missing *secret.MissingSecretError
 		failure *provider.Error
 	)
 	if errors.As(err, &missing) {
-		return &deadlineError{err: err}
+		return &deadlineError{err: err, interrupted: how.interrupted}
 	}
 	descriptor, _, known := registry.Lookup(operation)
 	unsure := known && descriptor.Risk.Effect != capability.EffectRead
-	next := "check that the service answers, then try again"
+	next := how.retry
 	if unsure {
 		next = "read the current state before repeating it"
 	}
 	switch {
 	case !errors.As(err, &failure):
-		err = fmt.Errorf("the request did not finish within %s; %s", seconds(limit), next)
+		err = fmt.Errorf("%s; %s", how.bare, next)
 	case !unsure || !strings.Contains(failure.Message, "before repeating it"):
 		err = fmt.Errorf("%w; %s", err, next)
 	}
-	return &deadlineError{err: err, unsure: unsure}
+	return &deadlineError{err: err, unsure: unsure, interrupted: how.interrupted}
 }
 
 // seconds writes a limit the way a message names it.
@@ -200,6 +218,7 @@ func loadCore(opts *Options, registry *capability.Registry, withSecrets bool) (*
 		}
 	}
 	core := application.New(registry, cfg, secrets, opts.Redactor)
+	core.SetAbandonGrace(interruptGrace)
 	core.SetProjects(workingProjects())
 	return core, cfg, path, nil
 }
