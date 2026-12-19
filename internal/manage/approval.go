@@ -31,6 +31,9 @@ const (
 type ApprovalSnapshot struct {
 	report approval.Report
 	ok     bool
+	// noSecret holds the connections of the configuration that read a vault credential the vault had no
+	// entry for yet. They were not open for that reason only, so a stored secret is no sign that anyone saw them.
+	noSecret map[string]bool
 }
 
 // Valid reports whether the snapshot has something to compare with. It does not for a missing vault
@@ -50,7 +53,7 @@ func SnapshotApprovals(v *vault.Vault, cfg *config.Config) ApprovalSnapshot {
 		return ApprovalSnapshot{}
 	}
 	if state == vault.StateAbsent {
-		return ApprovalSnapshot{ok: true}
+		return ApprovalSnapshot{ok: true, noSecret: withoutSecret(cfg, nil)}
 	}
 	if state != vault.StateUnlocked {
 		return ApprovalSnapshot{}
@@ -59,7 +62,28 @@ func SnapshotApprovals(v *vault.Vault, cfg *config.Config) ApprovalSnapshot {
 	if err != nil {
 		return ApprovalSnapshot{}
 	}
-	return ApprovalSnapshot{report: report, ok: true}
+	return ApprovalSnapshot{report: report, ok: true, noSecret: withoutSecret(cfg, v)}
+}
+
+// withoutSecret returns the connections of cfg that read a vault credential v holds no entry for, all of
+// them for a nil v.
+func withoutSecret(cfg *config.Config, v *vault.Vault) map[string]bool {
+	out := map[string]bool{}
+	if cfg == nil {
+		return out
+	}
+	for name, connection := range cfg.Connections {
+		if cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault {
+			continue
+		}
+		if v != nil {
+			if _, ok, err := v.CredentialID(connection.Credential); err == nil && ok {
+				continue
+			}
+		}
+		out[name] = true
+	}
+	return out
 }
 
 // ApprovalResult is the outcome of ApproveAfterChange. Failing to approve never undoes the change that
@@ -76,6 +100,9 @@ type ApprovalResult struct {
 	// CertificatesOpen lists the connections, the direct one included, that the change opened and that stay
 	// open because nobody agreed to the extra certificates of their service yet.
 	CertificatesOpen []string
+	// SecretStored lists the connections other than the direct one that stay open because the change stored
+	// the first secret of their credential, which nobody saw them with, sorted.
+	SecretStored []string
 	// CheckErr is set when the open connections could not be determined; nothing was approved then.
 	CheckErr error
 	// ApproveErr is set when approving failed; nothing was approved then. Neither error carries a secret.
@@ -152,6 +179,10 @@ func (r approvalRule) decide(c approval.Change, res *ApprovalResult) bool {
 		// Open for a reason the connection's own form never showed: only an explicit approval may release it.
 		res.StayedOpen, res.StayReason, res.ForwardChanged = c.Connection, StaysOpenReason(c), releaseChanged(c)
 	} else if _, wasOpen := OpenChange(r.before.report, c.Connection); wasOpen {
+		return false
+	} else if r.before.noSecret[c.Connection] {
+		// A secret stored for a connection that was there before shows nothing of where it will be sent.
+		res.SecretStored = append(res.SecretStored, c.Connection)
 		return false
 	}
 	if c.UnconfirmedCertificates {

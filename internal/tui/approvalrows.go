@@ -116,6 +116,9 @@ func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
 	if len(res.CertificatesOpen) > 0 {
 		note += tr(tApprovalCertsOpen, strings.Join(res.CertificatesOpen, ", "), sectionApprovals.ref())
 	}
+	if len(res.SecretStored) > 0 {
+		note += tr(tApprovalSecretOpen, len(res.SecretStored), sectionApprovals.ref())
+	}
 	switch {
 	case res.ApproveErr != nil:
 		return note + tr(tNoteApproveFailed, redactor.Apply(res.ApproveErr.Error()))
