@@ -35,8 +35,7 @@ const (
 	lockFileName = ".lock"
 )
 
-// KindCut marks a retention-cut marker entry (see Entry.Kind), as opposed to the empty Kind of an
-// invocation entry.
+// KindCut marks a retention-cut marker entry (see Entry.Kind).
 const KindCut = auditlog.KindCut
 
 // ClientInfo names the MCP client that made an invoke, from its initialize request or its per-request
@@ -590,6 +589,7 @@ func logOptions(vaultDir string, retentionDays int) auditlog.Options[content] {
 		Validate:      func(content) error { return nil },
 		RetentionDays: retentionDays,
 		KeyID:         currentMACKey,
+		TornLine:      auditlog.TornLineDocument, // else a torn last line refuses every later entry
 	}
 }
 
