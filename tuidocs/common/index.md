@@ -1,6 +1,6 @@
 ---
 title: Dialogs and lists
-order: 5
+order: 10
 keywords: [dialog, question, list, answers, esc, enter]
 ---
 # Dialogs and lists
