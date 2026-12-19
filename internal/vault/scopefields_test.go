@@ -11,9 +11,10 @@ import (
 // fingerprint or the cover forgets fails here.
 func TestEveryScopeFieldIsBoundAndUncovered(t *testing.T) {
 	const id = "id-1"
+	dir := []string{t.TempDir()}
 	base := Scope{Connection: "model", Credential: "c", Provider: "p", Origin: "o", Effects: []string{"read"},
-		Targets: []string{"t"}, Tools: []string{"p.read"}, Exclude: []string{"x"}, Paths: []string{"/p"},
-		FilesRead: []string{"/r"}, FilesWrite: []string{"/w"}, Forward: []ForwardSecret{{Name: "f", Fields: []string{"a"}}},
+		Targets: []string{"t"}, Tools: []string{"p.read"}, Exclude: []string{"x"}, Paths: dir,
+		FilesRead: dir, FilesWrite: dir, Forward: []ForwardSecret{{Name: "f", Fields: []string{"a"}}},
 		ActiveUntil: "2030-01-01T00:00:00Z", ServiceAccount: "s", CACertificates: []string{"aa"}}
 	now := time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC)
 	ids := map[string]string{"c": id, "other": id}
