@@ -244,7 +244,6 @@ internal/localfile/localfile_test.go:TestDownloadIntegrity 87 18
 internal/localfile/localfile_test.go:TestOpenForUpload 172 15
 internal/localfile/upload.go:(*Upload).Read 45 16
 internal/localfile/upload.go:openUpload 70 19
-internal/manage/approval.go:ApproveAfterChange 68 22
 internal/manage/connection_setup.go:buildCandidate 96 30
 internal/manage/connection_setup_test.go:TestBuildConnectionCandidateErrors 71 13
 internal/manage/consent.go 755
@@ -295,7 +294,6 @@ internal/manage/requestdecision_test.go:TestPreviewNamesTheConsequenceOfBothWays
 internal/manage/requestdecisionremove.go:(*decisionState).planRemove 71 21
 internal/manage/settingstakeover_test.go:TestTakeoverYes 32 22
 internal/manage/target.go:(*Service).chooseTargets 54 17
-internal/manage/target.go:(*Service).draftSecrets 40 17
 internal/manage/target_draft_test.go:TestDraftTargetsReadTheVaultWithAdminProofAndApproveNothing 65 23
 internal/manage/target_test.go:TestTargetReadsOfAMarkedConnectionGetNoStoredTargets 49 18
 internal/manage/transfer_test.go:TestImportOverwriteReplacesAndKeepsTargetIDs 32 16
@@ -3343,7 +3341,6 @@ internal/selfupdate/selfupdatetest/selfupdatetest.go:(*Server).serve 64 19
 internal/selfupdate/signatures_test.go:refusedEverywhere 57 22
 internal/tui/activity_tabs_test.go:TestLogsTabsSwitchByKeyAndClick 54 22
 internal/tui/approvals.go 719
-internal/tui/approvals.go:approvalBody 72 25
 internal/tui/approvals_test.go:TestApprovalDetailLogsKeyOpensTheFilteredLogs 35 16
 internal/tui/approvals_test.go:TestApprovalDetailShowsNewAndRemovedBeforeUnchanged 63 17
 internal/tui/approvals_test.go:TestApprovalsSectionListsDetailsAndApproves 75 22

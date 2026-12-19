@@ -114,6 +114,10 @@ const (
 	screenForm
 	screenConfirm
 	screenSecret
+	// screenCerts is the dialog that takes the CA certificates of the service being edited.
+	screenCerts
+	// screenCertTrust is the question whether to trust the certificates of the service being saved.
+	screenCertTrust
 	// screenVaultOffer is the passphrase offer that follows a vault's very first secret, over the form or
 	// the guided setup summary that led to it.
 	screenVaultOffer
@@ -200,6 +204,9 @@ const (
 	// fieldPayloadNew is the row of a payload secret that takes the name of a field to add; enter turns the
 	// name into a masked value row (see payload.go). It is typed like a text row.
 	fieldPayloadNew
+	// fieldCerts holds the CA certificates of a service as PEM text. It is set in a dialog of its own, since a
+	// single line cannot take a pasted block; the row shows a summary only (see certs.go).
+	fieldCerts
 	// fieldKey holds the key of one global action in the General form; see keybinding.go.
 	fieldKey
 )
@@ -246,6 +253,8 @@ type field struct {
 	stored bool
 	// bound is the key a fieldKey row holds.
 	bound string
+	// pem is the text a fieldCerts row holds.
+	pem string
 	// section is the form section the row belongs to ("" in a form without sections); see sections.go.
 	section string
 }
@@ -602,6 +611,10 @@ type Model struct {
 	probeID    int
 	guardID    int
 	secretRole string
+	// certsDraft is the text typed into the certificates dialog, kept while a question stands over it.
+	certsDraft string
+	// certTrust is what screenCertTrust asks.
+	certTrust manage.CertificateConsent
 	// vaultOffer holds the passphrase offer that follows a vault's very first secret while it is open, and
 	// nil otherwise. vaultBusy is true while a vault write, or the offer that may lead to one, is in flight,
 	// so a second one cannot start before it is done.
@@ -1680,7 +1693,7 @@ func (m *Model) unsaved() bool {
 			return m.imp.dirty()
 		}
 		return m.export.dirty()
-	case screenForm, screenSummary, screenProviders, screenSecret, screenVaultOffer:
+	case screenForm, screenSummary, screenProviders, screenSecret, screenCerts, screenCertTrust, screenVaultOffer:
 	default:
 		return false
 	}
@@ -1850,11 +1863,11 @@ func (m *Model) saveAndLeave() tea.Cmd {
 			// answered; the form stays open until then.
 			return cmd
 		}
-		if to, ok := m.formRename(); ok {
-			return m.askFormRename(to)
+		if _, ok := m.formRename(); ok || m.section == sectionServices {
+			return m.commitForm()
 		}
 		name := m.entryKey().value()
-		cmd := m.save(name)
+		cmd := m.save(name, nil)
 		if m.fail != "" {
 			return cmd
 		}
@@ -2936,7 +2949,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 		fields = append(fields,
 			providerField(m.cfg.Providers(), s.Provider),
 			textField("base url", s.BaseURL, false).withHint(tr(tFormBaseURLHint)).withDetail(tr(tFormBaseURLDetail)),
-		)
+			certsField(s.CACertificates))
 		if name == "" && source == "" {
 			metadata, _ := m.cfg.ProviderMetadata(fields[1].value())
 			fields[2].text = metadata.DefaultBaseURL
@@ -3075,19 +3088,31 @@ func (m *Model) submit() tea.Cmd {
 	})
 }
 
-// commitForm saves the entry form. A changed name of an existing entry first goes through the rename's dry
-// run and confirmation (see askFormRename); otherwise the core owns every rule, including that a name must
-// not be empty.
+// commitForm saves the entry form, after the question about the certificates of a service where one is due.
 func (m *Model) commitForm() tea.Cmd {
-	if to, ok := m.formRename(); ok {
-		return m.askFormRename(to)
+	if m.askCertTrust() {
+		return nil
 	}
-	return m.save(m.entryKey().value())
+	return m.commitConsented(nil)
+}
+
+// commitConsented saves the entry form with what the person agreed to about certificates, nil for nothing. A
+// changed name of an existing entry first goes through the rename's dry run and confirmation (see
+// askFormRename); otherwise the core owns every rule, including that a name must not be empty.
+func (m *Model) commitConsented(consent *manage.CertificateConsent) tea.Cmd {
+	if to, ok := m.formRename(); ok {
+		cmd := m.askFormRename(to)
+		if m.rename != nil {
+			m.rename.consent = consent
+		}
+		return cmd
+	}
+	return m.save(m.entryKey().value(), consent)
 }
 
 // save applies the form to a copy of the configuration and saves it. The editor keeps the change only when
-// the store accepted it.
-func (m *Model) save(name string) tea.Cmd {
+// the store accepted it. consent is what the person agreed to about certificates, nil for nothing.
+func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 	credType := m.credentialType()
 	wasNewStorable := m.section == sectionCredentials && m.editing == "" &&
 		(credType == config.CredentialTypeKeyring || credType == config.CredentialTypeVault)
@@ -3140,6 +3165,9 @@ func (m *Model) save(name string) tea.Cmd {
 	cmd := m.returnToList(name)
 	m.status = tr(tSetupSaved, name)
 	m.addWarning(logged)
+	if consent != nil {
+		return tea.Batch(cmd, m.approveConsented(before, *consent))
+	}
 	return tea.Batch(cmd, m.autoApprove(before, direct))
 }
 
@@ -3147,9 +3175,9 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
 		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
-		// No row edits the options or the CA certificates, so the form keeps those of the entry it started from.
+		// No row edits the options, so the form keeps those of the entry it started from.
 		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
-			Options: maps.Clone(kept.Options), CACertificates: kept.CACertificates,
+			Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
 		}); err != nil {
 			return err
 		}
@@ -3346,7 +3374,7 @@ func (m *Model) trimFields() {
 		f := &m.fields[i]
 		if f.kind == fieldChoice || f.kind == fieldProvider || f.kind == fieldMultiChoice || f.kind == fieldToolList ||
 			f.kind == fieldMasked || f.kind == fieldTargets || f.kind == fieldPaths || f.kind == fieldVaultState ||
-			f.kind == fieldVaultAction || f.kind == fieldKey {
+			f.kind == fieldVaultAction || f.kind == fieldKey || f.kind == fieldCerts {
 			continue
 		}
 		f.text = strings.TrimSpace(f.text)
@@ -3862,6 +3890,8 @@ func (m *Model) rowKeys(kind fieldKind) string {
 		return "{enter} edit list"
 	case fieldVaultAction:
 		return "{enter} run"
+	case fieldCerts:
+		return "{enter} set · {delete} remove"
 	case fieldKey:
 		return "{enter} press new key · {delete} standard"
 	}
@@ -4464,6 +4494,9 @@ func (m *Model) fieldHint(f field) string { return m.fieldHintText(f, false) }
 // fieldDetail is the whole hint of a row, which fieldHint may show shortened. The text is the same for
 // every terminal size.
 func (m *Model) fieldDetail(f field) string {
+	if f.kind == fieldCerts {
+		return strings.TrimSpace(m.fieldHintText(f, true) + " " + certsDetail(f.pem))
+	}
 	return m.fieldHintText(f, true)
 }
 

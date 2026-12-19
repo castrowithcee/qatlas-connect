@@ -97,8 +97,9 @@ func (m *Model) setupSaved(msg setupSavedMsg) tea.Cmd {
 	if msg.warning != "" {
 		m.status += "; " + msg.warning
 	}
-	// The new connection is always approved (see autoApprove); any other connection the same save newly
-	// opened, such as one sharing the service or credential just created, is approved alongside it.
+	// The new connection is approved unless its service trusts certificates nobody agreed to (see
+	// autoApprove); any other connection the same save newly opened, such as one sharing the service or
+	// credential just created, is approved alongside it.
 	sweep := m.autoApprove(w.before, msg.name)
 	if m.tester != nil {
 		m.status += tr(tSetupPressTToTestIt)

@@ -22,109 +22,12 @@ const tokenReserve = 2 * time.Minute
 
 const tokenOp = "access token"
 
-// TokenCache holds access tokens in memory only, one per form of a connection: credential, procedure,
-// scopes and service account. Calls of one process that need a new token at the same time share one grant.
-type TokenCache struct {
-	mu      sync.Mutex
-	entries map[tokenKey]*tokenEntry
-	now     func() time.Time
-}
-
-// NewTokenCache returns an empty cache that judges expiry by now.
-func NewTokenCache(now func() time.Time) *TokenCache {
-	return &TokenCache{entries: map[tokenKey]*tokenEntry{}, now: now}
-}
-
-var processTokens = NewTokenCache(time.Now)
-
-// tokenKey is the form of a connection a token belongs to. The client ID and the key bind it to the
-// credential's content as well, so a credential given another client or key never reuses a token.
-type tokenKey struct {
-	provider, credential, credentialID string
-	clientID, serviceAccountKey        string
-	procedure                          config.TokenProcedure
-	scopes, serviceAccount             string
-}
-
-type tokenEntry struct {
-	token Token
-	// basis is the refresh token the token was obtained with; a credential that now stores another one,
-	// which is neither it nor the one the answer rotated to, was given a new consent.
-	basis  string
-	flight *tokenFlight
-}
-
-// tokenFlight is one grant under way that other calls wait for.
-type tokenFlight struct {
-	done  chan struct{}
-	token Token
-	err   error
-	// ended is set when the call that ran the grant ended first, so its error is no answer for the others.
-	ended bool
-}
-
-// get returns a token of key that is not stale and stays valid beyond the reserve, obtaining one with fetch
-// when there is none. A call that asks while another obtains one waits for it and shares its outcome.
-func (c *TokenCache) get(ctx context.Context, key tokenKey, basis, stale string,
-	fetch func(context.Context) (Token, error)) (Token, error) {
-	for {
-		c.mu.Lock()
-		entry := c.entries[key]
-		if entry == nil {
-			entry = &tokenEntry{}
-			c.entries[key] = entry
-		}
-		if flight := entry.flight; flight != nil {
-			c.mu.Unlock()
-			select {
-			case <-flight.done:
-			case <-ctx.Done():
-				return Token{}, ctx.Err()
-			}
-			if flight.ended && ctx.Err() == nil {
-				continue
-			}
-			return flight.token, flight.err
-		}
-		if c.fresh(entry, basis, stale) {
-			token := entry.token
-			c.mu.Unlock()
-			return token, nil
-		}
-		flight := &tokenFlight{done: make(chan struct{})}
-		entry.flight = flight
-		c.mu.Unlock()
-
-		token, err := fetch(ctx)
-
-		c.mu.Lock()
-		entry.flight = nil
-		entry.token, entry.basis = Token{}, ""
-		if err == nil && !token.Expiry.IsZero() {
-			entry.token, entry.basis = token, basis
-		}
-		flight.token, flight.err, flight.ended = token, err, err != nil && ctx.Err() != nil
-		c.mu.Unlock()
-		close(flight.done)
-		return token, err
-	}
-}
-
-func (c *TokenCache) fresh(entry *tokenEntry, basis, stale string) bool {
-	token := entry.token
-	return token.Access != "" && token.Access != stale &&
-		(basis == entry.basis || token.Refresh != "" && basis == token.Refresh) &&
-		c.now().Add(tokenReserve).Before(token.Expiry)
-}
-
-// drop forgets the token of key if it is still access.
-func (c *TokenCache) drop(key tokenKey, access string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if entry := c.entries[key]; entry != nil && entry.token.Access == access {
-		entry.token, entry.basis = Token{}, ""
-	}
-}
+const (
+	// saveTimeout bounds storing a rotated refresh token, which runs detached from the call.
+	saveTimeout = 30 * time.Second
+	// grantTimeout bounds a renewal, so a provider that never answers cannot hold the credential's slot.
+	grantTimeout = 2 * time.Minute
+)
 
 // TokenOptions are what a provider gives OpenTokenSource.
 type TokenOptions struct {
@@ -147,17 +50,21 @@ type TokenOptions struct {
 // credential anew, so a vault keeps deciding whether the connection may use it, while the token itself
 // comes from the cache whenever one is still valid.
 type TokenSource struct {
-	cache      *TokenCache
-	key        tokenKey
-	request    TokenRequest
-	grant      TokenGrant
-	scopes     map[string][]string
-	save       func(ctx context.Context, old, rotated string) (string, error)
+	cache   *TokenCache
+	key     tokenKey
+	request TokenRequest
+	grant   TokenGrant
+	scopes  map[string][]string
+	save    func(ctx context.Context, old, rotated string) (string, error)
+	// reload reads the refresh token the credential stores now.
+	reload     func(ctx context.Context) (string, error)
 	credential string
 	red        *redact.Redactor
 
-	// mu guards the refresh token of request, which a stored rotation replaces for every later grant.
-	mu sync.Mutex
+	// mu guards the refresh token of request, which a stored rotation replaces for every later grant, and
+	// read, the refresh token last read from the credential.
+	mu   sync.Mutex
+	read string
 }
 
 // OpenTokenSource resolves the token roles of the connection's credential and picks its procedure. It ends
@@ -220,7 +127,8 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 		}
 	}
 	return &TokenSource{
-		cache: cache,
+		cache:  cache,
+		reload: refreshReloader(secrets, resolved), read: values.RefreshToken,
 		key: tokenKey{
 			provider: resolved.Provider, credential: resolved.Credential, credentialID: resolved.Secrets.ID,
 			clientID: values.ClientID, serviceAccountKey: values.ServiceAccountKey,
@@ -231,8 +139,7 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 		grant:      opts.Grants[procedure],
 		scopes:     opts.Token.Scopes,
 		save:       save,
-		credential: resolved.Credential,
-		red:        red,
+		credential: resolved.Credential, red: red,
 	}, nil
 }
 
@@ -341,6 +248,11 @@ func (s *TokenSource) token(ctx context.Context, stale string) (Token, error) {
 // Where another run stored its own rotation first, the access token still serves, and the refresh token that
 // run stored is the one every later renewal redeems.
 func (s *TokenSource) fetch(ctx context.Context) (Token, error) {
+	if s.request.Procedure != config.TokenServiceAccount {
+		if err := s.follow(ctx); err != nil {
+			return Token{}, err
+		}
+	}
 	request := s.current()
 	if request.Procedure != config.TokenServiceAccount && request.Secrets.RefreshToken == "" {
 		// The stored refresh token was removed since this source opened; a run never redeems none.
@@ -369,6 +281,23 @@ func (s *TokenSource) fetch(ctx context.Context) (Token, error) {
 	return token, nil
 }
 
+// follow takes over the refresh token another renewal of this credential stored since this source last read
+// it. A stored token that did not change leaves what the source holds: a source that cannot be written, such
+// as an environment variable, keeps its old value after a rotation.
+func (s *TokenSource) follow(ctx context.Context) error {
+	stored, err := s.reload(ctx)
+	if err != nil {
+		return err
+	}
+	s.register(stored)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if stored != s.read {
+		s.read, s.request.Secrets.RefreshToken = stored, stored
+	}
+	return nil
+}
+
 // rotate stores rotated in place of the refresh token the source redeems, unless it is that one already, and
 // returns the refresh token stored afterwards: rotated, or what another run stored first.
 func (s *TokenSource) rotate(ctx context.Context, rotated string) (string, error) {
@@ -377,6 +306,9 @@ func (s *TokenSource) rotate(ctx context.Context, rotated string) (string, error
 	if rotated == "" || rotated == current {
 		return current, nil
 	}
+	// Storing outlives a call that ended after the answer, or the rotated token is lost.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	defer cancel()
 	stored, err := s.save(ctx, current, rotated)
 	if err != nil {
 		return "", err
@@ -450,3 +382,11 @@ func sendWithToken(client *http.Client, build func(string) (*http.Request, error
 
 // Trust is the Trust of the secret behind the access tokens of this source, for the client that sends them.
 func (s *TokenSource) Trust() Trust { return s.request.Secrets.Trust }
+
+// refreshReloader reads the refresh token the credential of resolved stores now, "" when it stores none.
+func refreshReloader(secrets *secret.Resolver, resolved *config.Resolved) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		value, _, err := secrets.ResolveOptional(ctx, resolved.Credential, resolved.Secrets, config.RoleRefreshToken)
+		return value.Secret, err
+	}
+}

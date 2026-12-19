@@ -26,6 +26,7 @@ Die Liste sagt dann, dass es noch keine Services gibt. {new} wählt einen Provid
 - `ID`: schreibgeschützt. Sie wird beim ersten Speichern vergeben und bleibt, wenn du den Eintrag umbenennst.
 - `Basis-URL`: die Hauptadresse, mit http oder https und ohne /api, etwa `https://nas.local`.
 - `Provider-Notiz`: eine optionale Zeile dazu, wofür der Provider hier steht, etwa `Familien-Cloud`. Agents sehen sie, sie darf also kein Secret und keine persönlichen Daten enthalten.
+- `Zertifikate`: zusätzliche Zertifikate, die nur für diese Adresse gelten, für ein Gerät zu Hause, das sein eigenes ausgestellt hat. {enter} öffnet den Dialog, siehe die Seite zu den Zertifikaten eines Service.
 
 {save} speichert. {back} verlässt das Formular und fragt vorher nach, wenn du etwas getippt hast. Ein geänderter Name zeigt zuerst einen Probelauf, siehe die Seite zum Umbenennen. Hat dein Tresor eine Passphrase, fragt das Speichern danach.
 

@@ -22,6 +22,7 @@ const (
 	ApprovalDirectOnly
 	// ApprovalSweepNewlyOpened approves the direct connection by the same rule and also every connection the
 	// change newly opened, judged against the ApprovalSnapshot taken before it.
+	// Like every policy it leaves a change of extra certificates open (see ApproveConsented).
 	ApprovalSweepNewlyOpened
 )
 
@@ -72,6 +73,9 @@ type ApprovalResult struct {
 	StayedOpen     string
 	StayReason     string
 	ForwardChanged bool
+	// CertificatesOpen lists the connections, the direct one included, that the change opened and that stay
+	// open because nobody agreed to the extra certificates of their service yet.
+	CertificatesOpen []string
 	// CheckErr is set when the open connections could not be determined; nothing was approved then.
 	CheckErr error
 	// ApproveErr is set when approving failed; nothing was approved then. Neither error carries a secret.
@@ -89,60 +93,88 @@ type ApprovalResult struct {
 // result says why. ApprovalSweepNewlyOpened additionally approves every connection open now that was not
 // open in before, and approves nothing when before is not Valid. ApprovalDirectOnly approves only in an
 // unlocked vault and needs no snapshot; it ignores before.
+//
+// No policy approves a connection for extra certificates nobody agreed to (see
+// approval.Change.UnconfirmedCertificates): that needs the answer to a question, see ApproveConsented.
 func ApproveAfterChange(ctx context.Context, v *vault.Vault, before ApprovalSnapshot,
 	candidate *config.Config, direct string, policy ApprovalPolicy) ApprovalResult {
-	var res ApprovalResult
-	if v == nil {
-		return res
-	}
-	switch policy {
-	case ApprovalDirectOnly:
-		if direct == "" {
-			return res
-		}
-		state, err := v.State()
-		if err != nil || state != vault.StateUnlocked {
-			return res
-		}
-	case ApprovalSweepNewlyOpened:
-		if !before.ok {
-			return res
-		}
-	default:
-		return res
-	}
+	return approveAfterChange(ctx, v, candidate, approvalRule{before: before, direct: direct, policy: policy})
+}
 
+// approvalRule decides which open connections a change approves.
+type approvalRule struct {
+	before ApprovalSnapshot
+	direct string
+	policy ApprovalPolicy
+	// consent is what a person agreed to about extra certificates, nil for nothing.
+	consent *CertificateConsent
+}
+
+// applies reports whether the rule can approve anything in v at all.
+func (r approvalRule) applies(v *vault.Vault) bool {
+	switch {
+	case v == nil:
+		return false
+	case r.policy == ApprovalSweepNewlyOpened:
+		return r.before.ok
+	case r.policy == ApprovalDirectOnly && r.direct != "":
+		state, err := v.State()
+		return err == nil && state == vault.StateUnlocked
+	}
+	return false
+}
+
+// directApproves reports whether the rule approves c, the open change of the direct connection.
+func (r approvalRule) directApproves(c approval.Change) bool {
+	if releaseChanged(c) || c.UnconfirmedCertificates {
+		return false
+	}
+	if r.policy == ApprovalDirectOnly {
+		return approval.DirectApprovable(c)
+	}
+	was, wasOpen := OpenChange(r.before.report, r.direct)
+	return !wasOpen || approval.DirectApprovable(was)
+}
+
+// decide sorts the open change c into res, and reports whether it is to be approved.
+func (r approvalRule) decide(c approval.Change, res *ApprovalResult) bool {
+	isDirect := r.direct != "" && c.Connection == r.direct
+	if !isDirect && r.policy != ApprovalSweepNewlyOpened {
+		return false
+	}
+	if r.consent.covers(c, r.before.report) {
+		return true
+	}
+	if isDirect {
+		if r.directApproves(c) {
+			return true
+		}
+		// Open for a reason the connection's own form never showed: only an explicit approval may release it.
+		res.StayedOpen, res.StayReason, res.ForwardChanged = c.Connection, StaysOpenReason(c), releaseChanged(c)
+	} else if _, wasOpen := OpenChange(r.before.report, c.Connection); wasOpen {
+		return false
+	}
+	if c.UnconfirmedCertificates {
+		res.CertificatesOpen = append(res.CertificatesOpen, c.Connection)
+		return false
+	}
+	return !isDirect
+}
+
+func approveAfterChange(ctx context.Context, v *vault.Vault, candidate *config.Config,
+	rule approvalRule) ApprovalResult {
+	var res ApprovalResult
+	if !rule.applies(v) {
+		return res
+	}
 	report, err := approval.Pending(candidate, v)
 	if err != nil {
 		res.CheckErr = err
 		return res
 	}
-	beforeOpen := map[string]bool{}
-	for _, c := range before.report.Open {
-		beforeOpen[c.Connection] = true
-	}
-	directChange, directWasOpen := OpenChange(before.report, direct)
-
 	var names []string
 	for _, c := range report.Open {
-		switch {
-		case direct != "" && c.Connection == direct:
-			approvable := !releaseChanged(c)
-			if policy == ApprovalDirectOnly {
-				approvable = approvable && approval.DirectApprovable(c)
-			} else {
-				approvable = approvable && (!directWasOpen || approval.DirectApprovable(directChange))
-			}
-			if approvable {
-				names = append(names, c.Connection)
-				continue
-			}
-			// Open for a reason the connection's own form never showed: only an explicit approval may
-			// release it.
-			res.StayedOpen = c.Connection
-			res.StayReason = StaysOpenReason(c)
-			res.ForwardChanged = releaseChanged(c)
-		case policy == ApprovalSweepNewlyOpened && !beforeOpen[c.Connection]:
+		if rule.decide(c, &res) {
 			names = append(names, c.Connection)
 		}
 	}
@@ -170,6 +202,9 @@ func OpenChange(report approval.Report, name string) (approval.Change, bool) {
 
 // StaysOpenReason is the short reason change stays open.
 func StaysOpenReason(c approval.Change) string {
+	if c.New && len(c.After.CACertificates) > 0 {
+		return "new connection that trusts extra certificates, not yet approved"
+	}
 	if c.New {
 		return "new connection, not yet approved"
 	}

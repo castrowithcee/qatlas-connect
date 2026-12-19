@@ -46,7 +46,7 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 			"without changing files.\n\n" +
 			"--list shows the releases that can be chosen: the ten newest stable releases, every prerelease newer\n" +
 			"than the newest stable one, and the running version, newest first, with prerelease, current, and\n" +
-			"older marked. Only signed releases from v0.30.0 on appear. --to <tag> installs exactly one of them,\n" +
+			"older marked. Only signed releases appear, without those a rollback refuses. --to <tag> installs exactly one of them,\n" +
 			"a prerelease included, with the same confirmation, signature check, and vault handling as above;\n" +
 			"the running version is only reported as installed. --list and --to cannot be combined with each\n" +
 			"other or with --check.\n\n" +
@@ -60,9 +60,10 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 			"confirms the change of program only. Without a readable backup, or without that confirmation,\n" +
 			"nothing is changed. A rollback always locks a running vault process before it replaces the\n" +
 			"program, whatever the update behaviour says, and never touches the vault's files. If the\n" +
-			"replacement fails, the configuration it replaced is put back. A rollback to v3.8.0 or older is\n" +
-			"refused before anything is downloaded: those versions lack the transition step that the update\n" +
-			"runs after every installation. Install such a version with the installer and QCONNECT_VERSION.\n\n" +
+			"replacement fails, the configuration it replaced is put back. A rollback to " +
+			selfupdate.LastWithoutHybridVault + " or older is\n" +
+			"refused before anything is downloaded: those versions cannot read the vault once it moved to\n" +
+			"post-quantum keys, which happens on the first unlock with this version.\n\n" +
 			"Before it downloads anything, update names the new version and what the replacement does to\n" +
 			"running qconnect processes and asks for y/n at the terminal; n or an empty answer changes nothing.\n" +
 			"--yes answers y. Without a terminal, and in agent mode, update refuses unless --yes is given;\n" +

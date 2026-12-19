@@ -164,12 +164,9 @@ func nextStep(err error, r route) string {
 	case application.CodeRequestBlocked:
 		// The person decided; asking again would only press them.
 		return "do not request these tools again; tell the user if the task cannot go on without them"
-	case application.CodeUnsupportedCapability:
-		return unsupportedStep(err, r)
-	case application.CodeConnectionSelection:
-		return selectionStep(err, r)
-	case application.CodeUnknownOperation:
-		return unknownOperationStep(err, r)
+	case application.CodeUnsupportedCapability, application.CodeConnectionSelection, application.CodeUnknownOperation,
+		output.CodeTLS:
+		return stepOfCode(err, r)
 	case application.CodeUnknownConnection:
 		var (
 			unknown             *capability.UnknownConnectionError

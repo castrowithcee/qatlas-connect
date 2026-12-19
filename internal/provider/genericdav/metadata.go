@@ -10,6 +10,7 @@ var metadata = config.ProviderMetadata{
 		"calendar events, tasks, and contacts read, created, changed, and deleted",
 	SecretRoles: []config.SecretRole{{
 		Name:        roleUsername,
+		Identifier:  true,
 		Description: "User name of the account on the server, often an e-mail address",
 	}, {
 		Name: rolePassword,

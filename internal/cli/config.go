@@ -128,7 +128,7 @@ func newConfigCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 	fields = opts.program.AddFields(validate)
 
 	cmd.AddCommand(validate, newConfigRenameCommand(opts, reg), newConfigExportCommand(opts, reg),
-		newConfigImportCommand(opts, reg))
+		newConfigImportCommand(opts, reg), newConfigCertificatesCommand(opts, reg))
 	return cmd
 }
 
