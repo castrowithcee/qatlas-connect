@@ -102,7 +102,7 @@ func newWaitCommand(opts *Options, registry *capability.Registry) *cobra.Command
 				application.InvokeRequest{Operation: args[0], Connection: opts.Connection, Arguments: arguments})
 			if err != nil {
 				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					err = pastDeadline(err, timeout+waitGrace)
+					err = pastDeadline(err, timeout+waitGrace, registry, args[0])
 				}
 				return withAudit(classifyUserError(err), audit.Bytes())
 			}

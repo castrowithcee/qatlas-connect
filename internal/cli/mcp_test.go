@@ -807,50 +807,6 @@ func TestMCPConfirmedMutationKeepsAuditOffProtocol(t *testing.T) {
 	}
 }
 
-// mcpSendRegistry offers fake.messages.send, a create tool that requires confirmation and an explicit
-// connection, through the connection target.
-func mcpSendRegistry(t *testing.T) (*capability.Registry, string) {
-	t.Helper()
-	registry := capability.NewRegistry()
-	if err := registry.RegisterProvider(config.ProviderMetadata{
-		ID: "fake", Name: "Fake", DefaultEffects: []config.Effect{config.EffectCreate},
-	}, nil); err != nil {
-		t.Fatal(err)
-	}
-	descriptor := capability.Descriptor{
-		ID: "fake.messages.send", Version: 1, Description: "Send a fake message", Provider: "fake",
-		Risk: capability.Risk{
-			Effect: capability.EffectCreate, Idempotency: capability.IdempotencyNonIdempotent,
-			Confirmation: capability.ConfirmationRequired, OpenWorld: true, DataSensitivity: "message",
-		},
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}`),
-		OutputSchema: json.RawMessage(`{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false}`),
-	}
-	if err := registry.Register("fake", capability.Operation{
-		Descriptor: descriptor,
-		Handler: func(context.Context, *config.Resolved, *secret.Resolver, *redact.Redactor,
-			json.RawMessage) (any, error) {
-			return map[string]any{"ok": true}, nil
-		},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	return registry, writeConfig(t, `version: 4
-services:
-  fake:
-    provider: fake
-    base_url: https://example.invalid
-credentials:
-  sender:
-    type: keyring
-connections:
-  target:
-    service: fake
-    credential: sender
-defaults: {}
-`)
-}
-
 func TestMCPCancellationStopsCoreAndSuppressesResponse(t *testing.T) {
 	started := make(chan struct{})
 	cancelled := make(chan struct{})

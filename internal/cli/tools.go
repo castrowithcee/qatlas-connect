@@ -321,7 +321,7 @@ func newInvokeCommand(opts *Options, registry *capability.Registry) *cobra.Comma
 			})
 			if err != nil {
 				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					err = pastDeadline(err, invokeTimeout)
+					err = pastDeadline(err, invokeTimeout, registry, args[0])
 				}
 				return withAudit(classifyUserError(err), audit.Bytes())
 			}
