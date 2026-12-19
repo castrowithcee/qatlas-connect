@@ -369,6 +369,7 @@ func TestRequestOfAToolWithAnExplicitNameOffersOnlySwitching(t *testing.T) {
 // connection in the same step.
 func TestRequestDecisionNeedsTheAdminSessionAndApproves(t *testing.T) {
 	w := newRequestWorld(t, "locked")
+	w.approveVaulted()
 	w.ask("vaulted", "", "wiki.pages.delete")
 	w.onRequest()
 	pump(t, w.m, "y")

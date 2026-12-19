@@ -29,8 +29,8 @@ func (m *Model) requestRemoveChoiceView(r manage.OpenRequest) string {
 	if c.preview.EmptyList {
 		details = append(details, m.indentedWith(styles.warning, tr(tRequestRemoveEmpty)))
 	}
-	if c.preview.ApprovalExpected {
-		details = append(details, m.indentedWith(styles.hint, tr(tRequestApprovalExpected)))
+	if note := requestApprovalNote(c.preview); note != "" {
+		details = append(details, m.indentedWith(styles.hint, note))
 	}
 	return m.questionText(question{
 		title:       tr(tRequestRemoveTitle, m.logText(r.Connection)),
