@@ -91,9 +91,9 @@ func (c *CertificateConsent) allows(change approval.Change, before approval.Repo
 	return onlyFields(change, approval.FieldCACertificates, approval.FieldOrigin)
 }
 
-// onlyFields reports whether change is a change of an approved connection in nothing but fields.
+// onlyFields reports whether change is a change of an approved connection in some of fields and nothing else.
 func onlyFields(change approval.Change, fields ...string) bool {
-	return !change.New && !slices.ContainsFunc(change.Fields, func(f approval.FieldChange) bool {
+	return !change.New && !change.Unnamed() && !slices.ContainsFunc(change.Fields, func(f approval.FieldChange) bool {
 		return !slices.Contains(fields, f.Field)
 	})
 }

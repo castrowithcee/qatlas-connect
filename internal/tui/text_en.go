@@ -481,6 +481,7 @@ var textEN = map[textID]string{
 	tApprovalsMissing:                                          "The vault holds no approvals since it moved to a post-quantum key: every connection that reads a vault credential stays refused until it is approved again here.",
 	tApprovalNew:                                               "new connection, not yet approved",
 	tApprovalChanged:                                           "%s changed",
+	tApprovalUnnamed:                                           "changed in a way no field names",
 	tApprovalRenamedItem:                                       "renamed %s -> %s",
 	tApprovalUnchangedCount:                                    "unchanged: %d",
 	tApprovalCredentialsChanged:                                "credentials changed",

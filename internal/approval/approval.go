@@ -145,6 +145,10 @@ type Change struct {
 	UnconfirmedCertificates bool
 }
 
+// Unnamed reports whether a connection that was approved before is open for a change no field names. Nobody can
+// have seen what changed, so only an explicit approval may release it, never a save.
+func (c Change) Unnamed() bool { return !c.New && len(c.Fields) == 0 }
+
 // Report is what Pending finds.
 type Report struct {
 	// Open lists the connections that are not approved as they are configured now, by name.
@@ -460,15 +464,15 @@ func tools(values []string) string {
 // targets, exclusions, tools, its state, its active-until limit, or a plain rename of its credential, never one "stored
 // anew" (the vault holds a different entry under the same credential name), which a form cannot tell apart
 // from an ordinary rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form hid that
-// either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates). Anything
-// else - a changed provider, a changed origin (a service's base_url), or a credential replaced under the same
+// either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates). A change no
+// field names (see Change.Unnamed) is never approvable. Anything else - a changed provider, a changed origin (a service's base_url), or a credential replaced under the same
 // name - left it open outside the fields the form shows, so saving unrelated fields must never approve it in
 // passing.
 //
 // This is the one rule every caller that saves a connection directly by name uses to decide whether that
 // save may approve it on its own; nothing else decides that on its own.
 func DirectApprovable(change Change) bool {
-	if change.UnconfirmedCertificates {
+	if change.UnconfirmedCertificates || change.Unnamed() {
 		return false
 	}
 	if change.New {

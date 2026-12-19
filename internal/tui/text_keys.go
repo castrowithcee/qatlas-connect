@@ -353,6 +353,7 @@ const (
 	tApprovalsMissing                        textID = "ApprovalsMissing"
 	tApprovalNew                             textID = "ApprovalNew"
 	tApprovalChanged                         textID = "ApprovalChanged"
+	tApprovalUnnamed                         textID = "ApprovalUnnamed"
 	tApprovalRenamedItem                     textID = "ApprovalRenamedItem"
 	tApprovalUnchangedCount                  textID = "ApprovalUnchangedCount"
 	tApprovalCredentialsChanged              textID = "ApprovalCredentialsChanged"
