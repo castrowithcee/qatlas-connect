@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html/template"
+	"io"
 	"net"
 	"net/http"
 	"sort"
@@ -32,10 +33,10 @@ import (
 // guard alone (see New) never has to supply one.
 type Tester func(ctx context.Context, connection string) (provider.Class, error)
 
-// tokenTTL bounds how long the one-time access token stays valid before it must be discarded and a new
+// TokenTTL bounds how long the one-time access token stays valid before it must be discarded and a new
 // run started. It is short: the token only ever has to survive the moment between printing it and a
 // browser loading it.
-const tokenTTL = 5 * time.Minute
+const TokenTTL = 5 * time.Minute
 
 // ProviderRow is one secretfree row of the provider overview.
 type ProviderRow struct {
@@ -101,10 +102,12 @@ type Server struct {
 	// now is a seam so a test can move the clock without sleeping.
 	now func() time.Time
 
-	mu         sync.Mutex
-	token      string
-	tokenAt    time.Time
-	tokenUsed  bool
+	mu        sync.Mutex
+	token     string
+	tokenAt   time.Time
+	tokenUsed bool
+	// coupled is closed once the token is redeemed.
+	coupled    chan struct{}
 	sessionSet bool
 	session    string
 	csrf       string
@@ -189,6 +192,7 @@ func New(overview Overview, v *vault.Vault, svc *manage.Service,
 		credTmpl: credTmpl,
 		now:      time.Now,
 		token:    token,
+		coupled:  make(chan struct{}),
 		overview: overview,
 		vault:    v,
 		svc:      svc,
@@ -235,6 +239,9 @@ func randomCSRF() (string, error) {
 func (s *Server) URL() string {
 	return fmt.Sprintf("http://%s/?token=%s", s.addr, s.token)
 }
+
+// Coupled returns a channel that is closed once a browser has redeemed the one-time token.
+func (s *Server) Coupled() <-chan struct{} { return s.coupled }
 
 // Addr returns the 127.0.0.1 address, with the OS-assigned port, this run listens on.
 func (s *Server) Addr() string { return s.addr }
@@ -294,9 +301,26 @@ func (s *Server) takeNotice() string {
 
 const sessionCookieName = "qatlas_web_session"
 
+// startPath is where a redeemed token redirects to. A browser that came from a local file withholds the
+// SameSite=Strict session cookie along the whole redirect chain, so the overview is only reachable by a
+// navigation this origin starts itself, which the refresh of startPage is.
+const startPath = "/start"
+
+const startPage = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>qconnect</title>
+<meta http-equiv="refresh" content="0;url=/"></head>
+<body><p><a href="/">Continue to qconnect</a></p></body></html>
+`
+
+func handleStart(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = io.WriteString(w, startPage)
+}
+
 func (s *Server) mux() http.Handler {
 	mux := s.serviceMux()
 	mux.HandleFunc("GET /{$}", s.handleRoot)
+	mux.HandleFunc("GET "+startPath, handleStart)
 	mux.HandleFunc("GET "+stylesheetPath, s.withSession(s.handleStylesheet))
 	mux.HandleFunc("GET "+scriptPrefix+"{name}", s.withSession(s.handleScript))
 	mux.HandleFunc("POST "+targetListPath, s.withTargetGuard(s.handleTargetList))
@@ -407,19 +431,19 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		})
 		// The token leaves the URL once it is redeemed, so it never sits in browser history, a bookmark, or
 		// a referrer.
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, startPath, http.StatusSeeOther)
 		return
 	}
 	http.Error(w, "forbidden", http.StatusForbidden)
 }
 
 // redeem checks token in constant time against the one this run printed, refuses one already used or
-// past tokenTTL, and on success starts this run's single browser session and consumes the token so it can
+// past TokenTTL, and on success starts this run's single browser session and consumes the token so it can
 // never be redeemed again.
 func (s *Server) redeem(token string) (session string, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.tokenUsed || s.now().After(s.tokenAt.Add(tokenTTL)) {
+	if s.tokenUsed || s.now().After(s.tokenAt.Add(TokenTTL)) {
 		return "", false
 	}
 	if subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) != 1 {
@@ -434,6 +458,7 @@ func (s *Server) redeem(token string) (session string, ok bool) {
 		return "", false
 	}
 	s.tokenUsed = true
+	close(s.coupled)
 	s.session = newSession
 	s.sessionSet = true
 	s.csrf = csrf

@@ -43,6 +43,9 @@ func codeFor(err error) output.Code {
 // always carries one.
 const fallbackStep = "Check the message and try again."
 
+// unsureStep takes the place of fallbackStep where a change may have been applied.
+const unsureStep = "Check the message and the current state before you repeat the call."
+
 // failureFor is the diagnostic of err on the command line, for the kit to write and to map to an exit code.
 // It adds only what Connect owns: the code, the next step per route, and the detail. A value that cannot be
 // shown and a bad field selection are handed on as they are, so the kit classifies them as usage problems.
@@ -61,6 +64,9 @@ func failureFor(err error, format output.Format, redactor *redact.Redactor) erro
 	step := nextStep(err, routeCLI)
 	if step == "" {
 		step = fallbackStep
+		if deadline != nil && deadline.unsure {
+			step = unsureStep
+		}
 	}
 	failure := &kitcli.Failure{Code: codeFor(err), Message: err.Error(), NextStep: step, Cause: err}
 	if agent := nextStep(err, routeAgent); agent != "" && agent != nextStep(err, routeCLI) {

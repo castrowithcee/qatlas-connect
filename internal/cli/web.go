@@ -6,12 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"os/exec"
 	"os/signal"
-	"runtime"
 	"sort"
-	"syscall"
 
 	"github.com/spf13/cobra"
 
@@ -33,10 +29,12 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 			"a browser with this run. It opens that browser where it can; where it cannot, the URL is the\n" +
 			"only output and nothing else is tried.\n\n" +
 			"The URL carries a random, one-time access token, valid for a few minutes and good for exactly\n" +
-			"one browser. Opening it couples that browser to this process: the token is consumed, a session\n" +
-			"cookie takes its place, and the browser is redirected to the same address without the token, so\n" +
-			"it never sits in history, a bookmark, or a referrer. A reused or expired token is refused, and so\n" +
-			"is every request from a browser that never redeemed one.\n\n" +
+			"one browser. The browser is started on a private file that only this user can read and that leads to\n" +
+			"the URL, so the token appears in no process argument; the file is gone once the browser is coupled,\n" +
+			"the token expired, or the command ended. Opening the URL couples that browser to this process: the\n" +
+			"token is consumed, a session cookie takes its place, and the browser is redirected to an address\n" +
+			"without the token, so it never sits in history, a bookmark, or a referrer. A reused or expired token\n" +
+			"is refused, and so is every request from a browser that never redeemed one.\n\n" +
 			"The coupled browser sees one page: the providers, services, credentials, and connections this\n" +
 			"configuration and this build's registry describe, with no secret value ever read or shown, plus\n" +
 			"this run's admin status. A future write needs its own, separate admin approval: with an\n" +
@@ -101,22 +99,19 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 				return err
 			}
 
-			ctx, cancel := signal.NotifyContext(c.Context(), os.Interrupt, syscall.SIGTERM)
+			ctx, cancel := signal.NotifyContext(c.Context(), stopSignals()...)
 			defer cancel()
 
-			url := server.URL()
-			fmt.Fprintf(c.ErrOrStderr(), "qconnect: open %s to couple this browser (valid once, expires soon)\n", url)
+			fmt.Fprintf(c.ErrOrStderr(), "qconnect: open %s to couple this browser (valid once, expires soon)\n", server.URL())
 			if checkInteractive() {
 				if required, err := server.AdminPassphraseRequired(); err == nil && required {
 					fmt.Fprintln(c.ErrOrStderr(),
 						"qconnect: press enter here to approve the coupled browser with the vault passphrase")
 				}
 			}
-			open := opts.Opener
-			if open == nil {
-				open = openBrowser
-			}
-			if err := open(url); err != nil {
+			removeLaunchFile, err := launchBrowser(ctx, server, opts.Opener)
+			defer removeLaunchFile()
+			if err != nil {
 				fmt.Fprintln(c.ErrOrStderr(), "qconnect: could not open a browser automatically; use the URL above")
 			}
 
@@ -244,26 +239,4 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-// openBrowser starts the platform's default way of opening a URL, without waiting for it and without
-// letting its output reach this process's own streams. It is a best-effort convenience: a nil return
-// means the platform opener was started, not that a browser actually showed the page, and any failure
-// simply leaves the printed URL as the way to continue.
-func openBrowser(url string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", url)
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		cmd = exec.Command("xdg-open", url)
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	// Reap the opener in the background once it exits, so it never lingers as a zombie process.
-	go func() { _ = cmd.Wait() }()
-	return nil
 }

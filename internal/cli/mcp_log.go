@@ -57,6 +57,8 @@ func (e *mcpExchange) classify(message mcpMessage) {
 type mcpCall struct {
 	// core holds the fields the application core logged for an invoke that reached it.
 	core *invokelog.Fields
+	// operation is the tool an invoke named, empty for every other call.
+	operation string
 	// request marks an invoke of the reserved request operation, which logs request events and no invoke.
 	request bool
 	// requests holds those events, in the order the core logged them.

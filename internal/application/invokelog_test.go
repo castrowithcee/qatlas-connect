@@ -11,8 +11,10 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
+	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -284,5 +286,104 @@ func TestInvokeLogCarriesTheConnectionID(t *testing.T) {
 				t.Fatalf("entry = %s, want connection_id %q", data, want)
 			}
 		})
+	}
+}
+
+// checkedLog appends like the vault process: it refuses an entry that does not validate, then signs it.
+type checkedLog struct{ connlog.SigningWriter }
+
+func (l checkedLog) Append(f invokelog.Fields) error {
+	if err := f.Validate(); err != nil {
+		return err
+	}
+	return l.SigningWriter.Append(f)
+}
+
+func unlockedVault(t *testing.T) *vault.Vault {
+	t.Helper()
+	vault.LowerWorkFactorForTests()
+	store := vault.New(t.TempDir())
+	if err := store.Set("gh", "token", "synthetic", func(string) (string, error) { return "log-phrase", nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Unlock("log-phrase"); err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+// signedEntry is a line of the log with its check value.
+type signedEntry struct {
+	invokelog.Entry
+	MAC string `json:"mac"`
+}
+
+func signedEntries(t *testing.T, vaultDir string) []signedEntry {
+	t.Helper()
+	data, err := os.ReadFile(latestDayFile(t, vaultDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []signedEntry
+	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+		var entry signedEntry
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, entry)
+	}
+	return entries
+}
+
+// What a caller wrote for a tool or a connection that does not exist reaches the log only in the form of a
+// name, and never as the name of a management operation. Every call keeps its signed entry.
+func TestInvokeLogTakesOnlyNamesOfWhatWasNotFound(t *testing.T) {
+	store := unlockedVault(t)
+	core, _ := testCore(t, []string{"primary"}, nil, true)
+	var audit strings.Builder
+	core.SetAudit(&audit)
+	core.SetInvokeLog(checkedLog{connlog.SigningWriter{Logger: invokelog.New(store.Dir(), 0), Vault: store}}, "cli", nil)
+
+	long := strings.Repeat("x", 300)
+	const unknownTool, unknownConnection = "unknown-operation", "unknown-connection"
+	tests := []struct {
+		request InvokeRequest
+		want    invokelog.Entry
+	}{
+		{InvokeRequest{Operation: "fake.pages." + long}, invokelog.Entry{Result: unknownTool}},
+		{InvokeRequest{Operation: "free text of an agent"}, invokelog.Entry{Result: unknownTool}},
+		{InvokeRequest{Operation: "vault.approve", Version: 3}, invokelog.Entry{Result: unknownTool}},
+		{InvokeRequest{Operation: "config.connection.create"}, invokelog.Entry{Result: unknownTool}},
+		{InvokeRequest{Operation: "config.target.list"}, invokelog.Entry{Result: unknownTool}},
+		{InvokeRequest{Operation: "mcp/initialize"}, invokelog.Entry{Result: unknownTool}},
+		{InvokeRequest{Operation: "fake.pages.*"}, invokelog.Entry{Result: unknownTool}},
+		{InvokeRequest{Operation: "fake.pages.gte", Version: 2, Connection: "primary"},
+			invokelog.Entry{Operation: "fake.pages.gte", Version: 2, Connection: "primary", Result: unknownTool}},
+		{InvokeRequest{Operation: "fake.pages.gte", Version: -1, Connection: "some free text"},
+			invokelog.Entry{Operation: "fake.pages.gte", Result: unknownTool}},
+		{InvokeRequest{Operation: "fake.pages.get", Connection: long, Arguments: json.RawMessage(`{"id":"7"}`)},
+			invokelog.Entry{Operation: "fake.pages.get", Version: 1, Effect: "read", Result: unknownConnection}},
+		{InvokeRequest{Operation: "fake.pages.get", Connection: "primray|free text", Arguments: json.RawMessage(`{"id":"7"}`)},
+			invokelog.Entry{Operation: "fake.pages.get", Version: 1, Effect: "read", Connection: "primray", Result: unknownConnection}},
+	}
+	for _, tt := range tests {
+		if _, err := core.Invoke(context.Background(), tt.request); err == nil {
+			t.Fatalf("Invoke(%+v) succeeded", tt.request)
+		}
+	}
+	if audit.Len() != 0 {
+		t.Fatalf("warnings = %s", audit.String())
+	}
+
+	entries := signedEntries(t, store.Dir())
+	if len(entries) != len(tests) {
+		t.Fatalf("log holds %d entries, want %d", len(entries), len(tests))
+	}
+	for i, got := range entries {
+		want := tests[i].want
+		if got.Operation != want.Operation || got.Version != want.Version || got.Connection != want.Connection ||
+			got.Effect != want.Effect || got.Result != want.Result || got.MAC == "" {
+			t.Errorf("entry of %.60q = %+v, want %+v, signed", tests[i].request.Operation, got, want)
+		}
 	}
 }
