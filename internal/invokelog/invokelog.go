@@ -149,7 +149,7 @@ type Fields struct {
 
 // The bounds Validate holds the fields of an entry to.
 const (
-	maxTextLength   = 256
+	MaxTextLength   = 256
 	maxClientLength = 128
 	maxVersion      = 1 << 20
 )
@@ -347,7 +347,7 @@ var toolSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 // "<provider>.<segment>.*" with one trailing wildcard. It checks the form only, not whether a tool exists.
 func validToolRef(tool string) bool {
 	segments := strings.Split(tool, ".")
-	if len(segments) < 3 || len(tool) > maxTextLength {
+	if len(segments) < 3 || len(tool) > MaxTextLength {
 		return false
 	}
 	if segments[len(segments)-1] == "*" {
@@ -517,19 +517,19 @@ func (f Fields) Validate() error {
 	if f.RespBytes != nil && (*f.RespBytes < 0 || *f.RespBytes > MaxRespBytes) {
 		return errors.New("resp_bytes is out of range")
 	}
-	if err := checkText("operation", f.Operation, maxTextLength); err != nil {
+	if err := checkText("operation", f.Operation, MaxTextLength); err != nil {
 		return err
 	}
-	if err := checkText("connection", f.Connection, maxTextLength); err != nil {
+	if err := checkText("connection", f.Connection, MaxTextLength); err != nil {
 		return err
 	}
-	if err := checkText("tool", f.Tool, maxTextLength); err != nil {
+	if err := checkText("tool", f.Tool, MaxTextLength); err != nil {
 		return err
 	}
-	if err := checkText("former connection", f.FormerConnection, maxTextLength); err != nil {
+	if err := checkText("former connection", f.FormerConnection, MaxTextLength); err != nil {
 		return err
 	}
-	if err := checkText("token", f.Token, maxTextLength); err != nil {
+	if err := checkText("token", f.Token, MaxTextLength); err != nil {
 		return err
 	}
 	if f.Client != nil {

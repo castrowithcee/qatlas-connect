@@ -1235,20 +1235,19 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 
 // logInvoke appends one invocation log entry for a completed call to Invoke, whatever it did or returned.
 // descriptor and resolved are zero where the failure happened before they were resolved, in which case the
-// entry falls back to what the request itself asked for, so an unknown operation or connection still gets a
-// row instead of none. A log failure is reported as a warning through the same audit writer the CLI and the
-// MCP broker already flush to their stderr, and never changes err or response themselves; so is an entry
-// written without a check value only because the writer that would have signed it failed (see
-// invokelog.UnsignedError).
+// entry falls back to what the request itself asked for, as far as it has the form of a name, so an unknown
+// operation or connection still gets a row instead of none. A log failure is reported as a warning through
+// the audit writer the CLI and the MCP broker flush to their stderr, and never changes err or response
+// themselves; so is an entry written without a check value only because the writer that would have signed
+// it failed (see invokelog.UnsignedError).
 func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeResponse,
 	descriptor capability.Descriptor, resolved *config.Resolved, start time.Time, err error) {
 	if c.invokeLog == nil {
 		return
 	}
-	fields := invokelog.Fields{
-		Path: c.invokePath, Client: c.invokeClient, Operation: request.Operation, Version: request.Version,
-		Connection: request.Connection, Result: auditResult(err), Duration: time.Since(start),
-	}
+	fields := requestedNames(request)
+	fields.Path, fields.Client = c.invokePath, c.invokeClient
+	fields.Result, fields.Duration = auditResult(err), time.Since(start)
 	// Sizes only, never content. An error leaves resp_bytes out: its code is already the result.
 	fields.ReqBytes = &reqBytes
 	if err == nil {
