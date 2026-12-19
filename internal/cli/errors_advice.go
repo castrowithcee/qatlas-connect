@@ -5,6 +5,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-kit/output"
 )
 
 // unsupportedStep is the next step of unsupported-capability: the advice the core decided from the reason, or
@@ -73,4 +74,29 @@ func unknownOperationStep(err error, r route) string {
 		return ""
 	}
 	return "call search to find tool IDs, with all also the tools no connection offers"
+}
+
+// stepOfCode is the next step of the codes whose step needs the error itself or the route.
+func stepOfCode(err error, r route) string {
+	switch codeFor(err) {
+	case application.CodeUnsupportedCapability:
+		return unsupportedStep(err, r)
+	case application.CodeConnectionSelection:
+		return selectionStep(err, r)
+	case output.CodeTLS:
+		return tlsStep(r)
+	}
+	return unknownOperationStep(err, r)
+}
+
+// tlsStep is the next step of a failed secure connection: a certificate is trusted by a person only, since the
+// service's certificates are part of the approval of its connections.
+func tlsStep(r route) string {
+	if r == routeMCP || r == routeAgent {
+		return "an agent cannot trust a certificate; ask the user to check the server certificate and URL, or to " +
+			"add its CA certificate to the service and approve its connections, or to install it in the operating system"
+	}
+	return "check the server certificate and URL; for a private CA, add its certificate to the service with " +
+		"'qconnect config certificates set <service> <file>' or in 'qconnect tui' and approve its connections, " +
+		"or install it in the operating system"
 }

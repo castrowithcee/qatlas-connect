@@ -542,6 +542,8 @@ var textDE = map[textID]string{
 	footerID("{space} fold unchanged"):                         "{space} Unverändertes einklappen",
 	footerID("{up}/{down} scroll"):                             "{up}/{down} scrollen",
 	footerID("{pageup}/{pagedown} scroll"):                     "{pageup}/{pagedown} scrollen",
+	footerID("{yes} trust"):                                    "{yes} vertrauen",
+	footerID("{enter} set"):                                    "{enter} setzen",
 	footerID("{yes} approve all"):                              "{yes} alle freigeben",
 	tRenameLabelID:                                             "id",
 	tRenameLabelEntry:                                          "Eintrag",

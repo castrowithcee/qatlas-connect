@@ -7,7 +7,7 @@ import (
 // screenBeneath is the screen a dialog stands over, and false for a screen that is none.
 func (m *Model) screenBeneath(s screen) (screen, bool) {
 	switch s {
-	case screenSecret:
+	case screenSecret, screenCerts, screenCertTrust:
 		return screenForm, true
 	case screenVaultOffer:
 		switch {
