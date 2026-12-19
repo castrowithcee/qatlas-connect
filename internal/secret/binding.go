@@ -3,6 +3,7 @@ package secret
 import (
 	"context"
 	"crypto/x509"
+	"slices"
 	"sync/atomic"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -18,6 +19,8 @@ type binding struct {
 	scope  vault.Scope
 	origin string
 	roots  []*x509.Certificate
+	// identifiers is the roles of the connection's provider that are plain user identifiers.
+	identifiers []string
 	// sealed is set once a secret of an encrypted vault was handed out for the request.
 	sealed atomic.Bool
 }
@@ -25,7 +28,7 @@ type binding struct {
 func bindingOf(resolved *config.Resolved) *binding {
 	// Certificates that do not parse make the connection faulty; none of them is trusted.
 	roots, _ := config.ParseCACertificates(resolved.CACertificates)
-	return &binding{scope: ScopeOf(resolved), origin: resolved.BaseURL, roots: roots}
+	return &binding{scope: ScopeOf(resolved), origin: resolved.BaseURL, roots: roots, identifiers: resolved.Identifiers}
 }
 
 func bindingFrom(ctx context.Context) *binding {
@@ -68,4 +71,14 @@ func ServiceRoots(ctx context.Context) (string, []*x509.Certificate) {
 func (r *Resolver) FromEncryptedVault() *Resolver {
 	r.encrypted = true
 	return r
+}
+
+// registerFor registers value with the redactor, unless role is declared a plain user identifier by the
+// provider of the connection ctx is bound to. An unbound ctx knows no such declaration, so its values are
+// always registered.
+func (r *Resolver) registerFor(ctx context.Context, role, value string) {
+	if b := bindingFrom(ctx); b != nil && slices.Contains(b.identifiers, role) {
+		return
+	}
+	r.register(value)
 }

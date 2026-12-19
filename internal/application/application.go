@@ -1527,7 +1527,7 @@ func (c *Core) connection(name string) (*config.Resolved, error) {
 		TokenScopes:    c.config.TokenScopes(name),
 		Disabled:       connection.Disabled,
 		ActiveUntil:    connection.ActiveUntilCanonical(),
-		ServiceAccount: connection.ServiceAccount,
+		ServiceAccount: connection.ServiceAccount, Identifiers: c.config.IdentifierRoles(service.Provider),
 	}
 	resolved.HoldOutdatedTargets(connection)
 	return resolved, nil
