@@ -283,16 +283,25 @@ func TestInstallPS1FreshAndReinstall(t *testing.T) {
 		if got := readFile(t, e.exe()+".old"); got != "program two" {
 			t.Errorf("qconnect.exe.old after third run = %q", got)
 		}
+		if left := e.stageLeftovers(); len(left) != 0 {
+			t.Errorf("staging left behind: %v", left)
+		}
+	})
+}
 
-		// A run while the previous program still runs keeps that file and moves the current one to another name.
-		keepRunning(t, e.exe()+".old")
-		e.publish("v1.0.3", "program four", releaseOptions{})
+// A run while the previous program still runs keeps that file and moves the current one to another name.
+func TestInstallPS1BesideARunningPreviousProgram(t *testing.T) {
+	forEachShell(t, func(t *testing.T, e *psEnv) {
+		e.publish("v1.0.0", "program one", releaseOptions{})
 		e.mustRun()
-		if got := readFile(t, e.exe()); got != "program four" {
+		keepRunning(t, e.exe()+".old")
+		e.publish("v1.0.1", "program two", releaseOptions{})
+		e.mustRun()
+		if got := readFile(t, e.exe()); got != "program two" {
 			t.Errorf("binary after a run beside a running qconnect.exe.old = %q", got)
 		}
 		aside, _ := filepath.Glob(e.exe() + ".old-*")
-		if len(aside) != 1 || readFile(t, aside[0]) != "program three" {
+		if len(aside) != 1 || readFile(t, aside[0]) != "program one" {
 			t.Errorf("program moved aside = %v, want one file with the replaced program", aside)
 		}
 		if left := e.stageLeftovers(); len(left) != 0 {
