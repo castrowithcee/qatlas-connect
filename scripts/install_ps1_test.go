@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -286,6 +287,66 @@ func TestInstallPS1FreshAndReinstall(t *testing.T) {
 			t.Errorf("staging left behind: %v", left)
 		}
 	})
+}
+
+// A run while the previous program still runs keeps that file and moves the current one to another name.
+func TestInstallPS1BesideARunningPreviousProgram(t *testing.T) {
+	forEachShell(t, func(t *testing.T, e *psEnv) {
+		e.publish("v1.0.0", "program one", releaseOptions{})
+		e.mustRun()
+		keepRunning(t, e.exe()+".old")
+		e.publish("v1.0.1", "program two", releaseOptions{})
+		e.mustRun()
+		if got := readFile(t, e.exe()); got != "program two" {
+			t.Errorf("binary after a run beside a running qconnect.exe.old = %q", got)
+		}
+		aside, _ := filepath.Glob(e.exe() + ".old-*")
+		if len(aside) != 1 || readFile(t, aside[0]) != "program one" {
+			t.Errorf("program moved aside = %v, want one file with the replaced program", aside)
+		}
+		if left := e.stageLeftovers(); len(left) != 0 {
+			t.Errorf("staging left behind: %v", left)
+		}
+	})
+}
+
+const holdProgramEnv = "QCONNECT_TEST_HOLD_PROGRAM"
+
+// keepRunning replaces path with this test binary and runs it from there until the test ends.
+func keepRunning(t *testing.T, path string) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, program, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(path, "-test.run=^TestHoldProgram$")
+	cmd.Env = append(os.Environ(), holdProgramEnv+"=1")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = stdin.Close()
+		_ = cmd.Wait()
+	})
+}
+
+// TestHoldProgram is the program keepRunning starts: it runs until its standard input closes.
+func TestHoldProgram(t *testing.T) {
+	if os.Getenv(holdProgramEnv) == "" {
+		t.Skip("only runs as the program another test starts")
+	}
+	_, _ = io.Copy(io.Discard, os.Stdin)
 }
 
 func TestInstallPS1PathHandling(t *testing.T) {
