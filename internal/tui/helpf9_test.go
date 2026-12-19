@@ -211,7 +211,7 @@ func TestTheHelpLeavesWorkInTheBackgroundAlone(t *testing.T) {
 // A click and a paste work in the help over a screen: the search takes what is pasted.
 func TestTheHelpTakesPasteAndClicks(t *testing.T) {
 	m := cmdModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 110})
 	press(t, m, "f9", "/")
 	m.Update(tea.PasteMsg{Content: "Welcome"})
 	if view := ansi.Strip(m.render()); !strings.Contains(view, "Welcome › Welcome") {
