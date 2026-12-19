@@ -226,6 +226,9 @@ func TestRequestDetailShowsGroupsTicksAndReason(t *testing.T) {
 	w.ask("reader", "needed\nto \x1b[31mclean up", "wiki.pages.delete", "wiki.pages.update", "wiki.spaces.create")
 	w.onRequest()
 	view := flatText(w.m.render())
+	if ids := w.m.helpScreens(); ids[0] != "access/approvals/request" {
+		t.Errorf("the request names %q, want access/approvals/request first", ids)
+	}
 	for _, want := range []string{"Pages (2)", "Spaces (1)", "[x] wiki.pages.delete", "[x] wiki.spaces.create",
 		"Tools: 3 of 3 ticked", "not verified", `"needed\nto \u001b[31mclean up"`, "/work/demo"} {
 		if !strings.Contains(view, want) {

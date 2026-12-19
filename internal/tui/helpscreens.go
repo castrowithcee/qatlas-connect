@@ -95,17 +95,19 @@ const (
 	helpStatePayload = "payload"
 	helpStateDetail  = "detail"
 	helpStateRun     = "run"
+	helpStateRequest = "request"
 )
 
 // sectionStates are the states each section has besides its tab: a list with entries, an empty one, the form
-// of an entry and the detail of one. A page section (Vault, General, Transfer, Update) and the Overview are
-// their tab alone, but the self-test also has the screen of a run.
+// of an entry and the detail of one; the Approvals also show the detail of a request. A page section (Vault,
+// General, Transfer, Update) and the Overview are their tab alone, but the self-test also has the screen of a
+// run.
 var sectionStates = [sectionCount][]string{
 	sectionServices:    {helpStateList, helpStateEmpty, helpStateForm, helpStateDetail},
 	sectionCredentials: {helpStateList, helpStateEmpty, helpStateForm, helpStatePayload, helpStateDetail},
 	sectionConnections: {helpStateList, helpStateEmpty, helpStateForm, helpStateDetail},
 	sectionDefaults:    {helpStateList, helpStateEmpty, helpStateForm},
-	sectionApprovals:   {helpStateList, helpStateEmpty, helpStateDetail},
+	sectionApprovals:   {helpStateList, helpStateEmpty, helpStateDetail, helpStateRequest},
 	sectionTokens:      {helpStateList, helpStateEmpty, helpStateForm, helpStateDetail},
 	sectionLogs:        {helpStateList, helpStateEmpty, helpStateDetail},
 	sectionSelftest:    {helpStateRun},
@@ -256,6 +258,9 @@ func (m *Model) stateHelp() string {
 			return ""
 		}
 		state = helpStateDetail
+		if m.requestDetail != "" {
+			state = helpStateRequest
+		}
 	case m.screen == screenLogDetail || m.detailFocused():
 		state = helpStateDetail
 	case m.screen == screenSelftest:
