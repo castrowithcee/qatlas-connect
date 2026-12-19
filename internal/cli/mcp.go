@@ -619,7 +619,7 @@ func (s *mcpServer) startToolCall(parent context.Context, message mcpMessage, cl
 		result, audit, err := s.callTool(requestContext, params.Name, params.Arguments, client, session, call)
 		s.writeAudit(audit)
 		if err != nil && errors.Is(requestContext.Err(), context.DeadlineExceeded) {
-			err = pastDeadline(err, s.timeout)
+			err = pastDeadline(err, s.timeout, s.registry, call.operation)
 		}
 		response := mcpResultResponse(message.ID, toolResult(result, err, s.opts.Redactor))
 
@@ -702,7 +702,7 @@ func (s *mcpServer) callTool(ctx context.Context, name string, raw json.RawMessa
 			return nil, nil, err
 		}
 		// A tool request is no tool call: the core answers it itself and writes request entries only.
-		call.request = request.Operation == application.OperationRequest
+		call.operation, call.request = request.Operation, request.Operation == application.OperationRequest
 		core.SetAudit(&audit)
 		response, err := core.Invoke(ctx, request)
 		return response, audit.Bytes(), err
