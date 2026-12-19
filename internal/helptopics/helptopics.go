@@ -268,7 +268,7 @@ Exit code 1 is a runtime or provider failure:
 - not-found: the provider does not hold the resource or does not show it to this credential; check the target the message names.
 - timeout: the provider did not answer in time; a non-idempotent call is not retried.
 - rate-limited: the provider refuses further requests for now; wait before retrying.
-- invalid-provider-response: the provider result does not satisfy the output schema.
+- invalid-provider-response: the provider result does not satisfy the output schema; a tool that changes data may have applied the change, so read the current state before repeating it.
 - provider-error: the provider answered with something unusable.
 - runtime: anything else failed.
 
