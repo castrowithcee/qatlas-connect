@@ -105,14 +105,14 @@ func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	}
 	v := s.vault
 	s.mu.Unlock()
-	defer s.beginKeyWork()()
+	defer s.key.Begin()()
 
 	_, locked, _ := manage.AdminRequired(v)
 	if err := manage.VerifyAdmin(v, passphrase); err != nil {
 		return err
 	}
 	if locked {
-		s.restartKeyClock()
+		s.key.Unlocked()
 	}
 	// An unlock moves the vault to a post-quantum key; a vault process with the earlier key is replaced.
 	if locked && s.svc != nil {

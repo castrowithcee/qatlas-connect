@@ -137,8 +137,8 @@ type Server struct {
 	// It is taken before writeMu, never while holding it.
 	checkMu sync.Mutex
 
-	// key is this run's own hold on the vault key (see vaultkey.go). Guarded by mu.
-	key keyState
+	// key is this run's own hold on the vault key (see vaultkey.go). Its lock is taken before mu.
+	key *manage.KeyHold
 
 	overview Overview
 
@@ -208,6 +208,7 @@ func New(overview Overview, v *vault.Vault, svc *manage.Service,
 		tester:   tester,
 	}
 	s.admin = manage.NewAdminSession(true, func() time.Time { return s.now() })
+	s.key = manage.NewKeyHold(v, func() time.Time { return s.now() }, nil)
 	s.tokenAt = s.now()
 	s.http = &http.Server{Handler: s.mux()}
 	return s, nil

@@ -10,22 +10,21 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
-// stubVaultProcess makes the vault process answer with the returned setter's last value until the test ends.
-func stubVaultProcess(t *testing.T, status vaultproc.Status, err error) (set func(vaultproc.Status, error)) {
-	t.Helper()
+// stubVaultProcess makes the vault process of s answer with the last value of the returned setter. It comes
+// before the unlock, since it starts a new hold on the key.
+func stubVaultProcess(s *Server, v *vault.Vault, status vaultproc.Status, err error) (set func(vaultproc.Status, error)) {
 	var mu sync.Mutex
-	old := vaultStatusFn
-	vaultStatusFn = func(context.Context, *vault.Vault) (vaultproc.Status, error) {
+	s.key = manage.NewKeyHold(v, func() time.Time { return s.now() }, func(context.Context) (vaultproc.Status, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		return status, err
-	}
-	t.Cleanup(func() { vaultStatusFn = old })
+	})
 	return func(st vaultproc.Status, e error) {
 		mu.Lock()
 		status, err = st, e
@@ -33,16 +32,18 @@ func stubVaultProcess(t *testing.T, status vaultproc.Status, err error) (set fun
 	}
 }
 
-// approvedWebServer returns a server whose vault this run unlocked itself and whose admin approval is active.
-func approvedWebServer(t *testing.T) (*Server, *vault.Vault, *http.Cookie, string) {
+// approvedWebServer returns a server whose vault this run unlocked itself and whose admin approval is
+// active, with a vault process that answers as given until set changes it.
+func approvedWebServer(t *testing.T, status vaultproc.Status, err error) (s *Server, v *vault.Vault, cookie *http.Cookie, csrf string, set func(vaultproc.Status, error)) {
 	t.Helper()
-	v := encryptedTestVault(t)
+	v = encryptedTestVault(t)
 	v.Forget()
-	s, cookie, csrf := coupledServer(t, v, time.Hour)
+	s, cookie, csrf = coupledServer(t, v, time.Hour)
+	set = stubVaultProcess(s, v, status, err)
 	if err := s.VerifyAndGrantAdmin(syntheticPassphrase); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
-	return s, v, cookie, csrf
+	return s, v, cookie, csrf, set
 }
 
 func wantEnded(t *testing.T, s *Server, v *vault.Vault, cookie *http.Cookie, csrf string) {
@@ -69,8 +70,7 @@ func wantEnded(t *testing.T, s *Server, v *vault.Vault, cookie *http.Cookie, csr
 
 // A vault process the run saw ends: the run forgets its key and ends the approval.
 func TestWebForgetsKeyWhenVaultProcessEnds(t *testing.T) {
-	set := stubVaultProcess(t, vaultproc.Status{PID: 4242}, nil)
-	s, v, cookie, csrf := approvedWebServer(t)
+	s, v, cookie, csrf, set := approvedWebServer(t, vaultproc.Status{PID: 4242}, nil)
 
 	s.enforceVaultRule(context.Background()) // sees the process
 	if state, _ := v.State(); state != vault.StateUnlocked {
@@ -83,7 +83,6 @@ func TestWebForgetsKeyWhenVaultProcessEnds(t *testing.T) {
 
 // After a lock elsewhere the connection test reports the vault as locked instead of using the key.
 func TestWebConnectionTestAfterALockElsewhere(t *testing.T) {
-	set := stubVaultProcess(t, vaultproc.Status{PID: 4242}, nil)
 	v := encryptedTestVault(t)
 	v.Forget()
 	var srv *Server
@@ -100,6 +99,7 @@ func TestWebConnectionTestAfterALockElsewhere(t *testing.T) {
 	})
 	s, store, _, _ := newConnectionTestServer(t, v, tester)
 	srv = s
+	set := stubVaultProcess(s, v, vaultproc.Status{PID: 4242}, nil)
 	seedVaultConnection(t, store, "book-conn")
 	cookie, csrf := coupleAndApprove(t, s, v)
 	test := func() string {
@@ -116,8 +116,7 @@ func TestWebConnectionTestAfterALockElsewhere(t *testing.T) {
 
 // A lock during one write ends the approval before the next write that waited for it.
 func TestWebWaitingWriteIsRefusedAfterALock(t *testing.T) {
-	set := stubVaultProcess(t, vaultproc.Status{PID: 4242}, nil)
-	s, _, cookie, csrf := approvedWebServer(t)
+	s, _, cookie, csrf, set := approvedWebServer(t, vaultproc.Status{PID: 4242}, nil)
 	s.enforceVaultRule(context.Background())
 	s.writeMu.Lock()
 	var calls int
@@ -150,8 +149,7 @@ func seedVaultConnection(t *testing.T, store *config.Store, name string) {
 
 // No vault process was seen: the maximum unlock duration ends the key.
 func TestWebForgetsKeyAtMaxUnlock(t *testing.T) {
-	stubVaultProcess(t, vaultproc.Status{}, vaultproc.ErrNotRunning)
-	s, v, cookie, csrf := approvedWebServer(t)
+	s, v, cookie, csrf, _ := approvedWebServer(t, vaultproc.Status{}, vaultproc.ErrNotRunning)
 	settings, e := v.Settings()
 	if e != nil {
 		t.Fatal(e)
@@ -171,8 +169,7 @@ func TestWebForgetsKeyAtMaxUnlock(t *testing.T) {
 
 // Without a lock the session runs as before, and a write in flight keeps its key.
 func TestWebKeepsKeyWithoutLock(t *testing.T) {
-	set := stubVaultProcess(t, vaultproc.Status{PID: 4242}, nil)
-	s, v, _, _ := approvedWebServer(t)
+	s, v, _, _, set := approvedWebServer(t, vaultproc.Status{PID: 4242}, nil)
 	s.enforceVaultRule(context.Background())
 	s.enforceVaultRule(context.Background())
 	set(vaultproc.Status{}, vaultproc.ErrNotRunning)
@@ -192,11 +189,10 @@ func TestWebKeepsKeyWithoutLock(t *testing.T) {
 
 // The periodic check ends the key without a request, and Run leaves no goroutine behind.
 func TestWebPeriodicCheck(t *testing.T) {
-	set := stubVaultProcess(t, vaultproc.Status{PID: 4242}, nil)
 	old := vaultCheckInterval
 	vaultCheckInterval = 5 * time.Millisecond
 	t.Cleanup(func() { vaultCheckInterval = old })
-	s, v, _, _ := approvedWebServer(t)
+	s, v, _, _, set := approvedWebServer(t, vaultproc.Status{PID: 4242}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
