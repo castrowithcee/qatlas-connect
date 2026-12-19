@@ -522,6 +522,13 @@ func TestInvokeEndsAtItsLimitWithTheNextStep(t *testing.T) {
 			want: "qconnect: timeout: get page: Fake did not answer in time; check that the service answers, " +
 				"then try again\n" + fallbackStep + "\n",
 		},
+		"an answer cut off by the limit": {
+			fail: func(context.Context) error {
+				return &provider.Error{Class: provider.ClassInvalidResponse, Op: "get page", Message: "unreadable answer"}
+			},
+			want: "qconnect: timeout: get page: unreadable answer; check that the service answers, then try again\n" +
+				fallbackStep + "\n",
+		},
 		"a bare context error": {
 			fail: func(ctx context.Context) error { return ctx.Err() },
 			want: "qconnect: timeout: the request did not finish within 50ms; check that the service answers, " +
