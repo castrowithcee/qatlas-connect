@@ -24,4 +24,6 @@ The form shows how many certificates are set. {info} on the row shows the issuer
 
 If a connection of this service reads its secret from the encrypted vault, saving asks once whether you trust the certificate, see the page on trusting a certificate.
 
+For your own device you rarely need to enter anything by hand. When a test of a connection fails at the certificate of a device in your private network, the TUI asks "Is this your own device?" itself.
+
 More on this: `qconnect help configuration`.
