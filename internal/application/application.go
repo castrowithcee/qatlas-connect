@@ -358,7 +358,7 @@ func (c *Core) groupBy(request SearchRequest, descriptors []capability.Descripto
 // reading every page yields each match exactly once.
 func (c *Core) Search(request SearchRequest) (SearchResponse, error) {
 	c.scope()
-	request, err := c.withConnectionName(request)
+	request, err := c.checkedSearch(request)
 	if err != nil {
 		return SearchResponse{}, err
 	}
@@ -832,7 +832,7 @@ func (r ToolsResponse) TOONPayload() any {
 // one; the bounded Search response stays the contract of the request-bound agent surface.
 func (c *Core) Tools(request SearchRequest) (ToolsResponse, error) {
 	c.scope()
-	request, err := c.withConnectionName(request)
+	request, err := c.checkedSearch(request)
 	if err != nil {
 		return ToolsResponse{}, err
 	}
@@ -1494,23 +1494,6 @@ func (c *Core) connectionNameByID(id string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// withConnectionName replaces the connection filter of a search by the name it selects. A value that
-// selects nothing stays as it is, so the catalog reports it where it always did; only an ambiguous one fails here.
-func (c *Core) withConnectionName(request SearchRequest) (SearchRequest, error) {
-	if request.Connection == "" {
-		return request, nil
-	}
-	name, err := c.connectionName(request.Connection)
-	var ambiguous *ConnectionAmbiguousError
-	if errors.As(err, &ambiguous) {
-		return request, err
-	}
-	if err == nil {
-		request.Connection = name
-	}
-	return request, nil
 }
 
 func (c *Core) unknownConnection(selector string) error {
