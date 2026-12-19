@@ -23,7 +23,7 @@ The account tools of the [GitHub provider](README.md). The team and organization
 repository or a project is refused with `invalid-request` before a secret is read, because such a connection
 is scoped to those, and the account behind its token may belong to a customer other than the one its targets
 name. A connection without targets, or whose targets name only owners, is allowed. Creating or forking a
-repository under the token's own account applies the same guard, see
+repository under the token's own account follows its own rule, see
 [repository lifecycle](repositories.md#repository-lifecycle-and-collaborators).
 
 The terminal editor's setup profile `discovery` selects `github.accounts.me`, `github.teams.list`,
