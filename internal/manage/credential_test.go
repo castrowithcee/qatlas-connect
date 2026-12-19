@@ -503,14 +503,14 @@ func TestSecretWriteApprovalPolicies(t *testing.T) {
 		return SecretWrite{Name: "c-a", Entry: cfg.Credentials["c-a"], Role: "token-id", Value: "synthetic-new", Approval: policy}
 	}
 
-	t.Run("sweep policy approves what a stored secret opens", func(t *testing.T) {
+	t.Run("sweep policy leaves open a connection that had no secret before", func(t *testing.T) {
 		svc, cfg, v := setup(t)
 		out, err := svc.SetSecret(context.Background(), cfg, write(cfg, ApprovalSweepNewlyOpened))
 		if err != nil {
 			t.Fatalf("SetSecret() = %v", err)
 		}
-		if got := open(t, cfg, v); got != 0 {
-			t.Errorf("%d connections still open, want none (outcome %+v)", got, out.Approval)
+		if got := open(t, cfg, v); got != 1 {
+			t.Errorf("%d connections open, want the one the first secret opened (outcome %+v)", got, out.Approval)
 		}
 	})
 	t.Run("no policy approves nothing", func(t *testing.T) {
