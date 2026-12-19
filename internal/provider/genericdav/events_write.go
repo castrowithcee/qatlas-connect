@@ -1,0 +1,130 @@
+package genericdav
+
+import (
+	"encoding/json"
+
+	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/dav"
+)
+
+const personArgSchema = `{"type":"object","properties":{"address":{"type":"string","minLength":3,"maxLength":254},` +
+	`"name":{"type":"string","maxLength":256}},"required":["address"],"additionalProperties":false}`
+
+const eventFieldSchemas = `"summary":{"type":"string","minLength":1,"maxLength":256},` +
+	`"description":{"type":"string","maxLength":4096},"location":{"type":"string","maxLength":256},` +
+	`"start":{"type":"string","minLength":10,"maxLength":20},"end":{"type":"string","minLength":10,"maxLength":20},` +
+	`"all_day":{"type":"boolean"},"timezone":{"type":"string","maxLength":64},` +
+	`"rrule":{"type":"string","maxLength":512},` +
+	`"status":{"type":"string","enum":["TENTATIVE","CONFIRMED","CANCELLED"]},` +
+	`"organizer":` + personArgSchema + `,"attendees":{"type":"array","maxItems":50,"items":` + personArgSchema + `}`
+
+const (
+	etagArgSchema = `"etag":{"type":"string","minLength":1,"maxLength":258}`
+	idArgSchema   = `"id":{"type":"string","minLength":1,"maxLength":255}`
+	writeOutProps = `"calendar":{"type":"string"},"id":{"type":"string"}`
+)
+
+func eventWriteRisk(effect capability.Effect, idempotency capability.Idempotency) capability.Risk {
+	return capability.Risk{Effect: effect, Idempotency: idempotency,
+		Confirmation: capability.ConfirmationRequired, OpenWorld: true, DataSensitivity: eventsSensitivity}
+}
+
+var eventFieldArguments = []capability.Argument{
+	{Name: "summary", Description: "Title of the event", Required: true},
+	{Name: "description", Description: "Description; line breaks are kept"},
+	{Name: "location", Description: "Location"},
+	{Name: "start", Description: "Start: a date YYYY-MM-DD with all_day, otherwise a local time YYYY-MM-DDTHH:MM:SS with timezone, or a UTC time ending in Z", Required: true},
+	{Name: "end", Description: "End in the form of start, after start; with all_day the exclusive end date, one day after start by default; otherwise required"},
+	{Name: "all_day", Description: "True for an event that lasts whole days"},
+	{Name: "timezone", Description: "IANA time zone name such as Europe/Zurich for a local start and end; omit for UTC times or all-day events"},
+	{Name: "rrule", Description: "Recurrence rule without the RRULE: prefix, for example FREQ=WEEKLY;COUNT=10; at most 512 bytes; validated, never expanded"},
+	{Name: "status", Description: "TENTATIVE, CONFIRMED, or CANCELLED"},
+	{Name: "organizer", Description: "Organizer as {address, name}; the name is optional"},
+	{Name: "attendees", Description: "At most 50 attendees as {address, name}; the server may send each one an invitation"},
+}
+
+var etagArgument = capability.Argument{Name: "etag", Required: true,
+	Description: "Entity tag of the event version to change, as events.get or events.list reports it"}
+
+var eventsCreate = capability.Descriptor{
+	ID: Provider + ".events.create", Version: 1, Title: "Create a calendar event",
+	Description: "Create one new event in an allow-listed calendar from structured fields. Qatlas Connect builds the " +
+		"iCalendar object itself and generates the UID and the resource id; nothing raw comes from an argument. " +
+		"One PUT with If-None-Match: * stores it, so no existing event can be replaced. A repeating event is a " +
+		"single series, never expanded. Attendees may receive an invitation from the server. The request is " +
+		"never repeated after an unclear result",
+	Tags: []string{"dav", "calendar", "event", "create"}, Provider: Provider,
+	Risk: eventWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
+	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + eventFieldSchemas +
+		`},"required":["calendar","summary","start"],"additionalProperties":false}`),
+	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + writeOutProps + `,"uid":{"type":"string"},` +
+		`"etag":{"type":"string"},"created":{"type":"boolean"}},"required":["calendar","id","uid","created"],` +
+		`"additionalProperties":false}`),
+	Arguments: append([]capability.Argument{calendarArgument}, eventFieldArguments...),
+	Fields: []capability.Field{
+		{Name: "id", Description: "Generated resource id, the id argument of the other event tools"},
+		{Name: "uid", Description: "Generated iCalendar UID"},
+		{Name: "etag", Description: "Entity tag of the new event when the server reports one"},
+		{Name: "created", Description: "True when the server accepted the event"},
+	},
+	Examples: []capability.Example{{Description: "Create a one-hour meeting with one attendee",
+		Arguments: json.RawMessage(`{"calendar":"work","summary":"Review","start":"2026-03-10T09:00:00",` +
+			`"end":"2026-03-10T10:00:00","timezone":"Europe/Zurich","attendees":[{"address":"anna@example.org"}]}`)}},
+}
+
+var eventsUpdate = capability.Descriptor{
+	ID: Provider + ".events.update", Version: 1, Title: "Replace a calendar event",
+	Description: "Replace one event of an allow-listed calendar completely by structured fields, bound to its " +
+		"etag. The UID is kept and SEQUENCE is raised, which needs one GET before the single PUT with If-Match; " +
+		"an object that is no event is refused. " +
+		"Everything Qatlas Connect does not model, such as alarms and other properties, is lost. An event that holds " +
+		"overrides of single occurrences or more than one event component is refused. A changed etag or a " +
+		"failed precondition changes nothing. Attendees may receive an update from the server. The request is " +
+		"never repeated after an unclear result",
+	Tags: []string{"dav", "calendar", "event", "update"}, Provider: Provider,
+	Risk: eventWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + idArgSchema + `,` +
+		etagArgSchema + `,` + eventFieldSchemas +
+		`},"required":["calendar","id","etag","summary","start"],"additionalProperties":false}`),
+	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + writeOutProps + `,"uid":{"type":"string"},` +
+		`"etag":{"type":"string"},"updated":{"type":"boolean"}},"required":["calendar","id","uid","updated"],` +
+		`"additionalProperties":false}`),
+	Arguments: append([]capability.Argument{calendarArgument,
+		{Name: "id", Description: "Event id as the list tool reports it", Required: true}, etagArgument},
+		eventFieldArguments...),
+	Fields: []capability.Field{
+		{Name: "id", Description: "Event id"},
+		{Name: "uid", Description: "iCalendar UID of the event, kept"},
+		{Name: "etag", Description: "Entity tag of the new version when the server reports one"},
+		{Name: "updated", Description: "True when the server accepted the event"},
+	},
+	Examples: []capability.Example{{Description: "Move an event to another day",
+		Arguments: json.RawMessage(`{"calendar":"work","id":"standup.ics","etag":"e1","summary":"Standup",` +
+			`"start":"2026-03-11T09:00:00","end":"2026-03-11T09:15:00","timezone":"Europe/Zurich"}`)}},
+}
+
+var eventsDelete = capability.Descriptor{
+	ID: Provider + ".events.delete", Version: 1, Title: "Delete a calendar event",
+	Description: "Delete one event of an allow-listed calendar for good, bound to its etag. One GET first " +
+		"proves that the object is an event, not a task, and still carries the etag, then one DELETE with " +
+		"If-Match follows. A changed etag deletes nothing. Attendees may be notified by the server. The request is never " +
+		"repeated after an unclear result",
+	Tags: []string{"dav", "calendar", "event", "delete", "permanent"}, Provider: Provider,
+	RequiresToolAllowList: true,
+	Risk:                  eventWriteRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
+	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + idArgSchema + `,` +
+		etagArgSchema + `},"required":["calendar","id","etag"],"additionalProperties":false}`),
+	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + writeOutProps + `,"deleted":{"type":"boolean"}},` +
+		`"required":["calendar","id","deleted"],"additionalProperties":false}`),
+	Arguments: []capability.Argument{calendarArgument,
+		{Name: "id", Description: "Event id as the list tool reports it", Required: true}, etagArgument},
+	Fields: []capability.Field{
+		{Name: "id", Description: "Event id"},
+		{Name: "deleted", Description: "True when the server accepted the deletion"},
+	},
+	Examples: []capability.Example{{Description: "Delete an event",
+		Arguments: json.RawMessage(`{"calendar":"work","id":"standup.ics","etag":"e1"}`)}},
+}
+
+// WriteResult is the result of the event create, update, and delete tools.
+type WriteResult = dav.EventWriteResult

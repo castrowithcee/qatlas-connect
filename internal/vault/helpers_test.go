@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"filippo.io/age"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -151,4 +152,10 @@ func encryptToRecipient(plaintext string, recipientText []byte) ([]byte, error) 
 
 func settingsMAC(key *kitvault.Key, doc settingsDocument) (string, error) {
 	return settingsMACWith(key, doc, settingsMACLabel)
+}
+
+// ApproveWithToken is ApproveWithTokenConnections without config ids and for tools that need no tools list
+// naming them.
+func (v *Vault) ApproveWithToken(value string, current []Scope, only []string, now time.Time) (TokenApproval, error) {
+	return v.ApproveWithTokenConnections(value, current, nil, nil, only, now)
 }

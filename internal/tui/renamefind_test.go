@@ -215,9 +215,9 @@ func TestApproveAllKeepsTheApprovalOfAHandRename(t *testing.T) {
 	m := s.open(t)
 
 	openSectionByName(t, m, sectionApprovals)
-	press(t, m, "A")
+	press(t, m, "Y")
 	if !m.approveAllConfirm {
-		t.Fatalf("a did not open the bulk confirmation:\n%s", screenOf(m))
+		t.Fatalf("Y did not open the bulk confirmation:\n%s", screenOf(m))
 	}
 	view := screenOf(m)
 	if strings.Contains(view, "stale approval") || !strings.Contains(view, "keeps 1 approval(s) of a rename made by hand") {

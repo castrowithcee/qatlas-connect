@@ -107,7 +107,7 @@ func (t Tools) EventsGet(ctx context.Context, resolved *config.Resolved, secrets
 	if input.PropertyFilters != nil || input.AlarmRange != nil || input.Expand {
 		return nil, provider.Fail(op, "the get tool takes no filter arguments")
 	}
-	if !ValidCollectionID(input.ID) {
+	if !t.validObject(input.ID) {
 		return nil, provider.Fail(op, "the event id must be one literal path segment as the list tool reports it")
 	}
 	client, err := t.Open(ctx, resolved, secrets, red, bound)
@@ -160,7 +160,7 @@ func (t Tools) ContactsGet(ctx context.Context, resolved *config.Resolved, secre
 	if input.PropertyFilters != nil || input.Test != "" {
 		return nil, provider.Fail(op, "the get tool takes no filter arguments")
 	}
-	if !ValidCollectionID(input.ID) {
+	if !t.validObject(input.ID) {
 		return nil, provider.Fail(op, "the contact id must be one literal path segment as the list tool reports it")
 	}
 	client, err := t.Open(ctx, resolved, secrets, red, bound)
@@ -183,10 +183,13 @@ func (c *Client) listEvents(ctx context.Context, calendar, body string, filter E
 		if err != nil {
 			return nil, err
 		}
+		if id == "" {
+			continue
+		}
 		if c.Failure(&resources[i], op) != nil {
 			continue
 		}
-		page.Events = addEvents(page.Events, seen, id, &resources[i], filter.Expand)
+		page.Events = addEvents(page.Events, seen, id, c.Server.ETagOf(resources[i].Text[KeyETag]), &resources[i], filter.Expand)
 	}
 	sort.Slice(page.Events, func(i, j int) bool {
 		a, b := page.Events[i], page.Events[j]
@@ -204,8 +207,7 @@ func (c *Client) listEvents(ctx context.Context, calendar, body string, filter E
 }
 
 // addEvents parses the calendar object of one node into events; a node that does not parse adds none.
-func addEvents(events []Event, seen map[string]bool, id string, r *Resource, expand bool) []Event {
-	etag := ETagOf(r.Text[KeyETag])
+func addEvents(events []Event, seen map[string]bool, id, etag string, r *Resource, expand bool) []Event {
 	if expand {
 		// An expanded resource holds one VEVENT per occurrence; id and recurrence_id identify one.
 		occurrences, err := ParseOccurrences(r.Text[KeyCalendar])
@@ -243,10 +245,10 @@ func (c *Client) getEvent(ctx context.Context, calendar, id string) (*EventResul
 	}
 	event, err := ParseEvent(string(data), true)
 	if err != nil {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" returned an event that is not a valid iCalendar object")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" returned an event that is not a valid iCalendar object")
 	}
 	event.ID = id
-	event.ETag = ETagOf(header.Get("ETag"))
+	event.ETag = c.Server.ETagOf(header.Get("ETag"))
 	return &EventResult{Calendar: calendar, Event: *event}, nil
 }
 
@@ -263,6 +265,9 @@ func (c *Client) listContacts(ctx context.Context, book, body string, filter Con
 		if err != nil {
 			return nil, err
 		}
+		if id == "" {
+			continue
+		}
 		if c.Failure(&resources[i], op) != nil || seen[id] {
 			continue
 		}
@@ -275,7 +280,7 @@ func (c *Client) listContacts(ctx context.Context, book, body string, filter Con
 			contact.Email = contact.Emails[0].Value
 		}
 		contact.ID = id
-		contact.ETag = ETagOf(resources[i].Text[KeyETag])
+		contact.ETag = c.Server.ETagOf(resources[i].Text[KeyETag])
 		page.Contacts = append(page.Contacts, *contact)
 	}
 	sort.Slice(page.Contacts, func(i, j int) bool {
@@ -298,9 +303,9 @@ func (c *Client) getContact(ctx context.Context, book, id string) (*ContactResul
 	}
 	contact, err := ParseContact(string(data), true)
 	if err != nil {
-		return nil, provider.InvalidResponse(op, c.Server.Name+" returned a contact that is not a valid vCard")
+		return nil, provider.InvalidResponse(op, c.Server.subject()+" returned a contact that is not a valid vCard")
 	}
 	contact.ID = id
-	contact.ETag = ETagOf(header.Get("ETag"))
+	contact.ETag = c.Server.ETagOf(header.Get("ETag"))
 	return &ContactResult{Addressbook: book, Contact: *contact}, nil
 }

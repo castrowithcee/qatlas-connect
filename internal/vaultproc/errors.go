@@ -2,6 +2,7 @@ package vaultproc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -133,4 +134,40 @@ func translateStart(ctx context.Context, err error) error {
 		return fmt.Errorf("cannot find this program to start the vault process: %w", errors.Unwrap(err))
 	}
 	return translate(err)
+}
+
+// TooManyConnectionsError reports a request over all connections that is larger than one message to the vault
+// process may be. The process did not get it.
+type TooManyConnectionsError struct{ Connections int }
+
+func (e *TooManyConnectionsError) Error() string {
+	return fmt.Sprintf("the %d connections do not fit into one request to the vault process, which takes at most %d KiB",
+		e.Connections, kitvaultproc.MaxMessage>>10)
+}
+
+func (e *TooManyConnectionsError) Unwrap() error { return kitvaultproc.ErrTooLarge }
+
+// callSized is call for a request that grows with the number of connections. The kit's client refuses a
+// message over the limit before it sends any of it; its error does not tell a request from an answer.
+func (c *Client) callSized(ctx context.Context, op string, body, result any, connections int) error {
+	err := c.call(ctx, op, body, result)
+	if errors.Is(err, kitvaultproc.ErrTooLarge) && messageSize(op, body) > kitvaultproc.MaxMessage {
+		return &TooManyConnectionsError{Connections: connections}
+	}
+	return err
+}
+
+// messageSize is the length of the line the kit sends for a call.
+func messageSize(op string, body any) int {
+	data, err := json.Marshal(struct {
+		V    int    `json:"v"`
+		App  int    `json:"app"`
+		Op   string `json:"op"`
+		Body any    `json:"body"`
+	}{kitvaultproc.ProtocolVersion, Version, op, body})
+	defer clear(data)
+	if err != nil {
+		return 0
+	}
+	return len(data) + 1
 }

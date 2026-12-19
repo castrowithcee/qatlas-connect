@@ -34,6 +34,7 @@ const (
 	exportTarget
 	exportPreview
 	exportResult
+	exportSteps
 )
 
 // exportKind says whether and how the file holds secrets.

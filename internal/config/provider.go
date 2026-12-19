@@ -585,7 +585,7 @@ type ToolProfile struct {
 // its error may not quote the value.
 type ProviderMetadata struct {
 	ID               string
-	Name             string
+	Name, NameDE     string // NameDE is shown by the editor in German and may stay empty; others show Name
 	Description      string
 	DefaultBaseURL   string
 	ValidateBaseURL  func(string) error

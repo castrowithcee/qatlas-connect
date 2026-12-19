@@ -43,13 +43,10 @@ const (
 	actQuit     action = "quit"
 	actArea     action = "area"
 
-	actVimUp    action = "vimup"
-	actVimDown  action = "vimdown"
-	actVimLeft  action = "vimleft"
-	actVimRight action = "vimright"
-
 	actTopicNext action = "topicnext"
 	actTopicPrev action = "topicprev"
+	// actOutline opens and closes the table of contents of the help pages.
+	actOutline action = "help.outline"
 
 	actYes     action = "yes"
 	actNo      action = "no"
@@ -58,7 +55,7 @@ const (
 	actSetup      action = "setup"
 	actCopy       action = "copy"
 	actNew        action = "new"
-	actApproveAll action = "approveall"
+	actApproveAll action = kit.ActionApproveAll
 	actDecline    action = "decline"
 	actBlock      action = "block"
 	actTickAll    action = "tickall"
@@ -69,7 +66,7 @@ const (
 	actFilter     action = "filter"
 	actRevert     action = "revert"
 	actSessions   action = "sessions"
-	actLogs       action = "logs"
+	actLogs       action = kit.ActionLogs
 	actTest       action = "test"
 	actUpdate     action = "update"
 	actWrite      action = "write"
@@ -93,16 +90,14 @@ func rebindable(a kit.Action, how kit.Rebinding) kit.Action { a.Rebind = how; re
 func secondWayOf(a kit.Action, first action) kit.Action { a.SecondWayOf = first; return a }
 
 // keyTable is the key table of the editor: every action with its level, default keys, and the catalog text
-// of its help, as the kit checks and binds it. The vim letters are entries of their own that only moveKey
-// reads: on a screen that reads text they are text, so the movement bindings hold arrows only. The help level
-// holds the keys only the help overlay knows; tab there steps through topics, not fields. Within the main
-// levels no two actions share a key; across them one key may mean different things only where the levels
-// never meet: the answers of a question (y, n, d) and the keys only the help overlay knows.
-var keyTable = slices.Concat(kit.StandardActions(), detailActions(), []kit.Action{
+// of its help, as the kit checks and binds it. The help level holds the keys only the help overlay knows; tab
+// there steps through help pages, not fields. Within the main levels no two actions share a key; across them one
+// key may mean different things only where the levels never meet: the answers of a question (y, n, d) and the
+// keys only the help overlay knows.
+var keyTable = slices.Concat(kit.StandardActions(), suggestedActions(), detailActions(), []kit.Action{
 
 	// The letter actions of Connect: each letter means one thing on every screen where nothing is typed.
 	row(actSetup, kit.LevelLetter, tKeyHelpSetup, "g"),
-	row(actApproveAll, kit.LevelLetter, tKeyHelpApproveAll, "A"),
 	row(actDecline, kit.LevelLetter, tKeyHelpDecline, "x"),
 	row(actBlock, kit.LevelLetter, tKeyHelpBlock, "b"),
 	row(actTickAll, kit.LevelLetter, tKeyHelpTickAll, "a"),
@@ -110,7 +105,6 @@ var keyTable = slices.Concat(kit.StandardActions(), detailActions(), []kit.Actio
 	row(actSummary, kit.LevelLetter, tKeyHelpSummary, "s"),
 	row(actRevert, kit.LevelLetter, tKeyHelpRevert, "B"),
 	row(actSessions, kit.LevelLetter, tKeyHelpSessions, "M"),
-	row(actLogs, kit.LevelLetter, tKeyHelpLogs, "o"),
 	row(actTest, kit.LevelLetter, tKeyHelpTest, "t"),
 	row(actWrite, kit.LevelLetter, tKeyHelpWrite, "W"),
 
@@ -134,13 +128,9 @@ var keyTable = slices.Concat(kit.StandardActions(), detailActions(), []kit.Actio
 	row(actSpace, kit.LevelMove, tKeyHelpSpace, "space"),
 	row(actArea, kit.LevelMove, tKeyHelpArea, areaKeys()...),
 
-	row(actVimUp, kit.LevelVim, tKeyHelpUp, "K"),
-	row(actVimDown, kit.LevelVim, tKeyHelpDown, "j"),
-	row(actVimLeft, kit.LevelVim, tKeyHelpLeft, "h"),
-	row(actVimRight, kit.LevelVim, tKeyHelpRight, "l"),
-
 	row(actTopicNext, kit.LevelHelp, tKeyHelpTopicNext, "tab"),
 	row(actTopicPrev, kit.LevelHelp, tKeyHelpTopicPrev, "shift+tab"),
+	{ID: actOutline, Level: kit.LevelHelp, DefaultKeys: []string{"o"}, Help: kit.TextHelpOutline},
 
 	row(actYes, kit.LevelConfirm, tKeyHelpYes, "y"),
 	row(actNo, kit.LevelConfirm, tKeyHelpNo, "n"),
@@ -192,6 +182,11 @@ func keyLabel(a action) string { return keymap.Label(a) }
 func infoExtraLabel() string {
 	label, _ := keymap.Labels(kit.InputText).KeyLabel(actInfo)
 	return label
+}
+
+// suggestedActions are the actions Connect takes over from the suggestions of the kit, key and texts included.
+func suggestedActions() []kit.Action {
+	return kit.SuggestedActions(map[action][]string{actApproveAll: nil, actLogs: nil})
 }
 
 // detailActions are the actions of the kit's log and text views that the detail of a log entry reads: wrap,

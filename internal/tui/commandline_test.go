@@ -449,13 +449,16 @@ func TestPaletteStaysUsableAtSmallSizes(t *testing.T) {
 	}
 }
 
-// Over a list of the kit, which takes only its own keys, F9 opens no help, and the command version that opened
-// the list leaves it open once the command line closed.
-func TestF9DoesNothingOverAKitList(t *testing.T) {
+// Over a list of the kit F9 opens the help, which leaves the list as it was when it closes.
+func TestF9OpensTheHelpOverAKitList(t *testing.T) {
 	m := startedVersions(t, choosable())
 	openVersions(t, m)
 	if !choiceOpen(m, screenVersions) {
 		t.Fatalf("the version list is not open: screen %v", m.screen)
+	}
+	press(t, m, "f9")
+	if !helpOpen(m) {
+		t.Fatal("f9 over the version list opened no help")
 	}
 	press(t, m, "f9")
 	if helpOpen(m) || !choiceOpen(m, screenVersions) {

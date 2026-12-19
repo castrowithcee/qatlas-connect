@@ -117,8 +117,8 @@ func TestHelpLeadsToTheActionOverview(t *testing.T) {
 	}
 }
 
-// F9, the second way of the help, opens it wherever ? does and also from a text line, where it types nothing;
-// an input dialog keeps it. The help closes on it as on ?.
+// F9, the second way of the help, opens it wherever ? does and also from a text line, where it types nothing,
+// and from an input dialog. The help closes on it as on ?.
 func TestF9OpensTheHelpAlsoFromATextLine(t *testing.T) {
 	m := cmdModel(t)
 	seedServices(t, m, "a-one")
@@ -159,9 +159,10 @@ func TestF9OpensTheHelpAlsoFromATextLine(t *testing.T) {
 
 	m = cmdModel(t)
 	m.openVaultUnlockPrompt(m.screen)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	press(t, m, "f9")
-	if helpOpen(m) || m.screen != screenVaultUnlock {
-		t.Errorf("f9 in the passphrase prompt: help %v screen %v, want the prompt", helpOpen(m), m.screen)
+	if !helpOpen(m) || m.screen != screenVaultUnlock {
+		t.Errorf("f9 in the passphrase prompt: help %v screen %v, want the help over the prompt", helpOpen(m), m.screen)
 	}
 }
 

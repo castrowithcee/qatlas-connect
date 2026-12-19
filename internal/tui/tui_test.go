@@ -421,17 +421,10 @@ func TestNavigation(t *testing.T) {
 		if m.section != sectionOverview {
 			t.Errorf("right = section %v, want the Overview", m.section)
 		}
-		for _, key := range []string{"l", "h"} {
-			before := m.section
-			press(t, m, key)
-			if m.section == before || m.screen != screenNav {
-				t.Errorf("%q did not move the tab line: section %v screen %v", key, m.section, m.screen)
-			}
-		}
 	})
 
 	t.Run("enter, down and tab hand the focus to the list and back", func(t *testing.T) {
-		for _, key := range []string{"enter", "down", "j", "tab"} {
+		for _, key := range []string{"enter", "down", "tab"} {
 			m.screen, m.section, m.navZone = screenNav, sectionCredentials, optionBar(true)
 			press(t, m, key)
 			if m.screen != screenList || m.section != sectionCredentials {
@@ -474,20 +467,15 @@ func TestNarrowNavigation(t *testing.T) {
 			if m.section != sectionGeneral || m.screen != screenNav {
 				t.Fatalf("left at the Overview = section %v screen %v, want Settings (wrapped back)", m.section, m.screen)
 			}
-			for _, key := range []string{"right", "l"} {
-				m.screen, m.section, m.navZone = screenNav, sectionGeneral, optionBar(false)
-				press(t, m, key)
-				if m.section != sectionOverview || m.screen != screenNav {
-					t.Errorf("%q at Settings = section %v screen %v, want the Overview (wrapped forward)",
-						key, m.section, m.screen)
-				}
+			m.screen, m.section, m.navZone = screenNav, sectionGeneral, optionBar(false)
+			press(t, m, "right")
+			if m.section != sectionOverview || m.screen != screenNav {
+				t.Errorf("right at Settings = section %v screen %v, want the Overview (wrapped forward)", m.section, m.screen)
 			}
-			for _, key := range []string{"up", "K"} {
-				m.screen, m.section, m.navZone = screenNav, sectionServices, optionBar(false)
-				press(t, m, key)
-				if m.section != sectionServices || m.screen != screenNav || m.onOptionBar() {
-					t.Errorf("%q at the tab line = section %v screen %v, want no change", key, m.section, m.screen)
-				}
+			m.screen, m.section, m.navZone = screenNav, sectionServices, optionBar(false)
+			press(t, m, "up")
+			if m.section != sectionServices || m.screen != screenNav || m.onOptionBar() {
+				t.Errorf("up at the tab line = section %v screen %v, want no change", m.section, m.screen)
 			}
 			// The option bar sits between the tab line and the list, and its arrows wrap through the sub-tabs.
 			m.screen, m.section, m.navZone = screenNav, sectionServices, optionBar(false)
@@ -508,7 +496,7 @@ func TestNarrowNavigation(t *testing.T) {
 			if m.onOptionBar() || m.section != sectionCredentials {
 				t.Errorf("up on the option bar = section %v bar %v, want the tab line", m.section, m.onOptionBar())
 			}
-			for _, key := range []string{"down", "j", "enter", "tab"} {
+			for _, key := range []string{"down", "enter", "tab"} {
 				m.screen, m.section, m.navZone = screenNav, sectionCredentials, optionBar(true)
 				press(t, m, key)
 				if m.screen != screenList || m.section != sectionCredentials {
@@ -560,7 +548,7 @@ func TestNarrowListFocus(t *testing.T) {
 				t.Errorf("down at the last entry = cursor %d screen %v, want to stay put", listCursor(m), m.screen)
 			}
 
-			for _, key := range []string{"left", "h", "right", "l"} {
+			for _, key := range []string{"left", "right"} {
 				m.screen = screenList
 				press(t, m, key)
 				if m.screen != screenList {
@@ -568,9 +556,9 @@ func TestNarrowListFocus(t *testing.T) {
 				}
 			}
 
-			press(t, m, "K", "K", "K")
+			press(t, m, "up", "up", "up")
 			if m.screen != screenNav {
-				t.Errorf("K to the first entry and past it = screen %v, want the tab line", m.screen)
+				t.Errorf("up to the first entry and past it = screen %v, want the tab line", m.screen)
 			}
 
 			m.screen = screenList

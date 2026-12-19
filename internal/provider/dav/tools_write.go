@@ -56,7 +56,7 @@ func (t Tools) writeTarget(op, noun string, resolved *config.Resolved, calendars
 	if err != nil || !withID {
 		return bound, "", err
 	}
-	if !ValidCollectionID(id) {
+	if !t.validObject(id) {
 		return bound, "", provider.Fail(op, "the "+noun+" id must be one literal path segment as the list tool reports it")
 	}
 	normal, ok := NormalETag(etag)
@@ -106,7 +106,7 @@ func (t Tools) EventsCreate(ctx context.Context, resolved *config.Resolved, secr
 	if err != nil {
 		return nil, err
 	}
-	return &EventWriteResult{Calendar: input.Calendar, ID: id, UID: uid, ETag: ETagOf(header.Get("ETag")), Created: true}, nil
+	return &EventWriteResult{Calendar: input.Calendar, ID: id, UID: uid, ETag: client.Server.ETagOf(header.Get("ETag")), Created: true}, nil
 }
 
 // EventsUpdate replaces one event of an allow-listed calendar, bound to its etag.
@@ -133,11 +133,14 @@ func (t Tools) EventsUpdate(ctx context.Context, resolved *config.Resolved, secr
 	if err != nil {
 		return nil, err
 	}
+	if err := client.Server.requireKind(op, eventKind, data); err != nil {
+		return nil, err
+	}
 	current, err := client.Server.ExistingEventOf(op, data)
 	if err != nil {
 		return nil, err
 	}
-	if served := header.Get("ETag"); served != "" && ETagOf(served) != etag {
+	if served := header.Get("ETag"); served != "" && client.Server.ETagOf(served) != etag {
 		return nil, errPrecondition(op, "event")
 	}
 	body, err := draft.Encode(op, current.UID, current.Sequence+1, time.Now())
@@ -148,7 +151,7 @@ func (t Tools) EventsUpdate(ctx context.Context, resolved *config.Resolved, secr
 	if err != nil {
 		return nil, err
 	}
-	return &EventWriteResult{Calendar: input.Calendar, ID: input.ID, UID: current.UID, ETag: ETagOf(out.Get("ETag")),
+	return &EventWriteResult{Calendar: input.Calendar, ID: input.ID, UID: current.UID, ETag: client.Server.ETagOf(out.Get("ETag")),
 		Updated: true}, nil
 }
 
@@ -170,7 +173,9 @@ func (t Tools) EventsDelete(ctx context.Context, resolved *config.Resolved, secr
 	return &EventWriteResult{Calendar: input.Calendar, ID: input.ID, Deleted: true}, nil
 }
 
-// remove sends the one conditional DELETE of an object.
+// remove sends the one conditional DELETE of an object. On a generic server a calendar mixes events and
+// tasks, so it first reads the object and sends the DELETE only if it is of the expected kind and still
+// carries the etag.
 func (t Tools) remove(ctx context.Context, op string, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, bound Scope, kind writeKind, calendars bool, collection, id, etag string) error {
 	client, err := t.Open(ctx, resolved, secrets, red, bound)
@@ -181,6 +186,19 @@ func (t Tools) remove(ctx context.Context, op string, resolved *config.Resolved,
 	if err != nil {
 		return err
 	}
-	_, err = client.mutate(ctx, op, kind, http.MethodDelete, append(append([]string{}, home...), collection, id), etag, "")
+	path := append(append([]string{}, home...), collection, id)
+	if client.Server.Generic {
+		data, header, _, err := client.object(ctx, op, calendars, collection, id)
+		if err != nil {
+			return err
+		}
+		if err := client.Server.requireKind(op, kind, data); err != nil {
+			return err
+		}
+		if served := header.Get("ETag"); served != "" && client.Server.ETagOf(served) != etag {
+			return errPrecondition(op, kind.noun)
+		}
+	}
+	_, err = client.mutate(ctx, op, kind, http.MethodDelete, path, etag, "")
 	return err
 }

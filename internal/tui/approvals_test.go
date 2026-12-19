@@ -365,24 +365,24 @@ func TestBulkApproveRemovesStaleApprovals(t *testing.T) {
 	if len(m.names) != 0 {
 		t.Fatalf("Approvals lists %v, want none open", m.names)
 	}
-	// Anything but y leaves the approvals as they are, and the lowercase letter is not bound.
-	press(t, m, "a")
+	// Anything but y leaves the approvals as they are, and the former letter is not bound.
+	press(t, m, "A")
 	if m.approveAllConfirm || m.screen != screenList {
-		t.Fatalf("lowercase a opened the bulk confirmation: screen %v", m.screen)
+		t.Fatalf("A opened the bulk confirmation: screen %v", m.screen)
 	}
 	for _, no := range []string{"n", "esc"} {
-		press(t, m, "A")
+		press(t, m, "Y")
 		if !m.approveAllConfirm || m.screen != screenConfirm {
-			t.Fatalf("A did not ask first: screen %v", m.screen)
+			t.Fatalf("Y did not ask first: screen %v", m.screen)
 		}
 		press(t, m, no)
 		if m.approveAllConfirm || m.screen != screenList {
-			t.Fatalf("%s after A = screen %v status %q, want the list untouched", no, m.screen, m.status)
+			t.Fatalf("%s after Y = screen %v status %q, want the list untouched", no, m.screen, m.status)
 		}
 	}
-	press(t, m, "A")
+	press(t, m, "Y")
 	if !m.approveAllConfirm || m.screen != screenConfirm {
-		t.Fatalf("a with nothing open but a stale approval did not open the bulk confirmation: screen %v", m.screen)
+		t.Fatalf("Y with nothing open but a stale approval did not open the bulk confirmation: screen %v", m.screen)
 	}
 	if !strings.Contains(screenOf(m), "stale approval") {
 		t.Errorf("the confirmation does not mention the stale approval:\n%s", screenOf(m))
@@ -503,7 +503,7 @@ func TestApprovalsSectionListsDetailsAndApproves(t *testing.T) {
 	}
 
 	// Bulk approval of what remains, with a confirmation naming the count.
-	press(t, m, "A")
+	press(t, m, "Y")
 	if !m.approveAllConfirm || m.screen != screenConfirm {
 		t.Fatalf("a did not open the bulk confirmation: screen %v", m.screen)
 	}
@@ -758,7 +758,7 @@ func TestApprovalDetailNamesTheOrigin(t *testing.T) {
 	// Nothing logged: the configuration file was changed outside qatlas.
 	detail := screenOf(openApprovalDetail(t, dir, passphrase, store))
 	for _, want := range []string{"source", "changed outside qconnect: config.yaml edited directly (last modified ",
-		"an agent or another program may have edited the file", "o logs"} {
+		"an agent or another program may have edited the file", "l logs"} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("detail lacks %q:\n%s", want, detail)
 		}
@@ -785,13 +785,13 @@ func TestApprovalDetailLogsKeyOpensTheFilteredLogs(t *testing.T) {
 			Connection: connection, Effect: "update", Result: "success"}))
 	}
 	m := openApprovalDetail(t, dir, passphrase, store)
-	pump(t, m, "l")
-	if m.approvalDetail != "personal" || m.section == sectionLogs {
-		t.Fatalf("l opened the logs; it is a movement key now: section %v detail %q", m.section, m.approvalDetail)
-	}
 	pump(t, m, "o")
+	if m.approvalDetail != "personal" || m.section == sectionLogs {
+		t.Fatalf("o opened the logs: section %v detail %q", m.section, m.approvalDetail)
+	}
+	pump(t, m, "l")
 	if m.section != sectionLogs || m.screen != screenLogs || m.approvalDetail != "" {
-		t.Fatalf("after o: section %v screen %v detail %q, want the Logs section", m.section, m.screen, m.approvalDetail)
+		t.Fatalf("after l: section %v screen %v detail %q, want the Logs section", m.section, m.screen, m.approvalDetail)
 	}
 	lv := m.logs
 	today := time.Now().Format(logDateLayout)

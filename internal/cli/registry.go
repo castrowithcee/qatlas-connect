@@ -8,6 +8,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider/brave"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/excalidrawplus"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/forge"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/genericdav"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/github"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/googleads"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/googleanalytics"
@@ -78,32 +79,21 @@ func defaultRegistry() *capability.Registry {
 	if err := makeapi.Register(reg); err != nil {
 		panic("provider registration is static and must not fail: " + err.Error())
 	}
-	if err := infomaniakdav.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := infomaniakmail.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := seatableaccount.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := baserow.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := penpot.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := excalidrawplus.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := forge.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := matomo.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := brave.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
+	for _, register := range []func(*capability.Registry) error{
+		infomaniakdav.Register,
+		genericdav.Register,
+		infomaniakmail.Register,
+		seatableaccount.Register,
+		baserow.Register,
+		penpot.Register,
+		excalidrawplus.Register,
+		forge.Register,
+		matomo.Register,
+		brave.Register,
+	} {
+		if err := register(reg); err != nil {
+			panic("provider registration is static and must not fail: " + err.Error())
+		}
 	}
 	if err := aws.Register(reg, version); err != nil {
 		panic("provider registration is static and must not fail: " + err.Error())

@@ -25,6 +25,8 @@ func TestTurningKeepUnlockedOffInTheWindowLocksTheVaultProcess(t *testing.T) {
 	mustNoError(t, m.secrets.Vault().SetSettings(settings))
 	_, client := serveVaultProcess(t, dir, "hunter2")
 
+	shown := settings
+	m.settingsShown = &shown
 	settings.KeepUnlocked = false
 	m.writeVaultSettings(settings)
 	if m.fail != "" {

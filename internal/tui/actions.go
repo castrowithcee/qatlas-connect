@@ -55,7 +55,7 @@ func (m *Model) actionFocus() kit.InputFocus {
 // modalLeavesActions reports whether the open modal leaves the action overview to the application.
 func (m *Model) modalLeavesActions() bool {
 	switch m.modal.(type) {
-	case vimHelp, vimActions:
+	case *kit.Help, *kit.ActionOverview:
 		return false
 	}
 	return true
@@ -104,7 +104,7 @@ func (m *Model) openActions() {
 		return
 	}
 	m.clearMessages()
-	m.showModal(vimActions{o}, func(act action) tea.Cmd {
+	m.showModal(o, func(act action) tea.Cmd {
 		m.closeModal()
 		if act == actBack || act == actActions {
 			return nil
@@ -112,17 +112,6 @@ func (m *Model) openActions() {
 		// A row runs as its key does on the screen.
 		return m.pressAction(act)
 	})
-}
-
-// vimActions is the kit's action overview that also takes the vim letters for the arrows, except while its
-// filter is typed, where they are text.
-type vimActions struct{ *kit.ActionOverview }
-
-func (o vimActions) Update(msg tea.KeyPressMsg) (action, bool) {
-	if o.Input() == kit.InputText {
-		return o.ActionOverview.Update(msg)
-	}
-	return o.ActionOverview.Update(vimArrow(msg))
 }
 
 // openOverlayKey opens the help, the action overview or the command line where the key press asks for one.

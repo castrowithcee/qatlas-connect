@@ -19,6 +19,7 @@ type writeKind struct{ noun, collection, contentType string }
 var (
 	eventKind   = writeKind{"event", "calendar", "text/calendar; charset=utf-8"}
 	contactKind = writeKind{"contact", "address book", "text/vcard; charset=utf-8"}
+	taskKind    = writeKind{"task", "calendar", "text/calendar; charset=utf-8"}
 )
 
 func errPrecondition(op, noun string) error {
@@ -31,7 +32,7 @@ func errPrecondition(op, noun string) error {
 func (c *Client) mutate(ctx context.Context, op string, kind writeKind, method string, segments []string,
 	match, body string) (http.Header, error) {
 	if err := c.Limiter.Wait(ctx); err != nil {
-		return nil, provider.Waited(op, c.Server.Name, err)
+		return nil, provider.Waited(op, c.Server.subject(), err)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.Server.Origin+pathOf(segments, false), strings.NewReader(body))
 	if err != nil {
@@ -50,7 +51,7 @@ func (c *Client) mutate(ctx context.Context, op string, kind writeKind, method s
 	}
 	response, err := c.HTTP.Do(req)
 	if err != nil {
-		failure := provider.Transport(op, c.Server.Name, err)
+		failure := provider.Transport(op, c.Server.subject(), err)
 		if failure.MayHaveArrived() {
 			failure.Message += writeUncertain
 		}
@@ -88,5 +89,5 @@ func (c *Client) writeOutcome(op string, kind writeKind, method, match string, r
 	case status == http.StatusOK || status == http.StatusNoContent || (status == http.StatusCreated && method == methodPut):
 		return response.Header, nil
 	}
-	return nil, provider.InvalidResponse(op, c.Server.Name+" answered the change with an unexpected status"+writeUncertain)
+	return nil, provider.InvalidResponse(op, c.Server.subject()+" answered the change with an unexpected status"+writeUncertain)
 }

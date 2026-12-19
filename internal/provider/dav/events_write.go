@@ -286,7 +286,7 @@ type ExistingEvent struct {
 // ExistingEventOf reads the UID and the SEQUENCE of the stored event. It refuses an object that holds
 // anything but exactly one plain event, so an update never silently drops overrides of single occurrences.
 func (s Server) ExistingEventOf(op string, data []byte) (found ExistingEvent, err error) {
-	notValid := s.Name + " returned an event that is not a valid iCalendar object"
+	notValid := s.subject() + " returned an event that is not a valid iCalendar object"
 	defer func() {
 		if recover() != nil {
 			found, err = ExistingEvent{}, provider.InvalidResponse(op, notValid)
@@ -307,11 +307,11 @@ func (s Server) ExistingEventOf(op string, data []byte) (found ExistingEvent, er
 		}
 	}
 	if chosen == nil {
-		return ExistingEvent{}, provider.InvalidResponse(op, s.Name+" returned an object without an event")
+		return ExistingEvent{}, provider.InvalidResponse(op, s.subject()+" returned an object without an event")
 	}
 	uid, ok := ValidText(textOf(chosen, ical.PropUID), maxEventTextLength, false)
 	if !ok || strings.TrimSpace(uid) == "" {
-		return ExistingEvent{}, provider.InvalidResponse(op, s.Name+" returned an event without a usable UID")
+		return ExistingEvent{}, provider.InvalidResponse(op, s.subject()+" returned an event without a usable UID")
 	}
 	sequence := 0
 	if prop := chosen.Props.Get(ical.PropSequence); prop != nil {
