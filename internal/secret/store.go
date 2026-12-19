@@ -265,13 +265,13 @@ func storeError(err error) error {
 
 // within runs one store operation for at most storeTimeout, and never past the end of ctx. A limit that
 // passes is not an abort: it is the same class as a store that cannot be reached, so the cascade moves on
-// and the stage says what happened. The operation gets the bounded context, so whatever of it honours one
-// ends with it.
+// and the stage says what happened. The end of ctx says nothing about the store, so it is reported as the
+// error of ctx instead. The operation gets the bounded context, so whatever of it honours one ends with it.
 //
 // The channel is buffered, so the operation can still finish and hand back its result after the deadline
 // without blocking on a receiver that has gone away.
 func within[T any](ctx context.Context, op func(context.Context) (T, error)) (T, error) {
-	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	bounded, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
 
 	type outcome struct {
@@ -280,15 +280,18 @@ func within[T any](ctx context.Context, op func(context.Context) (T, error)) (T,
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		value, err := op(ctx)
+		value, err := op(bounded)
 		done <- outcome{value: value, err: err}
 	}()
 
 	select {
 	case got := <-done:
 		return got.value, got.err
-	case <-ctx.Done():
+	case <-bounded.Done():
 		var zero T
+		if err := ctx.Err(); err != nil {
+			return zero, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
 		return zero, fmt.Errorf("%w: %w", ErrUnavailable, ErrTimedOut)
 	}
 }

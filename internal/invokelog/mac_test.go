@@ -344,7 +344,7 @@ func TestValidateRefusesWhatNoInvokeLogs(t *testing.T) {
 		"endless duration":       func(f *Fields) { f.Duration = MaxDuration + time.Second },
 		"newline in operation":   func(f *Fields) { f.Operation = "wiki\n{\"seq\":1}" },
 		"escape in connection":   func(f *Fields) { f.Connection = "wiki\x1b[2J" },
-		"overlong operation":     func(f *Fields) { f.Operation = strings.Repeat("a", maxTextLength+1) },
+		"overlong operation":     func(f *Fields) { f.Operation = strings.Repeat("a", MaxTextLength+1) },
 		"invalid UTF-8":          func(f *Fields) { f.Connection = "wiki\xff" },
 		"control in client name": func(f *Fields) { f.Client = &ClientInfo{Name: "a\x00b"} },
 		"overlong client":        func(f *Fields) { f.Client = &ClientInfo{Version: strings.Repeat("1", maxClientLength+1)} },

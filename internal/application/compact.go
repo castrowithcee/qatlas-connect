@@ -295,8 +295,8 @@ func validateFields(descriptor capability.Descriptor, fields []string) error {
 
 // selectFields narrows the result. With a result list, a selection keeps only the selected members of each
 // entry and every other member of the result stays. Without one, a selection keeps the selected top-level
-// members, and otherwise the descriptor's default fields unless full asks for the whole result. The members
-// alwaysKept names stay in either case.
+// members, and otherwise the descriptor's default fields unless full asks for the whole result. What keptWith
+// keeps beside a selection stays in either case.
 func selectFields(descriptor capability.Descriptor, fields []string, full bool, value any) any {
 	root, ok := value.(map[string]any)
 	if !ok {
@@ -309,7 +309,7 @@ func selectFields(descriptor capability.Descriptor, fields []string, full bool, 
 			for _, entry := range entries {
 				if object, ok := entry.(map[string]any); ok {
 					for key := range object {
-						if !containsString(fields, key) {
+						if !keptWith(key, fields) {
 							delete(object, key)
 						}
 					}

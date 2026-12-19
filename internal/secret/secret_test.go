@@ -839,8 +839,8 @@ func TestStoreDeadline(t *testing.T) {
 			return "too late", nil
 		})
 
-		if !errors.Is(err, ErrTimedOut) {
-			t.Fatalf("within() = %v, want a timeout", err)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("within() = %v, want the error of the request", err)
 		}
 		if elapsed := time.Since(start); elapsed > time.Second {
 			t.Errorf("within() waited %s, want it to end with the request", elapsed)
