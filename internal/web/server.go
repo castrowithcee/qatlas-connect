@@ -187,7 +187,7 @@ func New(overview Overview, v *vault.Vault, svc *manage.Service,
 		_ = listener.Close()
 		return nil, err
 	}
-	credTmpl, err := template.New("credentials").Funcs(layoutFuncs).Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + findingTemplates + consentTemplates)
+	credTmpl, err := template.New("credentials").Funcs(layoutFuncs).Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + findingTemplates + consentTemplates)
 	if err != nil {
 		_ = listener.Close()
 		return nil, err
@@ -330,7 +330,7 @@ func handleStart(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) mux() http.Handler {
-	mux := http.NewServeMux()
+	mux := s.serviceMux()
 	mux.HandleFunc("GET /{$}", s.handleRoot)
 	mux.HandleFunc("GET "+startPath, handleStart)
 	mux.HandleFunc("GET "+stylesheetPath, s.withSession(s.handleStylesheet))

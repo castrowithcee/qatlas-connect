@@ -1,0 +1,128 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-kit/redact"
+)
+
+// Rows of the Approvals detail screen and the note of an automatic approval: the parts of the section that
+// read no approval themselves.
+
+// approvalRow is one line of the Approvals detail screen: text as plain words, and, split for drawing, the
+// label of its field and the value behind it. item rows are the entries of a list change, drawn under the
+// field they belong to; tone marks what an entry does to the scope: '+' asks for it, '-' drops it, 'k' keeps it.
+type approvalRow struct {
+	text         string
+	label, value string
+	item         bool
+	tone         byte
+}
+
+// fieldRow is the row of a field with its value.
+func fieldRow(label, value string) approvalRow {
+	return approvalRow{text: fmt.Sprintf("%-11s %s", label, value), label: label, value: value}
+}
+
+// itemRow is an entry under its field.
+func itemRow(text string, tone byte) approvalRow {
+	return approvalRow{text: text, value: text, item: true, tone: tone}
+}
+
+func approvalList(values []string) string {
+	if len(values) == 0 {
+		return tr(tApprovalNone)
+	}
+	return strings.Join(values, " ")
+}
+
+func approvalTools(values []string) string {
+	if values == nil {
+		return tr(tApprovalEveryTool)
+	}
+	return approvalList(values)
+}
+
+// labelEntries applies label to every space-separated word of a tools text, which holds entries and, for a
+// selection by effect, a sentence whose words are no prefix and stay as they are.
+func labelEntries(text string, label func(string) string) string {
+	if !strings.Contains(text, "*") {
+		return text
+	}
+	words := strings.Fields(text)
+	for i, w := range words {
+		words[i] = label(w)
+	}
+	return strings.Join(words, " ")
+}
+
+// approvalSweepMsg carries the outcome of autoApprove or revokeApproval back into the event loop: both run
+// asynchronously, like every other write this editor sends to the vault (see runVaultActionField,
+// writeVaultSecret), as the automatic side effect of a save or delete that already succeeded on its own.
+// note is appended to m.status once it lands, "" says nothing; neither ever sets m.fail; see their own
+// comments for why.
+type approvalSweepMsg struct{ note string }
+
+// autoApprove approves, in an encrypted and unlocked vault only, what the core decides a managing action
+// that just succeeded opened (manage.ApprovalSweepNewlyOpened): the connections newly open compared with
+// before, plus direct, a connection saved directly by name in its own form or created by the guided setup,
+// unless it is open for a reason that form never displayed. That one stays open, and the status names the
+// Approvals section as the way to review and release it. Nothing runs when before has nothing to compare
+// with (see manage.SnapshotApprovals). A failure to approve never undoes the action that already
+// succeeded; it is reported as a warning appended to m.status once the write lands, and never carries a
+// secret value.
+func (m *Model) autoApprove(before manage.ApprovalSnapshot, direct string) tea.Cmd {
+	v, cfg := m.secrets.Vault(), m.cfg
+	return m.sweep(before, func() manage.ApprovalResult {
+		return manage.ApproveAfterChange(context.Background(), v, before, cfg, direct,
+			manage.ApprovalSweepNewlyOpened)
+	})
+}
+
+// sweep runs approve, the approval after a change, as a command, or nothing where before has nothing to
+// compare with.
+func (m *Model) sweep(before manage.ApprovalSnapshot, approve func() manage.ApprovalResult) tea.Cmd {
+	if !before.Valid() || m.secrets.Vault() == nil {
+		return nil
+	}
+	redactor := m.redactor
+	m.vaultBusy = true
+	m.writes++
+	m.busy = tr(tBusyApprovalCheck)
+	return func() tea.Msg {
+		return approvalSweepMsg{note: approvalNote(approve(), redactor)}
+	}
+}
+
+// approvalNote words what an approval after a change did, to join the status the change reported: "" when
+// nothing is worth saying, otherwise a part that starts with "; ". It names no secret value.
+func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
+	if res.CheckErr != nil {
+		return ""
+	}
+	note := ""
+	if res.StayedOpen != "" && res.ForwardChanged {
+		// A release of payload secrets is a decision of its own, never approved in passing.
+		note = tr(tApprovalForwardOpen, res.StayedOpen, sectionApprovals.ref())
+	} else if res.StayedOpen != "" && !slices.Contains(res.CertificatesOpen, res.StayedOpen) {
+		note = tr(tApprovalOutsideOpen, res.StayedOpen, sectionApprovals.ref())
+	}
+	if len(res.CertificatesOpen) > 0 {
+		note += tr(tApprovalCertsOpen, strings.Join(res.CertificatesOpen, ", "), sectionApprovals.ref())
+	}
+	switch {
+	case res.ApproveErr != nil:
+		return note + tr(tNoteApproveFailed, redactor.Apply(res.ApproveErr.Error()))
+	case res.Warning != "":
+		return note + tr(tNoteWarning, res.Warning)
+	case len(res.Approved) > 0:
+		return note + tr(tNoteApproved, len(res.Approved), strings.Join(res.Approved, ", "))
+	}
+	return note
+}
