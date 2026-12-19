@@ -210,13 +210,28 @@ func (e *PolicyDeniedError) Error() string {
 //
 // Reason, when set, says how downloaded content deviated from what the provider announced; it never holds a
 // path.
-type InvalidProviderResponseError struct{ Operation, Reason string }
+//
+// MayHaveChanged is set where the tool changes data: the provider answered, so the change may be in place.
+type InvalidProviderResponseError struct {
+	Operation, Reason string
+	MayHaveChanged    bool
+}
 
 func (e *InvalidProviderResponseError) Error() string {
+	text := fmt.Sprintf("tool %q returned an invalid provider response", e.Operation)
 	if e.Reason != "" {
-		return fmt.Sprintf("tool %q returned an invalid provider response: %s", e.Operation, e.Reason)
+		text += ": " + e.Reason
 	}
-	return fmt.Sprintf("tool %q returned an invalid provider response", e.Operation)
+	if e.MayHaveChanged {
+		text += "; the change may have been applied, read the current state before repeating it"
+	}
+	return text
+}
+
+func invalidProviderResponse(descriptor capability.Descriptor) error {
+	return &InvalidProviderResponseError{
+		Operation: descriptor.ID, MayHaveChanged: descriptor.Risk.Effect != capability.EffectRead,
+	}
 }
 
 // AdminRequiredError reports that a CLI command managing a credential or the vault was refused before it
