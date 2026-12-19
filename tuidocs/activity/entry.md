@@ -8,13 +8,15 @@ screens: [activity/detail]
 
 Everything the log knows about one action. What was asked and answered is never stored, so it cannot be shown either.
 
-- `status`: whether the entry is unchanged, with the reason in brackets. `unverified` is usual without an encrypted vault, the protected store for your secrets. `altered` means that the file was changed after it was written, or cut off by a crash.
+- `status`: whether the entry is unchanged, with the reason in brackets. `unverified` is usual without an encrypted vault, the protected store for your secrets. `altered` means that the file was changed after it was written, or a line in its middle cannot be read and no note closes it.
 - `UTC file` and `sequence`: the file of the day, by world time, and the number of the entry.
 - `way` and `client`: how the call came in, and from which agent program.
 - `tool` and `connection`: what ran, and through which connection.
 - `effect`: the kind of action, such as `read` or `delete`.
 - `result`: `success`, or the short name of the error. `policy-denied` means that this program refused the call, because your settings do not allow it.
 - `duration`: how long it took. `request` and `response`: the sizes, where they were recorded.
+
+An entry `damaged line closed` is no call either. It says that the line before it cannot be read, for example because a crash cut it off. That line has the status `damaged`.
 
 An entry `retention cut` is no call. It says that older days were deleted on purpose, as the vault settings ask.
 

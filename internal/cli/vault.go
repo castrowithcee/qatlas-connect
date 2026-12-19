@@ -398,8 +398,14 @@ func newVaultLogsVerifyCommand(opts *Options) *cobra.Command {
 			"The report says whether the check values were checked (mac_check: checked, vault-locked, or\n" +
 			"no-vault-key for a vault that is unencrypted or absent) and has one row per day: its date, how many\n" +
 			"entries it holds, how many of those carry no check value (unverified), how many carry one nobody\n" +
-			"checked (unchecked), how many lines fail their check value (changed), how many entries are missing\n" +
-			"right before an entry of that day, and the first problem found, empty where the day is fine.\n\n" +
+			"checked (unchecked), how many lines are damaged, how many lines fail their check value (changed),\n" +
+			"how many entries are missing right before an entry of that day, and the first problem found, empty\n" +
+			"where the day is fine.\n\n" +
+			"A damaged line is one that does not parse, such as a last line torn off by a crash or a full disk.\n" +
+			"The next entry closes it with a damaged-line marker that names the SHA-256 of its bytes, and\n" +
+			"the log goes on from the line before it. Verify counts it as damaged, not as changed, and the chain\n" +
+			"stays intact. A line that does not parse and has no such marker right after it still breaks the\n" +
+			"chain, as does a changed line.\n\n" +
 			"It only reads the log: no terminal, no passphrase, and no provider are needed, and it runs the\n" +
 			"same way against a vault that does not exist yet, is locked, or is unencrypted.\n\n" +
 			"The chain only ever links an entry to the one after it, so removing the most recent entries\n" +
@@ -650,6 +656,7 @@ type logsVerifyDay struct {
 	Entries    int    `json:"entries"`
 	Unverified int    `json:"unverified"`
 	Unchecked  int    `json:"unchecked"`
+	Damaged    int    `json:"damaged"`
 	Changed    int    `json:"changed"`
 	Missing    uint64 `json:"missing"`
 	Problem    string `json:"problem,omitempty"`
@@ -666,7 +673,7 @@ func logsVerifyResponse(report invokelog.Report, macCheck string) logsVerifyDocu
 	for i, day := range report.Days {
 		days[i] = logsVerifyDay{
 			Date: day.Date, Entries: day.Entries, Unverified: day.Unverified, Unchecked: day.Unchecked,
-			Changed: day.Changed, Missing: day.Missing, Problem: day.Problem,
+			Damaged: day.Damaged, Changed: day.Changed, Missing: day.Missing, Problem: day.Problem,
 		}
 	}
 	return logsVerifyDocument{Broken: report.Broken, MACCheck: macCheck, Days: days}

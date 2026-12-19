@@ -48,26 +48,6 @@ func (mode logMode) String() string {
 	return tr([...]textID{tLogModeDay, tLogModeRange, tLogModeAll}[mode])
 }
 
-// logStatus is what the chain and the check values say about one line, ordered from best to worst so the
-// bar can show the worst of what it selects.
-type logStatus int
-
-const (
-	logVerified logStatus = iota
-	logUnverified
-	logGap
-	logAltered
-)
-
-// label is the status as the screen shows it: always symbol and word together, so it reads without colour.
-func (s logStatus) label() string {
-	return tr([...]textID{tLogVerified, tLogUnverified, tLogGap, tLogAltered}[s])
-}
-
-func (s logStatus) style() lipgloss.Style {
-	return [...]lipgloss.Style{styles.ok, styles.warning, styles.warning, styles.fail}[s]
-}
-
 // logFocus is the part of the Logs screen the keys act on: the rows, the tabs, or the filter bar.
 type logFocus int
 
@@ -410,21 +390,6 @@ func (m *Model) handleLogsLoaded(msg logsLoadedMsg) tea.Cmd {
 	return nil
 }
 
-// statusOf is the status of one line: altered when it does not parse, fails its check value, or breaks the
-// chain; a gap when entries are missing right before it; verified when its check value matched; unverified
-// otherwise, which is a line without a check value or one nobody could check.
-func statusOf(line invokelog.LineResult) logStatus {
-	switch {
-	case !line.Parsed || line.MAC == invokelog.MACInvalid || line.Chain != invokelog.ChainIntact:
-		return logAltered
-	case line.Missing > 0:
-		return logGap
-	case line.MAC == invokelog.MACValid:
-		return logVerified
-	}
-	return logUnverified
-}
-
 // logRowOf builds the row of one line. withDate puts the local day in front of the time.
 func (m *Model) logRowOf(date string, line invokelog.LineResult, withDate bool) logRow {
 	row := logRow{date: date, line: line, status: statusOf(line)}
@@ -433,6 +398,11 @@ func (m *Model) logRowOf(date string, line invokelog.LineResult, withDate bool) 
 	switch {
 	case !line.Parsed:
 		tool = tr(tLogUnreadable)
+	case e.Kind == invokelog.KindDamage:
+		if !e.Time.IsZero() {
+			when = logTableTime(e.Time, withDate)
+		}
+		tool = tr(tLogDamageMarker)
 	case e.Kind == invokelog.KindCut:
 		if !e.Time.IsZero() {
 			when = logTableTime(e.Time, withDate)
@@ -1125,6 +1095,8 @@ func (m *Model) logDetailFields(row logRow) []detailFact {
 	switch {
 	case !row.line.Parsed:
 		field("day", row.date)
+	case e.Kind == invokelog.KindDamage:
+		field("kind", tr(tLogDamageMarker))
 	case e.Kind == invokelog.KindCut:
 		field("kind", tr(tLogRetentionCut))
 		if e.Cut != nil {
@@ -1159,6 +1131,8 @@ func (m *Model) logDetailFields(row logRow) []detailFact {
 func (m *Model) logReason(line invokelog.LineResult) string {
 	var reasons []string
 	switch line.Chain {
+	case invokelog.ChainDamaged:
+		reasons = append(reasons, tr(tLogReasonDamaged))
 	case invokelog.ChainUnparsed:
 		reasons = append(reasons, tr(tLogReasonUnparsed))
 	case invokelog.ChainGenesis:

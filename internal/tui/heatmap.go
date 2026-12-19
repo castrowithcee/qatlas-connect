@@ -57,7 +57,7 @@ func heatCell(d invokelog.DayActivity, level int, today, retentionStart string, 
 	switch {
 	case d.Date > today:
 		return strings.Repeat(" ", n)
-	case d.Altered || d.Gap || (d.Calls == 0 && d.Date < retentionStart):
+	case d.Altered || d.Damaged || d.Gap || (d.Calls == 0 && d.Date < retentionStart):
 		glyph, style := heatGlyphSet().cell(d, level, retentionStart)
 		return style.Render(strings.Repeat(glyph, n))
 	}
