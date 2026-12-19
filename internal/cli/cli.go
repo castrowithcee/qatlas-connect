@@ -40,8 +40,8 @@ type Options struct {
 	Agent      bool
 	Input      io.Reader
 	Updater    *selfupdate.Client
-	// Opener starts a browser on the given URL for 'qconnect web'. A test injects a fake so no run of the
-	// test suite ever spawns a real browser; nil selects the platform default.
+	// Opener starts a browser on the given local file for 'qconnect web'. A test injects a fake so no run
+	// of the test suite ever spawns a real browser; nil selects the platform default.
 	Opener func(string) error
 
 	// Format is resolved from Output and Agent before a command runs.

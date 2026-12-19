@@ -161,8 +161,8 @@ func TestCouplingThenOverview(t *testing.T) {
 	if redeem.Code != http.StatusSeeOther {
 		t.Fatalf("redeem status = %d, want %d", redeem.Code, http.StatusSeeOther)
 	}
-	if loc := redeem.Header().Get("Location"); loc != "/" {
-		t.Fatalf("redirect target = %q, want %q (token must not survive in the URL)", loc, "/")
+	if loc := redeem.Header().Get("Location"); loc != startPath {
+		t.Fatalf("redirect target = %q, want %q (token must not survive in the URL)", loc, startPath)
 	}
 	cookies := redeem.Result().Cookies()
 	if len(cookies) != 1 || cookies[0].Name != sessionCookieName {
@@ -250,6 +250,16 @@ func TestStylesheetRefusedWithoutSessionOrLocalBoundary(t *testing.T) {
 	}
 }
 
+// A browser that came from a local file withholds the strict cookie along the redirect, so the page after it
+// answers without one and leads to the overview by a navigation of its own.
+func TestStartPageLeadsToTheOverviewWithoutACookie(t *testing.T) {
+	s := newTestServer(t)
+	start := s.request(t, http.MethodGet, startPath, s.addr, nil, nil)
+	if start.Code != http.StatusOK || !strings.Contains(start.Body.String(), `content="0;url=/"`) {
+		t.Fatalf("start page = %d %s, want a refresh to the overview", start.Code, start.Body.String())
+	}
+}
+
 func TestTokenReuseRejected(t *testing.T) {
 	s := newTestServer(t)
 	link, _ := url.Parse(s.URL())
@@ -270,7 +280,7 @@ func TestTokenExpiryRejected(t *testing.T) {
 	link, _ := url.Parse(s.URL())
 
 	// Move the clock past the token's lifetime without sleeping.
-	s.now = func() time.Time { return time.Now().Add(tokenTTL + time.Second) }
+	s.now = func() time.Time { return time.Now().Add(TokenTTL + time.Second) }
 
 	rec := s.request(t, http.MethodGet, link.RequestURI(), s.addr, nil, nil)
 	if rec.Code != http.StatusForbidden {
@@ -369,6 +379,11 @@ func TestServerServesOverRealLoopback(t *testing.T) {
 	resp, err := client.Get(s.URL())
 	if err != nil {
 		t.Fatalf("GET coupling URL: %v", err)
+	}
+	resp.Body.Close()
+	resp, err = client.Get("http://" + s.Addr() + "/")
+	if err != nil {
+		t.Fatalf("GET overview: %v", err)
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
