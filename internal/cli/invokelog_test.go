@@ -175,9 +175,9 @@ func TestLogsVerifyCountsOnlyInvocationsAsUnverified(t *testing.T) {
 				t.Fatalf("lines = %s, want a retention cut and an entry, signed as the logger is", lines)
 			}
 			// Without a vault key nothing is checked: the entry is unverified or unchecked, the cut neither.
-			unverified, unchecked, row := 1, 0, "2026-09-01,1,1,0,0,0"
+			unverified, unchecked, row := 1, 0, "2026-09-01,1,1,0,0,0,0"
 			if signer != nil {
-				unverified, unchecked, row = 0, 1, "2026-09-01,1,0,1,0,0"
+				unverified, unchecked, row = 0, 1, "2026-09-01,1,0,1,0,0,0"
 			}
 			code, doc, stderr := verifyJSON(t, dir)
 			if code != exitOK || doc.Broken || len(doc.Days) != 1 || doc.Days[0].Entries != 1 ||
@@ -189,5 +189,44 @@ func TestLogsVerifyCountsOnlyInvocationsAsUnverified(t *testing.T) {
 				t.Fatalf("verify text: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 			}
 		})
+	}
+}
+
+// tearDay cuts the end off the day file of 2026-03-01 under dir, as a crash while writing would.
+func tearDay(t *testing.T, dir string) {
+	t.Helper()
+	path := filepath.Join(dir, vault.DirName, "logs", "2026-03-01.jsonl")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data[:len(data)-30], 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A last line a crash tore off is closed by the next entry: verify reports it per day as damaged and keeps
+// the exit code and the chain intact.
+func TestLogsVerifyReportsATornLineAsDamaged(t *testing.T) {
+	dir := t.TempDir()
+	at := time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)
+	logger := invokelog.New(filepath.Join(dir, vault.DirName), 90).WithClock(func() time.Time { return at })
+	for _, op := range []string{"op.one", "op.two"} {
+		if err := logger.Append(logFields(op)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tearDay(t, dir)
+	at = at.Add(time.Hour)
+	if err := logger.Append(logFields("op.three")); err != nil {
+		t.Fatal(err)
+	}
+	code, doc, _ := verifyJSON(t, dir)
+	if code != exitOK || doc.Broken || len(doc.Days) != 1 || doc.Days[0].Damaged != 1 || doc.Days[0].Problem != "" {
+		t.Fatalf("verify JSON: exit %d, report %+v", code, doc)
+	}
+	code, stdout, _ := runWithInput(t, &Options{}, "", "vault", "logs", "verify", "--config", configIn(dir))
+	if code != exitOK || !strings.Contains(stdout, "damaged") || !strings.Contains(stdout, "2026-03-01,2,2,0,1,0,0") {
+		t.Fatalf("verify text: exit %d, stdout %q", code, stdout)
 	}
 }

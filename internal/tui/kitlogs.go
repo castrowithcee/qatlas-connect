@@ -32,6 +32,8 @@ func logStatusTone(cell string) kit.TextStyle {
 		return kit.StyleOK
 	case logUnverified.label():
 		return kit.StyleHint
+	case logDamaged.label():
+		return kit.StyleWarn
 	case logGap.label():
 		return kit.StyleWarn
 	case logAltered.label():
