@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -251,12 +252,15 @@ func (c *Client) Update(ctx context.Context) (Result, error) {
 
 // List returns the releases a person can choose, newest first: the ten newest stable releases, every
 // prerelease newer than the newest stable one, and the running version when it is such a release. Only
-// signed releases from MinVersion on appear.
+// signed releases from MinVersion on appear, and none that CheckRollback refuses.
 func (c *Client) List(ctx context.Context) ([]Entry, error) {
 	if c.development() {
 		return nil, ErrDevelopmentBuild
 	}
 	entries, err := c.kit(currentName).List(ctx)
+	entries = slices.DeleteFunc(entries, func(e Entry) bool {
+		return CheckRollback(Target{Version: e.Version, Older: e.Older}) != nil
+	})
 	return entries, explain(err)
 }
 

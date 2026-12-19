@@ -129,6 +129,10 @@ for example a quotation with optional positions, and the error says so in Qatlas
 optional `payment_conditions` (label, duration, optional discount); all accept `print_layout_id`. Every
 identifier is checked as a UUID before any request.
 
+The unit price of a position follows `tax_type`: with `net` and `vatfree` it is `net_amount`, with `gross` it is
+`gross_amount`, always together with `tax_rate_percentage`. The other amount is refused before any request, and
+the error names the one the tax type needs.
+
 Breaking change: `lexware.invoices.create` version 2 no longer accepts `finalize` and rejects it as an unknown
 argument; its result no longer carries `finalized`. A connection that finalized invoices through `create`
 needs `lexware.invoices.issue` in its `tools` list instead.

@@ -62,14 +62,28 @@ func TestListSelectionRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = "v3.12.0-rc.1p v3.11.0 v3.10.0 v3.9.0 v3.8.0 v3.7.0 v3.6.0 v3.5.0 v3.4.0 v3.3.0c v3.2.0o"
+	want = "v3.12.0-rc.1p v3.11.0 v3.10.0 v3.9.0 v3.8.0 v3.7.0 v3.6.0 v3.5.0 v3.4.0 v3.3.0c"
 	if got := tags(entries); got != want {
 		t.Fatalf("List() from v3.3.0 = %s, want %s", got, want)
 	}
 	server.Set(programRelease(t, signer, "v3.0.0"), programRelease(t, signer, "v2.2.0"))
 	entries, err = clientFor(server, signer, "v3.0.0", "").List(context.Background())
-	if err != nil || tags(entries) != "v3.0.0c v2.2.0o" {
+	if err != nil || tags(entries) != "v3.0.0c" {
 		t.Fatalf("List() across the rename = %s, %v", tags(entries), err)
+	}
+}
+
+// The list offers no older version that a rollback refuses: LastWithoutHybridVault and everything below it.
+func TestListLeavesOutVersionsARollbackRefuses(t *testing.T) {
+	signer := releasetest.NewSigner(t)
+	server := selfupdatetest.NewServer(t, programRelease(t, signer, "v3.13.0"), programRelease(t, signer, "v3.12.0"),
+		programRelease(t, signer, "v3.11.0"), programRelease(t, signer, LastWithoutHybridVault), programRelease(t, signer, "v3.9.0"))
+	entries, err := clientFor(server, signer, "v3.12.0", "").List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := tags(entries), "v3.13.0 v3.12.0c v3.11.0o"; got != want {
+		t.Fatalf("List() = %s, want %s", got, want)
 	}
 }
 

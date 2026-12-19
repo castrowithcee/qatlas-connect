@@ -234,7 +234,7 @@ var invoiceWriteRisk = capability.Risk{
 const (
 	voucherCoreProperties = `"voucher_date":{"type":"string","minLength":1,"maxLength":40},` +
 		`"address":{"type":"object","properties":{"contact_id":{"type":"string","maxLength":36},"name":{"type":"string","maxLength":255},"supplement":{"type":"string","maxLength":255},"street":{"type":"string","maxLength":255},"city":{"type":"string","maxLength":255},"zip":{"type":"string","maxLength":32},"country_code":{"type":"string","minLength":2,"maxLength":2}},"additionalProperties":false},` +
-		`"line_items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{"type":{"type":"string","enum":["custom","text","service","material"]},"id":{"type":"string","maxLength":36},"name":{"type":"string","minLength":1,"maxLength":255},"description":{"type":"string","maxLength":4096},"quantity":{"type":"number"},"unit_name":{"type":"string","maxLength":64},"currency":{"type":"string","minLength":3,"maxLength":3},"net_amount":{"type":"number"},"tax_rate_percentage":{"type":"number"},"discount_percentage":{"type":"number"}},"required":["type","name"],"additionalProperties":false}}`
+		`"line_items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{"type":{"type":"string","enum":["custom","text","service","material"]},"id":{"type":"string","maxLength":36},"name":{"type":"string","minLength":1,"maxLength":255},"description":{"type":"string","maxLength":4096},"quantity":{"type":"number"},"unit_name":{"type":"string","maxLength":64},"currency":{"type":"string","minLength":3,"maxLength":3},"net_amount":{"type":"number"},"gross_amount":{"type":"number"},"tax_rate_percentage":{"type":"number"},"discount_percentage":{"type":"number"}},"required":["type","name"],"additionalProperties":false}}`
 	currencyProperty      = `"currency":{"type":"string","minLength":3,"maxLength":3}`
 	taxTypeProperty       = `"tax_type":{"type":"string","enum":["net","gross","vatfree"]}`
 	shippingProperties    = `"shipping_date":{"type":"string","minLength":1,"maxLength":40},"shipping_end_date":{"type":"string","minLength":1,"maxLength":40},"shipping_type":{"type":"string","enum":["delivery","deliveryperiod","service","serviceperiod","none"]}`
@@ -291,7 +291,7 @@ const invoiceOutputSchema = `{"type":"object","properties":{"id":{"type":"string
 var voucherArguments = []capability.Argument{
 	{Name: "voucher_date", Description: "Voucher date as an RFC 3339 timestamp", Required: true},
 	{Name: "address", Description: "Recipient address object; contact_id references an existing contact as a UUID, otherwise name and country_code are required and supplement, street, zip and city complete it", Required: true},
-	{Name: "line_items", Description: "1 to 100 positions with type custom, text, service or material and a name; custom positions add quantity, unit_name, net_amount and tax_rate_percentage, and optionally currency and discount_percentage; service and material positions reference an article by its id (UUID) and carry the same members as custom", Required: true},
+	{Name: "line_items", Description: "1 to 100 positions with type custom, text, service or material and a name; custom positions add quantity, unit_name, tax_rate_percentage and the unit price as net_amount, or as gross_amount when tax_type is gross, and optionally currency and discount_percentage; service and material positions reference an article by its id (UUID) and carry the same members as custom", Required: true},
 	{Name: "currency", Description: "ISO 4217 currency code of 3 characters", Required: true},
 	{Name: "tax_type", Description: "How amounts are taxed: net, gross or vatfree", Required: true},
 	{Name: "shipping_type", Description: "Kind of delivery: delivery, deliveryperiod, service, serviceperiod or none", Required: true},
@@ -355,16 +355,6 @@ var invoiceFields = []capability.Field{
 	{Name: "updated_date", Description: "Last change timestamp reported by Lexware"},
 	{Name: "version", Description: "Version counter reported by Lexware"},
 }
-
-var invoiceExamples = []capability.Example{{
-	Description: "One service position for an existing contact, delivered on one day",
-	Arguments: json.RawMessage(`{"voucher_date":"2026-09-12T00:00:00+02:00",` +
-		`"address":{"contact_id":"11111111-2222-3333-4444-555555555555"},` +
-		`"line_items":[{"type":"custom","name":"Consulting","quantity":2,"unit_name":"hour",` +
-		`"net_amount":120,"tax_rate_percentage":19}],` +
-		`"currency":"EUR","tax_type":"net","shipping_type":"service",` +
-		`"shipping_date":"2026-09-12T00:00:00+02:00"}`),
-}}
 
 var invoicesCreate = capability.Descriptor{
 	ID: Provider + ".invoices.create", Version: 2, Title: "Create a Lexware invoice draft",
@@ -673,26 +663,15 @@ type createInput struct {
 		Zip         string `json:"zip,omitempty"`
 		CountryCode string `json:"country_code,omitempty"`
 	} `json:"address"`
-	LineItems []struct {
-		Type        string      `json:"type"`
-		ID          string      `json:"id,omitempty"`
-		Name        string      `json:"name"`
-		Description string      `json:"description,omitempty"`
-		Quantity    json.Number `json:"quantity,omitempty"`
-		UnitName    string      `json:"unit_name,omitempty"`
-		Currency    string      `json:"currency,omitempty"`
-		NetAmount   json.Number `json:"net_amount,omitempty"`
-		TaxRate     json.Number `json:"tax_rate_percentage,omitempty"`
-		Discount    json.Number `json:"discount_percentage,omitempty"`
-	} `json:"line_items"`
-	Currency        string `json:"currency"`
-	TaxType         string `json:"tax_type"`
-	ShippingDate    string `json:"shipping_date"`
-	ShippingEndDate string `json:"shipping_end_date"`
-	ShippingType    string `json:"shipping_type"`
-	Title           string `json:"title,omitempty"`
-	Introduction    string `json:"introduction,omitempty"`
-	Remark          string `json:"remark,omitempty"`
+	LineItems       []draftLineItem `json:"line_items"`
+	Currency        string          `json:"currency"`
+	TaxType         string          `json:"tax_type"`
+	ShippingDate    string          `json:"shipping_date"`
+	ShippingEndDate string          `json:"shipping_end_date"`
+	ShippingType    string          `json:"shipping_type"`
+	Title           string          `json:"title,omitempty"`
+	Introduction    string          `json:"introduction,omitempty"`
+	Remark          string          `json:"remark,omitempty"`
 	PaymentTerms    *struct {
 		Label         string      `json:"label"`
 		DurationDays  int         `json:"duration_days"`
@@ -787,12 +766,8 @@ func (input createInput) validate(kind draftKind) error {
 		if item.Type != "text" && (item.Quantity == "" || item.UnitName == "") {
 			return errors.New("a custom, service, or material line item needs quantity and unit_name")
 		}
-		priced := item.Type != "text" && (item.NetAmount != "" || item.TaxRate != "")
-		if item.Type != "text" && (item.NetAmount == "" || item.TaxRate == "") && (priced || !kind.unpriced) {
-			return errors.New("a priced line item needs net_amount and tax_rate_percentage")
-		}
-		if priced && input.Currency == "" && item.Currency == "" {
-			return errors.New("a priced line item needs a currency")
+		if err := item.validatePrice(input.TaxType, input.Currency, kind.unpriced); err != nil {
+			return err
 		}
 		article := item.Type == "service" || item.Type == "material"
 		if article && !validUUID(item.ID) {
@@ -1377,12 +1352,8 @@ func draftPayload(kind draftKind, input createInput) map[string]any {
 			value["quantity"] = item.Quantity
 			value["unitName"] = item.UnitName
 		}
-		if item.Type != "text" && item.NetAmount != "" {
-			currency := item.Currency
-			if currency == "" {
-				currency = input.Currency
-			}
-			value["unitPrice"] = map[string]any{"currency": currency, "netAmount": item.NetAmount, "taxRatePercentage": item.TaxRate}
+		if price := item.unitPrice(input.Currency, input.TaxType); price != nil {
+			value["unitPrice"] = price
 			if item.Discount != "" {
 				value["discountPercentage"] = item.Discount
 			}

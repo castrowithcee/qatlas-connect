@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/selfupdate"
 )
 
 var boundaryReleases = []chosenRelease{{tag: "v4.2.0"}, {tag: "v3.11.0"}, {tag: "v3.10.0"}, {tag: "v3.8.0"}}
@@ -31,5 +33,17 @@ func TestUpdateToRefusesARollbackBelowTheHybridVault(t *testing.T) {
 	}
 	if _, err := u.PrepareRollback(context.Background(), "v3.11.0", nil); err != nil {
 		t.Errorf("PrepareRollback(v3.11.0) = %v", err)
+	}
+}
+
+// The help names the same limit the check refuses.
+func TestUpdateHelpNamesTheRollbackLimit(t *testing.T) {
+	update, _, err := newRootCommand(&Options{}, sharedRegistry()).Find([]string{"update"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	help := update.Long
+	if want := "A rollback to " + selfupdate.LastWithoutHybridVault + " or older"; !strings.Contains(help, want) {
+		t.Errorf("help lacks %q", want)
 	}
 }
