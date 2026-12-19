@@ -241,18 +241,7 @@ func cmpSensitivity(special map[string]string, id string) string {
 func invoiceInput() createInput {
 	input := createInput{VoucherDate: "2026-09-12T00:00:00+02:00", Currency: "EUR", TaxType: "net", ShippingDate: "2026-09-12T00:00:00+02:00", ShippingType: "service"}
 	input.Address.ContactID = invoiceID
-	input.LineItems = append(input.LineItems, struct {
-		Type        string      `json:"type"`
-		ID          string      `json:"id,omitempty"`
-		Name        string      `json:"name"`
-		Description string      `json:"description,omitempty"`
-		Quantity    json.Number `json:"quantity,omitempty"`
-		UnitName    string      `json:"unit_name,omitempty"`
-		Currency    string      `json:"currency,omitempty"`
-		NetAmount   json.Number `json:"net_amount,omitempty"`
-		TaxRate     json.Number `json:"tax_rate_percentage,omitempty"`
-		Discount    json.Number `json:"discount_percentage,omitempty"`
-	}{Type: "text", Name: "Note"})
+	input.LineItems = append(input.LineItems, draftLineItem{Type: "text", Name: "Note"})
 	return input
 }
 
