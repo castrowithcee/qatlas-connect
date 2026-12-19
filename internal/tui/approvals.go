@@ -61,7 +61,7 @@ func (m *Model) hasOpenApprovals() bool {
 // approvalSummary is the short reason one connection of the Approvals list needs approval: that it is new,
 // or which fields of its scope changed since it was last approved.
 func approvalSummary(c approval.Change) string {
-	if c.New {
+	if c.New || c.Unnamed() {
 		return openReasonText(manage.StaysOpenReason(c))
 	}
 	fields := make([]string, len(c.Fields))

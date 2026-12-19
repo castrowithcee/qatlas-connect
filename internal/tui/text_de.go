@@ -499,6 +499,7 @@ var textDE = map[textID]string{
 	tApprovalsMissing:                                          "Der Tresor hält seit dem Umzug auf einen Post-Quanten-Schlüssel keine Freigaben mehr: Jede Connection, die ein Credential aus dem Tresor liest, bleibt abgelehnt, bis sie hier erneut freigegeben wird.",
 	tApprovalNew:                                               "neue Connection, noch nicht freigegeben",
 	tApprovalChanged:                                           "%s geändert",
+	tApprovalUnnamed:                                           "auf eine Weise geändert, die kein Feld benennt",
 	tApprovalRenamedItem:                                       "umbenannt %s -> %s",
 	tApprovalUnchangedCount:                                    "unverändert: %d",
 	tApprovalCredentialsChanged:                                "Zugangsdaten geändert",

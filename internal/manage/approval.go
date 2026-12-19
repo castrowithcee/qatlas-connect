@@ -121,8 +121,9 @@ type ApprovalResult struct {
 // open in before, and approves nothing when before is not Valid. ApprovalDirectOnly approves only in an
 // unlocked vault and needs no snapshot; it ignores before.
 //
-// No policy approves a connection for extra certificates nobody agreed to (see
-// approval.Change.UnconfirmedCertificates): that needs the answer to a question, see ApproveConsented.
+// No policy approves a change no field names (see approval.Change.Unnamed), nor a connection for extra
+// certificates nobody agreed to (see approval.Change.UnconfirmedCertificates): that needs the answer to a
+// question, see ApproveConsented.
 func ApproveAfterChange(ctx context.Context, v *vault.Vault, before ApprovalSnapshot,
 	candidate *config.Config, direct string, policy ApprovalPolicy) ApprovalResult {
 	return approveAfterChange(ctx, v, candidate, approvalRule{before: before, direct: direct, policy: policy})
@@ -155,7 +156,7 @@ func (r approvalRule) applies(v *vault.Vault) bool {
 
 // directApproves reports whether the rule approves c, the open change of the direct connection.
 func (r approvalRule) directApproves(c approval.Change) bool {
-	if releaseChanged(c) || c.UnconfirmedCertificates && !r.agreed.holds(c.After) {
+	if releaseChanged(c) || c.Unnamed() || c.UnconfirmedCertificates && !r.agreed.holds(c.After) {
 		return false
 	}
 	if r.policy == ApprovalDirectOnly {
@@ -191,7 +192,7 @@ func (r approvalRule) decide(c approval.Change, res *ApprovalResult) bool {
 		res.CertificatesOpen = append(res.CertificatesOpen, c.Connection)
 		return false
 	}
-	return !isDirect
+	return !isDirect && !c.Unnamed()
 }
 
 func approveAfterChange(ctx context.Context, v *vault.Vault, candidate *config.Config,
@@ -240,6 +241,9 @@ func StaysOpenReason(c approval.Change) string {
 	}
 	if c.New {
 		return "new connection, not yet approved"
+	}
+	if c.Unnamed() {
+		return "changed in a way no field names"
 	}
 	fields := make([]string, len(c.Fields))
 	for i, f := range c.Fields {
