@@ -101,7 +101,7 @@ func TestHelpOpensFromTheListAndEscReturns(t *testing.T) {
 func TestHelpHasASearchAndAContentsList(t *testing.T) {
 	m, _, _ := newModel(t)
 	// High enough for the contents of every topic at once.
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 60})
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 110})
 	press(t, m, "?", "o")
 	view := m.render()
 	for _, want := range []string{"Welcome", "Dialogs and lists", "Delete", "Quit"} {

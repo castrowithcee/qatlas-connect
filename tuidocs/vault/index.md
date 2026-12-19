@@ -1,0 +1,37 @@
+---
+title: Vault
+order: 6
+keywords: [vault, passphrase, encrypt, lock, unlock, state, secrets, protection, vault process]
+screens: [settings/vault]
+---
+# Vault
+
+**A forgotten passphrase cannot be recovered.** Nobody can open the vault without it, and you would have to get every password and key in it anew. Keep it in a safe place outside this computer.
+
+The **vault** is a folder beside the configuration that holds your **secrets**, the passwords and keys of your services. A **passphrase**, a longer password, encrypts it: without the passphrase its files are unreadable.
+
+## The state
+
+- `no vault yet`: it is created when you store the first secret in it.
+- `unencrypted`: no passphrase is set. Whoever can read your files can read the secrets.
+- `encrypted, locked`: this window needs the passphrase. Look at the header: with `vault locked`, no connection can read a secret either. With `vault unlocked`, connections work, and only this window is still closed.
+- `encrypted, unlocked`: connections you approved can use their secrets. A **vault process**, a program in the background, keeps the vault open for agents, the AI programs that work for you, even after you close this window.
+
+{lock} unlocks or locks it from almost every screen.
+
+## The actions
+
+{enter} on a row starts it. Which rows there are depends on the state.
+
+- `encrypt`: sets a passphrase.
+- `change passphrase`: asks for the current one, then for a new one.
+- `turn off encryption`: stores every secret in readable form. Asks first.
+- `migrate credentials.yaml`: moves secrets out of the readable file of an earlier version. The row appears only when there is such a file.
+
+The rows below are the settings, explained on the next page.
+
+## What it does not protect against
+
+An unlocked vault stops secrets from being read by accident. It does not stop a program that runs under your user account and is made to get at them.
+
+More on this: `qconnect help vault`.
