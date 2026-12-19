@@ -21,9 +21,10 @@ import (
 // the target's name, and Abort, like a failed Commit, removes it. No partial file is left under either name.
 //
 // Without overwrite, Commit links the temporary file to the target's name, which fails when a file of that
-// name exists, so a file that appeared during the transfer is never replaced. With overwrite, which needs
-// the confirmation of the request and a regular file at the target when the download starts, Commit renames
-// the temporary file over it.
+// name exists, so a file that appeared during the transfer is never replaced. On a volume without hard links
+// it reserves the name exclusively instead and renames the temporary file over it. With overwrite, which
+// needs the confirmation of the request and a regular file at the target when the download starts, Commit
+// renames the temporary file over it.
 type Download struct {
 	ctx       context.Context
 	dir       *os.Root
@@ -31,6 +32,8 @@ type Download struct {
 	temp      string
 	file      *os.File
 	overwrite bool
+	// link is the hard link of dir; a test replaces it to stand for a volume without hard links.
+	link func(oldname, newname string) error
 
 	hash         hash.Hash
 	written      int64
@@ -70,7 +73,7 @@ func CreateForDownload(ctx context.Context, resolved *config.Resolved, path stri
 	case err != nil:
 		return nil, pathError(direction, reasonUnreachable)
 	}
-	d := &Download{ctx: ctx, dir: dir, name: base, hash: sha256.New(), expectSize: -1}
+	d := &Download{ctx: ctx, dir: dir, name: base, link: dir.Link, hash: sha256.New(), expectSize: -1}
 	if err := d.checkTarget(direction); err != nil {
 		dir.Close()
 		return nil, err
@@ -258,16 +261,7 @@ func (d *Download) commit() error {
 		return failure("writing", err)
 	}
 	if !d.overwrite {
-		err := d.dir.Link(d.temp, d.name)
-		if errors.Is(err, fs.ErrExist) {
-			return ErrOverwriteNeedsConfirmation
-		}
-		if err != nil {
-			return failure("creating", err)
-		}
-		// The target holds the content now; the temporary name only goes away.
-		_ = d.dir.Remove(d.temp)
-		return nil
+		return d.commitNew()
 	}
 	info, err := d.dir.Lstat(d.name)
 	replaced := err == nil
@@ -282,6 +276,37 @@ func (d *Download) commit() error {
 	}
 	if replaced {
 		capability.ReportReplaced(d.ctx)
+	}
+	return nil
+}
+
+// commitNew makes the content visible under a name that must be free. Systems report a volume without hard
+// links in too many ways to tell them apart, so every failed link but a taken name is followed by the
+// exclusive reservation, which fails by itself where the directory cannot be written.
+func (d *Download) commitNew() error {
+	err := d.link(d.temp, d.name)
+	if err == nil {
+		// The target holds the content now; the temporary name only goes away.
+		_ = d.dir.Remove(d.temp)
+		return nil
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return ErrOverwriteNeedsConfirmation
+	}
+	reserved, err := d.dir.OpenFile(d.name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return ErrOverwriteNeedsConfirmation
+	}
+	if err != nil {
+		return failure("creating", err)
+	}
+	err = reserved.Close()
+	if err == nil {
+		err = d.dir.Rename(d.temp, d.name)
+	}
+	if err != nil {
+		_ = d.dir.Remove(d.name)
+		return failure("creating", err)
 	}
 	return nil
 }
