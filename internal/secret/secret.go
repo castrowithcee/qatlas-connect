@@ -369,7 +369,7 @@ func StoreStateOf(err error) StoreState {
 		return StoreEmpty
 	case errors.Is(err, ErrDisabled):
 		return StoreOff
-	case errors.Is(err, ErrTimedOut):
+	case errors.Is(err, ErrTimedOut), errors.Is(err, context.DeadlineExceeded):
 		return StoreTimedOut
 	case errors.Is(err, ErrLocked):
 		return StoreLocked
@@ -754,7 +754,7 @@ func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, fi
 }
 
 // fromStore asks the store for one key, unless it failed less than storeRetry ago; then the earlier answer
-// stands without asking again.
+// stands without asking again. A failure after the end of ctx is the call's own and is not remembered.
 func (r *Resolver) fromStore(ctx context.Context, key string) (string, StoreState) {
 	r.mu.Lock()
 	if r.failed != StoreNotAsked && time.Since(r.failedAt) < storeRetry {
@@ -769,10 +769,10 @@ func (r *Resolver) fromStore(ctx context.Context, key string) (string, StoreStat
 	}
 	value, err := r.store.Get(ctx, key)
 	state := StoreStateOf(err)
-	switch state {
-	case StoreHolds, StoreEmpty:
+	switch {
+	case state == StoreHolds, state == StoreEmpty:
 		r.storeAnswered()
-	default:
+	case ctx.Err() == nil:
 		r.mu.Lock()
 		r.failed, r.failedAt = state, time.Now()
 		r.mu.Unlock()

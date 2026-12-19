@@ -35,13 +35,14 @@ function Install-QatlasConnect {
     $stage = $null
 
     # Moves (or with -Copy copies) $source over $target. An existing target is renamed to <target>.old first,
-    # because a running program cannot be overwritten but can be renamed; a failure restores it.
+    # because a running program cannot be overwritten but can be renamed; a failure restores it. Where an earlier
+    # <target>.old still runs and cannot be removed, the name gets a unique suffix; qconnect removes both later.
     function Install-Program([string]$source, [string]$target, [switch]$Copy) {
         $old = $target + '.old'
         $renamed = $false
         if (Test-Path -LiteralPath $target) {
             if (Test-Path -LiteralPath $old) {
-                try { Remove-Item -LiteralPath $old -Force } catch { }
+                try { Remove-Item -LiteralPath $old -Force } catch { $old += '-' + [Guid]::NewGuid().ToString('N') }
             }
             Move-Item -LiteralPath $target -Destination $old -Force
             $renamed = $true

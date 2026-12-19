@@ -147,9 +147,15 @@ func Suggest(name string, candidates []string) string {
 // nearest returns every candidate at the smallest edit distance a typing mistake explains.
 func nearest(name string, candidates []string) []string {
 	var found []string
-	best := max(1, utf8.RuneCountInString(name)/3)
+	name = strings.ToLower(name)
+	length := utf8.RuneCountInString(name)
+	best := max(1, length/3)
 	for _, candidate := range candidates {
-		distance := editDistance(strings.ToLower(name), strings.ToLower(candidate))
+		candidateLength := utf8.RuneCountInString(candidate)
+		if max(length-candidateLength, candidateLength-length) > best {
+			continue
+		}
+		distance := editDistance(name, strings.ToLower(candidate))
 		if distance < best {
 			best, found = distance, nil
 		}
