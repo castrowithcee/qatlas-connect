@@ -18,6 +18,16 @@ import (
 // the wait options its context carried.
 func waitRegistry(t *testing.T, result string, got *capability.WaitOptions, carried *bool) *capability.Registry {
 	t.Helper()
+	return waitRegistryWith(t, func(ctx context.Context, _ *config.Resolved, _ *secret.Resolver,
+		_ *redact.Redactor, _ json.RawMessage) (any, error) {
+		*got, *carried = capability.WaitFrom(ctx)
+		return map[string]any{"result": result}, nil
+	})
+}
+
+// waitRegistryWith is waitRegistry with the handler of both tools given.
+func waitRegistryWith(t *testing.T, handler capability.Handler) *capability.Registry {
+	t.Helper()
 	risk := capability.Risk{Effect: capability.EffectRead, Idempotency: capability.IdempotencySafe,
 		Confirmation: capability.ConfirmationNone, DataSensitivity: "test"}
 	schema := json.RawMessage(`{"type":"object"}`)
@@ -29,11 +39,6 @@ func waitRegistry(t *testing.T, result string, got *capability.WaitOptions, carr
 		{ID: "bookstack.pages.get", Version: 1, Description: "Read", Provider: "bookstack", Risk: risk,
 			InputSchema: schema, OutputSchema: schema},
 	} {
-		handler := capability.Handler(func(ctx context.Context, _ *config.Resolved, _ *secret.Resolver,
-			_ *redact.Redactor, _ json.RawMessage) (any, error) {
-			*got, *carried = capability.WaitFrom(ctx)
-			return map[string]any{"result": result}, nil
-		})
 		if err := registry.Register("bookstack", capability.Operation{Descriptor: descriptor, Handler: handler}); err != nil {
 			t.Fatal(err)
 		}

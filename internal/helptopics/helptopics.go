@@ -217,7 +217,7 @@ Invoke:
 
 Pass --arg once per argument, a list or an object as JSON, or the whole arguments object as one JSON object on stdin; with --arg, stdin is not read. A tool that requires confirmation runs only with --confirm. The result is one JSON object with a data field on stdout. Empty fields and a field a set filter fixes are left out, so a missing field means empty. --fields number,title keeps only those members in each entry of the result list, the selectable_fields of 'qconnect describe'; --full returns the whole result. --agent makes compact the default output, addresses next steps to the agent, refuses 'qconnect tui', and makes 'qconnect update' refuse without --yes.
 
-Run a tool that waits, such as the checks of a pull request, with 'qconnect wait <tool-id> --connection <name> --arg name=value'. It takes the arguments and writes the result like invoke, but waits for the end, up to --timeout (45 minutes by default). Its exit code names the end: 0 pass, 3 fail, 4 timeout, 5 none, 6 head-changed; 1 and 2 stay the codes of an error and of a request to correct.
+Run a tool that waits, such as the checks of a pull request, with 'qconnect wait <tool-id> --connection <name> --arg name=value'. It takes the arguments and writes the result like invoke, but waits for the end, up to --timeout (45 minutes by default). Its exit code names the end: 0 pass, 3 fail, 4 timeout, 5 none, 6 head-changed, and 7 when the command was interrupted; 1 and 2 stay the codes of an error and of a request to correct.
 
 Pass --connection only when the choice is open: a name, the id that 'qconnect connections' shows, or name|id, where the id decides. Without it qconnect takes the default of the tool ID, then of its provider, then the one connection that offers the tool.
 

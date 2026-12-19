@@ -74,7 +74,9 @@ func newMCPCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 				server.adopt(handoff)
 				input = io.MultiReader(bytes.NewReader(handoff.Input), input)
 			}
-			return server.serve(c.Context(), input)
+			sig, release := opts.interruptContext(c.Context())
+			defer release()
+			return server.serve(sig, input)
 		},
 	}
 }
@@ -208,8 +210,18 @@ func newMCPServer(opts *Options, registry *capability.Registry, stdout, stderr i
 func (s *mcpServer) serve(ctx context.Context, input io.Reader) error {
 	reader := bufio.NewReader(input)
 	s.resume()
-	for {
-		line, err := readMCPLine(reader)
+	done := make(chan struct{})
+	defer close(done)
+	lines, next := startMCPReader(reader, done)
+	for first := true; ; first = false {
+		if !first {
+			next <- struct{}{}
+		}
+		got, open := nextMCPLine(ctx, lines)
+		if !open {
+			return s.interrupted()
+		}
+		line, err := got.line, got.err
 		switch {
 		case err == nil:
 			s.restartIfReplaced(reader, line)
@@ -618,9 +630,7 @@ func (s *mcpServer) startToolCall(parent context.Context, message mcpMessage, cl
 		call := &mcpCall{}
 		result, audit, err := s.callTool(requestContext, params.Name, params.Arguments, client, session, call)
 		s.writeAudit(audit)
-		if err != nil && errors.Is(requestContext.Err(), context.DeadlineExceeded) {
-			err = pastDeadline(err, s.timeout, s.registry, call.operation)
-		}
+		err = endedCall(parent, requestContext, s.timeout, err, s.registry, call.operation)
 		response := mcpResultResponse(message.ID, toolResult(result, err, s.opts.Redactor))
 
 		var n int

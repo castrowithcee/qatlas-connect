@@ -23,6 +23,9 @@ import (
 func codeFor(err error) output.Code {
 	var deadline *deadlineError
 	if errors.As(err, &deadline) {
+		if deadline.interrupted {
+			return output.CodeRuntime
+		}
 		// An invoke that reached its limit is a timeout, whatever surfaced when it did.
 		return output.CodeTimeout
 	}
