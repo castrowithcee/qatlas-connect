@@ -75,15 +75,26 @@ type sampleServer struct {
 	apiStatus func(n int) int
 	// tokenAnswer, when set, replaces the body of a successful token answer.
 	tokenAnswer func(n int) (int, string)
-	// release, when set, holds every token request until it is closed.
+	// release, when set, holds every token request until it is closed or the request ends.
 	release chan struct{}
+	// arrived, when set, gets a signal for every token request before it is held.
+	arrived chan struct{}
+	// answerFor, when set, answers a token request by the refresh token it redeems.
+	answerFor func(refresh string) (int, string)
 }
 
 func (s *sampleServer) RoundTrip(req *http.Request) (*http.Response, error) {
 	switch req.URL.String() {
 	case sampleToken:
+		if s.arrived != nil {
+			s.arrived <- struct{}{}
+		}
 		if s.release != nil {
-			<-s.release
+			select {
+			case <-s.release:
+			case <-req.Context().Done():
+				return nil, req.Context().Err()
+			}
 		}
 		body, _ := io.ReadAll(req.Body)
 		form, _ := url.ParseQuery(string(body))
@@ -96,6 +107,9 @@ func (s *sampleServer) RoundTrip(req *http.Request) (*http.Response, error) {
 			`{"access_token":"synthetic-access-%d","token_type":"Bearer","expires_in":600,"scope":"items.read items.write"}`, n)
 		if s.tokenAnswer != nil {
 			status, answerBody = s.tokenAnswer(n)
+		}
+		if s.answerFor != nil {
+			status, answerBody = s.answerFor(form.Get("refresh_token"))
 		}
 		return answer(req, status, answerBody), nil
 	case sampleAPI:
@@ -125,12 +139,18 @@ func answer(req *http.Request, status int, body string) *http.Response {
 
 // sampleHarness is one configured connection of the sample provider with the secrets its credential holds.
 type sampleHarness struct {
-	server  *sampleServer
-	clock   *fakeClock
-	cache   *provider.TokenCache
-	values  map[string]string
-	effects []config.Effect
-	save    func(ctx context.Context, old, rotated string) (string, error)
+	server *sampleServer
+	clock  *fakeClock
+	cache  *provider.TokenCache
+	// values holds the secrets of the credential; valuesMu guards it, also across harnesses that share it.
+	values   map[string]string
+	valuesMu *sync.Mutex
+	// credential names the credential; empty is "login".
+	credential string
+	effects    []config.Effect
+	save       func(ctx context.Context, old, rotated string) (string, error)
+	// opened, when set, runs between opening the source and its first request.
+	opened func()
 	// warnings collects the warnings of every call.
 	warnings []string
 }
@@ -139,6 +159,7 @@ func newSampleHarness() *sampleHarness {
 	clock := &fakeClock{now: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
 	return &sampleHarness{
 		server: &sampleServer{}, clock: clock, cache: provider.NewTokenCache(clock.Now),
+		valuesMu: &sync.Mutex{},
 		values: map[string]string{
 			config.RoleClientID:     "sample-client-id",
 			config.RoleRefreshToken: "synthetic-refresh-1",
@@ -155,8 +176,8 @@ func (h *sampleHarness) resolved(t *testing.T) *config.Resolved {
 	t.Helper()
 	cfg := config.New(sampleCatalog{})
 	cfg.Services = map[string]config.Service{"sample": {Provider: "sample", BaseURL: "https://api.sample.invalid"}}
-	cfg.Credentials = map[string]config.Credential{"login": {Provider: "sample", Type: config.CredentialTypeKeyring}}
-	cfg.Connections = map[string]config.Connection{"work": {Service: "sample", Credential: "login", Effects: h.effects}}
+	cfg.Credentials = map[string]config.Credential{h.name(): {Provider: "sample", Type: config.CredentialTypeKeyring}}
+	cfg.Connections = map[string]config.Connection{"work": {Service: "sample", Credential: h.name(), Effects: h.effects}}
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("Validate() = %v", err)
 	}
@@ -167,10 +188,19 @@ func (h *sampleHarness) resolved(t *testing.T) *config.Resolved {
 	return resolved
 }
 
+func (h *sampleHarness) name() string {
+	if h.credential == "" {
+		return "login"
+	}
+	return h.credential
+}
+
 func (h *sampleHarness) secrets(red *redact.Redactor) *secret.Resolver {
 	env := func(name string) string {
+		h.valuesMu.Lock()
+		defer h.valuesMu.Unlock()
 		for role, value := range h.values {
-			if name == secret.DerivedEnvName("login", role) {
+			if name == secret.DerivedEnvName(h.name(), role) {
 				return value
 			}
 		}
@@ -205,13 +235,21 @@ func (h *sampleHarness) options() provider.TokenOptions {
 // call runs one tool the way a handler of the sample provider does and classifies a failed answer.
 func (h *sampleHarness) call(t *testing.T, red *redact.Redactor, tool string) error {
 	t.Helper()
+	return h.callIn(t, context.Background(), red, tool)
+}
+
+func (h *sampleHarness) callIn(t *testing.T, base context.Context, red *redact.Redactor, tool string) error {
+	t.Helper()
 	resolved := h.resolved(t)
-	ctx := secret.WithWarnings(secret.ForConnection(context.Background(), resolved), func(line string) {
+	ctx := secret.WithWarnings(secret.ForConnection(base, resolved), func(line string) {
 		h.warnings = append(h.warnings, line)
 	})
 	source, err := provider.OpenTokenSource(ctx, resolved, h.secrets(red), red, h.options())
 	if err != nil {
 		return err
+	}
+	if h.opened != nil {
+		h.opened()
 	}
 	build := func(access string) (*http.Request, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, sampleAPI, nil)

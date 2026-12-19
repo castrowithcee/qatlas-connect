@@ -40,7 +40,7 @@ func withChoiceRow(t *testing.T, m *Model, detail string) *Model {
 	t.Helper()
 	for i := range m.fields {
 		m.fields[i].section = secGeneral
-		if m.fields[i].label == "base url" || m.fields[i].label == providerNoteLabel {
+		if m.fields[i].label == "base url" || m.fields[i].label == certsLabel || m.fields[i].label == providerNoteLabel {
 			m.fields[i].section = secService
 		}
 	}
@@ -140,7 +140,7 @@ func rowTargetKeys(t *testing.T, m *Model, label string, open bool) []string {
 	again := label == m.fields[m.focus].label && !m.formButtonFocused()
 	keys = append(keys, tabsTo(t, m, label)...)
 	switch m.visibleField(label).kind {
-	case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret, fieldVaultAction:
+	case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret, fieldVaultAction, fieldCerts:
 		keys = append(keys, firstKey(t, actEnter))
 	case fieldKey:
 		// A key row takes a key from the second click on, as enter does.
@@ -277,9 +277,9 @@ func TestKitFormKeysCycleWithTabAndStopWithTheArrows(t *testing.T) {
 	if label := m.fields[m.focus].label; label != "name" || m.formButtonFocused() {
 		t.Fatalf("up on the first row moved to %q", label)
 	}
-	press(t, m, "tab", "tab", "tab", "tab")
+	press(t, m, "tab", "tab", "tab", "tab", "tab")
 	if act, ok := m.kf.form.FocusedButton(); !ok || act != actSave {
-		t.Fatalf("four tabs from the name: button %q %v, want the save button", act, ok)
+		t.Fatalf("five tabs from the name: button %q %v, want the save button", act, ok)
 	}
 	press(t, m, "tab", "tab")
 	if m.fields[m.focus].label != "name" || m.formButtonFocused() {

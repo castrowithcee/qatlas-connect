@@ -168,7 +168,8 @@ func TestAFormKeepsItsInputThroughALockElsewhere(t *testing.T) {
 	if m.screen != screenForm {
 		t.Fatalf("screen after the lock = %v, want the form", m.screen)
 	}
-	if view := screenOf(m); !strings.Contains(view, url) || !strings.Contains(view, "wiki-primary") {
+	// The name may have scrolled out of view above the focused row.
+	if view := screenOf(m); !strings.Contains(view, url) || m.fieldValue("name") != "wiki-primary" {
 		t.Fatalf("the form lost its input:\n%s", view)
 	}
 

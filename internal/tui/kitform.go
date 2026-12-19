@@ -175,6 +175,9 @@ func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, 
 		if text := m.logText(ansi.Strip(m.listRowSummary(f))); text != wordText(wordNone) {
 			out.Value.Text = text
 		}
+	case fieldCerts:
+		out.Kind = kittui.FieldList
+		out.Value.Text = m.logText(certsCount(f.pem))
 	case fieldSecret:
 		// A role of a keyring or vault credential shows where it resolves from; enter opens the masked prompt.
 		out.Kind, out.Value.Text = kittui.FieldList, m.secretRowState(f)
@@ -450,6 +453,9 @@ func (f field) takesText() bool {
 // stateValue is the value of a row for a comparison of the form: a masked row only says whether something
 // was typed, which is all a comparison needs, since a masked row never starts with a value.
 func (f field) stateValue() string {
+	if f.kind == fieldCerts {
+		return f.pem
+	}
 	if f.kind == fieldMasked {
 		return strconv.FormatBool(f.text != "")
 	}

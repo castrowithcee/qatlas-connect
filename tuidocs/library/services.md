@@ -28,6 +28,7 @@ The list then says that there are no services yet. {new} chooses a provider and 
 - `id`: read-only. It is given at the first save and stays when you rename the entry.
 - `base url`: the root address, with http or https and without /api, such as `https://nas.local`.
 - `provider note`: an optional line on what the provider stands for here, such as `family cloud`. Agents see it, so it must hold no secret and no personal data.
+- `certificates`: extra certificates that count only for this address, for a device at home that made its own. {enter} opens the dialog, see the page on certificates of a service.
 
 {save} saves. {back} leaves, and asks first if you typed something. A changed name first shows a dry run, see the page on renaming. If your vault has a passphrase, saving asks for it.
 

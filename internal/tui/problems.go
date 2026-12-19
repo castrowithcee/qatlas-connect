@@ -44,7 +44,7 @@ var problemSections = map[section]string{
 // a row is shown above the form instead. A key with an empty field stands for the entry as a whole.
 var problemRows = map[string]map[string]string{
 	config.SectionServices: {
-		"": "name", "provider": providerLabel, "base_url": "base url",
+		"": "name", "provider": providerLabel, "base_url": "base url", "ca_certificates": certsLabel,
 	},
 	config.SectionProviderNotes: {"": providerNoteLabel},
 	config.SectionCredentials: {

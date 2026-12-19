@@ -15,6 +15,7 @@ screens: [access/approvals/detail, dialog:AskApproveAll]
 - `origin` is the address the secret is sent to. If you do not know it, do not approve.
 - `effects` are the kinds of action an agent may take, such as `read` or `delete`, `tools` the single actions. `targets` and `paths` limit what it reaches and from which folders.
 - `files` are local folders it may use, `forward` are payload secrets, stored logins for other websites, that its tools may enter there.
+- `certificates` names the address and who issued the extra certificate, or says that only those of the operating system count. Approve only certificates you know.
 
 `+` marks what is added, `-` what falls away. `before -> after` shows a replaced value. `unchanged` stays as it was. {space} shows or folds the unchanged entries of a list.
 

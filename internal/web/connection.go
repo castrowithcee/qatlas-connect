@@ -718,8 +718,8 @@ func createdNotice(notice, warning string) string {
 // (manage.ApprovalDirectOnly): a connection saved through this route is always new to the vault's own
 // approvals (its name could not already exist; see buildConnectionCandidate), so this only ever finds it
 // open for a reason outside the form (a stale approval left under the same name by something outside this
-// run, naming a provider, origin, or credential entry the form never showed) and leaves it open then, never
-// approving it.
+// run, naming a provider, origin, or credential entry the form never showed, or extra certificates of the
+// service nobody agreed to) and leaves it open then, never approving it.
 //
 // Any other vault-credential connection this create happened to newly open - most often every one of them
 // at once, the moment this very save is what first encrypts the vault - is deliberately left alone: unlike

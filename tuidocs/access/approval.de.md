@@ -13,6 +13,7 @@ keywords: [freigeben, Freigabe, Connection geändert, Quelle, origin, Plus, Minu
 - `origin` ist die Adresse, an die das Secret geht. Kennst du sie nicht, gib nicht frei.
 - `effects` sind die Arten von Aktionen, die ein Agent ausführen darf, etwa `read` (lesen) oder `delete` (löschen), `tools` die einzelnen Aktionen. `Targets` und `Pfade` begrenzen, was er erreicht und aus welchen Ordnern.
 - `files` sind lokale Ordner, die sie nutzen darf, `forward` sind Payload-Secrets, gespeicherte Anmeldungen für andere Websites, die ihre Tools dort eintragen dürfen.
+- `Zertifikate` nennt die Adresse und wer das zusätzliche Zertifikat ausgestellt hat, oder sagt, dass nur noch die Zertifikate des Betriebssystems gelten. Gib nur Zertifikate frei, die du kennst.
 
 `+` markiert, was dazukommt, `-`, was wegfällt. `vorher -> nachher` zeigt einen ersetzten Wert. `unverändert` bleibt, wie es war. {space} zeigt oder verbirgt die unveränderten Einträge einer Liste.
 
