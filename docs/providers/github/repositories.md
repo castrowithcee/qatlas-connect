@@ -164,10 +164,12 @@ names a specific source repository and never falls back to a target it merely ha
 asynchronously, so a large repository may still be importing once the call returns. Forking a repository
 already forked into the same account does not create a second fork, so the tool is idempotent.
 
-Creating or forking under the token's own account, rather than an organization, reads the account behind the
-token as a whole and follows the [account-wide rule](accounts.md#account-wide-tools): it is refused when the
-connection's targets name a repository or a project, since the account behind the token may belong to a
-customer other than the one those targets name.
+A connection with targets creates or forks under the token's own account only when a target names that account
+as `users/LOGIN`, since the account behind the token may belong to a customer other than the one the targets
+name. Targets without any user are refused with `invalid-request` before a secret is read. Otherwise a
+connection with targets or exclusions reads the account once (`GET /user`) and refuses the call before the
+change when no user target names it or an exclusion covers it. A fork still needs its source among the
+repository targets, so such a connection names both, for example `repos/octo-org/*` and `users/octocat`.
 
 `github.repositories.rename` gives one repository a new `name` (without the owner) under the same owner and is
 offered only where a connection's `tools` list names it; no profile selects it. Both the current repository and

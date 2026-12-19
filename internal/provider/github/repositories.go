@@ -21,10 +21,9 @@ import (
 // token's own account or, with owner, an organization a connection names as an owner target;
 // private by default. github.repositories.fork forks one repository a connection allows into the
 // token's own account or, with organization, an organization it names as an owner target; GitHub answers
-// asynchronously, so the fork may still be importing when the answer names it. Creating or forking under the
-// token's own account, rather than a repository or a project the connection names, reads the account behind
-// the token as a whole, the same account-wide guard the account and star tools apply, since that account may
-// belong to a customer other than the one the connection's targets name. github.repositories.delete deletes
+// asynchronously, so the fork may still be importing when the answer names it. A connection with targets
+// creates or forks under the token's own account only when a user target names that account, since it may
+// belong to a customer other than the one the targets name. github.repositories.delete deletes
 // one repository permanently and is offered only where a connection's tools list names it; confirm_name must
 // repeat the repository's owner/name exactly, checked before any credential is resolved, since this cannot be
 // undone. github.repositories.rename renames one repository, likewise only where a tools list names it; both
@@ -72,8 +71,9 @@ var repositoriesCreate = capability.Descriptor{
 	OutputSchema: json.RawMessage(repositoryCreatedOutput),
 	Arguments: []capability.Argument{
 		{Name: "owner", Description: "Organization to create the repository in, as orgs/LOGIN; left out " +
-			"creates it under the token's own account; must be an organization the connection names as an " +
-			"owner target when it lists any targets, and not an excluded owner"},
+			"creates it under the token's own account, which needs users/LOGIN of that account in the targets when " +
+			"the connection lists any; must be an organization the connection names as an owner target when it " +
+			"lists any targets, and not an excluded owner"},
 		{Name: "name", Description: "Repository name, 1 to 100 characters", Required: true},
 		{Name: "description", Description: "Short description, at most 350 characters"},
 		{Name: "private", Description: "false makes the repository public; true (the default) keeps it private"},
@@ -113,8 +113,9 @@ var repositoriesFork = capability.Descriptor{
 	OutputSchema: json.RawMessage(repositoryForkOutput),
 	Arguments: []capability.Argument{
 		{Name: "organization", Description: "Organization to fork into, as orgs/LOGIN; left out forks into the " +
-			"token's own account; must be an organization the connection names as an owner target when it " +
-			"lists any targets, and not an excluded owner"},
+			"token's own account, which needs users/LOGIN of that account in the targets when the connection lists " +
+			"any; must be an organization the connection names as an owner target when it lists any targets, " +
+			"and not an excluded owner"},
 		{Name: "name", Description: "New name of the fork; the source repository's name when left out"},
 		{Name: "default_branch_only", Description: "true forks only the default branch; false (the default) " +
 			"forks every branch"},
@@ -248,9 +249,8 @@ func repositoriesOperations() []capability.Operation {
 // an organization, since GitHub creates a repository only under the token's own account or an organization,
 // never under an arbitrary other user, and the organization must be one the connection's targets allow, when
 // it lists any. Left out, a unique organization the targets name as an owner target is used as the default;
-// otherwise the repository is created under the token's own account, allowed only the same way an
-// account-wide read is: without targets, or with targets naming no repository and no project, since the
-// account behind the token may belong to a customer other than the one the connection's targets name.
+// otherwise the repository is created under the token's own account, allowed only without targets or with a
+// user target that names that account; see ownDestinationAllowed and refuseOwnAccount.
 func chooseCreateOwner(allowed allowlist, value string) (target, bool, error) {
 	if value != "" {
 		return parseAllowedOrganization(allowed, "owner", value)
@@ -258,10 +258,7 @@ func chooseCreateOwner(allowed allowlist, value string) (target, bool, error) {
 	if only, ok := allowed.only(kindOwner); ok && only.scope == "orgs" {
 		return only, true, nil
 	}
-	if err := accountWideAllowed(allowed); err != nil {
-		return target{}, false, err
-	}
-	return target{}, false, nil
+	return target{}, false, ownDestinationAllowed(allowed)
 }
 
 // chooseForkOrganization resolves the optional organization argument of github.repositories.fork the same
@@ -272,10 +269,7 @@ func chooseForkOrganization(allowed allowlist, value string) (target, bool, erro
 	if value != "" {
 		return parseAllowedOrganization(allowed, "organization", value)
 	}
-	if err := accountWideAllowed(allowed); err != nil {
-		return target{}, false, err
-	}
-	return target{}, false, nil
+	return target{}, false, ownDestinationAllowed(allowed)
 }
 
 // parseAllowedOrganization reads an owner argument that must name an organization and resolves it against
@@ -311,20 +305,6 @@ func (a allowlist) refuseDestination(owner, name string) error {
 		return invalidRequest("the destination is not available on this connection; pass another one")
 	}
 	return nil
-}
-
-// refuseOwnAccount does the same for a repository made under the account behind the token, whose login is
-// known only from GitHub: it runs after the credential is resolved and sends one read, and only while the
-// connection excludes anything.
-func (c *Client) refuseOwnAccount(ctx context.Context, name string) error {
-	if len(c.allowed.excludes) == 0 {
-		return nil
-	}
-	account, err := c.getAccount(ctx)
-	if err != nil {
-		return err
-	}
-	return c.allowed.refuseDestination(account.Login, name)
 }
 
 // repositoryCreateArguments holds the arguments of github.repositories.create.
