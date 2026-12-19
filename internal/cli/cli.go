@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"context"
 	"io"
 	"log"
 	"os"
@@ -56,6 +57,9 @@ type Options struct {
 	// unattended marks a run that serves requests nobody watches, so the resolver never waits for an
 	// unlock prompt.
 	unattended bool
+	// interrupt replaces the signal handling of the commands that cancel their work; a test feeds its own
+	// context through it instead of sending a signal. Nil selects the system signals.
+	interrupt func(context.Context) (context.Context, context.CancelFunc)
 
 	// program is the command tree with the shared conventions; the commands register their gates and
 	// field selections through it, and run executes it.

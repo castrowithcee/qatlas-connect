@@ -250,7 +250,7 @@ func rollbackTo(c *cobra.Command, opts *Options, reg *capability.Registry, updat
 		}
 	}
 	result, err := svc.Rollback(c.Context(), client, prepared, check, restore)
-	printNote(c, replacement.finish())
+	printNote(c, noteWithNotice(replacement.finish(), result))
 	if result.Updated && restore {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: the configuration was restored from the backup %s; the configuration "+
 			"it replaced is saved in the backups directory\n", check.Offer.Name)
@@ -288,7 +288,7 @@ func replaceProgram(c *cobra.Command, opts *Options, updater *selfupdate.Client,
 	}
 	result, err := install(client)
 	endProgress()
-	printNote(c, replacement.finish())
+	printNote(c, noteWithNotice(replacement.finish(), result))
 	return result, err
 }
 
@@ -422,6 +422,14 @@ func (r *vaultReplacement) finish() string {
 		r.note = "qconnect: the vault process locked itself because the new program did not take the vault over; " + unlockAgain
 	}
 	return r.note
+}
+
+// noteWithNotice adds the notice of an installation whose later steps failed to what the replacement said.
+func noteWithNotice(note string, result selfupdate.Result) string {
+	if result.Notice == "" {
+		return note
+	}
+	return joinNotes(note, "qconnect: "+result.Notice)
 }
 
 // confirmUpdate asks whether to install latest, naming what it does to running processes. A failure to

@@ -167,7 +167,6 @@ internal/cli/seatable_test.go:seatableConfig 68 1
 internal/cli/summary_test.go:TestConfirmationSummaryOnEverySurface 62 18
 internal/cli/tool_groups_test.go:TestToolsGroupsAboveTheThresholdMatchBetweenCLIAndMCP 38 18
 internal/cli/tools.go 587
-internal/cli/tools.go:newInvokeCommand 85 7
 internal/cli/tools.go:newToolsCommand 132 19
 internal/cli/tools_test.go 1637
 internal/cli/tools_test.go:TestConnectionsListTheConfiguredRoutes 49 20
@@ -208,7 +207,6 @@ internal/cli/vaulttoken.go:runVaultApproveWithToken 103 29
 internal/cli/vaulttoken_test.go:TestVaultTokenCommands 55 19
 internal/cli/vaulttoken_test.go:TestVaultTokenRevokeConfirmation 53 17
 internal/cli/vaulttoken_unix_test.go:TestVaultApproveWithAnAgentToken 80 21
-internal/cli/wait.go:newWaitCommand 91 15
 internal/cli/web.go:newWebCommand 101 10
 internal/cli/web_test.go:TestWebCommandAdminApprovalBrowserAndTerminal 99 19
 internal/config/blockedtools.go:BlockedEntriesFor 50 20

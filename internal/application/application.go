@@ -57,6 +57,7 @@ type Core struct {
 	invokePath   string
 	invokeClient *invokelog.ClientInfo
 	requests     *accessrequest.Queue
+	late         lateWrites
 
 	// clock supplies the time a connection's active_until is judged at; time.Now unless a test replaces it.
 	clock func() time.Time
@@ -1197,7 +1198,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	// them out only when it approved that connection as it is configured now.
 	handlerCtx := secret.ForConnection(ctx, resolved)
 	handlerCtx = secret.WithWarnings(handlerCtx, func(line string) {
-		c.writeAuditText("qconnect: warning: " + line)
+		c.lateAuditText("qconnect: warning: " + line)
 	})
 	// The confirmation reaches the handler only from the request itself, also where the tool needs none of
 	// its own: a tool with local file access asks for it before it replaces a file.
@@ -1206,27 +1207,27 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	}
 	if descriptor.LocalFiles != "" {
 		handlerCtx = capability.WithReplacedReporter(handlerCtx, func() {
-			c.writeReplacedAudit(requestID, descriptor.ID, resolved.Name)
+			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	value, err := handler(handlerCtx, resolved, c.secrets, c.redactor, request.Arguments)
+	value, err := c.callHandler(handlerCtx, handler, resolved, request.Arguments)
 	if err != nil {
 		return InvokeResponse{}, mapLocalFileError(descriptor, err)
 	}
 	normalized, err := normalize(value)
 	if err != nil {
-		return InvokeResponse{}, &InvalidProviderResponseError{Operation: descriptor.ID}
+		return InvokeResponse{}, invalidProviderResponse(descriptor)
 	}
 	normalized = redactValue(c.redactor, normalized)
 	if err := validateOutput(descriptor.OutputSchema, normalized); err != nil {
-		return InvokeResponse{}, &InvalidProviderResponseError{Operation: descriptor.ID}
+		return InvokeResponse{}, invalidProviderResponse(descriptor)
 	}
 	// Only what passed the output schema is compacted: empty values are dropped afterwards, for every
 	// provider alike, so CLI and MCP publish the same result.
 	result, err := json.Marshal(dropEmpty(selectFields(descriptor, request.Fields, request.Full,
 		dropImplied(descriptor, request.Arguments, normalized))))
 	if err != nil {
-		return InvokeResponse{}, &InvalidProviderResponseError{Operation: descriptor.ID}
+		return InvokeResponse{}, invalidProviderResponse(descriptor)
 	}
 	return InvokeResponse{
 		Operation: descriptor.ID, Version: descriptor.Version, Connection: resolved.Name, Result: result,
@@ -1350,14 +1351,6 @@ func newRequestID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(value[:]), nil
-}
-
-// auditResult is success or the code of the failure, the same code the diagnostic leads with.
-func auditResult(err error) string {
-	if err == nil {
-		return "success"
-	}
-	return string(ErrorCode(err))
 }
 
 func (c *Core) writeAudit(event auditEvent) {
@@ -1527,7 +1520,7 @@ func (c *Core) connection(name string) (*config.Resolved, error) {
 		TokenScopes:    c.config.TokenScopes(name),
 		Disabled:       connection.Disabled,
 		ActiveUntil:    connection.ActiveUntilCanonical(),
-		ServiceAccount: connection.ServiceAccount,
+		ServiceAccount: connection.ServiceAccount, Identifiers: c.config.IdentifierRoles(service.Provider),
 	}
 	resolved.HoldOutdatedTargets(connection)
 	return resolved, nil
