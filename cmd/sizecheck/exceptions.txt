@@ -3428,7 +3428,6 @@ internal/tui/provider_metadata_test.go:TestProviderMetadataDrivesMultipleProvide
 internal/tui/providers_test.go:TestEveryProviderRowOpensTheSameTable 61 19
 internal/tui/providers_test.go:TestGuidedSetupChoosesItsProviderInTheTable 53 21
 internal/tui/providers_test.go:TestTheProviderTableTakesOnlyTheMarkedProvider 78 22
-internal/tui/rename.go:(*Model).runRename 62 14
 internal/tui/rename_test.go:TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer 35 17
 internal/tui/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 54 19
 internal/tui/renamefind_test.go:TestUnfinishedCredentialRenameIsFinishedOrPutBack 65 15
