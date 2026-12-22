@@ -782,6 +782,11 @@ type Model struct {
 	vaultLockConfirm     bool
 	vaultLockBack        screen
 
+	// vaultHeld is what drawing shows of the vault. vaultChanging is set while a message that may change it is
+	// handled; nothing read is held then. See statecache.go.
+	vaultHeld     *vaultCache
+	vaultChanging bool
+
 	// vaultKeptByProcess and vaultKeptHere cache that the vault is kept unlocked, as the vault process reports
 	// it and as this window reads it from the settings it holds the key for: no deadline then applies.
 	vaultKeptByProcess, vaultKeptHere bool
@@ -903,6 +908,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.syncChoice()
 	m.syncQuestion()
 	m.syncKitForm()
+	defer m.handleFresh(msg)()
 	switch msg := msg.(type) {
 	case kittui.InputBatch:
 		var cmds []tea.Cmd
@@ -3718,6 +3724,7 @@ func (m *Model) View() tea.View {
 
 // render draws the frame: the configuration path, the sections, and the workspace with the current screen.
 func (m *Model) render() string {
+	defer m.readOnce()()
 	view, cursor := takeCursor(m.renderFrame())
 	m.cursor = cursor
 	if styles.filled && view != "" {

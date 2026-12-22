@@ -32,6 +32,10 @@ import (
 // requireAdmin like any other managing action, and updateList's own key hint says so. For a locked vault
 // ctrl+l unlocks it the same way, from here or any other section (see handleVaultLockKey in tui.go).
 func (m *Model) approvalsReport() (report approval.Report, unavailable string) {
+	return m.vaultRead().approvals()
+}
+
+func (m *Model) readApprovals() (report approval.Report, unavailable string) {
 	v := m.secrets.Vault()
 	if v == nil {
 		return approval.Report{}, tr(tNoVaultSentence)
@@ -652,7 +656,9 @@ func (m *Model) openApprovalLogs(name string) tea.Cmd {
 // renameFindings are the renames the vault shows that the configuration does not: a connection or credential
 // renamed by hand and the rest of a rename that stopped early. Finding them is the core's
 // (manage.RenameFindings), which reads the vault only where that needs no passphrase.
-func (m *Model) renameFindings() []renameFinding {
+func (m *Model) renameFindings() []renameFinding { return m.vaultRead().renames() }
+
+func (m *Model) readRenameFindings() []renameFinding {
 	var out []renameFinding
 	for _, f := range manage.RenameFindings(m.cfg, m.secrets.Vault()) {
 		out = append(out, renameFinding{kind: f.Kind, entry: f.Entry, from: f.From, to: f.To,
