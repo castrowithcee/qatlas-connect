@@ -10,7 +10,7 @@ import (
 
 // Masking of the headers and payloads of webhook deliveries. They are untrusted data and often hold
 // credentials: an authorization header, a signature derived from the secret. Target addresses go through
-// provider.MaskAddress.
+// provider.MaskAddressKeepingBareKeys.
 
 const (
 	webhookHeaderLimit  = 50
