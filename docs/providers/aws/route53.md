@@ -16,7 +16,7 @@ signs the request, so one of another account cannot be reached.
 
 ## Tools
 
-Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writes are listed-only: a connection offers them only when its tools list names each tool exactly; no effect and no prefix such as `aws.route53.*` offers them.
+Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writes and `hosted-zone.delete` are listed-only: a connection offers them only when its tools list names each tool exactly; no effect and no prefix such as `aws.route53.*` offers them.
 
 | Tool | AWS operation | Effect | Confirmation |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 | `aws.route53.tag.list-many` | `ListTagsForResources` | read | no |
 | `aws.route53.hosted-zone.create` | `CreateHostedZone` | create, not repeated | yes |
 | `aws.route53.hosted-zone.update-comment` | `UpdateHostedZoneComment` | update | yes |
-| `aws.route53.hosted-zone.delete` | `DeleteHostedZone` | delete, not repeated | yes |
+| `aws.route53.hosted-zone.delete` | `DeleteHostedZone` | delete, not repeated | yes, listed-only |
 | `aws.route53.hosted-zone.associate-vpc` | `AssociateVPCWithHostedZone` | update, not repeated | yes |
 | `aws.route53.hosted-zone.disassociate-vpc` | `DisassociateVPCFromHostedZone` | update, not repeated | yes |
 | `aws.route53.vpc-association-authorization.delete` | `DeleteVPCAssociationAuthorization` | delete, not repeated | yes |
