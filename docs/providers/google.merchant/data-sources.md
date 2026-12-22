@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-19
-updated: 2026-11-21
+updated: 2026-12-22
 ---
 
 # Google Merchant: data sources
@@ -52,8 +52,11 @@ block for its kind: `primaryProductDataSource` (`feedLabel`, `contentLanguage`, 
 
 A file source shows `fileInput` with `fileName`, `fileInputType`, and `fetchSettings` (`fetchUri`, `username`,
 `frequency`, `timeZone`, `timeOfDay`, `dayOfMonth`, `dayOfWeek`, `enabled`). **The fetch password is never shown**,
-and user info inside `fetchUri` is removed. Names, file names, user names, and addresses are untrusted content of
-whoever runs the account: they are cut (names at 300 characters, addresses at 2048, other texts at 100), addresses
+and `fetchUri` is masked: userinfo, every path segment other than a common route word (such as `api`, `hooks`, or `services`), and every
+query value show as `***`, a query key without a value too, the fragment is dropped, and the result is cut at 200
+characters. The scheme and host stay readable. An address that is not `http` or `https`,
+such as an `sftp` or `ftp` address, shows as `[unreadable address]`. Names, file names, user names, and addresses are untrusted content of
+whoever runs the account: they are cut (names at 300 characters, other texts at 100), addresses
 are text that is never fetched, a member that is not documented is dropped, and every list inside a data source
 holds at most 300 entries.
 

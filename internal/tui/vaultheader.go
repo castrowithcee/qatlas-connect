@@ -425,6 +425,7 @@ func (m *Model) handleVaultProcessCheck(msg vaultProcessCheckMsg) tea.Cmd {
 	if msg.gen != m.vaultKeyGen {
 		return nil
 	}
+	processOnly := m.vaultProcessOnly()
 	m.vaultProcessUnlocked, m.vaultProcessEndsAt = msg.err == nil, msg.status.UnlockEndsAt
 	m.vaultKeptByProcess = msg.err == nil && msg.status.KeepUnlocked
 	key := m.windowKey(m.vaultPlace())
@@ -432,6 +433,9 @@ func (m *Model) handleVaultProcessCheck(msg vaultProcessCheckMsg) tea.Cmd {
 		return m.forgetWindowKey(tr(tVaultLockedElsewhere))
 	}
 	m.vaultSeenPID = key.Seen(msg.status, msg.err).SeenPID
+	if processOnly != m.vaultProcessOnly() {
+		m.rebuildVaultRows()
+	}
 	return nil
 }
 
