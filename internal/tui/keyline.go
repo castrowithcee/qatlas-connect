@@ -135,6 +135,9 @@ func (m *Model) workspaceKeys() string {
 		if m.wizard == nil {
 			return ""
 		}
+		if _, _, _, _, _, scrolls := m.summaryParts(); scrolls {
+			return keysScroll + m.summaryKeys()
+		}
 		return m.summaryKeys()
 	}
 	return ""

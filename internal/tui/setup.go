@@ -51,6 +51,9 @@ const (
 type setup struct {
 	step     int
 	provider string
+	// scroll is the position in a summary too long for the screen, and page the lines of it in view.
+	scroll textScroll
+	page   int
 	// template names the connection the setup started from, "" for one that started empty; see template.go.
 	template string
 	// request and create are the request to create a connection the setup started from, "" and nil
@@ -118,6 +121,7 @@ func (m *Model) setupShow(step int) {
 	m.problems = problemState{}
 	if step == stepSummary {
 		m.screen = screenSummary
+		w.scroll.reset()
 		return
 	}
 	fresh := step == len(w.pages)
@@ -455,7 +459,7 @@ func setupProblem(err error) error {
 // updateSummary handles the last step: saving, and once saved, testing.
 func (m *Model) updateSummary(key tea.KeyPressMsg) tea.Cmd {
 	w := m.wizard
-	if w.saving {
+	if w.scroll.scroll(key, w.page) || w.saving {
 		return nil
 	}
 	if w.saved != "" {
@@ -533,11 +537,12 @@ func (m *Model) summaryKeys() string {
 	return "{save} save · {back} back · {command} cmds · {help} help"
 }
 
-func (m *Model) summaryView() string {
+// summaryParts are the pairs of the summary and what stands on its screen: the heading, the pairs drawn, and
+// the notes under them. scrolls tells that they do not fit the screen.
+func (m *Model) summaryParts() (pairs []summaryPair, head, body, note, tail string, scrolls bool) {
 	w := m.wizard
-	var b strings.Builder
-	b.WriteString(m.setupHeading(true))
-	pairs := m.summaryRows()
+	head = m.setupHeading(true)
+	pairs = m.summaryRows()
 	steps, stepsWidth := "", 0
 	if m.stepListFits(0) {
 		steps, stepsWidth = m.stepList()
@@ -551,27 +556,33 @@ func (m *Model) summaryView() string {
 		if steps != "" {
 			box = lipgloss.JoinHorizontal(lipgloss.Top, steps, " ", box)
 		}
-		b.WriteString(box + "\n")
+		body = box + "\n"
 	} else {
-		for _, pair := range pairs {
-			b.WriteString(m.row(false, padLine(pair.label, summaryLabelWidth)+" "+pair.value) + "\n")
-		}
+		body = m.plainSummary(pairs)
 	}
 	if warning := w.candidate.IdleWarning(w.plan.connection); warning != "" {
-		b.WriteString(m.indentedWith(styles.warning, warningLine(warning)) + "\n")
+		note = m.indentedWith(styles.warning, warningLine(warning)) + "\n"
 	}
-	var tail strings.Builder
 	if w.saved != "" {
-		tail.WriteString(m.testLine())
+		tail = m.testLine()
 	}
-	tail.WriteString(m.keyHint(m.summaryKeys()))
+	scrolls = m.height > 0 && strings.Count(head+body+note+tail+m.notes(), "\n")+1 > m.height
+	return pairs, head, body, note, tail, scrolls
+}
+
+func (m *Model) summaryView() string {
+	pairs, head, body, note, tail, scrolls := m.summaryParts()
+	if scrolls {
+		return head + m.scrolledSummary(pairs, note+tail, strings.Count(head+m.notes(), "\n"))
+	}
+	tail += m.keyHint(m.summaryKeys())
 	// The guide is an extra: it stands only where the screen has rows to spare, so it never raises the size
 	// the summary needs.
-	if doc := m.docText(w.provider); doc != "" &&
-		(m.height <= 0 || strings.Count(b.String()+doc+"\n"+tail.String(), "\n")+1 <= m.height) {
-		b.WriteString(doc + "\n")
+	if doc := m.docText(m.wizard.provider); doc != "" &&
+		(m.height <= 0 || strings.Count(head+body+note+doc+"\n"+tail, "\n")+1 <= m.height) {
+		note += doc + "\n"
 	}
-	return b.String() + tail.String()
+	return head + body + note + tail
 }
 
 // summaryLabelWidth is the width of the label column of the summary.
@@ -675,5 +686,5 @@ func (m *Model) summaryRows() []summaryPair {
 		at := slices.IndexFunc(rows, func(p summaryPair) bool { return p.label == labelText(targetsLabel) }) + 1
 		rows = slices.Insert(rows, at, line("excluded", strings.Join(conn.Exclude, ", ")))
 	}
-	return append(rows, access...)
+	return append(append(rows, access...), m.localAccessRows(conn)...)
 }
