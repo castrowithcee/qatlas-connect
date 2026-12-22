@@ -341,11 +341,11 @@ func fixedRequest(method, base string) func(*product, string) (string, string) {
 	return func(_ *product, user string) (string, string) { return method, "/" + base + "/" + escape(user) }
 }
 
-var orgMembersRemove = newOrgUserChange(orgUserChange{group: "org-members", action: "remove", key: "removed",
+var orgMembersRemove = revokesAccess(newOrgUserChange(orgUserChange{group: "org-members", action: "remove", key: "removed",
 	title: "Remove a user from a %s organization",
 	text: "Remove one user from an organization the connection's targets name as orgs/NAME; the token must own the " +
 		"organization. The user loses every team of the organization and with it all access it gave.",
-	request: fixedRequest(http.MethodDelete, "members")})
+	request: fixedRequest(http.MethodDelete, "members")}))
 
 var orgPublicMembersPublicize = newOrgUserChange(orgUserChange{group: "org-public-members", action: "publicize",
 	key: "public", title: "Make a user's membership of a %s organization public",

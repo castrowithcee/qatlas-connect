@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-22
 ---
 
 # Matomo custom reports
@@ -79,7 +79,9 @@ of another website, or an answer without a website, is not shown and ends as `no
 website; in a list such rows are dropped. A report that spans several websites (`multipleIdSites`) is shown only
 when every website it names is inside the targets; one that names a website outside them, or in a form that cannot
 be read as website IDs, is dropped from the list and is `not-found` when read by ID. `update`, `duplicate`, `pause`, and `delete` read the report
-once under this rule before the change; a report that does not pass is `not-found` and nothing is changed.
+once under this rule before the change; a report that does not pass is `not-found` and nothing is changed. `update`
+also reads every child report in `subCategoryReportIds` under the same rule, one read per different ID (at most 100);
+if one of them does not pass or cannot be read, nothing is changed.
 
 Custom metrics belong to the instance and carry no website. `matomo.custom-metrics.list` needs the target
 `instance` ([Scope](README.md#scope)) and Super User rights, and is checked before any secret is read. The rows of
