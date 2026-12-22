@@ -46,7 +46,7 @@ func TestGuidedConnectionSavesEveryToolOfALargeProvider(t *testing.T) {
 	store := config.NewStore(path, manyToolsCatalog{})
 	red := &redact.Redactor{}
 	resolver := secret.NewWith(func(string) string { return "" }, secret.NewMemoryStore(), nil, red)
-	s, err := New(testOverview(), nil, manage.New(store, resolver, connlog.SurfaceWeb, red), resolver, red, nil)
+	s, err := New(fixedOverview(testOverview()), nil, manage.New(store, resolver, connlog.SurfaceWeb, red), resolver, red, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
