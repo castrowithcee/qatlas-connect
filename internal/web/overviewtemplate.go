@@ -33,6 +33,9 @@ var overviewTemplate = strings.TrimSpace(`
 {{end}}
 </section>
 
+{{if .LoadError}}
+<p class="notice notice-error" role="alert">The configuration could not be loaded, so its entries are not shown: {{.LoadError}}</p>
+{{else}}
 {{if .Findings}}
 <section class="section" id="renames" aria-labelledby="renames-heading">
 <h2 id="renames-heading">Renames found in the vault</h2>
@@ -93,5 +96,6 @@ var overviewTemplate = strings.TrimSpace(`
 {{if not .Connections}}<p class="empty">No connections yet.</p>{{end}}
 </div>
 </section>
+{{end}}
 {{template "layout-bottom"}}
 `)

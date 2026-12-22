@@ -854,25 +854,11 @@ func (s *Server) renderConnectionResult(w http.ResponseWriter, cfg *config.Confi
 	}
 }
 
-// connectionRows rebuilds the Connections section of the overview from a freshly loaded configuration, the
-// same way credentialRows already does for credentials: never from the one-time snapshot New was built
-// with, so a connection created in this run is visible without restarting it.
-func (s *Server) connectionRows() ([]ConnectionRow, error) {
-	if s.svc == nil {
-		return nil, fmt.Errorf("no configuration store is configured for this run")
-	}
-	cfg, err := s.loadConfig()
-	if err != nil {
-		return nil, err
-	}
-	names := make([]string, 0, len(cfg.Connections))
-	for name := range cfg.Connections {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	rows := make([]ConnectionRow, 0, len(names))
+// connectionRows returns the Connections section of the overview.
+func (s *Server) connectionRows(cfg *config.Config) []ConnectionRow {
+	rows := make([]ConnectionRow, 0, len(cfg.Connections))
 	now := time.Now()
-	for _, name := range names {
+	for _, name := range sortedNames(cfg.Connections) {
 		conn := cfg.Connections[name]
 		rows = append(rows, ConnectionRow{
 			Name: name, Provider: cfg.Services[conn.Service].Provider, Description: conn.Description,
@@ -881,7 +867,7 @@ func (s *Server) connectionRows() ([]ConnectionRow, error) {
 			ActiveUntil: conn.ActiveUntilCanonical(),
 		})
 	}
-	return rows, nil
+	return rows
 }
 
 // stateText reads the on/off state of a connection as the word the overview shows.
