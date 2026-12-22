@@ -183,12 +183,12 @@ var tasksReopen = changing(capability.EffectUpdate, capability.IdempotencyIdempo
 	taskIDInput, changeOutput("reopened"), taskIDArgument, changeFields,
 	[]capability.Example{{Description: "Reopen a completed task", Arguments: json.RawMessage(`{"task_id":"6X7rM8997g3RQmvh"}`)}}))
 
-var tasksDelete = changing(capability.EffectDelete, capability.IdempotencyIdempotent, descriptor("tasks", "delete",
+var tasksDelete = listedOnly(changing(capability.EffectDelete, capability.IdempotencyIdempotent, descriptor("tasks", "delete",
 	"Delete a Todoist task",
-	"Delete one task of an explicit Todoist connection permanently, with its subtasks and comments",
+	"Delete one task permanently, with its subtasks and comments; only a connection whose tools list names it offers it",
 	[]string{"tasks", "delete"},
 	taskIDInput, changeOutput("deleted"), taskIDArgument, changeFields,
-	[]capability.Example{{Description: "Delete a task", Arguments: json.RawMessage(`{"task_id":"6X7rM8997g3RQmvh"}`)}}))
+	[]capability.Example{{Description: "Delete a task", Arguments: json.RawMessage(`{"task_id":"6X7rM8997g3RQmvh"}`)}})))
 
 var commentsCreate = changing(capability.EffectCreate, capability.IdempotencyNonIdempotent, descriptor("comments",
 	"create", "Create a Todoist comment",
@@ -224,16 +224,16 @@ var commentsUpdate = changing(capability.EffectUpdate, capability.IdempotencyIde
 	[]capability.Example{{Description: "Correct a comment",
 		Arguments: json.RawMessage(`{"comment_id":"6X7rfFVPjhvv84XG","content":"Offer signed on Monday"}`)}}))
 
-var commentsDelete = changing(capability.EffectDelete, capability.IdempotencyIdempotent, descriptor("comments",
+var commentsDelete = listedOnly(changing(capability.EffectDelete, capability.IdempotencyIdempotent, descriptor("comments",
 	"delete", "Delete a Todoist comment",
-	"Delete one comment of a task or project of an explicit Todoist connection permanently",
+	"Delete one comment of a task or project permanently; only a connection whose tools list names it offers it",
 	[]string{"comments", "delete"},
 	`{"type":"object","properties":{`+commentIDSchema+`},"required":["comment_id"],"additionalProperties":false}`,
 	changeOutput("deleted"),
 	[]capability.Argument{{Name: "comment_id", Description: "Comment ID, as returned by todoist.comments.list",
 		Required: true}},
 	changeFields,
-	[]capability.Example{{Description: "Delete a comment", Arguments: json.RawMessage(`{"comment_id":"6X7rfFVPjhvv84XG"}`)}}))
+	[]capability.Example{{Description: "Delete a comment", Arguments: json.RawMessage(`{"comment_id":"6X7rfFVPjhvv84XG"}`)}})))
 
 // changeTools are the changes the tasks profile ticks. The deletes stay unticked.
 var changeTools = []string{tasksCreate.ID, tasksUpdate.ID, tasksMove.ID, tasksClose.ID, tasksReopen.ID,

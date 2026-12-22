@@ -180,7 +180,7 @@ func TestListShowsEveryDocumentedMemberCapsTheAddressAndNeverFetchesIt(t *testin
 	if len(rows) != 2 || one["name"] != "accounts/7/notificationsubscriptions/one" ||
 		one["registeredEvent"] != "ACCOUNT_SERVICE_CHANGE" || one["targetAccount"] != "accounts/7" ||
 		one["allManagedAccounts"] != false || one["extra"] != nil ||
-		len([]rune(uri)) != maxURLRunes || !strings.HasSuffix(uri, "…") ||
+		uri != "https://hooks.example.invalid/***" ||
 		all["allManagedAccounts"] != true || all["targetAccount"] != nil {
 		t.Fatalf("first batch = %v", first)
 	}
@@ -328,7 +328,7 @@ func TestGetReadsOneSubscriptionFromTheFixedPathAndRefusesBadIDsBeforeSecret(t *
 	}
 	out, err := h.call(t, handleNotificationSubscriptionsGet, `{"account":"7","subscription_id":"`+subOne+`"}`)
 	if err != nil || out["name"] != "accounts/7/notificationsubscriptions/"+subOne || out["allManagedAccounts"] != true ||
-		out["callBackUri"] != "https://hooks.example.invalid/"+subOne || out["x"] != nil {
+		out["callBackUri"] != "https://hooks.example.invalid/***" || out["x"] != nil {
 		t.Fatalf("out = %v, %v", out, err)
 	}
 	if got := h.requests(t); len(got) != 1 || got[0].method != "GET" || got[0].path != "/notifications/v1/accounts/7/notificationsubscriptions/"+subOne {

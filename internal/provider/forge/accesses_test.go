@@ -153,12 +153,12 @@ func TestWebhooksReadOneLevelWithoutSecrets(t *testing.T) {
 				t.Fatalf("%s %s rows = %v", p.id, name, rows)
 			}
 			config, _ := rows[0]["config"].(map[string]any)
-			if config["url"] != "https://hooks.example.invalid/in" || config["content_type"] != "json" ||
+			if config["url"] != "https://hooks.example.invalid/***" || config["content_type"] != "json" ||
 				config["channel"] != "#ops" || len(config) != 3 {
 				t.Errorf("%s %s config = %v", p.id, name, config)
 			}
-			if second, _ := rows[1]["config"].(map[string]any); second["url"] != nil {
-				t.Errorf("%s: an address with a query is shown: %v", p.id, second)
+			if second, _ := rows[1]["config"].(map[string]any); second["url"] != "https://hooks.example.invalid/***?key=***" {
+				t.Errorf("%s: an address with a query is not masked: %v", p.id, second)
 			}
 			for _, banned := range []string{"authorization_header", "secret", "metadata", "token"} {
 				if _, ok := rows[0][banned]; ok {

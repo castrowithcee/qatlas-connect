@@ -123,6 +123,7 @@ func (m *Model) listFor(s section) *kit.List {
 // fillList reads the entries of the active section anew, through its filter bar where it has one, and hands
 // them to its list. The filter, the folds and, where it still shows, the marked entry stay.
 func (m *Model) fillList() {
+	defer m.readOnce()()
 	names := m.entryNames(m.section)
 	if groupedSection(m.section) {
 		names = m.barNames(m.section, names)

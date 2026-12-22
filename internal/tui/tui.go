@@ -40,6 +40,9 @@ import (
 // provider knowledge of its own; the caller supplies this function.
 type Tester func(ctx context.Context, connection string) (provider.Class, error)
 
+// loopMsg is the outcome of a command that applies itself in the event loop.
+type loopMsg interface{ apply(*Model) tea.Cmd }
+
 // testDoneMsg carries the outcome of a connection test back into the event loop.
 type testDoneMsg struct {
 	id    int
@@ -602,6 +605,8 @@ type Model struct {
 	// revision.go). Every write is committed against it, so a change another writer made meanwhile is
 	// reported as a conflict and never overwritten.
 	rev config.Revision
+	// foreignNote is the message last given about a change of the file (see foreign.go).
+	foreignNote string
 
 	// Credential store state. The editor never holds a secret: it holds where each role resolves from and
 	// which stages the resolver checked, both of which name no value.
@@ -785,6 +790,11 @@ type Model struct {
 	vaultLockConfirm     bool
 	vaultLockBack        screen
 
+	// vaultHeld is what drawing shows of the vault. vaultChanging is set while a message that may change it is
+	// handled; nothing read is held then. See statecache.go.
+	vaultHeld     *vaultCache
+	vaultChanging bool
+
 	// vaultKeptByProcess and vaultKeptHere cache that the vault is kept unlocked, as the vault process reports
 	// it and as this window reads it from the settings it holds the key for: no deadline then applies.
 	vaultKeptByProcess, vaultKeptHere bool
@@ -885,6 +895,10 @@ func (m *Model) Init() tea.Cmd {
 		cmds = append(cmds, m.previewArea(m.start))
 		m.status = notice
 		m.start = areaOverview
+		if m.vaultUnlock != nil {
+			// A restarted editor asks for the passphrase first; answering it leads to the chosen area.
+			m.screen = screenVaultUnlock
+		}
 	}
 	return tea.Batch(cmds...)
 }
@@ -906,6 +920,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.syncChoice()
 	m.syncQuestion()
 	m.syncKitForm()
+	defer m.handleFresh(msg)()
 	switch msg := msg.(type) {
 	case kittui.InputBatch:
 		var cmds []tea.Cmd
@@ -955,9 +970,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleApprovalSweep(msg)
 	case approvalActionMsg:
 		return m, m.handleApprovalAction(msg)
-	case approvalOriginMsg:
-		m.handleApprovalOrigin(msg)
-		return m, nil
+	case loopMsg:
+		return m, msg.apply(m)
 	case tokenActionMsg:
 		return m, m.handleTokenAction(msg)
 	case vaultUnlockedMsg:
@@ -978,7 +992,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case vaultTickMsg:
 		m.refreshRequests()
 		m.syncRequestList()
-		return m, tea.Batch(m.vaultKeyTick(), vaultTick())
+		return m, tea.Batch(m.vaultKeyTick(), vaultTick(), m.checkConfig())
 	case requestDecisionMsg:
 		return m, m.handleRequestDecision(msg)
 	case requestClosedMsg:
@@ -3712,6 +3726,7 @@ func (m *Model) View() tea.View {
 
 // render draws the frame: the configuration path, the sections, and the workspace with the current screen.
 func (m *Model) render() string {
+	defer m.readOnce()()
 	view, cursor := takeCursor(m.renderFrame())
 	m.cursor = cursor
 	if styles.filled && view != "" {
