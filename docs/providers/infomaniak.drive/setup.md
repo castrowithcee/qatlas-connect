@@ -107,7 +107,7 @@ Without `accounts` the picker cannot list accounts. Type the account ID, or past
 | `files.list`, `files.stat` | `drive` | `admin`, `user`, `external` | `read` |
 | `files.get`, `files.download` | `drive` | `admin`, `user`, `external` | `read` |
 | `folders.create`, `files.rename` | `drive` | `admin`, `user`, `external` | `write` |
-| `files.upload` (new file or new version, direct or in chunks) | `drive` | `admin`, `user`, `external` | `write` |
+| `files.upload` (new file), `files.replace` (new version), direct or in chunks | `drive` | `admin`, `user`, `external` | `write` |
 | `files.move`, `files.copy` | `drive` | `admin`, `user`, `external` | not documented |
 | `files.trash` | `drive` | `admin`, `user`, `external` | not documented |
 
