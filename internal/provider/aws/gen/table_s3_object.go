@@ -269,8 +269,10 @@ var s3ObjectTools = []Operation{
 		}),
 		ExcludeEnum: []EnumExclusion{{Member: "ServerSideEncryption", Values: []string{"aws:fsx", "aws:backup"},
 			Reason: "these algorithms belong to other AWS services and are not set by a person"}},
-		Release: []Release{s3KMSRelease},
-		Guards:  []string{"copy-source", "object-kms-key"},
+		Release:        []Release{s3KMSRelease},
+		Guards:         []string{"copy-source", "object-kms-key"},
+		Readback:       "s3-copy-source",
+		ReadbackAnswer: reportHeadAnswer,
 		Fields: map[string]Field{
 			"CopyObjectResult":     {Description: "Result of the copy: e_tag, last_modified, and the checksums of the new object"},
 			"Expiration":           {Description: "Lifecycle expiration of the new object: expiry-date and rule-id"},
@@ -412,4 +414,5 @@ func init() {
 		"copy-source",
 		"object-kms-key",
 	)
+	declareReadbacks("s3-copy-source")
 }
