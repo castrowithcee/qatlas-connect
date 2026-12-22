@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-16
+updated: 2026-12-22
 ---
 
 # Google Search Console: sitemaps
@@ -55,7 +55,8 @@ entry is missing, and whether a repeated delete answers `404` was not observed l
 ## Addresses and counts
 
 `feedpath` and `sitemap_index` are absolute `http` or `https` addresses of at most 2048 characters, without
-spaces, control characters, user information, or fragment; a query is allowed. Qatlas never fetches them.
+spaces, control characters, user information, fragment, or `.` or `..` as a path segment, encoded or not; a query
+is allowed. Qatlas never fetches them.
 
 `errors` counts problems of the sitemap itself, which keep Google from processing it; `warnings` counts
 problems of single URLs in it. Both, and `submitted` per content type, are decimal strings as Google sends

@@ -150,6 +150,37 @@ func TestWikiWritesSendBase64(t *testing.T) {
 	}
 }
 
+func TestWikiNamesWithDotSegmentsAreRefused(t *testing.T) {
+	for _, p := range products {
+		e := newEnvironment(t, p, wikiServer(""))
+		for _, name := range []string{".", "..", "../..", "a/../b", "a/./b", "a/..", "../a"} {
+			for _, c := range []struct {
+				tool             *tool
+				connection, args string
+			}{
+				{wikiPagesGet, "repo", `{"page_name":"` + name + `"}`},
+				{wikiPagesCreate, "repo", `{"title":"` + name + `","content":"x"}`},
+				{wikiPagesUpdate, "repo", `{"page_name":"` + name + `","content":"x"}`},
+				{wikiPagesUpdate, "repo", `{"page_name":"a","title":"` + name + `","content":"x"}`},
+				{wikiPagesDelete, "wiki-delete", `{"page_name":"` + name + `"}`},
+				{wikiRevisionsList, "repo", `{"page_name":"` + name + `"}`},
+			} {
+				if _, err := e.invoke(t, c.tool, c.connection, c.args); !isInvalidRequest(err) {
+					t.Errorf("%s %s %s: %v", p.id, c.tool.action, c.args, err)
+				}
+			}
+		}
+		if len(*e.calls) != 0 || *e.reads != 0 {
+			t.Errorf("%s: refusals did I/O", p.id)
+		}
+		for _, name := range []string{"a/b", "..a", "a..", "a/.b"} {
+			if _, err := e.invoke(t, wikiPagesGet, "repo", `{"page_name":"`+name+`"}`); err != nil {
+				t.Errorf("%s refused %q: %v", p.id, name, err)
+			}
+		}
+	}
+}
+
 func TestWikiDeleteIsListedOnlyAndInNoProfile(t *testing.T) {
 	reg := registry(t)
 	for _, p := range products {
