@@ -506,7 +506,9 @@ before relying on it.
 `github.runner-groups.update` sends exactly one `PATCH` and offers only `name` and `visibility`, at least one of
 them. GitHub's route also takes `allows_public_repositories`, `restricted_to_workflows`, `selected_workflows`,
 and `network_configuration_id`, and the selected repositories of a group have a route of their own; none of them
-is offered, so `selected` leaves the repositories of the group as GitHub holds them. GitHub requires a name with
+is offered, so `selected` leaves the repositories of the group as GitHub holds them. Where a target names a single
+repository of the organization or an exclusion covers repositories of it, `all` and `private` are refused before a
+credential is resolved, since they would reach repositories outside the targets. GitHub requires a name with
 every change, so a call that gives only `visibility` sends the group's current name, exactly as GitHub reported
 it. The group is first read below the organization, which binds its `id` to the connection's target: a group
 GitHub does not find there, or answers with another identifier, ends the call before anything is changed. The
