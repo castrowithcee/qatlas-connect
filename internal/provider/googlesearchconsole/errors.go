@@ -28,6 +28,15 @@ const (
 		"check the credential and give the consent again if needed"
 )
 
+// unsure says that a change whose request may have reached Google has an unknown outcome: it is neither
+// reported as done nor as failed. change is false for a read and for an answer that settles the outcome.
+func unsure(failed *provider.Error, change bool) *provider.Error {
+	if change {
+		failed.Message += "; the outcome of the change is unknown, so read the current state before sending it again"
+	}
+	return failed
+}
+
 // googleError maps a failed Google answer to a provider error. Only values seen in Google's answers decide
 // beyond the HTTP status: 401 with CREDENTIALS_MISSING or UNAUTHENTICATED is auth, 403 with
 // PERMISSION_DENIED is permission, and 429 with RATE_LIMIT_EXCEEDED or RESOURCE_EXHAUSTED is rate-limited.
