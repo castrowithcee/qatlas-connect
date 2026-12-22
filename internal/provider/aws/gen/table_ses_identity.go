@@ -122,9 +122,10 @@ var sesIdentityTools = []Operation{
 		Operation: "DeleteEmailIdentity", Object: "email-identity", Action: "delete",
 		Title: "Delete an SES sender identity",
 		Description: "Delete a sender identity of the bound account; it can no longer send. Needs ses:DeleteEmailIdentity. " +
-			"Not repeated after an unclear outcome. " + sesWriteRule,
-		Arguments: map[string]Argument{"EmailIdentity": {Description: descSESIdentity}},
-		Examples:  []Example{{Description: "Delete a domain identity", Arguments: `{"email_identity":"example.com"}`}},
+			"Not repeated after an unclear outcome. Offered only when the tools list of the connection names it. " + sesWriteRule,
+		ListedOnly: true,
+		Arguments:  map[string]Argument{"EmailIdentity": {Description: descSESIdentity}},
+		Examples:   []Example{{Description: "Delete a domain identity", Arguments: `{"email_identity":"example.com"}`}},
 	}, "delete", "non-idempotent"),
 	sesIdentityWrite(Operation{
 		Operation: "PutEmailIdentityDkimAttributes", Object: "email-identity", Action: "put-dkim-attributes",
