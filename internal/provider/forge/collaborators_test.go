@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/capability"
 )
 
 const collaboratorsAPI = "/api/v1/repos/acme/widget/collaborators"
@@ -52,18 +54,18 @@ func TestCollaboratorsAreBoundToTheTargetsBeforeAnyIO(t *testing.T) {
 		for _, tl := range []*tool{collaboratorsList, collaboratorsCheck, collaboratorsGetPermission, collaboratorsAdd,
 			collaboratorsRemove} {
 			e := newEnvironment(t, p, collaboratorServer(&status))
-			_, err := e.invoke(t, tl, "repo", `{"repository":"other/tool","collaborator":"alice","permission":"read"}`)
+			_, err := e.invoke(t, tl, via(tl, "repo"), `{"repository":"other/tool","collaborator":"alice","permission":"read"}`)
 			refused(t, e, tl.action+" foreign repository", err)
 			if err != nil && strings.Contains(err.Error(), "other/tool") {
 				t.Errorf("%s: the refusal names the repository: %v", p.id, err)
 			}
-			_, err = e.invoke(t, tl, "exclude", `{"repository":"acme/gadget","collaborator":"alice","permission":"read"}`)
+			_, err = e.invoke(t, tl, via(tl, "exclude"), `{"repository":"acme/gadget","collaborator":"alice","permission":"read"}`)
 			refused(t, e, tl.action+" excluded repository", err)
 		}
 		for _, tl := range []*tool{collaboratorsCheck, collaboratorsGetPermission, collaboratorsAdd, collaboratorsRemove} {
 			for _, name := range []string{"", "a/b", "..", "-x", "a b", strings.Repeat("a", 41), "a?sudo=1", "a@b"} {
 				e := newEnvironment(t, p, collaboratorServer(&status))
-				_, err := e.invoke(t, tl, "repo", `{"collaborator":"`+name+`","permission":"read"}`)
+				_, err := e.invoke(t, tl, via(tl, "repo"), `{"collaborator":"`+name+`","permission":"read"}`)
 				refused(t, e, tl.action+" collaborator "+name, err)
 			}
 		}
@@ -142,11 +144,11 @@ func TestCollaboratorsRemoveSendsOneDelete(t *testing.T) {
 	for _, p := range products {
 		status := 204
 		e := newEnvironment(t, p, collaboratorServer(&status))
-		if _, err := e.invokeAs(t, collaboratorsRemove, "repo", `{"collaborator":"alice"}`, false); err == nil ||
+		if _, err := e.invokeAs(t, collaboratorsRemove, via(collaboratorsRemove, "repo"), `{"collaborator":"alice"}`, false); err == nil ||
 			len(*e.calls) != 0 || *e.reads != 0 {
 			t.Fatalf("%s: unconfirmed remove: %v", p.id, err)
 		}
-		result, err := e.invoke(t, collaboratorsRemove, "repo", `{"collaborator":"alice"}`)
+		result, err := e.invoke(t, collaboratorsRemove, via(collaboratorsRemove, "repo"), `{"collaborator":"alice"}`)
 		if err != nil || result["removed"] != true || result["collaborator"] != "alice" {
 			t.Fatalf("%s: %v, %v", p.id, result, err)
 		}
@@ -165,7 +167,7 @@ func TestCollaboratorChangesAreNeverRepeatedAfterAnUnclearResult(t *testing.T) {
 			if tl == collaboratorsRemove {
 				args = `{"collaborator":"alice"}`
 			}
-			_, err := e.invoke(t, tl, "repo", args)
+			_, err := e.invoke(t, tl, via(tl, "repo"), args)
 			if err == nil || !strings.Contains(err.Error(), "may have been applied") || len(*e.calls) != 1 {
 				t.Errorf("%s %s: %v after %d calls", p.id, tl.action, err, len(*e.calls))
 			}
@@ -183,9 +185,9 @@ func TestCollaboratorToolsRisk(t *testing.T) {
 				t.Fatalf("%s is missing", p.toolID(tl))
 			}
 			change := tl == collaboratorsAdd || tl == collaboratorsRemove
-			if d.RequiresToolAllowList || d.Risk.Idempotency == "" || !d.Risk.OpenWorld ||
+			if d.RequiresToolAllowList != (tl == collaboratorsRemove) || d.Risk.Idempotency == "" || !d.Risk.OpenWorld ||
 				!strings.HasSuffix(d.Risk.DataSensitivity, "-personal-data") ||
-				(change != (d.Risk.Confirmation == "required")) || (change != (d.Risk.Effect == "update")) {
+				(change != (d.Risk.Confirmation == "required")) || (change != (d.Risk.Effect == map[*tool]capability.Effect{collaboratorsAdd: "update", collaboratorsRemove: "delete"}[tl])) {
 				t.Errorf("%s risk = %+v", d.ID, d.Risk)
 			}
 		}

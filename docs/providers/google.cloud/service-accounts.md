@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-17
-updated: 2026-11-17
+updated: 2026-12-22
 ---
 
 # Google Cloud service accounts
@@ -38,6 +38,12 @@ An email of the form `NAME@PROJECT_ID.iam.gserviceaccount.com` names its project
 number. The default accounts (`@appspot.gserviceaccount.com`, `@developer.gserviceaccount.com`) and the unique ID
 carry no project, so for them the answer decides: an account whose `projectId` or `name` is not the checked
 project is an invalid response and is not returned. The same holds for every row of a list.
+
+`patch`, `disable`, `enable`, `delete`, and the `disable`, `enable`, and `delete` tools of
+[service account keys](service-account-keys.md) change nothing without this proof. Where `account` is not an
+`iam.gserviceaccount.com` email of the checked project, they read the account once before the change, which needs
+`iam.serviceAccounts.get`. A failed read, or an answer without that `projectId`, ends the call with no change.
+The time between the read and the change is not covered.
 
 ## Result
 

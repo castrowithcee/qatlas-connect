@@ -88,6 +88,9 @@ func newTeamEnvironment(t *testing.T, p *product, handler func(call) *http.Respo
 		Targets: []string{"orgs/acme", "repos/stranger/place"}}
 	cfg.Connections["two-orgs"] = config.Connection{Service: "forge", Credential: "token", Effects: allEffects,
 		Targets: []string{"orgs/acme", "orgs/" + foreignOrg}}
+	for _, name := range []string{"two-orgs", "org-foreign-repo"} {
+		cfg.Connections[name+"-revoke"] = revoking(p, cfg.Connections[name])
+	}
 	cfg.Connections["open-listed"] = config.Connection{Service: "forge", Credential: "token", Effects: allEffects,
 		Tools: []string{p.toolID(teamsDelete), p.toolID(teamsGet)}}
 	return &environment{core: application.New(registry(t), cfg, resolver(red, &reads), red), red: red,
@@ -169,7 +172,7 @@ func TestTeamToolsWithoutOrganizationTargetsAreRefusedBeforeAnySecret(t *testing
 				if c.tool == teamsDelete && connection != "repo-listed" {
 					continue
 				}
-				_, err := e.invoke(t, c.tool, connection, c.args)
+				_, err := e.invoke(t, c.tool, via(c.tool, connection), c.args)
 				refused(t, e, c.tool.group+"."+c.tool.action+" "+connection, err)
 			}
 		}
@@ -178,7 +181,7 @@ func TestTeamToolsWithoutOrganizationTargetsAreRefusedBeforeAnySecret(t *testing
 			args string
 		}{{teamsList, `{"organization":"` + foreignOrg + `"}`}, {teamsSearch, `{"organization":"` + foreignOrg + `"}`},
 			{teamsCreate, `{"organization":"` + foreignOrg + `","name":"x","permission":"admin"}`}} {
-			_, err := e.invoke(t, c.tool, "org", c.args)
+			_, err := e.invoke(t, c.tool, via(c.tool, "org"), c.args)
 			refused(t, e, c.tool.group+"."+c.tool.action, err)
 			if err != nil && strings.Contains(err.Error(), foreignOrg) {
 				t.Errorf("%s: quotes the name: %v", p.id, err)
@@ -232,10 +235,10 @@ func TestTeamMutationsReadTheTeamOnceThenChangeOnce(t *testing.T) {
 			{teamMembersRemove, `{"id":7,"username":"octo"}`, "DELETE", teamAPI + "7/members/octo", ""},
 		} {
 			e := newTeamEnvironment(t, p, teamServer(nil))
-			if _, err := e.invokeAs(t, c.tool, "org", c.args, false); err == nil || len(*e.calls) != 0 {
+			if _, err := e.invokeAs(t, c.tool, via(c.tool, "org"), c.args, false); err == nil || len(*e.calls) != 0 {
 				t.Errorf("%s %s unconfirmed: %v", p.id, c.tool.action, err)
 			}
-			if _, err := e.invoke(t, c.tool, "org", c.args); err != nil {
+			if _, err := e.invoke(t, c.tool, via(c.tool, "org"), c.args); err != nil {
 				t.Fatalf("%s %s: %v", p.id, c.tool.action, err)
 			}
 			if want := []string{"GET " + teamAPI + "7", c.method + " " + c.path}; !reflect.DeepEqual(methods(e), want) {
@@ -243,14 +246,14 @@ func TestTeamMutationsReadTheTeamOnceThenChangeOnce(t *testing.T) {
 			}
 			// Without targets there is no proof read.
 			open := newTeamEnvironment(t, p, teamServer(nil))
-			if _, err := open.invoke(t, c.tool, "open", c.args); err != nil ||
+			if _, err := open.invoke(t, c.tool, via(c.tool, "open"), c.args); err != nil ||
 				!reflect.DeepEqual(methods(open), []string{c.method + " " + c.path}) {
 				t.Errorf("%s %s open: %v, %v", p.id, c.tool.action, err, methods(open))
 			}
 			// A team of another organization is refused after the proof read, with no change request.
 			foreign := strings.Replace(c.args, `"id":7`, `"id":8`, 1)
 			e = newTeamEnvironment(t, p, teamServer(nil))
-			_, err := e.invoke(t, c.tool, "org", foreign)
+			_, err := e.invoke(t, c.tool, via(c.tool, "org"), foreign)
 			if err == nil || strings.Contains(strings.ToLower(err.Error()), foreignOrg) ||
 				!reflect.DeepEqual(methods(e), []string{"GET " + teamAPI + "8"}) {
 				t.Errorf("%s %s foreign: %v, %v", p.id, c.tool.action, err, methods(e))
@@ -262,7 +265,7 @@ func TestTeamMutationsReadTheTeamOnceThenChangeOnce(t *testing.T) {
 				}
 				return nil
 			}))
-			_, err = e.invoke(t, c.tool, "org", c.args)
+			_, err = e.invoke(t, c.tool, via(c.tool, "org"), c.args)
 			if err == nil || !strings.Contains(err.Error(), "may have been applied") || len(*e.calls) != 2 {
 				t.Errorf("%s %s 5xx: %v, %v", p.id, c.tool.action, err, methods(e))
 			}
@@ -326,7 +329,7 @@ func TestTeamVisibilityIsGiteaOnly(t *testing.T) {
 		args string
 	}{{teamsUpdate, `{"id":7,"visibility":"limited"}`},
 		{teamsCreate, `{"organization":"acme","name":"x","permission":"admin","visibility":"private"}`}} {
-		_, err := f.invoke(t, c.tool, "org", c.args)
+		_, err := f.invoke(t, c.tool, via(c.tool, "org"), c.args)
 		refused(t, f, c.tool.action, err)
 	}
 }
@@ -482,7 +485,7 @@ func TestTeamsOfAnExcludedOrganizationStayVisibleAndChangeable(t *testing.T) {
 			args string
 		}{{teamsUpdate, `{"id":10,"includes_all_repositories":true,"permission":"read"}`},
 			{teamMembersAdd, `{"id":10,"username":"octo"}`}, {teamMembersRemove, `{"id":10,"username":"octo"}`}} {
-			if _, err := e.invoke(t, change.tool, "exclude", change.args); err != nil {
+			if _, err := e.invoke(t, change.tool, via(change.tool, "exclude"), change.args); err != nil {
 				t.Errorf("%s %s: %v", p.id, change.tool.action, err)
 			}
 		}
