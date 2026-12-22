@@ -419,6 +419,8 @@ type approvalActionMsg struct {
 	staleRemoved int
 	warning      string
 	err          error
+	// changed says that the file no longer holds what was shown, so the connection does not count as approved.
+	changed bool
 }
 
 // approveOne approves exactly the named connection, from the Approvals detail screen. Unlike autoApprove,
@@ -434,13 +436,17 @@ func (m *Model) approveOne(name string) tea.Cmd {
 		m.fail = tr(tVaultNone)
 		return nil
 	}
-	cfg := m.cfg
+	cfg, svc, base := m.cfg, m.svc, m.rev
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tBusyApprovingOne, name)
 	return func() tea.Msg {
+		if changedSince(svc, base) {
+			return approvalActionMsg{name: name, changed: true}
+		}
 		approved, warning, err := approval.Approve(context.Background(), cfg, v, []string{name})
-		return approvalActionMsg{name: name, approved: approved, warning: warning, err: err}
+		return approvalActionMsg{name: name, approved: approved, warning: warning, err: err,
+			changed: err == nil && changedSince(svc, base)}
 	}
 }
 
@@ -459,11 +465,14 @@ func (m *Model) approveAll() tea.Cmd {
 		m.fail = tr(tVaultNone)
 		return nil
 	}
-	cfg := m.cfg
+	cfg, svc, base := m.cfg, m.svc, m.rev
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tBusyApprovingAll)
 	return func() tea.Msg {
+		if changedSince(svc, base) {
+			return approvalActionMsg{changed: true}
+		}
 		report, err := approval.Pending(cfg, v)
 		if err != nil {
 			return approvalActionMsg{err: err}
@@ -483,7 +492,8 @@ func (m *Model) approveAll() tea.Cmd {
 				warning = staleWarning
 			}
 		}
-		return approvalActionMsg{approved: approved, staleRemoved: removed, warning: warning}
+		return approvalActionMsg{approved: approved, staleRemoved: removed, warning: warning,
+			changed: changedSince(svc, base)}
 	}
 }
 
@@ -501,6 +511,9 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	if msg.err != nil {
 		m.fail = m.redactor.Apply(msg.err.Error())
 		return nil
+	}
+	if msg.changed {
+		return m.showForeignChange(msg.name)
 	}
 	// returnToList clears m.status on its way to the list (see showList); it runs first so the outcome set
 	// below survives it, the same order every other save or delete of this editor already uses.
@@ -610,13 +623,13 @@ func (m *Model) loadApprovalOrigin(name string) tea.Cmd {
 	}
 }
 
-// handleApprovalOrigin takes the origin of the connection whose detail screen is still open; an answer for
-// another one is dropped.
-func (m *Model) handleApprovalOrigin(msg approvalOriginMsg) {
-	if msg.name != m.approvalDetail || msg.name != m.approvalOriginFor {
-		return
+// apply takes the origin of the connection whose detail screen is still open; an answer for another one is
+// dropped.
+func (msg approvalOriginMsg) apply(m *Model) tea.Cmd {
+	if msg.name == m.approvalDetail && msg.name == m.approvalOriginFor {
+		m.approvalOrigin, m.approvalOriginReady = msg.origin, true
 	}
-	m.approvalOrigin, m.approvalOriginReady = msg.origin, true
+	return nil
 }
 
 // approvalOriginFacts is the "source" row of the detail screen, made safe to print; a change made outside
