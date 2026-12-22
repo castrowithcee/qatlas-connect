@@ -123,3 +123,34 @@ func TestTheUnlockDialogAfterAnUpdateComesBeforeTheChosenStartArea(t *testing.T)
 		})
 	}
 }
+
+func TestTheUnlockDialogNamesTheUpdateOnlyUntilItIsAnswered(t *testing.T) {
+	const note = "updated from v0.4.0 to v0.5.0"
+	for name, answer := range map[string]func(*Model){
+		"esc": func(m *Model) { press(t, m, "esc") },
+		"passphrase": func(m *Model) {
+			typeText(t, m, "hunter2")
+			pump(t, m, "enter", "ctrl+l", "y")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", false)
+			m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+			m.adopt(&handoff{Version: 1, From: "v0.4.0", To: "v0.5.0", Unlocked: true})
+			typeText(t, m, "wrong")
+			pump(t, m, "enter")
+			if view := askedText(m); m.screen != screenVaultUnlock || m.fail == "" || !strings.Contains(view, note) {
+				t.Fatalf("screen %v, failure %q after a wrong passphrase, want the dialog naming the update:\n%s",
+					m.screen, m.fail, view)
+			}
+			answer(m)
+			if m.vaultPlace().Unlocked() || m.screen == screenVaultUnlock {
+				t.Fatalf("screen %v, vault unlocked %v; want a locked vault and no dialog", m.screen, m.vaultPlace().Unlocked())
+			}
+			pump(t, m, "ctrl+l")
+			if view := askedText(m); m.screen != screenVaultUnlock || strings.Contains(view, note) {
+				t.Errorf("screen %v, want the unlock dialog without the update:\n%s", m.screen, view)
+			}
+		})
+	}
+}
