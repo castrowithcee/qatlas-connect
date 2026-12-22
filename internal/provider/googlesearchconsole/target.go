@@ -2,6 +2,7 @@ package googlesearchconsole
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -44,8 +45,8 @@ func checkProperty(name, value string) error {
 }
 
 // checkAddress checks an absolute http or https address that is handed to Google and never fetched: no
-// other scheme, no user information that would carry a credential, no whitespace or control characters, and
-// no fragment, which Google does not use.
+// other scheme, no user information that would carry a credential, no whitespace or control characters, no
+// fragment, which Google does not use, and no dot segment, which would leave the path it seems to lie under.
 func checkAddress(name, value string) error {
 	lower := strings.ToLower(value)
 	if value == "" || len(value) > maxURLBytes || !(strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")) {
@@ -65,6 +66,16 @@ func checkAddress(name, value string) error {
 	}
 	if strings.Contains(value, "#") {
 		return badRequest(name + " must not contain a fragment")
+	}
+	return checkDotSegments(name, parsed.Path)
+}
+
+// checkDotSegments refuses a decoded path with . or .. as a segment. A backslash separates segments too,
+// because browsers read it as a slash.
+func checkDotSegments(name, path string) error {
+	segments := strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' })
+	if slices.Contains(segments, ".") || slices.Contains(segments, "..") {
+		return badRequest(name + " must not contain . or .. as a path segment, encoded or not")
 	}
 	return nil
 }
