@@ -27,8 +27,8 @@ func sesContactEnv(t *testing.T, f *fakeAWS) *env {
 	return sesEnv(t, f, "account/"+testAccount, "region/"+testRegion)
 }
 
-// Risk of the template, list, and contact tools: reads are safe, every write needs confirmation and is not
-// listed-only, create and delete do not repeat, and every tool carries the recipient data class.
+// Risk of the template, list, and contact tools: reads are safe, every write needs confirmation, only the delete
+// of a list is listed-only, create and delete do not repeat, and every tool carries the recipient data class.
 func TestSESContactToolsRisk(t *testing.T) {
 	want := map[string]struct {
 		effect capability.Effect
@@ -64,7 +64,7 @@ func TestSESContactToolsRisk(t *testing.T) {
 			confirmation = capability.ConfirmationRequired
 		}
 		if !ok || d.Risk.Effect != w.effect || d.Risk.Idempotency != w.idem || d.Risk.Confirmation != confirmation ||
-			!d.Risk.OpenWorld || d.Risk.DataSensitivity != "aws-ses-recipient-data" || d.RequiresToolAllowList ||
+			!d.Risk.OpenWorld || d.Risk.DataSensitivity != "aws-ses-recipient-data" || d.RequiresToolAllowList != (d.ID == "aws.ses.contact-list.delete") ||
 			d.Group != "ses" || s.rest == nil {
 			t.Errorf("%s descriptor = %+v", d.ID, d)
 		}

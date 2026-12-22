@@ -22,6 +22,7 @@ const (
 	webhookCanary    = "webhook-provider-text-canary-5b1d"
 	webhookPathToken = "XXXXTOKENXXXX1234567890"
 	webhookQueryTok  = "querysecret-77aa"
+	webhookBareKey   = "BAREQUERYKEY77"
 	webhookSecret    = "hook-secret-value-9f3c"
 	webhookSignature = "sha256=5f4dcc3b5aa765d61d8327deb882cf99"
 	webhookCookie    = "session=cookie-value-6d2e"
@@ -48,7 +49,7 @@ func newWebhook(id int, active bool) map[string]any {
 	return map[string]any{"type": "Repository", "id": float64(id), "name": "web", "active": active,
 		"events": []any{"push", "pull_request"},
 		"config": map[string]any{"url": "https://hooks.example.com/services/T000/B000/" + webhookPathToken +
-			"?token=" + webhookQueryTok, "content_type": "json", "insecure_ssl": "0", "secret": webhookSecret},
+			"?token=" + webhookQueryTok + "&" + webhookBareKey, "content_type": "json", "insecure_ssl": "0", "secret": webhookSecret},
 		"updated_at": "2026-11-01T10:00:00Z", "created_at": "2026-10-01T10:00:00Z",
 		"url":            "https://api.example.com/repos/octo-org/example/hooks/" + strconv.Itoa(id),
 		"test_url":       "https://api.example.com/repos/octo-org/example/hooks/" + strconv.Itoa(id) + "/test",
@@ -177,7 +178,7 @@ func (w *fakeWebhooks) route(rw http.ResponseWriter, req *http.Request) bool {
 		return notFound()
 	}
 	detail := webhookDeliverySummary(delivery)
-	detail["url"] = "https://hooks.example.com/services/T000/B000/" + webhookPathToken + "?token=" + webhookQueryTok
+	detail["url"] = "https://hooks.example.com/services/T000/B000/" + webhookPathToken + "?token=" + webhookQueryTok + "&" + webhookBareKey
 	detail["request"] = map[string]any{
 		"headers": map[string]any{"X-GitHub-Event": "push", "Authorization": webhookBearer,
 			"X-Hub-Signature-256": webhookSignature, "Content-Type": "application/json"},
@@ -216,7 +217,7 @@ func webhooksCore(t *testing.T, base string, reads *int) *application.Core {
 
 func noWebhookCredentials(t *testing.T, text string) {
 	t.Helper()
-	for _, leaked := range []string{webhookPathToken, webhookQueryTok, webhookSecret, webhookSignature, webhookCookie,
+	for _, leaked := range []string{webhookPathToken, webhookQueryTok, webhookBareKey, webhookSecret, webhookSignature, webhookCookie,
 		webhookBearer, "Authorization", "Set-Cookie", "secret"} {
 		if strings.Contains(text, leaked) {
 			t.Errorf("the output holds %q: %s", leaked, text)
@@ -230,7 +231,7 @@ func TestWebhooksReadAtBothLevelsWithoutCredentials(t *testing.T) {
 	_, _, base := serveWebhooks(t)
 	core := webhooksCore(t, base, nil)
 	hook := []string{`"id":12`, `"type":"Repository"`, `"name":"web"`, `"active":true`, `"events":["push","pull_request"]`,
-		`"content_type":"json"`, `"insecure_ssl":"0"`, `"url":"https://hooks.example.com/services/***/***/***?token=***"`,
+		`"content_type":"json"`, `"insecure_ssl":"0"`, `"url":"https://hooks.example.com/services/***/***/***?token=***\u0026***"`,
 		`"url_masked":true`, `"updated_at":"2026-11-01T10:00:00Z"`, `"created_at":"2026-10-01T10:00:00Z"`,
 		`"last_response":{"code":200,"message":"OK","status":"active"}`, `"deliveries_url":"https://api.example.com/`,
 		`"test_url"`, `"ping_url"`}
@@ -251,7 +252,7 @@ func TestWebhooksReadAtBothLevelsWithoutCredentials(t *testing.T) {
 		{webhookDeliveriesList.ID, "repo-listed", `{"repository":"octo-org/example","hook_id":12}`,
 			append([]string{`"hook_id":12`, `"has_more":false`, `"id":4096`}, delivery...)},
 		{webhookDeliveriesGet.ID, "repo-listed", `{"repository":"octo-org/example","hook_id":12,"delivery_id":4100}`,
-			append([]string{`"hook_id":12`, `"url":"https://hooks.example.com/services/***/***/***?token=***"`,
+			append([]string{`"hook_id":12`, `"url":"https://hooks.example.com/services/***/***/***?token=***\u0026***"`,
 				`"url_masked":true`, `"X-GitHub-Event":"push"`, `"Content-Type":"application/json"`,
 				`"headers_omitted":2`, `"headers_omitted":1`, `"payload_truncated":true`, `"payload":"ok"`,
 				`{\"filler\":\"xxxx`}, delivery...)},

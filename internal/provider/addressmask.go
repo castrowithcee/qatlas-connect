@@ -29,15 +29,6 @@ var addressQueryKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,39}$`)
 // whether anything was replaced or the address could not be read; an unreadable address is never passed on.
 // Nothing here fetches it.
 func MaskAddress(raw string) (text string, masked, cut bool) {
-	return maskAddress(raw, false)
-}
-
-// MaskAddressKeepingBareKeys is MaskAddress that shows a query key without a value as sent.
-func MaskAddressKeepingBareKeys(raw string) (text string, masked, cut bool) {
-	return maskAddress(raw, true)
-}
-
-func maskAddress(raw string, keepBareKeys bool) (text string, masked, cut bool) {
 	raw = strings.TrimSpace(raw)
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") ||
@@ -59,7 +50,7 @@ func maskAddress(raw string, keepBareKeys bool) (text string, masked, cut bool) 
 	masked = masked || pathMasked
 	if parsed.RawQuery != "" {
 		masked = true
-		b.WriteString("?" + maskQuery(parsed.RawQuery, keepBareKeys))
+		b.WriteString("?" + maskQuery(parsed.RawQuery))
 	}
 	text = b.String()
 	if runes := []rune(text); len(runes) > addressLimit {
@@ -80,13 +71,12 @@ func maskPath(path string) (string, bool) {
 	return strings.Join(segments, "/"), masked
 }
 
-func maskQuery(query string, keepBareKeys bool) string {
+func maskQuery(query string) string {
 	pairs := strings.Split(query, "&")
 	for i, pair := range pairs {
 		key, value, hasValue := strings.Cut(pair, "=")
 		// A padded token such as TOKEN== reads as a key with an empty value.
-		bare := strings.Trim(value, "=") == ""
-		if !addressQueryKey.MatchString(key) || (bare && !keepBareKeys) {
+		if !addressQueryKey.MatchString(key) || strings.Trim(value, "=") == "" {
 			key = maskedAddressSegment
 		}
 		pairs[i] = key
