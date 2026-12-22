@@ -699,7 +699,7 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 		return nil
 	}
 	scope := ScopeOf(resolved)
-	refused := func() error { return r.refusal(resolved.Name, ref.Name) }
+	refused := func() error { return r.refusalForward(resolved.Name, ref.Name, ownOutsideVault(resolved)) }
 	switch state {
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApprovalFor(scope, ref.Name), vault.ErrApprovalRequired) {
@@ -803,7 +803,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 		return "", false, false, errNoVault
 	}
 	scope, bound := scopeFrom(ctx)
-	refused := func() error { return r.refusal(scope.Connection, credential) }
+	refused := func() error { return r.refusalForward(scope.Connection, credential, ownOutsideFrom(ctx)) }
 	if client := r.processClient(); client != nil {
 		if !bound || !scope.Releases(credential, role) {
 			return "", false, false, refused()

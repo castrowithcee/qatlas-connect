@@ -168,3 +168,19 @@ func TestEncryptedVaultForwardNeedsNewApprovalAfterAChange(t *testing.T) {
 		t.Fatalf("Invoke() after the allowlist grew = %v, want approval-required", err)
 	}
 }
+
+// The own credential comes from the environment, so no approval can release the forward credential.
+func TestEncryptedVaultForwardNamesTheOwnCredentialOutsideTheVault(t *testing.T) {
+	f, _ := newVaultRefFixture(t)
+	f.cfg.Credentials["own"] = config.Credential{Type: config.CredentialTypeEnv,
+		Values: map[string]string{"token": "FAKE_TOKEN"}}
+	response, err := f.invokeOn("primary", "shared")
+	var approval *secret.ApprovalRequiredError
+	if !errors.As(err, &approval) || ErrorCode(err) != output.CodeApprovalRequired || approval.OwnOutside != "own" {
+		t.Fatalf("Invoke() = %v, want approval-required naming the own credential", err)
+	}
+	if len(f.bodies) != 0 {
+		t.Error("the provider got a request")
+	}
+	assertNoCanary(t, "the surfaces", f.everywhere(t, response, err))
+}
