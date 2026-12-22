@@ -2561,7 +2561,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 			return m.removeSecret(m.editing, role)
 		})
 	}
-	return m.requireAdmin(m.delete)
+	return m.deleteSelected()
 }
 
 // startTest runs the connection test for the selected connection.
@@ -3292,12 +3292,17 @@ func (m *Model) remove(cfg *config.Config, name string) error {
 	return nil
 }
 
-func (m *Model) delete() tea.Cmd {
+// deleteSelected deletes the selected entry once the passphrase is proven. The name is taken now, since the
+// selection can be another one by then.
+func (m *Model) deleteSelected() tea.Cmd {
 	name, ok := m.selected()
 	if !ok {
-		m.screen = screenList
 		return nil
 	}
+	return m.requireAdmin(func() tea.Cmd { return m.delete(name) })
+}
+
+func (m *Model) delete(name string) tea.Cmd {
 	section := m.section
 	// Captured before the change; a deletion outside Connections cannot open one (the core refuses deleting
 	// a service, credential, or default still in use), but computing it the same way as save keeps the two
