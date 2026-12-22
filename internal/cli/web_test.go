@@ -313,9 +313,8 @@ func TestWebCommandAdminApprovalBrowserAndTerminal(t *testing.T) {
 		t.Fatalf("overview after coupling = %q, want admin not active", body)
 	}
 	csrf := csrfMatch(t, body)
-	origin := couplingURL[:strings.Index(couplingURL, "/?")]
-	adminURL := origin + "/admin"
-
+	overview := couplingURL[:strings.Index(couplingURL, "?")]
+	origin, adminURL := overview[:strings.LastIndex(strings.TrimSuffix(overview, "/"), "/")], overview+"admin"
 	// Wrong passphrase over the browser form: generic failure, still not active.
 	wrongResp, err := postAdminForm(t, client, adminURL, origin, csrf, "not-the-synthetic-passphrase")
 	if err != nil {

@@ -94,7 +94,7 @@ func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setNotice(withWarning(serviceCertsNotice(saved), saved.Warning))
-	http.Redirect(w, r, "/services/"+url.PathEscape(name)+"/certificates", http.StatusSeeOther)
+	s.redirect(w, r, "/services/"+url.PathEscape(name)+"/certificates")
 }
 
 // serviceCertsNotice says what a saved certificate change means for the approvals of the service's connections.
@@ -131,7 +131,7 @@ const serviceCertsTemplates = `
 </div>
 {{else}}<p class="empty">None.</p>{{end}}
 </section>
-<form method="post" action="/services/{{.Name}}/certificates">
+<form method="post" action="{{path "/services/" .Name "/certificates"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="cfgver" value="{{.CfgVer}}">
 <div class="field">
@@ -140,7 +140,7 @@ const serviceCertsTemplates = `
 </div>
 <div class="actions"><button type="submit">Set certificates</button>{{if .Certs}} <button type="submit" name="remove" value="1" formnovalidate>Remove certificates</button>{{end}}</div>
 </form>
-<p><a href="/#services">Back to the services</a></p>
+<p><a href="{{path "/#services"}}">Back to the services</a></p>
 {{template "layout-bottom"}}
 {{end}}
 `

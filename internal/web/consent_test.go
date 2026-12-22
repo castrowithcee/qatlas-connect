@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -397,11 +398,32 @@ func TestWebConsentRefusedByTheProvider(t *testing.T) {
 	f.assertNoSecretInResponses(t)
 }
 
+// The return is reachable without the run path, so only the state of the pending consent makes it name it.
+func TestWebConsentReturnNamesTheRunPathOnlyForTheState(t *testing.T) {
+	f := newWebConsentFixture(t, nil, defaultTestAdminTimeout)
+	refused := func(query string, status int) {
+		t.Helper()
+		rec := f.back(t, http.MethodGet, f.s.addr, query)
+		if rec.Code != status || strings.Contains(fmt.Sprint(rec.Header(), rec.Body), f.s.base) {
+			t.Errorf("%q = %d, want %d without the run path:\n%s", query, rec.Code, status, rec.Body.String())
+		}
+	}
+	refused("state=none", http.StatusGone)
+	link := f.start(t)
+	refused("", http.StatusBadRequest)
+	refused("state=other&code=x", http.StatusBadRequest)
+	rec := f.back(t, http.MethodGet, f.s.addr, answer(link))
+	if !strings.Contains(rec.Body.String(), `href="`+f.s.path("/credentials/cred")+`"`) {
+		t.Errorf("the accepted answer does not lead back:\n%s", rec.Body.String())
+	}
+	refused(answer(link), http.StatusGone)
+}
+
 func TestWebConsentPagesWorkWithoutScript(t *testing.T) {
 	f := newWebConsentFixture(t, nil, defaultTestAdminTimeout)
 	page := f.keep(f.s.request(t, http.MethodGet, "/credentials/cred", f.s.addr, f.cookie, nil)).Body.String()
-	for _, want := range []string{`<form method="post" action="/credentials/cred/consent">`,
-		`<form method="post" action="/credentials/cred/revoke">`} {
+	for _, want := range []string{`<form method="post" action="` + f.s.path("/credentials/cred/consent") + `">`,
+		`<form method="post" action="` + f.s.path("/credentials/cred/revoke") + `">`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("the credential page lacks %s:\n%s", want, page)
 		}

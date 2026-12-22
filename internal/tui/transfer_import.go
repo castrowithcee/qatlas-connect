@@ -438,6 +438,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 	if len(plan.CredentialsKeepSecret) > 0 {
 		lines = append(lines, tr(tImLineKeeps, names(plan.CredentialsKeepSecret)))
 	}
+	lines = append(lines, m.importStoredSecretLines(plan)...)
 	if len(plan.SecretRoles) > 0 {
 		for _, name := range slices.Sorted(maps.Keys(plan.SecretRoles)) {
 			lines = append(lines, tr(tImLineSecretRoles, apply(name), names(plan.SecretRoles[name])))

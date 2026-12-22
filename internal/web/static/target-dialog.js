@@ -184,7 +184,7 @@
     message.appendChild(document.createTextNode((err.code || "error") + ": " + (err.message || "")));
     if (err.code === "admin-required") {
       message.appendChild(document.createTextNode(" Approve this browser with the vault passphrase on "));
-      var a = el("a", { href: "/" }, "the overview page");
+      var a = el("a", { href: root.dataset.overviewUrl }, "the overview page");
       a.target = "_blank";
       a.rel = "noopener";
       message.appendChild(a);

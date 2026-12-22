@@ -210,7 +210,7 @@ func TestNoInlineScriptInPages(t *testing.T) {
 		rec := s.request(t, http.MethodGet, path, s.addr, cookie, nil)
 		body := rec.Body.String()
 		for _, m := range regexp.MustCompile(`(?i)<script[^>]*>`).FindAllString(body, -1) {
-			if !regexp.MustCompile(`(?i)\ssrc="/static/js/[^"]+"`).MatchString(m) {
+			if !regexp.MustCompile(`(?i)\ssrc="` + regexp.QuoteMeta(s.path(scriptPrefix)) + `[^"]+"`).MatchString(m) {
 				t.Fatalf("%s: inline script %q", path, m)
 			}
 		}
@@ -242,9 +242,9 @@ func TestBuildPageTargetDialog(t *testing.T) {
 	s.svc = s.svc.WithTargetSource(bookTargetSource(nil, nil))
 	body = get()
 	for _, want := range []string{
-		`id="target-dialog"`, `data-csrf="` + csrf + `"`, `data-list-url="` + targetListPath + `"`,
-		`data-resolve-url="` + targetResolvePath + `"`, `data-multiple="true"`, `data-noun="book"`,
-		`data-levels="{&#34;&#34;:[&#34;shelf&#34;]}"`, `<script src="/static/js/target-dialog.js"></script>`,
+		`id="target-dialog"`, `data-csrf="` + csrf + `"`, `data-list-url="` + s.path(targetListPath) + `"`,
+		`data-resolve-url="` + s.path(targetResolvePath) + `"`, `data-multiple="true"`, `data-noun="book"`,
+		`data-levels="{&#34;&#34;:[&#34;shelf&#34;]}"`, `<script src="` + s.path("/static/js/target-dialog.js") + `"></script>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("build page lacks %s in: %s", want, body)
@@ -311,7 +311,7 @@ func TestBuildPageListsNoUnlistedKind(t *testing.T) {
 	s.svc = s.svc.WithTargetSource(bookTargetSource(nil, nil))
 	rec := s.request(t, http.MethodGet, "/connections/new?provider=book", s.addr, cookie, nil)
 	body := rec.Body.String()
-	for _, want := range []string{`id="target-dialog"`, `data-resolve-url="` + targetResolvePath + `"`,
+	for _, want := range []string{`id="target-dialog"`, `data-resolve-url="` + s.path(targetResolvePath) + `"`,
 		`data-levels="{&#34;&#34;:[]}"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("build page lacks %s in: %s", want, body)
