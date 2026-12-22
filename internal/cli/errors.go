@@ -353,6 +353,12 @@ func classifyUserError(err error) error {
 	return err
 }
 
+// blockLineEnds puts the margin of providerBlock after everything a reader may take for the end of a line, so
+// no text of the provider starts a line of its own.
+var blockLineEnds = strings.NewReplacer("\r\n", "\n  | ", "\n", "\n  | ", "\r", "\n  | ", "\v", "\n  | ",
+	"\f", "\n  | ", "\x1c", "\n  | ", "\x1d", "\n  | ", "\x1e", "\n  | ", "\u0085", "\n  | ",
+	"\u2028", "\n  | ", "\u2029", "\n  | ")
+
 // providerBlock renders the provider's own account for text, set apart by its header and a margin. The text
 // it shows is already redacted and bounded by the core.
 func providerBlock(detail *application.ProviderDetail) string {
@@ -382,10 +388,10 @@ func providerBlock(detail *application.ProviderDetail) string {
 			}
 			line += e.Message
 		}
-		fmt.Fprintf(&w, "  | %s\n", strings.ReplaceAll(line, "\n", "\n  | "))
+		fmt.Fprintf(&w, "  | %s\n", blockLineEnds.Replace(line))
 	}
 	if detail.Documentation != "" {
-		fmt.Fprintf(&w, "  | documentation: %s\n", detail.Documentation)
+		fmt.Fprintf(&w, "  | documentation: %s\n", blockLineEnds.Replace(detail.Documentation))
 	}
 	return w.String()
 }
