@@ -213,8 +213,8 @@ func (m *Model) closePick() {
 	m.targetPick, m.device = nil, nil
 }
 
-// freshProof is the proof for the one read that repeats a refused one right after the person proved the
-// admin passphrase. It is made from a single use that is spent at once, so it covers nothing else.
+// freshProof is the proof for the one action that follows right after the person proved the admin passphrase,
+// such as the read that repeats a refused one. It is made from a single use that is spent at once, so it covers nothing else.
 func freshProof() manage.AdminProof {
 	session := manage.NewAdminSession(true, nil)
 	session.Grant(0)
