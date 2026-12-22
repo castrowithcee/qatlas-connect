@@ -358,7 +358,7 @@
     return Array.from(s).slice(0, maxLabelChars).join("").trim();
   }
 
-  function listed(input) {
+  function fieldEntries(input) {
     return input.value.split(",").map(function (t) { return t.trim(); }).filter(Boolean);
   }
 
@@ -408,8 +408,8 @@
       entries = entries.slice(0, 1);
       into.value = "";
     }
-    var current = listed(into);
-    var moved = other ? listed(other) : [];
+    var current = fieldEntries(into);
+    var moved = other ? fieldEntries(other) : [];
     entries.forEach(function (e) {
       if (current.indexOf(e.target) < 0) {
         current.push(e.target);

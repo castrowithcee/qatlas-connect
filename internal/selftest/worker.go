@@ -51,8 +51,8 @@ type WorkerCommand struct {
 
 // RunWorker is the body of a writer process. It reads the protocol from in, waits for the start signal so
 // all writers ask for the lock together, runs one config.Store.Update on the configuration the runner
-// names, and reports how long the lock request blocked and how long the whole Update took. It returns the
-// process exit code; errors go to errOut and name no secret.
+// names, which must belong to a selftest fixture, and reports how long the lock request blocked and how
+// long the whole Update took. It returns the process exit code; errors go to errOut and name no secret.
 func RunWorker(in io.Reader, out, errOut io.Writer) int {
 	fail := func(code int, format string, args ...any) int {
 		fmt.Fprintf(errOut, "selftest worker: "+format+"\n", args...)
@@ -74,9 +74,13 @@ func RunWorker(in io.Reader, out, errOut io.Writer) int {
 	if init.Path == "" || init.Name == "" {
 		return fail(2, "the start message lacks a path or a name")
 	}
+	path, err := resolveFixture(init.Path)
+	if err != nil {
+		return fail(2, "the path is not accepted: %v", err)
+	}
 
 	var waited time.Duration
-	store := config.NewStore(init.Path, syntheticCatalog{}).Observed(config.Observer{
+	store := config.NewStore(path, syntheticCatalog{}).Observed(config.Observer{
 		LockWaited: func(d time.Duration) { waited = d },
 	})
 	fmt.Fprintln(out, "ready")
