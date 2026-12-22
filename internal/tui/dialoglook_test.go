@@ -183,8 +183,8 @@ func TestResultsCarryTheirColourAndWord(t *testing.T) {
 		mark string
 		word string
 	}{
-		{"selftest done", dialogScreens()[10].open, styles.ok.Render("●"), "done"},
-		{"selftest failed", dialogScreens()[11].open, styles.fail.Render("●"), "failed"},
+		{"selftest done", dialogScreens()[9].open, styles.ok.Render("●"), "done"},
+		{"selftest failed", dialogScreens()[10].open, styles.fail.Render("●"), "failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			visualSetup(t, false)
