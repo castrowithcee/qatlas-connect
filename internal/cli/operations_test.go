@@ -15,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
+	"github.com/castrowithcee/qatlas-kit/output"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -440,6 +441,28 @@ func TestArgumentFlagsAreTypedByTheSchema(t *testing.T) {
 			t.Errorf("argumentsFromFlags(repeated) = %v", err)
 		}
 	})
+}
+
+func TestArgumentFlagsTakeOnlyJSONNumbers(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","properties":{"limit":{"type":"integer"},"ratio":{"type":"number"}}}`)
+	for _, raw := range []string{"+5", "007", "-07", ".5", "1.", "1_0", "0x10", "NaN", "Inf", "-Inf", "", " 5", "5\n"} {
+		for name, want := range map[string]string{
+			"limit": "--arg limit must be a whole number", "ratio": "--arg ratio must be a number",
+		} {
+			_, err := argumentsFromFlags(schema, []string{name + "=" + raw})
+			if err == nil || codeFor(err) != output.CodeInvalidRequest || err.Error() != want {
+				t.Errorf("%s=%q: error = %v, want invalid-request %q", name, raw, err, want)
+			}
+		}
+	}
+	for arg, want := range map[string]string{
+		"limit=0": `{"limit":0}`, "limit=-7": `{"limit":-7}`, "ratio=-0.5": `{"ratio":-0.5}`,
+		"ratio=1e3": `{"ratio":1e3}`, "ratio=2.5E-3": `{"ratio":2.5E-3}`, "ratio=7": `{"ratio":7}`,
+	} {
+		if got, err := argumentsFromFlags(schema, []string{arg}); err != nil || string(got) != want {
+			t.Errorf("%s: arguments = %s, %v, want %s", arg, got, err, want)
+		}
+	}
 }
 
 // --arg is the whole request: stdin is not read, so an agent that leaves its stdin open, or a shell with a
