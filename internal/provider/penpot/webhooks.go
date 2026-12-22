@@ -12,7 +12,10 @@ import (
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
-const maxWebhooksListed = 100
+const (
+	maxWebhooksListed = 100
+	maxWebhookURL     = 8192
+)
 
 const (
 	mtypeJSON    = "application/json"
@@ -200,7 +203,7 @@ func (c *Client) teamWebhooks(ctx context.Context, op, teamID string) ([]Webhook
 }
 
 // locateWebhook proves that the webhook lies in the given bound team and returns its stored target URL, which
-// never leaves the client.
+// never leaves the client. The URL is not shortened, because an update sends it back.
 func (c *Client) locateWebhook(ctx context.Context, op, teamID, webhookID string) (string, error) {
 	var raw json.RawMessage
 	if err := c.do(ctx, op, cmdWebhooks, map[string]any{"team-id": teamID}, &raw); err != nil {
@@ -215,7 +218,11 @@ func (c *Client) locateWebhook(ctx context.Context, op, teamID, webhookID string
 			break
 		}
 		if entry.id("id") == webhookID {
-			return entry.str("uri"), nil
+			var target string
+			if err := json.Unmarshal(entry["uri"], &target); err != nil {
+				return "", nil
+			}
+			return target, nil
 		}
 	}
 	return "", invalidRequest("webhook_id is outside the targets of this connection")
@@ -273,6 +280,9 @@ func invokeWebhooksUpdate(ctx context.Context, resolved *config.Resolved, secret
 	}
 	if target == "" {
 		return nil, invalidResponse(op, "Penpot listed the webhook without its target URL")
+	}
+	if len(target) > maxWebhookURL {
+		return nil, invalidResponse(op, "the target URL of the webhook is too long to send back unchanged; nothing was changed")
 	}
 	params := map[string]any{"id": webhookID, "uri": target, "mtype": input.Mtype, "is-active": *input.IsActive}
 	if _, err := client.change(ctx, op, cmdUpdateWebhook, params); err != nil {
