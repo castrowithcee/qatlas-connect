@@ -136,8 +136,14 @@ func checkSecretSet(_ secretFamily, a *secretArguments, bound target) error {
 		return err
 	}
 	a.selected = selected
-	if a.Visibility != nil && *a.Visibility != "selected" && a.allowed.restrictsRepositories(bound.owner) {
-		return invalidRequest("visibility " + *a.Visibility + " would reach repositories of the organization " +
+	return checkVisibilityReach(a.Visibility, a.allowed, bound.owner)
+}
+
+// checkVisibilityReach refuses a visibility wider than selected where the targets or exclusions narrow the
+// repositories of the organization.
+func checkVisibilityReach(visibility *string, allowed allowlist, login string) error {
+	if visibility != nil && *visibility != "selected" && allowed.restrictsRepositories(login) {
+		return invalidRequest("visibility " + *visibility + " would reach repositories of the organization " +
 			"outside the targets of this connection; use selected with repositories inside the targets")
 	}
 	return nil

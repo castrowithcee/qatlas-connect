@@ -108,7 +108,7 @@ func (c *client) batch(ctx context.Context, op, tool string, requests []batchReq
 		if response.StatusCode == http.StatusTooManyRequests {
 			holdAfter429(response.Header, slots)
 		}
-		return nil, indexingError(op, response.StatusCode, raw)
+		return nil, indexingError(op, response.StatusCode, raw, mutate)
 	}
 	answers, ok := readBatch(response.Body, response.Header.Get("Content-Type"), len(requests))
 	if !ok {

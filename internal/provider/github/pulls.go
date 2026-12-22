@@ -553,6 +553,7 @@ type pullArguments struct {
 	CommitMessage       string  `json:"commit_message"`
 	ExpectedHeadSHA     string  `json:"expected_head_sha"`
 
+	allowed       allowlist
 	page, perPage int
 	binding       []byte
 }
@@ -570,6 +571,9 @@ func pullsHandler(id string, check func(*pullArguments, target) error,
 		bound, err := selectTarget(resolved, kindRepository, raw)
 		if err != nil {
 			return nil, err
+		}
+		if arguments.allowed, err = allowlistOf(resolved); err != nil {
+			return nil, providerError("open", err.Error())
 		}
 		if err := check(&arguments, bound); err != nil {
 			return nil, err
@@ -660,12 +664,12 @@ func checkPullTitle(name, title string) error {
 	return checkBoundedText(name, title, maxTitleLength)
 }
 
-func checkPullCreateArguments(a *pullArguments, _ target) error {
+func checkPullCreateArguments(a *pullArguments, bound target) error {
 	if err := checkPullTitle("title", a.Title); err != nil {
 		return err
 	}
-	if a.Head == "" || !validHead(a.Head) {
-		return invalidRequest("head must be a branch, or LOGIN:branch for a fork")
+	if err := checkPullSource(a.Head, bound, a.allowed); err != nil {
+		return err
 	}
 	if a.Base == "" || !validRef(a.Base) {
 		return invalidRequest("base must be a branch name")
@@ -767,15 +771,6 @@ func morePage(binding []byte, page, perPage int, hasNext bool) (bool, string) {
 		return false, ""
 	}
 	return true, encodeCursor(binding, strconv.Itoa(page+1)+":"+strconv.Itoa(perPage))
-}
-
-// validHead mirrors headPattern: a branch name, or LOGIN:branch for a fork.
-func validHead(value string) bool {
-	login, branch, ok := strings.Cut(value, ":")
-	if !ok {
-		return validRef(value)
-	}
-	return validLogin(login) && validRef(branch)
 }
 
 // validSHA accepts a hex commit SHA, full or abbreviated, of the length Git and GitHub use.

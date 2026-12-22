@@ -87,6 +87,45 @@ func TestCopiedExportWithoutSecretsAndBack(t *testing.T) {
 	}
 }
 
+func TestARefusedCreateKeepsThePastedText(t *testing.T) {
+	source, _ := plainExportModel(t)
+	source.startExport("")
+	text := copyExport(t, source, 3, false)
+
+	v := plainImportTarget(t)
+	m := v.m
+	seedTarget(t, m)
+	v.startImport("")
+	v.typePath("other.yaml")
+	v.pump("enter")
+	v.wantImportStep(importFile)
+	v.paste(text)
+	v.wantImportStep(importMode)
+	v.pump("enter")
+	v.wantImportStep(importMode)
+	if !strings.Contains(m.fail, "already has") {
+		t.Fatalf("create = fail %q, want the names the target has", m.fail)
+	}
+	v.pump("down", "enter")
+	v.wantImportStep(importPreview)
+	v.wantContains("mode      merge", "pasted text")
+	if strings.Contains(screenOf(m), "other.yaml") {
+		t.Error("the preview names the file typed before the paste")
+	}
+	left := m.imp
+	v.pump("esc", "esc")
+	v.wantImportStep(importFile)
+	if left.text != "" {
+		t.Error("the pasted text outlived the step back to the file question")
+	}
+	v.paste(text)
+	v.wantImportStep(importMode)
+	m.cancelImport()
+	if left.text != "" {
+		t.Error("the pasted text outlived the import")
+	}
+}
+
 func TestEscOnTheCopyPreviewGoesBackToTheMode(t *testing.T) {
 	v, _ := plainExportModel(t)
 	v.startExport("")

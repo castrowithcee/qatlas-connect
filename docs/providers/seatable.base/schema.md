@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-28
+updated: 2026-12-22
 ---
 
 # Schema
@@ -45,8 +45,9 @@ are untrusted provider content; control characters in `data`, `permission_type`,
   The new name may not be the name of an allow-list entry. Qatlas reads the base metadata to see whether the
   table is also bound by name; that read is the only provider access that can precede such a refusal.
 - `tables.delete` removes the table with its rows and views. It works on a table in the allow-list, or on any
-  table with `*`. `tables.delete` and `tables.duplicate` are refused for a table with a link column to an
-  excluded table, because the change would reach the counterpart column there.
+  table with `*`. `tables.delete` and `tables.duplicate` are refused for a table with a link column whose
+  joined table is outside the connection's allow-list, excluded, or cannot be determined, because the change
+  would reach the counterpart column there. A wildcard connection without exclusions is not restricted.
 - A new name has 1 to 255 printable characters, no `/`, no surrounding blanks, no `id:` prefix, and is not
   `*`.
 - List the tables before repeating an uncertain change.
