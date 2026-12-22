@@ -215,6 +215,10 @@ const (
 		"confirmation and in the result. No key, token, or signature is created and none is returned; the " +
 		"deprecated etag is not returned."
 
+	accountProofNote = " Where the account argument does not show that the account is in project_id, as with a " +
+		"unique ID or a default account, the account is read first (iam.serviceAccounts.get) and nothing is " +
+		"changed unless it is in that project."
+
 	disabledResultSchema = `{"type":"object","properties":{"projectId":{"type":"string"},"account":{"type":"string"},` +
 		`"disabled":{"type":"boolean"}},"required":["projectId","account","disabled"],"additionalProperties":false}`
 )
@@ -294,7 +298,7 @@ var serviceAccountsPatch = capability.Descriptor{
 		"IAM v1). Only the arguments that are set are changed and at least one is required; Qatlas sends exactly " +
 		"them as the update mask. The project must lie in the targets of the connection, and an email of another " +
 		"project is refused before any request. The answer is the account like service-accounts.get; Google may " +
-		"leave members out." + changeNote,
+		"leave members out." + accountProofNote + changeNote,
 	Tags: append(accountToolTags, "update"), Provider: Provider,
 	Risk: accountWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + projectIDProp + `,` + accountProp + `,` +
@@ -321,7 +325,7 @@ func handleServiceAccountsPatch(ctx context.Context, resolved *config.Resolved, 
 	if err := a.checkText(); err != nil {
 		return nil, err
 	}
-	c, project, err := openAccountScope(ctx, op, serviceAccountsPatchID, resolved, secrets, red, a.accountArguments)
+	c, project, err := openAccountChange(ctx, op, serviceAccountsPatchID, resolved, secrets, red, a.accountArguments)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +364,7 @@ func accountSwitch(id, title, effect string, disable bool) capability.Descriptor
 			"is " + state + " afterwards; its keys, roles, and policies stay as they are. Repeating the call is " +
 			"harmless. The project must lie in the targets of the connection, and an email of another project is " +
 			"refused before any request. Google answers with an empty body, so the result is the project, the " +
-			"account as given, and the new state." + changeNote,
+			"account as given, and the new state." + accountProofNote + changeNote,
 		Tags: append(accountToolTags, effect), Provider: Provider,
 		Risk: accountWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` + projectIDProp + `,` + accountProp +
@@ -388,7 +392,7 @@ func handleAccountSwitch(id, op, method string, disable bool) capability.Handler
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, failure(op, "the validated arguments could not be read")
 		}
-		c, project, err := openAccountScope(ctx, op, id, resolved, secrets, red, a)
+		c, project, err := openAccountChange(ctx, op, id, resolved, secrets, red, a)
 		if err != nil {
 			return nil, err
 		}
