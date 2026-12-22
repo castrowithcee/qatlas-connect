@@ -80,8 +80,7 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 				return err
 			}
 			store := config.NewStore(path, registry)
-			cfg, err := store.Load()
-			if err != nil {
+			if _, err := store.Load(); err != nil {
 				return classifyUserError(err)
 			}
 
@@ -93,7 +92,7 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 			svc := manage.New(store, secrets, connlog.SurfaceWeb, opts.Redactor).
 				WithTargetSource(targetSource(opts, registry)).
 				WithConsentSource(registry.OAuth)
-			server, err := web.New(buildOverview(registry, cfg), secrets.Vault(),
+			server, err := web.New(func(cfg *config.Config) web.Overview { return buildOverview(registry, cfg) }, secrets.Vault(),
 				svc, secrets, opts.Redactor, web.Tester(connectionTester(store, opts, registry)))
 			if err != nil {
 				return err
@@ -181,19 +180,15 @@ func runTerminalAdmin(ctx context.Context, stdin io.Reader, stderr io.Writer, se
 	}
 }
 
-// buildOverview reads the secretfree overview a coupled browser is shown, from the configuration and the
-// registry's provider metadata alone. It never resolves a secret and never reads a credential's stored
-// values.
+// buildOverview reads the providers and services of the overview a coupled browser is shown, from the
+// configuration and the registry's provider metadata alone. It never resolves a secret.
 func buildOverview(registry *capability.Registry, cfg *config.Config) web.Overview {
 	core := application.New(registry, cfg, nil, nil)
 	providers := core.Providers().Providers
-	connections := core.Connections("", nil).Connections
 
 	overview := web.Overview{
-		Providers:   make([]web.ProviderRow, 0, len(providers)),
-		Services:    make([]web.ServiceRow, 0, len(cfg.Services)),
-		Credentials: make([]web.CredentialRow, 0, len(cfg.Credentials)),
-		Connections: make([]web.ConnectionRow, 0, len(connections)),
+		Providers: make([]web.ProviderRow, 0, len(providers)),
+		Services:  make([]web.ServiceRow, 0, len(cfg.Services)),
 	}
 	for _, p := range providers {
 		overview.Providers = append(overview.Providers, web.ProviderRow{
@@ -207,28 +202,7 @@ func buildOverview(registry *capability.Registry, cfg *config.Config) web.Overvi
 			Name: name, Provider: service.Provider, BaseURL: web.WithFaults(cfg, config.SectionServices, name, config.MaskURL(cfg.ServiceBaseURL(service))),
 		})
 	}
-	for _, name := range sortedKeys(cfg.Credentials) {
-		credential := cfg.Credentials[name]
-		overview.Credentials = append(overview.Credentials, web.CredentialRow{
-			Name: name, Provider: credential.Provider, Type: web.WithFaults(cfg, config.SectionCredentials, name, credential.Type),
-		})
-	}
-	for _, cn := range connections {
-		overview.Connections = append(overview.Connections, web.ConnectionRow{
-			Name: cn.Name, Provider: cn.Provider, Description: cn.Description,
-			Effects: cn.Effects, Tools: cn.Tools, State: webState(cn.State),
-			ActiveUntil: cn.ActiveUntil,
-		})
-	}
 	return overview
-}
-
-// webState names the state of a connection for the overview: an empty summary state is an active one.
-func webState(state string) string {
-	if state == "" {
-		return "active"
-	}
-	return state
 }
 
 // sortedKeys returns the keys of m in stable, ascending order.

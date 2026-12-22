@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
@@ -41,15 +42,10 @@ func CheckCreate(env Env, in CreateInput) (CreateInput, error) {
 		}
 	}
 	var problems []string
-	switch name := in.Name; {
-	case utf8.RuneCountInString(name) > MaxNameRunes:
-		problems = append(problems, fmt.Sprintf("the name is longer than %d characters", MaxNameRunes))
-	case config.ValidateName(name) != nil:
-		problems = append(problems, "name "+config.ValidateName(name).Error())
-	default:
-		if _, taken := env.Config.Connections[name]; taken {
-			problems = append(problems, fmt.Sprintf("a connection named %q exists; choose another name", name))
-		}
+	if problem := nameProblem(in.Name); problem != "" {
+		problems = append(problems, problem)
+	} else if _, taken := env.Config.Connections[in.Name]; taken {
+		problems = append(problems, fmt.Sprintf("a connection named %q exists; choose another name", in.Name))
 	}
 
 	targets, targetProblems := checkTargets(meta.Target, in.Provider, in.Targets)
@@ -74,7 +70,7 @@ func CheckCreate(env Env, in CreateInput) (CreateInput, error) {
 			continue
 		}
 		unique = append(unique, entry)
-		covered, skipped, problem := own.resolve(env, entry)
+		covered, skipped, problem := own.resolveWellFormed(env, entry)
 		if problem == "" && len(covered) == 0 {
 			problem = fmt.Sprintf("prefix %q covers no tool a request can name", shorten(entry)) + allowListNote(entry, skipped)
 		}
@@ -105,6 +101,35 @@ func CheckCreate(env Env, in CreateInput) (CreateInput, error) {
 	}
 	sort.Strings(unique)
 	return CreateInput{Provider: in.Provider, Name: in.Name, Targets: targets, Tools: unique, Reason: in.Reason}, nil
+}
+
+// nameProblem judges the form of a requested connection name, empty if it is valid.
+func nameProblem(name string) string {
+	if utf8.RuneCountInString(name) > MaxNameRunes {
+		return fmt.Sprintf("the name is longer than %d characters", MaxNameRunes)
+	}
+	if err := config.ValidateName(name); err != nil {
+		return "name " + err.Error()
+	}
+	return ""
+}
+
+// resolveWellFormed is resolve, restricted to the tool form wellFormed keeps.
+func (o ownTools) resolveWellFormed(env Env, entry string) ([]config.ToolMetadata, int, string) {
+	tools, skipped, problem := o.resolve(env, entry)
+	if problem == "" && !capability.ValidToolEntry(entry) {
+		return nil, 0, fmt.Sprintf("tool %q is not a registered tool", shorten(entry))
+	}
+	return tools, skipped, problem
+}
+
+// wellFormed reports whether name, tools and targets of a stored request to create a connection have the
+// form CheckCreate requires. It does not ask whether the tools are still registered or reached.
+func (e Env) wellFormed(r Request) bool {
+	meta, _ := e.Config.ProviderMetadata(r.Provider)
+	_, targetProblems := checkTargets(meta.Target, r.Provider, r.Targets)
+	return nameProblem(r.Connection) == "" && len(targetProblems) == 0 && len(r.Tools) <= MaxTools &&
+		!slices.ContainsFunc(r.Tools, func(entry string) bool { return !capability.ValidToolEntry(entry) })
 }
 
 // acceptsTargets reports whether the provider describes any target a connection can bind to.

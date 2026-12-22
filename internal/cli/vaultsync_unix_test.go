@@ -334,3 +334,41 @@ func signedReleaseUpdater(t *testing.T, executable string, signer ssh.Signer, tr
 	}
 	return client
 }
+
+// A call that opens a vault process between the lock and the decryption leaves none running afterwards.
+func TestVaultDecryptLocksAProcessOpenedMeanwhile(t *testing.T) {
+	dir := encryptedVaultFixture(t, "")
+	original, decrypt := vaultProcessSupported, decryptVaultFn
+	vaultProcessSupported = true
+	t.Cleanup(func() { vaultProcessSupported, decryptVaultFn = original, decrypt })
+	t.Setenv("XDG_RUNTIME_DIR", shortRuntimeDir(t))
+	v := vault.New(dir)
+	if _, err := v.Unlock("s3cret-phrase"); err != nil {
+		t.Fatalf("Unlock() = %v", err)
+	}
+	snap, err := v.Snapshot()
+	if err != nil {
+		t.Fatalf("Snapshot() = %v", err)
+	}
+	client, err := vaultProcessClient(v)
+	if err != nil {
+		t.Fatalf("vaultProcessClient() = %v", err)
+	}
+	decryptVaultFn = func(v *vault.Vault, passphrase string) error {
+		server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
+		if err != nil {
+			t.Fatalf("NewServer() = %v", err)
+		}
+		t.Cleanup(func() { _ = server.Close() })
+		return decrypt(v, passphrase)
+	}
+	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+
+	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "decrypt", "--confirm", "--config", configIn(dir))
+	if code != exitOK || !strings.Contains(stderr, "the vault process was locked") {
+		t.Fatalf("exit code = %d, stdout %q, stderr %q, want success with the lock reported", code, stdout, stderr)
+	}
+	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
+		t.Errorf("Status() = %v, want no vault process", err)
+	}
+}

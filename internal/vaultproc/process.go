@@ -69,6 +69,11 @@ func LockProcess(ctx context.Context, v *vault.Vault) (locked bool, err error) {
 		// program can reach either.
 		return false, nil
 	}
+	return LockClient(ctx, client)
+}
+
+// LockClient is LockProcess for a client built earlier, for a vault that has no recipient any more.
+func LockClient(ctx context.Context, client *Client) (locked bool, err error) {
 	if err := client.Lock(ctx); err != nil {
 		if errors.Is(err, ErrNotRunning) {
 			return false, nil
