@@ -366,8 +366,8 @@ func (m *Model) decideRequest(in manage.RequestDecision) tea.Cmd {
 			m.status = tr(tVaultWriteBusy)
 			return nil
 		}
-		proof, _ := m.admin.Authorize(m.adminTimeout())
-		svc := m.svc
+		// requireAdmin has just proven the passphrase; with an admin session time of 0 no session holds it.
+		proof, svc := freshProof(), m.svc
 		m.vaultBusy = true
 		m.writes++
 		m.busy = tr(tBusyDecidingRequest)
