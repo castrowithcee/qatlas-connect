@@ -139,6 +139,9 @@ func (s *Service) Path() string { return s.store.Path() }
 func (s *Service) SaveConfig(before, after *config.Config, base config.Revision) (warning string, err error) {
 	// A tools list that now selects a blocked tool ends its block, so the save does not fail on it.
 	after.ReleaseCoveredBlocks()
+	if err := newNameClash(before, after); err != nil {
+		return "", err
+	}
 	if err := s.store.SaveIfUnchanged(after, base); err != nil {
 		return "", err
 	}

@@ -297,22 +297,7 @@ func (s *Service) revertCredential(ctx context.Context, plan *RenamePlan, v *vau
 	if err != nil {
 		return RenameResult{}, err
 	}
-	for _, role := range plan.KeyringRoles {
-		key := secret.StoreKey(plan.New, role)
-		// Checked again, so only a copy of the old key is ever removed.
-		copied, err := s.keyringCopy(plan.Old, plan.New, role)
-		if err == nil && copied {
-			if _, err = s.secrets.Delete(plan.New, role); errors.Is(err, secret.ErrNoEntry) {
-				err = nil
-			}
-		} else if err == nil {
-			err = errors.New("it no longer holds the secret of " + secret.StoreKey(plan.Old, role))
-		}
-		if err != nil {
-			res.Warnings = append(res.Warnings, s.redact(fmt.Sprintf("warning: the system keyring key %s was left "+
-				"in place: %v; no credential reads it while none is named %s", key, err, plan.New)))
-		}
-	}
+	res.Warnings = append(res.Warnings, s.removeKeyringCopies(plan)...)
 	if written {
 		if warning := s.syncRenamedEntry(ctx, v, plan.cfg, cred, plan.New, plan.Old); warning != "" {
 			res.Warnings = append(res.Warnings, warning)
