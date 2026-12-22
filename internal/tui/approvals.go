@@ -35,6 +35,9 @@ func (m *Model) approvalsReport() (report approval.Report, unavailable string) {
 	return m.vaultRead().approvals()
 }
 
+// approvalsRead is a read of approvalsReport that vaultCache keeps.
+type approvalsRead = func() (report approval.Report, unavailable string)
+
 func (m *Model) readApprovals() (report approval.Report, unavailable string) {
 	v := m.secrets.Vault()
 	if v == nil {

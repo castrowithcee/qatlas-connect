@@ -144,6 +144,22 @@ func vaultActionField(action, label, hint, detail string) field {
 	return field{label: label, kind: fieldVaultAction, action: action, hint: hint, detail: detail}
 }
 
+// ownVault is the state of the vault as this process alone finds it, whatever a vault process holds.
+type ownVault struct {
+	configured bool
+	state      vault.State
+	err        error
+}
+
+func (m *Model) readOwnVault() ownVault {
+	v := m.secrets.Vault()
+	if v == nil {
+		return ownVault{}
+	}
+	state, err := v.State()
+	return ownVault{configured: true, state: state, err: err}
+}
+
 // vaultState is the vault's current state, StateAbsent when this run has no vault configured at all or
 // reading it failed; either way there is nothing more specific to act on.
 func (m *Model) vaultState() vault.State {

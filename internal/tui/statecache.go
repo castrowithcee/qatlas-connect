@@ -6,10 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/i18n"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
@@ -22,17 +20,10 @@ type vaultCache struct {
 	own       func() ownVault
 	roles     func() manage.VaultRoles
 	tokens    func() ([]tokenEntry, string)
-	approvals func() (approval.Report, string)
+	approvals approvalsRead
 	noneKept  func() bool
 	renames   func() []renameFinding
 	forwards  map[string]manage.ForwardBinding
-}
-
-// ownVault is the state of the vault as this process alone finds it, whatever a vault process holds.
-type ownVault struct {
-	configured bool
-	state      vault.State
-	err        error
 }
 
 // vaultCacheKey is the state in memory the cache was read for: a cache of any other is never used.
@@ -80,15 +71,6 @@ func (m *Model) vaultProcessView() manage.VaultProcess {
 
 func (m *Model) readVaultPlace() manage.VaultState {
 	return manage.VaultStateOf(m.secrets.Vault(), m.vaultProcessView())
-}
-
-func (m *Model) readOwnVault() ownVault {
-	v := m.secrets.Vault()
-	if v == nil {
-		return ownVault{}
-	}
-	state, err := v.State()
-	return ownVault{configured: true, state: state, err: err}
 }
 
 func (m *Model) readVaultRoles() manage.VaultRoles {
