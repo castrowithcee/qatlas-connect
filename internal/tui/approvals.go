@@ -646,7 +646,10 @@ func (m *Model) openApprovalLogs(name string) tea.Cmd {
 	lv.filters[logFilterConnection] = m.logText(name)
 	lv.list.Act(actBack)
 	m.approvalDetail = ""
-	return m.openSection(sectionLogs)
+	cmd := m.openSection(sectionLogs)
+	// The range holds for this visit only: the user did not choose it.
+	lv.pickedMode, lv.pickedRange = false, false
+	return cmd
 }
 
 // renameFindings are the renames the vault shows that the configuration does not: a connection or credential
