@@ -163,31 +163,42 @@ func vaultActionField(action, label, hint, detail string) field {
 	return field{label: label, kind: fieldVaultAction, action: action, hint: hint, detail: detail}
 }
 
+// ownVault is the state of the vault as this process alone finds it, whatever a vault process holds.
+type ownVault struct {
+	configured bool
+	state      vault.State
+	err        error
+}
+
+func (m *Model) readOwnVault() ownVault {
+	v := m.secrets.Vault()
+	if v == nil {
+		return ownVault{}
+	}
+	state, err := v.State()
+	return ownVault{configured: true, state: state, err: err}
+}
+
 // vaultState is the vault's current state, StateAbsent when this run has no vault configured at all or
 // reading it failed; either way there is nothing more specific to act on.
 func (m *Model) vaultState() vault.State {
-	v := m.secrets.Vault()
-	if v == nil {
+	own := m.vaultRead().own()
+	if !own.configured || own.err != nil {
 		return vault.StateAbsent
 	}
-	state, err := v.State()
-	if err != nil {
-		return vault.StateAbsent
-	}
-	return state
+	return own.state
 }
 
 // vaultStateText is what the state row of the vault form shows.
 func (m *Model) vaultStateText() string {
-	v := m.secrets.Vault()
-	if v == nil {
+	own := m.vaultRead().own()
+	if !own.configured {
 		return tr(tVaultNone)
 	}
-	state, err := v.State()
-	if err != nil {
-		return m.redactor.Apply(err.Error())
+	if own.err != nil {
+		return m.redactor.Apply(own.err.Error())
 	}
-	switch state {
+	switch own.state {
 	case vault.StateAbsent:
 		return tr(tVaultStateNone)
 	case vault.StateUnencrypted:
@@ -200,17 +211,13 @@ func (m *Model) vaultStateText() string {
 	case vault.StateUnlocked:
 		return tr(tVaultStateUnlocked)
 	}
-	return string(state)
+	return string(own.state)
 }
 
 // vaultStateWarning names the one state worth a person's attention, in the same words 'qconnect vault status'
 // uses, so the two never drift apart.
 func (m *Model) vaultStateWarning() string {
-	v := m.secrets.Vault()
-	if v == nil {
-		return ""
-	}
-	if state, err := v.State(); err != nil || state != vault.StateUnencrypted {
+	if m.vaultState() != vault.StateUnencrypted {
 		return ""
 	}
 	return tr(tVaultStateWarning)
