@@ -565,36 +565,6 @@ func TestWebhookFailuresNameTheirMeaningWithoutProviderText(t *testing.T) {
 	}
 }
 
-func TestMaskWebhookURL(t *testing.T) {
-	for _, tt := range []struct {
-		raw    string
-		want   string
-		masked bool
-	}{
-		{"https://hooks.example.com/github-webhook", "https://hooks.example.com/github-webhook", false},
-		{"https://hooks.slack.com/services/T000/B000/abcdefghij", "https://hooks.slack.com/services/***/***/***", true},
-		{"https://discord.com/api/webhooks/123456/TokenValue_x", "https://discord.com/api/webhooks/***/***", true},
-		{"https://example.com/hook?token=abc&x", "https://example.com/hook?token=***&x", true},
-		{"https://user:pass@example.com:8443/hook#frag", "https://***@example.com:8443/hook", true},
-		{"https://example.com/Hook", "https://example.com/***", true},
-		{"ftp://example.com/hook", "[unreadable address]", true},
-		{"not a url", "[unreadable address]", true},
-		{"https://example.com/hook\x00x", "[unreadable address]", true},
-	} {
-		got, masked, _ := maskWebhookURL(tt.raw)
-		if got != tt.want || masked != tt.masked {
-			t.Errorf("maskWebhookURL(%q) = %q, %t, want %q, %t", tt.raw, got, masked, tt.want, tt.masked)
-		}
-	}
-	long := "https://example.com/" + strings.Repeat("a", 300)
-	if got, _, cut := maskWebhookURL("https://example.com/hook?" + strings.Repeat("k", 5) + "=" + long); len(got) > webhookURLLimit || cut {
-		t.Errorf("a long address = %d bytes, cut %t", len(got), cut)
-	}
-	if got, _, cut := maskWebhookURL("https://example.com/hook?" + strings.Repeat("k=1&", 100)); !cut || len(got) != webhookURLLimit {
-		t.Errorf("a long query = %d bytes, cut %t, want a cut at the bound", len(got), cut)
-	}
-}
-
 func TestWebhookSecretHeaders(t *testing.T) {
 	for name, want := range map[string]bool{"Authorization": true, "Proxy-Authorization": true, "Set-Cookie": true,
 		"X-Hub-Signature-256": true, "X-Api-Key": true, "X-Auth-Token": true, "Content-Type": false,

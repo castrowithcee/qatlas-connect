@@ -37,6 +37,12 @@ func isASCII(b []byte) bool {
 	return true
 }
 
+// hasOnlyCRLF reports whether every CR is followed by an LF and every LF follows a CR.
+func hasOnlyCRLF(b []byte) bool {
+	pairs := bytes.Count(b, []byte("\r\n"))
+	return bytes.Count(b, []byte("\r")) == pairs && bytes.Count(b, []byte("\n")) == pairs
+}
+
 // outgoingFromDraft checks a draft that was read from the drafts folder against the rules of messages.send and
 // rebuilds it for sending: the headers are written again from the checked values, Bcc is dropped, Date is set
 // to now, and the body is kept byte for byte after it has been checked. It refuses anything it cannot validate.
@@ -86,8 +92,7 @@ func splitDraft(raw []byte) (textproto.MIMEHeader, []byte, error) {
 		return nil, nil, rejectDraft("its header block is not in the expected form")
 	}
 	block, body := raw[:end+4], raw[end+4:]
-	if bytes.Count(block, []byte("\r")) != bytes.Count(block, []byte("\r\n")) ||
-		bytes.Count(block, []byte("\n")) != bytes.Count(block, []byte("\r\n")) || !utf8.Valid(block) {
+	if !hasOnlyCRLF(block) || !utf8.Valid(block) {
 		return nil, nil, rejectDraft("its header block is not in the expected form")
 	}
 	for _, c := range block {
@@ -203,6 +208,9 @@ func (d *checkedDraft) readContent(headers textproto.MIMEHeader) error {
 	}
 	if d.contentType == "" || !isASCII([]byte(d.contentType)) || !isASCII(d.body) {
 		return rejectDraft("the content is not 7-bit text in a known structure")
+	}
+	if !hasOnlyCRLF(d.body) {
+		return rejectDraft("the content has line endings other than CRLF; save the draft again in the mail client")
 	}
 	mediaType, params, err := mime.ParseMediaType(d.contentType)
 	if err != nil {
