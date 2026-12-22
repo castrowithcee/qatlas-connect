@@ -181,9 +181,11 @@ var sesContactTools = []Operation{
 		Operation: "DeleteContactList", Object: "contact-list", Action: "delete",
 		Title: "Delete an SES contact list",
 		Description: "Delete a contact list of the bound account. All contacts of the list are deleted with it. Needs " +
-			"ses:DeleteContactList. Not repeated after an unclear outcome. " + sesWriteRule,
-		Arguments: map[string]Argument{"ContactListName": {Description: descSESListName}},
-		Examples:  []Example{{Description: "Delete a list and its contacts", Arguments: `{"contact_list_name":"newsletter"}`}},
+			"ses:DeleteContactList. Not repeated after an unclear outcome." +
+			" Offered only when the tools list of the connection names it. " + sesWriteRule,
+		ListedOnly: true,
+		Arguments:  map[string]Argument{"ContactListName": {Description: descSESListName}},
+		Examples:   []Example{{Description: "Delete a list and its contacts", Arguments: `{"contact_list_name":"newsletter"}`}},
 	}, "delete", "non-idempotent", "contact-list"),
 
 	sesContactRead(Operation{

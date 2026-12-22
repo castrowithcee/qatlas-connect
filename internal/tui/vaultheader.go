@@ -96,7 +96,7 @@ func (m *Model) vaultMarks() []headerMark {
 // vaultPlace places the vault by the one rule of the management core, from this window's cached view of the
 // vault process (see checkVaultProcess) and its own hold on the key, so drawing never asks a socket.
 func (m *Model) vaultPlace() manage.VaultState {
-	vs := manage.VaultStateOf(m.secrets.Vault(), manage.VaultProcess{Unlocked: m.vaultProcessUnlocked, EndsAt: m.vaultProcessEndsAt})
+	vs := m.vaultRead().place()
 	return vs.WithWindowKey(m.windowKey(vs), m.vaultMaxUnlock)
 }
 
@@ -422,6 +422,7 @@ func (m *Model) handleVaultProcessCheck(msg vaultProcessCheckMsg) tea.Cmd {
 	if msg.gen != m.vaultKeyGen {
 		return nil
 	}
+	processOnly := m.vaultProcessOnly()
 	m.vaultProcessUnlocked, m.vaultProcessEndsAt = msg.err == nil, msg.status.UnlockEndsAt
 	m.vaultKeptByProcess = msg.err == nil && msg.status.KeepUnlocked
 	key := m.windowKey(m.vaultPlace())
@@ -429,6 +430,9 @@ func (m *Model) handleVaultProcessCheck(msg vaultProcessCheckMsg) tea.Cmd {
 		return m.forgetWindowKey(tr(tVaultLockedElsewhere))
 	}
 	m.vaultSeenPID = key.Seen(msg.status, msg.err).SeenPID
+	if processOnly != m.vaultProcessOnly() {
+		m.rebuildVaultRows()
+	}
 	return nil
 }
 

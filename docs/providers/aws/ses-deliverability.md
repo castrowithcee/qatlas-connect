@@ -90,8 +90,9 @@ need confirmation where they start a charge; they do not retrieve any price.
 ## Import and export jobs
 
 `aws.ses.import-job.list` and `.get`, and `aws.ses.export-job.list` and `.get`, read the jobs of a region: status,
-timestamps, counts, destination or source, and failure information, including the S3 locations of the job. Filter
-values of an export job (addresses and subjects) are shown as the job holds them and are untrusted.
+timestamps, counts, destination or source, including the S3 locations of the job, and the error message of a failure.
+The address of the failed records is not returned: it is presigned and grants access without signing in. Filter values
+of an export job (addresses and subjects) are shown as the job holds them and are untrusted.
 
 `aws.ses.import-job.create` reads a CSV or JSON file from S3 into the suppression list or a contact list;
 `aws.ses.export-job.create` writes metrics data or message insights to a file; `aws.ses.export-job.cancel` cancels an

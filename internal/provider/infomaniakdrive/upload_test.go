@@ -49,6 +49,9 @@ func uploadEnvironment(t *testing.T, dir string, calls *[]call, handler func(*ht
 		connection.Files = config.Files{Read: []string{dir}}
 		cfg.Connections["files-"+name] = connection
 	}
+	updateOnly := cfg.Connections["files-drive"]
+	updateOnly.Effects = []config.Effect{config.EffectRead, config.EffectUpdate}
+	cfg.Connections["files-updateonly"] = updateOnly
 	reads := 0
 	red := &redact.Redactor{}
 	return &environment{core: application.New(registry(t), cfg, resolver(red, &reads), red), red: red, reads: &reads}
@@ -79,10 +82,47 @@ func decodeUpload(t *testing.T, result string, err error) UploadResult {
 
 func TestUploadDescriptorCarriesFullRiskAndLocalFiles(t *testing.T) {
 	d := filesUpload
-	if d.Risk.Effect != capability.EffectUpdate || d.Risk.Idempotency != capability.IdempotencyNonIdempotent ||
+	if filesReplace.Risk.Effect != capability.EffectUpdate || d.Risk.Effect != capability.EffectCreate || d.Risk.Idempotency != capability.IdempotencyNonIdempotent ||
 		d.Risk.Confirmation != capability.ConfirmationRequired || !d.Risk.OpenWorld || d.Risk.DataSensitivity == "" ||
 		d.LocalFiles != config.LocalFilesRead {
 		t.Fatalf("descriptor = %+v", d)
+	}
+}
+
+func TestUpdateOnlyConnectionReplacesButNeverUploads(t *testing.T) {
+	var calls []call
+	env := uploadEnvironment(t, t.TempDir(), &calls, directFake(t, 200, envelopeSuccess(uploadedFile(childFileID, rootID, "x.txt", 1))), nil)
+	upload := fmt.Sprintf(`{"drive_id":%d,"directory_id":1,"name":"a","content_base64":"eA=="}`, ownDrive)
+	if _, err := env.invokeConfirmed(Provider+".files.upload", "files-updateonly", upload); err == nil {
+		t.Fatal("a connection that may only update created a file")
+	}
+	if len(calls) != 0 || *env.reads != 0 {
+		t.Fatalf("calls = %+v, secret reads = %d, want none", calls, *env.reads)
+	}
+	replace := fmt.Sprintf(`{"drive_id":%d,"file_id":%d,"etag":%q,"content_base64":"eA=="}`, ownDrive, childFileID, knownEtag)
+	if _, err := env.invokeConfirmed(Provider+".files.replace", "files-updateonly", replace); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+}
+
+func TestReplaceNeedsAFileAndUploadTakesNone(t *testing.T) {
+	cases := map[string]struct{ tool, args string }{
+		"replace without file_id": {filesReplace.ID, fmt.Sprintf(`{"drive_id":%d,"etag":%q,"content_base64":"eA=="}`,
+			ownDrive, knownEtag)},
+		"upload with file_id": {filesUpload.ID, fmt.Sprintf(`{"drive_id":%d,"directory_id":1,"name":"a","file_id":%d,"content_base64":"eA=="}`,
+			ownDrive, childFileID)},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			var calls []call
+			env := uploadEnvironment(t, t.TempDir(), &calls, directFake(t, 200, envelopeSuccess("{}")), nil)
+			if _, err := env.invokeConfirmed(tc.tool, "files-drive", tc.args); err == nil {
+				t.Fatal("the call was accepted")
+			}
+			if len(calls) != 0 || *env.reads != 0 {
+				t.Fatalf("calls = %+v, secret reads = %d, want none", calls, *env.reads)
+			}
+		})
 	}
 }
 
@@ -117,8 +157,12 @@ func okUpload(t *testing.T, env *environment, connection, args string) UploadRes
 	return decodeUpload(t, result, err)
 }
 
+// mustInvoke runs the replacement for arguments that name a file and the upload otherwise.
 func mustInvoke(t *testing.T, env *environment, connection, args string) (string, error) {
 	t.Helper()
+	if strings.Contains(args, `"file_id"`) {
+		return env.invokeConfirmed(filesReplace.ID, connection, args)
+	}
 	return env.invokeConfirmed(filesUpload.ID, connection, args)
 }
 

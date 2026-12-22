@@ -64,6 +64,10 @@ and `in:`, `fork:`, `is:`, and every other qualifier that does not pick an owner
 unrestricted. A connection with neither targets nor [exclusions](README.md#targets) has no boundary to protect and
 is not restricted.
 
+The forced qualifiers only narrow what GitHub returns. Every row of the repository, code, issue, pull request, and
+commit search is checked against the targets as well, and a row outside them is left out, although `total_count`,
+GitHub's own sum, may count it.
+
 ## Exclusions
 
 A connection with exclusions filters every returned row against them, whatever the terms. The search also adds
