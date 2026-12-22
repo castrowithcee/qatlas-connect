@@ -145,6 +145,9 @@ func (m *Model) startVaultDecrypt() tea.Cmd {
 	)
 }
 
+// decryptVaultFn is (*vault.Vault).Decrypt; a test replaces it to open a vault process just before it.
+var decryptVaultFn = (*vault.Vault).Decrypt
+
 func (m *Model) runVaultDecrypt(passphrase string) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
@@ -160,7 +163,8 @@ func (m *Model) runVaultDecrypt(passphrase string) tea.Cmd {
 		// Once the vault is decrypted, its recipient is gone and a vault process could not be checked, nor
 		// therefore asked to lock, any more; it would hold the secrets until its idle timeout. Locking first
 		// mirrors 'qconnect vault decrypt'.
-		note := svc.LockVaultProcess(context.Background(), "", noUnlock)
-		return vaultActionMsg{action: vaultActionDecrypt, err: v.Decrypt(passphrase), procNote: note}
+		note, err := svc.DecryptVault(context.Background(), "", noUnlock,
+			func() error { return decryptVaultFn(v, passphrase) })
+		return vaultActionMsg{action: vaultActionDecrypt, err: err, procNote: note}
 	}
 }

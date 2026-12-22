@@ -1,0 +1,38 @@
+package tui
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Saving from the leave question does what F2 does: the change is approved, and the editor is not left busy.
+func TestSavingFromTheLeaveQuestionApprovesTheConnection(t *testing.T) {
+	const passphrase = "correct horse battery staple"
+	dir := filepath.Join(t.TempDir(), "qconnect")
+	store, _, _ := newApprovalFixture(t, dir, passphrase)
+	m := openApprovalModel(t, store, dir)
+
+	openEntryForm(t, m, sectionConnections, "personal")
+	focusRole(t, m, "description")
+	typeText(t, m, "for the wiki")
+	pump(t, m, "esc")
+	if m.screen != screenLeave {
+		t.Fatalf("screen %v, want the leave question", m.screen)
+	}
+	pump(t, m, "f2")
+	unlockWithAdminPassphrase(t, m, passphrase)
+
+	if m.fail != "" || m.screen != screenList || !strings.Contains(m.status, "approved") {
+		t.Errorf("screen %v, status %q, error %q, want the list and the approval", m.screen, m.status, m.fail)
+	}
+	if m.vaultBusy || m.writes != 0 || m.busy != "" {
+		t.Errorf("still busy: vault %v, writes %d, %q", m.vaultBusy, m.writes, m.busy)
+	}
+	if got := m.cfg.Connections["personal"].Description; got != "for the wiki" {
+		t.Errorf("description = %q, want it saved", got)
+	}
+	if !isApproved(t, dir, passphrase, m.cfg, "personal") {
+		t.Error("the saved connection was not approved")
+	}
+}

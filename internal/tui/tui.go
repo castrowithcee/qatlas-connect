@@ -1839,8 +1839,8 @@ func (m *Model) discard() tea.Cmd {
 	return cmd
 }
 
-// saveAndLeave saves the form like F2 does and leaves it only when the save went through. A refused
-// save keeps the form open with every input and the reason.
+// saveAndLeave saves the form like F2 does and leaves it only when the save went through; a new credential then
+// opens again for its secrets. A refused save keeps the form open with every input and the reason.
 func (m *Model) saveAndLeave() tea.Cmd {
 	m.screen = m.leaveFrom
 	m.trimFields()
@@ -1870,17 +1870,7 @@ func (m *Model) saveAndLeave() tea.Cmd {
 			// answered; the form stays open until then.
 			return cmd
 		}
-		if _, ok := m.formRename(); ok || m.section == sectionServices {
-			return m.commitForm()
-		}
-		name := m.entryKey().value()
-		cmd := m.save(name, nil)
-		if m.fail != "" {
-			return cmd
-		}
-		cmd = m.returnToList(name)
-		m.status = tr(tSetupSaved, name)
-		return cmd
+		return m.commitForm()
 	})
 }
 
