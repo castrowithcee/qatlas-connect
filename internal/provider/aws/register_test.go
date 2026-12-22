@@ -404,6 +404,45 @@ var wantTools = []string{
 	"aws.sts.caller-identity.get",
 }
 
+// contentDeletes are the deletes that remove content or a whole root object for good. They are listed-only; the
+// other deletes of S3, Route 53, and SES remove what can be made again from values a tool reads.
+var contentDeletes = map[string]string{
+	"aws.s3.bucket.delete":           `{"bucket":"my-bucket"}`,
+	"aws.s3.object.delete":           `{"bucket":"my-bucket","key":"k"}`,
+	"aws.s3.object.delete-many":      `{"bucket":"my-bucket","delete":{"objects":[{"key":"k"}]}}`,
+	"aws.route53.hosted-zone.delete": `{"id":"Z1"}`,
+	"aws.ses.email-identity.delete":  `{"email_identity":"example.com"}`,
+	"aws.ses.contact-list.delete":    `{"contact_list_name":"news"}`,
+}
+
+// listedOnlyWrite reports whether a write is offered only by a tools list naming it: every IAM write, a policy
+// that decides who may send or use objects, a DNSSEC write, which can make a domain unreachable, and a content
+// delete.
+func listedOnlyWrite(id string) bool {
+	return strings.HasPrefix(id, "aws.iam.") || strings.HasPrefix(id, "aws.ses.email-identity-policy.") ||
+		s3PolicyWrite(id) || route53DNSSECWrite(id) || contentDeletes[id] != ""
+}
+
+// No effect and no prefix offers a content delete; only its exact name in the tools list does.
+func TestContentDeletesAreListedOnly(t *testing.T) {
+	for id, arguments := range contentDeletes {
+		for name, c := range map[string]struct {
+			conn   config.Connection
+			reason config.Refusal
+		}{
+			"by effect": {config.Connection{Effects: config.Effects()}, config.RefusalToolAllowList},
+			"by prefix": {config.Connection{Tools: []string{id[:strings.LastIndex(id, ".")] + ".*"}}, config.RefusalToolsList},
+		} {
+			f := direct(nil)
+			_, err := newConnEnv(t, f, baseValues(), c.conn).invokeConfirmed(id, arguments, true)
+			var notOffered *capability.UnsupportedError
+			if !errorsAs(err, &notOffered) || notOffered.Reason != c.reason || len(f.requests) != 0 {
+				t.Errorf("%s %s: %v, requests %v", name, id, err, f.actions())
+			}
+		}
+	}
+}
+
 func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 	reg := registered(t)
 	metadata, ok := reg.ProviderMetadata(Provider)
@@ -413,23 +452,10 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 	var ids []string
 	for _, tool := range metadata.Tools {
 		ids = append(ids, tool.ID)
-		// A read is open; an IAM write is offered only by a tools list naming it, an SES write by the effect of
-		// the connection with confirmation.
-		open := tool.Effect == config.EffectRead && !tool.RequiresToolAllowList
-		write := tool.Effect != config.EffectRead && tool.RequiresToolAllowList && strings.HasPrefix(tool.ID, "aws.iam.")
-		// Identity policy writes change who may send, so they are listed-only like the IAM writes.
-		sesWrite := tool.Effect != config.EffectRead && strings.HasPrefix(tool.ID, "aws.ses.") &&
-			tool.RequiresToolAllowList == strings.HasPrefix(tool.ID, "aws.ses.email-identity-policy.")
-		// A bucket policy decides who may use the objects, so its writes are listed-only; every other S3 write is not.
-		s3Write := tool.Effect != config.EffectRead && strings.HasPrefix(tool.ID, "aws.s3.") &&
-			tool.RequiresToolAllowList == s3PolicyWrite(tool.ID)
-		// DNSSEC writes can make a domain unreachable, so they are listed-only; every other Route 53 write is not.
-		route53Write := tool.Effect != config.EffectRead && strings.HasPrefix(tool.ID, "aws.route53.") &&
-			tool.RequiresToolAllowList == route53DNSSECWrite(tool.ID)
-		// The account tools change regions, contacts, and the name of the account, not the sending or storing of data.
-		accountWrite := tool.Effect != config.EffectRead && strings.HasPrefix(tool.ID, "aws.account.") && !tool.RequiresToolAllowList
-		if !(open || write || sesWrite || s3Write || route53Write || accountWrite) || tool.Group != strings.Split(tool.ID, ".")[1] {
-			t.Errorf("tool %+v, want an open read, a listed-only IAM write, an SES write (listed-only for identity policies), an S3 or a Route 53 write of the group named by its service segment", tool)
+		// A read is open; a write is offered by the effect of the connection or, listed-only, by its name.
+		listed := tool.Effect != config.EffectRead && listedOnlyWrite(tool.ID)
+		if tool.RequiresToolAllowList != listed || tool.Group != strings.Split(tool.ID, ".")[1] {
+			t.Errorf("tool %+v, want listed-only %t and the group named by its service segment", tool, listed)
 		}
 	}
 	if !reflect.DeepEqual(ids, wantTools) {
@@ -510,15 +536,8 @@ func TestSTSToolsAreTheCredentialFreeActions(t *testing.T) {
 			Confirmation: capability.ConfirmationNone, OpenWorld: true, DataSensitivity: d.Risk.DataSensitivity}
 		if d.Risk.Effect != capability.EffectRead {
 			want.Effect, want.Idempotency, want.Confirmation = d.Risk.Effect, d.Risk.Idempotency, capability.ConfirmationRequired
-			listedIAM := d.RequiresToolAllowList && strings.HasPrefix(d.ID, "aws.iam.")
-			sesWrite := strings.HasPrefix(d.ID, "aws.ses.") &&
-				d.RequiresToolAllowList == strings.HasPrefix(d.ID, "aws.ses.email-identity-policy.")
-			s3Write := strings.HasPrefix(d.ID, "aws.s3.") && d.RequiresToolAllowList == s3PolicyWrite(d.ID) ||
-				!d.RequiresToolAllowList && strings.HasPrefix(d.ID, "aws.route53.") && !route53DNSSECWrite(d.ID)
-			route53Listed := d.RequiresToolAllowList && route53DNSSECWrite(d.ID)
-			accountWrite := !d.RequiresToolAllowList && strings.HasPrefix(d.ID, "aws.account.")
-			if !(listedIAM || sesWrite || s3Write || route53Listed || accountWrite) || d.Risk.Idempotency == capability.IdempotencySafe {
-				t.Errorf("%s is a write that is neither a listed-only IAM tool nor an SES or S3 tool: %+v", d.ID, d)
+			if d.Group == "sts" || d.RequiresToolAllowList != listedOnlyWrite(d.ID) || d.Risk.Idempotency == capability.IdempotencySafe {
+				t.Errorf("%s is an STS write or a write with the wrong listed-only mark or idempotency: %+v", d.ID, d)
 			}
 		}
 		if d.Risk != want || d.Risk.DataSensitivity == "" {
