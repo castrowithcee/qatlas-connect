@@ -243,7 +243,7 @@ func testConfig(p *product) *config.Config {
 		cfg.Connections["notes-delete"] = config.Connection{Service: "forge", Credential: "token", Effects: allEffects,
 			Targets: []string{"repos/acme/widget"}, Tools: []string{p.id + ".git-notes.delete"}}
 	}
-	return cfg
+	return addRevokeConnections(p, cfg)
 }
 
 // sharedRegistry builds the registry once per test process; no test mutates it after the build.

@@ -2,6 +2,7 @@ package aws
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -41,6 +42,7 @@ func init() {
 	registerGuard("ownership-enforce", checkOwnershipEnforce)
 	registerGuard("object-lock-governance-only", checkObjectLockGovernanceOnly)
 	registerReadback("pab-tighten", pabTighten)
+	registerReadback("s3-copy-source", copySourceOwned)
 }
 
 // readback runs after the account check and before the change, with the credentials that passed it.
@@ -190,6 +192,21 @@ func checkCopySource(_ binding, _ string, args map[string]any) error {
 		return &provider.InvalidRequestError{Message: message}
 	}
 	return nil
+}
+
+// copySourceOwned confirms before a copy that the source bucket lies in a region the connection allows. It runs
+// after checkCopySource, which fixed the form of copy_source.
+func copySourceOwned(ctx context.Context, c *Client, s toolSpec, creds sigv4.Credentials, region string, args map[string]any) error {
+	source, _ := args["copy_source"].(string)
+	bucket, _, _ := strings.Cut(strings.TrimPrefix(source, "/"), "/")
+	err := bucketOwned(ctx, c, s.op, creds, region, bucket, "source bucket")
+	var failed *provider.Error
+	if errors.As(err, &failed) {
+		// The answer of S3 can name the region of the bucket, so it is not passed on.
+		return &provider.Error{Class: failed.Class, Op: s.op, Message: "the source bucket could not be confirmed as a bucket " +
+			"of the bound account in an allowed region (this needs s3:ListBucket on it), so nothing was copied"}
+	}
+	return err
 }
 
 func kmsARN(b binding, value string) bool {

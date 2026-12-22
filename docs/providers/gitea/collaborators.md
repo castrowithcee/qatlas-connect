@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-22
 ---
 
 # Collaborators
@@ -47,4 +47,7 @@ personal data, in the class of `accounts.me`.
 | Tool | Effect | Provider |
 | --- | --- | --- |
 | `collaborators.list`, `collaborators.check`, `collaborators.get-permission` | read | both |
-| `collaborators.add`, `collaborators.remove` | update | both |
+| `collaborators.add` | update | both |
+| `collaborators.remove` | delete, listed only | both |
+
+`collaborators.remove` is offered only to a connection whose `tools` list names it and is in no setup profile.
