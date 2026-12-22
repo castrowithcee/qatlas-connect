@@ -76,7 +76,6 @@ func dialogScreens() []dialogScreen {
 	return []dialogScreen{
 		{"export select", exportAt(exportSelect, exportWithout)},
 		{"export mode", exportAt(exportMode, exportWithout)},
-		{"export plain", exportAt(exportPlainConfirm, exportUnencrypted)},
 		{"export preview", exportAt(exportPreview, exportWithout)},
 		{"import mode", importAt(importMode)},
 		{"import preview", importAt(importPreview)},

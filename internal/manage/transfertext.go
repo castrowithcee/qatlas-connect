@@ -2,7 +2,6 @@ package manage
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -16,9 +15,6 @@ import (
 
 // transferTextEnd closes the text of an export that is not encrypted.
 const transferTextEnd = "...\n"
-
-// errUnencryptedText refuses plain secrets as text: a clipboard may be kept, listed or synchronised.
-var errUnencryptedText = errors.New("an export with secrets leaves as text only encrypted with an export passphrase")
 
 // exportWriter takes the finished export and completes the result with where it went.
 type exportWriter func(data []byte, res *ExportResult) error
@@ -40,8 +36,8 @@ func toNewFile(path string) exportWriter {
 // ExportConfigText is ExportConfig, or ExportConfigWithSecrets where opts is set, that returns the export as a
 // text to copy and writes no file. An import takes it as ImportSource.Text. Secrets leave only encrypted.
 func (s *Service) ExportConfigText(sel ExportSelection, opts *SecretExport) (string, *ExportResult, error) {
-	if opts != nil && (opts.Unencrypted || opts.ExportPassphrase == nil) {
-		return "", nil, errUnencryptedText
+	if opts != nil && opts.ExportPassphrase == nil {
+		return "", nil, errNoExportPassphrase
 	}
 	var text string
 	res, err := s.export(sel, opts, func(data []byte, res *ExportResult) error {

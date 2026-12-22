@@ -1,10 +1,10 @@
 ---
 title: Export, was mitkommt und mit welchen Secrets
-keywords: [Export, auswählen, anhaken, alle, Secrets, Modus, verschlüsselt, Klartext, Zwischenablage, nicht möglich]
+keywords: [Export, auswählen, anhaken, alle, Secrets, Modus, verschlüsselt, age, Klartext, Zwischenablage, nicht möglich]
 ---
 # Export, was mitkommt und mit welchen Secrets
 
-**Eine Datei mit unverschlüsselten Secrets kann jeder lesen, der an sie kommt.** Sollen Secrets mit, wähle einen verschlüsselten Weg.
+**Ein Export mit Secrets ist immer verschlüsselt.** Ohne die Export-Passphrase kann sie niemand lesen.
 
 ## Was mitnehmen
 
@@ -18,10 +18,11 @@ keywords: [Export, auswählen, anhaken, alle, Secrets, Modus, verschlüsselt, Kl
 
 - `ohne Secrets`: der sicherste Weg. Auf dem anderen Computer gibst du jedes Secret selbst ein.
 - `mit Secrets, verschlüsselt mit einer Export-Passphrase`: Du wählst ein Passwort nur für diese Datei. Ohne es kann niemand die Secrets öffnen, auch du nicht.
-- `mit Secrets, unverschlüsselt (Klartext)`: Jedes Secret steht lesbar in der Datei. Du wirst noch einmal gefragt.
-- Die beiden Wege, die mit `in die Zwischenablage kopieren` beginnen: Es wird keine Datei geschrieben. Den Text fügst du im Import in einem anderen Fenster ein, auch über eine Fernverbindung. Andere Programme können die Zwischenablage lesen, deshalb gehen Secrets auf diesem Weg nur verschlüsselt mit.
+- Die beiden Wege, die mit `in die Zwischenablage kopieren` beginnen: Es wird keine Datei geschrieben. Den Text fügst du im Import in einem anderen Fenster ein, auch über eine Fernverbindung. Andere Programme können die Zwischenablage lesen, deshalb gehen Secrets auch auf diesem Weg verschlüsselt mit.
 
 `(nicht möglich)` steht hinter Wegen mit Secrets, wenn der Tresor, die geschützte Ablage dafür, keine Passphrase hat oder nicht lesbar ist. Die Zeile darunter sagt, warum. Ist er nur gesperrt, fragt das Programm nach seiner Passphrase, sobald du so einen Weg wählst.
+
+Die Exportdatei mit Secrets ist eine normale **age**-Datei. Brauchst du ein Secret im Klartext, entschlüssele die Datei mit `age -d` und der Export-Passphrase, dafür brauchst du das Programm age. Das Ergebnis enthält jedes Secret lesbar, lösche es also, sobald du fertig bist.
 
 {save} oder {enter} wählt den markierten Weg, {back} geht mit deinen Haken zurück zur Liste.
 

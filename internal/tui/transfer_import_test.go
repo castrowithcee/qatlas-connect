@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"bytes"
+	"filippo.io/age"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,14 +37,31 @@ func importFixture(t *testing.T, kind exportKind) string {
 	}
 	v, _ := vaultExportModel(t)
 	opts := manage.SecretExport{VaultPassphrase: func(string) (string, error) { return testExportVaultPass, nil }}
-	if kind == exportUnencrypted {
-		opts.Unencrypted = true
-	} else {
-		opts.ExportPassphrase = func(string) (string, error) { return testExportPass, nil }
-	}
+	opts.ExportPassphrase = func(string) (string, error) { return testExportPass, nil }
 	_, err := v.m.svc.ExportConfigWithSecrets(sel, path, opts)
 	mustNoError(t, err)
+	if kind == fixturePlainSecrets {
+		decryptExport(t, path)
+	}
 	return path
+}
+
+// fixturePlainSecrets is the file a person gets by decrypting an export with secrets: no export writes it, an
+// import still reads it.
+const fixturePlainSecrets = exportEncrypted + 1
+
+// decryptExport replaces the export at path by its plain text, as 'age -d' gives it.
+func decryptExport(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	mustNoError(t, err)
+	id, err := age.NewScryptIdentity(testExportPass)
+	mustNoError(t, err)
+	r, err := age.Decrypt(bytes.NewReader(data), id)
+	mustNoError(t, err)
+	plain, err := io.ReadAll(r)
+	mustNoError(t, err)
+	mustNoError(t, os.WriteFile(path, plain, 0o600))
 }
 
 // plainImportTarget is an editor with no vault and an empty configuration.
@@ -362,7 +382,7 @@ func TestImportUnencryptedSecretsWarnAndOfferToDeleteTheFile(t *testing.T) {
 		{"esc keeps", "esc", false, "was kept; delete it"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			path := importFixture(t, exportUnencrypted)
+			path := importFixture(t, fixturePlainSecrets)
 			v := plainImportTarget(t)
 			m := v.m
 			v.startImport("")
@@ -732,7 +752,7 @@ func TestImportFooterNamesHelpAndCommandsOnlyWhereTheyWork(t *testing.T) {
 	}
 	// After the write: the result and both questions, where nothing is typed.
 	t.Run("questions", func(t *testing.T) {
-		plain := importFixture(t, exportUnencrypted)
+		plain := importFixture(t, fixturePlainSecrets)
 		v := vaultImportTarget(t)
 		m := v.m
 		v.startImport(testExportVaultPass)
@@ -755,7 +775,7 @@ func TestImportFooterNamesHelpAndCommandsOnlyWhereTheyWork(t *testing.T) {
 }
 
 func TestImportViewsNeverShowASecretOrAPassphrase(t *testing.T) {
-	for _, kind := range []exportKind{exportEncrypted, exportUnencrypted} {
+	for _, kind := range []exportKind{exportEncrypted, fixturePlainSecrets} {
 		path := importFixture(t, kind)
 		v := vaultImportTarget(t)
 		m := v.m
