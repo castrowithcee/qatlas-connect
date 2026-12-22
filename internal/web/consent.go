@@ -140,8 +140,8 @@ func (s *Server) handleConsentReturn(w http.ResponseWriter, r *http.Request) {
 	pending := s.consent
 	s.mu.Unlock()
 	if pending == nil {
-		s.renderConsentResult(w, http.StatusGone, consentResultData{
-			Error: "qconnect waits for no consent in this run. Start the consent again from the credential page."})
+		s.renderConsentRefused(w, http.StatusGone,
+			"qconnect waits for no consent in this run. Start the consent again from the credential page.")
 		return
 	}
 	switch err := pending.consent.Answer(r); {
@@ -151,8 +151,7 @@ func (s *Server) handleConsentReturn(w http.ResponseWriter, r *http.Request) {
 			Error: "This consent no longer waits for an answer. Start it again from the credential page."})
 		return
 	case err != nil:
-		s.renderConsentResult(w, http.StatusBadRequest, consentResultData{
-			Error: "This address does not belong to the consent qconnect waits for."})
+		s.renderConsentRefused(w, http.StatusBadRequest, "This address does not belong to the consent qconnect waits for.")
 		return
 	}
 	s.dropConsent(pending)
@@ -177,6 +176,14 @@ func (s *Server) handleConsentReturn(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.renderConsentResult(w, http.StatusOK, data)
+}
+
+// renderConsentRefused answers a return without the state of the pending consent. The page has no link and
+// no stylesheet, because either would name the run path to whoever asked.
+func (s *Server) renderConsentRefused(w http.ResponseWriter, status int, text string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_ = s.credTmpl.ExecuteTemplate(w, "consent-refused", text)
 }
 
 // dropConsent forgets pending unless a newer start replaced it already.
@@ -220,7 +227,7 @@ func (s *Server) handleRevokeConsent(w http.ResponseWriter, r *http.Request, gra
 		notice = withWarning(notice, warning)
 	}
 	s.setNotice(notice)
-	http.Redirect(w, r, "/credentials/"+url.PathEscape(name), http.StatusSeeOther)
+	s.redirect(w, r, "/credentials/"+url.PathEscape(name))
 }
 
 // credentialFailure shows the page of credential name with errText, or 404 for a credential that is gone.
@@ -247,8 +254,15 @@ const consentTemplates = `
 <p>Open the consent page of the provider in this browser and agree there. The provider then sends this browser back to qconnect, which stores the consent in the credential.</p>
 <p class="actions"><a href="{{.Link}}" rel="noreferrer">Open the consent page of the provider</a></p>
 <p class="hint">The link works once, for {{.Minutes}} minutes, while this run lasts and its admin approval stays active. Starting again replaces it. Nothing is stored unless you agree.</p>
-<p class="actions"><a href="/credentials/{{.Credential}}">Back to {{.Credential}}</a></p>
+<p class="actions"><a href="{{path "/credentials/" .Credential}}">Back to {{.Credential}}</a></p>
 {{template "layout-bottom"}}
+{{end}}
+
+{{define "consent-refused"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Consent · qconnect web</title></head>
+<body><main><h1>Consent</h1>
+<p role="alert">{{.}}</p>
+</main></body></html>
 {{end}}
 
 {{define "consent-result"}}
@@ -257,7 +271,7 @@ const consentTemplates = `
 {{if .Notice}}<p class="notice notice-ok" role="status">{{.Notice}}</p>{{end}}
 {{range .Warnings}}<p class="notice" role="status">{{.}}</p>{{end}}
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
-<p class="actions">{{if .Credential}}<a href="/credentials/{{.Credential}}">Back to {{.Credential}}</a> {{end}}<a href="/">Overview</a></p>
+<p class="actions">{{if .Credential}}<a href="{{path "/credentials/" .Credential}}">Back to {{.Credential}}</a> {{end}}<a href="{{path "/"}}">Overview</a></p>
 {{template "layout-bottom"}}
 {{end}}
 `

@@ -240,7 +240,7 @@ func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request) 
 	if warning != "" {
 		target += "&warning=" + url.QueryEscape(warning)
 	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
+	s.redirect(w, r, target)
 }
 
 // createFailure words a refused or failed creation for the form: input the form can fix is shown in the
@@ -423,7 +423,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 	if warning != "" {
 		target += "&warning=" + url.QueryEscape(warning)
 	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
+	s.redirect(w, r, target)
 }
 
 // vaultOfferFromForm reads a masked vault passphrase form's two fields, the same offer 'qconnect credential
@@ -465,7 +465,7 @@ const credentialTemplates = `
 
 <section class="section" aria-labelledby="provider-heading">
 <h2 id="provider-heading">1. Provider</h2>
-<form method="get" action="/credentials/new">
+<form method="get" action="{{path "/credentials/new"}}">
 <div class="field">
 <label for="provider">Provider</label>
 <select id="provider" name="provider">
@@ -481,7 +481,7 @@ const credentialTemplates = `
 {{if .Selected}}
 <section class="section" aria-labelledby="secrets-heading">
 <h2 id="secrets-heading">2. Name and secrets</h2>
-<form method="post" action="/credentials/new">
+<form method="post" action="{{path "/credentials/new"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="cfgver" value="{{.CfgVer}}">
 <input type="hidden" name="provider" value="{{.Selected}}">
@@ -556,7 +556,7 @@ Type a passphrase, twice, to encrypt it instead.</p>
 <td>{{.State}}</td>
 <td>
 {{if .Replaceable}}
-<form method="post" action="/credentials/{{$root.Name}}/role">
+<form method="post" action="{{path "/credentials/" $root.Name "/role"}}">
 <input type="hidden" name="csrf" value="{{$root.CSRF}}">
 <input type="hidden" name="cfgver" value="{{$root.CfgVer}}">
 <input type="hidden" name="role" value="{{.Role}}">
@@ -576,12 +576,12 @@ Type a passphrase, twice, to encrypt it instead.</p>
 </form>
 {{end}}
 {{if .Consent}}
-<form method="post" action="/credentials/{{$root.Name}}/consent">
+<form method="post" action="{{path "/credentials/" $root.Name "/consent"}}">
 <input type="hidden" name="csrf" value="{{$root.CSRF}}">
 <p class="hint">Or let the provider issue it: give the consent in this browser.</p>
 <div class="actions"><button type="submit">Give the consent</button></div>
 </form>
-<form method="post" action="/credentials/{{$root.Name}}/revoke">
+<form method="post" action="{{path "/credentials/" $root.Name "/revoke"}}">
 <input type="hidden" name="csrf" value="{{$root.CSRF}}">
 <div class="choice"><input id="revoke-confirm" type="checkbox" name="confirm" value="1" required> <label for="revoke-confirm">revoke the consent at the provider and remove the refresh token</label></div>
 <div class="actions"><button type="submit">Revoke the consent</button></div>
@@ -605,7 +605,7 @@ Type a passphrase, twice, to encrypt it instead.</p>
 <p class="step">Step 1 of 3 · Provider</p>
 <p>Choose the system to connect to. The next steps offer only what this provider defines.</p>
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
-<form method="get" action="/connections/new">
+<form method="get" action="{{path "/connections/new"}}">
 <div class="field">
 <label for="provider">Provider</label>
 <select id="provider" name="provider">
@@ -623,9 +623,9 @@ Type a passphrase, twice, to encrypt it instead.</p>
 {{template "layout-top" (page "Set up a connection" "connections")}}
 <h1>Set up a connection</h1>
 <p class="step">Step 2 of 3 · Service, credential, scope, access</p>
-<p class="actions"><a href="/connections/new">Choose another provider</a></p>
+<p class="actions"><a href="{{path "/connections/new"}}">Choose another provider</a></p>
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
-<form method="get" action="/connections/new/review">
+<form method="get" action="{{path "/connections/new/review"}}">
 <input type="hidden" name="provider" value="{{.Provider}}">
 
 <section class="section" aria-labelledby="service-heading">
@@ -688,8 +688,8 @@ Type a passphrase, twice, to encrypt it instead.</p>
 <label for="targets">Targets</label>
 <input id="targets" type="text" name="targets" value="{{.Form.Targets}}" autocomplete="off">
 <p class="hint">{{.TargetHint}}</p>
-{{with .Dialog}}<div id="target-dialog" class="target-dialog" hidden data-csrf="{{.CSRF}}" data-list-url="{{.ListURL}}" data-resolve-url="{{.ResolveURL}}" data-levels="{{.Levels}}" data-multiple="{{.Multiple}}" data-noun="{{.Noun}}" data-excludes="{{$.Excludes}}"></div>
-<script src="{{.Script}}"></script>{{end}}
+{{with .Dialog}}<div id="target-dialog" class="target-dialog" hidden data-csrf="{{.CSRF}}" data-list-url="{{path .ListURL}}" data-resolve-url="{{path .ResolveURL}}" data-overview-url="{{path "/"}}" data-levels="{{.Levels}}" data-multiple="{{.Multiple}}" data-noun="{{.Noun}}" data-excludes="{{$.Excludes}}"></div>
+<script src="{{path .Script}}"></script>{{end}}
 </div>
 {{if .Excludes}}<div class="field">
 <label for="exclude">Exclusions</label>
@@ -764,7 +764,7 @@ Type a passphrase, twice, to encrypt it instead.</p>
 {{template "layout-top" (page "Set up a connection" "connections")}}
 <h1>Set up a connection</h1>
 <p class="step">Step 3 of 3 · Review</p>
-<p class="actions"><a href="/connections/new?provider={{.Form.Provider}}">Back to the settings</a></p>
+<p class="actions"><a href="{{path "/connections/new"}}?provider={{.Form.Provider}}">Back to the settings</a></p>
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
 <p>Nothing is written yet. This summary carries no secret.</p>
 {{if .BindingNote}}<p class="notice" role="status">{{.BindingNote}}</p>{{end}}
@@ -779,7 +779,7 @@ Type a passphrase, twice, to encrypt it instead.</p>
 </div>
 </section>
 
-<form method="post" action="/connections/new/review">
+<form method="post" action="{{path "/connections/new/review"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="cfgver" value="{{.CfgVer}}">
 <input type="hidden" name="provider" value="{{.Form.Provider}}">
@@ -888,7 +888,7 @@ Leave both empty and it stays unencrypted. Type a passphrase, twice, to encrypt 
 <p>{{.ForwardText}}</p>
 {{if .BindingNote}}<p class="notice" role="status">{{.BindingNote}}</p>{{end}}
 <p>Saving a changed list never approves it: a connection that was approved stays open until a person approves it.</p>
-<form method="post" action="/connections/{{.Name}}/forward">
+<form method="post" action="{{path "/connections/" .Name "/forward"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="cfgver" value="{{.CfgVer}}">
 <fieldset class="field">
@@ -904,7 +904,7 @@ Leave both empty and it stays unencrypted. Type a passphrase, twice, to encrypt 
 <h2 id="test-heading">Test</h2>
 {{if .TestResult}}<p class="notice" role="status">{{.TestResult}}</p>{{end}}
 {{if .TesterAvailable}}
-<form method="post" action="/connections/{{.Name}}/test">
+<form method="post" action="{{path "/connections/" .Name "/test"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <div class="actions"><button type="submit">Test this connection</button></div>
 </form>

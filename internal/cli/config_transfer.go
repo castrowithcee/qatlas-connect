@@ -143,9 +143,9 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			"never imports.\n\n" +
 			"--output json writes one document with the fields source, mode, entries (section, name, action,\n" +
 			"id, new_id, uses_target, used_by, access, faults), created, replaced, skipped, credentials_without_secret,\n" +
-			"credentials_keep_secret, secrets (credential, roles), source_encrypted, secret_store,\n" +
-			"keyring_over_ssh, withdrawn, approved, open (connection, reason, imported), source_deleted,\n" +
-			"dry_run, and imported.",
+			"credentials_keep_secret, credentials_take_stored_secret, credentials_secret_unchecked, secrets\n" +
+			"(credential, roles), source_encrypted, secret_store, keyring_over_ssh, withdrawn, approved, open\n" +
+			"(connection, reason, imported), source_deleted, dry_run, and imported.",
 		Args: func(c *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return newSyntaxError(fmt.Errorf("expected the file to import, got %d arguments", len(args)))
@@ -488,6 +488,7 @@ func writeImportPlan(out io.Writer, opts *Options, plan *manage.ImportPlan, stor
 		fmt.Fprintf(out, "  secret here stays as it is, it may not fit the replacement: %s\n",
 			redactAll(opts.Redactor, plan.CredentialsKeepSecret))
 	}
+	writeImportStoredSecrets(out, opts, plan)
 	if len(plan.SecretRoles) > 0 {
 		for _, name := range secretCredentials(plan.SecretRoles) {
 			fmt.Fprintf(out, "  secret   credential %s brings roles: %s\n", apply(name),
@@ -580,16 +581,17 @@ type importDocument struct {
 	Skipped                  int                   `json:"skipped"`
 	CredentialsWithoutSecret []string              `json:"credentials_without_secret"`
 	CredentialsKeepSecret    []string              `json:"credentials_keep_secret"`
-	Secrets                  []secretDocument      `json:"secrets"`
-	SourceEncrypted          bool                  `json:"source_encrypted"`
-	SecretStore              string                `json:"secret_store,omitempty"`
-	KeyringOverSSH           bool                  `json:"keyring_over_ssh"`
-	Withdrawn                []string              `json:"withdrawn"`
-	Approved                 []string              `json:"approved"`
-	Open                     []openDocument        `json:"open"`
-	SourceDeleted            bool                  `json:"source_deleted"`
-	DryRun                   bool                  `json:"dry_run"`
-	Imported                 bool                  `json:"imported"`
+	storedSecretsDocument
+	Secrets         []secretDocument `json:"secrets"`
+	SourceEncrypted bool             `json:"source_encrypted"`
+	SecretStore     string           `json:"secret_store,omitempty"`
+	KeyringOverSSH  bool             `json:"keyring_over_ssh"`
+	Withdrawn       []string         `json:"withdrawn"`
+	Approved        []string         `json:"approved"`
+	Open            []openDocument   `json:"open"`
+	SourceDeleted   bool             `json:"source_deleted"`
+	DryRun          bool             `json:"dry_run"`
+	Imported        bool             `json:"imported"`
 }
 
 // secretDocument names the roles a credential's secret is brought for, never a value.
@@ -612,6 +614,7 @@ func importDocumentOf(opts *Options, plan *manage.ImportPlan, dryRun bool) impor
 		CredentialsKeepSecret:    redactEach(r, plan.CredentialsKeepSecret), DryRun: dryRun,
 		Secrets: []secretDocument{}, SourceEncrypted: plan.SourceEncrypted,
 		Withdrawn: []string{}, Approved: []string{}, Open: []openDocument{},
+		storedSecretsDocument: storedSecretsOf(r, plan),
 	}
 	for _, name := range secretCredentials(plan.SecretRoles) {
 		doc.Secrets = append(doc.Secrets, secretDocument{Credential: r.Apply(name), Roles: redactEach(r, plan.SecretRoles[name])})
