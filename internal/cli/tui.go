@@ -99,8 +99,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"keeps its secrets in the system keyring, in the vault, or names environment variables;\n" +
 			"defaults.secret_store decides which of the first two is preselected, and none is called a\n" +
 			"recommendation. Secrets are typed masked and never shown. Storing the vault's very first\n" +
-			"secret offers a passphrase, typed masked and twice; leaving it empty keeps the vault\n" +
-			"unencrypted. Nothing is written before the summary is saved: esc goes back one step, and on the\n" +
+			"secret asks for its new passphrase, typed masked and twice; an empty one is refused.\n" +
+			"Nothing is written before the summary is saved: esc goes back one step, and on the\n" +
 			"first step cancels the setup, asking first once a provider is chosen, and should the\n" +
 			"configuration fail to save, the secrets just stored are removed again.\n\n" +
 			"The sections remain for direct editing. The editor manages services, credentials, connections,\n" +
