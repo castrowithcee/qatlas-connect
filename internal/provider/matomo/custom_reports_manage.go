@@ -104,8 +104,8 @@ var customReportsUpdate = capability.Descriptor{
 		"metricIds are required, and " + customDefinitionHint + ", so a setting left out may reset a value the " +
 		"report had; read the report with matomo.custom-reports.get and pass every setting to keep, also the child " +
 		"reports in subCategoryReportIds. Every website in multipleIdSites must lie inside the connection's " +
-		"targets, otherwise the call is refused before anything is sent. The report is read first and must belong " +
-		"to the website, otherwise it is not found. Needs the premium plugin CustomReports and, expected, a write " +
+		"targets, otherwise the call is refused before anything is sent. The report and each child report are read first and must belong " +
+		"to the website, otherwise the report is not found and nothing is changed. Needs the premium plugin CustomReports and, expected, a write " +
 		"right on the website; idempotent in effect" + customReportSentOnceGet,
 	Tags: []string{"matomo", "custom-reports", "update"}, Risk: customReportChangeRisk(capability.EffectUpdate,
 		capability.IdempotencyIdempotent), Provider: Provider,
@@ -120,7 +120,7 @@ var customReportsUpdate = capability.Descriptor{
 		{Name: "idCustomReport", Required: true, Description: "ID of the report to replace, from matomo.custom-reports.list"}},
 		customDefinitionArguments(true)...),
 		capability.Argument{Name: "subCategoryReportIds", Description: "1 to 100 different IDs of the child reports mapped " +
-			"to this report; reset to Matomo's default when omitted"}),
+			"to this report, of the same website, one read each; reset to Matomo's default when omitted"}),
 	Fields: []capability.Field{
 		{Name: "idSite", Description: "The website the report belongs to"},
 		{Name: "idCustomReport", Description: "The report that was replaced"},
@@ -419,23 +419,16 @@ func invokeCustomReportsUpdate(ctx context.Context, resolved *config.Resolved, s
 	if err := args.params(resolved, params); err != nil {
 		return nil, err
 	}
-	if args.SubCategoryReportIDs != nil {
-		if len(args.SubCategoryReportIDs) < 1 || len(args.SubCategoryReportIDs) > maxCustomReportItems {
-			return nil, invalidArgument("subCategoryReportIds must hold 1 to 100 report IDs")
-		}
-		for i, id := range args.SubCategoryReportIDs {
-			if id < 1 || id > maxCustomReportID || slices.Index(args.SubCategoryReportIDs, id) != i {
-				return nil, invalidArgument("subCategoryReportIds must hold different positive integer report IDs")
-			}
-			params.Set("subCategoryReportIds["+strconv.Itoa(i)+"]", strconv.Itoa(id))
-		}
+	if err := addChildReports(params, args.SubCategoryReportIDs); err != nil {
+		return nil, err
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
 	req := customReportsRequirement(customReportsUpdate.ID)
-	if err := provenReport(ctx, client, resolved, op, req, site, *args.IDCustomReport); err != nil {
+	if err := provenReports(ctx, client, resolved, op, req, site, *args.IDCustomReport,
+		args.SubCategoryReportIDs); err != nil {
 		return nil, err
 	}
 	var answer json.RawMessage

@@ -138,7 +138,7 @@ func (p *product) toolID(t *tool) string { return p.id + "." + t.group + "." + t
 
 func (t *tool) descriptor(p *product) capability.Descriptor {
 	d := t.describe(p)
-	d.ID, d.Provider, d.Version = p.toolID(t), p.id, 1
+	d.ID, d.Provider, d.Version = p.toolID(t), p.id, max(d.Version, 1)
 	return d
 }
 
@@ -212,6 +212,20 @@ func readRisk(sensitivity string) capability.Risk {
 func changeRisk(effect capability.Effect, idempotency capability.Idempotency, sensitivity string) capability.Risk {
 	return capability.Risk{Effect: effect, Idempotency: idempotency, Confirmation: capability.ConfirmationRequired,
 		OpenWorld: true, DataSensitivity: sensitivity}
+}
+
+// revokesAccess makes a change that takes access away a delete that only a connection's tools list offers.
+func revokesAccess(t *tool) *tool {
+	describe := t.describe
+	t.describe = func(p *product) capability.Descriptor {
+		d := describe(p)
+		d.Version = 2
+		d.Risk.Effect = capability.EffectDelete
+		d.RequiresToolAllowList = true
+		d.Tags[len(d.Tags)-1] = "delete"
+		return d
+	}
+	return t
 }
 
 func inputSchema(properties string, required ...string) json.RawMessage {
