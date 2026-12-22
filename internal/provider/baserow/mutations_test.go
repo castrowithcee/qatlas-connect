@@ -89,6 +89,29 @@ func TestRowsCreateSendsOneSchemaCheckedRequestAndMasksTheAnswer(t *testing.T) {
 	}
 }
 
+func TestCreateToolsPlaceNewRowsBeforeARow(t *testing.T) {
+	for _, tt := range []struct{ op, args, answer, path, body string }{
+		{rowsCreate.ID, `{"table_id":11,"fields":{"Name":"A"}`, `{"id":9,"order":"1","Name":"A"}`,
+			"/api/database/rows/table/11/", `{"Name":"A"}`},
+		{rowsBatchCreate.ID, `{"table_id":11,"rows":[{"Name":"A"}]`, `{"items":[{"id":9,"order":"1","Name":"A"}]}`,
+			"/api/database/rows/table/11/batch/", `{"items":[{"Name":"A"}]}`},
+	} {
+		for placement, query := range map[string]string{
+			"}":               "user_field_names=true",
+			`,"before_id":3}`: "before=3&user_field_names=true",
+		} {
+			var calls []call
+			var bodies []string
+			env := newEnvironment(t, &calls, mutationServer(200, tt.answer, &bodies))
+			_, err := env.invokeConfirmed(tt.op, "write", tt.args+placement)
+			got := changes(calls)
+			if err != nil || len(got) != 1 || got[0].path != tt.path || got[0].query.Encode() != query || bodies[0] != tt.body {
+				t.Errorf("%s %s = %v, calls = %+v, bodies = %v", tt.op, tt.args+placement, err, got, bodies)
+			}
+		}
+	}
+}
+
 func TestRowsUpdateSendsPatch(t *testing.T) {
 	var calls []call
 	var bodies []string
@@ -312,12 +335,17 @@ func TestBadIdentifiersAreRefused(t *testing.T) {
 	var calls []call
 	var bodies []string
 	env := newEnvironment(t, &calls, mutationServer(200, `{"id":1}`, &bodies))
-	for op, args := range map[string]string{
-		rowsDelete.ID: `{"table_id":11,"row_id":0}`,
-		rowsMove.ID:   `{"table_id":11,"row_id":1,"before_id":-1}`,
+	for _, c := range []struct{ op, args string }{
+		{rowsDelete.ID, `{"table_id":11,"row_id":0}`},
+		{rowsMove.ID, `{"table_id":11,"row_id":1,"before_id":-1}`},
+		{rowsCreate.ID, `{"table_id":11,"fields":{},"before_id":0}`},
+		{rowsCreate.ID, `{"table_id":11,"fields":{},"before_id":"3"}`},
+		{rowsCreate.ID, `{"table_id":11,"fields":{},"before_id":9223372036854775807}`},
+		{rowsBatchCreate.ID, `{"table_id":11,"rows":[{}],"before_id":-1}`},
+		{rowsBatchCreate.ID, `{"table_id":11,"rows":[{}],"before_id":9223372036854775807}`},
 	} {
-		if _, err := env.invokeConfirmed(op, "write", args); err == nil {
-			t.Errorf("%s accepted %s", op, args)
+		if _, err := env.invokeConfirmed(c.op, "write", c.args); string(application.ErrorCode(err)) != "invalid-request" {
+			t.Errorf("%s %s = %v, want invalid-request", c.op, c.args, err)
 		}
 	}
 	if len(calls) != 0 || *env.reads != 0 {
