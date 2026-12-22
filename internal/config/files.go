@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/castrowithcee/qatlas-kit/projectpath"
@@ -101,7 +102,7 @@ func validateFiles(name string, files Files, support LocalFilesSupport, report f
 // typed. The message never quotes the entry.
 func CheckFilesEntry(entry string) error { return checkFilesEntry(entry) }
 
-// checkFilesEntry checks one files entry: the paths rules, and no root, no bare home, no '..'.
+// checkFilesEntry checks one files entry: the paths rules, and no root, no home directory, no '..'.
 func checkFilesEntry(entry string) error {
 	if err := CheckPath(entry); err != nil {
 		return err
@@ -112,10 +113,28 @@ func checkFilesEntry(entry string) error {
 		}
 	}
 	clean := filepath.Clean(entry)
-	if clean == "~" || filepath.Dir(clean) == clean {
+	if clean == "~" || filepath.Dir(clean) == clean || isHomeDir(entry) {
 		return errors.New(filesRule)
 	}
 	return nil
+}
+
+// isHomeDir reports whether the paths entry spells the user's home directory. Without a known home directory
+// it reports false.
+func isHomeDir(entry string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	dir, err := projectpath.Expand(entry)
+	if err != nil {
+		return false
+	}
+	home, dir = filepath.Clean(home), filepath.Clean(dir)
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		return strings.EqualFold(dir, home) // file names usually ignore case there
+	}
+	return dir == home
 }
 
 // FilesWarnings names every files entry that does not name an existing directory, one line per entry,

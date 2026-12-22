@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,50 @@ func TestFilesAreValidated(t *testing.T) {
 	// The same directory in both directions is no duplicate.
 	if _, err := decodeFiles(t, filesBase+"    files: {read: ["+drive+"/srv/a], write: ["+drive+"/srv/a]}\n"); err != nil {
 		t.Errorf("same directory in both directions: %v", err)
+	}
+}
+
+func TestFilesRefuseTheHomeDirectoryInEverySpelling(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "Alice")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	separator := string(filepath.Separator)
+	foldsCase := runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+
+	for _, tt := range []struct {
+		name, entry string
+		refused     bool
+	}{
+		{"written out", home, true},
+		{"slashes", filepath.ToSlash(home), true},
+		{"trailing separator", home + separator, true},
+		{"dot segment", home + separator + ".", true},
+		{"doubled separator", filepath.Dir(home) + separator + separator + "Alice", true},
+		{"parent segment", home + separator + "in" + separator + "..", true},
+		{"tilde with dot", "~/.", true},
+		{"other case", filepath.Join(filepath.Dir(home), "aLICE"), foldsCase},
+		{"below", filepath.Join(home, "in"), false},
+		{"below by tilde", "~/in", false},
+		{"longer name", home + "2", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckFilesEntry(tt.entry)
+			if (err != nil) != tt.refused {
+				t.Fatalf("CheckFilesEntry() = %v, want refused %v", err, tt.refused)
+			}
+			if err != nil && strings.Contains(err.Error(), "Alice") {
+				t.Errorf("error = %q quotes the entry", err)
+			}
+		})
+	}
+
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	if err := CheckFilesEntry(home); err != nil {
+		t.Errorf("without a known home directory: %v", err)
+	}
+	if CheckFilesEntry("~") == nil {
+		t.Error("without a known home directory the bare ~ is accepted")
 	}
 }
 
