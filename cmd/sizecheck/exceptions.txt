@@ -2350,8 +2350,6 @@ internal/provider/infomaniakdrive/trash_test.go:TestTrashListPaginatesAndBoundsS
 internal/provider/infomaniakdrive/upload.go 611
 internal/provider/infomaniakdrive/upload.go:(*Client).exchange 68 23
 internal/provider/infomaniakdrive/upload.go:(*Client).uploadSession 76 19
-internal/provider/infomaniakdrive/upload.go:checkUploadTarget 29 16
-internal/provider/infomaniakdrive/upload.go:invokeFilesUpload 85 25
 internal/provider/infomaniakdrive/upload_test.go:TestUploadAboveTheDirectLimitUsesASessionOfChunks 33 22
 internal/provider/infomaniakdrive/upload_test.go:TestUploadInlineSendsOneDirectRequestToANewFile 24 21
 internal/provider/infomaniakmail/content_test.go:TestAttachmentsGetInline 48 18
@@ -2536,7 +2534,6 @@ internal/provider/matomo/custom_metrics_manage_test.go:TestCustomMetricChangeToo
 internal/provider/matomo/custom_metrics_manage_test.go:TestCustomMetricSaveCallsTheMethodForAddOrUpdateWithTheGivenParametersOnly 54 17
 internal/provider/matomo/custom_reports_manage.go 556
 internal/provider/matomo/custom_reports_manage.go:(customReportDefinition).params 56 17
-internal/provider/matomo/custom_reports_manage.go:invokeCustomReportsUpdate 52 16
 internal/provider/matomo/custom_reports_manage_test.go:TestCustomReportChangeRefusesBeforeSecretAndRequest 81 13
 internal/provider/matomo/custom_reports_manage_test.go:TestCustomReportChangeToolsAreRegisteredWithTheirRisk 43 17
 internal/provider/matomo/custom_reports_manage_test.go:TestCustomReportChangesSendOneRequestWithTheGivenParametersOnly 76 17

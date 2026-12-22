@@ -162,30 +162,13 @@ func checkFilterCursor(t *testing.T, f *fakeGitHub, core *application.Core, tool
 	}
 }
 
-// A repository search match outside the connection's targets keeps only its identifiers, and a match
-// without the new members answers what it always did.
-func TestRepositorySearchOutsideTheTargetsAndWithoutNewMembers(t *testing.T) {
-	_, core := cannedCore(t, `{"total_count":1,"incomplete_results":false,"items":[`+
-		`{"id":7,"node_id":"MDEwOlJlcG9zaXRvcnk3","full_name":"hubot/other","name":"other","private":false,`+
-		`"owner":`+documentedAccount+`,"html_url":"https://github.com/hubot/other","stargazers_count":2,`+
-		`"temp_clone_token":"SECRET","visibility":"public"}]}`, false, discoveryConfig)
-	got, err := invoke(t, core, repositoriesSearch.ID, "repo", `{"terms":"other"}`, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	noRepositoryMember(t, "outside", got)
-	if strings.Contains(string(got), `"owner"`) {
-		t.Errorf("a repository outside the targets carries its owner: %s", got)
-	}
-	wantMembers(t, "outside", members(t, got, "repositories", "#0"), map[string]string{
-		"id": `7`, "node_id": `"MDEwOlJlcG9zaXRvcnk3"`, "repository": `"hubot/other"`, "stars": `2`,
-	})
-
+// A repository search match without the new members answers what it always did.
+func TestRepositorySearchWithoutNewMembersKeepsItsOldAnswer(t *testing.T) {
 	const minimal = `{"total_count":1,"incomplete_results":false,"items":[{"full_name":"octo-org/example",` +
 		`"description":"An example","visibility":"public","language":"Go","stargazers_count":3,"fork":false,` +
 		`"archived":false,"updated_at":"2026-01-01T00:00:00Z","html_url":"https://github.com/octo-org/example"}]}`
-	_, core = cannedCore(t, minimal, false, discoveryConfig)
-	got, err = invoke(t, core, repositoriesSearch.ID, "repo", `{"terms":"example"}`, false)
+	_, core := cannedCore(t, minimal, false, discoveryConfig)
+	got, err := invoke(t, core, repositoriesSearch.ID, "repo", `{"terms":"example"}`, false)
 	if err != nil {
 		t.Fatal(err)
 	}

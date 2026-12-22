@@ -21,7 +21,8 @@ import (
 // itself: an owner reached only through a repository target is not enough. The route follows the kind of the
 // owner. The owner is settled before a credential is resolved. No tool reads package content or talks to a
 // registry. A package name, a tag, a metadata value, an address, and the repository a package is linked to
-// are untrusted data and never fetched; a linked repository outside the targets stays visible as text.
+// are untrusted data and never fetched; a linked repository outside the targets stays visible as text, and a
+// package linked to one is not changed where the connection limits repositories (packagereach.go).
 
 // packageTypes is the fixed list GitHub's routes accept; a value outside it never becomes part of a path.
 var packageTypes = []string{"npm", "maven", "rubygems", "docker", "nuget", "container"}
@@ -231,21 +232,13 @@ func packagesOperations() []capability.Operation {
 				return c.getPackageVersion(ctx, a)
 			})},
 		{Descriptor: packagesDelete, Handler: packagesHandler(packagesDelete.ID, checkPackageName,
-			func(ctx context.Context, c *Client, a *packagesArguments) (any, error) {
-				return c.deletePackage(ctx, a)
-			})},
+			packageChange((*Client).deletePackage))},
 		{Descriptor: packagesRestore, Handler: packagesHandler(packagesRestore.ID, checkPackageName,
-			func(ctx context.Context, c *Client, a *packagesArguments) (any, error) {
-				return c.restorePackage(ctx, a)
-			})},
+			packageChange((*Client).restorePackage))},
 		{Descriptor: packageVersionsDelete, Handler: packagesHandler(packageVersionsDelete.ID, checkPackageVersionID,
-			func(ctx context.Context, c *Client, a *packagesArguments) (any, error) {
-				return c.deletePackageVersion(ctx, a)
-			})},
+			packageChange((*Client).deletePackageVersion))},
 		{Descriptor: packageVersionsRestore, Handler: packagesHandler(packageVersionsRestore.ID, checkPackageVersionID,
-			func(ctx context.Context, c *Client, a *packagesArguments) (any, error) {
-				return c.restorePackageVersion(ctx, a)
-			})},
+			packageChange((*Client).restorePackageVersion))},
 	}
 }
 
