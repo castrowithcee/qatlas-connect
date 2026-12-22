@@ -72,6 +72,30 @@ type StorageFixture struct {
 	store *config.Store
 }
 
+// The configuration of a fixture is <dir>/qatlas/config.yaml. The marker next to it tells a writer process
+// that a selftest created the directory.
+const (
+	fixtureMarker = ".qatlas-selftest"
+	fixtureDir    = "qatlas"
+	fixtureFile   = "config.yaml"
+)
+
+// resolveFixture returns path with its links resolved if it is the configuration of a fixture, and an error
+// otherwise. The location is not checked, because a run may use a directory outside the temporary one.
+func resolveFixture(path string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Dir(resolved)
+	marker, err := os.Lstat(filepath.Join(filepath.Dir(dir), fixtureMarker))
+	if err != nil || !marker.Mode().IsRegular() ||
+		filepath.Base(resolved) != fixtureFile || filepath.Base(dir) != fixtureDir {
+		return "", fmt.Errorf("%s is not in a directory a selftest created", path)
+	}
+	return resolved, nil
+}
+
 // NewStorageFixture creates the fixture with total entries below dir, which must exist.
 func NewStorageFixture(dir string, total int) (*StorageFixture, error) {
 	catalog := syntheticCatalog{}
@@ -79,7 +103,10 @@ func NewStorageFixture(dir string, total int) (*StorageFixture, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the synthetic configuration does not load: %w", err)
 	}
-	path := filepath.Join(dir, "qatlas", "config.yaml")
+	if err := os.WriteFile(filepath.Join(dir, fixtureMarker), nil, 0o600); err != nil {
+		return nil, fmt.Errorf("cannot mark the fixture directory: %w", err)
+	}
+	path := filepath.Join(dir, fixtureDir, fixtureFile)
 	store := config.NewStore(path, catalog)
 	if err := store.Save(cfg); err != nil {
 		return nil, fmt.Errorf("the synthetic configuration does not save: %w", err)
