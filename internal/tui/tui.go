@@ -806,6 +806,11 @@ type Model struct {
 	payloadRemoveAsk bool
 
 	quitting bool
+	// quitNotice is the warning shown while quitting waits, quitArmed that ctrl+c raised it, so the next one
+	// quits anyway. restartDue is a restart that waits for a selftest.
+	quitNotice string
+	quitArmed  bool
+	restartDue bool
 
 	// prefs are the device-local preferences and savePrefs stores them; the latter is nil when they cannot be
 	// saved.
@@ -896,8 +901,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Deferred last, so it runs first: the vault or admin state, and with it the header, may have changed.
 	defer m.layoutWorkspace()
 	// A question is shown before the message, which it takes, and after it, which may have asked it. A list
-	// that is a screen of its own opens or closes with its screen the same way, always before the question,
-	// which opens only where no modal stands.
+	// of its own opens or closes with its screen the same way, before the question, which needs no modal.
+	defer m.settleQuit()
 	defer m.syncQuestion()
 	defer m.syncChoice()
 	m.syncChoice()
@@ -1629,47 +1634,6 @@ func (m *Model) askLeave(quit bool) {
 	m.leaveFrom, m.leaveQuit = m.screen, quit
 	m.screen = screenLeave
 	m.clearMessages()
-}
-
-// interrupt is ctrl+c on every screen: it ends the program at once, unless that would lose unsaved
-// changes. A prompt over the form is closed first, so the question is asked, and answered, on the form.
-func (m *Model) interrupt() tea.Cmd {
-	if m.valuePick != nil && m.screen == screenForm {
-		// The leave question asks for the ticks of the value picker too.
-		m.suspendValuePicker()
-	}
-	if m.screen == screenLeave {
-		m.leaveQuit = true
-		return nil
-	}
-	if m.st != nil && !m.st.done {
-		// The scratch directory is removed only when selftest.Run has returned; quit then.
-		m.endSelftest()
-		m.st.quitWhenDone = true
-		return nil
-	}
-	if m.export != nil && m.export.writing {
-		// The file is being written; quitting now could leave it half done.
-		m.status = tr(tQuitWaitExport)
-		return nil
-	}
-	if m.imp != nil && m.imp.working != "" {
-		// The configuration and the secrets are being written; quitting now could leave them half done.
-		m.status = tr(map[string]textID{"reading": tQuitWaitImportRead, "writing": tQuitWaitImportWritten}[m.imp.working])
-		return nil
-	}
-	if m.payloadSaving || (m.wizard != nil && (m.wizard.saving || m.wizard.saved != "")) || !m.unsaved() {
-		return m.quit()
-	}
-	var cmd tea.Cmd
-	switch m.screen {
-	case screenTransfer:
-	case screenForm, screenSummary, screenProviders, screenPicker, screenTargets, screenPaths:
-	default:
-		cmd = m.leaveScreen()
-	}
-	m.askLeave(true)
-	return cmd
 }
 
 // unsaved reports whether the screen shown, or the form under it, holds changes that no key has kept yet.
@@ -2662,14 +2626,6 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.testNote = m.serverNote(*done.server)
 	}
 	m.testClass = done.class
-}
-
-// quit ends the editor. A running test is cancelled first, so its context never outlives the editor.
-func (m *Model) quit() tea.Cmd {
-	m.stopTest()
-	m.closePick()
-	m.quitting = true
-	return tea.Quit
 }
 
 // stopTest abandons a running test. Its result is ignored when it arrives.
