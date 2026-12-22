@@ -2,6 +2,7 @@ package github
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -210,10 +211,10 @@ func TestProjectLifecycleSendsOneMutationEach(t *testing.T) {
 			`{"closed":true,"number":7,"project":"orgs/octo-org/projects/7","public":false,"title":"Done plan",` +
 				`"url":"https://github.com/orgs/octo-org/projects/7"}`},
 		{"update the description, readme, and visibility", projectsUpdate.ID, "admin",
-			`{"short_description":"Next year","readme":"# Plan","public":true}`, 1,
+			`{"short_description":"Next year","readme":"# Plan","public":false}`, 1,
 			[]string{"shortDescription:$shortDescription", "readme:$readme", "public:$public"}, []string{"title:"},
-			map[string]any{"project": projectID, "shortDescription": "Next year", "readme": "# Plan", "public": true},
-			`"public":true`},
+			map[string]any{"project": projectID, "shortDescription": "Next year", "readme": "# Plan", "public": false},
+			`"public":false`},
 		{"reopen", projectsUpdate.ID, "admin", `{"closed":false}`, 1, []string{"closed:$closed"}, nil,
 			map[string]any{"project": projectID, "closed": false}, `"closed":false`},
 		{"copy with drafts", projectsCopy.ID, "admin", `{"title":"Next","include_drafts":true}`, 2,
@@ -363,5 +364,24 @@ func TestProjectLifecycleHonoursExclusions(t *testing.T) {
 		if err != nil && (strings.Contains(err.Error(), "hubot") || strings.Contains(err.Error(), "octo-org")) {
 			t.Errorf("%s: the refusal names the object: %v", tt.name, err)
 		}
+	}
+}
+
+// The schema and the check of the changes both refuse to make a project public, before a secret is read.
+func TestProjectUpdateNeverMakesAProjectPublic(t *testing.T) {
+	f := &fakeGitHub{}
+	base := serve(t, f)
+	reads := 0
+	red := &redact.Redactor{}
+	core := application.New(registry(t), lifecycleConfig(base), resolver(red, &reads), red)
+	_, err := invoke(t, core, projectsUpdate.ID, "admin", `{"title":"x","public":true}`, true)
+	var invalid *provider.InvalidRequestError
+	if !errors.As(err, &invalid) || reads != 0 || len(f.recorded()) != 0 {
+		t.Errorf("err = %T %v, secret reads = %d, requests = %d; want a refusal before both", err, err, reads,
+			len(f.recorded()))
+	}
+	public := true
+	if err := (ProjectChanges{Public: &public}).check(); err == nil {
+		t.Error("the changes accept public: true")
 	}
 }

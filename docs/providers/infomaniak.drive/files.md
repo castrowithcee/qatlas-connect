@@ -90,10 +90,11 @@ The rules are in [Exclusions](README.md#exclusions). On a drive with excluded fi
 
 ## Upload
 
-- `files.upload` creates one file in an existing folder (`directory_id`, the drive's root is `1`) or replaces
-  the content of one existing file as a new version. Replacing needs `file_id` together with its current
-  `etag`, sent as `If-Match`, and takes no `directory_id`, `name`, or `conflict`. If the file changed or is
-  locked since, the call fails as an etag conflict and nothing is replaced. A missing folder is never created.
+- `files.upload` creates one new file in an existing folder (`directory_id`, the drive's root is `1`) and never
+  changes an existing one. A missing folder is never created.
+- `files.replace` replaces the content of one existing file as a new version. It needs `file_id` together with
+  its current `etag`, sent as `If-Match`, and takes no `directory_id`, `name`, or `conflict`. If the file changed
+  or is locked since, the call fails as an etag conflict and nothing is replaced. The rules below apply to both.
 - The content comes from `local_path`, a file inside a directory the connection releases for reading, or inline
   from `content_base64` up to 4 MiB with a `name`. Only metadata comes back, never the content.
 - A file up to 100 MB goes in one direct request, larger ones through an upload session of several chunk

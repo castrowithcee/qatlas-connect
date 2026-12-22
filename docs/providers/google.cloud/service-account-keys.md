@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-17
-updated: 2026-11-17
+updated: 2026-12-22
 ---
 
 # Google Cloud service account keys
@@ -66,7 +66,8 @@ Creating and uploading a key, and the data fields `publicKeyData`,
 recommended, and is not part of `read-iam`; the connection needs the effect `update`. `delete` is listed-only: it
 belongs to no profile, and a connection offers it only when its `tools` list names it. They ask for
 `cloud-platform`, the only scope discovery `iam` v1 lists for these methods. The account needs the permissions
-`iam.serviceAccountKeys.disable`, `enable`, or `delete` on the project, which Google decides. Discovery lists no
+`iam.serviceAccountKeys.disable`, `enable`, or `delete` on the project, which Google decides, and
+`iam.serviceAccounts.get` where the [account is read first](service-accounts.md#project-check). Discovery lists no
 member in the disable and enable requests, so the tools take no reason and send an empty body.
 
 Every call needs the confirmation of a person. It names the project, the account, and the key. Deleting a key is

@@ -352,7 +352,7 @@ func checkRunnerGroupUpdate(a *runnerGroupArguments, allowed allowlist, bound ta
 	if a.Visibility != nil && !contains(runnerGroupVisibilities, *a.Visibility) {
 		return invalidRequest("visibility must be one of " + strings.Join(runnerGroupVisibilities, ", "))
 	}
-	return nil
+	return checkVisibilityReach(a.Visibility, allowed, bound.owner)
 }
 
 func (a *runnerGroupArguments) pageBinding(bound target, parts ...string) error {

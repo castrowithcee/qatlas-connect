@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
 // A projection copies the documented members of one API object into a result: each member keeps its name and
@@ -31,11 +32,13 @@ const maxListItems = 100
 
 // member is one documented member. only limits it to one product; address marks a URL that is left out when it
 // carries user info or a query, since either may hold a credential; in a list of texts it drops such entries.
+// webhook marks the target of a webhook, whose path may be the credential too, so it is shown masked.
 type member struct {
 	name    string
 	kind    memberKind
 	only    *product
 	address bool
+	webhook bool
 	max     int // longest text kept, in bytes; zero means maxStringLength
 	sub     []member
 	note    string
@@ -154,6 +157,13 @@ func (m member) read(p *product, o object) (any, bool) {
 		}
 		return out, true
 	}
+	return m.readText(o)
+}
+
+func (m member) readText(o object) (any, bool) {
+	if m.webhook {
+		return o.maskedTarget(m.name)
+	}
 	limit := m.max
 	if limit == 0 {
 		limit = maxStringLength
@@ -163,6 +173,19 @@ func (m member) read(p *product, o object) (any, bool) {
 		return nil, false
 	}
 	return value, ok
+}
+
+// maskedTarget masks the whole address before any cut, so that no cut can turn userinfo into a host.
+func (o object) maskedTarget(key string) (string, bool) {
+	var value string
+	if json.Unmarshal(o[key], &value) != nil {
+		return "", false
+	}
+	if value == "" {
+		return "", true
+	}
+	masked, _, _ := provider.MaskAddress(value)
+	return masked, true
 }
 
 // plainAddress reports an address without user info and query, or an empty one.
