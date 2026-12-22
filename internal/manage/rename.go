@@ -102,7 +102,12 @@ func (s *Service) PlanRename(kind, old, name string, approve bool) (*RenamePlan,
 	if err != nil {
 		return nil, err
 	}
-	return s.planRename(cfg, rev, kind, old, name, approve)
+	clash := renameClash(cfg, kind, old, name)
+	plan, err := s.planRename(cfg, rev, kind, old, name, approve)
+	if clash != nil && (err != nil || !finishesStopped(plan)) {
+		return nil, &RenameRefusedError{clash}
+	}
+	return plan, err
 }
 
 // planRename is PlanRename from cfg, the configuration the plan starts from, whose file has the revision rev

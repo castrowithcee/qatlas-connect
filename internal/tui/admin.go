@@ -36,6 +36,8 @@ type adminAuth struct {
 // have to unlock the vault or merely verify it, either of which does the scrypt work of internal/vault, so
 // it never runs on the event loop itself.
 type adminVerifiedMsg struct {
+	// asked is the dialog the passphrase was typed into.
+	asked  *adminAuth
 	err    error
 	locked bool
 	back   screen
@@ -107,7 +109,7 @@ func (m *Model) answerAdminAuth(act action) tea.Cmd {
 			m.fail = tr(tPassphraseEmpty)
 			return nil
 		}
-		return m.verifyAdminPassphrase(typed, a.locked, a.back, a.action)
+		return m.verifyAdminPassphrase(typed, a)
 	}
 	return nil
 }
@@ -118,7 +120,7 @@ func (m *Model) answerAdminAuth(act action) tea.Cmd {
 // process, verifying it without any other side effect with vault.Vault.VerifyPassphrase, the same call the
 // vault form's own "change passphrase" and "turn off encryption" already use. Either is the one existing
 // check the vault owns; this never repeats or reimplements it.
-func (m *Model) verifyAdminPassphrase(passphrase string, locked bool, back screen, action func() tea.Cmd) tea.Cmd {
+func (m *Model) verifyAdminPassphrase(passphrase string, a *adminAuth) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		m.fail = tr(tVaultNone)
@@ -127,15 +129,19 @@ func (m *Model) verifyAdminPassphrase(passphrase string, locked bool, back scree
 	m.vaultBusy = true
 	m.busy = tr(tBusyChecking)
 	return func() tea.Msg {
-		return adminVerifiedMsg{err: manage.VerifyAdmin(v, passphrase), locked: locked, back: back, action: action}
+		return adminVerifiedMsg{asked: a, err: manage.VerifyAdmin(v, passphrase), locked: a.locked, back: a.back, action: a.action}
 	}
 }
 
 // handleAdminVerified decides what requireAdmin's caller asked for once the check answers. A wrong
 // passphrase reopens the very same dialog with the error shown, exactly the way the vault form's own current-
 // passphrase check already does; any other failure ends the check on the screen it was opened from. The
-// right passphrase starts, or renews, the admin session and runs the gated action.
+// right passphrase starts, or renews, the admin session and runs the gated action. The answer for a dialog
+// that was cancelled does neither, also when another one is open by now.
 func (m *Model) handleAdminVerified(msg adminVerifiedMsg) tea.Cmd {
+	if m.adminAuth != msg.asked {
+		return m.dropUnlock(msg.err)
+	}
 	m.vaultBusy, m.busy = false, ""
 	if msg.err != nil {
 		if errors.Is(msg.err, manage.ErrWrongPassphrase) {
@@ -160,6 +166,18 @@ func (m *Model) handleAdminVerified(msg adminVerifiedMsg) tea.Cmd {
 		return tea.Batch(msg.action(), m.followKeyMove())
 	}
 	return msg.action()
+}
+
+// dropUnlock ends a passphrase check whose dialog was cancelled. The vault may have been unlocked all the same,
+// so what this window shows of it follows, but no admin session starts.
+func (m *Model) dropUnlock(err error) tea.Cmd {
+	m.vaultBusy, m.busy = false, ""
+	if err != nil {
+		return nil
+	}
+	m.noteWindowKey()
+	m.RefreshAdminTimeout()
+	return m.followKeyMove()
 }
 
 // adminAuthAsk is the masked admin passphrase dialog, in the pattern of the masked vault passphrase prompt

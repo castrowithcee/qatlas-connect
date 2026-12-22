@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -728,7 +729,7 @@ func TestApprovalDetailKeepsModeSwitchesReadable(t *testing.T) {
 		t.Errorf("mode switch rows:\n%s", strings.Join(rows, "\n"))
 	}
 	rows = approvalDetailRows(approval.Change{New: true, After: vault.Scope{Tools: []string{"a.b", "c.d"}}})
-	if !containsRow(rows, "tools", "a.b c.d") {
+	if !containsRow(rows, "tools", "2 entries") || !slices.Contains(rows, "  a.b") || !slices.Contains(rows, "  c.d") {
 		t.Errorf("new connection rows:\n%s", strings.Join(rows, "\n"))
 	}
 }

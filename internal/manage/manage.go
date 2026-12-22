@@ -139,6 +139,9 @@ func (s *Service) Path() string { return s.store.Path() }
 func (s *Service) SaveConfig(before, after *config.Config, base config.Revision) (warning string, err error) {
 	// A tools list that now selects a blocked tool ends its block, so the save does not fail on it.
 	after.ReleaseCoveredBlocks()
+	if err := newNameClash(before, after); err != nil {
+		return "", err
+	}
 	if err := s.store.SaveIfUnchanged(after, base); err != nil {
 		return "", err
 	}
@@ -409,10 +412,15 @@ func (s *Service) LockVaultProcess(ctx context.Context, why, next string) string
 	if !s.processOK || v == nil {
 		return ""
 	}
+	locked, err := vaultproc.LockProcess(ctx, v)
+	return s.lockNote(why, next, locked, err)
+}
+
+// lockNote is what LockVaultProcess says about the outcome of a lock.
+func (s *Service) lockNote(why, next string, locked bool, err error) string {
 	if why != "" {
 		why = " " + why
 	}
-	locked, err := vaultproc.LockProcess(ctx, v)
 	switch {
 	case err != nil:
 		return s.redact(fmt.Sprintf("warning: the vault process could not be locked%s: %s; it keeps the "+
