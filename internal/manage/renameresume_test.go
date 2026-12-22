@@ -289,3 +289,34 @@ func TestAForeignEntryUnderTheNewNameIsNoLeftover(t *testing.T) {
 		t.Error("a refused plan changed a file")
 	}
 }
+
+// A third name would leave the entry behind under the second one, where no credential reads it.
+func TestAThirdNameIsRefusedWhileTheEntryHasAnotherName(t *testing.T) {
+	for _, c := range []struct {
+		configured, hint string
+		prepare          func(renameWorld)
+	}{
+		{"vault-reader", "rename credential vault-reader reader'", func(w renameWorld) {
+			stopBeforeCommit(t, w.svc, "vault-reader", "reader")
+		}},
+		{"by-hand", "rename credential vault-reader by-hand --adopt'", func(w renameWorld) {
+			id := w.load(t).Credentials["vault-reader"].ID
+			if _, err := w.v.SetUndoableWithID("vault-reader", id, "key-id", "synthetic-key-id", nil); err != nil {
+				t.Fatal(err)
+			}
+			w.handRename(t, "vault-reader", "by-hand")
+		}},
+	} {
+		w := newRenameWorld(t)
+		c.prepare(w)
+		before := files(t, w.dir)
+		_, err := w.svc.PlanRename(RenameCredential, c.configured, "third", true)
+		var refused *RenameRefusedError
+		if !errors.As(err, &refused) || !strings.Contains(err.Error(), c.hint) {
+			t.Errorf("PlanRename(%s, third) = %v, want a refusal with %q", c.configured, err, c.hint)
+		}
+		if got := files(t, w.dir); !reflect.DeepEqual(got, before) {
+			t.Error("the refused plan changed a file")
+		}
+	}
+}
