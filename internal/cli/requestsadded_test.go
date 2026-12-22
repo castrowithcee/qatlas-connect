@@ -60,3 +60,41 @@ func TestRequestsDecideOnlyWhatWasThereBeforeThePassphrase(t *testing.T) {
 		})
 	}
 }
+
+// A tool that becomes obsolete while the passphrase is asked leaves the request as soon as an agent adds
+// another one. The decision still covers the rest.
+func TestRequestsDecideTheRestWhenAToolLeavesTheRequest(t *testing.T) {
+	const shown, obsolete, added = "bookstack.pages.update", "bookstack.comments.create", "bookstack.pages.create"
+	dir, _, _ := priorWorld(t)
+	red := &redact.Redactor{}
+	opts := &Options{Redactor: red, Secrets: secret.NewWith(os.Getenv, secret.NewMemoryStore(),
+		secret.NewFile(dir+"/"+secret.FileName), red).WithVault(vault.New(dir), kitvault.ReadPassphrase)}
+	id := priorRequest(t, dir, "wiki", accessrequest.KindAddTools, shown)
+	priorRequest(t, dir, "wiki", accessrequest.KindAddTools, obsolete)
+	withInteractive(t, true)
+	withVaultPassphrase(t, func(string) (string, error) {
+		data, err := os.ReadFile(configIn(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		blocked := strings.Replace(string(data), "effects: [read]", "effects: [read]\n    blocked_tools: ["+obsolete+"]", 1)
+		if err := os.WriteFile(configIn(dir), []byte(blocked), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		priorRequest(t, dir, "wiki", accessrequest.KindAddTools, added)
+		return priorPassphrase, nil
+	})
+
+	code, stdout, stderr := runWithInput(t, opts, "", "requests", "decline", id, "--config", configIn(dir), "--output", "json")
+	if code != exitOK {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	var doc requestDecisionDocument
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%q: %v", stdout, err)
+	}
+	if want := []requestToolResult{{shown, "declined"}, {obsolete, "dropped"}}; !slices.Equal(doc.Tools, want) ||
+		!slices.Equal(doc.Remaining, []string{added}) {
+		t.Errorf("tools %+v, remaining %v, want %+v and %s open", doc.Tools, doc.Remaining, want, added)
+	}
+}

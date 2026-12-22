@@ -33,7 +33,7 @@ func checkDecision(w io.Writer, svc *manage.Service, sel manage.RequestSelection
 		for _, entry := range preview.Entries {
 			sel.Tools = append(sel.Tools, entry.Tool)
 		}
-		sel.Tools = append(sel.Tools, preview.Dropped...)
+		sel.Tools, sel.Previewed = append(sel.Tools, preview.Dropped...), true
 	}
 	if action == manage.RequestAccept {
 		return sel, checkAcceptMode(w, preview, mode)
