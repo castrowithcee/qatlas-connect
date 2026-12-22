@@ -98,7 +98,7 @@ func TestPayloadFieldRemovedInTheWebIsForgottenByTheVaultProcess(t *testing.T) {
 		"cfgver": {extractHiddenValue(t, page.Body.String(), "cfgver")}, "remove": {"pass"},
 	}
 	rec := s.postForm(t, "/credentials/shared/payload", s.addr, cookie, "http://"+s.addr, csrf, edit)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/credentials/shared?saved=1" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != s.path("/credentials/shared?saved=1") {
 		t.Fatalf("edit status = %d, location %q, body: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	// Removing a field changes the credential's entry, so the probe is approved again for what is on disk now.

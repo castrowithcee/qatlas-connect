@@ -204,8 +204,8 @@ func (s *Server) withAdminGuard(next http.HandlerFunc) http.HandlerFunc {
 }
 
 // handleAdminAuth is the coupled browser's masked passphrase form: it checks the typed passphrase through
-// VerifyAndGrantAdmin, the same check the terminal path uses, and on success redirects back to "/" so the
-// passphrase never sits in the address bar, browser history, or a referrer. A wrong passphrase, or any
+// VerifyAndGrantAdmin, the same check the terminal path uses, and on success redirects back to the overview,
+// so the passphrase never sits in the address bar, browser history, or a referrer. A wrong passphrase, or any
 // other failure, shows the same single generic line: nothing about why it failed is ever detailed.
 func (s *Server) handleAdminAuth(w http.ResponseWriter, r *http.Request) {
 	passphrase := r.PostFormValue("passphrase")
@@ -213,5 +213,5 @@ func (s *Server) handleAdminAuth(w http.ResponseWriter, r *http.Request) {
 		s.renderOverview(w, "wrong passphrase")
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	s.redirect(w, r, "/")
 }

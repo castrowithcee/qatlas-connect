@@ -18,7 +18,7 @@ var overviewTemplate = strings.TrimSpace(`
 <p class="notice notice-ok" role="status">Admin approval active{{if .AdminRemainingText}} ({{.AdminRemainingText}}){{end}}.</p>
 {{else}}
 <p class="notice" role="status">Admin approval not active. Enter the vault passphrase to change credentials or connections.</p>
-<form method="post" action="/admin">
+<form method="post" action="{{path "/admin"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <div class="field">
 <label for="admin-passphrase">Vault passphrase</label>
@@ -62,7 +62,7 @@ var overviewTemplate = strings.TrimSpace(`
 <table>
 <thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Base URL</th><th scope="col">Certificates</th></tr></thead>
 <tbody>
-{{range .Services}}<tr><td>{{.Name}}</td><td>{{.Provider}}</td><td>{{.BaseURL}}</td><td><a href="/services/{{.Name}}/certificates">Manage</a></td></tr>
+{{range .Services}}<tr><td>{{.Name}}</td><td>{{.Provider}}</td><td>{{.BaseURL}}</td><td><a href="{{path "/services/" .Name "/certificates"}}">Manage</a></td></tr>
 {{end}}</tbody>
 </table>
 {{if not .Services}}<p class="empty">No services.</p>{{end}}
@@ -71,12 +71,12 @@ var overviewTemplate = strings.TrimSpace(`
 
 <section class="section" id="credentials" aria-labelledby="credentials-heading">
 <h2 id="credentials-heading">Credentials</h2>
-{{if .CredentialsUsable}}<p class="actions"><a href="/credentials/new">Add a credential</a> <a href="/credentials/new/payload">Add a payload credential</a></p>{{end}}
+{{if .CredentialsUsable}}<p class="actions"><a href="{{path "/credentials/new"}}">Add a credential</a> <a href="{{path "/credentials/new/payload"}}">Add a payload credential</a></p>{{end}}
 <div class="table-wrap" role="region" aria-labelledby="credentials-heading" tabindex="0">
 <table>
 <thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Type</th></tr></thead>
 <tbody>
-{{range .Credentials}}<tr><td>{{if $.CredentialsUsable}}<a href="/credentials/{{.Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td>{{.Provider}}</td><td>{{.Type}}</td></tr>
+{{range .Credentials}}<tr><td>{{if $.CredentialsUsable}}<a href="{{path "/credentials/" .Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td>{{.Provider}}</td><td>{{.Type}}</td></tr>
 {{end}}</tbody>
 </table>
 {{if not .Credentials}}<p class="empty">No credentials yet.</p>{{end}}
@@ -85,7 +85,7 @@ var overviewTemplate = strings.TrimSpace(`
 
 <section class="section" id="connections" aria-labelledby="connections-heading">
 <h2 id="connections-heading">Connections</h2>
-{{if .CredentialsUsable}}<p class="actions"><a href="/connections/new">Set up a connection</a></p>{{end}}
+{{if .CredentialsUsable}}<p class="actions"><a href="{{path "/connections/new"}}">Set up a connection</a></p>{{end}}
 <div class="table-wrap" role="region" aria-labelledby="connections-heading" tabindex="0">
 <table>
 <thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Description</th><th scope="col">Effects</th><th scope="col">Tools</th><th scope="col">State</th></tr></thead>

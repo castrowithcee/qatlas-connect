@@ -11,7 +11,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html/template"
-	"io"
 	"net"
 	"net/http"
 	"sort"
@@ -102,6 +101,7 @@ type Server struct {
 	listener net.Listener
 	http     *http.Server
 	addr     string
+	base     string // the path of this run, see runpath.go
 	tmpl     *template.Template
 
 	// now is a seam so a test can move the clock without sleeping.
@@ -187,21 +187,15 @@ func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 		_ = listener.Close()
 		return nil, err
 	}
-	tmpl, err := template.New("overview").Funcs(layoutFuncs).Parse(layoutTemplates + findingTemplates + overviewTemplate)
-	if err != nil {
-		_ = listener.Close()
-		return nil, err
-	}
-	credTmpl, err := template.New("credentials").Funcs(layoutFuncs).Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + findingTemplates + consentTemplates)
+	base, err := newRunPath()
 	if err != nil {
 		_ = listener.Close()
 		return nil, err
 	}
 	s := &Server{
+		base:     base,
 		listener: listener,
 		addr:     listener.Addr().String(),
-		tmpl:     tmpl,
-		credTmpl: credTmpl,
 		now:      time.Now,
 		token:    token,
 		coupled:  make(chan struct{}),
@@ -215,8 +209,26 @@ func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 	s.admin = manage.NewAdminSession(true, func() time.Time { return s.now() })
 	s.key = manage.NewKeyHold(v, func() time.Time { return s.now() }, nil)
 	s.tokenAt = s.now()
+	if err := s.parseTemplates(); err != nil {
+		_ = listener.Close()
+		return nil, err
+	}
 	s.http = &http.Server{Handler: s.mux()}
 	return s, nil
+}
+
+// parseTemplates parses both template sets with the functions that place their links below the run's path.
+func (s *Server) parseTemplates() error {
+	var err error
+	s.tmpl, err = template.New("overview").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
+		Parse(layoutTemplates + findingTemplates + overviewTemplate)
+	if err != nil {
+		return err
+	}
+	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
+		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates +
+			findingTemplates + consentTemplates)
+	return err
 }
 
 // randomToken returns a cryptographically random, URL-safe, one-time value.
@@ -250,7 +262,7 @@ func randomCSRF() (string, error) {
 
 // URL returns the one-time coupling link this run's browser must open first.
 func (s *Server) URL() string {
-	return fmt.Sprintf("http://%s/?token=%s", s.addr, s.token)
+	return fmt.Sprintf("http://%s%s?token=%s", s.addr, s.path("/"), s.token)
 }
 
 // Coupled returns a channel that is closed once a browser has redeemed the one-time token.
@@ -325,19 +337,19 @@ const startPath = "/start"
 
 const startPage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>qconnect</title>
-<meta http-equiv="refresh" content="0;url=/"></head>
-<body><p><a href="/">Continue to qconnect</a></p></body></html>
+<meta http-equiv="refresh" content="0;url=%[1]s"></head>
+<body><p><a href="%[1]s">Continue to qconnect</a></p></body></html>
 `
 
-func handleStart(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleStart(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = io.WriteString(w, startPage)
+	_, _ = fmt.Fprintf(w, startPage, s.path("/"))
 }
 
 func (s *Server) mux() http.Handler {
 	mux := s.serviceMux()
 	mux.HandleFunc("GET /{$}", s.handleRoot)
-	mux.HandleFunc("GET "+startPath, handleStart)
+	mux.HandleFunc("GET "+startPath, s.handleStart)
 	mux.HandleFunc("GET "+stylesheetPath, s.withSession(s.handleStylesheet))
 	mux.HandleFunc("GET "+scriptPrefix+"{name}", s.withSession(s.handleScript))
 	mux.HandleFunc("POST "+targetListPath, s.withTargetGuard(s.handleTargetList))
@@ -352,8 +364,6 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("POST /credentials/{name}/role", s.withAdminGuard(s.handleReplaceRole))
 	mux.HandleFunc("POST /credentials/{name}/consent", s.withAdminProof(s.handleStartConsent))
 	mux.HandleFunc("POST /credentials/{name}/revoke", s.withAdminProof(s.handleRevokeConsent))
-	// The provider sends the browser back here without the session cookie; see handleConsentReturn.
-	mux.HandleFunc("GET "+consentReturnPath, s.handleConsentReturn)
 	mux.HandleFunc("GET /credentials/{name}/rename", s.withSession(s.handleRenameCredentialPlan))
 	mux.HandleFunc("POST /credentials/{name}/rename", s.withAdminGuard(s.handleRenameCredentialConfirm))
 	mux.HandleFunc("GET /connections/new", s.withSession(s.handleConnectionsNew))
@@ -366,7 +376,7 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("GET "+findingPlanPath, s.withSession(s.handleFindingPlan))
 	mux.HandleFunc("POST "+findingRunPath, s.withAdminGuard(s.handleFindingRun))
 	mux.HandleFunc("POST /connections/{name}/test", s.withSessionGuard(s.handleTestConnection))
-	return s.withSecurityHeaders(s.withLocalBoundary(s.withVaultRule(mux)))
+	return s.withSecurityHeaders(s.withLocalBoundary(s.withVaultRule(s.belowRunPath(mux))))
 }
 
 // withVaultRule applies the vault key rules before any request is served.
@@ -433,8 +443,8 @@ func (s *Server) withLocalBoundary(next http.Handler) http.Handler {
 }
 
 // handleRoot either redeems a one-time token, or shows the overview to an already coupled browser. It
-// serves exactly one route, the root path with the GET method; every other path or method is refused
-// before this handler is ever reached, by the ServeMux's own routing.
+// serves exactly one route, the root of the run path with the GET method; every other path or method is
+// refused before this handler is ever reached, by the ServeMux's own routing.
 func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && s.validSession(cookie.Value) {
 		s.touchAdminIfActive()
@@ -450,13 +460,13 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{
 			Name:     sessionCookieName,
 			Value:    session,
-			Path:     "/",
+			Path:     s.path("/"),
 			HttpOnly: true,
 			SameSite: http.SameSiteStrictMode,
 		})
 		// The token leaves the URL once it is redeemed, so it never sits in browser history, a bookmark, or
 		// a referrer.
-		http.Redirect(w, r, startPath, http.StatusSeeOther)
+		s.redirect(w, r, startPath)
 		return
 	}
 	http.Error(w, "forbidden", http.StatusForbidden)

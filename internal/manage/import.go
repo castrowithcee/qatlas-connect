@@ -86,12 +86,16 @@ type ImportPlan struct {
 	// Source is the file read.
 	Source  string
 	Entries []ImportEntry
-	// CredentialsWithoutSecret are the created credentials whose secrets live in the keyring or the vault. They
-	// hold no secret in this installation until one is set, so no connection can use them before.
+	// CredentialsWithoutSecret are the created credentials, and those that change their store, whose secrets
+	// live in the keyring or the vault. Their store holds none until one is set, so no connection can use them
+	// before.
 	CredentialsWithoutSecret []string
-	// CredentialsKeepSecret are the replaced credentials. Whatever secret the target holds for the name stays
-	// untouched, and it may not fit the replacement.
+	// CredentialsKeepSecret are the replaced credentials that stay in their store. Whatever secret the target
+	// holds for the name stays untouched, and it may not fit the replacement.
 	CredentialsKeepSecret []string
+	// CredentialsTakeStoredSecret take over a secret their store already holds under their name, such as one
+	// a deleted credential left behind. CredentialsSecretUnchecked are those whose store could not be asked.
+	CredentialsTakeStoredSecret, CredentialsSecretUnchecked []string
 	// SecretRoles names, per created or replaced credential, the roles whose secret the file brings (never a
 	// value). Such a credential is in neither of the two lists above. The secrets of a skipped credential
 	// are not part of the plan. SourceEncrypted tells whether the file was an age file.
@@ -275,13 +279,6 @@ func (s *Service) PlanImportFile(src ImportSource, mode ImportMode, ask vault.Pa
 				plan.secrets[name] = brought
 				plan.SecretRoles[name] = sortedNames(brought)
 			}
-			switch {
-			case plan.secrets[name] != nil:
-			case action == ImportActionReplace:
-				plan.CredentialsKeepSecret = append(plan.CredentialsKeepSecret, name)
-			case v.Type != config.CredentialTypeEnv:
-				plan.CredentialsWithoutSecret = append(plan.CredentialsWithoutSecret, name)
-			}
 		}
 		add(e)
 	}
@@ -391,6 +388,7 @@ func (s *Service) PlanImportFile(src ImportSource, mode ImportMode, ask vault.Pa
 		return nil, s.refuse(fmt.Errorf("the import would leave the configuration invalid: %w", &config.InvalidError{Path: s.store.Path(), Err: err}))
 	}
 	plan.noteUsedBy(file)
+	s.noteStoredSecrets(plan)
 	return plan, nil
 }
 

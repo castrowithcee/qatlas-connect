@@ -236,13 +236,13 @@ func (s *Server) handleFindingRun(w http.ResponseWriter, r *http.Request) {
 		entry, lead = f.From, fmt.Sprintf("Put %s %s back.", f.Kind, f.From)
 	}
 	s.setNotice(s.renameNotice(lead, res))
-	http.Redirect(w, r, renamePath(f.Kind, entry), http.StatusSeeOther)
+	s.redirect(w, r, renamePath(f.Kind, entry))
 }
 
 const findingTemplates = `
 {{define "findings"}}{{range .}}<div class="notice" role="status">
 <p>{{.Text}}</p>
-{{if .Actions}}<p class="actions">{{range .Actions}}<a href="{{.Href}}">{{.Label}}</a> {{end}}</p>{{end}}
+{{if .Actions}}<p class="actions">{{range .Actions}}<a href="{{path .Href}}">{{.Label}}</a> {{end}}</p>{{end}}
 </div>
 {{end}}{{end}}
 `

@@ -68,7 +68,7 @@ func TestCreatePayloadCredentialKeepsValuesOutOfEverythingButTheStore(t *testing
 		t.Fatalf("status = %d, want 303, body: %s", rec.Code, rec.Body.String())
 	}
 	location := rec.Header().Get("Location")
-	if location != "/credentials/shared?created=1" {
+	if location != s.path("/credentials/shared?created=1") {
 		t.Fatalf("redirect = %q", location)
 	}
 	assertNoPayloadValue(t, "the response", rec.Body.String()+headersText(rec), payloadValueUser, payloadValuePass)
@@ -184,7 +184,7 @@ func TestPayloadEditKeepsEmptyValuesAndRemovesFields(t *testing.T) {
 		"remove": {"pass"}, "newname_0": {"token"}, "newvalue_0": {"token-value-77"},
 	}
 	rec := s.postForm(t, "/credentials/shared/payload", s.addr, cookie, "http://"+s.addr, csrf, form)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/credentials/shared?saved=1" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != s.path("/credentials/shared?saved=1") {
 		t.Fatalf("edit status = %d, location %q, body: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	cfg, _ := store.Load()

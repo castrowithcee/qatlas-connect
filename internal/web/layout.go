@@ -36,15 +36,15 @@ const layoutTemplates = `
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · qconnect web</title>
-<link rel="stylesheet" href="` + stylesheetPath + `">
+<link rel="stylesheet" href="{{path "` + stylesheetPath + `"}}">
 </head>
 <body>
 <header class="site-header"><div class="site-header-inner">
 <p class="site-title">qconnect</p>
 <nav class="site-nav" aria-label="Main"><ul>
-<li><a href="/"{{if eq .Nav "overview"}} aria-current="page"{{end}}>Overview</a></li>
-<li><a href="/#credentials"{{if eq .Nav "credentials"}} aria-current="page"{{end}}>Credentials</a></li>
-<li><a href="/#connections"{{if eq .Nav "connections"}} aria-current="page"{{end}}>Connections</a></li>
+<li><a href="{{path "/"}}"{{if eq .Nav "overview"}} aria-current="page"{{end}}>Overview</a></li>
+<li><a href="{{path "/#credentials"}}"{{if eq .Nav "credentials"}} aria-current="page"{{end}}>Credentials</a></li>
+<li><a href="{{path "/#connections"}}"{{if eq .Nav "connections"}} aria-current="page"{{end}}>Connections</a></li>
 </ul></nav>
 </div></header>
 <main>

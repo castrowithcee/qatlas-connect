@@ -84,6 +84,17 @@ func TestSystemStoreReadsAndTakesOverALegacyEntry(t *testing.T) {
 	}
 }
 
+func TestReadWithoutAdoptionWritesNothing(t *testing.T) {
+	fake := useFakeKeyring(t)
+	fake.entries[[2]string{LegacyStoreService, "crm/token"}] = "legacy-value"
+
+	value, err := systemStore{}.Get(WithoutAdoption(context.Background()), "crm/token")
+
+	if _, copied := fake.get(StoreService, "crm/token"); err != nil || value != "legacy-value" || copied {
+		t.Errorf("Get() = %q, %v, copied %v, want the legacy value and nothing written", value, err, copied)
+	}
+}
+
 func TestSystemStorePrefersTheCurrentEntry(t *testing.T) {
 	fake := useFakeKeyring(t)
 	fake.entries[[2]string{StoreService, "crm/token"}] = "rotated"

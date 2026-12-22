@@ -93,7 +93,7 @@ func (s *Server) postForm(t *testing.T, target, host string, cookie *http.Cookie
 		form = cloneValues(form)
 		form.Set("csrf", csrf)
 	}
-	req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
+	req := httptest.NewRequest(http.MethodPost, s.below(target), strings.NewReader(form.Encode()))
 	req.Host = host
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if origin != "" {
@@ -139,11 +139,19 @@ func cloneValues(v url.Values) url.Values {
 	return out
 }
 
+// below places target below the run path, unless it is there already or is the consent return.
+func (s *Server) below(target string) string {
+	if strings.HasPrefix(target, s.base) || strings.HasPrefix(target, consentReturnPath) {
+		return target
+	}
+	return s.path(target)
+}
+
 // request builds a request against the server's own mux, without opening a real socket, with req.Host set
 // to the server's loopback address unless the test overrides it.
 func (s *Server) request(t *testing.T, method, target, host string, cookie *http.Cookie, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(method, target, nil)
+	req := httptest.NewRequest(method, s.below(target), nil)
 	req.Host = host
 	for k, v := range headers {
 		req.Header.Set(k, v)
@@ -167,16 +175,16 @@ func TestCouplingThenOverview(t *testing.T) {
 	if redeem.Code != http.StatusSeeOther {
 		t.Fatalf("redeem status = %d, want %d", redeem.Code, http.StatusSeeOther)
 	}
-	if loc := redeem.Header().Get("Location"); loc != startPath {
-		t.Fatalf("redirect target = %q, want %q (token must not survive in the URL)", loc, startPath)
+	if loc := redeem.Header().Get("Location"); loc != s.path(startPath) {
+		t.Fatalf("redirect target = %q, want %q (token must not survive in the URL)", loc, s.path(startPath))
 	}
 	cookies := redeem.Result().Cookies()
 	if len(cookies) != 1 || cookies[0].Name != sessionCookieName {
 		t.Fatalf("expected one session cookie, got %v", cookies)
 	}
 	sessionCookie := cookies[0]
-	if !sessionCookie.HttpOnly || sessionCookie.SameSite != http.SameSiteStrictMode || sessionCookie.Path != "/" {
-		t.Fatalf("session cookie is not HttpOnly/SameSite=Strict/Path=/: %+v", sessionCookie)
+	if !sessionCookie.HttpOnly || sessionCookie.SameSite != http.SameSiteStrictMode || sessionCookie.Path != s.path("/") {
+		t.Fatalf("session cookie is not HttpOnly/SameSite=Strict/Path=run path: %+v", sessionCookie)
 	}
 
 	overview := s.request(t, http.MethodGet, "/", s.addr, sessionCookie, nil)
@@ -200,7 +208,7 @@ func TestCouplingThenOverview(t *testing.T) {
 		t.Fatalf("CSP = %q, want %q", csp, wantCSP)
 	}
 	body := overview.Body.String()
-	if !strings.Contains(body, `href="`+stylesheetPath+`"`) {
+	if !strings.Contains(body, `href="`+s.path(stylesheetPath)+`"`) {
 		t.Fatalf("overview does not link the stylesheet: %s", body)
 	}
 	if strings.Contains(body, "<style") || strings.Contains(body, " style=") || strings.Contains(body, "<script") {
@@ -261,7 +269,7 @@ func TestStylesheetRefusedWithoutSessionOrLocalBoundary(t *testing.T) {
 func TestStartPageLeadsToTheOverviewWithoutACookie(t *testing.T) {
 	s := newTestServer(t)
 	start := s.request(t, http.MethodGet, startPath, s.addr, nil, nil)
-	if start.Code != http.StatusOK || !strings.Contains(start.Body.String(), `content="0;url=/"`) {
+	if start.Code != http.StatusOK || !strings.Contains(start.Body.String(), `content="0;url=`+s.path("/")+`"`) {
 		t.Fatalf("start page = %d %s, want a refresh to the overview", start.Code, start.Body.String())
 	}
 }
@@ -357,7 +365,7 @@ func TestNoExternalAssetsInOverview(t *testing.T) {
 	sessionCookie := redeem.Result().Cookies()[0]
 	overview := s.request(t, http.MethodGet, "/", s.addr, sessionCookie, nil)
 	// The one link allowed is the shared stylesheet on this server's own origin; anything else is external.
-	body := strings.Replace(overview.Body.String(), `<link rel="stylesheet" href="`+stylesheetPath+`">`, "", 1)
+	body := strings.Replace(overview.Body.String(), `<link rel="stylesheet" href="`+s.path(stylesheetPath)+`">`, "", 1)
 	for _, forbidden := range []string{"<script", "<link", "<style", " style=", "http://", "https://cdn", "src=\""} {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("overview body must ship no external or scripted asset, found %q in: %s", forbidden, body)
@@ -387,7 +395,7 @@ func TestServerServesOverRealLoopback(t *testing.T) {
 		t.Fatalf("GET coupling URL: %v", err)
 	}
 	resp.Body.Close()
-	resp, err = client.Get("http://" + s.Addr() + "/")
+	resp, err = client.Get("http://" + s.Addr() + s.path("/"))
 	if err != nil {
 		t.Fatalf("GET overview: %v", err)
 	}
