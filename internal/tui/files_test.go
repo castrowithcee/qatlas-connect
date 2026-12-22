@@ -3,6 +3,7 @@ package tui
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -236,7 +237,8 @@ func TestApprovalDetailShowsFiles(t *testing.T) {
 		New:   true,
 		After: vault.Scope{FilesRead: []string{"/srv/in"}, FilesWrite: []string{"/srv/out"}},
 	})
-	if !containsRow(rows, "files", "read: /srv/in; write: /srv/out") {
+	if !containsRow(rows, "files", "2 entries") || !slices.Contains(rows, "  read: /srv/in") ||
+		!slices.Contains(rows, "  write: /srv/out") {
 		t.Errorf("a new connection's detail lacks its files:\n%s", strings.Join(rows, "\n"))
 	}
 	rows = approvalDetailRows(approval.Change{

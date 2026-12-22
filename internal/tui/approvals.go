@@ -122,13 +122,9 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 		case ok && f.IsRename:
 			rows = append(rows, fieldRow(field, tr(tApprovalValueRenamed, f.Before, f.After)))
 		case ok:
-			before, after := f.Before, f.After
-			if field == approval.FieldTools {
-				before, after = labelEntries(before, tools), labelEntries(after, tools)
-			}
-			rows = append(rows, fieldRow(field, before+" -> "+after))
+			rows = append(rows, changeRows(c, f, tools)...)
 		case c.New:
-			rows = append(rows, fieldRow(field, current[field]))
+			rows = append(rows, currentRows(field, current[field], fieldEntries(field, &c.After, tools))...)
 		default:
 			rows = append(rows, fieldRow(field, tr(tApprovalValueUnchanged)))
 		}
@@ -302,7 +298,7 @@ func (m *Model) approvalFacts(change approval.Change) []styledFact {
 	provider := change.After.Provider
 	label := func(entry string) string { return m.toolEntryLabel(provider, entry) }
 	for _, row := range approvalBody(change, m.approvalExpanded, label) {
-		f := styledFact{detailFact: detailFact{label: row.label, value: m.logText(row.value)}}
+		f := styledFact{detailFact: detailFact{label: row.label, value: m.safeText(row.value)}}
 		switch row.tone {
 		case '+':
 			f.style = styles.ok
@@ -338,7 +334,7 @@ func (m *Model) approvalChangeView(heading string, change approval.Change) strin
 func (m *Model) approvalBody(change approval.Change) []string {
 	inner, _ := m.detailInner()
 	facts := m.approvalFacts(change)
-	return factLinesIn(facts, inner, factColumn(facts, inner), func(s string) string { return s })
+	return approvalLines(facts, inner, factColumn(facts, inner))
 }
 
 // approvalKeys is the key text of the detail screen of a change whose body has the given number of lines,
@@ -378,7 +374,8 @@ func (m *Model) approveAllAsk() ask {
 	}
 	for _, c := range report.Open {
 		if c.UnconfirmedCertificates {
-			q.details = append(q.details, kittui.DialogLine{Text: m.logText(c.Connection + ": " + certificateSentence(c))})
+			q.details = append(q.details, kittui.DialogLine{Prefix: "* ",
+				Text: m.safeText(c.Connection + ": " + certificateSentence(c))})
 		}
 	}
 	if stale := report.RevocableStale(); len(stale) > 0 {
@@ -610,7 +607,7 @@ func (m *Model) approvalOriginFacts(name string) []styledFact {
 	if !m.approvalOriginReady {
 		return []styledFact{{detailFact: detailFact{label: tr(tApprovalSource), value: tr(tApprovalLookingUp)}}}
 	}
-	facts := []styledFact{{detailFact: detailFact{label: tr(tApprovalSource), value: m.logText(m.approvalOrigin.Text())}}}
+	facts := []styledFact{{detailFact: detailFact{label: tr(tApprovalSource), value: m.safeText(m.approvalOrigin.Text())}}}
 	if m.approvalOrigin.Source == approval.OriginOutside {
 		facts = append(facts, styledFact{detailFact: detailFact{value: tr(tApprovalOutsideEdit)}, style: styles.warning})
 	}

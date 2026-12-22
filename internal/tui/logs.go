@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -485,13 +484,7 @@ func formatDuration(ms int64) string {
 // characters (which terminal escape sequences and direction overrides are made of) are replaced, and an
 // overlong value is cut.
 func (m *Model) logText(s string) string {
-	s = strings.ToValidUTF8(m.redactor.Apply(s), "�")
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return '�'
-		}
-		return r
-	}, s)
+	s = m.safeText(s)
 	if utf8.RuneCountInString(s) > maxLogText {
 		s = string([]rune(s)[:maxLogText-1]) + "…"
 	}
