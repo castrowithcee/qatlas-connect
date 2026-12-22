@@ -39,8 +39,11 @@ var rowsBatchCreate = capability.Descriptor{
 		{Name: "rows", Description: "The new rows in request order, like baserow.rows.get, with omitted_fields"},
 		{Name: "count", Description: "Number of rows Baserow returned"},
 	},
-	Examples: []capability.Example{{Description: "Create two rows",
-		Arguments: json.RawMessage(`{"table_id":1,"rows":[{"Name":"Acme"},{"Name":"Beta"}]}`)}},
+	Examples: []capability.Example{
+		{Description: "Create two rows",
+			Arguments: json.RawMessage(`{"table_id":1,"rows":[{"Name":"Acme"},{"Name":"Beta"}]}`)},
+		{Description: "Create two rows before another",
+			Arguments: json.RawMessage(`{"table_id":1,"rows":[{"Name":"Acme"},{"Name":"Beta"}],"before_id":3}`)}},
 }
 
 var rowsBatchUpdate = capability.Descriptor{
