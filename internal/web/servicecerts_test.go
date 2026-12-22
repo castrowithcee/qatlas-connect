@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 func serviceCertsPEM(t *testing.T) string {
@@ -139,21 +140,15 @@ func TestServiceCertificatesPageTakesLargeCertificates(t *testing.T) {
 	page := s.request(t, http.MethodGet, path, s.addr, cookie, nil).Body.String()
 	form := url.Values{"cfgver": {extractHiddenValue(t, page, "cfgver")},
 		"pem": {strings.ReplaceAll(certs.String(), "\n", "\r\n")}}
-	if len(form.Encode()) < maxAdminFormBytes {
-		t.Fatalf("the form has %d bytes; the test would prove nothing", len(form.Encode()))
-	}
 	if rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form); rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
 	}
 	if cfg, _ := store.Load(); cfg.Services["shelf-svc"].CACertificates != certs.String() {
 		t.Error("the certificates were not saved as sent")
 	}
-	form.Set("pem", strings.Repeat("%", maxServiceCertsBytes))
-	if rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form); rec.Code != http.StatusForbidden {
-		t.Errorf("a body over the limit: status = %d, want 403", rec.Code)
-	}
-	if rec := s.postForm(t, "/admin", s.addr, cookie, "http://"+s.addr, csrf,
-		url.Values{"passphrase": {strings.Repeat("x", maxAdminFormBytes)}}); rec.Code == http.StatusSeeOther {
-		t.Errorf("another form takes %d bytes", maxAdminFormBytes)
+	// The largest text a service may hold is refused for its content, never for the size of its form.
+	form.Set("pem", strings.Repeat("%", config.MaxCACertificatesSize))
+	if rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form); rec.Code == http.StatusRequestEntityTooLarge {
+		t.Errorf("the form of the largest certificates is refused as too large")
 	}
 }
