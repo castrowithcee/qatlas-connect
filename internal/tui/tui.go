@@ -882,6 +882,10 @@ func (m *Model) Init() tea.Cmd {
 		cmds = append(cmds, m.previewArea(m.start))
 		m.status = notice
 		m.start = areaOverview
+		if m.vaultUnlock != nil {
+			// A restarted editor asks for the passphrase first; answering it leads to the chosen area.
+			m.screen = screenVaultUnlock
+		}
 	}
 	return tea.Batch(cmds...)
 }
