@@ -699,3 +699,48 @@ func TestCtrlLLockEndsAnEarlierProcessWithoutOwnProcess(t *testing.T) {
 		t.Errorf("status = %q, want the earlier process' pid", m.status)
 	}
 }
+
+// A call that opens a vault process between the lock and the decryption leaves none running afterwards.
+func TestVaultDecryptLocksAProcessOpenedMeanwhile(t *testing.T) {
+	const passphrase = "hunter2"
+	dir := filepath.Join(t.TempDir(), "qconnect")
+	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
+	secrets, _ := newVaultResolver(t, dir)
+	mustNoError(t, secrets.SetVault("reader", "token-id", "canary-decrypt-race",
+		func(string) (string, error) { return passphrase, nil }))
+	first, client := serveVaultProcess(t, dir, passphrase)
+	mustNoError(t, first.Close())
+	v := vault.New(dir)
+	_, err := v.Unlock(passphrase)
+	mustNoError(t, err)
+	snap, err := v.Snapshot()
+	mustNoError(t, err)
+
+	decrypt := decryptVaultFn
+	t.Cleanup(func() { decryptVaultFn = decrypt })
+	decryptVaultFn = func(v *vault.Vault, passphrase string) error {
+		server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
+		if err != nil {
+			t.Errorf("NewServer() = %v", err)
+		} else {
+			t.Cleanup(func() { _ = server.Close() })
+		}
+		return decrypt(v, passphrase)
+	}
+	locked, _ := newVaultResolver(t, dir)
+	m, err := buildModel(store, nil, locked, nil)
+	mustNoError(t, err)
+	openVaultSection(t, m)
+	focusRole(t, m, "turn off encryption")
+	press(t, m, "enter")
+	typeText(t, m, passphrase)
+	pump(t, m, "enter")
+	pump(t, m, "y")
+
+	if m.fail != "" || !strings.Contains(m.status, "the vault process was locked") {
+		t.Fatalf("status = %q, error %q, want the lock reported", m.status, m.fail)
+	}
+	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
+		t.Errorf("Status() = %v, want no vault process", err)
+	}
+}

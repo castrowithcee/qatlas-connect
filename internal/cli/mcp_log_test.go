@@ -309,8 +309,8 @@ func TestMCPHandoffKeepsTheSession(t *testing.T) {
 		t.Errorf("adopted session = %q, want %q", other.session, server.session)
 	}
 	bad, _ := json.Marshal(mcpHandoff{Version: mcpHandoffVersion, From: "1", Session: "not a session"})
-	if decodeMCPHandoff(string(bad)) != nil {
-		t.Error("a handoff with a malformed session was accepted")
+	if h := decodeMCPHandoff(string(bad)); h == nil || h.Session != "" {
+		t.Errorf("handoff = %+v, want the malformed session dropped", h)
 	}
 }
 

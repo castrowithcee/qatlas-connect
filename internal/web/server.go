@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -80,15 +81,19 @@ type ConnectionRow struct {
 	ActiveUntil string
 }
 
-// Overview is the secretfree snapshot a coupled browser is shown. It is built once by the caller before
-// the server starts, from configuration and registry metadata alone; the server itself never resolves a
-// secret and never reloads configuration.
+// Overview is the secretfree content a coupled browser is shown, built from configuration and registry
+// metadata alone.
 type Overview struct {
 	Providers   []ProviderRow
 	Services    []ServiceRow
 	Credentials []CredentialRow
 	Connections []ConnectionRow
 }
+
+// OverviewSource reads the providers and services of the overview from the configuration as it is now. The
+// server adds the credentials and connections itself. Without a configuration store it is asked with nil and
+// its answer is shown as it is.
+type OverviewSource func(cfg *config.Config) Overview
 
 // Server is a local-only HTTP server that shows exactly one browser, coupled once with a one-time token,
 // the overview of one qconnect run. It binds only to the IPv4 loopback interface and never accepts a
@@ -140,7 +145,7 @@ type Server struct {
 	// key is this run's own hold on the vault key (see vaultkey.go). Its lock is taken before mu.
 	key *manage.KeyHold
 
-	overview Overview
+	overview OverviewSource
 
 	// svc, secrets, and redactor back the credential forms (see credential.go). They are nil in a test
 	// that only exercises the overview and the admin guard, which never reaches a route that needs them.
@@ -156,7 +161,7 @@ type Server struct {
 }
 
 // New starts listening on 127.0.0.1:0 (an OS-assigned port on the IPv4 loopback interface only) and
-// returns a server ready to run. overview is shown to the browser that redeems the printed URL's token. v is
+// returns a server ready to run. overview is asked on every view of the overview page. v is
 // this run's vault, or nil when none is configured. How long an admin approval stays active is the admin
 // session time of that vault's settings (see adminTimeout), read each time the approval is granted, renewed
 // or spent, never from the configuration file.
@@ -171,7 +176,7 @@ type Server struct {
 // tester runs the connection test the result page's "Test this connection" button offers (see
 // connection.go and internal/cli/web.go's own connectionTester); nil leaves the button unusable without
 // affecting anything else this run serves.
-func New(overview Overview, v *vault.Vault, svc *manage.Service,
+func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 	secrets *secret.Resolver, redactor *redact.Redactor, tester Tester) (*Server, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -515,28 +520,36 @@ type pageData struct {
 	// the overview page can hide the credential links rather than send a browser to a route that can only
 	// ever refuse.
 	CredentialsUsable bool
+	// LoadError says why the configuration could not be read; the page then shows no entries at all.
+	LoadError string
 	// Findings are the renames the vault shows that the configuration does not (see renamefind.go).
 	Findings []findingView
 }
 
-// credentialRows rebuilds the Credentials section of the overview from a freshly loaded configuration, the
-// way every credential route reads the configuration too (see credential.go): never from the one-time
-// snapshot New was built with. It reports an error rather than a partial list when the file cannot be read
-// right now, so a transient failure never replaces a real credential list with an empty one.
-func (s *Server) credentialRows() ([]CredentialRow, error) {
-	if s.svc == nil {
-		return nil, fmt.Errorf("no configuration store is configured for this run")
-	}
-	cfg, err := s.loadConfig()
-	if err != nil {
-		return nil, err
-	}
+// credentialRows returns the Credentials section of the overview.
+func (s *Server) credentialRows(cfg *config.Config) []CredentialRow {
 	rows := make([]CredentialRow, 0, len(cfg.Credentials))
 	for _, name := range sortedNames(cfg.Credentials) {
 		cred := cfg.Credentials[name]
 		rows = append(rows, CredentialRow{Name: name, Provider: cred.Provider, Type: s.redact(credentialTypeText(cfg, name))})
 	}
-	return rows, nil
+	return rows
+}
+
+// loadOverview builds the whole overview and its findings from the configuration file as it is now, so every
+// section shows the same state.
+func (s *Server) loadOverview() (Overview, []findingView, error) {
+	if s.svc == nil {
+		return s.overview(nil), nil, nil
+	}
+	cfg, err := s.loadConfig()
+	if err != nil {
+		return Overview{}, nil, err
+	}
+	overview := s.overview(cfg)
+	overview.Credentials = s.credentialRows(cfg)
+	overview.Connections = s.connectionRows(cfg)
+	return overview, s.findingViews(cfg, "", ""), nil
 }
 
 // sortedNames returns the keys of m in stable, ascending order. It is web's own copy of the same one-line
@@ -569,23 +582,10 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 	csrf := s.csrf
 	s.mu.Unlock()
 
-	overview := s.overview
-	// The credential list is the one part of the overview that this run can change after it started (see
-	// credential.go): it is rebuilt from the configuration file, freshly read, every time this page is
-	// shown, so a credential just added or changed is visible in the same run without restarting it. Every
-	// other section keeps the one-time snapshot New was built with, exactly as the package comment promises.
-	if rows, err := s.credentialRows(); err == nil {
-		overview.Credentials = rows
-	}
-	// The connection list is the other part of the overview this run can change after it started (see
-	// connection.go): rebuilt fresh for the same reason the credential list is.
-	if rows, err := s.connectionRows(); err == nil {
-		overview.Connections = rows
-	}
-
-	var findings []findingView
-	if cfg, err := s.loadFindingConfig(); err == nil {
-		findings = s.findingViews(cfg, "", "")
+	overview, findings, err := s.loadOverview()
+	var loadError string
+	if err != nil {
+		loadError = s.redact(err.Error())
 	}
 	data := pageData{
 		Findings:           findings,
@@ -597,12 +597,12 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		AdminError:         adminError,
 		CSRF:               csrf,
 		CredentialsUsable:  s.svc != nil && s.secrets != nil,
+		LoadError:          loadError,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.tmpl.Execute(w, data); err != nil {
-		// The overview was already fixed at startup, so a template failure is a programming error; nothing
-		// of it, or of the partially written body, ever reaches the response as a detail.
+		// A template failure is a programming error; nothing of it ever reaches the response as a detail.
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }
