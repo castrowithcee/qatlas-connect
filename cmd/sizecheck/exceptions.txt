@@ -126,7 +126,6 @@ internal/cli/mcp.go:fileURIPath 23 20
 internal/cli/mcp_id_scan.go:(*mcpIDScanner).step 74 33
 internal/cli/mcp_log_test.go:TestMCPSessionLogRecordsBaselineNavigationAndInvokes 110 29
 internal/cli/mcp_restart.go:(*mcpServer).restartIfReplaced 64 18
-internal/cli/mcp_restart.go:decodeMCPHandoff 39 25
 internal/cli/mcp_restart_unix_test.go:TestMCPRestartHandsTheSessionOver 50 20
 internal/cli/mcp_test.go 1462
 internal/cli/mcp_test.go:TestConnectionAmbiguityNamesCandidatesOverCLIAndMCP 77 20
