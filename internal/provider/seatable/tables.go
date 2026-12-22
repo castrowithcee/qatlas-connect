@@ -250,11 +250,11 @@ func (c *Client) DeleteTable(ctx context.Context, op string, input TableInput) e
 		map[string]any{"table_name": scoped.table.Name})
 }
 
-// guardCounterparts refuses to delete or copy a table that has a link column to an excluded table: the
-// change would reach the counterpart column there. A link whose other table cannot be determined counts as
-// excluded.
+// guardCounterparts refuses to delete or copy a table that has a link column to a table the connection does
+// not reach: the change would reach the counterpart column there. A link whose other table cannot be
+// determined counts as out of reach.
 func (c *Client) guardCounterparts(op string, scoped *viewScope) error {
-	if !c.scope.excludes() {
+	if c.scope.wholeBase() {
 		return nil
 	}
 	for _, column := range scoped.table.Columns {
@@ -262,11 +262,7 @@ func (c *Client) guardCounterparts(op string, scoped *viewScope) error {
 			continue
 		}
 		other, ok := counterpart(scoped.table, column)
-		var joined *tableJSON
-		if ok {
-			joined = findTable(scoped.document, target{tableParam: "table_id", table: other})
-		}
-		if joined == nil || c.scope.tableExcluded(*joined) {
+		if !ok || !c.tableAllowed(scoped.document, other) {
 			return providerError(op, "the table has a link column to a table outside this connection's allow-list")
 		}
 	}
