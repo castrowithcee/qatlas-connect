@@ -421,19 +421,19 @@ func counterpart(current tableJSON, column columnJSON) (string, bool) {
 	return "", false
 }
 
-// guardLinkColumn refuses to touch an existing link column whose joined table is outside the allow-list.
+// guardLinkColumn refuses to touch a link column unless its counterpart column may change with it.
 func (c *Client) guardLinkColumn(op string, document metadataJSON, current tableJSON, column columnJSON) error {
 	if column.Type != "link" {
 		return nil
 	}
 	other, ok := counterpart(current, column)
-	if !ok || !c.tableAllowed(document, other) {
-		return providerError(op, "the link column joins a table outside this connection's allow-list")
+	if !ok || !c.structureAllowed(document, other) {
+		return providerError(op, "the link column joins a table outside this connection's allow-list or allowed only through a view")
 	}
 	return nil
 }
 
-// linkData resolves the joined table of a new link column and requires it inside the allow-list.
+// linkData resolves the joined table of a new link column, which adds a counterpart column there.
 func (c *Client) linkData(op string, document metadataJSON, current tableJSON, reference string) (map[string]any, error) {
 	ref, byID, err := parseReference(reference)
 	if err != nil {
@@ -441,13 +441,13 @@ func (c *Client) linkData(op string, document metadataJSON, current tableJSON, r
 	}
 	for _, candidate := range document.Metadata.Tables {
 		if (byID && candidate.ID == ref) || (!byID && candidate.Name == ref) {
-			if !validName(candidate.Name) || !c.tableAllowed(document, candidate.ID) {
+			if !validName(candidate.Name) || !c.structureAllowed(document, candidate.ID) {
 				break
 			}
 			return map[string]any{"table": current.Name, "other_table": candidate.Name}, nil
 		}
 	}
-	return nil, providerError(op, "the joined table is unknown or outside this connection's allow-list")
+	return nil, providerError(op, "the joined table is unknown, outside this connection's allow-list, or allowed only through a view")
 }
 
 // columnScope resolves the table and the metadata; the metadata read is the only provider I/O before a
