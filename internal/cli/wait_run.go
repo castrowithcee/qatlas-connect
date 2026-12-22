@@ -51,14 +51,15 @@ func waitOnce(c *cobra.Command, opts *Options, registry *capability.Registry, id
 	if err != nil {
 		return opts.failedCall(sig, ctx, limit, err, registry, id, audit.Bytes())
 	}
-	return finishWait(c, id, response)
+	if err := writeEnvelope(c.OutOrStdout(), response); err != nil {
+		return withAudit(err, audit.Bytes())
+	}
+	writeAudit(c.ErrOrStderr(), audit.Bytes(), opts.Redactor)
+	return waitExit(id, response)
 }
 
-// finishWait writes the result of a wait and turns its member result into the exit code.
-func finishWait(c *cobra.Command, id string, response application.InvokeResponse) error {
-	if err := writeEnvelope(c.OutOrStdout(), response); err != nil {
-		return err
-	}
+// waitExit turns the member result of a wait's answer into the exit code.
+func waitExit(id string, response application.InvokeResponse) error {
 	var outcome struct {
 		Result string `json:"result"`
 	}
