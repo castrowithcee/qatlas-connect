@@ -97,9 +97,10 @@ var teamVariablesList = capability.Descriptor{
 		"and is_system; takes no arguments, the team is always the connection's own. Values may be secret. " +
 		"Without the customVariables license Make reports only system variables, so custom_count 0 can mean " +
 		"that the feature is unavailable. Refused on a connection with a scenario or folder allow-list. Needs the " +
-		"team-variables:read scope",
+		"team-variables:read scope. Offered only by a connection whose tools list names it, in no profile",
 	Tags: []string{"make", "team", "variables", "list", "automation"}, Risk: teamVariablesReadRisk, Provider: Provider,
-	InputSchema: json.RawMessage(emptyInput),
+	RequiresToolAllowList: true,
+	InputSchema:           json.RawMessage(emptyInput),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"team_id":{"type":"integer"},` +
 		`"variables":{"type":"array","items":` + variableSchema + `},"count":{"type":"integer"},` +
 		`"custom_count":{"type":"integer"},"system_count":{"type":"integer"},"omitted":{"type":"integer"}},` +
