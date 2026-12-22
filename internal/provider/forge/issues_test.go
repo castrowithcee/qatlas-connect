@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
@@ -322,7 +323,7 @@ func TestIssueDeleteIsListedOnlyAndInNoProfile(t *testing.T) {
 				other.ID != p.toolID(orgsRename) && other.ID != p.toolID(adminUsersRename) && other.ID != p.toolID(notificationsMarkAllRead) &&
 				other.ID != p.toolID(repositoryNotificationsMarkRead) &&
 				other.ID != p.id+".repository-flags.replace" && other.ID != p.id+".repository-flags.clear" &&
-				!slices.Contains(lifecycleListedOnly(p), other.ID) {
+				!slices.Contains(append(lifecycleListedOnly(p), revoking(p, config.Connection{}).Tools...), other.ID) {
 				t.Errorf("%s is listed-only too", other.ID)
 			}
 		}

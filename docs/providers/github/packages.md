@@ -65,7 +65,8 @@ member is answered; select with `fields` to narrow. `github.packages.get` answer
 unless `full` or `fields` asks for them.
 
 A package linked to a repository outside the connection's targets stays readable, since the owner is the target;
-its `repository` shows as text, and its `repository_detail` keeps only `id`, `node_id`, and `full_name`.
+its `repository` shows as text, and its `repository_detail` keeps only `id`, `node_id`, and `full_name`. It cannot
+be [deleted or restored](#deleting-and-restoring) where the connection limits the repositories of the owner.
 
 A version answers `id`, `name`, `url`, `license`, `description`, `created_at`, `updated_at`, `deleted_at`,
 `links` (the REST `url` and `package_html_url`), and `metadata`: the `package_type`, the `container` tags, and the
@@ -79,6 +80,12 @@ data. Addresses are never fetched. GitHub's own text never appears in an error m
 `github.packages.delete` removes the package with every one of its versions; `github.package-versions.delete`
 removes one version. Both send one request that is never repeated. A request that ends without a clear answer, such
 as a timeout or a 5xx answer, may have been applied: read the package again before repeating it.
+
+Where a target names a single repository of the owner or an exclusion covers repositories of it, each of the four
+tools first reads the package once. A package linked to a repository outside that reach is refused, and nothing is
+changed when the read fails. A package without a linked repository belongs to the owner alone and is changed.
+GitHub does not document reading a deleted package, so on such a connection `github.packages.restore` ends with the
+failure of that read unless GitHub still answers for the package.
 
 GitHub keeps a deleted package or version restorable for 30 days, as long as its namespace is not taken by a new
 package meanwhile; if it is taken, the new package must be deleted first (see GitHub's documentation of

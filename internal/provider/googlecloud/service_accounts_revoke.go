@@ -75,7 +75,7 @@ func keySwitch(id, title, effect string, disable bool) capability.Descriptor {
 			"The key is " + state + " afterwards; the account and its other keys stay as they are. Repeating the call " +
 			"is harmless. The project must lie in the targets of the connection, and an account of another project " +
 			"is refused before any request. Google answers with an empty body, so the result is the project, the " +
-			"account and key as given, and the new state." + revokeNote,
+			"account and key as given, and the new state." + accountProofNote + revokeNote,
 		Tags: append(append([]string{}, revokeTags...), effect), Provider: Provider,
 		Risk: accountWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` + projectIDProp + `,` + accountProp + `,` +
@@ -103,7 +103,7 @@ var (
 			"a while. Deleting a key does not revoke short-lived credentials that were issued from it. Google " +
 			"refuses system-managed keys. The project must lie in the targets of the connection, and an account " +
 			"of another project is refused before any request. Google answers with an empty body, so the result " +
-			"is the project, the account and key as given, and deleted." + listedOnlyNote + revokeNote,
+			"is the project, the account and key as given, and deleted." + listedOnlyNote + accountProofNote + revokeNote,
 		Tags: append(append([]string{}, revokeTags...), "delete"), Provider: Provider,
 		RequiresToolAllowList: true,
 		Risk:                  accountWriteRisk(capability.EffectDelete, capability.IdempotencyUnknown),
@@ -125,7 +125,7 @@ var (
 			"time only, and no tool of this provider undeletes; disable is the way to block an account first. " +
 			"Offered only where a connection's tools list names it. The project must lie in the targets of the " +
 			"connection, and an email of another project is refused before any request. Google answers with an " +
-			"empty body, so the result is the project, the account as given, and deleted." + revokeNote,
+			"empty body, so the result is the project, the account as given, and deleted." + accountProofNote + revokeNote,
 		Tags: append(append([]string{}, accountToolTags...), "delete"), Provider: Provider,
 		RequiresToolAllowList: true,
 		Risk:                  accountWriteRisk(capability.EffectDelete, capability.IdempotencyUnknown),
@@ -158,7 +158,7 @@ func keyChange(id, op, method, suffix string, result func(project, account, key 
 		if !keyIDPattern.MatchString(a.KeyID) {
 			return nil, badRequest("key_id must be the ID of the key, letters, digits, - and _")
 		}
-		c, project, err := keyScope(ctx, op, id, resolved, secrets, red, a.accountArguments)
+		c, project, err := openAccountChange(ctx, op, id, resolved, secrets, red, a.accountArguments)
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +197,7 @@ func handleServiceAccountsDelete(ctx context.Context, resolved *config.Resolved,
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, failure(op, "the validated arguments could not be read")
 	}
-	c, project, err := keyScope(ctx, op, serviceAccountsDeleteID, resolved, secrets, red, a)
+	c, project, err := openAccountChange(ctx, op, serviceAccountsDeleteID, resolved, secrets, red, a)
 	if err != nil {
 		return nil, err
 	}

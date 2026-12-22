@@ -5,7 +5,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-24
-updated: 2026-10-26
+updated: 2026-12-22
 ---
 
 # Wiki
@@ -18,8 +18,8 @@ repository tool. The Git repository behind the wiki and the repository settings 
 
 - A page is addressed by `page_name`, the `sub_url` the instance reports, not by `title`. A name may hold `/`; it
   travels percent-encoded as `%2F` inside one path segment, which the client leaves as sent.
-- A name has at most 255 bytes, is UTF-8 without control characters, and is not `.` or `..`. Nothing else is
-  checked; the instance decides which names exist.
+- A name has at most 255 bytes, is UTF-8 without control characters, and no part between slashes is `.` or `..`.
+  Nothing else is checked; the instance decides which names exist.
 - `wiki-pages.create` names the new page with `title`; `wiki-pages.update` renames with an optional `title`.
 
 ## Content

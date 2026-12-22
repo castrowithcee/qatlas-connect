@@ -97,6 +97,33 @@ func projectOwnsAccount(project, account string) bool {
 	return m == nil || !projectIDShape.MatchString(project) || m[1] == project
 }
 
+// openAccountChange is openAccountScope for a tool that changes an account or one of its keys. Where the address
+// does not carry the project, one read of the account binds it to that project before the change.
+func openAccountChange(ctx context.Context, op, tool string, resolved *config.Resolved, secrets *secret.Resolver,
+	red *redact.Redactor, a accountArguments) (*client, string, error) {
+	c, project, err := keyScope(ctx, op, tool, resolved, secrets, red, a)
+	if err != nil {
+		return nil, "", err
+	}
+	if m := derivedProject.FindStringSubmatch(a.Account); m != nil && m[1] == project {
+		return c, project, nil
+	}
+	var row serviceAccountRow
+	if err := c.get(ctx, op, tool, serviceIAM, accountPath(project, a.Account), nil, &row); err != nil {
+		return nil, "", err
+	}
+	if row.ProjectID != "" && row.ProjectID != project {
+		return nil, "", refuseOtherProject()
+	}
+	if err := row.check(op, project); err != nil {
+		return nil, "", err
+	}
+	if row.Email != a.Account && row.UniqueID != a.Account {
+		return nil, "", invalidRow(op)
+	}
+	return c, project, nil
+}
+
 // accountPath is the request path of a service account below a project, with every segment escaped.
 func accountPath(project, account string) string {
 	return "/v1/projects/" + url.PathEscape(project) + "/serviceAccounts/" + url.PathEscape(account)

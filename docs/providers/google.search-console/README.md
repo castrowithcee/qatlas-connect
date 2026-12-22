@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-16
+updated: 2026-12-22
 ---
 
 # Google Search Console
@@ -61,7 +61,7 @@ A connection may be bound to one property, spelled exactly as Search Console nam
 - `sc-domain:example.com` for a domain property, a DNS name of at least two labels (punycode for other
   scripts), or
 - a URL prefix such as `https://www.example.com/`, with `http` or `https`, ending in a slash, without user
-  information, query, or fragment.
+  information, query, fragment, or `.` or `..` as a path segment.
 
 Without a target the connection reaches every property the account can see. With one, `site_url` may be left
 out and means the bound property; any other value, also the same property spelled differently, is refused

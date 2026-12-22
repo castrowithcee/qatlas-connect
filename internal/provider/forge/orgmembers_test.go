@@ -53,7 +53,7 @@ func TestOrgPeopleListsPageAndProjectPersons(t *testing.T) {
 		}{{orgMembersList, "members", "/members"}, {orgPublicMembersList, "members", "/public_members"},
 			{orgBlocksList, "blocked", map[bool]string{true: "/list_blocked", false: "/blocks"}[p == forgejo]}} {
 			*e.calls = nil
-			first, err := e.invoke(t, c.tool, "org", `{"organization":"acme","limit":1}`)
+			first, err := e.invoke(t, c.tool, via(c.tool, "org"), `{"organization":"acme","limit":1}`)
 			rows, _ := first[c.key].([]any)
 			cursor, _ := first["next_cursor"].(string)
 			if err != nil || len(rows) != 1 || first["organization"] != "acme" {
@@ -68,7 +68,7 @@ func TestOrgPeopleListsPageAndProjectPersons(t *testing.T) {
 			if first["has_more"] != true || cursor == "" || rows[0].(map[string]any)["email"] != "octo@example.invalid" {
 				t.Fatalf("%s %s first: %v", p.id, c.path, first)
 			}
-			second, err := e.invoke(t, c.tool, "org", `{"organization":"acme","cursor":"`+cursor+`"}`)
+			second, err := e.invoke(t, c.tool, via(c.tool, "org"), `{"organization":"acme","cursor":"`+cursor+`"}`)
 			if err != nil || len(second[c.key].([]any)) != 1 || second["has_more"] != false {
 				t.Errorf("%s %s second: %v, %v", p.id, c.path, second, err)
 			}
@@ -88,16 +88,16 @@ func TestOrgPeopleToolsRefuseOtherOrganizationsBeforeAnyIO(t *testing.T) {
 			tools = append(tools, orgBlocksCheck)
 		}
 		for _, tl := range tools {
-			_, err := e.invoke(t, tl, "org", `{"organization":"`+foreignOrg+`","username":"octo"}`)
+			_, err := e.invoke(t, tl, via(tl, "org"), `{"organization":"`+foreignOrg+`","username":"octo"}`)
 			if tl.action == "list" {
-				_, err = e.invoke(t, tl, "org", `{"organization":"`+foreignOrg+`"}`)
+				_, err = e.invoke(t, tl, via(tl, "org"), `{"organization":"`+foreignOrg+`"}`)
 			}
 			refused(t, e, tl.group+"."+tl.action, err)
 			if err != nil && strings.Contains(err.Error(), foreignOrg) {
 				t.Errorf("%s: quotes the name: %v", p.id, err)
 			}
 			if tl.action != "list" {
-				_, err = e.invoke(t, tl, "org", `{"organization":"acme","username":"a/b"}`)
+				_, err = e.invoke(t, tl, via(tl, "org"), `{"organization":"acme","username":"a/b"}`)
 				refused(t, e, tl.group+"."+tl.action+" bad user", err)
 			}
 		}
@@ -118,7 +118,7 @@ func TestOrgChecksAnswerYesNoAndFollowTheMemberRedirect(t *testing.T) {
 			}{orgBlocksCheck, "blocked"})
 		}
 		for _, c := range checks {
-			yes, err := e.invoke(t, c.tool, "org", `{"organization":"acme","username":"octo"}`)
+			yes, err := e.invoke(t, c.tool, via(c.tool, "org"), `{"organization":"acme","username":"octo"}`)
 			if c.tool == orgPublicMembersCheck {
 				// The fake serves public_members/octo as 404; only members and blocks answer 204 for octo.
 				if err != nil || yes[c.key] != false {
@@ -127,7 +127,7 @@ func TestOrgChecksAnswerYesNoAndFollowTheMemberRedirect(t *testing.T) {
 			} else if err != nil || yes[c.key] != true {
 				t.Errorf("%s %s yes: %v, %v", p.id, c.key, yes, err)
 			}
-			no, err := e.invoke(t, c.tool, "org", `{"organization":"acme","username":"hub"}`)
+			no, err := e.invoke(t, c.tool, via(c.tool, "org"), `{"organization":"acme","username":"hub"}`)
 			if err != nil || no[c.key] != false {
 				t.Errorf("%s %s no: %v, %v", p.id, c.key, no, err)
 			}
@@ -174,17 +174,17 @@ func TestOrgPeopleChangesUseTheProductPathAndNeedConfirmation(t *testing.T) {
 		} {
 			e := newEnvironment(t, p, orgPeopleServer(p, nil))
 			args := `{"organization":"acme","username":"octo"}`
-			if _, err := e.invokeAs(t, c.tool, "org", args, false); err == nil || len(*e.calls) != 0 {
+			if _, err := e.invokeAs(t, c.tool, via(c.tool, "org"), args, false); err == nil || len(*e.calls) != 0 {
 				t.Errorf("%s %s unconfirmed: %v", p.id, c.tool.action, err)
 			}
-			result, err := e.invoke(t, c.tool, "org", args)
+			result, err := e.invoke(t, c.tool, via(c.tool, "org"), args)
 			if err != nil || result[c.key] != true || result["username"] != "octo" ||
 				!reflect.DeepEqual(methods(e), []string{c.want}) || (*e.calls)[0].body != "" {
 				t.Errorf("%s %s: %v, %v, %v", p.id, c.want, result, err, methods(e))
 			}
 			// One request only, never repeated after a server error.
 			e = newEnvironment(t, p, func(call) *http.Response { return jsonResponse(500, `{"message":"`+bodyCanary+`"}`) })
-			_, err = e.invoke(t, c.tool, "org", args)
+			_, err = e.invoke(t, c.tool, via(c.tool, "org"), args)
 			if err == nil || !strings.Contains(err.Error(), "may have been applied") || len(*e.calls) != 1 {
 				t.Errorf("%s %s 5xx: %v, %v", p.id, c.want, err, methods(e))
 			}
