@@ -355,12 +355,12 @@ func holdAfter429(header http.Header, slots []slot) {
 
 // indexingError maps a failed answer of the Indexing API like any Google answer, with a permission text that
 // names the owner role the Indexing API needs.
-func indexingError(op string, status int, body []byte) *provider.Error {
+func indexingError(op string, status int, body []byte, change bool) *provider.Error {
 	failed := googleError(op, status, body, notFoundIndexing)
 	if failed.Class == provider.ClassPermission {
 		failed.Message = indexingPermissionText
 	}
-	return failed
+	return unsure(failed, change && status >= 500)
 }
 
 // noNotification reports Google's answer for a URL without any notification so far: 404 with NOT_FOUND.
@@ -405,7 +405,7 @@ func handleIndexingMetadata(ctx context.Context, resolved *config.Resolved, secr
 		if response.StatusCode == http.StatusTooManyRequests {
 			holdAfter429(response.Header, slots)
 		}
-		return nil, indexingError(op, response.StatusCode, body)
+		return nil, indexingError(op, response.StatusCode, body, false)
 	}
 	var answer notificationMetadata
 	if err := readJSONAnswer(op, response, maxBytes, &answer); err != nil {
@@ -456,7 +456,7 @@ func handleIndexingPublish(ctx context.Context, resolved *config.Resolved, secre
 		if response.StatusCode == http.StatusTooManyRequests {
 			holdAfter429(response.Header, slots)
 		}
-		return nil, indexingError(op, response.StatusCode, body)
+		return nil, indexingError(op, response.StatusCode, body, true)
 	}
 	var answer publishAnswer
 	if err := readJSONAnswer(op, response, maxBytes, &answer); err != nil {
@@ -504,7 +504,7 @@ func handleIndexingMetadataBatch(ctx context.Context, resolved *config.Resolved,
 		case noNotification(answer.status, answer.body):
 			entry.Metadata = &notificationMetadata{URL: text(arguments.URLs[i])}
 		case answer.status < 200 || answer.status > 299:
-			entry.Error = partError(op, answer)
+			entry.Error = partError(op, answer, false)
 		case !answer.decode(&metadata):
 			entry.Error = &entryError{Class: provider.ClassInvalidResponse, Status: answer.status,
 				Message: "Google's answer for this entry could not be read"}
@@ -570,7 +570,7 @@ func handleIndexingPublishBatch(ctx context.Context, resolved *config.Resolved, 
 				"answer for this entry; it may have taken the notification, so check with indexing.get-metadata " +
 				"before sending it again"}
 		case answer.status < 200 || answer.status > 299:
-			entry.Error = partError(op, answer)
+			entry.Error = partError(op, answer, true)
 		case !answer.decode(&published):
 			entry.Error = &entryError{Class: provider.ClassInvalidResponse, Status: answer.status,
 				Message: "Google accepted the notification, but its answer could not be read; do not send it again"}
@@ -588,8 +588,8 @@ func handleIndexingPublishBatch(ctx context.Context, resolved *config.Resolved, 
 }
 
 // partError maps the failed answer of one batch entry to the error of that entry.
-func partError(op string, answer partAnswer) *entryError {
-	failed := indexingError(op, answer.status, answer.body)
+func partError(op string, answer partAnswer, change bool) *entryError {
+	failed := indexingError(op, answer.status, answer.body, change)
 	return &entryError{Class: failed.Class, Message: failed.Message, Status: answer.status}
 }
 
