@@ -54,7 +54,7 @@ func TestCredentialRequestReadsReportEveryDocumentedField(t *testing.T) {
 
 func TestCredentialRequestCreateKeepsItsSummary(t *testing.T) {
 	h := newCredEnv(t, ownTeam)
-	got, err := h.confirmed(credentialRequestsCreate.ID, "open", credCreateArgs)
+	got, err := h.confirmed(credentialRequestsCreate.ID, "credentialcreate", credCreateArgs)
 	if err != nil {
 		t.Fatal(err)
 	}

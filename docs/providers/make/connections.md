@@ -130,8 +130,9 @@ A credential request asks a person to enter the secret of a connection or key th
 serves; no secret value is accepted, sent, or returned by these tools. They sit in their own sensitivity class
 (`make-credential-requests`) because the link is a way to enter secrets. A Qatlas connection with a scenario
 allow-list reaches no credential requests (they belong to no scenario), refused locally before any secret is read.
-The `credentialrequests-read` profile holds `make.credential-requests.list` and `get`; its
-`credentialrequests-manage` profile adds `create`, and `make.credential-requests.delete` is offered separately.
+The `credentialrequests-read` profile holds `make.credential-requests.list` and `get`.
+`make.credential-requests.create` (its answer carries the request link) and `delete` are in no profile and are
+offered only when a connection's `tools` list names them.
 
 `list` always sends the bound team as `teamId`; its filters are typed and validated locally (the ids as
 positive integers). `get` and `delete` take

@@ -56,71 +56,45 @@ const (
 	methodSession = "session"
 )
 
-const uploadSchemaProperties = `"drive_id":` + idSchema + `,"directory_id":` + objectIDSchema + `,"file_id":` +
-	objectIDSchema + `,"name":` + nameSchema + `,"etag":{"type":"string","pattern":"^([a-fA-F0-9]{16,32}|blank)$"},` +
-	`"conflict":` + conflictSchema + `,"client_token":{"type":"string","minLength":16,"maxLength":36,"pattern":"^[A-Za-z0-9_!-]+$"},`
-
 var etagPattern = regexp.MustCompile(`^([a-fA-F0-9]{16,32}|blank)$`)
 var clientTokenPattern = regexp.MustCompile(`^[A-Za-z0-9_!-]{16,36}$`)
 var sessionTokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
 var filesUpload = capability.Descriptor{
 	ID:      Provider + ".files.upload",
-	Version: 1,
-	Title:   "Upload a file to Infomaniak kDrive",
-	Description: "Create one confirmed file in an existing folder of a drive this connection may reach, or replace the " +
-		"content of one existing file when file_id and its current etag are given. The content comes from local_path " +
-		"or inline from content_base64 up to 4 MiB. Files up to 100 MB go in one request; larger ones use an " +
-		"upload session of several chunk requests automatically. A name that exists is refused unless conflict is " +
-		"rename; a missing folder is never created. An unclear outcome is never repeated: the result names the " +
-		"client_token (and the session) to check or to repeat the same upload",
-	Tags:       []string{"infomaniak", "kdrive", "files", "upload", "replace"},
-	Risk:       mutationRisk(capability.EffectUpdate),
+	Version: 2,
+	Title:   "Upload a new file to Infomaniak kDrive",
+	Description: "Create one confirmed new file in an existing folder of a drive this connection may reach; it never " +
+		"changes an existing file. The content comes from local_path or inline from content_base64 up to 4 MiB. " +
+		"Files up to 100 MB go in one request; larger ones use an upload session of several chunk requests " +
+		"automatically. A name that exists is refused unless conflict is rename; a missing folder is never " +
+		"created. An unclear outcome is never repeated: the result names the client_token (and the session) to " +
+		"check or to repeat the same upload",
+	Tags:       []string{"infomaniak", "kdrive", "files", "upload"},
+	Risk:       mutationRisk(capability.EffectCreate),
 	Provider:   Provider,
 	LocalFiles: config.LocalFilesRead,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + uploadSchemaProperties +
-		`"` + localfile.LocalPathArgument + `":` + localfile.LocalPathSchema + `,` +
-		`"` + localfile.ContentArgument + `":{"type":"string","maxLength":` + strconv.Itoa(maxInlineBase64) + `}},` +
-		`"required":["drive_id"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(`{"type":"object","properties":{"drive_id":{"type":"integer"},` +
-		`"file_id":{"type":"integer"},"name":{"type":"string"},"size":{"type":"integer"},"sha256":{"type":"string"},` +
-		`"method":{"type":"string","enum":["direct","session"]},"status":{"type":"string","enum":["done","pending"]},` +
-		`"client_token":{"type":"string"}},"required":["drive_id","name","size","method","status"],` +
-		`"additionalProperties":false}`),
+	InputSchema: json.RawMessage(`{"type":"object","properties":{"drive_id":` + idSchema + `,"directory_id":` +
+		objectIDSchema + `,"name":` + nameSchema + `,"conflict":` + conflictSchema + `,` + clientTokenProperty +
+		contentProperties + `},"required":["drive_id","directory_id"],"additionalProperties":false}`),
+	OutputSchema: uploadOutputSchema,
 	Arguments: []capability.Argument{
 		mutationDriveArgument,
-		{Name: "directory_id", Description: "Existing folder of the same drive to create the file in; the drive's root is 1. " +
-			"Required unless file_id is given"},
-		{Name: "file_id", Description: "Existing file whose content is replaced as a new version; instead of directory_id, " +
-			"name, and conflict, and only together with etag"},
+		{Name: "directory_id", Description: "Existing folder of the same drive to create the file in; the drive's root is 1",
+			Required: true},
 		{Name: "name", Description: "Name of the new file, 1 to 255 bytes, without a slash; required with " +
-			localfile.ContentArgument + " and not allowed with file_id, and with " + localfile.LocalPathArgument +
-			" the name of the local file is used"},
-		{Name: "etag", Description: "Current etag of the file to replace, from Infomaniak; required with file_id. " +
-			"The replacement is refused when the file changed since"},
+			localfile.ContentArgument + " and not allowed with " + localfile.LocalPathArgument +
+			", where the name of the local file is used"},
 		{Name: "conflict", Description: "What to do when the name already exists in the folder: error (default) " +
-			"refuses the upload; rename keeps both and gives the new file an available name; only for a new file"},
-		{Name: "client_token", Description: "Optional 16 to 36 character token that makes a repeated direct upload " +
-			"return the file of the first one; Qatlas Connect generates it when omitted and reports it. Not available " +
-			"for sessions of files above 100 MB"},
+			"refuses the upload; rename keeps both and gives the new file an available name"},
+		clientTokenArgument,
 		localfile.UploadPathArgument(),
-		{Name: localfile.ContentArgument, Description: "File content as base64, up to 4 MiB; instead of " + localfile.LocalPathArgument},
+		contentArgument,
 	},
-	Fields: []capability.Field{
-		{Name: "drive_id", Description: "Drive the file was uploaded to"},
-		{Name: "file_id", Description: "File Infomaniak created or replaced, when it reports it"},
-		{Name: "name", Description: "File name Infomaniak reports, untrusted data"},
-		{Name: "size", Description: "Number of bytes sent"},
-		{Name: "sha256", Description: "SHA-256 of the sent content as hex"},
-		{Name: "method", Description: "direct for one request, session for chunks"},
-		{Name: "status", Description: "done when Infomaniak saved the file; pending when it accepted the upload and has not finished it"},
-		{Name: "client_token", Description: "Token of a direct upload, to repeat it idempotently"},
-	},
+	Fields: uploadFields("File Infomaniak created, when it reports it"),
 	Examples: []capability.Example{
 		{Description: "Upload a local file into the root of one drive",
 			Arguments: json.RawMessage(`{"drive_id":1,"directory_id":1,"local_path":"~/uploads/report.pdf"}`)},
-		{Description: "Replace the content of one file",
-			Arguments: json.RawMessage(`{"drive_id":1,"file_id":43,"etag":"0123456789abcdef","local_path":"~/uploads/report.pdf"}`)},
 	},
 }
 
@@ -167,16 +141,82 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return nil, providerError(op, "the validated arguments could not be read")
 	}
-	plan := &uploadPlan{driveID: input.DriveID, directoryID: input.DirectoryID, fileID: input.FileID,
-		etag: input.Etag, conflict: input.Conflict, token: input.ClientToken}
-	if err := checkUploadTarget(plan, input); err != nil {
-		return nil, err
+	if input.Conflict != "" && input.Conflict != conflictError && input.Conflict != conflictRename {
+		return nil, invalidRequest("conflict must be error or rename")
 	}
-	if err := selectDrive(resolved, input.DriveID); err != nil {
+	if !validObjectID(input.DirectoryID) {
+		return nil, invalidRequest("directory_id must be a positive integer")
+	}
+	plan := &uploadPlan{driveID: input.DriveID, directoryID: input.DirectoryID, conflict: input.Conflict,
+		token: input.ClientToken}
+	if plan.conflict == "" {
+		plan.conflict = conflictError
+	}
+	return send(ctx, resolved, secrets, red, op, plan, input)
+}
+
+// send carries out a checked plan, a new file or a replacement.
+func send(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
+	op string, plan *uploadPlan, input uploadArguments) (any, error) {
+	if input.ClientToken != "" && !clientTokenPattern.MatchString(input.ClientToken) {
+		return nil, invalidRequest("client_token must be 16 to 36 letters, digits, underscores, or hyphens")
+	}
+	if err := selectDrive(resolved, plan.driveID); err != nil {
 		return nil, err
 	}
 	// The content is settled before the credential is resolved, so a path outside the release or an
 	// invalid inline content is refused without secret access or provider I/O.
+	release, err := plan.load(ctx, resolved, input)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	if !plan.replace() && !validName(plan.name) {
+		return nil, invalidRequest(nameReason + "; name is required with " + localfile.ContentArgument)
+	}
+	session := plan.size > directUploadLimit
+	if err := plan.setToken(op, session); err != nil {
+		return nil, err
+	}
+
+	client, err := Open(ctx, resolved, secrets, red)
+	if err != nil {
+		return nil, err
+	}
+	if err := client.verifyDriveAccount(ctx, op, plan.driveID); err != nil {
+		return nil, err
+	}
+	destination := plan.directoryID
+	if plan.replace() {
+		destination = plan.fileID
+	}
+	if err := client.proveObjects(ctx, op, plan.driveID, destination); err != nil {
+		return nil, err
+	}
+	if session {
+		return client.uploadSession(ctx, op, plan)
+	}
+	return client.uploadDirect(ctx, op, plan)
+}
+
+// setToken refuses a client_token for a session and generates the one a direct upload lacks.
+func (p *uploadPlan) setToken(op string, session bool) error {
+	if session && p.token != "" {
+		return invalidRequest("client_token is only available for files up to the direct upload limit of 100 MB")
+	}
+	if session || p.token != "" {
+		return nil
+	}
+	token, err := newClientToken()
+	if err != nil {
+		return providerError(op, "no client token could be generated")
+	}
+	p.token = token
+	return nil
+}
+
+// load opens the content of the plan from a released local file or inline and returns its release.
+func (p *uploadPlan) load(ctx context.Context, resolved *config.Resolved, input uploadArguments) (func(), error) {
 	kind, err := localfile.UploadSource(input.LocalPath, input.Content)
 	if err != nil {
 		return nil, err
@@ -189,93 +229,29 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 		if err != nil {
 			return nil, err
 		}
-		defer upload.Close()
-		plan.local, plan.body, plan.size = upload, upload, upload.Size
-		if !plan.replace() {
-			plan.name = upload.Name
+		p.local, p.body, p.size = upload, upload, upload.Size
+		if !p.replace() {
+			p.name = upload.Name
 		}
-	} else {
-		if len(*input.Content) > maxInlineBase64 {
-			return nil, invalidRequest("inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
-		}
-		content, err := base64.StdEncoding.DecodeString(*input.Content)
-		if err != nil {
-			return nil, invalidRequest(localfile.ContentArgument + " is not valid base64")
-		}
-		if len(content) > maxInlineFileBytes {
-			return nil, invalidRequest("inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
-		}
-		digest := sha256.Sum256(content)
-		plan.sum = hex.EncodeToString(digest[:])
-		plan.body, plan.size = bytes.NewReader(content), int64(len(content))
-		if input.Name != nil {
-			plan.name = *input.Name
-		}
+		return func() { upload.Close() }, nil
 	}
-	if !plan.replace() && !validName(plan.name) {
-		return nil, invalidRequest(nameReason + "; name is required with " + localfile.ContentArgument)
+	if len(*input.Content) > maxInlineBase64 {
+		return nil, invalidRequest("inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
 	}
-	session := plan.size > directUploadLimit
-	if session && input.ClientToken != "" {
-		return nil, invalidRequest("client_token is only available for files up to the direct upload limit of 100 MB")
-	}
-	if !session && plan.token == "" {
-		plan.token, err = newClientToken()
-		if err != nil {
-			return nil, providerError(op, "no client token could be generated")
-		}
-	}
-
-	client, err := Open(ctx, resolved, secrets, red)
+	content, err := base64.StdEncoding.DecodeString(*input.Content)
 	if err != nil {
-		return nil, err
+		return nil, invalidRequest(localfile.ContentArgument + " is not valid base64")
 	}
-	if err := client.verifyDriveAccount(ctx, op, input.DriveID); err != nil {
-		return nil, err
+	if len(content) > maxInlineFileBytes {
+		return nil, invalidRequest("inline content is limited to 4 MiB, use " + localfile.LocalPathArgument)
 	}
-	destination := input.DirectoryID
-	if plan.replace() {
-		destination = plan.fileID
+	digest := sha256.Sum256(content)
+	p.sum = hex.EncodeToString(digest[:])
+	p.body, p.size = bytes.NewReader(content), int64(len(content))
+	if input.Name != nil {
+		p.name = *input.Name
 	}
-	if err := client.proveObjects(ctx, op, input.DriveID, destination); err != nil {
-		return nil, err
-	}
-	if session {
-		return client.uploadSession(ctx, op, plan)
-	}
-	return client.uploadDirect(ctx, op, plan)
-}
-
-// checkUploadTarget validates the identifiers and the combination of destination arguments: a new file needs
-// a folder, a replacement needs the file and its etag and nothing that names or places it.
-func checkUploadTarget(plan *uploadPlan, input uploadArguments) error {
-	if input.Conflict != "" && input.Conflict != conflictError && input.Conflict != conflictRename {
-		return invalidRequest("conflict must be error or rename")
-	}
-	if input.ClientToken != "" && !clientTokenPattern.MatchString(input.ClientToken) {
-		return invalidRequest("client_token must be 16 to 36 letters, digits, underscores, or hyphens")
-	}
-	if input.FileID != 0 {
-		switch {
-		case !validObjectID(input.FileID) || input.FileID == rootFileID:
-			return invalidRequest("file_id must be a positive integer other than the drive's root")
-		case input.DirectoryID != 0 || input.Name != nil || input.Conflict != "":
-			return invalidRequest("file_id excludes directory_id, name, and conflict")
-		case !etagPattern.MatchString(input.Etag):
-			return invalidRequest("etag is required with file_id and must be the file's current etag")
-		}
-		return nil
-	}
-	if input.Etag != "" {
-		return invalidRequest("etag is only used with file_id")
-	}
-	if !validObjectID(input.DirectoryID) {
-		return invalidRequest("directory_id must be a positive integer, or give file_id to replace a file")
-	}
-	if plan.conflict == "" {
-		plan.conflict = conflictError
-	}
-	return nil
+	return func() {}, nil
 }
 
 func newClientToken() (string, error) {

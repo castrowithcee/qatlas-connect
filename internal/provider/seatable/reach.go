@@ -183,6 +183,23 @@ func (s scope) reaches(table tableJSON) bool {
 	return false
 }
 
+// reachesStructure reports whether the connection may change the columns of the table: unlike for reading, a
+// target that names only a view of it is not enough.
+func (s scope) reachesStructure(table tableJSON) bool {
+	if s.tableExcluded(table) {
+		return false
+	}
+	if s.wildcard {
+		return true
+	}
+	for _, allowed := range s.targets {
+		if allowed.view == "" && matchesTable(allowed, table) {
+			return true
+		}
+	}
+	return false
+}
+
 // reference returns the invocation reference of a table the connection reaches. A restricted connection
 // hands out the form its own target uses.
 func (s scope) reference(table tableJSON) (string, bool) {
@@ -238,6 +255,16 @@ func findTable(document metadataJSON, selected target) *tableJSON {
 func (c *Client) tableAllowed(document metadataJSON, id string) bool {
 	for _, table := range document.Metadata.Tables {
 		if table.ID == id && c.scope.reaches(table) {
+			return true
+		}
+	}
+	return false
+}
+
+// structureAllowed reports whether the connection may change the columns of the table with this identifier.
+func (c *Client) structureAllowed(document metadataJSON, id string) bool {
+	for _, table := range document.Metadata.Tables {
+		if table.ID == id && c.scope.reachesStructure(table) {
 			return true
 		}
 	}
