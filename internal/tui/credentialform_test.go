@@ -40,6 +40,9 @@ func derivedCredentialModel(t *testing.T) (*Model, string) {
 
 func TestSavingACredentialLeavesADerivedProviderOut(t *testing.T) {
 	m, path := derivedCredentialModel(t)
+	if state := m.formState(); rowsOf(state, "", nil) != state {
+		t.Errorf("the form state does not split into rows: %q", state)
+	}
 	focusField(t, m, "token-id")
 	typeText(t, m, "2")
 	press(t, m, "f2")

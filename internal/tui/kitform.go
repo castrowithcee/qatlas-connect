@@ -461,7 +461,7 @@ func (f field) stateValue() string {
 	}
 	if f.derived {
 		// Choosing the provider the row already shows is a change to save.
-		return f.value() + "\x00derived"
+		return f.value() + "\x01derived"
 	}
 	return f.value()
 }
