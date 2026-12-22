@@ -3,9 +3,11 @@ package secret
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
@@ -198,6 +200,56 @@ func TestStoreRefreshTokenInTheCredentialStore(t *testing.T) {
 	noValueIn(t, "the error", err.Error())
 	if got := log.results(); len(got) != 3 || got[0] != "conflict" || got[1] != "success" || got[2] != "store-failed" {
 		t.Errorf("logged results = %v", got)
+	}
+}
+
+// slowStore answers a read only after a delay, so that two runs without a lock both see the old value.
+type slowStore struct{ Store }
+
+func (s slowStore) Get(ctx context.Context, key string) (string, error) {
+	value, err := s.Store.Get(ctx, key)
+	time.Sleep(50 * time.Millisecond)
+	return value, err
+}
+
+// Of two runs that renewed with the same old value at once, one stores and the other gets what it stored.
+func TestConcurrentStoreRefreshTokenInTheCredentialStore(t *testing.T) {
+	store := slowStore{NewMemoryStore()}
+	key := StoreKey(credName, config.RoleRefreshToken)
+	if err := store.Set(key, refreshOld); err != nil {
+		t.Fatal(err)
+	}
+	log := &recordingLog{}
+	dir := t.TempDir()
+	rotated := []string{refreshRotated, refreshOther}
+	stored, errs := make([]string, len(rotated)), make([]error, len(rotated))
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range rotated {
+		// Each run has a resolver of its own, as two processes do, and shares only the store and the lock.
+		r := NewWith(nil, store, nil, &redact.Redactor{})
+		r.lockDir = dir
+		r.LogWrites(log)
+		wg.Go(func() {
+			<-start
+			stored[i], errs[i] = r.StoreRefreshToken(throughWiki(), credName, keyringCred(), SourceStore,
+				refreshOld, rotated[i])
+		})
+	}
+	close(start)
+	wg.Wait()
+
+	if err := errors.Join(errs...); err != nil {
+		t.Fatalf("StoreRefreshToken() = %v", err)
+	}
+	held, err := store.Get(context.Background(), key)
+	if err != nil || !slices.Contains(rotated, held) || stored[0] != held || stored[1] != held {
+		t.Fatalf("both runs returned %q and the store holds %q, %v, want one rotated value in all", stored, held, err)
+	}
+	results := log.results()
+	slices.Sort(results)
+	if !slices.Equal(results, []string{resultConflict, resultSuccess}) {
+		t.Errorf("logged results = %v, want one conflict and one success", results)
 	}
 }
 

@@ -673,18 +673,18 @@ func Register(reg *capability.Registry) error {
 				"hooks-read and hookqueue-read profiles and hooks:write for the hooks-manage profile's " +
 				"rename, enable, and disable tools and the separately offered hook and queue delete tools, plus " +
 				"credential-requests:read for the credentialrequests-read profile and credential-requests:write " +
-				"for its manage profile's create tool and the separately offered request delete tool, plus " +
+				"for the separately offered request create and delete tools, plus " +
 				"connections:write for the separately offered connection create and set-data tools, plus datastores:read " +
 				"for the datastores-read profile, datastores:write and udts:read for the datastores-manage profile " +
 				"and datastores:write for the separately offered data store delete tool, plus udts:read for the " +
 				"datastructures-read profile, plus datastores:read for the datastorerecords-read profile and " +
 				"datastores:read with datastores:write for the datastorerecords-manage profile and the " +
-				"separately offered record delete tool, plus team-variables:read for the teamvariables-read profile and " +
+				"separately offered record delete tool, plus team-variables:read for the separately offered variable list tool and " +
 				"team-variables:read with team-variables:write for the teamvariables-manage profile and the " +
 				"separately offered variable delete tool, plus, for a connection bound to an organization, " +
 				"teams:read for the org-admin profile's list and teams:write for its create and update tools and " +
-				"the separately offered team delete tool, plus organization-variables:read for the organizationvariables-read " +
-				"profile and organization-variables:read with organization-variables:write for the " +
+				"the separately offered team delete tool, plus organization-variables:read for the separately offered organization variable list tool " +
+				"and organization-variables:read with organization-variables:write for the " +
 				"organizationvariables-manage profile and the separately offered organization variable delete tool, plus organizations:write for the org-admin profile's organization update and user:read for its member list, and organizations:read for the org-billing-read profile's subscription, usage, and invoice reads. A token belongs to one " +
 				"zone only, so a token of a different zone than the connection's own is rejected as invalid, " +
 				"and it reaches every team its owner belongs to, which is why this connection's own team " +
@@ -818,14 +818,6 @@ func Register(reg *capability.Registry) error {
 				"credential-requests:read scope; refused on a connection with a scenario or folder allow-list",
 			Tools: []string{credentialRequestsList.ID, credentialRequestsGet.ID},
 		}, {
-			ID: "credentialrequests-manage", Title: "Create credential requests in the bound team",
-			Description: "reads what credentialrequests-read reads and creates a credential request in the " +
-				"bound team, whose link lets the named person enter secrets themselves; no secret passes " +
-				"through Qatlas Connect. Every creation needs its own confirmation, is never retried, and needs the " +
-				"credential-requests:read, credential-requests:write, and user:read scopes. The " +
-				"person must be a member of the bound team; no user is invited. Deleting a request is in no profile",
-			Tools: []string{credentialRequestsList.ID, credentialRequestsGet.ID, credentialRequestsCreate.ID},
-		}, {
 			ID: "datastores-read", Title: "Read the bound team's data stores",
 			Description: "lists and reads the data stores of the bound team, never their records; changes " +
 				"nothing and needs the datastores:read scope (Make's reference lists organizations:read for " +
@@ -854,19 +846,12 @@ func Register(reg *capability.Registry) error {
 			Tools: []string{dataStoreRecordsList.ID, dataStoreRecordsCreate.ID, dataStoreRecordsReplace.ID,
 				dataStoreRecordsUpdate.ID},
 		}, {
-			ID: "teamvariables-read", Title: "Read the bound team's variables",
-			Description: "lists the custom and system variables of the bound team with capped values, which " +
-				"may be secret; without the customVariables license Make reports only system variables; " +
-				"changes nothing and needs the team-variables:read scope; refused on a connection with a " +
-				"scenario allow-list",
-			Tools: []string{teamVariablesList.ID},
-		}, {
 			ID: "teamvariables-manage", Title: "Create and update the bound team's variables",
-			Description: "reads what teamvariables-read reads, creates a custom variable, and sets the type and " +
+			Description: "creates a custom variable in the bound team and sets the type and " +
 				"value of a custom one, never a system variable; every change needs its own confirmation, is " +
-				"never retried, and needs the team-variables:read and team-variables:write scopes. Deleting a " +
-				"variable is in no profile",
-			Tools: []string{teamVariablesList.ID, teamVariablesCreate.ID, teamVariablesUpdate.ID},
+				"never retried, and needs the team-variables:read and team-variables:write scopes; refused on a " +
+				"connection with a scenario allow-list. Listing and deleting variables are in no profile",
+			Tools: []string{teamVariablesCreate.ID, teamVariablesUpdate.ID},
 		}, {
 			ID: "datastructures-read", Title: "Read the bound team's data structures",
 			Description: "lists and reads the data structures of the bound team with their field " +
@@ -874,18 +859,12 @@ func Register(reg *capability.Registry) error {
 				"with a scenario allow-list",
 			Tools: []string{dataStructuresList.ID, dataStructuresGet.ID},
 		}, {
-			ID: "organizationvariables-read", Title: "Read the bound organization's variables",
-			Description: "for a connection bound to an organization: lists the custom and system variables of the " +
-				"organization with capped values, which may be secret; without the customVariables license Make " +
-				"reports only system variables; changes nothing and needs the organization-variables:read scope",
-			Tools: []string{organizationVariablesList.ID},
-		}, {
 			ID: "organizationvariables-manage", Title: "Create and update the bound organization's variables",
-			Description: "reads what organizationvariables-read reads, creates a custom variable, and sets the type " +
+			Description: "for a connection bound to an organization: creates a custom variable and sets the type " +
 				"and value of a custom one, never a system variable; every change needs its own confirmation, is " +
 				"never retried, and needs the organization-variables:read and organization-variables:write scopes. " +
-				"Deleting a variable is in no profile",
-			Tools: []string{organizationVariablesList.ID, organizationVariablesCreate.ID, organizationVariablesUpdate.ID},
+				"Listing and deleting variables are in no profile",
+			Tools: []string{organizationVariablesCreate.ID, organizationVariablesUpdate.ID},
 		}, {
 			ID: "org-admin", Title: "List, create, and update the teams of the bound organization",
 			Description: "for a connection bound to an organization: lists the organization's teams, creates a " +

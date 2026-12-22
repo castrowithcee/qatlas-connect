@@ -85,8 +85,10 @@ var s3BucketWriteTools = []Operation{
 		Operation: "DeleteBucket", Object: "bucket", Action: "delete", Effect: "delete", Idempotency: "non-idempotent",
 		Title: "Delete an empty S3 bucket",
 		Description: "Delete a bucket that holds no objects, no versions, and no delete markers. A bucket that is not empty " +
-			"answers a conflict (BucketNotEmpty) and stays. The name becomes free for anyone. Needs s3:DeleteBucket.",
-		Examples: []Example{{Description: "Delete an empty bucket", Arguments: `{"bucket":"my-old-bucket"}`}},
+			"answers a conflict (BucketNotEmpty) and stays. The name becomes free for anyone. Needs s3:DeleteBucket." +
+			" Offered only when the tools list of the connection names it.",
+		ListedOnly: true,
+		Examples:   []Example{{Description: "Delete an empty bucket", Arguments: `{"bucket":"my-old-bucket"}`}},
 	}),
 	s3BucketWrite(Operation{
 		Operation: "PutBucketVersioning", Object: "versioning", Action: "put", Effect: "update", Idempotency: "idempotent",

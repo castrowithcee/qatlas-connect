@@ -66,10 +66,26 @@ func (m *Model) openVaultForm() tea.Cmd {
 	return nil
 }
 
+// rebuildVaultRows rebuilds the read-only rows of an open Vault page after the vault process started or ended.
+// Rows that were editable stay, so nothing typed is lost.
+func (m *Model) rebuildVaultRows() {
+	if m.section != sectionVault || m.settingsShown != nil || len(m.fields) == 0 || m.fields[0].kind != fieldVaultState ||
+		m.vaultState() != vault.StateLocked {
+		return
+	}
+	m.fields = m.vaultFields()
+	m.focus = m.firstEditable()
+	m.pristine = m.formState()
+}
+
 // vaultFields builds the rows of the vault form: the state, the actions that apply to it, and the vault
 // settings, which are stored in the vault itself and so are editable only while this run holds it unlocked.
 func (m *Model) vaultFields() []field {
 	fields := []field{{label: "state", kind: fieldVaultState, readOnly: true}}
+
+	if m.vaultProcessOnly() {
+		fields = append(fields, vaultActionField(vaultActionWindowKey, windowKeyLabel, tr(tVaultWindowKeyHint), tr(tVaultWindowKeyDetail)))
+	}
 
 	switch m.vaultState() {
 	case vault.StateUnencrypted:
@@ -124,6 +140,9 @@ func (m *Model) vaultSettingFields() []field {
 		return []field{behaviour, idle, maxUnlock, admin, retention, keep}
 	case vault.StateLocked:
 		reason = tr(tVaultLockedUnlockKey)
+		if m.vaultProcessOnly() {
+			reason = tr(tVaultSettingsProcessOnly)
+		}
 	default:
 		reason = tr(tVaultNeedsPassphrase)
 	}
@@ -181,6 +200,9 @@ func (m *Model) vaultStateText() string {
 	case vault.StateUnencrypted:
 		return tr(tVaultStateUnencrypted)
 	case vault.StateLocked:
+		if m.vaultProcessOnly() {
+			return tr(tVaultStateProcessOnly)
+		}
 		return tr(tVaultStateLocked)
 	case vault.StateUnlocked:
 		return tr(tVaultStateUnlocked)
@@ -275,6 +297,9 @@ func (m *Model) runVaultActionField(action string) tea.Cmd {
 		return nil
 	}
 	switch action {
+	case vaultActionWindowKey:
+		// Rebuilding the page is all there is to do: the passphrase gives this window the key.
+		return m.requireAdmin(m.openVaultForm)
 	case vaultActionEncrypt:
 		return m.startVaultEncrypt()
 	case vaultActionPassphrase:

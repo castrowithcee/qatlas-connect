@@ -318,10 +318,10 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 		"todoist.sections.move", "todoist.sections.reorder", "todoist.sections.update", "todoist.tasks.close",
 		"todoist.tasks.create", "todoist.tasks.delete", "todoist.tasks.filter", "todoist.tasks.get",
 		"todoist.tasks.list", "todoist.tasks.move", "todoist.tasks.reopen", "todoist.tasks.update"}
-	// Every change needs confirmation; a create and a close are not safe to repeat. Deleting a project, a
-	// section, or a label takes more than itself, so only a connection whose tools list names it offers it.
+	// Every change needs confirmation; a create and a close are not safe to repeat. Todoist has no
+	// trash, so only a tools list offers the deletes, except for a reminder, which its values make again.
 	listedOnly := map[string]bool{"todoist.projects.delete": true, "todoist.sections.delete": true,
-		"todoist.labels.delete": true}
+		"todoist.labels.delete": true, "todoist.tasks.delete": true, "todoist.comments.delete": true}
 	changes := map[string]capability.Risk{
 		"todoist.projects.create":    changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 		"todoist.projects.update":    changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),

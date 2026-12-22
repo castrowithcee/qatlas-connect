@@ -46,8 +46,9 @@ are untrusted provider content; control characters in `data`, `permission_type`,
   table is also bound by name; that read is the only provider access that can precede such a refusal.
 - `tables.delete` removes the table with its rows and views. It works on a table in the allow-list, or on any
   table with `*`. `tables.delete` and `tables.duplicate` are refused for a table with a link column whose
-  joined table is outside the connection's allow-list, excluded, or cannot be determined, because the change
-  would reach the counterpart column there. A wildcard connection without exclusions is not restricted.
+  joined table is not itself a table target, is excluded, or cannot be determined, because the change would
+  reach the counterpart column there. A view target on the joined table is not enough. A wildcard connection
+  without exclusions is not restricted.
 - A new name has 1 to 255 printable characters, no `/`, no surrounding blanks, no `id:` prefix, and is not
   `*`.
 - List the tables before repeating an uncertain change.
@@ -68,9 +69,10 @@ the columns of an allowed table. `columns.delete` is offered only by a connectio
 - `data` has one bounded form per column type and nothing else is accepted. Omitted settings take fixed
   defaults.
 - `columns.update` makes exactly one change per call; changing the type may lose existing cell values.
-- A link column is created or set only when the joined table is inside the connection's allow-list and not
-  excluded. An existing link column whose joined table is outside it, or excluded, can be neither changed nor
-  deleted. The message never names the other table.
+- A link column is created or set only when the joined table is itself a table target, or the target is `*`,
+  and it is not excluded, because the change also reaches the counterpart column there. Otherwise an existing
+  link column can be neither changed nor deleted. A view target on the joined table is not enough. The message
+  never names the other table.
 - System columns, unknown columns, a name that already exists, an unsupported type, or data that does not fit
   the type are refused before the request. A selection narrowed to one view is refused before the credential
   is read.

@@ -176,8 +176,10 @@ var route53ZoneTools = []Operation{
 			"records answers a conflict (HostedZoneNotEmpty) and stays. Read the zone first (aws.route53.hosted-zone.get): " +
 			"confirm only the zone whose name and record count are the intended ones. The domain stops resolving through this zone " +
 			"as soon as the change is in sync, so remove or move the name servers at the registrar beforehand. A deleted " +
-			"zone cannot be restored, and a new zone for the name gets other name servers. Needs route53:DeleteHostedZone." + r53Change,
-		Arguments: map[string]Argument{"Id": {Description: descR53Zone}},
+			"zone cannot be restored, and a new zone for the name gets other name servers. Needs route53:DeleteHostedZone." +
+			" Offered only when the tools list of the connection names it." + r53Change,
+		ListedOnly: true,
+		Arguments:  map[string]Argument{"Id": {Description: descR53Zone}},
 		Fields: map[string]Field{
 			"ChangeInfo": {Description: "The change that deletes the zone: id, status, submitted_at"},
 		},
