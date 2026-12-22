@@ -639,7 +639,7 @@ func (m *Model) openApprovalLogs(name string) tea.Cmd {
 	now := time.Now()
 	m.refreshLogRetention()
 	lv := m.logs
-	lv.mode = logModeRange
+	lv.mode, lv.pickedMode, lv.pickedRange = logModeRange, true, true
 	lv.from = approval.LogWindow(change, now, m.logRetention).Format(logDateLayout)
 	lv.to = now.In(time.Local).Format(logDateLayout)
 	lv.filters = [logFilterCount]string{}

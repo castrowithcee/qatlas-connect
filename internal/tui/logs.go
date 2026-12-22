@@ -161,7 +161,9 @@ type logView struct {
 	mode     logMode
 	// day is the day of logModeDay, from and to the range of logModeRange, all as logDateLayout.
 	day, from, to string
-	focus         logFocus
+	// pickedMode, pickedDay and pickedRange say what the user chose; openLogs sets the rest anew (resetDays).
+	pickedMode, pickedDay, pickedRange bool
+	focus                              logFocus
 	// zoneTabs and zoneBar are the lines of the tab line and of the filter bar with the search under it in the
 	// head of the last frame, counted from its first line.
 	zoneTabs, zoneBar [2]int
@@ -208,12 +210,8 @@ type logView struct {
 }
 
 func newLogView(now time.Time) *logView {
-	today := now.In(time.Local)
-	lv := &logView{
-		day:  today.Format(logDateLayout),
-		from: today.AddDate(0, 0, -6).Format(logDateLayout),
-		to:   today.Format(logDateLayout),
-	}
+	lv := &logView{}
+	lv.resetDays(now)
 	lv.syncList()
 	return lv
 }
@@ -506,6 +504,7 @@ func (m *Model) openLogs() tea.Cmd {
 	lv := m.logs
 	lv.setFocus(logFocusRows, false)
 	lv.stats, lv.sessions, lv.heat = false, false, false
+	lv.resetDays(m.timeNow())
 	m.syncLogBar()
 	m.screen = screenLogs
 	return m.loadLogs()

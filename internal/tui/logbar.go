@@ -120,9 +120,11 @@ func (m *Model) takeLogBar(changed []kit.FilterField) tea.Cmd {
 		if f.ID == logBarMode {
 			for mode := logModeDay; mode < logModeCount; mode++ {
 				if logModeChoice(mode) == f.Selected {
-					lv.mode = mode
+					lv.mode, lv.pickedMode = mode, true
 				}
 			}
+			// The range shown on choosing the mode is a choice too.
+			lv.pickedRange = lv.pickedRange || lv.mode == logModeRange
 			cmd = m.loadLogs()
 			continue
 		}
