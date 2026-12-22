@@ -186,3 +186,25 @@ func TestSESJobRequests(t *testing.T) {
 		t.Fatalf("calls = %+v", calls)
 	}
 }
+
+// The address of the failed records is presigned, so no job tool returns it.
+func TestSESJobFailureInfoOmitsFailedRecordsURL(t *testing.T) {
+	const address = "https://bucket.example.test/failed-records?" + "presigned=placeholder"
+	for _, tool := range []string{"aws.ses.import-job.get", "aws.ses.export-job.get"} {
+		t.Run(tool, func(t *testing.T) {
+			f := sesFake(func(sent) reply {
+				return ok(`{"JobId":"j1","FailureInfo":{"FailedRecordsS3Url":"` + address + `","ErrorMessage":"bad rows"}}`)
+			})
+			text, err := sesEnv(t, f, "account/"+testAccount, "region/"+testRegion).invoke(tool, `{"job_id":"j1"}`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(text, "failed_records_s3_url") || strings.Contains(text, "failed-records") {
+				t.Errorf("result holds the failed records address: %s", text)
+			}
+			if !strings.Contains(text, `"error_message":"bad rows"`) {
+				t.Errorf("result lacks the error message: %s", text)
+			}
+		})
+	}
+}
