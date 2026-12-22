@@ -1334,7 +1334,6 @@ internal/provider/github/tools.go 677
 internal/provider/github/views.go 709
 internal/provider/github/views_test.go:TestProjectViewChangesSendOneMutationEach 84 14
 internal/provider/github/webhookmask.go:(*webhookSideRaw).view 49 17
-internal/provider/github/webhookmask.go:maskWebhookURL 46 16
 internal/provider/github/webhooks.go 872
 internal/provider/github/webhooks.go:(*webhookRaw).view 50 23
 internal/provider/github/webhooks_test.go:(*fakeWebhooks).route 113 23
