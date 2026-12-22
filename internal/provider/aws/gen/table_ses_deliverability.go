@@ -24,6 +24,8 @@ const (
 	descSESJobID = "ID of the job as returned by the list tool"
 )
 
+const reasonSESFailedRecords = "the address is presigned and grants access without authentication"
+
 // sesDeliverRead and sesDeliverWrite fill what the deliverability tools share. They act on the account of one
 // region; targets are checked only where the table names arguments.
 func sesDeliverRead(op Operation, sensitivity string, tags ...string) Operation {
@@ -274,14 +276,15 @@ var sesDeliverabilityTools = []Operation{
 			"JobId":                 {Description: "ID of the job"},
 			"ImportDestination":     {Description: "Where the data goes: suppression_list_destination or contact_list_destination"},
 			"ImportDataSource":      {Description: "s3_url and data_format of the source"},
-			"FailureInfo":           {Description: "failed_records_s3_url and error_message; untrusted"},
+			"FailureInfo":           {Description: "error_message; untrusted"},
 			"JobStatus":             {Description: "CREATED, PROCESSING, COMPLETED, FAILED, or CANCELLED"},
 			"CreatedTimestamp":      {Description: "When the job was created"},
 			"CompletedTimestamp":    {Description: "When the job ended"},
 			"ProcessedRecordsCount": {Description: "Records processed so far"},
 			"FailedRecordsCount":    {Description: "Records that failed"},
 		},
-		Limits: []InputLimit{{Member: "JobId", MaxLen: 128, Reason: "a job ID is far shorter; the model gives no bound"}},
+		HiddenOutputs: []Hidden{{Member: "FailureInfo.FailedRecordsS3Url", Reason: reasonSESFailedRecords}},
+		Limits:        []InputLimit{{Member: "JobId", MaxLen: 128, Reason: "a job ID is far shorter; the model gives no bound"}},
 	}, sesJobSensitivity, "jobs"),
 	sesDeliverRead(Operation{
 		Operation: "ListImportJobs", Object: "import-job", Action: "list",
@@ -308,7 +311,7 @@ var sesDeliverabilityTools = []Operation{
 			"ExportDataSource":   {Description: "metrics_data_source or message_insights_data_source with period, filters, and limits"},
 			"CreatedTimestamp":   {Description: "When the job was created"},
 			"CompletedTimestamp": {Description: "When the job ended"},
-			"FailureInfo":        {Description: "failed_records_s3_url and error_message; untrusted"},
+			"FailureInfo":        {Description: "error_message; untrusted"},
 			"Statistics":         {Description: "processed_records_count and exported_records_count"},
 		},
 		Release: []Release{
@@ -319,7 +322,8 @@ var sesDeliverabilityTools = []Operation{
 			{Member: "ExportDataSource.MessageInsightsDataSource.Exclude.Destination", Reason: reasonSESFilter},
 			{Member: "ExportDataSource.MessageInsightsDataSource.Exclude.Subject", Reason: reasonSESFilter},
 		},
-		Limits: []InputLimit{{Member: "JobId", MaxLen: 128, Reason: "a job ID is far shorter; the model gives no bound"}},
+		HiddenOutputs: []Hidden{{Member: "FailureInfo.FailedRecordsS3Url", Reason: reasonSESFailedRecords}},
+		Limits:        []InputLimit{{Member: "JobId", MaxLen: 128, Reason: "a job ID is far shorter; the model gives no bound"}},
 	}, sesJobSensitivity, "jobs"),
 	sesDeliverRead(Operation{
 		Operation: "ListExportJobs", Object: "export-job", Action: "list",

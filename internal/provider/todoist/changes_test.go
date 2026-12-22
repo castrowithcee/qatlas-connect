@@ -105,6 +105,21 @@ func bodyOf(t *testing.T, request recorded) map[string]any {
 	return body
 }
 
+// The deletes of a task and a comment lose content for good, so the permission to delete alone offers neither.
+func TestContentDeletesNeedTheToolsList(t *testing.T) {
+	env := newEnvironment(t, &fakeTodoist{})
+	for tool, arguments := range map[string]string{
+		"todoist.tasks.delete":    `{"task_id":"taskDue"}`,
+		"todoist.comments.delete": `{"comment_id":"noteOne"}`,
+	} {
+		_, err := env.change(tool, "accountwriter", arguments)
+		var notOffered *capability.UnsupportedError
+		if !errors.As(err, &notOffered) || len(env.fake.recorded()) != 0 {
+			t.Errorf("%s without a tools list = %v after %d requests", tool, err, len(env.fake.recorded()))
+		}
+	}
+}
+
 // A change is refused before a credential is resolved or Todoist is contacted when it lacks its
 // confirmation, when the connection's permissions or tools list do not offer it, when it names a project
 // outside the connection, and when its arguments are malformed.
@@ -116,7 +131,7 @@ func TestChangesAreRefusedBeforeAnyIO(t *testing.T) {
 		code                                   string
 	}{
 		{"an unconfirmed create", "todoist.tasks.create", "writer", `{"content":"x"}`, true, "confirmation"},
-		{"an unconfirmed delete", "todoist.tasks.delete", "writer", `{"task_id":"taskDue"}`, true, "confirmation"},
+		{"an unconfirmed delete", "todoist.tasks.delete", "multiorganizer", `{"task_id":"taskDue"}`, true, "confirmation"},
 		{"an unconfirmed close", "todoist.tasks.close", "writer", `{"task_id":"taskDue"}`, true, "confirmation"},
 		{"a create on a read connection", "todoist.tasks.create", "one", `{"content":"x"}`, false, "unsupported"},
 		{"a comment on a read connection", "todoist.comments.create", "account",
@@ -215,11 +230,11 @@ func TestChangesStayInsideTheConnection(t *testing.T) {
 		{"an update of a foreign task", "todoist.tasks.update", "writer", `{"task_id":"taskForeign","priority":1}`},
 		{"a close of a foreign task", "todoist.tasks.close", "writer", `{"task_id":"taskForeign"}`},
 		{"a reopen of a foreign task", "todoist.tasks.reopen", "writer", `{"task_id":"taskForeign"}`},
-		{"a delete of a foreign task", "todoist.tasks.delete", "writer", `{"task_id":"taskForeign"}`},
+		{"a delete of a foreign task", "todoist.tasks.delete", "multiorganizer", `{"task_id":"taskForeign"}`},
 		{"a comment on a foreign task", "todoist.comments.create", "writer", `{"task_id":"taskForeign","content":"x"}`},
 		{"an update of a foreign task comment", "todoist.comments.update", "writer",
 			`{"comment_id":"noteStray","content":"x"}`},
-		{"a delete of a foreign project comment", "todoist.comments.delete", "writer", `{"comment_id":"noteStrayProject"}`},
+		{"a delete of a foreign project comment", "todoist.comments.delete", "multiorganizer", `{"comment_id":"noteStrayProject"}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			before := len(env.fake.recorded())
@@ -287,7 +302,7 @@ func TestTaskChangesSendOneRequestEach(t *testing.T) {
 			http.MethodPost, "/api/v1/tasks/taskDue/close", nil, `{"id":"taskDue","result":"closed"}`},
 		{"a reopen", "todoist.tasks.reopen", "writer", `{"task_id":"taskDone"}`, []string{"/api/v1/tasks/taskDone"},
 			http.MethodPost, "/api/v1/tasks/taskDone/reopen", nil, `{"id":"taskDone","result":"reopened"}`},
-		{"a delete", "todoist.tasks.delete", "writer", `{"task_id":"taskDue"}`, []string{"/api/v1/tasks/taskDue"},
+		{"a delete", "todoist.tasks.delete", "multiorganizer", `{"task_id":"taskDue"}`, []string{"/api/v1/tasks/taskDue"},
 			http.MethodDelete, "/api/v1/tasks/taskDue", nil, `{"id":"taskDue","result":"deleted"}`},
 		{"a close on the account", "todoist.tasks.close", "accountwriter", `{"task_id":"taskDue"}`, nil,
 			http.MethodPost, "/api/v1/tasks/taskDue/close", nil, `{"id":"taskDue","result":"closed"}`},
@@ -361,10 +376,10 @@ func TestCommentChanges(t *testing.T) {
 		{"an update of a task comment", "todoist.comments.update", "writer", `{"comment_id":"noteOne","content":"Fixed"}`,
 			[]string{"/api/v1/comments/noteOne", "/api/v1/tasks/taskDue"}, http.MethodPost, "/api/v1/comments/noteOne",
 			map[string]any{"content": "Fixed"}, `"content":"Fixed"`},
-		{"a delete of a project comment", "todoist.comments.delete", "writer", `{"comment_id":"noteProject"}`,
+		{"a delete of a project comment", "todoist.comments.delete", "multiorganizer", `{"comment_id":"noteProject"}`,
 			[]string{"/api/v1/comments/noteProject"}, http.MethodDelete, "/api/v1/comments/noteProject", nil,
 			`{"id":"noteProject","result":"deleted"}`},
-		{"a delete on the account", "todoist.comments.delete", "accountwriter", `{"comment_id":"noteStray"}`,
+		{"a delete on the account", "todoist.comments.delete", "organizer", `{"comment_id":"noteStray"}`,
 			nil, http.MethodDelete, "/api/v1/comments/noteStray", nil, `{"id":"noteStray","result":"deleted"}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -455,7 +470,7 @@ func TestUnclearChangesAreNeverRepeated(t *testing.T) {
 					return true
 				}}
 				env := newEnvironment(t, f)
-				_, err := env.change(change.operation, "accountwriter", change.arguments)
+				_, err := env.change(change.operation, "organizer", change.arguments)
 				if classOf(err) != answer.class {
 					t.Fatalf("err = %v (class %q), want class %q", err, classOf(err), answer.class)
 				}

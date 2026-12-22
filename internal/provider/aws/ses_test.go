@@ -26,10 +26,10 @@ const (
 	dkimTokensJSON = `["` + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" + `","` + "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" + `","` + "cccccccccccccccccccccccccccccccc" + `"]`
 )
 
-// sesEnv is a connection that offers every effect, so the writes are offered by effect and not by name.
+// sesEnv is a connection that offers every SES and account tool by prefix, and by name the two deletes that need it.
 func sesEnv(t *testing.T, f *fakeAWS, targets ...string) *env {
 	t.Helper()
-	conn := config.Connection{Effects: []config.Effect{config.EffectRead, config.EffectCreate, config.EffectUpdate, config.EffectDelete},
+	conn := config.Connection{Tools: []string{"aws.account.*", "aws.ses.*", "aws.ses.email-identity.delete", "aws.ses.contact-list.delete"},
 		Targets: targets}
 	return newConnEnv(t, f, baseValues(), conn)
 }
@@ -41,7 +41,7 @@ func sesFake(answer func(sent) reply) *fakeAWS {
 func restCalls(f *fakeAWS) []sent { return restRequests(f) }
 
 // The SES tools and their risk: reads are safe and open, writes need confirmation, Put* repeat safely,
-// create, delete, and the sends do not, and only the identity policy writes are listed-only.
+// create, delete, and the sends do not, and only the identity policy writes and the delete of an identity are listed-only.
 func TestSESIdentityToolsRisk(t *testing.T) {
 	want := map[string]struct {
 		effect capability.Effect
@@ -96,7 +96,7 @@ func TestSESIdentityToolsRisk(t *testing.T) {
 			confirmation = capability.ConfirmationRequired
 		}
 		if !ok || d.Risk.Effect != w.effect || d.Risk.Idempotency != w.idem || d.Risk.Confirmation != confirmation ||
-			!d.Risk.OpenWorld || d.Risk.DataSensitivity == "" || d.RequiresToolAllowList != (w.effect != capability.EffectRead && strings.HasPrefix(d.ID, "aws.ses.email-identity-policy.")) || d.Group != "ses" || s.rest == nil {
+			!d.Risk.OpenWorld || d.Risk.DataSensitivity == "" || d.RequiresToolAllowList != (w.effect != capability.EffectRead && listedOnlyWrite(d.ID)) || d.Group != "ses" || s.rest == nil {
 			t.Errorf("%s descriptor = %+v", d.ID, d)
 		}
 	}

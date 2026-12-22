@@ -74,11 +74,11 @@ const (
 
 const columnDataHelp = "data: number takes format, decimal, thousands; date takes format; duration takes duration_format; " +
 	"rate takes rate_max_number, rate_style_color, rate_style_type; single-select and multiple-select take options " +
-	"(up to 50: name, color, text_color); link takes link_table, which must be a table the connection allows"
+	"(up to 50: name, color, text_color); link takes link_table, a table that is itself a target or covered by *"
 
 var columnCreate = columnDescriptor("create", capability.EffectCreate, capability.IdempotencyNonIdempotent, false,
 	"Create a column in an allowed table; the type comes from a fixed list (formula, button, auto-number and "+
-		"geolocation are not offered), a link column needs a joined table the connection allows. "+columnDataHelp,
+		"geolocation are not offered), a link column needs the joined table itself, or *, as a target. "+columnDataHelp,
 	`{"type":"object","properties":{"table":`+tableSelectionSchema+`,"name":`+columnNameSchema+`,"type":`+columnTypeSchema+
 		`,"data":`+columnDataSchema+`,"after":`+columnRefSchema+`},"required":["table","name","type"],"additionalProperties":false}`,
 	"created",
@@ -91,7 +91,7 @@ var columnCreate = columnDescriptor("create", capability.EffectCreate, capabilit
 var columnUpdate = columnDescriptor("update", capability.EffectUpdate, capability.IdempotencyIdempotent, false,
 	"Change one property of a column of an allowed table per call: rename it (name), change its type (type, "+
 		"with data; existing cell values may be lost), set its width (width), or move it (target). "+columnDataHelp+
-		". A link column, or a change to a link type, needs a joined table the connection allows",
+		". A link column, or a change to a link type, needs the joined table itself, or *, as a target",
 	`{"type":"object","properties":{"table":`+tableSelectionSchema+`,"column":`+columnRefSchema+`,"name":`+columnNameSchema+
 		`,"type":`+columnTypeSchema+`,"data":`+columnDataSchema+`,"width":{"type":"integer","minimum":50,"maximum":1000},`+
 		`"target":`+columnRefSchema+`},"required":["table","column"],"additionalProperties":false}`,
@@ -421,19 +421,19 @@ func counterpart(current tableJSON, column columnJSON) (string, bool) {
 	return "", false
 }
 
-// guardLinkColumn refuses to touch an existing link column whose joined table is outside the allow-list.
+// guardLinkColumn refuses to touch a link column unless its counterpart column may change with it.
 func (c *Client) guardLinkColumn(op string, document metadataJSON, current tableJSON, column columnJSON) error {
 	if column.Type != "link" {
 		return nil
 	}
 	other, ok := counterpart(current, column)
-	if !ok || !c.tableAllowed(document, other) {
-		return providerError(op, "the link column joins a table outside this connection's allow-list")
+	if !ok || !c.structureAllowed(document, other) {
+		return providerError(op, "the link column joins a table outside this connection's allow-list or allowed only through a view")
 	}
 	return nil
 }
 
-// linkData resolves the joined table of a new link column and requires it inside the allow-list.
+// linkData resolves the joined table of a new link column, which adds a counterpart column there.
 func (c *Client) linkData(op string, document metadataJSON, current tableJSON, reference string) (map[string]any, error) {
 	ref, byID, err := parseReference(reference)
 	if err != nil {
@@ -441,13 +441,13 @@ func (c *Client) linkData(op string, document metadataJSON, current tableJSON, r
 	}
 	for _, candidate := range document.Metadata.Tables {
 		if (byID && candidate.ID == ref) || (!byID && candidate.Name == ref) {
-			if !validName(candidate.Name) || !c.tableAllowed(document, candidate.ID) {
+			if !validName(candidate.Name) || !c.structureAllowed(document, candidate.ID) {
 				break
 			}
 			return map[string]any{"table": current.Name, "other_table": candidate.Name}, nil
 		}
 	}
-	return nil, providerError(op, "the joined table is unknown or outside this connection's allow-list")
+	return nil, providerError(op, "the joined table is unknown, outside this connection's allow-list, or allowed only through a view")
 }
 
 // columnScope resolves the table and the metadata; the metadata read is the only provider I/O before a

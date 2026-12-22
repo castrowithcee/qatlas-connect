@@ -4,7 +4,7 @@ keywords: [Tresor-Einstellungen, Leerlaufzeit, Maximale Entsperrdauer, Admin-Lee
 ---
 # Tresor-Einstellungen
 
-Diese Zeilen der Seite Tresor legen fest, wie lange der Tresor offen bleibt und was bei einem Update geschieht. Sie liegen im Tresor selbst, du kannst sie also nur ändern, solange er verschlüsselt und in diesem Fenster entsperrt ist. Sonst sind sie schreibgeschützt und nennen den Grund. Steht in der Kopfzeile, dass der Tresor entsperrt ist, und sie bleiben es trotzdem, öffne unter Zugriff die Tokens und gib mit {enter} die Passphrase für dieses Fenster ein.
+Diese Zeilen der Seite Tresor legen fest, wie lange der Tresor offen bleibt und was bei einem Update geschieht. Sie liegen im Tresor selbst, du kannst sie also nur ändern, solange er verschlüsselt und in diesem Fenster entsperrt ist. Sonst sind sie schreibgeschützt und nennen den Grund. Steht in der Kopfzeile, dass der Tresor entsperrt ist, und sie bleiben es trotzdem, gib mit {enter} auf der Zeile `Passphrase für dieses Fenster` die Passphrase ein. Der Tresor bleibt für deine Agents entsperrt.
 
 Eine Dauer schreibst du als Zahl mit Einheit: `30m` sind 30 Minuten, `12h` sind 12 Stunden.
 

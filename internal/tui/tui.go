@@ -40,6 +40,9 @@ import (
 // provider knowledge of its own; the caller supplies this function.
 type Tester func(ctx context.Context, connection string) (provider.Class, error)
 
+// loopMsg is the outcome of a command that applies itself in the event loop.
+type loopMsg interface{ apply(*Model) tea.Cmd }
+
 // testDoneMsg carries the outcome of a connection test back into the event loop.
 type testDoneMsg struct {
 	id    int
@@ -602,6 +605,8 @@ type Model struct {
 	// revision.go). Every write is committed against it, so a change another writer made meanwhile is
 	// reported as a conflict and never overwritten.
 	rev config.Revision
+	// foreignNote is the message last given about a change of the file (see foreign.go).
+	foreignNote string
 
 	// Credential store state. The editor never holds a secret: it holds where each role resolves from and
 	// which stages the resolver checked, both of which name no value.
@@ -965,9 +970,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleApprovalSweep(msg)
 	case approvalActionMsg:
 		return m, m.handleApprovalAction(msg)
-	case approvalOriginMsg:
-		m.handleApprovalOrigin(msg)
-		return m, nil
+	case loopMsg:
+		return m, msg.apply(m)
 	case tokenActionMsg:
 		return m, m.handleTokenAction(msg)
 	case vaultUnlockedMsg:
@@ -988,7 +992,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case vaultTickMsg:
 		m.refreshRequests()
 		m.syncRequestList()
-		return m, tea.Batch(m.vaultKeyTick(), vaultTick())
+		return m, tea.Batch(m.vaultKeyTick(), vaultTick(), m.checkConfig())
 	case requestDecisionMsg:
 		return m, m.handleRequestDecision(msg)
 	case requestClosedMsg:

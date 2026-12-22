@@ -18,8 +18,8 @@ for deliverability, metrics, insights, import and export jobs, and identity cert
 
 ## Tools
 
-Reads need no confirmation. Every other tool needs confirmation. The three identity policy tools that write are
-listed-only: a connection offers them only when its tools list names each one exactly, not by effect or prefix. The
+Reads need no confirmation. Every other tool needs confirmation. The three identity policy tools that write,
+`email-identity.delete`, and `contact-list.delete` are listed-only: a connection offers them only when its tools list names each one exactly, not by effect or prefix. The
 send tools have the effect `execute`, which no connection offers by default.
 
 | Tool | AWS operation | Effect | Confirmation |
@@ -32,7 +32,7 @@ send tools have the effect `execute`, which no connection offers by default.
 | `aws.ses.email-identity-policy.update` | `UpdateEmailIdentityPolicy` | update | yes, listed-only |
 | `aws.ses.email-identity-policy.delete` | `DeleteEmailIdentityPolicy` | delete, not repeated | yes, listed-only |
 | `aws.ses.email-identity.create` | `CreateEmailIdentity` | create, not repeated | yes |
-| `aws.ses.email-identity.delete` | `DeleteEmailIdentity` | delete, not repeated | yes |
+| `aws.ses.email-identity.delete` | `DeleteEmailIdentity` | delete, not repeated | yes, listed-only |
 | `aws.ses.email-identity.put-dkim-attributes` | `PutEmailIdentityDkimAttributes` | update | yes |
 | `aws.ses.email-identity.put-dkim-signing-attributes` | `PutEmailIdentityDkimSigningAttributes` | update | yes |
 | `aws.ses.email-identity.put-mail-from-attributes` | `PutEmailIdentityMailFromAttributes` | update | yes |
@@ -96,7 +96,7 @@ is not repeated: read the identity, its policies, or the configuration set first
 | `aws.ses.contact-list.get` | `GetContactList` | read | no |
 | `aws.ses.contact-list.create` | `CreateContactList` | create, not repeated | yes |
 | `aws.ses.contact-list.update` | `UpdateContactList` | update | yes |
-| `aws.ses.contact-list.delete` | `DeleteContactList` | delete, not repeated | yes |
+| `aws.ses.contact-list.delete` | `DeleteContactList` | delete, not repeated | yes, listed-only |
 | `aws.ses.contact.list` | `ListContacts` | read | no |
 | `aws.ses.contact.get` | `GetContact` | read | no |
 | `aws.ses.contact.create` | `CreateContact` | create, not repeated | yes |

@@ -123,8 +123,9 @@ type and value together, as the reference asks.
 
 `delete` needs the argument `confirmed: true`, which is what sets Make's `confirmed=true`; the reference states
 that the call fails without it. Scenarios that read the variable by name lose its value, and Qatlas does not look
-them up, so check them first. It is in no profile and is offered only when a connection's `tools` list names it.
-The profiles are `teamvariables-read` and `teamvariables-manage` (list, create, update); neither is recommended.
+them up, so check them first. `list` returns values that may be secrets, so `list` and `delete` are in no profile and
+are offered only when a connection's `tools` list names them. The profile `teamvariables-manage` holds create and
+update; it is not recommended.
 Changes need their own confirmation, send exactly one changing request, and are never retried; a timeout, a
 connection reset, a 5xx, or an unreadable answer is reported as uncertain.
 
@@ -137,7 +138,7 @@ validation, system variable refusal, and uncertain-result handling.
 
 Source: developers.make.com API reference, Organizations (checked 2026-10-06 against the published reference,
 not a live account). The list answer is read as an array under `organizationVariables`, an assumption from the
-team variables. `delete` needs `confirmed: true`, is in no profile, and is offered only when a connection's
-`tools` list names it. The profiles are `organizationvariables-read` and `organizationvariables-manage` (list,
-create, update); neither is recommended. Sensitivity is
+team variables. `delete` needs `confirmed: true`. `list` and `delete` are in no profile and are offered only when a
+connection's `tools` list names them. The profile `organizationvariables-manage` holds create and update; it is not
+recommended. Sensitivity is
 `make-organization-variables-may-hold-secrets`; values are untrusted.
