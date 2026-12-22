@@ -182,6 +182,7 @@ func (m *Model) setHeat(on bool) tea.Cmd {
 	}
 	now := m.timeNow()
 	lv.mode, lv.from, lv.to = logModeRange, m.heatStart(now), localDay(now)
+	m.syncLogBar()
 	return m.loadLogs()
 }
 
