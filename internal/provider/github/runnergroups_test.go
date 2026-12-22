@@ -404,6 +404,32 @@ func TestRunnerGroupTargetsAreBoundBeforeIO(t *testing.T) {
 	}
 }
 
+// A visibility wider than selected is refused before any request where a target or an exclusion narrows the
+// repositories of the organization; without such a limit it is sent.
+func TestRunnerGroupVisibilityKeepsTheRepositoryLimit(t *testing.T) {
+	f, _, base := serveRunnerGroups(t)
+	reads := 0
+	core := runnerGroupsCore(t, base, &reads)
+	for _, connection := range []string{"org-repo", "org-repo-excluded"} {
+		for _, visibility := range []string{"all", "private"} {
+			before := len(f.recorded())
+			arguments := `{"organization":"orgs/octo-org","id":2,"visibility":"` + visibility + `"}`
+			_, err := invoke(t, core, runnerGroupsUpdate.ID, connection, arguments, true)
+			if !isInvalidRequest(err) || strings.Contains(err.Error(), "secret") || reads != 0 || len(f.recorded()) != before {
+				t.Errorf("%s %s = %v, want a refusal before any request", connection, visibility, err)
+			}
+		}
+	}
+	for _, arguments := range []struct{ connection, visibility string }{
+		{"org-repo-excluded", "selected"}, {"org-listed", "all"}, {"org-listed", "private"},
+	} {
+		if _, err := invoke(t, core, runnerGroupsUpdate.ID, arguments.connection,
+			`{"organization":"orgs/octo-org","id":2,"visibility":"`+arguments.visibility+`"}`, true); err != nil {
+			t.Errorf("%s %s = %v", arguments.connection, arguments.visibility, err)
+		}
+	}
+}
+
 // Every tool is offered only where a connection's tools list names it; the change needs confirmation and none
 // of the four sits in a standard profile, and only the reads in the administrator profile.
 func TestRunnerGroupToolsNeedTheirNameInTheToolsList(t *testing.T) {
