@@ -65,7 +65,7 @@ func scaleConfigYAML(units int) []byte {
 }
 
 // scalePage couples a server to one session and returns a function that fetches the overview page. Without a
-// store the server has no management service, so the page shows the snapshot alone.
+// store the server has no management service, so the page shows overview alone.
 func scalePage(b testing.TB, overview Overview, store *config.Store) func() *httptest.ResponseRecorder {
 	b.Helper()
 	resolver := secret.NewWith(func(string) string { return "" }, secret.NewMemoryStore(), nil, &redact.Redactor{})
@@ -73,7 +73,7 @@ func scalePage(b testing.TB, overview Overview, store *config.Store) func() *htt
 	if store != nil {
 		svc = manage.New(store, resolver, connlog.SurfaceWeb, &redact.Redactor{})
 	}
-	s, err := New(overview, nil, svc, resolver, &redact.Redactor{}, nil)
+	s, err := New(fixedOverview(overview), nil, svc, resolver, &redact.Redactor{}, nil)
 	if err != nil {
 		b.Fatalf("New: %v", err)
 	}
@@ -120,8 +120,8 @@ func BenchmarkScaleOverviewRender(b *testing.B) {
 	}
 }
 
-// BenchmarkScaleOverviewPage serves the overview the way a run does: the credential and connection rows are
-// rebuilt from the configuration file on every view, so each view also loads and validates the file.
+// BenchmarkScaleOverviewPage serves the overview the way a run does: each view loads and
+// validates the configuration file and rebuilds the credential and connection rows from it.
 func BenchmarkScaleOverviewPage(b *testing.B) {
 	for _, units := range scaleUnits {
 		b.Run(fmt.Sprintf("units-%d", units), func(b *testing.B) {
