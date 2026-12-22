@@ -59,6 +59,24 @@
       },
       "traits": {}
     },
+    "com.amazonaws.sesv2#AccountSharedPoolDeliveryMode": {
+      "type": "enum",
+      "members": {
+        "GLOBAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "GLOBAL"
+          }
+        },
+        "REGIONAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "REGIONAL"
+          }
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.sesv2#AccountSuspendedException": {
       "type": "structure",
       "members": {
@@ -320,7 +338,14 @@
       }
     },
     "com.amazonaws.sesv2#AttributesData": {
-      "type": "string"
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 1000
+        },
+        "smithy.api#sensitive": {}
+      }
     },
     "com.amazonaws.sesv2#BadRequestException": {
       "type": "structure",
@@ -905,6 +930,22 @@
         }
       }
     },
+    "com.amazonaws.sesv2#ConfigurationSetListManagementOptions": {
+      "type": "structure",
+      "members": {
+        "ContactListName": {
+          "target": "com.amazonaws.sesv2#ContactListName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "TopicName": {
+          "target": "com.amazonaws.sesv2#TopicName",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.sesv2#ConfigurationSetName": {
       "type": "string",
       "traits": {}
@@ -948,12 +989,528 @@
             "smithy.api#default": false
           }
         },
+        "AttributesData": {
+          "target": "com.amazonaws.sesv2#AttributesData",
+          "traits": {}
+        },
         "LastUpdatedTimestamp": {
           "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {}
+        },
+        "ContactExpiryTime": {
+          "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {}
+        },
+        "DefaultSubscriptionStatus": {
+          "target": "com.amazonaws.sesv2#DefaultContactSubscriptionStatus",
           "traits": {}
         }
       },
       "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeBooleanExpression": {
+      "type": "structure",
+      "members": {
+        "AttributeName": {
+          "target": "com.amazonaws.sesv2#ContactAttributeName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Operator": {
+          "target": "com.amazonaws.sesv2#ContactAttributeBooleanOperator",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeBooleanOperator": {
+      "type": "enum",
+      "members": {
+        "IS_TRUE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "IS_TRUE"
+          }
+        },
+        "IS_FALSE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "IS_FALSE"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeDateExpression": {
+      "type": "structure",
+      "members": {
+        "AttributeName": {
+          "target": "com.amazonaws.sesv2#ContactAttributeName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Operator": {
+          "target": "com.amazonaws.sesv2#ContactAttributeDateOperator",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Value": {
+          "target": "com.amazonaws.sesv2#ContactAttributeDateValue",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeDateOperator": {
+      "type": "enum",
+      "members": {
+        "BEFORE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "BEFORE"
+          }
+        },
+        "AFTER": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "AFTER"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeDateValue": {
+      "type": "timestamp",
+      "traits": {
+        "smithy.api#sensitive": {}
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeExistenceExpression": {
+      "type": "structure",
+      "members": {
+        "AttributeName": {
+          "target": "com.amazonaws.sesv2#ContactAttributeName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Operator": {
+          "target": "com.amazonaws.sesv2#ContactAttributeExistenceOperator",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeExistenceOperator": {
+      "type": "enum",
+      "members": {
+        "EXISTS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "EXISTS"
+          }
+        },
+        "NOT_EXISTS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NOT_EXISTS"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeExpression": {
+      "type": "union",
+      "members": {
+        "StringExpression": {
+          "target": "com.amazonaws.sesv2#ContactAttributeStringExpression",
+          "traits": {}
+        },
+        "NumberExpression": {
+          "target": "com.amazonaws.sesv2#ContactAttributeNumberExpression",
+          "traits": {}
+        },
+        "BooleanExpression": {
+          "target": "com.amazonaws.sesv2#ContactAttributeBooleanExpression",
+          "traits": {}
+        },
+        "DateExpression": {
+          "target": "com.amazonaws.sesv2#ContactAttributeDateExpression",
+          "traits": {}
+        },
+        "ExistenceExpression": {
+          "target": "com.amazonaws.sesv2#ContactAttributeExistenceExpression",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeExpressions": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#ContactAttributeExpression"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 30
+        }
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeFilter": {
+      "type": "structure",
+      "members": {
+        "LogicalOperator": {
+          "target": "com.amazonaws.sesv2#ContactAttributeLogicalOperator",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "FilterGroups": {
+          "target": "com.amazonaws.sesv2#ContactAttributeFilterGroups",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeFilterGroup": {
+      "type": "structure",
+      "members": {
+        "LogicalOperator": {
+          "target": "com.amazonaws.sesv2#ContactAttributeLogicalOperator",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Expressions": {
+          "target": "com.amazonaws.sesv2#ContactAttributeExpressions",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeFilterGroups": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#ContactAttributeFilterGroup"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 5
+        }
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeLogicalOperator": {
+      "type": "enum",
+      "members": {
+        "AND": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "AND"
+          }
+        },
+        "OR": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "OR"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeName": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        },
+        "smithy.api#pattern": "^\\A[^\\p{C}\\p{Z}$]+\\z$"
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeNumberExpression": {
+      "type": "structure",
+      "members": {
+        "AttributeName": {
+          "target": "com.amazonaws.sesv2#ContactAttributeName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Operator": {
+          "target": "com.amazonaws.sesv2#ContactAttributeNumberOperator",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Values": {
+          "target": "com.amazonaws.sesv2#ContactAttributeNumberValues",
+          "traits": {}
+        },
+        "Value": {
+          "target": "com.amazonaws.sesv2#ContactAttributeNumberValue",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeNumberOperator": {
+      "type": "enum",
+      "members": {
+        "EQUALS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "EQUALS"
+          }
+        },
+        "NOT_EQUALS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NOT_EQUALS"
+          }
+        },
+        "GREATER_THAN": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "GREATER_THAN"
+          }
+        },
+        "GREATER_THAN_OR_EQUAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "GREATER_THAN_OR_EQUAL"
+          }
+        },
+        "LESS_THAN": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "LESS_THAN"
+          }
+        },
+        "LESS_THAN_OR_EQUAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "LESS_THAN_OR_EQUAL"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeNumberValue": {
+      "type": "double",
+      "traits": {
+        "smithy.api#sensitive": {}
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeNumberValues": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#ContactAttributeNumberValue"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 10
+        }
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeStringExpression": {
+      "type": "structure",
+      "members": {
+        "AttributeName": {
+          "target": "com.amazonaws.sesv2#ContactAttributeName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Operator": {
+          "target": "com.amazonaws.sesv2#ContactAttributeStringOperator",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Values": {
+          "target": "com.amazonaws.sesv2#ContactAttributeStringValues",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeStringOperator": {
+      "type": "enum",
+      "members": {
+        "EQUALS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "EQUALS"
+          }
+        },
+        "NOT_EQUALS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NOT_EQUALS"
+          }
+        },
+        "CONTAINS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CONTAINS"
+          }
+        },
+        "NOT_CONTAINS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NOT_CONTAINS"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributeStringValue": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 256
+        },
+        "smithy.api#sensitive": {}
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeStringValues": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#ContactAttributeStringValue"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 10
+        }
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributeType": {
+      "type": "enum",
+      "members": {
+        "STRING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "STRING"
+          }
+        },
+        "NUMBER": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NUMBER"
+          }
+        },
+        "BOOLEAN": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "BOOLEAN"
+          }
+        },
+        "DATE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DATE"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributesSchema": {
+      "type": "map",
+      "key": {
+        "target": "com.amazonaws.sesv2#ContactAttributeName"
+      },
+      "value": {
+        "target": "com.amazonaws.sesv2#ContactAttributeType"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 20
+        }
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributesSchemaDetail": {
+      "type": "structure",
+      "members": {
+        "Type": {
+          "target": "com.amazonaws.sesv2#ContactAttributeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.sesv2#ContactAttributesSchemaStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributesSchemaDetailsMap": {
+      "type": "map",
+      "key": {
+        "target": "com.amazonaws.sesv2#ContactAttributeName"
+      },
+      "value": {
+        "target": "com.amazonaws.sesv2#ContactAttributesSchemaDetail"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 20
+        }
+      }
+    },
+    "com.amazonaws.sesv2#ContactAttributesSchemaStatus": {
+      "type": "enum",
+      "members": {
+        "PENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "PENDING"
+          }
+        },
+        "ACTIVE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACTIVE"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#ContactAttributesToGet": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#ContactAttributeName"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 20
+        }
+      }
     },
     "com.amazonaws.sesv2#ContactLanguage": {
       "type": "enum",
@@ -1000,6 +1557,10 @@
           "traits": {
             "smithy.api#required": {}
           }
+        },
+        "EmailAddressValidation": {
+          "target": "com.amazonaws.sesv2#EmailAddressValidation",
+          "traits": {}
         }
       },
       "traits": {}
@@ -1023,6 +1584,20 @@
     },
     "com.amazonaws.sesv2#ContactListName": {
       "type": "string"
+    },
+    "com.amazonaws.sesv2#ContactListOptions": {
+      "type": "union",
+      "members": {
+        "NoContactListOptions": {
+          "target": "com.amazonaws.sesv2#NoContactListOptions",
+          "traits": {}
+        },
+        "ListManagementOptions": {
+          "target": "com.amazonaws.sesv2#ConfigurationSetListManagementOptions",
+          "traits": {}
+        }
+      },
+      "traits": {}
     },
     "com.amazonaws.sesv2#Content": {
       "type": "structure",
@@ -1193,6 +1768,10 @@
         "MessageSecurityOptions": {
           "target": "com.amazonaws.sesv2#MessageSecurityOptions",
           "traits": {}
+        },
+        "ContactListOptions": {
+          "target": "com.amazonaws.sesv2#ContactListOptions",
+          "traits": {}
         }
       },
       "traits": {
@@ -1286,6 +1865,10 @@
         "Tags": {
           "target": "com.amazonaws.sesv2#TagList",
           "traits": {}
+        },
+        "AttributesSchema": {
+          "target": "com.amazonaws.sesv2#ContactAttributesSchema",
+          "traits": {}
         }
       },
       "traits": {
@@ -1327,6 +1910,10 @@
         },
         "AttributesData": {
           "target": "com.amazonaws.sesv2#AttributesData",
+          "traits": {}
+        },
+        "DefaultSubscriptionStatus": {
+          "target": "com.amazonaws.sesv2#DefaultContactSubscriptionStatus",
           "traits": {}
         }
       },
@@ -1578,6 +2165,96 @@
           "traits": {
             "smithy.api#required": {}
           }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.sesv2#CreateDnsSetupUrl": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.sesv2#CreateDnsSetupUrlRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.sesv2#CreateDnsSetupUrlResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.sesv2#BadRequestException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#DnsSetupNotSupportedException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#InternalServiceErrorException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#NotFoundException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#TooManyRequestsException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "POST",
+          "uri": "/v2/email/identities/{EmailIdentity}/dns-setup-url",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.sesv2#CreateDnsSetupUrlRequest": {
+      "type": "structure",
+      "members": {
+        "EmailIdentity": {
+          "target": "com.amazonaws.sesv2#Identity",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "Dkim": {
+          "target": "com.amazonaws.sesv2#DnsSetupDkim",
+          "traits": {}
+        },
+        "MailFrom": {
+          "target": "com.amazonaws.sesv2#DnsSetupMailFrom",
+          "traits": {}
+        },
+        "Dmarc": {
+          "target": "com.amazonaws.sesv2#DnsSetupDmarc",
+          "traits": {}
+        },
+        "Tracking": {
+          "target": "com.amazonaws.sesv2#DnsSetupTracking",
+          "traits": {}
+        },
+        "Bimi": {
+          "target": "com.amazonaws.sesv2#DnsSetupBimi",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.sesv2#CreateDnsSetupUrlResponse": {
+      "type": "structure",
+      "members": {
+        "SetupUrl": {
+          "target": "com.amazonaws.sesv2#DnsSetupUrl",
+          "traits": {}
+        },
+        "SetupRecords": {
+          "target": "com.amazonaws.sesv2#DnsSetupRecords",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "DnsProvider": {
+          "target": "com.amazonaws.sesv2#DnsSetupProvider",
+          "traits": {}
         }
       },
       "traits": {
@@ -2279,6 +2956,24 @@
           "target": "com.amazonaws.sesv2#ScalingMode",
           "traits": {
             "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DefaultContactSubscriptionStatus": {
+      "type": "enum",
+      "members": {
+        "INHERIT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INHERIT"
+          }
+        },
+        "OPT_OUT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "OPT_OUT"
           }
         }
       },
@@ -3063,6 +3758,16 @@
       "type": "string",
       "traits": {}
     },
+    "com.amazonaws.sesv2#DeliveryAttributes": {
+      "type": "structure",
+      "members": {
+        "SharedPoolDeliveryMode": {
+          "target": "com.amazonaws.sesv2#AccountSharedPoolDeliveryMode",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.sesv2#DeliveryEventType": {
       "type": "enum",
       "members": {
@@ -3118,6 +3823,10 @@
         },
         "MaxDeliverySeconds": {
           "target": "com.amazonaws.sesv2#MaxDeliverySeconds",
+          "traits": {}
+        },
+        "SharedPoolDeliveryMode": {
+          "target": "com.amazonaws.sesv2#SharedPoolDeliveryMode",
           "traits": {}
         }
       },
@@ -3563,6 +4272,184 @@
       },
       "traits": {}
     },
+    "com.amazonaws.sesv2#DnsSetupBimi": {
+      "type": "structure",
+      "members": {
+        "LogoUrl": {
+          "target": "com.amazonaws.sesv2#DnsSetupBimiUrl",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "CertificateUrl": {
+          "target": "com.amazonaws.sesv2#DnsSetupBimiUrl",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupBimiUrl": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 512
+        }
+      }
+    },
+    "com.amazonaws.sesv2#DnsSetupDkim": {
+      "type": "structure",
+      "members": {},
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupDmarc": {
+      "type": "structure",
+      "members": {},
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupMailFrom": {
+      "type": "structure",
+      "members": {},
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupNotSupportedException": {
+      "type": "structure",
+      "members": {
+        "message": {
+          "target": "com.amazonaws.sesv2#ErrorMessage"
+        }
+      },
+      "traits": {
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 400
+      }
+    },
+    "com.amazonaws.sesv2#DnsSetupProvider": {
+      "type": "string",
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupRecords": {
+      "type": "structure",
+      "members": {
+        "Dkim": {
+          "target": "com.amazonaws.sesv2#DnsSetupRecordsResult",
+          "traits": {}
+        },
+        "MailFrom": {
+          "target": "com.amazonaws.sesv2#DnsSetupRecordsResult",
+          "traits": {}
+        },
+        "Dmarc": {
+          "target": "com.amazonaws.sesv2#DnsSetupRecordsResult",
+          "traits": {}
+        },
+        "Tracking": {
+          "target": "com.amazonaws.sesv2#DnsSetupRecordsResult",
+          "traits": {}
+        },
+        "Bimi": {
+          "target": "com.amazonaws.sesv2#DnsSetupRecordsResult",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupRecordsOutcome": {
+      "type": "enum",
+      "members": {
+        "INCLUDED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INCLUDED"
+          }
+        },
+        "SKIPPED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SKIPPED"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupRecordsResult": {
+      "type": "structure",
+      "members": {
+        "Outcome": {
+          "target": "com.amazonaws.sesv2#DnsSetupRecordsOutcome",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Reason": {
+          "target": "com.amazonaws.sesv2#DnsSetupSkipReason",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupSkipReason": {
+      "type": "enum",
+      "members": {
+        "EXISTING_RECORD": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "EXISTING_RECORD"
+          }
+        },
+        "CONFLICT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CONFLICT"
+          }
+        },
+        "NOT_CONFIGURED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NOT_CONFIGURED"
+          }
+        },
+        "EXTERNAL_KEY": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "EXTERNAL_KEY"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupSubdomainPrefix": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 253
+        },
+        "smithy.api#pattern": "^\\A[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\z$"
+      }
+    },
+    "com.amazonaws.sesv2#DnsSetupTracking": {
+      "type": "structure",
+      "members": {
+        "SubdomainPrefix": {
+          "target": "com.amazonaws.sesv2#DnsSetupSubdomainPrefix",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#DnsSetupUrl": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 8000
+        },
+        "smithy.api#sensitive": {}
+      }
+    },
     "com.amazonaws.sesv2#DnsToken": {
       "type": "string"
     },
@@ -3785,6 +4672,46 @@
       "member": {
         "target": "com.amazonaws.sesv2#EmailAddress"
       }
+    },
+    "com.amazonaws.sesv2#EmailAddressValidation": {
+      "type": "structure",
+      "members": {
+        "Status": {
+          "target": "com.amazonaws.sesv2#FeatureStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ConfidenceVerdictThreshold": {
+          "target": "com.amazonaws.sesv2#EmailAddressValidationConfidenceVerdictThreshold",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#EmailAddressValidationConfidenceVerdictThreshold": {
+      "type": "enum",
+      "members": {
+        "MEDIUM": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "MEDIUM"
+          }
+        },
+        "HIGH": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "HIGH"
+          }
+        },
+        "MANAGED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "MANAGED"
+          }
+        }
+      },
+      "traits": {}
     },
     "com.amazonaws.sesv2#EmailContent": {
       "type": "structure",
@@ -4428,6 +5355,10 @@
         "PricingAttributes": {
           "target": "com.amazonaws.sesv2#PricingAttributes",
           "traits": {}
+        },
+        "DeliveryAttributes": {
+          "target": "com.amazonaws.sesv2#DeliveryAttributes",
+          "traits": {}
         }
       },
       "traits": {
@@ -4628,6 +5559,10 @@
         "MessageSecurityOptions": {
           "target": "com.amazonaws.sesv2#MessageSecurityOptions",
           "traits": {}
+        },
+        "ContactListOptions": {
+          "target": "com.amazonaws.sesv2#ContactListOptions",
+          "traits": {}
         }
       },
       "traits": {
@@ -4729,6 +5664,10 @@
         "Tags": {
           "target": "com.amazonaws.sesv2#TagList",
           "traits": {}
+        },
+        "AttributesSchemaDetails": {
+          "target": "com.amazonaws.sesv2#ContactAttributesSchemaDetailsMap",
+          "traits": {}
         }
       },
       "traits": {
@@ -4792,6 +5731,14 @@
         },
         "LastUpdatedTimestamp": {
           "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {}
+        },
+        "ContactExpiryTime": {
+          "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {}
+        },
+        "DefaultSubscriptionStatus": {
+          "target": "com.amazonaws.sesv2#DefaultContactSubscriptionStatus",
           "traits": {}
         }
       },
@@ -5682,6 +6629,71 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.sesv2#GetHealth": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.sesv2#GetHealthRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.sesv2#GetHealthResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.sesv2#BadRequestException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#InternalServiceErrorException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#NotFoundException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#TooManyRequestsException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/v2/email/vdm/health",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.sesv2#GetHealthRequest": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.sesv2#GetHealthResponse": {
+      "type": "structure",
+      "members": {
+        "Score": {
+          "target": "com.amazonaws.sesv2#HealthScore",
+          "traits": {}
+        },
+        "Status": {
+          "target": "com.amazonaws.sesv2#HealthStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "LastUpdatedTimestamp": {
+          "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {}
+        },
+        "Vitals": {
+          "target": "com.amazonaws.sesv2#HealthVitalList",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.sesv2#GetImportJob": {
       "type": "operation",
       "input": {
@@ -5912,6 +6924,65 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.sesv2#GetRecommendation": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.sesv2#GetRecommendationRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.sesv2#GetRecommendationResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.sesv2#BadRequestException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#InternalServiceErrorException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#NotFoundException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#TooManyRequestsException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/v2/email/vdm/recommendations/{RecommendationId}",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.sesv2#GetRecommendationRequest": {
+      "type": "structure",
+      "members": {
+        "RecommendationId": {
+          "target": "com.amazonaws.sesv2#RecommendationId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.sesv2#GetRecommendationResponse": {
+      "type": "structure",
+      "members": {
+        "Recommendation": {
+          "target": "com.amazonaws.sesv2#RecommendationDetails",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.sesv2#GetReputationEntity": {
       "type": "operation",
       "input": {
@@ -6094,6 +7165,10 @@
         "OptimizedSharedDelivery": {
           "target": "com.amazonaws.sesv2#FeatureStatus",
           "traits": {}
+        },
+        "ActionMode": {
+          "target": "com.amazonaws.sesv2#RecommendationActionMode",
+          "traits": {}
         }
       },
       "traits": {}
@@ -6107,6 +7182,194 @@
         }
       },
       "traits": {}
+    },
+    "com.amazonaws.sesv2#HealthIssue": {
+      "type": "structure",
+      "members": {
+        "Title": {
+          "target": "com.amazonaws.sesv2#RecommendationTitle",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Points": {
+          "target": "com.amazonaws.sesv2#HealthScore",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "RecommendationIds": {
+          "target": "com.amazonaws.sesv2#RecommendationIdList",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#HealthIssueList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#HealthIssue"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 50
+        }
+      }
+    },
+    "com.amazonaws.sesv2#HealthScore": {
+      "type": "integer",
+      "traits": {
+        "smithy.api#range": {
+          "min": 0,
+          "max": 100
+        }
+      }
+    },
+    "com.amazonaws.sesv2#HealthStatus": {
+      "type": "enum",
+      "members": {
+        "HEALTHY": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "HEALTHY"
+          }
+        },
+        "INFO": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INFO"
+          }
+        },
+        "WARNING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "WARNING"
+          }
+        },
+        "INSUFFICIENT_DATA": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INSUFFICIENT_DATA"
+          }
+        },
+        "DISABLED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DISABLED"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#HealthStatusReason": {
+      "type": "enum",
+      "members": {
+        "PENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "PENDING"
+          }
+        },
+        "STALE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "STALE"
+          }
+        },
+        "NOT_APPLICABLE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NOT_APPLICABLE"
+          }
+        },
+        "PROBATION": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "PROBATION"
+          }
+        },
+        "SHUTDOWN": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SHUTDOWN"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#HealthVital": {
+      "type": "structure",
+      "members": {
+        "VitalName": {
+          "target": "com.amazonaws.sesv2#HealthVitalName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.sesv2#HealthStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Reason": {
+          "target": "com.amazonaws.sesv2#HealthStatusReason",
+          "traits": {}
+        },
+        "Score": {
+          "target": "com.amazonaws.sesv2#HealthScore",
+          "traits": {}
+        },
+        "MaxScore": {
+          "target": "com.amazonaws.sesv2#HealthScore",
+          "traits": {}
+        },
+        "Issues": {
+          "target": "com.amazonaws.sesv2#HealthIssueList",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#HealthVitalList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#HealthVital"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 3
+        }
+      }
+    },
+    "com.amazonaws.sesv2#HealthVitalName": {
+      "type": "enum",
+      "members": {
+        "READINESS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "READINESS"
+          }
+        },
+        "DELIVERY": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DELIVERY"
+          }
+        },
+        "ENGAGEMENT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ENGAGEMENT"
+          }
+        }
+      }
     },
     "com.amazonaws.sesv2#HostedZone": {
       "type": "string"
@@ -6792,6 +8055,10 @@
         "TopicFilter": {
           "target": "com.amazonaws.sesv2#TopicFilter",
           "traits": {}
+        },
+        "AttributeFilter": {
+          "target": "com.amazonaws.sesv2#ContactAttributeFilter",
+          "traits": {}
         }
       },
       "traits": {}
@@ -6816,6 +8083,10 @@
         },
         "NextToken": {
           "target": "com.amazonaws.sesv2#NextToken",
+          "traits": {}
+        },
+        "AttributesToGet": {
+          "target": "com.amazonaws.sesv2#ContactAttributesToGet",
           "traits": {}
         }
       },
@@ -7566,6 +8837,91 @@
       },
       "traits": {}
     },
+    "com.amazonaws.sesv2#ListRecommendationEvents": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.sesv2#ListRecommendationEventsRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.sesv2#ListRecommendationEventsResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.sesv2#BadRequestException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#InternalServiceErrorException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#NotFoundException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#TooManyRequestsException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "POST",
+          "uri": "/v2/email/vdm/recommendations/{RecommendationId}/events/list",
+          "code": 200
+        },
+        "smithy.api#paginated": {
+          "inputToken": "NextToken",
+          "outputToken": "NextToken",
+          "items": "Events",
+          "pageSize": "PageSize"
+        }
+      }
+    },
+    "com.amazonaws.sesv2#ListRecommendationEventsRequest": {
+      "type": "structure",
+      "members": {
+        "RecommendationId": {
+          "target": "com.amazonaws.sesv2#RecommendationId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "Type": {
+          "target": "com.amazonaws.sesv2#RecommendationEventType",
+          "traits": {}
+        },
+        "SortOrder": {
+          "target": "com.amazonaws.sesv2#SortOrder",
+          "traits": {}
+        },
+        "NextToken": {
+          "target": "com.amazonaws.sesv2#NextToken",
+          "traits": {}
+        },
+        "PageSize": {
+          "target": "com.amazonaws.sesv2#MaxItems",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.sesv2#ListRecommendationEventsResponse": {
+      "type": "structure",
+      "members": {
+        "Events": {
+          "target": "com.amazonaws.sesv2#RecommendationEventList",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.sesv2#NextToken",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.sesv2#ListRecommendationFilterValue": {
       "type": "string",
       "traits": {
@@ -7647,6 +9003,12 @@
           "target": "smithy.api#Unit",
           "traits": {
             "smithy.api#enumValue": "RESOURCE_ARN"
+          }
+        },
+        "VITAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "VITAL"
           }
         }
       },
@@ -8254,6 +9616,16 @@
       },
       "traits": {}
     },
+    "com.amazonaws.sesv2#MailManagerRuleSetArn": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 20,
+          "max": 1011
+        },
+        "smithy.api#pattern": "^arn:(aws|aws-[a-z-]+):ses:[a-z]{2,4}-[a-z-]+-[0-9]:[0-9]{1,20}:mailmanager-rule-set/rs-[a-z0-9]{24,62}$"
+      }
+    },
     "com.amazonaws.sesv2#MailType": {
       "type": "enum",
       "members": {
@@ -8518,6 +9890,28 @@
     },
     "com.amazonaws.sesv2#MessageTagValue": {
       "type": "string",
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#MessageThreading": {
+      "type": "structure",
+      "members": {
+        "Status": {
+          "target": "com.amazonaws.sesv2#FeatureStatus",
+          "traits": {}
+        },
+        "ReplyToLocalPartPrefix": {
+          "target": "com.amazonaws.sesv2#ReplyToLocalPartPrefix",
+          "traits": {}
+        },
+        "ReplyToDisplayName": {
+          "target": "com.amazonaws.sesv2#ReplyToDisplayName",
+          "traits": {}
+        },
+        "ReplyRuleSetArn": {
+          "target": "com.amazonaws.sesv2#MailManagerRuleSetArn",
+          "traits": {}
+        }
+      },
       "traits": {}
     },
     "com.amazonaws.sesv2#Metric": {
@@ -8788,6 +10182,11 @@
         "smithy.api#pattern": "^^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
       }
     },
+    "com.amazonaws.sesv2#NoContactListOptions": {
+      "type": "structure",
+      "members": {},
+      "traits": {}
+    },
     "com.amazonaws.sesv2#NotFoundException": {
       "type": "structure",
       "members": {
@@ -9004,6 +10403,51 @@
       }
     },
     "com.amazonaws.sesv2#PutAccountDedicatedIpWarmupAttributesResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.sesv2#PutAccountDeliveryAttributes": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.sesv2#PutAccountDeliveryAttributesRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.sesv2#PutAccountDeliveryAttributesResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.sesv2#BadRequestException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#TooManyRequestsException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "POST",
+          "uri": "/v2/email/account/delivery",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.sesv2#PutAccountDeliveryAttributesRequest": {
+      "type": "structure",
+      "members": {
+        "SharedPoolDeliveryMode": {
+          "target": "com.amazonaws.sesv2#AccountSharedPoolDeliveryMode",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.sesv2#PutAccountDeliveryAttributesResponse": {
       "type": "structure",
       "members": {},
       "traits": {
@@ -9366,6 +10810,10 @@
         },
         "MaxDeliverySeconds": {
           "target": "com.amazonaws.sesv2#MaxDeliverySeconds",
+          "traits": {}
+        },
+        "SharedPoolDeliveryMode": {
+          "target": "com.amazonaws.sesv2#SharedPoolDeliveryMode",
           "traits": {}
         }
       },
@@ -10376,12 +11824,349 @@
         "Impact": {
           "target": "com.amazonaws.sesv2#RecommendationImpact",
           "traits": {}
+        },
+        "RecommendationId": {
+          "target": "com.amazonaws.sesv2#RecommendationId",
+          "traits": {}
+        },
+        "Title": {
+          "target": "com.amazonaws.sesv2#RecommendationTitle",
+          "traits": {}
+        },
+        "Vital": {
+          "target": "com.amazonaws.sesv2#HealthVitalName",
+          "traits": {}
         }
       },
       "traits": {}
     },
+    "com.amazonaws.sesv2#RecommendationAction": {
+      "type": "structure",
+      "members": {
+        "Description": {
+          "target": "com.amazonaws.sesv2#RecommendationActionDescription",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ActionType": {
+          "target": "com.amazonaws.sesv2#RecommendationActionType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.sesv2#RecommendationActionStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Reversibility": {
+          "target": "com.amazonaws.sesv2#RecommendationActionReversibility",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#RecommendationActionDescription": {
+      "type": "string"
+    },
+    "com.amazonaws.sesv2#RecommendationActionMode": {
+      "type": "enum",
+      "members": {
+        "MANUAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "MANUAL"
+          }
+        },
+        "AUTO": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "AUTO"
+          }
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationActionReversibility": {
+      "type": "enum",
+      "members": {
+        "REVERSIBLE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "REVERSIBLE"
+          }
+        },
+        "NOT_REVERSIBLE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NOT_REVERSIBLE"
+          }
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationActionStatus": {
+      "type": "enum",
+      "members": {
+        "PENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "PENDING"
+          }
+        },
+        "IN_PROGRESS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "IN_PROGRESS"
+          }
+        },
+        "SUCCESS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SUCCESS"
+          }
+        },
+        "FAILED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "FAILED"
+          }
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationActionType": {
+      "type": "enum",
+      "members": {
+        "SES_MANAGED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SES_MANAGED"
+          }
+        },
+        "CUSTOMER_MANAGED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CUSTOMER_MANAGED"
+          }
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationDecision": {
+      "type": "enum",
+      "members": {
+        "ACCEPTED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACCEPTED"
+          }
+        },
+        "REJECTED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "REJECTED"
+          }
+        },
+        "REVERTED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "REVERTED"
+          }
+        }
+      }
+    },
     "com.amazonaws.sesv2#RecommendationDescription": {
       "type": "string"
+    },
+    "com.amazonaws.sesv2#RecommendationDetails": {
+      "type": "structure",
+      "members": {
+        "RecommendationId": {
+          "target": "com.amazonaws.sesv2#RecommendationId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Title": {
+          "target": "com.amazonaws.sesv2#RecommendationTitle",
+          "traits": {}
+        },
+        "ResourceArn": {
+          "target": "com.amazonaws.sesv2#AmazonResourceName",
+          "traits": {}
+        },
+        "Type": {
+          "target": "com.amazonaws.sesv2#RecommendationType",
+          "traits": {}
+        },
+        "Description": {
+          "target": "com.amazonaws.sesv2#RecommendationDescription",
+          "traits": {}
+        },
+        "Status": {
+          "target": "com.amazonaws.sesv2#RecommendationStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Impact": {
+          "target": "com.amazonaws.sesv2#RecommendationImpact",
+          "traits": {}
+        },
+        "Vital": {
+          "target": "com.amazonaws.sesv2#HealthVitalName",
+          "traits": {}
+        },
+        "SuccessCondition": {
+          "target": "com.amazonaws.sesv2#RecommendationSuccessCondition",
+          "traits": {}
+        },
+        "CreatedTimestamp": {
+          "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {}
+        },
+        "LastUpdatedTimestamp": {
+          "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {}
+        },
+        "Action": {
+          "target": "com.amazonaws.sesv2#RecommendationAction",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#RecommendationEvent": {
+      "type": "structure",
+      "members": {
+        "EventId": {
+          "target": "com.amazonaws.sesv2#RecommendationEventId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Type": {
+          "target": "com.amazonaws.sesv2#RecommendationEventType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Timestamp": {
+          "target": "com.amazonaws.sesv2#Timestamp",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.sesv2#RecommendationEventDescription",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Metadata": {
+          "target": "com.amazonaws.sesv2#RecommendationEventMetadata",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#RecommendationEventDescription": {
+      "type": "string"
+    },
+    "com.amazonaws.sesv2#RecommendationEventId": {
+      "type": "string"
+    },
+    "com.amazonaws.sesv2#RecommendationEventList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#RecommendationEvent"
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationEventMetadata": {
+      "type": "map",
+      "key": {
+        "target": "com.amazonaws.sesv2#RecommendationEventMetadataName"
+      },
+      "value": {
+        "target": "com.amazonaws.sesv2#RecommendationEventMetadataValues"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 20
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationEventMetadataName": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationEventMetadataValue": {
+      "type": "string",
+      "traits": {
+        "smithy.api#sensitive": {}
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationEventMetadataValues": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#RecommendationEventMetadataValue"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 100
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationEventType": {
+      "type": "enum",
+      "members": {
+        "EVIDENCE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "EVIDENCE"
+          }
+        },
+        "ACTION": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACTION"
+          }
+        },
+        "OUTCOME": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "OUTCOME"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#RecommendationId": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
+    "com.amazonaws.sesv2#RecommendationIdList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.sesv2#RecommendationId"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 100
+        }
+      }
     },
     "com.amazonaws.sesv2#RecommendationImpact": {
       "type": "enum",
@@ -10396,6 +12181,24 @@
           "target": "smithy.api#Unit",
           "traits": {
             "smithy.api#enumValue": "HIGH"
+          }
+        },
+        "NONE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NONE"
+          }
+        },
+        "MEDIUM": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "MEDIUM"
+          }
+        },
+        "CRITICAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CRITICAL"
           }
         }
       }
@@ -10414,6 +12217,49 @@
           "traits": {
             "smithy.api#enumValue": "FIXED"
           }
+        },
+        "PENDING_REVIEW": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "PENDING_REVIEW"
+          }
+        },
+        "ACCEPTED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACCEPTED"
+          }
+        },
+        "REJECTED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "REJECTED"
+          }
+        },
+        "MONITORING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "MONITORING"
+          }
+        },
+        "REVERTED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "REVERTED"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.sesv2#RecommendationSuccessCondition": {
+      "type": "string"
+    },
+    "com.amazonaws.sesv2#RecommendationTitle": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 128
         }
       }
     },
@@ -10509,6 +12355,26 @@
         }
       },
       "traits": {}
+    },
+    "com.amazonaws.sesv2#ReplyToDisplayName": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 64
+        },
+        "smithy.api#pattern": "^\\A[^\\r\\n\"\\\\]*\\z$"
+      }
+    },
+    "com.amazonaws.sesv2#ReplyToLocalPartPrefix": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 16
+        },
+        "smithy.api#pattern": "^\\A([A-Za-z0-9]([A-Za-z0-9_-]*[A-Za-z0-9])?)?\\z$"
+      }
     },
     "com.amazonaws.sesv2#ReportId": {
       "type": "string",
@@ -11234,6 +13100,30 @@
         "smithy.api#default": 0
       }
     },
+    "com.amazonaws.sesv2#SharedPoolDeliveryMode": {
+      "type": "enum",
+      "members": {
+        "GLOBAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "GLOBAL"
+          }
+        },
+        "REGIONAL": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "REGIONAL"
+          }
+        },
+        "ACCOUNT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACCOUNT"
+          }
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.sesv2#SignatureFormat": {
       "type": "enum",
       "members": {
@@ -11293,6 +13183,9 @@
         },
         {
           "target": "com.amazonaws.sesv2#CreateDeliverabilityTestReport"
+        },
+        {
+          "target": "com.amazonaws.sesv2#CreateDnsSetupUrl"
         },
         {
           "target": "com.amazonaws.sesv2#CreateEmailIdentity"
@@ -11418,6 +13311,9 @@
           "target": "com.amazonaws.sesv2#GetExportJob"
         },
         {
+          "target": "com.amazonaws.sesv2#GetHealth"
+        },
+        {
           "target": "com.amazonaws.sesv2#GetImportJob"
         },
         {
@@ -11425,6 +13321,9 @@
         },
         {
           "target": "com.amazonaws.sesv2#GetMultiRegionEndpoint"
+        },
+        {
+          "target": "com.amazonaws.sesv2#GetRecommendation"
         },
         {
           "target": "com.amazonaws.sesv2#GetReputationEntity"
@@ -11475,6 +13374,9 @@
           "target": "com.amazonaws.sesv2#ListMultiRegionEndpoints"
         },
         {
+          "target": "com.amazonaws.sesv2#ListRecommendationEvents"
+        },
+        {
           "target": "com.amazonaws.sesv2#ListRecommendations"
         },
         {
@@ -11497,6 +13399,9 @@
         },
         {
           "target": "com.amazonaws.sesv2#PutAccountDedicatedIpWarmupAttributes"
+        },
+        {
+          "target": "com.amazonaws.sesv2#PutAccountDeliveryAttributes"
         },
         {
           "target": "com.amazonaws.sesv2#PutAccountDetails"
@@ -11605,6 +13510,9 @@
         },
         {
           "target": "com.amazonaws.sesv2#UpdateEmailTemplate"
+        },
+        {
+          "target": "com.amazonaws.sesv2#UpdateRecommendation"
         },
         {
           "target": "com.amazonaws.sesv2#UpdateReputationEntityCustomerManagedStatus"
@@ -13554,6 +15462,23 @@
       },
       "traits": {}
     },
+    "com.amazonaws.sesv2#SortOrder": {
+      "type": "enum",
+      "members": {
+        "ASCENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ASCENDING"
+          }
+        },
+        "DESCENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DESCENDING"
+          }
+        }
+      }
+    },
     "com.amazonaws.sesv2#Status": {
       "type": "enum",
       "members": {
@@ -14266,6 +16191,10 @@
           "traits": {
             "smithy.api#required": {}
           }
+        },
+        "SubscriptionManagement": {
+          "target": "com.amazonaws.sesv2#FeatureStatus",
+          "traits": {}
         }
       },
       "traits": {}
@@ -14339,11 +16268,16 @@
         "CustomRedirectDomain": {
           "target": "com.amazonaws.sesv2#CustomRedirectDomain",
           "traits": {
-            "smithy.api#required": {}
+            "smithy.api#addedDefault": {},
+            "smithy.api#default": ""
           }
         },
         "HttpsPolicy": {
           "target": "com.amazonaws.sesv2#HttpsPolicy",
+          "traits": {}
+        },
+        "MessageThreading": {
+          "target": "com.amazonaws.sesv2#MessageThreading",
           "traits": {}
         }
       },
@@ -14515,6 +16449,14 @@
         "MessageSecurityOptions": {
           "target": "com.amazonaws.sesv2#MessageSecurityOptions",
           "traits": {}
+        },
+        "TrackingOptions": {
+          "target": "com.amazonaws.sesv2#TrackingOptions",
+          "traits": {}
+        },
+        "ContactListOptions": {
+          "target": "com.amazonaws.sesv2#ContactListOptions",
+          "traits": {}
         }
       },
       "traits": {
@@ -14605,6 +16547,10 @@
         "Description": {
           "target": "com.amazonaws.sesv2#Description",
           "traits": {}
+        },
+        "AttributesSchema": {
+          "target": "com.amazonaws.sesv2#ContactAttributesSchema",
+          "traits": {}
         }
       },
       "traits": {
@@ -14647,6 +16593,10 @@
         },
         "AttributesData": {
           "target": "com.amazonaws.sesv2#AttributesData",
+          "traits": {}
+        },
+        "DefaultSubscriptionStatus": {
+          "target": "com.amazonaws.sesv2#DefaultContactSubscriptionStatus",
           "traits": {}
         }
       },
@@ -14851,6 +16801,65 @@
       }
     },
     "com.amazonaws.sesv2#UpdateEmailTemplateResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.sesv2#UpdateRecommendation": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.sesv2#UpdateRecommendationRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.sesv2#UpdateRecommendationResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.sesv2#BadRequestException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#ConflictException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#InternalServiceErrorException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#NotFoundException"
+        },
+        {
+          "target": "com.amazonaws.sesv2#TooManyRequestsException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "PUT",
+          "uri": "/v2/email/vdm/recommendations/{RecommendationId}",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.sesv2#UpdateRecommendationRequest": {
+      "type": "structure",
+      "members": {
+        "RecommendationId": {
+          "target": "com.amazonaws.sesv2#RecommendationId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.sesv2#RecommendationDecision",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.sesv2#UpdateRecommendationResponse": {
       "type": "structure",
       "members": {},
       "traits": {

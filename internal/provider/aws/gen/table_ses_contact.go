@@ -14,6 +14,7 @@ const (
 	descSESUnsub     = "True when the contact opted out of every topic of the list"
 	descSESAttrs     = "Attributes of the contact as JSON text, such as a name or a company; untrusted"
 
+	reasonSESAttributes   = "the model marks the attributes sensitive; they are personal data the caller writes and reads, not a credential"
 	reasonSESQuota        = "the documented tag limit of the service, which the model does not state"
 	reasonSESTemplateSize = "the documented template size limit of 500 KB, which the model does not state"
 )
@@ -206,6 +207,7 @@ var sesContactTools = []Operation{
 		Title: "Get an SES contact",
 		Description: "Return one contact of a list: topic preferences, the default preferences of the topics, unsubscribe " +
 			"state, attributes, and timestamps. The email address and the attributes are personal data and untrusted. Needs ses:GetContact.",
+		Release: []Release{{Member: "AttributesData", Reason: reasonSESAttributes}},
 		Arguments: map[string]Argument{
 			"ContactListName": {Description: descSESListName},
 			"EmailAddress":    {Description: descSESAddress},
@@ -216,7 +218,7 @@ var sesContactTools = []Operation{
 			"TopicPreferences":        {Description: "Preferences the contact set"},
 			"TopicDefaultPreferences": {Description: "Default preferences of the topics that the contact set none for"},
 			"UnsubscribeAll":          {Description: descSESUnsub},
-			"AttributesData":          {Description: descSESAttrs},
+			"AttributesData":          {Description: descSESAttrs, MaxLen: 128 << 10},
 			"CreatedTimestamp":        {Description: "When the contact was created"},
 			"LastUpdatedTimestamp":    {Description: "When the contact was last changed"},
 		},
@@ -229,6 +231,7 @@ var sesContactTools = []Operation{
 		Description: "Add a contact to a list with optional topic preferences, unsubscribe state, and attributes. The email " +
 			"address is personal data. Needs ses:CreateContact. Not repeated after an unclear outcome: read the contact " +
 			"before trying again. " + sesWriteRule,
+		Release: []Release{{Member: "AttributesData", Reason: reasonSESAttributes}},
 		Arguments: map[string]Argument{
 			"ContactListName":  {Description: descSESListName},
 			"EmailAddress":     {Description: descSESAddress},
@@ -244,6 +247,7 @@ var sesContactTools = []Operation{
 		Title: "Update an SES contact",
 		Description: "Replace the topic preferences, unsubscribe state, and attributes of a contact; what is left out is reset, " +
 			"so give everything to keep. Needs ses:UpdateContact. " + sesWriteRule,
+		Release: []Release{{Member: "AttributesData", Reason: reasonSESAttributes}},
 		Arguments: map[string]Argument{
 			"ContactListName":  {Description: descSESListName},
 			"EmailAddress":     {Description: descSESAddress},

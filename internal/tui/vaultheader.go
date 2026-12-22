@@ -238,6 +238,8 @@ func (m *Model) handleVaultLockKey() tea.Cmd {
 // from.
 type vaultUnlockPrompt struct {
 	back screen
+	// note is what a restarted editor says in the dialog it opens itself, empty in every other one.
+	note string
 }
 
 func (m *Model) openVaultUnlockPrompt(back screen) {
@@ -279,8 +281,8 @@ func (m *Model) vaultUnlockAsk() ask {
 	q := ask{title: tUnlockTitle, question: m.vaultUnlockHint(), input: true, masked: true, keep: actEnter,
 		answers: []kittui.Answer{{Action: actEnter, Label: hintLabelID("{enter} unlock")},
 			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
-	if m.restartNote != "" {
-		q.details = []kittui.DialogLine{{Text: m.restartNote}}
+	if m.vaultUnlock.note != "" {
+		q.details = []kittui.DialogLine{{Text: m.vaultUnlock.note}}
 	}
 	return q
 }
@@ -334,6 +336,7 @@ func (m *Model) handleVaultUnlocked(msg vaultUnlockedMsg) tea.Cmd {
 		m.vaultBusy, m.busy = false, ""
 		if errors.Is(msg.err, vault.ErrWrongPassphrase) {
 			m.openVaultUnlockPrompt(msg.back)
+			m.vaultUnlock.note = msg.asked.note
 			m.fail = tr(tPassphraseWrong)
 			return nil
 		}

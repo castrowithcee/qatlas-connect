@@ -123,7 +123,7 @@ var sesConfigurationTools = []Operation{
 			"ArchivingOptions":       {Description: "Mail archive: archive_arn, " + descSESArchive},
 			"MessageSecurityOptions": {Description: descSESSecure},
 		},
-		Guards:     []string{"ses-configuration-set-values"},
+		Guards:     []string{"ses-configuration-set-values", "ses-tracking-domain"},
 		SampleArgs: `{"tracking_options":{"custom_redirect_domain":"track.example.com"}}`,
 		Examples: []Example{{Description: "Create a configuration set with tracking over HTTPS",
 			Arguments: `{"configuration_set_name":"newsletter","tracking_options":{"custom_redirect_domain":"track.example.com","https_policy":"REQUIRE"},"sending_options":{"sending_enabled":true}}`}},
@@ -295,5 +295,6 @@ func mergeFields(a, b map[string]Field) map[string]Field {
 func init() {
 	declareGuards(
 		"ses-configuration-set-values",
+		"ses-tracking-domain",
 	)
 }

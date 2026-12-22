@@ -10,7 +10,7 @@ import (
 )
 
 // excludedSTSActions are the operations the sts table excludes; no tool may send one.
-var excludedSTSActions = []string{"AssumeRole", "AssumeRoleWithSAML", "AssumeRoleWithWebIdentity", "AssumeRoot", "GetDelegatedAccessToken", "GetFederationToken", "GetSessionToken", "GetWebIdentityToken"}
+var excludedSTSActions = []string{"AssumeRole", "AssumeRoleWithSAML", "AssumeRoleWithWebIdentity", "AssumeRoot", "GetDelegatedAccessToken", "GetFederationToken", "GetSessionToken", "GetWebIdentityToken", "GetCertificate", "GetScopedCredentials", "IssueWorkloadIdentityContext"}
 
 // excludedIAMActions are the operations the iam table excludes; no tool may send one.
 var excludedIAMActions = []string{"AcceptDelegationRequest", "AddClientIDToOpenIDConnectProvider", "ChangePassword", "CreateAccessKey", "CreateDelegationRequest", "CreateLoginProfile", "CreateOpenIDConnectProvider", "CreateSAMLProvider", "CreateServiceSpecificCredential", "CreateUser", "CreateVirtualMFADevice", "DeactivateMFADevice", "DeleteLoginProfile", "EnableMFADevice", "EnableOutboundWebIdentityFederation", "ResetServiceSpecificCredential", "ResyncMFADevice", "SendDelegationToken", "UpdateLoginProfile", "UpdateOpenIDConnectProviderThumbprint", "UpdateSAMLProvider", "UploadSSHPublicKey", "UploadServerCertificate", "UploadSigningCertificate"}
