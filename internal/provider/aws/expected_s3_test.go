@@ -19,6 +19,8 @@ func init() {
 	expectReadback(
 		"aws.s3.analytics.put",
 		"aws.s3.inventory.put",
+		"aws.s3.multipart-upload.upload-part-copy",
+		"aws.s3.object.copy",
 		"aws.s3.public-access-block.put",
 	)
 	expectSummary(
