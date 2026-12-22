@@ -119,8 +119,8 @@ func checkFilesEntry(entry string) error {
 	return nil
 }
 
-// isHomeDir reports whether the paths entry spells the user's home directory. Without a known home directory
-// it reports false.
+// isHomeDir reports whether the paths entry names the user's home directory, however it is written, also
+// through a link. Without a known home directory it reports false.
 func isHomeDir(entry string) bool {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -131,10 +131,16 @@ func isHomeDir(entry string) bool {
 		return false
 	}
 	home, dir = filepath.Clean(home), filepath.Clean(dir)
-	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
-		return strings.EqualFold(dir, home) // file names usually ignore case there
+	foldsCase := runtime.GOOS == "windows" || runtime.GOOS == "darwin" // file names usually ignore case there
+	if dir == home || foldsCase && strings.EqualFold(dir, home) {
+		return true
 	}
-	return dir == home
+	homeInfo, err := os.Stat(home)
+	if err != nil {
+		return false
+	}
+	info, err := os.Stat(dir)
+	return err == nil && os.SameFile(info, homeInfo)
 }
 
 // FilesWarnings names every files entry that does not name an existing directory, one line per entry,

@@ -148,6 +148,30 @@ func TestFilesRefuseTheHomeDirectoryInEverySpelling(t *testing.T) {
 	}
 }
 
+func TestFilesRefuseALinkToTheHomeDirectory(t *testing.T) {
+	top := t.TempDir()
+	home, link := filepath.Join(top, "home"), filepath.Join(top, "link")
+	if err := os.MkdirAll(filepath.Join(home, "in"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(home, link); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	for _, tt := range []struct{ name, home, entry string }{
+		{"entry is a link", home, link},
+		{"home is a link", link, home},
+	} {
+		t.Setenv("HOME", tt.home)
+		t.Setenv("USERPROFILE", tt.home)
+		if CheckFilesEntry(tt.entry) == nil {
+			t.Errorf("%s: accepted", tt.name)
+		}
+		if err := CheckFilesEntry(filepath.Join(tt.entry, "in")); err != nil {
+			t.Errorf("%s: a directory below = %v", tt.name, err)
+		}
+	}
+}
+
 func TestFilesNeedAProviderWithToolsOfTheDirection(t *testing.T) {
 	for _, tt := range []struct {
 		name, service, files, want string
