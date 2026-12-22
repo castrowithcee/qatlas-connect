@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -97,6 +98,80 @@ func TestReopenedVaultFormIgnoresTheOldPassphraseCheck(t *testing.T) {
 			}
 			if flow != migrateFlow && !m.adminSessionActive() {
 				t.Error("the new check started no admin session")
+			}
+		})
+	}
+}
+
+// startMigratePlan starts the migration over a locked or an unlocked vault and returns the plan that is still
+// being made.
+func startMigratePlan(t *testing.T, m *Model, locked bool) tea.Cmd {
+	t.Helper()
+	var plan tea.Cmd
+	if locked {
+		_, plan = m.Update(startVaultCheck(t, m, migrateFlow, cancelPassphrase)())
+	} else {
+		focusRole(t, m, migrateFlow)
+		_, plan = m.Update(keyMsg("enter"))
+	}
+	if plan == nil || !m.vaultBusy || m.screen != screenForm {
+		t.Fatalf("no plan is being made: busy %v screen %v fail %q", m.vaultBusy, m.screen, m.fail)
+	}
+	return plan
+}
+
+func assertMigratePlanDropped(t *testing.T, m *Model, want screen) {
+	t.Helper()
+	if m.screen != want || m.migratePlanConfirm || m.migrate != nil {
+		t.Errorf("screen %v migrate %v, want screen %v and no overview", m.screen, m.migratePlanConfirm, want)
+	}
+	if m.vaultBusy || m.busy != "" || m.fail != "" || m.status != "" {
+		t.Errorf("busy %v %q fail %q status %q, want none", m.vaultBusy, m.busy, m.fail, m.status)
+	}
+}
+
+func TestLeftVaultFormDropsTheMigratePlan(t *testing.T) {
+	for name, locked := range map[string]bool{"locked": true, "unlocked": false} {
+		model := func(t *testing.T) *Model {
+			m := vaultCheckModel(t, migrateFlow)
+			if !locked {
+				_, err := m.secrets.Vault().Unlock(cancelPassphrase)
+				mustNoError(t, err)
+				m.startAdminSession()
+				openVaultSection(t, m)
+			}
+			return m
+		}
+		t.Run(name+"/other section", func(t *testing.T) {
+			m := model(t)
+			plan := startMigratePlan(t, m, locked)
+			press(t, m, "esc")
+			openSectionByName(t, m, sectionServices)
+			deliver(m, plan)
+			assertMigratePlanDropped(t, m, screenList)
+		})
+		t.Run(name+"/failed plan", func(t *testing.T) {
+			m := model(t)
+			msg := startMigratePlan(t, m, locked)().(planVaultMigrateMsg)
+			msg.err = errors.New("plan failed")
+			press(t, m, "esc")
+			openSectionByName(t, m, sectionServices)
+			m.Update(msg)
+			assertMigratePlanDropped(t, m, screenList)
+		})
+		t.Run(name+"/reopened form", func(t *testing.T) {
+			m := model(t)
+			plan := startMigratePlan(t, m, locked)
+			press(t, m, "esc")
+			openVaultSection(t, m)
+			deliver(m, plan)
+			assertMigratePlanDropped(t, m, screenForm)
+		})
+		t.Run(name+"/form kept open", func(t *testing.T) {
+			m := model(t)
+			deliver(m, startMigratePlan(t, m, locked))
+			if m.screen != screenConfirm || !m.migratePlanConfirm {
+				t.Errorf("screen %v fail %q, want the overview", m.screen, m.fail)
 			}
 		})
 	}
