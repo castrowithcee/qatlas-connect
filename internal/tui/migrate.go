@@ -99,6 +99,8 @@ func (m *Model) startVaultMigrate() tea.Cmd {
 
 // planVaultMigrateMsg carries vaultmigrate.Plan's outcome back into the event loop.
 type planVaultMigrateMsg struct {
+	// visit is the visit of the vault form the plan was started from (see Model.vaultVisit).
+	visit          int
 	plan           []vaultmigrate.Entry
 	switched       []string
 	storeUnsureFor []string
@@ -115,22 +117,27 @@ func (m *Model) planVaultMigrate(entries map[string]map[string]string, readCurre
 		m.screen = screenForm
 		return nil
 	}
-	cfg, secrets := m.cfg, m.secrets
+	cfg, secrets, visit := m.cfg, m.secrets, m.vaultVisit
 	m.vaultBusy = true
 	m.busy = tr(tBusyPlanningMigration)
 	m.screen = screenForm
 	return func() tea.Msg {
 		plan, switched, storeUnsureFor, err := vaultmigrate.Plan(cfg, secrets, v, entries, readCurrent)
-		return planVaultMigrateMsg{plan: plan, switched: switched, storeUnsureFor: storeUnsureFor, err: err}
+		return planVaultMigrateMsg{visit: visit, plan: plan, switched: switched, storeUnsureFor: storeUnsureFor,
+			err: err}
 	}
 }
 
 // handlePlannedVaultMigrate opens the overview to confirm once the plan is ready, or reports why it could
 // not be built. Every entry already being in the vault is not itself a reason to stop, the same way 'qconnect
 // vault migrate' keeps going to still ask about deleting the file: only an empty credentials.yaml, already
-// refused in startVaultMigrate, is.
+// refused in startVaultMigrate, is. The plan of a form that was left is dropped, also when the form is open
+// again by now.
 func (m *Model) handlePlannedVaultMigrate(msg planVaultMigrateMsg) tea.Cmd {
 	m.vaultBusy, m.busy = false, ""
+	if msg.visit != m.vaultVisit {
+		return nil
+	}
 	if msg.err != nil {
 		if errors.Is(msg.err, vault.ErrWrongPassphrase) {
 			m.fail = tr(tPassphraseWrong)

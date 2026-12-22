@@ -54,7 +54,8 @@ answer the error says the change may have taken effect, and the row should be re
 `rows.delete` runs only for a connection whose `tools` list names it.
 
 - `rows.create` takes `fields`, an object of cell values keyed by field name (`{}` creates an empty row), and
-  answers the new row like `rows.get`, with links masked.
+  optionally `before_id`, a row of the same table to place the new row before (the end of the table when
+  omitted). It answers the new row like `rows.get`, with links masked.
 - `rows.update` takes `row_id` and `fields` with at least one cell and changes only those; it answers the row.
 - `rows.delete` takes `row_id` and answers `{"deleted": true, "row_id": N}`.
 - `rows.move` takes `row_id` and optionally `before_id`, a row of the same table to place it before (the end
@@ -75,8 +76,9 @@ The batch tools take `table_id` and apply the rules of the row changes: confirma
 the credential, exactly one change request, no retry, and the uncertainty message. `batch-delete` runs only for a
 connection whose `tools` list names it.
 
-- `rows.batch-create` takes `rows`, 1 to 200 objects of cell values keyed by field name, and answers
-  `{"rows": [...], "count": N}` with the new rows in request order, links masked.
+- `rows.batch-create` takes `rows`, 1 to 200 objects of cell values keyed by field name, and optionally
+  `before_id` like `rows.create`, for all new rows together. It answers `{"rows": [...], "count": N}` with the new
+  rows in request order, links masked.
 - `rows.batch-update` takes `rows`, 1 to 200 objects with `row_id` and `fields` (at least one cell), and answers
   like `batch-create`. Row IDs must be distinct; a field named `id` is refused because the batch body uses `id`
   for the row.
