@@ -161,8 +161,8 @@ func (s *Service) planKeyring(plan *RenamePlan, roles []string) error {
 }
 
 // planCredentialVault fills in what the vault holds for the credential and the approvals of its readers, and
-// refuses a new name the vault holds secrets or pending writes under. A vault that is encrypted but not
-// unlocked in this process is only reported unread.
+// refuses a new name the vault holds secrets or pending writes under (see findVaultEntry). A vault that is
+// encrypted but not unlocked in this process is only reported unread.
 func (s *Service) planCredentialVault(plan *RenamePlan, cred config.Credential, approve bool) error {
 	v := s.vault()
 	if v == nil {
@@ -180,21 +180,13 @@ func (s *Service) planCredentialVault(plan *RenamePlan, cred config.Credential, 
 	default:
 		return nil
 	}
-	ids, err := v.EntryCredentialIDs()
+	names, err := v.KnownNames()
 	if err != nil {
 		return err
 	}
 	isVault := cred.Type == config.CredentialTypeVault
-	if owner, taken := ids[plan.New]; taken {
-		// Only the entry a rename of this very credential left is taken over; any other keeps the name.
-		if _, old := ids[plan.Old]; !isVault || old || owner == "" || owner != plan.ID {
-			return &RenameRefusedError{fmt.Errorf("the vault holds secrets under the name %s already; a "+
-				"credential cannot take that name while they are there", plan.New)}
-		}
-		plan.Resumes, plan.resumeEntry = true, true
-	}
-	if isVault {
-		_, plan.VaultEntry = ids[plan.Old]
+	if err := plan.findVaultEntry(names, isVault); err != nil {
+		return err
 	}
 	if state == vault.StateUnencrypted {
 		return nil

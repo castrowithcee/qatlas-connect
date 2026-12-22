@@ -114,6 +114,39 @@ func leftoverApprovals(cfg, renamed *config.Config, old string, v *vault.Vault,
 	return out, nil
 }
 
+// findVaultEntry finds the entry the vault holds for the renamed credential among names, and refuses a new
+// name that belongs to another entry. It also refuses a vault credential whose entry has a third name, from a
+// rename that stopped or one made by hand: the configuration would move on while the entry stays behind.
+func (p *RenamePlan) findVaultEntry(names vault.Names, isVault bool) error {
+	_, held := names.Entries[p.Old]
+	if owner, taken := names.Entries[p.New]; taken {
+		// Only the entry a rename of this very credential left is taken over; any other keeps the name.
+		if !isVault || held || owner == "" || owner != p.ID {
+			return &RenameRefusedError{fmt.Errorf("the vault holds secrets under the name %s already; a "+
+				"credential cannot take that name while they are there", p.New)}
+		}
+		p.Resumes, p.resumeEntry = true, true
+		return nil
+	}
+	p.VaultEntry = isVault && held
+	if !isVault || held || p.ID == "" {
+		return nil
+	}
+	for _, name := range sortedNames(names.Entries) {
+		if _, configured := p.cfg.Credentials[name]; configured || names.Entries[name] != p.ID {
+			continue
+		}
+		if names.Renamed[name] == "" {
+			return &RenameRefusedError{fmt.Errorf("the vault still holds the secrets of %s under the name %s; "+
+				"adopt that rename first with 'qconnect config rename credential %s %s --adopt'", p.Old, name, name, p.Old)}
+		}
+		return &RenameRefusedError{fmt.Errorf("a rename of credential %s to %s stopped before it was finished; "+
+			"finish it with 'qconnect config rename credential %s %s' or put it back with the same command and "+
+			"--revert first", p.Old, name, p.Old, name)}
+	}
+	return nil
+}
+
 // PlanRevertRename finds what putting back the CredentialLeftover of renaming the credential old to name
 // changes, without changing anything: the vault entry the rename gave the name name, its pending writes, the
 // approvals it carried over, and for a keyring credential the keys under name that hold the very secret of
