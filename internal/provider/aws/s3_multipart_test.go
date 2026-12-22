@@ -49,6 +49,8 @@ func queryValues(t *testing.T, s3 s3Seen) url.Values {
 func mpAnswer(r s3Seen) streamReply {
 	q, _ := url.ParseQuery(r.rawQuery)
 	switch {
+	case r.method == "HEAD":
+		return xmlOK("")
 	case r.method == "POST" && q.Has("uploads"):
 		return xmlOK(`<InitiateMultipartUploadResult ` + s3NS + `><Bucket>my-bucket</Bucket><Key>big.bin</Key><UploadId>UP1</UploadId></InitiateMultipartUploadResult>`)
 	case r.method == "PUT" && q.Has("partNumber") && r.header.Get("X-Amz-Copy-Source") != "":
@@ -262,7 +264,12 @@ func TestS3MultipartErrors(t *testing.T) {
 		{"error in a success status", mpComplete, xmlOK(`<Error><Code>InternalError</Code><Message>try again</Message></Error>`), provider.ClassProviderError, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			e, s, dirs := multipartEnv(t, func(s3Seen) streamReply { return c.answer })
+			e, s, dirs := multipartEnv(t, func(r s3Seen) streamReply {
+				if r.method == "HEAD" {
+					return xmlOK("")
+				}
+				return c.answer
+			})
 			path := writeFile(t, dirs.read, "a.bin", "x")
 			args := map[string]string{
 				mpCreate:   `{"bucket":"my-bucket","key":"k"}`,
@@ -277,7 +284,11 @@ func TestS3MultipartErrors(t *testing.T) {
 			if !errorsAs(err, &failed) || failed.Class != c.class || !strings.Contains(failed.Message, c.want) {
 				t.Fatalf("err = %v, want class %s containing %q", err, c.class, c.want)
 			}
-			if n := len(s.requests()); n != 1 {
+			want := 1
+			if c.id == mpCopy {
+				want = 2 // the source check comes first
+			}
+			if n := len(s.requests()); n != want {
 				t.Errorf("requests = %d, a refusal was repeated", n)
 			}
 		})
@@ -402,7 +413,7 @@ func TestS3MultipartPartCopy(t *testing.T) {
 	if got := decodeResult(t, text); got["copy_part_result"] == nil {
 		t.Errorf("result = %v", got)
 	}
-	r := s.requests()[0]
+	r := s.requests()[1]
 	if r.header.Get("X-Amz-Copy-Source") != "my-bucket/reports/2026.csv?versionId=v1" || r.header.Get("X-Amz-Copy-Source-Range") != "bytes=0-104857599" ||
 		r.header.Get("X-Amz-Source-Expected-Bucket-Owner") != testAccount || r.header.Get("X-Amz-Expected-Bucket-Owner") != testAccount ||
 		queryValues(t, r).Get("partNumber") != "2" {
@@ -442,7 +453,7 @@ func TestS3MultipartPartCopy(t *testing.T) {
 	if classOf(err) != provider.ClassPermission {
 		t.Errorf("foreign source: %v", err)
 	}
-	if reqs := s.requests(); len(reqs) != 1 || reqs[0].header.Get("X-Amz-Source-Expected-Bucket-Owner") != testAccount {
+	if reqs := s.requests(); len(reqs) != 1 || reqs[0].header.Get("X-Amz-Expected-Bucket-Owner") != testAccount {
 		t.Errorf("requests = %+v", reqs)
 	}
 }
