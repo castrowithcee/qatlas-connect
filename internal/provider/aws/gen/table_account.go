@@ -15,5 +15,8 @@ var accountTable = Table{
 		{Operation: "GetGovCloudAccountInformation", Reason: "reads the GovCloud account linked to the account, which belongs to the aws-us-gov partition; that partition is not supported"},
 		{Operation: "SendPhoneNumberVerification", Reason: "starts the verification of a phone number by a call or message to it; no tool offers it yet"},
 		{Operation: "VerifyPhoneNumber", Reason: "completes the verification of a phone number with the code that was sent; no tool offers it yet"},
+		{Operation: "DeleteMpaConfiguration", Reason: deferNewer},
+		{Operation: "GetMpaConfiguration", Reason: deferNewer},
+		{Operation: "PutMpaConfiguration", Reason: deferNewer},
 	},
 }

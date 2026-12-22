@@ -15,7 +15,7 @@ import "slices"
 // listed-only and need confirmation. The remaining operations wait for the IAM tools that follow: credentials, the account, and the Organizations and
 // root actions; the
 // completeness test runs on the whole table, so a new IAM operation shows up.
-var iamTable = Table{
+var iamTable = withholdNewer(Table{
 	Service: "iam", Segment: "iam", Geltung: Global,
 	Operations: slices.Concat(iamIdentityTools, iamPolicyTools, iamRoleTools, iamPolicyWriteTools, iamUserWriteTools, iamAccessKeyTools, iamAccountTools, iamAccountWriteTools, iamReportTools),
 	// IAM returns policy documents percent-encoded. A trust policy is decoded to JSON text and cut at 32 KiB;
@@ -83,7 +83,37 @@ var iamTable = Table{
 		{Operation: "UpdateServerCertificate", Reason: deferIAM},
 		{Operation: "UpdateServiceSpecificCredential", Reason: deferIAM},
 		{Operation: "UpdateSigningCertificate", Reason: deferIAM},
+		{Operation: "CreateWorkloadIdentityProvider", Reason: deferNewer},
+		{Operation: "CreateWorkloadIdentityProviderOutboundSigner", Reason: deferNewer},
+		{Operation: "CreateWorkloadIdentityTemplate", Reason: deferNewer},
+		{Operation: "DeleteWorkloadIdentityProvider", Reason: deferNewer},
+		{Operation: "DeleteWorkloadIdentityProviderOutboundSigner", Reason: deferNewer},
+		{Operation: "DeleteWorkloadIdentityProviderResourcePolicy", Reason: deferNewer},
+		{Operation: "DeleteWorkloadIdentityTemplate", Reason: deferNewer},
+		{Operation: "DeleteWorkloadIdentityTemplateAttestationPolicy", Reason: deferNewer},
+		{Operation: "DisableOrganizationLevelResources", Reason: deferNewer},
+		{Operation: "DisableWorkloadIdentityProviderOutboundSigner", Reason: deferNewer},
+		{Operation: "EnableOrganizationLevelResources", Reason: deferNewer},
+		{Operation: "EnableWorkloadIdentityProviderOutboundSigner", Reason: deferNewer},
+		{Operation: "GetWorkloadIdentityProvider", Reason: deferNewer},
+		{Operation: "GetWorkloadIdentityProviderDeletionStatus", Reason: deferNewer},
+		{Operation: "GetWorkloadIdentityProviderResourcePolicy", Reason: deferNewer},
+		{Operation: "GetWorkloadIdentityTemplate", Reason: deferNewer},
+		{Operation: "GetWorkloadIdentityTemplateAttestationPolicy", Reason: deferNewer},
+		{Operation: "ListWorkloadIdentityProviderOutboundSigners", Reason: deferNewer},
+		{Operation: "ListWorkloadIdentityProviderTags", Reason: deferNewer},
+		{Operation: "ListWorkloadIdentityProviders", Reason: deferNewer},
+		{Operation: "ListWorkloadIdentityTemplateTags", Reason: deferNewer},
+		{Operation: "ListWorkloadIdentityTemplates", Reason: deferNewer},
+		{Operation: "PutWorkloadIdentityProviderResourcePolicy", Reason: deferNewer},
+		{Operation: "PutWorkloadIdentityTemplateAttestationPolicy", Reason: deferNewer},
+		{Operation: "TagWorkloadIdentityProvider", Reason: deferNewer},
+		{Operation: "TagWorkloadIdentityTemplate", Reason: deferNewer},
+		{Operation: "UntagWorkloadIdentityProvider", Reason: deferNewer},
+		{Operation: "UntagWorkloadIdentityTemplate", Reason: deferNewer},
+		{Operation: "UpdateOpenIDConnectProvider", Reason: deferNewer},
+		{Operation: "UpdateWorkloadIdentityProviderOutboundSigner", Reason: deferNewer},
 	},
-}
+}, newerIAM)
 
 const deferIAM = "left for the IAM tools that follow: changes and Organizations and root actions"
