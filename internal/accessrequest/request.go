@@ -17,6 +17,8 @@ const (
 	FileName = "requests.yaml"
 	// Lifetime is how long a request stays open after its last request.
 	Lifetime = 14 * 24 * time.Hour
+	// MaxOpenCreate bounds the open requests to create a connection.
+	MaxOpenCreate = 20
 	// MaxTools bounds the tools of one call.
 	MaxTools = 50
 	// MaxTargets bounds the targets of a request to create a connection.

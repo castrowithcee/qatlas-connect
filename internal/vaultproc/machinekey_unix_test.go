@@ -70,6 +70,35 @@ func TestAnOpenThatLosesItsMachineKeyLocksWhatItStarted(t *testing.T) {
 	}
 }
 
+// A lock while the process starts holds also where the caller has given up by then, and where the start reports
+// an error although the process is up.
+func TestAGivenUpOpenThatLosesItsMachineKeyLocksWhatItStarted(t *testing.T) {
+	for _, startFails := range []bool{false, true} {
+		tv := keptTestVault(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		withStartServing(t, tv, func() {
+			if err := vault.New(tv.dir).RemoveMachineKey(); err != nil {
+				t.Error(err)
+			}
+			cancel()
+		})
+		if serve := startProcess; startFails {
+			startProcess = func(ctx context.Context, path string, snap vault.Snapshot, c *Client) (Status, error) {
+				status, err := serve(ctx, path, snap, c)
+				return status, errors.Join(err, ctx.Err())
+			}
+		}
+		client := tv.client(t)
+		opened, err := OpenWithMachineKey(ctx, filepath.Join(tv.dir, "config.yaml"), client)
+		_, statusErr := client.Status(context.Background())
+		if opened || errors.Is(err, context.Canceled) != startFails || !errors.Is(statusErr, ErrNotRunning) {
+			t.Errorf("start fails %v: opened %v, %v, Status() = %v, want the vault locked",
+				startFails, opened, err, statusErr)
+		}
+	}
+}
+
 // A process that does not hand over, as on Windows, reports that the vault is kept unlocked all the same, and
 // no update setting.
 func TestAProcessWithoutHandoverReportsAVaultKeptUnlocked(t *testing.T) {

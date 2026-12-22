@@ -1,7 +1,6 @@
 package web
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -50,14 +49,6 @@ func findingMode(f manage.RenameFinding) string {
 func findingHref(f manage.RenameFinding, mode string) string {
 	q := url.Values{"kind": {f.Kind}, "from": {f.From}, "to": {f.To}, "mode": {mode}}
 	return findingPlanPath + "?" + q.Encode()
-}
-
-// loadFindingConfig loads the configuration for the overview, which a run without a store does not have.
-func (s *Server) loadFindingConfig() (*config.Config, error) {
-	if s.svc == nil {
-		return nil, errors.New("no configuration store is configured for this run")
-	}
-	return s.loadConfig()
 }
 
 // renameFindings reads the findings of cfg; the vault is read only where it needs no passphrase.

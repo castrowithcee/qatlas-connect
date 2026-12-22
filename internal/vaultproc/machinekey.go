@@ -2,6 +2,7 @@ package vaultproc
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -28,14 +29,19 @@ func OpenWithMachineKey(ctx context.Context, configPath string, client *Client) 
 	if err != nil {
 		return false, err
 	}
-	if _, err := startProcess(ctx, configPath, snap, client); err != nil {
-		return false, err
-	}
-	// A lock removes the machine key before it locks the process; one started after that lock is locked here.
+	_, startErr := startProcess(ctx, configPath, snap, client)
+	// A lock removes the machine key before it locks the process; one started after that lock is locked here,
+	// also where the start failed late or the caller gave up.
 	if !v.KeepsMachineKey() {
-		return false, client.Lock(ctx)
+		lockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), DefaultRequestTimeout)
+		defer cancel()
+		lockErr := client.Lock(lockCtx)
+		if startErr != nil && errors.Is(lockErr, ErrNotRunning) {
+			lockErr = nil // the start failed before there was anything to lock
+		}
+		return false, errors.Join(startErr, lockErr)
 	}
-	return true, nil
+	return startErr == nil, startErr
 }
 
 // startProcess is StartProcess; a test replaces it to lock the vault while the process starts.

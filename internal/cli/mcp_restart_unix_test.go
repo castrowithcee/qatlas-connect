@@ -236,34 +236,135 @@ func TestMCPRestartAsksOpenRootsAgain(t *testing.T) {
 	}
 }
 
-func TestMCPHandoffIsValidated(t *testing.T) {
-	good := `{"v":1,"from":"1","protocol":"2025-11-25","client":{"name":"c","version":"1"},"roots":{"dirs":["/a"]}}`
-	if decodeMCPHandoff(good) == nil {
-		t.Fatal("a valid handoff was refused")
+// succeed runs the successor of a handoff as the command does and returns what it wrote.
+func succeed(t *testing.T, value, more string) string {
+	t.Helper()
+	var out, stderr lockedBuffer
+	registry, cfg := mcpTestRegistry(t, noopHandler)
+	next := newMCPServer(&Options{Config: cfg, Redactor: &redact.Redactor{}}, registry, &out, &stderr)
+	var input io.Reader = strings.NewReader(more)
+	if handoff := decodeMCPHandoff(value); handoff != nil {
+		next.adopt(handoff)
+		input = io.MultiReader(bytes.NewReader(handoff.Input), input)
 	}
+	if err := next.serve(context.Background(), input); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+// answer returns the one message in out that answers id.
+func answer(t *testing.T, out, id string) string {
+	t.Helper()
+	var found []string
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, `"id":"`+id+`"`) {
+			found = append(found, line)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("%d answers to %q, want one; out = %q", len(found), id, out)
+	}
+	return found[0]
+}
+
+const nextLine = `{"jsonrpc":"2.0","id":"next","method":"tools/list","params":{}}` + "\n"
+
+func TestMCPRestartWithOverlongClientName(t *testing.T) {
+	r := startRestartRun(t, executable(t))
+	r.send(strings.Replace(initLine, `"name":"client"`, `"name":"`+strings.Repeat("c", maxMCPHandoffField+1)+`"`, 1))
+	r.waitFor("initialize", func() bool { return strings.Contains(r.out.String(), `"id":"init"`) })
+	r.setReplaced()
+	r.send(listLine)
+	r.waitFor("exec", func() bool { return len(r.execCalls()) == 1 })
+	value := handoffOf(t, r.execCalls()[0])
+	if strings.Contains(value, `"client"`) {
+		t.Error("the handoff carries a client the successor refuses")
+	}
+
+	out := succeed(t, value, nextLine)
+	for _, id := range []string{"l", "next"} {
+		if line := answer(t, out, id); !strings.Contains(line, `"result"`) {
+			t.Errorf("answer = %s, want a result", line)
+		}
+	}
+}
+
+func TestMCPHandoffOfAnotherVersionAnswersTheRequest(t *testing.T) {
+	for name, offered := range map[string]bool{"session continues": true, "session lost": false} {
+		t.Run(name, func(t *testing.T) {
+			value, err := json.Marshal(mcpHandoff{Version: mcpHandoffVersion + 1, From: "1", Protocol: "2025-11-25",
+				Roots: mcpHandoffRoots{Offered: offered, Dirs: []string{"/a"}}, Input: []byte(listLine)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := answer(t, succeed(t, string(value), ""), "l")
+			want := "reconnect the MCP server"
+			if offered {
+				want = `"result"`
+			}
+			if !strings.Contains(line, want) {
+				t.Errorf("answer = %s, want %s", line, want)
+			}
+		})
+	}
+}
+
+// decodeWith decodes a valid handoff with one part replaced: the later key wins.
+func decodeWith(part string) *mcpHandoff {
+	const good = `"v":1,"from":"1","protocol":"2025-11-25","client":{"name":"c","version":"1"},"input":"eA=="`
+	return decodeMCPHandoff(`{` + good + `,` + part + `}`)
+}
+
+func TestMCPHandoffAsksForInvalidRootsAgain(t *testing.T) {
 	long := strings.Repeat("x", maxMCPRootURIBytes+1)
 	manyDirs, _ := json.Marshal(make([]string, maxMCPRoots+1))
+	for name, part := range map[string]string{
+		"long dir":     `"roots":{"offered":true,"dirs":["/` + long + `"]}`,
+		"many dirs":    `"roots":{"offered":true,"dirs":` + string(manyDirs) + `}`,
+		"relative dir": `"roots":{"offered":true,"dirs":["relative/dir"]}`,
+		"dotdot dir":   `"roots":{"offered":true,"dirs":["/a/../b"]}`,
+		"unclean dir":  `"roots":{"offered":true,"dirs":["/a//b/"]}`,
+		"nul dir":      `"roots":{"offered":true,"dirs":["/a\u0000b"]}`,
+		"empty dir":    `"roots":{"offered":true,"dirs":[""]}`,
+	} {
+		if h := decodeWith(part); h.Protocol == "" || !h.Roots.Ask || len(h.Roots.Dirs) != 0 {
+			t.Errorf("%s: handoff = %+v, want the roots asked again", name, h)
+		}
+	}
+}
+
+func TestMCPHandoffDropsOnlyInvalidParts(t *testing.T) {
+	for name, part := range map[string]string{
+		"protocol": `"protocol":"1999-01-01"`, "protocol type": `"protocol":5`,
+		"roots type": `"roots":{"dirs":5}`,
+	} {
+		if h := decodeWith(part); h.Protocol != "" || string(h.Input) != "x" {
+			t.Errorf("%s: handoff = %+v, want no session and the input", name, h)
+		}
+	}
+	for name, part := range map[string]string{
+		"client": `"client":{"name":"","version":"1"}`, "client type": `"client":"c"`,
+		"session": `"session":"../x"`, "control in from": `"from":"1\n2"`, "escape in from": `"from":"1\u001b[2J"`,
+		"sequence": `"roots":{"sequence":-1}`,
+	} {
+		h := decodeWith(part)
+		if h.Protocol == "" || string(h.Input) != "x" || h.Session != "" || h.Roots.Sequence != 0 ||
+			(h.From != "1" && h.From != "") || (strings.HasPrefix(name, "client") && h.Client != nil) {
+			t.Errorf("%s: handoff = %+v, want only that part dropped", name, h)
+		}
+	}
+	if h := decodeWith(`"input":5`); h.Input != nil || h.Protocol == "" {
+		t.Errorf("input type: handoff = %+v, want no input", h)
+	}
+}
+
+func TestMCPHandoffRefusesWhatCannotBeRead(t *testing.T) {
 	for name, value := range map[string]string{
-		"empty":           "",
-		"not json":        "{",
-		"unknown version": `{"v":2,"from":"1"}`,
-		"no version":      `{"from":"1"}`,
-		"protocol":        `{"v":1,"protocol":"1999-01-01"}`,
-		"protocol type":   `{"v":1,"protocol":5}`,
-		"client":          `{"v":1,"client":{"name":"","version":"1"}}`,
-		"client type":     `{"v":1,"client":"c"}`,
-		"sequence":        `{"v":1,"roots":{"sequence":-1}}`,
-		"long dir":        `{"v":1,"roots":{"dirs":["` + long + `"]}}`,
-		"many dirs":       `{"v":1,"roots":{"dirs":` + string(manyDirs) + `}}`,
-		"relative dir":    `{"v":1,"roots":{"dirs":["relative/dir"]}}`,
-		"dotdot dir":      `{"v":1,"roots":{"dirs":["/a/../b"]}}`,
-		"unclean dir":     `{"v":1,"roots":{"dirs":["/a//b/"]}}`,
-		"nul dir":         `{"v":1,"roots":{"dirs":["/a\u0000b"]}}`,
-		"empty dir":       `{"v":1,"roots":{"dirs":[""]}}`,
-		"control in from": `{"v":1,"from":"1\n2"}`,
-		"escape in from":  `{"v":1,"from":"1\u001b[2J"}`,
-		"input type":      `{"v":1,"input":5}`,
-		"oversized":       `{"v":1,"from":"` + strings.Repeat("x", maxMCPHandoffBytes) + `"}`,
+		"empty":     "",
+		"not json":  "{",
+		"null":      "null",
+		"oversized": `{"v":1,"from":"` + strings.Repeat("x", maxMCPHandoffBytes) + `"}`,
 	} {
 		if decodeMCPHandoff(value) != nil {
 			t.Errorf("%s: handoff was accepted", name)
@@ -279,9 +380,9 @@ func TestTakeMCPHandoffRemovesItFromTheEnvironment(t *testing.T) {
 	if _, ok := os.LookupEnv(mcpHandoffEnv); ok {
 		t.Error("the handoff is still in the environment")
 	}
-	t.Setenv(mcpHandoffEnv, `{"v":9}`)
+	t.Setenv(mcpHandoffEnv, `{`)
 	if takeMCPHandoff() != nil {
-		t.Error("an unknown version was accepted")
+		t.Error("a malformed handoff was accepted")
 	}
 	if _, ok := os.LookupEnv(mcpHandoffEnv); ok {
 		t.Error("the refused handoff is still in the environment")
