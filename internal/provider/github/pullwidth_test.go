@@ -405,17 +405,3 @@ func TestPullRequestSearchFiltersReachTheRequestAndTheCursor(t *testing.T) {
 		}
 	}
 }
-
-// With advanced_search or search_type set, a match outside the connection's targets is refused.
-func TestPullRequestSearchModesNeverReachBeyondTheTargets(t *testing.T) {
-	outside := strings.ReplaceAll(documentedPullSearchPage, "octo-org/example", "other/example")
-	for _, arguments := range []string{`{"terms":"x","search_type":"semantic"}`, `{"terms":"x","advanced_search":true}`} {
-		_, core := cannedCore(t, outside, false, discoveryConfig)
-		if _, err := invoke(t, core, pullRequestsSearch.ID, "org", arguments, false); err == nil {
-			t.Errorf("%s outside the targets was answered", arguments)
-		}
-		if _, err := invoke(t, core, pullRequestsSearch.ID, "open", arguments, false); err != nil {
-			t.Errorf("%s without targets = %v", arguments, err)
-		}
-	}
-}

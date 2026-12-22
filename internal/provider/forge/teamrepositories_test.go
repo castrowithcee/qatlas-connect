@@ -76,7 +76,7 @@ func TestTeamRepositoriesAreRefusedOutsideTheTargetsBeforeAnyIO(t *testing.T) {
 				{"org", `{"id":7}`},                                            // no repository, no default
 				{"org", `{"id":0,"repository":"acme/widget"}`},                 // bad id
 			} {
-				_, err := e.invoke(t, tl, c.connection, c.args)
+				_, err := e.invoke(t, tl, via(tl, c.connection), c.args)
 				refused(t, e, tl.action+" "+c.connection+" "+c.args, err)
 			}
 		}
@@ -91,10 +91,10 @@ func TestTeamRepositoryChangesNeedBothTargetsAndTheTeamsOwnOrganization(t *testi
 		}{{teamRepositoriesAdd, "PUT"}, {teamRepositoriesRemove, "DELETE"}} {
 			args := `{"id":7,"repository":"acme/widget"}`
 			e := newTeamEnvironment(t, p, teamRepoServer(nil))
-			if _, err := e.invokeAs(t, c.tool, "org", args, false); err == nil || len(*e.calls) != 0 {
+			if _, err := e.invokeAs(t, c.tool, via(c.tool, "org"), args, false); err == nil || len(*e.calls) != 0 {
 				t.Errorf("%s %s unconfirmed: %v", p.id, c.tool.action, err)
 			}
-			got, err := e.invoke(t, c.tool, "org", args)
+			got, err := e.invoke(t, c.tool, via(c.tool, "org"), args)
 			if err != nil || got["repository"] != "acme/widget" {
 				t.Fatalf("%s %s: %v, %v", p.id, c.tool.action, got, err)
 			}
@@ -103,14 +103,14 @@ func TestTeamRepositoryChangesNeedBothTargetsAndTheTeamsOwnOrganization(t *testi
 			}
 			// Team of another organization: refused after the proof read, with no change request.
 			e = newTeamEnvironment(t, p, teamRepoServer(nil))
-			_, err = e.invoke(t, c.tool, "org", `{"id":8,"repository":"acme/widget"}`)
+			_, err = e.invoke(t, c.tool, via(c.tool, "org"), `{"id":8,"repository":"acme/widget"}`)
 			if err == nil || strings.Contains(strings.ToLower(err.Error()), foreignOrg) ||
 				!reflect.DeepEqual(methods(e), []string{"GET " + teamAPI + "8"}) {
 				t.Errorf("%s %s foreign team: %v, %v", p.id, c.tool.action, err, methods(e))
 			}
 			// Repository of another organization than the team's, both inside the targets.
 			e = newTeamEnvironment(t, p, teamRepoServer(nil))
-			_, err = e.invoke(t, c.tool, "two-orgs", `{"id":7,"repository":"`+foreignOrg+`/place"}`)
+			_, err = e.invoke(t, c.tool, via(c.tool, "two-orgs"), `{"id":7,"repository":"`+foreignOrg+`/place"}`)
 			if err == nil || strings.Contains(strings.ToLower(err.Error()), foreignOrg) ||
 				!reflect.DeepEqual(methods(e), []string{"GET " + teamAPI + "7"}) {
 				t.Errorf("%s %s foreign repository: %v, %v", p.id, c.tool.action, err, methods(e))
@@ -122,7 +122,7 @@ func TestTeamRepositoryChangesNeedBothTargetsAndTheTeamsOwnOrganization(t *testi
 				}
 				return nil
 			}))
-			_, err = e.invoke(t, c.tool, "org", args)
+			_, err = e.invoke(t, c.tool, via(c.tool, "org"), args)
 			if err == nil || !strings.Contains(err.Error(), "may have been applied") || len(*e.calls) != 2 {
 				t.Errorf("%s %s 5xx: %v, %v", p.id, c.tool.action, err, methods(e))
 			}
@@ -168,7 +168,7 @@ func TestRepositoryTeamsNeedTheOwnerAsOrganizationTargetBeforeAnyIO(t *testing.T
 				if tl == repositoryTeamsList {
 					args = `{"repository":"` + c.repository + `"}`
 				}
-				_, err := e.invoke(t, tl, c.connection, args)
+				_, err := e.invoke(t, tl, via(tl, c.connection), args)
 				refused(t, e, tl.action+" "+c.connection+" "+args, err)
 			}
 		}
@@ -193,17 +193,17 @@ func TestRepositoryTeamsListCheckAndChange(t *testing.T) {
 		}{{repositoryTeamsAdd, "PUT"}, {repositoryTeamsRemove, "DELETE"}} {
 			args := `{"repository":"acme/widget","team":"developers"}`
 			e := newTeamEnvironment(t, p, teamRepoServer(nil))
-			if _, err := e.invokeAs(t, c.tool, "org", args, false); err == nil || len(*e.calls) != 0 {
+			if _, err := e.invokeAs(t, c.tool, via(c.tool, "org"), args, false); err == nil || len(*e.calls) != 0 {
 				t.Errorf("%s %s unconfirmed: %v", p.id, c.tool.action, err)
 			}
-			if _, err := e.invoke(t, c.tool, "org", args); err != nil ||
+			if _, err := e.invoke(t, c.tool, via(c.tool, "org"), args); err != nil ||
 				!reflect.DeepEqual(methods(e), []string{c.method + " " + repoTeamsAPI + "/developers"}) {
 				t.Errorf("%s %s: %v, %v", p.id, c.tool.action, err, methods(e))
 			}
 			e = newTeamEnvironment(t, p, teamRepoServer(func(cl call) *http.Response {
 				return jsonResponse(500, `{"message":"`+bodyCanary+`"}`)
 			}))
-			if _, err := e.invoke(t, c.tool, "org", args); err == nil || !strings.Contains(err.Error(), "may have been applied") ||
+			if _, err := e.invoke(t, c.tool, via(c.tool, "org"), args); err == nil || !strings.Contains(err.Error(), "may have been applied") ||
 				len(*e.calls) != 1 {
 				t.Errorf("%s %s 5xx: %v, %v", p.id, c.tool.action, err, methods(e))
 			}
@@ -228,12 +228,12 @@ func TestTeamRepositoriesDropAndRefuseExcludedRepositories(t *testing.T) {
 		// Check, add, and remove are refused before any request; a reachable repository passes.
 		for _, tool := range []*tool{teamRepositoriesCheck, teamRepositoriesAdd, teamRepositoriesRemove} {
 			*e.calls = nil
-			_, err := e.invoke(t, tool, "exclude", `{"id":7,"repository":"acme/GADGET"}`)
+			_, err := e.invoke(t, tool, via(tool, "exclude"), `{"id":7,"repository":"acme/GADGET"}`)
 			if !isInvalidRequest(err) || len(*e.calls) != 0 || strings.Contains(err.Error(), "gadget") ||
 				strings.Contains(strings.ToLower(err.Error()), "exclu") {
 				t.Errorf("%s %s: %v, %v", p.id, tool.action, err, methods(e))
 			}
-			if _, err := e.invoke(t, tool, "exclude", `{"id":7,"repository":"acme/widget"}`); err != nil {
+			if _, err := e.invoke(t, tool, via(tool, "exclude"), `{"id":7,"repository":"acme/widget"}`); err != nil {
 				t.Errorf("%s %s reachable: %v", p.id, tool.action, err)
 			}
 		}

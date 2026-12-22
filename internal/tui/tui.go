@@ -40,6 +40,9 @@ import (
 // provider knowledge of its own; the caller supplies this function.
 type Tester func(ctx context.Context, connection string) (provider.Class, error)
 
+// loopMsg is the outcome of a command that applies itself in the event loop.
+type loopMsg interface{ apply(*Model) tea.Cmd }
+
 // testDoneMsg carries the outcome of a connection test back into the event loop.
 type testDoneMsg struct {
 	id    int
@@ -259,6 +262,9 @@ type field struct {
 	pem string
 	// section is the form section the row belongs to ("" in a form without sections); see sections.go.
 	section string
+	// derived marks the provider row of a credential that shows a provider only because its connections
+	// suggest it, until the person chooses one.
+	derived bool
 }
 
 // providerNoteLabel is the row of a service form that edits the note of the service's provider.
@@ -599,6 +605,8 @@ type Model struct {
 	// revision.go). Every write is committed against it, so a change another writer made meanwhile is
 	// reported as a conflict and never overwritten.
 	rev config.Revision
+	// foreignNote is the message last given about a change of the file (see foreign.go).
+	foreignNote string
 
 	// Credential store state. The editor never holds a secret: it holds where each role resolves from and
 	// which stages the resolver checked, both of which name no value.
@@ -782,6 +790,11 @@ type Model struct {
 	vaultLockConfirm     bool
 	vaultLockBack        screen
 
+	// vaultHeld is what drawing shows of the vault. vaultChanging is set while a message that may change it is
+	// handled; nothing read is held then. See statecache.go.
+	vaultHeld     *vaultCache
+	vaultChanging bool
+
 	// vaultKeptByProcess and vaultKeptHere cache that the vault is kept unlocked, as the vault process reports
 	// it and as this window reads it from the settings it holds the key for: no deadline then applies.
 	vaultKeptByProcess, vaultKeptHere bool
@@ -882,6 +895,10 @@ func (m *Model) Init() tea.Cmd {
 		cmds = append(cmds, m.previewArea(m.start))
 		m.status = notice
 		m.start = areaOverview
+		if m.vaultUnlock != nil {
+			// A restarted editor asks for the passphrase first; answering it leads to the chosen area.
+			m.screen = screenVaultUnlock
+		}
 	}
 	return tea.Batch(cmds...)
 }
@@ -903,6 +920,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.syncChoice()
 	m.syncQuestion()
 	m.syncKitForm()
+	defer m.handleFresh(msg)()
 	switch msg := msg.(type) {
 	case kittui.InputBatch:
 		var cmds []tea.Cmd
@@ -952,9 +970,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleApprovalSweep(msg)
 	case approvalActionMsg:
 		return m, m.handleApprovalAction(msg)
-	case approvalOriginMsg:
-		m.handleApprovalOrigin(msg)
-		return m, nil
+	case loopMsg:
+		return m, msg.apply(m)
 	case tokenActionMsg:
 		return m, m.handleTokenAction(msg)
 	case vaultUnlockedMsg:
@@ -975,7 +992,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case vaultTickMsg:
 		m.refreshRequests()
 		m.syncRequestList()
-		return m, tea.Batch(m.vaultKeyTick(), vaultTick())
+		return m, tea.Batch(m.vaultKeyTick(), vaultTick(), m.checkConfig())
 	case requestDecisionMsg:
 		return m, m.handleRequestDecision(msg)
 	case requestClosedMsg:
@@ -1980,9 +1997,11 @@ func (m *Model) pickerChanged() bool {
 }
 
 // choose puts one of its values on the focused choice or provider row and brings the rows that depend on it
-// in line. Taking the value the row already holds changes nothing.
+// in line. Taking the value the row already holds changes nothing, except that a derived provider is now a
+// chosen one.
 func (m *Model) choose(choice string) tea.Cmd {
 	f := &m.fields[m.focus]
+	f.derived = false
 	previous := f.value()
 	if choice == previous {
 		return nil
@@ -2986,7 +3005,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 		}
 		provider := m.credentialProvider(name, cred)
 		fields = append(fields,
-			providerField(m.credentialProviders(provider), provider).withHint(tr(tFormCredentialProviderHint)).withDetail(tr(tFormCredentialProviderDetail)),
+			m.credentialProviderField(cred, provider),
 			storageField(choice),
 		)
 		fields = append(fields, m.roleFields(cred, fields[1].value(), storageType(choice))...)
@@ -3200,18 +3219,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 		}
 		return cfg.SetProviderNote(provider, m.fieldValue(providerNoteLabel))
 	case sectionCredentials:
-		cred := config.Credential{Provider: m.fieldValue(providerLabel), Type: m.credentialType()}
-		// Only an env credential names anything here. A keyring credential carries no values at all, so
-		// this file cannot hold a secret even by accident; the core refuses one that does.
-		if cred.Type == config.CredentialTypeEnv {
-			cred.Values = map[string]string{}
-			for _, role := range m.credentialRoles(cred.Provider) {
-				if v := m.fieldValue(role); v != "" {
-					cred.Values[role] = v
-				}
-			}
-		}
-		return cfg.SetCredential(name, cred)
+		return cfg.SetCredential(name, m.formCredential(cfg.Credentials[m.sourceEntry(name)]))
 	case sectionConnections:
 		// The access mode decides which one field is stored; the other row's ticks are not saved.
 		var permissions []config.Effect
@@ -3718,6 +3726,7 @@ func (m *Model) View() tea.View {
 
 // render draws the frame: the configuration path, the sections, and the workspace with the current screen.
 func (m *Model) render() string {
+	defer m.readOnce()()
 	view, cursor := takeCursor(m.renderFrame())
 	m.cursor = cursor
 	if styles.filled && view != "" {
