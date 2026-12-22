@@ -405,7 +405,10 @@ func (m *Model) handleImportPlanned(msg importPlannedMsg) tea.Cmd {
 		m.askImportPassphrase()
 		m.fail = tr(tImportNothingChanged, m.redactor.Apply(msg.err.Error()))
 	default:
-		e.text = ""
+		if msg.stage == planProbe {
+			// The text cannot be read. A refusal of the chosen mode keeps it for the next choice.
+			e.text = ""
+		}
 		m.fail = m.redactor.Apply(msg.err.Error())
 	}
 	return nil

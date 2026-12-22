@@ -12,6 +12,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -24,8 +25,7 @@ import (
 // offered only where a connection's tools list names them, and each first reads the webhook below the chosen
 // target, which binds hook_id to that target, and then sends one request that is never repeated.
 //
-// The target address, the headers, and the payloads of a webhook are untrusted data and carry credentials, so
-// they are shown masked and cut, never the secret, and never fetched; see webhookmask.go.
+// Addresses, headers, and payloads are untrusted and carry credentials: shown masked and cut, never fetched.
 
 // webhookSensitivity classifies webhook data: target addresses and delivery payloads describe integrations.
 const webhookSensitivity = "github-webhooks"
@@ -574,7 +574,7 @@ func (w *webhookRaw) view() (Webhook, bool) {
 	if w.Config != nil {
 		config := WebhookConfig{InsecureSSL: insecureSSLText(w.Config.InsecureSSL)}
 		if w.Config.URL != nil && *w.Config.URL != "" {
-			config.URL, config.URLMasked, config.URLTruncated = maskWebhookURL(*w.Config.URL)
+			config.URL, config.URLMasked, config.URLTruncated = provider.MaskAddressKeepingBareKeys(*w.Config.URL)
 		}
 		if text := nameText(w.Config.ContentType); text != nil {
 			config.ContentType = *text
@@ -831,7 +831,7 @@ func (c *Client) getWebhookDelivery(ctx context.Context, a *webhookArguments) (*
 	}
 	delivery := &WebhookDelivery{WebhookDeliverySummary: summary, HookID: *a.HookID}
 	if raw.URL != nil && *raw.URL != "" {
-		delivery.URL, delivery.URLMasked, delivery.URLTruncated = maskWebhookURL(*raw.URL)
+		delivery.URL, delivery.URLMasked, delivery.URLTruncated = provider.MaskAddressKeepingBareKeys(*raw.URL)
 	}
 	if delivery.Request, ok = raw.Request.view(); !ok {
 		return nil, invalidEntry(op, "a webhook delivery")

@@ -771,13 +771,9 @@ func (m *Model) vaultProcessOnly() bool { return m.vaultPlace().Kind == manage.V
 // only in a vault process; enter on a list that needs the vault then asks for the passphrase.
 func (m *Model) vaultNeedsWindowKey() bool { return m.vaultPlace().NeedsWindowKey() }
 
-// vaultRoleState reports where a role of a vault credential's secret currently sits; see manage.RoleState.
+// vaultRoleState reports where a role of a vault credential's secret currently sits; see manage.VaultRoles.
 func (m *Model) vaultRoleState(credential, role string) string {
-	return manage.RoleState(manage.RoleStateInput{
-		Type: config.CredentialTypeVault, Credential: credential, Role: role,
-		Vault:   m.secrets.Vault(),
-		Process: manage.VaultProcess{Unlocked: m.vaultProcessUnlocked, EndsAt: m.vaultProcessEndsAt},
-	})
+	return m.vaultRead().roles().State(credential, role)
 }
 
 // roleState reports where a role of the credential being edited currently sits, whichever place the form's

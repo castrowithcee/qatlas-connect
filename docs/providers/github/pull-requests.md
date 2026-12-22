@@ -204,6 +204,10 @@ offers them.
 | `github.pull-requests.reopen` | opens a closed pull request again; a merged one is refused |
 | `github.pull-request-branches.update` | merges the base branch into the head branch while the head is still a given commit |
 
+The `head` of `github.pull-requests.create` may name a fork as `LOGIN:branch` only where the connection admits the
+repository of that login under the name of the bound repository, as for the sides of a comparison; any other source
+is refused before a credential is resolved.
+
 `github.pull-requests.create` and `github.pull-requests.update` write `title` and `body` through REST, exactly
 as the issue tools do. `github.pull-requests.update` writes a
 `draft` change through a separate GraphQL mutation, `markPullRequestReadyForReview` or

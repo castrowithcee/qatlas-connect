@@ -17,8 +17,10 @@ func init() {
 		"UploadPartCopy",
 	)
 	expectReadback(
+		"CopyObject",
 		"PutBucketAnalyticsConfiguration",
 		"PutBucketInventoryConfiguration",
 		"PutPublicAccessBlock",
+		"UploadPartCopy",
 	)
 }

@@ -292,9 +292,9 @@ var collaboratorsAdd = newCollaboratorChange("add", "added", http.MethodPut,
 		"instance answers 422 for the owner of the repository. The token must be an administrator of the repository.",
 	true)
 
-var collaboratorsRemove = newCollaboratorChange("remove", "removed", http.MethodDelete,
+var collaboratorsRemove = revokesAccess(newCollaboratorChange("remove", "removed", http.MethodDelete,
 	"Remove a collaborator from a %s repository",
 	"Remove one user's direct access to a repository inside the connection's targets. The user and the repository "+
 		"stay; access the user has through a team or as a public repository reader stays as well. The token must be an "+
 		"administrator of the repository.",
-	false)
+	false))

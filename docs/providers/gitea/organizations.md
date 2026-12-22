@@ -7,7 +7,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-24
-updated: 2026-10-28
+updated: 2026-12-22
 ---
 
 # Organizations
@@ -80,7 +80,8 @@ Lists and checks are personal data, in the class of `accounts.me`.
 | `org-activities.list`, `org-permissions.get` | read | both |
 | `org-members.list`, `org-members.check`, `org-public-members.list`, `org-public-members.check`, `org-blocks.list` | read | both |
 | `org-blocks.check` | read | Gitea |
-| `org-members.remove`, `org-public-members.publicize`, `org-public-members.conceal`, `org-blocks.add`, `org-blocks.remove` | update | both |
+| `org-members.remove` | delete, listed only | both |
+| `org-public-members.publicize`, `org-public-members.conceal`, `org-blocks.add`, `org-blocks.remove` | update | both |
 
-`orgs.rename` and `orgs.delete` are offered only to a connection whose `tools` list names them and are in no setup
-profile.
+`orgs.rename`, `orgs.delete`, and `org-members.remove` are offered only to a connection whose `tools` list names
+them and are in no setup profile.

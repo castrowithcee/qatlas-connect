@@ -450,6 +450,31 @@ func TestVaultSectionSavesMaxUnlockInTheVault(t *testing.T) {
 	}
 }
 
+// Saving writes only the settings changed in the form: one another window stored while the form was open stays.
+func TestVaultSectionSaveKeepsWhatAnotherWindowStored(t *testing.T) {
+	m, _ := unlockedSettingsModel(t)
+	openVaultSection(t, m)
+
+	other := vault.DefaultSettings()
+	other.Update = vault.UpdateLock
+	mustNoError(t, m.secrets.Vault().SetSettings(other))
+
+	focusRole(t, m, "log retention")
+	clearField(t, m)
+	typeText(t, m, "7")
+	press(t, m, "f2")
+
+	want := other
+	want.RetentionDays = 7
+	got, err := m.secrets.Vault().Settings()
+	if m.fail != "" || err != nil || got != want {
+		t.Errorf("after saving: fail %q, Settings() = %+v, %v, want %+v", m.fail, got, err, want)
+	}
+	if shown := m.fieldValue("update behaviour"); shown != string(vault.UpdateLock) {
+		t.Errorf("the form shows %q as update behaviour after saving, want what the other window stored", shown)
+	}
+}
+
 // A settings change is a change like any other: esc asks before it is lost, and saving through that
 // question writes the same settings.age as F2.
 func TestVaultSectionLeaveAsksBeforeLosingSettingChanges(t *testing.T) {
