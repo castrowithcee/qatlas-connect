@@ -611,7 +611,7 @@ func (m *Model) explain(err error, credential, role string) string {
 
 	state := secret.StoreStateOf(err)
 	text := secret.StoreAdvice(state, platform)
-	retry := "s"
+	retry := keyLabel(actEnter)
 	var remaining *secret.RemainingError
 	if errors.As(err, &remaining) {
 		// A delete that could not clear the keyring says first what may still be stored.

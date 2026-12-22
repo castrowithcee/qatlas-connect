@@ -308,7 +308,7 @@ var textDE = map[textID]string{
 	valueID("navigation", "header"):        "Pfad im Kopf",
 	valueID("navigation", "choice"):        "Auswahl im Kopf",
 	footerID("{left}/{right} move"):        "{left}/{right} wählen",
-	footerID("{down} open"):                "{down}/{area} öffnen",
+	footerID("{down} open"):                "{down} öffnen",
 	footerID("{area} open"):                "{area} öffnen",
 	footerID("{setup} setup"):              "{setup} Setup",
 	footerID("{menu} menu"):                "{menu} Menü",
