@@ -139,7 +139,8 @@ read counts against the shared 60 requests per minute budget.
 | `infomaniak.drive.files.stat` | the metadata of exactly one file or folder |
 | `infomaniak.drive.files.get` | the bounded content of exactly one file, as base64 |
 | `infomaniak.drive.files.download` | writes exactly one file to a local path, returning only its metadata; needs a directory the connection releases for writing |
-| `infomaniak.drive.files.upload` | uploads one new file into a folder, or replaces the content of one file given its etag, from a local path or inline |
+| `infomaniak.drive.files.upload` | uploads one new file into a folder, from a local path or inline; never changes an existing file |
+| `infomaniak.drive.files.replace` | replaces the content of exactly one file as a new version, given its etag, from a local path or inline |
 | `infomaniak.drive.folders.create` | creates exactly one folder below an existing folder (`POST /3/drive/{d}/files/{id}/directory`) |
 | `infomaniak.drive.files.rename` | renames exactly one file or folder (`POST /2/drive/{d}/files/{id}/rename`) |
 | `infomaniak.drive.files.move` | moves exactly one file or folder into another folder of the same drive (`POST /3/drive/{d}/files/{id}/move/{dest}`) |
@@ -160,8 +161,8 @@ read counts against the shared 60 requests per minute budget.
 | `infomaniak.drive.access.revoke` | removes the access of exactly one user or team (`DELETE /2/drive/{d}/files/{id}/access/users/{uid}` or `.../teams/{tid}`) |
 
 `drives.list`, `files.list`, `files.stat`, `files.get`, `files.download`, `trash.list`, `links.get`, and `links.list`
-are `read`, safe, and need no confirmation. `folders.create` and `files.copy` have the effect `create`; `files.rename`, `files.move`, and
-`files.upload` have the effect `update`. `trash.restore` has the effect `update`. `files.trash`, `trash.delete`, and `trash.empty` have the effect
+are `read`, safe, and need no confirmation. `folders.create`, `files.copy`, and `files.upload` have the effect `create`; `files.rename`, `files.move`, and
+`files.replace` have the effect `update`. `trash.restore` has the effect `update`. `files.trash`, `trash.delete`, and `trash.empty` have the effect
 `delete`, and each of them requires the tool allow-list: no effect alone offers it, a connection must name
 the tool in its `tools` list. `links.delete` has the effect `delete`; a share link is access for whoever holds its
 URL, so it requires the tool allow-list as well, whichever right the link has. `links.get` and `links.list` are
@@ -176,14 +177,14 @@ list is required, by naming it in its `tools` list.
 
 The terminal editor offers three setup profiles. `read` is the recommended one and selects the six
 read tools, `trash.list` included. `write` also selects the four folder and file organisation tools.
-`upload` also selects `files.upload`. Neither `write` nor `upload` is ever
+`upload` also selects `files.upload` and `files.replace`. Neither `write` nor `upload` is ever
 preselected. No profile contains `files.trash`, `trash.restore`, `trash.delete`, `trash.empty`, or any of the share link
 tools, not even `links.get` and `links.list`, since a link URL is access for whoever holds it. No profile contains a
 `dropbox.*` tool either, for the same reason. No profile contains
 an `access.*` tool either, not even `access.get`, since it discloses people, their rights, and invited e-mail
 addresses: a connection adds them by naming them in its `tools` list.
 The profile descriptions of `write` and `upload` stay true: neither shares, grants access, nor deletes. `files.download` is only offered to a connection that releases a directory for writing, and
-`files.upload` with a `local_path` only for one that releases a directory for reading, through the `files`
+`files.upload` and `files.replace` with a `local_path` only for one that releases a directory for reading, through the `files`
 setting of the connection.
 
 
@@ -247,7 +248,7 @@ details come with an answer that has a success status but reports an error.
 | `timeout` | Infomaniak did not answer in time |
 | `unreachable` | Infomaniak kDrive is unavailable, in maintenance, or could not be reached |
 | `invalid-provider-response` | the answer was unreadable, too large, or reported an error despite an HTTP success status; for a change the message adds that the change may have been applied |
-| `provider-error` | every other rejection, including a `conflict` (HTTP 409: the name already exists or the target is not in a state that allows the change), an etag conflict of a replacing upload, a failed `If-Match` precondition and a redirect on an endpoint that must not answer with one |
+| `provider-error` | every other rejection, including a `conflict` (HTTP 409: the name already exists or the target is not in a state that allows the change), an etag conflict of `files.replace`, a failed `If-Match` precondition and a redirect on an endpoint that must not answer with one |
 
 A `user_id`, `team_id`, or `user_ids` or `team_ids` entry that is not proven to belong to the drive is an
 invalid request too, see [Access](sharing.md#access). A `drive_id` outside the connection's targets, or one the live ownership check finds belongs to another
