@@ -67,6 +67,12 @@ var stsTable = Table{
 		{Operation: "GetFederationToken", Reason: excludeCredential},
 		{Operation: "GetSessionToken", Reason: excludeCredential},
 		{Operation: "GetWebIdentityToken", Reason: excludeCredential},
+		{Operation: "GetCertificate", Reason: excludeCredential},
+		{Operation: "GetScopedCredentials", Reason: excludeCredential},
+		{Operation: "IssueWorkloadIdentityContext", Reason: excludeCredential},
+	},
+	Defer: []Omission{
+		{Operation: "GetTrustBundles", Reason: deferNewer},
 	},
 }
 

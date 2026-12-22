@@ -559,8 +559,8 @@ func TestSTSToolsAreTheCredentialFreeActions(t *testing.T) {
 			}
 		}
 	}
-	if len(excludedSTSActions) != 8 {
-		t.Errorf("the model has eight credential actions, the list holds %d", len(excludedSTSActions))
+	if len(excludedSTSActions) != 11 {
+		t.Errorf("the model has eleven credential actions, the list holds %d", len(excludedSTSActions))
 	}
 
 	f := direct(func(r sent, _ int) reply {
