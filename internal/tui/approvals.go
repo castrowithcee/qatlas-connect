@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,7 +104,7 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 	for _, f := range c.Fields {
 		changed[f.Field] = f
 	}
-	current := approvalCurrent(c, tools)
+	current := approvalCurrent(c)
 	rows := make([]approvalRow, 0, len(approvalFields))
 	for _, field := range approvalFields {
 		f, ok := changed[field]
@@ -122,13 +123,10 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 		case ok && f.IsRename:
 			rows = append(rows, fieldRow(field, tr(tApprovalValueRenamed, f.Before, f.After)))
 		case ok:
-			before, after := f.Before, f.After
-			if field == approval.FieldTools {
-				before, after = labelEntries(before, tools), labelEntries(after, tools)
-			}
-			rows = append(rows, fieldRow(field, before+" -> "+after))
+			rows = append(rows, changeRows(field, approvalSide(field, f.Before, c.Before, tools),
+				approvalSide(field, f.After, &c.After, tools))...)
 		case c.New:
-			rows = append(rows, fieldRow(field, current[field]))
+			rows = append(rows, currentRows(field, approvalSide(field, current[field], &c.After, tools))...)
 		default:
 			rows = append(rows, fieldRow(field, tr(tApprovalValueUnchanged)))
 		}
@@ -136,8 +134,20 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 	return rows
 }
 
+// approvalSide is the value of field in scope, text being its words, with the entries of a tools list labeled.
+func approvalSide(field, text string, scope *vault.Scope, tools func(string) string) changeSide {
+	side := changeSide{text, slices.Clone(approval.ListItems(field, scope))}
+	if field == approval.FieldTools {
+		side.text = labelEntries(text, tools)
+		for i, entry := range side.entries {
+			side.entries[i] = tools(entry)
+		}
+	}
+	return side
+}
+
 // approvalCurrent is the current value of every field of c's scope as text.
-func approvalCurrent(c approval.Change, tools func(string) string) map[string]string {
+func approvalCurrent(c approval.Change) map[string]string {
 	return map[string]string{
 		approval.FieldCredential:     choiceText(c.After.Credential),
 		approval.FieldProvider:       choiceText(c.After.Provider),
@@ -145,7 +155,7 @@ func approvalCurrent(c approval.Change, tools func(string) string) map[string]st
 		approval.FieldEffects:        approvalList(c.After.Effects),
 		approval.FieldTargets:        approvalList(c.After.Targets),
 		approval.FieldExclude:        approvalList(c.After.Exclude),
-		approval.FieldTools:          labelEntries(approvalTools(c.After.Tools), tools),
+		approval.FieldTools:          approvalTools(c.After.Tools),
 		approval.FieldPaths:          approval.PathsText(c.After.Paths),
 		approval.FieldFiles:          approval.FilesText(c.After.FilesRead, c.After.FilesWrite),
 		approval.FieldForward:        approval.ForwardText(c.After.Forward),
@@ -302,7 +312,7 @@ func (m *Model) approvalFacts(change approval.Change) []styledFact {
 	provider := change.After.Provider
 	label := func(entry string) string { return m.toolEntryLabel(provider, entry) }
 	for _, row := range approvalBody(change, m.approvalExpanded, label) {
-		f := styledFact{detailFact: detailFact{label: row.label, value: m.logText(row.value)}}
+		f := styledFact{detailFact: detailFact{label: row.label, value: m.safeText(row.value)}}
 		switch row.tone {
 		case '+':
 			f.style = styles.ok
@@ -338,7 +348,7 @@ func (m *Model) approvalChangeView(heading string, change approval.Change) strin
 func (m *Model) approvalBody(change approval.Change) []string {
 	inner, _ := m.detailInner()
 	facts := m.approvalFacts(change)
-	return factLinesIn(facts, inner, factColumn(facts, inner), func(s string) string { return s })
+	return approvalLines(facts, inner, factColumn(facts, inner))
 }
 
 // approvalKeys is the key text of the detail screen of a change whose body has the given number of lines,
@@ -378,7 +388,8 @@ func (m *Model) approveAllAsk() ask {
 	}
 	for _, c := range report.Open {
 		if c.UnconfirmedCertificates {
-			q.details = append(q.details, kittui.DialogLine{Text: m.logText(c.Connection + ": " + certificateSentence(c))})
+			q.details = append(q.details, kittui.DialogLine{Prefix: "* ",
+				Text: m.safeText(c.Connection + ": " + certificateSentence(c))})
 		}
 	}
 	if stale := report.RevocableStale(); len(stale) > 0 {
@@ -610,7 +621,7 @@ func (m *Model) approvalOriginFacts(name string) []styledFact {
 	if !m.approvalOriginReady {
 		return []styledFact{{detailFact: detailFact{label: tr(tApprovalSource), value: tr(tApprovalLookingUp)}}}
 	}
-	facts := []styledFact{{detailFact: detailFact{label: tr(tApprovalSource), value: m.logText(m.approvalOrigin.Text())}}}
+	facts := []styledFact{{detailFact: detailFact{label: tr(tApprovalSource), value: m.safeText(m.approvalOrigin.Text())}}}
 	if m.approvalOrigin.Source == approval.OriginOutside {
 		facts = append(facts, styledFact{detailFact: detailFact{value: tr(tApprovalOutsideEdit)}, style: styles.warning})
 	}

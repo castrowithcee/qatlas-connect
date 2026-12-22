@@ -374,13 +374,7 @@ func (s *Service) renameCredential(ctx context.Context, plan *RenamePlan, v *vau
 	if err != nil {
 		return RenameResult{EnvVars: plan.EnvVars}, err
 	}
-	for _, role := range moved {
-		if _, err := s.secrets.Delete(plan.Old, role); err != nil && !errors.Is(err, secret.ErrNoEntry) {
-			res.Warnings = append(res.Warnings, s.redact(fmt.Sprintf("warning: the system keyring still holds the "+
-				"old key %s: %v; no credential reads it while none is named %s, remove it with the system's key "+
-				"manager", secret.StoreKey(plan.Old, role), err, plan.Old)))
-		}
-	}
+	res.Warnings = append(res.Warnings, s.removeOldKeys(plan, moved)...)
 	// The configuration is saved, so the entry no longer stands for a rename in progress. A resumed run clears
 	// the mark a stopped one left.
 	if toVault && v != nil && (vaultWritten || plan.resumeEntry) {

@@ -81,6 +81,9 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 			}
 		}
 	}
+	if err := newNameClash(p.Previous, p.Candidate); err != nil {
+		return res, err
+	}
 	warning, err := s.CommitSecrets(p.Candidate, p.Base, p.Name, toVault, p.Roles, p.Values, p.Offer)
 	if err != nil {
 		return res, err
