@@ -156,6 +156,7 @@ const (
 	tOverviewMore                            textID = "OverviewMore"
 	tStepOpen                                textID = "StepOpen"
 	tStepVaultPassphrase                     textID = "StepVaultPassphrase"
+	tStepMigrate                             textID = "StepMigrate"
 	tStepSetup                               textID = "StepSetup"
 	tStepTestDefaults                        textID = "StepTestDefaults"
 	tStepTest                                textID = "StepTest"

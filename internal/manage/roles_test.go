@@ -119,7 +119,6 @@ func TestRoleStateKeyringVocabulary(t *testing.T) {
 	}{
 		{"stored", secret.SourceStore, nil, StateStored},
 		{"environment", secret.SourceEnv, nil, StateOverride},
-		{"plaintext", secret.SourcePlaintext, nil, StatePlaintext},
 		{"empty", secret.SourceMissing, stage(secret.StoreEmpty), StateEmpty},
 		{"locked", secret.SourceMissing, stage(secret.StoreLocked), StateKeyringLocked},
 		{"unavailable", secret.SourceMissing, stage(secret.StoreUnavailable), StateUnreachable},

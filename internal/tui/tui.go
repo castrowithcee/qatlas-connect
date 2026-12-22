@@ -2997,7 +2997,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			choice = storageVault
 		}
 		if cred.Type != "" {
-			choice = storageChoice(m.storagePlace(name, cred))
+			choice = storagePlace(cred)
 		}
 		provider := m.credentialProvider(name, cred)
 		fields = append(fields,
@@ -4451,8 +4451,8 @@ type nextStepItem struct {
 	target section
 }
 
-// nextSteps are all the open next steps in order of importance, never empty: open approvals, then a vault
-// without a passphrase, then the connection setup or its test.
+// nextSteps are all the open next steps in order of importance, never empty: open approvals, then a
+// credentials.yaml to migrate, then a vault without a passphrase, then the connection setup or its test.
 func (m *Model) nextSteps() []nextStepItem {
 	var steps []nextStepItem
 	if n := len(m.requests); n > 0 {
@@ -4460,6 +4460,9 @@ func (m *Model) nextSteps() []nextStepItem {
 	}
 	if m.hasOpenApprovals() {
 		steps = append(steps, nextStepItem{tr(tStepOpen, sectionApprovals.ref()), sectionApprovals})
+	}
+	if m.vaultRead().legacy() {
+		steps = append(steps, nextStepItem{tr(tStepMigrate, sectionVault.ref()), sectionVault})
 	}
 	if m.vaultUnencrypted() {
 		steps = append(steps, nextStepItem{tr(tStepVaultPassphrase, sectionVault.ref()), sectionVault})
@@ -4685,7 +4688,7 @@ func (m *Model) cells(name string) []string {
 			}
 			roles = append(roles, role+" "+state)
 		}
-		return []string{name, m.storagePlace(name, cred), strings.Join(roles, ", ")}
+		return []string{name, storagePlace(cred), strings.Join(roles, ", ")}
 	case sectionConnections:
 		conn := m.cfg.Connections[name]
 		effects := make([]string, 0, len(config.Effects()))

@@ -1219,8 +1219,8 @@ defaults:
 }
 
 // TestCredentialStoreEndToEnd drives the credential cascade through the built binary: a keyring
-// credential that holds nothing in the configuration, the refusal to fall back to a plaintext file
-// without being told to, the named way out, and an environment variable overriding what is stored.
+// credential that holds nothing in the configuration, that a plaintext file of an earlier
+// version is not read, the named way out, and an environment variable overriding what is stored.
 //
 // The machine's own credential store stays untouched: the runs disable it, which is also what a CI job
 // and a container do.
@@ -1494,7 +1494,7 @@ defaults:
 
 // TestEnvCredentialDoesNotFallThrough nails down that a credential of type env is resolved from the
 // variable it names and from nothing else. The setup is the attack it prevents: the variables are unset,
-// the way a CI run looks that forgot its secret, while a switched-on plaintext fallback beside the
+// the way a CI run looks that forgot its secret, while a leftover plaintext credentials.yaml beside the
 // configuration holds a working token under the same credential name. The run must fail rather than
 // authenticate with the identity that happens to lie next to the configuration.
 func TestEnvCredentialDoesNotFallThrough(t *testing.T) {
@@ -1583,18 +1583,18 @@ defaults:
 		}
 	})
 
-	t.Run("the same file works for a keyring credential", func(t *testing.T) {
+	t.Run("a keyring credential is not served from the file either", func(t *testing.T) {
 		if err := os.WriteFile(configPath, []byte(keyringConfig), 0o600); err != nil {
 			t.Fatalf("writing the configuration: %v", err)
 		}
 
 		code, stdout, stderr := c.run(t, "invoke", "bookstack.pages.list")
 
-		if code != 0 {
-			t.Fatalf("exit %d, stderr %q", code, stderr)
+		if code != 2 {
+			t.Errorf("exit %d, stdout %q, want 2 (stderr %q)", code, stdout, stderr)
 		}
-		if !strings.Contains(stdout, "Fallback Runbook") {
-			t.Errorf("stdout = %q, want the page", stdout)
+		if !strings.Contains(stderr, "qconnect vault migrate") {
+			t.Errorf("stderr = %q, want the migration named", stderr)
 		}
 	})
 
