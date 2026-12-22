@@ -126,12 +126,7 @@ func nextStep(err error, r route) string {
 		}
 		return "run 'qconnect vault unlock' in a terminal, or press ctrl+l in 'qconnect tui'"
 	case output.CodeApprovalRequired:
-		// Approving hands a secret to a connection, so it is a person's decision, never an agent's.
-		if r == routeMCP || r == routeAgent {
-			return "the change to this connection is not approved; an agent cannot approve it, ask the user"
-		}
-		return "approve the connection as it is configured now: save it in 'qconnect tui' or run " +
-			"'qconnect vault approve'"
+		return approvalStep(err, r)
 	case output.CodeAuth:
 		// Some providers answer a credential that lacks access with auth as well, so the step does not
 		// claim which of the two happened.
@@ -351,6 +346,26 @@ func classifyUserError(err error) error {
 		return &UsageError{err}
 	}
 	return err
+}
+
+// approvalStep is nextStep for approval-required. Approving hands a secret to a connection, so it is a
+// person's decision, never an agent's.
+func approvalStep(err error, r route) string {
+	var refused *secret.ApprovalRequiredError
+	ownOutside := errors.As(err, &refused) && refused.OwnOutside != ""
+	agent := r == routeMCP || r == routeAgent
+	switch {
+	case ownOutside && agent:
+		return "an agent cannot change this; ask the user to store the connection's own credential in the vault " +
+			"in 'qconnect tui' and then approve the connection"
+	case ownOutside:
+		return "store the connection's own credential in the vault in 'qconnect tui', then approve the connection " +
+			"there or with 'qconnect vault approve'"
+	case agent:
+		return "the change to this connection is not approved; an agent cannot approve it, ask the user"
+	}
+	return "approve the connection as it is configured now: save it in 'qconnect tui' or run " +
+		"'qconnect vault approve'"
 }
 
 // blockLineEnds puts the margin of providerBlock after everything a reader may take for the end of a line, so

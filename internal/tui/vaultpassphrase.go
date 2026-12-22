@@ -26,6 +26,8 @@ func (m *Model) startVaultChangePassphrase() tea.Cmd {
 // for anything a wrong one would make pointless: a new passphrase typed twice, or the explicit confirmation
 // before turning encryption off. See startVaultCurrentPassphrase.
 type vaultPassphraseVerifiedMsg struct {
+	// visit is the visit of the vault form the passphrase was typed in (see Model.vaultVisit).
+	visit      int
 	passphrase string
 	err        error
 	title      textID
@@ -63,8 +65,9 @@ func (m *Model) verifyVaultPassphrase(current string, title textID, hint string,
 	}
 	m.vaultBusy = true
 	m.busy = tr(tBusyVerifying)
+	visit := m.vaultVisit
 	return func() tea.Msg {
-		return vaultPassphraseVerifiedMsg{passphrase: current, err: v.VerifyPassphrase(current),
+		return vaultPassphraseVerifiedMsg{visit: visit, passphrase: current, err: v.VerifyPassphrase(current),
 			title: title, hint: hint, next: next}
 	}
 }
@@ -74,10 +77,14 @@ func (m *Model) verifyVaultPassphrase(current string, title textID, hint string,
 // reported with; any other failure, such as an unreadable key.age, ends the flow on the form the same way
 // every other vault action failure does. The right passphrase starts, or renews, this window's admin session
 // (see startAdminSession) and runs next with it: this check is every bit the proof of admin requireAdmin's
-// own dialog would ask for, and asking twice over would only add friction, not security.
+// own dialog would ask for, and asking twice over would only add friction, not security. The answer for a form
+// that was left does none of it, also when the form is open again by now.
 func (m *Model) handleVaultPassphraseVerified(msg vaultPassphraseVerifiedMsg) tea.Cmd {
 	m.vaultBusy = false
 	m.busy = ""
+	if msg.visit != m.vaultVisit {
+		return nil
+	}
 	if msg.err != nil {
 		if errors.Is(msg.err, vault.ErrWrongPassphrase) {
 			cmd := m.startVaultCurrentPassphrase(msg.title, msg.hint, msg.next)

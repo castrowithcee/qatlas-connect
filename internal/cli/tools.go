@@ -114,6 +114,7 @@ func newConnectionsCommand(opts *Options, registry *capability.Registry) *cobra.
 			if err != nil {
 				return err
 			}
+			core.SetForwardCheck(forwardAccessCheck(c.Context(), opts.resolver))
 			return emitDocument(c, format, core.Connections(provider, vaultAccessCheck(c.Context(), opts)))
 		},
 	}
@@ -252,6 +253,7 @@ func newDescribeCommand(opts *Options, registry *capability.Registry, use string
 			if err != nil {
 				return err
 			}
+			core.SetForwardCheck(forwardAccessCheck(c.Context(), opts.resolver))
 			response, err := core.Describe(application.DescribeRequest{
 				Operation: args[0], Connection: opts.Connection,
 			})

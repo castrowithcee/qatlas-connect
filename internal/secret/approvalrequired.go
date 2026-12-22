@@ -3,6 +3,7 @@ package secret
 import (
 	"fmt"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -18,9 +19,17 @@ type ApprovalRequiredError struct {
 	// Missing reports that the vault holds no approvals at all (see vault.Vault.ApprovalsMissing), so the
 	// connections approved before have to be approved again.
 	Missing bool
+	// OwnOutside is the connection's own credential when Credential is a forward credential and the own one is
+	// not in the vault. Such a connection cannot be approved before its own credential is in the vault too.
+	OwnOutside string
 }
 
 func (e *ApprovalRequiredError) Error() string {
+	if e.OwnOutside != "" {
+		return fmt.Sprintf("the vault hands the secret of %s only to a connection whose own credential is in the "+
+			"vault too, and connection %s reads its own credential %s from elsewhere",
+			e.Credential, e.Connection, e.OwnOutside)
+	}
 	var msg string
 	if e.Connection == "" {
 		msg = fmt.Sprintf("the vault hands the secret of %s only to an approved connection, and this access "+
@@ -45,4 +54,22 @@ func (r *Resolver) refusal(connection, credential string) *ApprovalRequiredError
 		refused.Missing, _ = r.vault.ApprovalsMissing()
 	}
 	return refused
+}
+
+// refusalForward is refusal for a credential that need not be the connection's own; ownOutside is what
+// ownOutsideVault gives for the connection.
+func (r *Resolver) refusalForward(connection, credential, ownOutside string) *ApprovalRequiredError {
+	refused := r.refusal(connection, credential)
+	if credential != ownOutside {
+		refused.OwnOutside = ownOutside
+	}
+	return refused
+}
+
+// ownOutsideVault returns the name of the connection's own credential when it is not of type vault, else "".
+func ownOutsideVault(resolved *config.Resolved) string {
+	if resolved.Secrets.Type == config.CredentialTypeVault {
+		return ""
+	}
+	return resolved.Credential
 }

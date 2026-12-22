@@ -622,6 +622,9 @@ type Model struct {
 	// so a second one cannot start before it is done.
 	vaultOffer *vaultOffer
 	vaultBusy  bool
+	// vaultVisit counts every time a form or a section is left, so a passphrase check started in the vault form
+	// can tell that its form was left meanwhile.
+	vaultVisit int
 	// adminAuth holds the masked admin passphrase dialog while requireAdmin has one open, and nil otherwise.
 	// admin is this window's own admin session: inactive until started, and, with an admin session
 	// time of 0, never kept at all. adminTimeoutValue is that time as the vault's settings.age gives it,
@@ -1594,6 +1597,7 @@ func (m *Model) leaveScreen() tea.Cmd {
 // focusNav hands the focus to the line above the workspace: the option bar when the area has one, else the
 // tab line or the path. The workspace keeps showing the list of the active section.
 func (m *Model) focusNav() {
+	m.vaultVisit++
 	m.blurBar()
 	m.noticeFocus = false
 	m.leaveDetail()
@@ -2685,6 +2689,7 @@ func (m *Model) stopTest() {
 // openSection shows a section from its first entry, without a filter.
 func (m *Model) openSection(s section) tea.Cmd {
 	m.section, m.noticeFocus = s, false
+	m.vaultVisit++
 	m.layoutWorkspace()
 	m.resetList(s)
 	if s.isPage() {
