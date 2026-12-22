@@ -13,10 +13,6 @@ import (
 // The CA certificates of a service are shown, set and removed on one page of their own. Saving writes the
 // configuration only: the connections of the service stay open until a person approves them.
 
-// maxServiceCertsBytes bounds the body of the certificates page: the largest text a service may hold, each byte
-// of which a form may send as three, and the other fields.
-const maxServiceCertsBytes = 3*config.MaxCACertificatesSize + maxAdminFormBytes
-
 // serviceCertsData is what the certificates page renders.
 type serviceCertsData struct {
 	Name, CfgVer, CSRF, Notice, Error string
@@ -27,7 +23,7 @@ type serviceCertsData struct {
 func (s *Server) serviceMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /services/{name}/certificates", s.withSession(s.handleServiceCerts))
-	mux.HandleFunc("POST /services/{name}/certificates", s.withAdminGuardOf(maxServiceCertsBytes, s.handleSetServiceCerts))
+	mux.HandleFunc("POST /services/{name}/certificates", s.withAdminGuard(s.handleSetServiceCerts))
 	return mux
 }
 

@@ -3,6 +3,7 @@ package selftest
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -170,6 +171,56 @@ func TestWorkerRejectsOtherProtocol(t *testing.T) {
 	}
 	if !strings.Contains(errOut.String(), "protocol version 99 is not supported") || out.Len() != 0 {
 		t.Errorf("stderr = %q, stdout = %q", errOut.String(), out.String())
+	}
+}
+
+func TestWorkerWritesOnlyToAFixture(t *testing.T) {
+	run := func(path string) (int, string) {
+		hello, _ := json.Marshal(workerInit{Protocol: WorkerProtocol, Path: path, Name: "a"})
+		var out, errOut bytes.Buffer
+		return RunWorker(strings.NewReader(string(hello)+"\ngo\n"), &out, &errOut), errOut.String()
+	}
+	fx, err := NewStorageFixture(t.TempDir(), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, msg := run(fx.Path()); code != 0 {
+		t.Fatalf("fixture: exit code = %d, stderr = %q", code, msg)
+	}
+
+	outside := filepath.Join(t.TempDir(), fixtureDir)
+	if err := os.Mkdir(outside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	foreign := filepath.Join(outside, fixtureFile)
+	missing := filepath.Join(t.TempDir(), fixtureDir, fixtureFile)
+	refused := func(name, path string) {
+		t.Helper()
+		if code, msg := run(path); code != 2 || !strings.Contains(msg, "the path is not accepted") {
+			t.Errorf("%s: exit code = %d, stderr = %q, want a refusal", name, code, msg)
+		}
+	}
+	refused("missing file", missing)
+	refused("missing file in the fixture", filepath.Join(filepath.Dir(fx.Path()), "other.yaml"))
+	if got := entries(t, filepath.Dir(filepath.Dir(missing))); len(got) != 0 {
+		t.Errorf("the refused run created %v", got)
+	}
+
+	if err := os.WriteFile(foreign, fx.data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refused("foreign file", foreign)
+	links := filepath.Join(filepath.Dir(filepath.Dir(fx.Path())), "links")
+	if err := os.Symlink(filepath.Dir(outside), links); err != nil {
+		t.Logf("no link case: %v", err)
+	} else {
+		refused("link out of the fixture", filepath.Join(links, fixtureDir, fixtureFile))
+	}
+	if data, err := os.ReadFile(foreign); err != nil || !bytes.Equal(data, fx.data) {
+		t.Errorf("the foreign file changed, err = %v", err)
+	}
+	if got := entries(t, outside); len(got) != 1 {
+		t.Errorf("the refused runs left %v", got)
 	}
 }
 
