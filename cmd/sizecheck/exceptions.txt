@@ -414,7 +414,6 @@ internal/provider/aws/restxml/error_test.go:TestErrorInSuccessStatus 53 16
 internal/provider/aws/restxml/error_test.go:TestS3ErrorAnswers 77 18
 internal/provider/aws/restxml/parse.go:(*decoder).structure 48 17
 internal/provider/aws/restxml/parse.go:parse 57 26
-internal/provider/aws/route53.go:checkRoute53Health 32 18
 internal/provider/aws/route53_delegation_test.go:TestRoute53CIDRCollectionLifecycle 53 21
 internal/provider/aws/route53_delegation_test.go:TestRoute53DelegationSetCreateReturnsNameServersAndToken 35 16
 internal/provider/aws/route53_dnssec_test.go:TestRoute53DNSSECToolsAreListedOnlyWrites 35 21
