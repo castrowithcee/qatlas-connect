@@ -133,7 +133,7 @@ func newWebConsentFixture(t *testing.T, v *vault.Vault, adminTimeout time.Durati
 	}
 	svc := manage.New(store, resolver, connlog.SurfaceWeb, red).WithVaultProcessSupport(false).
 		WithConsentSource(func(id string) (provider.OAuth, bool) { return oauth, id == "sample" })
-	s, err := New(testOverview(), v, svc, resolver, red, nil)
+	s, err := New(fixedOverview(testOverview()), v, svc, resolver, red, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

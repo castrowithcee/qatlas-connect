@@ -409,10 +409,15 @@ func (s *Service) LockVaultProcess(ctx context.Context, why, next string) string
 	if !s.processOK || v == nil {
 		return ""
 	}
+	locked, err := vaultproc.LockProcess(ctx, v)
+	return s.lockNote(why, next, locked, err)
+}
+
+// lockNote is what LockVaultProcess says about the outcome of a lock.
+func (s *Service) lockNote(why, next string, locked bool, err error) string {
 	if why != "" {
 		why = " " + why
 	}
-	locked, err := vaultproc.LockProcess(ctx, v)
 	switch {
 	case err != nil:
 		return s.redact(fmt.Sprintf("warning: the vault process could not be locked%s: %s; it keeps the "+
