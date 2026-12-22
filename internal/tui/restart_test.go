@@ -94,3 +94,32 @@ func TestTheNewEditorOpensTheUnlockDialogOnlyForAVaultLockedByTheUpdate(t *testi
 		}
 	}
 }
+
+func TestTheUnlockDialogAfterAnUpdateComesBeforeTheChosenStartArea(t *testing.T) {
+	for name, answer := range map[string]func(*Model){
+		"esc":        func(m *Model) { press(t, m, "esc") },
+		"passphrase": func(m *Model) { typeText(t, m, "hunter2"); pump(t, m, "enter") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", false)
+			m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+			m.start = areaConnections
+			m.adopt(&handoff{Version: 1, From: "v0.4.0", To: "v0.5.0", Unlocked: true})
+			m.Init()
+			if m.screen != screenVaultUnlock {
+				t.Fatalf("screen = %v, want the unlock dialog", m.screen)
+			}
+			if view := askedText(m); !strings.Contains(view, "updated from v0.4.0 to v0.5.0") {
+				t.Errorf("the dialog does not name the update:\n%s", view)
+			}
+			answer(m)
+			if m.screen != screenNav || m.section != sectionConnections {
+				t.Errorf("screen %v, section %v; want the tab line on Connections", m.screen, m.section)
+			}
+			wantState := name == "passphrase"
+			if got := m.vaultPlace().Unlocked(); got != wantState {
+				t.Errorf("vault unlocked = %v, want %v", got, wantState)
+			}
+		})
+	}
+}
