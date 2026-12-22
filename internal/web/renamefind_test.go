@@ -151,12 +151,12 @@ func TestHandRenamedConnectionIsNoticedAndAdopted(t *testing.T) {
 	}
 
 	// Leaving the dry run (the cancel link) is a plain GET: nothing was run.
-	if !strings.Contains(page, `<a href="/">Cancel</a>`) {
+	if !strings.Contains(page, `<a href="`+f.s.path("/")+`">Cancel</a>`) {
 		t.Errorf("no cancel link:\n%s", page)
 	}
 
 	rec := f.run(t, f.runForm(t, page))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/connections/shelf-main" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != f.s.path("/connections/shelf-main") {
 		t.Fatalf("run = %d %q: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	approvals := f.approvals(t)
@@ -224,7 +224,7 @@ func TestUnfinishedCredentialRenameIsFinishedOrPutBack(t *testing.T) {
 		}
 		page := f.get(t, planLink(t, entry, "Finish the rename"))
 		if rec := f.run(t, f.runForm(t, page)); rec.Code != http.StatusSeeOther ||
-			rec.Header().Get("Location") != "/credentials/shelf-cred2" {
+			rec.Header().Get("Location") != f.s.path("/credentials/shelf-cred2") {
 			t.Fatalf("run = %d %q: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 		}
 		if _, ok := f.config2(t).Credentials["shelf-cred2"]; !ok {
@@ -245,7 +245,7 @@ func TestUnfinishedCredentialRenameIsFinishedOrPutBack(t *testing.T) {
 			t.Fatal("the dry run moved the vault entry")
 		}
 		if rec := f.run(t, f.runForm(t, page)); rec.Code != http.StatusSeeOther ||
-			rec.Header().Get("Location") != "/credentials/shelf-cred" {
+			rec.Header().Get("Location") != f.s.path("/credentials/shelf-cred") {
 			t.Fatalf("run = %d %q: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 		}
 		if held, _ := f.v.HasEntry("shelf-cred"); !held {
@@ -321,7 +321,7 @@ func TestFindingActionNeedsTheAdminSession(t *testing.T) {
 	}
 	entry := f.get(t, "/connections/shelf-main")
 	page := f.get(t, planLink(t, entry, "Adopt the rename"))
-	if !strings.Contains(page, "Nothing has been changed yet") || strings.Contains(page, `action="`+findingRunPath+`"`) ||
+	if !strings.Contains(page, "Nothing has been changed yet") || strings.Contains(page, `action="`+f.s.path(findingRunPath)+`"`) ||
 		!strings.Contains(page, "Confirming needs the admin approval") {
 		t.Fatalf("a dry run without admin offers to confirm:\n%s", page)
 	}

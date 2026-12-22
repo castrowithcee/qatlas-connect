@@ -342,7 +342,7 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 	if warning != "" {
 		target += "&warning=" + url.QueryEscape(s.redact(warning))
 	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
+	s.redirect(w, r, target)
 }
 
 // handleSetForward saves the forward_secrets list of an existing connection. It writes the configuration only
@@ -379,7 +379,7 @@ func (s *Server) handleSetForward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setNotice(withWarning(s.forwardChangeNotice(saved, name), saved.Warning))
-	http.Redirect(w, r, "/connections/"+url.PathEscape(name)+"?forward=1", http.StatusSeeOther)
+	s.redirect(w, r, "/connections/"+url.PathEscape(name)+"?forward=1")
 }
 
 // forwardChangeNotice says what a saved release list of one connection means for its approval.
@@ -407,7 +407,7 @@ const payloadTemplates = `
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
 {{template "findings" .Findings}}
 {{if .BindingNote}}<p class="notice" role="status">{{.BindingNote}}</p>{{end}}
-<form method="post" action="{{.Action}}">
+<form method="post" action="{{path .Action}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="cfgver" value="{{.CfgVer}}">
 {{if .Edit}}

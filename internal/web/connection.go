@@ -698,7 +698,7 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 
 	notice := withWarning(s.approvalNotice(cand.Config, connName), res.Logged)
 	s.setNotice(createdNotice(notice, s.redact(res.Warning)))
-	http.Redirect(w, r, "/connections/"+url.PathEscape(connName)+"?created=1", http.StatusSeeOther)
+	s.redirect(w, r, "/connections/"+url.PathEscape(connName)+"?created=1")
 }
 
 // createdNotice puts the warning of a saved setup, if any, ahead of the notice. The warning already starts
