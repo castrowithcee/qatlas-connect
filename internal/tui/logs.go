@@ -185,6 +185,9 @@ type logView struct {
 	// anew when the language changed from listLang.
 	list     *kit.List
 	listLang i18n.Lang
+	// fills counts how often list got its rows; derived keeps what the other tabs compute from them (logcache.go).
+	fills   int
+	derived logDerived
 
 	// stats shows the summary of the shown rows instead of the rows themselves, heat the heatmap of their days;
 	// the tab says which (see tab).
