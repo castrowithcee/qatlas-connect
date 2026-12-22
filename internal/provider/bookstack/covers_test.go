@@ -252,18 +252,21 @@ func TestCreateCoverRefusesBeforeSecretsAndIO(t *testing.T) {
 		for name, call := range map[string]struct {
 			path string
 			read []string
+			want string
 		}{
-			"no release": {png, nil}, "outside the release": {outside, []string{dir}},
-			"wrong type": {txt, []string{dir}}, "too large": {large, []string{dir}},
-			"missing": {filepath.Join(dir, "gone.png"), []string{dir}},
+			"no release":          {png, nil, "releases for this direction (files.read)"},
+			"outside the release": {outside, []string{dir}, "releases for this direction (files.read)"},
+			"wrong type":          {txt, []string{dir}, "png"},
+			"too large":           {large, []string{dir}, "50 MiB"},
+			"missing":             {filepath.Join(dir, "gone.png"), []string{dir}, "names no existing file"},
 		} {
 			resolved := boundResolved(server.URL)
 			resolved.Files = config.Files{Read: call.read}
 			_, err := lookup(t, op)(context.Background(), resolved, resolver(nil), nil,
 				json.RawMessage(jsonArgs(t, map[string]any{"name": "N", "local_path": call.path})))
 			var pathErr *localfile.PathError
-			if !isInvalidRequest(err) && !errors.As(err, &pathErr) {
-				t.Errorf("%s %s: err = %v", op, name, err)
+			if !isInvalidRequest(err) && !errors.As(err, &pathErr) || !strings.Contains(err.Error(), call.want) {
+				t.Errorf("%s %s: err = %v, want %q", op, name, err, call.want)
 			}
 		}
 	}
