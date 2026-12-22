@@ -61,6 +61,8 @@ type Core struct {
 
 	// clock supplies the time a connection's active_until is judged at; time.Now unless a test replaces it.
 	clock func() time.Time
+	// forwardCheck is what discovery asks about a released forward credential; nil asks secrets.
+	forwardCheck ForwardCheck
 }
 
 // now is the time the connections' active_until limits are judged at.
@@ -698,10 +700,8 @@ func (c *Core) forwardRefs(name string, check bool) []ForwardSecretRef {
 		}
 		ref := ForwardSecretRef{Name: secretName, Fields: append([]string(nil), cred.Fields...),
 			Description: description}
-		if resolved != nil && c.secrets != nil {
-			err := c.secrets.UsableForwarded(context.Background(), resolved,
-				secret.ForwardRef{Name: secretName, Cred: cred})
-			if err != nil {
+		if resolved != nil {
+			if err := c.forwardUsable(resolved, secret.ForwardRef{Name: secretName, Cred: cred}); err != nil {
 				reason := string(ErrorCode(err))
 				ref.Unusable = &reason
 			}
