@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,6 +69,7 @@ const (
 	ConsentNoCode         ConsentReason = "no-code"
 	ConsentNoRefreshToken ConsentReason = "no-refresh-token"
 	ConsentAdminEnded     ConsentReason = "admin-ended"
+	ConsentChanged        ConsentReason = "changed"
 )
 
 // ConsentError is a consent or revocation that ended without its effect. Its text is fixed per reason and
@@ -100,6 +102,13 @@ func (e *ConsentError) Error() string {
 			"not offer; remove service_account from it; nothing was sent"
 	case ConsentMissing:
 		return "credential " + name + " holds no refresh token, so there is no consent to revoke"
+	}
+	return e.endedText(name)
+}
+
+// endedText is the text of a consent that ended after it was started.
+func (e *ConsentError) endedText(name string) string {
+	switch e.Reason {
 	case ConsentExpired:
 		return "the answer for the consent of credential " + name + " did not arrive in time; nothing was stored"
 	case ConsentCancelled:
@@ -114,6 +123,9 @@ func (e *ConsentError) Error() string {
 	case ConsentAdminEnded:
 		return "the admin approval that started the consent of credential " + name + " ended before the answer " +
 			"arrived; nothing was stored"
+	case ConsentChanged:
+		return "credential " + name + " or the scopes of its connections changed while its consent was given; " +
+			"nothing was stored, give the consent again"
 	}
 	return "the consent of credential " + name + " ended without effect"
 }
@@ -417,9 +429,9 @@ func (c *Consent) Close() {
 // Wait waits for the first answer the receiver or Paste takes, until the deadline or until ctx ends, and
 // then redeems the code with the verifier and the redirect address and stores the refresh token through the
 // write completion of SetSecret. A deadline, a cancellation, a refusal by the provider, an admin proof that
-// no longer holds (see ConsentReturn.Holds) and an answer without a refresh token store nothing and return a
-// *ConsentError; a refused exchange returns the *provider.Error of the token endpoint. The consent is spent
-// afterwards.
+// no longer holds (see ConsentReturn.Holds), an answer without a refresh token and a credential that changed
+// since the start store nothing and return a *ConsentError; a refused exchange returns the *provider.Error of
+// the token endpoint. The consent is spent afterwards.
 func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 	defer c.Close()
 	timer := time.NewTimer(time.Until(c.deadline))
@@ -465,14 +477,10 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 	if c.holds != nil && !c.holds() {
 		return ConsentOutcome{}, c.fail(ConsentAdminEnded)
 	}
-	out := ConsentOutcome{Connections: c.connections}
-	if token.Scopes != nil {
-		for _, scope := range c.scopes {
-			if !slices.Contains(token.Scopes, scope) {
-				out.MissingScopes = append(out.MissingScopes, scope)
-			}
-		}
+	if err := c.refresh(); err != nil {
+		return ConsentOutcome{}, err
 	}
+	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes)}
 	stored, err := c.svc.SetSecret(ctx, c.cfg, SecretWrite{
 		Name: c.credential, Entry: c.entry, Role: config.RoleRefreshToken, Value: token.Refresh,
 		Approval: ApprovalNone,
@@ -483,6 +491,33 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 	out.ProcessWarning = stored.ProcessWarning
 	out.LogWarning = c.svc.recordConsent(c.cfg, c.connections, invokelog.OperationConsentGrant, "success")
 	return out, nil
+}
+
+// refresh reads the configuration again, since a person can take minutes to answer. A credential that is gone,
+// was replaced, or needs other scopes by now ends the consent.
+func (c *Consent) refresh() error {
+	cfg, err := c.svc.store.Load()
+	if err != nil {
+		return err
+	}
+	connections, scopes, _ := consentScopes(cfg, c.credential, c.oauth.ImpersonateScope)
+	entry, ok := cfg.Credentials[c.credential]
+	if !ok || !reflect.DeepEqual(entry, c.entry) || !slices.Equal(scopes, c.scopes) {
+		return c.fail(ConsentChanged)
+	}
+	c.cfg, c.connections = cfg, connections
+	return nil
+}
+
+// missingScopes are the scopes asked for that granted lacks; nil means the token endpoint named none.
+func (c *Consent) missingScopes(granted []string) []string {
+	var missing []string
+	for _, scope := range c.scopes {
+		if granted != nil && !slices.Contains(granted, scope) {
+			missing = append(missing, scope)
+		}
+	}
+	return missing
 }
 
 func (c *Consent) fail(reason ConsentReason) error {
@@ -616,46 +651,6 @@ func (s *Service) consentTarget(cfg *config.Config, credential string) (config.C
 	}
 	oauth, ok := s.oauthOf(entry.Provider)
 	return entry, oauth, ok, nil
-}
-
-// CredentialDeleted is the outcome of DeleteCredential.
-type CredentialDeleted struct {
-	// Config is the configuration as saved.
-	Config *config.Config
-	// Revocation is what revoking the consent of the credential did, nil when it held none.
-	Revocation *Revocation
-	// ProcessWarning is the redacted warning of handing the removed refresh token on to a vault process.
-	ProcessWarning string
-	// Warning is the redacted warning of the connection log, "" for none.
-	Warning string
-}
-
-// DeleteCredential removes the credential name from cfg, which was loaded at rev. A credential that holds a
-// consent first has its refresh token revoked and removed through DeleteSecret, and is removed even when the
-// provider did not confirm the revocation; when the refresh token cannot be removed, the credential stays.
-// The other secrets of the credential are left where they are. A credential a connection still uses is
-// refused before anything is sent. A file that changed since rev ends with a *config.ConflictError.
-func (s *Service) DeleteCredential(ctx context.Context, cfg *config.Config, rev config.Revision, name string) (CredentialDeleted, error) {
-	var out CredentialDeleted
-	candidate := cfg.Clone()
-	if err := candidate.DeleteCredential(name); err != nil {
-		return out, err
-	}
-	if entry := cfg.Credentials[name]; entryHoldsConsent(cfg, entry) {
-		removed, err := s.DeleteSecret(ctx, cfg, SecretWrite{
-			Name: name, Entry: entry, Role: config.RoleRefreshToken, Approval: ApprovalNone,
-		})
-		out.Revocation, out.ProcessWarning = removed.Revocation, removed.ProcessWarning
-		if err != nil && !errors.Is(err, secret.ErrNoEntry) {
-			return out, err
-		}
-	}
-	warning, err := s.SaveConfig(cfg, candidate, rev)
-	if err != nil {
-		return out, err
-	}
-	out.Config, out.Warning = candidate, warning
-	return out, nil
 }
 
 // storedRole reads one role of a keyring or vault credential from where it is stored, never from the
