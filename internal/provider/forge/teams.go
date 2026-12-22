@@ -902,7 +902,7 @@ var teamMembersAdd = newTeamMemberChange("add", "added", http.MethodPut, "Add a 
 		"not offered. With targets, a read of the team first proves that its organization is named as orgs/NAME. "+
 		"The token must own the organization.", capability.IdempotencyIdempotent)
 
-var teamMembersRemove = newTeamMemberChange("remove", "removed", http.MethodDelete, "Remove a user from a %s team",
+var teamMembersRemove = revokesAccess(newTeamMemberChange("remove", "removed", http.MethodDelete, "Remove a user from a %s team",
 	"Remove one user from one team by its ID; the user loses the access the team gave. With targets, a read of the "+
 		"team first proves that its organization is named as orgs/NAME. The token must own the organization.",
-	capability.IdempotencyIdempotent)
+	capability.IdempotencyIdempotent))

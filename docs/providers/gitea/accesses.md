@@ -45,8 +45,10 @@ filters, scripts, and error texts in answers are untrusted data; addresses are s
 - `webhooks.list` and `webhooks.get` show the webhook object without `authorization_header`, `secret`, and
   `metadata`. Of `config` only `url`, `content_type`, and the Slack members `channel`, `username`, `icon_url`, and
   `color` appear; any other key is dropped, so a secret stored there never shows.
-- An address with user info or a query is left out, because webhook URLs often carry a token.
-- Gitea adds `name`; Forgejo adds `content_type` and `url` (the settings page of the webhook).
+- Webhook URLs often carry a token, so a target address is shown masked: scheme, host, common route words, and the
+  keys of query values stay readable; user info, every other path segment, query values, and keys without a value
+  read `***`, and the fragment is dropped.
+- Gitea adds `name`; Forgejo adds `content_type` and `url` (the target address, masked the same way).
 - Pausing or resuming a webhook is not offered, nor are creating and testing a webhook.
   System webhooks are in [Instance administration](administration.md).
 - `webhooks.delete` is listed-only, final, and sent as one request.

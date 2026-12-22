@@ -92,7 +92,7 @@ func (m *Model) adopt(h *handoff) {
 	}
 	m.openVaultUnlockPrompt(screenNav)
 	m.status = ""
-	m.restartNote = tr(tRestartAdoptedUnlock, h.From, h.To)
+	m.vaultUnlock.note = tr(tRestartAdoptedUnlock, h.From, h.To)
 }
 
 // restartAsks reports whether a restart now would lose input: a form or guided setup with unsaved changes,

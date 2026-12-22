@@ -91,7 +91,7 @@ func TestReleasesOfTheTables(t *testing.T) {
 	slices.Sort(released)
 	want := []string{
 		"CompleteMultipartUpload SSEKMSKeyId",
-		"CopyObject SSEKMSKeyId",
+		"CopyObject SSEKMSKeyId", "CreateContact AttributesData",
 		"CreateExportJob ExportDataSource.MessageInsightsDataSource.Exclude.Destination",
 		"CreateExportJob ExportDataSource.MessageInsightsDataSource.Exclude.FromEmailAddress",
 		"CreateExportJob ExportDataSource.MessageInsightsDataSource.Exclude.Subject",
@@ -107,7 +107,7 @@ func TestReleasesOfTheTables(t *testing.T) {
 		"GetAlternateContact AlternateContact.PhoneNumber",
 		"GetAlternateContact AlternateContact.Title",
 		"GetBucketEncryption ServerSideEncryptionConfiguration.Rules.ApplyServerSideEncryptionByDefault.KMSMasterKeyID",
-		"GetBucketInventoryConfiguration InventoryConfiguration.Destination.S3BucketDestination.Encryption.SSEKMS.KeyId",
+		"GetBucketInventoryConfiguration InventoryConfiguration.Destination.S3BucketDestination.Encryption.SSEKMS.KeyId", "GetContact AttributesData",
 		"GetContactInformation ContactInformation.AddressLine1",
 		"GetContactInformation ContactInformation.AddressLine2",
 		"GetContactInformation ContactInformation.AddressLine3",
@@ -154,7 +154,7 @@ func TestReleasesOfTheTables(t *testing.T) {
 		"PutContactInformation ContactInformation.PostalCode",
 		"PutContactInformation ContactInformation.StateOrRegion",
 		"PutContactInformation ContactInformation.WebsiteUrl",
-		"PutObject SSEKMSKeyId",
+		"PutObject SSEKMSKeyId", "UpdateContact AttributesData",
 		"UploadPart SSEKMSKeyId",
 		"UploadPartCopy SSEKMSKeyId",
 	}

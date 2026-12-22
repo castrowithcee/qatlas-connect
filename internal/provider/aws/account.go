@@ -11,6 +11,15 @@ import (
 
 func init() {
 	registerGuard("region-name", checkAccountRegionName)
+	registerGuard("account-id-required", checkAccountIDRequired)
+}
+
+// checkAccountIDRequired keeps the account argument mandatory where the model no longer demands it.
+func checkAccountIDRequired(_ binding, _ string, args map[string]any) error {
+	if _, ok := args["account_id"]; !ok {
+		return &provider.InvalidRequestError{Message: "account_id is required"}
+	}
+	return nil
 }
 
 // checkAccountRegionName requires region_name to be a region of the aws partition by form. The model alone

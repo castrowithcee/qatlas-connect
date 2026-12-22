@@ -84,7 +84,7 @@ func TestOrganizationVariablesRefuseTeamModeBeforeSecretAndIO(t *testing.T) {
 		}
 	}
 	h := newOrgVariablesEnv(t)
-	if _, err := h.invoke(organizationVariablesList.ID, "open", `{}`); !isInvalidRequest(err) || len(h.calls) != 0 ||
+	if _, err := h.invoke(organizationVariablesList.ID, "teamorglisted", `{}`); !isInvalidRequest(err) || len(h.calls) != 0 ||
 		*h.reads != 0 {
 		t.Fatalf("list err = %v", err)
 	}
@@ -92,14 +92,14 @@ func TestOrganizationVariablesRefuseTeamModeBeforeSecretAndIO(t *testing.T) {
 
 func TestOrganizationVariablesListIsBoundToTheOrganization(t *testing.T) {
 	h := newOrgVariablesEnv(t)
-	result, err := h.invoke(organizationVariablesList.ID, "orgmode", `{}`)
+	result, err := h.invoke(organizationVariablesList.ID, "orgvariableslist", `{}`)
 	if err != nil || !strings.Contains(result, `"custom_count":1`) || !strings.Contains(result, `"system_count":1`) {
 		t.Fatalf("list = %s, %v", result, err)
 	}
 	if len(h.calls) != 1 || h.calls[0].path != apiPath+"/organizations/"+itoa64(ownOrg)+"/variables" {
 		t.Fatalf("calls = %+v", h.calls)
 	}
-	if _, err := h.invoke(organizationVariablesList.ID, "orgmode", `{"organization_id":7}`); err == nil || len(h.calls) != 1 {
+	if _, err := h.invoke(organizationVariablesList.ID, "orgvariableslist", `{"organization_id":7}`); err == nil || len(h.calls) != 1 {
 		t.Fatalf("an organization argument was accepted: %v", err)
 	}
 }

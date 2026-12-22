@@ -146,7 +146,7 @@ func TestCredentialRequestsRefuseForeignTeamBeforeDetailOrChange(t *testing.T) {
 
 func TestCredentialRequestsCreateSendsBoundTeamAndReturnsLink(t *testing.T) {
 	h := newCredEnv(t, ownTeam)
-	out, err := h.confirmed(credentialRequestsCreate.ID, "open", credCreateArgs)
+	out, err := h.confirmed(credentialRequestsCreate.ID, "credentialcreate", credCreateArgs)
 	if err != nil || !strings.Contains(out, credLink) || strings.Contains(out, credEmailCanary) ||
 		strings.Contains(out, credSecretCanary) {
 		t.Fatalf("out = %s, %v", out, err)
@@ -189,17 +189,17 @@ func TestCredentialRequestsCreateRefusesBadInputBeforeAnyRequest(t *testing.T) {
 		`{"name":"` + strings.Repeat("a", 256) + `",` + cred + `,"provider_user_id":7}`,
 	} {
 		h := newCredEnv(t, ownTeam)
-		if _, err := h.confirmed(credentialRequestsCreate.ID, "open", args); err == nil || len(h.calls) != 0 || *h.reads != 0 {
+		if _, err := h.confirmed(credentialRequestsCreate.ID, "credentialcreate", args); err == nil || len(h.calls) != 0 || *h.reads != 0 {
 			t.Fatalf("%s accepted or sent: err = %v, calls = %d", args, err, len(h.calls))
 		}
 	}
 	h := newCredEnv(t, ownTeam)
-	if _, err := h.confirmed(credentialRequestsCreate.ID, "open", `{"name":"n","credentials":[{"app_name":"slack",`+
+	if _, err := h.confirmed(credentialRequestsCreate.ID, "credentialcreate", `{"name":"n","credentials":[{"app_name":"slack",`+
 		`"app_modules":["a"]}],"provider_user_id":99}`); !isInvalidRequest(err) || len(h.changing()) != 0 ||
 		strings.Contains(err.Error(), foreignCanary) {
 		t.Fatalf("non-member err = %v, calls = %+v", err, h.calls)
 	}
-	if _, err := h.invoke(credentialRequestsCreate.ID, "open", credCreateArgs); !isConfirmationRequired(err) {
+	if _, err := h.invoke(credentialRequestsCreate.ID, "credentialcreate", credCreateArgs); !isConfirmationRequired(err) {
 		t.Fatalf("create without confirm err = %v", err)
 	}
 }
@@ -210,7 +210,11 @@ func TestCredentialRequestsRefuseScenarioAllowList(t *testing.T) {
 		{credentialRequestsList.ID, `{}`}, {credentialRequestsGet.ID, `{"request_id":"` + credRequestID + `"}`},
 		{credentialRequestsCreate.ID, credCreateArgs},
 	} {
-		if _, err := h.confirmed(c.op, "scenario", c.args); err == nil || len(h.calls) != 0 || *h.reads != 0 {
+		connection := "scenario"
+		if c.op == credentialRequestsCreate.ID {
+			connection = "scenariolisted"
+		}
+		if _, err := h.confirmed(c.op, connection, c.args); !isInvalidRequest(err) || len(h.calls) != 0 || *h.reads != 0 {
 			t.Fatalf("%s on scenario allow-list: err = %v, calls = %d", c.op, err, len(h.calls))
 		}
 	}
@@ -259,7 +263,7 @@ func TestCredentialRequestsDeleteConfirmedFlagAndNoRetry(t *testing.T) {
 
 func TestCredentialRequestChangesAreNeverRetried(t *testing.T) {
 	for _, c := range []struct{ op, conn, args string }{
-		{credentialRequestsCreate.ID, "open", credCreateArgs},
+		{credentialRequestsCreate.ID, "credentialcreate", credCreateArgs},
 		{credentialRequestsDelete.ID, "credentialdelete", `{"request_id":"` + credRequestID + `"}`},
 	} {
 		for _, status := range []int{500, 403} {
@@ -287,7 +291,7 @@ func TestCredentialRequestChangesAreNeverRetried(t *testing.T) {
 		}
 		return jsonResponse(200, `{"request":`+credRequestJSON(credRequestID, ownTeam)+`,"publicUri":"http://x"}`), nil
 	})
-	_, err := h.confirmed(credentialRequestsCreate.ID, "open", credCreateArgs)
+	_, err := h.confirmed(credentialRequestsCreate.ID, "credentialcreate", credCreateArgs)
 	if err == nil || classOf(err) != provider.ClassInvalidResponse || len(h.changing()) != 1 {
 		t.Fatalf("err = %v, changing = %+v", err, h.changing())
 	}

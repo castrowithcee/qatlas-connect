@@ -60,6 +60,24 @@ func (v *Vault) EntryCredentialIDs() (map[string]string, error) {
 	return out, nil
 }
 
+// StoredRoles returns the roles each entry of the vault holds a secret for, by entry name, without any secret.
+// It reads the vaults EntryCredentialIDs reads.
+func (v *Vault) StoredRoles() (map[string]map[string]bool, error) {
+	doc, err := v.readDocument()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]map[string]bool, len(doc.Entries))
+	for _, entry := range doc.Entries {
+		roles := make(map[string]bool, len(entry.Roles))
+		for role := range entry.Roles {
+			roles[role] = true
+		}
+		out[entry.Name] = roles
+	}
+	return out, nil
+}
+
 // readDocument returns the document of an unencrypted vault or one unlocked in this process, for reading; a
 // locked vault fails with ErrNotUnlocked, and an absent one yields an empty document.
 func (v *Vault) readDocument() (*document, error) {
