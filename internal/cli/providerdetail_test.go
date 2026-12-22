@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -122,5 +123,34 @@ func TestCLIJSONOutputCarriesProviderSection(t *testing.T) {
 	if detail.Code != "permission" || !detail.Provider.Untrusted || len(detail.Provider.Errors) != 1 ||
 		!strings.Contains(detail.Provider.Errors[0].Message, "[redacted]") {
 		t.Errorf("detail = %s", lines[2])
+	}
+}
+
+func TestProviderBlockKeepsEveryLineBehindTheMargin(t *testing.T) {
+	fields := map[string]func(value string) *application.ProviderDetail{
+		"type": func(v string) *application.ProviderDetail {
+			return &application.ProviderDetail{Errors: []application.ProviderEntry{{Type: v}}}
+		},
+		"code": func(v string) *application.ProviderDetail {
+			return &application.ProviderDetail{Errors: []application.ProviderEntry{{Code: v}}}
+		},
+		"path": func(v string) *application.ProviderDetail {
+			return &application.ProviderDetail{Errors: []application.ProviderEntry{{Path: v}}}
+		},
+		"message": func(v string) *application.ProviderDetail {
+			return &application.ProviderDetail{Errors: []application.ProviderEntry{{Message: v}}}
+		},
+		"documentation": func(v string) *application.ProviderDetail {
+			return &application.ProviderDetail{Documentation: v}
+		},
+	}
+	for name, detail := range fields {
+		for _, end := range []string{"\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"} {
+			lines := strings.Split(strings.TrimSuffix(providerBlock(detail("a"+end+"summary: x")), "\n"), "\n")
+			if len(lines) != 3 || !strings.HasPrefix(lines[1], "  | ") || !strings.HasSuffix(lines[1], "a") ||
+				lines[2] != "  | summary: x" {
+				t.Errorf("%s with %q: block = %q", name, end, lines)
+			}
+		}
 	}
 }
