@@ -89,6 +89,9 @@ func (s *Service) WithRequests(src RequestSource) *Service {
 type RequestSelection struct {
 	Request string
 	Tools   []string
+	// Previewed says that Tools came from a preview, not from the person: an entry that left the request since
+	// then is dropped instead of refused.
+	Previewed bool
 }
 
 // RequestDecision is one decision on a selection. Mode is needed to accept on a connection by effect.
@@ -252,7 +255,7 @@ func (s *Service) openDecision(sel RequestSelection) (*decisionState, error) {
 		}
 		seen[entry] = true
 		switch {
-		case slices.Contains(gone, entry):
+		case slices.Contains(gone, entry), sel.Previewed && !slices.Contains(req.Tools, entry):
 			d.dropped = append(d.dropped, entry)
 		case !slices.Contains(req.Tools, entry):
 			return nil, decisionError(RequestCodeInvalid, "tool %q is not part of this request", shortEntry(entry))

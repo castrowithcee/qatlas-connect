@@ -216,22 +216,10 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 			}
 			svc := manage.New(config.NewStore(path, reg), secrets, connlog.SurfaceCLI, opts.Redactor).
 				WithVaultProcessSupport(vaultProcessSupported).WithRequests(src)
-			selection := manage.RequestSelection{Request: args[0], Tools: tools}
-			if preview, err := svc.PreviewRequestDecision(selection); err != nil {
-				return requestFailure(err)
-			} else if preview.Kind == accessrequest.KindCreateConnection && action != manage.RequestDecline {
-				return &UsageError{&application.InvalidRequestError{Message: "a request to create a connection " +
-					"is accepted by setting the connection up in 'qconnect tui'; here it can only be declined"}}
-			}
-			if action == manage.RequestAccept {
-				if err := checkAcceptMode(c.ErrOrStderr(), svc, selection, mode); err != nil {
-					return err
-				}
-			} else if preview, err := svc.PreviewRequestDecision(selection); err != nil {
-				return requestFailure(err)
-			} else if action == manage.RequestBlock && preview.Kind == accessrequest.KindRemoveTools {
-				return &UsageError{&application.InvalidRequestError{Message: "a request to remove tools is approved or " +
-					"declined, not blocked; decline it, or leave it open"}}
+			selection, err := checkDecision(c.ErrOrStderr(), svc,
+				manage.RequestSelection{Request: args[0], Tools: tools}, action, mode)
+			if err != nil {
+				return err
 			}
 			if err := requireAdmin(opts); err != nil {
 				return err
