@@ -697,15 +697,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, raw json.RawMessa
 		response, err := core.Search(request.SearchRequest)
 		return response, nil, err
 	case "describe":
-		var request application.DescribeRequest
-		if err := decodeMCPArguments(raw, &request); err != nil {
-			return nil, nil, err
-		}
-		response, err := core.Describe(request)
-		if err != nil || request.Full {
-			return response, nil, err
-		}
-		return response.Compact(), nil, nil
+		response, err := s.describe(ctx, core, raw)
+		return response, nil, err
 	case "invoke":
 		var request application.InvokeRequest
 		if err := decodeMCPArguments(raw, &request); err != nil {
@@ -749,13 +742,11 @@ func (s *mcpServer) list(ctx context.Context, core *application.Core, raw json.R
 				"; leave the provider out to list every connection"}
 		}
 	}
-	// The resolver lives as long as the server and is built under the same lock as the core; the vault's
-	// state and its approvals are asked anew for every listing, so a vault unlocked or locked since, or a
-	// connection approved since, is reported as it is now.
+	// The vault's state and its approvals are asked anew for every listing, so a vault unlocked or locked
+	// since, or a connection approved since, is reported as it is now.
+	core.SetForwardCheck(forwardAccessCheck(ctx, s.resolver))
 	unusable := func(resolved *config.Resolved) error {
-		s.coreMu.Lock()
-		secrets, err := s.opts.resolver()
-		s.coreMu.Unlock()
+		secrets, err := s.resolver()
 		if err != nil {
 			return nil
 		}
