@@ -21,6 +21,8 @@ type binding struct {
 	roots  []*x509.Certificate
 	// identifiers is the roles of the connection's provider that are plain user identifiers.
 	identifiers []string
+	// ownOutside is the connection's own credential when it is not in the vault (see ownOutsideVault).
+	ownOutside string
 	// sealed is set once a secret of an encrypted vault was handed out for the request.
 	sealed atomic.Bool
 }
@@ -28,7 +30,8 @@ type binding struct {
 func bindingOf(resolved *config.Resolved) *binding {
 	// Certificates that do not parse make the connection faulty; none of them is trusted.
 	roots, _ := config.ParseCACertificates(resolved.CACertificates)
-	return &binding{scope: ScopeOf(resolved), origin: resolved.BaseURL, roots: roots, identifiers: resolved.Identifiers}
+	return &binding{scope: ScopeOf(resolved), origin: resolved.BaseURL, roots: roots, identifiers: resolved.Identifiers,
+		ownOutside: ownOutsideVault(resolved)}
 }
 
 func bindingFrom(ctx context.Context) *binding {
@@ -41,6 +44,13 @@ func scopeFrom(ctx context.Context) (vault.Scope, bool) {
 		return b.scope, true
 	}
 	return vault.Scope{}, false
+}
+
+func ownOutsideFrom(ctx context.Context) string {
+	if b := bindingFrom(ctx); b != nil {
+		return b.ownOutside
+	}
+	return ""
 }
 
 // markSealed records that a secret of an encrypted vault was handed out for the request ctx is bound to.
