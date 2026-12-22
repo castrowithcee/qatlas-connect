@@ -280,7 +280,6 @@ internal/manage/renamecredential.go:(*Service).renameCredential 86 27
 internal/manage/renamecredential_test.go:TestRenameVaultCredentialRenamesTheEntryAndCarriesValidApprovals 75 30
 internal/manage/renamefind.go:RenameFindings 41 16
 internal/manage/renameresume.go:(*Service).planRevertVault 78 27
-internal/manage/renameresume.go:(*Service).revertCredential 57 18
 internal/manage/renameresume.go:CredentialLeftovers 44 17
 internal/manage/renameresume_test.go:TestAStoppedCredentialRenameIsNamedAndFinished 65 27
 internal/manage/renameresume_test.go:TestAStoppedCredentialRenameIsPutBack 58 23

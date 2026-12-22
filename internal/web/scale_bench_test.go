@@ -91,7 +91,7 @@ func scalePage(b testing.TB, overview Overview, store *config.Store) func() *htt
 		b.Fatalf("expected one session cookie, got %v", cookies)
 	}
 	return func() *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req := httptest.NewRequest(http.MethodGet, s.path("/"), nil)
 		req.Host = s.addr
 		req.AddCookie(cookies[0])
 		rec := httptest.NewRecorder()

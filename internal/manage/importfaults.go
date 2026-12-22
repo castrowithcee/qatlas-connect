@@ -17,6 +17,9 @@ var faultSections = map[string]string{
 // admitFaults accepts the faults of the entries the plan writes and names them at each entry. A problem the
 // target did not have before in an entry outside the plan is returned: an import never breaks one.
 func (p *ImportPlan) admitFaults() error {
+	if err := newNameClash(p.before, p.cfg); err != nil {
+		return err
+	}
 	writes := map[string]bool{}
 	for _, e := range p.Entries {
 		if section, ok := faultSections[e.Section]; ok && e.Action != ImportActionSkip {

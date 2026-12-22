@@ -312,7 +312,7 @@ func TestBrowserFormPostKeepsOrigin(t *testing.T) {
 
 	post := func(origin, site string) int {
 		form := url.Values{"csrf": {csrf}, "passphrase": {syntheticPassphrase}}
-		req := httptest.NewRequest(http.MethodPost, "/admin", strings.NewReader(form.Encode()))
+		req := httptest.NewRequest(http.MethodPost, s.path("/admin"), strings.NewReader(form.Encode()))
 		req.Host = s.addr
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("Origin", origin)

@@ -172,7 +172,7 @@ func (s *Server) handleRenameConfirm(w http.ResponseWriter, r *http.Request, kin
 		return
 	}
 	s.setNotice(s.renameNotice(fmt.Sprintf("Renamed %s %s to %s.", kind, old, name), res))
-	http.Redirect(w, r, renamePath(kind, name), http.StatusSeeOther)
+	s.redirect(w, r, renamePath(kind, name))
 }
 
 const errRenamePlanChanged = "what the rename touches changed since this page was opened; open the rename again to see it"
@@ -320,7 +320,7 @@ const renameTemplates = `
 </section>
 {{if .Lapsed}}<p class="notice notice-error" role="alert">{{.Lapsed}}</p>{{end}}
 {{if .Confirm}}
-<form method="post" action="{{.Action}}">
+<form method="post" action="{{path .Action}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="cfgver" value="{{.CfgVer}}">
 <input type="hidden" name="digest" value="{{.Digest}}">
@@ -336,7 +336,7 @@ const renameTemplates = `
 <p class="notice" role="status">Confirming needs the admin approval of this run. Approve it on the overview, then open the rename again.</p>
 {{end}}
 {{end}}
-<p><a href="{{.Back}}">{{if .Rows}}Cancel{{else}}Back to {{.Old}}{{end}}</a></p>
+<p><a href="{{path .Back}}">{{if .Rows}}Cancel{{else}}Back to {{.Old}}{{end}}</a></p>
 {{template "layout-bottom"}}
 {{end}}
 
@@ -344,7 +344,7 @@ const renameTemplates = `
 <section class="section" aria-labelledby="rename-heading">
 <h2 id="rename-heading">Rename</h2>
 <p>Shows everything a rename touches first and changes nothing until confirmed.</p>
-<form method="get" action="/credentials/{{.Name}}/rename">
+<form method="get" action="{{path "/credentials/" .Name "/rename"}}">
 <div class="field">
 <label for="rename-to">New name</label>
 <input id="rename-to" type="text" name="to" autocomplete="off">
@@ -358,7 +358,7 @@ const renameTemplates = `
 <section class="section" aria-labelledby="rename-heading">
 <h2 id="rename-heading">Rename</h2>
 <p>Shows everything a rename touches first and changes nothing until confirmed.</p>
-<form method="get" action="/connections/{{.Name}}/rename">
+<form method="get" action="{{path "/connections/" .Name "/rename"}}">
 <div class="field">
 <label for="rename-to">New name</label>
 <input id="rename-to" type="text" name="to" autocomplete="off">
