@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -88,7 +89,7 @@ func TestVaultSectionShowsStateAndActions(t *testing.T) {
 		if !strings.Contains(view, "no vault yet") {
 			t.Errorf("absent state not shown:\n%s", view)
 		}
-		for _, action := range []string{"encrypt", "change passphrase", "turn off encryption"} {
+		for _, action := range []string{"encrypt", "change passphrase"} {
 			if strings.Contains(view, action) {
 				t.Errorf("absent vault offers action %q:\n%s", action, view)
 			}
@@ -98,7 +99,7 @@ func TestVaultSectionShowsStateAndActions(t *testing.T) {
 	t.Run("unencrypted", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "qconnect")
 		store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-		secrets, _ := newVaultResolver(t, dir)
+		secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
 		mustNoError(t, secrets.SetVault("reader", "token-id", "canary-unencrypted-88a1", nil))
 
 		m, err := buildModel(store, nil, secrets, nil)
@@ -113,7 +114,7 @@ func TestVaultSectionShowsStateAndActions(t *testing.T) {
 		if len(m.fields) < 2 || m.fields[1].action != vaultActionEncrypt {
 			t.Errorf("unencrypted vault does not offer the encrypt action row: fields %+v", m.fields)
 		}
-		for _, action := range []string{"change passphrase", "turn off encryption"} {
+		for _, action := range []string{"change passphrase"} {
 			if strings.Contains(view, action) {
 				t.Errorf("unencrypted vault offers action %q:\n%s", action, view)
 			}
@@ -138,7 +139,7 @@ func TestVaultSectionShowsStateAndActions(t *testing.T) {
 		if !strings.Contains(view, "encrypted, locked") {
 			t.Errorf("locked state not shown:\n%s", view)
 		}
-		for _, action := range []string{"change passphrase", "turn off encryption"} {
+		for _, action := range []string{"change passphrase"} {
 			if !strings.Contains(view, action) {
 				t.Errorf("locked vault does not offer %q:\n%s", action, view)
 			}
@@ -160,7 +161,7 @@ func TestVaultEncryptTurnsEncryptionOn(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, dir)
+	secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
 	mustNoError(t, secrets.SetVault("reader", "token-id", "canary-encrypt-3f9a", nil))
 	cfg := newTestConfig(t)
 	mustNoError(t, cfg.SetService("wiki", config.Service{Provider: "bookstack", BaseURL: "https://wiki.example.test"}))
@@ -332,128 +333,6 @@ func TestVaultChangePassphrase(t *testing.T) {
 			t.Errorf("Get() with the new passphrase = %q, %v, %v", got, found, err)
 		}
 	})
-}
-
-// Turning encryption off asks for the current passphrase and then an explicit confirmation; declining
-// leaves the vault encrypted, a wrong passphrase is refused the same short way, and success writes every
-// secret back unencrypted.
-func TestVaultDecrypt(t *testing.T) {
-	const passphrase = "hunter2"
-	newLockedModel := func(t *testing.T) (*Model, string) {
-		dir := filepath.Join(t.TempDir(), "qconnect")
-		store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-		setup, _ := newVaultResolver(t, dir)
-		mustNoError(t, setup.SetVault("reader", "token-id", "canary-decrypt-9c3d",
-			func(string) (string, error) { return passphrase, nil }))
-		locked, _ := newVaultResolver(t, dir)
-		m, err := buildModel(store, nil, locked, nil)
-		if err != nil {
-			t.Fatalf("New() = %v", err)
-		}
-		return m, dir
-	}
-
-	t.Run("declined confirmation keeps it encrypted", func(t *testing.T) {
-		m, dir := newLockedModel(t)
-		openVaultSection(t, m)
-		focusRole(t, m, "turn off encryption")
-
-		press(t, m, "enter")
-		typeText(t, m, passphrase)
-		pump(t, m, "enter")
-		if m.screen != screenConfirm || !m.decryptConfirm {
-			t.Fatalf("the current passphrase did not lead to the confirmation: screen %v", m.screen)
-		}
-		press(t, m, "n")
-		if m.screen != screenForm || m.decryptConfirm {
-			t.Fatalf("n did not return to the form: screen %v decryptConfirm %v", m.screen, m.decryptConfirm)
-		}
-		if state, err := vault.New(dir).State(); err != nil || state != vault.StateLocked {
-			t.Fatalf("State() = %v, %v, want the vault still encrypted", state, err)
-		}
-	})
-
-	t.Run("wrong passphrase", func(t *testing.T) {
-		m, dir := newLockedModel(t)
-		openVaultSection(t, m)
-		focusRole(t, m, "turn off encryption")
-
-		press(t, m, "enter")
-		typeText(t, m, "not the real passphrase")
-		// Verified asynchronously before the y/n confirmation is ever asked for: this same prompt reopens
-		// instead of moving on to a confirmation that would turn off encryption for nothing.
-		pump(t, m, "enter")
-
-		if m.fail != "wrong passphrase" {
-			t.Fatalf("error = %q, want the short wrong-passphrase message", m.fail)
-		}
-		if m.screen != screenVaultOffer || m.decryptConfirm {
-			t.Fatalf("screen = %v decryptConfirm %v, want the current passphrase prompt to stay open, not "+
-				"the y/n confirmation", m.screen, m.decryptConfirm)
-		}
-		if state, err := vault.New(dir).State(); err != nil || state != vault.StateLocked {
-			t.Fatalf("State() = %v, %v, want the vault untouched", state, err)
-		}
-	})
-
-	t.Run("success", func(t *testing.T) {
-		m, dir := newLockedModel(t)
-		openVaultSection(t, m)
-		focusRole(t, m, "turn off encryption")
-
-		var rendered strings.Builder
-		press(t, m, "enter")
-		rendered.WriteString(screenOf(m))
-		typeText(t, m, passphrase)
-		pump(t, m, "enter")
-		rendered.WriteString(screenOf(m))
-		pump(t, m, "y")
-		rendered.WriteString(screenOf(m))
-		rendered.WriteString(m.status)
-
-		if m.fail != "" {
-			t.Fatalf("decrypting reported %q", m.fail)
-		}
-		if !strings.Contains(m.status, "decrypted") {
-			t.Errorf("status = %q, want the switch confirmed", m.status)
-		}
-		fresh := vault.New(dir)
-		if state, err := fresh.State(); err != nil || state != vault.StateUnencrypted {
-			t.Fatalf("State() = %v, %v, want the vault unencrypted", state, err)
-		}
-		got, found, _, err := fresh.Get("reader", "token-id", nil)
-		if err != nil || !found || got != "canary-decrypt-9c3d" {
-			t.Errorf("Get() = %q, %v, %v, want the secret intact", got, found, err)
-		}
-		if strings.Contains(rendered.String(), passphrase) {
-			t.Errorf("the passphrase reached the screen:\n%s", rendered.String())
-		}
-	})
-}
-
-// The confirmation before turning encryption off warns, in words, that every secret ends up unencrypted on
-// disk, so nobody agrees to it without knowing what changes.
-func TestVaultDecryptConfirmationWarns(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "qconnect")
-	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	setup, _ := newVaultResolver(t, dir)
-	mustNoError(t, setup.SetVault("reader", "token-id", "canary-warn-1a2b",
-		func(string) (string, error) { return "hunter2", nil }))
-	locked, _ := newVaultResolver(t, dir)
-	m, err := buildModel(store, nil, locked, nil)
-	if err != nil {
-		t.Fatalf("New() = %v", err)
-	}
-	openVaultSection(t, m)
-	focusRole(t, m, "turn off encryption")
-	press(t, m, "enter")
-	typeText(t, m, "hunter2")
-	pump(t, m, "enter")
-
-	view := screenOf(m)
-	if !strings.Contains(view, "unencrypted") {
-		t.Errorf("the confirmation does not warn about the consequence:\n%s", view)
-	}
 }
 
 // unlockedSettingsModel is a model over an encrypted vault this run holds unlocked, with an admin session
@@ -669,6 +548,7 @@ func TestVaultActionIsAsyncAndNotDoubleTriggered(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
 	secrets, _ := newVaultResolver(t, dir)
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 	mustNoError(t, secrets.SetVault("reader", "token-id", "canary-async-5e6f", nil))
 
 	m, err := buildModel(store, nil, secrets, nil)
@@ -761,6 +641,7 @@ func TestVaultSectionUpdateBehaviourNotChangeable(t *testing.T) {
 
 	unencrypted := filepath.Join(t.TempDir(), "qconnect")
 	secrets, _ := newVaultResolver(t, unencrypted)
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return "", nil }))
 	plain, err := buildModel(newTestStore(t, filepath.Join(unencrypted, "config.yaml")), nil, secrets, nil)
 	mustNoError(t, err)

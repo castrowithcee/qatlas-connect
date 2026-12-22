@@ -398,21 +398,16 @@ func (m *Model) removeSecret(credential, role string) tea.Cmd {
 // vaultOffer is the state of a masked vault passphrase prompt, in the pattern of the masked secret prompt:
 // one dialog, asking for the entry and, while twice is set, for typing it again to confirm it.
 //
-// It serves every masked passphrase prompt of the vault, not only the offer that follows a vault's very
-// first secret: optional and twice, set independently, cover the offer (empty accepted as "stay
-// unencrypted", a non-empty entry confirmed once more), a mandatory new passphrase for 'encrypt' or
-// 'passphrase' (never empty, always confirmed), and a single ask for a current passphrase for 'passphrase'
-// or 'decrypt' (never empty, taken at once, no confirmation). resume is called once the prompt is answered,
+// It serves every masked passphrase prompt of the vault, not only the one that precedes a vault's very
+// first secret: twice asks for a new passphrase, typed and confirmed, and otherwise the prompt is a single ask
+// for the current one. An empty entry is always refused. resume is called once the prompt is answered,
 // with an offer that hands back exactly the passphrase just taken or confirmed; it is never asked for a
 // prompt of its own, since the masked input already showed one. cancel is called on esc, before anything
 // reaches the vault; both return the command, if any, that continues whatever opened the prompt.
 type vaultOffer struct {
 	first      string
 	confirming bool
-	// optional accepts an empty first entry as "no passphrase" instead of refusing it; only the offer that
-	// follows a vault's very first secret sets it.
-	optional bool
-	// twice asks a non-empty first entry again to confirm it; every prompt but a single ask for an existing
+	// twice asks the first entry again to confirm it; every prompt but a single ask for an existing
 	// passphrase sets it.
 	twice bool
 	// title and hint are the first entry's heading and explanation; the confirmation step always reads the
@@ -426,10 +421,10 @@ type vaultOffer struct {
 // openVaultOffer opens a masked passphrase prompt. It never touches the vault itself: resume decides what
 // happens once it is answered, so the same prompt serves a single role of the credential form, the several
 // roles a guided setup commits at once, and every vault settings action (see vaultsettings.go).
-func (m *Model) openVaultOffer(title textID, hint string, optional, twice bool,
+func (m *Model) openVaultOffer(title textID, hint string, twice bool,
 	resume func(offer vault.PassphraseFunc) tea.Cmd, cancel func() tea.Cmd) {
 	m.dropQuestion()
-	m.vaultOffer = &vaultOffer{optional: optional, twice: twice, title: title, hint: hint,
+	m.vaultOffer = &vaultOffer{twice: twice, title: title, hint: hint,
 		resume: resume, cancel: cancel}
 	m.screen = screenVaultOffer
 	m.clearMessages()
@@ -437,9 +432,9 @@ func (m *Model) openVaultOffer(title textID, hint string, optional, twice bool,
 
 // openVaultOfferFor is openVaultOffer for a caller that may not name the vault package: resume gets the offer
 // as a plain function, which converts to the core's passphrase function where it is handed on.
-func (m *Model) openVaultOfferFor(title textID, hint string, optional, twice bool,
+func (m *Model) openVaultOfferFor(title textID, hint string, twice bool,
 	resume func(offer func(string) (string, error)) tea.Cmd, cancel func() tea.Cmd) {
-	m.openVaultOffer(title, hint, optional, twice,
+	m.openVaultOffer(title, hint, twice,
 		func(offer vault.PassphraseFunc) tea.Cmd { return resume(offer) }, cancel)
 }
 
@@ -459,13 +454,6 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 		m.clearMessages()
 		if !o.confirming {
 			if typed == "" {
-				if o.optional {
-					// Leaving it empty and continuing is the offer declined: the vault stays, or becomes,
-					// unencrypted, the same as 'qconnect credential set' answered the same way on the terminal.
-					resume := o.resume
-					m.vaultOffer = nil
-					return resume(nil)
-				}
 				m.fail = tr(tPassphraseEmpty)
 				return nil
 			}
@@ -491,7 +479,7 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 }
 
 // beginVaultSecret decides whether the role's secret would be the vault's very first: only then is a
-// passphrase offered, see manage.NeedsPassphraseOffer. Deciding needs nothing but the vault's local files,
+// passphrase asked for, see manage.NeedsPassphraseOffer. Deciding needs nothing but the vault's local files,
 // so it happens right here, never inside the command the write itself runs as.
 func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 	offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
@@ -509,7 +497,7 @@ func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			m.screen = screenForm
 			return m.writeVaultSecret(credential, role, value, offer)
@@ -571,7 +559,7 @@ func (m *Model) removeVaultSecret(credential, role string) tea.Cmd {
 	}
 }
 
-// vaultFirstSecretHint explains the optional passphrase offer before the vault's very first secret.
+// vaultFirstSecretHint explains the passphrase asked for before the vault's very first secret.
 func vaultFirstSecretHint() string { return tr(tVaultFirstSecretHint) }
 
 // vaultOfferAsk is a masked vault passphrase prompt, in the pattern of the masked secret prompt. It has two

@@ -633,11 +633,6 @@ type Model struct {
 	admin             manage.AdminSession
 	adminTimeoutValue time.Duration
 	adminTimeoutRead  bool
-	// decryptConfirm is the explicit y/n question before the vault's encryption is switched off, holding the
-	// already-verified current passphrase to run the switch with once it is answered y. It is cleared, and
-	// the passphrase dropped, the moment the question is answered either way.
-	decryptConfirm    bool
-	decryptPassphrase string
 	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
 	// warning, is open; it is cleared the moment it is answered.
 	keepConfirm *shownSettings
@@ -2486,14 +2481,6 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 			return m.beginVaultLock()
 		}
 		m.status = tr(tCancelledUnlocked)
-		return nil
-	case m.decryptConfirm:
-		passphrase := m.decryptPassphrase
-		m.decryptConfirm, m.decryptPassphrase, m.screen = false, "", screenForm
-		if yes {
-			return m.runVaultDecrypt(passphrase)
-		}
-		m.status = tr(tCancelledEncrypted)
 		return nil
 	case m.migratePlanConfirm:
 		m.migratePlanConfirm = false
@@ -4828,15 +4815,6 @@ func (m *Model) confirmAsk() (ask, bool) {
 		return m.settingsTakeoverAsk(), true
 	case m.vaultLockConfirm:
 		return m.vaultLockAsk(), true
-	case m.decryptConfirm:
-		return ask{
-			title:        tAskDecrypt,
-			question:     tr(tDecryptTitle),
-			consequence:  tr(tDecryptConsequence),
-			irreversible: true,
-			answers:      yesNo("{yes} turn off", "{no}/{back} keep it encrypted"),
-			keep:         actNo,
-		}, true
 	case m.migratePlanConfirm:
 		return m.migratePlanAsk(), true
 	case m.migrateDeleteConfirm:

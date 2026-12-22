@@ -154,9 +154,9 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"The system keyring is the credential store the operating system already provides: Secret\n" +
 			"Service on Linux (for example GNOME Keyring or KWallet), the macOS Keychain, or the Windows\n" +
 			"Credential Manager. It needs no setup and no exported variable. The vault is a directory beside\n" +
-			"the configuration, unencrypted or encrypted to a passphrase, for a machine without a usable\n" +
-			"keyring; storing its very first secret, here or with 'qconnect credential set', offers one, typed\n" +
-			"masked and twice, and leaving it empty keeps the vault unencrypted. On a role row, enter opens a\n" +
+			"the configuration, encrypted to a passphrase, for a machine without a usable\n" +
+			"keyring; storing its very first secret, here or with 'qconnect credential set', asks for one, typed\n" +
+			"masked and twice, and an empty one is refused with nothing stored. On a role row, enter opens a\n" +
 			"masked prompt that stores the secret in the place the secrets row names; d removes it after asking. On Linux, macOS, and Windows, storing or removing\n" +
 			"a vault secret here, or through the guided setup's own save, is handed on to a vault process that\n" +
 			"holds the vault unlocked outside this run, exactly the way 'qconnect credential set' and 'qconnect\n" +
@@ -189,14 +189,12 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"unencrypted, or\n" +
 			"encrypted and locked or unlocked) and the actions that apply to it. Unencrypted offers to turn\n" +
 			"encryption on with a new passphrase, typed masked and twice; encrypted offers to change the\n" +
-			"passphrase (the current one once, then a new one twice) and to turn encryption off (the current\n" +
-			"passphrase, then an explicit confirmation that every secret ends up unencrypted on disk). The\n" +
-			"current passphrase is verified before anything else is asked; a wrong one reopens that very\n" +
-			"prompt with error: wrong passphrase instead of asking for a new passphrase or the confirmation\n" +
-			"for nothing, and nothing is ever asked on this process's own terminal. On Linux, macOS, and Windows,\n" +
-			"changing the passphrase or turning encryption off also locks a vault process that holds the vault\n" +
-			"unlocked with the old identity, the same way 'qconnect vault passphrase' and 'qconnect vault decrypt'\n" +
-			"already do, and says so once the change is done. While a plaintext\n" +
+			"passphrase (the current one once, then a new one twice). The current passphrase is verified before\n" +
+			"anything else is asked; a wrong one reopens that very prompt with error: wrong passphrase instead\n" +
+			"of asking for a new passphrase for nothing, and nothing is ever asked on this process's own\n" +
+			"terminal. On Linux, macOS, and Windows, changing the passphrase also locks a vault process that\n" +
+			"holds the vault unlocked with the old identity, the same way 'qconnect vault passphrase' already\n" +
+			"does, and says so once the change is done. While a plaintext\n" +
 			"credentials.yaml left over from an earlier version still holds an entry, migrate\n" +
 			"credentials.yaml carries every one of them into the vault the way 'qconnect vault migrate' does:\n" +
 			"an overview names every entry by credential and role, never a value, before asking to confirm;\n" +

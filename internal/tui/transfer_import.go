@@ -461,8 +461,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 }
 
 // beginImportWrite runs after the admin check of the preview's F2. A vault that would get its very first
-// secret offers a passphrase first, in the dialog every other first secret uses; declining it writes the
-// secrets unencrypted, and esc leaves the preview as it was.
+// secret asks for a passphrase first, in the dialog every other first secret uses, and esc leaves the preview as it was.
 func (m *Model) beginImportWrite() tea.Cmd {
 	e := m.imp
 	if e == nil || e.plan == nil || e.working != "" {
@@ -482,7 +481,7 @@ func (m *Model) beginImportWrite() tea.Cmd {
 			m.openVaultOfferFor(
 				tVaultOfferTitle,
 				vaultFirstSecretHint(),
-				true, true,
+				true,
 				func(offer func(string) (string, error)) tea.Cmd { m.screen = screenTransfer; return m.runImport(offer) },
 				func() tea.Cmd { m.screen = screenTransfer; m.status = tr(tCancelled); return nil },
 			)
