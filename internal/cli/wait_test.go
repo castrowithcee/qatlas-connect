@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,11 @@ func waitRegistryWith(t *testing.T, handler capability.Handler) *capability.Regi
 
 func runWait(t *testing.T, registry *capability.Registry, flags ...string) (int, string, string) {
 	t.Helper()
-	cfg := writeConfig(t, validConfig)
+	return runWaitWith(t, writeConfig(t, validConfig), registry, flags...)
+}
+
+func runWaitWith(t *testing.T, cfg string, registry *capability.Registry, flags ...string) (int, string, string) {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
 	redactor := &redact.Redactor{}
 	opts := &Options{Input: strings.NewReader(""), Redactor: redactor, Secrets: secret.NewWith(nil, nil, nil, redactor)}
@@ -70,6 +75,31 @@ func TestWaitExitCodeNamesHowTheWaitEnded(t *testing.T) {
 		}
 		if !carried || got.Limit != 30*time.Minute || got.Interval != 10*time.Second {
 			t.Errorf("%s: the tool saw %+v (carried %v), want the flags of the command", result, got, carried)
+		}
+	}
+}
+
+// A log that cannot be written changes neither the result nor the exit code and is reported once.
+func TestWaitReportsAnUnwritableLog(t *testing.T) {
+	t.Setenv("QCONNECT_CONFIG", "")
+	t.Setenv("QCONNECT_HOME", "")
+	for result, want := range map[string]int{"pass": exitOK, "fail": 3, "other": exitRuntime} {
+		cfg := writeConfig(t, validConfig)
+		// A file where the logs directory belongs.
+		if err := os.MkdirAll(invokeLogDir(cfg), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(mcpLogDir(cfg), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var got capability.WaitOptions
+		var carried bool
+		code, stdout, stderr := runWaitWith(t, cfg, waitRegistry(t, result, &got, &carried), "bookstack.pages.wait")
+		if code != want || !strings.HasSuffix(stdout, `"result":{"result":"`+result+`"}}}`+"\n") {
+			t.Errorf("%s: exit=%d stdout=%q, want exit %d and the result on stdout", result, code, stdout, want)
+		}
+		if n := strings.Count(stderr, "qconnect: warning: could not write the invocation log"); n != 1 {
+			t.Errorf("%s: %d warnings, want 1: %q", result, n, stderr)
 		}
 	}
 }
