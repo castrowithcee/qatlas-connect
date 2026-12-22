@@ -276,7 +276,6 @@ internal/manage/rename.go:(*Service).planVault 52 17
 internal/manage/rename_test.go:TestRenameConnectionCarriesItsApprovalAndLogsOneRename 82 39
 internal/manage/renamecredential.go 545
 internal/manage/renamecredential.go:(*Service).planApprovals 96 29
-internal/manage/renamecredential.go:(*Service).planCredentialVault 49 16
 internal/manage/renamecredential.go:(*Service).planKeyring 51 18
 internal/manage/renamecredential.go:(*Service).renameCredential 86 27
 internal/manage/renamecredential_test.go:TestRenameVaultCredentialRenamesTheEntryAndCarriesValidApprovals 75 30
