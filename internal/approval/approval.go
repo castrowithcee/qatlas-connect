@@ -298,6 +298,7 @@ func candidates(cfg *config.Config, v *vault.Vault) (map[string]candidate, error
 	if cfg == nil {
 		return out, nil
 	}
+	var ids map[string]string
 	for name, connection := range cfg.Connections {
 		if cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault {
 			continue
@@ -306,11 +307,12 @@ func candidates(cfg *config.Config, v *vault.Vault) (map[string]candidate, error
 		if err != nil {
 			return nil, err
 		}
-		id, ok, err := v.CredentialID(connection.Credential)
-		if err != nil {
-			return nil, err
+		if ids == nil {
+			if ids, err = v.CredentialIDs(); err != nil {
+				return nil, err
+			}
 		}
-		if ok {
+		if id, ok := ids[connection.Credential]; ok {
 			out[name] = candidate{scope: secret.ScopeOf(resolved), id: id, certificates: resolved.CACertificates}
 		}
 	}
@@ -640,27 +642,39 @@ func ConnectionIDs(cfg *config.Config) map[string]string {
 // vault.Vault.ApproveWithTokenConnections), so 'qconnect vault token list' and 'show' warn about exactly the
 // models an approval would skip.
 func LapsedModels(cfg *config.Config, v *vault.Vault, token vault.Token, now time.Time) ([]string, error) {
+	lapsed, err := LapsedModelsCheck(cfg, v)
+	if err != nil {
+		return nil, err
+	}
+	return lapsed(token, now), nil
+}
+
+// LapsedModelsCheck reads the vault once and returns LapsedModels for any number of its tokens.
+func LapsedModelsCheck(cfg *config.Config, v *vault.Vault) (func(token vault.Token, now time.Time) []string, error) {
 	approvals, err := v.Approvals()
 	if err != nil {
 		return nil, err
 	}
-	var lapsed []string
-	for _, name := range token.Models {
-		connection, ok := cfgConnection(cfg, name)
-		approved, isApproved := approvals[name]
-		if !ok || cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault || !isApproved {
-			lapsed = append(lapsed, name)
-			continue
-		}
-		id, held, err := v.CredentialID(approved.Scope.Credential)
-		if err != nil {
-			return nil, err
-		}
-		if !held || id != approved.CredentialID || approved.Scope.Disabled || approved.Scope.PastLimit(now) ||
-			connection.Off(now) {
-			lapsed = append(lapsed, name)
-		}
+	ids, err := v.CredentialIDs()
+	if err != nil {
+		return nil, err
 	}
-	sort.Strings(lapsed)
-	return lapsed, nil
+	return func(token vault.Token, now time.Time) []string {
+		var lapsed []string
+		for _, name := range token.Models {
+			connection, ok := cfgConnection(cfg, name)
+			approved, isApproved := approvals[name]
+			if !ok || cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault || !isApproved {
+				lapsed = append(lapsed, name)
+				continue
+			}
+			id, held := ids[approved.Scope.Credential]
+			if !held || id != approved.CredentialID || approved.Scope.Disabled || approved.Scope.PastLimit(now) ||
+				connection.Off(now) {
+				lapsed = append(lapsed, name)
+			}
+		}
+		sort.Strings(lapsed)
+		return lapsed
+	}, nil
 }
