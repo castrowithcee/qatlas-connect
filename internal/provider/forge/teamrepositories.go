@@ -249,11 +249,11 @@ var teamRepositoriesAdd = newTeamRepositoryChange("add", "added", http.MethodPut
 		"repository of another organization is refused. A read of the team comes first. The token must belong to a "+
 		"member of the team or an owner of the organization.")
 
-var teamRepositoriesRemove = newTeamRepositoryChange("remove", "removed", http.MethodDelete,
+var teamRepositoriesRemove = revokesAccess(newTeamRepositoryChange("remove", "removed", http.MethodDelete,
 	"Take a repository away from a %s team",
 	"Remove one repository from one team by its ID; the repository is not deleted, the team loses the access it "+
 		"gave. The team's organization must be named as orgs/NAME and the repository must lie inside the targets. A "+
-		"read of the team comes first. The token must belong to a member of the team or an owner of the organization.")
+		"read of the team comes first. The token must belong to a member of the team or an owner of the organization."))
 
 // ---- repository side ------------------------------------------------------------------------------------------
 
@@ -424,8 +424,8 @@ var repositoryTeamsAdd = newRepositoryTeamChange("add", "added", http.MethodPut,
 		"the team. The repository's owner must be an organization named as orgs/NAME. The instance answers 422 when "+
 		"the team already has access. The token must be an administrator of the repository.")
 
-var repositoryTeamsRemove = newRepositoryTeamChange("remove", "removed", http.MethodDelete,
+var repositoryTeamsRemove = revokesAccess(newRepositoryTeamChange("remove", "removed", http.MethodDelete,
 	"Take a repository away from a %s team by name",
 	"Remove the team of that name from one repository inside the connection's targets; the repository is not deleted. "+
 		"The repository's owner must be an organization named as orgs/NAME. The instance answers 422 when the team "+
-		"has no access. The token must be an administrator of the repository.")
+		"has no access. The token must be an administrator of the repository."))
