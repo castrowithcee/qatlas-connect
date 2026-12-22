@@ -714,8 +714,7 @@ type Model struct {
 	// updateUnlocked is whether the vault was unlocked when the installation started; the restarted editor
 	// is told. restart replaces the process after an installation, nil where this platform cannot, and
 	// execute runs the command that does so with the terminal released. restartPath, restartFrom and
-	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to,
-	// and restartNote what a restarted editor says in the unlock dialog it opens.
+	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to.
 	updateUnlocked bool
 	restart        *Restart
 	execute        func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
@@ -723,7 +722,6 @@ type Model struct {
 	restartFrom    string
 	restartTo      string
 	restartBack    screen
-	restartNote    string
 	// backdrop is set while a screen is drawn as the background of a dialog: the dialog shows what the
 	// screen would show for its own input.
 	backdrop bool
