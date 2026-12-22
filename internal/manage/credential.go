@@ -368,7 +368,8 @@ func IsInputError(err error) bool {
 	var exists *ExistsError
 	var missing *MissingValueError
 	var unknown *UnknownRoleError
-	if errors.As(err, &exists) || errors.As(err, &missing) || errors.As(err, &unknown) {
+	var clash *EnvNameTakenError
+	if errors.As(err, &exists) || errors.As(err, &missing) || errors.As(err, &unknown) || errors.As(err, &clash) {
 		return true
 	}
 	return errors.Is(err, ErrNoProvider) || errors.Is(err, ErrNameEmpty) || errors.Is(err, ErrNoStorage)
@@ -450,7 +451,7 @@ func (s *Service) CreateCredential(cfg *config.Config, rev config.Revision, n Ne
 	}
 
 	candidate := cfg.Clone()
-	if err := candidate.SetCredential(n.Name, cred); err != nil {
+	if err := addCredential(candidate, n.Name, cred); err != nil {
 		return res, err
 	}
 	if err := candidate.ValidateChange(); err != nil {

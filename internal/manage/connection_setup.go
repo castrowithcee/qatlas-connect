@@ -242,7 +242,7 @@ func buildCandidate(cfg *config.Config, d ConnectionDraft, stage ConnectionStage
 					}
 				}
 			}
-			if err := cand.Config.SetCredential(d.Credential, cred); err != nil {
+			if err := addCredential(cand.Config, d.Credential, cred); err != nil {
 				return cand, err
 			}
 		} else if cred, ok := cand.Config.Credentials[d.Credential]; !ok || !credentialServes(cfg, d.Credential, cred, d.Provider) {
