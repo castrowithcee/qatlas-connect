@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-16
+updated: 2026-12-22
 ---
 
 # Google Search Console: indexing
@@ -70,7 +70,8 @@ property, also one entry of a batch, refuses the whole call before a secret is r
 unbound connection reaches any URL the account owns.
 
 URLs are absolute `http` or `https` addresses of at most 2048 characters, without spaces, control
-characters, user information, or fragment; a query is allowed. Qatlas never fetches them.
+characters, user information, fragment, or `.` or `..` as a path segment, encoded or not; a query is allowed.
+Qatlas never fetches them.
 
 ## Quota and spacing
 
