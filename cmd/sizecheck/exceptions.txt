@@ -2351,8 +2351,6 @@ internal/provider/infomaniakdrive/trash_test.go:TestTrashListPaginatesAndBoundsS
 internal/provider/infomaniakdrive/upload.go 611
 internal/provider/infomaniakdrive/upload.go:(*Client).exchange 68 23
 internal/provider/infomaniakdrive/upload.go:(*Client).uploadSession 76 19
-internal/provider/infomaniakdrive/upload.go:checkUploadTarget 29 16
-internal/provider/infomaniakdrive/upload.go:invokeFilesUpload 85 25
 internal/provider/infomaniakdrive/upload_test.go:TestUploadAboveTheDirectLimitUsesASessionOfChunks 33 22
 internal/provider/infomaniakdrive/upload_test.go:TestUploadInlineSendsOneDirectRequestToANewFile 24 21
 internal/provider/infomaniakmail/content_test.go:TestAttachmentsGetInline 48 18
