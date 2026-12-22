@@ -300,18 +300,19 @@ func argumentsFromFlags(schema json.RawMessage, pairs []string) (json.RawMessage
 
 // typedArgument converts one flag value into the type its schema asks for. An unknown name stays a string:
 // the core validates the whole object against the schema afterwards and reports it there, in the same
-// words a request from stdin would get.
+// words a request from stdin would get. A number must also be one in JSON, because Go reads forms such as
+// 007 and +5 that JSON does not have.
 func typedArgument(schema json.RawMessage, name, raw string) (any, error) {
 	switch kind := propertyType(schema, name); kind {
 	case "integer":
-		if _, err := strconv.ParseInt(raw, 10, 64); err != nil {
+		if _, err := strconv.ParseInt(raw, 10, 64); err != nil || !json.Valid([]byte(raw)) {
 			return nil, &application.InvalidRequestError{
 				Message: fmt.Sprintf("--arg %s must be a whole number", name),
 			}
 		}
 		return json.Number(raw), nil
 	case "number":
-		if _, err := strconv.ParseFloat(raw, 64); err != nil {
+		if _, err := strconv.ParseFloat(raw, 64); err != nil || !json.Valid([]byte(raw)) {
 			return nil, &application.InvalidRequestError{
 				Message: fmt.Sprintf("--arg %s must be a number", name),
 			}

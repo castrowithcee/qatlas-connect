@@ -289,62 +289,6 @@ func (m *Model) handleSources(msg sourcesMsg) tea.Cmd {
 	return nil
 }
 
-// handleWritten applies the outcome of one write or delete.
-//
-// Nothing is dropped here. A generation counter is right for a question, where only the newest answer
-// matters, and wrong for a write, where each one changed something and each outcome belongs to the user: a
-// second write must not report success over the failure of the first. A failure therefore stays on screen
-// even when a later write succeeded, and two failures are shown together.
-func (m *Model) handleWritten(msg writtenMsg) tea.Cmd {
-	if m.writes > 0 {
-		m.writes--
-	}
-	if m.writes == 0 {
-		m.busy = ""
-	}
-	if msg.vault {
-		m.vaultBusy = false
-	}
-
-	if msg.err != nil {
-		text := m.redactor.Apply(m.explain(msg.err, msg.credential, msg.role))
-		if m.fail == "" {
-			m.fail = text
-		} else {
-			m.fail += "; " + text
-		}
-	} else if m.fail == "" {
-		m.status = msg.done
-		if msg.procWarning != "" {
-			m.status += "; " + msg.procWarning
-		}
-		m.addWarning(msg.revocation)
-		// Storing or removing a vault secret can change the credential entry a connection's fingerprint
-		// is checked against (see vault.Fingerprint), which can open it; the write approved whatever it
-		// newly opened, the same way a form save does (see autoApprove).
-		m.status += approvalNote(msg.approval, m.redactor)
-	} else {
-		if msg.revocation != "" {
-			// A revocation the provider may not have taken is never hidden behind another failure.
-			m.fail += "; " + msg.revocation
-		}
-		if note := approvalNote(msg.approval, m.redactor); note != "" {
-			// An approval is never silent: with a failure already on screen the note joins it.
-			m.fail += note
-		}
-	}
-	if msg.vault {
-		// A vault role is never asked about here: its state comes from vaultRoleState, a synchronous local
-		// file check, never from this asynchronous keyring refresh.
-		return nil
-	}
-	// The rows are refreshed after a failure too: a delete that only cleared one place, or a write that
-	// went nowhere, is exactly when the shown source must no longer be the one from before.
-	return m.refreshSources([]credQuery{{
-		name: msg.credential, cred: config.Credential{Type: config.CredentialTypeKeyring},
-	}})
-}
-
 // askSecret opens the masked prompt for one role. The typed value lives in the input of its dialog and
 // nowhere else in the model, it is drawn masked, and it is dropped the moment the prompt closes.
 func (m *Model) askSecret(role string) {
@@ -421,7 +365,7 @@ func (m *Model) storeSecret(credential, role, value string) tea.Cmd {
 
 	svc, cfg, entry := m.svc, m.cfg, m.secretEntry()
 	return func() tea.Msg {
-		_, err := svc.SetSecret(context.Background(), cfg, manage.SecretWrite{
+		_, err := setSecretOf(svc, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Value: value,
 		})
 		return writtenMsg{
@@ -440,7 +384,7 @@ func (m *Model) removeSecret(credential, role string) tea.Cmd {
 	svc, cfg, entry := m.svc, m.cfg, m.secretEntry()
 	return func() tea.Msg {
 		msg := writtenMsg{credential: credential, role: role}
-		out, err := svc.DeleteSecret(context.Background(), cfg, manage.SecretWrite{
+		out, err := deleteSecretOf(svc, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role,
 		})
 		msg.err, msg.revocation = err, revocationNote(out.Revocation, err)
@@ -592,7 +536,7 @@ func (m *Model) writeVaultSecret(credential, role, value string, offer vault.Pas
 	return func() tea.Msg {
 		// The vault already holds the change when the process hand-over warns; a vault process that holds
 		// it unlocked outside this run is told too, the same way 'qconnect credential set' already does.
-		out, err := svc.SetSecret(context.Background(), cfg, manage.SecretWrite{
+		out, err := setSecretOf(svc, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Value: value, Offer: offer, Approval: policy,
 		})
 		msg := writtenMsg{credential: credential, role: role, vault: true, err: err}
@@ -614,7 +558,7 @@ func (m *Model) removeVaultSecret(credential, role string) tea.Cmd {
 	return func() tea.Msg {
 		// The vault process that holds the vault unlocked outside this run is told too, the same way
 		// 'qconnect credential delete' already does.
-		out, err := svc.DeleteSecret(context.Background(), cfg, manage.SecretWrite{
+		out, err := deleteSecretOf(svc, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Approval: policy,
 		})
 		msg := writtenMsg{credential: credential, role: role, vault: true, err: err,
