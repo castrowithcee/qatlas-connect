@@ -435,9 +435,9 @@ masked and cut, and never fetched:
 
 - `config.url` and the delivery's `url` keep scheme, host, and port. Userinfo and the fragment are dropped;
   every path segment other than a common route word (`hooks`, `webhook`, `services`, `github-webhook`, and a few
-  more) and every query value become `***`, and the address is cut at 200 characters. `url_masked` is true
-  when anything was replaced or the address was not a readable http or https address, and `url_truncated`
-  when it was cut.
+  more), every query value, and every query key without a value become `***`, and the address is cut at 200
+  characters. `url_masked` is true when anything was replaced or the address was not a readable http or https
+  address, and `url_truncated` when it was cut.
 - `config.secret` is never read into the output. Other configuration members of non-`web` hooks are left out.
 - A delivery's `request` and `response` show at most 50 headers with values cut at 200 characters. Any header
   whose name contains `authorization`, `cookie`, `token`, `secret`, `signature`, `api-key`, `apikey`,
