@@ -202,6 +202,28 @@ func TestTableDeleteAndDuplicateStayInsideTheTableBoundary(t *testing.T) {
 	}
 }
 
+func TestTableDeleteNeedsTheLinkedTableInReach(t *testing.T) {
+	deletes := 0
+	serveBase(t, func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == metaRoute(salesBase) {
+			return jsonResponse(http.StatusOK, `{"metadata":{"tables":[
+				{"_id":"0000","name":"Kunden","columns":[{"key":"aaaa","name":"Vorgang","type":"link",
+				"data":{"table_id":"0000","other_table_id":"0001"}}]},
+				{"_id":"0001","name":"Tickets","columns":[]}]}}`), nil
+		}
+		deletes++
+		return jsonResponse(http.StatusOK, `{"success":true}`), nil
+	})
+	err := linksClient(t, "Kunden").DeleteTable(tableCtx(), "delete table", TableInput{Table: "Kunden"})
+	if err == nil || strings.Contains(err.Error(), "Tickets") || deletes != 0 {
+		t.Fatalf("delete with the linked table out of reach = %v, %d calls", err, deletes)
+	}
+	err = linksClient(t, "Kunden", "Tickets").DeleteTable(tableCtx(), "delete table", TableInput{Table: "Kunden"})
+	if err != nil || deletes != 1 {
+		t.Errorf("delete with both tables in reach = %v, %d calls", err, deletes)
+	}
+}
+
 func TestTableMutationsNeverRetryAndReportUncertainty(t *testing.T) {
 	for _, status := range []int{http.StatusInternalServerError, http.StatusBadGateway} {
 		calls, _ := serveTables(t, status, `{"detail":"`+providerCanary+`"}`)
