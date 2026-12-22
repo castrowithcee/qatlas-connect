@@ -137,6 +137,13 @@ func StoreAdvice(state StoreState, goos string) string {
 // the provider. It is a variable only so a test can shorten it.
 var storeTimeout = 10 * time.Second
 
+type noAdoptKey struct{}
+
+// WithoutAdoption returns ctx for a read that must not write: a legacy entry answers but is not copied.
+func WithoutAdoption(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noAdoptKey{}, true)
+}
+
 // noPromptKey marks a context whose request nobody can answer an unlock prompt for.
 type noPromptKey struct{}
 
@@ -167,7 +174,7 @@ func (systemStore) Get(ctx context.Context, key string) (string, error) {
 			return value, err
 		}
 		value, err = keyringGet(LegacyStoreService, key)
-		if err == nil {
+		if keep, _ := ctx.Value(noAdoptKey{}).(bool); err == nil && !keep {
 			_ = keyringSet(StoreService, key, value)
 		}
 		return value, err
