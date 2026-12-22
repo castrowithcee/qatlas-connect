@@ -4,15 +4,16 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 )
 
-// maxAdminFormBytes bounds every mutating request's body but that of the certificates page (see
-// maxServiceCertsBytes), well beyond what a CSRF value and a typed passphrase need, before it is ever parsed.
-const maxAdminFormBytes = 4 << 10
+// maxAdminFormBytes bounds every mutating request's body before it is ever parsed. The largest forms are a
+// connection with every tool of a provider ticked and the certificates of a service, percent-encoded.
+const maxAdminFormBytes = 1 << 20
 
 // errNoCoupledSession reports that no browser is currently coupled to this run. The terminal admin path
 // reports it instead of granting anything: an admin approval is proof for a specific coupled browser
@@ -148,11 +149,6 @@ func (s *Server) validCSRF(token string) bool {
 // The request body is bounded and parsed here, before any handler reads it, so a request cannot exhaust
 // memory before any of these checks even run.
 func (s *Server) withSessionGuard(next http.HandlerFunc) http.HandlerFunc {
-	return s.withSessionGuardOf(maxAdminFormBytes, next)
-}
-
-// withSessionGuardOf is withSessionGuard for a form whose body may hold up to limit bytes.
-func (s *Server) withSessionGuardOf(limit int64, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") == "" {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -163,8 +159,14 @@ func (s *Server) withSessionGuardOf(limit int64, next http.HandlerFunc) http.Han
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		r.Body = http.MaxBytesReader(w, r.Body, maxAdminFormBytes)
 		if err := r.ParseForm(); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				http.Error(w, fmt.Sprintf("The form is larger than %d KiB, so nothing was saved. Go back, shorten it and send it again.",
+					tooLarge.Limit>>10), http.StatusRequestEntityTooLarge)
+				return
+			}
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -183,12 +185,7 @@ func (s *Server) withSessionGuardOf(limit int64, next http.HandlerFunc) http.Han
 // fails before next ever runs, whatever this run's admin approval otherwise looks like: nothing here is
 // merely advisory. Every mutating credential and connection route wraps itself with it.
 func (s *Server) withAdminGuard(next http.HandlerFunc) http.HandlerFunc {
-	return s.withAdminGuardOf(maxAdminFormBytes, next)
-}
-
-// withAdminGuardOf is withAdminGuard for a form whose body may hold up to limit bytes.
-func (s *Server) withAdminGuardOf(limit int64, next http.HandlerFunc) http.HandlerFunc {
-	return s.withSessionGuardOf(limit, func(w http.ResponseWriter, r *http.Request) {
+	return s.withSessionGuard(func(w http.ResponseWriter, r *http.Request) {
 		s.writeMu.Lock()
 		defer s.writeMu.Unlock()
 		s.applyVaultRule(r.Context())

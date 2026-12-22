@@ -293,7 +293,7 @@ func (s *Service) PlanImportFile(src ImportSource, mode ImportMode, ask vault.Pa
 			v := file.Connections[name]
 			id := settle(ImportConnections, action, v.ID, old.ID)
 			v.ID = id
-			if err := cand.SetConnection(name, v); err != nil {
+			if err := putImported(cand, name, v); err != nil {
 				return nil, s.refuse(err)
 			}
 			e.ID = id
@@ -392,6 +392,20 @@ func (s *Service) PlanImportFile(src ImportSource, mode ImportMode, ask vault.Pa
 	}
 	plan.noteUsedBy(file)
 	return plan, nil
+}
+
+// putImported sets conn in cfg and keeps the lock of outdated targets the file or the entry it replaces has:
+// SetConnection alone lets the file's go, since it takes any other targets for a new choice.
+func putImported(cfg *config.Config, name string, conn config.Connection) error {
+	if err := cfg.SetConnection(name, conn); err != nil {
+		return err
+	}
+	if conn.TargetsOutdated {
+		set := cfg.Connections[name]
+		set.TargetsOutdated = true
+		cfg.Connections[name] = set
+	}
+	return nil
 }
 
 // noteUsedBy names, for each replaced service and credential, the connections of the target that are not
