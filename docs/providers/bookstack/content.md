@@ -128,9 +128,9 @@ same instead of failing the write, which has taken effect.
 
 `pages.create` takes `name` and exactly one of `book_id` and `chapter_id`, and exactly one of `html` and
 `markdown`. It takes optional `tags` (at most 50 entries of `name` and `value`, each at most 255 characters)
-and `priority` (0 or more, the position among the siblings). `pages.update` takes `id` and any of `name`,
-`html` or `markdown` (mutually exclusive), `tags`, `priority`, and `changelog` (1 to 180 characters, the note
-of the new revision). BookStack stores a revision when the content or title changes or when a `changelog` is
+`priority` (0 or more, the position among the siblings), and `changelog` (1 to 180 characters, the note of the
+first revision; BookStack's standard text when omitted). `pages.update` takes `id` and any of `name`,
+`html` or `markdown` (mutually exclusive), `tags`, `priority`, and `changelog` (the note of the new revision). BookStack stores a revision when the content or title changes or when a `changelog` is
 given. `html` or `markdown` larger than 1 MiB, more or longer tags, and `html` together with `markdown` are
 refused locally as `invalid-request` before any secret is read and before any request. Draft and template
 status and revisions cannot be set; BookStack offers no API for them.

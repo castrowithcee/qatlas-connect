@@ -167,11 +167,11 @@ var (
 	pagesCreate = capability.Descriptor{
 		ID: Provider + ".pages.create", Version: 1, Title: "Create a BookStack page",
 		Description: "Create one page in a specified book or chapter from exactly one of HTML and Markdown, " +
-			"with optional tags and priority. HTML containing data: images makes BookStack store them as gallery " +
+			"with optional tags, priority, and changelog. HTML containing data: images makes BookStack store them as gallery " +
 			"images of the page when it is saved",
 		Tags: []string{"knowledge", "pages", "bookstack", "create"}, Provider: Provider,
 		Risk:         capability.Risk{Effect: capability.EffectCreate, Idempotency: capability.IdempotencyNonIdempotent, Confirmation: capability.ConfirmationRequired, OpenWorld: true, DataSensitivity: dataSensitivity},
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":255},"book_id":{"type":"integer","minimum":1},"chapter_id":{"type":"integer","minimum":1},"markdown":{"type":"string","minLength":1,"maxLength":1048576},"html":{"type":"string","minLength":1,"maxLength":1048576},"tags":` + tagsSchema + `,"priority":{"type":"integer","minimum":0}},"required":["name"],"additionalProperties":false}`),
+		InputSchema:  json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":255},"book_id":{"type":"integer","minimum":1},"chapter_id":{"type":"integer","minimum":1},"markdown":{"type":"string","minLength":1,"maxLength":1048576},"html":{"type":"string","minLength":1,"maxLength":1048576},"tags":` + tagsSchema + `,"priority":{"type":"integer","minimum":0},"changelog":{"type":"string","minLength":1,"maxLength":180}},"required":["name"],"additionalProperties":false}`),
 		OutputSchema: pagesGet.OutputSchema,
 		Arguments: []capability.Argument{
 			{Name: "name", Description: "Page title", Required: true},
@@ -181,7 +181,10 @@ var (
 			{Name: "html", Description: "HTML page content; exactly one of html and markdown is required, at most 1 MiB; data: images become gallery images"},
 			{Name: "tags", Description: "At most 50 tags as name and value pairs, each at most 255 characters"},
 			{Name: "priority", Description: "Position among the siblings, 0 or more"},
+			{Name: "changelog", Description: "Note of the first revision, 1 to 180 characters; BookStack's standard text when omitted"},
 		},
+		Examples: []capability.Example{{Description: "Create a page with a note for its first revision",
+			Arguments: json.RawMessage(`{"name":"Setup","book_id":7,"markdown":"# Setup","changelog":"Imported from the old wiki"}`)}},
 	}
 
 	pagesUpdate = capability.Descriptor{
@@ -511,7 +514,6 @@ func invokePagesCreate(ctx context.Context, resolved *config.Resolved, secrets *
 	if (input.HTML == "") == (input.Markdown == "") {
 		return nil, invalidRequest("exactly one of html and markdown is required")
 	}
-	input.Changelog = ""
 	if err := input.validate(); err != nil {
 		return nil, err
 	}
