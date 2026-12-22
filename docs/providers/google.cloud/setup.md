@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-18
+updated: 2026-12-22
 ---
 
 # Set up Google Cloud
@@ -84,9 +84,9 @@ Viewer, or Project Viewer role, or any role with these permissions:
 | `iam-deny-policies.list`, `iam-deny-policies.get` | `iam.denypolicies.list` or `iam.denypolicies.get` on the resource |
 | `iam-bindings.add-member`, `iam-bindings.remove-member`, `iam-bindings.change-role` | `getIamPolicy` and `setIamPolicy` of the resource, for example `resourcemanager.projects.getIamPolicy` and `resourcemanager.projects.setIamPolicy` (the Project IAM Admin role has both); granting a new service account of the project also needs `resourcemanager.projects.get` and `iam.serviceAccounts.get` |
 | `service-accounts.list`, `service-accounts.get`, `service-account-keys.list`, `service-account-keys.get` | `iam.serviceAccounts.list`, `iam.serviceAccounts.get`, `iam.serviceAccountKeys.list`, or `iam.serviceAccountKeys.get` on the project; where the targets do not decide, the project is read first (`resourcemanager.projects.get`) |
-| `service-accounts.create`, `service-accounts.patch`, `service-accounts.disable`, `service-accounts.enable` | `iam.serviceAccounts.create`, `iam.serviceAccounts.update`, `iam.serviceAccounts.disable`, or `iam.serviceAccounts.enable` on the project (the Service Account Admin role has them) |
-| `service-account-keys.disable`, `service-account-keys.enable`, `service-account-keys.delete` | `iam.serviceAccountKeys.disable`, `iam.serviceAccountKeys.enable`, or `iam.serviceAccountKeys.delete` on the project |
-| `service-accounts.delete` | `iam.serviceAccounts.delete` on the project |
+| `service-accounts.create`, `service-accounts.patch`, `service-accounts.disable`, `service-accounts.enable` | `iam.serviceAccounts.create`, `iam.serviceAccounts.update`, `iam.serviceAccounts.disable`, or `iam.serviceAccounts.enable` on the project (the Service Account Admin role has them); `patch`, `disable`, and `enable` also need `iam.serviceAccounts.get` for an account whose email does not name the project, such as a unique ID |
+| `service-account-keys.disable`, `service-account-keys.enable`, `service-account-keys.delete` | `iam.serviceAccountKeys.disable`, `iam.serviceAccountKeys.enable`, or `iam.serviceAccountKeys.delete` on the project, and `iam.serviceAccounts.get` for an account whose email does not name the project, such as a unique ID |
+| `service-accounts.delete` | `iam.serviceAccounts.delete` on the project, and `iam.serviceAccounts.get` for an account whose email does not name the project, such as a unique ID |
 | `api-keys.list`, `api-keys.get`, `api-keys.delete`, `api-keys.undelete` | `apikeys.keys.list`, `apikeys.keys.get`, `apikeys.keys.delete`, or `apikeys.keys.undelete` on the project (the API Keys Admin role has them); where the targets do not decide, the project is read first (`resourcemanager.projects.get`) |
 | `projects.create`, `projects.patch`, `projects.move`, `projects.undelete` | `resourcemanager.projects.create` on the parent, `resourcemanager.projects.update` on the project, `resourcemanager.projects.move` on the project and the new parent, or `resourcemanager.projects.undelete` on the project; the tools ask for `cloud-platform`; `patch`, `move`, and `undelete` read the project first (`resourcemanager.projects.get`), and where the targets do not decide, the folders above it or above a parent are read (`resourcemanager.folders.get`) |
 | `folders.create`, `folders.patch`, `folders.move`, `folders.undelete` | `resourcemanager.folders.create` on the parent, `resourcemanager.folders.update` on the folder, `resourcemanager.folders.move` on the folder and the new parent, or `resourcemanager.folders.undelete` on the folder; the tools ask for `cloud-platform`; `patch`, `move`, and `undelete` read the folder first (`resourcemanager.folders.get`) and, where the targets do not decide, the folders above it or above a parent |

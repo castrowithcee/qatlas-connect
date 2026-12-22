@@ -260,11 +260,7 @@ func (a *privateRegistryWriteArguments) check(bound target, create bool) error {
 		return err
 	}
 	a.selected = selected
-	if a.Visibility != nil && *a.Visibility != "selected" && a.allowed.restrictsRepositories(bound.owner) {
-		return invalidRequest("visibility " + *a.Visibility + " would reach repositories of the organization " +
-			"outside the targets of this connection; use selected with repositories inside the targets")
-	}
-	return nil
+	return checkVisibilityReach(a.Visibility, a.allowed, bound.owner)
 }
 
 func validRegistryUsername(value string) bool {

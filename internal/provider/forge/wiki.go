@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -30,7 +31,7 @@ const (
 
 var wikiNameArgument = capability.Argument{Name: "page_name", Required: true,
 	Description: "Name of the page, as sub_url reports it; \"/\" is allowed and sent percent-encoded as one path " +
-		"segment. At most 255 bytes, no control characters, not \".\" or \"..\""}
+		"segment. At most 255 bytes, no control characters, no part between slashes \".\" or \"..\""}
 
 var wikiMessageArgument = capability.Argument{Name: "message",
 	Description: "Commit message, at most 4096 bytes without control characters; the instance uses a default " +
@@ -70,12 +71,11 @@ func wikiPath(repo target, tail string) string { return repoBase(repo) + "/wiki/
 
 func wikiPagePath(repo target, name string) string { return wikiPath(repo, "page/"+escape(name)) }
 
-// checkWikiName accepts one page name: UTF-8 without control characters, not empty, not "." or "..".
+// checkWikiName accepts one page name: UTF-8 without control characters, no part between slashes "." or "..".
 func checkWikiName(field, value string) error {
 	if value == "" || len(value) > maxWikiName || !utf8.ValidString(value) || !plainText(value) ||
-		value == "." || value == ".." {
-		return invalidArgument(field + " must be a name of at most 255 bytes without control characters, " +
-			"and not \".\" or \"..\"")
+		slices.Contains(strings.Split(value, "/"), ".") || slices.Contains(strings.Split(value, "/"), "..") {
+		return invalidArgument(field + " must be 1 to 255 bytes without control characters or dot segments")
 	}
 	return nil
 }
@@ -273,7 +273,7 @@ func wikiWrite(action string, update bool) *tool {
 				props += `,"title":` + wikiNameSchema
 				required = []string{"title", "content"}
 				arguments = append(arguments, capability.Argument{Name: "title", Required: true,
-					Description: "Name of the new page; \"/\" is allowed. At most 255 bytes, no control characters"})
+					Description: "Name of the new page; \"/\" is allowed. At most 255 bytes, no control characters, no part \".\" or \"..\""})
 			}
 			arguments = append(arguments, capability.Argument{Name: "content", Required: true,
 				Description: "Page text, at most 256 KiB"}, wikiMessageArgument)

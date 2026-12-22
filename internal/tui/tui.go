@@ -259,6 +259,9 @@ type field struct {
 	pem string
 	// section is the form section the row belongs to ("" in a form without sections); see sections.go.
 	section string
+	// derived marks the provider row of a credential that shows a provider only because its connections
+	// suggest it, until the person chooses one.
+	derived bool
 }
 
 // providerNoteLabel is the row of a service form that edits the note of the service's provider.
@@ -884,6 +887,10 @@ func (m *Model) Init() tea.Cmd {
 		cmds = append(cmds, m.previewArea(m.start))
 		m.status = notice
 		m.start = areaOverview
+		if m.vaultUnlock != nil {
+			// A restarted editor asks for the passphrase first; answering it leads to the chosen area.
+			m.screen = screenVaultUnlock
+		}
 	}
 	return tea.Batch(cmds...)
 }
@@ -1984,9 +1991,11 @@ func (m *Model) pickerChanged() bool {
 }
 
 // choose puts one of its values on the focused choice or provider row and brings the rows that depend on it
-// in line. Taking the value the row already holds changes nothing.
+// in line. Taking the value the row already holds changes nothing, except that a derived provider is now a
+// chosen one.
 func (m *Model) choose(choice string) tea.Cmd {
 	f := &m.fields[m.focus]
+	f.derived = false
 	previous := f.value()
 	if choice == previous {
 		return nil
@@ -2990,7 +2999,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 		}
 		provider := m.credentialProvider(name, cred)
 		fields = append(fields,
-			providerField(m.credentialProviders(provider), provider).withHint(tr(tFormCredentialProviderHint)).withDetail(tr(tFormCredentialProviderDetail)),
+			m.credentialProviderField(cred, provider),
 			storageField(choice),
 		)
 		fields = append(fields, m.roleFields(cred, fields[1].value(), storageType(choice))...)
@@ -3200,18 +3209,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 		}
 		return cfg.SetProviderNote(provider, m.fieldValue(providerNoteLabel))
 	case sectionCredentials:
-		cred := config.Credential{Provider: m.fieldValue(providerLabel), Type: m.credentialType()}
-		// Only an env credential names anything here. A keyring credential carries no values at all, so
-		// this file cannot hold a secret even by accident; the core refuses one that does.
-		if cred.Type == config.CredentialTypeEnv {
-			cred.Values = map[string]string{}
-			for _, role := range m.credentialRoles(cred.Provider) {
-				if v := m.fieldValue(role); v != "" {
-					cred.Values[role] = v
-				}
-			}
-		}
-		return cfg.SetCredential(name, cred)
+		return cfg.SetCredential(name, m.formCredential(cfg.Credentials[m.sourceEntry(name)]))
 	case sectionConnections:
 		// The access mode decides which one field is stored; the other row's ticks are not saved.
 		var permissions []config.Effect
