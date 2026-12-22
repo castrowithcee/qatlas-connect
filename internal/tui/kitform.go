@@ -459,5 +459,9 @@ func (f field) stateValue() string {
 	if f.kind == fieldMasked {
 		return strconv.FormatBool(f.text != "")
 	}
+	if f.derived {
+		// Choosing the provider the row already shows is a change to save.
+		return f.value() + "\x00derived"
+	}
 	return f.value()
 }
