@@ -269,7 +269,7 @@ func (m *Model) wheelScreens() bool {
 // rows. The steps of a transfer that ask for input or move over rows are not.
 func (m *Model) textScreen() bool {
 	switch m.screen {
-	case screenSelftest:
+	case screenSelftest, screenSummary:
 		return true
 	case screenConfirm:
 		return m.approvalDetail != "" || m.requestDetail != ""
