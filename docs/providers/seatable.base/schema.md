@@ -47,7 +47,8 @@ are untrusted provider content; control characters in `data`, `permission_type`,
 - `tables.delete` removes the table with its rows and views. It works on a table in the allow-list, or on any
   table with `*`. `tables.delete` and `tables.duplicate` are refused for a table with a link column whose
   joined table is not itself a table target, is excluded, or cannot be determined, because the change would
-  reach the counterpart column there. A view target on the joined table is not enough. A wildcard connection without exclusions is not restricted.
+  reach the counterpart column there. A view target on the joined table is not enough. A wildcard connection
+  without exclusions is not restricted.
 - A new name has 1 to 255 printable characters, no `/`, no surrounding blanks, no `id:` prefix, and is not
   `*`.
 - List the tables before repeating an uncertain change.
