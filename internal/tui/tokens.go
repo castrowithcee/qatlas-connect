@@ -48,6 +48,10 @@ type tokenEntry struct {
 // open. Such a vault is never unlocked merely to compute this list; enter on the list does that, through
 // requireAdmin, exactly like the Approvals section (see approvalsReport).
 func (m *Model) tokensReport() (entries []tokenEntry, unavailable string) {
+	return m.vaultRead().tokens()
+}
+
+func (m *Model) readTokens() (entries []tokenEntry, unavailable string) {
 	v := m.secrets.Vault()
 	if v == nil {
 		return nil, tr(tNoVaultSentence)
@@ -66,12 +70,14 @@ func (m *Model) tokensReport() (entries []tokenEntry, unavailable string) {
 	if err != nil {
 		return nil, m.redactor.Apply(err.Error())
 	}
+	lapsed, err := approval.LapsedModelsCheck(m.cfg, v)
 	entries = make([]tokenEntry, 0, len(tokens))
 	for _, token := range tokens {
 		entry := tokenEntry{token: token}
-		entry.lapsed, err = approval.LapsedModels(m.cfg, v, token, m.timeNow())
 		if err != nil {
 			entry.checkErr = m.redactor.Apply(err.Error())
+		} else {
+			entry.lapsed = lapsed(token, m.timeNow())
 		}
 		entry.token.Value = ""
 		entries = append(entries, entry)

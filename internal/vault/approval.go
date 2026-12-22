@@ -314,6 +314,21 @@ func (v *Vault) CredentialID(credential string) (string, bool, error) {
 	return entry.ID, ok && entry.ID != "", nil
 }
 
+// CredentialIDs returns what CredentialID does for every credential the vault holds an entry with an id for.
+func (v *Vault) CredentialIDs() (map[string]string, error) {
+	doc, err := v.unlockedDocument()
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[string]string, len(doc.Entries))
+	for _, entry := range doc.Entries {
+		if entry.ID != "" {
+			ids[entry.Name] = entry.ID
+		}
+	}
+	return ids, nil
+}
+
 // CheckApproval reports whether scope may read its credential from the vault unlocked in this process: nil
 // when it may, or when the vault holds no entry for the credential at all, so there is nothing to hand out;
 // ErrApprovalRequired otherwise. It fails with ErrNotUnlocked or ErrNotEncrypted where there are no approvals
