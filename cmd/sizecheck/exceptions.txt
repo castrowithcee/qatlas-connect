@@ -32,7 +32,6 @@ e2e_vault_process_test.go:TestVaultProcessEndToEnd 325 96
 internal/accessrequest/create.go:CheckCreate 79 23
 internal/accessrequest/create.go:checkTargets 41 19
 internal/accessrequest/create_test.go:TestAddCreateMergesByProviderAndName 30 17
-internal/accessrequest/queue.go:(Env).prune 56 16
 internal/accessrequest/store.go:validate 23 20
 internal/application/application.go 1818
 internal/application/application.go:(*Core).Connections 68 19
@@ -127,7 +126,6 @@ internal/cli/mcp.go:fileURIPath 23 20
 internal/cli/mcp_id_scan.go:(*mcpIDScanner).step 74 33
 internal/cli/mcp_log_test.go:TestMCPSessionLogRecordsBaselineNavigationAndInvokes 110 29
 internal/cli/mcp_restart.go:(*mcpServer).restartIfReplaced 64 18
-internal/cli/mcp_restart.go:decodeMCPHandoff 39 25
 internal/cli/mcp_restart_unix_test.go:TestMCPRestartHandsTheSessionOver 50 20
 internal/cli/mcp_test.go 1462
 internal/cli/mcp_test.go:TestConnectionAmbiguityNamesCandidatesOverCLIAndMCP 77 20
@@ -282,7 +280,6 @@ internal/manage/renamecredential.go:(*Service).renameCredential 86 27
 internal/manage/renamecredential_test.go:TestRenameVaultCredentialRenamesTheEntryAndCarriesValidApprovals 75 30
 internal/manage/renamefind.go:RenameFindings 41 16
 internal/manage/renameresume.go:(*Service).planRevertVault 78 27
-internal/manage/renameresume.go:(*Service).revertCredential 57 18
 internal/manage/renameresume.go:CredentialLeftovers 44 17
 internal/manage/renameresume_test.go:TestAStoppedCredentialRenameIsNamedAndFinished 65 27
 internal/manage/renameresume_test.go:TestAStoppedCredentialRenameIsPutBack 58 23

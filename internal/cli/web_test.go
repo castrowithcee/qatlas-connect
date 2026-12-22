@@ -137,7 +137,7 @@ func TestWebCommandStartsCouplesAndStopsOnSignal(t *testing.T) {
 func TestWebCommandRemovesTheLaunchFileOnceCoupled(t *testing.T) {
 	setLaunchHome(t)
 	open, opened := fakeOpener(t)
-	srv, err := web.New(web.Overview{}, nil, nil, nil, nil, nil)
+	srv, err := web.New(func(*config.Config) web.Overview { return web.Overview{} }, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestWebCommandRemovesTheLaunchFileOnceCoupled(t *testing.T) {
 // TestLaunchBrowserRemovesTheFileWhenOpeningFails confirms that a machine without a browser keeps nothing.
 func TestLaunchBrowserRemovesTheFileWhenOpeningFails(t *testing.T) {
 	setLaunchHome(t)
-	srv, err := web.New(web.Overview{}, nil, nil, nil, nil, nil)
+	srv, err := web.New(func(*config.Config) web.Overview { return web.Overview{} }, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}
@@ -365,7 +365,7 @@ func TestRunTerminalAdminWithoutCoupledSession(t *testing.T) {
 		return "", nil
 	})
 
-	srv, err := web.New(web.Overview{}, nil, nil, nil, nil, nil)
+	srv, err := web.New(func(*config.Config) web.Overview { return web.Overview{} }, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}
@@ -396,7 +396,7 @@ func TestRunTerminalAdminWrongPassphrase(t *testing.T) {
 		t.Fatalf("Encrypt: %v", err)
 	}
 
-	srv, err := web.New(web.Overview{}, vault.New(dir), nil, nil, nil, nil)
+	srv, err := web.New(func(*config.Config) web.Overview { return web.Overview{} }, vault.New(dir), nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}

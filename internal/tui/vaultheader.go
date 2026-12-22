@@ -266,7 +266,7 @@ func (m *Model) answerVaultUnlock(act action) tea.Cmd {
 			m.fail = tr(tPassphraseEmpty)
 			return nil
 		}
-		return m.beginVaultUnlock(typed, u.back)
+		return m.beginVaultUnlock(typed, u)
 	}
 	return nil
 }
@@ -295,6 +295,8 @@ func (m *Model) vaultUnlockHint() string { return tr(tUnlockAlsoAdmin) }
 // vault.Vault.Unlock does never runs on it. back is the screen to return to; merged is how many pending
 // entries were merged into the vault, the same count 'qconnect vault unlock' itself reports.
 type vaultUnlockedMsg struct {
+	// asked is the dialog the passphrase was typed into.
+	asked  *vaultUnlockPrompt
 	err    error
 	back   screen
 	merged int
@@ -303,7 +305,7 @@ type vaultUnlockedMsg struct {
 // beginVaultUnlock unlocks the vault with passphrase, as a command so the scrypt work never runs on the
 // event loop; vaultBusy blocks a second vault write, or another such dialog, from starting before it is
 // done.
-func (m *Model) beginVaultUnlock(passphrase string, back screen) tea.Cmd {
+func (m *Model) beginVaultUnlock(passphrase string, u *vaultUnlockPrompt) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		m.fail = tr(tVaultNone)
@@ -313,7 +315,7 @@ func (m *Model) beginVaultUnlock(passphrase string, back screen) tea.Cmd {
 	m.busy = tr(tBusyUnlocking)
 	return func() tea.Msg {
 		merged, err := v.UnlockForVaultProcess(passphrase)
-		return vaultUnlockedMsg{err: err, back: back, merged: merged}
+		return vaultUnlockedMsg{asked: u, err: err, back: u.back, merged: merged}
 	}
 }
 
@@ -322,8 +324,12 @@ func (m *Model) beginVaultUnlock(passphrase string, back screen) tea.Cmd {
 // one unlocks the vault in this process at once, starts this window's admin session too (the same passphrase
 // just proved both, the same reasoning requireAdmin's own locked case already follows), and, only then, hands
 // the vault to a vault process on Linux, macOS, and Windows in the background (see startVaultProcess): that hand-off can take a
-// few seconds and must never delay returning control of the editor.
+// few seconds and must never delay returning control of the editor. The answer for a cancelled dialog does none
+// of it (see dropUnlock).
 func (m *Model) handleVaultUnlocked(msg vaultUnlockedMsg) tea.Cmd {
+	if m.vaultUnlock != msg.asked {
+		return m.dropUnlock(msg.err)
+	}
 	if msg.err != nil {
 		m.vaultBusy, m.busy = false, ""
 		if errors.Is(msg.err, vault.ErrWrongPassphrase) {

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -32,6 +33,11 @@ func testOverview() Overview {
 	}
 }
 
+// fixedOverview answers with overview whatever the configuration holds.
+func fixedOverview(overview Overview) OverviewSource {
+	return func(*config.Config) Overview { return overview }
+}
+
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	return newTestServerWithVault(t, nil, defaultTestAdminTimeout)
@@ -39,7 +45,7 @@ func newTestServer(t *testing.T) *Server {
 
 func newTestServerWithVault(t *testing.T, v *vault.Vault, adminTimeout time.Duration) *Server {
 	t.Helper()
-	s, err := New(testOverview(), v, nil, nil, nil, nil)
+	s, err := New(fixedOverview(testOverview()), v, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -362,7 +368,7 @@ func TestNoExternalAssetsInOverview(t *testing.T) {
 // TestServerServesOverRealLoopback proves the whole thing end to end: a real 127.0.0.1 socket, coupling
 // through it, and ctx cancellation actually closing the listener.
 func TestServerServesOverRealLoopback(t *testing.T) {
-	s, err := New(testOverview(), nil, nil, nil, nil, nil)
+	s, err := New(fixedOverview(testOverview()), nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -416,7 +422,7 @@ func TestOverviewShowsConnectionState(t *testing.T) {
 		{Name: "on", Provider: "github", Effects: "read", Tools: "all", State: "active"},
 		{Name: "off", Provider: "github", Effects: "read", Tools: "all", State: "disabled"},
 	}
-	s, err := New(overview, nil, nil, nil, nil, nil)
+	s, err := New(fixedOverview(overview), nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -442,7 +448,7 @@ func TestOverviewShowsConnectionLimit(t *testing.T) {
 		{Name: "timed", Provider: "github", Effects: "read", Tools: "all", State: "disabled",
 			ActiveUntil: "2030-01-02T10:00:00Z"},
 	}
-	s, err := New(overview, nil, nil, nil, nil, nil)
+	s, err := New(fixedOverview(overview), nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

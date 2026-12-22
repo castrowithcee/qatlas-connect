@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"sort"
@@ -45,6 +46,24 @@ func newID() (string, error) {
 
 func stamp(t time.Time) time.Time { return t.UTC().Truncate(time.Second) }
 
+// pruneCreate returns the events that drop a request to create a connection, none to keep it. It names no
+// connection yet: it lapses when one of that name exists, the provider is gone, or its form is not the one
+// CheckCreate requires, which only a file written by hand can hold.
+func (e Env) pruneCreate(r Request) []Event {
+	event := EventExpire
+	if e.Now.Before(r.ExpiresAt) {
+		if _, taken := e.Config.Connections[r.Connection]; !taken && e.registered(r.Provider) && e.wellFormed(r) {
+			return nil
+		}
+		event = EventDrop
+	}
+	events := make([]Event, len(r.Tools))
+	for i, tool := range r.Tools {
+		events[i] = Event{eventFor(r.Kind, event), "", r.Connection, tool}
+	}
+	return events
+}
+
 // prune removes what expired or became obsolete and returns the events for it. A request whose connection
 // was renamed takes the new name. The returned document shares no slice with d.
 func (e Env) prune(d document) (document, []Event) {
@@ -58,19 +77,11 @@ func (e Env) prune(d document) (document, []Event) {
 	out := document{Version: d.Version}
 	for _, r := range d.Requests {
 		if r.Kind == KindCreateConnection {
-			// It names no connection yet: it lapses when one of that name exists or the provider is gone.
-			_, taken := e.Config.Connections[r.Connection]
-			event := EventExpire
-			if e.Now.Before(r.ExpiresAt) {
-				if e.registered(r.Provider) && !taken {
-					out.Requests = append(out.Requests, r)
-					continue
-				}
-				event = EventDrop
+			gone := e.pruneCreate(r)
+			if len(gone) == 0 {
+				out.Requests = append(out.Requests, r)
 			}
-			for _, tool := range r.Tools {
-				events = append(events, Event{eventFor(r.Kind, event), "", r.Connection, tool})
-			}
+			events = append(events, gone...)
 			continue
 		}
 		name, found := names[r.ConnectionID]
@@ -308,6 +319,8 @@ func (q *Queue) addCreate(env Env, in Input) (Outcome, error) {
 		req := Request{ID: id, Kind: KindCreateConnection, Provider: in.Provider, Connection: in.Connection}
 		if at >= 0 {
 			req = next.Requests[at]
+		} else if err := roomForCreate(next.Requests); err != nil {
+			return d, err
 		}
 		united := CreateInput{Provider: in.Provider, Name: in.Connection,
 			Targets: append(slices.Clone(req.Targets), in.Targets...), Tools: append(slices.Clone(req.Tools), in.Tools...)}
@@ -336,12 +349,26 @@ func (q *Queue) addCreate(env Env, in Input) (Outcome, error) {
 		out = Outcome{Request: req, New: added, Events: events}
 		return next, nil
 	})
-	var invalid *InvalidError
-	switch {
+	switch invalid := (*InvalidError)(nil); {
 	case errors.As(err, &invalid):
 		return Outcome{}, invalid
 	case err != nil:
 		return Outcome{}, q.invalid(err)
 	}
 	return out, nil
+}
+
+// roomForCreate refuses a further request to create a connection once MaxOpenCreate are open.
+func roomForCreate(requests []Request) error {
+	open := 0
+	for _, r := range requests {
+		if r.Kind == KindCreateConnection {
+			open++
+		}
+	}
+	if open < MaxOpenCreate {
+		return nil
+	}
+	return &InvalidError{fmt.Sprintf("nothing was requested: %d requests to create a connection are open, "+
+		"which is the most; stop and tell the user to decide them", open)}
 }

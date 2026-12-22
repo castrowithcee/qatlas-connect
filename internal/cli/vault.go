@@ -991,8 +991,7 @@ func vaultService(opts *Options, store *config.Store, v *vault.Vault) *manage.Se
 }
 
 // lockVaultProcess locks the vault process that holds v unlocked, ahead of a change after which it would
-// serve what the vault no longer holds, or could not be reached to lock at all: an update replaces the
-// program it passes for, 'vault decrypt' removes the key a client checks it with, and 'vault passphrase'
+// serve what the vault no longer holds: an update replaces the program it passes for, and 'vault passphrase'
 // retires the passphrase it was unlocked with. The change goes ahead either way.
 //
 // It returns what to tell the person once the change is done: that the process was locked, followed by
@@ -1673,6 +1672,9 @@ func runVaultDecrypt(c *cobra.Command, opts *Options, gate *cobracli.Gate) error
 	return gate.Run(cobracli.Request{Changes: true}, func() error { return decryptVault(c, opts, v) })
 }
 
+// decryptVaultFn is (*vault.Vault).Decrypt; a test replaces it to open a vault process just before it.
+var decryptVaultFn = (*vault.Vault).Decrypt
+
 func decryptVault(c *cobra.Command, opts *Options, v *vault.Vault) error {
 	passphrase, err := readVaultPassphrase("vault passphrase: ")
 	if err != nil {
@@ -1684,10 +1686,11 @@ func decryptVault(c *cobra.Command, opts *Options, v *vault.Vault) error {
 
 	// Once the vault is decrypted, its recipient is gone and a vault process could not be checked, nor
 	// therefore asked to lock, any more; it would hold the secrets until its idle timeout.
-	note := lockVaultProcess(c.Context(), opts, v, "before the vault was decrypted",
-		"the unencrypted vault needs no unlocking")
-	defer printNote(c, note)
-	if err := v.Decrypt(passphrase); err != nil {
+	note, err := vaultService(opts, nil, v).DecryptVault(contextOrBackground(c.Context()),
+		"before the vault was decrypted", "the unencrypted vault needs no unlocking",
+		func() error { return decryptVaultFn(v, passphrase) })
+	defer printNote(c, withQatlasPrefix(note))
+	if err != nil {
 		if errors.Is(err, vault.ErrWrongPassphrase) {
 			return &UsageError{err}
 		}
