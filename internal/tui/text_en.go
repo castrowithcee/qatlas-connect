@@ -511,7 +511,7 @@ var textEN = map[textID]string{
 	tNoteWarning:                                               "; warning: %s",
 	tBusyApprovalCheck:                                         "checking which connections to approve",
 	tApprovalForwardOpen:                                       "; %s stays open: its forward_secrets changed, which only an approval in %s releases",
-	tApprovalOutsideOpen:                                       "; %s stays open: its service or credential changed outside this form; review it in %s",
+	tApprovalOutsideOpen:                                       "; %s stays open because it was added or changed outside this form: review it in %s",
 	tNoteApproveFailed:                                         "; warning: no connection was approved to read from the vault: %s",
 	tNoteApproved:                                              "; approved %d connection(s) to read from the vault: %s",
 	tBusyRemovingApproval:                                      "removing the approval of %s",
