@@ -1,6 +1,7 @@
 package github
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -24,6 +25,7 @@ type fakePackages struct {
 	mu      sync.Mutex
 	status  int
 	escaped []string
+	linked  string // repository member of a single package read; packageRepositoryJSON when empty
 }
 
 const packageOwnerJSON = `{"login":"octo-org","id":9,"node_id":"O_kgDO","type":"Organization",` +
@@ -87,7 +89,7 @@ func (p *fakePackages) route(w http.ResponseWriter, req *http.Request) bool {
 	case strings.Contains(rest, "/versions/"):
 		fmt.Fprint(w, packageVersionJSON)
 	default:
-		fmt.Fprint(w, packageJSON("app", packageRepositoryJSON))
+		fmt.Fprint(w, packageJSON("app", cmp.Or(p.linked, packageRepositoryJSON)))
 	}
 	return true
 }
@@ -114,6 +116,11 @@ func packagesConfig(base string) *config.Config {
 		Targets: []string{"repos/octo-org/example"}, Effects: all, Tools: packageToolIDs}
 	cfg.Connections["pkg-listed-excluded"] = config.Connection{Service: "gh", Credential: "gh-reader",
 		Exclude: []string{"orgs/octo-org"}, Effects: all, Tools: packageToolIDs}
+	cfg.Connections["pkg-one-repo"] = config.Connection{Service: "gh", Credential: "gh-reader",
+		Targets: []string{"orgs/octo-org", "repos/octo-org/example"}, Effects: all, Tools: packageToolIDs}
+	cfg.Connections["pkg-repo-excluded"] = config.Connection{Service: "gh", Credential: "gh-reader",
+		Targets: []string{"orgs/octo-org"}, Exclude: []string{"repos/octo-org/secret"}, Effects: all,
+		Tools: packageToolIDs}
 	return cfg
 }
 
@@ -559,6 +566,47 @@ func TestPackageChangeNamesAreOneSegmentAndDescriptorsOfferNoToken(t *testing.T)
 		}
 		if descriptor.Group != "packages" || !descriptor.RequiresToolAllowList {
 			t.Errorf("%s group = %q, allow-list = %t", call.id, descriptor.Group, descriptor.RequiresToolAllowList)
+		}
+	}
+}
+
+// A connection that limits repositories reads the package once before a change and refuses one linked to a
+// repository it does not reach, without naming it; a package without a linked repository belongs to the owner.
+func TestPackageChangesKeepTheRepositoryLimit(t *testing.T) {
+	f, p, core := servePackages(t, nil)
+	linked := func(name string) string { return `{"id":3,"name":"x","full_name":"` + name + `"}` }
+	for _, tt := range []struct {
+		connection, repository string
+		status                 int
+		sent                   bool
+	}{
+		{"pkg-one-repo", linked("octo-org/example"), 0, true},
+		{"pkg-one-repo", "null", 0, true},
+		{"pkg-one-repo", linked("octo-org/hidden"), 0, false},
+		{"pkg-one-repo", linked("other/hidden"), 0, false},
+		{"pkg-one-repo", `{"id":3}`, 0, false},
+		{"pkg-repo-excluded", linked("octo-org/open"), 0, true},
+		{"pkg-repo-excluded", linked("Octo-Org/Secret"), 0, false},
+		{"pkg-repo-excluded", linked("octo-org/open"), http.StatusNotFound, false},
+		{"pkg-repo-excluded", linked("octo-org/open"), http.StatusInternalServerError, false},
+	} {
+		p.linked, p.status = tt.repository, tt.status
+		for _, call := range packageChangeCalls {
+			before := len(f.recorded())
+			_, err := invoke(t, core, call.id, tt.connection, `{"owner":"orgs/octo-org",`+call.arguments+`}`, true)
+			requests := f.recorded()[before:]
+			want := 1
+			if tt.sent {
+				want = 2
+			}
+			if (err == nil) != tt.sent || len(requests) != want || requests[0].method != http.MethodGet {
+				t.Errorf("%s %s %s %d = %v after %+v", call.id, tt.connection, tt.repository, tt.status, err, requests)
+				continue
+			}
+			if !tt.sent && (strings.Contains(err.Error(), "hidden") || strings.Contains(strings.ToLower(err.Error()), "secret") ||
+				strings.Contains(err.Error(), uncertain)) {
+				t.Errorf("%s refusal = %v", call.id, err)
+			}
 		}
 	}
 }

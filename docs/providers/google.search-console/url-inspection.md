@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-16
+updated: 2026-12-22
 ---
 
 # Google Search Console: URL inspection
@@ -27,7 +27,7 @@ discovery document, in upper case.
 Qatlas refuses these before a secret is read and before anything is sent:
 
 - `inspection_url` is an absolute `http` or `https` address of at most 2048 characters, without user
-  information, whitespace, or fragment.
+  information, whitespace, fragment, or `.` or `..` as a path segment, encoded or not.
 - The address lies under the property. For a URL-prefix property it starts with the prefix; scheme and host
   are compared without regard to case, the path as written, so `http` does not match an `https` property. For
   a domain property its host is the domain or a subdomain of it.

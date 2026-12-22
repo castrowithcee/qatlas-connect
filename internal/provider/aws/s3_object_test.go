@@ -74,7 +74,7 @@ func TestS3ObjectToolsSendOwnerAndNeedConfirmation(t *testing.T) {
 			if got := decodeResult(t, text); got["region"] != testRegion {
 				t.Errorf("result = %s", text)
 			}
-			reqs := restRequests(f)
+			reqs := withoutSourceCheck(c.id, restRequests(f))
 			if len(reqs) != 1 {
 				t.Fatalf("requests = %d, want 1", len(reqs))
 			}
@@ -94,6 +94,14 @@ func TestS3ObjectToolsSendOwnerAndNeedConfirmation(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withoutSourceCheck drops the check of the source bucket that a copy sends first.
+func withoutSourceCheck(id string, reqs []sent) []sent {
+	if id == "aws.s3.object.copy" && len(reqs) > 0 && reqs[0].method == "HEAD" {
+		return reqs[1:]
+	}
+	return reqs
 }
 
 func s3ListPage(keys []string, truncated bool, next, prefixes string) string {
@@ -225,7 +233,7 @@ func TestS3ObjectCopySource(t *testing.T) {
 	if _, err := e.invokeConfirmed("aws.s3.object.copy", args, true); err != nil {
 		t.Fatal(err)
 	}
-	r := restRequests(f)[0]
+	r := restRequests(f)[1]
 	if r.header.Get("X-Amz-Copy-Source") != "my-bucket/reports/2026.csv?versionId=v1" ||
 		r.header.Get("X-Amz-Source-Expected-Bucket-Owner") != testAccount || r.header.Get("X-Amz-Expected-Bucket-Owner") != testAccount {
 		t.Errorf("headers = %v", r.header)
@@ -239,7 +247,7 @@ func TestS3ObjectCopySource(t *testing.T) {
 	if !errorsAs(err, &failed) || failed.Class != provider.ClassProviderError {
 		t.Fatalf("error in a success status: %v", err)
 	}
-	if n := len(restRequests(f)); n != 1 {
+	if n := len(restRequests(f)); n != 2 {
 		t.Errorf("requests = %d, a copy was repeated", n)
 	}
 
@@ -250,7 +258,7 @@ func TestS3ObjectCopySource(t *testing.T) {
 	if classOf(err) != provider.ClassPermission {
 		t.Errorf("foreign source: %v", err)
 	}
-	if r := restRequests(f)[0]; r.header.Get("X-Amz-Source-Expected-Bucket-Owner") != testAccount {
+	if reqs := restRequests(f); len(reqs) != 1 || reqs[0].header.Get("X-Amz-Expected-Bucket-Owner") != testAccount {
 		t.Errorf("headers = %v", r.header)
 	}
 
@@ -351,8 +359,18 @@ func TestS3ObjectErrors(t *testing.T) {
 		{"aws.s3.object.restore", `{"bucket":"my-bucket","key":"k","restore_request":{"days":1}}`, "RestoreAlreadyInProgress", 409, provider.ClassProviderError},
 	} {
 		t.Run(c.id+"/"+c.code, func(t *testing.T) {
-			f := restAnswer(reply{status: c.status, header: map[string]string{"Content-Type": "application/xml"},
-				body: `<Error><Code>` + c.code + `</Code><Message>m</Message></Error>`})
+			answer := reply{status: c.status, header: map[string]string{"Content-Type": "application/xml"},
+				body: `<Error><Code>` + c.code + `</Code><Message>m</Message></Error>`}
+			sends := 1
+			if c.id == "aws.s3.object.copy" {
+				sends = 2 // the source check comes first
+			}
+			f := direct(func(r sent, _ int) reply {
+				if r.method == "HEAD" && sends == 2 {
+					return reply{status: 200}
+				}
+				return answer
+			})
 			_, err := s3ObjectEnv(t, f).invokeConfirmed(c.id, c.args, true)
 			var failed *provider.Error
 			if !errorsAs(err, &failed) || failed.Class != c.class {
@@ -361,7 +379,7 @@ func TestS3ObjectErrors(t *testing.T) {
 			if failed.Original == nil || len(failed.Original.Entries) != 1 || failed.Original.Entries[0].Code != c.code {
 				t.Errorf("original = %+v", failed.Original)
 			}
-			if n := len(restRequests(f)); n != 1 {
+			if n := len(restRequests(f)); n != sends {
 				t.Errorf("requests = %d, a failed call was repeated", n)
 			}
 		})
@@ -399,6 +417,13 @@ func TestS3ObjectWrongRegionNamesTheRightOne(t *testing.T) {
 		}
 		_, err := e.invokeConfirmed(id, args, true)
 		var failed *provider.Error
+		if id == "aws.s3.object.copy" {
+			// The source check refuses first and names no region.
+			if !errorsAs(err, &failed) || strings.Contains(failed.Message, "us-west-2") {
+				t.Errorf("%s: %v", id, err)
+			}
+			continue
+		}
 		if !errorsAs(err, &failed) || !strings.Contains(failed.Message, "call again with region us-west-2") || strings.Contains(failed.Message, "other.example.org") {
 			t.Errorf("%s: %v", id, err)
 		}

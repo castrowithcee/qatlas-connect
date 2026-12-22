@@ -178,7 +178,7 @@ func (c *client) send(ctx context.Context, op, tool, method, address string, bod
 			// A missing retry time still means too many requests: the next call waits, nothing repeats this one.
 			limiter.HoldFor(min(max(provider.RetryAfter(response.Header), time.Second), maxHold))
 		}
-		return googleError(op, response.StatusCode, raw, notFound)
+		return unsure(googleError(op, response.StatusCode, raw, notFound), mutate && response.StatusCode >= 500)
 	}
 	if out == nil {
 		return emptyAnswer(op, response)
@@ -230,28 +230,30 @@ func (c *client) roundTrip(ctx context.Context, op, tool, method, address string
 		if errors.As(err, &failed) {
 			return nil, err
 		}
-		return nil, provider.Transport(op, "Google", err)
+		// Only a url.Error comes from the request itself; any other error ended the call before it was sent.
+		var sent *url.Error
+		return nil, unsure(provider.Transport(op, "Google", err), mutate && errors.As(err, &sent))
 	}
 	return response, nil
 }
 
-// emptyAnswer accepts the answer of a method that has none: no body at all, or an empty JSON object.
+// emptyAnswer accepts the answer of a change that has none: no body at all, or an empty JSON object.
 func emptyAnswer(op string, response *http.Response) error {
 	const limit = 1 << 10
 	raw, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
-		return provider.InvalidResponse(op, "Google returned an unreadable answer")
+		return unsure(provider.InvalidResponse(op, "Google returned an unreadable answer"), true)
 	}
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil
 	}
 	if mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type")); err != nil ||
 		mediaType != "application/json" || len(raw) > limit {
-		return provider.InvalidResponse(op, "Google returned an answer that is not JSON")
+		return unsure(provider.InvalidResponse(op, "Google returned an answer that is not JSON"), true)
 	}
 	// ReadJSON returns a *provider.Error; a nil one must not become a non-nil error.
 	if failed := provider.ReadJSON(op, "Google", bytes.NewReader(raw), limit, &struct{}{}); failed != nil {
-		return failed
+		return unsure(failed, true)
 	}
 	return nil
 }
