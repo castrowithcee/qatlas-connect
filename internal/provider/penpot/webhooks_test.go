@@ -201,3 +201,41 @@ func TestWebhooksListWithoutTheNewFieldKeepsTheFormerOutput(t *testing.T) {
 		t.Fatalf("result = %s, err = %v\nwant   = %s", result, err, want)
 	}
 }
+
+func TestWebhooksUpdateNeverShortensTheURL(t *testing.T) {
+	const base = "https://hooks.example.com/"
+	for _, test := range []struct {
+		name string
+		size int
+		sent bool
+	}{
+		{"above the length of listed strings", 400, true},
+		{"at the limit", maxWebhookURL, true},
+		{"above the limit", maxWebhookURL + 1, false},
+	} {
+		target := base + strings.Repeat("a", test.size-len(base))
+		var calls []call
+		env := newEnvironment(t, &calls, func(c call) (*http.Response, error) {
+			if isChange(c.command()) {
+				return jsonResponse(200, `null`), nil
+			}
+			return jsonResponse(200, `[{"id":"`+hookA+`","uri":"`+target+`","mtype":"application/json","isActive":true}]`), nil
+		})
+		_, err := env.invokeConfirmed(webhooksUpdate.ID, "write",
+			`{"team_id":"`+teamA+`","webhook_id":"`+hookA+`","mtype":"application/json","is_active":false}`)
+		sent := changes(calls)
+		if !test.sent {
+			if err == nil || strings.Contains(err.Error(), "hooks.example.com") || len(sent) != 0 {
+				t.Errorf("%s: err = %v, changes = %d", test.name, err, len(sent))
+			}
+			if _, err := env.invokeConfirmed(webhooksDelete.ID, "write",
+				`{"team_id":"`+teamA+`","webhook_id":"`+hookA+`"}`); err != nil {
+				t.Errorf("%s: delete: err = %v", test.name, err)
+			}
+			continue
+		}
+		if err != nil || len(sent) != 1 || sent[0].body["uri"] != target {
+			t.Errorf("%s: err = %v, changes = %d, URL unchanged = false", test.name, err, len(sent))
+		}
+	}
+}
