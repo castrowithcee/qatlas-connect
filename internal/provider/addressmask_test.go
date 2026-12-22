@@ -23,9 +23,9 @@ func TestMaskAddress(t *testing.T) {
 		{"https://hooks.slack.com/services/T1/B2/TOKEN", "https://hooks.slack.com/services/***/***/***", true},
 		{"https://h.example/p/TOKEN?k=V#f", "https://h.example/***/***?k=***", true},
 	} {
-		got, masked, _ := MaskAddress(tt.raw)
+		got, masked, _ := MaskAddressKeepingBareKeys(tt.raw)
 		if got != tt.want || masked != tt.masked {
-			t.Errorf("MaskAddress(%q) = %q, %t, want %q, %t", tt.raw, got, masked, tt.want, tt.masked)
+			t.Errorf("MaskAddressKeepingBareKeys(%q) = %q, %t, want %q, %t", tt.raw, got, masked, tt.want, tt.masked)
 		}
 	}
 	long := "https://example.com/" + strings.Repeat("a", 300)
@@ -34,5 +34,18 @@ func TestMaskAddress(t *testing.T) {
 	}
 	if got, _, cut := MaskAddress("https://example.com/hook?" + strings.Repeat("k=1&", 100)); !cut || len(got) != addressLimit {
 		t.Errorf("a long query = %d bytes, cut %t, want a cut at the bound", len(got), cut)
+	}
+}
+
+func TestMaskAddressHidesAQueryKeyWithoutAValue(t *testing.T) {
+	for _, tt := range []struct{ raw, want string }{
+		{"https://h.example/hook?TOKEN", "https://h.example/hook?***"},
+		{"https://h.example/hook?token=abc&x", "https://h.example/hook?token=***&***"},
+		{"https://h.example/hook?TOKEN==", "https://h.example/hook?***=***"},
+		{"https://h.example/hook?TOKEN;a=1", "https://h.example/hook?***=***"},
+	} {
+		if got, masked, _ := MaskAddress(tt.raw); got != tt.want || !masked {
+			t.Errorf("MaskAddress(%q) = %q, %t, want %q", tt.raw, got, masked, tt.want)
+		}
 	}
 }

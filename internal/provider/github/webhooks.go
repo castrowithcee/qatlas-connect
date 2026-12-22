@@ -574,7 +574,7 @@ func (w *webhookRaw) view() (Webhook, bool) {
 	if w.Config != nil {
 		config := WebhookConfig{InsecureSSL: insecureSSLText(w.Config.InsecureSSL)}
 		if w.Config.URL != nil && *w.Config.URL != "" {
-			config.URL, config.URLMasked, config.URLTruncated = provider.MaskAddress(*w.Config.URL)
+			config.URL, config.URLMasked, config.URLTruncated = provider.MaskAddressKeepingBareKeys(*w.Config.URL)
 		}
 		if text := nameText(w.Config.ContentType); text != nil {
 			config.ContentType = *text
@@ -831,7 +831,7 @@ func (c *Client) getWebhookDelivery(ctx context.Context, a *webhookArguments) (*
 	}
 	delivery := &WebhookDelivery{WebhookDeliverySummary: summary, HookID: *a.HookID}
 	if raw.URL != nil && *raw.URL != "" {
-		delivery.URL, delivery.URLMasked, delivery.URLTruncated = provider.MaskAddress(*raw.URL)
+		delivery.URL, delivery.URLMasked, delivery.URLTruncated = provider.MaskAddressKeepingBareKeys(*raw.URL)
 	}
 	if delivery.Request, ok = raw.Request.view(); !ok {
 		return nil, invalidEntry(op, "a webhook delivery")
