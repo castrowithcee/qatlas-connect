@@ -5,9 +5,6 @@ import (
 	"unicode"
 
 	"charm.land/lipgloss/v2"
-
-	"github.com/castrowithcee/qatlas-connect/internal/approval"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 // The values of an approval. A person releases what these rows show, so no value is ever cut and every entry
@@ -35,67 +32,40 @@ func (m *Model) safeText(s string) string {
 	}, s)
 }
 
-// fieldEntries are the entries of a list field of s, or nil for any other field and without a scope.
-func fieldEntries(field string, s *vault.Scope, tools func(string) string) []string {
-	if s == nil {
-		return nil
-	}
-	switch field {
-	case approval.FieldEffects:
-		return s.Effects
-	case approval.FieldTargets:
-		return s.Targets
-	case approval.FieldExclude:
-		return s.Exclude
-	case approval.FieldTools:
-		out := make([]string, len(s.Tools))
-		for i, entry := range s.Tools {
-			out[i] = tools(entry)
-		}
-		return out
-	case approval.FieldPaths:
-		return s.Paths
-	case approval.FieldFiles:
-		return approval.FileItems(s.FilesRead, s.FilesWrite)
-	case approval.FieldForward:
-		return approval.ForwardItems(s.Forward)
-	}
-	return nil
-}
-
-// currentRows are the rows of a field as it is configured: text where it has at most one entry, otherwise
+// currentRows are the rows of a field as it is configured: text of value where it has at most one entry, otherwise
 // the number of entries and each of them.
-func currentRows(field, text string, entries []string) []approvalRow {
-	if len(entries) < 2 {
-		return []approvalRow{fieldRow(field, text)}
+func currentRows(field string, value changeSide) []approvalRow {
+	if len(value.entries) < 2 {
+		return []approvalRow{fieldRow(field, value.text)}
 	}
-	rows := []approvalRow{fieldRow(field, tr(tApprovalEntries, len(entries)))}
-	for _, entry := range entries {
+	rows := []approvalRow{fieldRow(field, tr(tApprovalEntries, len(value.entries)))}
+	for _, entry := range value.entries {
 		rows = append(rows, itemRow("  "+entry, 0))
 	}
 	return rows
 }
 
+// changeSide is one side of a change: its text, and its entries where the field is a list.
+type changeSide struct {
+	text    string
+	entries []string
+}
+
 // changeRows are the rows of a change told by before and after. A side with several entries is counted on the
 // field's row and listed below it.
-func changeRows(c approval.Change, f approval.FieldChange, tools func(string) string) []approvalRow {
+func changeRows(field string, before, after changeSide) []approvalRow {
 	var items []approvalRow
-	side := func(text string, scope *vault.Scope, sign byte) string {
-		entries := fieldEntries(f.Field, scope, tools)
-		if len(entries) < 2 {
-			if f.Field == approval.FieldTools {
-				return labelEntries(text, tools)
-			}
-			return text
+	side := func(s changeSide, sign byte) string {
+		if len(s.entries) < 2 {
+			return s.text
 		}
-		for _, entry := range entries {
+		for _, entry := range s.entries {
 			items = append(items, itemRow(string(sign)+" "+entry, sign))
 		}
-		return tr(tApprovalEntries, len(entries))
+		return tr(tApprovalEntries, len(s.entries))
 	}
-	before := side(f.Before, c.Before, '-')
-	after := side(f.After, &c.After, '+')
-	return append([]approvalRow{fieldRow(f.Field, before+" -> "+after)}, items...)
+	was, now := side(before, '-'), side(after, '+')
+	return append([]approvalRow{fieldRow(field, was+" -> "+now)}, items...)
 }
 
 // approvalLines is factLinesIn for the facts of an approval, with the continuation of a value indented.
