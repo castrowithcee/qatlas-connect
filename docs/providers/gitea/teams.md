@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-24
-updated: 2026-10-28
+updated: 2026-12-22
 ---
 
 # Teams
@@ -91,6 +91,11 @@ differences.
 | `teams.update` | update | both |
 | `teams.delete` | delete, listed only | both |
 | `team-activities.list`, `team-members.list`, `team-members.check` | read | both |
-| `team-members.add`, `team-members.remove` | update | both |
+| `team-members.add` | update | both |
+| `team-members.remove` | delete, listed only | both |
 | `team-repositories.list`, `team-repositories.check`, `repository-teams.list`, `repository-teams.check` | read | both |
-| `team-repositories.add`, `team-repositories.remove`, `repository-teams.add`, `repository-teams.remove` | update | both |
+| `team-repositories.add`, `repository-teams.add` | update | both |
+| `team-repositories.remove`, `repository-teams.remove` | delete, listed only | both |
+
+`team-members.remove`, `team-repositories.remove`, and `repository-teams.remove` are offered only to a connection
+whose `tools` list names them and are in no setup profile.

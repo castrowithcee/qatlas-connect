@@ -146,12 +146,12 @@ func TestCustomReportChangesSendOneRequestWithTheGivenParametersOnly(t *testing.
 		{"matomo.custom-reports.add", `{"idSite":1,` + customReportDefinitionArguments + `}`, "CustomReports.addCustomReport",
 			map[string]string{"idSite": "1", "name": "Pages", "reportType": "table", "metricIds[0]": "nb_visits", "metricIds[1]": "pageviews"},
 			`{"created":true,"idCustomReport":15,"idSite":1}`},
-		{"matomo.custom-reports.update", `{"idSite":1,"idCustomReport":1,` + full + `,"subCategoryReportIds":[2,3]}`,
+		{"matomo.custom-reports.update", `{"idSite":1,"idCustomReport":1,` + full + `,"subCategoryReportIds":[1]}`,
 			"CustomReports.updateCustomReport", map[string]string{
 				"idSite": "1", "idCustomReport": "1", "name": "Pages", "reportType": "evolution", "metricIds[0]": "nb_visits",
 				"metricIds[1]": "pageviews", "categoryId": "General_Actions", "dimensionIds[0]": "Actions.PageTitle",
 				"subcategoryId": "General_Pages", "description": "About pages", "segmentFilter": "deviceType==smartphone",
-				"multipleIdSites[0]": "1", "multipleIdSites[1]": "2", "subCategoryReportIds[0]": "2", "subCategoryReportIds[1]": "3"},
+				"multipleIdSites[0]": "1", "multipleIdSites[1]": "2", "subCategoryReportIds[0]": "1"},
 			`{"idCustomReport":1,"idSite":1,"saved":true}`},
 		{"matomo.custom-reports.update", `{"idSite":1,"idCustomReport":1,` + customReportDefinitionArguments + `}`,
 			"CustomReports.updateCustomReport", map[string]string{"idSite": "1", "idCustomReport": "1", "name": "Pages",
@@ -440,5 +440,35 @@ func TestCustomReportDeleteIsReachableOnlyThroughTheToolsList(t *testing.T) {
 	}
 	if countMethod(calls, "CustomReports.deleteCustomReport") != 1 || countMethod(calls, "CustomReports.getConfiguredReport") != 1 {
 		t.Errorf("requests = %s", methods(calls))
+	}
+}
+
+func TestCustomReportUpdateProvesEveryChildReportBeforeTheChange(t *testing.T) {
+	const tool = "matomo.custom-reports.update"
+	var calls []call
+	env := newCustomReportChangeEnvironment(t, &calls, customReportChangeAnswers(nil).handler(t))
+	update := func(parent, children string) error {
+		calls = nil
+		_, err := env.change(tool, "cr-writer-both", `{"idSite":1,"idCustomReport":`+parent+`,`+
+			customReportDefinitionArguments+`,"subCategoryReportIds":[`+children+`]}`)
+		return err
+	}
+	if err := update("1", "1,8"); err != nil || countMethod(calls, "CustomReports.getConfiguredReport") != 2 ||
+		countMethod(calls, "CustomReports.updateCustomReport") != 1 {
+		t.Errorf("own website: requests = %s, err = %v", methods(calls), err)
+	} else if form := lastCall(calls, "CustomReports.updateCustomReport").form; form.Get("subCategoryReportIds[0]") != "1" ||
+		form.Get("subCategoryReportIds[1]") != "8" {
+		t.Errorf("form = %v", form)
+	}
+	// 50 belongs to website 3, 51 has no website, 52 spans website 3, 53 and 99 are unknown.
+	for _, child := range []string{"50", "51", "52", "53", "99"} {
+		err := update("1", "8,"+child)
+		if err == nil || classOf(err) != provider.ClassNotFound && classOf(err) != provider.ClassInvalidResponse ||
+			countMethod(calls, "CustomReports.updateCustomReport") != 0 {
+			t.Errorf("child %s: requests = %s, err = %v", child, methods(calls), err)
+		}
+		if err != nil && (strings.Contains(err.Error(), child) || strings.Contains(err.Error(), "site/")) {
+			t.Errorf("child %s is named: %v", child, err)
+		}
 	}
 }

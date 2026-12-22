@@ -177,7 +177,7 @@ the object `arn:aws:s3:::<bucket>/<key>` except the two lists. The writes and th
 | `aws.s3.object.upload` | `s3:PutObject` on `arn:aws:s3:::<bucket>/<key>`; with `tagging` also `s3:PutObjectTagging`; with `server_side_encryption` `aws:kms` also `kms:GenerateDataKey` and `kms:Decrypt` on the key |
 | `aws.s3.object.download` | `s3:GetObject` on `arn:aws:s3:::<bucket>/<key>` (`s3:GetObjectVersion` with `version_id`); for an object with SSE-KMS also `kms:Decrypt` on the key. It is a read, but also needs a directory in `files.write` |
 | `aws.s3.multipart-upload.create`, `aws.s3.multipart-upload.upload-part`, `aws.s3.multipart-upload.complete` | `s3:PutObject` on `arn:aws:s3:::<bucket>/<key>`; with `tagging` also `s3:PutObjectTagging`; with `aws:kms` also `kms:GenerateDataKey` and `kms:Decrypt` on the key |
-| `aws.s3.multipart-upload.upload-part-copy` | `s3:PutObject` on the destination and `s3:GetObject` (`s3:GetObjectVersion` for a version) on the source |
+| `aws.s3.multipart-upload.upload-part-copy` | `s3:PutObject` on the destination, `s3:GetObject` (`s3:GetObjectVersion` for a version) on the source, and `s3:ListBucket` on the source bucket (the `HeadBucket` before the copy) |
 | `aws.s3.multipart-upload.abort` | `s3:AbortMultipartUpload` |
 | `aws.s3.multipart-upload.list-parts` | `s3:ListMultipartUploadParts` |
 | `aws.s3.multipart-upload.list` | `s3:ListBucketMultipartUploads` on the bucket |
@@ -195,7 +195,7 @@ the object `arn:aws:s3:::<bucket>/<key>` except the two lists. The writes and th
 | `aws.s3.cors.put`, `aws.s3.cors.delete` | `s3:PutBucketCORS` |
 | `aws.s3.bucket-policy.put` | `s3:PutBucketPolicy` and `s3:GetBucketPolicyStatus` (the read after the change) |
 | `aws.s3.bucket-policy.delete` | `s3:DeleteBucketPolicy` |
-| `aws.s3.object.copy` | `s3:GetObject` (`s3:GetObjectVersion` for a version) on the source and `s3:PutObject` on the destination; with tags also `s3:GetObjectTagging` and `s3:PutObjectTagging` |
+| `aws.s3.object.copy` | `s3:GetObject` (`s3:GetObjectVersion` for a version) on the source, `s3:ListBucket` on the source bucket (the `HeadBucket` before the copy), and `s3:PutObject` on the destination; with tags also `s3:GetObjectTagging` and `s3:PutObjectTagging` |
 | `aws.s3.object.delete`, `aws.s3.object.delete-many` | `s3:DeleteObject` (`s3:DeleteObjectVersion` for a version) |
 | `aws.s3.object.restore` | `s3:RestoreObject` |
 | `aws.s3.object-tagging.put` | `s3:PutObjectTagging` (`s3:PutObjectVersionTagging` for a version) |
