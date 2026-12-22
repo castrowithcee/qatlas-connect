@@ -82,7 +82,7 @@ func TestRenameCredentialPlanChangesNothingAndConfirmRenames(t *testing.T) {
 	}
 
 	rec := f.confirm(t, "credential", "shelf-cred", f.confirmForm(t, page, "shelf-cred-2"))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/credentials/shelf-cred-2" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != f.s.path("/credentials/shelf-cred-2") {
 		t.Fatalf("confirm = %d %q, body: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	cfg, err := f.store.Load()
@@ -121,7 +121,7 @@ func TestRenameConnectionWarnsOfLapsedTokenAndRenames(t *testing.T) {
 		t.Fatal("the dry run changed the configuration file")
 	}
 	rec := f.confirm(t, "connection", "shelf-conn", f.confirmForm(t, page, "shelf-conn-2"))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/connections/shelf-conn-2" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != f.s.path("/connections/shelf-conn-2") {
 		t.Fatalf("confirm = %d %q, body: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	cfg, err := f.store.Load()

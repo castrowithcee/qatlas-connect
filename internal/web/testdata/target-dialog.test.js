@@ -36,7 +36,7 @@ const entries = ["a", "b", "c"].map((n) => (
   { target: "shelf/" + n, name: "Shelf " + n, kind: "shelf", excludable: true }));
 
 // open builds the form, runs the script and opens the panel with the list of the provider.
-async function open(targets, exclude, multiple = true) {
+async function open(targets, exclude, multiple = true, refusal = null) {
   const form = new El("form");
   const fields = {};
   for (const [name, value] of [["targets", targets], ["exclude", exclude]]) {
@@ -45,19 +45,21 @@ async function open(targets, exclude, multiple = true) {
     fields[name].value = value;
   }
   const root = form.appendChild(new El("div", { id: "target-dialog" }));
-  Object.assign(root.dataset, { excludes: "true", multiple: String(multiple), levels: '{"":["shelf"]}', listUrl: "/list" });
+  Object.assign(root.dataset, { excludes: "true", multiple: String(multiple), levels: '{"":["shelf"]}', listUrl: "/run/list",
+    overviewUrl: "/run/" });
   vm.runInNewContext(source, {
     document: {
       getElementById: (id) => form.all().find((n) => n.id === id) || null,
       createElement: (tag) => new El(tag),
       createTextNode: (text) => Object.assign(new El("#text"), { text }),
     },
-    fetch: async () => ({ ok: true, headers: { get: () => "application/json" }, json: async () => ({ entries }) }),
+    fetch: async () => ({ ok: !refusal, headers: { get: () => "application/json" },
+      json: async () => (refusal ? { error: refusal } : { entries }) }),
     URLSearchParams, setTimeout, clearTimeout,
   });
   const buttons = (text) => root.all().filter((n) => n.tag === "button" && n.textContent === text);
   const page = {
-    form, targets: fields.targets, exclude: fields.exclude,
+    root, form, targets: fields.targets, exclude: fields.exclude,
     click: (text, row = 0) => buttons(text)[row].listeners.click(),
     tick: (row) => {
       const box = root.all().filter((n) => n.type === "checkbox")[row];
@@ -67,7 +69,7 @@ async function open(targets, exclude, multiple = true) {
   };
   page.click("Choose target from the provider");
   await new Promise(setImmediate);
-  assert.strictEqual(buttons("Add").length, entries.length, "the list is shown");
+  if (!refusal) assert.strictEqual(buttons("Add").length, entries.length, "the list is shown");
   return page;
 }
 
@@ -97,6 +99,10 @@ async function open(targets, exclude, multiple = true) {
   p = await open("shelf/a", "", false);
   p.click("Add", 1);
   assert.strictEqual(p.targets.value, "shelf/b", "a single target is replaced");
+
+  p = await open("", "", true, { code: "admin-required", message: "no approval" });
+  const link = p.root.all().find((n) => n.tag === "a");
+  assert.strictEqual(link.href, "/run/", "the hint links the overview of this run");
 })().catch((err) => {
   console.error(err);
   process.exit(1);
