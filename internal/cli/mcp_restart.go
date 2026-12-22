@@ -2,11 +2,13 @@ package cli
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -61,8 +63,7 @@ type mcpHandoffRoots struct {
 }
 
 // takeMCPHandoff reads the handoff a predecessor left in the environment and removes it from there. It
-// returns nil where there is none, an unknown version, or anything malformed: the server then starts as
-// without a handoff.
+// returns nil where there is none or none that can be read: the server then starts as without a handoff.
 func takeMCPHandoff() *mcpHandoff {
 	value, ok := os.LookupEnv(mcpHandoffEnv)
 	if !ok {
@@ -72,44 +73,88 @@ func takeMCPHandoff() *mcpHandoff {
 	return decodeMCPHandoff(value)
 }
 
+// decodeMCPHandoff checks every part on its own and drops only those that do not pass, so the unhandled
+// input survives a predecessor whose format differs.
 func decodeMCPHandoff(value string) *mcpHandoff {
-	if len(value) > maxMCPHandoffBytes {
+	var fields map[string]json.RawMessage
+	if len(value) > maxMCPHandoffBytes || json.Unmarshal([]byte(value), &fields) != nil || fields == nil {
 		return nil
 	}
-	var handoff mcpHandoff
-	if json.Unmarshal([]byte(value), &handoff) != nil || handoff.Version != mcpHandoffVersion {
-		return nil
+	handoff := &mcpHandoff{}
+	handoff.Version, _ = decodeMCPPart[int](fields["v"])
+	handoff.From, _ = decodeMCPPart[string](fields["from"])
+	if len(handoff.From) > maxMCPHandoffField || strings.ContainsFunc(handoff.From, unicode.IsControl) {
+		handoff.From = ""
 	}
-	if len(handoff.From) > maxMCPHandoffField || strings.ContainsFunc(handoff.From, unicode.IsControl) ||
-		len(handoff.Input) > maxMCPHandoffBytes {
-		return nil
+	handoff.Input, _ = decodeMCPPart[[]byte](fields["input"])
+	if len(handoff.Input) > maxMCPHandoffBytes {
+		handoff.Input = nil
 	}
-	if handoff.Protocol != "" && !isMCPLegacyVersion(handoff.Protocol) {
-		return nil
-	}
-	if handoff.Client != nil {
-		client := handoff.Client
-		if client.Name == "" || client.Version == "" || len(client.Name) > maxMCPHandoffField ||
-			len(client.Version) > maxMCPHandoffField {
-			return nil
-		}
-	}
+	client, _ := decodeMCPPart[*invokelog.ClientInfo](fields["client"])
+	handoff.Client = handoffClient(client)
+	handoff.Session, _ = decodeMCPPart[string](fields["session"])
 	if handoff.Session != "" && !invokelog.ValidSession(handoff.Session) {
+		handoff.Session = ""
+	}
+	protocol, _ := decodeMCPPart[string](fields["protocol"])
+	roots, ok := decodeMCPPart[mcpHandoffRoots](fields["roots"])
+	// In another format only a session with roots can be continued, by asking for them again: a missing
+	// flag could otherwise bind a session that has roots to the working directory.
+	foreign := handoff.Version != mcpHandoffVersion
+	if ok && isMCPLegacyVersion(protocol) && (!foreign || roots.Offered) {
+		handoff.Protocol, handoff.Roots = protocol, checkHandoffRoots(roots, foreign)
+	}
+	return handoff
+}
+
+// decodeMCPPart reads one part of a handoff. An absent part is its zero value; ok is false for a part of
+// another type.
+func decodeMCPPart[T any](raw json.RawMessage) (part T, ok bool) {
+	if len(raw) == 0 {
+		return part, true
+	}
+	if json.Unmarshal(raw, &part) != nil {
+		var zero T
+		return zero, false
+	}
+	return part, true
+}
+
+// handoffClient returns client where a successor accepts it, else nil. Both sides apply it.
+func handoffClient(client *invokelog.ClientInfo) *invokelog.ClientInfo {
+	if client == nil || client.Name == "" || client.Version == "" || len(client.Name) > maxMCPHandoffField ||
+		len(client.Version) > maxMCPHandoffField {
 		return nil
 	}
-	roots := handoff.Roots
-	if roots.Sequence < 0 || roots.Sequence > 1<<30 || len(roots.Dirs) > maxMCPRoots {
-		return nil
+	return client
+}
+
+// checkHandoffRoots has the roots asked again where the directories cannot be taken over.
+func checkHandoffRoots(roots mcpHandoffRoots, askAgain bool) mcpHandoffRoots {
+	if roots.Sequence < 0 || roots.Sequence > 1<<30 {
+		roots.Sequence = 0
 	}
-	for _, dir := range roots.Dirs {
-		// A directory has the form fileURIPath gives it. Windows restarts nothing, so no directory is
-		// accepted there.
-		if runtime.GOOS == "windows" || len(dir) > maxMCPRootURIBytes || !strings.HasPrefix(dir, "/") ||
-			strings.ContainsRune(dir, 0) || dir != path.Clean(dir) {
-			return nil
-		}
+	if askAgain || len(roots.Dirs) > maxMCPRoots || slices.ContainsFunc(roots.Dirs, invalidHandoffDir) {
+		roots.Ask, roots.Dirs = true, nil
 	}
-	return &handoff
+	return roots
+}
+
+// invalidHandoffDir reports a directory that has not the form fileURIPath gives it. Windows restarts
+// nothing, so no directory is accepted there.
+func invalidHandoffDir(dir string) bool {
+	return runtime.GOOS == "windows" || len(dir) > maxMCPRootURIBytes || !strings.HasPrefix(dir, "/") ||
+		strings.ContainsRune(dir, 0) || dir != path.Clean(dir)
+}
+
+// versionError refuses a request without a usable protocol version. Where a restart lost the session, it
+// asks the client to reconnect instead.
+func (s *mcpServer) versionError(message mcpMessage, err error) mcpResponse {
+	if s.restartFrom != "" && s.legacy == "" && !declaresProtocolVersion(message.Params) {
+		return mcpErrorResponse(message.ID, mcpInvalidRequest, "the MCP session was lost when this server "+
+			"restarted after an update; reconnect the MCP server in the client", nil)
+	}
+	return mcpErrorResponse(message.ID, mcpInvalidParams, err.Error(), nil)
 }
 
 func isMCPLegacyVersion(version string) bool {
@@ -130,7 +175,7 @@ func (s *mcpServer) adopt(handoff *mcpHandoff) {
 		s.session = handoff.Session
 	}
 	s.restart.skipCheck = true
-	s.restartFrom = handoff.From
+	s.restartFrom = cmp.Or(handoff.From, "unknown")
 	roots := handoff.Roots
 	s.rootsMu.Lock()
 	defer s.rootsMu.Unlock()
@@ -198,7 +243,7 @@ func (s *mcpServer) restartIfReplaced(reader *bufio.Reader, line []byte) {
 	}
 	r.tried = true
 
-	handoff := mcpHandoff{Version: mcpHandoffVersion, From: s.version, Protocol: s.legacy, Client: s.legacyClient,
+	handoff := mcpHandoff{Version: mcpHandoffVersion, From: s.version, Protocol: s.legacy, Client: handoffClient(s.legacyClient),
 		Session: s.session, Input: input}
 	s.rootsMu.Lock()
 	handoff.Roots = mcpHandoffRoots{Offered: s.roots.offered, ListChanged: s.roots.listChanged,

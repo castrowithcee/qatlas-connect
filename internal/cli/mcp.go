@@ -341,7 +341,7 @@ func (s *mcpServer) handle(parent context.Context, line []byte) {
 		session = false
 		requested, err := requestProtocolVersion(message.Params)
 		if err != nil {
-			s.reply(ex, mcpErrorResponse(message.ID, mcpInvalidParams, err.Error(), nil))
+			s.reply(ex, s.versionError(message, err))
 			return
 		}
 		if requested != mcpProtocolVersion {
