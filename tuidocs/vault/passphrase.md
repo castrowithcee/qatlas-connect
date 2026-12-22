@@ -18,7 +18,7 @@ screens: [dialog:VaultOfferTitle, dialog:VaultEncryptingTitle, dialog:VaultNewTi
 
 ## Encrypt later
 
-`Set a passphrase for the vault` asks twice for a new passphrase and then encrypts everything in the vault. The connections that read from it now are approved at the same time, so look through them first. {back} leaves the vault unencrypted. A copy made before, such as a backup, stays readable.
+`Set a passphrase for the vault` asks twice for a new passphrase and then encrypts everything in the vault. The connections that read from it now are approved at the same time, so look through them first. A connection with an extra certificate is approved only when the device is in your own network and matches that certificate. Otherwise it stays open, and the message says why and what to do next. {back} leaves the vault unencrypted. A copy made before, such as a backup, stays readable.
 
 ## Change it
 

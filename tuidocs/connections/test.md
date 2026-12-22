@@ -27,6 +27,7 @@ The result opens as a message under the name of the connection.
 ## When a test fails
 
 - The secure connection failed at the certificate of a device in your private network: the TUI asks "Is this your own device?" and a yes lets the test run again.
+- The connection waits for approval and its service has a certificate: the test still looks at the certificate of the device and asks or says what is wrong with it. A yes does not approve a connection that was never approved, the message then names the second step, Access, then Approvals.
 - Server did not answer or secure connection failed: check the `base url` of the service and your network.
 - The service rejected the credential or refused: check the secrets of the credential and the rights of the token.
 - A secret is missing: open Credentials, edit the credential and store it.

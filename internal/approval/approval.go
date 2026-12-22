@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -82,7 +83,18 @@ func StateText(disabled bool) string {
 
 // OriginText is the origin (base URL) of a scope as a person may read it: credentials in it are masked.
 func OriginText(origin string) string {
-	return config.MaskURL(origin)
+	return Printable(config.MaskURL(origin))
+}
+
+// Printable replaces every character of s that is not printable, such as the control and direction characters
+// a percent-encoded host name can decode to, so that an address of the configuration cannot steer a terminal.
+func Printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return '?'
+		}
+		return r
+	}, s)
 }
 
 // FieldChange is one field of a connection's scope that differs from what was approved, each side written as

@@ -1044,7 +1044,7 @@ func TestVaultApproveAllOpenConnections(t *testing.T) {
 	dir := twoConnectionVaultFixture(t)
 	seedEncryptedVault(t, dir, "wiki-vault", "token-id", canaryVault, "s3cret-phrase")
 
-	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+	answerAddressQuestion(t, "https://wiki.example.invalid for wiki, wiki2?")
 	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "approve", "--config", configIn(dir))
 	if code != exitOK {
 		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
@@ -1334,7 +1334,7 @@ func TestVaultApproveListsNewAndRemovedEntries(t *testing.T) {
 		}
 	}
 	approveAll := func(args ...string) (int, string, string) {
-		withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+		answerEveryApproval(t)
 		return runWithInput(t, &Options{}, "", append([]string{"vault", "approve", "--config", configIn(dir)}, args...)...)
 	}
 
@@ -1419,7 +1419,7 @@ func TestVaultApproveShowsTheOriginOfAChange(t *testing.T) {
 		}
 	}
 	approveAll := func(args ...string) (int, string, string) {
-		withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+		answerEveryApproval(t)
 		return runWithInput(t, &Options{}, "", append([]string{"vault", "approve", "--config", configIn(dir)}, args...)...)
 	}
 	writeConfig("[read, create]")
@@ -1508,7 +1508,7 @@ func TestVaultApproveMasksTheOriginOfAChange(t *testing.T) {
 		}
 	}
 	approveAll := func(args ...string) (int, string, string) {
-		withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+		answerEveryApproval(t)
 		return runWithInput(t, &Options{}, "", append([]string{"vault", "approve", "--config", configIn(dir)}, args...)...)
 	}
 	noCanary := func(stdout, stderr string) {
