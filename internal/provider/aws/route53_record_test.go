@@ -413,7 +413,7 @@ func TestRoute53DNSAnswerTest(t *testing.T) {
 	}
 }
 
-// The record tools are registered with their effect: the list and the test read, the change updates, needs the
+// The record tools are registered with their effect: the list and the test read, the change can delete, needs the
 // confirmation, and is not idempotent.
 func TestRoute53RecordToolsDeclareTheirRisk(t *testing.T) {
 	seen := 0
@@ -426,7 +426,7 @@ func TestRoute53RecordToolsDeclareTheirRisk(t *testing.T) {
 			}
 		case "aws.route53.record-set.change":
 			seen++
-			if d.Risk.Effect != "update" || d.Risk.Confirmation != "required" || d.Risk.Idempotency != "non_idempotent" || !d.Risk.OpenWorld {
+			if d.Risk.Effect != "delete" || d.Risk.Confirmation != "required" || d.Risk.Idempotency != "non_idempotent" || !d.Risk.OpenWorld {
 				t.Errorf("%s risk = %+v", d.ID, d.Risk)
 			}
 		}

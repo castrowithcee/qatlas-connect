@@ -36,7 +36,7 @@ var privacySettingsSetDeleteLogs = capability.Descriptor{
 		"than that age for good from then on; it cannot be undone. Matomo ignores the age when a compliance policy " +
 		"forbids it." + retentionNote + "; offered only where a connection's tools list names it",
 	Tags: []string{"matomo", "gdpr", "privacy", "retention", "raw-data", "logs", "instance", "set"},
-	Risk: eraseRisk(capability.EffectUpdate, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
+	Risk: eraseRisk(capability.EffectDelete, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"enableDeleteLogs":{"type":"boolean"},` +
 		`"deleteLogsOlderThan":{` + retentionNumber + `,"minimum":1}},` +
 		`"required":["enableDeleteLogs","deleteLogsOlderThan"],"additionalProperties":false}`),
@@ -72,7 +72,7 @@ var privacySettingsSetDeleteReports = capability.Descriptor{
 		"deletes the older reports that are not kept for good from then on; the reports can only be rebuilt from logs " +
 		"that still exist." + retentionNote + "; offered only where a connection's tools list names it",
 	Tags: []string{"matomo", "gdpr", "privacy", "retention", "reports", "instance", "set"},
-	Risk: eraseRisk(capability.EffectUpdate, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
+	Risk: eraseRisk(capability.EffectDelete, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"enableDeleteReports":{"type":"boolean"},` +
 		`"deleteReportsOlderThan":{` + retentionNumber + `,"minimum":2},"keepBasic":{"type":"boolean"},` +
 		`"keepDay":{"type":"boolean"},"keepWeek":{"type":"boolean"},"keepMonth":{"type":"boolean"},` +

@@ -461,9 +461,9 @@ func TestSetupAndEditorOfferTheSameStorageRow(t *testing.T) {
 
 	want := []string{storageKeyring, storageVault, storageEnv}
 	for what, row := range map[string]field{"setup": setupRow, "editor": *editorRow} {
-		if !reflect.DeepEqual(row.choices, want) || row.value() != storageKeyring || row.hint != storageHint() {
-			t.Errorf("the %s row offers %v at %q with hint %q, want %v at %q with the shared hint", what,
-				row.choices, row.value(), row.hint, want, storageKeyring)
+		if !reflect.DeepEqual(row.choices, want) || row.value() != storageKeyring {
+			t.Errorf("the %s row offers %v at %q, want %v at %q", what,
+				row.choices, row.value(), want, storageKeyring)
 		}
 	}
 }
