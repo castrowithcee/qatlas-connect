@@ -2,6 +2,7 @@ package infomaniakdav
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/dav"
@@ -86,21 +87,21 @@ var contactsCreate = capability.Descriptor{
 
 var contactsUpdate = capability.Descriptor{
 	ID: Provider + ".contacts.update", Version: 1, Title: "Replace an Infomaniak contact",
-	Description: "Replace one contact of an allow-listed address book completely by structured fields, bound to " +
-		"its etag. The UID is kept, which needs one GET before the single PUT with If-Match. A contact that " +
-		"holds a photo, a group card, or any other property Qatlas Connect does not model is refused and left unchanged. " +
-		"A changed etag or a failed precondition changes nothing. The request is never repeated after an unclear " +
-		"result",
+	Description: "Change one contact of an allow-listed address book by structured fields, bound to its etag. " +
+		"Every optional argument the call omits keeps the stored value; an empty value removes it. " +
+		"The UID is kept, which needs one GET before the single PUT with If-Match. A contact that holds a photo, a " +
+		"group card, or any other property Qatlas Connect does not model is refused and left unchanged. A changed " +
+		"etag or a failed precondition changes nothing. The request is never repeated after an unclear result",
 	Tags: []string{"infomaniak", "dav", "contacts", "contact", "update"}, Provider: Provider,
 	Risk: contactWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookArgSchema + `,` + idArgSchema + `,` +
-		etagArgSchema + `,` + contactFieldSchemas +
+		etagArgSchema + `,` + dav.UpdateSchema(contactFieldSchemas+`,`+dav.ContactCreateExtraSchemas) +
 		`},"required":["addressbook","id","etag","name"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookWriteOut + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"updated":{"type":"boolean"}},"required":["addressbook","id","uid","updated"],` +
 		`"additionalProperties":false}`),
-	Arguments: append([]capability.Argument{addressbookArgument, contactIDArgument, contactETagArgument},
-		contactFieldArguments...),
+	Arguments: slices.Concat([]capability.Argument{addressbookArgument, contactIDArgument, contactETagArgument},
+		dav.UpdateArguments(slices.Concat(contactFieldArguments, dav.ContactCreateExtraArguments))),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Contact id"},
 		{Name: "uid", Description: "vCard UID of the contact, kept"},

@@ -589,7 +589,7 @@ func (s *mcpServer) startToolCall(parent context.Context, message mcpMessage, cl
 		s.reply(ex, mcpErrorResponse(message.ID, mcpInvalidParams, "invalid tool call parameters", nil))
 		return
 	}
-	tool := canonicalMCPTool(params.Name)
+	tool := params.Name
 	if !knownMCPTool(tool) {
 		s.reply(ex, mcpErrorResponse(message.ID, mcpInvalidParams, "Unknown tool: "+params.Name, nil))
 		return
@@ -826,18 +826,6 @@ func mcpTools() []mcpTool {
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","description":"The tool ID"},"version":{"type":"integer","description":"Version of the tool; the current one when omitted"},"connection":{"type":"string","description":"Connection to run the tool through"},"arguments":{"type":"object","description":"The arguments of the tool, as its contract describes them"},"confirm":{"type":"boolean","description":"Confirms this one call; it is never kept for another"},"fields":{"type":"array","items":{"type":"string"},"description":"Keep only these members in each entry of the tool's result list, or of a result without one; see selectable_fields of describe, and an unknown name is invalid-request"},"full":{"type":"boolean","description":"Return the whole result instead of the default fields describe lists"}},"required":["operation"],"additionalProperties":false}`),
 		},
 	}
-}
-
-// canonicalMCPTool maps the former tool names to the current ones so every path past the entry of
-// tools/call sees one name. tools/list offers only the current names.
-// Transition: the former names keep working until the next major release.
-func canonicalMCPTool(name string) string {
-	for _, prefix := range []string{"qconnect.", "qatlas."} {
-		if rest, ok := strings.CutPrefix(name, prefix); ok && knownMCPTool(rest) {
-			return rest
-		}
-	}
-	return name
 }
 
 func knownMCPTool(name string) bool {

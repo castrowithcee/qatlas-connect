@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Twenty CRM: members and roles
@@ -26,3 +26,6 @@ personal data with their own data class; `roles.list` carries it too, because it
 confirmed, need a `tools` entry, and assign nothing. They change only a role that a first read shows editable and
 without API keys. A rights call covers one non-system object checked against the [data model](data-model.md). Flags
 are replaced as a whole. No profile ticks them; rights: [Members and roles](setup.md#members-and-roles).
+
+`roles.create` also takes `icon` and `can_access_all_inbox_channels` (Twenty v2.73 or newer). An older Twenty rejects a call
+that sets the latter.
