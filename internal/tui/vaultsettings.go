@@ -51,6 +51,8 @@ type vaultActionMsg struct {
 	action   string
 	err      error
 	procNote string
+	// next runs after the action succeeded, nil for nothing.
+	next func() tea.Cmd
 }
 
 // openVaultForm opens the vault section: a settings form without a list, over the vault's own state, built
@@ -319,21 +321,12 @@ func (m *Model) cancelVaultPrompt() tea.Cmd {
 
 // startVaultEncrypt asks for a new passphrase, typed masked and twice, and turns encryption on with it.
 func (m *Model) startVaultEncrypt() tea.Cmd {
-	m.openVaultOffer(
-		tVaultEncryptingTitle,
-		tr(tVaultEncryptingHint),
-		true,
-		func(offer vault.PassphraseFunc) tea.Cmd {
-			passphrase, _ := offer("")
-			m.screen = screenForm
-			return m.runVaultEncrypt(passphrase)
-		},
-		m.cancelVaultPrompt,
-	)
+	m.askVaultPassphrase(screenForm, nil)
 	return nil
 }
 
-func (m *Model) runVaultEncrypt(passphrase string) tea.Cmd {
+// runVaultEncrypt encrypts the vault as a command and then runs next, nil for nothing.
+func (m *Model) runVaultEncrypt(passphrase string, next func() tea.Cmd) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		m.fail = tr(tVaultNone)
@@ -347,7 +340,8 @@ func (m *Model) runVaultEncrypt(passphrase string) tea.Cmd {
 		if err := v.Encrypt(passphrase); err != nil {
 			return vaultActionMsg{action: vaultActionEncrypt, err: err}
 		}
-		return vaultActionMsg{action: vaultActionEncrypt, procNote: approveOnEncrypt(store, v)}
+		return vaultActionMsg{action: vaultActionEncrypt, procNote: joinNotes(approveOnEncrypt(store, v), v.EarlierVaults()),
+			next: next}
 	}
 }
 
@@ -364,12 +358,15 @@ func approveOnEncrypt(store *config.Store, v *vault.Vault) string {
 		return tr(tApproveOnEncryptConfigErr, res.ConfigErr.Error())
 	case res.ApproveErr != nil:
 		return tr(tApproveOnEncryptErr, res.ApproveErr.Error())
-	case res.Warning != "":
-		return tr(tWarningPrefix, res.Warning)
-	case len(res.Approved) == 0:
-		return ""
 	}
-	return tr(tApproveOnEncryptDone, len(res.Approved), strings.Join(res.Approved, ", "))
+	var notes []string
+	switch {
+	case res.Warning != "":
+		notes = append(notes, tr(tWarningPrefix, res.Warning))
+	case len(res.Approved) > 0:
+		notes = append(notes, tr(tApproveOnEncryptDone, len(res.Approved), strings.Join(res.Approved, ", ")))
+	}
+	return strings.Join(append(notes, certificateCheckNotes(res.Certificates)...), ". ")
 }
 
 // handleVaultAction applies the outcome of Encrypt or ChangePassphrase. A wrong passphrase is
@@ -407,6 +404,9 @@ func (m *Model) handleVaultAction(msg vaultActionMsg) tea.Cmd {
 		m.startAdminSession()
 	}
 
+	if msg.err == nil && msg.next != nil {
+		return msg.next()
+	}
 	if m.section != sectionVault || m.screen != screenForm {
 		return nil
 	}

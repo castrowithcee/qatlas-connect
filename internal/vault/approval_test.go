@@ -3,7 +3,6 @@ package vault
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -140,16 +139,13 @@ func TestApproveCheckAndRevoke(t *testing.T) {
 	}
 }
 
-// An unencrypted vault binds no connection: it keeps no approvals, a switch to unencrypted drops them, and a
+// A vault without a passphrase keeps no approvals, a switch an earlier release made drops them, and a
 // plaintext document that carries some is never trusted when encryption is turned on again.
 func TestApprovalsExistOnlyWhileEncrypted(t *testing.T) {
 	lowWorkFactor(t)
 	dir := t.TempDir()
 	v := New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
-		t.Fatalf("Set() = %v", err)
-	}
+	vaulttest.Unencrypted(t, dir, vaulttest.Secret{Credential: "wiki-reader", Role: "token", Value: "synthetic-token"})
 	if err := v.Approve([]Scope{wikiScope()}); !errors.Is(err, ErrNotEncrypted) {
 		t.Fatalf("Approve() on an unencrypted vault = %v, want ErrNotEncrypted", err)
 	}

@@ -72,14 +72,14 @@ func TestWorkflowCreateRefusesInvalidDetailsBeforeAnySecretOrRequest(t *testing.
 	}
 }
 
-// The details are offered by create alone; update keeps its contract.
+// These details are offered by create alone.
 func TestWorkflowUpdateDoesNotTakeTheCreateDetails(t *testing.T) {
-	for _, tt := range []struct{ node, settings, top string }{
+	for _, tt := range []struct{ top string }{
 		{top: `,"description":"d"`}, {top: `,"parent_folder_id":"F1"`}, {top: `,"static_data":{}`},
-		{top: `,"pin_data":{}`}, {settings: `"redact_caller_executions":false`}, {node: `,"extends_credential":"c"`},
+		{top: `,"pin_data":{}`},
 	} {
 		env, calls := createServer(t)
-		arguments := `{"workflow_id":"9",` + fmt.Sprintf(detailsCreate, tt.node, tt.settings, tt.top)[1:]
+		arguments := `{"workflow_id":"9",` + fmt.Sprintf(detailsCreate, "", "", tt.top)[1:]
 		if _, err := env.confirmed(workflowsUpdate.ID, "open", arguments); !isInvalidRequest(err) || len(*calls) != 0 {
 			t.Errorf("%s: %v, calls %d", arguments, err, len(*calls))
 		}

@@ -42,7 +42,8 @@ another change than the one asked for is invalid. The tool shows the state of on
 `routingPolicy`. Google applies both lists together, all or none. A record set in `deletions` must match the existing
 one exactly (name, type, `ttl`, and data), so replacing a record deletes the old set and adds the new one in one
 change; read it with `record-sets.get` first. A change needs at least one record set in either list; an empty change is
-refused before any request. `client_operation_id` is optional and goes to Google's `clientOperationId`.
+refused before any request. Because `deletions` removes record sets, the tool has the effect delete: name it in the tools
+list to offer it without that effect. `client_operation_id` is optional and goes to Google's `clientOperationId`.
 
 The checks of types, values, and the zone apex are those of [record sets](record-sets.md#changing-records): the `SOA`
 record and the `NS` records of the zone apex are refused in `additions` and in `deletions`, because they can move the

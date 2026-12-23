@@ -1,6 +1,6 @@
 // Package approval decides which connections an encrypted vault hands a vault credential's secret to. A
 // connection is approved for its scope as it is configured at that moment (see vault.Scope); any later
-// change of its endpoint, provider, effects, targets, tools list, paths, files, forward credentials with
+// change of its endpoint, further addresses, provider, effects, targets, tools list, paths, files, forward credentials with
 // their fields, state, or credential entry leaves it
 // open until a person approves it again. The approvals themselves live inside the encrypted vault.
 //
@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -82,7 +83,18 @@ func StateText(disabled bool) string {
 
 // OriginText is the origin (base URL) of a scope as a person may read it: credentials in it are masked.
 func OriginText(origin string) string {
-	return config.MaskURL(origin)
+	return Printable(config.MaskURL(origin))
+}
+
+// Printable replaces every character of s that is not printable, such as the control and direction characters
+// a percent-encoded host name can decode to, so that an address of the configuration cannot steer a terminal.
+func Printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return '?'
+		}
+		return r
+	}, s)
 }
 
 // FieldChange is one field of a connection's scope that differs from what was approved, each side written as
@@ -100,7 +112,9 @@ func OriginText(origin string) string {
 // former ID. It changes how a person reads the change, not whether the connection is open or what approving
 // it releases.
 type FieldChange struct {
-	Field   string
+	Field string
+	// Purpose is set for a further address of the service only (see AddressField).
+	Purpose string
 	Before  string
 	After   string
 	Added   []string
@@ -109,7 +123,7 @@ type FieldChange struct {
 	Renamed []Rename
 	// IsRename is true when a single-value field changed from a former ID to the current one.
 	IsRename bool
-	// CredentialsChanged is true when the origin differs only in the parts a display masks (user info, secret
+	// CredentialsChanged is true when an address differs only in the parts a display masks (user info, secret
 	// query values): Before and After are then equal as shown, and a person is told that credentials changed.
 	CredentialsChanged bool
 }
@@ -141,7 +155,7 @@ type Change struct {
 	// certificates that cannot be read.
 	Certificates []config.CACertificate
 	// UnconfirmedCertificates is set when approving the connection would trust other extra certificates for
-	// its address than a person agreed to. Only an explicit approval may release it, never a save.
+	// its addresses than a person agreed to. Only an explicit approval may release it, never a save.
 	UnconfirmedCertificates bool
 }
 
@@ -207,9 +221,9 @@ type HandRename struct {
 // connection and the name of the credential it was given for.
 type approvalRef struct{ connectionID, credential string }
 
-// HandRenames finds the HandRename of every approval names lists, sorted by approval: the names of an
-// unencrypted vault or of one unlocked in this process (vault.Vault.KnownNames), or what a vault process that
-// holds it unlocked tells. It reads no secret and writes nothing.
+// HandRenames finds the HandRename of every approval names lists, sorted by approval: the names of a vault
+// unlocked in this process (vault.Vault.KnownNames), or what a vault process that holds it unlocked tells. It
+// reads no secret and writes nothing.
 func HandRenames(cfg *config.Config, names vault.Names) []HandRename {
 	refs := make(map[string]approvalRef, len(names.Approvals))
 	for name, id := range names.Approvals {
@@ -468,7 +482,7 @@ func tools(values []string) string {
 // rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form
 // hid that either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates).
 // A change no field names (see Change.Unnamed) is never approvable. Anything else - a changed provider, a
-// changed origin (a service's base_url), or a credential replaced under the same name - left it open outside
+// changed address of its service, or a credential replaced under the same name - left it open outside
 // the fields the form shows, so saving unrelated fields must never approve it in passing.
 //
 // A caller that knows what was open before the save judges by that instead (see

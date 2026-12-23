@@ -13,7 +13,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -61,6 +60,7 @@ func TestMain(m *testing.M) {
 	// No test runs at a terminal; a test of the bare call sets its own.
 	checkTerminal = func() bool { return false }
 	vaultProcessSupported = false
+	readVaultConfirm = func(string) (bool, error) { return false, vault.ErrNoTerminal }
 	// Helper processes end themselves once this binary is gone (see guardTestBinary).
 	_ = os.Setenv(testBinaryEnv, strconv.Itoa(os.Getpid()))
 	if os.Getenv(orphanEnv) == "1" {
@@ -224,14 +224,7 @@ func TestCredentialSetAsksTheVaultPassphraseEvenForAKeyringCredential(t *testing
 // pending entry is left for a later unlock to merge, because the admin check already did that work.
 func TestCredentialSetVaultWritesDirectlyAfterTheAdminCheckUnlocks(t *testing.T) {
 	dir := vaultCredentialFixture(t)
-	v := vault.New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("wiki-vault", "token-id", "already-there", nil); err != nil {
-		t.Fatalf("Set() = %v", err)
-	}
-	if err := v.Encrypt("correct-horse-battery-staple"); err != nil {
-		t.Fatalf("Encrypt() = %v", err)
-	}
+	v := seedEncryptedVault(t, dir, "wiki-vault", "token-id", "already-there", "correct-horse-battery-staple")
 
 	withInteractive(t, true)
 	withVaultPassphrase(t, sequencedPassphrases("correct-horse-battery-staple"))

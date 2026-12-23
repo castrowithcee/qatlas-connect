@@ -41,6 +41,9 @@ type Secrets interface {
 	// StoreValue is what planning a migration needs to resolve a switched keyring credential's role the way
 	// the keyring-then-plaintext cascade always did: see vaultmigrate.KeyringStore, which this satisfies too.
 	StoreValue(ctx context.Context, credential, role string) (string, secret.StoreState)
+	// StoreReady says whether the system keyring can be used here, without unlocking it (see
+	// secret.Resolver.StoreReady). It may take a moment, so it is asked in a command.
+	StoreReady(ctx context.Context) error
 	// SetVaultUndoable is SetVault that also returns what puts the vault back as it was (see manage.Secrets).
 	SetVaultUndoable(credential, credentialID, role, value string, offer vault.PassphraseFunc) (func() error, error)
 }
@@ -65,6 +68,7 @@ func (noSecrets) Plaintext() *secret.File                                     { 
 func (noSecrets) SetVaultUndoable(string, string, string, string, vault.PassphraseFunc) (func() error, error) {
 	return nil, ErrNoResolver
 }
+func (noSecrets) StoreReady(context.Context) error { return ErrNoResolver }
 func (noSecrets) StoreValue(context.Context, string, string) (string, secret.StoreState) {
 	return "", secret.StoreUnavailable
 }
@@ -111,10 +115,17 @@ const (
 	storageEnv     = placeEnv
 )
 
-// storageHint is the one-line hint of the storage row. It names the platform keyring in full, as this
-// platform calls it, so a user recognises it as something the machine already has; it is a function because
-// platform may change in a test.
-func storageHint() string { return tr(tSecretNothingToSetUp, secret.StoreLabel(platform)) }
+// storageHint is the one-line hint of the storage row for the place it stands on. It names the platform
+// keyring in full, as this platform calls it, so a user recognises it as something the machine already has.
+func storageHint(choice string) string {
+	switch choice {
+	case storageEnv:
+		return tr(tSecretStorageEnvHint)
+	case storageVault:
+		return tr(tSecretStorageVaultHint)
+	}
+	return tr(tSecretStorageKeyringHint, secret.StoreName(platform))
+}
 
 // storageDetail says what each place for new secrets is for.
 func storageDetail() string {
@@ -126,7 +137,7 @@ func storageDetail() string {
 // vault, or environment variables. Every credential offers the same three choices in the same order,
 // whichever it is now, so moving a secret from one place to another is one change to this row.
 func storageField(value string) field {
-	f := choiceField(storageLabel, []string{storageKeyring, storageVault, storageEnv}, value).withHint(storageHint())
+	f := choiceField(storageLabel, []string{storageKeyring, storageVault, storageEnv}, value)
 	f.detail = storageDetail()
 	return f
 }
@@ -461,6 +472,9 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 // passphrase asked for, see manage.NeedsPassphraseOffer. Deciding needs nothing but the vault's local files,
 // so it happens right here, never inside the command the write itself runs as.
 func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(func() tea.Cmd { return m.beginVaultSecret(credential, role, value) })
+	}
 	offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
 	if errors.Is(err, manage.ErrNoVault) {
 		m.fail = err.Error()
@@ -779,6 +793,8 @@ func secretState(source string) string {
 		return tr(tSecretEnvOverride)
 	case stateVaultLocked, stateVaultElsewhere:
 		return tr(tSecretLocked)
+	case manage.StateVaultNoPhrase:
+		return tr(tSecretNoPassphrase)
 	}
 	return source
 }

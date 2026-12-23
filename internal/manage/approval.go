@@ -37,7 +37,7 @@ type ApprovalSnapshot struct {
 }
 
 // Valid reports whether the snapshot has something to compare with. It does not for a missing vault
-// handle, an unreadable vault state, a vault that exists but is not encrypted (it binds no connection,
+// handle, an unreadable vault state, a vault that exists without a passphrase (it approves nothing,
 // whatever the change does), a locked vault (nothing here unlocks it merely to compare), and a failed
 // check. It does for a vault that does not exist yet: nothing is open before it exists either, so a change
 // that creates and encrypts the vault in one step can still tell what it newly opened.
@@ -281,12 +281,16 @@ type EncryptApproval struct {
 	ApproveErr error
 	// Warning is a hint from handing the approvals to a running vault process, "" when there is none.
 	Warning string
+	// Certificates is what CheckCertificates found; the connections of a check that did not pass stay open.
+	Certificates []CertificateCheck
 }
 
 // ApproveOnEncrypt approves every connection that reads a secret the vault v just encrypted, since the
 // passphrase was proven a moment ago: from now on the vault hands a secret only to a connection it approved
-// as it is configured now. load reads the saved configuration. A configuration that cannot be read approves
-// nothing and is reported, and the encryption stands.
+// as it is configured now. A connection that would trust extra certificates is approved only when
+// CheckCertificates finds them in order, on the very configuration that is approved. load reads the saved
+// configuration. A configuration that cannot be read approves nothing and is reported, and the encryption
+// stands.
 func ApproveOnEncrypt(ctx context.Context, v *vault.Vault, load func() (*config.Config, error)) EncryptApproval {
 	var res EncryptApproval
 	if v == nil || load == nil {
@@ -301,7 +305,27 @@ func ApproveOnEncrypt(ctx context.Context, v *vault.Vault, load func() (*config.
 		res.ConfigErr = err
 		return res
 	}
-	approved, warning, err := approval.Approve(ctx, cfg, v, nil)
+	// The ids a migration could not record while the vault had no passphrase. They are only hints, so a failure
+	// changes nothing here.
+	_, _, _ = v.RecordCredentialIDs(vaultCredentialIDs(cfg))
+	report, err := approval.Pending(cfg, v)
+	if err != nil {
+		res.ApproveErr = err
+		return res
+	}
+	res.Certificates = CheckCertificates(ctx, cfg, report.Open)
+	held := HeldByCertificates(res.Certificates)
+	var names []string
+	for _, c := range report.Open {
+		if !held[c.Connection] {
+			names = append(names, c.Connection)
+		}
+	}
+	// No name at all would approve every open connection.
+	if len(names) == 0 {
+		return res
+	}
+	approved, warning, err := approval.Approve(ctx, cfg, v, names)
 	if err != nil {
 		res.ApproveErr = err
 		return res

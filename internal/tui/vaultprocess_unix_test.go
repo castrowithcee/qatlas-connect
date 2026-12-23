@@ -18,7 +18,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -157,8 +156,7 @@ func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
 	secrets, _ := newVaultResolver(t, dir)
-	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", nil))
+	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return "hunter2", nil }))
 
 	cfg := newTestConfig(t)
 	mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeVault}))
@@ -168,6 +166,7 @@ func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	m.startAdminSession()
 	openSectionByName(t, m, sectionCredentials)
 	pump(t, m, "enter")
 	focusRole(t, m, "token-id")

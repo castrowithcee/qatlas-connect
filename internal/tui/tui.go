@@ -548,6 +548,7 @@ type Model struct {
 	// open. Both stand over the Approvals list, not a form; see approvals.go.
 	approvalDetail    string
 	approveAllConfirm bool
+	approveAllShown   manage.OpenApprovals
 	// requests are the open tool requests, read by refreshRequests, and requestsErr why the queue cannot be
 	// read. requestDetail is the ID of the request whose detail screen is open (it shares screenConfirm),
 	// requestTicks the ticked entries, requestCursor the row under the cursor, requestTop the first line
@@ -814,6 +815,11 @@ type Model struct {
 	payloadRemoveAsk bool
 
 	quitting bool
+	// quitNotice is the warning shown while quitting waits, quitArmed that ctrl+c raised it, so the next one
+	// quits anyway. restartDue is a restart that waits for a selftest.
+	quitNotice string
+	quitArmed  bool
+	restartDue bool
 
 	// prefs are the device-local preferences and savePrefs stores them; the latter is nil when they cannot be
 	// saved.
@@ -895,6 +901,7 @@ func (m *Model) Init() tea.Cmd {
 			m.screen = screenVaultUnlock
 		}
 	}
+	m.askMissingPassphrase()
 	return tea.Batch(cmds...)
 }
 
@@ -908,8 +915,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Deferred last, so it runs first: the vault or admin state, and with it the header, may have changed.
 	defer m.layoutWorkspace()
 	// A question is shown before the message, which it takes, and after it, which may have asked it. A list
-	// that is a screen of its own opens or closes with its screen the same way, always before the question,
-	// which opens only where no modal stands.
+	// of its own opens or closes with its screen the same way, before the question, which needs no modal.
+	defer m.settleQuit()
 	defer m.syncQuestion()
 	defer m.syncChoice()
 	m.syncChoice()
@@ -1409,9 +1416,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 		// approve' with no --connection does.
 		if report, unavailable := m.approvalsReport(); unavailable == "" &&
 			(len(report.Open) > 0 || len(report.RevocableStale()) > 0) {
-			m.approveAllConfirm = true
-			m.screen = screenConfirm
-			m.clearMessages()
+			m.openApproveAll()
 		}
 	}
 	return nil
@@ -1643,47 +1648,6 @@ func (m *Model) askLeave(quit bool) {
 	m.leaveFrom, m.leaveQuit = m.screen, quit
 	m.screen = screenLeave
 	m.clearMessages()
-}
-
-// interrupt is ctrl+c on every screen: it ends the program at once, unless that would lose unsaved
-// changes. A prompt over the form is closed first, so the question is asked, and answered, on the form.
-func (m *Model) interrupt() tea.Cmd {
-	if m.valuePick != nil && m.screen == screenForm {
-		// The leave question asks for the ticks of the value picker too.
-		m.suspendValuePicker()
-	}
-	if m.screen == screenLeave {
-		m.leaveQuit = true
-		return nil
-	}
-	if m.st != nil && !m.st.done {
-		// The scratch directory is removed only when selftest.Run has returned; quit then.
-		m.endSelftest()
-		m.st.quitWhenDone = true
-		return nil
-	}
-	if m.export != nil && m.export.writing {
-		// The file is being written; quitting now could leave it half done.
-		m.status = tr(tQuitWaitExport)
-		return nil
-	}
-	if m.imp != nil && m.imp.working != "" {
-		// The configuration and the secrets are being written; quitting now could leave them half done.
-		m.status = tr(map[string]textID{"reading": tQuitWaitImportRead, "writing": tQuitWaitImportWritten}[m.imp.working])
-		return nil
-	}
-	if m.payloadSaving || (m.wizard != nil && (m.wizard.saving || m.wizard.saved != "")) || !m.unsaved() {
-		return m.quit()
-	}
-	var cmd tea.Cmd
-	switch m.screen {
-	case screenTransfer:
-	case screenForm, screenSummary, screenProviders, screenPicker, screenTargets, screenPaths:
-	default:
-		cmd = m.leaveScreen()
-	}
-	m.askLeave(true)
-	return cmd
 }
 
 // unsaved reports whether the screen shown, or the form under it, holds changes that no key has kept yet.
@@ -2523,7 +2487,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	case m.approveAllConfirm:
 		m.approveAllConfirm, m.screen = false, screenList
 		if yes {
-			return m.requireAdmin(m.approveAll)
+			return m.requireAdmin(m.approveAll(m.approveAllShown))
 		}
 		m.status = tr(tCancelled)
 		return nil
@@ -2568,7 +2532,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	if role != "" {
 		return m.requireAdmin(func() tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
-				return m.removeVaultSecret(m.editing, role)
+				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
 			}
 			return m.removeSecret(m.editing, role)
 		})
@@ -2611,6 +2575,13 @@ func (m *Model) testConnection(name string) tea.Cmd {
 		msg := testDoneMsg{id: id, class: class}
 		if err != nil {
 			msg.err = connectionTestError(err)
+			// A connection that waits for approval never reaches its server; where it trusts certificates,
+			// the server may show why.
+			if manage.NeedsApproval(err) {
+				if check := svc.CheckServer(ctx, name, nil); check.Changed {
+					msg.server = &check
+				}
+			}
 		} else if class == provider.ClassTLS {
 			check := svc.CheckServer(ctx, name, nil)
 			msg.server = &check
@@ -2623,7 +2594,10 @@ func (m *Model) testConnection(name string) tea.Cmd {
 // errors stay intact for redaction, but receive context when they are displayed by finishTest.
 func connectionTestError(err error) string {
 	var locked *secret.VaultLockedError
-	if errors.As(err, &locked) {
+	if errors.As(err, &locked) && locked.NoPassphrase {
+		return err.Error()
+	}
+	if locked != nil {
 		// The resolver never asked this editor's own terminal for the passphrase (see tuiSecrets in
 		// internal/cli); it just reported the vault locked, the same as an agent gets over MCP.
 		return err.Error() + tr(tFormRunQatlasVaultUnlockFirst)
@@ -2656,12 +2630,11 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
+	m.testNote = ""
 	if done.err != "" {
-		// Redaction happens before anything reaches the model, including an unexpected provider error.
-		m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+		m.failTest(done)
 		return
 	}
-	m.testNote = ""
 	if done.server != nil {
 		name := m.testName
 		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
@@ -2672,12 +2645,26 @@ func (m *Model) finishTest(done testDoneMsg) {
 	m.testClass = done.class
 }
 
-// quit ends the editor. A running test is cancelled first, so its context never outlives the editor.
-func (m *Model) quit() tea.Cmd {
-	m.stopTest()
-	m.closePick()
-	m.quitting = true
-	return tea.Quit
+// failTest shows why the test could not run. Where the server of a connection that waits for approval was
+// read (see testConnection), the question about it or what stands in its way goes first.
+func (m *Model) failTest(done testDoneMsg) {
+	// Redaction happens before anything reaches the model, including an unexpected provider error.
+	m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+	if done.server == nil {
+		return
+	}
+	name := m.testName
+	switch done.server.Finding {
+	case provider.CertificateUnread:
+	case provider.CertificateTrusted:
+		m.fail = tr(trustedButOpen(*done.server), name)
+	default:
+		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
+			m.fail = ""
+			return
+		}
+		m.fail = m.serverNote(*done.server)
+	}
 }
 
 // stopTest abandons a running test. Its result is ignored when it arrives.
@@ -3196,9 +3183,9 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
 		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
-		// No row edits the options, so the form keeps those of the entry it started from.
+		// No row edits the options and the addresses, so the form keeps those of the entry it started from.
 		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
-			Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
+			Addresses: kept.AddressesFor(provider), Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
 		}); err != nil {
 			return err
 		}
@@ -4523,15 +4510,7 @@ func (m *Model) fieldDetail(f field) string {
 func (m *Model) fieldHintText(f field, full bool) string {
 	if f.kind == fieldSecret {
 		if m.editing == "" {
-			parts := m.roleDescription(m.formProvider(), f.label, full)
-			if f.roleLead && (full || len(parts) == 0) {
-				lead := tr(tFormSaveTheCredentialWithF2)
-				if full {
-					lead = tr(tFormSaveThisCredentialWithF2)
-				}
-				parts = append(parts, lead)
-			}
-			return strings.Join(parts, "; ")
+			return m.newSecretRowHint(f, full)
 		}
 		return m.secretRowHint(m.editing, f.label, f.roleLead, full)
 	}
@@ -4542,11 +4521,27 @@ func (m *Model) fieldHintText(f field, full bool) string {
 	if f.kind == fieldProvider && !full {
 		return providerHint(f)
 	}
+	if f.kind == fieldChoice && f.label == storageLabel && !full {
+		return storageHint(f.value())
+	}
 	if full && f.kind == fieldToolList && f.label != forwardLabel && len(f.marked()) > 0 {
 		// The ticks are what is saved, so the explanation of the row lists them in full.
 		return text + tr(tFormTicked, strings.Join(f.marked(), ", "))
 	}
 	return text
+}
+
+// newSecretRowHint is the hint of a secret row of a credential that is not saved yet.
+func (m *Model) newSecretRowHint(f field, full bool) string {
+	parts := m.roleDescription(m.formProvider(), f.label, full)
+	if f.roleLead && (full || len(parts) == 0) {
+		lead := tr(tFormSaveTheCredentialWithF2)
+		if full {
+			lead = tr(tFormSaveThisCredentialWithF2)
+		}
+		parts = append(parts, lead)
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (m *Model) fieldWarning(f field) string {

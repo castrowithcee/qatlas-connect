@@ -27,7 +27,7 @@ rights and plugins are listed in [rights per tool group](setup.md#rights-per-too
 | `matomo.global-settings.set-default-timezone` | sets the default time zone (target `instance`; effect `update`) |
 | `matomo.archive-settings.set` | sets browser-triggered archiving and the validity of today's reports (target `instance`; effect `update`) |
 | `matomo.trusted-hosts.set` | replaces the trusted hosts; a wrong list locks the instance out (target `instance`; effect `update`, only via `tools`) |
-| `matomo.branding.set` | switches the custom logo and favicon on or off (target `instance`; effect `update`) |
+| `matomo.branding.set` | switches the custom logo and favicon on or off (target `instance`; effect `delete`, only via `tools`) |
 | `matomo.database-statistics.get` | reads the size of the database by section: general information, server status, and table and report sizes (target `instance`, only via `tools`) |
 | `matomo.reference-data.list` | reads currencies, time zones, measurable types, and country codes |
 | `matomo.ip-ranges.expand` | reads the lowest and highest address of an IP range |
@@ -76,7 +76,8 @@ in Matomo before repeating it. None sends `passwordConfirmation`: Matomo asks fo
   are host names, IPv4 or bracketed IPv6 addresses with an optional port, at most 50, never empty; they are sent in
   lower case without duplicates. The tool is offered only where the `tools` list of the connection names it.
 - `matomo.branding.set` switches only. No file is uploaded, so a logo is published only if an upload already waits in
-  Matomo. Turning the branding off deletes the uploaded files.
+  Matomo. Turning the branding off deletes the uploaded files, so the tool is offered only where the `tools` list of the
+  connection names it.
 - `matomo.reports.archive` also needs the website inside the site targets. It waits for the archiving, which can exceed the timeout and then leaves the state unknown.
   `period` day, week, month, or year takes one date (`today`, `yesterday`, or `YYYY-MM-DD`); `range` takes two dates of
   at most 366 days apart. `lastN` and `previousN` are refused. `segment` is checked like the report segment; `plugin`

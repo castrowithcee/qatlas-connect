@@ -16,7 +16,7 @@ Ist das Zertifikat abgelaufen, passt nicht zur Adresse oder ist nicht brauchbar,
 
 ## Deine Antwort
 
-- {yes} speichert genau das gezeigte Zertifikat bei diesem Service und gibt die Connections frei, die nur deswegen geschlossen waren. Danach läuft der Test erneut. Bei einem geänderten Zertifikat ersetzt das neue das alte. Verlangt dein Tresor die Admin-Passphrase, kommt sie als Nächstes.
+- {yes} speichert genau das gezeigte Zertifikat bei diesem Service und gibt die Connections frei, die nur deswegen geschlossen waren. Danach läuft der Test erneut. Eine nie freigegebene Connection bleibt geschlossen, und die Meldung nennt den zweiten Schritt: die Freigabe unter Zugriff, dann Freigaben. Bei einem geänderten Zertifikat ersetzt das neue das alte. Verlangt dein Tresor die Admin-Passphrase, kommt sie als Nächstes.
 - {no} oder {back} bricht ab. Nichts wird geändert, und die Verbindung bleibt abgelehnt. Das ist die vorausgewählte Antwort.
 - {info} zeigt die Details: wer das Zertifikat ausgestellt hat, bis wann es gilt und seinen SHA-256-Fingerabdruck. Du kannst ihn mit dem vergleichen, den dein Gerät anzeigt.
 

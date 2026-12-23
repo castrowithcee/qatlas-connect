@@ -18,6 +18,8 @@ signs the request, so one of another account cannot be reached.
 
 Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writes and `hosted-zone.delete` are listed-only: a connection offers them only when its tools list names each tool exactly; no effect and no prefix such as `aws.route53.*` offers them.
 
+`record-set.change` and `cidr-collection.change` can delete, so they have the effect delete: the update effect does not offer them. To offer one without the delete effect, name it in the tools list.
+
 | Tool | AWS operation | Effect | Confirmation |
 | --- | --- | --- | --- |
 | `aws.route53.hosted-zone.list` | `ListHostedZones` | read | no |
@@ -65,7 +67,7 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 | `aws.route53.hosted-zone.disassociate-vpc` | `DisassociateVPCFromHostedZone` | update, not repeated | yes |
 | `aws.route53.vpc-association-authorization.delete` | `DeleteVPCAssociationAuthorization` | delete, not repeated | yes |
 | `aws.route53.tag.change` | `ChangeTagsForResource` | update | yes |
-| `aws.route53.record-set.change` | `ChangeResourceRecordSets` | update, not repeated | yes |
+| `aws.route53.record-set.change` | `ChangeResourceRecordSets` | delete, not repeated | yes |
 | `aws.route53.health-check.create` | `CreateHealthCheck` | create, not repeated | yes |
 | `aws.route53.health-check.update` | `UpdateHealthCheck` | update, not repeated | yes |
 | `aws.route53.health-check.delete` | `DeleteHealthCheck` | delete, not repeated | yes |
@@ -79,7 +81,7 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 | `aws.route53.delegation-set.create` | `CreateReusableDelegationSet` | create, not repeated | yes |
 | `aws.route53.delegation-set.delete` | `DeleteReusableDelegationSet` | delete, not repeated | yes |
 | `aws.route53.cidr-collection.create` | `CreateCidrCollection` | create, not repeated | yes |
-| `aws.route53.cidr-collection.change` | `ChangeCidrCollection` | update, not repeated | yes |
+| `aws.route53.cidr-collection.change` | `ChangeCidrCollection` | delete, not repeated | yes |
 | `aws.route53.cidr-collection.delete` | `DeleteCidrCollection` | delete, not repeated | yes |
 | `aws.route53.dnssec.enable` | `EnableHostedZoneDNSSEC` | update | yes, listed-only |
 | `aws.route53.dnssec.disable` | `DisableHostedZoneDNSSEC` | update | yes, listed-only |
@@ -94,8 +96,9 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 
 `hosted-zone.list` takes `delegation_set_id`, `hosted_zone_type` (`PrivateHostedZone` for private zones only),
 `page_size` (1 to 100), and `cursor`, and returns `hosted_zones`, `next_cursor`, and `has_more`. A zone carries `id`,
-`name`, `caller_reference`, `config` (`comment`, `private_zone`), and `resource_record_set_count`, which includes the NS
-and SOA records Route 53 makes.
+`name`, `caller_reference`, `config` (`comment`, `private_zone`, `hosted_zone_tier`), `resource_record_set_count`, which
+includes the NS and SOA records Route 53 makes, and `features`: the state of accelerated recovery, public DNS fallback,
+change history, and change guardrails.
 
 `hosted-zone.list-by-name` returns the zones in the order of their reversed domain names, starting at `dns_name` (and
 at `hosted_zone_id` when several zones share the name). To find one zone, ask for `dns_name` with `max_items` 1 and
@@ -265,7 +268,8 @@ A health check is a probe that Route 53 runs from checker regions: an endpoint c
 configuration holds `type`, `ip_address`, `fully_qualified_domain_name`, `port`, `resource_path`, `search_string`,
 `request_interval`, `failure_threshold`, `measure_latency`, `inverted`, `disabled`, `health_threshold`,
 `child_health_checks`, `enable_sni`, `regions`, `alarm_identifier`, `insufficient_data_health_status`, and
-`routing_control_arn`. A health check ID has no prefix.
+`routing_control_arn`, and for a private endpoint `endpoint_type` and `health_check_source_id`. A health check ID has no
+prefix.
 
 `health-check.list` takes `page_size` (1 to 1000) and `cursor` and returns `health_checks`, `next_cursor`, and
 `has_more`; the marker travels inside the cursor. `health-check.get` returns one check with its version.
@@ -294,9 +298,11 @@ before confirming.
 The checkers send a request to the target in many regions every 10 or 30 seconds, so the target is judged before any
 request, in `create` (inside `health_check_config`) and in `update`:
 
-- `ip_address` must be a public unicast address, except in `create` with `endpoint_type` `PRIVATE`, where it must be a
-  private one (RFC 1918 or `fc00::/7`; an `update` still takes public addresses only). Refused are the unspecified,
-  loopback, link-local, multicast, and private addresses (RFC 1918, `fc00::/7`), shared address space `100.64.0.0/10`,
+- `ip_address` must be a public unicast address. A private one (RFC 1918 or `fc00::/7`) is required in `create` with
+  `endpoint_type` `PRIVATE` and allowed in `update` for a `PRIVATE` check only. `update` does not name the type, so for a
+  private address it first reads the check (also needs `route53:GetHealthCheck`) and sends no change unless the read shows
+  `PRIVATE` for that check. `fd00:ec2::/32`, where AWS runs its metadata endpoint, is never private. Otherwise refused are
+  the unspecified, loopback, link-local, multicast, and private addresses, shared address space `100.64.0.0/10`,
   `0.0.0.0/8`, `192.0.0.0/24`, the documentation ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`,
   `2001:db8::/32`, `3fff::/20`), `192.88.99.0/24`, benchmarking `198.18.0.0/15`, the reserved block `240.0.0.0/4`, the
   IPv6 protocol range `2001::/23`, 6to4 `2002::/16`, and every IPv6 address outside `2000::/3`. An IPv4-mapped IPv6
@@ -323,7 +329,8 @@ precondition: when the check has another version, Route 53 answers `HealthCheckV
 Read the version with `health-check.get`. Every successful update raises the version, so repeating a call with the same
 version fails; the update is therefore not idempotent and is never repeated automatically. `reset_elements` sets
 `FullyQualifiedDomainName`, `Regions`, `ResourcePath`, or `ChildHealthChecks` back to the default. The type of a check
-cannot change.
+cannot change, nor can its `endpoint_type`. `health_check_source_id` changes the source of a `PRIVATE` check; Route 53
+refuses it for a public one. A private `ip_address` is subject to the [target rule](#target-rule).
 
 `health-check.delete` deletes a check that no record set uses; otherwise Route 53 answers `HealthCheckInUse` and the check
 stays. The confirmation does not list the records: before confirming, read the record sets of the zones with

@@ -20,5 +20,6 @@ func init() {
 		"aws.route53.traffic-policy.create-version",
 		"aws.route53.vpc-association-authorization.delete",
 	)
+	expectReadback("aws.route53.health-check.update")
 	expectSummary("aws.route53.record-set.change")
 }

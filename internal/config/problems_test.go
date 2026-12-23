@@ -48,7 +48,7 @@ func withExcluder(c *Config, target string, exclude ...string) {
 }
 
 func TestProblemsAreStructured(t *testing.T) {
-	seenCodes := map[string]bool{}
+	seenCodes := addressCodes()
 	long := strings.Repeat("a", 201)
 	conn := func(c *Config, name string, edit func(*Connection)) {
 		v := c.Connections[name]

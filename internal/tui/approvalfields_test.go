@@ -2,14 +2,16 @@ package tui
 
 import (
 	"crypto/rand"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
+	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
 // formScopeFields are the fields of a scope the connection's own form shows, so a save may approve them. Any
@@ -21,7 +23,6 @@ var formScopeFields = []string{"Credential", "Effects", "Targets", "Tools", "Exc
 // comparison, the screen or the rule forgets fails here.
 func TestEveryScopeFieldIsShownWhenItChanges(t *testing.T) {
 	_, cfg, v := newApprovalFixture(t, filepath.Join(t.TempDir(), "qconnect"), rand.Text())
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	mustNoError(t, v.Set("other", "token-id", rand.Text(), nil))
 	report, err := approval.Pending(cfg, v)
 	if err != nil || len(report.Open) != 1 {
@@ -44,8 +45,8 @@ func TestEveryScopeFieldIsShownWhenItChanges(t *testing.T) {
 				t.Fatalf("Pending() = %+v, %v, want the connection open", report, err)
 			}
 			change := report.Open[0]
-			if len(change.Fields) != 1 || !slices.Contains(approvalFields, change.Fields[0].Field) {
-				t.Errorf("changed fields = %+v, want one that approvalFields shows", change.Fields)
+			if len(change.Fields) != 1 || !slices.Contains(approvalFieldsOf(change), change.Fields[0].Field) {
+				t.Errorf("changed fields = %+v, want one that approvalFieldsOf shows", change.Fields)
 			}
 			if got, want := approval.DirectApprovable(change), slices.Contains(formScopeFields, name); got != want {
 				t.Errorf("DirectApprovable() = %v, want %v", got, want)
@@ -66,7 +67,31 @@ func setOtherScopeValue(t *testing.T, field reflect.Value) {
 		*value = []string{"other"}
 	case *[]vault.ForwardSecret:
 		*value = []vault.ForwardSecret{{Name: "other", Fields: []string{"other"}}}
+	case *[]vault.ServiceAddress:
+		*value = []vault.ServiceAddress{{Purpose: "send", Address: "smtps://a.example.test:465"}}
 	default:
 		t.Fatalf("teach this test to change a %s", field.Type())
+	}
+}
+
+// The editor knows the reasons of the core by their wording, so each one the core can give is produced by the
+// core here and must come out in German.
+func TestEveryReasonForAnOpenConnectionIsGerman(t *testing.T) {
+	useLanguage(t, i18n.German)
+	fields := []approval.FieldChange{{Field: approval.FieldEffects}, {Field: approval.FieldTargets}}
+	for name, c := range map[string]struct {
+		change approval.Change
+		want   string
+	}{
+		"new": {approval.Change{New: true}, textDE[tApprovalNew]},
+		"new with certificates": {approval.Change{New: true,
+			After: vault.Scope{CACertificates: []string{"digest"}}}, textDE[tApprovalNewCerts]},
+		"unnamed": {approval.Change{}, textDE[tApprovalUnnamed]},
+		"fields": {approval.Change{Fields: fields}, fmt.Sprintf(textDE[tApprovalChanged],
+			approval.FieldEffects+", "+approval.FieldTargets)},
+	} {
+		if got := openReasonText(manage.StaysOpenReason(c.change)); got != c.want {
+			t.Errorf("%s: openReasonText() = %q, want %q", name, got, c.want)
+		}
 	}
 }

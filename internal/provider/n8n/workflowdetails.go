@@ -4,26 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 )
 
 // What only workflows.create accepts beyond the arguments it shares with workflows.update.
-
-// maxExtendsCredentialLength bounds the extendsCredential member of a node.
-const maxExtendsCredentialLength = 128
-
-var createInputProperties = strings.NewReplacer(
-	nodeWriteSchema, withProperty(nodeWriteSchema, `"extends_credential":{"type":"string","minLength":1,`+
-		`"maxLength":`+strconv.Itoa(maxExtendsCredentialLength)+`}`),
-	settingsWriteSchema, withProperty(settingsWriteSchema, `"redact_caller_executions":{"type":"boolean"}`),
-).Replace(workflowWriteInputProperties)
-
-// withProperty adds one property to the outermost properties of an object schema.
-func withProperty(schema, property string) string {
-	return strings.Replace(schema, `"properties":{`, `"properties":{`+property+`,`, 1)
-}
 
 var workflowDetailProperties = `"description":{"type":"string","maxLength":` + strconv.Itoa(maxLongTextLength) + `},` +
 	`"parent_folder_id":{"anyOf":[` + targetIDSchema + `,{"type":"null"}]},` +
@@ -40,21 +25,6 @@ var workflowDetailArguments = []capability.Argument{
 		"JSON. May hold confidential data; put no secret into it"},
 	{Name: "pin_data", Description: "Pinned sample data keyed by node name, or null. May hold confidential data; " +
 		"put no secret into it"},
-}
-
-// createWriteArguments is workflowWriteArguments plus the members only a create accepts.
-func createWriteArguments(withheld string) []capability.Argument {
-	arguments := workflowWriteArguments(withheld)
-	for i := range arguments {
-		switch arguments[i].Name {
-		case "nodes":
-			arguments[i].Description += ". A node also takes extends_credential"
-		case "settings":
-			arguments[i].Description += ". settings also takes redact_caller_executions, whether a workflow that " +
-				"calls this one as a sub-workflow has its executions redacted like this one; n8n's default is true"
-		}
-	}
-	return arguments
 }
 
 type workflowDetails struct {
@@ -88,18 +58,4 @@ func (d workflowDetails) addTo(body map[string]any) error {
 			maxWorkflowWriteBytes))
 	}
 	return nil
-}
-
-func (n nodeInput) addExtendsCredential(out map[string]any) map[string]any {
-	if n.ExtendsCredential != "" {
-		out["extendsCredential"] = n.ExtendsCredential
-	}
-	return out
-}
-
-func (s settingsInput) addCallerRedaction(out map[string]any) map[string]any {
-	if s.RedactCallerExecutions != nil {
-		out["redactCallerExecutions"] = *s.RedactCallerExecutions
-	}
-	return out
 }

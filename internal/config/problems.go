@@ -25,6 +25,10 @@ const (
 	CodeProviderMissing              = "provider-missing"
 	CodeUnknownProvider              = "unknown-provider"
 	CodeInvalidBaseURL               = "invalid-base-url"
+	CodeInvalidAddress               = "invalid-address"
+	CodeAddressMissing               = "address-missing"
+	CodeUnknownAddress               = "unknown-address"
+	CodeAddressesUnsupported         = "addresses-unsupported"
 	CodeUnknownSecretRole            = "unknown-secret-role"
 	CodeSecretRolesMissing           = "secret-roles-missing"
 	CodeEmptySecretRole              = "empty-secret-role"
@@ -109,6 +113,10 @@ var hints = map[string]string{
 	CodeProviderMissing:              "Choose a registered provider for the service.",
 	CodeUnknownProvider:              "Choose a registered provider, or remove the entry.",
 	CodeInvalidBaseURL:               "Correct the base URL to an endpoint the provider accepts, or leave it out to use the default.",
+	CodeInvalidAddress:               "Correct the address to a form the provider accepts, with the server name and the port.",
+	CodeAddressMissing:               "Add the address under addresses.",
+	CodeUnknownAddress:               "Remove the entry, or rename it to an address the provider has.",
+	CodeAddressesUnsupported:         "Remove the addresses; the provider uses only a base URL.",
 	CodeUnknownSecretRole:            "Rename the role to one the provider defines, or remove it.",
 	CodeSecretRolesMissing:           "Add at least one secret role with the name of its environment variable.",
 	CodeEmptySecretRole:              "Give the secret role a name, or remove the entry.",
@@ -194,7 +202,7 @@ type Problem struct {
 	Section string
 	// Name is the entry name within the section, "" when the problem concerns the section itself.
 	Name string
-	// Field is the key path below the entry, such as "base_url", "values.<role>" or "files.read".
+	// Field is the key path below the entry, such as "base_url", "addresses.<purpose>" or "files.read".
 	Field string
 	// Index is the position within the field as the rendered text shows it: 0-based, except for the
 	// unknown-tool-entry code, which counts from 1. Valid only when HasIndex is set.

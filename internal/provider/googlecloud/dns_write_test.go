@@ -357,7 +357,7 @@ func TestDNSWritesNeedConfirmationAndDescribeTheChange(t *testing.T) {
 		changesCreateID: dnsHead + `,"additions":[{"name":"www.example.com.","type":"A","ttl":60,"rrdatas":["192.0.2.1"]}],` +
 			`"deletions":[{"name":"old.example.com.","type":"TXT","ttl":60,"rrdatas":["\"x\""]}]}`,
 	}
-	effects := map[string]string{recordSetsCreateID: "create", changesCreateID: "create", recordSetsPatchID: "update",
+	effects := map[string]string{recordSetsCreateID: "create", changesCreateID: "delete", recordSetsPatchID: "update",
 		recordSetsDeleteID: "delete"}
 	for id, call := range args {
 		e := dnsWriteEnvironment(t, []string{"projects/my-project-123"})

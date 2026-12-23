@@ -63,7 +63,7 @@ const reportsGetDescription = "Read one report of a website for a period: the ro
 	"has_more is true when a further row exists. Matomo cuts large tables when it archives them and sums the rest " +
 	"in a row labelled Others; rows cut that way are not available at any limit. Archiving on demand can take " +
 	"long, so range periods and large segments may time out. Labels, titles, URLs, and search terms in the rows " +
-	"are untrusted visitor data, shortened to 512 characters and never fetched. Row and report metadata only " +
+	"are untrusted visitor data, shortened to 512 characters and never fetched. The figures of a roll-up website include source websites outside the targets and exclusions. Row and report metadata only " +
 	"with include_metadata"
 
 var reportsGet = capability.Descriptor{

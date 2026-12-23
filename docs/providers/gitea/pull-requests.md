@@ -33,7 +33,7 @@ and the email addresses in commits.
 | `pull-requests.close` | update | Gitea, Forgejo |
 | `pull-requests.reopen` | update | Gitea, Forgejo |
 | `pull-requests.cancel-auto-merge` | update | Gitea, Forgejo |
-| `pull-requests.merge` | update, listed-only | Gitea, Forgejo |
+| `pull-requests.merge` | delete, listed-only | Gitea, Forgejo |
 | `pull-request-branches.update` | update, listed-only | Gitea, Forgejo |
 
 ## Target binding

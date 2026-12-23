@@ -125,7 +125,7 @@ func newEnvModel2(t *testing.T) (*Model, *config.Store, string) {
 func TestOverviewNamesAnUnencryptedVaultAndEnterOpensIt(t *testing.T) {
 	m := overviewModel(t, unencryptedVaultModel(t))
 	view := strings.Join(strings.Fields(m.render()), " ")
-	if !strings.Contains(view, "open Settings > Vault (6) to set a passphrase") {
+	if !strings.Contains(view, "the vault has no passphrase: open Settings > Vault (6) to set one") {
 		t.Fatalf("the Overview names no step for the unencrypted vault:\n%s", m.render())
 	}
 	if steps := m.nextSteps(); steps[0].target != sectionVault {
@@ -138,7 +138,7 @@ func TestOverviewNamesAnUnencryptedVaultAndEnterOpensIt(t *testing.T) {
 			m.overviewCursor = i
 		}
 	}
-	if line := m.render(); !strings.Contains(line, "> open Settings > Vault") {
+	if line := m.render(); !strings.Contains(line, "> the vault has no passphrase: open Settings > Vault") {
 		t.Errorf("the selection is not marked without colour:\n%s", line)
 	}
 	press(t, m, "enter")

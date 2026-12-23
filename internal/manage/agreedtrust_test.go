@@ -8,11 +8,12 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 // yesTo is a yes to the question about certs at address.
 func yesTo(address, certs string) CertificateConsent {
-	return ServerCheck{Finding: provider.CertificateUnknown, origin: address, pem: certs}.Consent()
+	return ServerCheck{Finding: provider.CertificateUnknown, trust: vault.Scope{Origin: address}, pem: certs}.Consent()
 }
 
 // A new connection is approved by its save where a person agreed in this process to exactly the certificates of
@@ -29,7 +30,7 @@ func TestAYesApprovesTheNextConnection(t *testing.T) {
 	}{
 		"as agreed":           {[]CertificateConsent{yesTo(here, certs)}, "fresh", here, certs, []string{"fresh"}},
 		"not asked":           {nil, "fresh", here, certs, nil},
-		"no question to ask":  {[]CertificateConsent{{}, ServerCheck{origin: here, pem: certs}.Consent()}, "fresh", here, certs, nil},
+		"no question to ask":  {[]CertificateConsent{{}, ServerCheck{trust: vault.Scope{Origin: here}, pem: certs}.Consent()}, "fresh", here, certs, nil},
 		"another certificate": {[]CertificateConsent{yesTo(here, certs)}, "fresh", here, other, nil},
 		"one more":            {[]CertificateConsent{yesTo(here, certs)}, "fresh", here, certs + other, nil},
 		"another address":     {[]CertificateConsent{yesTo(here, certs)}, "fresh", moved, certs, nil},

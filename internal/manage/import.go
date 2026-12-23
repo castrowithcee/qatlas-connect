@@ -641,8 +641,8 @@ type ImportApproval struct {
 	// Open are the connections of ImportResult.Connections and ImportResult.UsedBy the vault still holds open,
 	// sorted by name.
 	Open []ImportOpen
-	// VaultUnencrypted is set for a vault that is not encrypted: it binds no connection, so there is nothing
-	// to approve. VaultLocked is set for an encrypted vault not unlocked here, where nothing can be approved.
+	// VaultUnencrypted is set for a vault without a passphrase, which approves nothing until a person sets one.
+	// VaultLocked is set for an encrypted vault not unlocked here, where nothing can be approved.
 	VaultUnencrypted, VaultLocked bool
 	// Err is the first failure to determine or approve the open connections, never with a secret.
 	Err error

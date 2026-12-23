@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
@@ -76,7 +75,6 @@ func vaultExportModel(t *testing.T) (*exportViews, string) {
 		Provider: "bookstack", Type: config.CredentialTypeVault}))
 	mustNoError(t, m.store.Save(m.cfg))
 	syncRevision(t, m)
-	vaulttest.Unencrypted(t, filepath.Dir(m.secrets.Vault().Dir()))
 	mustNoError(t, m.secrets.SetVault("reader", "token-id", testExportCanary, nil))
 	m.startDir = t.TempDir()
 	m.screen = screenList

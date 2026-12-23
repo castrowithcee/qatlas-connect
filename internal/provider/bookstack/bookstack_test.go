@@ -861,7 +861,7 @@ func TestRegister(t *testing.T) {
 			if descriptor.Risk != tt.risk {
 				t.Errorf("risk = %+v, want %+v", descriptor.Risk, tt.risk)
 			}
-			if descriptor.RequiresToolAllowList != (strings.HasSuffix(tt.id, ".delete") || tt.id == Provider+".content-permissions.update") {
+			if descriptor.RequiresToolAllowList != listedOnlyContent(tt.id) {
 				t.Errorf("requires_tool_allow_list = %v", descriptor.RequiresToolAllowList)
 			}
 			if wantGroup := map[bool]string{true: "administration", false: "content"}[strings.Contains(tt.id, ".content-permissions.")]; descriptor.Group != wantGroup {

@@ -234,7 +234,7 @@ Each [Route 53 tool](route53.md) needs the permission `route53:<Action>` of its 
 | `aws.route53.tag.change` | `route53:ChangeTagsForResource` |
 | `aws.route53.record-set.change` | `route53:ChangeResourceRecordSets` |
 | `aws.route53.health-check.create` | `route53:CreateHealthCheck` |
-| `aws.route53.health-check.update` | `route53:UpdateHealthCheck` |
+| `aws.route53.health-check.update` | `route53:UpdateHealthCheck`, for a private `ip_address` also `route53:GetHealthCheck` |
 | `aws.route53.health-check.delete` | `route53:DeleteHealthCheck` |
 | `aws.route53.traffic-policy.create` | `route53:CreateTrafficPolicy` |
 | `aws.route53.traffic-policy.create-version` | `route53:CreateTrafficPolicyVersion` |

@@ -110,9 +110,9 @@ var brandingSet = capability.Descriptor{
 		"Only the switches are set; no file is uploaded, and a logo or favicon is published only if an upload " +
 		"waits in Matomo already. useCustomLogo false, or true with neither hasCustomLogo nor hasCustomFavicon, " +
 		"deletes the uploaded logo files and turns the branding off, which cannot be undone." + operationsNote +
-		operationsSentOnce,
-	Tags: []string{"matomo", "branding", "logo", "update", "instance"}, Risk: operationsRisk(capability.EffectUpdate),
-	Provider: Provider,
+		"; offered only where a connection's tools list names it" + operationsSentOnce,
+	Tags: []string{"matomo", "branding", "logo", "delete", "instance"}, Risk: operationsRisk(capability.EffectDelete),
+	Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"useCustomLogo":{"type":"boolean"},` +
 		`"hasCustomLogo":{"type":"boolean"},"hasCustomFavicon":{"type":"boolean"}},"required":["useCustomLogo"],` +
 		`"additionalProperties":false}`),
