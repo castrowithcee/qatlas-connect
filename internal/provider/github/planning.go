@@ -526,8 +526,8 @@ type IssueRef struct {
 }
 
 // Planning is the answer of a project change: the item it concerns, the issue it created, and the outcome
-// of every field change in name order. Complete is true only when every step succeeded; otherwise Error
-// says what stopped it. Whatever already happened stays reported, so nothing that exists is created twice.
+// of every field change in name order. Complete is true only when every step succeeded, else Error says
+// why. Whatever already happened stays reported, so nothing that exists is created twice.
 type Planning struct {
 	ItemID   string        `json:"item_id,omitempty"`
 	Issue    *IssueRef     `json:"issue,omitempty"`
@@ -778,50 +778,6 @@ func (c *Client) addIssue(ctx context.Context, repo target, number int, values F
 	return c.finish(ctx, op, &Planning{ItemID: itemID}, info.id, changes), nil
 }
 
-const draftMutation = `mutation($project:ID!,$title:String!,$body:String){add:addProjectV2DraftIssue(` +
-	`input:{projectId:$project,title:$title,body:$body}){projectItem{id}}}`
-
-// CreateDraft adds one draft issue to the bound project and then writes the given field values.
-func (c *Client) CreateDraft(ctx context.Context, title string, body *string, values FieldValues) (*Planning, error) {
-	const op = "create draft issue"
-	if c.target.kind != kindProject {
-		return nil, providerError(op, "this connection is not bound to a project")
-	}
-	if err := (IssueContent{Title: &title, Body: body}).check(true); err != nil {
-		return nil, err
-	}
-	inputs, err := values.inputs()
-	if err != nil {
-		return nil, err
-	}
-	info, _, err := c.resolve(ctx, op, planningRequest{fields: len(inputs) > 0})
-	if err != nil {
-		return nil, err
-	}
-	changes, err := info.resolve(inputs)
-	if err != nil {
-		return nil, err
-	}
-	variables := map[string]any{"project": info.id, "title": title, "body": nil}
-	if body != nil {
-		variables["body"] = *body
-	}
-	var added struct {
-		Add *struct {
-			Item *struct {
-				ID string `json:"id"`
-			} `json:"projectItem"`
-		} `json:"add"`
-	}
-	if err := c.mutate(ctx, op, draftMutation, variables, &added); err != nil {
-		return nil, err
-	}
-	if added.Add == nil || added.Add.Item == nil || added.Add.Item.ID == "" {
-		return nil, invalidResponse(op, true)
-	}
-	return c.finish(ctx, op, &Planning{ItemID: added.Add.Item.ID}, info.id, changes), nil
-}
-
 const archiveMutation = `mutation($project:ID!,$item:ID!){archive:archiveProjectV2Item(` +
 	`input:{projectId:$project,itemId:$item}){item{id}}}`
 
@@ -867,26 +823,25 @@ func (c *Client) ArchiveItem(ctx context.Context, itemID string) (*Archived, err
 }
 
 // CreatePlannedIssue opens one issue in a repository the connection allows, adds it to the bound project,
-// and writes the given field values, each step in a request of its own. The project and every field value
-// are resolved before the issue is created. Once the issue exists, the answer reports it, whatever fails
-// afterwards.
+// and writes the given field values. The project and every field value are resolved before the issue is
+// created. Once the issue exists, the answer reports it, whatever fails afterwards.
 func (c *Client) CreatePlannedIssue(ctx context.Context, repository string, content IssueContent,
-	values FieldValues) (*Planning, error) {
+	values FieldValues) (*PlannedIssue, error) {
 	repo, err := c.allowed.choose(kindRepository, repository)
 	if err != nil {
 		return nil, err
 	}
-	return c.createPlannedIssue(ctx, repo, content, values)
+	return c.createPlannedIssue(ctx, repo, issueCreateArguments{IssueContent: content}, repo, values)
 }
 
 // createPlannedIssue is CreatePlannedIssue for a repository selectTarget has already checked.
-func (c *Client) createPlannedIssue(ctx context.Context, repo target, content IssueContent,
-	values FieldValues) (*Planning, error) {
+func (c *Client) createPlannedIssue(ctx context.Context, repo target, a issueCreateArguments,
+	parentRepo target, values FieldValues) (*PlannedIssue, error) {
 	const op = "create planned issue"
 	if c.target.kind != kindProject {
 		return nil, providerError(op, "this connection is not bound to a project")
 	}
-	if err := content.check(true); err != nil {
+	if err := a.check(); err != nil {
 		return nil, err
 	}
 	inputs, err := values.inputs()
@@ -901,18 +856,19 @@ func (c *Client) createPlannedIssue(ctx context.Context, repo target, content Is
 	if err != nil {
 		return nil, err
 	}
-	issue, nodeID, err := c.createIssue(ctx, repo, content)
+	issue, nodeID, err := c.on(repo).createIssueWith(ctx, a, parentRepo)
 	if err != nil {
 		return nil, err
 	}
-	result := &Planning{Issue: &IssueRef{Number: issue.Number, Repository: repo.owner + "/" + repo.repo,
-		URL: issue.URL}}
+	result := &PlannedIssue{Planning: Planning{Issue: &IssueRef{Number: issue.Number, Repository: repo.owner + "/" + repo.repo,
+		URL: issue.URL}}, IssueProof: issue.IssueProof}
 	itemID, err := c.addItem(ctx, op, info.id, nodeID)
 	if err != nil {
 		result.Fields = notSent(changes)
 		result.Error = "the issue was created but not added to the project: " + messageOf(err)
-		return result, nil
+		return result.settle(), nil
 	}
 	result.ItemID = itemID
-	return c.finish(ctx, op, result, info.id, changes), nil
+	c.finish(ctx, op, &result.Planning, info.id, changes)
+	return result.settle(), nil
 }

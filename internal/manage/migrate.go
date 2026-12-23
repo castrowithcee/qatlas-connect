@@ -117,10 +117,7 @@ func (s *Service) MigrateSchema() (*Migration, error) {
 func (s *Service) migrate(cfg *config.Config, rev config.Revision) (*Migration, error) {
 	m := &Migration{Path: s.store.Path(), From: cfg.Version, Renamings: cfg.Renamings(),
 		OutdatedTargets: cfg.OutdatedTargets()}
-	v := s.vault()
-	if v != nil && v.Dir() != vault.New(filepath.Dir(s.store.Path())).Dir() {
-		v = nil
-	}
+	v := s.vaultToMigrate()
 	err := s.store.Transact(rev, func(save func(*config.Config) error) error {
 		var copies []string
 		discard := func() {
@@ -168,6 +165,20 @@ func (s *Service) migrate(cfg *config.Config, rev config.Revision) (*Migration, 
 		return s.readBack(cfg)
 	})
 	return m, err
+}
+
+// vaultToMigrate is the vault beside the configuration, nil for another one. It is nil as well for a vault
+// without a passphrase, which is neither read, written nor copied: ApproveOnEncrypt records the ids once it has
+// one.
+func (s *Service) vaultToMigrate() *vault.Vault {
+	v := s.vault()
+	if v == nil || v.Dir() != vault.New(filepath.Dir(s.store.Path())).Dir() {
+		return nil
+	}
+	if state, err := v.State(); err == nil && state == vault.StateUnencrypted {
+		return nil
+	}
+	return v
 }
 
 // reapprovalNeeded returns the connections of changed, whose scope the migration changes, that an encrypted

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -88,25 +87,6 @@ func TestResolveForwarded(t *testing.T) {
 		if _, err := r.ResolveForwarded(context.Background(),
 			ForwardRef{Name: "plain", Cred: config.Credential{Type: config.CredentialTypeKeyring}}); err == nil {
 			t.Fatal("ResolveForwarded() = nil, want an error")
-		}
-	})
-
-	t.Run("an unencrypted vault delivers directly", func(t *testing.T) {
-		red := &redact.Redactor{}
-		v := vault.New(t.TempDir())
-		for field, value := range map[string]string{"user": canaryUser, "pass": canaryPass} {
-			if err := v.Set("shared", field, value, nil); err != nil {
-				t.Fatalf("vault Set() = %v", err)
-			}
-		}
-		r := NewWith(nil, nil, nil, red).WithVault(v, nil)
-		ref := ForwardRef{Name: "shared", Cred: forwardCred(config.CredentialTypeVault)}
-		got, err := r.ResolveForwarded(context.Background(), ref)
-		if err != nil || got["user"] != canaryUser || got["pass"] != canaryPass {
-			t.Fatalf("ResolveForwarded() = %v, want both fields", err)
-		}
-		if err := r.UsableForwarded(context.Background(), wikiConnection(), ref); err != nil {
-			t.Errorf("UsableForwarded() = %v, want nil", err)
 		}
 	})
 }

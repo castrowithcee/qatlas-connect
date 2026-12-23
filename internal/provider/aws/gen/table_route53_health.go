@@ -12,6 +12,14 @@ const (
 		"The tool refuses a target IP address that is not public (private, loopback, link-local, unspecified, multicast, shared " +
 		"address space 100.64.0.0/10, documentation, and other reserved ranges, IPv4 and IPv6) and a name that is not a valid domain name; " +
 		"it cannot tell whose endpoint a public name or address is."
+	r53HealthPrivate = " With endpoint_type PRIVATE an ip_address must instead be a private address (RFC 1918 or fc00::/7), " +
+		"health_check_source_id is required, and the type cannot be CALCULATED, CLOUDWATCH_METRIC, or RECOVERY_CONTROL."
+	r53HealthUpdateTarget = " The confirmation does not show the target: check fully_qualified_domain_name or ip_address, port, and resource_path " +
+		"before confirming, because Route 53 then sends a request to that endpoint every 10 or 30 seconds. An ip_address must be public, " +
+		"or a private one (RFC 1918 or fc00::/7) when the check is PRIVATE: for a private address the tool first reads this check, which also " +
+		"needs route53:GetHealthCheck, and sends no change unless the read shows endpoint_type PRIVATE. Loopback, link-local, metadata, " +
+		"unspecified, multicast, shared, documentation, and other reserved addresses and a name that is not a valid domain name are always " +
+		"refused; the tool cannot tell whose endpoint a public name or address is."
 	r53HealthAlarm = " An alarm_identifier names a CloudWatch alarm by region and name; the region must be one the connection allows, " +
 		"and Route 53 looks the alarm up in the bound account."
 )
@@ -23,7 +31,11 @@ const r53HealthConfig = "type (HTTP, HTTPS, HTTP_STR_MATCH, HTTPS_STR_MATCH, TCP
 	"alarm_identifier (region and name, for CLOUDWATCH_METRIC), insufficient_data_health_status, and routing_control_arn"
 
 const r53HealthRecord = "id, caller_reference, linked_service, health_check_config (" + r53HealthConfig + "), health_check_version, " +
-	"and cloud_watch_alarm_configuration"
+	"and cloud_watch_alarm_configuration; the configuration of a private endpoint also carries endpoint_type and health_check_source_id"
+
+// r53HealthReadAnswer is the answer the generated test gives to the read of a check before a private address.
+const r53HealthReadAnswer = `<GetHealthCheckResponse xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><HealthCheck><Id>a</Id>` +
+	`<HealthCheckConfig><Type>TCP</Type><EndpointType>PRIVATE</EndpointType></HealthCheckConfig></HealthCheck></GetHealthCheckResponse>`
 
 // route53HealthTools are the health checks of the bound account.
 var route53HealthTools = []Operation{
@@ -87,13 +99,15 @@ var route53HealthTools = []Operation{
 		Operation: "CreateHealthCheck", Object: "health-check", Action: "create", Effect: "create", Idempotency: "non-idempotent",
 		Title: "Create a Route 53 health check",
 		Description: "Create a health check from health_check_config: an endpoint check (HTTP, HTTPS, HTTP_STR_MATCH, HTTPS_STR_MATCH, TCP) " +
-			"of a public ip_address or fully_qualified_domain_name, a CALCULATED check over child_health_checks, or a CLOUDWATCH_METRIC check " +
+			"of a public ip_address or fully_qualified_domain_name (or of a private endpoint with endpoint_type PRIVATE), a CALCULATED check over child_health_checks, or a CLOUDWATCH_METRIC check " +
 			"over an alarm. Needs route53:CreateHealthCheck. A health check with this call's token and another configuration answers " +
 			"HealthCheckAlreadyExists, and the same token with the same configuration returns the existing check; the account's quota " +
-			"answers TooManyHealthChecks. The call token is generated and returned as client_token." + r53HealthTarget + r53HealthAlarm +
+			"answers TooManyHealthChecks. The call token is generated and returned as client_token." + r53HealthTarget + r53HealthPrivate + r53HealthAlarm +
 			r53HealthCost,
 		Arguments: map[string]Argument{
-			"HealthCheckConfig": {Description: "The configuration: " + r53HealthConfig + ". type is required"},
+			"HealthCheckConfig": {Description: "The configuration: " + r53HealthConfig + ", endpoint_type (PUBLIC, the default, or PRIVATE " +
+				"for an endpoint in a VPC, which cannot change later), and health_check_source_id (required with PRIVATE and only " +
+				"allowed with it: the ID of the health check source that sends the requests). type is required"},
 		},
 		Fields: map[string]Field{
 			"HealthCheck": {Description: "The new health check: " + r53HealthRecord},
@@ -106,6 +120,7 @@ var route53HealthTools = []Operation{
 		Examples: []Example{
 			{Description: "Check an HTTPS endpoint", Arguments: `{"health_check_config":{"type":"HTTPS","fully_qualified_domain_name":"www.example.com","port":443,"resource_path":"/health","request_interval":30,"failure_threshold":3}}`},
 			{Description: "Check a TCP port of a public address", Arguments: `{"health_check_config":{"type":"TCP","ip_address":"198.51.101.7","port":25}}`},
+			{Description: "Check a private endpoint in a VPC", Arguments: `{"health_check_config":{"type":"TCP","ip_address":"10.0.1.25","port":5432,"endpoint_type":"PRIVATE","health_check_source_id":"example-source-id"}}`},
 			{Description: "Follow a CloudWatch alarm", Arguments: `{"health_check_config":{"type":"CLOUDWATCH_METRIC","alarm_identifier":{"region":"eu-central-1","name":"orders-errors"},"insufficient_data_health_status":"LastKnownStatus"}}`},
 		},
 	}, "health-check"),
@@ -116,11 +131,12 @@ var route53HealthTools = []Operation{
 			"read it with aws.route53.health-check.get, and when the check changed in between Route 53 answers HealthCheckVersionMismatch and " +
 			"changes nothing. Every successful call raises the version, so repeating a call with the same version fails and the call " +
 			"is not repeated automatically. reset_elements sets fully_qualified_domain_name, regions, resource_path, or child_health_checks " +
-			"back to the default. The type of a check cannot change. Needs route53:UpdateHealthCheck." + r53HealthTarget + r53HealthAlarm,
+			"back to the default. The type of a check cannot change. Needs route53:UpdateHealthCheck." + r53HealthUpdateTarget + r53HealthAlarm,
 		Arguments: map[string]Argument{
 			"HealthCheckId":                {Description: descR53HealthID},
 			"HealthCheckVersion":           {Description: "Version of the check the change is based on; the change is refused when the check has another version"},
-			"IPAddress":                    {Description: "Public IPv4 or IPv6 address to check"},
+			"IPAddress":                    {Description: "IPv4 or IPv6 address to check: public, or private (RFC 1918 or fc00::/7) for a PRIVATE check; unchanged when left out"},
+			"HealthCheckSourceId":          {Description: "ID of the health check source that sends the requests of a PRIVATE check; unchanged when left out"},
 			"Port":                         {Description: "Port to check, 1 to 65535"},
 			"ResourcePath":                 {Description: "Path of an HTTP or HTTPS check, such as /health"},
 			"FullyQualifiedDomainName":     {Description: "Domain name to check, such as www.example.com"},
@@ -139,8 +155,10 @@ var route53HealthTools = []Operation{
 		Fields: map[string]Field{
 			"HealthCheck": {Description: "The health check after the change: " + r53HealthRecord},
 		},
-		Guards:     []string{"route53-health"},
-		SampleArgs: `{"health_check_id":"a","ip_address":"8.8.8.8","fully_qualified_domain_name":"www.example.com","regions":["us-east-1","us-west-1","eu-west-1"],"alarm_identifier":{"region":"eu-central-1","name":"a"}}`,
+		Guards:         []string{"route53-health"},
+		Readback:       "route53-health-private",
+		ReadbackAnswer: r53HealthReadAnswer,
+		SampleArgs:     `{"health_check_id":"a","ip_address":"8.8.8.8","fully_qualified_domain_name":"www.example.com","regions":["us-east-1","us-west-1","eu-west-1"],"alarm_identifier":{"region":"eu-central-1","name":"a"}}`,
 		Examples: []Example{
 			{Description: "Change the path and threshold", Arguments: `{"health_check_id":"11111111-2222-3333-4444-555555555555","health_check_version":2,"resource_path":"/ready","failure_threshold":5}`},
 			{Description: "Disable a check", Arguments: `{"health_check_id":"11111111-2222-3333-4444-555555555555","health_check_version":3,"disabled":true}`},
@@ -161,5 +179,8 @@ var route53HealthTools = []Operation{
 func init() {
 	declareGuards(
 		"route53-health",
+	)
+	declareReadbacks(
+		"route53-health-private",
 	)
 }

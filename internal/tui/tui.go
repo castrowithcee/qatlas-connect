@@ -40,6 +40,9 @@ import (
 // provider knowledge of its own; the caller supplies this function.
 type Tester func(ctx context.Context, connection string) (provider.Class, error)
 
+// loopMsg is the outcome of a command that applies itself in the event loop.
+type loopMsg interface{ apply(*Model) tea.Cmd }
+
 // testDoneMsg carries the outcome of a connection test back into the event loop.
 type testDoneMsg struct {
 	id    int
@@ -481,6 +484,8 @@ type Model struct {
 	findings *findingsState
 	// rename is the dry run of screenRename while it is open.
 	rename *renameState
+	// renaming is true while the dry run or the write of a rename runs; see renamerun.go.
+	renaming bool
 	// export and imp are the guided export or import of screenTransfer while one is open; never both.
 	export *exportState
 	imp    *importState
@@ -602,6 +607,8 @@ type Model struct {
 	// revision.go). Every write is committed against it, so a change another writer made meanwhile is
 	// reported as a conflict and never overwritten.
 	rev config.Revision
+	// foreignNote is the message last given about a change of the file (see foreign.go).
+	foreignNote string
 
 	// Credential store state. The editor never holds a secret: it holds where each role resolves from and
 	// which stages the resolver checked, both of which name no value.
@@ -636,11 +643,6 @@ type Model struct {
 	admin             manage.AdminSession
 	adminTimeoutValue time.Duration
 	adminTimeoutRead  bool
-	// decryptConfirm is the explicit y/n question before the vault's encryption is switched off, holding the
-	// already-verified current passphrase to run the switch with once it is answered y. It is cleared, and
-	// the passphrase dropped, the moment the question is answered either way.
-	decryptConfirm    bool
-	decryptPassphrase string
 	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
 	// warning, is open; it is cleared the moment it is answered.
 	keepConfirm *shownSettings
@@ -709,8 +711,7 @@ type Model struct {
 	// updateUnlocked is whether the vault was unlocked when the installation started; the restarted editor
 	// is told. restart replaces the process after an installation, nil where this platform cannot, and
 	// execute runs the command that does so with the terminal released. restartPath, restartFrom and
-	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to,
-	// and restartNote what a restarted editor says in the unlock dialog it opens.
+	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to.
 	updateUnlocked bool
 	restart        *Restart
 	execute        func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
@@ -718,7 +719,6 @@ type Model struct {
 	restartFrom    string
 	restartTo      string
 	restartBack    screen
-	restartNote    string
 	// backdrop is set while a screen is drawn as the background of a dialog: the dialog shows what the
 	// screen would show for its own input.
 	backdrop bool
@@ -784,6 +784,11 @@ type Model struct {
 	vaultUnlock          *vaultUnlockPrompt
 	vaultLockConfirm     bool
 	vaultLockBack        screen
+
+	// vaultHeld is what drawing shows of the vault. vaultChanging is set while a message that may change it is
+	// handled; nothing read is held then. See statecache.go.
+	vaultHeld     *vaultCache
+	vaultChanging bool
 
 	// vaultKeptByProcess and vaultKeptHere cache that the vault is kept unlocked, as the vault process reports
 	// it and as this window reads it from the settings it holds the key for: no deadline then applies.
@@ -890,6 +895,7 @@ func (m *Model) Init() tea.Cmd {
 			m.screen = screenVaultUnlock
 		}
 	}
+	m.askMissingPassphrase()
 	return tea.Batch(cmds...)
 }
 
@@ -910,6 +916,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.syncChoice()
 	m.syncQuestion()
 	m.syncKitForm()
+	defer m.handleFresh(msg)()
 	switch msg := msg.(type) {
 	case kittui.InputBatch:
 		var cmds []tea.Cmd
@@ -951,6 +958,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handlePlannedVaultMigrate(msg)
 	case vaultMigrateWrittenMsg:
 		return m, m.handleVaultMigrateWritten(msg)
+	case renameAnswer:
+		return m, msg.apply(m)
 	case setupSavedMsg:
 		return m, m.setupSaved(msg)
 	case payloadSavedMsg:
@@ -959,9 +968,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleApprovalSweep(msg)
 	case approvalActionMsg:
 		return m, m.handleApprovalAction(msg)
-	case approvalOriginMsg:
-		m.handleApprovalOrigin(msg)
-		return m, nil
+	case loopMsg:
+		return m, msg.apply(m)
 	case tokenActionMsg:
 		return m, m.handleTokenAction(msg)
 	case vaultUnlockedMsg:
@@ -982,7 +990,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case vaultTickMsg:
 		m.refreshRequests()
 		m.syncRequestList()
-		return m, tea.Batch(m.vaultKeyTick(), vaultTick())
+		return m, tea.Batch(m.vaultKeyTick(), vaultTick(), m.checkConfig())
 	case requestDecisionMsg:
 		return m, m.handleRequestDecision(msg)
 	case requestClosedMsg:
@@ -2496,14 +2504,6 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		}
 		m.status = tr(tCancelledUnlocked)
 		return nil
-	case m.decryptConfirm:
-		passphrase := m.decryptPassphrase
-		m.decryptConfirm, m.decryptPassphrase, m.screen = false, "", screenForm
-		if yes {
-			return m.runVaultDecrypt(passphrase)
-		}
-		m.status = tr(tCancelledEncrypted)
-		return nil
 	case m.migratePlanConfirm:
 		m.migratePlanConfirm = false
 		if yes {
@@ -2569,7 +2569,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	if role != "" {
 		return m.requireAdmin(func() tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
-				return m.removeVaultSecret(m.editing, role)
+				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
 			}
 			return m.removeSecret(m.editing, role)
 		})
@@ -2612,6 +2612,13 @@ func (m *Model) testConnection(name string) tea.Cmd {
 		msg := testDoneMsg{id: id, class: class}
 		if err != nil {
 			msg.err = connectionTestError(err)
+			// A connection that waits for approval never reaches its server; where it trusts certificates,
+			// the server may show why.
+			if manage.NeedsApproval(err) {
+				if check := svc.CheckServer(ctx, name, nil); check.Changed {
+					msg.server = &check
+				}
+			}
 		} else if class == provider.ClassTLS {
 			check := svc.CheckServer(ctx, name, nil)
 			msg.server = &check
@@ -2624,7 +2631,10 @@ func (m *Model) testConnection(name string) tea.Cmd {
 // errors stay intact for redaction, but receive context when they are displayed by finishTest.
 func connectionTestError(err error) string {
 	var locked *secret.VaultLockedError
-	if errors.As(err, &locked) {
+	if errors.As(err, &locked) && locked.NoPassphrase {
+		return err.Error()
+	}
+	if locked != nil {
 		// The resolver never asked this editor's own terminal for the passphrase (see tuiSecrets in
 		// internal/cli); it just reported the vault locked, the same as an agent gets over MCP.
 		return err.Error() + tr(tFormRunQatlasVaultUnlockFirst)
@@ -2657,12 +2667,11 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
+	m.testNote = ""
 	if done.err != "" {
-		// Redaction happens before anything reaches the model, including an unexpected provider error.
-		m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+		m.failTest(done)
 		return
 	}
-	m.testNote = ""
 	if done.server != nil {
 		name := m.testName
 		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
@@ -2671,6 +2680,28 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.testNote = m.serverNote(*done.server)
 	}
 	m.testClass = done.class
+}
+
+// failTest shows why the test could not run. Where the server of a connection that waits for approval was
+// read (see testConnection), the question about it or what stands in its way goes first.
+func (m *Model) failTest(done testDoneMsg) {
+	// Redaction happens before anything reaches the model, including an unexpected provider error.
+	m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+	if done.server == nil {
+		return
+	}
+	name := m.testName
+	switch done.server.Finding {
+	case provider.CertificateUnread:
+	case provider.CertificateTrusted:
+		m.fail = tr(trustedButOpen(*done.server), name)
+	default:
+		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
+			m.fail = ""
+			return
+		}
+		m.fail = m.serverNote(*done.server)
+	}
 }
 
 // quit ends the editor. A running test is cancelled first, so its context never outlives the editor.
@@ -2741,6 +2772,9 @@ func (m *Model) showList() tea.Cmd {
 		return nil
 	}
 	m.screen = screenList
+	if m.section == sectionOverview {
+		return m.loadOverviewActivity()
+	}
 	if m.section != sectionCredentials {
 		return nil
 	}
@@ -2991,7 +3025,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			choice = storageVault
 		}
 		if cred.Type != "" {
-			choice = storageChoice(m.storagePlace(name, cred))
+			choice = storagePlace(cred)
 		}
 		provider := m.credentialProvider(name, cred)
 		fields = append(fields,
@@ -3123,11 +3157,7 @@ func (m *Model) commitForm() tea.Cmd {
 // askFormRename); otherwise the core owns every rule, including that a name must not be empty.
 func (m *Model) commitConsented(consent *manage.CertificateConsent) tea.Cmd {
 	if to, ok := m.formRename(); ok {
-		cmd := m.askFormRename(to)
-		if m.rename != nil {
-			m.rename.consent = consent
-		}
-		return cmd
+		return m.askFormRename(to, consent)
 	}
 	return m.save(m.entryKey().value(), consent)
 }
@@ -3716,6 +3746,7 @@ func (m *Model) View() tea.View {
 
 // render draws the frame: the configuration path, the sections, and the workspace with the current screen.
 func (m *Model) render() string {
+	defer m.readOnce()()
 	view, cursor := takeCursor(m.renderFrame())
 	m.cursor = cursor
 	if styles.filled && view != "" {
@@ -4444,8 +4475,8 @@ type nextStepItem struct {
 	target section
 }
 
-// nextSteps are all the open next steps in order of importance, never empty: open approvals, then a vault
-// without a passphrase, then the connection setup or its test.
+// nextSteps are all the open next steps in order of importance, never empty: open approvals, then a
+// credentials.yaml to migrate, then a vault without a passphrase, then the connection setup or its test.
 func (m *Model) nextSteps() []nextStepItem {
 	var steps []nextStepItem
 	if n := len(m.requests); n > 0 {
@@ -4453,6 +4484,9 @@ func (m *Model) nextSteps() []nextStepItem {
 	}
 	if m.hasOpenApprovals() {
 		steps = append(steps, nextStepItem{tr(tStepOpen, sectionApprovals.ref()), sectionApprovals})
+	}
+	if m.vaultRead().legacy() {
+		steps = append(steps, nextStepItem{tr(tStepMigrate, sectionVault.ref()), sectionVault})
 	}
 	if m.vaultUnencrypted() {
 		steps = append(steps, nextStepItem{tr(tStepVaultPassphrase, sectionVault.ref()), sectionVault})
@@ -4678,7 +4712,7 @@ func (m *Model) cells(name string) []string {
 			}
 			roles = append(roles, role+" "+state)
 		}
-		return []string{name, m.storagePlace(name, cred), strings.Join(roles, ", ")}
+		return []string{name, storagePlace(cred), strings.Join(roles, ", ")}
 	case sectionConnections:
 		conn := m.cfg.Connections[name]
 		effects := make([]string, 0, len(config.Effects()))
@@ -4826,15 +4860,6 @@ func (m *Model) confirmAsk() (ask, bool) {
 		return m.settingsTakeoverAsk(), true
 	case m.vaultLockConfirm:
 		return m.vaultLockAsk(), true
-	case m.decryptConfirm:
-		return ask{
-			title:        tAskDecrypt,
-			question:     tr(tDecryptTitle),
-			consequence:  tr(tDecryptConsequence),
-			irreversible: true,
-			answers:      yesNo("{yes} turn off", "{no}/{back} keep it encrypted"),
-			keep:         actNo,
-		}, true
 	case m.migratePlanConfirm:
 		return m.migratePlanAsk(), true
 	case m.migrateDeleteConfirm:

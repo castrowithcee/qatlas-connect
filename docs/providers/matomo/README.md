@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-24
-updated: 2026-11-03
+updated: 2026-12-23
 ---
 
 # Matomo
@@ -95,6 +95,8 @@ targets:
 - a cursor is bound to the exclusions, so it ends with a change of them;
 - a segment, annotation, or other object for all websites (`idSite` 0) stays readable; changing it needs a
   connection that reaches every website.
+
+The figures of a [roll-up](roll-ups.md) website include all its source websites, also those outside the targets and exclusions.
 
 Exclusions never change which tools a connection is offered, and the instance tools still need `instance`.
 Instance-wide changes (global settings, `matomo.site-groups.rename`, `matomo.tracking-failures.delete-all`,

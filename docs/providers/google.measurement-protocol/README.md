@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-23
 ---
 
 # Google Measurement Protocol
@@ -52,10 +52,26 @@ Arguments:
 | `non_personalized_ads` | no | Deprecated by Google in favor of `consent` |
 | `consent` | no | `ad_user_data` and `ad_personalization`, each `GRANTED` or `DENIED` |
 | `user_properties` | no | Up to 25 entries of name and scalar value |
+| `user_data` | no | Hashed user-provided data, see below |
+| `user_location` | no | `city`, `region_id` (ISO 3166-2), `country_id` (ISO 3166-1 alpha-2), `subcontinent_id` and `continent_id` (UN M49) |
+| `ip_override` | no | IPv4 or IPv6 address Google derives the location from; Google ignores it beside `user_location` |
+| `device` | no | `category`, `language`, `screen_resolution` (`WIDTHxHEIGHT`), `operating_system`, `operating_system_version`, `model`, `brand`, `browser`, `browser_version` |
+| `user_agent` | no | User agent Google derives the device from; Google ignores it beside `device` |
+| `validation_behavior` | no | `RELAXED` (Google's default) or `ENFORCE_RECOMMENDATIONS` |
+
+Each event may carry its own `timestamp_micros`, which overrides the one of the request.
+
+`user_data` takes `sha256_email_address` and `sha256_phone_number` as lists of up to 3 values, and `address` as
+a list of up to 2 objects with `sha256_first_name`, `sha256_last_name`, `sha256_street`, `city`, `region`,
+`postal_code`, and `country`. Every `sha256_` value is the SHA-256 hash of the normalized value as 64 hex
+characters. Qatlas refuses anything else, so no clear text is sent in these fields. Normalize and hash as
+[Google describes](https://developers.google.com/analytics/devguides/collection/ga4/uid-data); Qatlas does
+neither. The other address fields go to Google unhashed. Google recommends sending `user_id` with `user_data`.
 
 Qatlas never sets `consent` itself. Pass it only as the user decided it. `client_id`, `user_id`,
-`user_properties`, and event parameters can be personal data; they go to Google, and Qatlas does not log
-them. The invoke log records the operation, the connection, and the sizes, never the arguments.
+`user_properties`, event parameters, `user_data`, `user_location`, and `ip_override` can be personal data;
+they go to Google, and Qatlas does not log them. The invoke log records the operation, the connection, and the
+sizes, never the arguments.
 
 ### Checks before sending
 
@@ -76,10 +92,13 @@ before it sends anything or reads the secret:
   property without an error, and allows 500 on an Analytics 360 property. Qatlas refuses above 500 and cannot
   tell which kind of property the stream belongs to, so keep values to 100 characters.
 - User property values are at most 36 characters.
-- `timestamp_micros` is a time in microseconds within the past 72 hours.
+- `timestamp_micros`, of the request and of an event, is a time in microseconds within the past 72 hours.
+- `user_data` values in `sha256_` fields are 64 hex characters, `ip_override` is an IP address, and country,
+  region, continent, and screen resolution have the forms above.
 - Nested values and the `items` list of ecommerce events are not supported.
 
-Two bounds are Qatlas's own, because Google names none: `client_id` and `user_id` have at most 256 characters.
+Some bounds are Qatlas's own, because Google names none: `client_id`, `user_id`, and the free-text fields of
+`user_data`, `user_location`, and `device` have at most 256 characters, `user_agent` at most 1024.
 
 ### The result says sent, never accepted
 

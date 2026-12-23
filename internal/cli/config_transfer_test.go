@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/spf13/pflag"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 const otherConfig = `
@@ -66,9 +66,7 @@ func transferSource(t *testing.T) string {
 	if err := os.WriteFile(configIn(dir), []byte(transferConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := vault.New(dir).Set("wiki-vault", "token-id", canaryVault, offeringPassphrase("")); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, dir, vaulttest.Secret{Credential: "wiki-vault", Role: "token-id", Value: canaryVault})
 	return dir
 }
 

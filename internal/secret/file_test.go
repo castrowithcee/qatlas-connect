@@ -16,11 +16,11 @@ func tempFile(t *testing.T) *File {
 
 // setFixture writes one entry the way the removed Set once did, switch turned on. Nothing in this build
 // writes credentials.yaml any more; this stands in for that legacy writer so the tests can still build the
-// fixtures the compatibility reader, Delete, and Holds are checked against.
+// fixtures All, Delete, and Holds are checked against.
 func setFixture(t *testing.T, f *File, credential, role, value string) {
 	t.Helper()
 	c, err := f.load()
-	if err != nil && !errors.Is(err, ErrDisabled) && !errors.Is(err, ErrNoEntry) {
+	if err != nil && !errors.Is(err, errNoFile) {
 		t.Fatalf("load fixture: %v", err)
 	}
 	if c.Credentials == nil {
@@ -37,8 +37,13 @@ func setFixture(t *testing.T, f *File, credential, role, value string) {
 	}
 }
 
-// The compatibility reader delivers only what setFixture, standing in for the removed writer, put on disk
-// with the switch set, at mode 0600.
+// valueOf reads the entry of credName and role the way a migration does.
+func valueOf(f *File) (string, error) {
+	all, err := f.All()
+	return all[credName][role], err
+}
+
+// setFixture, standing in for the removed writer, leaves the file at mode 0600 with its header.
 func TestFileSet(t *testing.T) {
 	f := tempFile(t)
 
@@ -66,80 +71,55 @@ func TestFileSet(t *testing.T) {
 		t.Errorf("file = %q, want the explaining header first", data)
 	}
 
-	got, err := f.Get(credName, role)
+	got, err := valueOf(f)
 	if err != nil || got != canaryPlaintext {
-		t.Errorf("Get() = %q, %v, want the stored value", got, err)
+		t.Errorf("All() = %q, %v, want the stored value", got, err)
 	}
 }
 
-// Without the switch the file delivers nothing, however complete it looks.
-func TestFileWithoutTheSwitch(t *testing.T) {
+func TestFileThatIsNotACredentialFile(t *testing.T) {
 	f := tempFile(t)
-	body := "version: 1\nallow_plaintext: false\ncredentials:\n  " + credName + ":\n    " + role + ": " + canaryPlaintext + "\n"
-	if err := os.WriteFile(f.Path(), []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(f.Path(), []byte("nonsense: [1, 2\n"), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-
-	if _, err := f.Get(credName, role); !errors.Is(err, ErrDisabled) {
-		t.Errorf("Get() = %v, want ErrDisabled", err)
+	_, err := f.All()
+	if err == nil {
+		t.Fatal("All() = nil, want a read failure")
+	}
+	if strings.Contains(err.Error(), "nonsense") {
+		t.Errorf("error = %q, want it to quote no line of the file", err)
+	}
+	if !f.Pending() {
+		t.Error("Pending() = false for a file that cannot be read")
 	}
 }
 
-func TestFileGetStates(t *testing.T) {
-	t.Run("an absent file is not enabled", func(t *testing.T) {
-		if _, err := tempFile(t).Get(credName, role); !errors.Is(err, ErrDisabled) {
-			t.Errorf("Get() = %v, want ErrDisabled", err)
-		}
-	})
-
-	t.Run("a switched-on file without the entry", func(t *testing.T) {
-		f := tempFile(t)
-		setFixture(t, f, credName, "token-secret", canaryPlaintext)
-		if _, err := f.Get(credName, role); !errors.Is(err, ErrNoEntry) {
-			t.Errorf("Get() = %v, want ErrNoEntry", err)
-		}
-	})
-
-	t.Run("a file that is not a fallback at all", func(t *testing.T) {
-		f := tempFile(t)
-		if err := os.WriteFile(f.Path(), []byte("nonsense: [1, 2\n"), 0o600); err != nil {
-			t.Fatalf("write fixture: %v", err)
-		}
-		_, err := f.Get(credName, role)
-		if err == nil || errors.Is(err, ErrNoEntry) || errors.Is(err, ErrDisabled) {
-			t.Errorf("Get() = %v, want a read failure", err)
-		}
-		if strings.Contains(err.Error(), "nonsense") {
-			t.Errorf("error = %q, want it to quote no line of the file", err)
-		}
-	})
-}
-
-// Deleting the last entry removes the file, so no switched-on plaintext file stays behind empty.
+// Deleting the last entry empties the file and leaves it: only a migration removes it.
 func TestFileDelete(t *testing.T) {
 	f := tempFile(t)
 	setFixture(t, f, credName, role, canaryPlaintext)
 	setFixture(t, f, credName, "token-secret", canaryPlaintext)
 
-	if err := f.Delete(credName, role); err != nil {
-		t.Fatalf("Delete() = %v", err)
+	for _, name := range []string{role, "token-secret"} {
+		if !f.Pending() {
+			t.Fatal("Pending() = false while an entry remains")
+		}
+		if err := f.Delete(credName, name); err != nil {
+			t.Fatalf("Delete() = %v", err)
+		}
+		if _, err := os.Stat(f.Path()); err != nil {
+			t.Fatalf("the file is gone: %v", err)
+		}
 	}
-	if _, err := os.Stat(f.Path()); err != nil {
-		t.Fatalf("the file is gone while an entry remains: %v", err)
-	}
-	if err := f.Delete(credName, "token-secret"); err != nil {
-		t.Fatalf("Delete() = %v", err)
-	}
-	if _, err := os.Stat(f.Path()); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the empty file was kept: %v", err)
+	if f.Pending() {
+		t.Error("Pending() = true for a file without entries")
 	}
 	if err := f.Delete(credName, role); !errors.Is(err, ErrNoEntry) {
 		t.Errorf("Delete() = %v, want ErrNoEntry", err)
 	}
 }
 
-// switchOff turns the fallback off while leaving every entry in place, the state the file header itself
-// suggests to a reader who wants the file to stop delivering.
+// switchOff sets allow_plaintext to false while leaving every entry in place.
 func switchOff(t *testing.T, f *File) {
 	t.Helper()
 	data, err := os.ReadFile(f.Path())
@@ -152,18 +132,13 @@ func switchOff(t *testing.T, f *File) {
 	}
 }
 
-// What Holds reports must be removable. The switch decides whether the file delivers a secret, not whether
-// it can be cleaned up: an entry named as present that nothing can remove is a dead end.
+// What Holds reports must be removable, whatever allow_plaintext says: an entry named as present that nothing can remove is a dead end.
 func TestInertFileCanStillBeCleanedUp(t *testing.T) {
 	f := tempFile(t)
 	setFixture(t, f, credName, role, canaryPlaintext)
 	setFixture(t, f, "other", role, canaryPlaintext)
 	switchOff(t, f)
 
-	// It delivers nothing, and it does hold something: two different questions, two different answers.
-	if _, err := f.Get(credName, role); !errors.Is(err, ErrDisabled) {
-		t.Errorf("Get() = %v, want the switch to keep it from delivering", err)
-	}
 	holds, err := f.Holds(credName, role)
 	if err != nil || !holds {
 		t.Fatalf("Holds() = %v, %v; want the entry on disk to be reported", holds, err)
@@ -179,7 +154,7 @@ func TestInertFileCanStillBeCleanedUp(t *testing.T) {
 	if holds, err := f.Holds("other", role); err != nil || !holds {
 		t.Errorf("Holds() = %v, %v; want the other entry kept", holds, err)
 	}
-	// Deleting neither switches the fallback on nor off.
+	// Deleting leaves allow_plaintext as it stood.
 	data, err := os.ReadFile(f.Path())
 	if err != nil {
 		t.Fatalf("read: %v", err)
@@ -202,8 +177,8 @@ func TestWidenedModeRefusesEveryOperation(t *testing.T) {
 	}
 
 	var tooOpen *PermissionError
-	if _, err := f.Get(credName, role); !errors.As(err, &tooOpen) {
-		t.Errorf("Get() = %v, want the mode refusal", err)
+	if _, err := f.All(); !errors.As(err, &tooOpen) {
+		t.Errorf("All() = %v, want the mode refusal", err)
 	}
 	if err := f.Delete(credName, role); !errors.As(err, &tooOpen) {
 		t.Errorf("Delete() = %v, want the mode refusal", err)

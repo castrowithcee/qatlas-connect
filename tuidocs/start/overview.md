@@ -12,12 +12,12 @@ This page explains what the Overview shows. An **agent** is an AI program that w
 - `Connections`, `Services` and `Credentials` count your entries, `Tokens` the keys with which an agent may approve changes itself.
 - `Requests` counts what agents have asked for and you have not decided.
 - `Approvals` counts connections that get no secrets until you approve them.
-- `needs encrypted vault`: this exists only once the vault, the protected store for your secrets, has a passphrase. Without one everything else still works.
+- `needs encrypted vault`: this exists only once the vault, the protected store for your secrets, has a passphrase. If a vault of an earlier version has none, it hands out no secret until you set one.
 - `vault locked` or `passphrase needed here`: the number cannot be read yet. {enter} on the tile opens the list, where you can enter the passphrase.
 
 ## Next steps
 
-The program names what is missing or waiting: set up a first connection, test one, decide a request, approve a connection, set a passphrase. {enter} opens the place. You may leave every step open.
+The program names what is missing or waiting: set up a first connection, test one, decide a request, approve a connection, set a passphrase, move an old `credentials.yaml` into the vault. {enter} opens the place. You may leave every step open.
 
 ## Recent activity
 

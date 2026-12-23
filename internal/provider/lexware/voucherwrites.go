@@ -213,10 +213,10 @@ func invokeVouchersCreate(ctx context.Context, resolved *config.Resolved, secret
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&input) != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	if err := input.validate(voucherStatusUnchecked); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
@@ -229,7 +229,7 @@ func invokeVouchersCreate(ctx context.Context, resolved *config.Resolved, secret
 func (c *Client) CreateVoucher(ctx context.Context, input voucherInput) (*createResult, error) {
 	const op = "create voucher"
 	if err := input.validate(voucherStatusUnchecked); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	return c.postObject(ctx, op, "/v1/vouchers", voucherPayload(voucherStatusUnchecked, input),
 		voucherMayExist, "a voucher")

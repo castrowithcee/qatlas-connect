@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/secret"
 )
 
 // overviewModel is an editor as New leaves it: on the Overview, tab line in focus.
@@ -123,7 +125,7 @@ func newEnvModel2(t *testing.T) (*Model, *config.Store, string) {
 func TestOverviewNamesAnUnencryptedVaultAndEnterOpensIt(t *testing.T) {
 	m := overviewModel(t, unencryptedVaultModel(t))
 	view := strings.Join(strings.Fields(m.render()), " ")
-	if !strings.Contains(view, "open Settings > Vault (6) to set a passphrase") {
+	if !strings.Contains(view, "the vault has no passphrase: open Settings > Vault (6) to set one") {
 		t.Fatalf("the Overview names no step for the unencrypted vault:\n%s", m.render())
 	}
 	if steps := m.nextSteps(); steps[0].target != sectionVault {
@@ -136,12 +138,37 @@ func TestOverviewNamesAnUnencryptedVaultAndEnterOpensIt(t *testing.T) {
 			m.overviewCursor = i
 		}
 	}
-	if line := m.render(); !strings.Contains(line, "> open Settings > Vault") {
+	if line := m.render(); !strings.Contains(line, "> the vault has no passphrase: open Settings > Vault") {
 		t.Errorf("the selection is not marked without colour:\n%s", line)
 	}
 	press(t, m, "enter")
 	if m.section != sectionVault || m.screen != screenForm {
 		t.Errorf("enter = section %v screen %v, want the Vault form", m.section, m.screen)
+	}
+}
+
+// Entries left in credentials.yaml are a next step that opens Settings > Vault, and nothing once none are left.
+func TestOverviewNamesTheCredentialsFileMigration(t *testing.T) {
+	dir, store, _, secrets, _ := storedCredential(t, nil)
+	writeLegacyPlaintext(t, dir, "reader", "token-id", "synthetic-legacy-value")
+	m, err := buildModel(store, nil, secrets, nil)
+	if err != nil {
+		t.Fatalf("New() = %v", err)
+	}
+	overviewModel(t, m)
+
+	const step = "move credentials.yaml into the vault in Settings > Vault"
+	if view := strings.Join(strings.Fields(m.render()), " "); !strings.Contains(view, step) {
+		t.Fatalf("the Overview does not name the migration:\n%s", m.render())
+	}
+	if steps := m.nextSteps(); steps[0].target != sectionVault {
+		t.Errorf("first step = %+v, want the Vault", steps[0])
+	}
+
+	mustNoError(t, os.Remove(filepath.Join(dir, secret.FileName)))
+	m.dropVaultCache()
+	if view := strings.Join(strings.Fields(m.render()), " "); strings.Contains(view, step) {
+		t.Errorf("the step remains without a file:\n%s", m.render())
 	}
 }
 

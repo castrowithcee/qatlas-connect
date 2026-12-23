@@ -12,7 +12,7 @@ import (
 
 const richNodeAttributes = `"notesInFlow":true,"notes":"Check this","executeOnce":false,"alwaysOutputData":true,` +
 	`"retryOnFail":true,"maxTries":9007199254740993,"waitBetweenTries":5000,"onError":"continueRegularOutput",` +
-	`"continueOnFail":true,"customTelemetryTags":{"tag":[{"key":"owner","value":"ops"}]},` +
+	`"extendsCredential":"httpBasicAuth","continueOnFail":true,"customTelemetryTags":{"tag":[{"key":"owner","value":"ops"}]},` +
 	`"createdAt":"2026-01-03T00:00:00.000Z","updatedAt":"2026-01-04T00:00:00.000Z"`
 
 // manyWithheld is a node with more withheld values than are listed, so it reports parameters_withheld.
@@ -41,7 +41,7 @@ func richWorkflow() string {
 		`"settings":{"saveExecutionProgress":true,"saveManualExecutions":"DEFAULT","saveDataErrorExecution":"all",` +
 		`"saveDataSuccessExecution":"none","executionTimeout":3600,"errorWorkflow":"EW1","timezone":"Europe/Berlin",` +
 		`"executionOrder":"v1","binaryMode":"separate","callerPolicy":"workflowsFromAList","callerIds":"14, 18",` +
-		`"timeSavedMode":"fixed","timeSavedPerExecution":2.5,"redactionPolicy":"all","availableInMCP":false,` +
+		`"timeSavedMode":"fixed","timeSavedPerExecution":2.5,"redactionPolicy":"all","redactCallerExecutions":false,"availableInMCP":false,` +
 		`"customTelemetryTags":[{"key":"team","value":"ops"}],"credentialResolverId":"cr1"},` +
 		`"staticData":{"lastId":"static-canary"},"pinData":{"Webhook":[{"json":{"a":"pin-canary"}}]},` +
 		`"meta":{"onboardingId":"ob1","templateId":"t1","instanceId":"i1","templateCredsSetupCompleted":true},` +
@@ -123,7 +123,7 @@ func TestWorkflowsGetReportsEveryDocumentedMemberExactly(t *testing.T) {
 			`"save_data_error_execution":"all","save_data_success_execution":"none","execution_timeout":3600,` +
 			`"error_workflow":"EW1","timezone":"Europe/Berlin","execution_order":"v1","binary_mode":"separate",` +
 			`"caller_policy":"workflowsFromAList","caller_ids":"14, 18","time_saved_mode":"fixed",` +
-			`"time_saved_per_execution":2.5,"redaction_policy":"all","available_in_mcp":false,` +
+			`"time_saved_per_execution":2.5,"redaction_policy":"all","redact_caller_executions":false,"available_in_mcp":false,` +
 			`"custom_telemetry_tags":[{"key":"team","value":"ops"}],"credential_resolver_id":"cr1"}`},
 		{[]any{"meta"}, `{"onboarding_id":"ob1","template_id":"t1","instance_id":"i1","template_creds_setup_completed":true}`},
 		{[]any{"tags"}, `[{"id":"t1","name":"billing","created_at":"2026-01-05T00:00:00.000Z","updated_at":"2026-01-06T00:00:00.000Z"}]`},
@@ -134,7 +134,8 @@ func TestWorkflowsGetReportsEveryDocumentedMemberExactly(t *testing.T) {
 			`"withheld_parameters":["/url"],"credentials":{"httpBasicAuth":{"id":"c1","name":"prod"}},` +
 			`"notes_in_flow":true,"notes":"Check this","execute_once":false,"always_output_data":true,` +
 			`"retry_on_fail":true,"max_tries":9007199254740993,"wait_between_tries":5000,` +
-			`"on_error":"continueRegularOutput","custom_telemetry_tags":{"tag":[{"key":"owner","value":"ops"}]},` +
+			`"on_error":"continueRegularOutput","extends_credential":"httpBasicAuth",` +
+			`"custom_telemetry_tags":{"tag":[{"key":"owner","value":"ops"}]},` +
 			`"created_at":"2026-01-03T00:00:00.000Z","updated_at":"2026-01-04T00:00:00.000Z"}`},
 		{[]any{"nodes", 0, "parameters_withheld"}, `true`},
 		{[]any{"active_version", "nodes", 2}, at(t, value, "nodes", 2)},
@@ -260,6 +261,7 @@ var wantAttributes = map[string]any{
 	"notesInFlow": true, "notes": "Check this", "executeOnce": false, "alwaysOutputData": true,
 	"retryOnFail": true, "maxTries": json.Number("9007199254740993"), "waitBetweenTries": json.Number("5000"),
 	"onError":             "continueRegularOutput",
+	"extendsCredential":   "httpBasicAuth",
 	"customTelemetryTags": map[string]any{"tag": []any{map[string]any{"key": "owner", "value": "ops"}}},
 }
 
@@ -358,7 +360,7 @@ func TestWorkflowsCreateSendsNodeAttributesAndWritableSettings(t *testing.T) {
 	})
 	node := `{"id":"n1","name":"Set","type":"n8n-nodes-base.set","notes_in_flow":true,"notes":"Check this",` +
 		`"execute_once":false,"always_output_data":true,"retry_on_fail":true,"max_tries":9007199254740993,` +
-		`"wait_between_tries":5000,"on_error":"continueRegularOutput",` +
+		`"wait_between_tries":5000,"on_error":"continueRegularOutput","extends_credential":"httpBasicAuth",` +
 		`"custom_telemetry_tags":{"tag":[{"key":"owner","value":"ops"}]},` +
 		`"created_at":"2026-01-03T00:00:00.000Z","updated_at":"2026-01-04T00:00:00.000Z"}`
 	settings := `{"save_execution_progress":"DEFAULT","save_manual_executions":false,` +
@@ -393,7 +395,7 @@ func TestWorkflowsUpdateRoundTripsReadSettings(t *testing.T) {
 	settings := `{"saveExecutionProgress":"DEFAULT","saveManualExecutions":false,"saveDataErrorExecution":"all",` +
 		`"saveDataSuccessExecution":"DEFAULT","executionTimeout":3600,"errorWorkflow":"EW1","timezone":"Europe/Berlin",` +
 		`"executionOrder":"v1","binaryMode":"separate","callerPolicy":"workflowsFromAList","callerIds":"14, 18",` +
-		`"timeSavedMode":"fixed","timeSavedPerExecution":2.5,"redactionPolicy":"all","availableInMCP":true,` +
+		`"timeSavedMode":"fixed","timeSavedPerExecution":2.5,"redactionPolicy":"all","redactCallerExecutions":false,"availableInMCP":true,` +
 		`"customTelemetryTags":[{"key":"team","value":"ops"}],"credentialResolverId":"cr1"}`
 	body := strings.Replace(withheldWorkflowJSON(ownWorkflow, withheldNodes), `"tags":[]`, `"tags":[],"settings":`+settings, 1)
 	var calls []call
@@ -435,7 +437,7 @@ func TestWorkflowsUpdateRoundTripsReadSettings(t *testing.T) {
 		"executionTimeout": 3600.0, "errorWorkflow": "EW1",
 		"timezone": "Europe/Berlin", "executionOrder": "v1", "callerPolicy": "workflowsFromAList",
 		"callerIds": "14, 18", "timeSavedMode": "fixed", "timeSavedPerExecution": 2.5, "redactionPolicy": "all",
-		"availableInMCP": true, "customTelemetryTags": []any{map[string]any{"key": "team", "value": "ops"}}}
+		"redactCallerExecutions": false, "availableInMCP": true, "customTelemetryTags": []any{map[string]any{"key": "team", "value": "ops"}}}
 	if !reflect.DeepEqual(put["settings"], want) {
 		t.Errorf("PUT settings = %v, want %v", put["settings"], want)
 	}

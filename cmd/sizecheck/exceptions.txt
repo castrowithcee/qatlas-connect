@@ -278,7 +278,6 @@ internal/manage/renamecredential.go:(*Service).planApprovals 96 29
 internal/manage/renamecredential.go:(*Service).planKeyring 51 18
 internal/manage/renamecredential.go:(*Service).renameCredential 86 27
 internal/manage/renamecredential_test.go:TestRenameVaultCredentialRenamesTheEntryAndCarriesValidApprovals 75 30
-internal/manage/renamefind.go:RenameFindings 41 16
 internal/manage/renameresume.go:(*Service).planRevertVault 78 27
 internal/manage/renameresume.go:CredentialLeftovers 44 17
 internal/manage/renameresume_test.go:TestAStoppedCredentialRenameIsNamedAndFinished 65 27
@@ -414,7 +413,6 @@ internal/provider/aws/restxml/error_test.go:TestErrorInSuccessStatus 53 16
 internal/provider/aws/restxml/error_test.go:TestS3ErrorAnswers 77 18
 internal/provider/aws/restxml/parse.go:(*decoder).structure 48 17
 internal/provider/aws/restxml/parse.go:parse 57 26
-internal/provider/aws/route53.go:checkRoute53Health 32 18
 internal/provider/aws/route53_delegation_test.go:TestRoute53CIDRCollectionLifecycle 53 21
 internal/provider/aws/route53_delegation_test.go:TestRoute53DelegationSetCreateReturnsNameServersAndToken 35 16
 internal/provider/aws/route53_dnssec_test.go:TestRoute53DNSSECToolsAreListedOnlyWrites 35 21
@@ -614,19 +612,16 @@ internal/provider/brave/web_test.go:TestWebSearchTextAndListsAreBounded 89 38
 internal/provider/dav/contactfilter.go:writeContactPropFilter 40 20
 internal/provider/dav/contactfull_test.go:TestParseContactReadsEveryRFC2426Property 68 17
 internal/provider/dav/contacts.go:ParseContact 67 13
-internal/provider/dav/contacts_write.go:NewContactCard 96 35
 internal/provider/dav/dav_test.go:TestEventDraftRoundTrip 26 16
 internal/provider/dav/eventfilter.go:writePropFilter 59 24
 internal/provider/dav/eventfull.go:fullFields 74 24
 internal/provider/dav/eventfull_test.go:TestFullEventBoundsListsAndOverrides 38 32
 internal/provider/dav/eventfull_test.go:TestFullEventReadsEveryProperty 86 43
-internal/provider/dav/events_write.go:NewEventDraft 56 16
 internal/provider/dav/events_write.go:timeProps 51 20
 internal/provider/dav/multistatus.go:(Server).ParseMultiStatus 164 127
 internal/provider/dav/original.go:parseError 53 21
 internal/provider/dav/tasks.go:ParseTask 58 16
 internal/provider/dav/tasks_write.go:(Server).ExistingTaskOf 60 28
-internal/provider/dav/tasks_write.go:NewTaskDraft 53 24
 internal/provider/excalidrawplus/browse.go:browseList 60 22
 internal/provider/excalidrawplus/browse_test.go:TestBrowseLevels 22 18
 internal/provider/excalidrawplus/content_manage.go 601
@@ -1046,7 +1041,6 @@ internal/provider/github/contents_test.go:TestContentsSatisfyTheirContractThroug
 internal/provider/github/contentswrite.go 917
 internal/provider/github/contentswrite.go:(*Client).createBranch 69 18
 internal/provider/github/contentswrite.go:(*Client).fastForwardRef 68 17
-internal/provider/github/contentswrite.go:checkFilesPushArguments 44 17
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).contentRoute 60 16
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).route 146 42
 internal/provider/github/contentswrite_test.go:TestContentsWriteToolsSatisfyTheirContractThroughTheApplicationCore 70 30
@@ -1133,7 +1127,6 @@ internal/provider/github/handover_test.go:TestHandoverToolsAreListedOnlyConfirme
 internal/provider/github/handover_test.go:TestTransferSendsOneRequestToAnOwnerTheConnectionNames 30 18
 internal/provider/github/interactionlimits_test.go:TestInteractionLimitsWorkAtEveryLevel 52 25
 internal/provider/github/issuedependencies_test.go:TestIssueDependenciesToolsSatisfyTheirContractThroughTheApplicationCore 50 18
-internal/provider/github/issuefields.go 564
 internal/provider/github/issuehistory.go 1220
 internal/provider/github/issuehistory.go:(*timelineRaw).base 55 18
 internal/provider/github/issuehistory.go:eventIssue 38 16
@@ -2019,7 +2012,6 @@ internal/provider/googlemaps/weather_test.go:TestWeatherCurrentSendsQueryAndShap
 internal/provider/googlemaps/weather_test.go:TestWeatherDaysSendsDaysAndShapesResult 24 16
 internal/provider/googlemaps/weather_test.go:TestWeatherHoursPagesThroughTheCursor 62 25
 internal/provider/googlemaps/weather_test.go:TestWeatherToolsRiskAndDescriptions 50 19
-internal/provider/googlemeasurementprotocol/events.go:buildBody 101 44
 internal/provider/googlemeasurementprotocol/googlemeasurementprotocol_test.go:TestSendOneEventSendsTheDocumentedRequest 34 19
 internal/provider/googlemerchant/accounts_write_test.go:TestAccountWriteDescriptorsCarryRiskAndToolListRequirement 47 20
 internal/provider/googlemerchant/accounts_write_test.go:TestUpdateSendsOnlyThePassedMembersAndTheirMask 30 17
@@ -2350,8 +2342,6 @@ internal/provider/infomaniakdrive/trash_test.go:TestTrashListPaginatesAndBoundsS
 internal/provider/infomaniakdrive/upload.go 611
 internal/provider/infomaniakdrive/upload.go:(*Client).exchange 68 23
 internal/provider/infomaniakdrive/upload.go:(*Client).uploadSession 76 19
-internal/provider/infomaniakdrive/upload.go:checkUploadTarget 29 16
-internal/provider/infomaniakdrive/upload.go:invokeFilesUpload 85 25
 internal/provider/infomaniakdrive/upload_test.go:TestUploadAboveTheDirectLimitUsesASessionOfChunks 33 22
 internal/provider/infomaniakdrive/upload_test.go:TestUploadInlineSendsOneDirectRequestToANewFile 24 21
 internal/provider/infomaniakmail/content_test.go:TestAttachmentsGetInline 48 18
@@ -2394,7 +2384,6 @@ internal/provider/lexware/lexware.go 1917
 internal/provider/lexware/lexware.go:(*Client).sendRaw 61 22
 internal/provider/lexware/lexware.go:(createInput).validate 61 40
 internal/provider/lexware/lexware.go:Register 98 3
-internal/provider/lexware/lexware.go:draftPayload 58 18
 internal/provider/lexware/lexware_test.go 1219
 internal/provider/lexware/lexware_test.go:TestCreateReportsUncertainOutcome 107 13
 internal/provider/lexware/lexware_test.go:TestGetInvoiceReadsExactlyTheRequestedInvoice 38 29
@@ -2851,7 +2840,6 @@ internal/provider/n8n/withheld.go:restoreParameters 72 24
 internal/provider/n8n/workflows.go 1123
 internal/provider/n8n/workflows.go:(settingsInput).wire 49 18
 internal/provider/n8n/workflows_test.go:TestWorkflowsListPaginatesAndDefensivelyFiltersByScope 49 16
-internal/provider/n8n/workflowsread.go 551
 internal/provider/nextcloud/activity.go 508
 internal/provider/nextcloud/activity.go:(*Client).ListActivity 81 26
 internal/provider/nextcloud/activity.go:(activityQuery).valid 30 28
@@ -2887,8 +2875,6 @@ internal/provider/nextcloud/deck_attachments_write_test.go:TestDeckAttachmentsUp
 internal/provider/nextcloud/deck_boards_write.go:readDeckWriteArguments 34 16
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsDeleteDeletesOnceAndIsAllowListOnly 45 26
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsUnclearOutcomeIsNeverRepeated 66 12
-internal/provider/nextcloud/deck_cards_write.go 528
-internal/provider/nextcloud/deck_cards_write.go:readDeckCardArguments 71 30
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsCreateMoveDeleteSendOneFixedRequest 56 29
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsDeleteIsAllowListOnly 33 17
 internal/provider/nextcloud/deck_comments.go 512
@@ -2923,7 +2909,6 @@ internal/provider/nextcloud/multistatus.go:parseMultiStatusBounded 123 61
 internal/provider/nextcloud/nextcloud.go 1943
 internal/provider/nextcloud/nextcloud.go:(*Client).ListFiles 55 16
 internal/provider/nextcloud/nextcloud.go:Register 220 3
-internal/provider/nextcloud/nextcloud.go:invokeUpload 65 18
 internal/provider/nextcloud/nextcloud.go:open 64 13
 internal/provider/nextcloud/nextcloud_test.go 1256
 internal/provider/nextcloud/nextcloud_test.go:TestConnectionTestChecksTheRootWithoutWriting 78 11
@@ -3083,18 +3068,15 @@ internal/provider/telegram/editmedia_test.go:TestEditMediaUploadsLocalFileAsMult
 internal/provider/telegram/editmedia_test.go:TestEditToolsRiskGroupAndProfiles 42 18
 internal/provider/telegram/editmedia_test.go:TestEditValuesRejectedBeforeIO 66 7
 internal/provider/telegram/files.go:invokeFilesDownloadWith 71 19
-internal/provider/telegram/forward.go:(*Client).transfer 54 16
 internal/provider/telegram/forward_test.go:TestTransferDescriptors 29 19
 internal/provider/telegram/gifts_test.go:TestGiftMembersAreInSchemaAndFields 71 18
 internal/provider/telegram/inline_test.go:TestUpdatesListShowsInlineUpdatesOnlyWithTheBotTarget 35 23
-internal/provider/telegram/interactions.go 514
 internal/provider/telegram/interactions.go:(PollOptions).validate 44 34
 internal/provider/telegram/interactions_test.go:TestInteractionBodiesAndPaths 69 25
 internal/provider/telegram/interactions_test.go:TestInteractionsRiskGroupAndAllowList 32 16
 internal/provider/telegram/media.go 862
 internal/provider/telegram/media.go:(*Client).parseSent 43 21
 internal/provider/telegram/media.go:(*Client).sendAlbum 78 20
-internal/provider/telegram/media.go:(*Client).sendSingle 55 17
 internal/provider/telegram/media_test.go:TestAlbumBuildsMediaWithAttachReferencesInOneRequest 41 18
 internal/provider/telegram/media_test.go:TestLivePhotoSendsOneMultipartRequestWithBothFiles 40 16
 internal/provider/telegram/media_test.go:TestMediaSchemaBoundsMatchTheCode 50 22
@@ -3126,13 +3108,9 @@ internal/provider/telegram/stickermeta.go 556
 internal/provider/telegram/stickermeta.go:invokeStickersetsSetThumbnailWith 79 19
 internal/provider/telegram/stickermeta_test.go:TestStickerMetaToolsRejectBeforeSecretsAndIO 91 12
 internal/provider/telegram/stickerorder_test.go:TestStickerOrderToolsRejectBeforeSecretsAndIO 101 15
-internal/provider/telegram/stickers.go 555
-internal/provider/telegram/stickers.go:invokeStickersSendWith 73 23
 internal/provider/telegram/stickers_test.go:TestStickerReadsPrintEveryDocumentedField 65 13
 internal/provider/telegram/stickers_test.go:TestStickerSetGetUsesAllowListAndRefsOnlyWithBot 44 27
-internal/provider/telegram/stickersets.go 530
 internal/provider/telegram/stickersets.go:invokeStickersUploadFileWith 62 14
-internal/provider/telegram/stickersets.go:invokeStickersetsCreateWith 69 17
 internal/provider/telegram/stickersets_test.go:TestStickerSetToolsRejectBeforeSecretsAndIO 82 20
 internal/provider/telegram/stickersets_test.go:TestStickerUploadFileSendsAnExactMultipartBodyAndReturnsABotRef 37 16
 internal/provider/telegram/stories.go 606
@@ -3164,7 +3142,6 @@ internal/provider/todoist/browse.go:browseResolveURL 42 19
 internal/provider/todoist/browse_test.go:TestBrowseProjectTreeAcrossPages 63 16
 internal/provider/todoist/changes.go 763
 internal/provider/todoist/changes.go:(taskFields).check 54 33
-internal/provider/todoist/changes.go:prepareTasksCreate 55 17
 internal/provider/todoist/changes.go:prepareTasksUpdate 46 20
 internal/provider/todoist/changes_test.go:TestChangesAreRefusedBeforeAnyIO 87 10
 internal/provider/todoist/changes_test.go:TestTaskChangesSendOneRequestEach 103 18
@@ -3312,7 +3289,6 @@ internal/provider/twentycrm/write.go:(*valueShape).accepts 64 25
 internal/provider/twentycrm/write_test.go:TestRecordsWriteNeverRepeatsAfterAnUnclearResult 49 17
 internal/release/version.go:(Version).Compare 50 19
 internal/release/version.go:ParseVersion 46 26
-internal/secret/forward_test.go:TestResolveForwarded 79 20
 internal/secret/forward_vault_test.go:TestResolveForwardedFromAnEncryptedVault 69 22
 internal/secret/optional_test.go:TestResolveOptional 140 37
 internal/secret/secret.go 1230
@@ -3372,7 +3348,6 @@ internal/tui/keyline_test.go:assertSameGroups 52 21
 internal/tui/keymap_test.go:TestRebindingChangesFooterAndDispatchTogether 49 16
 internal/tui/keys.go:(*Model).typing 34 24
 internal/tui/kitdialog.go:(*Model).currentAsk 48 23
-internal/tui/kitinput_test.go:TestInputDialogsAnswerEnterEscAndTyping 38 19
 internal/tui/kitinput_test.go:inputDialogCases 68 4
 internal/tui/kitlist_behaviour_test.go:TestMainListsFitTheirColumns 34 16
 internal/tui/kitlistbar.go:(*Model).updateBar 27 18
@@ -3427,7 +3402,6 @@ internal/tui/provider_metadata_test.go:TestProviderMetadataDrivesMultipleProvide
 internal/tui/providers_test.go:TestEveryProviderRowOpensTheSameTable 61 19
 internal/tui/providers_test.go:TestGuidedSetupChoosesItsProviderInTheTable 53 21
 internal/tui/providers_test.go:TestTheProviderTableTakesOnlyTheMarkedProvider 78 22
-internal/tui/rename.go:(*Model).runRename 62 14
 internal/tui/rename_test.go:TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer 35 17
 internal/tui/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 54 19
 internal/tui/renamefind_test.go:TestUnfinishedCredentialRenameIsFinishedOrPutBack 65 15
@@ -3475,8 +3449,6 @@ internal/tui/tokens_test.go:TestRevokingATokenAsksFirst 37 16
 internal/tui/tools_test.go:TestManyToolsStayPickableInASmallTerminal 67 9
 internal/tui/tools_test.go:TestToolsArePickedTickedAndSaved 73 18
 internal/tui/transfer.go 851
-internal/tui/transfer.go:(*Model).exportLines 54 17
-internal/tui/transfer.go:(*Model).updateExport 60 18
 internal/tui/transfer_import.go 841
 internal/tui/transfer_import.go:(*Model).importApprovalLines 40 18
 internal/tui/transfer_import.go:(*Model).updateImport 62 19
@@ -3523,7 +3495,6 @@ internal/tui/vault_test.go:TestVaultOfferSetsAPassphrase 72 18
 internal/tui/vault_test.go:TestVaultRoleDeleteUnlocksTheVaultThenRemoves 76 21
 internal/tui/vault_test.go:TestVaultWriteIsAsyncAndNotDoubleTriggered 75 15
 internal/tui/vaultsettings_test.go:TestVaultChangePassphrase 90 18
-internal/tui/vaultsettings_test.go:TestVaultDecrypt 93 21
 internal/tui/vaultsettings_test.go:TestVaultEncryptTurnsEncryptionOn 84 21
 internal/tui/vaultsettings_test.go:TestVaultSectionSavesSettingsInTheVault 67 21
 internal/tui/vaultsettings_test.go:TestVaultSectionShowsStateAndActions 78 17
@@ -3537,20 +3508,15 @@ internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
-internal/vault/compat_test.go:TestPlainDocumentErrors 42 18
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17
 internal/vault/concurrent_test.go:TestManagementWritesAndRotationsInParallel 100 23
 internal/vault/concurrent_test.go:TestUndoKeepsATokenRotatedSince 101 21
-internal/vault/create_test.go:TestFirstSetAndItsUndo 42 16
 internal/vault/legacylabels_test.go:TestLegacyVaultReadsWithoutAction 36 20
 internal/vault/legacylabels_test.go:TestLegacyVaultRewritesUnderNewLabels 56 19
 internal/vault/pending_test.go:TestRecordCredentialIDsInEveryState 111 34
 internal/vault/rename_test.go:TestRenameCredentialMarksTheEntryUntilCleared 68 18
 internal/vault/rename_test.go:TestRenameCredentialRenamesTheEntryAndCarriesValidApprovals 65 22
 internal/vault/rename_test.go:TestRenameCredentialResumesAStoppedRename 53 18
-internal/vault/replace_test.go:TestReplaceRoleComparesWithTheOldValue 42 18
-internal/vault/replace_test.go:TestReplaceRoleParallelWritersOneWins 66 17
-internal/vault/settings_test.go:TestEffectiveSettingsFollowTheVaultState 36 16
 internal/vault/settings_test.go:TestTamperedSettingsAreUntrustedAsAWhole 65 7
 internal/vault/tokencover.go:approveWithToken 118 39
 internal/vault/tokencover.go:coverGaps 44 19
@@ -3559,7 +3525,6 @@ internal/vault/tokens_test.go:TestApproveWithTokenVorbildRules 74 23
 internal/vault/tokens_test.go:TestFindAgentTokenOrder 58 17
 internal/vault/tokens_test.go:TestTokenLifecycle 64 27
 internal/vault/vault_test.go:TestPendingMerge 55 17
-internal/vault/vault_test.go:TestUnencryptedRoundTrip 39 19
 internal/vault/write.go:(*document).revert 81 30
 internal/vaultproc/errors.go:translateIn 54 18
 internal/vaultproc/handlers.go 586

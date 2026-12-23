@@ -9,7 +9,7 @@ func init() {
 		{id: "github.release-assets.list", output: ReleaseAssetList{}, risk: readRisk},
 		{id: "github.release-assets.update", born: true, output: ReleaseAsset{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
 		{id: "github.release-notes.generate", born: true, output: ReleaseNotes{}, risk: readRisk},
-		{id: "github.releases.create", output: Release{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
+		{id: "github.releases.create", output: ReleaseCreated{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
 		{id: "github.releases.delete", allow: true, output: DeletedRelease{}, risk: guardedRisk(capability.EffectDelete, capability.IdempotencyUnknown, dataSensitivity)},
 		{id: "github.releases.get", output: Release{}, risk: readRisk},
 		{id: "github.releases.list", output: ReleaseList{}, risk: readRisk},

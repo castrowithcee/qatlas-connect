@@ -28,7 +28,9 @@ or team entries. `talk.rooms.create` needs the `talk` target; the role `talk.roo
 under [Talk](setup.md#talk). Only `talk.rooms.mark-read` moves the read marker. `talk.participants.remove` and
 `.moderator` take an `attendee_id` of `talk.participants.list`, spare owner and self, and need a tools list.
 `talk.polls.vote` takes option IDs of `talk.polls.get`. `talk.files.share` needs `folder`, `talk`, a tools list and
-shares read-only into private conversations; `shares.shares.delete` revokes. Every call first reads the `spreed`
+shares read-only into private conversations; `shares.shares.delete` revokes. It takes no share attributes such as a
+download ban: Talk's room share provider
+([source](https://github.com/nextcloud/spreed/blob/main/lib/Share/RoomShareProvider.php)) does not store them. Every call first reads the `spreed`
 capability or the conversation or poll it needs and refuses a missing feature (the app: [Talk](setup.md#talk)); a
 change needs `confirm` and then sends one request. Check the list before repeating an unclear outcome (`send`:
 `reference_id`; `talk.files.share`: `shares.shares.list`). 429 is rate-limited.

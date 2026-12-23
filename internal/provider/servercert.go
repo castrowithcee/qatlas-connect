@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,6 +55,9 @@ type ServerCertificateRequest struct {
 type ServerCertificate struct {
 	Finding CertificateFinding
 	PEM     string
+	// For CertificateTrusted only: TrustedWithout says that the server is trusted without the service's
+	// certificates too, Unneeded that one of them takes no part in trusting it.
+	TrustedWithout, Unneeded bool
 }
 
 // ReadServerCertificate reads the certificate of an own device and says what stands in the way of trusting it.
@@ -145,6 +149,15 @@ func judge(shown []*x509.Certificate, host, trusted string) ServerCertificate {
 	for _, cert := range shown[1:] {
 		chain.AddCert(cert)
 	}
+	// trustedWith reports whether the leaf is valid for host with certs besides the operating system's.
+	trustedWith := func(certs ...*x509.Certificate) bool {
+		pool, err := trustedPool(true, certs)
+		if err != nil {
+			return false
+		}
+		_, err = leaf.Verify(x509.VerifyOptions{DNSName: host, Roots: pool, Intermediates: chain})
+		return err == nil
+	}
 	verify := func() error {
 		_, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Roots: pool, Intermediates: chain})
 		return err
@@ -154,6 +167,8 @@ func judge(shown []*x509.Certificate, host, trusted string) ServerCertificate {
 	switch {
 	case verify() == nil:
 		found.Finding = CertificateTrusted
+		found.TrustedWithout = trustedWith()
+		found.Unneeded = slices.ContainsFunc(roots, func(cert *x509.Certificate) bool { return !trustedWith(cert) })
 	case now.After(leaf.NotAfter):
 		found.Finding = CertificateExpired
 	case now.Before(leaf.NotBefore):

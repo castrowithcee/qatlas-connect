@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-20
-updated: 2026-11-20
+updated: 2026-12-22
 ---
 
 # Notification subscriptions
@@ -34,7 +34,10 @@ A subscription has the members `name` (`accounts/ACCOUNT/notificationsubscriptio
 `allManagedAccounts`. All are output. A flag that is `false` is shown as `false`, and a member that is not documented
 is dropped.
 
-`callBackUri` is untrusted text that whoever set it chose. It is cut at 2048 characters, never fetched or called, and
+`callBackUri` is untrusted text that whoever set it chose. It is masked: userinfo, every path segment other than a common route word (such as `api`, `hooks`, or `services`), and every
+query value show as `***`, a query key without a value too, the fragment is dropped, and the result is cut at 200
+characters. The scheme and host stay readable. An address that is not `http` or `https`
+shows as `[unreadable address]`. It is never fetched or called, and
 no tool takes it as an argument: this provider offers neither `create` nor `patch`, because both set the address
 that Google sends events to. A subscription is created or changed outside Qatlas.
 

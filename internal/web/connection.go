@@ -507,8 +507,8 @@ func targetHintFor(metadata config.ProviderMetadata) string {
 // storageHintText mirrors internal/tui's own storageHint for the same three choices, in the words this
 // page's own storage row shows.
 const storageHintText = "system keyring keeps the secrets on this machine, with nothing to set up or " +
-	"export; vault keeps them in a file beside the configuration, unencrypted unless a passphrase is set " +
-	"for it; environment variables suit CI and containers"
+	"export; vault keeps them in a file beside the configuration, encrypted to a passphrase; " +
+	"environment variables suit CI and containers"
 
 // renderConnectionReview shows the review page: a secretfree summary of cand's newly added connection, and,
 // only for a new credential, the fields that supply its secrets in the very same request that saves
@@ -725,8 +725,8 @@ func createdNotice(notice, warning string) string {
 // at once, the moment this very save is what first encrypts the vault - is deliberately left alone: unlike
 // internal/tui, this never sweeps and approves the rest.
 //
-// "" means there is nothing to say: no vault, an unencrypted or missing vault (which binds no connection
-// at all), or a connection whose credential is not a vault credential in the first place.
+// "" means there is nothing to say: no vault, a missing one or one without a passphrase (which approves
+// nothing), or a connection whose credential is not a vault credential in the first place.
 func (s *Server) approvalNotice(cand *config.Config, connName string) string {
 	res := manage.ApproveAfterChange(context.Background(), s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
 		connName, manage.ApprovalDirectOnly)

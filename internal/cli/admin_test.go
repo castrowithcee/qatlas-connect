@@ -60,6 +60,7 @@ func TestMain(m *testing.M) {
 	// No test runs at a terminal; a test of the bare call sets its own.
 	checkTerminal = func() bool { return false }
 	vaultProcessSupported = false
+	readVaultConfirm = func(string) (bool, error) { return false, vault.ErrNoTerminal }
 	// Helper processes end themselves once this binary is gone (see guardTestBinary).
 	_ = os.Setenv(testBinaryEnv, strconv.Itoa(os.Getpid()))
 	if os.Getenv(orphanEnv) == "1" {
@@ -151,7 +152,6 @@ func TestVaultManagementCommandsRequireATerminal(t *testing.T) {
 	for _, args := range [][]string{
 		{"vault", "encrypt"},
 		{"vault", "passphrase"},
-		{"vault", "decrypt", "--confirm"},
 		{"vault", "migrate"},
 		{"vault", "approve"},
 		{"config", "rename", "connection", "wiki", "wiki-main"},
@@ -224,13 +224,7 @@ func TestCredentialSetAsksTheVaultPassphraseEvenForAKeyringCredential(t *testing
 // pending entry is left for a later unlock to merge, because the admin check already did that work.
 func TestCredentialSetVaultWritesDirectlyAfterTheAdminCheckUnlocks(t *testing.T) {
 	dir := vaultCredentialFixture(t)
-	v := vault.New(dir)
-	if err := v.Set("wiki-vault", "token-id", "already-there", nil); err != nil {
-		t.Fatalf("Set() = %v", err)
-	}
-	if err := v.Encrypt("correct-horse-battery-staple"); err != nil {
-		t.Fatalf("Encrypt() = %v", err)
-	}
+	v := seedEncryptedVault(t, dir, "wiki-vault", "token-id", "already-there", "correct-horse-battery-staple")
 
 	withInteractive(t, true)
 	withVaultPassphrase(t, sequencedPassphrases("correct-horse-battery-staple"))
@@ -259,31 +253,22 @@ func TestCredentialSetVaultWritesDirectlyAfterTheAdminCheckUnlocks(t *testing.T)
 	}
 }
 
-// 'vault passphrase' and 'vault decrypt' ask for the vault's current passphrase only once: their own
-// prompt is the admin check's passphrase question, so requireAdminTerminal alone gates them, not the full
-// requireAdmin a wrong-passphrase, double-prompt run would otherwise produce.
-func TestVaultPassphraseAndDecryptAskThePassphraseOnlyOnce(t *testing.T) {
+// 'vault passphrase' asks for the vault's current passphrase only once: its own prompt is the admin check's
+// passphrase question, so requireAdminTerminal alone gates it, not the full requireAdmin a double-prompt run
+// would otherwise produce.
+func TestVaultPassphraseAsksTheCurrentOneOnlyOnce(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
 	if err := v.Encrypt("correct-horse-battery-staple"); err != nil {
 		t.Fatalf("Encrypt() = %v", err)
 	}
 	withInteractive(t, true)
+	// The current one, then the new one and its confirmation; a further prompt finds no terminal.
+	withVaultPassphrase(t, sequencedPassphrases("correct-horse-battery-staple", "new-phrase", "new-phrase"))
 
-	asked := 0
-	withVaultPassphrase(t, func(prompt string) (string, error) {
-		asked++
-		if asked > 1 {
-			t.Fatalf("the passphrase was asked a second time")
-		}
-		return "correct-horse-battery-staple", nil
-	})
-	withVaultConfirm(t, confirming(true))
-
-	code, _, stderr := runWithInput(t, &Options{}, "",
-		"vault", "decrypt", "--confirm", "--config", configIn(dir))
+	code, _, stderr := runWithInput(t, &Options{}, "", "vault", "passphrase", "--config", configIn(dir))
 	if code != exitOK {
-		t.Fatalf("decrypt: exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
+		t.Fatalf("passphrase: exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
 	}
 }
 

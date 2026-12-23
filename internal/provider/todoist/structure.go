@@ -282,8 +282,8 @@ var labelsDelete = listedOnly(changing(capability.EffectDelete, capability.Idemp
 var structureTools = []string{projectsCreate.ID, projectsUpdate.ID, sectionsCreate.ID, sectionsUpdate.ID,
 	sectionsReorder.ID, sectionsMove.ID, labelsCreate.ID, labelsUpdate.ID, labelsReorder.ID}
 
-// listedOnly marks a change that deletes more than itself: no connection offers it for its permissions
-// alone, only one whose tools list names it.
+// listedOnly marks a change that deletes content for good or more than itself: no connection offers it for its
+// permissions alone, only one whose tools list names it.
 func listedOnly(d capability.Descriptor) capability.Descriptor {
 	d.RequiresToolAllowList = true
 	return d

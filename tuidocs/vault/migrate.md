@@ -6,7 +6,7 @@ screens: [dialog:AskMigrate, dialog:AskMigrateDelete, dialog:MigratePassphraseTi
 ---
 # Move secrets from credentials.yaml
 
-Earlier versions kept secrets in the file `credentials.yaml`, readable for everyone who can read your files. This action moves them into the vault in up to three questions.
+Earlier versions kept secrets in the file `credentials.yaml`, readable for everyone who can read your files. No secret is read from it any more: a credential whose secret is only there does not work until the secret is in the vault. This action moves the secrets into the vault in up to three questions.
 
 ## Vault passphrase
 
@@ -21,7 +21,7 @@ Lists what would move, as `credential.field`, never a value. It also names the c
 
 If the keyring could not be checked for a credential, a warning names it. A value that only the keyring holds is then not moved. Cancel, unlock the keyring and repeat the action if you want to be sure.
 
-If there is no vault yet, the offer to set a passphrase follows. Without one the secrets are as readable as before.
+If there is no vault yet, or it has no passphrase, you set one now. Without it nothing moves.
 
 ## Delete credentials.yaml?
 

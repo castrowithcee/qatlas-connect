@@ -81,8 +81,8 @@ func (o *Options) resolver() (*secret.Resolver, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The plaintext fallback lives beside the configuration, so it follows the same resolution: an
-	// explicit --config, QCONNECT_CONFIG, QCONNECT_HOME, or the default directory.
+	// The plaintext file of earlier versions lives beside the configuration, so it follows the same
+	// resolution: an explicit --config, QCONNECT_CONFIG, QCONNECT_HOME, or the default directory.
 	resolver, err := secret.New(filepath.Dir(path), o.Redactor)
 	if err != nil {
 		// An unusable store selector is a mistake in the invocation, not a runtime failure.

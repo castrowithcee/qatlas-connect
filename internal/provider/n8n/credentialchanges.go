@@ -79,17 +79,17 @@ var credentialsCreate = capability.Descriptor{
 	RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"name":` + credentialNameSchema + `,` +
 		`"credential_type":` + credentialTypeSchema + `,"data":` + credentialDataSchema + `,` +
-		`"secret_ref":` + secretRefSchema + `,"project_id":` + targetIDSchema + `},` +
+		`"secret_ref":` + secretRefSchema + `,"project_id":` + targetIDSchema + `,` + credentialDetailProperties + `},` +
 		`"required":["name","credential_type"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(credentialItemSchema),
-	Arguments: []capability.Argument{
+	Arguments: append([]capability.Argument{
 		{Name: "name", Description: credentialNameArgument.Description, Required: true},
 		{Name: "credential_type", Required: true,
 			Description: "Credential type name, letters, digits, '.', '_' and '-', at most 100 characters"},
 		credentialDataArgument, credentialSecretRefArgument,
 		{Name: "project_id", Description: "Project to create the credential in; required with a project allow-list " +
 			"and on a connection that excludes projects"},
-	},
+	}, credentialDetailArguments...),
 	Fields: credentialChangeFields,
 	Examples: []capability.Example{{Description: "Create a basic-auth credential, the password from a released forward credential",
 		Arguments: json.RawMessage(`{"name":"Reporting API","credential_type":"httpBasicAuth",` +
@@ -192,6 +192,7 @@ type credentialChangeArguments struct {
 	SecretRef            string         `json:"secret_ref"`
 	ProjectID            string         `json:"project_id"`
 	DestinationProjectID string         `json:"destination_project_id"`
+	credentialDetails
 }
 
 // readCredentialChangeArguments keeps numbers as written so they are sent exactly as given.
@@ -313,7 +314,7 @@ func invokeCredentialsCreate(ctx context.Context, resolved *config.Resolved, sec
 	if err := validCredentialType(input.CredentialType); err != nil {
 		return nil, err
 	}
-	if err := checkCredentialData(input.Data); err != nil {
+	if err := checkCreateContent(input); err != nil {
 		return nil, err
 	}
 	if len(input.Data) == 0 && input.SecretRef == "" {
@@ -339,10 +340,7 @@ func invokeCredentialsCreate(ctx context.Context, resolved *config.Resolved, sec
 	if err != nil {
 		return nil, err
 	}
-	body := map[string]any{"name": name, "type": input.CredentialType, "data": data}
-	if input.ProjectID != "" {
-		body["projectId"] = input.ProjectID
-	}
+	body := input.createBody(name, data)
 	var item credentialJSON
 	if err := client.change(ctx, op, http.MethodPost, "/credentials", nil, body, &item, maxResponseBytes); err != nil {
 		return nil, credentialError(err)

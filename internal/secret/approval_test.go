@@ -134,23 +134,9 @@ func TestResolveRefusesACredentialStoredAnew(t *testing.T) {
 	assertApprovalRequired(t, err, "wiki")
 }
 
-// The binding applies to vault credentials of an encrypted vault alone: an unencrypted vault, a keyring
-// credential, and an env credential deliver without any connection, the way they always did.
+// The binding applies to vault credentials alone: a keyring credential and an env credential deliver without any
+// connection, the way they always did.
 func TestApprovalLeavesOtherSourcesAlone(t *testing.T) {
-	t.Run("unencrypted vault", func(t *testing.T) {
-		r, v, _ := vaultFixture(t, nil)
-		if err := v.Set(credName, role, canaryVault, nil); err != nil {
-			t.Fatalf("vault Set() = %v", err)
-		}
-		got, err := r.Resolve(context.Background(), credName, vaultCred(), role)
-		if err != nil || got.Secret != canaryVault {
-			t.Fatalf("Resolve() = %+v, %v", got, err)
-		}
-		if err := r.Usable(context.Background(), wikiConnection()); err != nil {
-			t.Errorf("Usable() = %v, want nil for an unencrypted vault", err)
-		}
-	})
-
 	t.Run("keyring and env credentials beside an encrypted vault", func(t *testing.T) {
 		dir := encryptedWiki(t)
 		store := NewMemoryStore()

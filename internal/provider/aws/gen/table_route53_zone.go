@@ -36,10 +36,11 @@ var (
 		"Id":                     {Description: "ID of the zone as Route 53 reports it, /hostedzone/Z...; the tools take it with or without the prefix"},
 		"Name":                   {Description: "Domain name of the zone, with the trailing dot"},
 		"CallerReference":        {Description: "Token the zone was created with"},
-		"Config":                 {Description: "comment and private_zone"},
+		"Config":                 {Description: "comment, private_zone, and hosted_zone_tier (STANDARD or ADVANCED)"},
 		"ResourceRecordSetCount": {Description: "Number of records in the zone, including the NS and SOA records Route 53 makes"},
 		"LinkedService":          {Description: "service_principal and description of the AWS service that manages the zone, when one does"},
-		"Features":               {Description: "accelerated_recovery_status and failure_reasons"},
+		"Features": {Description: "accelerated_recovery_status, failure_reasons, public_dns_fallback_status (ENABLED, DISABLED, ENABLING, or " +
+			"DISABLING), change_history (status and retention_starts_at), and change_guardrails (each with name and status)"},
 	}
 	r53ChangeInfo = map[string]Field{
 		"Id":          {Description: "ID of the change as Route 53 reports it, /change/C...; aws.route53.change.get takes it with or without the prefix"},
@@ -134,13 +135,19 @@ var route53ZoneTools = []Operation{
 			"DelegationSetNotReusable) are refused by Route 53." +
 			r53Cost + r53Change,
 		Arguments: map[string]Argument{
-			"Name":             {Description: "Domain name of the zone, such as example.com; with a trailing dot or without"},
-			"VPC":              {Description: "First VPC of a private zone: vpc_region (a region the connection allows) and vpc_id (vpc-...); both are required together"},
-			"DelegationSetId":  {Description: "ID of a reusable delegation set of the bound account, with or without the /delegationset/ prefix, such as N0123456789ABCDEFGHIJ; public zones only"},
-			"HostedZoneConfig": {Description: "comment (up to 256 characters) and private_zone (true for a private zone, which needs vpc)"},
+			"Name":            {Description: "Domain name of the zone, such as example.com; with a trailing dot or without"},
+			"VPC":             {Description: "First VPC of a private zone: vpc_region (a region the connection allows) and vpc_id (vpc-...); both are required together"},
+			"DelegationSetId": {Description: "ID of a reusable delegation set of the bound account, with or without the /delegationset/ prefix, such as N0123456789ABCDEFGHIJ; public zones only"},
+			"HostedZoneConfig": {Description: "comment (up to 256 characters), private_zone (true for a private zone, which needs vpc), and " +
+				"hosted_zone_tier (STANDARD, the default, or ADVANCED, which includes Change History and offers more optional features; " +
+				"check the Route 53 pricing)"},
+			"EnablePublicDNSFallback": {Description: "True to answer a query for a name that the private zone does not hold from public DNS " +
+				"instead of NXDOMAIN; private zones only, false when left out"},
+			"ChangeGuardrails": {Description: "Change Guardrails to turn on or off, each with name and status (ENABLED or DISABLED); Route 53 " +
+				"turns on those the tier includes and refuses one the tier does not offer. NS_DELEGATION_AUTHORITY_CHECK applies to public zones only"},
 		},
 		Fields: map[string]Field{
-			"HostedZone":    {Description: "The new zone: id, name, caller_reference, config, and resource_record_set_count"},
+			"HostedZone":    {Description: "The new zone: id, name, caller_reference, config, resource_record_set_count, and features"},
 			"ChangeInfo":    {Description: "The change that creates the zone: id, status, submitted_at"},
 			"DelegationSet": {Description: "name_servers to enter at the registrar of the domain"},
 			"VPC":           {Description: "The VPC of a private zone: vpc_region and vpc_id"},
@@ -152,6 +159,7 @@ var route53ZoneTools = []Operation{
 		Examples: []Example{
 			{Description: "Create a public zone", Arguments: `{"name":"example.com","hosted_zone_config":{"comment":"main site"}}`},
 			{Description: "Create a public zone with the name servers of a reusable delegation set", Arguments: `{"name":"example.com","delegation_set_id":"N0123456789ABCDEFGHIJ"}`},
+			{Description: "Create a private zone that falls back to public DNS", Arguments: `{"name":"corp.example.com","vpc":{"vpc_region":"eu-central-1","vpc_id":"vpc-0123456789abcdef0"},"hosted_zone_config":{"private_zone":true},"enable_public_dns_fallback":true}`},
 			{Description: "Create a private zone", Arguments: `{"name":"internal.example.com","vpc":{"vpc_region":"eu-central-1","vpc_id":"vpc-0123456789abcdef0"},"hosted_zone_config":{"private_zone":true}}`},
 		},
 	}, "hosted-zone"),
@@ -165,7 +173,7 @@ var route53ZoneTools = []Operation{
 			"Comment": {Description: "New comment, up to 256 characters; left out to remove the comment"},
 		},
 		Fields: map[string]Field{
-			"HostedZone": {Description: "The zone after the change: id, name, caller_reference, config, resource_record_set_count"},
+			"HostedZone": {Description: "The zone after the change: id, name, caller_reference, config, resource_record_set_count, and features"},
 		},
 		Examples: []Example{{Description: "Set the comment", Arguments: `{"id":"Z0123456789ABCDEFGHIJ","comment":"main site"}`}},
 	}, "hosted-zone"),
@@ -176,8 +184,10 @@ var route53ZoneTools = []Operation{
 			"records answers a conflict (HostedZoneNotEmpty) and stays. Read the zone first (aws.route53.hosted-zone.get): " +
 			"confirm only the zone whose name and record count are the intended ones. The domain stops resolving through this zone " +
 			"as soon as the change is in sync, so remove or move the name servers at the registrar beforehand. A deleted " +
-			"zone cannot be restored, and a new zone for the name gets other name servers. Needs route53:DeleteHostedZone." + r53Change,
-		Arguments: map[string]Argument{"Id": {Description: descR53Zone}},
+			"zone cannot be restored, and a new zone for the name gets other name servers. Needs route53:DeleteHostedZone." +
+			" Offered only when the tools list of the connection names it." + r53Change,
+		ListedOnly: true,
+		Arguments:  map[string]Argument{"Id": {Description: descR53Zone}},
 		Fields: map[string]Field{
 			"ChangeInfo": {Description: "The change that deletes the zone: id, status, submitted_at"},
 		},

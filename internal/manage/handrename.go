@@ -29,9 +29,9 @@ type HandRename struct {
 	Ambiguous bool
 }
 
-// HandRenames finds every HandRename of cfg in names, sorted by kind and old name: the names of an
-// unencrypted vault or of one unlocked in this process (vault.Vault.KnownNames), or what a vault process that
-// holds it unlocked tells (vaultproc.Client.Names). It reads no secret and writes nothing.
+// HandRenames finds every HandRename of cfg in names, sorted by kind and old name: the names of a vault
+// unlocked in this process (vault.Vault.KnownNames), or what a vault process that holds it unlocked tells
+// (vaultproc.Client.Names). It reads no secret and writes nothing.
 func HandRenames(cfg *config.Config, names vault.Names) []HandRename {
 	if cfg == nil {
 		return nil

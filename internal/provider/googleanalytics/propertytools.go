@@ -209,9 +209,11 @@ func handlePropertiesList(ctx context.Context, resolved *config.Resolved, secret
 		limit: maxPropertiesBytes, notFound: notFoundGeneric}, &page); err != nil {
 		return nil, err
 	}
-	out := propertiesResult{Properties: head(page.Properties, maxSummaries)}
-	if out.Properties == nil {
-		out.Properties = []property{}
+	out := propertiesResult{Properties: []property{}}
+	for _, p := range head(page.Properties, maxSummaries) {
+		if !bind.bound() || bind.ownsProperty(p) {
+			out.Properties = append(out.Properties, p)
+		}
 	}
 	if out.NextCursor, out.HasMore, err = nextCursor(op, binding, page.NextPageToken); err != nil {
 		return nil, err

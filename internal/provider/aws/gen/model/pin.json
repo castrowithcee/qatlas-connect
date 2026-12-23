@@ -1,51 +1,51 @@
 {
   "source": "https://github.com/aws/api-models-aws",
-  "commit": "1b9ff13fe6c28ea9774a527e53cda6a3b91369dc",
-  "retrieved_on": "2026-11-07",
+  "commit": "b62fee37db08daa9e8155b8217b59c755bf40ea0",
+  "retrieved_on": "2026-12-23",
   "license": "Apache-2.0; LICENSE and NOTICE of the upstream repository at the pinned commit lie beside this file",
   "modification": "sts.json, iam.json, account.json, sesv2.json, s3.json and route-53.json are derived from the upstream files named here, not copies: the traits smithy.api#documentation and smithy.api#examples were removed wherever they occur, and the JSON was re-encoded with the member order kept and two-space indentation. Nothing else was changed.",
   "files": [
     {
       "service": "sts",
       "upstream_path": "models/sts/service/2011-06-15/sts-2011-06-15.json",
-      "upstream_sha256": "794c8b2142e3a65bc6cc7922005eb85d6b71b02353fef03c0f395e8f902ee2d0",
+      "upstream_sha256": "314eff1c27c0d7286a972e297842fd4f1a50631e2f863dc978bb89b298a9bfb5",
       "extract": "sts.json",
-      "extract_sha256": "18733c83146266646f3d8959ed95f24d8ae4fc3a471be013121d043432f33e00"
+      "extract_sha256": "3b680297552389c698297a9fc8f22812608442d3f63b13163edf5424683f7288"
     },
     {
       "service": "iam",
       "upstream_path": "models/iam/service/2010-05-08/iam-2010-05-08.json",
-      "upstream_sha256": "c1f74d3eda269e4fa2f00b57d57ed19c0e0a6d7fc7c70d4e351e319d178430f9",
+      "upstream_sha256": "ae3d050512e56577af160b5fc759524ca5ff8cb23e7cbfe66ede80078587bd9e",
       "extract": "iam.json",
-      "extract_sha256": "684ebc1a3eb326fa8096412964d1587917a3175b2a9a3fb2f251c9cd0aac4e04"
+      "extract_sha256": "d39788f21e41bb61575525fa29ccd5ae420837ffa10aa6c454f4dc1384f174ae"
     },
     {
       "service": "account",
       "upstream_path": "models/account/service/2021-02-01/account-2021-02-01.json",
-      "upstream_sha256": "c4ce6a205189e3ae2223da18bf426a0eda6aadb347598e787b1cfc1e4bd4b509",
+      "upstream_sha256": "aa5e1da95d8f4cba72acab9da92c80549f829aeb2c7851c1dfe209cf7d84eb90",
       "extract": "account.json",
-      "extract_sha256": "e04b690fdfa456eaaf02bec5b789ad5687f901234baa005099b4f46aa85f18ac"
+      "extract_sha256": "986a36a7f640d2ed0abd8989b24adf3a4b5846d27a84866996a044efe79d6217"
     },
     {
       "service": "sesv2",
       "upstream_path": "models/sesv2/service/2019-09-27/sesv2-2019-09-27.json",
-      "upstream_sha256": "8866fe8e17fe960ab5b7fb3615326fff0a8af73bbebeb5ba87ba6ee1f694e467",
+      "upstream_sha256": "08c593e0edd815bca8112f92db6abe741a9a1d346e57a376e30a740d12560680",
       "extract": "sesv2.json",
-      "extract_sha256": "2b00b64d666ec800d16d190bb365c1448ccf4a21a20fe5ead2962cf326bc22c4"
+      "extract_sha256": "be63377ce1351d72eb85fb239b3e8c3157518ebd9a0d6d845ce6b346ad5827ec"
     },
     {
       "service": "s3",
       "upstream_path": "models/s3/service/2006-03-01/s3-2006-03-01.json",
-      "upstream_sha256": "73e4f75747396176053a0fcc910261cf670c7e133c1cebcfffefa703fad3ce68",
+      "upstream_sha256": "1e10ed99d1ae61dac51ba16cb1159b94284aa20d2ff6783a53bc49e74cb2bfb5",
       "extract": "s3.json",
-      "extract_sha256": "7e1eba27274489e5b55fbc19bda2f268a86c3290a2f759519856167d938fe5f0"
+      "extract_sha256": "5d9337303eb89fb181e44c85bed406c25cd15990859903287d085e18748c135b"
     },
     {
       "service": "route-53",
       "upstream_path": "models/route-53/service/2013-04-01/route-53-2013-04-01.json",
-      "upstream_sha256": "ecd97d60ded217f7e7e7b5eb7835027b7b426204bfae30c1340f4f55062afcf6",
+      "upstream_sha256": "354b49922043bdb932419f520f4207939176ed5839f0133c1f15ac05316736b7",
       "extract": "route-53.json",
-      "extract_sha256": "a6afb6143c0ee67d9b4b09fb0b8863f8653bc74f0788441ef788eca502f6b9f2"
+      "extract_sha256": "a8ce9d43752b114acdfef48d43e1111140e4ba5c201d0eb836144972ea3769d5"
     }
   ]
 }

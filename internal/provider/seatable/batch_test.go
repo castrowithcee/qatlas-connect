@@ -82,7 +82,7 @@ func TestBatchRequestBodiesAndReportedCounts(t *testing.T) {
 	calls := serveBatch(t, http.StatusOK, `{"inserted_row_count":2,"row_ids":[{"_id":"x"}]}`)
 	c := linksClient(t, "Kunden")
 	created, err := c.BatchCreateRows(ctx, "", []map[string]json.RawMessage{
-		{"Name": json.RawMessage(`"a"`)}, {"Name": json.RawMessage(`"b"`)}})
+		{"Name": json.RawMessage(`"a"`)}, {"Name": json.RawMessage(`"b"`)}}, nil)
 	if err != nil || created.Requested != 2 || created.Reported == nil || *created.Reported != 2 {
 		t.Fatalf("create = %+v, %v", created, err)
 	}
@@ -138,10 +138,10 @@ func TestBatchLimitsApplyBeforeAnyIO(t *testing.T) {
 		ids[i] = idN(i)
 		updates[i] = BatchUpdate{RowID: ids[i], Values: row}
 	}
-	if _, err := c.BatchCreateRows(ctx, "", tooMany); err == nil {
+	if _, err := c.BatchCreateRows(ctx, "", tooMany, nil); err == nil {
 		t.Error("101 created rows accepted")
 	}
-	if _, err := c.BatchCreateRows(ctx, "", nil); err == nil {
+	if _, err := c.BatchCreateRows(ctx, "", nil, nil); err == nil {
 		t.Error("an empty batch was accepted")
 	}
 	if _, err := c.BatchUpdateRows(ctx, "", updates); err == nil {
@@ -181,7 +181,7 @@ func TestBatchLimitsApplyBeforeAnyIO(t *testing.T) {
 	// A body that only exceeds the limit once the table name is added is refused before the request.
 	calls := serveBatch(t, http.StatusOK, `{}`)
 	huge := map[string]json.RawMessage{"Name": json.RawMessage(`"` + strings.Repeat("x", maxRequestBytes) + `"`)}
-	if _, err := linksClient(t, "Kunden").BatchCreateRows(ctx, "", []map[string]json.RawMessage{huge}); err == nil {
+	if _, err := linksClient(t, "Kunden").BatchCreateRows(ctx, "", []map[string]json.RawMessage{huge}, nil); err == nil {
 		t.Error("an oversized body was accepted")
 	}
 	if len(*calls) != 0 {
@@ -198,7 +198,7 @@ func TestBatchColumnsAreCheckedAndSystemAndLinkColumnsRefused(t *testing.T) {
 		"unknown": {"Gibtsnicht": json.RawMessage(`1`)}, "system": {"_id": json.RawMessage(`"x"`)},
 		"link": {"Vorgang": json.RawMessage(`["` + otherRowID + `"]`)}, "empty": {},
 	} {
-		if _, err := c.BatchCreateRows(ctx, "", []map[string]json.RawMessage{ok, row}); err == nil {
+		if _, err := c.BatchCreateRows(ctx, "", []map[string]json.RawMessage{ok, row}, nil); err == nil {
 			t.Errorf("create accepted the %s column", name)
 		}
 		if _, err := c.BatchUpdateRows(ctx, "", []BatchUpdate{{RowID: rowID, Values: row}}); err == nil {
@@ -251,7 +251,7 @@ func TestBatchChangesSendOneRequestAndReportUncertainty(t *testing.T) {
 		{"not applied", http.StatusOK, `{"success":false,"error_msg":"` + providerCanary + `"}`, false},
 	} {
 		calls := serveBatch(t, tt.status, tt.body)
-		_, err := linksClient(t, "Kunden").BatchCreateRows(ctx, "", row)
+		_, err := linksClient(t, "Kunden").BatchCreateRows(ctx, "", row, nil)
 		if err == nil {
 			t.Fatalf("%s: no error", tt.name)
 		}
