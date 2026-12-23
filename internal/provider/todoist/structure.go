@@ -76,23 +76,6 @@ var projectIDArgument = []capability.Argument{{Name: "project_id",
 var projectIDInput = `{"type":"object","properties":{"project_id":` + idSchema + `},"required":["project_id"],` +
 	`"additionalProperties":false}`
 
-var projectsCreate = changing(capability.EffectCreate, capability.IdempotencyNonIdempotent, descriptor("projects",
-	"create", "Create a Todoist project",
-	"Create one personal project, optionally below a personal parent project, on an explicit Todoist * account "+
-		"connection; a project connection does not offer it, because the new project would lie outside its "+
-		"projects. A repeated call creates a second project"+retryNote,
-	[]string{"projects", "create"},
-	`{"type":"object","properties":{"name":`+projectNameSchema+`,"parent_id":`+idSchema+`,`+projectFieldInput+`},`+
-		`"required":["name"],"additionalProperties":false}`,
-	json.RawMessage(projectSchema),
-	append([]capability.Argument{
-		{Name: "name", Description: "Project name, at most 120 characters on one line", Required: true},
-		{Name: "parent_id", Description: "Personal project the new project becomes a subproject of"},
-	}, projectFieldArguments...),
-	projectFields,
-	[]capability.Example{{Description: "Create a project",
-		Arguments: json.RawMessage(`{"name":"Garden","color":"green","view_style":"board"}`)}}))
-
 var projectsUpdate = changing(capability.EffectUpdate, capability.IdempotencyIdempotent, descriptor("projects",
 	"update", "Update a Todoist project",
 	"Change the name, description, color, favorite mark, or view style of one personal project of an explicit "+
@@ -460,50 +443,6 @@ func (c *Client) changedProject(ctx context.Context, op string, raw rawProject, 
 	}
 	project := projectOf(raw)
 	return &project, nil
-}
-
-func prepareProjectsCreate(bound scope, arguments struct {
-	ParentID string `json:"parent_id"`
-	projectValues
-}) (run, error) {
-	const op = "create project"
-	if arguments.Name == nil {
-		return nil, invalidRequest("name is required")
-	}
-	if err := checkID("parent_id", arguments.ParentID); err != nil {
-		return nil, err
-	}
-	if err := arguments.check(); err != nil {
-		return nil, err
-	}
-	if !bound.all && arguments.ParentID == "" {
-		return nil, invalidRequest("name parent_id; a connection bound to a project tree creates subprojects only")
-	}
-	body := arguments.body()
-	return func(ctx context.Context, c *Client) (any, error) {
-		if arguments.ParentID != "" {
-			// A new project joins a bound project only below a project tree: a bare project ID binds that
-			// project alone, so a project created below it would be outside the connection.
-			if !c.scope.all {
-				member, err := c.treeMember(ctx, op, arguments.ParentID)
-				if err != nil {
-					return nil, err
-				}
-				if !member {
-					return nil, outsideScope("project")
-				}
-			}
-			if _, err := c.personalProject(ctx, op, arguments.ParentID); err != nil {
-				return nil, err
-			}
-			body["parent_id"] = arguments.ParentID
-		}
-		var raw rawProject
-		if err := c.change(ctx, op, http.MethodPost, "/projects", body, &raw); err != nil {
-			return nil, err
-		}
-		return c.changedProject(ctx, op, raw, "")
-	}, nil
 }
 
 func prepareProjectsUpdate(bound scope, arguments struct {
