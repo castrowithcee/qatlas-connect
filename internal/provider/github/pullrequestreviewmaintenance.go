@@ -90,12 +90,13 @@ var pullRequestReviewsDeletePending = capability.Descriptor{
 	Title:   "Delete a pending GitHub pull request review",
 	Description: "Delete one pending, not yet submitted review of one pull request of a repository a " +
 		"connection allows, with its line comments; a submitted review, or one of another pull request or " +
-		"repository, is refused without a change",
-	Tags:         []string{"github", "pulls", "pullrequests", "reviews", "delete"},
-	Risk:         changeRisk(capability.EffectDelete, capability.IdempotencyUnknown),
-	Provider:     Provider,
-	InputSchema:  inputSchema(`"number":`+numberSchema+`,"review_id":`+actionsIDSchema, "number", "review_id"),
-	OutputSchema: json.RawMessage(reviewDeletedOutput),
+		"repository, is refused without a change. Offered only by a connection whose tools list names it",
+	Tags:                  []string{"github", "pulls", "pullrequests", "reviews", "delete"},
+	Risk:                  changeRisk(capability.EffectDelete, capability.IdempotencyUnknown),
+	Provider:              Provider,
+	RequiresToolAllowList: true,
+	InputSchema:           inputSchema(`"number":`+numberSchema+`,"review_id":`+actionsIDSchema, "number", "review_id"),
+	OutputSchema:          json.RawMessage(reviewDeletedOutput),
 	Arguments: []capability.Argument{
 		{Name: "number", Description: "Pull request number in the repository", Required: true},
 		{Name: "review_id", Description: "Pending review to delete, as github.pull-request-reviews.list " +

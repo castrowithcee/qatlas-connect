@@ -3,7 +3,6 @@
 e2e_envvar_test.go:TestLegacyEnvironmentNamesEndToEnd 95 18
 e2e_invokelog_process_test.go:TestSignedInvokeLogEndToEnd 274 86
 e2e_invokelog_test.go:TestInvokeLogEndToEnd 165 37
-e2e_legacyname_test.go:TestFormerProgramNameWorksAndNotesOnStderrOnly 52 19
 e2e_mcp_restart_linux_test.go:TestMCPServerRestartsAfterAnUpdate 219 42
 e2e_mcp_update_hint_linux_test.go:TestMCPServerThatCannotRestartAsksForAReconnect 224 42
 e2e_requests_test.go:TestRequestsEndToEnd 255 64
@@ -21,8 +20,6 @@ e2e_toolrequest_test.go:TestConnectionCreateRequestEndToEnd 60 22
 e2e_toolrequest_test.go:TestToolRemovalRequestEndToEnd 52 21
 e2e_toolrequest_test.go:TestToolRequestEndToEnd 102 29
 e2e_toolrequest_tui_linux_test.go:TestToolRequestDecidedInTheTUI 161 24
-e2e_update_former_linux_test.go:TestUpdateFromTheFormerReleaseAndRollBack 183 42
-e2e_update_former_linux_test.go:TestUpdateInTheFormerFormGetsTheCurrentName 119 28
 e2e_update_former_linux_test.go:runDialog 63 15
 e2e_update_handover_linux_test.go:updateHandoverCase 261 71
 e2e_update_rollback_linux_test.go:TestUpdateToAnOlderVersionRestoresABackupItReads 121 25
@@ -3227,9 +3224,7 @@ internal/provider/twentycrm/pagelayouts.go 584
 internal/provider/twentycrm/pagelayouts.go:projectWidget 82 14
 internal/provider/twentycrm/pagelayouts_test.go:TestPageLayoutsGetReducesTabsAndWidgets 37 31
 internal/provider/twentycrm/pagelayouts_test.go:TestPageLayoutsListAsksForDashboardsOnlyAndShowsLiveOnes 26 20
-internal/provider/twentycrm/pagelayoutwidgets.go 715
 internal/provider/twentycrm/pagelayoutwidgets.go:(*Client).readDashboardTab 47 16
-internal/provider/twentycrm/pagelayoutwidgets.go:invokePageLayoutWidgetsCreate 59 22
 internal/provider/twentycrm/pagelayoutwidgets.go:parseWidgetAnswer 21 18
 internal/provider/twentycrm/pagelayoutwidgets_test.go:TestPageLayoutWidgetsCreateRefusesWithoutAWritingRequest 69 10
 internal/provider/twentycrm/pagelayoutwidgets_test.go:serveWidgets 70 8

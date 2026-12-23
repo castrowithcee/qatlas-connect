@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-19
-updated: 2026-11-23
+updated: 2026-12-23
 ---
 
 # Google Ads
@@ -111,8 +111,8 @@ and `labels.update` are offered by the effects `create` and `update`; `labels.re
 `.remove` need the `tools` list. Of the
 [campaign draft tools](campaign-drafts.md), `campaign-drafts.create` and `.update` are offered by effect;
 `campaign-drafts.remove` and `campaign-drafts.promote` need the `tools` list. Of the
-[link tools](account-links.md), `product-link-invitations.update` and `data-links.update` are offered by the
-effect `update`; the three `remove` tools need the `tools` list. The [asset set tools](asset-sets.md) `asset-sets.create` and
+[link tools](account-links.md), `data-links.update` is offered by the
+effect `update`; `product-link-invitations.update` and the three `remove` tools need the `tools` list. The [asset set tools](asset-sets.md) `asset-sets.create` and
 `asset-sets.update` are offered by the effects `create` and `update`; `asset-sets.remove` needs the `tools` list.
 The [asset set assignment tools](asset-set-links.md) `asset-set-assets.create`, `campaign-asset-sets.create`, `ad-group-asset-sets.create`, `customer-asset-sets.create` are offered by the effect `create`, and `asset-set-assets.remove`, `campaign-asset-sets.remove`, `ad-group-asset-sets.remove`, `customer-asset-sets.remove` by the effect `delete`.
 The [label assignment tools](label-assignments.md) `campaign-labels.create`, `ad-group-labels.create`, `ad-group-ad-labels.create`, and `ad-group-criterion-labels.create` are offered by the effect `create`, `campaign-labels.remove`, `ad-group-labels.remove`, `ad-group-ad-labels.remove`, and `ad-group-criterion-labels.remove` by the effect `delete`. The same holds for `customer-labels.create` and `customer-labels.remove`.
@@ -170,7 +170,7 @@ effect `create` as well; their `remove` tools need the `tools` list.
 | `customer-manager-links.list`, `customer-client-links.list` | list the manager links of an account and the client links of a manager account, see [manager and client links](manager-links.md) |
 | `customer-manager-links.update`, `customer-client-links.update` | decline or end a manager link, withdraw a request or hide a client link, never make or accept one, see [manager and client links](manager-links.md) |
 | `account-links.list`, `product-links.list`, `product-link-invitations.list`, `data-links.list` | list what an account is linked to, with fixed fields, see [link tools](account-links.md) |
-| `account-links.remove`, `product-links.remove`, `data-links.remove`, `product-link-invitations.update`, `data-links.update` | remove a link, reject or withdraw an invitation, disable or withdraw a data link, never make or accept one; `remove` only through the `tools` list, see [link tools](account-links.md) |
+| `account-links.remove`, `product-links.remove`, `data-links.remove`, `product-link-invitations.update`, `data-links.update` | remove a link, reject or withdraw an invitation, disable or withdraw a data link, never make or accept one; `remove` and `product-link-invitations.update` only through the `tools` list, see [link tools](account-links.md) |
 | `assets.create`, `assets.update`, `campaign-automatically-created-assets.remove` | create and change assets, with image bytes from a local file or inline, and end the use of automatically created assets, see [asset tools](assets.md) |
 | `billing-setups.list`, `account-budgets.list`, `account-budget-proposals.list`, `payments-accounts.list` | read the billing setups, account budgets, budget proposals and payments accounts of an account, never change them, see [billing tools](billing.md) |
 | `invoices.list`, `incentives.fetch`, `third-party-app-analytics-links.list` | read the invoices of a billing setup, the incentive offer of the user and the app analytics links of an account; no incentive is applied and the PDF address and shareable link ID are withheld, see [invoices, incentives and app analytics links](invoices.md) |

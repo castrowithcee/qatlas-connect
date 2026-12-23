@@ -201,7 +201,7 @@ func TestGitHubToolsAreDiscoverable(t *testing.T) {
 		"github.project-status.update,Update a GitHub project status update,update,", "github.project-status.delete,Delete a GitHub project status update,delete,",
 		"github.project-teams.list,List the teams of a GitHub project,read,", "github.project-collaborators.update,Change the collaborators of a GitHub project,update,",
 		"github.projects.link-team,Link a GitHub project to a team,update,",
-		"github.projects.unlink-team,Unlink a GitHub project from a team,update,", "github.project-workflows.list,List the automations of a GitHub project,read,",
+		"github.projects.unlink-team,Unlink a GitHub project from a team,delete,", "github.project-workflows.list,List the automations of a GitHub project,read,",
 		"github.project-workflows.delete,Delete a GitHub project automation,delete,",
 		"github.workflows.list,List GitHub Actions workflows,read,", "github.workflows.get,Get a GitHub Actions workflow,read,", "github.workflow-runs.list,List GitHub Actions workflow runs,read,",
 		"github.workflow-runs.get,Get a GitHub Actions workflow run,read,", "github.workflow-jobs.list,List GitHub Actions jobs of a run,read,", "github.workflow-jobs.get,Get a GitHub Actions job,read,",
