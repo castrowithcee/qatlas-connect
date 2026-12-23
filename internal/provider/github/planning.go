@@ -778,50 +778,6 @@ func (c *Client) addIssue(ctx context.Context, repo target, number int, values F
 	return c.finish(ctx, op, &Planning{ItemID: itemID}, info.id, changes), nil
 }
 
-const draftMutation = `mutation($project:ID!,$title:String!,$body:String){add:addProjectV2DraftIssue(` +
-	`input:{projectId:$project,title:$title,body:$body}){projectItem{id}}}`
-
-// CreateDraft adds one draft issue to the bound project and then writes the given field values.
-func (c *Client) CreateDraft(ctx context.Context, title string, body *string, values FieldValues) (*Planning, error) {
-	const op = "create draft issue"
-	if c.target.kind != kindProject {
-		return nil, providerError(op, "this connection is not bound to a project")
-	}
-	if err := (IssueContent{Title: &title, Body: body}).check(true); err != nil {
-		return nil, err
-	}
-	inputs, err := values.inputs()
-	if err != nil {
-		return nil, err
-	}
-	info, _, err := c.resolve(ctx, op, planningRequest{fields: len(inputs) > 0})
-	if err != nil {
-		return nil, err
-	}
-	changes, err := info.resolve(inputs)
-	if err != nil {
-		return nil, err
-	}
-	variables := map[string]any{"project": info.id, "title": title, "body": nil}
-	if body != nil {
-		variables["body"] = *body
-	}
-	var added struct {
-		Add *struct {
-			Item *struct {
-				ID string `json:"id"`
-			} `json:"projectItem"`
-		} `json:"add"`
-	}
-	if err := c.mutate(ctx, op, draftMutation, variables, &added); err != nil {
-		return nil, err
-	}
-	if added.Add == nil || added.Add.Item == nil || added.Add.Item.ID == "" {
-		return nil, invalidResponse(op, true)
-	}
-	return c.finish(ctx, op, &Planning{ItemID: added.Add.Item.ID}, info.id, changes), nil
-}
-
 const archiveMutation = `mutation($project:ID!,$item:ID!){archive:archiveProjectV2Item(` +
 	`input:{projectId:$project,itemId:$item}){item{id}}}`
 

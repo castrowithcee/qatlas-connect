@@ -18,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -156,6 +157,7 @@ func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
 	secrets, _ := newVaultResolver(t, dir)
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", nil))
 
 	cfg := newTestConfig(t)
@@ -297,16 +299,14 @@ func TestSaveSetupSyncsNewVaultSecretsToARunningProcess(t *testing.T) {
 	}
 }
 
-// Changing the passphrase or turning encryption off locks a running vault process first, since it would
-// otherwise keep answering with an identity or a state the vault no longer has, and the editor reports it
-// next to the action's own result, the same short way for both.
+// Changing the passphrase locks a running vault process first, since it would otherwise keep answering with
+// an identity the vault no longer has, and the editor reports it next to the action's own result.
 func TestVaultRekeyLocksTheVaultProcess(t *testing.T) {
 	const passphrase = "hunter2"
 	for _, tt := range []struct {
 		name, role, newPassphrase string
 	}{
 		{"change passphrase", "change passphrase", "a-whole-new-passphrase"},
-		{"turn off encryption", "turn off encryption", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "qconnect")
@@ -697,50 +697,5 @@ func TestCtrlLLockEndsAnEarlierProcessWithoutOwnProcess(t *testing.T) {
 	}
 	if !strings.Contains(m.status, "4242") {
 		t.Errorf("status = %q, want the earlier process' pid", m.status)
-	}
-}
-
-// A call that opens a vault process between the lock and the decryption leaves none running afterwards.
-func TestVaultDecryptLocksAProcessOpenedMeanwhile(t *testing.T) {
-	const passphrase = "hunter2"
-	dir := filepath.Join(t.TempDir(), "qconnect")
-	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, dir)
-	mustNoError(t, secrets.SetVault("reader", "token-id", "canary-decrypt-race",
-		func(string) (string, error) { return passphrase, nil }))
-	first, client := serveVaultProcess(t, dir, passphrase)
-	mustNoError(t, first.Close())
-	v := vault.New(dir)
-	_, err := v.Unlock(passphrase)
-	mustNoError(t, err)
-	snap, err := v.Snapshot()
-	mustNoError(t, err)
-
-	decrypt := decryptVaultFn
-	t.Cleanup(func() { decryptVaultFn = decrypt })
-	decryptVaultFn = func(v *vault.Vault, passphrase string) error {
-		server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
-		if err != nil {
-			t.Errorf("NewServer() = %v", err)
-		} else {
-			t.Cleanup(func() { _ = server.Close() })
-		}
-		return decrypt(v, passphrase)
-	}
-	locked, _ := newVaultResolver(t, dir)
-	m, err := buildModel(store, nil, locked, nil)
-	mustNoError(t, err)
-	openVaultSection(t, m)
-	focusRole(t, m, "turn off encryption")
-	press(t, m, "enter")
-	typeText(t, m, passphrase)
-	pump(t, m, "enter")
-	pump(t, m, "y")
-
-	if m.fail != "" || !strings.Contains(m.status, "the vault process was locked") {
-		t.Fatalf("status = %q, error %q, want the lock reported", m.status, m.fail)
-	}
-	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
-		t.Errorf("Status() = %v, want no vault process", err)
 	}
 }

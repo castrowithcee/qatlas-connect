@@ -1046,8 +1046,8 @@ func (r *Resolver) Set(credential, role, value string) error {
 }
 
 // SetVault stores a secret for one (credential, role) pair in the vault. offer is asked for a passphrase
-// only when this is the vault's first secret, and only then decides whether the vault becomes encrypted; a
-// nil offer, or one that returns an empty passphrase, creates it unencrypted. Every later Set of any
+// only when this is the vault's first secret; a nil offer, or one that returns an empty passphrase, fails
+// with vault.ErrPassphraseRequired and writes nothing. Every later Set of any
 // credential, including while the vault is encrypted and locked, needs no passphrase: it either writes the
 // entry directly or queues it as a pending entry merged in on the next unlock.
 func (r *Resolver) SetVault(credential, role, value string, offer vault.PassphraseFunc) error {

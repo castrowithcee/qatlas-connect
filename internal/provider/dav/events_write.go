@@ -187,33 +187,41 @@ func NewEventDraft(op, productID string, input EventInput) (*EventDraft, error) 
 	if draft.start, draft.end, err = timeProps(op, input); err != nil {
 		return nil, err
 	}
-	if input.Organizer != nil {
-		person, err := checkPerson(op, *input.Organizer)
-		if err != nil {
-			return nil, err
-		}
-		draft.organizer = &person
-	}
-	if len(input.Attendees) > MaxAttendees {
-		return nil, provider.Fail(op, "an event takes at most 50 attendees")
-	}
-	seen := map[string]bool{}
-	for _, entry := range input.Attendees {
-		person, err := checkPerson(op, entry)
-		if err != nil {
-			return nil, err
-		}
-		key := strings.ToLower(person.Address)
-		if seen[key] {
-			return nil, provider.Fail(op, "an attendee may be named only once")
-		}
-		seen[key] = true
-		draft.attendees = append(draft.attendees, person)
+	if err := draft.setPeople(op, input); err != nil {
+		return nil, err
 	}
 	if _, err := draft.Encode(op, "placeholder", 0, time.Now()); err != nil {
 		return nil, err
 	}
 	return draft, nil
+}
+
+// setPeople validates the organizer and the attendees.
+func (d *EventDraft) setPeople(op string, input EventInput) error {
+	if input.Organizer != nil {
+		person, err := checkPerson(op, *input.Organizer)
+		if err != nil {
+			return err
+		}
+		d.organizer = &person
+	}
+	if len(input.Attendees) > MaxAttendees {
+		return provider.Fail(op, "an event takes at most 50 attendees")
+	}
+	seen := map[string]bool{}
+	for _, entry := range input.Attendees {
+		person, err := checkPerson(op, entry)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(person.Address)
+		if seen[key] {
+			return provider.Fail(op, "an attendee may be named only once")
+		}
+		seen[key] = true
+		d.attendees = append(d.attendees, person)
+	}
+	return nil
 }
 
 func personProp(name string, person PersonInput, attendee bool) ical.Prop {

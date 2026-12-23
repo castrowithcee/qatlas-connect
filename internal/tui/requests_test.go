@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -87,6 +88,7 @@ func newRequestWorld(t *testing.T, vaultState string) *requestWorld {
 		secrets = secrets.WithVault(vault.New(dir), nil)
 	case "unencrypted":
 		setup, _ := newVaultResolver(t, dir)
+		vaulttest.Unencrypted(t, filepath.Dir(setup.Vault().Dir()))
 		mustNoError(t, setup.SetVault("other", "role", "synthetic-seed", nil))
 		secrets, _ = newVaultResolver(t, dir)
 	case "locked", "unlocked":

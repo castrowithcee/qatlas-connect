@@ -15,6 +15,24 @@ import (
 
 const firstSecretPassphrase = "correct horse battery staple"
 
+// typeFirstPassphrase answers the prompt for a new vault's passphrase, typed twice.
+func typeFirstPassphrase(t *testing.T, m *Model) {
+	t.Helper()
+	for range 2 {
+		typeText(t, m, firstSecretPassphrase)
+		pump(t, m, "enter")
+	}
+}
+
+// unlockedVault is the vault below dir, unlocked with the passphrase typeFirstPassphrase gave it.
+func unlockedVault(t *testing.T, dir string) *vault.Vault {
+	t.Helper()
+	v := vault.New(dir)
+	_, err := v.Unlock(firstSecretPassphrase)
+	mustNoError(t, err)
+	return v
+}
+
 // The first secret stored for a credential in the secret dialog does not approve a connection that was in
 // the configuration before: it stays open, the status line points to the approvals, and a read of its secret
 // ends with approval-required.
@@ -97,5 +115,35 @@ func TestGuidedSetupStillApprovesTheNewConnection(t *testing.T) {
 	mustNoError(t, err)
 	if !isApproved(t, dir, firstSecretPassphrase, saved, "site") {
 		t.Errorf("the connection of the guided setup is not approved, status %q", m.status)
+	}
+}
+
+// The first secret needs a passphrase: enter on the empty prompt refuses and writes nothing, and so does
+// leaving it.
+func TestFirstSecretRefusesAnEmptyPassphrase(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "qconnect")
+	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
+	cfg := newTestConfig(t)
+	mustNoError(t, cfg.SetCredential("reader", config.Credential{Provider: "bookstack", Type: config.CredentialTypeVault}))
+	mustNoError(t, store.Save(cfg))
+	secrets, _ := newVaultResolver(t, dir)
+	m, err := buildModel(store, nil, secrets, nil)
+	mustNoError(t, err)
+	openSectionByName(t, m, sectionCredentials)
+	pump(t, m, "enter")
+	focusRole(t, m, "token-id")
+	press(t, m, "enter")
+	typeText(t, m, "synthetic-first-secret")
+	pump(t, m, "enter")
+	if m.screen != screenVaultOffer {
+		t.Fatalf("screen %v fail %q, want the passphrase prompt", m.screen, m.fail)
+	}
+	pump(t, m, "enter")
+	if m.screen != screenVaultOffer || m.fail != tr(tPassphraseEmpty) {
+		t.Fatalf("screen %v fail %q, want the refusal in the open prompt", m.screen, m.fail)
+	}
+	pump(t, m, "esc")
+	if state, err := secrets.Vault().State(); err != nil || state != vault.StateAbsent {
+		t.Errorf("State() = %v, %v, want absent: nothing is written", state, err)
 	}
 }

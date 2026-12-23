@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 
-	kitapproval "github.com/castrowithcee/qatlas-kit/approval"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
@@ -48,7 +47,7 @@ func (v *Vault) Encrypt(passphrase string) error {
 }
 
 // encryptPlain encrypts the unencrypted vault. An approvals.age, tokens.age or settings.age beside its
-// plaintext document is what an interrupted Decrypt, or the one of an earlier release, left behind; it is
+// plaintext document is what an interrupted switch to unencrypted of an earlier release left behind; it is
 // sealed to a key that is gone and would stand in the way of every new approval, agent token or setting.
 func (v *Vault) encryptPlain(passphrase string) error {
 	unlock, err := v.lockApprovals()
@@ -123,50 +122,6 @@ func changedWithoutMachineKey(err error) error {
 		return nil
 	}
 	return fmt.Errorf("the passphrase is changed, but the machine key could not be replaced: %w", err)
-}
-
-// Decrypt turns an encrypted vault back into an unencrypted one, after merging every pending entry so
-// nothing queued while it was locked is lost. Its approvals, its agent tokens, and its settings are dropped.
-// passphrase is verified fresh against key.age. Called on a vault that is not encrypted, it changes nothing
-// and reports ErrNotEncrypted.
-func (v *Vault) Decrypt(passphrase string) error {
-	if err := v.requireEncrypted(); err != nil {
-		return err
-	}
-	// No change of an approval may write approvals.age once the key is gone.
-	unlock, err := v.lockApprovals()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	// The kit refuses a vault without secrets.age, while this package always turned one into an empty
-	// unencrypted vault. The empty document is written under the write lock only while the file is still
-	// missing.
-	if _, err := os.Stat(v.secretsPath()); errors.Is(err, os.ErrNotExist) {
-		if _, err := v.kv.Unlock(passphrase); err != nil {
-			return mapDocumentErr(err)
-		}
-		_, err := v.kv.Update(func(data []byte, _ []kitvault.Pending) ([]byte, []string, error) {
-			if data != nil {
-				return nil, nil, kitvault.ErrNoChange
-			}
-			empty, err := encodeDocument(v.secretsPath(), newDocument())
-			return empty, nil, err
-		})
-		if err != nil {
-			return mapDocumentErr(err)
-		}
-	}
-	hadMachineKey := v.hasMachineKey()
-	err = v.kv.Decrypt(passphrase)
-	if state, stateErr := v.kv.State(); stateErr != nil || state != StateUnlocked {
-		v.setAdmin(kitapproval.Admin{})
-	}
-	if err != nil || !hadMachineKey {
-		return mapDocumentErr(err)
-	}
-	// The kit removed the vault's key file for the machine key; the machine key goes with it.
-	return removeMachineKeyFile(v.dir)
 }
 
 // VerifyPassphrase checks passphrase against the vault's key.age and recipient without any side effect: no
