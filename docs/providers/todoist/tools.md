@@ -31,13 +31,13 @@ The changes:
 
 | Tool | Effect | Repeating it | Changes |
 | --- | --- | --- | --- |
-| `todoist.tasks.create` | `create` | creates a second task | one task in a project, section, or below a parent task |
+| `todoist.tasks.create` | `create` | creates a second task | one task in a project, section, or below a parent task, with optional deadline and position |
 | `todoist.tasks.update` | `update` | same state | content, description, labels, priority, assignee, due date, duration |
 | `todoist.tasks.move` | `update` | same state | the project, section, or parent task of one task and its subtasks |
 | `todoist.tasks.close` | `update` | skips an occurrence of a recurring task | completes one task with its subtasks |
 | `todoist.tasks.reopen` | `update` | same state | makes one completed task active again |
 | `todoist.tasks.delete` | `delete`, listed only | same state | deletes one task with its subtasks and comments permanently |
-| `todoist.comments.create` | `create` | adds a second comment | one text comment on one `task_id` or one `project_id` |
+| `todoist.comments.create` | `create` | adds a second comment | one text comment on one `task_id` or one `project_id`, optionally notifying users |
 | `todoist.comments.update` | `update` | same state | the text of one comment |
 | `todoist.comments.delete` | `delete`, listed only | same state | deletes one comment permanently |
 | `todoist.reminders.create` | `create` | adds a second reminder | one time-based reminder of one task |

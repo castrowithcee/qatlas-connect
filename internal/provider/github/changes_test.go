@@ -189,7 +189,7 @@ func TestRegisterPublishesTheChangeContracts(t *testing.T) {
 			descriptor.ID == organizationAdvisoriesList.ID || descriptor.ID == repositoriesTransfer.ID || slices.Contains(teamToolIDs, descriptor.ID) ||
 			slices.Contains(organizationToolIDs, descriptor.ID) || slices.Contains(billingToolIDs, descriptor.ID) ||
 			slices.Contains(invitationToolIDs, descriptor.ID) || descriptor.ID == appInstallationsList.ID || descriptor.ID == auditLogList.ID ||
-			slices.Contains(packageToolIDs, descriptor.ID)
+			slices.Contains(slices.Concat(packageToolIDs, issueFieldOwnerToolIDs), descriptor.ID)
 		for _, forbidden := range []string{"owner", "base_url", "query\"", "project_id", "document"} {
 			if strings.Contains(ownerFiltersStripped(descriptor), forbidden) && !(owners && forbidden == "owner") {
 				t.Errorf("%s input offers %q: %s", descriptor.ID, forbidden, descriptor.InputSchema)

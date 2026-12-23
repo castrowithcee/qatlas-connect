@@ -266,7 +266,7 @@ func TestRichMessageRefusesInvalidInputBeforeSecretsAndIO(t *testing.T) {
 		"ephemeral":               map[string]any{"chat": mediaChat, "ephemeral_message_parameters": map[string]any{}, "blocks": []any{para}},
 		"paid broadcast":          map[string]any{"chat": mediaChat, "allow_paid_broadcast": true, "blocks": []any{para}},
 		"message effect":          map[string]any{"chat": mediaChat, "message_effect_id": "x", "blocks": []any{para}},
-		"suggested post":          map[string]any{"chat": mediaChat, "suggested_post_parameters": map[string]any{}, "blocks": []any{para}},
+		"suggested post":          map[string]any{"chat": mediaChat, "suggested_post_parameters": map[string]any{"price": map[string]any{"currency": "EUR"}}, "blocks": []any{para}},
 		"reply markup":            map[string]any{"chat": mediaChat, "reply_markup": map[string]any{}, "blocks": []any{para}},
 		"method":                  map[string]any{"chat": mediaChat, "method": "sendRichMessageDraft", "blocks": []any{para}},
 		"negative reply":          map[string]any{"chat": mediaChat, "reply_to_message_id": -1, "blocks": []any{para}},
@@ -430,7 +430,7 @@ func TestRichMessageDescriptorDeclaresRiskGroupAndNoProfile(t *testing.T) {
 			t.Error("the draft-only thinking block is offered")
 		}
 	}
-	for _, name := range []string{"business", "html", "markdown", "media", "reply_markup", "message_effect_id"} {
+	for _, name := range []string{"business", "html", "markdown", "media", "reply_markup", "inline_keyboard"} {
 		if strings.Contains(string(d.InputSchema), `"`+name+`":`) {
 			t.Errorf("input schema offers %s", name)
 		}

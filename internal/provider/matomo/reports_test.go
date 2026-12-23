@@ -456,3 +456,9 @@ func TestCatalogOptionsAreValidatedSentAndKeyed(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestReportsGetWarnsAboutRollUpFigures(t *testing.T) {
+	if !strings.Contains(reportsGet.Description, "roll-up website include source websites outside the targets and exclusions") {
+		t.Error("reports.get does not warn that roll-up figures include source websites out of reach")
+	}
+}

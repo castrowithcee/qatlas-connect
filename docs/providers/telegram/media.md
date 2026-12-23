@@ -14,7 +14,8 @@ updated: 2026-10-22
 send one file of that kind or an album. Photos and videos may be mixed in an album, with an optional `type` per
 item; documents and audio files form albums of their own, and a voice message is never part of one. Each file
 comes from exactly one of `local_path` or `file_ref`, an album takes the choice per item, and a URL is never a
-source. The options of [`telegram.messages.send`](messages.md) that apply carry over; an album shows its caption on
+source. The options of [`telegram.messages.send`](messages.md) and the [send options](README.md#send-options) that
+apply carry over; an album shows its caption on
 its first item, and a video note takes neither caption nor `parse_mode`. A `file_ref` must come from the selected
 chat itself; any other one, as under [Files](files.md), is refused before the credential is read, even from another
 bound chat. Its size is not known locally; Telegram enforces the limits.
@@ -24,6 +25,7 @@ bound chat. Its size is not known locally; Telegram enforces the limits.
 `telegram.rich-messages.send` (`create`) sends one rich message of the modeled block types, which its schema lists.
 Files come only from `local_path` or a `file_ref` of the selected chat, never a URL; buttons follow the
 [inline keyboard rules](messages.md#inline-keyboard), with no web-app or login targets, and drafts are not offered.
+The [send options](README.md#send-options) apply.
 A repeated send can post twice.
 
 ## Live photos

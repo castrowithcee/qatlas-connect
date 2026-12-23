@@ -54,7 +54,7 @@ var contentSearch = capability.Descriptor{
 	},
 	Fields: []capability.Field{
 		{Name: "results", Description: "Hits with type, id, name, slug, book_id, chapter_id, url, tags (name, value, order), preview_name, preview_content, and where BookStack gives them draft, template, created_at, updated_at, book, and chapter (id, name, slug; id only on a connection with targets unless that book or chapter is bound)"},
-		{Name: "total", Description: "Number of hits as BookStack estimates it"},
+		{Name: "total", Description: "Number of hits as BookStack estimates it; may count hits outside the targets and exclusions"},
 	},
 	Examples: []capability.Example{{Description: "Search pages about backups in one book", Arguments: json.RawMessage(`{"query":"backup {type:page}","book_id":7}`)}},
 }

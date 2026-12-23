@@ -14,6 +14,8 @@ import (
 // fakeIssueFieldOption is one option of a fake single-select or multi-select issue field.
 type fakeIssueFieldOption struct {
 	id, name, description, color string
+	// numeric is the numeric identifier the REST routes name the option by; left out when empty.
+	numeric string
 }
 
 // fakeIssueFieldDef is one organization issue field octo-org declares, read directly or inherited by
@@ -38,8 +40,12 @@ func (d fakeIssueFieldDef) json() string {
 			if option.description != "" {
 				optionDescription = fmt.Sprintf("%q", option.description)
 			}
-			items = append(items, fmt.Sprintf(`{"id":%q,"name":%q,"description":%s,"color":%q}`,
-				option.id, option.name, optionDescription, option.color))
+			numeric := ""
+			if option.numeric != "" {
+				numeric = fmt.Sprintf(`,"fullDatabaseId":%q`, option.numeric)
+			}
+			items = append(items, fmt.Sprintf(`{"id":%q,"name":%q,"description":%s,"color":%q%s}`,
+				option.id, option.name, optionDescription, option.color, numeric))
 		}
 		options = `,"options":[` + strings.Join(items, ",") + `]`
 	}
@@ -62,7 +68,9 @@ func (f *fakeGitHub) issueFieldsPage(w http.ResponseWriter, document string, var
 		nodes = append(nodes, field.json())
 	}
 	connection := `{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[` + strings.Join(nodes, ",") + `]}`
-	if strings.Contains(document, "organization(login:$owner)") {
+	if strings.Contains(document, "user(login:$owner)") {
+		fmt.Fprintf(w, `{"data":{"user":{"issueFields":%s}}}`, connection)
+	} else if strings.Contains(document, "organization(login:$owner)") {
 		fmt.Fprintf(w, `{"data":{"organization":{"issueFields":%s}}}`, connection)
 	} else {
 		fmt.Fprintf(w, `{"data":{"repository":{"issueFields":%s}}}`, connection)
@@ -150,7 +158,10 @@ func TestIssueFieldsListRefusalsBeforeIO(t *testing.T) {
 		{"neither repository nor organization", "open", `{}`, "give exactly one"},
 		{"both repository and organization", "open",
 			`{"repository":"octo-org/example","organization":"orgs/octo-org"}`, "give exactly one"},
-		{"a user organization", "open", `{"organization":"users/octocat"}`, "an organization"},
+		{"a user as organization", "open", `{"organization":"users/octocat"}`, "owner: users/LOGIN"},
+		{"organization and owner", "open", `{"organization":"orgs/octo-org","owner":"users/octocat"}`,
+			"give exactly one"},
+		{"a user outside the targets", "single", `{"owner":"users/other"}`, "outside the targets"},
 		{"an organization outside the targets", "single", `{"organization":"orgs/other"}`, "outside the targets"},
 		{"a project-only connection", "planning", `{"organization":"orgs/octo-org"}`, "outside the targets"},
 	} {
