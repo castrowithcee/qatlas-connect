@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-18
+updated: 2026-12-23
 ---
 
 # Google Cloud
@@ -35,8 +35,8 @@ tokens for it). The connection holds no scope. Qatlas derives them from the tool
 smallest scope the discovery document of each method lists: `cloud-platform.read-only` for Resource Manager,
 and `cloud-platform` for the IAM and quota tools, because their discovery documents list no narrower scope
 (Google offers no read-only variant for these methods, see [IAM](iam.md) and [Quotas](quotas.md)). Only the tools of the profiles
-`service-accounts`, `service-accounts-revoke`, `api-keys-revoke`, `iam-bindings`, `storage-restore`, `storage-objects-write`, `storage-revoke`, `compute-firewalls-delete`, `compute-lifecycle`, `compute-instances-create`, `compute-disks`, `compute-images-create`, `dns-write`, `services`, `projects-manage`, and `folders-manage` and the tools
-`service-accounts.delete`, `service-account-keys.delete`, `services.disable`, `instances.delete`, `disks.delete`, `snapshots.delete`, `images.delete`, `addresses.delete`, `vpn-tunnels.delete`, `vpn-gateways.delete`, `buckets.delete`, `objects.delete`, `objects.restore-overwrite`, `hmac-keys.delete`, `projects.delete`, and `folders.delete`, which a `tools` list must name, change anything, each with a confirmation, whatever the scope allows. The access token travels in the
+`service-accounts`, `service-accounts-revoke`, `api-keys-revoke`, `storage-restore`, `storage-objects-write`, `storage-revoke`, `compute-firewalls-delete`, `compute-lifecycle`, `compute-instances-create`, `compute-disks`, `compute-images-create`, `dns-write`, `services`, `projects-manage`, and `folders-manage` and the tools
+`service-accounts.delete`, `service-account-keys.delete`, `services.disable`, `instances.delete`, `disks.delete`, `snapshots.delete`, `images.delete`, `addresses.delete`, `vpn-tunnels.delete`, `vpn-gateways.delete`, `buckets.delete`, `objects.delete`, `objects.restore-overwrite`, `hmac-keys.delete`, `projects.delete`, `folders.delete`, `iam-bindings.add-member`, `iam-bindings.remove-member`, and `iam-bindings.change-role`, which a `tools` list must name, change anything, each with a confirmation, whatever the scope allows. The access token travels in the
 `Authorization` header only, is never an argument or part of a result, and is masked in every output. A 401
 renews the token once, and nothing else repeats a request.
 
@@ -255,11 +255,10 @@ The profile `folders-manage` holds only `google.cloud.folders.create`, `google.c
 `tools` list that names it exactly releases it. See
 [Folders](folders.md#changing-folders).
 
-The profile `iam-bindings` holds the tools of `read`, `google.cloud.iam-policies.get`, and the three binding
-tools `google.cloud.iam-bindings.add-member`, `google.cloud.iam-bindings.remove-member`, and
-`google.cloud.iam-bindings.change-role`. They have the effect `update`, so the connection needs that effect, and
-every call needs the confirmation of a person. It is not recommended; the rule which members may be granted is
-on [IAM bindings](iam-bindings.md).
+The binding tools `google.cloud.iam-bindings.add-member`, `google.cloud.iam-bindings.remove-member`, and
+`google.cloud.iam-bindings.change-role` are in no profile: a connection offers them only when its `tools` list names
+them. `add-member` and `change-role` have the effect `update`, `remove-member` has the effect `delete`, and every
+call needs the confirmation of a person. The rule which members may be granted is on [IAM bindings](iam-bindings.md).
 
 ## Tools
 

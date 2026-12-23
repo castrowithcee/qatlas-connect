@@ -1883,7 +1883,6 @@ internal/provider/googlecloud/dns_write_test.go:TestDNSWritesNeedConfirmationAnd
 internal/provider/googlecloud/errors.go:googleError 72 21
 internal/provider/googlecloud/googlecloud.go 541
 internal/provider/googlecloud/googlecloud.go:Register 424 4
-internal/provider/googlecloud/googlecloud_test.go 1004
 internal/provider/googlecloud/googlecloud_test.go:TestConnectionTest 114 33
 internal/provider/googlecloud/googlecloud_test.go:TestOperationsGet 80 24
 internal/provider/googlecloud/googlecloud_test.go:TestProjectsGetProvesMembershipAlongTheParentChain 90 19
