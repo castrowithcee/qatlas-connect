@@ -2,6 +2,12 @@ package manage
 
 import "github.com/castrowithcee/qatlas-connect/internal/vault"
 
+// The refusals of CreateVault a surface words itself.
+var (
+	ErrEmptyPassphrase = vault.ErrEmptyPassphrase
+	ErrVaultExists     = vault.ErrExists
+)
+
 // VaultMissing reports that v is configured and nothing of a vault exists, the one case a surface leads a person
 // through setting it up. A vault that cannot be read or has no passphrase is not missing.
 func VaultMissing(v *vault.Vault) bool {

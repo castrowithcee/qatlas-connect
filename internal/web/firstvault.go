@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 const firstVaultPath = "/vault/new"
@@ -46,9 +45,9 @@ func (s *Server) handleCreateFirstVault(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	switch err := s.createFirstVault(passphrase); {
-	case errors.Is(err, vault.ErrEmptyPassphrase):
+	case errors.Is(err, manage.ErrEmptyPassphrase):
 		s.renderFirstVault(w, firstVaultData{Error: "Type a passphrase twice. No vault was set up."})
-	case errors.Is(err, vault.ErrExists):
+	case errors.Is(err, manage.ErrVaultExists):
 		s.renderFirstVault(w, firstVaultData{Exists: true})
 	case err != nil:
 		s.renderFirstVault(w, firstVaultData{Error: "The vault could not be set up: " + s.redact(err.Error())})
