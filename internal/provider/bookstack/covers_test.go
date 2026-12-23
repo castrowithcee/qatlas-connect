@@ -3,11 +3,13 @@ package bookstack
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/localfile"
 )
 
 type coverServer struct {
@@ -171,4 +174,116 @@ func TestCoverBindingAndGateRefuseBeforeSecretsAndIO(t *testing.T) {
 	if got := server.requests(); len(got) != 0 {
 		t.Errorf("requests = %v, want none", got)
 	}
+}
+
+func TestCreateWithCoverSendsOneMultipartRequest(t *testing.T) {
+	dir, path := imageFile(t, "cover.png", "png-bytes")
+	tags := []any{map[string]any{"name": "a", "value": "b"}, map[string]any{"name": "c"}}
+	shared := map[string]string{"name": "N", "description_html": "<p>d</p>", "tags[0][name]": "a",
+		"tags[0][value]": "b", "tags[1][name]": "c", "tags[1][value]": ""}
+	for _, tt := range []struct {
+		op, request string
+		args, want  map[string]any
+	}{
+		{booksCreate.ID, "POST /api/books", map[string]any{"default_template_id": 5}, map[string]any{"default_template_id": "5"}},
+		{shelvesCreate.ID, "POST /api/shelves", map[string]any{"books": []any{2, 1}}, map[string]any{"books[0]": "2", "books[1]": "1"}},
+	} {
+		server := newCoverServer(t)
+		args := map[string]any{"name": "N", "description_html": "<p>d</p>", "tags": tags, "local_path": path}
+		want := map[string]string{}
+		for k, v := range shared {
+			want[k] = v
+		}
+		for k, v := range tt.args {
+			args[k] = v
+		}
+		for k, v := range tt.want {
+			want[k] = v.(string)
+		}
+		if _, err := writeCall(t, tt.op, server.URL, jsonArgs(t, args), dir); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(server.requests(), []string{tt.request}) {
+			t.Fatalf("%s: requests = %v", tt.op, server.requests())
+		}
+		sent := server.changes[0]
+		if !reflect.DeepEqual(sent.Fields, want) || sent.FileContent != "png-bytes" || sent.FileName != "cover.png" {
+			t.Errorf("%s: sent = %+v", tt.op, sent)
+		}
+	}
+}
+
+func TestCreateWithoutCoverNeedsNoReleaseAndSendsJSON(t *testing.T) {
+	for _, tt := range []struct{ op, request string }{
+		{booksCreate.ID, "POST /api/books"}, {shelvesCreate.ID, "POST /api/shelves"},
+	} {
+		d := lookupDescriptor(t, tt.op)
+		if d.LocalFiles != "" {
+			t.Errorf("%s: local files %q would withhold it without a release", tt.op, d.LocalFiles)
+		}
+		server := newCoverServer(t)
+		if _, err := writeCall(t, tt.op, server.URL, `{"name":"N"}`, ""); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(server.requests(), []string{tt.request}) ||
+			!reflect.DeepEqual(server.changes[0].JSON, map[string]any{"name": "N"}) || server.changes[0].Fields != nil {
+			t.Errorf("%s: requests = %v, sent = %+v", tt.op, server.requests(), server.changes[0])
+		}
+	}
+}
+
+func TestCreateCoverRefusesBeforeSecretsAndIO(t *testing.T) {
+	dir, png := imageFile(t, "a.png", "x")
+	_, outside := imageFile(t, "b.png", "x")
+	txt := filepath.Join(dir, "a.txt")
+	large := filepath.Join(dir, "large.png")
+	for _, path := range []string{txt, large} {
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Truncate(large, maxUploadBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	server := newCoverServer(t)
+	t.Setenv("TEST_TOKEN_ID", "")
+	t.Setenv("TEST_TOKEN_SECRET", "")
+	for _, op := range []string{booksCreate.ID, shelvesCreate.ID} {
+		for name, call := range map[string]struct {
+			path string
+			read []string
+			want string
+		}{
+			"no release":          {png, nil, "releases for this direction (files.read)"},
+			"outside the release": {outside, []string{dir}, "releases for this direction (files.read)"},
+			"wrong type":          {txt, []string{dir}, "png"},
+			"too large":           {large, []string{dir}, "50 MiB"},
+			"missing":             {filepath.Join(dir, "gone.png"), []string{dir}, "names no existing file"},
+		} {
+			resolved := boundResolved(server.URL)
+			resolved.Files = config.Files{Read: call.read}
+			_, err := lookup(t, op)(context.Background(), resolved, resolver(nil), nil,
+				json.RawMessage(jsonArgs(t, map[string]any{"name": "N", "local_path": call.path})))
+			var pathErr *localfile.PathError
+			if !isInvalidRequest(err) && !errors.As(err, &pathErr) || !strings.Contains(err.Error(), call.want) {
+				t.Errorf("%s %s: err = %v, want %q", op, name, err, call.want)
+			}
+		}
+	}
+	if got := server.requests(); len(got) != 0 {
+		t.Errorf("requests = %v, want none", got)
+	}
+}
+
+func lookupDescriptor(t *testing.T, op string) capability.Descriptor {
+	t.Helper()
+	reg := capability.NewRegistry()
+	if err := Register(reg); err != nil {
+		t.Fatal(err)
+	}
+	d, _, ok := reg.Lookup(op)
+	if !ok {
+		t.Fatalf("%s not registered", op)
+	}
+	return d
 }

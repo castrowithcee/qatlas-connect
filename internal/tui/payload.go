@@ -224,7 +224,7 @@ func (m *Model) savePayload() tea.Cmd {
 	}
 	// Everything is checked; a changed name is renamed first, and this save then continues under the new one.
 	if to, ok := m.formRename(); ok {
-		return m.askFormRename(to)
+		return m.askFormRename(to, nil)
 	}
 	commit := func(offer vault.PassphraseFunc) tea.Cmd {
 		return m.commitPayload(candidate, base, name, toVault, roles, values, offer)
@@ -248,7 +248,7 @@ func (m *Model) savePayload() tea.Cmd {
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd { m.screen = screenForm; return commit(offer) },
 		func() tea.Cmd { m.screen = screenForm; m.status = tr(tCancelled); return nil },
 	)

@@ -484,6 +484,8 @@ type Model struct {
 	findings *findingsState
 	// rename is the dry run of screenRename while it is open.
 	rename *renameState
+	// renaming is true while the dry run or the write of a rename runs; see renamerun.go.
+	renaming bool
 	// export and imp are the guided export or import of screenTransfer while one is open; never both.
 	export *exportState
 	imp    *importState
@@ -641,11 +643,6 @@ type Model struct {
 	admin             manage.AdminSession
 	adminTimeoutValue time.Duration
 	adminTimeoutRead  bool
-	// decryptConfirm is the explicit y/n question before the vault's encryption is switched off, holding the
-	// already-verified current passphrase to run the switch with once it is answered y. It is cleared, and
-	// the passphrase dropped, the moment the question is answered either way.
-	decryptConfirm    bool
-	decryptPassphrase string
 	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
 	// warning, is open; it is cleared the moment it is answered.
 	keepConfirm *shownSettings
@@ -714,8 +711,7 @@ type Model struct {
 	// updateUnlocked is whether the vault was unlocked when the installation started; the restarted editor
 	// is told. restart replaces the process after an installation, nil where this platform cannot, and
 	// execute runs the command that does so with the terminal released. restartPath, restartFrom and
-	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to,
-	// and restartNote what a restarted editor says in the unlock dialog it opens.
+	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to.
 	updateUnlocked bool
 	restart        *Restart
 	execute        func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
@@ -723,7 +719,6 @@ type Model struct {
 	restartFrom    string
 	restartTo      string
 	restartBack    screen
-	restartNote    string
 	// backdrop is set while a screen is drawn as the background of a dialog: the dialog shows what the
 	// screen would show for its own input.
 	backdrop bool
@@ -962,6 +957,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handlePlannedVaultMigrate(msg)
 	case vaultMigrateWrittenMsg:
 		return m, m.handleVaultMigrateWritten(msg)
+	case renameAnswer:
+		return m, msg.apply(m)
 	case setupSavedMsg:
 		return m, m.setupSaved(msg)
 	case payloadSavedMsg:
@@ -2506,14 +2503,6 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		}
 		m.status = tr(tCancelledUnlocked)
 		return nil
-	case m.decryptConfirm:
-		passphrase := m.decryptPassphrase
-		m.decryptConfirm, m.decryptPassphrase, m.screen = false, "", screenForm
-		if yes {
-			return m.runVaultDecrypt(passphrase)
-		}
-		m.status = tr(tCancelledEncrypted)
-		return nil
 	case m.migratePlanConfirm:
 		m.migratePlanConfirm = false
 		if yes {
@@ -2751,6 +2740,9 @@ func (m *Model) showList() tea.Cmd {
 		return nil
 	}
 	m.screen = screenList
+	if m.section == sectionOverview {
+		return m.loadOverviewActivity()
+	}
 	if m.section != sectionCredentials {
 		return nil
 	}
@@ -3133,11 +3125,7 @@ func (m *Model) commitForm() tea.Cmd {
 // askFormRename); otherwise the core owns every rule, including that a name must not be empty.
 func (m *Model) commitConsented(consent *manage.CertificateConsent) tea.Cmd {
 	if to, ok := m.formRename(); ok {
-		cmd := m.askFormRename(to)
-		if m.rename != nil {
-			m.rename.consent = consent
-		}
-		return cmd
+		return m.askFormRename(to, consent)
 	}
 	return m.save(m.entryKey().value(), consent)
 }
@@ -4837,15 +4825,6 @@ func (m *Model) confirmAsk() (ask, bool) {
 		return m.settingsTakeoverAsk(), true
 	case m.vaultLockConfirm:
 		return m.vaultLockAsk(), true
-	case m.decryptConfirm:
-		return ask{
-			title:        tAskDecrypt,
-			question:     tr(tDecryptTitle),
-			consequence:  tr(tDecryptConsequence),
-			irreversible: true,
-			answers:      yesNo("{yes} turn off", "{no}/{back} keep it encrypted"),
-			keep:         actNo,
-		}, true
 	case m.migratePlanConfirm:
 		return m.migratePlanAsk(), true
 	case m.migrateDeleteConfirm:

@@ -69,6 +69,10 @@ per tag. `github.releases.update` writes only the fields given; `draft: false` p
 `draft: true` converts a published release back to one. `make_latest` takes `"true"`, `"false"`, or
 `"legacy"`, exactly as GitHub's REST field does.
 
+`discussion_category_name` on `github.releases.create` opens a discussion for the release in an existing
+discussion category of the repository. When GitHub's answer links no discussion, as can happen for a draft,
+`not_applied` names the argument: the release exists and must not be created again.
+
 `github.releases.delete` deletes one release by `id`, with its release notes and asset attachments; the tag
 it was cut from stays. It is high risk, on the scale of the
 [pull request merge](pull-requests.md#merge-and-conflicts): a connection offers it only while its `tools` list

@@ -40,7 +40,7 @@ func inputDialogCases() []inputDialogCase {
 		m, _ := startServiceForm(t)
 		sizedModel(m, 140, 40)
 		back := func() tea.Cmd { m.screen = screenForm; m.status = tr(tCancelled); return nil }
-		m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true, true,
+		m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
 			func(func(string) (string, error)) tea.Cmd { return back() }, back)
 		return m
 	}
@@ -54,7 +54,7 @@ func inputDialogCases() []inputDialogCase {
 			m.askSecret("key")
 			return m
 		}, tSecretNothingWasTypedSoNothing},
-		{"vault offer", offer, ""},
+		{"vault offer", offer, tPassphraseEmpty},
 		{"vault offer repeated", func(t *testing.T) *Model {
 			m := offer(t)
 			m.Update(tea.PasteMsg{Content: inputCanary})
@@ -181,8 +181,7 @@ func TestEveryInputDialogFitsAsPopupOrInTheWorkspace(t *testing.T) {
 	}
 }
 
-// Enter on an empty input shows the error inside the same dialog, and typing drops it; the optional offer
-// declines instead. A letter, ? and : are text, and esc closes the dialog.
+// Enter on an empty input shows the error inside the same dialog, and typing drops it. A letter, ? and : are text, and esc closes the dialog.
 func TestInputDialogsAnswerEnterEscAndTyping(t *testing.T) {
 	for _, c := range append(inputDialogCases(), pathDialogCases()...) {
 		t.Run(c.name, func(t *testing.T) {
@@ -192,12 +191,6 @@ func TestInputDialogsAnswerEnterEscAndTyping(t *testing.T) {
 			// Unmasked dialogs start with a text; it is cleared first.
 			press(t, m, "ctrl+u", "ctrl+k")
 			pump(t, m, "enter")
-			if c.empty == "" {
-				if m.question != nil || m.vaultOffer != nil || m.screen != screenForm {
-					t.Fatalf("enter on the empty offer did not decline it: screen %v", m.screen)
-				}
-				return
-			}
 			now, ok := m.currentAsk()
 			if !ok || now.title != asked.title && c.empty != tPassphraseMismatch || m.question == nil {
 				t.Fatalf("enter on an empty input closed the dialog: screen %v", m.screen)

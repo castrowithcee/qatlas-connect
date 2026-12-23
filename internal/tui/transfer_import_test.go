@@ -691,6 +691,13 @@ func TestImportOffersAVaultPassphraseForTheFirstSecret(t *testing.T) {
 	if importedConnection(t, m, "docs") {
 		t.Fatal("the import wrote before the offer was answered")
 	}
+	v.pump("enter")
+	if m.screen != screenVaultOffer || m.fail != tr(tPassphraseEmpty) {
+		t.Fatalf("empty passphrase = screen %v fail %q, want the refusal in the open prompt", m.screen, m.fail)
+	}
+	if state, err := secrets.Vault().State(); err != nil || state != vault.StateAbsent || importedConnection(t, m, "docs") {
+		t.Fatalf("the empty passphrase wrote: vault %v, %v", state, err)
+	}
 	v.pump("esc")
 	v.wantImportStep(importPreview)
 	v.pump("f2")

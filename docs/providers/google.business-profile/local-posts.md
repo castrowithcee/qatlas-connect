@@ -37,10 +37,10 @@ tools are offered on every target.
 - `local-posts.get`: `local_post` as `accounts/ACCOUNT/locations/LOCATION/localPosts/POST`.
 
 A post carries `name`, `languageCode`, `summary`, `callToAction` (`actionType`, `url`), `createTime`,
-`updateTime`, `event` (`title`, `schedule` with `startDate`, `startTime`, `endDate`, `endTime`), `state`, `media`,
+`updateTime`, `scheduledTime`, `event` (`title`, `schedule` with `startDate`, `startTime`, `endDate`, `endTime`), `state`, `media`,
 `searchUrl`, `topicType`, `alertType`, and `offer` (`couponCode`, `redeemOnlineUrl`, `termsConditions`).
 Google may reject a post that violates its policies, and the `state` tells: `LIVE`, `PROCESSING` (not yet in
-Search), or `REJECTED`. A media item shows `name`, `mediaFormat`, `sourceUrl`, `googleUrl`, `thumbnailUrl`,
+Search), `SCHEDULED` (published later), or `REJECTED`. A media item shows `name`, `mediaFormat`, `sourceUrl`, `googleUrl`, `thumbnailUrl`,
 `createTime`, `dimensions`, and `description`; its `insights` and `attribution` (name and photo of a
 contributor) are not answered, and its location association does not apply to a post.
 
@@ -69,6 +69,7 @@ it, with its `name`, `state`, and `searchUrl`.
 | `offer` | `coupon_code`, `redeem_online_url`, `terms_conditions`; at least one |
 | `alert_type` | `COVID_19` |
 | `media` | up to 10 items of `source_url` and optionally `media_format` `PHOTO` |
+| `scheduled_time` | when Google publishes the post, in RFC 3339 form with `Z` or an offset, such as `2026-12-24T09:00:00+01:00`; at once when omitted |
 
 `GET_OFFER` is deprecated by Google and not offered. The reference names no recurrence field, so none is
 offered.
@@ -83,7 +84,7 @@ person never confirms a post that would look different:
 | `STANDARD` | nothing | `event`, `offer`, `alert_type` |
 | `EVENT` | `event` | `offer`, `alert_type` |
 | `OFFER` | `event` | `alert_type`, `call_to_action` (Google ignores it) |
-| `ALERT` | `alert_type` | `event`, `offer`, `media` (Google supports only summary and call to action) |
+| `ALERT` | `alert_type` | `event`, `offer`, `media`, `scheduled_time` (Google supports only summary and call to action) |
 
 Google marks `ALERT` as not always available for authoring and is disabling new COVID-19 alerts, so Google
 may refuse it.
@@ -97,7 +98,7 @@ without control, invisible formatting, or separator characters other than line b
 
 ### Confirmation
 
-The confirmation shows the location, the type, the whole text, the language, the button and its address, the
+The confirmation shows the location, the type, the time of a scheduled post, the whole text, the language, the button and its address, the
 event with its schedule, the offer with code, redemption address, and terms, the alert type, every media
 source, and every URL found inside the texts. The confirmation of a create or an update may hold 6144 characters,
 which fits a text of Google's 1500 characters with every line break and link counted. A post whose confirmation
@@ -114,7 +115,7 @@ profile `write` and needs confirmation.
 | `local_post` | required, the post path |
 | `topic_type` | required, the type the post has; used for the checks and the confirmation and never changed |
 | `update_mask` | required, the fields to change, from `languageCode`, `summary`, `callToAction`, `event`, `media`, `offer`, `alertType` |
-| content | the same members as `create`, only those named in the mask |
+| content | the same members as `create` except `scheduled_time`, only those named in the mask |
 
 The mask must name exactly the fields given with a value: a field in the mask without a value would be cleared
 and a value outside the mask ignored, so both are refused, and no tool clears a field. Only whole top-level
@@ -143,4 +144,6 @@ spaces them by 6 seconds per location, like the other changes. A change whose ou
   reference marks it required.
 - The reference gives no rules for the time of day beyond the ranges: Qatlas refuses the hour 24 and a leap
   second, and an event that ends before it starts.
+- The reference states no limit for `scheduledTime` and does not say what Google does with a time in the past. Qatlas
+  checks the form only.
 - `localPosts.reportInsights` is not part of these tools.

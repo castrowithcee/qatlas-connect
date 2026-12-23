@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -77,8 +76,9 @@ func (m *Model) formRename() (string, bool) {
 }
 
 // askFormRename checks the rest of the form without writing anything, then asks the core for the dry run of
-// the rename and shows it. Nothing is written before it is confirmed, the other rows of the form included.
-func (m *Model) askFormRename(to string) tea.Cmd {
+// the rename, which is shown once it is there. Nothing is written before it is confirmed, the other rows of
+// the form included.
+func (m *Model) askFormRename(to string, consent *manage.CertificateConsent) tea.Cmd {
 	m.clearMessages()
 	if work := m.updateBlocker(); work != "" {
 		m.status = tr(tRenameWait, work)
@@ -97,17 +97,11 @@ func (m *Model) askFormRename(to string) tea.Cmd {
 			return nil
 		}
 	}
-	kind := m.renameKind()
-	plan, err := m.svc.PlanRename(kind, m.editing, to, true)
-	if err != nil {
-		m.fail = m.redactor.Apply(err.Error())
-		return nil
-	}
+	kind, old, svc := m.renameKind(), m.editing, m.svc
 	name := m.entryKey().label
-	m.rename = &renameState{kind: kind, old: m.editing, plan: plan, back: screenForm,
+	state := &renameState{kind: kind, old: old, back: screenForm, consent: consent,
 		rest: rowsOf(m.formState(), name, nil) != rowsOf(m.pristine, name, nil)}
-	m.screen = screenRename
-	return nil
+	return m.planRename(state, func() (*manage.RenamePlan, error) { return svc.PlanRename(kind, old, to, true) })
 }
 
 // rowsOf is a form state (see formState) without the row label, or, with value set, with that row holding
@@ -128,8 +122,16 @@ func rowsOf(state, label string, value *string) string {
 	return b.String()
 }
 
-// cancelRename leaves the rename screen with nothing changed.
+// cancelRename leaves the rename screen with nothing changed. A write already running goes on.
 func (m *Model) cancelRename() {
+	if m.renaming {
+		back := screenList
+		if m.rename.back == screenForm {
+			back = screenForm
+		}
+		m.rename, m.screen = nil, back
+		return
+	}
 	status := tr(tRenameCancelled)
 	back := screenList
 	if r := m.rename; r != nil {
@@ -159,71 +161,6 @@ func (m *Model) answerRename(act action) tea.Cmd {
 	}
 	m.cancelRename()
 	return nil
-}
-
-// runRename carries out the confirmed plan. The core refuses it when the configuration changed since the
-// dry run. Asked from a form, it then saves the other changes of that form under the new name.
-func (m *Model) runRename() tea.Cmd {
-	r := m.rename
-	fromForm := r.back == screenForm
-	failed := func() {
-		m.rename = nil
-		m.screen = screenList
-		if fromForm {
-			m.screen = screenForm
-		}
-	}
-	res, err := m.svc.Rename(context.Background(), r.plan)
-	if err != nil {
-		if !m.conflicted(err) {
-			m.fail = m.redactor.Apply(err.Error())
-		}
-		failed()
-		return nil
-	}
-	plan, rest, consent := r.plan, r.rest, r.consent
-	m.rename = nil
-	if err := m.reloadConfig(); err != nil {
-		m.rev = staleRevision
-		m.fail = m.redactor.Apply(err.Error())
-		m.screen = screenList
-		if fromForm {
-			return m.showList()
-		}
-		return nil
-	}
-	name := plan.New
-	if plan.Revert {
-		name = plan.Old
-	}
-	status := m.renameResult(plan, res)
-	if !fromForm || !rest {
-		cmd := m.returnToList(name)
-		m.status = status
-		return cmd
-	}
-	// The form is the entry under its new name now; its other rows are saved against it.
-	m.editing = name
-	m.screen = screenForm
-	label := m.entryKey().label
-	m.pristine = rowsOf(m.pristine, label, &name)
-	var cmd tea.Cmd
-	if m.isPayloadForm() {
-		cmd = m.savePayload()
-		if m.fail != "" || m.payloadSaving {
-			m.status = status
-		}
-		return cmd
-	}
-	cmd = m.save(name, consent)
-	switch {
-	case m.fail != "":
-		// The rename stands even though the rest was refused.
-		m.status = status
-	case m.status != "":
-		m.status = status + "; " + m.status
-	}
-	return cmd
 }
 
 // renameResult is the status line after a rename: what was done and what the person has to know about.
@@ -423,6 +360,9 @@ func (m *Model) renameAsk() ask {
 	consequence := tr(tRenameDryRun)
 	if n := len(r.plan.LapsedTokens); n > 0 {
 		consequence += tr(tRenameLapsedTokens, n)
+	}
+	if m.renaming {
+		consequence = m.busy + " …"
 	}
 	q := ask{title: tAskRename, question: title, consequence: consequence, answers: cancelAnswers(confirm), keep: actNo}
 	for _, line := range m.renameLines(r.plan) {

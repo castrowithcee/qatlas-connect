@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"filippo.io/age"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/spf13/pflag"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -53,7 +54,7 @@ func secretExport(t *testing.T, encrypt bool) string {
 	if err := os.WriteFile(configIn(dir), []byte(transferConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := vault.New(dir).Set("wiki-vault", "access-token", canaryVault, offeringPassphrase("")); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "access-token", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}
 	red := &redact.Redactor{}
@@ -108,7 +109,8 @@ func (d *dialog) install() {
 		case strings.Contains(prompt, "export passphrase"):
 			d.exported++
 			return exportPass, nil
-		case strings.Contains(prompt, "vault passphrase"):
+		case strings.Contains(prompt, "vault passphrase"), strings.Contains(prompt, "new vault"),
+			strings.Contains(prompt, "confirm the passphrase"):
 			return vaultPass, nil
 		}
 		return "", nil
@@ -175,19 +177,16 @@ func TestConfigImportSecretsUnencryptedFileIntoNewVault(t *testing.T) {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	for _, want := range []string{"credential wiki-vault brings roles: access-token", "warning: the file holds secrets in plain text",
-		"go to the vault", "secrets written to the vault for: wiki-vault", "not encrypted; connections are not bound",
+		"go to the vault", "secrets written to the vault for: wiki-vault",
 		"deleted " + file} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout = %q, want %q", stdout, want)
 		}
 	}
-	if d.askedFor("approve") {
-		t.Error("asked to approve although the vault binds nothing")
-	}
 	if _, err := os.Stat(file); err == nil {
 		t.Error("the import file was not deleted after yes")
 	}
-	got, found, _, err := vault.New(target).Get("wiki-vault", "access-token", nil)
+	got, found, _, err := vault.New(target).Get("wiki-vault", "access-token", offeringPassphrase(vaultPass))
 	if err != nil || !found || got != canaryVault {
 		t.Errorf("vault Get() = %q, %v, %v", got, found, err)
 	}
@@ -369,6 +368,30 @@ func TestConfigCLIOffersNoExportWithSecrets(t *testing.T) {
 	for _, sub := range config.Commands() {
 		if strings.Contains(sub.Name(), "secret") {
 			t.Errorf("config has the subcommand %s", sub.Name())
+		}
+	}
+}
+
+// An import whose secrets would be a new vault's first ones needs its passphrase; an empty one writes
+// neither a vault nor a configuration, and keeps the file.
+func TestConfigImportSecretsRefusesAnEmptyFirstPassphrase(t *testing.T) {
+	withInteractive(t, true)
+	file := secretExport(t, false)
+	target := transferTarget(t)
+	withVaultPassphrase(t, offeringPassphrase(""))
+	withVaultConfirm(t, confirming(true))
+
+	code, _, stderr := importInto(t, target, nil, file, "--secret-store", "vault", "--confirm")
+	if code == exitOK || !strings.Contains(stderr, "passphrase") {
+		t.Fatalf("exit %d, stderr %q, want a refusal naming the passphrase", code, stderr)
+	}
+	if state, err := vault.New(target).State(); err != nil || state != vault.StateAbsent {
+		t.Errorf("State() = %v, %v, want absent: nothing is written", state, err)
+	}
+	for _, path := range []string{configIn(target), file} {
+		_, err := os.Stat(path)
+		if wantThere := path == file; (err == nil) != wantThere {
+			t.Errorf("%s exists = %v, want %v", path, err == nil, wantThere)
 		}
 	}
 }

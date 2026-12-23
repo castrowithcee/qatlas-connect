@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -15,6 +17,17 @@ const (
 
 func offerReplacePassphrase(string) (string, error) { return replacePassphrase, nil }
 
+// replaceOffer is the offer the first Set of a test in dir takes: the vault is created encrypted with it, or
+// stands there unencrypted already.
+func replaceOffer(t *testing.T, dir string, encrypted bool) PassphraseFunc {
+	t.Helper()
+	if !encrypted {
+		vaulttest.Unencrypted(t, dir)
+		return nil
+	}
+	return offerReplacePassphrase
+}
+
 // A replacement happens only while the role still holds the old value; otherwise it reports what is stored
 // and writes nothing, and it never creates a role.
 func TestReplaceRoleComparesWithTheOldValue(t *testing.T) {
@@ -23,10 +36,7 @@ func TestReplaceRoleComparesWithTheOldValue(t *testing.T) {
 		t.Run(fmt.Sprintf("encrypted=%v", encrypted), func(t *testing.T) {
 			dir := t.TempDir()
 			v := New(dir)
-			offer := PassphraseFunc(nil)
-			if encrypted {
-				offer = offerReplacePassphrase
-			}
+			offer := replaceOffer(t, dir, encrypted)
 			if err := v.Set(replaceCredential, replaceRole, "synthetic-refresh-old", offer); err != nil {
 				t.Fatal(err)
 			}
@@ -128,10 +138,7 @@ func TestReplaceRoleParallelWritersOneWins(t *testing.T) {
 	for _, encrypted := range []bool{false, true} {
 		t.Run(fmt.Sprintf("encrypted=%v", encrypted), func(t *testing.T) {
 			dir := t.TempDir()
-			offer := PassphraseFunc(nil)
-			if encrypted {
-				offer = offerReplacePassphrase
-			}
+			offer := replaceOffer(t, dir, encrypted)
 			if err := New(dir).Set(replaceCredential, replaceRole, "synthetic-refresh-old", offer); err != nil {
 				t.Fatal(err)
 			}
