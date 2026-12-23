@@ -362,7 +362,7 @@ func multipartBody(fields [][2]string, partName, fileName, contentType string, s
 }
 
 // finishUpload makes sure the local file ended where its announced size did and returns its SHA-256.
-func finishUpload(op string, upload *localfile.Upload) (string, error) {
+func finishUpload(op string, upload localfile.UploadFile) (string, error) {
 	if _, err := io.Copy(io.Discard, upload); err != nil {
 		return "", providerError(op, "the local file changed while it was uploaded")
 	}
@@ -386,7 +386,7 @@ func invokeMediaUpload(ctx context.Context, resolved *config.Resolved, secrets *
 	}
 	var (
 		source   io.Reader
-		upload   *localfile.Upload
+		upload   localfile.UploadFile
 		fileName string
 		size     int64
 		content  []byte
@@ -398,11 +398,11 @@ func invokeMediaUpload(ctx context.Context, resolved *config.Resolved, secrets *
 		return nil, err
 	}
 	if kind == localfile.SourceLocalPath {
-		if upload, err = localfile.OpenForUpload(ctx, resolved, *input.LocalPath); err != nil {
+		if upload, err = localfile.OpenUpload(ctx, resolved, *input.LocalPath); err != nil {
 			return nil, err
 		}
 		defer upload.Close()
-		fileName, size, source = upload.Name, upload.Size, upload
+		fileName, size, source = upload.FileName(), upload.FileSize(), upload
 	} else {
 		if input.Name == nil {
 			return nil, invalidRequest("name is required with " + localfile.ContentArgument)
@@ -545,7 +545,7 @@ func invokeFilesExport(ctx context.Context, resolved *config.Resolved, secrets *
 	}
 	// The target is prepared before the credential is resolved, so a path outside the release, or a file that
 	// would be replaced without confirmation, is refused without secret access or provider I/O.
-	download, err := localfile.CreateForDownload(ctx, resolved, *input.LocalPath)
+	download, err := localfile.CreateDownload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
@@ -594,7 +594,7 @@ func invokeFilesExport(ctx context.Context, resolved *config.Resolved, secrets *
 
 // fetchExport reads the temporary export object from the connection's own origin, without the token: the
 // object is addressed by its random ID alone.
-func (c *Client) fetchExport(ctx context.Context, op, id string, download *localfile.Download) error {
+func (c *Client) fetchExport(ctx context.Context, op, id string, download localfile.DownloadFile) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+exportPath+id, nil)
 	if err != nil {
 		return providerError(op, "the request could not be built")
@@ -651,16 +651,16 @@ func invokeFilesImport(ctx context.Context, resolved *config.Resolved, secrets *
 	if err != nil {
 		return nil, err
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+	upload, err := localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
 	defer upload.Close()
-	if upload.Size == 0 || upload.Size > maxImportBytes {
+	if upload.FileSize() == 0 || upload.FileSize() > maxImportBytes {
 		return nil, invalidRequest("the archive must not be empty and is limited to 512 MiB")
 	}
 	body, length, formType, err := multipartBody([][2]string{{"project-id", projectID}, {"name", name}},
-		"file", "import.penpot", "application/octet-stream", upload.Size, upload)
+		"file", "import.penpot", "application/octet-stream", upload.FileSize(), upload)
 	if err != nil {
 		return nil, providerError(op, "the request could not be built")
 	}
@@ -683,7 +683,7 @@ func invokeFilesImport(ctx context.Context, resolved *config.Resolved, secrets *
 	if err != nil {
 		return nil, err
 	}
-	imported := &FileImported{Imported: true, ProjectID: projectID, FileIDs: []string{}, Size: upload.Size, SHA256: sum}
+	imported := &FileImported{Imported: true, ProjectID: projectID, FileIDs: []string{}, Size: upload.FileSize(), SHA256: sum}
 	for _, id := range uuidPattern.FindAll(result, -1) {
 		if len(imported.FileIDs) >= maxImportedIDs {
 			break

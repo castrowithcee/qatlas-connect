@@ -179,18 +179,18 @@ func loadSecretFile(ctx context.Context, resolved *config.Resolved, a *secretArg
 // readSecretValue reads the whole file at path, which the connection must release for reading, within GitHub's
 // limit for a secret value. The caller clears the returned bytes after use.
 func readSecretValue(ctx context.Context, resolved *config.Resolved, path string) ([]byte, error) {
-	upload, err := localfile.OpenForUpload(ctx, resolved, path)
+	upload, err := localfile.OpenUpload(ctx, resolved, path)
 	if err != nil {
 		return nil, err
 	}
 	defer upload.Close()
 	switch {
-	case upload.Size > maxSecretValueBytes:
+	case upload.FileSize() > maxSecretValueBytes:
 		return nil, invalidRequest(fmt.Sprintf("the file must be at most 48 KB (%d bytes)", maxSecretValueBytes))
-	case upload.Size == 0:
+	case upload.FileSize() == 0:
 		return nil, invalidRequest("the file is empty; a secret needs a value")
 	}
-	buffer := make([]byte, upload.Size)
+	buffer := make([]byte, upload.FileSize())
 	if _, err := io.ReadFull(upload, buffer); err != nil {
 		clear(buffer)
 		return nil, err
