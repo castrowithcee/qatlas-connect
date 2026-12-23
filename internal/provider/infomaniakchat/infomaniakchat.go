@@ -764,13 +764,10 @@ func windowOf[T any](items []T, page, limit int) (window []T, pages, total int) 
 	if pages == 0 {
 		pages = 1
 	}
-	start := (page - 1) * limit
-	if start < 0 || start >= total {
+	// Compared before the multiplication, which overflows for a huge page number.
+	if page < 1 || page > pages || total == 0 {
 		return []T{}, pages, total
 	}
-	end := start + limit
-	if end > total {
-		end = total
-	}
-	return items[start:end], pages, total
+	start := (page - 1) * limit
+	return items[start:min(start+limit, total)], pages, total
 }

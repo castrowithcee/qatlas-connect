@@ -187,6 +187,25 @@ func TestSearchBinding(t *testing.T) {
 	})
 }
 
+// page*count would overflow for these page numbers.
+func TestSearchOfBoundPagesBeyondTheEndIsEmpty(t *testing.T) {
+	for _, args := range []string{
+		`{"query":"x","page":2}`,
+		`{"query":"x","page":92233720368547760,"count":100}`,
+		`{"query":"x","page":9223372036854775807,"count":2}`,
+	} {
+		srv := searchServer(t, &recorder{}, []map[string]any{hit("page", 1, 7, 0)})
+		got, err := runSearch(t, nil, srv.URL, args, "page/1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fields := got.(output.Object).Fields
+		if n := len(fields[0].Value.([]map[string]any)); n != 0 || fields[1].Value != 1 {
+			t.Errorf("%s: results = %d, total = %v, want an empty page of 1 hit", args, n, fields[1].Value)
+		}
+	}
+}
+
 func TestSearchResultShapeAndCaps(t *testing.T) {
 	h := hit("page", 1, 7, 0)
 	var tags []map[string]any
