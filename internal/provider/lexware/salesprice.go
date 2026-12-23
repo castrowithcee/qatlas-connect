@@ -20,6 +20,10 @@ type draftLineItem struct {
 	GrossAmount json.Number `json:"gross_amount,omitempty"`
 	TaxRate     json.Number `json:"tax_rate_percentage,omitempty"`
 	Discount    json.Number `json:"discount_percentage,omitempty"`
+	// Quotations only: Optional and SubItems belong to a position, Alternative to a sub item.
+	Optional    *bool           `json:"optional,omitempty"`
+	Alternative *bool           `json:"alternative,omitempty"`
+	SubItems    []draftLineItem `json:"sub_items,omitempty"`
 }
 
 // amount is the unit price Lexware reads for the tax type: the gross one for gross, the net one otherwise.
