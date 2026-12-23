@@ -237,7 +237,7 @@ func (c *Client) scanTags(ctx context.Context, op, path, sort string, fixed url.
 	scanned, skipped := 0, 0
 	for requests := 0; ; requests++ {
 		if requests >= maxScanRequests {
-			return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op, Message: "the listing exceeds the scan limit"}
+			return nil, scanLimitError(op, true, "name_contains or value_contains")
 		}
 		query := url.Values{}
 		for k, v := range fixed {

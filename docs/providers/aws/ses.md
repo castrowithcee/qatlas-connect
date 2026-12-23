@@ -285,6 +285,9 @@ one destination can fail while others succeed.
   template, configuration set, the price per 1,000 mails with the number of mails of the call, and that the send
   cannot be undone and is not repeated. Long values and long recipient lists are shortened, and the template data and
   the mail text are not quoted. The tool description covers the rest: the sandbox and the limits.
+- **Headers.** `From`, `Sender`, `To`, `Cc`, `Bcc`, `Reply-To`, `Return-Path`, and `Subject` are refused in every
+  headers list of both tools, in any case: the arguments for sender, recipients, reply-to and feedback address, and
+  subject set them. Other headers pass.
 - **Raw MIME content.** `send` also takes `content.raw.data`, base64 MIME content, as the only content form: `raw`
   together with `simple` or `template` is refused. The tool reads the content before any request and refuses it
   unless: it parses as a message; the top level has exactly one `From` header (no `Bcc`, no `Return-Path`; header

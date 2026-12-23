@@ -719,10 +719,6 @@ type errorJSON struct {
 	} `json:"error"`
 }
 
-// maxScanRequests bounds how many list requests one call may send while it filters rows itself, so a server
-// that ignores the filter or reports an endless total cannot keep the call reading.
-const maxScanRequests = 200
-
 // ListPages returns pages, honouring limit and offset. A limit of zero or less returns every page the
 // instance reports, fetched in pages of at most 500 records. With a book or chapter, a bound connection, or
 // exclusions, every row is checked here against its book and chapter and foreign or excluded rows are dropped,
@@ -798,8 +794,8 @@ type scanSpec[T any] struct {
 }
 
 // scanList pages through a list endpoint in records of at most 500. In filtered mode every row is checked
-// with keep and foreign rows are dropped, so limit and offset count the remaining rows and the scan is
-// bounded by maxScanRequests. An instance that ignores the offset or reports an endless total ends the scan
+// with keep and foreign rows are dropped, so limit and offset count the remaining rows. Every
+// scan is bounded by maxScanRequests. An instance that ignores the offset or reports an endless total ends the scan
 // as soon as a request brings no new record.
 func scanList[T any](ctx context.Context, c *Client, spec scanSpec[T]) ([]output.Row, error) {
 	rows := make([]output.Row, 0, 32)
@@ -809,12 +805,8 @@ func scanList[T any](ctx context.Context, c *Client, spec scanSpec[T]) ([]output
 	limit, offset := spec.limit, spec.offset
 
 	for requests := 0; ; requests++ {
-		if spec.filtered && requests >= maxScanRequests {
-			message := "the listing exceeds the scan limit"
-			if spec.narrow != "" {
-				message += "; narrow it with " + spec.narrow
-			}
-			return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: spec.op, Message: message}
+		if requests >= maxScanRequests {
+			return nil, scanLimitError(spec.op, spec.filtered, spec.narrow)
 		}
 		count := maxCount
 		serverOffset := offset + len(rows)
