@@ -24,6 +24,7 @@ var currentToolIDs = []string{
 	"infomaniak.drive.files.list",
 	"infomaniak.drive.files.move",
 	"infomaniak.drive.files.rename",
+	"infomaniak.drive.files.replace",
 	"infomaniak.drive.files.stat",
 	"infomaniak.drive.files.trash",
 	"infomaniak.drive.files.upload",
@@ -49,7 +50,7 @@ func TestRegistryHoldsExactlyTheCurrentToolIDs(t *testing.T) {
 	sort.Strings(got)
 	want := append([]string(nil), currentToolIDs...)
 	sort.Strings(want)
-	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 24 {
+	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 25 {
 		t.Errorf("registry holds %d tools, differing from the expected %d IDs", len(got), len(want))
 	}
 	if err := reg.ValidateRenames(); err != nil {
@@ -78,7 +79,8 @@ func TestRenamedToolsCoverEveryChangedID(t *testing.T) {
 	}
 	// Every current ID is the target of exactly one rename.
 	for id := range current {
-		if !targets[id] {
+		// files.replace is newer than the rename and never had a former ID.
+		if !targets[id] && id != filesReplace.ID {
 			t.Errorf("tool %s has no former ID", id)
 		}
 	}

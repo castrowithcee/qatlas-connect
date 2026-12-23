@@ -180,7 +180,12 @@ func (v *Vault) refresh() error {
 // lockApprovals keeps every other change of the approvals, the agent tokens and the settings out, in this
 // process and any other, until unlock. It must not be taken again while it is held.
 func (v *Vault) lockApprovals() (unlock func(), err error) {
-	path := filepath.Join(v.dir, approvalsChangeLockFile)
+	return v.lockFile(approvalsChangeLockFile)
+}
+
+// lockFile takes the lock file name of the vault directory until unlock.
+func (v *Vault) lockFile(name string) (unlock func(), err error) {
+	path := filepath.Join(v.dir, name)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the lock %s: %w", path, err)

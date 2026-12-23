@@ -18,3 +18,5 @@ func init() {
 		"aws.iam.role.update-trust-policy",
 	)
 }
+
+func init() { expectGuarded("aws.iam.role.update") }

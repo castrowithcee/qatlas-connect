@@ -189,7 +189,7 @@ func TestRegisterPublishesTheChangeContracts(t *testing.T) {
 			descriptor.ID == organizationAdvisoriesList.ID || descriptor.ID == repositoriesTransfer.ID || slices.Contains(teamToolIDs, descriptor.ID) ||
 			slices.Contains(organizationToolIDs, descriptor.ID) || slices.Contains(billingToolIDs, descriptor.ID) ||
 			slices.Contains(invitationToolIDs, descriptor.ID) || descriptor.ID == appInstallationsList.ID || descriptor.ID == auditLogList.ID ||
-			slices.Contains(packageToolIDs, descriptor.ID)
+			slices.Contains(slices.Concat(packageToolIDs, issueFieldOwnerToolIDs), descriptor.ID)
 		for _, forbidden := range []string{"owner", "base_url", "query\"", "project_id", "document"} {
 			if strings.Contains(ownerFiltersStripped(descriptor), forbidden) && !(owners && forbidden == "owner") {
 				t.Errorf("%s input offers %q: %s", descriptor.ID, forbidden, descriptor.InputSchema)
@@ -770,7 +770,7 @@ func TestCreatePlannedIssue(t *testing.T) {
 		fields(t, `{"Status":"Todo","Priority":"P1"}`))
 	if err != nil || !planning.Complete || planning.Issue == nil || planning.Issue.Number != 101 ||
 		planning.Issue.Repository != "octo-org/example" || planning.ItemID != "PVTI_for_I_created" ||
-		results(planning) != "Priority=updated,Status=updated" {
+		results(&planning.Planning) != "Priority=updated,Status=updated" {
 		t.Fatalf("CreatePlannedIssue() = %+v, %v", planning, err)
 	}
 	requests := f.recorded()
@@ -810,7 +810,7 @@ func TestCreatePlannedIssue(t *testing.T) {
 	planning, err = c.CreatePlannedIssue(context.Background(), "octo-org/example", IssueContent{Title: &title},
 		fields(t, `{"Status":"Todo"}`))
 	if err != nil || planning.Complete || planning.Issue == nil || planning.ItemID != "" ||
-		results(planning) != "Status=not_sent" || !strings.Contains(planning.Error, "created but not added") {
+		results(&planning.Planning) != "Status=not_sent" || !strings.Contains(planning.Error, "created but not added") {
 		t.Errorf("CreatePlannedIssue() = %+v, %v; want the created issue with the failed add", planning, err)
 	}
 	if _, mutations, _ := split(f.recorded()[before:]); len(mutations) != 1 {
@@ -824,7 +824,7 @@ func TestDraftsAndArchive(t *testing.T) {
 	c := planningClient(t, base, projectTarget)
 
 	body := "details"
-	planning, err := c.CreateDraft(context.Background(), "An idea", &body, nil)
+	planning, err := c.CreateDraft(context.Background(), "An idea", &body, nil, nil)
 	if err != nil || !planning.Complete || planning.ItemID != "PVTI_draft" || len(planning.Fields) != 0 {
 		t.Fatalf("CreateDraft() = %+v, %v", planning, err)
 	}

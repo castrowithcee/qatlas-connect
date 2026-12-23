@@ -966,7 +966,7 @@ func TestToolDescribesOneCompactContract(t *testing.T) {
 			{Name: "line_items[].quantity", Type: "number"},
 			{Name: "address", Type: "object", Required: true},
 			{Name: "address.country_code", Type: "string", Limits: "len 2"},
-			{Name: "tax_type", Type: "string", Required: true, Form: "net|gross|vatfree"},
+			{Name: "tax_type", Type: "string", Required: true, Form: "net|gross|vatfree|intraCommunitySupply|constructionService13b|externalService13b|thirdPartyCountryService|thirdPartyCountryDelivery"},
 		} {
 			got := rows[want.Name]
 			got.Description = ""
@@ -1178,7 +1178,7 @@ func TestPublicSurfaceIsTheToolTaxonomy(t *testing.T) {
 		"describe", "invoke", "mcp", "providers", "request", "requests", "requests approve", "requests block",
 		"requests decline", "selftest", "selftest storage", "tools", "tui", "update", "vault",
 		"vault approve",
-		"vault decrypt", "vault encrypt", "vault handover", "vault lock", "vault logs", "vault migrate", "vault passphrase", "vault settings",
+		"vault encrypt", "vault handover", "vault lock", "vault logs", "vault migrate", "vault passphrase", "vault settings",
 		"vault status", "vault token", "vault unlock", "wait", "web",
 	}
 	if got := commandNames(root); !reflect.DeepEqual(got, want) {

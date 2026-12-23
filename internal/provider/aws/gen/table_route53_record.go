@@ -37,7 +37,7 @@ var route53RecordTools = []Operation{
 			{Description: "Start at a name and type", Arguments: `{"hosted_zone_id":"Z0123456789ABCDEFGHIJ","start_record_name":"www.example.com.","start_record_type":"A"}`}},
 	}, "record-set"),
 	r53Write(Operation{
-		Operation: "ChangeResourceRecordSets", Object: "record-set", Action: "change", Effect: "update", Idempotency: "non-idempotent",
+		Operation: "ChangeResourceRecordSets", Object: "record-set", Action: "change", Effect: "delete", Idempotency: "non-idempotent",
 		Title: "Change the records of a Route 53 hosted zone",
 		Description: "Apply a batch of changes to the record sets of a hosted zone: each change is CREATE (fails when the set exists), " +
 			"DELETE (needs the set exactly as it is, name, type, ttl, and values), or UPSERT (creates or replaces). The batch is atomic: " +

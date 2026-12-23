@@ -111,7 +111,7 @@ var brandingSet = capability.Descriptor{
 		"waits in Matomo already. useCustomLogo false, or true with neither hasCustomLogo nor hasCustomFavicon, " +
 		"deletes the uploaded logo files and turns the branding off, which cannot be undone." + operationsNote +
 		operationsSentOnce,
-	Tags: []string{"matomo", "branding", "logo", "update", "instance"}, Risk: operationsRisk(capability.EffectUpdate),
+	Tags: []string{"matomo", "branding", "logo", "delete", "instance"}, Risk: operationsRisk(capability.EffectDelete),
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"useCustomLogo":{"type":"boolean"},` +
 		`"hasCustomLogo":{"type":"boolean"},"hasCustomFavicon":{"type":"boolean"}},"required":["useCustomLogo"],` +

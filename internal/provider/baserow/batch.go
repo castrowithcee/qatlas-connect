@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
 	"strconv"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -25,21 +24,26 @@ const batchRowsOutput = `{"type":"object","properties":{"rows":{"type":"array","
 
 var rowsBatchCreate = capability.Descriptor{
 	ID: Provider + ".rows.batch-create", Version: 1, Title: "Create Baserow rows in a batch",
-	Description: batchNote + "Create rows in a table; each entry of rows holds cell values keyed by field name. " + changeNote,
-	Tags:        []string{"baserow", "rows", "batch", "create", "records"}, Provider: Provider,
+	Description: batchNote + "Create rows in a table; each entry of rows holds cell values keyed by field name. The new " +
+		"rows go to the end or before the row named by before_id. " + changeNote,
+	Tags: []string{"baserow", "rows", "batch", "create", "records"}, Provider: Provider,
 	Risk: rowChangeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"table_id":` + idSchema + `,"rows":{"type":"array",` +
-		`"minItems":1,"maxItems":200,"items":` + fieldsInputSchema + `}},"required":["table_id","rows"],` +
-		`"additionalProperties":false}`),
+		`"minItems":1,"maxItems":200,"items":` + fieldsInputSchema + `},"before_id":` + idSchema +
+		`},"required":["table_id","rows"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(batchRowsOutput),
 	Arguments: []capability.Argument{tableIDArgument,
-		{Name: "rows", Required: true, Description: "1 to 200 objects of cell values keyed by field name"}},
+		{Name: "rows", Required: true, Description: "1 to 200 objects of cell values keyed by field name"},
+		{Name: "before_id", Description: "Row of the same table to place the new rows before; the end of the table when omitted"}},
 	Fields: []capability.Field{
 		{Name: "rows", Description: "The new rows in request order, like baserow.rows.get, with omitted_fields"},
 		{Name: "count", Description: "Number of rows Baserow returned"},
 	},
-	Examples: []capability.Example{{Description: "Create two rows",
-		Arguments: json.RawMessage(`{"table_id":1,"rows":[{"Name":"Acme"},{"Name":"Beta"}]}`)}},
+	Examples: []capability.Example{
+		{Description: "Create two rows",
+			Arguments: json.RawMessage(`{"table_id":1,"rows":[{"Name":"Acme"},{"Name":"Beta"}]}`)},
+		{Description: "Create two rows before another",
+			Arguments: json.RawMessage(`{"table_id":1,"rows":[{"Name":"Acme"},{"Name":"Beta"}],"before_id":3}`)}},
 }
 
 var rowsBatchUpdate = capability.Descriptor{
@@ -95,9 +99,10 @@ type BatchDeleteResult struct {
 }
 
 type batchArguments struct {
-	TableID int64             `json:"table_id"`
-	Rows    []json.RawMessage `json:"rows"`
-	RowIDs  []int64           `json:"row_ids"`
+	TableID  int64             `json:"table_id"`
+	Rows     []json.RawMessage `json:"rows"`
+	RowIDs   []int64           `json:"row_ids"`
+	BeforeID int64             `json:"before_id"`
 }
 
 type batchUpdateItem struct {
@@ -109,22 +114,35 @@ func validRowID(id int64) bool {
 	return id > 0 && len(strconv.FormatInt(id, 10)) <= maxIDDigits
 }
 
-// prepareBatch settles every check that needs no I/O: table boundary (before any secret), row count, distinct
-// identifiers, field names, and the request size. It returns the per-row cells and the request body.
-func prepareBatch(op, mode string, resolved *config.Resolved, raw json.RawMessage) (int64, []map[string]json.RawMessage, []byte, error) {
-	var input batchArguments
-	if err := json.Unmarshal(raw, &input); err != nil {
-		return 0, nil, nil, providerError(op, "the validated arguments could not be read")
-	}
-	if err := selectTable(resolved, input.TableID); err != nil {
-		return 0, nil, nil, err
+// batchCount checks the placement and the number of rows of a batch and returns that number.
+func batchCount(mode string, input batchArguments) (int, error) {
+	if input.BeforeID != 0 && !validRowID(input.BeforeID) {
+		return 0, invalidRequest("before_id must be a positive integer")
 	}
 	count := len(input.Rows)
 	if mode == "delete" {
 		count = len(input.RowIDs)
 	}
 	if count < 1 || count > maxBatchRows {
-		return 0, nil, nil, invalidRequest("a batch takes 1 to " + strconv.Itoa(maxBatchRows) + " rows")
+		return 0, invalidRequest("a batch takes 1 to " + strconv.Itoa(maxBatchRows) + " rows")
+	}
+	return count, nil
+}
+
+// prepareBatch settles every check that needs no I/O: table boundary (before any secret), row count, distinct
+// identifiers, field names, and the request size. It returns the arguments, the per-row cells, and the
+// request body.
+func prepareBatch(op, mode string, resolved *config.Resolved, raw json.RawMessage) (batchArguments, []map[string]json.RawMessage, []byte, error) {
+	var input batchArguments
+	if err := json.Unmarshal(raw, &input); err != nil {
+		return input, nil, nil, providerError(op, "the validated arguments could not be read")
+	}
+	if err := selectTable(resolved, input.TableID); err != nil {
+		return input, nil, nil, err
+	}
+	count, err := batchCount(mode, input)
+	if err != nil {
+		return input, nil, nil, err
 	}
 	seen := make(map[int64]bool, count)
 	markSeen := func(id int64) error {
@@ -140,14 +158,14 @@ func prepareBatch(op, mode string, resolved *config.Resolved, raw json.RawMessag
 	if mode == "delete" {
 		for _, id := range input.RowIDs {
 			if err := markSeen(id); err != nil {
-				return 0, nil, nil, err
+				return input, nil, nil, err
 			}
 		}
 		body, err := json.Marshal(map[string]any{"items": input.RowIDs})
 		if err != nil {
-			return 0, nil, nil, providerError(op, "the request could not be built")
+			return input, nil, nil, providerError(op, "the request could not be built")
 		}
-		return input.TableID, nil, body, nil
+		return input, nil, body, nil
 	}
 	cells := make([]map[string]json.RawMessage, 0, count)
 	items := make([]map[string]json.RawMessage, 0, count)
@@ -157,28 +175,28 @@ func prepareBatch(op, mode string, resolved *config.Resolved, raw json.RawMessag
 		if mode == "update" {
 			var entry batchUpdateItem
 			if err := json.Unmarshal(rawRow, &entry); err != nil {
-				return 0, nil, nil, invalidRequest("each row needs row_id and fields")
+				return input, nil, nil, invalidRequest("each row needs row_id and fields")
 			}
 			if err := markSeen(entry.RowID); err != nil {
-				return 0, nil, nil, err
+				return input, nil, nil, err
 			}
 			if len(entry.Fields) == 0 {
-				return 0, nil, nil, invalidRequest("fields must name at least one cell")
+				return input, nil, nil, invalidRequest("fields must name at least one cell")
 			}
 			if _, clash := entry.Fields["id"]; clash {
-				return 0, nil, nil, invalidRequest("a batch update cannot write a field named id")
+				return input, nil, nil, invalidRequest("a batch update cannot write a field named id")
 			}
 			fields = entry.Fields
 			item["id"] = json.RawMessage(strconv.FormatInt(entry.RowID, 10))
 		} else if err := json.Unmarshal(rawRow, &fields); err != nil || fields == nil {
-			return 0, nil, nil, invalidRequest("each row must be an object of cell values")
+			return input, nil, nil, invalidRequest("each row must be an object of cell values")
 		}
 		if len(fields) > maxChangedFields {
-			return 0, nil, nil, invalidRequest("fields names too many cells")
+			return input, nil, nil, invalidRequest("fields names too many cells")
 		}
 		for name, value := range fields {
 			if name == "" || len(name) > maxFieldNameLen {
-				return 0, nil, nil, invalidRequest("a field name must have 1 to " + strconv.Itoa(maxFieldNameLen) + " bytes")
+				return input, nil, nil, invalidRequest("a field name must have 1 to " + strconv.Itoa(maxFieldNameLen) + " bytes")
 			}
 			item[name] = value
 		}
@@ -187,9 +205,9 @@ func prepareBatch(op, mode string, resolved *config.Resolved, raw json.RawMessag
 	}
 	body, err := json.Marshal(map[string]any{"items": items})
 	if err != nil || len(body) > maxRequestBytes {
-		return 0, nil, nil, invalidRequest("the cell values exceed the request size limit")
+		return input, nil, nil, invalidRequest("the cell values exceed the request size limit")
 	}
-	return input.TableID, cells, body, nil
+	return input, cells, body, nil
 }
 
 func invokeRowsBatchCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -205,15 +223,15 @@ func invokeRowsBatchUpdate(ctx context.Context, resolved *config.Resolved, secre
 // changeRows runs batch-create and batch-update: one field read, then one request.
 func changeRows(ctx context.Context, op, mode, method, right string, resolved *config.Resolved,
 	secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (any, error) {
-	tableID, cells, body, err := prepareBatch(op, mode, resolved, raw)
+	input, cells, body, err := prepareBatch(op, mode, resolved, raw)
 	if err != nil {
 		return nil, err
 	}
-	client, err := openTable(ctx, resolved, secrets, red, op, tableID)
+	client, err := openTable(ctx, resolved, secrets, red, op, input.TableID)
 	if err != nil {
 		return nil, err
 	}
-	fields, err := client.readFields(ctx, op, tableID)
+	fields, err := client.readFields(ctx, op, input.TableID)
 	if err != nil {
 		return nil, err
 	}
@@ -222,8 +240,8 @@ func changeRows(ctx context.Context, op, mode, method, right string, resolved *c
 			return nil, err
 		}
 	}
-	path := "/api/database/rows/table/" + tablePath(tableID) + "batch/"
-	data, err := client.sendOnce(ctx, op, method, path, url.Values{"user_field_names": {"true"}}, body, right)
+	path := "/api/database/rows/table/" + tablePath(input.TableID) + "batch/"
+	data, err := client.sendOnce(ctx, op, method, path, rowWriteQuery(input.BeforeID), body, right)
 	if err != nil {
 		return nil, err
 	}
@@ -263,19 +281,17 @@ func decodeBatchRows(op string, data []byte, want int) ([]Row, error) {
 func invokeRowsBatchDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	const op = "delete rows"
-	tableID, _, body, err := prepareBatch(op, "delete", resolved, raw)
+	input, _, body, err := prepareBatch(op, "delete", resolved, raw)
 	if err != nil {
 		return nil, err
 	}
-	client, err := openTable(ctx, resolved, secrets, red, op, tableID)
+	client, err := openTable(ctx, resolved, secrets, red, op, input.TableID)
 	if err != nil {
 		return nil, err
 	}
-	path := "/api/database/rows/table/" + tablePath(tableID) + "batch-delete/"
+	path := "/api/database/rows/table/" + tablePath(input.TableID) + "batch-delete/"
 	if _, err := client.sendOnce(ctx, op, http.MethodPost, path, nil, body, "delete"); err != nil {
 		return nil, err
 	}
-	var input batchArguments
-	_ = json.Unmarshal(raw, &input)
 	return &BatchDeleteResult{Deleted: true, Count: len(input.RowIDs)}, nil
 }

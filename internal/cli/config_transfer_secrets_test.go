@@ -5,17 +5,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 func TestConfigImportPlanNamesStoredSecrets(t *testing.T) {
 	withInteractive(t, true)
 	file := exportAll(t, transferSource(t))
 	target := transferTarget(t)
-	if err := vault.New(target).Set("wiki-vault", "token-id", canaryVault, offeringPassphrase("")); err != nil {
-		t.Fatal(err)
-	}
+	seedEncryptedVault(t, target, "wiki-vault", "token-id", canaryVault, vaultPass)
+	withVaultPassphrase(t, offeringPassphrase(vaultPass))
 
 	code, stdout, stderr := runTransfer(t, target, "config", "import", file, "--dry-run")
 	if code != exitOK || !strings.Contains(stdout, "takes over the secret already stored here: wiki-vault") ||

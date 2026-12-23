@@ -56,9 +56,11 @@ a protected or moved branch, or a patch that does not apply.
   update carries a stale `sha` and is refused, which makes it idempotent in effect.
 - `contents.change-files` writes up to 50 files as one commit, each path once. Every operation is `create`,
   `update` (needs `sha`), and on Gitea also `upload` (create or replace) and `rename` (needs `from_path`, content
-  optional). A batch never deletes: `delete` is not an operation, and `contents.delete` removes one file per call,
+  optional). `delete` is not an operation, but `rename` removes the file at `from_path`, so the tool has the effect
+  `delete` on Gitea. `contents.delete` removes one file per call,
   needs its `sha`, is offered only to a connection whose `tools` list names it, and is in no profile.
-- `contents.apply-diff` applies a unified diff as one commit. Forgejo documents `sha` as required for this route;
+- `contents.apply-diff` applies a unified diff as one commit. A patch can delete and rename files, so the tool has the
+  effect `delete`. Forgejo documents `sha` as required for this route;
   Qatlas does not send it.
 - Content is text (`content`, up to 256 KiB) or a local file (`local_path`, from a directory the connection
   releases for reading), exactly one of them per file, and 8 MiB together per call. Both are read and bounded
@@ -87,6 +89,6 @@ a protected or moved branch, or a patch that does not apply.
 | `editorconfig.get` | read | Gitea, Forgejo |
 | `contents.create` | create | Gitea, Forgejo |
 | `contents.update` | update | Gitea, Forgejo |
-| `contents.change-files` | update | Gitea, Forgejo |
-| `contents.apply-diff` | update | Gitea, Forgejo |
+| `contents.change-files` | delete (Gitea), update (Forgejo) | Gitea, Forgejo |
+| `contents.apply-diff` | delete | Gitea, Forgejo |
 | `contents.delete` | delete, listed only | Gitea, Forgejo |

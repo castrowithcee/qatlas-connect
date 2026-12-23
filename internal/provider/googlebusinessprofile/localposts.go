@@ -4,13 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -26,8 +24,8 @@ import (
 // resource with CallToAction, LocalPostEvent, TimeInterval, TimeOfDay, LocalPostOffer, and the enums, and the
 // methods list, get, create, patch, delete) and, for the media of a post, the MediaItem resource at
 // https://developers.google.com/my-business/reference/rest/v4/accounts.locations.media, read on 2026-11-18.
-// v4 has no discovery document, so nothing here comes from one. The reference names no recurrence field, so
-// none is offered. localPosts.reportInsights is a different tool group.
+// v4 has no discovery document, so nothing here comes from one. The recurrence of an event (RecurrenceInfo and the
+// occurrence patterns) was read on 2026-12-23. localPosts.reportInsights is a different tool group.
 const (
 	localPostsListID   = Provider + ".local-posts.list"
 	localPostsGetID    = Provider + ".local-posts.get"
@@ -76,7 +74,7 @@ var (
 	localPostPageSchema   = `{"type":"integer","minimum":1,"maximum":100}`
 	localPostDateSchema   = localPostSchemaOf([]string{"year", "month", "day"}, "year", `{"type":"integer","minimum":1,"maximum":9999}`, "month", `{"type":"integer","minimum":1,"maximum":12}`, "day", `{"type":"integer","minimum":1,"maximum":31}`)
 	localPostTimeSchema   = localPostSchemaOf([]string{"hours", "minutes"}, "hours", `{"type":"integer","minimum":0,"maximum":23}`, "minutes", `{"type":"integer","minimum":0,"maximum":59}`, "seconds", `{"type":"integer","minimum":0,"maximum":59}`, "nanos", `{"type":"integer","minimum":0,"maximum":999999999}`)
-	localPostEventSchema  = localPostSchemaOf([]string{"title", "schedule"}, "title", localPostTextSchema, "schedule", localPostSchemaOf([]string{"start_date", "start_time", "end_date", "end_time"}, "start_date", localPostDateSchema, "start_time", localPostTimeSchema, "end_date", localPostDateSchema, "end_time", localPostTimeSchema))
+	localPostEventSchema  = localPostSchemaOf([]string{"title", "schedule"}, "title", localPostTextSchema, "schedule", localPostSchemaOf([]string{"start_date", "start_time", "end_date", "end_time"}, "start_date", localPostDateSchema, "start_time", localPostTimeSchema, "end_date", localPostDateSchema, "end_time", localPostTimeSchema), "recurrence_info", localPostRecurrenceSchema)
 	localPostActionSchema = localPostSchemaOf([]string{"action_type"}, "action_type", `{"type":"string","enum":`+mustJSON(localPostActionTypes)+`}`, "url", localPostURLSchema)
 	localPostOfferSchema  = localPostSchemaOf(nil, "coupon_code", localPostTextSchema, "redeem_online_url", localPostURLSchema, "terms_conditions", localPostTextSchema)
 	localPostMediaSchema  = `{"type":"array","minItems":1,"maxItems":` + strconv.Itoa(maxLocalPostMedia) + `,"items":` +
@@ -117,8 +115,10 @@ type (
 		EndTime   *localPostTimeOfDay `json:"endTime,omitempty"`
 	}
 	localPostEvent struct {
-		Title    line               `json:"title,omitempty"`
-		Schedule *localPostInterval `json:"schedule,omitempty"`
+		Title                 line                 `json:"title,omitempty"`
+		Schedule              *localPostInterval   `json:"schedule,omitempty"`
+		Recurrence            *localPostRecurrence `json:"recurrenceInfo,omitempty"`
+		RecurringInstanceTime short                `json:"recurringInstanceTime,omitempty"`
 	}
 	localPostOffer struct {
 		CouponCode      line `json:"couponCode,omitempty"`
@@ -146,6 +146,7 @@ type (
 		CallToAction *localPostAction         `json:"callToAction,omitempty"`
 		CreateTime   short                    `json:"createTime,omitempty"`
 		UpdateTime   short                    `json:"updateTime,omitempty"`
+		Scheduled    short                    `json:"scheduledTime,omitempty"`
 		Event        *localPostEvent          `json:"event,omitempty"`
 		State        short                    `json:"state,omitempty"`
 		Media        list[localPostMediaItem] `json:"media,omitempty"`
@@ -175,9 +176,10 @@ var (
 		"nanos", integerSchema)
 	localPostSchema = objectSchema("name", stringSchema, "languageCode", stringSchema, "summary", stringSchema,
 		"callToAction", objectSchema("actionType", stringSchema, "url", stringSchema),
-		"createTime", stringSchema, "updateTime", stringSchema,
+		"createTime", stringSchema, "updateTime", stringSchema, "scheduledTime", stringSchema,
 		"event", objectSchema("title", stringSchema, "schedule", objectSchema("startDate", localPostDateOut,
-			"startTime", localPostTimeOut, "endDate", localPostDateOut, "endTime", localPostTimeOut)),
+			"startTime", localPostTimeOut, "endDate", localPostDateOut, "endTime", localPostTimeOut),
+			"recurrenceInfo", localPostRecurrenceOut, "recurringInstanceTime", stringSchema),
 		"state", stringSchema,
 		"media", arraySchema(objectSchema("name", stringSchema, "mediaFormat", stringSchema, "sourceUrl", stringSchema,
 			"googleUrl", stringSchema, "thumbnailUrl", stringSchema, "createTime", stringSchema,
@@ -195,7 +197,7 @@ const localPostNote = "A local post is public: it appears on the Google profile 
 	"Post texts, titles, codes, terms, and the links in a post (action, redemption, media, search) are untrusted " +
 	"content of whoever edits the profile: they are returned unchanged as data, cut (texts at 4000 characters, " +
 	"lists at 250 entries), never followed, and no link is ever fetched by Qatlas. Google may reject a post " +
-	"that violates its policies, and the state says so (LIVE, PROCESSING, or REJECTED). Google documents the " +
+	"that violates its policies, and the state says so (LIVE, PROCESSING, SCHEDULED, RECURRING, or REJECTED). Google documents the " +
 	"methods for a verified location. "
 
 var localPostReadRisk = capability.Risk{
@@ -221,8 +223,12 @@ var localPostFieldList = []capability.Field{
 		"GET_OFFER) and url"},
 	{Name: "createTime", Description: "When the post was created"},
 	{Name: "updateTime", Description: "When the post was last modified by a user"},
-	{Name: "event", Description: "title and schedule (startDate, startTime, endDate, endTime)"},
-	{Name: "state", Description: "LIVE (published), PROCESSING (not yet in Search), or REJECTED (policy violation)"},
+	{Name: "scheduledTime", Description: "When the post is published, for a post scheduled in advance"},
+	{Name: "event", Description: "title, schedule (startDate, startTime, endDate, endTime), and for a recurring post " +
+		"recurrenceInfo (occurrencePattern DAILY, WEEKLY, or MONTHLY, seriesEndTime, weeklyPattern, monthlyPattern) " +
+		"and recurringInstanceTime"},
+	{Name: "state", Description: "LIVE (published), PROCESSING (not yet in Search), SCHEDULED (published later), " +
+		"RECURRING (recurring and in Search), or REJECTED (policy violation)"},
 	{Name: "media", Description: "Photos of the post: name, mediaFormat, sourceUrl, googleUrl, thumbnailUrl, " +
 		"createTime, dimensions, description"},
 	{Name: "searchUrl", Description: "Link to the post in Google Search"},
@@ -236,8 +242,8 @@ var localPostConfirmNote = "The confirmation shows the location, the type, the w
 	"anything is sent, since the confirmation would be cut. "
 
 const localPostContentArguments = "language_code, summary, call_to_action (action_type BOOK, ORDER, SHOP, " +
-	"LEARN_MORE, SIGN_UP, or CALL, and url unless CALL), event (title and schedule with start_date, start_time, " +
-	"end_date, end_time), offer (coupon_code, redeem_online_url, terms_conditions), alert_type, and media " +
+	"LEARN_MORE, SIGN_UP, or CALL, and url unless CALL), event (title, schedule with start_date, start_time, " +
+	"end_date, end_time, and optionally recurrence_info), offer (coupon_code, redeem_online_url, terms_conditions), alert_type, and media " +
 	"(source_url, https only)"
 
 var localPostContentArgs = []capability.Argument{
@@ -247,7 +253,9 @@ var localPostContentArgs = []capability.Argument{
 		"address, required unless CALL, and not allowed with CALL; refused for OFFER, where Google ignores it"},
 	{Name: "event", Description: "title and schedule: start_date and end_date as year, month, day and start_time " +
 		"and end_time as hours, minutes, and optionally seconds and nanos; all four are required; for EVENT and OFFER " +
-		"posts"},
+		"posts. Optional recurrence_info repeats the post: series_end_time (RFC 3339) and exactly one of " +
+		"daily_pattern ({}), weekly_pattern (days_of_week, MONDAY to SUNDAY), or monthly_pattern (day_of_month or " +
+		"day_of_week_occurrence FIRST, SECOND, THIRD, FOURTH, or LAST)"},
 	{Name: "offer", Description: "coupon_code, redeem_online_url (https address), and terms_conditions, for OFFER " +
 		"posts"},
 	{Name: "alert_type", Description: "COVID_19, for ALERT posts, which Google supports only with summary and " +
@@ -295,7 +303,8 @@ var localPostsGet = capability.Descriptor{
 var localPostsCreate = capability.Descriptor{
 	ID: localPostsCreateID, Version: 1, Title: "Create a Business Profile local post",
 	Description: "Publish a local post at one location (Google My Business API v4 accounts.locations.localPosts." +
-		"create) of the type STANDARD, EVENT, OFFER, or ALERT. The post is public in the name of the business. " +
+		"create) of the type STANDARD, EVENT, OFFER, or ALERT. The post is public in the name of the business, at once or from " +
+		"scheduled_time on. " +
 		"EVENT and OFFER posts need an event, an ALERT post an alert_type. " + localPostConfirmNote + "Creating is not " +
 		"idempotent and Qatlas never sends it twice: after an error that says the outcome is unknown, read the " +
 		"posts with local-posts.list before creating again. The result names the post by its path. Google counts " +
@@ -305,16 +314,23 @@ var localPostsCreate = capability.Descriptor{
 	InputSchema: inputSchema([]string{"location", "topic_type"},
 		"location", legacyLocationArgSchema, "topic_type", localPostTopicSchema, "language_code", localPostLangSchema,
 		"summary", localPostTextSchema, "call_to_action", localPostActionSchema, "event", localPostEventSchema,
-		"offer", localPostOfferSchema, "alert_type", localPostAlertSchema, "media", localPostMediaSchema),
+		"offer", localPostOfferSchema, "alert_type", localPostAlertSchema, "media", localPostMediaSchema,
+		"scheduled_time", localPostWhenSchema),
 	OutputSchema: json.RawMessage(localPostSchema),
 	Arguments: append([]capability.Argument{
 		{Name: "location", Required: true, Description: "Location as " + formLegacyLocation},
 		{Name: "topic_type", Required: true, Description: "STANDARD, EVENT, OFFER, or ALERT"},
+		{Name: "scheduled_time", Description: "When Google publishes the post, in RFC 3339 form with Z or an offset, " +
+			"for example 2026-12-24T09:00:00+01:00; at once when omitted; not for ALERT"},
 	}, localPostContentArgs...),
 	Fields: localPostFieldList,
-	Examples: []capability.Example{{Description: "A standard post with a button", Arguments: json.RawMessage(
-		`{"location":"accounts/1000001/locations/2000002","topic_type":"STANDARD","summary":"New menu.",` +
-			`"call_to_action":{"action_type":"LEARN_MORE","url":"https://example.invalid/menu"}}`)}},
+	Examples: []capability.Example{
+		{Description: "A standard post with a button", Arguments: json.RawMessage(
+			`{"location":"accounts/1000001/locations/2000002","topic_type":"STANDARD","summary":"New menu.",` +
+				`"call_to_action":{"action_type":"LEARN_MORE","url":"https://example.invalid/menu"}}`)},
+		{Description: "A post published later", Arguments: json.RawMessage(
+			`{"location":"accounts/1000001/locations/2000002","topic_type":"STANDARD","summary":"New menu.",` +
+				`"scheduled_time":"2026-12-24T09:00:00+01:00"}`)}},
 }
 
 var localPostsUpdate = capability.Descriptor{
@@ -323,6 +339,7 @@ var localPostsUpdate = capability.Descriptor{
 		"update_mask is required and must name exactly the fields given with a value, at the top level (" +
 		strings.Join(localPostFields, ", ") + "): a named field is replaced as a whole, a field in the mask without a " +
 		"value would be cleared and a value outside it ignored, so both are refused, and no field is cleared. " +
+		"Send event.recurrence_info again with a changed event: an event without it drops the recurrence. " +
 		"topic_type is the type of the post as it is, needed for the checks and the confirmation, and never changed. " +
 		localPostConfirmNote + "The change is public. Google counts at most 10 changes per minute and profile. " +
 		localPostNote + untrustedReviewsHint,
@@ -390,8 +407,9 @@ type (
 		EndTime   *localPostTimeArg `json:"end_time"`
 	}
 	localPostEventArg struct {
-		Title    string                `json:"title"`
-		Schedule *localPostScheduleArg `json:"schedule"`
+		Title      string                  `json:"title"`
+		Schedule   *localPostScheduleArg   `json:"schedule"`
+		Recurrence *localPostRecurrenceArg `json:"recurrence_info"`
 	}
 	localPostOfferArg struct {
 		CouponCode      *string `json:"coupon_code"`
@@ -416,6 +434,7 @@ type (
 		AlertType    *string             `json:"alert_type"`
 		Media        []localPostMediaArg `json:"media"`
 		UpdateMask   []string            `json:"update_mask"`
+		Scheduled    *string             `json:"scheduled_time"`
 	}
 )
 
@@ -468,34 +487,6 @@ func localPostURL(name, address string) error {
 	return err
 }
 
-func localPostDateOK(name string, d *localPostDateArg) error {
-	if d == nil {
-		return invalidArgument(name + " is required")
-	}
-	if d.Year < 1 || d.Year > 9999 || d.Month < 1 || d.Month > 12 || d.Day < 1 {
-		return invalidArgument(name + " is not a valid date")
-	}
-	if t := time.Date(d.Year, time.Month(d.Month), d.Day, 0, 0, 0, 0, time.UTC); t.Day() != d.Day {
-		return invalidArgument(name + " is not a valid date")
-	}
-	return nil
-}
-
-func localPostTimeOK(name string, v *localPostTimeArg) error {
-	switch {
-	case v == nil:
-		return invalidArgument(name + " is required")
-	case v.Hours < 0 || v.Hours > 23 || v.Minutes < 0 || v.Minutes > 59 || v.Seconds < 0 || v.Seconds > 59 ||
-		v.Nanos < 0 || v.Nanos > 999999999:
-		return invalidArgument(name + " must be hours 0 to 23, minutes 0 to 59, seconds 0 to 59, nanos 0 to 999999999")
-	}
-	return nil
-}
-
-func (d localPostDateArg) at(v localPostTimeArg) time.Time {
-	return time.Date(d.Year, time.Month(d.Month), d.Day, v.Hours, v.Minutes, v.Seconds, v.Nanos, time.UTC)
-}
-
 func localPostEventOK(e *localPostEventArg) error {
 	if err := localPostPlain("event.title", e.Title); err != nil {
 		return err
@@ -514,7 +505,7 @@ func localPostEventOK(e *localPostEventArg) error {
 	if s.EndDate.at(*s.EndTime).Before(s.StartDate.at(*s.StartTime)) {
 		return invalidArgument("event.schedule ends before it starts")
 	}
-	return nil
+	return localPostRecurrenceOK(e.Recurrence)
 }
 
 func localPostOfferOK(o *localPostOfferArg) error {
@@ -628,7 +619,7 @@ func checkLocalPost(a localPostArguments, update bool) error {
 	case a.TopicType != "ALERT" && a.AlertType != nil:
 		return invalidArgument("alert_type applies only to a post of type ALERT")
 	}
-	return nil
+	return localPostScheduledOK(a)
 }
 
 func localPostActionOK(c *localPostActionArg) error {
@@ -666,21 +657,13 @@ func localPostMaskOK(a localPostArguments) error {
 	return nil
 }
 
-func localPostClock(d *localPostDateArg, v *localPostTimeArg) string {
-	out := fmt.Sprintf("%04d-%02d-%02d %02d:%02d:%02d", d.Year, d.Month, d.Day, v.Hours, v.Minutes, v.Seconds)
-	if v.Nanos != 0 {
-		out += fmt.Sprintf(".%09d", v.Nanos)
-	}
-	return out
-}
-
 // localPostConfirmation phrases what a confirmed create or update would publish, from the arguments alone, with
 // the location, the type, every text whole, every URL (the structured ones and those inside the texts), and the
 // media sources. The core neutralizes and bounds it; the handlers refuse a post whose text would be cut.
 func localPostConfirmation(tool string, a localPostArguments) string {
 	var b strings.Builder
 	if tool == localPostsCreateID {
-		b.WriteString("Publish a public " + a.TopicType + " post at " + a.Location)
+		b.WriteString("Publish a public " + a.TopicType + " post at " + a.Location + localPostWhenNote(a))
 	} else {
 		b.WriteString("Change the public " + a.TopicType + " post " + a.LocalPost + ": set")
 	}
@@ -700,7 +683,8 @@ func localPostConfirmation(tool string, a localPostArguments) string {
 	}
 	if e := a.Event; e != nil {
 		b.WriteString("; event \"" + e.Title + "\" " + localPostClock(e.Schedule.StartDate, e.Schedule.StartTime) +
-			" to " + localPostClock(e.Schedule.EndDate, e.Schedule.EndTime))
+			" to " + localPostClock(e.Schedule.EndDate, e.Schedule.EndTime) +
+			localPostRecurrenceNote(e.Recurrence))
 		texts = append(texts, e.Title)
 	}
 	if o := a.Offer; o != nil {
@@ -764,6 +748,7 @@ func localPostSummary(tool string) capability.SummaryFunc {
 // localPostBody builds the post of a create or update from the given members only; topicType is always sent.
 func localPostBody(op string, a localPostArguments) ([]byte, error) {
 	body := map[string]any{"topicType": a.TopicType}
+	localPostPutWhen(body, a)
 	if a.LanguageCode != nil {
 		body["languageCode"] = *a.LanguageCode
 	}
@@ -777,16 +762,8 @@ func localPostBody(op string, a localPostArguments) ([]byte, error) {
 		}
 		body["callToAction"] = action
 	}
-	if e := a.Event; e != nil {
-		date := func(d *localPostDateArg) map[string]int {
-			return map[string]int{"year": d.Year, "month": d.Month, "day": d.Day}
-		}
-		clock := func(v *localPostTimeArg) map[string]int {
-			return map[string]int{"hours": v.Hours, "minutes": v.Minutes, "seconds": v.Seconds, "nanos": v.Nanos}
-		}
-		body["event"] = map[string]any{"title": e.Title, "schedule": map[string]any{
-			"startDate": date(e.Schedule.StartDate), "startTime": clock(e.Schedule.StartTime),
-			"endDate": date(e.Schedule.EndDate), "endTime": clock(e.Schedule.EndTime)}}
+	if a.Event != nil {
+		body["event"] = localPostEventBody(a.Event)
 	}
 	if o := a.Offer; o != nil {
 		offer := map[string]string{}

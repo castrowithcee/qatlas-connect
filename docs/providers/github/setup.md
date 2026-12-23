@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-25
-updated: 2026-11-30
+updated: 2026-12-23
 ---
 
 # Set up GitHub
@@ -112,8 +112,11 @@ Find your tool group, then add the scope or permission to the token. Each row is
 | Read labels, milestones, sub-issues, issue dependencies, issue events, issue timelines, assignable users | `repo` for private repositories, none for public | Issues: read |
 | Create or change labels or milestones, add, remove or reorder sub-issues, add or remove dependencies | `repo` | Issues: read and write, in every repository the call names |
 | Issue types and issue fields of an organization: read | `read:org` | Issue types: read, or Administration: read (organization); as far as GitHub documents it |
+| Issue fields of a user account: read | `read:user` | not documented by GitHub |
+| Create or change issue fields of a user account | `user` | not documented by GitHub |
+| Create or change issue fields of an organization, as an organization administrator | `admin:org` | not documented by GitHub |
 | Set an issue's type or an issue field value | `repo` | Issues: read and write |
-| Create an issue with type, milestone, issue fields, or a parent issue | `repo`, plus `read:org` for `issue_fields` | Issues: read and write in the repository of the issue and of its parent, plus the issue field read right above for `issue_fields` |
+| Create an issue with type, milestone, issue fields, or a parent issue (also with `github.project-issues.create`, which also needs the right to change projects, listed below) | `repo`, plus `read:org` for `issue_fields` | Issues: read and write in the repository of the issue and of its parent, plus the issue field read right above for `issue_fields` |
 | React to an issue or an issue comment | `repo` | Issues: read and write |
 | Hide or show an issue comment | `repo` | Issues: read and write |
 | Lock or unlock an issue conversation | `repo`, or `public_repo` for public repositories, plus push access | Issues: read and write |
@@ -136,7 +139,7 @@ assignment; `repo` is the scope of the issue and pull request routes it changes.
 | Change projects, fields, views, status updates, items, drafts, links | `project` | Projects: read and write (organization projects only) |
 | Convert a draft to an issue | `project`, plus `repo` for write access to the issues of the repository | Projects: read and write, plus Issues: read and write on the repository |
 | Link or unlink a repository | `project`, plus a token that can see the repository | Projects: read and write, plus access to the repository |
-| List teams of a project, resolve teams or members, change collaborators | `read:org`, plus `project` to change | Members: read, plus Projects: read and write to change |
+| List teams of a project, resolve teams or members (also for `github.projects.create` with `team`), change collaborators | `read:org`, plus `project` to change | Members: read, plus Projects: read and write to change |
 
 - A **project owned by a user** needs a classic token. A fine-grained token cannot read it; GitHub refuses with
   `permission`.
@@ -238,7 +241,7 @@ Files below `.github/workflows/` are changed only with the workflow file tools; 
 | Tools | Classic | Fine-grained |
 | --- | --- | --- |
 | List the repositories of an owner | none for public, `repo` for private | Access to the repositories |
-| Create or fork a repository | `repo` | Administration: read and write |
+| Create or fork a repository | `repo`; `read:org` as well to give a new repository a `team` | Administration: read and write; Members: read (organization) as well for `team` |
 | Rename a repository | `repo`, with the Admin role on the repository | Administration: read and write |
 | Delete a repository | `repo` and `delete_repo` | Administration: read and write |
 | List collaborators | `repo` | Metadata: read |
@@ -455,6 +458,7 @@ provider answer (untrusted, not written by qconnect), HTTP 403:
 | `permission`: Copilot cannot be assigned ... | Copilot with the coding agent is not available in the repository | Not a token problem. Check the Copilot license and that the agent is enabled for the repository. The token must be a user token. |
 | `permission` with GitHub's text about single sign-on, or the token not being approved | The organization has not approved or authorized the token | Authorize the classic token for the organization on its token page, or ask an owner to approve the fine-grained token. |
 | `not-found`: GitHub does not hold ... or does not show it to this token | The name is wrong, **or** the token cannot see it. GitHub answers both the same | Check the name. Then check the token: classic, `repo` for a private repository, `read:project` for a project; fine-grained, access to that repository, or Projects access of its organization. |
+| `permission`: this token may not read the issue fields at organization level | The organization list stays empty for this token although repositories have fields | Pass `repository` instead, or add `read:org` (classic) or "Issue types: read" (fine-grained). |
 | `not-found` for an organization or user owner | Wrong kind | Use `users/` for a user and `orgs/` for an organization. |
 | `not-found` for code scanning, alerts, or advisories | The feature is off, or the token cannot see the repository | Enable the feature in GitHub, or give the token access to the repository. |
 | `invalid-request` naming the targets | The repository, project, or owner is outside the connection's targets | Not a token problem. Pass a target the connection allows, or add it; see [Targets](README.md#targets). |

@@ -293,7 +293,8 @@ var s3ObjectTools = []Operation{
 		Description: "Delete one object. Without version_id in a bucket that keeps versions, S3 adds a delete marker and the earlier " +
 			"versions stay; with version_id that version is deleted for good. Without versioning the object is gone. A key " +
 			"that does not exist answers success. An object under Object Lock retention is refused. Needs s3:DeleteObject " +
-			"(s3:DeleteObjectVersion for a version).",
+			"(s3:DeleteObjectVersion for a version). Offered only when the tools list of the connection names it.",
+		ListedOnly: true,
 		Arguments: s3Plain(map[string]Argument{
 			"IfMatch":                 {Description: "Delete only if the ETag of the object is this; else PreconditionFailed"},
 			"IfMatchLastModifiedTime": {Description: "Delete only if the object was last modified at this RFC 3339 date-time; else PreconditionFailed"},
@@ -315,7 +316,8 @@ var s3ObjectTools = []Operation{
 			"in delete.objects, each with an optional version_id, with the effect of aws.s3.object.delete for each. " +
 			"The call can succeed in part: deleted lists what went and errors lists what S3 refused, each with key, code, " +
 			"and message, so check errors before assuming that all are gone. With quiet true only the errors are listed. " +
-			"Needs s3:DeleteObject (s3:DeleteObjectVersion for a version).",
+			"Needs s3:DeleteObject (s3:DeleteObjectVersion for a version). Offered only when the tools list of the connection names it.",
+		ListedOnly: true,
 		Arguments: map[string]Argument{
 			"Delete": {Description: "objects: 1 to 1000 entries, each with key and optionally version_id, e_tag, last_modified_time (an RFC 3339 date-time), and size as conditions; quiet: true to list errors only"},
 		},

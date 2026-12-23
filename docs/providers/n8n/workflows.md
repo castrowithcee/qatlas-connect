@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-10-22
+updated: 2026-12-23
 ---
 
 # n8n workflows and executions
@@ -47,19 +47,32 @@ updated is currently active, n8n republishes the new content live unless `publis
 `false`, in which case the change is saved as a draft on the still-live version; either way the `active`
 flag itself is unaffected.
 
-A node's `credentials` only ever carry the `id`/`name` reference pair n8n itself resolves and validates, the
-same shape a workflow read already reports; this provider never accepts anything else of a credential.
+A node's `credentials` only ever carry the `id`/`name` reference pair, the same shape a workflow read already
+reports; this provider never accepts anything else of a credential, and does not check the reference against this
+connection's targets or exclusions.
 `settings` accepts the subset of n8n's own settings object a caller can reasonably set programmatically,
-including `custom_telemetry_tags`; the top-level `nodeGroups` are not written. A node writes the execution
-attributes n8n's create and update schemas accept (`notes`, `on_error`, `retry_on_fail`, `max_tries`, the
-telemetry tags, and the like), numbers exactly as given; a node's `webhookId` is never taken from a caller.
-Everything a workflow read reports is accepted, so a read workflow can be sent back unchanged, but some of
-it is not written: `binary_mode` and `credential_resolver_id`, which n8n ignores on write, and the
-`created_at` and `updated_at` of a node. A save setting a read reports as `DEFAULT` is accepted and left out
-of the request, because n8n's write schema takes only booleans and `all`/`none`; n8n then applies its
-default. `error_workflow` is passed
-through as an opaque workflow ID and is not checked against this connection's own allow-lists: n8n enforces
-its own access to that workflow when the error trigger it names would actually run.
+including `custom_telemetry_tags` and `redact_caller_executions` (n8n's default is `true`); the top-level
+`nodeGroups` are not written. A node writes the attributes n8n's create and update schemas accept (`notes`,
+`on_error`, `retry_on_fail`, `max_tries`, the telemetry tags, `extends_credential` with at most 128 characters,
+and the like), numbers exactly as given; a node's
+`webhookId` is never taken from a caller. Everything a workflow read reports is accepted, so a read workflow
+can be sent back unchanged, but some of it is not written: `binary_mode` and `credential_resolver_id`, which
+n8n ignores on write, and the `created_at` and `updated_at` of a node. A save setting a read reports as
+`DEFAULT` is accepted and left out of the request, because n8n's write schema takes only booleans and
+`all`/`none`; n8n then applies its default. `error_workflow` is passed through as an opaque workflow ID and is
+not checked against this connection's own allow-lists: n8n enforces its own access to that workflow when the
+error trigger it names would actually run.
+
+### What only `workflows.create` takes
+
+All are optional, and one left out is not sent. `description` (at most 4096 characters), `parent_folder_id`
+(n8n refuses a folder outside the target project, so a folder never changes the project the targets check;
+omitted or `null` means the project root), `static_data` (an object, or a string holding JSON), and `pin_data`
+(an object keyed by node name, or `null`). `static_data` and `pin_data` count towards the 4 MiB limit of the
+whole definition, may hold confidential data, and no error quotes them; put no secret into them.
+
+`workflows.update` takes none of these, and `workflows.get` does not report `parent_folder_id`, `static_data`,
+or `pin_data`.
 
 ### Withheld node parameters
 

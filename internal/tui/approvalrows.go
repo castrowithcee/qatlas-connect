@@ -75,12 +75,11 @@ type approvalSweepMsg struct {
 
 // autoApprove approves, in an encrypted and unlocked vault only, what the core decides a managing action
 // that just succeeded opened (manage.ApprovalSweepNewlyOpened): the connections newly open compared with
-// before, plus direct, a connection saved directly by name in its own form or created by the guided setup,
-// unless it is open for a reason that form never displayed. That one stays open, and the status names the
-// Approvals section as the way to review and release it. Nothing runs when before has nothing to compare
-// with (see manage.SnapshotApprovals). A failure to approve never undoes the action that already
-// succeeded; it is reported as a warning appended to m.status once the write lands, and never carries a
-// secret value.
+// before. direct, a connection saved directly by name in its own form or created by the guided setup, stays
+// open when it was open before; the status then names the Approvals section as the way to review and release
+// it. Nothing runs when before has nothing to compare with (see manage.SnapshotApprovals). A failure to
+// approve never undoes the action that already succeeded; it is reported as a warning appended to m.status
+// once the write lands, and never carries a secret value.
 //
 // A certificate the person agreed to in this window counts for direct (see manage.Service.Agree).
 func (m *Model) autoApprove(before manage.ApprovalSnapshot, direct string) tea.Cmd {

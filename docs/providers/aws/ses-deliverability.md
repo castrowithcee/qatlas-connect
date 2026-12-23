@@ -34,7 +34,7 @@ permissions are listed in [Set up AWS](setup.md#ses). Reads need no confirmation
 | `aws.ses.import-job.list` | `ListImportJobs` | read | no |
 | `aws.ses.export-job.get` | `GetExportJob` | read | no |
 | `aws.ses.export-job.list` | `ListExportJobs` | read | no |
-| `aws.ses.import-job.create` | `CreateImportJob` | create | yes |
+| `aws.ses.import-job.create` | `CreateImportJob` | delete | yes |
 | `aws.ses.export-job.create` | `CreateExportJob` | create | yes |
 | `aws.ses.export-job.cancel` | `CancelExportJob` | update | yes |
 | `aws.ses.email-identity-certificate.list` | `ListEmailIdentityCertificates` | read | no |
@@ -90,13 +90,17 @@ need confirmation where they start a charge; they do not retrieve any price.
 ## Import and export jobs
 
 `aws.ses.import-job.list` and `.get`, and `aws.ses.export-job.list` and `.get`, read the jobs of a region: status,
-timestamps, counts, destination or source, and failure information, including the S3 locations of the job. Filter
-values of an export job (addresses and subjects) are shown as the job holds them and are untrusted.
+timestamps, counts, destination or source, including the S3 locations of the job, and the error message of a failure.
+The address of the failed records is not returned: it is presigned and grants access without signing in. Filter values
+of an export job (addresses and subjects) are shown as the job holds them and are untrusted.
 
 `aws.ses.import-job.create` reads a CSV or JSON file from S3 into the suppression list or a contact list;
 `aws.ses.export-job.create` writes metrics data or message insights to a file; `aws.ses.export-job.cancel` cancels an
 export that has not finished. Each needs confirmation and is not repeated after an unclear outcome: list the jobs
-before trying again. The content of the import file is never returned.
+before trying again. The content of the import file is never returned. An import can remove contacts and suppressed
+addresses (action `DELETE`), so the tool has the effect delete: name it in the tools list to offer it without that
+effect. With the action `PUT` into a contact list, `email_address_validation` imports only addresses that pass
+validation; the job reads return it.
 
 SES does not check that the bucket of a job belongs to your account, so a bucket of a third party could take the
 exported data. Before the call the bucket named by `s3_url` (`s3://<bucket>/<key>`) is checked with S3 `HeadBucket` and

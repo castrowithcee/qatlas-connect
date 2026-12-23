@@ -45,6 +45,8 @@ type Resolved struct {
 	ServiceAccount string
 	// Identifiers is the roles of the provider that are only user identifiers (see SecretRole.Identifier).
 	Identifiers []string
+	// SecretRoles is every role the provider declares, optional ones included.
+	SecretRoles []string
 	// TargetsOutdated is set for a connection marked TargetsOutdated (see HoldOutdatedTargets).
 	TargetsOutdated bool
 	// FormerTarget, FormerTargets and FormerExclude hold the stored values of such a connection. They serve the
@@ -158,6 +160,7 @@ func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 		ActiveUntil:    conn.ActiveUntilCanonical(),
 		ServiceAccount: conn.ServiceAccount,
 		Identifiers:    c.IdentifierRoles(service.Provider),
+		SecretRoles:    c.ProviderSecretRoles(service.Provider),
 	}
 	resolved.HoldOutdatedTargets(conn)
 	return resolved, nil

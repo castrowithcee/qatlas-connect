@@ -54,16 +54,7 @@ func priorWorld(t *testing.T) (dir string, opts *Options, v *vault.Vault) {
 	if err := os.WriteFile(configIn(dir), []byte(priorConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	v = vault.New(dir)
-	if err := v.Set("wiki-vault", "token-id", "synthetic-id", nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := v.Encrypt(priorPassphrase); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := v.Unlock(priorPassphrase); err != nil {
-		t.Fatal(err)
-	}
+	v = seedEncryptedVault(t, dir, "wiki-vault", "token-id", "synthetic-id", priorPassphrase)
 	cfg, err := config.Load(configIn(dir), sharedRegistry())
 	if err != nil {
 		t.Fatal(err)

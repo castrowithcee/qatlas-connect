@@ -34,7 +34,7 @@ func envCred(name string) config.Credential {
 }
 
 // fixture builds a resolver over an environment that only knows what the test puts in it, an in-process
-// store, and a fallback file in a temporary directory. Nothing here can reach the machine's own store.
+// store, and a plaintext file in a temporary directory. Nothing here can reach the machine's own store.
 func fixture(t *testing.T, env map[string]string) (*Resolver, *MemoryStore, *File, *redact.Redactor) {
 	t.Helper()
 	store := NewMemoryStore()
@@ -85,37 +85,37 @@ func TestCascadeOrder(t *testing.T) {
 		}
 	})
 
-	t.Run("the switched-on file delivers when nothing else does", func(t *testing.T) {
-		r, _, file, _ := fixture(t, nil)
-		setFixture(t, file, credName, role, canaryPlaintext)
-
-		got, err := r.Resolve(context.Background(), credName, keyringCred(), role)
-
-		if err != nil {
-			t.Fatalf("Resolve() = %v", err)
-		}
-		if got.Secret != canaryPlaintext || got.Source != SourcePlaintext {
-			t.Errorf("source = %q, want %q", got.Source, SourcePlaintext)
-		}
-	})
 }
 
-// A missing credential store is not a dead end: the named fallback takes over.
-func TestUnavailableStoreFallsThrough(t *testing.T) {
-	r, store, file, _ := fixture(t, nil)
-	store.Fail(ErrUnavailable)
-	setFixture(t, file, credName, role, canaryPlaintext)
+// A secret that only sits in the plaintext file is missing and names the migration, whatever
+// allow_plaintext says and whether the store answers.
+func TestPlaintextFileDeliversNothing(t *testing.T) {
+	for _, allow := range []string{"true", "false"} {
+		for _, storeErr := range []error{nil, ErrUnavailable} {
+			r, store, file, _ := fixture(t, nil)
+			store.Fail(storeErr)
+			body := "version: 1\nallow_plaintext: " + allow + "\ncredentials:\n  " + credName + ":\n    " + role + ": " +
+				canaryPlaintext + "\n"
+			if err := os.WriteFile(file.Path(), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
 
-	got, err := r.Resolve(context.Background(), credName, keyringCred(), role)
+			got, err := r.Resolve(context.Background(), credName, keyringCred(), role)
 
-	if err != nil {
-		t.Fatalf("Resolve() = %v, want the fallback to take over", err)
-	}
-	if got.Source != SourcePlaintext {
-		t.Errorf("source = %q, want %q", got.Source, SourcePlaintext)
-	}
-	if len(got.Checked) != 2 || !strings.Contains(got.Checked[1], "unavailable") {
-		t.Errorf("checked = %v, want the unreachable store to be reported", got.Checked)
+			var missing *MissingSecretError
+			if !errors.As(err, &missing) || got.Secret != "" {
+				t.Fatalf("allow %s: Resolve() = %v, want a *MissingSecretError", allow, err)
+			}
+			if !strings.Contains(err.Error(), "qconnect vault migrate") {
+				t.Errorf("error = %q, want the migration named", err)
+			}
+			if strings.Contains(err.Error(), canaryPlaintext) {
+				t.Errorf("error = %q, want it to keep the secret out", err)
+			}
+			if _, found, err := r.ResolveOptional(context.Background(), credName, keyringCred(), role); found || err == nil {
+				t.Errorf("ResolveOptional() = %v, %v, want an error, not an unset role", found, err)
+			}
+		}
 	}
 }
 
@@ -276,32 +276,6 @@ func TestMissingSecretNamesALockedKeyring(t *testing.T) {
 	}
 }
 
-// The fallback file is inert until it is switched on, and resolving never creates it.
-func TestPlaintextNeedsTheSwitch(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, FileName)
-	// A file that holds an entry but was never switched on. Nothing but the switch separates it from a
-	// working fallback, which is the point: the fallback is a decision, not a leftover file.
-	inert := "version: 1\nallow_plaintext: false\ncredentials:\n  " + credName + ":\n    " + role + ": " + canaryPlaintext + "\n"
-	if err := os.WriteFile(path, []byte(inert), 0o600); err != nil {
-		t.Fatalf("write fixture: %v", err)
-	}
-	r := NewWith(func(string) string { return "" }, NewMemoryStore(), NewFile(path), &redact.Redactor{})
-
-	_, err := r.Resolve(context.Background(), credName, keyringCred(), role)
-
-	var missing *MissingSecretError
-	if !errors.As(err, &missing) {
-		t.Fatalf("Resolve() = %v, want a *MissingSecretError", err)
-	}
-	if strings.Contains(err.Error(), canaryPlaintext) {
-		t.Errorf("error = %q, want it to keep the secret out", err)
-	}
-	if !strings.Contains(err.Error(), "plaintext file (not enabled)") {
-		t.Errorf("error = %q, want the fallback reported as not enabled", err)
-	}
-}
-
 // Resolving alone never writes anything, least of all a plaintext file.
 func TestResolveCreatesNoFile(t *testing.T) {
 	dir := t.TempDir()
@@ -365,7 +339,7 @@ func TestMissingSecretMessage(t *testing.T) {
 		if !strings.Contains(err.Error(), "credentials.wiki-reader, secret role token-id") {
 			t.Errorf("error = %q, want it to name the credential and the role", err)
 		}
-		want := "checked: environment variable (not set), credential store (no entry), plaintext file (not enabled)"
+		want := "checked: environment variable (not set), credential store (no entry);"
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %q, want it to contain %q", err, want)
 		}
@@ -439,9 +413,6 @@ func TestDeliveredValuesAreRedacted(t *testing.T) {
 		{"credential store", canaryStore, func(_ *Resolver, s *MemoryStore, _ *File) {
 			_ = s.Set(StoreKey(credName, role), canaryStore)
 		}, nil},
-		{"plaintext file", canaryPlaintext, func(_ *Resolver, _ *MemoryStore, f *File) {
-			setFixture(t, f, credName, role, canaryPlaintext)
-		}, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r, store, file, red := fixture(t, tt.env)
@@ -477,7 +448,7 @@ func TestStatus(t *testing.T) {
 	}
 
 	missingSource, missingChecked := r.Status(credName, keyringCred(), "token-secret")
-	if missingSource != SourceMissing || len(missingChecked) != 3 {
+	if missingSource != SourceMissing || len(missingChecked) != 2 {
 		t.Errorf("status = %q %v, want every stage reported as tried", missingSource, missingChecked)
 	}
 }
@@ -565,7 +536,7 @@ func TestEnvCredentialNeverFallsThrough(t *testing.T) {
 	}
 }
 
-// The fallback holds secrets in clear text, so a file others can read is refused rather than used.
+// The file holds secrets in clear text, so one others can read is refused and named with the fix.
 func TestPlaintextRefusesAWidenedMode(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("file modes do not carry on Windows")
@@ -582,9 +553,6 @@ func TestPlaintextRefusesAWidenedMode(t *testing.T) {
 	var missing *MissingSecretError
 	if !errors.As(err, &missing) {
 		t.Fatalf("Resolve() = %v, want a *MissingSecretError", err)
-	}
-	if !strings.Contains(err.Error(), "plaintext file (readable by others)") {
-		t.Errorf("error = %q, want the widened mode reported as the reason", err)
 	}
 	// The reading side names the fix as well, not only the stage that refused.
 	if !strings.Contains(err.Error(), "chmod 600 "+f.Path()) {
@@ -614,8 +582,9 @@ func TestPlaintextRefusesAWidenedMode(t *testing.T) {
 	if err := os.Chmod(f.Path(), 0o600); err != nil {
 		t.Fatalf("Chmod() = %v", err)
 	}
-	if got, err := r.Resolve(context.Background(), credName, keyringCred(), role); err != nil || got.Source != SourcePlaintext {
-		t.Errorf("resolved %q (%v), want the fallback to work once it is private", got.Source, err)
+	if _, err := r.Resolve(context.Background(), credName, keyringCred(), role); err == nil ||
+		!strings.Contains(err.Error(), "qconnect vault migrate") {
+		t.Errorf("Resolve() = %v, want the migration named once the file is private", err)
 	}
 }
 
@@ -680,7 +649,7 @@ func TestStoreSelectorNone(t *testing.T) {
 	if !errors.As(err, &missing) {
 		t.Fatalf("Resolve() = %v, want a *MissingSecretError", err)
 	}
-	if len(missing.Checked) != 3 || !strings.Contains(missing.Checked[1], "switched off") {
+	if len(missing.Checked) != 2 || !strings.Contains(missing.Checked[1], "switched off") {
 		t.Errorf("checked = %v, want the store reported as switched off", missing.Checked)
 	}
 }
@@ -708,8 +677,8 @@ func TestDeleteReportsWhatItCouldNotClear(t *testing.T) {
 		if err := os.Chmod(f.Path(), 0o600); err != nil {
 			t.Fatalf("Chmod() = %v", err)
 		}
-		if got, err := f.Get(credName, role); err != nil || got != canaryPlaintext {
-			t.Errorf("Get() = %q, %v; want the entry that could not be cleared", got, err)
+		if got, err := valueOf(f); err != nil || got != canaryPlaintext {
+			t.Errorf("All() = %q, %v; want the entry that could not be cleared", got, err)
 		}
 	}
 
@@ -875,16 +844,11 @@ func TestStoreDeadline(t *testing.T) {
 		r = NewWith(nil, store, file, nil)
 		setFixture(t, file, credName, role, canaryPlaintext)
 
-		got, err := r.Resolve(context.Background(), credName, keyringCred(), role)
+		_, err := r.Resolve(context.Background(), credName, keyringCred(), role)
 
-		if err != nil {
-			t.Fatalf("Resolve() = %v, want the fallback to take over", err)
-		}
-		if got.Source != SourcePlaintext {
-			t.Errorf("source = %q, want %q", got.Source, SourcePlaintext)
-		}
-		if len(got.Checked) != 2 || !strings.Contains(got.Checked[1], "timed out") {
-			t.Errorf("checked = %v, want the timeout named", got.Checked)
+		var missing *MissingSecretError
+		if !errors.As(err, &missing) || len(missing.Checked) != 2 || !strings.Contains(missing.Checked[1], "timed out") {
+			t.Errorf("Resolve() = %v, want the timeout named", err)
 		}
 	})
 }

@@ -269,7 +269,7 @@ func TestRoute53DelegationAndCIDRToolsCarryTheirRisk(t *testing.T) {
 			}
 		}
 	}
-	if d := specOf(t, "aws.route53.cidr-collection.change").descriptor; d.Risk.Effect != capability.EffectUpdate {
+	if d := specOf(t, "aws.route53.cidr-collection.change").descriptor; d.Risk.Effect != capability.EffectDelete {
 		t.Errorf("change effect = %s", d.Risk.Effect)
 	}
 }

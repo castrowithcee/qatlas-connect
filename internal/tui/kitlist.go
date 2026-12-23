@@ -36,7 +36,7 @@ var sectionColumns = map[section][]kit.Column{
 	sectionServices: {{Title: "NAME"}, {Title: "BASE URL", Flex: true}},
 	sectionCredentials: {{Title: "NAME"},
 		{Title: "STORAGE", Optional: true, Dimmed: true, Short: map[string]string{
-			placeKeyring: "keyring", placeEnv: "env", placePlaintext: "file", placeVault: "vault"}},
+			placeKeyring: "keyring", placeEnv: "env", placeVault: "vault"}},
 		{Title: "SECRETS", Flex: true}},
 	sectionConnections: {{Title: "NAME"}, {Title: "STATE", Optional: true, Tone: connectionStateTone},
 		{Title: "SERVICE"}, {Title: "EFFECTS", Optional: true, Dimmed: true},
@@ -123,6 +123,7 @@ func (m *Model) listFor(s section) *kit.List {
 // fillList reads the entries of the active section anew, through its filter bar where it has one, and hands
 // them to its list. The filter, the folds and, where it still shows, the marked entry stay.
 func (m *Model) fillList() {
+	defer m.readOnce()()
 	names := m.entryNames(m.section)
 	if groupedSection(m.section) {
 		names = m.barNames(m.section, names)

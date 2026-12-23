@@ -62,8 +62,8 @@ func TestResolveOptional(t *testing.T) {
 		},
 		"vault without an entry": func(t *testing.T) (*Resolver, config.Credential) {
 			r, v, _ := vaultFixture(t, nil)
-			if err := v.Set(credName, "other", canaryVault, nil); err != nil {
-				t.Fatal(err)
+			if err := v.Set(credName, "other", canaryVault, offeringPassphrase("s3cret")); err == nil {
+				approveWiki(t, v)
 			}
 			return r, vaultCred()
 		},
@@ -78,18 +78,18 @@ func TestResolveOptional(t *testing.T) {
 	for name, build := range notSet {
 		t.Run(name+" is not set", func(t *testing.T) {
 			r, cred := build(t)
-			got, found, err := r.ResolveOptional(context.Background(), credName, cred, role)
+			got, found, err := r.ResolveOptional(throughWiki(), credName, cred, role)
 			if err != nil || found || got.Secret != "" {
 				t.Fatalf("ResolveOptional() = %q, %v, %v, want not set", got.Secret, found, err)
 			}
-			if source, _ := r.OptionalStatusContext(context.Background(), credName, cred, role); source != SourceNotSet {
+			if source, _ := r.OptionalStatusContext(throughWiki(), credName, cred, role); source != SourceNotSet {
 				t.Errorf("OptionalStatusContext() = %q, want %q", source, SourceNotSet)
 			}
 			// The same role, asked for as a required one, is still missing.
-			if _, err := r.Resolve(context.Background(), credName, cred, role); !errors.As(err, new(*MissingSecretError)) {
+			if _, err := r.Resolve(throughWiki(), credName, cred, role); !errors.As(err, new(*MissingSecretError)) {
 				t.Errorf("Resolve() = %v, want *MissingSecretError", err)
 			}
-			if source, _ := r.StatusContext(context.Background(), credName, cred, role); source != SourceMissing {
+			if source, _ := r.StatusContext(throughWiki(), credName, cred, role); source != SourceMissing {
 				t.Errorf("StatusContext() = %q, want %q", source, SourceMissing)
 			}
 		})

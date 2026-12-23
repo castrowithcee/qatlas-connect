@@ -279,7 +279,7 @@ func (d *document) bindings(approvals map[string]Approval) Bindings {
 }
 
 // unlockedDocument returns the document of an encrypted vault unlocked in this process. Approvals exist only
-// there: an unencrypted vault binds no connection, and a locked one cannot be read.
+// there: a vault without a passphrase has none, and a locked one cannot be read.
 func (v *Vault) unlockedDocument() (*document, error) {
 	if _, err := v.identity(); err != nil {
 		return nil, err
@@ -312,6 +312,21 @@ func (v *Vault) CredentialID(credential string) (string, bool, error) {
 	}
 	entry, ok := doc.byName(credential)
 	return entry.ID, ok && entry.ID != "", nil
+}
+
+// CredentialIDs returns what CredentialID does for every credential the vault holds an entry with an id for.
+func (v *Vault) CredentialIDs() (map[string]string, error) {
+	doc, err := v.unlockedDocument()
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[string]string, len(doc.Entries))
+	for _, entry := range doc.Entries {
+		if entry.ID != "" {
+			ids[entry.Name] = entry.ID
+		}
+	}
+	return ids, nil
 }
 
 // CheckApproval reports whether scope may read its credential from the vault unlocked in this process: nil

@@ -42,7 +42,7 @@ var batchKinds = map[string]func() (any, *trackingContext, func(url.Values) erro
 const batchEntrySchema = `{"type":"object","properties":{` +
 	`"type":{"type":"string","enum":["page-view","event","site-search","link","goal","order","cart-update",` +
 	`"content-impression","content-interaction"]},` + idSiteSchema + `,` + trackingContextBaseSchema + `,` +
-	trackingDimensionsSchema + `,` + trackingPerformanceSchema + `,` +
+	trackingDimensionsSchema + `,` + trackingPerformanceSchema + `,` + productViewSchema + `,` +
 	`"category":{"type":"string","minLength":1,"maxLength":512},"action":{"type":"string","minLength":1,"maxLength":512},` +
 	`"name":{"type":"string","minLength":1,"maxLength":512},"value":{"type":"number"},` +
 	`"keyword":{"type":"string","minLength":1,"maxLength":512},` +

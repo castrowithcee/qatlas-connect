@@ -13,20 +13,19 @@ The **vault** is a folder beside the configuration that holds your **secrets**, 
 ## The state
 
 - `no vault yet`: it is created when you store the first secret in it.
-- `unencrypted`: no passphrase is set. Whoever can read your files can read the secrets.
+- `no passphrase`: the vault comes from an earlier version. It hands out and stores no secret until you set a passphrase. Every secret in it is kept, but until then anyone who gets at your files can read them.
 - `encrypted, locked`: this window needs the passphrase. Look at the header: with `vault locked`, no connection can read a secret either. With `vault unlocked`, connections work, and only this window is still closed.
 - `encrypted, unlocked`: connections you approved can use their secrets. A **vault process**, a program in the background, keeps the vault open for agents, the AI programs that work for you, even after you close this window.
 
-{lock} unlocks or locks it from almost every screen.
+{lock} unlocks or locks it from almost every screen. If the passphrase is missing, {lock} asks for a new one.
 
 ## The actions
 
 {enter} on a row starts it. Which rows there are depends on the state.
 
-- `encrypt`: sets a passphrase.
+- `encrypt`: sets the missing passphrase and keeps every secret.
 - `change passphrase`: asks for the current one, then for a new one.
-- `turn off encryption`: stores every secret in readable form. Asks first.
-- `migrate credentials.yaml`: moves secrets out of the readable file of an earlier version. The row appears only when there is such a file.
+- `migrate credentials.yaml`: moves secrets out of the readable file of an earlier version. The row appears only when there is such a file. No secret is read from that file, so the Overview names this step while the file holds entries.
 
 The rows below are the settings, explained on the next page.
 

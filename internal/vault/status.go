@@ -12,11 +12,11 @@ type Status struct {
 	State State
 	Dir   string
 	// Entries is the number of credentials the vault holds: 0 for a vault that does not exist yet, or -1
-	// when it is encrypted and locked, so the count cannot be known without the passphrase.
+	// when it is locked or still has no passphrase, so nothing in it is read.
 	Entries int
 	// Pending is the number of entries waiting in pending, added or changed while the vault was locked.
 	Pending int
-	// Warning explains a state worth a person's attention, such as an unencrypted vault, or "" otherwise.
+	// Warning explains a state worth a person's attention, such as a vault without a passphrase, or "" otherwise.
 	Warning string
 	// KeyStale reports an encrypted vault that still has an X25519 key, which the next unlock with the
 	// passphrase moves to a hybrid post-quantum key.
@@ -44,7 +44,8 @@ func (v *Vault) Status() (Status, error) {
 		st.Entries = -1
 		return st, nil
 	case StateUnencrypted:
-		st.Warning = "the vault is unencrypted: no passphrase was set when its first secret was stored"
+		st.Entries, st.Warning = -1, ErrNoPassphrase.Error()
+		return st, nil
 	}
 	doc, err := v.load()
 	if err != nil {

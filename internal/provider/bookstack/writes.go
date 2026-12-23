@@ -10,6 +10,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/localfile"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/output"
@@ -39,31 +40,13 @@ var (
 	// containerProperties are the fields books and chapters share.
 	containerProperties = `"description":{"type":"string","minLength":1,"maxLength":1900},"description_html":{"type":"string","minLength":1,"maxLength":2000},"tags":` + tagsSchema
 
-	booksCreate = capability.Descriptor{
-		ID: Provider + ".books.create", Version: 1, Title: "Create a BookStack book",
-		Description: "Create one book with an optional description, tags, and default page template. Not available " +
-			"for a connection with targets, because a new book would lie outside them",
-		Tags: []string{"knowledge", "books", "bookstack", "create"}, Provider: Provider,
-		Risk:         bookWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":255},` + containerProperties + `,"default_template_id":{"type":"integer","minimum":1}},"required":["name"],"additionalProperties":false}`),
-		OutputSchema: json.RawMessage(bookWriteOutput),
-		Arguments: []capability.Argument{
-			{Name: "name", Description: "Book title, 1 to 255 characters", Required: true},
-			{Name: "description", Description: "Plain description, at most 1900 characters; mutually exclusive with description_html"},
-			{Name: "description_html", Description: "Description as HTML, at most 2000 characters; mutually exclusive with description"},
-			{Name: "tags", Description: "At most 50 tags as name and value pairs, each at most 255 characters"},
-			{Name: "default_template_id", Description: "Identifier of a template page used for new pages of the book"},
-		},
-		Fields: bookWriteFields,
-	}
-
 	booksUpdate = capability.Descriptor{
 		ID: Provider + ".books.update", Version: 1, Title: "Update a BookStack book",
 		Description: "Change the name, description, tags, or default page template of one book by identifier. " +
 			"tags replaces all existing tags of the book; default_template_id null removes the template; " +
-			"remove_cover true removes the cover image",
+			"remove_cover true deletes the cover image",
 		Tags: []string{"knowledge", "books", "bookstack", "update"}, Provider: Provider,
-		Risk:         bookWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+		Risk:         bookWriteRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
 		InputSchema:  json.RawMessage(`{"type":"object","properties":{"id":{"type":"integer","minimum":1},"name":{"type":"string","minLength":1,"maxLength":255},` + containerProperties + `,"default_template_id":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"remove_cover":{"type":"boolean"}},"required":["id"],"additionalProperties":false}`),
 		OutputSchema: json.RawMessage(bookWriteOutput),
 		Arguments: []capability.Argument{
@@ -198,6 +181,8 @@ type containerMutation struct {
 	DefaultTemplateID json.RawMessage `json:"default_template_id,omitempty"`
 	// Image is the JSON null that removes a cover, set from remove_cover and never taken from arguments.
 	Image json.RawMessage `json:"image,omitempty"`
+	// Cover is the opened file of a create, which turns the request into a multipart one.
+	Cover *localfile.Upload `json:"-"`
 }
 
 // templateID returns the template page to bind: zero when none is given or the template is removed.
@@ -265,35 +250,6 @@ func decodeContainer(raw json.RawMessage, op string) (int64, containerMutation, 
 		input.Image = json.RawMessage("null")
 	}
 	return input.ID, input.containerMutation, nil
-}
-
-func invokeBooksCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	_, input, err := decodeContainer(raw, "create book")
-	if err != nil {
-		return nil, err
-	}
-	if input.Name == "" {
-		return nil, invalidRequest("name is required")
-	}
-	if err := input.validate(); err != nil {
-		return nil, err
-	}
-	bound, err := boundScope(resolved)
-	if err != nil {
-		return nil, err
-	}
-	if bound.bound() {
-		return nil, bookCreateRefusal(bound)
-	}
-	if err := bound.checkTemplate(input); err != nil {
-		return nil, err
-	}
-	client, err := Open(ctx, resolved, secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	return client.CreateBook(ctx, input)
 }
 
 func invokeBooksUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -495,10 +451,6 @@ func (c *Client) requireTemplateBound(ctx context.Context, input containerMutati
 	return nil
 }
 
-func bookCreateRefusal(s scope) error {
-	return invalidRequest("a connection bound to " + s.boundTo() + " cannot create books, a new book would lie outside them")
-}
-
 // CreateBook sends one create request. A bound connection may not create one.
 func (c *Client) CreateBook(ctx context.Context, input containerMutation) (output.Object, error) {
 	if c.scope.bound() {
@@ -511,7 +463,17 @@ func (c *Client) CreateBook(ctx context.Context, input containerMutation) (outpu
 		return output.Object{}, err
 	}
 	var book bookJSON
-	if err := c.mutate(ctx, "create book", http.MethodPost, "/api/books", input, &book, argNames(booksCreate)); err != nil {
+	var err error
+	if input.Cover == nil {
+		err = c.mutate(ctx, "create book", http.MethodPost, "/api/books", input, &book, argNames(booksCreate))
+	} else {
+		fields := formFields(input.Name, input.Description, input.DescriptionHTML, input.Tags)
+		if len(input.DefaultTemplateID) > 0 {
+			fields = append(fields, [2]string{"default_template_id", string(input.DefaultTemplateID)})
+		}
+		err = c.sendFile(ctx, "create book", "/api/books", "image", fields, input.Cover, &book, argNames(booksCreate))
+	}
+	if err != nil {
 		return output.Object{}, err
 	}
 	return bookWriteObject(book), nil

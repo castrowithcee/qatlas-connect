@@ -77,7 +77,7 @@ var s3ConfigTools = slices.Concat([]Operation{
 // s3ConfigWriteTools are the lifecycle and CORS writes, replacing and removing the rules of a bucket, and the payer write.
 var s3ConfigWriteTools = []Operation{
 	s3BucketWrite(Operation{
-		Operation: "PutBucketLifecycleConfiguration", Object: "lifecycle", Action: "put", Effect: "update", Idempotency: "idempotent",
+		Operation: "PutBucketLifecycleConfiguration", Object: "lifecycle", Action: "put", Effect: "delete", Idempotency: "idempotent",
 		Title: "Set the lifecycle rules of an S3 bucket",
 		Description: "Replace all lifecycle rules of a bucket with the given ones; rules not given are removed, so repeat what is to " +
 			"stay. A rule with expiration deletes objects after the given days or on the given date, and a rule with " +
