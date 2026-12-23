@@ -43,14 +43,14 @@ func runVaultServe(opts *Options, _ *capability.Registry, successor bool) error 
 // successorConfigPath is the configuration file a successor serves, started with path. A vault process of
 // the release before qatlas-connect that serves the default location of that release starts its successor
 // with that location's file, which this release reaches only once migrated. Where path is exactly that file,
-// nothing in the environment names an explicit place, and such a process serves the vault, the successor
-// migrates as a run from the default location does and serves the current default file. It does not start
-// when the migration fails or the migrated vault is not the one key opens, rather than serve a place no new
-// client reaches: its recipient is key's own or, while a move to a hybrid key has not written the new one
-// yet, that of key's previous key. Any other path stays as it is.
+// nothing in the environment the successor was started with names an explicit place, and such a process
+// serves the vault, the successor migrates as a run from the default location does and serves the current
+// default file. It does not start when the migration fails or the migrated vault is not the one key opens,
+// rather than serve a place no new client reaches: its recipient is key's own or, while a move to a hybrid
+// key has not written the new one yet, that of key's previous key. Any other path stays as it is.
 func successorConfigPath(path string, key *kitvault.Key) (string, error) {
 	vaultDir := vault.New(filepath.Dir(path)).Dir()
-	if !config.LegacyDefault(path) || !vaultproc.EarlierServes(vaultDir) {
+	if vaultServePlaceNamed || !config.LegacyDefault(path) || !vaultproc.EarlierServes(vaultDir) {
 		return path, nil
 	}
 	current, err := config.MigrateDefault()
