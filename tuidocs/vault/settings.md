@@ -21,7 +21,7 @@ Shorter times protect more but ask you more often.
 ## Keys
 
 - {save} saves all rows. It may ask for the passphrase first.
-- In a row with a time or a number you type the new value. {left} and {right} change a row with fixed values.
+- In a row with a time or a number you type the new value. On a row with fixed values, {enter} opens the list of them.
 - {back} leaves, and asks first if you changed something.
 
 An idle timeout, a max unlock time or a log retention you change reaches an open vault only after you lock and unlock it once. Turning `keep unlocked` off locks the vault at once.

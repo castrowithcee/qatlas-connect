@@ -178,8 +178,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"emoji or symbol beside each area name; nerdfont, a Nerd Font icon there that needs the font; or\n" +
 			"none), and language (english, deutsch, or system, which\n" +
 			"follows the device; it applies at once and covers the editor's own texts only), and mouse (on by\n" +
-			"default, or off; it applies at once: a click does what its key does, the wheel scrolls, a drag over\n" +
-			"the help, an explanation, a dialog, or a list copies its text, and elsewhere, with it on, text is\n" +
+			"default, or off; it applies at once: a click marks a row or does what its key does, a double click\n" +
+			"opens the row, the wheel scrolls, a drag over the help, an explanation, a dialog, or a list copies its text, and elsewhere, with it on, text is\n" +
 			"selected with Shift held, in macOS Terminal with fn, in iTerm2 with Option, in VS Code on macOS with\n" +
 			"Option-click). They are chosen from lists and saved with F2, with\n" +
 			"no admin session. General also binds the keys of save, help, command line, lock, and info (info may\n" +

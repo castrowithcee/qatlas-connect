@@ -30,7 +30,7 @@ The lines scroll if they do not fit.
 
 ## Answering
 
-- {yes} carries out the rename. Afterwards the status line says what moved, and which environment variables are now read under the new name. The program changes no environment variable.
+- {yes} carries out the rename. Afterwards a message says what moved, and which environment variables are now read under the new name. The program changes no environment variable.
 - {no} or {back} cancels. Nothing is renamed.
 
 If a rename stops half way, the Connections or Credentials list shows a hint line, see the page on found renames.

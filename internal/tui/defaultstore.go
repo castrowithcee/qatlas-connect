@@ -11,7 +11,7 @@ import (
 )
 
 // The Defaults section holds, above its list, the store new secrets go to. It needs no connection, so it is a
-// stop of its own: up from the first row reaches it, enter or left and right change it.
+// stop of its own: up from the first row reaches it, enter changes it.
 
 const keysDefaultStore = "{enter} switch · {down} rows · {command} cmds · {help} help · {quit} quit"
 
