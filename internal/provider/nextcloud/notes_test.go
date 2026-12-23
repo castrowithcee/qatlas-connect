@@ -74,7 +74,7 @@ var sampleNotes = map[int]string{1: "", 2: "C", 3: "C/x", 4: "Cx", 5: "D", 6: "c
 
 func runNote(fn capability.Handler, resolved *config.Resolved, args string) (any, error) {
 	red := &redact.Redactor{}
-	return notesBound(fn)(context.Background(), resolved, resolver(red), red, json.RawMessage(args))
+	return notesBound(fn)(withFiles(context.Background()), resolved, resolver(red), red, json.RawMessage(args))
 }
 
 func TestNotesListKeepsOnlyTheBoundCategoriesAndTheirSubcategories(t *testing.T) {
@@ -230,7 +230,7 @@ func TestNotesToolsRefuseWithoutANotesTargetBeforeSecretsAndIO(t *testing.T) {
 	}
 	for _, targets := range [][]string{{"folder/Reports"}, {"calendar/SECRETID", "account"}, {"admin"}} {
 		for name, h := range handlers {
-			_, err := notesBound(h.fn)(context.Background(), listed(targets...), res, &redact.Redactor{}, json.RawMessage(h.args))
+			_, err := notesBound(h.fn)(withFiles(context.Background()), listed(targets...), res, &redact.Redactor{}, json.RawMessage(h.args))
 			if classOf(err) != provider.ClassPermission || strings.Contains(err.Error(), "SECRETID") {
 				t.Errorf("%s %v = %v", name, targets, err)
 			}
@@ -248,16 +248,16 @@ func TestNotesAttachmentPathsAreRefusedBeforeIO(t *testing.T) {
 	for _, path := range []string{"", "/etc/passwd", "../x.png", ".attachments.1/../../x", "a/./b", "a//b", "a\\b", "\\a", ".", "..",
 		"a/b/", "a\u0000b", "a\nb", strings.Repeat("a/", 40), strings.Repeat("a", 1025)} {
 		args := `{"id":"1","path":` + strconv.Quote(path) + `}`
-		if _, err := notesBound(invokeNotesAttachmentsGet)(context.Background(), listed("notes"), res, &redact.Redactor{}, json.RawMessage(args)); err == nil {
+		if _, err := notesBound(invokeNotesAttachmentsGet)(withFiles(context.Background()), listed("notes"), res, &redact.Redactor{}, json.RawMessage(args)); err == nil {
 			t.Errorf("path %q was accepted", path)
 		}
 	}
 	for _, id := range []string{"", "0", "01", "-1", "1/2", "1.5", "abc", strings.Repeat("9", 19)} {
 		args := `{"id":` + strconv.Quote(id) + `,"path":"a.png"}`
-		if _, err := notesBound(invokeNotesAttachmentsGet)(context.Background(), listed("notes"), res, &redact.Redactor{}, json.RawMessage(args)); err == nil {
+		if _, err := notesBound(invokeNotesAttachmentsGet)(withFiles(context.Background()), listed("notes"), res, &redact.Redactor{}, json.RawMessage(args)); err == nil {
 			t.Errorf("id %q was accepted", id)
 		}
-		if _, err := notesBound(invokeNotesGet)(context.Background(), listed("notes"), res, &redact.Redactor{}, json.RawMessage(`{"id":`+strconv.Quote(id)+`}`)); err == nil {
+		if _, err := notesBound(invokeNotesGet)(withFiles(context.Background()), listed("notes"), res, &redact.Redactor{}, json.RawMessage(`{"id":`+strconv.Quote(id)+`}`)); err == nil {
 			t.Errorf("get id %q was accepted", id)
 		}
 	}
@@ -304,7 +304,7 @@ func TestNotesAttachmentToALocalPath(t *testing.T) {
 	run := func(ctx context.Context) (any, error) {
 		return notesBound(invokeNotesAttachmentsGet)(ctx, resolved, resolver(red), red, json.RawMessage(args))
 	}
-	got, err := run(context.Background())
+	got, err := run(withFiles(context.Background()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,13 +314,13 @@ func TestNotesAttachmentToALocalPath(t *testing.T) {
 	if data, _ := os.ReadFile(target); string(data) != "PNG" {
 		t.Errorf("file = %q", data)
 	}
-	if _, err := run(context.Background()); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
+	if _, err := run(withFiles(context.Background())); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Errorf("unconfirmed overwrite = %v", err)
 	}
 	outside := filepath.Join(t.TempDir(), "x.png")
 	refuse(t)
 	bad := strings.Replace(args, strconv.Quote(target), strconv.Quote(outside), 1)
-	if _, err := notesBound(invokeNotesAttachmentsGet)(context.Background(), resolved, resolver(red), red, json.RawMessage(bad)); err == nil {
+	if _, err := notesBound(invokeNotesAttachmentsGet)(withFiles(context.Background()), resolved, resolver(red), red, json.RawMessage(bad)); err == nil {
 		t.Error("a path outside the release was written")
 	}
 }
@@ -387,7 +387,7 @@ func TestNotesRequestsKeepTheInstallationPath(t *testing.T) {
 	red := &redact.Redactor{}
 	resolved := resolvedConnection("x", "cloud-partner", carolUserEnv, carolTokenEnv, partnerInstance, "")
 	resolved.Targets = []string{"notes"}
-	if _, err := notesBound(invokeNotesSettingsGet)(context.Background(), resolved, resolver(red), red, json.RawMessage(`{}`)); err != nil {
+	if _, err := notesBound(invokeNotesSettingsGet)(withFiles(context.Background()), resolved, resolver(red), red, json.RawMessage(`{}`)); err != nil {
 		t.Fatal(err)
 	}
 	if len(*calls) != 1 || (*calls)[0].url.Path != "/nextcloud"+notesBase+"settings" || (*calls)[0].auth != basicAuth(carolUser, carolToken) ||

@@ -62,7 +62,7 @@ func (e filesEnv) download(t *testing.T, transport http.RoundTripper, ref, path 
 	httpClient := newHTTPClient()
 	httpClient.Transport = transport
 	raw, _ := json.Marshal(map[string]string{"file_ref": ref, "local_path": path})
-	ctx := context.Background()
+	ctx := withFiles(context.Background())
 	if confirmed {
 		ctx = capability.WithConfirmed(ctx)
 	}
@@ -176,7 +176,7 @@ func TestFilesRefsAreRefusedBeforeIO(t *testing.T) {
 			httpClient := newHTTPClient()
 			httpClient.Transport = server
 			getRaw, _ := json.Marshal(map[string]string{"file_ref": tc.ref})
-			_, err := invokeFilesGetWith(context.Background(), env.resolved, env.secrets, env.red, getRaw, httpClient)
+			_, err := invokeFilesGetWith(withFiles(context.Background()), env.resolved, env.secrets, env.red, getRaw, httpClient)
 			if err == nil {
 				t.Fatal("get accepted the reference")
 			}
