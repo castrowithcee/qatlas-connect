@@ -59,9 +59,7 @@ func migrateConfig(c *cobra.Command, opts *Options, reg *capability.Registry) {
 	}
 	fmt.Fprintf(stderr, "qconnect: migrated %s to configuration schema %d: %s\n", m.Path, config.Version, migrationChange(m.From))
 	fmt.Fprintf(stderr, "qconnect: the previous file is backed up as %s\n", m.Backup)
-	if len(m.VaultCopies) > 0 {
-		fmt.Fprintf(stderr, "qconnect: the vault files are backed up as %s\n", strings.Join(m.VaultCopies, ", "))
-	}
+	printMigrationCopies(stderr, m)
 	switch {
 	case m.VaultIDs > 0 && m.Pending:
 		fmt.Fprintf(stderr, "qconnect: the locked vault takes the ids of %d %s on its next unlock\n", m.VaultIDs,

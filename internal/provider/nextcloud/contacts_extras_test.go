@@ -51,7 +51,7 @@ func TestContactExtrasAreRefusedBeforeAnyRequest(t *testing.T) {
 			contactExtrasBase + `,"nicknames":["a\r\nEMAIL:x@example.org"]}`,
 			contactExtrasBase + `,"categories":["` + strings.Repeat("a", 65) + `"]}`,
 		},
-		contactsUpdate.ID: {update + `,"nicknames":["Ada"]}`, update + `,"categories":["z"]}`},
+		contactsUpdate.ID: {update + `,"nicknames":[""]}`, update + `,"categories":null}`},
 	} {
 		for _, arg := range args {
 			_, err := contactWrite(t, contactTools, []string{"addressbook"}, operation, arg, true)

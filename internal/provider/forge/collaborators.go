@@ -284,13 +284,13 @@ func newCollaboratorChange(action, key, method, title, text string, permission b
 	}
 }
 
-var collaboratorsAdd = newCollaboratorChange("add", "added", http.MethodPut,
+var collaboratorsAdd = grantsAccess(newCollaboratorChange("add", "added", http.MethodPut,
 	"Add a collaborator to a %s repository",
 	"Give one existing user of the instance direct access to a repository inside the connection's targets at the "+
 		"permission read, write, or admin; a collaborator that exists keeps the repository and gets the new "+
 		"permission. A user that does not exist is not invited and not created; no email address is accepted. The "+
 		"instance answers 422 for the owner of the repository. The token must be an administrator of the repository.",
-	true)
+	true))
 
 var collaboratorsRemove = revokesAccess(newCollaboratorChange("remove", "removed", http.MethodDelete,
 	"Remove a collaborator from a %s repository",

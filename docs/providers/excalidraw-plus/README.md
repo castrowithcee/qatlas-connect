@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-02
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # Excalidraw+
@@ -15,7 +15,7 @@ This provider reads the collections, scenes, and scene content of one Excalidraw
 REST API (`https://api.excalidraw.com/api/v1`). The recommended `read` profile changes nothing. The optional `manage`
 profile can create a scene, rename or move one, patch its elements, and move a scene to the trash. Replacing a scene's
 whole content, moving a collection to the trash, and removing a user are offered only through a connection's `tools`
-list and are in no profile. The optional `people` profile reads workspace users and changes a user's name or role, and
+list and are in no profile. The optional `people` profile reads workspace users (changing a user needs a `tools` list), and
 the optional `activity` profile reads the workspace activity log. There is no tool for team management, workspace settings, or restoring from
 the trash.
 

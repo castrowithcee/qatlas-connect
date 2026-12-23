@@ -1124,6 +1124,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	var descriptor capability.Descriptor
 	var resolved *config.Resolved
 	defer func() { c.logInvoke(request, reqBytes, response, descriptor, resolved, start, err) }()
+	defer endPanic(&descriptor, &response, &err)
 	c.scope()
 
 	descriptor, rawHandler, err := c.operation(request.Operation, request.Version)
@@ -1173,17 +1174,15 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 		}
 	}
 	if descriptor.Risk.Confirmation == capability.ConfirmationRequired {
-		defer func() {
-			c.writeAudit(auditEvent{
-				RequestID: requestID, Operation: descriptor.ID, Connection: resolved.Name,
-				Confirmed: request.Confirmed, Result: auditResult(err), Time: time.Now().UTC(),
-				SecretRefs: secretRefs,
-			})
-		}()
+		defer c.writeOutcome(auditEvent{
+			RequestID: requestID, Operation: descriptor.ID, Connection: resolved.Name,
+			Confirmed: request.Confirmed, SecretRefs: secretRefs,
+		}, &err)
+		defer endPanic(&descriptor, &response, &err)
 	}
 	// The secrets of the handler are resolved for the selected connection alone: an encrypted vault hands
 	// them out only when it approved that connection as it is configured now.
-	handlerCtx := secret.ForConnection(ctx, resolved)
+	handlerCtx := secret.ForConnection(withLocalFiles(ctx), resolved)
 	handlerCtx = secret.WithWarnings(handlerCtx, func(line string) {
 		c.lateAuditText("qconnect: warning: " + line)
 	})
@@ -1338,6 +1337,12 @@ func newRequestID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(value[:]), nil
+}
+
+// writeOutcome completes event with how the call ended and writes it.
+func (c *Core) writeOutcome(event auditEvent, err *error) {
+	event.Result, event.Time = auditResult(*err), time.Now().UTC()
+	c.writeAudit(event)
 }
 
 func (c *Core) writeAudit(event auditEvent) {

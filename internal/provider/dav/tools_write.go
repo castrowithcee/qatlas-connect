@@ -121,7 +121,7 @@ func (t Tools) EventsUpdate(ctx context.Context, resolved *config.Resolved, secr
 	if err != nil {
 		return nil, err
 	}
-	draft, err := NewEventDraft(op, t.ProductID, input.EventInput)
+	update, err := NewEventUpdate(op, t.ProductID, input.EventInput, Named(raw))
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +143,7 @@ func (t Tools) EventsUpdate(ctx context.Context, resolved *config.Resolved, secr
 	if served := header.Get("ETag"); served != "" && client.Server.ETagOf(served) != etag {
 		return nil, errPrecondition(op, "event")
 	}
-	body, err := draft.Encode(op, current.UID, current.Sequence+1, time.Now())
+	body, err := update.Replace(current, time.Now())
 	if err != nil {
 		return nil, err
 	}

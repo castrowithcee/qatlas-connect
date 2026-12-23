@@ -48,16 +48,15 @@ func newRequestsCommand(opts *Options, reg *capability.Registry) *cobra.Command 
 			if err != nil {
 				return err
 			}
-			src, err := manage.NewRequestSource(path, reg)
-			if err != nil {
+			// The editor lists nothing without a configuration; the command reports config-missing.
+			if _, err := config.Load(path, reg); err != nil {
 				return classifyUserError(err)
 			}
-			core, err := applicationCoreForInvoke(opts, reg, "cli", nil)
+			svc, err := newRequestService(opts, reg, path)
 			if err != nil {
 				return err
 			}
-			core.SetRequestQueue(src.Queue)
-			open, err := core.OpenToolRequests()
+			open, err := svc.OpenRequests()
 			if err != nil {
 				return classifyUserError(err)
 			}
@@ -96,7 +95,7 @@ type requestGroupDocument struct {
 	Tools []string `json:"tools"`
 }
 
-func newRequestListDocument(open []application.OpenToolRequest) requestListDocument {
+func newRequestListDocument(open []manage.OpenRequest) requestListDocument {
 	doc := requestListDocument{Requests: []requestDocument{}}
 	for _, r := range open {
 		item := requestDocument{
@@ -104,8 +103,13 @@ func newRequestListDocument(open []application.OpenToolRequest) requestListDocum
 			ExpiresAt: r.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z"), Reason: r.Reason,
 			Groups: []requestGroupDocument{},
 		}
-		at := map[string]int{}
+		byTool := map[string]manage.RequestTool{}
 		for _, entry := range r.Entries {
+			byTool[entry.Tool] = entry
+		}
+		at := map[string]int{}
+		for _, tool := range r.Tools {
+			entry := byTool[tool]
 			i, ok := at[entry.Group]
 			if !ok {
 				i = len(item.Groups)
@@ -206,16 +210,10 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 			if err != nil {
 				return err
 			}
-			secrets, err := opts.resolver()
+			svc, err := newRequestService(opts, reg, path)
 			if err != nil {
 				return err
 			}
-			src, err := manage.NewRequestSource(path, reg)
-			if err != nil {
-				return classifyUserError(err)
-			}
-			svc := manage.New(config.NewStore(path, reg), secrets, connlog.SurfaceCLI, opts.Redactor).
-				WithVaultProcessSupport(vaultProcessSupported).WithRequests(src)
 			selection, err := checkDecision(c.ErrOrStderr(), svc,
 				manage.RequestSelection{Request: args[0], Tools: tools}, action, mode)
 			if err != nil {
@@ -251,6 +249,20 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 			"effect adds the effects, tools switches the connection to a tools list")
 	}
 	return cmd
+}
+
+// newRequestService is the management core over the requests of the configuration at path.
+func newRequestService(opts *Options, reg *capability.Registry, path string) (*manage.Service, error) {
+	secrets, err := opts.resolver()
+	if err != nil {
+		return nil, err
+	}
+	src, err := manage.NewRequestSource(path, reg)
+	if err != nil {
+		return nil, classifyUserError(err)
+	}
+	return manage.New(config.NewStore(path, reg), secrets, connlog.SurfaceCLI, opts.Redactor).
+		WithVaultProcessSupport(vaultProcessSupported).WithRequests(src), nil
 }
 
 var requestShort = map[manage.RequestAction]string{

@@ -16,7 +16,10 @@ import (
 	"filippo.io/age"
 )
 
-// legacyFixture holds day files written under legacyKeyLabel by the release before keyLabel, signed with
+// formerKeyLabel is the label of the releases before keyLabel, which no log key checks any more.
+const formerKeyLabel = "qatlas invocation log v1"
+
+// legacyFixture holds day files written under formerKeyLabel by the release before keyLabel, signed with
 // fixtureKey: a signed retention cut, signed and unsigned invokes, a connection change and an mcp exchange
 // over three days. They are never rewritten; a test copies them.
 const legacyFixture = "testdata/legacy-label"
@@ -88,16 +91,17 @@ func labelMAC(t *testing.T, id *age.X25519Identity, label string, unsigned []byt
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func TestLegacyFixtureVerifies(t *testing.T) {
+// The entries of the former release are not checkable, never changed: the chain through them is intact.
+func TestLegacyFixtureIsIntactButUnchecked(t *testing.T) {
 	key, id := fixtureKey(t)
 	dir := copyFixture(t)
 
 	report := verifyWith(t, dir, key)
 	if report.Broken || !report.Checked || len(report.Days) != 3 {
-		t.Fatalf("report = %+v, want three intact, checked days", report)
+		t.Fatalf("report = %+v, want three intact days", report)
 	}
-	want := []DayReport{{Date: "2026-03-01", Entries: 3, Unverified: 1}, {Date: "2026-03-02", Entries: 2},
-		{Date: "2026-03-04", Entries: 1}}
+	want := []DayReport{{Date: "2026-03-01", Entries: 3, Unverified: 1, Unchecked: 2},
+		{Date: "2026-03-02", Entries: 2, Unchecked: 2}, {Date: "2026-03-04", Entries: 1, Unchecked: 1}}
 	for i, day := range report.Days {
 		if day != want[i] {
 			t.Fatalf("day %d = %+v, want %+v", i, day, want[i])
@@ -121,7 +125,7 @@ func TestLegacyFixtureVerifies(t *testing.T) {
 			continue
 		}
 		unsigned, mac, err := unsignedOf(line)
-		if err != nil || string(mac) != labelMAC(t, id, "qatlas invocation log v1", unsigned) {
+		if err != nil || string(mac) != labelMAC(t, id, formerKeyLabel, unsigned) {
 			t.Fatalf("fixture line %d is not signed under the former label", entry.Seq)
 		}
 	}
@@ -130,7 +134,8 @@ func TestLegacyFixtureVerifies(t *testing.T) {
 
 // TestAppendAfterLegacyFixtureChangesLabelOnce continues the former release's chain: the entries already
 // there stay byte for byte as they were, the first new entry marks the change by naming the current label,
-// every later one does too, and the whole chain checks.
+// every later one does too, and the chain checks: the new entries by their check value, the former ones as
+// unchecked.
 func TestAppendAfterLegacyFixtureChangesLabelOnce(t *testing.T) {
 	key, id := fixtureKey(t)
 	dir := copyFixture(t)
@@ -179,18 +184,15 @@ func TestAppendAfterLegacyFixtureChangesLabelOnce(t *testing.T) {
 	if report.Broken || len(report.Days) != 4 {
 		t.Fatalf("report = %+v, want four intact days", report)
 	}
-	for _, day := range report.Days {
-		if day.Changed != 0 || day.Unchecked != 0 || day.Missing != 0 || day.Problem != "" {
-			t.Fatalf("day = %+v, want every check value valid", day)
+	for i, day := range report.Days {
+		if day.Changed != 0 || day.Unchecked != []int{2, 2, 1, 0}[i] || day.Missing != 0 || day.Problem != "" {
+			t.Fatalf("day = %+v, want the former entries unchecked and the new ones valid", day)
 		}
 	}
 	n := 0
 	for _, day := range verifyLines(t, dir, key, "", "") {
 		for _, line := range day.Lines {
-			want := MACNone
-			if !bytes.HasSuffix(lines[n], []byte(`,"mac":""}`)) {
-				want = MACValid
-			}
+			want := wantState(lines[n])
 			n++
 			if line.MAC != want || line.Chain != ChainIntact {
 				t.Fatalf("%s line %d = %+v, want intact and %v", day.Date, line.Entry.Seq, line, want)
@@ -198,6 +200,17 @@ func TestAppendAfterLegacyFixtureChangesLabelOnce(t *testing.T) {
 		}
 	}
 	assertNoKeyMaterial(t, dir, id)
+}
+
+// wantState is what a check with the log key finds about the unchanged line.
+func wantState(line []byte) MACState {
+	switch {
+	case bytes.HasSuffix(line, []byte(`,"mac":""}`)):
+		return MACNone
+	case !bytes.Contains(line, []byte(`,"mac_key":2,"mac":"`)):
+		return MACUnchecked
+	}
+	return MACValid
 }
 
 func allLines(t *testing.T, dir string) [][]byte {
@@ -214,7 +227,7 @@ func assertNoKeyMaterial(t *testing.T, dir string, id *age.X25519Identity) {
 	t.Helper()
 	data := bytes.Join(allLines(t, dir), nil)
 	for _, secret := range []string{id.String(), strings.ToLower(id.String()),
-		hex.EncodeToString(labelKey(t, id, keyLabel)), hex.EncodeToString(labelKey(t, id, legacyKeyLabel))} {
+		hex.EncodeToString(labelKey(t, id, keyLabel)), hex.EncodeToString(labelKey(t, id, formerKeyLabel))} {
 		if bytes.Contains(data, []byte(secret)) {
 			t.Fatal("the log holds key material")
 		}
@@ -226,7 +239,7 @@ type signAs int
 
 const (
 	asUnsigned signAs = iota
-	asLegacy          // under legacyKeyLabel, as the former release did
+	asLegacy          // under formerKeyLabel, as the former release did
 	asCurrent         // under keyLabel, as Append does
 	// asCurrentClaimingLegacy and asLegacyClaimingCurrent sign under one label while the line names the other.
 	asCurrentClaimingLegacy
@@ -256,7 +269,7 @@ func chainLines(t *testing.T, dir string, id *age.X25519Identity, how []signAs, 
 		}
 		switch as {
 		case asLegacy, asLegacyClaimingCurrent:
-			raw = withMAC(raw, labelKey(t, id, legacyKeyLabel))
+			raw = withMAC(raw, labelKey(t, id, formerKeyLabel))
 		case asCurrent, asCurrentClaimingLegacy:
 			raw = withMAC(raw, labelKey(t, id, keyLabel))
 		}
@@ -302,8 +315,7 @@ func TestLabelTransitionRules(t *testing.T) {
 		{name: "an unsigned line does not reset the change", how: []signAs{l, c, u, l}, broken: true, withoutKey: true},
 		{name: "a later day does not reset the change", how: []signAs{l, c, l}, days: []int{0, 1, 2}, broken: true,
 			withoutKey: true},
-		{name: "current key behind a line naming the former", how: []signAs{l, asCurrentClaimingLegacy, c}, broken: true,
-			problemPart: "sequence 2 does not match its check value"},
+		{name: "a line naming the former label is never checked", how: []signAs{l, asCurrentClaimingLegacy, c}},
 		{name: "former key behind a line naming the current", how: []signAs{l, asLegacyClaimingCurrent, c}, broken: true,
 			problemPart: "sequence 2 does not match its check value"},
 	} {
@@ -396,16 +408,16 @@ func TestVerifyDetectsAnAttackOnTheLabelChange(t *testing.T) {
 		})
 	}
 
-	// A mark on the last line has no successor whose prev_hash would catch a change; its check value does.
+	// Nothing after the last line covers its mark. Without it the line reads as one under the former label,
+	// which nobody can check, as if its check value were taken out: it never counts as verified.
 	dir := t.TempDir()
 	lines := chainLines(t, dir, id, []signAs{asLegacy, asCurrent}, []int{0, 0})
 	writeLines(t, filepath.Join(dir, logsDirName, "2026-03-01.jsonl"),
 		replaceAt(lines, 1, bytes.Replace(lines[1], []byte(`,"mac_key":2`), nil, 1)))
-	if report := verifyWith(t, dir, key); !report.Broken || report.Days[0].Changed != 1 {
-		t.Fatalf("report = %+v, want the last line's dropped label changed", report)
+	if report := verifyWith(t, dir, key); report.Broken || report.Days[0].Unchecked != 2 {
+		t.Fatalf("report = %+v, want the last line unchecked", report)
 	}
-	// A label anywhere but right before mac names key ID zero, the former label, under which the check value
-	// does not match.
+	// A label anywhere but right before mac is a change.
 	moved := bytes.Replace(lines[1], []byte(`,"mac_key":2`), nil, 1)
 	moved = bytes.Replace(moved, []byte(`{"seq":2,`), []byte(`{"seq":2,"mac_key":2,`), 1)
 	writeLines(t, filepath.Join(dir, logsDirName, "2026-03-01.jsonl"), replaceAt(lines, 1, moved))
@@ -456,7 +468,7 @@ func replaceAt(lines [][]byte, i int, line []byte) [][]byte {
 
 // TestNothingIsSignedUnderTheFormerLabel holds Append to the current label, on a new chain and after one
 // written under the former label alike: every line it signs names currentMACKey and carries the check value
-// under keyLabel, never the one under legacyKeyLabel.
+// under keyLabel, never the one under formerKeyLabel.
 func TestNothingIsSignedUnderTheFormerLabel(t *testing.T) {
 	key, id := fixtureKey(t)
 	for name, dir := range map[string]string{"new chain": t.TempDir(), "former chain": copyFixtureFrom(t, v220Fixture)} {
@@ -475,7 +487,7 @@ func TestNothingIsSignedUnderTheFormerLabel(t *testing.T) {
 			unsigned, mac, err := unsignedOf(line)
 			if err != nil || !bytes.HasSuffix(unsigned, []byte(`,"mac_key":2,"mac":""}`)) ||
 				string(mac) != labelMAC(t, id, keyLabel, unsigned) ||
-				string(mac) == labelMAC(t, id, legacyKeyLabel, unsigned) {
+				string(mac) == labelMAC(t, id, formerKeyLabel, unsigned) {
 				t.Fatalf("%s: line %s is not signed under the current label only", name, line)
 			}
 		}
@@ -492,8 +504,8 @@ func TestV220FixtureVerifiesAndChangesLabelOnce(t *testing.T) {
 	key, id := fixtureKey(t)
 	dir := copyFixtureFrom(t, v220Fixture)
 	report := verifyWith(t, dir, key)
-	want := []DayReport{{Date: "2026-02-03", Entries: 3, Unverified: 1}, {Date: "2026-02-04", Entries: 2},
-		{Date: "2026-02-06", Entries: 1}}
+	want := []DayReport{{Date: "2026-02-03", Entries: 3, Unverified: 1, Unchecked: 2},
+		{Date: "2026-02-04", Entries: 2, Unchecked: 2}, {Date: "2026-02-06", Entries: 1, Unchecked: 1}}
 	if report.Broken || !report.Checked || len(report.Days) != len(want) {
 		t.Fatalf("report = %+v, want three intact, checked days", report)
 	}
@@ -511,7 +523,7 @@ func TestV220FixtureVerifiesAndChangesLabelOnce(t *testing.T) {
 			t.Fatalf("fixture line %s names a log key", line)
 		}
 		if unsigned, mac, err := unsignedOf(line); err == nil && len(mac) > 0 &&
-			string(mac) != labelMAC(t, id, legacyKeyLabel, unsigned) {
+			string(mac) != labelMAC(t, id, formerKeyLabel, unsigned) {
 			t.Fatalf("fixture line %s is not signed under the former label", line)
 		}
 	}
@@ -547,10 +559,7 @@ func TestV220FixtureVerifiesAndChangesLabelOnce(t *testing.T) {
 	n := 0
 	for _, day := range verifyLines(t, dir, key, "", "") {
 		for _, line := range day.Lines {
-			want := MACValid
-			if bytes.HasSuffix(lines[n], []byte(`,"mac":""}`)) {
-				want = MACNone
-			}
+			want := wantState(lines[n])
 			if !line.Parsed || line.MAC != want || line.Chain != ChainIntact || line.Missing != 0 {
 				t.Fatalf("%s line %d = %+v, want intact and %v", day.Date, line.Entry.Seq, line, want)
 			}
@@ -566,7 +575,7 @@ func TestV220FixtureVerifiesAndChangesLabelOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw = withMAC(raw, labelKey(t, id, legacyKeyLabel))
+	raw = withMAC(raw, labelKey(t, id, formerKeyLabel))
 	rolledBack := t.TempDir()
 	if err := os.CopyFS(filepath.Join(rolledBack, logsDirName), os.DirFS(filepath.Join(dir, logsDirName))); err != nil {
 		t.Fatal(err)
@@ -728,7 +737,7 @@ func TestMarkerStatesCountOnlyWhatTheFirstWalkSaw(t *testing.T) {
 	if err := appendLines(filepath.Join(dir, logsDirName, "2026-09-02.jsonl"), [][]byte{cut}); err != nil {
 		t.Fatal(err)
 	}
-	markers, err := markerStates(log, first.Days)
+	markers, _, err := markerStates(log, first.Days, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -737,5 +746,36 @@ func TestMarkerStatesCountOnlyWhatTheFirstWalkSaw(t *testing.T) {
 	}
 	if got := markers["2026-09-02"]; len(got) != 0 {
 		t.Fatalf("2026-09-02 markers = %v, want none from a day the first walk never saw", got)
+	}
+}
+
+// A range that starts after the change of labels still reports a former line behind it as changed.
+func TestVerifyLinesOfARangeAfterTheFormerLabel(t *testing.T) {
+	key, id := testKey(t)
+	dir := t.TempDir()
+	chainLines(t, dir, id, []signAs{asLegacy, asCurrent, asCurrent, asLegacy}, []int{0, 0, 1, 1})
+	days := verifyLines(t, dir, key, "2026-03-02", "")
+	if len(days) != 1 || len(days[0].Lines) != 2 || days[0].Lines[0].MAC != MACValid || days[0].Lines[1].MAC != MACInvalid {
+		t.Fatalf("lines = %+v, want a valid one and a changed one", days)
+	}
+	if days := verifyLines(t, dir, key, "", "2026-03-01"); days[0].Lines[0].MAC != MACUnchecked || days[0].Lines[1].MAC != MACValid {
+		t.Fatalf("lines = %+v, want an unchecked one and a valid one", days)
+	}
+}
+
+// A log that holds nothing but former lines asks the checker nothing; one with current lines too still fails
+// when the check cannot be made.
+func TestFormerLinesAreNotHandedToTheChecker(t *testing.T) {
+	_, id := testKey(t)
+	dir := t.TempDir()
+	chainLines(t, dir, id, []signAs{asLegacy, asLegacy}, []int{0, 0})
+	var none *Key
+	if report := verifyWith(t, dir, none); report.Broken || report.Days[0].Unchecked != 2 {
+		t.Fatalf("report = %+v, want two unchecked entries", report)
+	}
+	mixed := t.TempDir()
+	chainLines(t, mixed, id, []signAs{asLegacy, asCurrent}, []int{0, 0})
+	if _, err := VerifyWith(mixed, none); err == nil {
+		t.Fatal("VerifyWith() with a checker that cannot check = nil, want an error")
 	}
 }

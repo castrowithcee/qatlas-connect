@@ -472,18 +472,18 @@ func invokeStickersetsSetThumbnailWith(ctx context.Context, resolved *config.Res
 	if err := botSetScope(op, resolved, arguments.Name); err != nil {
 		return nil, err
 	}
-	var upload *localfile.Upload
+	var upload localfile.UploadFile
 	if arguments.LocalPath != nil {
 		limit := int64(maxMovingThumbnailBytes)
 		if arguments.Format == "static" {
 			limit = maxStaticThumbnailBytes
 		}
 		var err error
-		if upload, err = localfile.OpenForUpload(ctx, resolved, *arguments.LocalPath); err != nil {
+		if upload, err = localfile.OpenUpload(ctx, resolved, *arguments.LocalPath); err != nil {
 			return nil, err
 		}
 		defer upload.Close()
-		if upload.Size > limit {
+		if upload.FileSize() > limit {
 			return nil, providerError(op, "the thumbnail file is larger than Telegram accepts for this format")
 		}
 	}
@@ -510,7 +510,7 @@ func invokeStickersetsSetThumbnailWith(ctx context.Context, resolved *config.Res
 		spec{op: op, method: "setStickerSetThumbnail", limit: defaultResponseBytes},
 		[]field{{"name", arguments.Name}, {"user_id", strconv.FormatInt(arguments.UserID, 10)},
 			{"format", arguments.Format}},
-		[]filePart{{field: "thumbnail", name: neutralName(0, 1, upload.Name), data: data}})
+		[]filePart{{field: "thumbnail", name: neutralName(0, 1, upload.FileName()), data: data}})
 	if err != nil {
 		return nil, err
 	}

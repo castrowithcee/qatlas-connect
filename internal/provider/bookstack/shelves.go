@@ -179,7 +179,7 @@ type shelfMutation struct {
 	// Image is the JSON null that removes a cover, set from remove_cover and never taken from arguments.
 	Image json.RawMessage `json:"image,omitempty"`
 	// Cover is the opened file of a create, which turns the request into a multipart one.
-	Cover *localfile.Upload `json:"-"`
+	Cover localfile.UploadFile `json:"-"`
 }
 
 func (m shelfMutation) empty() bool {

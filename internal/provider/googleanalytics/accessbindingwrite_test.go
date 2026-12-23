@@ -483,10 +483,6 @@ func TestAccessBindingWriteToolsAreRegisteredWithScopesProfilesAndRisk(t *testin
 	profiles := map[string][]string{}
 	for _, p := range metadata.Profiles {
 		profiles[p.ID] = p.Tools
-		if p.ID == accessBindingsProfile && (p.Recommended || !strings.Contains(p.Description, "analytics.manage.users") ||
-			!strings.Contains(p.Description, "personal data")) {
-			t.Errorf("profile %+v", p)
-		}
 	}
 	for _, c := range []struct {
 		id       string
@@ -496,9 +492,9 @@ func TestAccessBindingWriteToolsAreRegisteredWithScopesProfilesAndRisk(t *testin
 		profiles []string
 	}{
 		{accessBindingsBatchGetID, bindingRisk, scopeUsersReadOnly, false,
-			[]string{"read", "write", "read-change-history", accessBindingsProfile}},
-		{accessBindingsUpdateID, bindingWriteRisk(capability.EffectUpdate), scopeUsers, false, []string{accessBindingsProfile}},
-		{accessBindingsDeleteID, bindingWriteRisk(capability.EffectDelete), scopeUsers, false, []string{accessBindingsProfile}},
+			[]string{"read", "write", "read-change-history"}},
+		{accessBindingsUpdateID, bindingWriteRisk(capability.EffectUpdate), scopeUsers, true, nil},
+		{accessBindingsDeleteID, bindingWriteRisk(capability.EffectDelete), scopeUsers, true, nil},
 		{accessBindingsBatchDeleteID, bindingWriteRisk(capability.EffectDelete), scopeUsers, true, nil},
 	} {
 		d, _, ok := reg.Lookup(c.id)

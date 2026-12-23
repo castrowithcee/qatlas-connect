@@ -281,7 +281,7 @@ func (c *Client) GetDeckAttachment(ctx context.Context, input deckAttachmentArgu
 }
 
 // DownloadDeckAttachment streams one attachment into the prepared local file.
-func (c *Client) DownloadDeckAttachment(ctx context.Context, input deckAttachmentArguments, download *localfile.Download, done *bool) (*DeckAttachmentDownload, error) {
+func (c *Client) DownloadDeckAttachment(ctx context.Context, input deckAttachmentArguments, download localfile.DownloadFile, done *bool) (*DeckAttachmentDownload, error) {
 	const op = "get Deck attachment"
 	item, err := c.downloadableAttachment(ctx, op, input)
 	if err != nil {
@@ -363,7 +363,7 @@ func invokeDeckAttachmentsGet(ctx context.Context, resolved *config.Resolved, se
 	if err := requireBoard(resolved, input.BoardID); err != nil {
 		return nil, err
 	}
-	download, err := localfile.CreateForDownload(ctx, resolved, *input.LocalPath)
+	download, err := localfile.CreateDownload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
