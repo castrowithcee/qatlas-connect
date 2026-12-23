@@ -57,6 +57,8 @@ names it.
 - Every column of every row is checked against the table metadata, because SeaTable silently ignores unknown
   columns. System and empty column names and link columns are refused; link columns are changed with the
   [link tools](links.md). The metadata read is the only provider access that can precede such a refusal.
+- `rows.create` and `rows.batch-create` take `apply_default`. With `true`, SeaTable fills the columns a row
+  leaves out with the default value of the column. Every row still needs at least one column value.
 - SeaTable reports no failure per row, so the answer names `requested` (rows in the call) and, when SeaTable
   gives one, `reported` (rows it reported as created or deleted). An update has no reported count. Compare
   the counts and read the rows when they differ.

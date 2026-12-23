@@ -273,11 +273,7 @@ func TestTransferCarriesAnOptionalRole(t *testing.T) {
 	src.secrets.entries["full.token"] = secToken
 	src.secrets.entries["full.password"] = secPassword
 	src.secrets.entries["bare.token"] = secToken
-	out := filepath.Join(t.TempDir(), "export.yaml")
-	res, err := src.svc.ExportConfigWithSecrets(ExportSelection{All: true}, out, SecretExport{Unencrypted: true})
-	if err != nil {
-		t.Fatalf("ExportConfigWithSecrets() = %v", err)
-	}
+	out, res := plainWithSecrets(t, src, SecretExport{})
 	if got := fmt.Sprint(res.SecretsIncluded); got != "[{bare [token]} {full [password token]}]" {
 		t.Errorf("SecretsIncluded = %s", got)
 	}

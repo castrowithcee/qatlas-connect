@@ -62,7 +62,6 @@ func dialogQuestions() []struct {
 		build func(t *testing.T) *Model
 	}{
 		{"export leave question", transfer(func(m *Model) { m.export = &exportState{step: exportPreview, from: screenList} })},
-		{"export plain leave question", transfer(func(m *Model) { m.export = &exportState{step: exportPlainConfirm, from: screenList} })},
 		{"import leave question", transfer(func(m *Model) { m.imp = &importState{step: importPreview, from: screenList} })},
 		{"certificate question", func(t *testing.T) *Model {
 			m, _, _ := newModel(t)
