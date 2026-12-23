@@ -613,13 +613,11 @@ internal/provider/brave/web_test.go:TestWebSearchTextAndListsAreBounded 89 38
 internal/provider/dav/contactfilter.go:writeContactPropFilter 40 20
 internal/provider/dav/contactfull_test.go:TestParseContactReadsEveryRFC2426Property 68 17
 internal/provider/dav/contacts.go:ParseContact 67 13
-internal/provider/dav/contacts_write.go:NewContactCard 96 35
 internal/provider/dav/dav_test.go:TestEventDraftRoundTrip 26 16
 internal/provider/dav/eventfilter.go:writePropFilter 59 24
 internal/provider/dav/eventfull.go:fullFields 74 24
 internal/provider/dav/eventfull_test.go:TestFullEventBoundsListsAndOverrides 38 32
 internal/provider/dav/eventfull_test.go:TestFullEventReadsEveryProperty 86 43
-internal/provider/dav/events_write.go:NewEventDraft 56 16
 internal/provider/dav/events_write.go:timeProps 51 20
 internal/provider/dav/multistatus.go:(Server).ParseMultiStatus 164 127
 internal/provider/dav/original.go:parseError 53 21
@@ -2881,8 +2879,6 @@ internal/provider/nextcloud/deck_attachments_write_test.go:TestDeckAttachmentsUp
 internal/provider/nextcloud/deck_boards_write.go:readDeckWriteArguments 34 16
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsDeleteDeletesOnceAndIsAllowListOnly 45 26
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsUnclearOutcomeIsNeverRepeated 66 12
-internal/provider/nextcloud/deck_cards_write.go 528
-internal/provider/nextcloud/deck_cards_write.go:readDeckCardArguments 71 30
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsCreateMoveDeleteSendOneFixedRequest 56 29
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsDeleteIsAllowListOnly 33 17
 internal/provider/nextcloud/deck_comments.go 512
@@ -2917,7 +2913,6 @@ internal/provider/nextcloud/multistatus.go:parseMultiStatusBounded 123 61
 internal/provider/nextcloud/nextcloud.go 1943
 internal/provider/nextcloud/nextcloud.go:(*Client).ListFiles 55 16
 internal/provider/nextcloud/nextcloud.go:Register 220 3
-internal/provider/nextcloud/nextcloud.go:invokeUpload 65 18
 internal/provider/nextcloud/nextcloud.go:open 64 13
 internal/provider/nextcloud/nextcloud_test.go 1256
 internal/provider/nextcloud/nextcloud_test.go:TestConnectionTestChecksTheRootWithoutWriting 78 11

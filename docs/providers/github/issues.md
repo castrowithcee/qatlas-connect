@@ -70,6 +70,9 @@ proven values in `applied` and every other one in `not_applied` with `result` `n
 `github.issue-fields.set`, or `github.sub-issues.add`. The issue exists in both cases and the call is not an
 error; it is never repeated, since a repeat opens a second issue.
 
+The `status` argument of the same route is not offered by this tool or `github.project-issues.create`: GitHub has
+issue statuses in public preview, subject to change.
+
 ```json
 {"number":101,"state":"open","url":"https://github.com/octo-org/example/issues/101","repository":"octo-org/example",
  "applied":{"type":"Bug","milestone":3,"issue_fields":["IF_kwDOAxxxx"]},
