@@ -1,5 +1,8 @@
 package vault
 
+// PassphraseProven reports whether TakePassphraseProof would, without reading any file.
+func (v *Vault) PassphraseProven() bool { return v.proven.Load() }
+
 // TakePassphraseProof reports once whether a person set or gave the passphrase in this process since the last
 // call. A vault opened with its machine key proves nobody.
 func (v *Vault) TakePassphraseProof() bool { return v.proven.Swap(false) }

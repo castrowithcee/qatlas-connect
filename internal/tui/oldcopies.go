@@ -8,9 +8,11 @@ func init() {
 	textDE[tOldCopiesDeleted] = "alte Tresor-Kopien in backups/ gelöscht: %d"
 }
 
-// afterUpdate ends the handling of every message.
-func (m *Model) afterUpdate() {
-	m.removePlainCopies()
+// afterUpdate ends the handling of every message. One that only moves something never reaches the vault.
+func (m *Model) afterUpdate(moved bool) {
+	if !moved {
+		m.removePlainCopies()
+	}
 	m.layoutWorkspace()
 }
 

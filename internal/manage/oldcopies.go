@@ -23,8 +23,12 @@ type CopyCleanup struct {
 var copyStamp = regexp.MustCompile(`^-\d{8}T\d{6}Z-\d{3}\.bak$`)
 
 // RemovePlainCopies deletes the unencrypted copies of the vault once a person set or gave its passphrase in
-// this process and the encrypted vault reads back. Every surface calls it after what may have asked for one.
+// this process and the encrypted vault reads back. Every surface calls it after what may have asked for one,
+// so without a passphrase it reads no file.
 func (s *Service) RemovePlainCopies() CopyCleanup {
+	if v := s.vault(); v == nil || !v.PassphraseProven() {
+		return CopyCleanup{}
+	}
 	v := s.encryptedVaultBeside()
 	if v == nil || !v.TakePassphraseProof() || v.ReadBack() != nil {
 		return CopyCleanup{}
