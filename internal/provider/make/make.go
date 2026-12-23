@@ -667,7 +667,7 @@ func Register(reg *capability.Registry) error {
 			Name: roleAPIToken,
 			Description: "Make API token, created in Make under the profile avatar, Profile, API, Add token; " +
 				"scenarios:read for the read profile, plus scenarios:write for the manage profile's create, " +
-				"update, start, and stop tools, plus scenarios:run for its run tool, plus teams:read for the team " +
+				"update, start, and stop tools, plus templates:read to name a template on create, plus scenarios:run for its run tool, plus teams:read for the team " +
 				"profile and organizations:read for the organization profile, plus connections:read for the " +
 				"connections-read profile and connections:write for its test tool, plus hooks:read for the " +
 				"hooks-read and hookqueue-read profiles and hooks:write for the hooks-manage profile's " +
