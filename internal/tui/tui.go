@@ -593,10 +593,14 @@ type Model struct {
 	// says that the question was raised by ctrl+c, so discarding ends the program instead of leaving.
 	pristine  string
 	leaveFrom screen
-	leaveQuit bool
+	// pristineRows are the rows behind pristine, the last saved values a changed row names; no typed secret.
+	pristineRows []field
+	leaveQuit    bool
 
-	status string
-	fail   string
+	// toast is what just happened, warning and fail are what stays until the next action; see messages.go.
+	toast   kittui.Toast
+	warning string
+	fail    string
 	// busy names the store write in flight and probing the question in flight, if any. The editor keeps
 	// working while either runs.
 	busy    string
@@ -735,6 +739,13 @@ type Model struct {
 	// backdrop is set while a screen is drawn as the background of a dialog: the dialog shows what the
 	// screen would show for its own input.
 	backdrop bool
+	// clicks tells a double click from two single ones and holds a dragged scroll bar, over every frame.
+	clicks kittui.Clicks
+	// shownSpec is the frame drawn last, toastTargets the click target of the toast on it, and toastClearance
+	// the rows at the bottom of the workspace the toast leaves free.
+	shownSpec      kittui.FrameSpec
+	toastTargets   []kittui.Target
+	toastClearance int
 	// The click targets of the frame drawn last; see mouse.go.
 	hits []hit
 	// frameTabs are the tabs of the tab line and the sub-tab line. Unlike the other targets they stand under a
@@ -752,6 +763,8 @@ type Model struct {
 	drawn, verified bool
 	// tooSmall is set while the workspace is replaced by the size notice, which has nothing to click.
 	tooSmall bool
+	// oneFooterRow keeps the footer to one line, see renderFrame.
+	oneFooterRow bool
 	// selection is the text the mouse drags over in the parts of the kit; every key ends it.
 	selection kittui.TextSelection
 	// footerLog, when set, collects the footer lines a dialog draws, to make its keys clickable.
@@ -904,9 +917,9 @@ func (m *Model) Init() tea.Cmd {
 		m.loadOverviewActivity(), terminalColourQuery(m.prefs.Theme), m.checkKeyring()}
 	if m.start != areaOverview && !(m.firstStart && m.vaultRead().missing()) {
 		// The chosen area opens like a tab pick: on its first part, with the focus on the tab line.
-		notice := m.status
+		toast, warning := m.toast, m.warning
 		cmds = append(cmds, m.previewArea(m.start))
-		m.status = notice
+		m.toast, m.warning = toast, warning
 		m.start = areaOverview
 		if m.vaultUnlock != nil {
 			// A restarted editor asks for the passphrase first; answering it leads to the chosen area.
@@ -1218,7 +1231,7 @@ func (m *Model) newEntry() tea.Cmd {
 		return nil
 	}
 	if reason := m.newEntryBlocked(); reason != "" {
-		m.status = ""
+		m.unsay()
 		m.fail = reason
 		return nil
 	}
@@ -1314,7 +1327,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 		if m.testing {
 			// Cancelling the test returns to the editor with the configuration untouched.
 			m.stopTest()
-			m.status = tr(tSetupConnectionTestCancelled)
+			m.say(tr(tSetupConnectionTestCancelled))
 			return nil
 		}
 		if _, cleared := m.list.Act(actBack); cleared {
@@ -1548,7 +1561,7 @@ func (m *Model) leaveScreen() tea.Cmd {
 	case screenVaultUnlock:
 		m.screen = m.vaultUnlock.back
 		m.vaultUnlock = nil
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 		return nil
 	case screenSelftest:
 		return m.updateSelftest(tea.KeyPressMsg{Code: tea.KeyEscape})
@@ -1564,7 +1577,7 @@ func (m *Model) leaveScreen() tea.Cmd {
 		return nil
 	case screenRestart:
 		m.screen = m.restartBack
-		m.status = m.restartHint()
+		m.warn(m.restartHint())
 		return nil
 	case screenForm, screenSummary:
 		return m.requestLeave()
@@ -1586,20 +1599,20 @@ func (m *Model) leaveScreen() tea.Cmd {
 			// Both stand over the Approvals list, never a form; see approvals.go.
 			m.approvalDetail, m.approveAllConfirm = "", false
 			m.screen = screenList
-			m.status = tr(tCancelled)
+			m.say(tr(tCancelled))
 			return nil
 		}
 		if m.tokenDetail != "" || m.tokenRevoke != "" {
 			// Both stand over the Tokens list, never a form; see tokens.go.
 			m.tokenDetail, m.tokenRevoke, m.tokenReveal = "", "", false
 			m.screen = screenList
-			m.status = tr(tCancelled)
+			m.say(tr(tCancelled))
 			return nil
 		}
 		if m.confirmRole == "" && m.pendingProfile == "" {
 			// The delete question stands over the list.
 			m.screen = screenList
-			m.status = tr(tCancelled)
+			m.say(tr(tCancelled))
 			return nil
 		}
 	}
@@ -1611,7 +1624,7 @@ func (m *Model) leaveScreen() tea.Cmd {
 		// openAdminPrompt.
 		back := m.adminAuth.back
 		m.adminAuth = nil
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 		m.screen = back
 		return nil
 	}
@@ -1709,7 +1722,7 @@ func (m *Model) abandon() tea.Cmd {
 	m.wizard, m.fields = nil, nil
 	cmd := m.returnToList("")
 	if setup {
-		m.status = tr(tFormSetupCancelledNothingWasWritten)
+		m.say(tr(tFormSetupCancelledNothingWasWritten))
 	}
 	return cmd
 }
@@ -1746,7 +1759,7 @@ func (m *Model) answerLeave(act action) tea.Cmd {
 	switch act {
 	case actBack:
 		m.screen, m.leaveQuit = from, false
-		m.status = tr(tFormStillEditingNothingWasSaved)
+		m.say(tr(tFormStillEditingNothingWasSaved))
 		m.resumeValuePicker()
 	case actDiscard:
 		if m.leaveQuit {
@@ -1803,7 +1816,7 @@ func (m *Model) discard() tea.Cmd {
 			m.screen = screenForm
 		}
 		m.clearMessages()
-		m.status = tr(tFormTargetChangesDiscarded)
+		m.say(tr(tFormTargetChangesDiscarded))
 		return nil
 	case screenPaths:
 		if m.pathEdit >= 0 {
@@ -1812,11 +1825,11 @@ func (m *Model) discard() tea.Cmd {
 			m.screen = screenForm
 		}
 		m.clearMessages()
-		m.status = tr(tFormPathChangesDiscarded)
+		m.say(tr(tFormPathChangesDiscarded))
 		return nil
 	case screenPicker:
 		m.screen, m.valuePick = screenForm, nil
-		m.status = tr(tFormSelectionDiscardedTheRowIs)
+		m.say(tr(tFormSelectionDiscardedTheRowIs))
 		return nil
 	case screenTransfer:
 		if m.imp != nil {
@@ -1829,7 +1842,7 @@ func (m *Model) discard() tea.Cmd {
 	setup := m.wizard != nil
 	cmd := m.abandon()
 	if !setup {
-		m.status = tr(tFormChangesDiscardedNothingWasWritten)
+		m.say(tr(tFormChangesDiscardedNothingWasWritten))
 	}
 	return cmd
 }
@@ -1857,7 +1870,8 @@ func (m *Model) saveAndLeave() tea.Cmd {
 	// guardVaultTypeChange can even check what it already holds (see requireAdmin's own comment).
 	return m.requireAdmin(func() tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
-			m.status, m.fail = "", reason
+			m.unsay()
+			m.fail = reason
 			return nil
 		}
 		if cmd := m.guardTypeChange(); cmd != nil {
@@ -1882,7 +1896,7 @@ func (m *Model) payloadFormKey(key tea.KeyPressMsg) tea.Cmd {
 		m.removePayloadField()
 	case keyIs(key, actNo) || keyIs(key, actBack):
 		m.payloadRemoveAsk = false
-		m.status = tr(tFormFieldKept)
+		m.say(tr(tFormFieldKept))
 	}
 	return nil
 }
@@ -2456,7 +2470,7 @@ func (m *Model) updateConfirm(key tea.KeyPressMsg) tea.Cmd {
 			return m.requireAdmin(func() tea.Cmd { return m.approveOne(name) })
 		case keyIs(key, actNo) || keyIs(key, actBack):
 			m.approvalDetail, m.screen = "", screenList
-			m.status = tr(tCancelled)
+			m.say(tr(tCancelled))
 		case keyIs(key, actSpace):
 			m.approvalExpanded = !m.approvalExpanded
 		case keyIs(key, actLogs):
@@ -2481,7 +2495,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		if yes {
 			return m.beginVaultLock()
 		}
-		m.status = tr(tCancelledUnlocked)
+		m.say(tr(tCancelledUnlocked))
 		return nil
 	case m.migratePlanConfirm:
 		m.migratePlanConfirm = false
@@ -2489,7 +2503,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 			return m.beginVaultMigrateWrite()
 		}
 		m.migrate, m.screen = nil, screenForm
-		m.status = tr(tMigrateUntouched)
+		m.say(tr(tMigrateUntouched))
 		return nil
 	case m.migrateDeleteConfirm:
 		m.migrateDeleteConfirm = false
@@ -2497,7 +2511,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 			return m.deleteLegacyCredentials()
 		}
 		m.screen = screenForm
-		m.status = tr(tMigrateFileKept, m.migrateResult)
+		m.say(tr(tMigrateFileKept, m.migrateResult))
 		m.migrate, m.migrateResult = nil, ""
 		return nil
 	case m.approveAllConfirm:
@@ -2505,7 +2519,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		if yes {
 			return m.requireAdmin(m.approveAll(m.approveAllShown))
 		}
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 		return nil
 	case m.tokenRevoke != "":
 		name := m.tokenRevoke
@@ -2519,16 +2533,16 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		if m.tokenDetail == "" {
 			m.screen = screenList
 		}
-		m.status = tr(tTokenStays)
+		m.say(tr(tTokenStays))
 		return nil
 	case m.pendingProfile != "":
 		profile := m.pendingProfile
 		m.pendingProfile, m.screen = "", screenForm
 		if yes {
 			m.applyProfile(profile)
-			m.status = tr(tFormProfileTickedReviewTheSelected, profile)
+			m.say(tr(tFormProfileTickedReviewTheSelected, profile))
 		} else {
-			m.status = tr(tFormProfileNotAppliedTheTicks)
+			m.say(tr(tFormProfileNotAppliedTheTicks))
 		}
 		return nil
 	}
@@ -2540,7 +2554,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		m.screen = screenList
 	}
 	if !yes {
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 		return nil
 	}
 	// Deleting an entry, or a stored secret, is a managing action: requireAdmin gates the actual removal
@@ -2834,7 +2848,7 @@ func (m *Model) openEntry(name, source string) tea.Cmd {
 		m.syncFilesRows()
 	}
 	m.focus = m.firstEditable()
-	m.pristine = m.formState()
+	m.keepPristine()
 	m.showFaults(name)
 	if m.section == sectionCredentials && !m.isPayloadForm() && m.credentialType() == config.CredentialTypeKeyring {
 		return m.refreshSources(m.editedQuery())
@@ -3102,7 +3116,8 @@ func (m *Model) submit() tea.Cmd {
 	}
 	return m.requireAdmin(func() tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
-			m.status, m.fail = "", reason
+			m.unsay()
+			m.fail = reason
 			return nil
 		}
 		if cmd := m.guardTypeChange(); cmd != nil {
@@ -3167,7 +3182,7 @@ func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 		// keeps the one that was made.
 		row := m.field(storageLabel)
 		*row = storageField(choice).inSection(row.section)
-		m.pristine = m.formState()
+		m.keepPristine()
 		for i := range m.fields {
 			if m.fields[i].kind == fieldSecret {
 				m.focus = i
@@ -3178,12 +3193,12 @@ func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 		if credType == config.CredentialTypeVault {
 			where = valueText(storageLabel, placeVault)
 		}
-		m.status = tr(tFormCredentialSavedStoreItsSecrets, where)
+		m.done(tr(tFormCredentialSavedStoreItsSecrets, where))
 		m.addWarning(logged)
 		return tea.Batch(cmd, m.autoApprove(before, direct))
 	}
 	cmd := m.returnToList(name)
-	m.status = tr(tSetupSaved, name)
+	m.done(tr(tSetupSaved, name))
 	m.addWarning(logged)
 	if consent != nil {
 		m.svc.Agree(*consent)
@@ -3331,7 +3346,7 @@ func (m *Model) delete(name string) tea.Cmd {
 	}
 	m.adoptSaved(candidate)
 	cmd := m.returnToList("")
-	m.status = tr(tFormDeleted, name)
+	m.done(tr(tFormDeleted, name))
 	m.addWarning(logged)
 	if section == sectionConnections {
 		return tea.Batch(cmd, m.revokeApproval(name))
@@ -3397,7 +3412,8 @@ func (m *Model) trimFields() {
 }
 
 func (m *Model) clearMessages() {
-	m.status, m.fail = "", ""
+	m.unsay()
+	m.fail = ""
 	if m.fields == nil {
 		// Without a form, no row remains to carry the problems of a refused deletion.
 		m.problems = problemState{}
@@ -3716,21 +3732,32 @@ func (m *Model) View() tea.View {
 func (m *Model) render() string {
 	defer m.readOnce()()
 	view, cursor := takeCursor(m.renderFrame())
-	m.cursor = cursor
+	view, m.cursor = m.withToast(view), cursor
 	if styles.filled && view != "" {
 		view = styles.Paint(view, m.termWidth, m.termHeight)
 	}
 	return shown(view)
 }
 
-// renderFrame is the frame before the base colour of the theme is applied.
+// renderFrame is the frame before the base colour of the theme is applied. Where the screen does not fit beside a
+// footer of two lines, the footer gives one up.
 func (m *Model) renderFrame() string {
 	if m.quitting {
 		return ""
 	}
 	m.syncChoice()
+	m.oneFooterRow = false
+	view := m.drawFrame()
+	if m.tooSmall {
+		m.oneFooterRow = true
+		view = m.drawFrame()
+	}
+	return view
+}
+
+func (m *Model) drawFrame() string {
 	m.hits, m.frameTabs, m.frameKeys, m.zones, m.listTargets, m.dialogBox, m.tooSmall = nil, nil, nil, nil, nil, hit{}, false
-	m.menuTargets, m.barTargets, m.modalTargets = nil, nil, nil
+	m.menuTargets, m.barTargets, m.modalTargets, m.toastTargets, m.toastClearance = nil, nil, nil, nil, 0
 	m.syncQuestion()
 	m.drawn = true
 	m.layoutWorkspace()
@@ -3823,7 +3850,10 @@ func (m *Model) editorView() string {
 		if m.wizard != nil {
 			b.WriteString(m.setupHeading(false))
 		} else {
-			b.WriteString(m.formTitle(what) + "\n\n")
+			b.WriteString(m.formTitle(what) + "\n")
+			if m.height > kittui.FooterMinWorkspace {
+				b.WriteString("\n") // the smallest terminal gives the gap up, not a row
+			}
 		}
 		b.WriteString(m.otherProblems())
 		m.formTop = m.workspaceTop() + strings.Count(b.String(), "\n")
@@ -3846,7 +3876,7 @@ func (m *Model) editorView() string {
 
 // formScreenKeys is the key text of the form screen, from the focused row and the state of the form.
 func (m *Model) formScreenKeys() string {
-	keys := m.rowKeys(m.fields[m.focus].kind) + " · {next} next field · " + formKeys
+	keys := m.rowKeys(m.fields[m.focus].kind) + " · {next} next field" + m.formEndKeys()
 	if m.keyCapture() {
 		keys = "press the new key · {back} cancel"
 	}
@@ -3857,17 +3887,11 @@ func (m *Model) formScreenKeys() string {
 	}
 	if m.fields[m.focus].kind == fieldSecret {
 		if m.editing == "" {
-			keys = "{save} save credential first · {next} next field · " + leaveKeys
+			// The credential has to be saved first, as the hint of the row says.
+			keys = "{next} next field" + m.formEndKeys()
 		} else {
-			keys = m.secretKeys() + " · {next} next field · " + formKeys
+			keys = m.secretKeys() + " · {next} next field" + m.formEndKeys()
 		}
-	}
-	if m.wizard != nil {
-		keys = strings.Replace(keys, formKeys, setupKeys(m.wizard), 1)
-	}
-	if m.section == sectionTokens && m.wizard == nil {
-		// A token is created, not saved: it goes to the vault, never into the configuration.
-		keys = strings.ReplaceAll(keys, " save", " create")
 	}
 	if m.section.runsOnly() {
 		keys = "{enter} run · {next} next field · " + leaveKeys
@@ -3882,10 +3906,7 @@ func (m *Model) formScreenKeys() string {
 		keys += " · {info} info"
 	}
 	if len(m.formSections()) >= 2 && !m.payloadRemoveAsk && !m.keyCapture() {
-		// The key to the sections is named only where that costs no extra footer line.
-		if with := keys + " · {pageup}/{pagedown} section"; len(m.keyHintLines(with)) <= len(m.keyHintLines(keys)) {
-			keys = with
-		}
+		keys += " · {pageup}/{pagedown} section"
 	}
 	return keys
 }
@@ -3895,7 +3916,7 @@ func (m *Model) formScreenKeys() string {
 func (m *Model) rowKeys(kind fieldKind) string {
 	switch kind {
 	case fieldChoice:
-		return "{enter} choose · {left}/{right} switch"
+		return "{enter} choose"
 	case fieldMultiChoice:
 		return "{space} tick · {left}/{right} move"
 	case fieldToolList:
@@ -3914,12 +3935,20 @@ func (m *Model) rowKeys(kind fieldKind) string {
 	return "{enter} next"
 }
 
-// formKeys ends the key line of every form: F2 saves from every row and, in leaveKeys, esc is the way out
-// of it, which asks before unsaved input is lost.
-const (
-	leaveKeys = "{back} leave"
-	formKeys  = "{save} save · " + leaveKeys
-)
+// leaveKeys names esc, the way out of a form, which asks before unsaved input is lost.
+const leaveKeys = "{back} leave"
+
+// formEndKeys ends the key line of a form. While the save bar stands, it names save and the way out itself. A
+// change it does not see, such as a field of a payload secret that was removed, needs the save key here.
+func (m *Model) formEndKeys() string {
+	switch {
+	case m.kf != nil && (m.formCreates() || m.kf.form.Changed()):
+		return ""
+	case m.formDirty():
+		return " · {save} save · " + leaveKeys
+	}
+	return " · " + leaveKeys
+}
 
 // leaveAsk is the leave question. It names what would be lost and where the user was going, and offers
 // exactly the answers that apply.
@@ -4020,28 +4049,6 @@ func (m *Model) leaveSubject() string {
 		return tr(tLeaveListChanged, list)
 	}
 	return ""
-}
-
-// notes are the lines under every editor screen: what is still running, and what the last action did.
-func (m *Model) notes() string {
-	var b strings.Builder
-	for _, note := range []string{m.busy, m.probing} {
-		if note != "" {
-			b.WriteString("\n\n" + m.wrapped(styles.hint, tr(tNoteRunning, note)))
-		}
-	}
-	if m.fields == nil || m.screen == screenSummary {
-		// A refused deletion has no form to stand above, nor has the summary of the setup.
-		if other := m.otherProblems(); other != "" {
-			b.WriteString("\n\n" + strings.TrimRight(other, "\n"))
-		}
-	}
-	if m.fail != "" {
-		b.WriteString("\n\n" + m.wrapped(styles.fail, tr(tNoteError, m.fail)))
-	} else if m.status != "" {
-		b.WriteString("\n\n" + m.wrapped(styles.hint, m.status))
-	}
-	return b.String()
 }
 
 // listView draws the list screen: the title with the position, the frame with the filter bar and the kit's
@@ -4387,7 +4394,10 @@ func (m *Model) activeScreenTooSmall() bool {
 	if m.modal != nil {
 		return false
 	}
-	return !m.viewFits(m.screenView())
+	// The frame tells, since the footer gives up a line where that makes the screen fit.
+	m.renderFrame()
+	m.drawn = false
+	return m.tooSmall
 }
 
 func (m *Model) viewFits(view string) bool {
@@ -4802,12 +4812,12 @@ func Run(opts Options) error {
 	if start, ok := areaByName(prefs.Start); ok {
 		model.start = start
 	}
-	model.status = prefsWarningLine(opts.PrefsWarnings)
+	model.warning = prefsWarningLine(opts.PrefsWarnings)
 	if predecessor != nil {
 		model.adopt(predecessor)
 	}
 	input := kittui.NewInputFilter(time.Now)
-	program := tea.NewProgram(model, tea.WithInput(opts.In), tea.WithOutput(legacyKeys{opts.Out}),
+	program := tea.NewProgram(&program{Model: model}, tea.WithInput(opts.In), tea.WithOutput(legacyKeys{opts.Out}),
 		tea.WithFilter(input.Filter), tea.WithColorProfile(toColorprofile(currentProfile())))
 	input.Attach(program.Send)
 	_, err = program.Run()

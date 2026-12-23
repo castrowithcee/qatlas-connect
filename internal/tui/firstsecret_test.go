@@ -63,8 +63,8 @@ func TestFirstSecretLeavesAnExistingConnectionOpen(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("storing the secret reported %q", m.fail)
 	}
-	if want := tr(tApprovalSecretOpen, 1, sectionApprovals.ref()); !strings.Contains(m.status, want) {
-		t.Errorf("status = %q, want it to contain %q", m.status, want)
+	if want := tr(tApprovalSecretOpen, 1, sectionApprovals.ref()); !strings.Contains(m.said(), want) {
+		t.Errorf("status = %q, want it to contain %q", m.said(), want)
 	}
 	if isApproved(t, dir, firstSecretPassphrase, m.cfg, "foreign") {
 		t.Fatal("the first secret approved a connection that was already configured")
@@ -114,7 +114,7 @@ func TestGuidedSetupStillApprovesTheNewConnection(t *testing.T) {
 	saved, err := store.Load()
 	mustNoError(t, err)
 	if !isApproved(t, dir, firstSecretPassphrase, saved, "site") {
-		t.Errorf("the connection of the guided setup is not approved, status %q", m.status)
+		t.Errorf("the connection of the guided setup is not approved, status %q", m.said())
 	}
 }
 

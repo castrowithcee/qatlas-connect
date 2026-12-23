@@ -23,7 +23,7 @@ func (m *Model) withVaultPassphrase(next func() tea.Cmd) tea.Cmd {
 		return next()
 	}
 	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 	m.askVaultPassphrase(m.screen, next)
@@ -41,7 +41,7 @@ func (m *Model) askVaultPassphrase(back screen, next func() tea.Cmd) {
 		},
 		func() tea.Cmd {
 			m.screen = back
-			m.status = tr(tVaultPassphraseLater)
+			m.say(tr(tVaultPassphraseLater))
 			return nil
 		})
 }

@@ -26,10 +26,10 @@ var clickBindings = []struct {
 // clickCounts sums what the screens of the click test drew, so the test can tell that no kind of control went
 // untested.
 type clickCounts struct {
-	backButtons, footerTargets atomic.Int32
-	mu                         sync.Mutex
-	lists                      listTargetCount
-	bars                       barTargetCount
+	footerTargets atomic.Int32
+	mu            sync.Mutex
+	lists         listTargetCount
+	bars          barTargetCount
 }
 
 func (c *clickCounts) add(lists listTargetCount, bars barTargetCount) {
@@ -41,8 +41,8 @@ func (c *clickCounts) add(lists listTargetCount, bars barTargetCount) {
 
 func (c *clickCounts) check(t *testing.T) {
 	t.Helper()
-	if c.backButtons.Load() == 0 || c.footerTargets.Load() == 0 {
-		t.Fatalf("back buttons %d, footer targets %d: the screens drew no such control", c.backButtons.Load(), c.footerTargets.Load())
+	if c.footerTargets.Load() == 0 {
+		t.Fatal("the screens drew no key of the footer")
 	}
 	if !c.lists.complete() {
 		t.Fatalf("list targets %+v: the lists drew no such target", c.lists)
@@ -142,13 +142,15 @@ func (g *clickGroup) screens(t *testing.T) {
 			assertFrameControlsAreTargets(t, base)
 			for _, target := range base.frameKeys {
 				x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
-				if target.Action == actBack && y == 0 {
-					g.counts.backButtons.Add(1)
-				}
 				if y > 0 {
 					g.counts.footerTargets.Add(1)
 				}
-				assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
+				key := firstKey(t, target.Action)
+				if base.valuesOpen() {
+					// Beside open values a click only closes them.
+					key = firstKey(t, actBack)
+				}
+				assertClickActsAsKey(t, build, x, y, key)
 			}
 			assertFormTargetsClickAsKeys(t, base, build, &g.wheels)
 			lists := assertListTargetsClickAsKeys(t, base, build)

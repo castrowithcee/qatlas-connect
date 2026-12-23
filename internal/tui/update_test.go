@@ -11,7 +11,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
-	kitprefs "github.com/castrowithcee/qatlas-kit/uiprefs"
 )
 
 // fakeUpdater answers the check and the installation from its fields and counts the installations.
@@ -96,7 +95,7 @@ func startedWith(t *testing.T, updater Updater) *Model {
 	return m
 }
 
-const fullBanner = "Update available v0.4.0 → v0.5.0 · U update"
+const fullBanner = "Update dev → v0.5.0"
 
 func TestTheBannerNamesOnlyANewerRelease(t *testing.T) {
 	fake := newerRelease()
@@ -115,7 +114,7 @@ func TestTheBannerNamesOnlyANewerRelease(t *testing.T) {
 	} {
 		m := startedWith(t, fake)
 		view := m.render()
-		if strings.Contains(view, "Update") || strings.Contains(view, "error:") || m.fail != "" || m.status != "" {
+		if strings.Contains(view, "Update") || strings.Contains(view, "error:") || m.fail != "" || m.said() != "" {
 			t.Errorf("%s: the editor is not silent:\n%s", name, view)
 		}
 		press(t, m, "U")
@@ -204,7 +203,7 @@ func TestUpdateFailuresAreReported(t *testing.T) {
 			m := startedWith(t, fake)
 			m.redactor.Add("s3cr3t-value")
 			pump(t, m, "U", "y")
-			view := strings.Join(strings.Fields(screenOf(m)), " ")
+			view := flatText(strings.ReplaceAll(screenOf(m), "│", ""))
 			for _, want := range tt.want {
 				if !strings.Contains(view, want) {
 					t.Errorf("the failure does not say %q:\n%s", want, screenOf(m))
@@ -239,8 +238,8 @@ func TestTheBannerKeepsTheFrameInLine(t *testing.T) {
 		banner        string
 	}{
 		{width: 100, height: 28, banner: fullBanner},
-		{width: 50, height: 24, banner: "Update available v0.5.0 · U update"},
-		{width: 40, height: minimumHeight, banner: "Update v0.5.0 · U"},
+		{width: 50, height: 24, banner: "dev → v0.5.0"},
+		{width: 40, height: minimumHeight, banner: "dev → v0.5.0"},
 	} {
 		m.Update(tea.WindowSizeMsg{Width: tt.width, Height: tt.height})
 		for _, screen := range []string{"tab line", "help", "question"} {
@@ -257,9 +256,6 @@ func TestTheBannerKeepsTheFrameInLine(t *testing.T) {
 			lines := strings.Split(view, "\n")
 			if !strings.Contains(lines[0], tt.banner) {
 				t.Errorf("%dx%d %s: the top line is %q, want %q", tt.width, tt.height, screen, lines[0], tt.banner)
-			}
-			if tt.width < 100 && strings.Contains(lines[0], "🎉") {
-				t.Errorf("%dx%d: a narrow top line keeps the emoji: %q", tt.width, tt.height, lines[0])
 			}
 			// A question may stand over the option bar and the rule of a small terminal, the help over the tab
 			// line too; its background keeps the tab line.
@@ -338,8 +334,8 @@ func TestUpdateWaitsForRunningWork(t *testing.T) {
 			m := startedWith(t, fake)
 			busy(m)
 			press(t, m, "U")
-			if m.screen == screenUpdate || !strings.Contains(m.status, "then press U again") {
-				t.Fatalf("u opened the question or gave no reason: screen %v status %q", m.screen, m.status)
+			if m.screen == screenUpdate || !strings.Contains(m.said(), "then press U again") {
+				t.Fatalf("u opened the question or gave no reason: screen %v status %q", m.screen, m.said())
 			}
 
 			// Work that starts while the question is open stops the installation at y.
@@ -347,8 +343,8 @@ func TestUpdateWaitsForRunningWork(t *testing.T) {
 			press(t, m, "U")
 			busy(m)
 			_, cmd := m.Update(keyMsg("y"))
-			if cmd != nil || m.updating || fake.updates != 0 || !strings.Contains(m.status, "then press U again") {
-				t.Errorf("y installed during work: updating %v updates %d status %q", m.updating, fake.updates, m.status)
+			if cmd != nil || m.updating || fake.updates != 0 || !strings.Contains(m.said(), "then press U again") {
+				t.Errorf("y installed during work: updating %v updates %d status %q", m.updating, fake.updates, m.said())
 			}
 
 			m.vaultBusy, m.busy = false, ""
@@ -384,20 +380,6 @@ func TestTheBannerShowsTheDownloadProgress(t *testing.T) {
 	deliver(m, next)
 	if fake.updates != 1 || m.updating || m.updated != "v0.5.0" {
 		t.Fatalf("the installation did not finish: updates %d updating %v updated %q", fake.updates, m.updating, m.updated)
-	}
-}
-
-// The celebration beside the full banner is an icon: it follows the preference and keeps the banner whole.
-func TestTheBannerEmojiIsAnIcon(t *testing.T) {
-	setUTF8(t, "xterm-256color", "C.UTF-8")
-	m := startedWith(t, newerRelease())
-	m.prefs.Icons = kitprefs.IconsUnicode
-	if got, want := m.updateBanners()[0], "Update available v0.4.0 → v0.5.0 🎉 · U update"; got != want {
-		t.Errorf("unicode banner = %q, want %q", got, want)
-	}
-	m.prefs.Icons = kitprefs.IconsNone
-	if got := m.updateBanners()[0]; got != fullBanner {
-		t.Errorf("banner without icons = %q, want %q", got, fullBanner)
 	}
 }
 

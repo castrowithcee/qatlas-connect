@@ -134,16 +134,16 @@ func TestRequestCreateAcceptOpensTheSetupPrefilledAndSavingClosesIt(t *testing.T
 		}
 		conn, ok := w.config().Connections[saved]
 		if !ok {
-			t.Fatalf("connection %q was not saved: fail %q status %q", saved, w.m.fail, w.m.status)
+			t.Fatalf("connection %q was not saved: fail %q status %q", saved, w.m.fail, w.m.said())
 		}
 		if !slices.Equal(conn.Tools, []string{"wiki.admin.reset", "wiki.pages.get"}) {
 			t.Errorf("saved tools = %v", conn.Tools)
 		}
 		if len(w.openRequests()) != 0 {
-			t.Errorf("saving did not close the request: status %q", w.m.status)
+			t.Errorf("saving did not close the request: status %q", w.m.said())
 		}
-		if !strings.Contains(w.m.status, "request accepted and closed") {
-			t.Errorf("status = %q", w.m.status)
+		if !strings.Contains(w.m.said(), "request accepted and closed") {
+			t.Errorf("status = %q", w.m.said())
 		}
 	}
 }
@@ -176,8 +176,8 @@ func TestRequestCreateDeclineClosesTheRequest(t *testing.T) {
 	w.askCreate("wiki-admin", "", "wiki.pages.get", "wiki.spaces.get")
 	w.onRequest()
 	pump(t, w.m, "x")
-	if len(w.openRequests()) != 0 || !strings.Contains(w.m.status, "Declined 2 tool(s) for wiki-admin") {
-		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.status)
+	if len(w.openRequests()) != 0 || !strings.Contains(w.m.said(), "Declined 2 tool(s) for wiki-admin") {
+		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.said())
 	}
 	if _, ok := w.config().Connections["wiki-admin"]; ok {
 		t.Error("declining created a connection")

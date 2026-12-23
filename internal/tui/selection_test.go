@@ -72,8 +72,8 @@ func TestADragOverTheHelpAndAnExplanationCopiesTheDrawnText(t *testing.T) {
 			if !ok || got != c.want {
 				t.Fatalf("the drag copied %q (%v), want %q", got, ok, c.want)
 			}
-			if !strings.Contains(m.status, "terminal") {
-				t.Errorf("status = %q, want the hand-over to the terminal", m.status)
+			if !strings.Contains(m.said(), "terminal") {
+				t.Errorf("status = %q, want the hand-over to the terminal", m.said())
 			}
 			if m.modal != modal || m.screen != screen || m.section != section {
 				t.Errorf("the drag changed the screen: modal %v screen %v section %v", m.modal != modal, m.screen, m.section)

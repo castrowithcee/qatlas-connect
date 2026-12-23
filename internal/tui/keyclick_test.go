@@ -437,8 +437,9 @@ func assertDialogTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 		}
 	}
 	// The hints of the command line and the help give way before the answers on a short line.
+	plain := ansi.Strip(base.render())
 	for _, a := range append([]action{actEnter}, answerActions(asked)...) {
-		if !slices.Contains(keys, a) {
+		if !slices.Contains(keys, a) && !sharesAButton(plain, a) {
 			t.Errorf("the key %q of the question is no target; targets: %q", a, keys)
 		}
 	}
@@ -454,6 +455,11 @@ func assertDialogTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 	}
 }
 
+// sharesAButton reports whether a button of the dialog names the key of a beside another one, which it is drawn for.
+func sharesAButton(plain string, a action) bool {
+	return strings.Contains(plain, "/"+keyLabel(a)) || strings.Contains(plain, keyLabel(a)+"/")
+}
+
 // answerActions are the actions of the answers of q.
 func answerActions(q ask) []action {
 	var out []action
@@ -464,7 +470,7 @@ func answerActions(q ask) []action {
 }
 
 // Every control of the frame is a target, and a click in its middle acts as the first key bound to its action,
-// with every question and check of the key: the back button and the keys of the header, every key group of
+// with every question and check of the key: the keys of the header, every key group of
 // the footer, and the tabs, whose click on the tab line is the digit of the area, and the sections of the path
 // and the choice field, whose click is enter on them. The dialog answers the key line names are targets as
 // well. The keys come from the keymap, also after the preferences rebound some, in every navigation form.
@@ -517,9 +523,9 @@ func barMoves(from, to int, down, up string) []string {
 
 // assertBarTargetsClickAsKeys clicks the middle of every target the filter bar, its open values and its modal
 // drew, and requires the keys that reach it and press it: a field is the filter key and tab up to it and
-// enter, or esc where its values are open; a value the moves from the value in force and enter; the button
+// enter; beside open values every click only closes them; a value the moves from the value in force and enter; the button
 // the filter key and enter; a field of the modal the moves to it, its value those and right; the search field
-// the search key, after esc where values are open; a key of the modal its first key; the free area of the bar
+// the search key; a key of the modal its first key; the free area of the bar
 // the filter key unless the bar has the focus.
 func assertBarTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testing.T) *Model) barTargetCount {
 	t.Helper()
@@ -568,16 +574,8 @@ func assertBarTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testin
 		case strings.HasPrefix(item, "\x00f"):
 			n.fields++
 			to := barFieldIndex(base, item[2:])
-			switch {
-			case open && to == focus:
-				keys = []string{firstKey(t, actBack)}
-			case open:
-				keys = append([]string{firstKey(t, actBack)}, barMoves(focus, to, "tab", "shift+tab")...)
-				keys = append(keys, enter)
-			default:
-				keys = append(reach(), barMoves(max(focus, 0), to, "tab", "shift+tab")...)
-				keys = append(keys, enter)
-			}
+			keys = append(reach(), barMoves(max(focus, 0), to, "tab", "shift+tab")...)
+			keys = append(keys, enter)
 		case strings.HasPrefix(item, "\x00o"):
 			n.values++
 			field, value, _ := strings.Cut(item[2:], "\x00")
@@ -587,15 +585,17 @@ func assertBarTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testin
 		case item == "\x00b":
 			n.button++
 			keys = append(reach(), enter)
+		case item == scrollBarItem:
+			continue
+		case item == barPanelItem:
+			assertClickActsAsKey(t, build, x, y)
+			continue
 		case item != "":
 			t.Errorf("the bar target %q is of no known kind", item)
 			continue
 		case target.Action == actSearch:
 			n.search++
-			if open {
-				keys = []string{firstKey(t, actBack)}
-			}
-			keys = append(keys, firstKey(t, actSearch))
+			keys = []string{firstKey(t, actSearch)}
 		case target.Action != "":
 			if !modal {
 				t.Errorf("the key target %q stands outside the modal", target.Action)
@@ -611,6 +611,10 @@ func assertBarTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testin
 			n.free++
 			keys = reach()
 		}
+		if open && !strings.HasPrefix(target.Item, "\x00o") {
+			// Beside the open values a click only closes them.
+			keys = []string{firstKey(t, actBack)}
+		}
 		assertClickActsAsKey(t, build, x, y, keys...)
 	}
 	return n
@@ -625,7 +629,7 @@ func (c *listTargetCount) add(n listTargetCount) {
 }
 
 // assertListTargetsClickAsKeys clicks the middle of every target the list of a screen drew, while its rows
-// have the focus: an entry row acts as the moves to it, and on the marked row as enter; a group row as the
+// have the focus: an entry row acts as the moves to it, and a double click on the marked row as enter; a group row as the
 // moves to it and enter, which folds it; the search line as the search key; the free area as nothing, since
 // the rows have the focus already.
 func assertListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testing.T) *Model) listTargetCount {
@@ -646,7 +650,7 @@ func assertListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 		}
 		return false
 	}
-	for _, target := range base.listTargets {
+	for _, target := range withoutScrollBars(base.listTargets) {
 		r := target.Rect
 		x, y := r.X+(r.Width-1)/2, r.Y
 		var keys []string
@@ -672,7 +676,7 @@ func assertListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 			} else {
 				n.rows++
 				if to == from {
-					keys = append(keys, "enter")
+					assertDoubleClickActsAsKey(t, build, x, y, "enter")
 				}
 			}
 		case target.Action == actSearch:
@@ -692,8 +696,8 @@ func assertListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 }
 
 // assertWorkListTargetsClickAsKeys is assertListTargetsClickAsKeys for the kit list a screen shows in the
-// workspace (the export questions, the findings): a row acts as the moves to it and, on the marked row, as
-// enter; a tick box or the row of all as the moves to the row and, for a box, the toggle key; the search line
+// workspace (the export questions, the findings): a row acts as the moves to it and a double click on the
+// marked row as enter; a tick box or the row of all as the moves to the row and, for a box, the toggle key; the search line
 // as the search key.
 func assertWorkListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testing.T) *Model) listTargetCount {
 	t.Helper()
@@ -716,7 +720,7 @@ func assertWorkListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *t
 	if id, ok := list.Selected(); ok {
 		from = slices.Index(rows, string(id))
 	}
-	for _, target := range base.listTargets {
+	for _, target := range withoutScrollBars(base.listTargets) {
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
 		var keys []string
 		if target.Action == actSearch && target.Item == "" {
@@ -747,7 +751,7 @@ func assertWorkListTargetsClickAsKeys(t *testing.T, base *Model, build func(t *t
 		default:
 			n.rows++
 			if to == from {
-				keys = append(keys, firstKey(t, actEnter))
+				assertDoubleClickActsAsKey(t, build, x, y, firstKey(t, actEnter))
 			}
 		}
 		assertClickActsAsKey(t, build, x, y, keys...)
@@ -863,7 +867,7 @@ func clickLogDates(form string) []struct {
 // assertLogDateTargetsClickAsKeys requires each target of the date form to act as its keys: a field as tab to
 // it and its calendar symbol then as enter, the marked day of the calendar and those beside it as the arrows to
 // it and enter, a click outside as back, and every other target as the key of its action. With the calendar
-// open, a click on anything but the calendar, the symbol of its field and the key line does nothing.
+// open, a click on anything but the calendar only closes it.
 func assertLogDateTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model, calendar bool) {
 	t.Helper()
 	base := build(t)
@@ -874,24 +878,20 @@ func assertLogDateTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mod
 	focused := string(form.Focused())
 	next := firstKey(t, actNext)
 	kinds := map[action]int{}
-	for _, target := range base.modalTargets {
+	for _, target := range uncovered(base.modalTargets) {
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y+(target.Rect.Height-1)/2
 		var keys []string
 		switch item := target.Item; {
-		case target.Zone == kittui.ZoneOutside:
+		case target.Zone == kittui.ZoneOutside,
+			calendar && !strings.HasPrefix(item, "\x00D") && !strings.HasPrefix(item, "\x00M"):
 			keys = []string{firstKey(t, actBack)}
 		case strings.HasPrefix(item, "\x00F"):
-			if !calendar && strings.TrimPrefix(item, "\x00F") != focused {
+			if strings.TrimPrefix(item, "\x00F") != focused {
 				keys = []string{next}
 			}
 		case strings.HasPrefix(item, "\x00C"):
-			own := strings.TrimPrefix(item, "\x00C") == focused
-			switch {
-			case calendar && own:
-				keys = []string{firstKey(t, actBack)}
-			case !calendar && own:
-				keys = []string{firstKey(t, actEnter)}
-			case !calendar:
+			keys = []string{firstKey(t, actEnter)}
+			if strings.TrimPrefix(item, "\x00C") != focused {
 				keys = []string{next, firstKey(t, actEnter)}
 			}
 		case strings.HasPrefix(item, "\x00D"):
@@ -908,8 +908,6 @@ func assertLogDateTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mod
 				continue
 			}
 			keys = append(slices.Repeat([]string{arrow}, steps), firstKey(t, actEnter))
-		case calendar && strings.HasPrefix(item, "\x00B") && !strings.Contains(item[2:], "\x00"):
-			// A button of the form, not of the calendar.
 		case target.Action != "":
 			keys = []string{firstKey(t, target.Action)}
 		default:
@@ -921,7 +919,7 @@ func assertLogDateTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mod
 	// A field, its calendar symbol and the two buttons; or a day and the buttons of the calendar.
 	want := []action{"\x00F", "\x00C" + actEnter, "\x00B" + actSave, "\x00B" + actBack}
 	if calendar {
-		want = []action{"\x00D" + actEnter, "\x00B" + actPageUp, "\x00B" + actPageDown, "\x00B" + actHome}
+		want = []action{"\x00D" + actEnter, "\x00M" + actPageUp, "\x00M" + actPageDown, "\x00M" + actHome}
 	}
 	for _, kind := range want {
 		if kinds[kind] == 0 {
@@ -1012,7 +1010,7 @@ func clickLogRows(form string) []struct {
 }
 
 // assertLogRowTargetsClickAsKeys requires each target the list of the Logs drew to act as its keys while the
-// rows have the focus: a row as the moves to it, and the marked row as enter, which opens its entry; the
+// rows have the focus: a row as the moves to it, and a double click on the marked row as enter, which opens its entry; the
 // search line as the search key.
 func assertLogRowTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Model) {
 	t.Helper()
@@ -1029,6 +1027,8 @@ func assertLogRowTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
 		var keys []string
 		switch {
+		case target.Item == scrollBarItem:
+			continue
 		case target.Item != "":
 			to := slices.Index(shown, kittui.ItemID(target.Item))
 			if to < 0 || from < 0 {
@@ -1042,7 +1042,7 @@ func assertLogRowTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 			}
 			keys = slices.Repeat([]string{move}, max(to-from, from-to))
 			if to == from {
-				keys = append(keys, firstKey(t, actEnter))
+				assertDoubleClickActsAsKey(t, build, x, y, firstKey(t, actEnter))
 			}
 		case target.Action == actSearch:
 			search++
@@ -1144,6 +1144,8 @@ func assertCommandLineTargetsClickAsKeys(t *testing.T, form string, w, h int, wh
 	for _, target := range base.modalTargets {
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
 		switch {
+		case target.Item == scrollBarItem:
+			continue
 		case target.Zone == kittui.ZoneRows:
 			i := slices.IndexFunc(matches, func(c kittui.Command) bool {
 				return c.Action == target.Action && c.Area == target.Area && c.Tab == target.Tab
@@ -1209,12 +1211,12 @@ func assertExplanationTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
 		case target.Zone == kittui.ZoneOutside:
 			outside = true
 			assertClickActsAsKey(t, build, x, y+target.Rect.Height/2, firstKey(t, actBack))
-		case target.Item != "":
+		case target.Item != "" && target.Item != scrollBarItem:
 			frame = true
 			assertClickActsAsKey(t, build, x, y, firstKey(t, actBack))
 		}
 	}
-	for _, a := range []action{actUp, actDown, actPageUp, actPageDown, actCopy, actBack, actInfo} {
+	for _, a := range []action{actCopy, actBack, actInfo} {
 		if !slices.Contains(keys, a) {
 			t.Errorf("the key %q of the explanation is no target; targets: %q", a, keys)
 		}
@@ -1238,8 +1240,8 @@ func pickerTargetNames(width int) []string {
 }
 
 // assertPickerTargetsClickAsKeys requires each target of the picker of a row of ticked values, over
-// the form or in the workspace with its keys in the footer, to act as its key: a row as the moves to it, the
-// marked row as enter, a tick box as the moves and space, a button or a key as its key, and a click beside the
+// the form or in the workspace with its keys in the footer, to act as its key: a row as the moves to it, a
+// double click on the marked row as enter, a tick box as the moves and space, a button or a key as its key, and a click beside the
 // frame as esc. A click on the search line, which takes the typing anyway, changes nothing. A notch of the
 // wheel over the rows acts as down.
 func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int, wheels *wheelNotches) {
@@ -1283,7 +1285,7 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 			seen["row"] = true
 			keys := moves(item)
 			if item == string(marked) {
-				keys = []string{firstKey(t, actEnter)}
+				assertDoubleClickActsAsKey(t, build, x, y, firstKey(t, actEnter))
 			}
 			assertClickActsAsKey(t, build, x, y, keys...)
 		case target.Action != "":
@@ -1305,7 +1307,7 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 
 // assertToolPickerTargetsClickAsKeys requires the targets of the tool picker, opened with one group unfolded
 // and marked, to act as their keys: a tool row, the row of all and a tick row as the moves to it, a group row
-// as the moves and enter, which fold it, the marked tool as enter, a tick box as the moves and space, a button
+// as the moves and enter, which fold it, a double click on the marked tool as enter, a tick box as the moves and space, a button
 // or a key as its key, a click beside the frame as esc and one on the search line as nothing. Rows and boxes
 // of one kind share their mechanism, so the first of each kind stands for the others. A notch of the wheel
 // over the rows acts as down.
@@ -1321,6 +1323,9 @@ func assertToolPickerTargetsClickAsKeys(t *testing.T, wheels *wheelNotches) {
 	seen := map[string]bool{}
 	for _, target := range base.modalTargets {
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y
+		if target.Item == scrollBarItem {
+			continue
+		}
 		row, kind, tick := toolTargetKind(target.Item)
 		if target.Item != "" && !strings.HasPrefix(target.Item, "\x00B") && seen[kind] {
 			continue
@@ -1412,8 +1417,8 @@ func toolTargetKind(item string) (row, kind string, tick bool) {
 	return row, kind, tick
 }
 
-// assertMarkedToolClicksAsEnter requires that the marked row opens on a click as on enter: a tool keeps the
-// ticks.
+// assertMarkedToolClicksAsEnter requires that the marked row opens on a double click as on enter: a tool keeps
+// the ticks.
 func assertMarkedToolClicksAsEnter(t *testing.T, build func(*testing.T) *Model) {
 	pressed, clicked := build(t), build(t)
 	press(t, pressed, firstKey(t, actDown))
@@ -1422,12 +1427,13 @@ func assertMarkedToolClicksAsEnter(t *testing.T, build func(*testing.T) *Model) 
 	tool, _ := clicked.valuePick.list.Selected()
 	for _, target := range clicked.modalTargets {
 		if target.Item == string(tool) {
-			clickAt(t, clicked, target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y)
+			doubleClick(t, func() { clickAt(t, clicked, target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y) })
+			break
 		}
 	}
 	press(t, pressed, firstKey(t, actEnter))
 	if want, got := clickState(pressed), clickState(clicked); want != got || clicked.modal != nil {
-		t.Errorf("a click on the marked tool does not act as enter:\nkey:\n%s\nclick:\n%s", want, got)
+		t.Errorf("a double click on the marked tool does not act as enter:\nkey:\n%s\nclick:\n%s", want, got)
 	}
 }
 
@@ -1443,8 +1449,8 @@ func pathListModel(t *testing.T, width, height int) *Model {
 	return sizedModel(m, width, height)
 }
 
-// assertPathTargetsClickAsKeys requires each row of the path list to act as its key, the moves to it and enter
-// on the marked one, which opens the dialog of its path, and the free area below the rows to do nothing. A
+// assertPathTargetsClickAsKeys requires each row of the path list to act as its key, the moves to it, and a double
+// click on the marked one as enter, which opens the dialog of its path, and the free area below the rows to do nothing. A
 // notch of the wheel over the rows acts as down.
 func assertPathTargetsClickAsKeys(t *testing.T, form string, width, height int, wheels *wheelNotches) {
 	t.Helper()
@@ -1468,11 +1474,12 @@ func assertPathTargetsClickAsKeys(t *testing.T, form string, width, height int, 
 		keys := slices.Repeat([]string{firstKey(t, actDown)}, max(at-from, 0))
 		keys = append(keys, slices.Repeat([]string{firstKey(t, actUp)}, max(from-at, 0))...)
 		if at == from {
-			keys = []string{firstKey(t, actEnter)}
+			assertDoubleClickActsAsKey(t, build, x, y, firstKey(t, actEnter))
 		}
 		assertClickActsAsKey(t, build, x, y, keys...)
 	}
-	if rows != len(base.pathList.all) {
+	// At the smallest size the list scrolls.
+	if rows != len(base.pathList.all) && (width > minimumWidth || rows < 2) {
 		t.Fatalf("the path list at %dx%d has %d row targets for %d paths", width, height, rows, len(base.pathList.all))
 	}
 	wheels.add(t.Name(), build, row.Rect.X+row.Rect.Width/2, row.Rect.Y, firstKey(t, actDown))
@@ -1525,7 +1532,7 @@ func choiceLists() []struct {
 
 // assertChoiceTargetsClickAsKeys requires each target of a list that is a screen of its own, over the screen
 // it was opened from or in the workspace with its keys in the footer, to act as its key: a row as the moves
-// to it, the marked row as enter, a button or a key as its key, and a click beside the frame as esc. A click
+// to it, a double click on the marked row as enter, a button or a key as its key, and a click beside the frame as esc. A click
 // on the search line, which takes the typing anyway, changes nothing. A notch of the wheel over the rows acts
 // as down.
 func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model, on screen, search bool, form string, width, height int, wheels *wheelNotches) {
@@ -1562,7 +1569,10 @@ func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model
 			if !group {
 				seen["row"], row = true, target
 			}
-			keys := keysToRow(t, from, target, string(marked), group)
+			keys := keysToRow(t, from, target, group)
+			if target.Item == string(marked) {
+				assertDoubleClickActsAsKey(t, build, x, y, firstKey(t, actEnter))
+			}
 			assertClickActsAsKey(t, build, x, y, keys...)
 		case target.Action != "":
 			seen[string(target.Action)] = true
@@ -1584,13 +1594,10 @@ func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model
 	wheels.add(t.Name(), build, row.Rect.X+row.Rect.Width/2, row.Rect.Y, firstKey(t, actDown))
 }
 
-// keysToRow are the keys a click on the row of target stands for: the marked row opens, another row is
-// marked by the lines between, and a group row is folded by enter once reached.
-func keysToRow(t *testing.T, from int, target kittui.Target, marked string, group bool) []string {
+// keysToRow are the keys a click on the row of target stands for: a row is marked by the lines between,
+// and a group row is folded by enter once reached.
+func keysToRow(t *testing.T, from int, target kittui.Target, group bool) []string {
 	t.Helper()
-	if target.Item == marked {
-		return []string{firstKey(t, actEnter)}
-	}
 	keys := slices.Repeat([]string{firstKey(t, actDown)}, max(target.Rect.Y-from, 0))
 	keys = append(keys, slices.Repeat([]string{firstKey(t, actUp)}, max(from-target.Rect.Y, 0))...)
 	if group {
@@ -1626,7 +1633,7 @@ func (m *Model) modalShown() bool {
 	return m.modal != nil || d.x1 > d.x0 && d.y1 > d.y0
 }
 
-// assertFrameControlsAreTargets requires a target for each control the frame draws: the back button and each key of a footer group with its label, as cells of the drawn lines, and each tab.
+// assertFrameControlsAreTargets requires a target for each control the frame draws: each key of a footer group with its label, as cells of the drawn lines, and each tab.
 func assertFrameControlsAreTargets(t *testing.T, m *Model) {
 	t.Helper()
 	view, _ := m.kitFrame().Render(styles.Styles, m.spec)
@@ -1641,16 +1648,6 @@ func assertFrameControlsAreTargets(t *testing.T, m *Model) {
 		return false
 	}
 	text := translator(infoExtraLabel() != "" && !m.infoReachable())
-	var keys []kittui.Hint
-	if m.spec.Back != nil {
-		keys = append(keys, *m.spec.Back)
-	}
-	for _, g := range keymap.Hints(keys, m.spec.Input, text) {
-		block := "[" + g.Keys[0].Keys + "] " + g.Label
-		if at := strings.Index(lines[0], block); at >= 0 && !covered(0, block, ansi.StringWidth(lines[0][:at])) {
-			t.Errorf("the header key %q has no target:\n%s", block, lines[0])
-		}
-	}
 	for y := m.top + m.height; y < len(lines); y++ {
 		for _, g := range keymap.Hints(m.spec.Footer, m.spec.Input, text) {
 			at := strings.Index(lines[y], g.Text())
@@ -1731,6 +1728,17 @@ func TestHeldClockKeepsOverviewHeaderAlikeAcrossMidnight(t *testing.T) {
 // requires the same screen, focus, selection and view.
 func assertClickActsAsKey(t *testing.T, build func(t *testing.T) *Model, x, y int, keys ...string) {
 	t.Helper()
+	assertClicksActAsKeys(t, build, func(m *Model) { clickAt(t, m, x, y) }, x, y, keys)
+}
+
+// assertDoubleClickActsAsKey is assertClickActsAsKey for a double click.
+func assertDoubleClickActsAsKey(t *testing.T, build func(t *testing.T) *Model, x, y int, keys ...string) {
+	t.Helper()
+	assertClicksActAsKeys(t, build, func(m *Model) { doubleClick(t, func() { clickAt(t, m, x, y) }) }, x, y, keys)
+}
+
+func assertClicksActAsKeys(t *testing.T, build func(t *testing.T) *Model, click func(*Model), x, y int, keys []string) {
+	t.Helper()
 	pressed, clicked := build(t), build(t)
 	holdClock(pressed, clicked)
 	pressed.render()
@@ -1739,7 +1747,7 @@ func assertClickActsAsKey(t *testing.T, build func(t *testing.T) *Model, x, y in
 		_, cmd := pressed.Update(keyMsg(key))
 		deliver(pressed, cmd)
 	}
-	clickAt(t, clicked, x, y)
+	click(clicked)
 	if want, got := clickState(pressed), clickState(clicked); want != got {
 		t.Errorf("a click at (%d,%d) does not act as the keys %q:\nkey:\n%s\nclick:\n%s", x, y, keys, want, got)
 	}

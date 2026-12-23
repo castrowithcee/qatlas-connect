@@ -265,7 +265,8 @@ func TestQuestionMarkOpensTheHelpWhereNothingIsTyped(t *testing.T) {
 	})
 }
 
-func TestSpaceOnlyTicksInMultipleChoices(t *testing.T) {
+// Space ticks in a multiple choice and opens the values of a choice, never another screen.
+func TestSpaceTicksOrOpensAChoiceInPlace(t *testing.T) {
 	m, _ := toolsModel(t, wikiRegistry(t), nil)
 	openSectionByName(t, m, sectionConnections)
 	pressNew(t, m)
@@ -278,6 +279,12 @@ func TestSpaceOnlyTicksInMultipleChoices(t *testing.T) {
 		}
 		focusField(t, m, label)
 		press(t, m, " ")
+		if label == "service" {
+			if !m.kf.form.Open() {
+				t.Errorf("space on %s did not open its values:\n%s", label, screenOf(m))
+			}
+			press(t, m, "esc")
+		}
 		if m.screen != screenForm || m.fields[m.focus].label != label {
 			t.Fatalf("space on %s = screen %v, want the form unchanged", label, m.screen)
 		}

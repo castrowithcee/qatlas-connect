@@ -174,7 +174,7 @@ func TestClickOnTheKindQuestionChoosesIt(t *testing.T) {
 	if !choiceOpen(m, screenTemplate) {
 		t.Fatalf("a first click on payload secret left screen %v, want it only marked", m.screen)
 	}
-	clickChoice(t, m, 1)
+	doubleClick(t, func() { clickChoice(t, m, 1) })
 	if m.screen != screenForm || !slices.ContainsFunc(m.fields, func(f field) bool { return f.kind == fieldPayloadNew }) {
 		t.Fatalf("a click on payload secret = screen %v, want the payload form:\n%s", m.screen, screenOf(m))
 	}
@@ -402,8 +402,8 @@ func TestCapitalUpdateActsAndLowercaseLettersDoNot(t *testing.T) {
 	m := startedWith(t, fake)
 	for _, k := range []string{"u", "w", "a", "v", "b", "m"} {
 		press(t, m, k)
-		if m.screen != screenNav || m.status != "" || m.fail != "" || fake.updates != 0 {
-			t.Fatalf("%s did something: screen %v status %q", k, m.screen, m.status)
+		if m.screen != screenNav || m.said() != "" || m.fail != "" || fake.updates != 0 {
+			t.Fatalf("%s did something: screen %v status %q", k, m.screen, m.said())
 		}
 	}
 	var dec uv.EventDecoder

@@ -362,7 +362,7 @@ func (m *Model) pickAdd(key string) {
 		value := strings.TrimPrefix(key, addValue)
 		if key == addTyped {
 			if query == "" {
-				m.status = ""
+				m.unsay()
 				m.fail = tr(tTargetTypeFirstOrChooseA, m.addAsk())
 				return
 			}
@@ -411,7 +411,7 @@ func (m *Model) saveAdd() bool {
 		}
 	}
 	kind := m.targetMetadata().Kinds[a.kind].Name
-	m.status = ""
+	m.unsay()
 	m.fail = tr(tTargetTheNewIsNotComplete,
 		kind, m.addAsk())
 	return false

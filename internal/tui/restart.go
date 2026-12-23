@@ -79,7 +79,7 @@ func decodeHandoff(value string) *handoff {
 // vault was unlocked before and is encrypted and locked now, opens the unlock dialog. Escape leaves the
 // vault locked.
 func (m *Model) adopt(h *handoff) {
-	m.status = tr(tRestartAdopted, h.From, h.To)
+	m.done(tr(tRestartAdopted, h.From, h.To))
 	if !h.Unlocked {
 		return
 	}
@@ -91,7 +91,7 @@ func (m *Model) adopt(h *handoff) {
 		return
 	}
 	m.openVaultUnlockPrompt(screenNav)
-	m.status = ""
+	m.unsay()
 	m.vaultUnlock.note = tr(tRestartAdoptedUnlock, h.From, h.To)
 }
 
@@ -173,7 +173,7 @@ type restartFailedMsg struct{ err error }
 
 // restartFailed leaves the editor on the old version with the hint an update always gave.
 func (m *Model) restartFailed(msg restartFailedMsg) {
-	m.status = m.restartHint()
+	m.warn(m.restartHint())
 	if msg.err != nil {
 		m.fail = tr(tRestartFailed, m.redactor.Error(msg.err))
 	}
@@ -212,7 +212,7 @@ func (m *Model) answerRestart(act action) tea.Cmd {
 	if act == actYes {
 		return m.restartNow()
 	}
-	m.status = m.restartHint()
+	m.warn(m.restartHint())
 	return nil
 }
 
