@@ -328,11 +328,10 @@ var productLinkInvitationsUpdate = capability.Descriptor{
 	Description: "Set the status of an existing product link invitation of a Google Ads account " +
 		"(ProductLinkInvitationService.UpdateProductLinkInvitation): REJECTED declines an invitation that another " +
 		"account sent, REVOKED withdraws one that this account sent. ACCEPTED is not accepted: the tool never " +
-		"establishes a link." + linkRemovalNote + noValidateOnlyNote +
-		" Offered by a connection with the update effect or whose tools list names it; no profile holds it." +
-		changeNote,
+		"establishes a link." + linkRemovalNote + noValidateOnlyNote + mutateNote,
 	Tags: []string{"google", "ads", "links", "product-link-invitations", "update"}, Provider: Provider,
-	Risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, invitationSensitivity),
+	RequiresToolAllowList: true,
+	Risk:                  changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, invitationSensitivity),
 	InputSchema: encoded(object(schema{"customer_id": customerIDArgument, "product_link_invitation_id": linkIDSchema,
 		"status": schema{"type": "string", "enum": invitationUpdateStatuses}},
 		"customer_id", "product_link_invitation_id", "status")),
