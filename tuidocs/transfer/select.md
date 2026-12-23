@@ -1,12 +1,12 @@
 ---
 title: Export, what goes along and with which secrets
 order: 1
-keywords: [export, select, tick, all, secrets, mode, encrypted, plain text, clipboard, not possible]
+keywords: [export, select, tick, all, secrets, mode, encrypted, age, plain text, clipboard, not possible]
 screens: [export/select, export/mode]
 ---
 # Export, what goes along and with which secrets
 
-**A file with unencrypted secrets can be read by anyone who gets hold of it.** If secrets go along, choose an encrypted way.
+**An export with secrets is always encrypted.** Without the export passphrase nobody can read them.
 
 ## What to take along
 
@@ -20,10 +20,11 @@ screens: [export/select, export/mode]
 
 - `without secrets`: the safest way. On the other computer you enter each secret yourself.
 - `with secrets, encrypted with an export passphrase`: you choose a password only for this file. Without it nobody can open the secrets, not even you.
-- `with secrets, unencrypted (plain text)`: every secret stands in the file in readable form. You are asked once more.
-- The two ways that begin with `copy to the clipboard`: nothing is written to a file. You paste the text into the import in another window, also over a remote connection. Other programs can read the clipboard, so secrets go this way only encrypted.
+- The two ways that begin with `copy to the clipboard`: nothing is written to a file. You paste the text into the import in another window, also over a remote connection. Other programs can read the clipboard, so secrets go this way encrypted too.
 
 `(not possible)` stands behind ways with secrets when the vault, the protected store for them, has no passphrase or cannot be read. The line below says why. If it is only locked, the program asks for its passphrase once you choose such a way.
+
+The export file with secrets is a normal **age** file. If you need a secret in plain text, decrypt the file with `age -d` and the export passphrase, using the age tool. The result holds every secret readable, so delete it as soon as you are done.
 
 {save} or {enter} chooses the marked way, {back} returns to the list with your ticks.
 

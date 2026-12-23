@@ -3462,8 +3462,6 @@ internal/tui/tokens_test.go:TestRevokingATokenAsksFirst 37 16
 internal/tui/tools_test.go:TestManyToolsStayPickableInASmallTerminal 67 9
 internal/tui/tools_test.go:TestToolsArePickedTickedAndSaved 73 18
 internal/tui/transfer.go 851
-internal/tui/transfer.go:(*Model).exportLines 54 17
-internal/tui/transfer.go:(*Model).updateExport 60 18
 internal/tui/transfer_import.go 841
 internal/tui/transfer_import.go:(*Model).importApprovalLines 40 18
 internal/tui/transfer_import.go:(*Model).updateImport 62 19

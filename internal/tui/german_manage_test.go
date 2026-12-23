@@ -212,11 +212,6 @@ func transferGermanScreens() []germanScreen {
 			v.pump("enter")
 			return v.m
 		}},
-		{"export plain question", func(t *testing.T) *Model {
-			v, _ := vaultExport(t)
-			v.pump(" ", "enter", "down", "down", "enter")
-			return v.m
-		}},
 		{"export encrypted preview", func(t *testing.T) *Model {
 			v, path := vaultExport(t)
 			v.advance(exportPreview, exportEncrypted, path)
@@ -225,17 +220,6 @@ func transferGermanScreens() []germanScreen {
 		{"export encrypted result", func(t *testing.T) *Model {
 			v, path := vaultExport(t)
 			v.advance(exportPreview, exportEncrypted, path)
-			v.pump("f2")
-			return v.m
-		}},
-		{"export plain preview", func(t *testing.T) *Model {
-			v, path := vaultExport(t)
-			v.advance(exportPreview, exportUnencrypted, path)
-			return v.m
-		}},
-		{"export plain result", func(t *testing.T) *Model {
-			v, path := vaultExport(t)
-			v.advance(exportPreview, exportUnencrypted, path)
 			v.pump("f2")
 			return v.m
 		}},
@@ -319,24 +303,24 @@ func transferGermanScreens() []germanScreen {
 			return v.m
 		}},
 		{"import plain secrets preview", func(t *testing.T) *Model {
-			v, path := plainImport(t, exportUnencrypted)
+			v, path := plainImport(t, fixturePlainSecrets)
 			v.importTo(importPreview, path, false, 0)
 			return v.m
 		}},
 		{"import delete question", func(t *testing.T) *Model {
-			v, path := plainImport(t, exportUnencrypted)
+			v, path := plainImport(t, fixturePlainSecrets)
 			v.importTo(importPreview, path, false, 0)
 			v.pump("f2", "enter")
 			return v.m
 		}},
 		{"import file kept", func(t *testing.T) *Model {
-			v, path := plainImport(t, exportUnencrypted)
+			v, path := plainImport(t, fixturePlainSecrets)
 			v.importTo(importPreview, path, false, 0)
 			v.pump("f2", "enter", "n")
 			return v.m
 		}},
 		{"import file deleted", func(t *testing.T) *Model {
-			v, path := plainImport(t, exportUnencrypted)
+			v, path := plainImport(t, fixturePlainSecrets)
 			v.importTo(importPreview, path, false, 0)
 			v.pump("f2", "enter", "y")
 			return v.m
