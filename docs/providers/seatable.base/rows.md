@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # Rows
@@ -50,7 +50,7 @@ echo '{"table":"id:0000","filters":[{"column":"Name","op":"like","value":"Bike%"
 `seatable.base.rows.batch-create`, `seatable.base.rows.batch-update`, `seatable.base.rows.batch-delete`, and
 `seatable.base.snapshots.create` change several rows in one confirmed call and create a restore point before a
 mass change. None of them is in a profile. `batch-delete` is offered only by a connection whose `tools` list
-names it.
+names it, and so is the single-row `seatable.base.rows.delete`.
 
 - One call holds 1 to 100 rows and at most 1 MiB. Both limits, the row identifiers (22 characters), and
   duplicate identifiers are checked before the credential is read and before SeaTable is contacted.

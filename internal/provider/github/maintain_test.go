@@ -30,7 +30,7 @@ const (
 )
 
 // guardedTools are every tool that requires an allow-list.
-var guardedTools = append(append([]string{}, maintainerTools...), adminTools...)
+var guardedTools = append(append([]string{workflowPermissionsUpdate.ID}, maintainerTools...), adminTools...)
 
 func blobOf(content string) string {
 	sum := sha1.Sum([]byte(content))
@@ -181,7 +181,8 @@ func maintainConfig(base string) *config.Config {
 	cfg.Connections["open"] = repo(config.Effects(), nil)
 	cfg.Connections["maintainer"] = repo([]config.Effect{config.EffectRead, config.EffectCreate,
 		config.EffectUpdate}, append([]string{workflowsList.ID, workflowsGet.ID}, maintainerTools...))
-	cfg.Connections["admin"] = repo([]config.Effect{config.EffectRead, config.EffectUpdate}, adminTools)
+	cfg.Connections["admin"] = repo([]config.Effect{config.EffectRead, config.EffectUpdate},
+		append([]string{workflowPermissionsUpdate.ID}, adminTools...))
 	cfg.Connections["project"] = config.Connection{Service: "gh", Credential: "gh-reader", Target: projectTarget,
 		Tools: guardedTools}
 	return cfg

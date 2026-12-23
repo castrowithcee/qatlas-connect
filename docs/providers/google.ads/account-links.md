@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-21
-updated: 2026-11-21
+updated: 2026-12-23
 ---
 
 # Google Ads: link tools
@@ -92,8 +92,8 @@ targets, like `google_ads_conversion_customer` of `customers.get`. Text is untru
 | `google.ads.product-link-invitations.update` | update | `ProductLinkInvitationService.UpdateProductLinkInvitation` | sets the status `REJECTED` or `REVOKED` of an invitation |
 | `google.ads.data-links.update` | update | `DataLinkService.UpdateDataLink` | sets the status `DISABLED`, `REVOKED`, or `REJECTED` of a data link |
 
-The three `remove` tools are offered only through the `tools` list of a connection. The two `update` tools are
-offered by the effect `update` or the `tools` list. All five need the confirmation of every call and belong to
+The three `remove` tools and `product-link-invitations.update` are offered only through the `tools` list of a
+connection. `data-links.update` is offered by the effect `update` or the `tools` list. All five need the confirmation of every call and belong to
 no profile. Each names one object by its IDs, as the list tools return them (`account_link_id`,
 `product_link_id`, `product_link_invitation_id`, and for a data link `product_link_id` with `data_link_id`), and
 Qatlas builds the resource name from them and the checked `customer_id`. A resource name, a status other than the
