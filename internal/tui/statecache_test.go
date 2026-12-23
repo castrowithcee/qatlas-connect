@@ -96,15 +96,16 @@ func TestEveryChangeShowsInTheNextFrame(t *testing.T) {
 	unlockWithAdminPassphrase(t, m, tokenPassphrase)
 	shows("unlocked", "kunde-a-ci", true)
 
-	// A saved form approves its connection; before, the change made it open.
 	mustNoError(t, func() error { _, err := m.secrets.Vault().Revoke([]string{"personal"}); return err }())
 	m.Update(vaultTickMsg{})
 	shows("approval revoked elsewhere", "⚠", true)
-	openEntryForm(t, m, sectionConnections, "personal")
+	openSectionByName(t, m, sectionApprovals)
 	screenOf(m)
-	pump(t, m, "f2")
+	pump(t, m, "enter")
+	screenOf(m)
+	pump(t, m, "y")
 	openSectionByName(t, m, sectionTokens)
-	shows("saved and approved", "⚠", false)
+	shows("approved", "⚠", false)
 
 	m.screen = screenList
 	pump(t, m, "d")
