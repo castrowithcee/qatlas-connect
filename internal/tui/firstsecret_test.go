@@ -105,8 +105,8 @@ func TestSwitchingAConnectionToTheVaultLeavesItOpen(t *testing.T) {
 	if m.fail != "" || m.cfg.Connections["personal"].Credential != "reader" {
 		t.Fatalf("the switch was not saved: %q", m.fail)
 	}
-	if want := tr(tApprovalFirstVaultRead, "personal", sectionApprovals.ref()); !strings.Contains(m.status, want) {
-		t.Errorf("status = %q, want it to contain %q", m.status, want)
+	if want := tr(tApprovalFirstVaultRead, "personal", sectionApprovals.ref()); !strings.Contains(m.said(), want) {
+		t.Errorf("status = %q, want it to contain %q", m.said(), want)
 	}
 	if isApproved(t, dir, firstSecretPassphrase, m.cfg, "personal") {
 		t.Error("switching the connection to the vault approved it unseen")
