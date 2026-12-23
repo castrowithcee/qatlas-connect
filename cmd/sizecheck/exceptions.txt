@@ -1128,7 +1128,6 @@ internal/provider/github/handover_test.go:TestHandoverToolsAreListedOnlyConfirme
 internal/provider/github/handover_test.go:TestTransferSendsOneRequestToAnOwnerTheConnectionNames 30 18
 internal/provider/github/interactionlimits_test.go:TestInteractionLimitsWorkAtEveryLevel 52 25
 internal/provider/github/issuedependencies_test.go:TestIssueDependenciesToolsSatisfyTheirContractThroughTheApplicationCore 50 18
-internal/provider/github/issuefields.go 564
 internal/provider/github/issuehistory.go 1220
 internal/provider/github/issuehistory.go:(*timelineRaw).base 55 18
 internal/provider/github/issuehistory.go:eventIssue 38 16
