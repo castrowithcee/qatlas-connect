@@ -61,7 +61,7 @@ func interactionRisk(effect capability.Effect, idempotency capability.Idempotenc
 	}
 }
 
-var pollsSend = withExtras(xEffect|xKeyboard|xQuote, capability.Descriptor{
+var pollsSend = withPollExtras(withExtras(xEffect|xKeyboard|xQuote, capability.Descriptor{
 	ID:          Provider + ".polls.send",
 	Version:     1,
 	Title:       "Send a Telegram poll",
@@ -110,7 +110,7 @@ var pollsSend = withExtras(xEffect|xKeyboard|xQuote, capability.Descriptor{
 		Description: "Send a regular poll to this connection's chat",
 		Arguments:   json.RawMessage(`{"question":"Lunch?","options":["Pizza","Sushi"]}`),
 	}},
-})
+}))
 
 var pollsStop = capability.Descriptor{
 	ID:          Provider + ".polls.stop",
@@ -211,6 +211,7 @@ type PollOptions struct {
 	ProtectContent        bool     `json:"protect_content"`
 	InlineKeyboard        keyboard `json:"inline_keyboard"`
 	sendExtras
+	pollExtras
 }
 
 func (o PollOptions) validate() error {
@@ -255,7 +256,7 @@ func (o PollOptions) validate() error {
 	case o.ReplyToMessageID < 0 || o.MessageThreadID < 0:
 		return providerError(op, "the reply and topic identifiers must be positive")
 	}
-	return nil
+	return o.extraProblem()
 }
 
 type reactionArgument struct {
