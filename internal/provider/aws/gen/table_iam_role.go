@@ -213,5 +213,5 @@ var iamRoleTools = []Operation{
 		},
 		SelfRole: "RoleName",
 		Examples: []Example{{Description: "Take a role out of an instance profile", Arguments: `{"instance_profile_name":"web","role_name":"web"}`}},
-	}, "update", "non-idempotent", "instance-profile", "role"),
+	}, "delete", "non-idempotent", "instance-profile", "role"),
 }

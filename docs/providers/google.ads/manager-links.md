@@ -19,7 +19,7 @@ confirmation, one atomic request, no repetition, unknown outcome) is described f
 | Tool | Effect | What it does |
 | --- | --- | --- |
 | `google.ads.customer-manager-links.list` | read | lists the manager links of an account |
-| `google.ads.customer-manager-links.update` | update | declines (`REFUSED`) or ends (`INACTIVE`) one manager link |
+| `google.ads.customer-manager-links.update` | delete | declines (`REFUSED`) or ends (`INACTIVE`) one manager link |
 | `google.ads.customer-client-links.list` | read | lists the client links of a manager account |
 | `google.ads.customer-client-links.update` | update | withdraws a request (`CANCELED`) and hides or shows a client link (`hidden`) |
 

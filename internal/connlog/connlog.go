@@ -312,7 +312,7 @@ func (r *Recorder) RecordRequest(operation, connection, connectionID string, too
 	for _, tool := range tools {
 		fields := invokelog.Fields{
 			Path: r.Surface, Operation: operation, Connection: connection, ConnectionID: connectionID,
-			Tool: tool, Effect: requestEffect(operation), Result: "success", Session: r.Session,
+			Tool: tool, Effect: invokelog.RequestEffect(operation), Result: "success", Session: r.Session,
 		}
 		if err := fields.Validate(); err != nil {
 			invalid = errors.New("a tool request event could not be logged: " + err.Error())
@@ -336,21 +336,4 @@ func (r *Recorder) RecordRequest(operation, connection, connectionID string, too
 		return fmt.Errorf("the tool request event was logged, but unsigned: %w", unsigned)
 	}
 	return nil
-}
-
-// requestEffect is the effect of a tool request operation, empty for any other operation.
-func requestEffect(operation string) string {
-	switch operation {
-	case invokelog.OperationRequestCreate, invokelog.OperationRequestRemoveCreate, invokelog.OperationRequestConnectionCreate:
-		return "create"
-	case invokelog.OperationRequestAccept, invokelog.OperationRequestDecline, invokelog.OperationRequestBlock,
-		invokelog.OperationRequestRemoveAccept, invokelog.OperationRequestRemoveDecline,
-		invokelog.OperationRequestConnectionAccept, invokelog.OperationRequestConnectionDecline:
-		return "update"
-	case invokelog.OperationRequestExpire, invokelog.OperationRequestDrop,
-		invokelog.OperationRequestRemoveExpire, invokelog.OperationRequestRemoveDrop,
-		invokelog.OperationRequestConnectionExpire, invokelog.OperationRequestConnectionDrop:
-		return "delete"
-	}
-	return ""
 }
