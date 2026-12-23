@@ -52,13 +52,13 @@ func validIdentifier(value string) bool {
 }
 
 // checkTimestamp accepts an absent time or one within the past 72 hours.
-func checkTimestamp(micros *int64) error {
+func checkTimestamp(field string, micros *int64) error {
 	if micros == nil {
 		return nil
 	}
 	current := now().UnixMicro()
 	if *micros > current || *micros < current-maxPastMicros {
-		return badRequest("timestamp_micros must be a time in microseconds within the past 72 hours")
+		return badRequest(field + " must be a time in microseconds within the past 72 hours")
 	}
 	return nil
 }
@@ -76,7 +76,7 @@ func checkRequest(a *sendArguments) error {
 	if len(a.Events) > maxEvents {
 		return badRequest("events holds at most " + strconv.Itoa(maxEvents) + " events per request")
 	}
-	if err := checkTimestamp(a.TimestampMicros); err != nil {
+	if err := checkTimestamp("timestamp_micros", a.TimestampMicros); err != nil {
 		return err
 	}
 	return checkConsent(a.Consent)
@@ -147,9 +147,15 @@ func buildEvent(e eventArgument) (map[string]any, error) {
 			return nil, err
 		}
 	}
+	if err := checkTimestamp("an event's timestamp_micros", e.TimestampMicros); err != nil {
+		return nil, err
+	}
 	event := map[string]any{"name": e.Name}
 	if len(e.Params) > 0 {
 		event["params"] = e.Params
+	}
+	if e.TimestampMicros != nil {
+		event["timestamp_micros"] = *e.TimestampMicros
 	}
 	return event, nil
 }
@@ -185,6 +191,9 @@ func buildBody(a *sendArguments) ([]byte, error) {
 	}
 	if len(properties) > 0 {
 		body["user_properties"] = properties
+	}
+	if err := a.requestDetails.addTo(body); err != nil {
+		return nil, err
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {

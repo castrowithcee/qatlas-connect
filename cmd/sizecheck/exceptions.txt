@@ -414,7 +414,6 @@ internal/provider/aws/restxml/error_test.go:TestErrorInSuccessStatus 53 16
 internal/provider/aws/restxml/error_test.go:TestS3ErrorAnswers 77 18
 internal/provider/aws/restxml/parse.go:(*decoder).structure 48 17
 internal/provider/aws/restxml/parse.go:parse 57 26
-internal/provider/aws/route53.go:checkRoute53Health 32 18
 internal/provider/aws/route53_delegation_test.go:TestRoute53CIDRCollectionLifecycle 53 21
 internal/provider/aws/route53_delegation_test.go:TestRoute53DelegationSetCreateReturnsNameServersAndToken 35 16
 internal/provider/aws/route53_dnssec_test.go:TestRoute53DNSSECToolsAreListedOnlyWrites 35 21
@@ -1046,7 +1045,6 @@ internal/provider/github/contents_test.go:TestContentsSatisfyTheirContractThroug
 internal/provider/github/contentswrite.go 917
 internal/provider/github/contentswrite.go:(*Client).createBranch 69 18
 internal/provider/github/contentswrite.go:(*Client).fastForwardRef 68 17
-internal/provider/github/contentswrite.go:checkFilesPushArguments 44 17
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).contentRoute 60 16
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).route 146 42
 internal/provider/github/contentswrite_test.go:TestContentsWriteToolsSatisfyTheirContractThroughTheApplicationCore 70 30

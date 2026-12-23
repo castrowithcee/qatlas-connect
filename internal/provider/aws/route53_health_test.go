@@ -160,6 +160,62 @@ func TestRoute53HealthCheckTargetAndAlarmAreJudgedBeforeAnyRequest(t *testing.T)
 	}
 }
 
+// A private endpoint check sends and returns its type and source and takes a private address; the public checks
+// send neither. Contradictions and addresses that are not private are refused before a request.
+func TestRoute53HealthCheckPrivateEndpoint(t *testing.T) {
+	created := createdCheck()
+	created.body = strings.Replace(created.body, "</HealthCheckConfig>",
+		"<EndpointType>PRIVATE</EndpointType><HealthCheckSourceId>source-1</HealthCheckSourceId></HealthCheckConfig>", 1)
+	f := restAnswer(created)
+	e := route53Env(t, f, testRegion)
+	create := func(config string) (string, error) {
+		return e.invokeConfirmed("aws.route53.health-check.create", `{"health_check_config":`+config+`}`, true)
+	}
+
+	if _, err := create(`{"type":"TCP","ip_address":"8.8.8.8","port":25}`); err != nil {
+		t.Fatal(err)
+	}
+	if body := restRequests(f)[0].body; strings.Contains(body, "EndpointType") || strings.Contains(body, "HealthCheckSourceId") {
+		t.Errorf("body without the new members = %s", body)
+	}
+	for i, ip := range []string{"10.0.1.25", "fd00::1"} {
+		text, err := create(`{"type":"TCP","ip_address":"` + ip + `","port":25,"endpoint_type":"PRIVATE","health_check_source_id":"source-1"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := restRequests(f)[i+1].body
+		if !strings.Contains(body, "<EndpointType>PRIVATE</EndpointType>") || !strings.Contains(body, "<HealthCheckSourceId>source-1</HealthCheckSourceId>") {
+			t.Errorf("body = %s", body)
+		}
+		check, _ := decodeResult(t, text)["health_check"].(map[string]any)
+		config, _ := check["health_check_config"].(map[string]any)
+		if config["endpoint_type"] != "PRIVATE" || config["health_check_source_id"] != "source-1" {
+			t.Errorf("result = %s", text)
+		}
+	}
+
+	before := len(f.requests)
+	private := `"endpoint_type":"PRIVATE","health_check_source_id":"source-1"`
+	bad := []string{
+		`{"type":"TCP","ip_address":"10.0.0.1","endpoint_type":"PRIVATE"}`,
+		`{"type":"TCP","ip_address":"8.8.8.8","health_check_source_id":"source-1"}`,
+		`{"type":"TCP","ip_address":"8.8.8.8","endpoint_type":"PUBLIC","health_check_source_id":"source-1"}`,
+		`{"type":"TCP","ip_address":"10.0.0.1","endpoint_type":"PUBLIC"}`,
+		`{"type":"TCP","ip_address":"8.8.8.8","endpoint_type":"private"}`,
+		`{"type":"TCP","ip_address":"10.0.0.1","endpoint_type":"PRIVATE","health_check_source_id":""}`,
+		`{"type":"TCP","ip_address":"10.0.0.1","endpoint_type":"PRIVATE","health_check_source_id":"` + strings.Repeat("a", 65) + `"}`,
+		`{"type":"CALCULATED",` + private + `}`, `{"type":"CLOUDWATCH_METRIC",` + private + `}`, `{"type":"RECOVERY_CONTROL",` + private + `}`,
+	}
+	for _, ip := range []string{"8.8.8.8", "127.0.0.1", "169.254.169.254", "0.0.0.0", "224.0.0.1", "100.64.0.1", "::1", "fe80::1", "2606:4700::1111", "fd00::1%eth0", "not-an-ip"} {
+		bad = append(bad, `{"type":"TCP","ip_address":"`+ip+`",`+private+`}`)
+	}
+	for _, config := range bad {
+		if _, err := create(config); !isInvalidRequest(err) || len(f.requests) != before {
+			t.Errorf("%s: err = %v, requests %d", config, err, len(f.requests)-before)
+		}
+	}
+}
+
 // The public address rule, over both families.
 func TestRoute53PublicAddress(t *testing.T) {
 	for text, want := range map[string]bool{
