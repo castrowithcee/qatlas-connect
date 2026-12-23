@@ -15,8 +15,8 @@ type DayReport struct {
 	// which is expected while the vault is locked without a vault process, unencrypted, or absent, and
 	// never breaks the chain by itself.
 	Unverified int
-	// Unchecked counts the invocation entries of the day that carry a MAC nobody checked, because Verify
-	// was given no Checker.
+	// Unchecked counts the invocation entries of the day that carry a MAC nobody checked: all of them when
+	// Verify was given no Checker, else those under the former label, whose key no release derives any more.
 	Unchecked int
 	// Damaged counts the lines of the day that do not parse but that a damaged-line marker right after them
 	// documents, such as a last line a crash tore off. Such a line never breaks the chain.
@@ -36,7 +36,7 @@ type DayReport struct {
 // Report is the result of Verify: one row per day file that exists, in date order.
 type Report struct {
 	Days []DayReport
-	// Checked is true when the check values were checked, which takes a Checker.
+	// Checked is true when the check values under the current label were checked, which takes a Checker.
 	Checked bool
 	// Broken is true when the chain is broken somewhere that is not a documented retention cut or damaged line: a changed
 	// or deleted entry, a day file missing from the middle, or a check value that does not match.
@@ -44,7 +44,8 @@ type Report struct {
 }
 
 // VerifyWith checks the hash chain and, with checker, the check values of every day file under
-// vaultDir/logs; see auditlog.Log.Verify for the rules. A signed line under the former label after the
+// vaultDir/logs; see auditlog.Log.Verify for the rules. A line under the former label is not checkable and
+// counts as unchecked, never as changed for its check value. A signed line under the former label after the
 // first one under the current label counts as changed, with or without a checker, as does a signed line
 // whose mac_key does not stand right before mac. A missing logs
 // directory is an installation that never invoked anything yet, an intact, empty chain.
@@ -53,19 +54,20 @@ func VerifyWith(vaultDir string, checker Checker) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	r, err := log.Verify(checker)
+	asked, former := currentLabelOnly(checker)
+	r, err := log.Verify(asked)
 	if err != nil {
 		return Report{}, err
 	}
 	// The kit counts markers in Unverified and Unchecked; qconnect counts only entries. A second walk
 	// without a checker tells which of those lines are markers; see markerStates.
-	markers, err := markerStates(log, r.Days)
+	markers, formerEntries, err := markerStates(log, r.Days, former)
 	if err != nil {
 		return Report{}, err
 	}
 	report := Report{Checked: r.Checked, Broken: r.Broken}
 	for _, d := range r.Days {
-		unverified, unchecked := max(d.Unverified-markers[d.Date][MACNone], 0), d.Unchecked
+		unverified, unchecked := max(d.Unverified-markers[d.Date][MACNone], 0), d.Unchecked+formerEntries[d.Date]
 		if checker == nil {
 			unchecked = max(unchecked-markers[d.Date][MACUnchecked], 0)
 		}
@@ -79,17 +81,19 @@ func VerifyWith(vaultDir string, checker Checker) (Report, error) {
 // sees it: MACNone for an empty check value, MACUnchecked for one nobody checked. The files are read
 // again after the first walk, so only the lines that walk can have seen count: those up to the last of the
 // day's first Entries entries. A marker appended since is left out, and an unaccounted one stays counted
-// as unverified or unchecked rather than hiding an entry.
-func markerStates(log *auditlog.Log[content], first []auditlog.DayReport) (map[string]map[MACState]int, error) {
+// as unverified or unchecked rather than hiding an entry. formerEntries counts, per day, the entries among
+// those lines whose sequence number former holds.
+func markerStates(log *auditlog.Log[content], first []auditlog.DayReport, former map[uint64]bool) (
+	markers map[string]map[MACState]int, formerEntries map[string]int, err error) {
 	entries := make(map[string]int, len(first))
 	for _, d := range first {
 		entries[d.Date] = d.Entries
 	}
 	days, err := log.VerifyLines(nil, "", "")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := map[string]map[MACState]int{}
+	markers, formerEntries = map[string]map[MACState]int{}, map[string]int{}
 	for _, d := range days {
 		counts := map[MACState]int{}
 		seen := 0
@@ -103,11 +107,14 @@ func markerStates(log *auditlog.Log[content], first []auditlog.DayReport) (map[s
 				counts[l.MAC]++
 			default:
 				seen++
+				if l.MAC == MACUnchecked && former[l.Record.Seq] {
+					formerEntries[d.Date]++
+				}
 			}
 		}
-		out[d.Date] = counts
+		markers[d.Date] = counts
 	}
-	return out, nil
+	return markers, formerEntries, nil
 }
 
 // problemText is how qconnect names the first problem of a day.
@@ -186,7 +193,8 @@ func VerifyLines(vaultDir string, checker Checker, from, to string) ([]DayLines,
 	if err != nil {
 		return nil, err
 	}
-	days, err := log.VerifyLines(checker, from, to)
+	asked, former := currentLabelOnly(checker)
+	days, err := log.VerifyLines(asked, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +205,9 @@ func VerifyLines(vaultDir string, checker Checker, from, to string) ([]DayLines,
 			lines[i] = LineResult{Parsed: l.Parsed, MAC: l.MAC, Chain: l.Chain, Missing: l.Missing}
 			if l.Parsed {
 				lines[i].Entry = entryOf(l.Record)
+				if l.MAC == MACValid && former[l.Record.Seq] {
+					lines[i].MAC = MACUnchecked
+				}
 			}
 		}
 		out = append(out, DayLines{Date: d.Date, Lines: lines})

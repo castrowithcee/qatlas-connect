@@ -31,10 +31,10 @@ import (
 // former release signed under its log key label; while the vault is locked an invoke is logged unverified;
 // once 'vault unlock' at a pseudo-terminal started the vault process, invokes over the CLI and an MCP broker
 // started before the unlock are logged signed by that process under the current label, and 'vault logs
-// verify' has it check the former and the current entries alike. A line changed by hand, the last one, is
-// reported changed, and so is a line signed under the former label after the current one. 'vault lock'
-// ends the process, after which verify checks the chain alone and reports the check values as not checked.
-// Neither a secret nor any key material ever reaches an output or the log.
+// verify' has it check the current entries and reports the former ones as unchecked. A line changed by hand,
+// the last one, is reported changed, and so is a line signed under the former label after the current one.
+// 'vault lock' ends the process, after which verify checks the chain alone and reports the check values as
+// not checked. Neither a secret nor any key material ever reaches an output or the log.
 func TestSignedInvokeLogEndToEnd(t *testing.T) {
 	acceptanceInParallel(t, "the acceptance run builds the binary")
 
@@ -230,8 +230,8 @@ defaults:
 		t.Fatalf("verify: exit %d, mac_check %q, days %+v, stderr %q", code, macCheck, days, stderr)
 	}
 	for _, day := range days[:2] {
-		if day != (verifyDay{Entries: 2}) {
-			t.Fatalf("verify of the former release's day: %+v, want 2 entries, every check value valid", day)
+		if day != (verifyDay{Entries: 2, Unchecked: 2}) {
+			t.Fatalf("verify of the former release's day: %+v, want 2 unchecked entries", day)
 		}
 	}
 	days = days[2:]
