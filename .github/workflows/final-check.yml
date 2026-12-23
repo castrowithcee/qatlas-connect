@@ -38,6 +38,10 @@ jobs:
             packages: ./internal/provider/...
           - part: rest
             packages: ./... -./internal/tui -. -./internal/cli -./internal/manage -./internal/provider/...
+          # The packages whose code runs calls at the same time once more, with the race detector.
+          - part: race
+            race: true
+            packages: ./internal/application ./internal/provider ./internal/secret ./internal/vaultproc
           - part: windows
             os: windows-latest
             packages: ./internal/tui ./scripts ./internal/web ./...
@@ -86,6 +90,7 @@ jobs:
           TEST_TIMEOUT: 0
           # A missing old release fails its tests instead of skipping them.
           OLD_RELEASES: ${{ matrix.part == 'root' && 'required' || '' }}
+          GOFLAGS: ${{ matrix.race && '-race' || '' }}
           PACKAGES: ${{ matrix.packages }}
         # The package list is split on purpose.
         run: just test $PACKAGES

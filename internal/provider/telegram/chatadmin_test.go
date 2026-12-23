@@ -14,7 +14,7 @@ import (
 
 func TestChatAdminJSONBodiesAndPaths(t *testing.T) {
 	client, bodies, paths := capture(t, "-1001", 200, `{"ok":true,"result":true}`)
-	ctx := context.Background()
+	ctx := withFiles(context.Background())
 	calls := []struct {
 		run    func() (map[string]any, error)
 		path   string
@@ -56,7 +56,7 @@ func TestChatAdminLengthLimitsBeforeIO(t *testing.T) {
 		{invokeChatsSetDescription, `{}`, false},
 	}
 	for _, c := range cases {
-		if _, err := c.invoke(context.Background(), resolved, resolver, nil, json.RawMessage(c.args)); err == nil {
+		if _, err := c.invoke(withFiles(context.Background()), resolved, resolver, nil, json.RawMessage(c.args)); err == nil {
 			t.Errorf("accepted %.40s", c.args)
 		}
 	}
@@ -92,7 +92,7 @@ func TestChatAdminRejectsForeignChatBeforeSecret(t *testing.T) {
 		"setphoto":       {invokeChatsSetPhoto, `{"chat":"-2002","local_path":"~/a.jpg"}`},
 		"deletephoto":    {invokeChatsDeletePhoto, `{"chat":"-2002"}`},
 	} {
-		_, err := c.invoke(context.Background(), resolvedWith("-1001"), resolver, nil, json.RawMessage(c.args))
+		_, err := c.invoke(withFiles(context.Background()), resolvedWith("-1001"), resolver, nil, json.RawMessage(c.args))
 		if err == nil || strings.Contains(err.Error(), "-2002") {
 			t.Errorf("%s err = %v", name, err)
 		}
@@ -148,7 +148,7 @@ func TestSetChatPhotoSendsNeutralMultipart(t *testing.T) {
 	httpClient := newHTTPClient()
 	httpClient.Transport = e.transport()
 	raw, _ := json.Marshal(map[string]any{"local_path": path})
-	out, err := invokeChatsSetPhotoWith(capability.WithConfirmed(context.Background()), e.resolved, e.secrets, e.red,
+	out, err := invokeChatsSetPhotoWith(capability.WithConfirmed(withFiles(context.Background())), e.resolved, e.secrets, e.red,
 		raw, httpClient)
 	if err != nil || out.(map[string]any)["updated"] != true || len(out.(map[string]any)) != 1 {
 		t.Fatalf("out = %v, %v", out, err)
@@ -180,7 +180,7 @@ func TestSetChatPhotoRefusesBeforeSecretAndRead(t *testing.T) {
 		raw, _ := json.Marshal(arguments)
 		httpClient := newHTTPClient()
 		httpClient.Transport = e.transport()
-		_, err := invokeChatsSetPhotoWith(capability.WithConfirmed(context.Background()), e.resolved, e.secrets,
+		_, err := invokeChatsSetPhotoWith(capability.WithConfirmed(withFiles(context.Background())), e.resolved, e.secrets,
 			e.red, raw, httpClient)
 		if err == nil || strings.Contains(err.Error(), "-2002") || strings.Contains(err.Error(), e.dir) {
 			t.Errorf("%s err = %v", name, err)

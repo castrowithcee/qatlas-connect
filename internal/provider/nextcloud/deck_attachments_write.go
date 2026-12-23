@@ -121,7 +121,7 @@ func multipartFrame(name string, withType bool) (head, tail []byte, contentType 
 
 // UploadDeckAttachment sends the open local file as one multipart request after the card was found in the
 // stack of the bound board.
-func (c *Client) UploadDeckAttachment(ctx context.Context, input deckAttachmentArguments, upload *localfile.Upload) (*DeckAttachmentUpload, error) {
+func (c *Client) UploadDeckAttachment(ctx context.Context, input deckAttachmentArguments, upload localfile.UploadFile) (*DeckAttachmentUpload, error) {
 	const op = "upload Deck attachment"
 	stacks, err := c.cardStacks(ctx, op, input.BoardID, false)
 	if err != nil {
@@ -130,12 +130,12 @@ func (c *Client) UploadDeckAttachment(ctx context.Context, input deckAttachmentA
 	if _, err := cardIn(op, stacks, input.StackID, input.CardID); err != nil {
 		return nil, err
 	}
-	head, tail, contentType, err := multipartFrame(upload.Name, true)
+	head, tail, contentType, err := multipartFrame(upload.FileName(), true)
 	if err != nil {
 		return nil, providerError(op, "the request could not be built")
 	}
 	body := io.MultiReader(bytes.NewReader(head), upload, bytes.NewReader(tail))
-	length := int64(len(head)) + upload.Size + int64(len(tail))
+	length := int64(len(head)) + upload.FileSize() + int64(len(tail))
 	raw, err := c.deckDo(ctx, c.transferClient(), op, uncertainDeckAttachment, http.MethodPost, body, length, contentType,
 		"boards", input.BoardID, "stacks", input.StackID, "cards", input.CardID, "attachments")
 	if err != nil {
@@ -146,7 +146,7 @@ func (c *Client) UploadDeckAttachment(ctx context.Context, input deckAttachmentA
 		return nil, withUncertainty(invalidResponse(op, "the Nextcloud attachment answer could not be read"), uncertainDeckAttachment)
 	}
 	sum, _ := upload.SHA256()
-	return &DeckAttachmentUpload{Uploaded: true, AttachmentID: string(answer.ID), Name: upload.Name, Size: upload.Size,
+	return &DeckAttachmentUpload{Uploaded: true, AttachmentID: string(answer.ID), Name: upload.FileName(), Size: upload.FileSize(),
 		SHA256: sum}, nil
 }
 
@@ -185,15 +185,15 @@ func invokeDeckAttachmentsUpload(ctx context.Context, resolved *config.Resolved,
 	if err := requireBoard(resolved, input.BoardID); err != nil {
 		return nil, err
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+	upload, err := localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
 	defer upload.Close()
-	if upload.Size > maxPathUploadBytes {
+	if upload.FileSize() > maxPathUploadBytes {
 		return nil, providerError(op, "the local file exceeds the limit of 64 MiB for one Deck attachment")
 	}
-	if err := attachmentFileName(op, upload.Name); err != nil {
+	if err := attachmentFileName(op, upload.FileName()); err != nil {
 		return nil, err
 	}
 	client, err := openDeck(ctx, resolved, secrets, red, input.BoardID)

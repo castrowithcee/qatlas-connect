@@ -103,7 +103,7 @@ func TestMediaUploadFromAReleasedLocalFile(t *testing.T) {
 	}
 	red := &redact.Redactor{}
 	raw := json.RawMessage(`{"project_id":"` + projectA1 + `","file_id":"` + fileA1 + `","local_path":` + strconv.Quote(filepath.Join(dir, "logo.png")) + `}`)
-	result, err := invokeMediaUpload(context.Background(), resolvedFor([]string{"team/" + teamA}, dir, ""), resolver(red, nil), red, raw)
+	result, err := invokeMediaUpload(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, dir, ""), resolver(red, nil), red, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +326,7 @@ func TestFilesExportWritesToAReleasedPathAndReturnsMetadataOnly(t *testing.T) {
 	target := filepath.Join(dir, "out.penpot")
 	red := &redact.Redactor{}
 	raw := json.RawMessage(`{"project_id":"` + projectA1 + `","file_id":"` + fileA1 + `","local_path":` + strconv.Quote(target) + `}`)
-	result, err := invokeFilesExport(context.Background(), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red, raw)
+	result, err := invokeFilesExport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,13 +353,13 @@ func TestFilesExportWritesToAReleasedPathAndReturnsMetadataOnly(t *testing.T) {
 
 	// An existing file is replaced only with confirmation, and nothing is requested before the refusal.
 	calls = nil
-	if _, err := invokeFilesExport(context.Background(), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red, raw); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
+	if _, err := invokeFilesExport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red, raw); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Fatalf("unconfirmed overwrite: %v", err)
 	}
 	if len(calls) != 0 {
 		t.Errorf("an unconfirmed overwrite sent %v", commands(calls))
 	}
-	if _, err := invokeFilesExport(capability.WithConfirmed(context.Background()), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red, raw); err != nil {
+	if _, err := invokeFilesExport(capability.WithConfirmed(withOpener(context.Background())), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red, raw); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -376,7 +376,7 @@ func TestFilesExportRefusesPathsOutsideTheReleaseBeforeAnyIO(t *testing.T) {
 		"none":    resolvedFor([]string{"team/" + teamA}, "", ""),
 	} {
 		raw := json.RawMessage(`{"project_id":"` + projectA1 + `","file_id":"` + fileA1 + `","local_path":` + strconv.Quote(filepath.Join(other, "a.penpot")) + `}`)
-		_, err := invokeFilesExport(context.Background(), resolved, resolver(red, &reads), red, raw)
+		_, err := invokeFilesExport(withOpener(context.Background()), resolved, resolver(red, &reads), red, raw)
 		if err == nil || strings.Contains(err.Error(), other) {
 			t.Errorf("%s: err = %v", name, err)
 		}
@@ -419,7 +419,7 @@ func TestFilesExportRejectsUnusableAnswers(t *testing.T) {
 		serve(t, &calls, handler)
 		dir := t.TempDir()
 		red := &redact.Redactor{}
-		_, err := invokeFilesExport(context.Background(), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red,
+		_, err := invokeFilesExport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, "", dir), resolver(red, nil), red,
 			json.RawMessage(`{"project_id":"`+projectA1+`","file_id":"`+fileA1+`","local_path":`+strconv.Quote(filepath.Join(dir, "o.penpot"))+`}`))
 		if err == nil || strings.Contains(err.Error(), bodyCanary) {
 			t.Errorf("%s: err = %v", name, err)
@@ -452,7 +452,7 @@ func TestFilesImportSendsOneMultipartRequestFromAReleasedPath(t *testing.T) {
 	}
 	red := &redact.Redactor{}
 	raw := json.RawMessage(`{"project_id":"` + projectA1 + `","name":"Importiert","local_path":` + strconv.Quote(filepath.Join(dir, "a.penpot")) + `}`)
-	result, err := invokeFilesImport(context.Background(), resolvedFor([]string{"team/" + teamA}, dir, ""), resolver(red, nil), red, raw)
+	result, err := invokeFilesImport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, dir, ""), resolver(red, nil), red, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -479,7 +479,7 @@ func TestFilesImportRefusesPathsOutsideTheReleaseBeforeAnyIO(t *testing.T) {
 	red := &redact.Redactor{}
 	reads := 0
 	for name, path := range map[string]string{"outside": filepath.Join(other, "secret.penpot"), "dotdot": released + "/../x"} {
-		_, err := invokeFilesImport(context.Background(), resolvedFor([]string{"team/" + teamA}, released, ""), resolver(red, &reads), red,
+		_, err := invokeFilesImport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, released, ""), resolver(red, &reads), red,
 			json.RawMessage(`{"project_id":"`+projectA1+`","name":"x","local_path":`+strconv.Quote(path)+`}`))
 		var pathErr *localfile.PathError
 		if !errors.As(err, &pathErr) || strings.Contains(err.Error(), other) {
@@ -487,14 +487,14 @@ func TestFilesImportRefusesPathsOutsideTheReleaseBeforeAnyIO(t *testing.T) {
 		}
 	}
 	// Without a released directory no file is read at all, and an empty archive is refused.
-	if _, err := invokeFilesImport(context.Background(), resolvedFor([]string{"team/" + teamA}, "", ""), resolver(red, &reads), red,
+	if _, err := invokeFilesImport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, "", ""), resolver(red, &reads), red,
 		json.RawMessage(`{"project_id":"`+projectA1+`","name":"x","local_path":`+strconv.Quote(filepath.Join(other, "secret.penpot"))+`}`)); err == nil {
 		t.Error("an import without a released directory succeeded")
 	}
 	if err := os.WriteFile(filepath.Join(released, "empty.penpot"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := invokeFilesImport(context.Background(), resolvedFor([]string{"team/" + teamA}, released, ""), resolver(red, &reads), red,
+	if _, err := invokeFilesImport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, released, ""), resolver(red, &reads), red,
 		json.RawMessage(`{"project_id":"`+projectA1+`","name":"x","local_path":`+strconv.Quote(filepath.Join(released, "empty.penpot"))+`}`)); err == nil {
 		t.Error("an empty archive was imported")
 	}
@@ -527,7 +527,7 @@ func TestFilesImportSendsOnceAndReportsUncertainty(t *testing.T) {
 			return filesHandler(0)(c)
 		})
 		red := &redact.Redactor{}
-		_, err := invokeFilesImport(context.Background(), resolvedFor([]string{"team/" + teamA}, dir, ""), resolver(red, nil), red, raw)
+		_, err := invokeFilesImport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, dir, ""), resolver(red, nil), red, raw)
 		if err == nil || strings.Contains(err.Error(), bodyCanary) || strings.Contains(err.Error(), "may have taken effect") != test.uncertain ||
 			len(changes(calls)) != 1 {
 			t.Errorf("%s: err = %v, changes = %d", name, err, len(changes(calls)))
