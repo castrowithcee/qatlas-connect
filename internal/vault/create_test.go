@@ -2,7 +2,6 @@ package vault
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,34 +52,26 @@ func TestFirstSetAndItsUndo(t *testing.T) {
 // A first Set that cannot write the document leaves no vault behind, not even an empty one.
 func TestFirstSetThatFailsLeavesNoVault(t *testing.T) {
 	lowWorkFactor(t)
-	for _, encrypted := range []bool{false, true} {
-		t.Run(fmt.Sprintf("encrypted=%v", encrypted), func(t *testing.T) {
-			v := New(t.TempDir())
-			offer, document := PassphraseFunc(nil), v.plainPath()
-			if encrypted {
-				offer, document = offering(createPassphrase), v.secretsPath()
-			}
-			// A directory where the document belongs makes its write fail.
-			if err := os.MkdirAll(document, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			if err := v.Set("wiki-reader", "token", "synthetic-first", offer); err == nil {
-				t.Fatal("Set() succeeded although the document could not be written")
-			}
-			if err := os.Remove(document); err != nil {
-				t.Fatal(err)
-			}
-			if state, err := New(filepath.Dir(v.Dir())).State(); err != nil || state != StateAbsent {
-				t.Errorf("State() after the failed first Set = %q, %v; want absent", state, err)
-			}
-		})
+	v := New(t.TempDir())
+	// A directory where the document belongs makes its write fail.
+	if err := os.MkdirAll(v.secretsPath(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Set("wiki-reader", "token", "synthetic-first", offering(createPassphrase)); err == nil {
+		t.Fatal("Set() succeeded although the document could not be written")
+	}
+	if err := os.Remove(v.secretsPath()); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := New(filepath.Dir(v.Dir())).State(); err != nil || state != StateAbsent {
+		t.Errorf("State() after the failed first Set = %q, %v; want absent", state, err)
 	}
 }
 
 // A write of a vault value that another process switched to unencrypted since keeps the message it always
 // had and still reports the kit's error.
 func TestWriteOfASwitchedVault(t *testing.T) {
-	e := newConcEnv(t, true)
+	e := newConcEnv(t)
 	if err := New(e.dir).kv.Decrypt(concPassphrase); err != nil {
 		t.Fatal(err)
 	}
@@ -91,21 +82,18 @@ func TestWriteOfASwitchedVault(t *testing.T) {
 	}
 }
 
-// A revert that meets a damaged document names the document of the vault's mode.
-func TestRevertNamesTheDocumentOfTheMode(t *testing.T) {
-	for _, plain := range []bool{false, true} {
-		dir := t.TempDir()
-		want := secretsFile
-		if plain {
-			want = plainFile
-			if err := os.WriteFile(filepath.Join(dir, plainFile), emptyDocument, 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-		_, err := revertFunc(dir)(nil, emptyDocument, []byte("[]"))
-		if err == nil || !strings.Contains(err.Error(), want+": not a valid vault document") {
-			t.Errorf("plain=%v: revert = %v, want it to name %s", plain, err, want)
-		}
+// A revert that meets a damaged document names it, and one that meets a plaintext document writes nothing.
+func TestRevertRefusals(t *testing.T) {
+	dir := t.TempDir()
+	_, err := revertFunc(dir)(nil, emptyDocument, []byte("[]"))
+	if err == nil || !strings.Contains(err.Error(), secretsFile+": not a valid vault document") {
+		t.Errorf("revert = %v, want it to name %s", err, secretsFile)
+	}
+	if err := os.WriteFile(filepath.Join(dir, plainFile), emptyDocument, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := revertFunc(dir)(nil, emptyDocument, emptyDocument); !errors.Is(err, ErrNoPassphrase) || data != nil {
+		t.Errorf("revert beside a plaintext document = %q, %v, want ErrNoPassphrase", data, err)
 	}
 }
 

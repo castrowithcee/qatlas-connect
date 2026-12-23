@@ -895,6 +895,7 @@ func (m *Model) Init() tea.Cmd {
 			m.screen = screenVaultUnlock
 		}
 	}
+	m.askMissingPassphrase()
 	return tea.Batch(cmds...)
 }
 
@@ -2568,7 +2569,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	if role != "" {
 		return m.requireAdmin(func() tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
-				return m.removeVaultSecret(m.editing, role)
+				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
 			}
 			return m.removeSecret(m.editing, role)
 		})
@@ -2630,7 +2631,10 @@ func (m *Model) testConnection(name string) tea.Cmd {
 // errors stay intact for redaction, but receive context when they are displayed by finishTest.
 func connectionTestError(err error) string {
 	var locked *secret.VaultLockedError
-	if errors.As(err, &locked) {
+	if errors.As(err, &locked) && locked.NoPassphrase {
+		return err.Error()
+	}
+	if locked != nil {
 		// The resolver never asked this editor's own terminal for the passphrase (see tuiSecrets in
 		// internal/cli); it just reported the vault locked, the same as an agent gets over MCP.
 		return err.Error() + tr(tFormRunQatlasVaultUnlockFirst)

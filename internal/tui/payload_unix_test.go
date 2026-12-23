@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // A vault payload credential saved while a vault process refuses to take changes reports both warnings: the
@@ -21,7 +20,6 @@ func TestPayloadSaveChainsTheVaultProcessWarnings(t *testing.T) {
 	store := newTestStore(t, path)
 	secrets, _ := newVaultResolver(t, dir)
 	mustNoError(t, secrets.SetVault("billing", "user", "old-user-1", func(string) (string, error) { return passphrase, nil }))
-	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 	mustNoError(t, secrets.SetVault("billing", "pass", "old-pass-1", nil))
 	serveRefusingVaultProcess(t, dir)
 

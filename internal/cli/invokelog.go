@@ -12,7 +12,7 @@ import (
 //   - A vault process that passes the client's check appends the entry itself, signed; it is then the only
 //     writer, and this process writes nothing.
 //   - Without one, a vault unlocked in this process signs the entry here, under the same lock.
-//   - A vault that is locked without a vault process, unencrypted, or absent has no key to sign with: the
+//   - A vault that is locked without a vault process, without a passphrase, or absent has no key to sign with: the
 //     entry is written unsigned, exactly as before the log was signed at all.
 //
 // A vault process that is there but cannot take the entry, one of another build included, never costs the

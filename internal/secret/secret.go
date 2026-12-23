@@ -7,12 +7,12 @@
 // The plaintext credentials.yaml of earlier versions is no stage: nothing is resolved from it. A secret that
 // only sits there is named as missing, with 'qconnect vault migrate' as the way out (see File).
 //
-// A credential of type vault is resolved from the vault alone, unencrypted or encrypted to a passphrase, and
-// never falls through to the store; see WithVault. An encrypted vault that is locked
-// here is read from the vault process that holds it unlocked, where one runs; see VaultProcessError. The order otherwise follows the
-// rule that the more explicit and the more short-lived source wins, the same order gh, the AWS CLI and
-// kubectl use. Because overriding is allowed, every caller is told which stage delivered: otherwise a
-// forgotten environment variable would shadow the credential store silently.
+// A credential of type vault is resolved from the vault alone, and never falls through to the store; see
+// WithVault. A vault without a passphrase hands out nothing; see VaultLockedError. A vault that is locked
+// here is read from the vault process that holds it unlocked, where one runs; see VaultProcessError. The
+// order otherwise follows the rule that the more explicit and the more short-lived source wins, the same
+// order gh, the AWS CLI and kubectl use. Because overriding is allowed, every caller is told which stage
+// delivered: otherwise a forgotten environment variable would shadow the credential store silently.
 //
 // The cascade describes how a credential is resolved that does not say where its secrets are. A credential
 // of type env does say it: it names its variable, and that description is exhaustive. Resolution for such a
@@ -154,32 +154,6 @@ func (e *MissingSecretError) remedy() string {
 	}
 	return fmt.Sprintf("set the environment variable that credentials.%s.values.%s names, or change that "+
 		"credential to type keyring and use 'qconnect credential set'", e.Credential, e.Role)
-}
-
-// VaultLockedError reports that a vault is encrypted and locked, no vault process holds it unlocked, and no
-// terminal was attached to ask for its passphrase. It is its own type, kept apart from MissingSecretError, so it keeps the runtime exit code
-// the process already leaves for a locked credential store, rather than the usage exit code a missing
-// secret gets: a locked vault is not a configuration problem, and a person who unlocks it and retries needs
-// no configuration change.
-//
-// Credential and Role name the secret an access was resolving when the vault turned out to be locked; both
-// are empty when the locked vault itself, rather than one secret in it, was the target, for example
-// 'qconnect vault unlock' run without a terminal.
-type VaultLockedError struct {
-	Credential string
-	Role       string
-}
-
-// lockedKeptNote names the case of a vault set to stay unlocked that is locked anyway: a lock takes its
-// machine key away, so it opens again only with the passphrase.
-const lockedKeptNote = "; a vault set to stay unlocked that was locked stays locked until its passphrase is given"
-
-func (e *VaultLockedError) Error() string {
-	if e.Credential == "" {
-		return "the vault is locked, and no terminal is attached to ask for its passphrase" + lockedKeptNote
-	}
-	return fmt.Sprintf("the vault holding the secret of %s.%s is locked, and no terminal is attached to ask "+
-		"for its passphrase%s", e.Credential, e.Role, lockedKeptNote)
 }
 
 // ForConnection returns ctx bound to the connection resolved describes, the one whose operation runs with
@@ -570,12 +544,11 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	// same way env stops after stage one.
 	if cred.Type == config.CredentialTypeVault {
 		value, found, sealed, err := r.fromVault(ctx, credential, role)
+		var locked *VaultLockedError
 		var process *VaultProcessError
 		var approval *ApprovalRequiredError
 		switch {
-		case err != nil && errors.Is(err, vault.ErrNoTerminal):
-			return Value{}, &VaultLockedError{Credential: credential, Role: role}
-		case errors.As(err, &process), errors.As(err, &approval):
+		case errors.As(err, &locked), errors.As(err, &process), errors.As(err, &approval):
 			return Value{}, err
 		case err != nil:
 			checked = append(checked, stage(SourceVault, "unavailable"))
@@ -659,9 +632,9 @@ type ForwardRef struct {
 // registers each value with the redactor. Unlike Resolve it consults no environment variable: the source is the vault or the system keyring, as the credential's type says. A field
 // that yields nothing is an error naming the credential and the field, never a value.
 //
-// A credential in an unencrypted vault is read directly. One in an encrypted vault is handed out the way a
-// connection's own secret is, to the connection ctx is bound to (see ForConnection) and only when the vault
-// approved that connection as it is now, with this credential and its fields among those it releases.
+// A credential in the vault is handed out the way a connection's own secret is, to the connection ctx is
+// bound to (see ForConnection) and only when the vault approved that connection as it is now, with this
+// credential and its fields among those it releases.
 func (r *Resolver) ResolveForwarded(ctx context.Context, ref ForwardRef) (map[string]string, error) {
 	if !ref.Cred.Forward || len(ref.Cred.Fields) == 0 {
 		return nil, fmt.Errorf("credential %s is not a forward credential", ref.Name)
@@ -682,10 +655,10 @@ func (r *Resolver) ResolveForwarded(ctx context.Context, ref ForwardRef) (map[st
 
 // UsableForwarded reports, without reading a secret or asking for a passphrase, why the connection resolved
 // describes cannot read the forward credential ref names now, the way Usable does for its own credential: a
-// *VaultLockedError while the vault is encrypted and locked, a *ApprovalRequiredError while the vault has not
-// approved the connection as it is now with that credential released, or a *VaultProcessError while a running
-// vault process cannot be asked. It is nil for a credential that is not in the vault and for an unencrypted
-// vault. A keyring is not asked, so discovery never touches the store.
+// *VaultLockedError while the vault is locked or has no passphrase, a *ApprovalRequiredError while the vault
+// has not approved the connection as it is now with that credential released, or a *VaultProcessError while a
+// running vault process cannot be asked. It is nil for a credential that is not in the vault. A keyring is
+// not asked, so discovery never touches the store.
 func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolved, ref ForwardRef) error {
 	if ref.Cred.Type != config.CredentialTypeVault || r.vault == nil {
 		return nil
@@ -697,6 +670,8 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 	scope := ScopeOf(resolved)
 	refused := func() error { return r.refusalForward(resolved.Name, ref.Name, ownOutsideVault(resolved)) }
 	switch state {
+	case vault.StateUnencrypted:
+		return &VaultLockedError{NoPassphrase: true}
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApprovalFor(scope, ref.Name), vault.ErrApprovalRequired) {
 			return refused()
@@ -723,12 +698,11 @@ func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, fi
 	switch ref.Cred.Type {
 	case config.CredentialTypeVault:
 		value, found, _, err := r.fromVault(ctx, ref.Name, field)
+		var locked *VaultLockedError
 		var process *VaultProcessError
 		var approval *ApprovalRequiredError
 		switch {
-		case err != nil && errors.Is(err, vault.ErrNoTerminal):
-			return "", &VaultLockedError{Credential: ref.Name, Role: field}
-		case errors.As(err, &process), errors.As(err, &approval):
+		case errors.As(err, &locked), errors.As(err, &process), errors.As(err, &approval):
 			return "", err
 		case err != nil:
 			return "", missing(ref.Name, ref.Cred, field, []string{stage(SourceVault, "unavailable")}, err)
@@ -786,14 +760,15 @@ func (r *Resolver) storeAnswered() {
 // errNoVault is what fromVault reports for a resolver built without WithVault.
 var errNoVault = errors.New("no vault is configured for this resolver")
 
-// fromVault asks the vault for one credential role. An encrypted vault locked in this process is asked of
-// its vault process first; only where none runs is it unlocked interactively. A resolver built without
-// WithVault reports the vault unavailable rather than reaching into a nil pointer, which is every test that
-// never sets up a vault.
+// fromVault asks the vault for one credential role. A vault locked in this process is asked of its vault
+// process first; only where none runs is it unlocked interactively. A resolver built without WithVault
+// reports the vault unavailable rather than reaching into a nil pointer, which is every test that never sets
+// up a vault.
 //
-// An encrypted vault hands a secret only to the connection ctx is bound to (see ForConnection), and only
-// when it approved that connection as it is now; the vault process and a vault unlocked here make the same
-// check, and the third result marks such a secret sealed. An unencrypted vault binds no connection.
+// The vault hands a secret only to the connection ctx is bound to (see ForConnection), and only when it
+// approved that connection as it is now; the vault process and a vault unlocked here make the same check, and
+// the third result marks such a secret sealed. A vault nobody can open here, or one without a passphrase, is
+// a *VaultLockedError.
 func (r *Resolver) fromVault(ctx context.Context, credential, role string) (string, bool, bool, error) {
 	if r.vault == nil {
 		return "", false, false, errNoVault
@@ -827,7 +802,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 	}
 	value, found, state, err := r.vault.Get(credential, role, ask)
 	if err != nil {
-		return "", false, false, err
+		return "", false, false, closedVault(credential, role, err)
 	}
 	if state == vault.StateUnlocked {
 		// Unlocked means encrypted: the value read is dropped unless the connection is approved.
@@ -846,8 +821,8 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 }
 
 // processClient returns the client of the vault process that would hold r's vault unlocked, or nil where
-// none can: the resolver does not use one, or the vault is not encrypted and locked in this process. An
-// unencrypted vault has no vault process, and one unlocked here answers itself. A vault whose recipient or
+// none can: the resolver does not use one, or the vault is not encrypted and locked in this process. A vault
+// without a passphrase has no vault process, and one unlocked here answers itself. A vault whose recipient or
 // socket path cannot be told has no process to ask either, and is read the way it would be without one.
 func (r *Resolver) processClient() *vaultproc.Client {
 	if !r.process || r.vault == nil {
@@ -871,13 +846,12 @@ func (r *Resolver) processClient() *vaultproc.Client {
 }
 
 // Usable reports, without reading a secret or asking for a passphrase, why the connection resolved describes
-// cannot read its vault credential now: a *VaultLockedError while the vault is encrypted and locked, a
-// *ApprovalRequiredError while the vault has not approved the connection as it is now, or a
-// *VaultProcessError while a running vault process cannot be asked, for it refuses this program, speaks
-// another version or does not answer; calling that locked would send the user to unlock a vault that is
-// unlocked. It is nil for every
-// other connection, for an unencrypted vault, and where the answer cannot be told; the invoke itself then
-// reports what stands in its way. A running vault process is asked, which ends with ctx at the latest.
+// cannot read its vault credential now: a *VaultLockedError while the vault is locked, or has no passphrase and
+// variables do not deliver every role, a *ApprovalRequiredError while the vault has not approved the connection
+// as it is now, or a *VaultProcessError while a running vault process cannot be asked, for it refuses this
+// program, speaks another version or does not answer; calling that locked would send the user to unlock a vault
+// that is unlocked. It is nil for every other connection and where the answer cannot be told; the invoke itself
+// then reports what stands in its way. A running vault process is asked, which ends with ctx at the latest.
 func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error {
 	if r.vault == nil || resolved.Secrets.Type != config.CredentialTypeVault {
 		return nil
@@ -889,6 +863,11 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 	scope := ScopeOf(resolved)
 	refused := func() error { return r.refusal(resolved.Name, resolved.Credential) }
 	switch state {
+	case vault.StateUnencrypted:
+		if r.fromVariablesAlone(resolved) {
+			return nil
+		}
+		return &VaultLockedError{NoPassphrase: true}
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApproval(scope), vault.ErrApprovalRequired) {
 			return refused()
@@ -909,6 +888,17 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 		}
 	}
 	return nil
+}
+
+// fromVariablesAlone reports whether a variable is set for every role of the connection's credential, so no
+// request of it reaches the vault.
+func (r *Resolver) fromVariablesAlone(resolved *config.Resolved) bool {
+	for _, role := range resolved.SecretRoles {
+		if envvar.GetWith(r.env, EnvName(resolved.Credential, resolved.Secrets, role)) == "" {
+			return false
+		}
+	}
+	return len(resolved.SecretRoles) > 0
 }
 
 func missing(credential string, cred config.Credential, role string, checked []string, cause error) *MissingSecretError {
@@ -1052,7 +1042,8 @@ func (r *Resolver) SetVault(credential, role, value string, offer vault.Passphra
 }
 
 // SetVaultUndoable is SetVault that also records credentialID, the credential's config id, in its vault
-// entry, and returns the undo of vault.Vault.SetUndoableWithID, which needs no passphrase.
+// entry, and returns the undo of vault.Vault.SetUndoableWithID, which needs no passphrase. A vault without a
+// passphrase takes nothing and fails with vault.ErrNoPassphrase.
 func (r *Resolver) SetVaultUndoable(credential, credentialID, role, value string, offer vault.PassphraseFunc) (func() error, error) {
 	if r.vault == nil {
 		return nil, ErrUnavailable
@@ -1076,12 +1067,10 @@ func (r *Resolver) DeleteVault(credential, role string) error {
 	}
 	removed, err := r.vault.Delete(credential, role, ask)
 	switch {
-	case errors.Is(err, vault.ErrNoTerminal):
-		// Deleting from an encrypted vault needs the entry to remove, which sits inside secrets.age: like a
-		// read, it cannot proceed without the passphrase.
-		return &VaultLockedError{Credential: credential, Role: role}
 	case err != nil:
-		return err
+		// Deleting needs the entry to remove, which sits inside secrets.age: like a read, it cannot proceed
+		// without the passphrase.
+		return closedVault(credential, role, err)
 	case !removed:
 		return ErrNoEntry
 	}

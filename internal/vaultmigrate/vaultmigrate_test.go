@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -79,8 +78,7 @@ func TestPlanNeverOverwritesAnExistingVaultRole(t *testing.T) {
 	}
 	dir := t.TempDir()
 	v := vault.New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("reader", "token-id", "vault-id", nil); err != nil {
+	if err := v.Set("reader", "token-id", "vault-id", offering); err != nil {
 		t.Fatalf("Set() = %v", err)
 	}
 	entries := map[string]map[string]string{
@@ -126,14 +124,14 @@ func TestPlanFallsBackWhenTheKeyringCannotBeChecked(t *testing.T) {
 // secret, and Verify confirms exactly that content is there once the vault is not locked.
 func TestWriteAndVerifyRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	v := vault.New(vaulttest.Unencrypted(t, dir))
+	v := vault.New(dir)
 	plan := []Entry{{Name: "reader", Role: "token-id", Value: "canary-write-4f1a"}}
 	var synced []Entry
 	const credID = "0123456789abcdef0123456789abcdef"
 	cfg := config.New()
 	cfg.Credentials["reader"] = config.Credential{ID: credID, Type: config.CredentialTypeVault}
 
-	if err := Write(v, cfg, plan, func(string) (string, error) { return "", nil },
+	if err := Write(v, cfg, plan, offering,
 		func(p []Entry) { synced = p }); err != nil {
 		t.Fatalf("Write() = %v", err)
 	}
@@ -148,10 +146,33 @@ func TestWriteAndVerifyRoundTrip(t *testing.T) {
 	if err != nil || !found || got != "canary-write-4f1a" {
 		t.Errorf("Get() = %q, %v, %v, want the written value", got, found, err)
 	}
-	if data, _ := os.ReadFile(filepath.Join(v.Dir(), "secrets.json")); !strings.Contains(string(data), `"credential_id": "`+credID+`"`) {
-		t.Errorf("the entry lacks the credential id:\n%s", data)
+	if ids, err := v.EntryCredentialIDs(); err != nil || ids["reader"] != credID {
+		t.Errorf("EntryCredentialIDs() = %v, %v, want the credential id", ids, err)
 	}
 }
+
+// Into a vault without a passphrase nothing is migrated, whatever passphrase is offered.
+func TestMigrateNeedsThePassphrase(t *testing.T) {
+	v := vault.New(vaulttest.Unencrypted(t, t.TempDir()))
+	before, err := os.ReadFile(filepath.Join(v.Dir(), "secrets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := newTestConfig(t)
+	entries := map[string]map[string]string{"gone": {"token-id": "legacy-id"}}
+	if _, _, _, err := Plan(cfg, fakeStore{}, v, entries, offering); !errors.Is(err, vault.ErrNoPassphrase) {
+		t.Errorf("Plan() = %v, want ErrNoPassphrase", err)
+	}
+	plan := []Entry{{Name: "reader", Role: "token-id", Value: "legacy-id"}}
+	if err := Write(v, cfg, plan, offering, nil); !errors.Is(err, vault.ErrNoPassphrase) {
+		t.Errorf("Write() = %v, want ErrNoPassphrase", err)
+	}
+	if after, err := os.ReadFile(filepath.Join(v.Dir(), "secrets.json")); err != nil || string(after) != string(before) {
+		t.Errorf("secrets.json changed: %v", err)
+	}
+}
+
+func offering(string) (string, error) { return "synthetic-passphrase", nil }
 
 // SwitchCredentials backs up the store's file first and switches every named credential to type vault.
 func TestSwitchCredentialsBacksUpAndSwitches(t *testing.T) {

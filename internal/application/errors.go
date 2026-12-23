@@ -324,7 +324,7 @@ func ErrorCode(err error) output.Code {
 		return output.CodeConfigInvalid
 	case errors.As(err, &missingSecret):
 		return CodeMissingSecret
-	case errors.As(err, &vaultLocked):
+	case errors.As(err, &vaultLocked), errors.Is(err, vault.ErrNoPassphrase):
 		// A locked vault is a runtime state, not a configuration mistake: unlocking it and retrying needs
 		// no change to the file, unlike every code above.
 		return output.CodeVaultLocked

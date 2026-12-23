@@ -130,13 +130,13 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			"chooses for this import only. A secret is written together with the configuration or not at\n" +
 			"all; if anything fails, what was written is put back. A file with secrets that is not encrypted\n" +
 			"is a warning, and after a successful import the command offers to delete that file. Deleting it\n" +
-			"is never done by --yes. A vault that gets its first secret here offers a passphrase as\n" +
+			"is never done by --yes. A vault that gets its first secret here asks for a passphrase as\n" +
 			"'qconnect credential set' does; where the vault is encrypted, approvals that covered a replaced\n" +
 			"secret are withdrawn. This command has no export with secrets.\n\n" +
 			"After the write the command lists the connections it created or replaced and, where the vault is\n" +
 			"encrypted, asks once whether to approve them now. --yes never approves: approving is its own\n" +
-			"decision, made later with 'qconnect vault approve'. A vault that is not encrypted binds no\n" +
-			"connection. Without secrets in the file the import touches no secret; set one for a credential\n" +
+			"decision, made later with 'qconnect vault approve'. A vault without a passphrase takes no secret:\n" +
+			"set one with 'qconnect vault encrypt' first. Without secrets in the file the import touches no secret; set one for a credential\n" +
 			"listed as without secret with 'qconnect credential set'. No agent token is taken from the file.\n\n" +
 			"Import is a management command: it runs only from an interactive terminal, and where the vault\n" +
 			"is encrypted it asks for the passphrase first. No terminal fails with admin-required; an agent\n" +
@@ -320,7 +320,7 @@ func approveImported(c *cobra.Command, opts *Options, svc *manage.Service, res m
 	}
 	switch {
 	case report.VaultUnencrypted:
-		fmt.Fprintln(out, "the vault is not encrypted; connections are not bound to approvals, so there is nothing to approve")
+		fmt.Fprintln(out, vault.ErrNoPassphrase.Error()+"; nothing is approved until then")
 	case report.VaultLocked:
 		fmt.Fprintln(out, "the vault is locked; approve the connections with 'qconnect vault approve' after unlocking it")
 	}

@@ -23,7 +23,7 @@ type CredentialLeftover struct {
 	Approvals       []string
 }
 
-// CredentialLeftovers finds every CredentialLeftover of cfg in v, which is unencrypted or unlocked in this
+// CredentialLeftovers finds every CredentialLeftover of cfg in v, which is absent or unlocked in this
 // process, sorted by credential. An entry counts only where it carries the mark of a rename
 // (vault.Entry.RenamedFrom) and records the config id of a vault credential that is configured under another
 // name, while the vault holds no entry of that name and no credential has the entry's. The same entry without
@@ -210,7 +210,7 @@ func (s *Service) keyringCopy(old, name, role string) (bool, error) {
 }
 
 // planRevertVault fills in what the vault holds of the rest a revert puts back. A vault that is encrypted but
-// not unlocked in this process is only reported unread.
+// not unlocked in this process is only reported unread, and one without a passphrase is refused.
 func (s *Service) planRevertVault(plan *RenamePlan, cred config.Credential, approve bool) error {
 	v := s.vault()
 	if v == nil {
@@ -224,7 +224,9 @@ func (s *Service) planRevertVault(plan *RenamePlan, cred config.Credential, appr
 	case vault.StateLocked:
 		plan.VaultUnread = true
 		return nil
-	case vault.StateUnencrypted, vault.StateUnlocked:
+	case vault.StateUnencrypted:
+		return vault.ErrNoPassphrase
+	case vault.StateUnlocked:
 	default:
 		return nil
 	}
@@ -238,9 +240,6 @@ func (s *Service) planRevertVault(plan *RenamePlan, cred config.Credential, appr
 				"over from renaming credential %s", plan.New, plan.Old)}
 		}
 		plan.VaultEntry = true
-	}
-	if state == vault.StateUnencrypted {
-		return nil
 	}
 	pending, err := v.PendingWrites()
 	if err != nil {

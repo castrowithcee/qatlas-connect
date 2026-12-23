@@ -112,19 +112,7 @@ func nextStep(err error, r route) string {
 		}
 		return "run the command in a terminal and enter the passphrase, or manage it in 'qconnect tui'"
 	case output.CodeVaultLocked:
-		// Where a vault process runs, 'vault unlock' keeps the vault open for every later call, the
-		// broker's included; elsewhere it only opens it for itself.
-		switch {
-		case vaultProcessPlatform && r == routeMCP:
-			return "agents cannot unlock the vault; ask the user to run 'qconnect vault unlock' in a terminal, " +
-				"which keeps it unlocked for later calls (a vault set to stay unlocked needs it after a lock too), then try again"
-		case vaultProcessPlatform:
-			return "run 'qconnect vault unlock' in a terminal, which keeps it unlocked for later commands " +
-				"(a vault set to stay unlocked needs it after a lock too), then try again"
-		case r == routeMCP:
-			return "agents cannot unlock the vault; ask the user to unlock it"
-		}
-		return "run 'qconnect vault unlock' in a terminal, or press ctrl+l in 'qconnect tui'"
+		return openVaultStep(err, r)
 	case output.CodeApprovalRequired:
 		return approvalStep(err, r)
 	case output.CodeAuth:
