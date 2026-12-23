@@ -68,6 +68,13 @@ whether a referenced connection actually exists or belongs to the bound team.
 argument a caller can set. `make.scenarios.update` never moves a scenario between teams: Make's own PATCH
 does not accept a `teamId` field at all.
 
+`make.scenarios.create` can also declare the scenario's interface (`input_spec`, `output_spec`) and link its
+template (`template_id`, `template_metadata`) in the same request. Make documents no members for the three
+`metadata` values, so they are only bounded here: at most 200 fields per interface, 64 KiB and 16 levels each.
+`template_id` is read once before the create (`GET /templates/{id}`, scope `templates:read`) and refused unless
+the template belongs to the bound team or is public. It only marks the origin: read or build the blueprint
+yourself. Identifiers inside `template_metadata` are left to Make to check.
+
 ## Starting, stopping, and folders
 
 `make.scenarios.start` and `make.scenarios.stop` each send Make's own `POST /scenarios/{id}/start` or

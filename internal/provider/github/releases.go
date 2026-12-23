@@ -232,7 +232,7 @@ func releaseOperations() []capability.Operation {
 			return c.listReleaseAssets(ctx, a)
 		}),
 		bind(releasesCreate, checkReleasesCreateArguments, func(ctx context.Context, c *Client, a *releaseArguments) (any, error) {
-			return c.createRelease(ctx, a)
+			return c.createReleaseReporting(ctx, a)
 		}),
 		bind(releasesUpdate, checkReleasesUpdateArguments, func(ctx context.Context, c *Client, a *releaseArguments) (any, error) {
 			return c.updateRelease(ctx, a)
@@ -262,6 +262,8 @@ type releaseArguments struct {
 	Prerelease    *bool   `json:"prerelease"`
 	GenerateNotes bool    `json:"generate_notes"`
 	MakeLatest    string  `json:"make_latest"`
+
+	DiscussionCategoryName string `json:"discussion_category_name"`
 
 	// The arguments of the notes and release asset tools.
 	PreviousTag           string  `json:"previous_tag"`
