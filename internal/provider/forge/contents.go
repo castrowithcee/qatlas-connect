@@ -481,8 +481,8 @@ func (c *Client) postRead(ctx context.Context, op, path string, query url.Values
 // downloadTarget prepares the local file of a download before the token is resolved, so a path outside the
 // released directories, or a file that would be replaced without confirmation, is refused without secret
 // access or a request.
-func downloadTarget(ctx context.Context, resolved *config.Resolved, localPath string) (*localfile.Download, func(), error) {
-	download, err := localfile.CreateForDownload(ctx, resolved, localPath)
+func downloadTarget(ctx context.Context, resolved *config.Resolved, localPath string) (localfile.DownloadFile, func(), error) {
+	download, err := localfile.CreateDownload(ctx, resolved, localPath)
 	if err != nil {
 		return nil, nil, err
 	}

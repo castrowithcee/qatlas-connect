@@ -152,7 +152,7 @@ func filesConnection(read, write string) *config.Resolved {
 func uploadWith(t *testing.T, resolved *config.Resolved, arguments string) (*FileResult, error) {
 	t.Helper()
 	red := &redact.Redactor{}
-	result, err := invokeFilesUpload(t.Context(), resolved, resolver(red, nil), red,
+	result, err := invokeFilesUpload(withFiles(t.Context()), resolved, resolver(red, nil), red,
 		json.RawMessage(`{"table_id":11,"row_id":7,"field":"Anhang",`+arguments+`}`))
 	if err != nil {
 		return nil, err
@@ -162,7 +162,7 @@ func uploadWith(t *testing.T, resolved *config.Resolved, arguments string) (*Fil
 
 func getWith(t *testing.T, resolved *config.Resolved, extra string) (*FileResult, error) {
 	t.Helper()
-	return getCtx(t, t.Context(), resolved, extra)
+	return getCtx(t, withFiles(t.Context()), resolved, extra)
 }
 
 func getCtx(t *testing.T, ctx context.Context, resolved *config.Resolved, extra string) (*FileResult, error) {
@@ -290,7 +290,7 @@ func TestUploadRefusesPathsOutsideTheReleaseBeforeAnyProviderIO(t *testing.T) {
 	}
 	for name, path := range map[string]string{"outside": filepath.Join(other, "secret.txt"), "dotdot": released + "/../x"} {
 		red := &redact.Redactor{}
-		_, err := invokeFilesUpload(t.Context(), filesConnection(released, ""), resolver(red, env.reads), red,
+		_, err := invokeFilesUpload(withFiles(t.Context()), filesConnection(released, ""), resolver(red, env.reads), red,
 			json.RawMessage(`{"table_id":11,"row_id":7,"field":"Anhang","local_path":`+strconv.Quote(path)+`}`))
 		var pathErr *localfile.PathError
 		if !errors.As(err, &pathErr) || strings.Contains(err.Error(), other) || strings.Contains(err.Error(), released) {
@@ -371,7 +371,7 @@ func TestUploadViaURLRefusalsReachNeitherSecretNorProvider(t *testing.T) {
 	})
 	for _, raw := range []string{"http://files.example.org/a", "https://127.0.0.1/a", "https://user@files.example.org/a"} {
 		red := &redact.Redactor{}
-		_, err := invokeFilesUpload(t.Context(), filesConnection("", ""), resolver(red, env.reads), red,
+		_, err := invokeFilesUpload(withFiles(t.Context()), filesConnection("", ""), resolver(red, env.reads), red,
 			json.RawMessage(`{"table_id":11,"row_id":7,"field":"Anhang","url":"`+raw+`"}`))
 		if !isInvalidRequest(err) {
 			t.Errorf("%s: err = %v", raw, err)
@@ -391,11 +391,11 @@ func TestFileToolsRefuseForeignTablesAndUnsuitableFields(t *testing.T) {
 	red := &redact.Redactor{}
 	for _, table := range []string{"99", "0"} {
 		arguments := json.RawMessage(`{"table_id":` + table + `,"row_id":7,"field":"Anhang","content_base64":"aGk=","name":"a"}`)
-		if _, err := invokeFilesUpload(t.Context(), filesConnection("", ""), resolver(red, env.reads), red, arguments); !isInvalidRequest(err) {
+		if _, err := invokeFilesUpload(withFiles(t.Context()), filesConnection("", ""), resolver(red, env.reads), red, arguments); !isInvalidRequest(err) {
 			t.Errorf("upload table %s: err = %v", table, err)
 		}
 		arguments = json.RawMessage(`{"table_id":` + table + `,"row_id":7,"field":"Anhang"}`)
-		if _, err := invokeFilesGet(t.Context(), filesConnection("", ""), resolver(red, env.reads), red, arguments); !isInvalidRequest(err) {
+		if _, err := invokeFilesGet(withFiles(t.Context()), filesConnection("", ""), resolver(red, env.reads), red, arguments); !isInvalidRequest(err) {
 			t.Errorf("get table %s: err = %v", table, err)
 		}
 	}
@@ -406,7 +406,7 @@ func TestFileToolsRefuseForeignTablesAndUnsuitableFields(t *testing.T) {
 	fake := newFileFake()
 	serveFiles(t, fake)
 	for name, field := range map[string]string{"text": "Name", "unknown": "Nope", "readonly": "Gesperrt", "notes": "Notiz"} {
-		_, err := invokeFilesUpload(t.Context(), filesConnection("", ""), resolver(red, nil), red,
+		_, err := invokeFilesUpload(withFiles(t.Context()), filesConnection("", ""), resolver(red, nil), red,
 			json.RawMessage(`{"table_id":11,"row_id":7,"field":"`+field+`","content_base64":"aGk=","name":"a.txt"}`))
 		if !isInvalidRequest(err) || strings.Contains(err.Error(), field) && name != "text" {
 			t.Errorf("%s: err = %v", name, err)
@@ -416,7 +416,7 @@ func TestFileToolsRefuseForeignTablesAndUnsuitableFields(t *testing.T) {
 		t.Fatalf("an unsuitable field reached a change: %+v", fake.requests)
 	}
 	for _, field := range []string{"Name", "Nope"} {
-		if _, err := invokeFilesGet(t.Context(), filesConnection("", ""), resolver(red, nil), red,
+		if _, err := invokeFilesGet(withFiles(t.Context()), filesConnection("", ""), resolver(red, nil), red,
 			json.RawMessage(`{"table_id":11,"row_id":7,"field":"`+field+`"}`)); !isInvalidRequest(err) {
 			t.Errorf("get %s: err = %v", field, err)
 		}
@@ -634,13 +634,13 @@ func TestDownloadToAReleasedPathWritesOnlyMetadataAndNeedsConfirmationToReplace(
 	if _, err := getWith(t, filesConnection("", dir), extra); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Fatalf("unconfirmed overwrite: %v", err)
 	}
-	if _, err := getCtx(t, capability.WithConfirmed(t.Context()), filesConnection("", dir), extra); err != nil {
+	if _, err := getCtx(t, capability.WithConfirmed(withFiles(t.Context())), filesConnection("", dir), extra); err != nil {
 		t.Fatal(err)
 	}
 
 	// A length that disagrees with the announced one is discarded and leaves the file as it was.
 	fake.announce = 1
-	_, err = getCtx(t, capability.WithConfirmed(t.Context()), filesConnection("", dir), extra)
+	_, err = getCtx(t, capability.WithConfirmed(withFiles(t.Context())), filesConnection("", dir), extra)
 	var integrity *localfile.IntegrityError
 	if !errors.As(err, &integrity) {
 		t.Fatalf("err = %v, want an integrity error", err)
@@ -660,7 +660,7 @@ func TestDownloadRefusesPathsOutsideTheReleaseBeforeAnyProviderIO(t *testing.T) 
 	})
 	released, other := t.TempDir(), t.TempDir()
 	red := &redact.Redactor{}
-	_, err := invokeFilesGet(t.Context(), filesConnection("", released), resolver(red, env.reads), red,
+	_, err := invokeFilesGet(withFiles(t.Context()), filesConnection("", released), resolver(red, env.reads), red,
 		json.RawMessage(`{"table_id":11,"row_id":7,"field":"Anhang","local_path":`+strconv.Quote(filepath.Join(other, "a.txt"))+`}`))
 	var pathErr *localfile.PathError
 	if !errors.As(err, &pathErr) || strings.Contains(err.Error(), other) || len(calls) != 0 || *env.reads != 0 {

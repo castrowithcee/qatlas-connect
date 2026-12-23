@@ -166,6 +166,9 @@ func liveChildOf(op string, raw json.RawMessage, fieldID, kind string) (string, 
 			return "", false, provider.InvalidResponse(op, "Twenty returned an unusable view "+kind)
 		}
 		if child.DeletedAt == nil && equalUUID(child.FieldMetadataID, fieldID) {
+			if !validUUID(child.ID) {
+				return "unknown", true, nil
+			}
 			return child.ID, true, nil
 		}
 	}

@@ -46,12 +46,15 @@ type HomeMigration struct {
 	From, To string
 }
 
+// PlaceNamed reports whether QCONNECT_CONFIG or QCONNECT_HOME point to an explicit place.
+func PlaceNamed() bool { return envvar.Set("QCONNECT_CONFIG") || envvar.Set("QCONNECT_HOME") }
+
 // MigrateHome copies the legacy configuration directory to the current one when the configuration is
 // resolved from the default location and only the legacy directory exists. It returns nil when nothing was
 // to do. explicit is the --config value; QCONNECT_CONFIG or QCONNECT_HOME point to an explicit place as
 // well, and an explicit place is never migrated.
 func MigrateHome(explicit string) (*HomeMigration, error) {
-	if explicit != "" || envvar.Set("QCONNECT_CONFIG") || envvar.Set("QCONNECT_HOME") {
+	if explicit != "" || PlaceNamed() {
 		return nil, nil
 	}
 	home, err := os.UserHomeDir()
@@ -66,7 +69,7 @@ func MigrateHome(explicit string) (*HomeMigration, error) {
 // QCONNECT_HOME point to an explicit place. A vault process of those versions that serves its default
 // location starts its successor with this file.
 func LegacyDefault(path string) bool {
-	if path == "" || envvar.Set("QCONNECT_CONFIG") || envvar.Set("QCONNECT_HOME") {
+	if path == "" || PlaceNamed() {
 		return false
 	}
 	home, err := os.UserHomeDir()
@@ -85,7 +88,7 @@ func LegacyDefault(path string) bool {
 // configuration is resolved from the default location: neither explicit, the --config value, nor
 // QCONNECT_CONFIG or QCONNECT_HOME name a place. Otherwise, or without a home directory, it returns "".
 func LegacyDefaultDir(explicit string) string {
-	if explicit != "" || envvar.Set("QCONNECT_CONFIG") || envvar.Set("QCONNECT_HOME") {
+	if explicit != "" || PlaceNamed() {
 		return ""
 	}
 	home, err := os.UserHomeDir()

@@ -55,7 +55,7 @@ func runSend(t *testing.T, tool, args, answer string, targets ...string) (string
 	t.Cleanup(func() { http.DefaultTransport = previous })
 	red := &redact.Redactor{}
 	secrets := secret.NewWith(func(string) string { record.lookups++; return testToken }, nil, nil, red)
-	value, err := handler(context.Background(), resolvedWith(targets...), secrets, red, json.RawMessage(args))
+	value, err := handler(withFiles(context.Background()), resolvedWith(targets...), secrets, red, json.RawMessage(args))
 	encoded, _ := json.Marshal(value)
 	return string(encoded), err, record
 }
