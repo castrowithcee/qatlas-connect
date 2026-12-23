@@ -16,7 +16,7 @@ Diese Seite erklärt, was die Übersicht zeigt. Ein **Agent** ist ein KI-Program
 
 ## Nächste Schritte
 
-Das Programm nennt, was fehlt oder wartet: eine erste Connection einrichten, eine testen, über eine Anfrage entscheiden, eine Connection freigeben, eine Passphrase setzen, eine alte `credentials.yaml` in den Tresor übernehmen. {enter} öffnet die Stelle. Du darfst jeden Schritt offen lassen.
+Das Programm nennt, was fehlt oder wartet: den Tresor einrichten, eine erste Connection einrichten, eine testen, über eine Anfrage entscheiden, eine Connection freigeben, eine Passphrase setzen, eine alte `credentials.yaml` in den Tresor übernehmen. {enter} öffnet die Stelle. Du darfst jeden Schritt offen lassen.
 
 ## Letzte Aktivität
 
@@ -26,7 +26,7 @@ Wo Platz ist, zeigt ein Raster daneben ein Feld je Tag. Je dunkler, desto mehr A
 
 ## Noch nichts da
 
-Nach einer frischen Installation steht in den Kacheln 0, der Tresor ist `nicht eingerichtet`, und es sind keine Aufrufe protokolliert. Das ist kein Fehler. {setup} führt dich Schritt für Schritt zur ersten Connection.
+Nach einer frischen Installation steht in den Kacheln 0, der Tresor ist `nicht eingerichtet`, und es sind keine Aufrufe protokolliert. Das ist kein Fehler. Der erste nächste Schritt, `Tresor einrichten`, wählt die Passphrase. {setup} führt dich Schritt für Schritt zur ersten Connection.
 
 Gibt es eine neuere Version des Programms, sagt die Kopfzeile `Update verfügbar`. {update} fragt, ob sie installiert werden soll.
 

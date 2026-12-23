@@ -10,6 +10,9 @@ import (
 // ErrAlreadyEncrypted reports that Encrypt was called on a vault that already is one.
 var ErrAlreadyEncrypted = errors.New("the vault is already encrypted")
 
+// ErrExists reports that Create found a vault, or files of one, already there.
+var ErrExists = kitvault.ErrExists
+
 // Encrypt turns an absent or unencrypted vault into an encrypted one: it generates a fresh key pair, wraps
 // the private key with passphrase, and encrypts whatever document already exists, or an empty one for a
 // vault that did not exist yet. The plaintext document is removed only once the encrypted one is complete. Files
@@ -28,15 +31,7 @@ func (v *Vault) Encrypt(passphrase string) error {
 	case StateLocked, StateUnlocked:
 		return ErrAlreadyEncrypted
 	case StateAbsent:
-		data, err := encodeDocument(v.secretsPath(), newDocument())
-		if err != nil {
-			return err
-		}
-		if err := v.kv.Create(passphrase, data); err != nil {
-			return err
-		}
-		v.authorize(passphrase)
-		return nil
+		return v.createEmpty(passphrase)
 	}
 	if err := v.encryptPlain(passphrase); err != nil {
 		return err

@@ -39,6 +39,8 @@ func vaultActionDone(action string) string {
 		return tr(tVaultDoneEncrypt)
 	case vaultActionPassphrase:
 		return tr(tVaultDonePassphrase)
+	case vaultActionCreate:
+		return tr(tVaultDoneCreate)
 	}
 	return ""
 }

@@ -12,7 +12,7 @@ The **vault** is a folder beside the configuration that holds your **secrets**, 
 
 ## The state
 
-- `no vault yet`: it is created when you store the first secret in it.
+- `no vault yet`: set it up with the first next step of the Overview. Else it is created when you store the first secret in it.
 - `no passphrase`: the vault comes from an earlier version. It hands out and stores no secret until you set a passphrase. Every secret in it is kept, but until then anyone who gets at your files can read them.
 - `encrypted, locked`: this window needs the passphrase. Look at the header: with `vault locked`, no connection can read a secret either. With `vault unlocked`, connections work, and only this window is still closed.
 - `encrypted, unlocked`: connections you approved can use their secrets. A **vault process**, a program in the background, keeps the vault open for agents, the AI programs that work for you, even after you close this window.

@@ -9,14 +9,8 @@ func (m *Model) screenBeneath(s screen) (screen, bool) {
 	switch s {
 	case screenSecret, screenCerts, screenCertTrust:
 		return screenForm, true
-	case screenVaultOffer:
-		switch {
-		case m.imp != nil:
-			return screenTransfer, true
-		case m.wizard != nil && m.wizard.step == stepSummary:
-			return screenSummary, true
-		}
-		return screenForm, true
+	case screenVaultOffer, screenFirstVault:
+		return m.beneathVaultPrompt(), true
 	case screenAdminAuth:
 		if m.adminAuth != nil {
 			return m.adminAuth.back, true
