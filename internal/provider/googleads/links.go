@@ -492,7 +492,7 @@ var customerManagerLinksUpdate = capability.Descriptor{
 		"the access it had through the link, which can include the access of the credential in use. Both are steps " +
 		"on the side of the account (customer_id is the account that is managed)." + linkChangeNote + mutateNote,
 	Tags: []string{"google", "ads", "access", "manager", "links", "update"}, Provider: Provider, RequiresToolAllowList: true,
-	Risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent,
+	Risk: changeRisk(capability.EffectDelete, capability.IdempotencyIdempotent,
 		"access control of a Google Ads account: declines or ends the link to a manager account"),
 	InputSchema: encoded(object(schema{"customer_id": customerIDArgument, "manager_customer_id": customerIDArgument,
 		"manager_link_id": schema{"type": "string", "pattern": idPatternText},

@@ -2264,7 +2264,7 @@ var generatedCases = []struct {
 		arguments: `{"hosted_zone_id":"Z0123456789ABCDEFGHIJ","vpc":{"vpc_region":"eu-central-1","vpc_id":"vpc-0123456789abcdef0"}}`,
 		answer:    "",
 		form:      map[string]string{},
-		token:     false, confirm: true, listed: false, result: nil,
+		token:     false, confirm: true, listed: true, result: nil,
 		method: "POST", path: "/2013-04-01/hostedzone/Z0123456789ABCDEFGHIJ/deauthorizevpcassociation", rawQuery: "", body: `<DeleteVPCAssociationAuthorizationRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><VPC><VPCRegion>eu-central-1</VPCRegion><VPCId>vpc-0123456789abcdef0</VPCId></VPC></DeleteVPCAssociationAuthorizationRequest>`},
 }
 

@@ -418,11 +418,12 @@ var contentDeletes = map[string]string{
 }
 
 // listedOnlyWrite reports whether a write is offered only by a tools list naming it: every IAM write, a policy
-// that decides who may send or use objects, a DNSSEC write, which can make a domain unreachable, and a content
-// delete.
+// that decides who may send or use objects or a VPC, a DNSSEC write, which can make a domain unreachable, and a
+// content delete.
 func listedOnlyWrite(id string) bool {
 	return strings.HasPrefix(id, "aws.iam.") || strings.HasPrefix(id, "aws.ses.email-identity-policy.") ||
-		s3PolicyWrite(id) || route53DNSSECWrite(id) || contentDeletes[id] != ""
+		s3PolicyWrite(id) || route53DNSSECWrite(id) || contentDeletes[id] != "" ||
+		id == "aws.route53.vpc-association-authorization.delete"
 }
 
 // No effect and no prefix offers a content delete; only its exact name in the tools list does.

@@ -37,10 +37,6 @@ const (
 // allows creating bindings, which no tool does.
 const scopeUsers = "https://www.googleapis.com/auth/analytics.manage.users"
 
-// accessBindingsProfile holds the changing binding tools besides what the profile read reads. Their methods
-// accept only scopeUsers, so they are in neither read nor write.
-const accessBindingsProfile = "access-bindings"
-
 // predefinedRoles are the roles the v1alpha AccessBinding documents, in its order.
 var predefinedRoles = []string{"predefinedRoles/viewer", "predefinedRoles/analyst", "predefinedRoles/editor",
 	"predefinedRoles/admin", "predefinedRoles/no-cost-data", "predefinedRoles/no-revenue-data"}
@@ -103,9 +99,10 @@ var accessBindingsUpdate = capability.Descriptor{
 		"previous_roles are the binding as last read: the confirmation shows them, the tool reads the binding " +
 		"first and changes nothing when they differ, and they are never written. An empty role list is refused, " +
 		"because Google would delete the binding. Needs the confirmation of a person for each call. " +
-		selfLockoutNote + bindingWriteNote + alphaNote,
+		selfLockoutNote + bindingWriteNote + alphaNote +
+		" Offered only where a connection's tools list names it",
 	Tags: []string{"google", "analytics", "access-bindings", "update", "alpha", "personal-data"},
-	Risk: bindingWriteRisk(capability.EffectUpdate), Provider: Provider,
+	Risk: bindingWriteRisk(capability.EffectUpdate), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"name":` + bindingNameSchema + `,"roles":` +
 		bindingRolesSchema + `,"previous_user":{"type":"string","minLength":1,"maxLength":` +
 		strconv.Itoa(maxUserLength) + `},"previous_roles":` + previousRolesSchema + `},"required":["name","roles",` +
@@ -134,9 +131,10 @@ var accessBindingsDelete = capability.Descriptor{
 		"(accounts.accessBindings.delete and properties.accessBindings.delete of the Analytics Admin API): its user " +
 		"loses every role the binding gives, at once. No tool gives the access back; a person does that in the " +
 		"Analytics interface. Needs the confirmation of a person for each call. " + selfLockoutNote +
-		bindingWriteNote + alphaNote,
+		bindingWriteNote + alphaNote +
+		" Offered only where a connection's tools list names it",
 	Tags: []string{"google", "analytics", "access-bindings", "delete", "alpha", "personal-data"},
-	Risk: bindingWriteRisk(capability.EffectDelete), Provider: Provider,
+	Risk: bindingWriteRisk(capability.EffectDelete), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"name":` + bindingNameSchema +
 		`},"required":["name"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string"},"deleted":` +

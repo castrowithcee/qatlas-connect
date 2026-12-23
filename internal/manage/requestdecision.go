@@ -614,17 +614,6 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	return result, nil
 }
 
-var queueEventOperations = map[accessrequest.EventKind]string{
-	accessrequest.EventExpire: invokelog.OperationRequestExpire,
-	accessrequest.EventDrop:   invokelog.OperationRequestDrop,
-
-	accessrequest.EventRemoveExpire: invokelog.OperationRequestRemoveExpire,
-	accessrequest.EventRemoveDrop:   invokelog.OperationRequestRemoveDrop,
-
-	accessrequest.EventCreateConnectionExpire: invokelog.OperationRequestConnectionExpire,
-	accessrequest.EventCreateConnectionDrop:   invokelog.OperationRequestConnectionDrop,
-}
-
 // recordRequestEvents logs the tools that expired or were dropped while the queue was settled, one entry
 // per tool, and returns the redacted warnings of entries that could not be written.
 func (s *Service) recordRequestEvents(recorder *connlog.Recorder, events []accessrequest.Event) []string {
@@ -644,8 +633,8 @@ func (s *Service) recordRequestEvents(recorder *connlog.Recorder, events []acces
 	}
 	var warnings []string
 	for _, k := range order {
-		operation, ok := queueEventOperations[k.kind]
-		if !ok {
+		operation := k.kind.LogOperation()
+		if operation == "" {
 			continue
 		}
 		if err := recorder.RecordRequest(operation, k.connection, k.connectionID, tools[k]); err != nil {
