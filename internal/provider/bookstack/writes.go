@@ -44,9 +44,9 @@ var (
 		ID: Provider + ".books.update", Version: 1, Title: "Update a BookStack book",
 		Description: "Change the name, description, tags, or default page template of one book by identifier. " +
 			"tags replaces all existing tags of the book; default_template_id null removes the template; " +
-			"remove_cover true removes the cover image",
+			"remove_cover true deletes the cover image",
 		Tags: []string{"knowledge", "books", "bookstack", "update"}, Provider: Provider,
-		Risk:         bookWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+		Risk:         bookWriteRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
 		InputSchema:  json.RawMessage(`{"type":"object","properties":{"id":{"type":"integer","minimum":1},"name":{"type":"string","minLength":1,"maxLength":255},` + containerProperties + `,"default_template_id":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"remove_cover":{"type":"boolean"}},"required":["id"],"additionalProperties":false}`),
 		OutputSchema: json.RawMessage(bookWriteOutput),
 		Arguments: []capability.Argument{

@@ -13,7 +13,7 @@ import (
 )
 
 const operationsConnections = `
-  op-full: {service: matomo, credential: token, effects: [read, update, execute], targets: [site/2, instance]}
+  op-full: {service: matomo, credential: token, effects: [read, update, execute, delete], targets: [site/2, instance]}
   op-hosts: {service: matomo, credential: token, tools: [matomo.trusted-hosts.set], targets: [instance]}
   op-site: {service: matomo, credential: token, effects: [read, update, execute], targets: [site/2]}
   op-instance: {service: matomo, credential: token, effects: [read, update, execute], targets: [instance]}
@@ -217,20 +217,11 @@ func TestTrustedHostsAreOfferedOnlyThroughTheToolsList(t *testing.T) {
 	}
 	reg := registry(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
+	effects := map[string]config.Effect{trustedHostsOp: config.EffectUpdate, archiveSettingsOp: config.EffectUpdate,
+		brandingOp: config.EffectDelete, archiveOp: config.EffectExecute}
 	for _, tool := range metadata.Tools {
-		switch tool.ID {
-		case trustedHostsOp:
-			if !tool.RequiresToolAllowList || tool.Effect != config.EffectUpdate {
-				t.Errorf("%s = %+v", tool.ID, tool)
-			}
-		case archiveSettingsOp, brandingOp:
-			if tool.RequiresToolAllowList || tool.Effect != config.EffectUpdate {
-				t.Errorf("%s = %+v", tool.ID, tool)
-			}
-		case archiveOp:
-			if tool.RequiresToolAllowList || tool.Effect != config.EffectExecute {
-				t.Errorf("%s = %+v", tool.ID, tool)
-			}
+		if want, ok := effects[tool.ID]; ok && (tool.Effect != want || tool.RequiresToolAllowList != (tool.ID == trustedHostsOp)) {
+			t.Errorf("%s = %+v", tool.ID, tool)
 		}
 	}
 	for _, profile := range metadata.Profiles {

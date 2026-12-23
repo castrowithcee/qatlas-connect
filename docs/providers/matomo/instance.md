@@ -27,7 +27,7 @@ rights and plugins are listed in [rights per tool group](setup.md#rights-per-too
 | `matomo.global-settings.set-default-timezone` | sets the default time zone (target `instance`; effect `update`) |
 | `matomo.archive-settings.set` | sets browser-triggered archiving and the validity of today's reports (target `instance`; effect `update`) |
 | `matomo.trusted-hosts.set` | replaces the trusted hosts; a wrong list locks the instance out (target `instance`; effect `update`, only via `tools`) |
-| `matomo.branding.set` | switches the custom logo and favicon on or off (target `instance`; effect `update`) |
+| `matomo.branding.set` | switches the custom logo and favicon on or off (target `instance`; effect `delete`) |
 | `matomo.database-statistics.get` | reads the size of the database by section: general information, server status, and table and report sizes (target `instance`, only via `tools`) |
 | `matomo.reference-data.list` | reads currencies, time zones, measurable types, and country codes |
 | `matomo.ip-ranges.expand` | reads the lowest and highest address of an IP range |
