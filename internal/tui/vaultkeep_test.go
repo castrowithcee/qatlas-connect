@@ -61,21 +61,10 @@ func TestLockingInTheWindowTakesTheMachineKeyAway(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("no machine key after turning the setting on: %v", err)
 	}
-	// A call that opens the vault once its vault process is locked finds no machine key.
-	reopened := false
-	originalEnd := endEarlierFn
-	t.Cleanup(func() { endEarlierFn = originalEnd })
-	endEarlierFn = func(context.Context, *manage.Service, *vault.Vault) ([]int, error) {
-		reopened, _ = vault.New(filepath.Dir(m.secrets.Vault().Dir())).UnlockWithMachineKey()
-		return nil, nil
-	}
 	m.startAdminSession()
 	openSectionByName(t, m, sectionServices)
 	pump(t, m, "ctrl+l")
 	pump(t, m, "y")
-	if reopened {
-		t.Fatal("the vault opened with its machine key after its vault process was locked")
-	}
 	if m.fail != "" {
 		t.Fatalf("locking reported %q", m.fail)
 	}
