@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // selfSignedPEM is a certificate of its own that names issuer.
@@ -221,6 +223,7 @@ func TestConsentAsksOnlyForSomethingToApprove(t *testing.T) {
 	w := newApprovalWorld(t)
 	trusted := trusting(w.base, "a", "", selfSignedPEM(t, "device"))
 	plain := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("c-a", "token", "synthetic-a", nil); err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 // A foreign writer stands for everything else that changes config.yaml while the editor is open. The browser
@@ -293,7 +292,7 @@ func TestVaultMigrateConflictKeepsTheOtherChangeAndRepeatSucceeds(t *testing.T) 
 	focusRole(t, m, "migrate credentials.yaml")
 	pump(t, m, "enter", "y")
 	foreignWriters[1].write(t, store, "theirs")
-	pump(t, m, "enter") // leave the first-secret passphrase empty
+	typeFirstPassphrase(t, m)
 
 	if !strings.Contains(m.fail, "changed outside this editor") || m.screen != screenForm {
 		t.Fatalf("screen %v fail %q, want the vault form with a conflict message", m.screen, m.fail)
@@ -314,7 +313,10 @@ func TestVaultMigrateConflictKeepsTheOtherChangeAndRepeatSucceeds(t *testing.T) 
 
 	m.clearMessages()
 	focusRole(t, m, "migrate credentials.yaml")
-	pump(t, m, "enter", "y")
+	pump(t, m, "enter")
+	// The first attempt left an encrypted vault, so the repeat asks for its passphrase as any change does.
+	unlockWithAdminPassphrase(t, m, firstSecretPassphrase)
+	pump(t, m, "y")
 	if m.fail != "" || !m.migrateDeleteConfirm {
 		t.Fatalf("repeating: screen %v fail %q", m.screen, m.fail)
 	}
@@ -328,7 +330,7 @@ func TestVaultMigrateConflictKeepsTheOtherChangeAndRepeatSucceeds(t *testing.T) 
 	if _, ok := saved.Services["theirs"]; !ok {
 		t.Error("the repeat lost the other change")
 	}
-	if got, found, _, err := vault.New(dir).Get("reader", "token-id", nil); err != nil || !found || got != "id-1" {
+	if got, found, _, err := unlockedVault(t, dir).Get("reader", "token-id", nil); err != nil || !found || got != "id-1" {
 		t.Errorf("vault Get() = %q, %v, %v", got, found, err)
 	}
 }

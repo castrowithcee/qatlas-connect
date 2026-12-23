@@ -127,7 +127,7 @@ func TestSecretAndOfferModals(t *testing.T) {
 		t.Fatal("esc kept the typed secret")
 	}
 
-	m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true, true,
+	m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
 		func(func(string) (string, error)) tea.Cmd { return nil }, func() tea.Cmd { return nil })
 	typeText(t, m, canary)
 	view = m.render()

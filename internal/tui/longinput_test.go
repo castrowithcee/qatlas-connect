@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 )
@@ -243,6 +244,7 @@ func TestVaultSecretOf500CharactersIsStored(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
 	secrets, _ := newVaultResolver(t, dir)
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 	mustNoError(t, secrets.SetVault("other", "role", "seed", nil))
 	m, err := buildModel(store, nil, secrets, nil)
 	if err != nil {

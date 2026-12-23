@@ -171,7 +171,9 @@ GitHub). A setting left out keeps GitHub's default. Three more depend on the own
 
 `team` is read once before the create (`GET /orgs/{org}/teams/{slug}`), so only a team of that organization
 gets access; an unknown one is refused and nothing is created. Targets and exclusions name no teams, so the
-organization is their bound.
+organization is their bound. `team` needs `github.team-repositories.set` and `properties` needs
+`github.custom-properties.set` in the connection's `tools`, like those tools themselves: a team gains access, and
+a property can decide which rulesets apply.
 
 Refused with `invalid-request` before a secret is read: an argument of the other owner kind, a commit message
 setting without its title, and all three merge methods switched off. GitHub may refuse other title and message

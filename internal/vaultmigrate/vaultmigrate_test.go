@@ -11,6 +11,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // fakeStore answers StoreValue from a fixed script, the way the system keyring would for a switched
@@ -78,6 +79,7 @@ func TestPlanNeverOverwritesAnExistingVaultRole(t *testing.T) {
 	}
 	dir := t.TempDir()
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("reader", "token-id", "vault-id", nil); err != nil {
 		t.Fatalf("Set() = %v", err)
 	}
@@ -124,7 +126,7 @@ func TestPlanFallsBackWhenTheKeyringCannotBeChecked(t *testing.T) {
 // secret, and Verify confirms exactly that content is there once the vault is not locked.
 func TestWriteAndVerifyRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	v := vault.New(dir)
+	v := vault.New(vaulttest.Unencrypted(t, dir))
 	plan := []Entry{{Name: "reader", Role: "token-id", Value: "canary-write-4f1a"}}
 	var synced []Entry
 	const credID = "0123456789abcdef0123456789abcdef"

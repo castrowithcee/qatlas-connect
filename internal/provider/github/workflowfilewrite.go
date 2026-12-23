@@ -7,11 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/secret"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 // The workflow file writes; see the maintainer tools in maintain.go.
@@ -28,10 +32,15 @@ var workflowFilesCreate = capability.Descriptor{
 	Provider:              Provider,
 	RequiresToolAllowList: true,
 	InputSchema: inputSchema(`"path":`+workflowFileSchema+`,"content":`+workflowTextSchema+`,"message":`+
-		commitMessageSchema+`,"branch":`+refSchema, "path", "content", "message"),
+		commitMessageSchema+`,"branch":`+refSchema+`,"author":`+commitPersonSchema+`,"committer":`+commitPersonSchema,
+		"path", "content", "message"),
 	OutputSchema: json.RawMessage(workflowFileChangeOutput),
-	Arguments:    workflowFileChangeArguments,
-	Fields:       workflowFileChangeFields,
+	Arguments: append(slices.Clone(workflowFileChangeArguments),
+		capability.Argument{Name: "author", Description: "Author of the commit as {name, email, date}, date in " +
+			"RFC 3339 and optional; the committer when omitted"},
+		capability.Argument{Name: "committer", Description: "Committer of the commit, same form as author; the " +
+			"token's user when omitted"}),
+	Fields: workflowFileChangeFields,
 	Examples: []capability.Example{{
 		Description: "Add a lint workflow",
 		Arguments: json.RawMessage(`{"path":".github/workflows/lint.yml","content":"name: Lint\non: [push]\n` +
@@ -90,6 +99,34 @@ func checkFileChange(update bool) func(*actionsArguments, target) error {
 	}
 }
 
+// invokeWorkflowFileCreate is actionsHandler for the one workflow file tool that also names the commit's
+// author and committer.
+func invokeWorkflowFileCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+	red *redact.Redactor, raw json.RawMessage) (any, error) {
+	var arguments struct {
+		actionsArguments
+		commitPeople
+	}
+	if err := json.Unmarshal(raw, &arguments); err != nil {
+		return nil, unreadable(workflowFilesCreate.ID)
+	}
+	bound, err := selectTarget(resolved, kindRepository, raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkFileChange(false)(&arguments.actionsArguments, bound); err != nil {
+		return nil, err
+	}
+	if err := arguments.commitPeople.check(); err != nil {
+		return nil, err
+	}
+	client, err := openAt(ctx, resolved, secrets, red, bound)
+	if err != nil {
+		return nil, err
+	}
+	return bound.locate(client.writeWorkflowFile(ctx, &arguments.actionsArguments, arguments.commitPeople))
+}
+
 // WorkflowFileChange describes a written workflow file without its content.
 type WorkflowFileChange struct {
 	Path        string `json:"path"`
@@ -104,7 +141,8 @@ type WorkflowFileChange struct {
 // writeWorkflowFile creates or, with the blob SHA it replaces, updates one workflow file in one request that
 // is never repeated. GitHub refuses a create of an existing file and an update whose blob SHA is no longer
 // the file's, so neither can overwrite a version the caller has not seen.
-func (c *Client) writeWorkflowFile(ctx context.Context, a *actionsArguments) (*WorkflowFileChange, error) {
+func (c *Client) writeWorkflowFile(ctx context.Context, a *actionsArguments,
+	people commitPeople) (*WorkflowFileChange, error) {
 	op := "create workflow file"
 	body := map[string]any{"message": a.Message, "content": base64.StdEncoding.EncodeToString([]byte(a.Content))}
 	if a.SHA != "" {
@@ -114,6 +152,7 @@ func (c *Client) writeWorkflowFile(ctx context.Context, a *actionsArguments) (*W
 	if a.Branch != "" {
 		body["branch"] = a.Branch
 	}
+	people.addTo(body)
 	var answer struct {
 		Content struct {
 			Path string `json:"path"`
@@ -126,7 +165,7 @@ func (c *Client) writeWorkflowFile(ctx context.Context, a *actionsArguments) (*W
 		} `json:"commit"`
 	}
 	if err := c.restChange(ctx, op, http.MethodPut, c.contentsPath(a.Path, nil), body, &answer); err != nil {
-		return nil, fileWriteFailure(err, c.target, a.SHA != "")
+		return nil, people.scrub(fileWriteFailure(err, c.target, a.SHA != ""))
 	}
 	if answer.Content.Path != a.Path || answer.Content.SHA == "" || answer.Commit.SHA == "" {
 		return nil, invalidResponse(op, true)
