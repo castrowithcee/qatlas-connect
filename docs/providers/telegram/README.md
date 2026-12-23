@@ -61,6 +61,28 @@ topic, and a reply are refused before the credential is read, since Telegram ret
 message. Every other chat tool and `from_chat` act on the whole chat or on a message whose topic is unknown without
 a read, so they are refused there and not offered.
 
+## Send options
+
+The send, forward, and copy tools take those of the following that the Bot API accepts for their method; the
+schema of each tool lists them. All are checked before the credential is read, unless stated otherwise.
+
+- **Reply:** `quote` (with `quote_parse_mode` or `quote_entities`, and `quote_position`) and
+  `allow_sending_without_reply` need `reply_to_message_id`, as does `checklist_task_id` of `messages.copy` and
+  `checklists.send`. The reply stays in the addressed chat; a reply to another chat is not offered. Quote entities
+  are those a quote keeps: bold, italic, underline, strikethrough, spoiler, custom emoji, and date and time.
+- **`message_effect_id`:** private chats only; a negative chat ID is refused.
+- **`direct_messages_topic_id` and `suggested_post_parameters`:** channel direct messages chats; a positive chat ID
+  is refused, as is `direct_messages_topic_id` with `message_thread_id`. A `price` offers to pay Telegram Stars or
+  TON for the post. `send_date` lies 300 seconds through 30 days ahead.
+- **`ephemeral_message_parameters`:** `receiver_user_id`, `callback_ref`, or both; no quote and no
+  `allow_sending_without_reply`. The receiver must be a current member of the chat, which `getChatMember` checks
+  before the send. `callback_ref` comes from `telegram.updates.list` for a button press in the selected chat, is
+  not accepted with `direct_messages_topic_id`, and replaces Telegram's raw `callback_query_id`.
+  `replace_callback_query_message` is not offered. The result has `message_id` 0 and an `ephemeral_message_id`.
+- **`inline_keyboard`:** follows the [inline keyboard rules](messages.md#inline-keyboard).
+
+With `message_ids`, `messages.forward` and `messages.copy` take only `direct_messages_topic_id` of these.
+
 ## Link resolution
 
 The Bot API has no chat list, so setup offers none. Without a request, `https://t.me/<username>` (also with a

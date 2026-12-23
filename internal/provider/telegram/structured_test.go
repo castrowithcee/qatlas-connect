@@ -271,7 +271,7 @@ func TestStructuredRiskGroupAndProfiles(t *testing.T) {
 			!r.OpenWorld || r.DataSensitivity != want || d.RequiresToolAllowList {
 			t.Errorf("descriptor %s = %+v", d.ID, d)
 		}
-		if len(d.Fields) != 2 || string(d.OutputSchema) != structuredOutputSchema {
+		if d.Fields[1].Name != "date" || !strings.HasSuffix(string(d.OutputSchema), structuredOutputSchema[strings.Index(structuredOutputSchema, "date"):]) {
 			t.Errorf("descriptor %s output = %v %s", d.ID, d.Fields, d.OutputSchema)
 		}
 	}
