@@ -2,7 +2,6 @@ package manage
 
 import (
 	"context"
-	"errors"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -59,7 +58,7 @@ func (s *Service) storedSecret(cfg *config.Config, name string, cred config.Cred
 		if cred.Type == config.CredentialTypeVault {
 			got = s.storedInVault(name, role)
 		} else {
-			got = s.storedInKeyring(name, role, cred.Forward)
+			got = s.storedInKeyring(name, role)
 		}
 		switch got {
 		case storedHeld:
@@ -88,20 +87,12 @@ func (s *Service) storedInVault(name, role string) storedAnswer {
 	return storedNone
 }
 
-// storedInKeyring follows the resolver: the keyring, then the unencrypted fallback file, which a forward
-// credential never reads. The resolver remembers a failed keyring, so a timeout is not waited out per role.
-func (s *Service) storedInKeyring(name, role string, forward bool) storedAnswer {
+// storedInKeyring follows the resolver: the keyring alone. The resolver remembers a failed keyring, so a
+// timeout is not waited out per role.
+func (s *Service) storedInKeyring(name, role string) storedAnswer {
 	value, state := s.secrets.StoreValue(secret.WithoutAdoption(context.Background()), name, role)
 	if state == secret.StoreHolds && value != "" {
 		return storedHeld
-	}
-	if files, ok := s.secrets.(interface{ Plaintext() *secret.File }); ok && !forward && files.Plaintext() != nil {
-		switch _, err := files.Plaintext().Get(name, role); {
-		case err == nil:
-			return storedHeld
-		case !errors.Is(err, secret.ErrNoEntry) && !errors.Is(err, secret.ErrDisabled):
-			return storedUnknown
-		}
 	}
 	if state == secret.StoreHolds || state == secret.StoreEmpty {
 		return storedNone

@@ -13,68 +13,52 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// FileName is the plaintext fallback of earlier versions. It lives beside config.yaml, in the same
-// directory the configuration was resolved from, and never inside it: the configuration file must stay a
-// file that can be read, diffed, and shared without exposing a secret. Nothing in this build creates it any
-// more; 'qconnect vault migrate' is the way to carry its content into the vault and remove it.
+// FileName is the plaintext credential file of earlier versions, beside config.yaml. No secret is resolved
+// from it: it is only read to carry its entries into the vault ('qconnect vault migrate'), and to see what
+// still lies on disk.
 const FileName = "credentials.yaml"
 
 // fileVersion is the schema version of the fallback file.
 const fileVersion = 1
 
-// File modes. The fallback holds secrets in clear text, so it is readable by its owner only.
+// File modes. The file holds secrets in clear text, so it is readable by its owner only.
 const (
 	fileMode = 0o600
 	dirMode  = 0o700
 )
 
 // header explains the file to whoever finds it later. It is a comment, so reading it back is unaffected.
-const header = `# Qatlas Connect plaintext credential fallback.
+const header = `# Qatlas Connect plaintext credential file of an earlier version.
 #
-# This file holds secrets in clear text. An earlier version wrote it when it was switched on explicitly,
-# and it is read only while allow_plaintext is true. Nothing writes new secrets here any more: run
-# 'qconnect vault migrate' to move its entries into the vault and remove this file.
+# This file holds secrets in clear text. No secret is read from it any more: run 'qconnect vault migrate'
+# to move its entries into the vault and remove this file.
 #
 # The file must stay readable by its owner alone (mode 0600).
 `
 
-// File is the plaintext fallback file. A nil-free zero value is not useful; use NewFile.
+// File is the plaintext credential file. A nil-free zero value is not useful; use NewFile.
 type File struct{ path string }
 
-// NewFile returns the fallback file at path. The file does not have to exist.
+// NewFile returns the file at path. The file does not have to exist.
 func NewFile(path string) *File { return &File{path: path} }
 
-// Path returns the file this fallback reads and writes.
+// Path returns where the file sits.
 func (f *File) Path() string { return f.path }
 
-// content is the on-disk shape. allow_plaintext is the switch: the fallback is inert without it, so a file
-// left over from an experiment, or written by something else, cannot deliver a secret by accident.
+// content is the on-disk shape. allow_plaintext is what earlier versions switched delivery on with; it is
+// still decoded and written back, and decides nothing.
 type content struct {
 	Version        int                          `yaml:"version"`
 	AllowPlaintext bool                         `yaml:"allow_plaintext"`
 	Credentials    map[string]map[string]string `yaml:"credentials,omitempty"`
 }
 
-// Get returns the stored secret. It reports ErrDisabled when the fallback is absent or not switched on,
-// and ErrNoEntry when it is switched on but holds nothing for the pair.
-func (f *File) Get(credential, role string) (string, error) {
-	c, err := f.read()
-	if err != nil {
-		return "", err
-	}
-	if value := c.Credentials[credential][role]; value != "" {
-		return value, nil
-	}
-	return "", ErrNoEntry
-}
-
-// All returns every credential and role this file holds on disk, regardless of whether the fallback is
-// switched on: an absent or empty file holds none. It is how 'qconnect vault migrate' reads what to carry
-// into the vault, because the switch decides what Get may deliver, never what is there to migrate away.
+// All returns every credential and role this file holds; an absent or empty file holds none. It is how
+// 'qconnect vault migrate' reads what to carry into the vault.
 func (f *File) All() (map[string]map[string]string, error) {
 	c, err := f.load()
 	if err != nil {
-		if errors.Is(err, ErrDisabled) {
+		if errors.Is(err, errNoFile) {
 			return nil, nil
 		}
 		return nil, err
@@ -90,19 +74,27 @@ func (f *File) All() (map[string]map[string]string, error) {
 	return out, nil
 }
 
-// Delete removes a secret. When the last entry is gone the file is removed as well, so no switched-on
-// plaintext file stays behind without a reason to exist.
-//
-// Like Set it reads what is on disk. The switch decides whether a file delivers a secret; it must not
-// decide whether one can be cleaned up. An entry nobody wants read any more is exactly the entry that has
-// to be removable, and Holds reports it, so refusing to delete it would leave a copy that is named as
-// present and cannot be got rid of. The switch itself is left as it stands: deleting neither turns the
-// fallback on nor off.
+// Pending reports whether entries wait to be carried into the vault. A file that cannot be read counts,
+// since it may hold some and 'qconnect vault migrate' names what is wrong with it.
+func (f *File) Pending() bool {
+	entries, err := f.All()
+	if err != nil {
+		return true
+	}
+	for _, roles := range entries {
+		if len(roles) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Delete removes one entry. The file itself stays, even once empty: only 'qconnect vault migrate' removes it.
 func (f *File) Delete(credential, role string) error {
 	c, err := f.load()
 	if err != nil {
 		// An absent or empty file simply holds nothing to delete.
-		if errors.Is(err, ErrDisabled) {
+		if errors.Is(err, errNoFile) {
 			return ErrNoEntry
 		}
 		return err
@@ -114,16 +106,10 @@ func (f *File) Delete(credential, role string) error {
 	if len(c.Credentials[credential]) == 0 {
 		delete(c.Credentials, credential)
 	}
-	if len(c.Credentials) == 0 {
-		if err := os.Remove(f.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("cannot remove %s: %w", f.path, err)
-		}
-		return nil
-	}
 	return f.write(c)
 }
 
-// PermissionError reports a plaintext fallback that other users can read. It names the file and the way
+// PermissionError reports a plaintext file that other users can read. It names the file and the way
 // to fix it, and like every other message about this file it quotes no line of its content.
 type PermissionError struct {
 	Path string
@@ -135,14 +121,13 @@ func (e *PermissionError) Error() string {
 		"private again: chmod 600 %s", e.Path, e.Mode.Perm(), e.Path)
 }
 
-// checkMode refuses a fallback that is readable or writable by anyone but its owner. The file is the one
+// checkMode refuses a file that is readable or writable by anyone but its owner. The file is the one
 // place in this project where a secret sits in clear text, so a widened mode is a defect to report rather
 // than a detail to ignore, the same way ssh refuses a private key that others can read.
 //
 // Windows is exempt because the check cannot mean anything there. Access is governed by ACLs, and os.Stat
 // synthesises a mode from the read-only attribute alone, so every ordinary file reports 0666 and would be
-// refused. The Credential Manager is the real store on that platform anyway; the fallback exists for a
-// Unix machine without a running secret service.
+// refused.
 func checkMode(path string, info fs.FileInfo) error {
 	if runtime.GOOS == "windows" {
 		return nil
@@ -153,17 +138,13 @@ func checkMode(path string, info fs.FileInfo) error {
 	return nil
 }
 
-// Holds reports whether the file keeps an entry for the pair, whether or not the fallback is switched on.
-//
-// It is a different question from Get. Get asks what may be delivered, and an inert file delivers nothing;
-// Holds asks what lies on disk, because a copy of a secret in a file nobody reads is still a copy of that
-// secret. A file that cannot be read at all is neither: that is an error, and the caller has to treat it as
-// "cannot tell" rather than as "nothing there".
+// Holds reports whether the file keeps an entry for the pair: a copy of a secret in a file nothing resolves
+// from is still a copy of that secret. A file that cannot be read is an error, which the caller has to
+// treat as "cannot tell" rather than as "nothing there".
 func (f *File) Holds(credential, role string) (bool, error) {
 	c, err := f.load()
 	switch {
-	case errors.Is(err, ErrDisabled):
-		// An absent and an empty file both hold nothing; there is no uncertainty in either.
+	case errors.Is(err, errNoFile):
 		return false, nil
 	case err != nil:
 		return false, err
@@ -171,29 +152,15 @@ func (f *File) Holds(credential, role string) (bool, error) {
 	return c.Credentials[credential][role] != "", nil
 }
 
-// read returns the file content for delivery, and is used by Get alone.
-//
-// It is the answer to "what may this file hand out": an absent file and a file that was never switched on
-// are the same thing to a reader, ErrDisabled. Every operation that manages the content rather than
-// delivering it goes through load instead, because the switch must not decide what is on disk.
-func (f *File) read() (content, error) {
-	c, err := f.load()
-	if err != nil {
-		return content{}, err
-	}
-	if !c.AllowPlaintext {
-		return content{}, ErrDisabled
-	}
-	return c, nil
-}
+// errNoFile is what load reports for an absent or empty file.
+var errNoFile = errors.New("there is no plaintext credential file")
 
-// load returns what is on disk, without asking whether the fallback was switched on. An absent or empty
-// file reports ErrDisabled: there is nothing there to talk about.
+// load returns what is on disk. An absent or empty file reports errNoFile.
 func (f *File) load() (content, error) {
 	info, err := statFile(f.path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return content{}, ErrDisabled
+			return content{}, errNoFile
 		}
 		return content{}, fmt.Errorf("cannot read %s: %w", f.path, err)
 	}
@@ -204,7 +171,7 @@ func (f *File) load() (content, error) {
 	data, err := readWhole(f.path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return content{}, ErrDisabled
+			return content{}, errNoFile
 		}
 		return content{}, fmt.Errorf("cannot read %s: %w", f.path, err)
 	}
@@ -213,12 +180,12 @@ func (f *File) load() (content, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&c); err != nil {
-		// An empty file carries no switch and no entry, so it is as inert as an absent one.
+		// An empty file carries no entry, so it is as inert as an absent one.
 		if errors.Is(err, io.EOF) {
-			return content{}, ErrDisabled
+			return content{}, errNoFile
 		}
 		// The message names the file, never a line of it: every line may be a secret.
-		return content{}, fmt.Errorf("cannot read %s: the file is not a valid credential fallback", f.path)
+		return content{}, fmt.Errorf("cannot read %s: the file is not a valid credential file", f.path)
 	}
 	return c, nil
 }
