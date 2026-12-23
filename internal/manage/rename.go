@@ -77,11 +77,12 @@ type RenamePlan struct {
 }
 
 // RenameResult is what Rename did beyond the configuration. VaultCopies are the backups of the vault's files
-// taken before the vault was written; Warnings are the redacted failures after the commit, none of which
-// undoes the rename.
+// taken before the vault was written, DeletedCopies counts the older ones deleted for them; Warnings are the
+// redacted failures after the commit, none of which undoes the rename.
 type RenameResult struct {
-	VaultCopies []string
-	Warnings    []string
+	VaultCopies   []string
+	DeletedCopies int
+	Warnings      []string
 	// Carried names the connections whose approvals a credential's rename carried over; EnvVars are the
 	// plan's.
 	Carried []string
@@ -288,7 +289,7 @@ func (s *Service) Rename(ctx context.Context, plan *RenamePlan) (RenameResult, e
 			discard()
 			return err
 		}
-		res.VaultCopies = copies
+		s.keepNewestCopies(&res, plan.Kind, copies)
 		return nil
 	})
 	if err != nil {
