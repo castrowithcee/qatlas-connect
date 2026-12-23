@@ -90,7 +90,7 @@ func invokeStickersSendWith(ctx context.Context, resolved *config.Resolved, secr
 	if err != nil {
 		return nil, err
 	}
-	if err := arguments.check(op, resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+	if err := arguments.check(resolved, sendPlace{chat, binding, arguments.MessageThreadID,
 		arguments.ReplyToMessageID}, arguments.InlineKeyboard); err != nil {
 		return nil, err
 	}

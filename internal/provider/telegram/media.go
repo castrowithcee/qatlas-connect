@@ -441,7 +441,7 @@ func invokeLivePhotosSendWith(ctx context.Context, resolved *config.Resolved, se
 	}
 	// Both pairs are checked, each with its limit, before the credential is resolved.
 	still := mediaSource{LocalPath: arguments.PhotoLocalPath, FileRef: arguments.PhotoFileRef}
-	if err := arguments.check(op, resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+	if err := arguments.check(resolved, sendPlace{chat, binding, arguments.MessageThreadID,
 		arguments.ReplyToMessageID}, arguments.InlineKeyboard); err != nil {
 		return nil, err
 	}
@@ -487,7 +487,7 @@ func invokeSingleSend(ctx context.Context, resolved *config.Resolved, secrets *s
 	if err != nil {
 		return nil, err
 	}
-	if err := arguments.check(op, resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+	if err := arguments.check(resolved, sendPlace{chat, binding, arguments.MessageThreadID,
 		arguments.ReplyToMessageID}, arguments.InlineKeyboard); err != nil {
 		return nil, err
 	}
@@ -554,7 +554,7 @@ func invokeMediaGroupsSendWith(ctx context.Context, resolved *config.Resolved, s
 	if err != nil {
 		return nil, err
 	}
-	if err := arguments.check(op, resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+	if err := arguments.check(resolved, sendPlace{chat, binding, arguments.MessageThreadID,
 		arguments.ReplyToMessageID}, arguments.InlineKeyboard); err != nil {
 		return nil, err
 	}

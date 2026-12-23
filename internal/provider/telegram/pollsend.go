@@ -21,7 +21,7 @@ func invokePollsSend(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err := arguments.PollOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openSend(ctx, resolved, secrets, red, "send poll", arguments.Chat, &arguments.MessageThreadID,
+	client, err := openSend(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, arguments.InlineKeyboard, nil)
 	if err != nil {
 		return nil, err

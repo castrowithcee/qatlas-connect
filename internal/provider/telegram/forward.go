@@ -138,7 +138,7 @@ func (o TransferOptions) validate(op string) error {
 	case o.MessageThreadID < 0:
 		return providerError(op, "the topic identifier must be positive")
 	case batch && o.singleOnly():
-		return providerError(op, "message_effect_id and suggested_post_parameters need a single message_id")
+		return refuse("message_effect_id and suggested_post_parameters need a single message_id")
 	case !batch:
 		return nil
 	case len(o.MessageIDs) < minTransferMessages || len(o.MessageIDs) > maxTransferMessages:
@@ -165,9 +165,9 @@ func (o TransferOptions) singleOnly() bool { return o.MessageEffectID != "" || o
 func (o CopyOptions) validateReply(op string) error {
 	switch {
 	case o.ReplyToMessageID < 0:
-		return providerError(op, "the reply identifier must be positive")
+		return refuse("the reply identifier must be positive")
 	case len(o.MessageIDs) > 0 && (o.ReplyToMessageID != 0 || o.set() || len(o.InlineKeyboard) > 0):
-		return providerError(op, "a reply and an inline keyboard are accepted only for a single message")
+		return refuse("a reply and an inline keyboard are accepted only for a single message")
 	}
 	return nil
 }
@@ -208,7 +208,7 @@ func invokeMessagesForward(ctx context.Context, resolved *config.Resolved, secre
 	if err := arguments.TransferOptions.validate("forward messages"); err != nil {
 		return nil, err
 	}
-	if err := checkTransfer("forward messages", resolved, arguments.Chat, arguments.MessageThreadID, 0,
+	if err := checkTransfer(resolved, arguments.Chat, arguments.MessageThreadID, 0,
 		&arguments.sendExtras, nil); err != nil {
 		return nil, err
 	}
@@ -232,7 +232,7 @@ func invokeMessagesCopy(ctx context.Context, resolved *config.Resolved, secrets 
 	if err := arguments.CopyOptions.validate(); err != nil {
 		return nil, err
 	}
-	if err := checkTransfer("copy messages", resolved, arguments.Chat, arguments.MessageThreadID,
+	if err := checkTransfer(resolved, arguments.Chat, arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, arguments.InlineKeyboard); err != nil {
 		return nil, err
 	}
@@ -246,7 +246,7 @@ func invokeMessagesCopy(ctx context.Context, resolved *config.Resolved, secrets 
 
 // checkTransfer checks the shared options against the target chat before the credential is resolved; a reply
 // is refused, like in every send, in a chat that only topics bind.
-func checkTransfer(op string, resolved *config.Resolved, requested string, thread, reply int64, e *sendExtras,
+func checkTransfer(resolved *config.Resolved, requested string, thread, reply int64, e *sendExtras,
 	k keyboard) error {
 	if resolved == nil {
 		return providerError("open", "no connection was selected")
@@ -255,7 +255,7 @@ func checkTransfer(op string, resolved *config.Resolved, requested string, threa
 	if err != nil {
 		return err
 	}
-	return e.check(op, resolved, sendPlace{chat, binding, thread, reply}, k)
+	return e.check(resolved, sendPlace{chat, binding, thread, reply}, k)
 }
 
 // openChatPair selects the target chat with its topic *thread and the source chat before any credential is

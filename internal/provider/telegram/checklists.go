@@ -149,9 +149,9 @@ func (a *checklistArgs) checkOptions(op string, resolved *config.Resolved, chat 
 		return providerError(op, "the validated arguments could not be read")
 	}
 	if a.ReplyToMessageID < 0 {
-		return providerError(op, "the reply identifier must be positive")
+		return refuse("the reply identifier must be positive")
 	}
-	return a.check(op, resolved, sendPlace{chat: chat.id, binding: chat.binding, reply: a.ReplyToMessageID}, nil)
+	return a.check(resolved, sendPlace{chat: chat.id, binding: chat.binding, reply: a.ReplyToMessageID}, nil)
 }
 
 // prepareChecklist runs every check that needs no credential: arguments, scope, and reference format and binding.

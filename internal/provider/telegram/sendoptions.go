@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -104,15 +105,18 @@ func (p sendPlace) private() bool {
 
 func (p sendPlace) group() bool { return strings.HasPrefix(p.chat, "-") }
 
+// refuse reports arguments that no request can be made of.
+func refuse(message string) error { return &provider.InvalidRequestError{Message: message} }
+
 // check runs every test of the shared options that needs neither the credential nor the network.
-func (e *sendExtras) check(op string, resolved *config.Resolved, p sendPlace, k keyboard) error {
+func (e *sendExtras) check(resolved *config.Resolved, p sendPlace, k keyboard) error {
 	for _, message := range []string{validateKeyboard(k), e.replyProblem(p), e.chatProblem(p),
 		e.postProblem(time.Now().Unix())} {
 		if message != "" {
-			return providerError(op, message)
+			return refuse(message)
 		}
 	}
-	return e.checkEphemeral(op, resolved, p)
+	return e.checkEphemeral(resolved, p)
 }
 
 func (e *sendExtras) replyProblem(p sendPlace) string {
@@ -174,20 +178,20 @@ func (e *sendExtras) postProblem(now int64) string {
 	return ""
 }
 
-func (e *sendExtras) checkEphemeral(op string, resolved *config.Resolved, p sendPlace) error {
+func (e *sendExtras) checkEphemeral(resolved *config.Resolved, p sendPlace) error {
 	arguments := e.Ephemeral
 	if arguments == nil {
 		return nil
 	}
 	switch {
 	case arguments.ReceiverUserID < 0 || (arguments.ReceiverUserID == 0 && arguments.CallbackRef == ""):
-		return providerError(op, "ephemeral_message_parameters needs a positive receiver_user_id or a callback_ref")
+		return refuse("ephemeral_message_parameters needs a positive receiver_user_id or a callback_ref")
 	case e.Quote != "" || e.AllowSendingWithoutReply:
-		return providerError(op, "an ephemeral message takes no quote and no allow_sending_without_reply")
+		return refuse("an ephemeral message takes no quote and no allow_sending_without_reply")
 	case arguments.CallbackRef == "":
 		return nil
 	case e.DirectMessagesTopicID != 0:
-		return providerError(op, "callback_ref is not available in channel direct messages chats")
+		return refuse("callback_ref is not available in channel direct messages chats")
 	}
 	parsed, err := parseRef(resolved, refCallback, arguments.CallbackRef)
 	if err != nil {
@@ -195,7 +199,7 @@ func (e *sendExtras) checkEphemeral(op string, resolved *config.Resolved, p send
 	}
 	// Without receiver_user_id Telegram ignores chat_id, so the press must belong to the selected chat.
 	if parsed.binding != p.binding {
-		return providerError(op, "the reference does not belong to the selected chat")
+		return refuse("the reference does not belong to the selected chat")
 	}
 	e.callback = &parsed
 	return nil
@@ -203,7 +207,7 @@ func (e *sendExtras) checkEphemeral(op string, resolved *config.Resolved, p send
 
 // openSend is openThread for a send with shared options, which are checked between selection and credential.
 func openSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
-	op, requested string, thread *int64, reply int64, e *sendExtras, k keyboard,
+	requested string, thread *int64, reply int64, e *sendExtras, k keyboard,
 	httpClient *http.Client) (*Client, error) {
 	if resolved == nil {
 		return nil, providerError("open", "no connection was selected")
@@ -212,7 +216,7 @@ func openSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Re
 	if err != nil {
 		return nil, err
 	}
-	if err := e.check(op, resolved, sendPlace{chat, binding, *thread, reply}, k); err != nil {
+	if err := e.check(resolved, sendPlace{chat, binding, *thread, reply}, k); err != nil {
 		return nil, err
 	}
 	return openSelected(ctx, resolved, secrets, red, chat, binding, httpClient)

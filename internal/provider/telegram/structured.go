@@ -339,7 +339,7 @@ func invokeLocationsSend(ctx context.Context, resolved *config.Resolved, secrets
 	if err := arguments.LocationOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openSend(ctx, resolved, secrets, red, "send location", arguments.Chat, &arguments.MessageThreadID,
+	client, err := openSend(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err
@@ -359,7 +359,7 @@ func invokeVenuesSend(ctx context.Context, resolved *config.Resolved, secrets *s
 	if err := arguments.VenueOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openSend(ctx, resolved, secrets, red, "send venue", arguments.Chat, &arguments.MessageThreadID,
+	client, err := openSend(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err
@@ -379,7 +379,7 @@ func invokeContactsSend(ctx context.Context, resolved *config.Resolved, secrets 
 	if err := arguments.ContactOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openSend(ctx, resolved, secrets, red, "send contact", arguments.Chat, &arguments.MessageThreadID,
+	client, err := openSend(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err
@@ -399,7 +399,7 @@ func invokeDiceSend(ctx context.Context, resolved *config.Resolved, secrets *sec
 	if err := arguments.DiceOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openSend(ctx, resolved, secrets, red, "send dice", arguments.Chat, &arguments.MessageThreadID,
+	client, err := openSend(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err

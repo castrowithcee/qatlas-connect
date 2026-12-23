@@ -375,7 +375,7 @@ func sendBusinessReply(ctx context.Context, resolved *config.Resolved, secrets *
 		return nil, providerError(op, "message_thread_id and inline_keyboard are not available with business")
 	}
 	if o.DirectMessagesTopicID != 0 || o.Ephemeral != nil || o.SuggestedPost != nil {
-		return nil, providerError(op, "direct messages, ephemeral, and suggested post options are not available with business")
+		return nil, refuse("direct messages, ephemeral, and suggested post options are not available with business")
 	}
 	if chat == "" {
 		return nil, providerError(op, "chat must be the business_chat_ref of this business connection")
@@ -387,7 +387,7 @@ func sendBusinessReply(ctx context.Context, resolved *config.Resolved, secrets *
 	if parsed.binding != businessBinding(id) {
 		return nil, providerError(op, "the reference does not belong to this business connection")
 	}
-	if err := o.check(op, resolved, sendPlace{chat: parsed.id, binding: parsed.binding, reply: o.ReplyToMessageID}, nil); err != nil {
+	if err := o.check(resolved, sendPlace{chat: parsed.id, binding: parsed.binding, reply: o.ReplyToMessageID}, nil); err != nil {
 		return nil, err
 	}
 	client, err := openWithHTTP(ctx, resolved, secrets, red, httpClient)

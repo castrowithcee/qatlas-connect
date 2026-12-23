@@ -137,7 +137,7 @@ func invokeRichMessagesSendWith(ctx context.Context, resolved *config.Resolved, 
 	if err != nil {
 		return nil, err
 	}
-	if err := arguments.check(richOp, resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+	if err := arguments.check(resolved, sendPlace{chat, binding, arguments.MessageThreadID,
 		arguments.ReplyToMessageID}, nil); err != nil {
 		return nil, err
 	}

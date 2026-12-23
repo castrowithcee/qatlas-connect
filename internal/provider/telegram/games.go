@@ -172,7 +172,7 @@ func invokeGamesSend(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err != nil {
 		return nil, err
 	}
-	if err := arguments.check("send game", resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+	if err := arguments.check(resolved, sendPlace{chat, binding, arguments.MessageThreadID,
 		arguments.ReplyToMessageID}, nil); err != nil {
 		return nil, err
 	}

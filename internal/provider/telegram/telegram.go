@@ -465,7 +465,7 @@ func invokeMessagesSendWith(ctx context.Context, resolved *config.Resolved, secr
 	if arguments.Business != nil {
 		return sendBusinessReply(ctx, resolved, secrets, red, httpClient, *arguments.Business, arguments.Chat, arguments.SendOptions)
 	}
-	client, err := openSend(ctx, resolved, secrets, red, "send message", arguments.Chat, &arguments.MessageThreadID,
+	client, err := openSend(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, arguments.InlineKeyboard, httpClient)
 	if err != nil {
 		return nil, err

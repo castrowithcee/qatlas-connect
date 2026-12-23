@@ -179,8 +179,11 @@ func TestSendOptionsRefusedBeforeSecretAndNetwork(t *testing.T) {
 	}
 	for name, c := range cases {
 		_, err, record := runSend(t, c[0], c[1], sentAnswer, c[2])
-		var refused *provider.Error
-		if !errors.As(err, &refused) || record.lookups != 0 || len(record.calls) != 0 {
+		var refused *provider.InvalidRequestError
+		var failed *provider.Error
+		// These run into the checks every tool shares.
+		shared := name == "reply chat" || name == "foreign callback" || name == "reply in topic only chat"
+		if !(errors.As(err, &refused) || shared && errors.As(err, &failed)) || record.lookups != 0 || len(record.calls) != 0 {
 			t.Errorf("%s: err %v, lookups %d, calls %v", name, err, record.lookups, record.calls)
 		}
 	}
