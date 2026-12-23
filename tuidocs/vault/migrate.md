@@ -6,7 +6,7 @@ screens: [dialog:AskMigrate, dialog:AskMigrateDelete, dialog:MigratePassphraseTi
 ---
 # Move secrets from credentials.yaml
 
-Earlier versions kept secrets in the file `credentials.yaml`, readable for everyone who can read your files. This action moves them into the vault in up to three questions.
+Earlier versions kept secrets in the file `credentials.yaml`, readable for everyone who can read your files. No secret is read from it any more: a credential whose secret is only there does not work until the secret is in the vault. This action moves the secrets into the vault in up to three questions.
 
 ## Vault passphrase
 
