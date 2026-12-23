@@ -74,7 +74,7 @@ func TestHomeMigrationKeepsVaultApprovalsTokensAndLog(t *testing.T) {
 
 	// The approval holds in the copy: the invoke passes the vault and fails only at the unreachable host.
 	secrets := secret.NewWith(func(string) string { return "" }, nil, nil, &redact.Redactor{}).
-		WithVault(vault.New(target), offeringPassphrase("s3cret-phrase"))
+		WithVault(unlockedVault(t, target, "s3cret-phrase"), nil)
 	code, _, stderr = runWithInput(t, &Options{Secrets: secrets}, "", "invoke", "bookstack.pages.list")
 	if code == exitOK || strings.Contains(stderr, "approval-required") || strings.Contains(stderr, "no secret") ||
 		strings.Contains(stderr, "vault-locked") || strings.Contains(stderr, canaryVault) {

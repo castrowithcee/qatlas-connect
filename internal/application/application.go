@@ -1210,7 +1210,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	value, err := c.callHandler(handlerCtx, handler, resolved, request.Arguments)
+	value, err := c.callHandler(secret.WithoutPassphrasePrompt(handlerCtx), handler, resolved, request.Arguments)
 	if err != nil {
 		return InvokeResponse{}, mapLocalFileError(descriptor, err)
 	}
