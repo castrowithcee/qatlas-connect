@@ -40,8 +40,15 @@ func (l *entryLog) all() []invokelog.Fields {
 // abandonCore returns a core whose one tool, a confirmed delete, runs handler, and the log and audit it writes.
 func abandonCore(t *testing.T, handler capability.Handler) (*Core, *entryLog, *bytes.Buffer) {
 	t.Helper()
+	return deleteCore(t, testDescriptor("fake.pages.delete", capability.EffectDelete, capability.ConfirmationRequired),
+		handler)
+}
+
+// deleteCore is abandonCore for a tool of the caller's contract.
+func deleteCore(t *testing.T, descriptor capability.Descriptor,
+	handler capability.Handler) (*Core, *entryLog, *bytes.Buffer) {
+	t.Helper()
 	registry := capability.NewRegistry()
-	descriptor := testDescriptor("fake.pages.delete", capability.EffectDelete, capability.ConfirmationRequired)
 	if err := registry.Register("fake", capability.Operation{Descriptor: descriptor, Handler: handler}); err != nil {
 		t.Fatal(err)
 	}

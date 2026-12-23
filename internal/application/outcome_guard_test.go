@@ -47,6 +47,9 @@ var notCarried = map[string][]string{
 	"reaches the caller as a warning in the audit lines": {
 		"internal/invokelog.UnsignedError",
 	},
+	"Invoke turns it into PanicError": {
+		"internal/provider.ErrPanicked",
+	},
 	"RequestTools turns it into InvalidRequestError": {
 		"internal/accessrequest.InvalidError",
 	},

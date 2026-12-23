@@ -539,7 +539,6 @@ func Register(reg *capability.Registry) error {
 		Description:    "Code hosting and software collaboration platform",
 		DefaultEffects: []config.Effect{config.EffectRead},
 		Groups:         toolGroups,
-		RenamedTools:   renamedTools,
 		SecretRoles: []config.SecretRole{{
 			Name: roleToken,
 			Description: "GitHub personal access token: classic with read:project plus repo or public_repo, or " +
