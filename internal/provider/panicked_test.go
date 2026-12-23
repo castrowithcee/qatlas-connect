@@ -47,6 +47,10 @@ func TestAPanickingBodyFailsOnlyItsRequest(t *testing.T) {
 				if name == "read" && !errors.Is(err, ErrPanicked) || err != nil && strings.Contains(err.Error(), panicMarker) {
 					t.Errorf("%s: error = %v, want ErrPanicked without the text of the panic", name, err)
 				}
+				// Over HTTP/2 the body may be closed only after the answer.
+				for deadline := time.Now().Add(5 * time.Second); !panicked() && time.Now().Before(deadline); {
+					time.Sleep(time.Millisecond)
+				}
 				if !panicked() {
 					t.Errorf("%s: the panic was not reported to the call", name)
 				}
