@@ -94,8 +94,7 @@ var connectionsDelete = capability.Descriptor{
 		"deleted and the scenarios using it break. Offered only when a connection's tools list names it, in " +
 		"no profile",
 	Tags: []string{"make", "connections", "delete", "automation"}, Risk: connectionChangeRisk(
-		capability.EffectDelete, capability.IdempotencyIdempotent), Provider: Provider,
-	RequiresToolAllowList: true,
+		capability.EffectDelete, capability.IdempotencyIdempotent), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"connection_id":` + connectionIDSchema + `,` +
 		`"confirm_scenarios_affected":{"type":"boolean"}},"required":["connection_id"],` +
 		`"additionalProperties":false}`),
@@ -162,9 +161,9 @@ var connectionsAccessSet = capability.Descriptor{
 		"admin lets that user manage the connection and its access list. Make answers only when its " +
 		"locked connections feature is enabled and the token's user may manage the list. The user must " +
 		"belong to the bound team, which is read from Make first; otherwise nothing is changed. Needs the " +
-		"connections:read, connections:write, and user:read scopes",
+		"connections:read, connections:write, and user:read scopes" + ". Offered only where a connection's tools list names it",
 	Tags: []string{"make", "connectionaccess", "set", "automation"}, Risk: connectionChangeRisk(
-		capability.EffectUpdate, capability.IdempotencyIdempotent), Provider: Provider,
+		capability.EffectUpdate, capability.IdempotencyIdempotent), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"connection_id":` + connectionIDSchema + `,` +
 		`"user_id":` + userIDSchema + `,"role":{"type":"string","enum":["admin","member"]}},` +
 		`"required":["connection_id","user_id","role"],"additionalProperties":false}`),
