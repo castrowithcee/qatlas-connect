@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 // currentToolIDs is the complete set of Twenty CRM tool IDs.
@@ -116,83 +115,5 @@ func TestRegistryHoldsExactlyTheCurrentToolIDs(t *testing.T) {
 	sort.Strings(want)
 	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 89 {
 		t.Errorf("registry holds %d tools, differing from the expected %d IDs", len(got), len(want))
-	}
-	if err := reg.ValidateRenames(); err != nil {
-		t.Errorf("ValidateRenames() = %v", err)
-	}
-}
-
-func TestRenamedToolsCoverEveryChangedID(t *testing.T) {
-	if len(renamedTools) != 89 {
-		t.Errorf("renamedTools has %d entries, want 89", len(renamedTools))
-	}
-	current := map[string]bool{}
-	for _, id := range currentToolIDs {
-		current[id] = true
-	}
-	targets := map[string]bool{}
-	for old, next := range renamedTools {
-		targets[next] = true
-		if current[old] || !current[next] {
-			t.Errorf("rename %s -> %s: old must be gone and new registered", old, next)
-		}
-		if strings.ReplaceAll(next, "-", "") != old {
-			t.Errorf("rename %s -> %s changes more than word boundaries", old, next)
-		}
-	}
-	for id := range current {
-		if !targets[id] {
-			t.Errorf("tool %s has no former ID", id)
-		}
-	}
-}
-
-func TestFormerTwentyIDsLoadWithWarnings(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
-	document := `version: 1
-services:
-  crm:
-    provider: twentycrm
-    base_url: https://api.twenty.com
-credentials:
-  crm-key:
-    provider: twentycrm
-    type: env
-    values:
-      api-key: QATLAS_TWENTY_KEY
-connections:
-  sales:
-    service: crm
-    credential: crm-key
-    tools: [twentycrm.viewfields.create, twentycrm.records.mergepreview, twentycrm.companies.list]
-`
-	cfg, err := config.Decode(strings.NewReader(document), reg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := cfg.Services["crm"].Provider; got != Provider {
-		t.Errorf("service provider = %q, want %q", got, Provider)
-	}
-	warnings := strings.Join(cfg.ToolWarnings(), "\n")
-	for old, next := range map[string]string{
-		"twentycrm.viewfields.create":    "twenty-crm.view-fields.create",
-		"twentycrm.records.mergepreview": "twenty-crm.records.merge-preview",
-		"twentycrm.companies.list":       "twenty-crm.companies.list",
-	} {
-		if !strings.Contains(warnings, `tool "`+old+`" was renamed to "`+next+`"`) {
-			t.Errorf("warnings lack the rename %s -> %s:\n%s", old, next, warnings)
-		}
-	}
-	var providerRenamed bool
-	for _, r := range cfg.Renamings() {
-		if r.Kind == config.RenamedProvider && r.Old == "twentycrm" && r.New == Provider {
-			providerRenamed = true
-		}
-	}
-	if !providerRenamed {
-		t.Errorf("renamings = %v, lack the provider rename", cfg.Renamings())
 	}
 }

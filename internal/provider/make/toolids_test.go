@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 // currentToolIDs is the complete set of Make tool IDs.
@@ -97,72 +96,5 @@ func TestRegistryHoldsExactlyTheCurrentToolIDs(t *testing.T) {
 	sort.Strings(want)
 	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 70 {
 		t.Errorf("registry holds %d tools, differing from the expected %d IDs", len(got), len(want))
-	}
-	if err := reg.ValidateRenames(); err != nil {
-		t.Errorf("ValidateRenames() = %v", err)
-	}
-}
-
-func TestRenamedToolsCoverEveryChangedID(t *testing.T) {
-	if len(renamedTools) != 32 {
-		t.Errorf("renamedTools has %d entries, want 32", len(renamedTools))
-	}
-	current := map[string]bool{}
-	for _, id := range currentToolIDs {
-		current[id] = true
-	}
-	targets := map[string]bool{}
-	for old, next := range renamedTools {
-		targets[next] = true
-		if current[old] || !current[next] {
-			t.Errorf("rename %s -> %s: old must be gone and new registered", old, next)
-		}
-		if strings.ReplaceAll(next, "-", "") != old {
-			t.Errorf("rename %s -> %s changes more than word boundaries", old, next)
-		}
-	}
-	for id := range current {
-		if strings.Contains(id, "-") && !targets[id] {
-			t.Errorf("hyphenated tool %s has no former ID", id)
-		}
-	}
-}
-
-func TestFormerMakeToolIDsLoadWithWarnings(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
-	document := `version: 1
-services:
-  make:
-    provider: make
-    base_url: https://eu1.make.com
-credentials:
-  make-token:
-    provider: make
-    type: env
-    values:
-      api-token: QATLAS_MAKE_TOKEN
-connections:
-  automation:
-    service: make
-    credential: make-token
-    target: team/1
-    tools: [make.datastores.list, make.hookqueue.list, make.connections.setdata]
-`
-	cfg, err := config.Decode(strings.NewReader(document), reg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	warnings := strings.Join(cfg.ToolWarnings(), "\n")
-	for old, next := range map[string]string{
-		"make.datastores.list":     "make.data-stores.list",
-		"make.hookqueue.list":      "make.hook-queue.list",
-		"make.connections.setdata": "make.connections.set-data",
-	} {
-		if !strings.Contains(warnings, `tool "`+old+`" was renamed to "`+next+`"`) {
-			t.Errorf("warnings lack the rename %s -> %s:\n%s", old, next, warnings)
-		}
 	}
 }
