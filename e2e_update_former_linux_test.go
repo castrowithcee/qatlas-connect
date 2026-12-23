@@ -489,9 +489,9 @@ func logCalls(t *testing.T, home string) int {
 // program sets up its configuration, vault secrets, approval, and a logged call at its own default place and
 // leaves its vault process unlocked. The manual installation puts this program in place as qatlas and hands
 // no vault over; the first start then gives it the name qconnect with qatlas as an alias. Configuration,
-// secrets, approval, and log are migrated: the unlock with the same passphrase ends the former vault
-// process, and qconnect reads the secret. 'qatlas mcp' serves as qconnect. The refused rollback changes
-// nothing.
+// secrets, and log are migrated: the unlock with the same passphrase ends the former vault process, and
+// qconnect reads the secret once a person approved the connection again. 'qatlas mcp' serves as qconnect. The
+// refused rollback changes nothing.
 func TestUpdateFromTheFormerReleaseAndRollBack(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the former release and this one")
@@ -608,8 +608,8 @@ defaults:
 		t.Fatalf("the configuration was not migrated: %v", err)
 	}
 
-	// Migrated: the vault with its secrets and approval, read after an unlock with the same passphrase, and
-	// the log with the former call.
+	// Migrated: the vault with its secrets, read after an unlock with the same passphrase and a new approval,
+	// and the log with the former call.
 	unlock(current)
 	// The former release refuses service certificates; the vault secret now trusts only the service's.
 	approveMockCertificates(t, current, filepath.Join(currentHome, "config.yaml"), passphrase)

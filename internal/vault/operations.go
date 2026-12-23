@@ -228,12 +228,9 @@ func (v *Vault) Unlock(passphrase string) (merged int, err error) {
 	return v.unlock(passphrase)
 }
 
-// unlock opens the locked vault with passphrase, which a person gave, keeps the proof of it for approving, and,
-// when this unlock moved the vault from its X25519 key (see keepEarlier), takes over the approvals an earlier
-// release kept in secrets.age. A takeover that fails changes nothing: those approvals keep holding in this
-// process, the next change of an approval here tries again, and so does the next unlock while the key file
-// could not be moved. It also takes a machine key away that the vault's settings do not keep, or that a
-// lock removed; it makes none (see UnlockForVaultProcess).
+// unlock opens the locked vault with passphrase, which a person gave, and keeps the proof of it for approving.
+// It also takes a machine key away that the vault's settings do not keep, or that a lock removed; it makes
+// none (see UnlockForVaultProcess).
 func (v *Vault) unlock(passphrase string) (merged int, err error) {
 	v.merged.Store(0)
 	admin, err := proofOf(v.kv, passphrase)
@@ -241,10 +238,9 @@ func (v *Vault) unlock(passphrase string) (merged int, err error) {
 		return 0, mapDocumentErr(err)
 	}
 	v.setAdmin(admin)
-	v.keepEarlier()
-	if doc, err := v.load(); err == nil && len(doc.Approvals) > 0 {
-		_ = v.changeApprovals(func(*document, map[string]Approval) error { return v.adoptApprovals() })
-	}
+	// Settings or tokens that cannot be written now read as untrusted, which their readers report, and the next
+	// unlock tries again.
+	_ = v.Relabel()
 	// A machine key that cannot be removed now is removed by the next unlock; the unlock itself stands.
 	_ = v.syncMachineKey(false)
 	return int(v.merged.Load()), nil

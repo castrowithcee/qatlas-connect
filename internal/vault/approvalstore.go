@@ -43,8 +43,7 @@ var (
 func storeOf(kv *kitvault.Vault) *kitapproval.Store {
 	store, err := kitapproval.New(kitapproval.Options{
 		Vault: kv, File: approvalsFile, LockName: approvalsLockFile, MACLabel: approvalsMACLabel,
-		FingerprintLabel: fingerprintLabel, PreviousFingerprintLabels: []string{legacyFingerprintLabel},
-		UndoOnlyOwnChange: true,
+		FingerprintLabel: fingerprintLabel, UndoOnlyOwnChange: true,
 	})
 	if err != nil {
 		// The options are fixed; only a programming error makes them invalid.
@@ -85,12 +84,11 @@ func (v *Vault) authorize(passphrase string) {
 	v.setAdmin(admin)
 }
 
-// setAdmin keeps admin as the proof of this process. A new proof, or none, ends what an earlier unlock kept
-// to take over (see keepEarlier).
+// setAdmin keeps admin as the proof of this process.
 func (v *Vault) setAdmin(admin kitapproval.Admin) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.admin, v.earlier = admin, nil
+	v.admin = admin
 }
 
 func (v *Vault) adminProof() kitapproval.Admin {
@@ -108,18 +106,9 @@ func (v *Vault) hasApprovalsFile() (bool, error) {
 	return err == nil, err
 }
 
-// approvalsWith returns the approvals of the vault unlocked in this process, whose document is doc: those of
-// approvals.age, or, until it exists, those an earlier release left in the document that this process may
-// take over (see earlierIn). Otherwise no connection is approved.
-func (v *Vault) approvalsWith(doc *document) (map[string]Approval, error) {
-	exists, err := v.hasApprovalsFile()
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		return v.earlierIn(doc), nil
-	}
-	v.dropEarlier()
+// storedApprovals returns the approvals of approvals.age of the vault unlocked in this process. Until that
+// file exists, no connection is approved.
+func (v *Vault) storedApprovals() (map[string]Approval, error) {
 	out := map[string]Approval{}
 	stored, err := v.store.Approvals()
 	if err != nil {
@@ -142,14 +131,14 @@ func (v *Vault) unlockedApprovals() (*document, map[string]Approval, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	approvals, err := v.approvalsWith(doc)
+	approvals, err := v.storedApprovals()
 	return doc, approvals, err
 }
 
-// changeApprovals runs change with the document as it is on disk now and the approvals, which no other change
-// alters until it returns. It fails before that when another process switched the vault, so nothing is written
-// for a key that is gone. change calls adoptApprovals before its first write of an approval.
-func (v *Vault) changeApprovals(change func(doc *document, approvals map[string]Approval) error) error {
+// changeApprovals runs change with the approvals, which no other change alters until it returns, and with the
+// document held as it is on disk now. It fails before that when another process switched the vault, so nothing
+// is written for a key that is gone.
+func (v *Vault) changeApprovals(change func(approvals map[string]Approval) error) error {
 	if _, err := v.unlockedDocument(); err != nil {
 		return err
 	}
@@ -161,11 +150,11 @@ func (v *Vault) changeApprovals(change func(doc *document, approvals map[string]
 	if err := v.refresh(); err != nil {
 		return err
 	}
-	doc, approvals, err := v.unlockedApprovals()
+	approvals, err := v.Approvals()
 	if err != nil {
 		return err
 	}
-	return change(doc, approvals)
+	return change(approvals)
 }
 
 // refresh makes this process hold the document as it is on disk now, which an update that changes nothing does
@@ -232,7 +221,7 @@ func (v *Vault) ApproveConnections(scopes []Scope, ids map[string]string) error 
 	if len(scopes) == 0 {
 		return nil
 	}
-	return v.changeApprovals(func(*document, map[string]Approval) error {
+	return v.changeApprovals(func(map[string]Approval) error {
 		var items []kitapproval.Item
 		// The entries are those on disk with every pending write merged, which this writes when there is one.
 		_, _, err := v.update(func(doc *document) (bool, error) {
@@ -254,9 +243,6 @@ func (v *Vault) ApproveConnections(scopes []Scope, ids map[string]string) error 
 		if err != nil {
 			return err
 		}
-		if err := v.adoptApprovals(); err != nil {
-			return err
-		}
 		return mapApprovalsErr(v.store.Approve(v.adminProof(), items...))
 	})
 }
@@ -264,9 +250,6 @@ func (v *Vault) ApproveConnections(scopes []Scope, ids map[string]string) error 
 // writeCovered approves covered and removes the approvals of deleted on the proof of token: all of it or
 // nothing.
 func (v *Vault) writeCovered(token Token, covered []kitapproval.Item, deleted []string) error {
-	if err := v.adoptApprovals(); err != nil {
-		return err
-	}
 	_, undo, err := v.store.Revoke(deleted...)
 	if err != nil || len(covered) == 0 {
 		return mapApprovalsErr(err)
@@ -299,36 +282,15 @@ func (v *Vault) Revoke(connections []string) (int, error) {
 }
 
 // RevokeUndoable is Revoke that also returns undo, which puts back the approvals this call removed wherever
-// nobody approved the connection anew since, and leaves every other one alone. An approval an earlier release
-// left in the document is removed there as well, whether or not it holds in this process, and counts; undo
-// does not put it back. undo is nil when err is not.
+// nobody approved the connection anew since, and leaves every other one alone. undo is nil when err is not.
 func (v *Vault) RevokeUndoable(connections []string) (removed int, undo func() error, err error) {
 	undo = func() error { return nil }
-	err = v.changeApprovals(func(_ *document, approvals map[string]Approval) error {
-		held := map[string]bool{}
-		for _, name := range connections {
-			if _, ok := approvals[name]; ok {
-				held[name] = true
-			}
-		}
-		// Taken out of the document first, so that no process takes them over any more.
-		dropped, err := v.dropFromDocument(connections)
-		if err != nil {
-			return err
-		}
-		for _, name := range dropped {
-			held[name] = true
-		}
-		if removed = len(held); removed == 0 {
-			return nil
-		}
-		if err := v.adoptApprovals(); err != nil {
-			return err
-		}
-		_, kitUndo, err := v.store.Revoke(connections...)
+	err = v.changeApprovals(func(map[string]Approval) error {
+		count, kitUndo, err := v.store.Revoke(connections...)
 		if err != nil {
 			return mapApprovalsErr(err)
 		}
+		removed = count
 		if kitUndo != nil {
 			undo = v.undoOf(kitUndo)
 		}
@@ -373,22 +335,15 @@ func runUndos(undos []kitapproval.Undo) error {
 // err is not.
 func (v *Vault) CarryApproval(from, to, connectionID string) (carried bool, undo func() error, err error) {
 	undo = func() error { return nil }
-	err = v.changeApprovals(func(_ *document, approvals map[string]Approval) error {
+	err = v.changeApprovals(func(approvals map[string]Approval) error {
 		if taken, ok := approvals[to]; ok && (taken.ConnectionID == "" || taken.ConnectionID != connectionID) {
 			return ErrApprovalTaken
 		}
 		if _, ok := approvals[from]; !ok {
 			return nil
 		}
-		if err := v.adoptApprovals(); err != nil {
-			return err
-		}
 		kitUndo, err := v.store.Copy(from, to, connectionID)
-		switch {
-		case errors.Is(err, kitapproval.ErrNotApproved):
-			// Not taken over, since it never held.
-			return nil
-		case err != nil:
+		if err != nil {
 			return mapApprovalsErr(err)
 		}
 		carried = true
@@ -411,9 +366,6 @@ func (v *Vault) carryRenamed(r CredentialRename, carry []ScopeRename, after map[
 	undo func() error, err error) {
 	if len(carry) == 0 {
 		return func() error { return nil }, nil
-	}
-	if err := v.adoptApprovals(); err != nil {
-		return nil, err
 	}
 	// The kit renames at paths every item of one change shares, so the connections that read the credential,
 	// those that release it, and those that do both are one change each.

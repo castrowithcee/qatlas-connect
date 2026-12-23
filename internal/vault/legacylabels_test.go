@@ -11,7 +11,7 @@ import (
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
-// legacyFixture is a vault written by the build that still used the legacy labels. Its secrets are synthetic
+// legacyFixture is a vault written by the build that still used the former labels. Its secrets are synthetic
 // canaries.
 type legacyFixture struct {
 	Passphrase string `json:"passphrase"`
@@ -81,27 +81,6 @@ func rawTokens(t *testing.T, v *Vault) tokenDocument {
 	return doc
 }
 
-// settingsMACIs reports whether doc carries a check value under label, of the vault key or of the key the
-// vault had before the unlock moved it to a hybrid key.
-func settingsMACIs(t *testing.T, v *Vault, doc settingsDocument, label string) bool {
-	t.Helper()
-	input, ok := settingsMACInput(doc)
-	if !ok {
-		t.Fatal("unknown settings schema")
-	}
-	return kitvault.VerifyMACWithOptions(testKey(t, v), label, input, doc.MAC, kitvault.AllowPreviousKey()) == nil
-}
-
-// tokensMACIs is settingsMACIs for tokens.age.
-func tokensMACIs(t *testing.T, v *Vault, doc tokenDocument, label string) bool {
-	t.Helper()
-	data, err := json.Marshal(doc.Tokens)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return kitvault.VerifyMACWithOptions(testKey(t, v), label, data, doc.MAC, kitvault.AllowPreviousKey()) == nil
-}
-
 func writeSettingsDoc(t *testing.T, v *Vault, doc settingsDocument) {
 	t.Helper()
 	plain, err := json.Marshal(doc)
@@ -120,222 +99,208 @@ func writeTokenDoc(t *testing.T, v *Vault, doc tokenDocument) {
 	writeSealed(t, v, tokensFile, plain)
 }
 
-// A vault written under the legacy labels keeps working without any action: the secret is released without
-// a new approval, the token works and the settings read.
-func TestLegacyVaultReadsWithoutAction(t *testing.T) {
-	v, meta := unlockLegacy(t)
-
-	value, found, _, err := v.Get("gh-a", "token", nil)
-	if err != nil || !found || value != "canary-secret-a" {
-		t.Fatalf("Get() = found %v, err %v", found, err)
-	}
-	if err := v.CheckApproval(meta.Scope); err != nil {
-		t.Fatalf("CheckApproval() = %v, want the legacy approval to hold", err)
-	}
-	bindings, err := v.Bindings()
-	if err != nil || !bindings.Allows(meta.Scope, "gh-a") {
-		t.Fatalf("Bindings().Allows() = false, err %v", err)
+// wantRelabelled fails unless the settings and the token of the fixture read, and both files hold a check value
+// of the vault's own key under the current label.
+func wantRelabelled(t *testing.T, v *Vault, meta legacyFixture) {
+	t.Helper()
+	key := testKey(t, v)
+	if s, err := v.Settings(); err != nil || s.IdleTimeout != 7*time.Hour || s.RetentionDays != 33 || s.Update != UpdateLock {
+		t.Fatalf("Settings() = %+v, %v, want those of the fixture", s, err)
 	}
 	tokens, err := v.Tokens()
 	if err != nil || len(tokens) != 1 || tokens[0].Value != meta.Token {
-		t.Fatalf("Tokens() = %d tokens, err %v", len(tokens), err)
+		t.Fatalf("Tokens() = %d tokens, %v, want the one of the fixture", len(tokens), err)
 	}
-	result, err := v.ApproveWithToken(meta.Token, []Scope{meta.Scope}, nil, time.Now())
-	if err != nil || len(result.Changes) != 0 {
-		t.Fatalf("ApproveWithToken() = %d open changes, err %v; the legacy approval must not read as open",
-			len(result.Changes), err)
+	settings, held := rawSettings(t, v), rawTokens(t, v)
+	if mac, err := settingsMACWith(key, settings, settingsMACLabel); err != nil || mac != settings.MAC {
+		t.Errorf("settings.age is not under the current label and key: %v", err)
 	}
-	settings, err := v.Settings()
-	if err != nil || settings.IdleTimeout != 7*time.Hour || settings.RetentionDays != 33 || settings.Update != UpdateLock {
-		t.Fatalf("Settings() = %+v, err %v", settings, err)
-	}
-
-	// Reading wrote nothing: the files still carry the legacy labels.
-	if doc := rawSettings(t, v); !settingsMACIs(t, v, doc, legacySettingsMACLabel) || settingsMACIs(t, v, doc, settingsMACLabel) {
-		t.Fatal("settings.age changed on a read")
-	}
-	if doc := rawTokens(t, v); !tokensMACIs(t, v, doc, legacyTokenMACLabel) || tokensMACIs(t, v, doc, tokenMACLabel) {
-		t.Fatal("tokens.age changed on a read")
+	if mac, err := tokenMACWith(key, held.Tokens, tokenMACLabel); err != nil || mac != held.MAC {
+		t.Errorf("tokens.age is not under the current label and key: %v", err)
 	}
 }
 
-// The next write re-labels what it writes and nothing is ever written under a legacy label.
-func TestLegacyVaultRewritesUnderNewLabels(t *testing.T) {
+// wantUntrusted fails unless the settings read as the safe ones and no token is used, both with their error.
+func wantUntrusted(t *testing.T, v *Vault, when string) {
+	t.Helper()
+	if s, err := v.Settings(); !errors.Is(err, ErrSettingsUntrusted) || s != SafeSettings() {
+		t.Errorf("%s: Settings() = %+v, %v, want the safe ones and ErrSettingsUntrusted", when, s, err)
+	}
+	if tokens, err := v.Tokens(); !errors.Is(err, ErrTokensTampered) || tokens != nil {
+		t.Errorf("%s: Tokens() = %d, %v, want ErrTokensTampered", when, len(tokens), err)
+	}
+}
+
+// putFormerLabels writes both files of v, moved to a hybrid key, the way a release after the rename left them
+// that moved the vault without changing either: under the former label and the key from before the move.
+func putFormerLabels(t *testing.T, v *Vault) {
+	t.Helper()
+	earlier := testKey(t, v).Previous()
+	if earlier == nil {
+		t.Fatal("the vault has not moved")
+	}
+	settings, tokens := rawSettings(t, v), rawTokens(t, v)
+	var err error
+	if settings.MAC, err = settingsMACWith(earlier, settings, formerSettingsMACLabel); err != nil {
+		t.Fatal(err)
+	}
+	if tokens.MAC, err = tokenMACWith(earlier, tokens.Tokens, formerTokenMACLabel); err != nil {
+		t.Fatal(err)
+	}
+	writeSettingsDoc(t, v, settings)
+	writeTokenDoc(t, v, tokens)
+}
+
+// The first unlock keeps the settings and the agent tokens of a vault under the former labels and writes both
+// under the current ones; the next unlock writes nothing.
+func TestUnlockRelabelsOnce(t *testing.T) {
 	v, meta := unlockLegacy(t)
-
-	settings, _ := v.Settings()
-	settings.RetentionDays = 44
-	if err := v.SetSettings(settings); err != nil {
-		t.Fatal(err)
+	if value, found, _, err := v.Get("gh-a", "token", nil); err != nil || !found || value != "canary-secret-a" {
+		t.Fatalf("Get() = found %v, err %v", found, err)
 	}
-	doc := rawSettings(t, v)
-	if !settingsMACIs(t, v, doc, settingsMACLabel) || settingsMACIs(t, v, doc, legacySettingsMACLabel) {
-		t.Fatal("settings.age was not written under the new label only")
+	wantRelabelled(t, v, meta)
+	before := filesOf(t, v.Dir())
+	wantRelabelled(t, unlocked(t, v, meta.Passphrase), meta)
+	if !sameFiles(before, filesOf(t, v.Dir())) {
+		t.Error("the next unlock wrote again")
 	}
+}
 
-	created, err := v.CreateToken("agent-b", []string{"conn-a"}, nil)
+// A vault that moved to a hybrid key and still carries the former labels, as release v3.11.0 leaves one whose
+// settings and tokens nobody changed, is relabelled by an unlock and by a process that holds the key alone.
+// Without that, nothing accepts the former labels.
+func TestMovedVaultWithFormerLabelsIsRelabelled(t *testing.T) {
+	v, meta := unlockLegacy(t)
+	putFormerLabels(t, v)
+	wantUntrusted(t, v, "under the former labels")
+	wantRelabelled(t, unlocked(t, v, meta.Passphrase), meta)
+
+	putFormerLabels(t, v)
+	process, err := OpenWithKey(v.Dir(), testKey(t, v))
 	if err != nil {
 		t.Fatal(err)
 	}
-	tdoc := rawTokens(t, v)
-	if !tokensMACIs(t, v, tdoc, tokenMACLabel) || tokensMACIs(t, v, tdoc, legacyTokenMACLabel) {
-		t.Fatal("tokens.age was not written under the new label only")
-	}
-
-	// Any regular write of secrets.age re-labels the legacy approval.
-	if err := v.Set("gh-b", "token", "canary-secret-b", nil); err != nil {
+	if err := process.Relabel(); err != nil {
 		t.Fatal(err)
 	}
-	approvals, err := v.Approvals()
+	wantRelabelled(t, process, meta)
+}
+
+// A vault process that still holds the key from before the move relabels with it, and the unlock that moves
+// the vault afterwards keeps the settings and the tokens.
+func TestRelabelBeforeTheMove(t *testing.T) {
+	v, meta := copyLegacyVault(t, "encrypted")
+	process, err := OpenWithKey(v.Dir(), earlierKey(t, v, meta.Passphrase))
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := approvals["conn-a"].Fingerprint
-	if got != Fingerprint(meta.Scope, approvals["conn-a"].CredentialID) ||
-		got == fingerprintWith(legacyFingerprintLabel, meta.Scope, approvals["conn-a"].CredentialID) {
-		t.Fatal("the approval was not re-labelled to the new fingerprint")
-	}
-
-	// A fresh process reads all of it back.
-	again := New(filepath.Dir(v.Dir()))
-	if _, err := again.Unlock(meta.Passphrase); err != nil {
+	wantUntrusted(t, process, "before relabelling")
+	if err := process.Relabel(); err != nil {
 		t.Fatal(err)
 	}
-	if err := again.CheckApproval(meta.Scope); err != nil {
-		t.Fatalf("CheckApproval() after rewrite = %v", err)
+	wantRelabelled(t, process, meta)
+	person := unlocked(t, v, meta.Passphrase)
+	if s, err := person.Settings(); err != nil || s.IdleTimeout != 7*time.Hour {
+		t.Errorf("Settings() after the move = %+v, %v", s, err)
 	}
-	if s, err := again.Settings(); err != nil || s.RetentionDays != 44 {
+	if tokens, err := person.Tokens(); err != nil || len(tokens) != 1 || tokens[0].Value != meta.Token {
+		t.Errorf("Tokens() after the move = %d, %v", len(tokens), err)
+	}
+}
+
+// Files that cannot be written anew leave the vault open with the safe settings and no token, both reported,
+// and the next unlock relabels them.
+func TestRelabelThatFailsIsReportedAndTriedAgain(t *testing.T) {
+	v, meta := copyLegacyVault(t, "encrypted")
+	blocker := filepath.Join(v.Dir(), approvalsChangeLockFile)
+	if err := os.Mkdir(blocker, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Unlock(meta.Passphrase); err != nil {
+		t.Fatal(err)
+	}
+	wantUntrusted(t, v, "with the lock blocked")
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	wantRelabelled(t, unlocked(t, v, meta.Passphrase), meta)
+}
+
+// A settings.age of the first schema stays one, so the settings it lacks are still taken over by a person.
+func TestRelabelKeepsTheFirstSettingsSchema(t *testing.T) {
+	v, meta := unlockLegacy(t)
+	doc := settingsDocument{Schema: 1, UpdateHandover: string(UpdateLock)}
+	var err error
+	if doc.MAC, err = settingsMACWith(testKey(t, v).Previous(), doc, formerSettingsMACLabel); err != nil {
+		t.Fatal(err)
+	}
+	writeSettingsDoc(t, v, doc)
+	next := unlocked(t, v, meta.Passphrase)
+	if s, err := next.Settings(); err != nil || s.Update != UpdateLock {
 		t.Fatalf("Settings() = %+v, %v", s, err)
 	}
-	tokens, err := again.Tokens()
-	if err != nil || len(tokens) != 2 {
-		t.Fatalf("Tokens() = %d, %v", len(tokens), err)
+	if current, err := next.SettingsCurrent(); err != nil || current || rawSettings(t, next).Schema != 1 {
+		t.Errorf("SettingsCurrent() = %v, %v, want a file of the first schema", current, err)
 	}
-	if tokens[0].Value != meta.Token && tokens[1].Value != meta.Token {
-		t.Fatal("the legacy token was lost by the rewrite")
-	}
-	_ = created
 }
 
-// A rename through the tokens revoke path also writes under the new label.
-func TestLegacyRevokeWritesNewLabel(t *testing.T) {
-	v, _ := unlockLegacy(t)
-	if err := v.RevokeToken("agent-a"); err != nil {
+// Relabelling takes no check value but the vault's own under the former label of the very file: any other one,
+// and content changed after it was computed, stays as it is and untrusted.
+func TestRelabelLeavesForeignAndTamperedFilesUntrusted(t *testing.T) {
+	v, meta := unlockLegacy(t)
+	settings, tokens := rawSettings(t, v), rawTokens(t, v)
+	foreign, _ := copyLegacyVault(t, "encrypted")
+	if err := os.RemoveAll(foreign.Dir()); err != nil {
 		t.Fatal(err)
 	}
-	doc := rawTokens(t, v)
-	if !tokensMACIs(t, v, doc, tokenMACLabel) || tokensMACIs(t, v, doc, legacyTokenMACLabel) {
-		t.Fatal("tokens.age was not written under the new label only")
+	if err := foreign.Set("x", "token", "x", offering("s3cret-phrase")); err != nil {
+		t.Fatal(err)
 	}
-}
-
-// A value that is valid under neither label is refused, and so is one authenticated with the label of another
-// kind of data.
-func TestSettingsRejectForeignAndTamperedMAC(t *testing.T) {
-	v, _ := unlockLegacy(t)
-	base := rawSettings(t, v)
-
-	for name, label := range map[string]string{
-		"token label":   tokenMACLabel,
-		"legacy token":  legacyTokenMACLabel,
-		"fingerprint":   fingerprintLabel,
-		"legacy finger": legacyFingerprintLabel,
-		"unknown label": "qatlas-connect vault settings v0",
+	for name, c := range map[string]struct {
+		key                       *kitvault.Key
+		settingsLabel, tokenLabel string
+		changed                   bool
+	}{
+		"labels swapped":     {testKey(t, v), formerTokenMACLabel, formerSettingsMACLabel, false},
+		"fingerprint labels": {testKey(t, v), fingerprintLabel, legacyFingerprintLabel, false},
+		"unknown labels":     {testKey(t, v), "qatlas vault settings v0", "qatlas agent tokens v0", false},
+		"another vault":      {testKey(t, foreign), formerSettingsMACLabel, formerTokenMACLabel, false},
+		"changed content":    {testKey(t, v), formerSettingsMACLabel, formerTokenMACLabel, true},
 	} {
-		doc := base
-		mac, err := settingsMACWith(testKey(t, v), doc, label)
-		if err != nil {
-			t.Fatal(err)
+		s, k := settings, tokens
+		s.MAC, _ = settingsMACWith(c.key, s, c.settingsLabel)
+		k.MAC, _ = tokenMACWith(c.key, k.Tokens, c.tokenLabel)
+		if c.changed {
+			s.IdleTimeoutNS++
+			k.Tokens = append([]Token(nil), k.Tokens...)
+			k.Tokens[0].Models = []string{"other"}
 		}
-		doc.MAC = mac
-		writeSettingsDoc(t, v, doc)
-		if _, err := ReadSettings(v.Dir(), testKey(t, v)); !errors.Is(err, ErrSettingsUntrusted) {
-			t.Errorf("%s: ReadSettings() = %v, want ErrSettingsUntrusted", name, err)
-		}
-	}
-
-	for _, label := range []string{settingsMACLabel, legacySettingsMACLabel} {
-		doc := base
-		mac, _ := settingsMACWith(testKey(t, v), doc, label)
-		doc.MAC = mac
-		doc.RetentionDays++ // changed after the MAC was computed
-		writeSettingsDoc(t, v, doc)
-		if _, err := ReadSettings(v.Dir(), testKey(t, v)); !errors.Is(err, ErrSettingsUntrusted) {
-			t.Errorf("tampered under %q: ReadSettings() = %v, want ErrSettingsUntrusted", label, err)
-		}
-	}
-
-	// Both labels, when correct, are accepted.
-	for _, label := range []string{settingsMACLabel, legacySettingsMACLabel} {
-		doc := base
-		mac, _ := settingsMACWith(testKey(t, v), doc, label)
-		doc.MAC = mac
-		writeSettingsDoc(t, v, doc)
-		if _, err := ReadSettings(v.Dir(), testKey(t, v)); err != nil {
-			t.Errorf("label %q: ReadSettings() = %v", label, err)
+		writeSettingsDoc(t, v, s)
+		writeTokenDoc(t, v, k)
+		before := filesOf(t, v.Dir())
+		wantUntrusted(t, unlocked(t, v, meta.Passphrase), name)
+		if !sameFiles(before, filesOf(t, v.Dir())) {
+			t.Errorf("%s: the unlock changed the files", name)
 		}
 	}
 }
 
-func TestTokensRejectForeignAndTamperedMAC(t *testing.T) {
-	v, _ := unlockLegacy(t)
-	base := rawTokens(t, v)
-
-	for name, label := range map[string]string{
-		"settings label":  settingsMACLabel,
-		"legacy settings": legacySettingsMACLabel,
-		"fingerprint":     fingerprintLabel,
-		"unknown label":   "qatlas-connect agent tokens v0",
-	} {
-		doc := base
-		mac, err := tokenMACWith(testKey(t, v), doc.Tokens, label)
-		if err != nil {
-			t.Fatal(err)
-		}
-		doc.MAC = mac
-		writeTokenDoc(t, v, doc)
-		if _, err := v.Tokens(); !errors.Is(err, ErrTokensTampered) {
-			t.Errorf("%s: Tokens() = %v, want ErrTokensTampered", name, err)
-		}
-	}
-
-	for _, label := range []string{tokenMACLabel, legacyTokenMACLabel} {
-		doc := base
-		mac, _ := tokenMACWith(testKey(t, v), doc.Tokens, label)
-		doc.MAC = mac
-		doc.Tokens = append([]Token(nil), doc.Tokens...)
-		doc.Tokens[0].Models = []string{"other"} // changed after the MAC was computed
-		writeTokenDoc(t, v, doc)
-		if _, err := v.Tokens(); !errors.Is(err, ErrTokensTampered) {
-			t.Errorf("tampered under %q: Tokens() = %v, want ErrTokensTampered", label, err)
-		}
-	}
-}
-
-// A fingerprint is accepted under the current or the legacy label only, never for a changed scope or under a
-// foreign label, and Fingerprint itself only ever yields the current one.
+// A fingerprint holds under the current label only, never for a changed scope or under another label.
 func TestFingerprintMatches(t *testing.T) {
 	scope := vorbildScope("")
 	current := Fingerprint(scope, "id1")
-	legacy := fingerprintWith(legacyFingerprintLabel, scope, "id1")
-	if current == legacy {
-		t.Fatal("the labels do not separate the fingerprints")
-	}
-	if !FingerprintMatches(current, scope, "id1") || !FingerprintMatches(legacy, scope, "id1") {
-		t.Fatal("a fingerprint of either label must match")
+	if !FingerprintMatches(current, scope, "id1") {
+		t.Fatal("the current fingerprint must match")
 	}
 	changed := scope
 	changed.Targets = []string{"repos/o/other"}
-	foreign := fingerprintWith("qatlas-connect agent tokens v1", scope, "id1")
-	for name, stored := range map[string]string{"current": current, "legacy": legacy, "foreign": foreign, "empty": ""} {
-		if name == "foreign" || name == "empty" {
-			if FingerprintMatches(stored, scope, "id1") {
-				t.Errorf("%s fingerprint matched", name)
-			}
-			continue
-		}
-		if FingerprintMatches(stored, changed, "id1") || FingerprintMatches(stored, scope, "id2") {
-			t.Errorf("%s fingerprint matched a changed scope or entry", name)
+	if FingerprintMatches(current, changed, "id1") || FingerprintMatches(current, scope, "id2") {
+		t.Error("the fingerprint matched a changed scope or entry")
+	}
+	for name, stored := range map[string]string{"former label": fingerprintWith(legacyFingerprintLabel, scope, "id1"),
+		"foreign label": fingerprintWith(tokenMACLabel, scope, "id1"), "empty": ""} {
+		if FingerprintMatches(stored, scope, "id1") {
+			t.Errorf("%s: the fingerprint matched", name)
 		}
 	}
 }

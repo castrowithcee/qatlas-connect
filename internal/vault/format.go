@@ -31,13 +31,10 @@ type Entry struct {
 }
 
 // document is the JSON shape held, encrypted, by secrets.age and by the secrets.json of an earlier release.
-// Approvals, by connection name, are those an earlier release kept in secrets.age: they hold only in the
-// process whose unlock moved the vault from its X25519 key, which takes them over into approvals.age (see
-// adoptApprovals), and nothing adds one. Read until the next major release.
+// Approvals an earlier release kept in it are not read, and the next write leaves them out.
 type document struct {
-	Schema    int                 `json:"schema"`
-	Entries   map[string]Entry    `json:"entries,omitempty"`
-	Approvals map[string]Approval `json:"approvals,omitempty"`
+	Schema  int              `json:"schema"`
+	Entries map[string]Entry `json:"entries,omitempty"`
 }
 
 func newDocument() *document {
@@ -160,13 +157,12 @@ func encodeDocument(path string, d *document) ([]byte, error) {
 	return data, nil
 }
 
-// withoutApprovals is the kit's switch filter: encrypting a plaintext document never takes over approvals it
-// holds, since nothing proves who wrote them.
-func withoutApprovals(data []byte) ([]byte, error) {
+// readableDocument is the kit's switch filter: encrypting a plaintext document takes over what this package
+// reads of it, and refuses one it cannot read.
+func readableDocument(data []byte) ([]byte, error) {
 	doc, err := decodeDocument(plainFile, data)
 	if err != nil {
 		return nil, err
 	}
-	doc.Approvals = nil
 	return encodeDocument(plainFile, doc)
 }
