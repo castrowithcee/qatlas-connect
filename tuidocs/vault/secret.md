@@ -12,7 +12,7 @@ A **secret** is the password or key a credential logs in with. Both questions be
 
 Type or paste the value. The line shows only dots, and the program never shows a stored value again. The question names the credential and the place it goes to: the system keyring, which is the password store of your computer, or the vault.
 
-- {enter} stores it at once, without a further {save}. A value stored there before is replaced and cannot be brought back. With an encrypted vault the passphrase may be asked first. The very first secret in the vault brings the offer to set one.
+- {enter} stores it at once, without a further {save}. A value stored there before is replaced and cannot be brought back. With an encrypted vault the passphrase may be asked first. If the vault has no passphrase yet, you set it first. Without one nothing is stored.
 - {back} stores nothing. An earlier value stays.
 
 An empty line is refused. Cancel when you are not sure that the value belongs to the row shown: a wrong one only shows when the service refuses the login. Test a connection that uses it afterwards.

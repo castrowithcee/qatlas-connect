@@ -100,10 +100,8 @@ func TestUntrustedSettingsAgeNeverTruncates(t *testing.T) {
 func TestUnencryptedVaultKeepsNinetyDays(t *testing.T) {
 	root := t.TempDir()
 	v := vault.New(root)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("gh", "token", "synthetic", nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()),
+		vaulttest.Secret{Credential: "gh", Role: "token", Value: "synthetic"})
 	old, recent := oldDay(t, v.Dir(), 100), oldDay(t, v.Dir(), 80)
 	appendVia(t, v, v.Dir())
 	if exists(old) || !exists(recent) {

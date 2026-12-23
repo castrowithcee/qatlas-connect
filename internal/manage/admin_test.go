@@ -30,10 +30,8 @@ func adminVault(t *testing.T) (unlocked, locked *vault.Vault) {
 func TestAdminRequiredByVaultState(t *testing.T) {
 	unlocked, locked := adminVault(t)
 	plain := vault.New(t.TempDir())
-	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
-	if err := plain.Set("c", "token", "synthetic", nil); err != nil {
-		t.Fatalf("Set() = %v", err)
-	}
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()),
+		vaulttest.Secret{Credential: "c", Role: "token", Value: "synthetic"})
 
 	for _, tc := range []struct {
 		name             string

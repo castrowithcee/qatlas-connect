@@ -31,6 +31,9 @@ func (m *Model) finishSetupSave() tea.Cmd {
 	if !plan.newCredential || storageType(plan.storage) != config.CredentialTypeVault {
 		return m.saveSetup(nil)
 	}
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(m.finishSetupSave)
+	}
 	if offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault()); err != nil || !offerNeeded {
 		return m.saveSetup(nil)
 	}

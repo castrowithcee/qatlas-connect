@@ -17,7 +17,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -242,7 +241,7 @@ func TestImportSecretsRollsBackEverySecret(t *testing.T) {
 				// Values the import overwrites, which a rollback must put back.
 				dst.sec.entries["mail-key.api-key"] = secOldKeyring
 				if st.vault {
-					if err := vault.New(vaulttest.Unencrypted(t, dst.dir)).Set("spare-key", "api-key", secOldVault, asking("")); err != nil {
+					if err := dst.v.Set("spare-key", "api-key", secOldVault, asking(secVaultPP)); err != nil {
 						t.Fatal(err)
 					}
 				}

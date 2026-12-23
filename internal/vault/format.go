@@ -30,11 +30,10 @@ type Entry struct {
 	Modified     time.Time         `json:"modified"`
 }
 
-// document is the JSON shape held by secrets.json and, encrypted, by secrets.age. Approvals, by connection
-// name, are those an earlier release kept in secrets.age: they hold only in the process whose unlock moved the
-// vault from its X25519 key, which takes them over into approvals.age (see adoptApprovals), and nothing adds
-// one. Read until the next major release. An unencrypted vault binds no
-// connection and never keeps them.
+// document is the JSON shape held, encrypted, by secrets.age and by the secrets.json of an earlier release.
+// Approvals, by connection name, are those an earlier release kept in secrets.age: they hold only in the
+// process whose unlock moved the vault from its X25519 key, which takes them over into approvals.age (see
+// adoptApprovals), and nothing adds one. Read until the next major release.
 type document struct {
 	Schema    int                 `json:"schema"`
 	Entries   map[string]Entry    `json:"entries,omitempty"`
@@ -161,8 +160,8 @@ func encodeDocument(path string, d *document) ([]byte, error) {
 	return data, nil
 }
 
-// withoutApprovals is the kit's switch filter: approvals bind connections only while the vault is
-// encrypted, so neither direction of a switch carries them over.
+// withoutApprovals is the kit's switch filter: encrypting a plaintext document never takes over approvals it
+// holds, since nothing proves who wrote them.
 func withoutApprovals(data []byte) ([]byte, error) {
 	doc, err := decodeDocument(plainFile, data)
 	if err != nil {

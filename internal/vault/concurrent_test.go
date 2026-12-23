@@ -5,8 +5,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -18,36 +16,27 @@ const (
 	concNext       = "synthetic-passphrase-next"
 )
 
-// concEnv is a vault two processes share: a, which a person manages it through, unlocked where it is
-// encrypted, and the directory a second process opens on its own.
+// concEnv is a vault two processes share: a, which a person manages it through, unlocked, and the directory a
+// second process opens on its own.
 type concEnv struct {
 	dir        string
-	encrypted  bool
 	a          *Vault
 	passphrase string
 }
 
-func newConcEnv(t *testing.T, encrypted bool) *concEnv {
+func newConcEnv(t *testing.T) *concEnv {
 	t.Helper()
 	lowWorkFactor(t)
-	e := &concEnv{dir: t.TempDir(), encrypted: encrypted, passphrase: concPassphrase}
-	offer := PassphraseFunc(nil)
-	if encrypted {
-		offer = offering(concPassphrase)
-	} else {
-		vaulttest.Unencrypted(t, e.dir)
-	}
-	if err := New(e.dir).Set(rotCredential, rotRole, rotOld, offer); err != nil {
+	e := &concEnv{dir: t.TempDir(), passphrase: concPassphrase}
+	if err := New(e.dir).Set(rotCredential, rotRole, rotOld, offering(concPassphrase)); err != nil {
 		t.Fatal(err)
 	}
 	if err := New(e.dir).Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
 		t.Fatal(err)
 	}
 	e.a = New(e.dir)
-	if encrypted {
-		if _, err := e.a.Unlock(concPassphrase); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := e.a.Unlock(concPassphrase); err != nil {
+		t.Fatal(err)
 	}
 	return e
 }
@@ -56,10 +45,8 @@ func newConcEnv(t *testing.T, encrypted bool) *concEnv {
 func (e *concEnv) rotate(t *testing.T, name string) {
 	t.Helper()
 	b := New(e.dir)
-	if e.encrypted {
-		if _, err := b.Unlock(concPassphrase); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := b.Unlock(concPassphrase); err != nil {
+		t.Fatal(err)
 	}
 	old, found, _, err := b.Get(name, rotRole, nil)
 	if err != nil || !found {
@@ -83,35 +70,27 @@ func (e *concEnv) wantRotated(t *testing.T, name string) {
 	}
 }
 
-func forms(t *testing.T, encrypted, plain bool, run func(t *testing.T, e *concEnv)) {
-	for _, enc := range []bool{false, true} {
-		if enc && !encrypted || !enc && !plain {
-			continue
-		}
-		t.Run(fmt.Sprintf("encrypted=%v", enc), func(t *testing.T) { run(t, newConcEnv(t, enc)) })
-	}
-}
+func inVault(t *testing.T, run func(t *testing.T, e *concEnv)) { run(t, newConcEnv(t)) }
 
-// A process that holds the vault, unlocked where it is encrypted, while another process stores a rotated
+// A process that holds the vault, unlocked, while another process stores a rotated
 // refresh token, writes the vault on disk under the write lock: whatever it writes, the rotation stays, on disk
 // and in what it reads afterwards.
 func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 	cases := []struct {
-		name             string
-		encrypted, plain bool
+		name string
 		// prepare runs before the rotation and returns the write that follows it.
 		prepare func(t *testing.T, e *concEnv) func() error
 	}{
-		{"set another role", true, true, func(t *testing.T, e *concEnv) func() error {
+		{"set another role", func(t *testing.T, e *concEnv) func() error {
 			return func() error { return e.a.Set(rotCredential, "client_id", "synthetic-client", nil) }
 		}},
-		{"set with id", true, true, func(t *testing.T, e *concEnv) func() error {
+		{"set with id", func(t *testing.T, e *concEnv) func() error {
 			return func() error {
 				_, err := e.a.SetUndoableWithID("wiki-reader", "c0ffee00", "token", "synthetic-other", nil)
 				return err
 			}
 		}},
-		{"record credential ids", true, true, func(t *testing.T, e *concEnv) func() error {
+		{"record credential ids", func(t *testing.T, e *concEnv) func() error {
 			return func() error {
 				recorded, _, err := e.a.RecordCredentialIDs(map[string]string{rotCredential: "c0ffee00"})
 				if err == nil && recorded != 1 {
@@ -120,7 +99,7 @@ func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 				return err
 			}
 		}},
-		{"delete", true, true, func(t *testing.T, e *concEnv) func() error {
+		{"delete", func(t *testing.T, e *concEnv) func() error {
 			return func() error {
 				removed, err := e.a.Delete("wiki-reader", "token", nil)
 				if err == nil && !removed {
@@ -129,23 +108,23 @@ func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 				return err
 			}
 		}},
-		{"approve", true, false, func(t *testing.T, e *concEnv) func() error {
+		{"approve", func(t *testing.T, e *concEnv) func() error {
 			return func() error { return e.a.Approve([]Scope{wikiScope()}) }
 		}},
-		{"approve connections", true, false, func(t *testing.T, e *concEnv) func() error {
+		{"approve connections", func(t *testing.T, e *concEnv) func() error {
 			return func() error {
 				return e.a.ApproveConnections([]Scope{wikiScope()}, map[string]string{"wiki": "conn-id"})
 			}
 		}},
-		{"revoke", true, false, func(t *testing.T, e *concEnv) func() error {
+		{"revoke", func(t *testing.T, e *concEnv) func() error {
 			approveScopes(t, e.a, wikiScope())
 			return func() error { _, err := e.a.Revoke([]string{"wiki"}); return err }
 		}},
-		{"carry approval", true, false, func(t *testing.T, e *concEnv) func() error {
+		{"carry approval", func(t *testing.T, e *concEnv) func() error {
 			approveScopes(t, e.a, wikiScope())
 			return func() error { _, _, err := e.a.CarryApproval("wiki", "wiki-main", "conn-id"); return err }
 		}},
-		{"approve with token", true, false, func(t *testing.T, e *concEnv) func() error {
+		{"approve with token", func(t *testing.T, e *concEnv) func() error {
 			approveScopes(t, e.a, wikiScope())
 			token := createToken(t, e.a, "agent", "wiki")
 			copied := wikiScope()
@@ -158,27 +137,24 @@ func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 				return err
 			}
 		}},
-		{"rename credential", true, true, func(t *testing.T, e *concEnv) func() error {
+		{"rename credential", func(t *testing.T, e *concEnv) func() error {
 			return func() error {
 				_, _, err := e.a.RenameCredential(CredentialRename{From: "wiki-reader", To: "wiki-renamed", Entry: true})
 				return err
 			}
 		}},
-		{"clear rename marker", true, true, func(t *testing.T, e *concEnv) func() error {
+		{"clear rename marker", func(t *testing.T, e *concEnv) func() error {
 			if _, _, err := e.a.RenameCredential(CredentialRename{From: "wiki-reader", To: "wiki-renamed", Entry: true,
 				Mark: true}); err != nil {
 				t.Fatal(err)
 			}
 			return func() error { return e.a.ClearRenameMarker("wiki-renamed") }
 		}},
-		{"encrypt", false, true, func(t *testing.T, e *concEnv) func() error {
-			return func() error { return e.a.Encrypt(concPassphrase) }
-		}},
-		{"change passphrase", true, false, func(t *testing.T, e *concEnv) func() error {
+		{"change passphrase", func(t *testing.T, e *concEnv) func() error {
 			e.passphrase = concNext
 			return func() error { return e.a.ChangePassphrase(concPassphrase, concNext) }
 		}},
-		{"unlock merging a pending write", true, false, func(t *testing.T, e *concEnv) func() error {
+		{"unlock merging a pending write", func(t *testing.T, e *concEnv) func() error {
 			e.a.Forget()
 			return func() error {
 				// Queued after the rotation, which merged whatever was pending before it.
@@ -192,7 +168,7 @@ func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 				return err
 			}
 		}},
-		{"checkpoint restore", true, true, func(t *testing.T, e *concEnv) func() error {
+		{"checkpoint restore", func(t *testing.T, e *concEnv) func() error {
 			restore, err := e.a.Checkpoint()
 			if err != nil {
 				t.Fatal(err)
@@ -210,7 +186,7 @@ func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			forms(t, c.encrypted, c.plain, func(t *testing.T, e *concEnv) {
+			inVault(t, func(t *testing.T, e *concEnv) {
 				write := c.prepare(t, e)
 				e.rotate(t, rotCredential)
 				if err := write(); err != nil {
@@ -226,12 +202,11 @@ func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 // entry, the same role, or the entry under the name the undone write gave it.
 func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 	cases := []struct {
-		name             string
-		encrypted, plain bool
+		name string
 		// write returns the undo, the name the rotation finds the token under, and a check after the undo.
 		write func(t *testing.T, e *concEnv) (undo func() error, rotated string, check func(t *testing.T))
 	}{
-		{"set of another role", true, true, func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
+		{"set of another role", func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
 			undo, err := e.a.SetUndoable(rotCredential, "client_id", "synthetic-client", nil)
 			if err != nil {
 				t.Fatal(err)
@@ -242,14 +217,14 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 				}
 			}
 		}},
-		{"set of the same role", true, true, func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
+		{"set of the same role", func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
 			undo, err := e.a.SetUndoable(rotCredential, rotRole, "synthetic-refresh-consent", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			return undo, rotCredential, func(*testing.T) {}
 		}},
-		{"record credential ids", true, true, func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
+		{"record credential ids", func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
 			_, undo, err := e.a.RecordCredentialIDs(map[string]string{rotCredential: "c0ffee00"})
 			if err != nil {
 				t.Fatal(err)
@@ -260,7 +235,7 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 				}
 			}
 		}},
-		{"carry approval", true, false, func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
+		{"carry approval", func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
 			approveScopes(t, e.a, wikiScope())
 			_, undo, err := e.a.CarryApproval("wiki", "wiki-main", "conn-id")
 			if err != nil {
@@ -272,7 +247,7 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 				}
 			}
 		}},
-		{"rename credential", true, true, func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
+		{"rename credential", func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
 			_, undo, err := e.a.RenameCredential(CredentialRename{From: rotCredential, To: "consent-renamed", Entry: true})
 			if err != nil {
 				t.Fatal(err)
@@ -283,7 +258,7 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 				}
 			}
 		}},
-		{"checkpoint restore", true, true, func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
+		{"checkpoint restore", func(t *testing.T, e *concEnv) (func() error, string, func(*testing.T)) {
 			restore, err := e.a.Checkpoint()
 			if err != nil {
 				t.Fatal(err)
@@ -300,7 +275,7 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			forms(t, c.encrypted, c.plain, func(t *testing.T, e *concEnv) {
+			inVault(t, func(t *testing.T, e *concEnv) {
 				undo, rotated, check := c.write(t, e)
 				e.rotate(t, rotated)
 				if err := undo(); err != nil {
@@ -317,7 +292,7 @@ func TestUndoKeepsATokenRotatedSince(t *testing.T) {
 // import does, stays when the checkpoint is restored, and the checkpoint's writes before and after it are
 // taken back.
 func TestRestoreKeepsARotationOfTheSameVault(t *testing.T) {
-	forms(t, true, true, func(t *testing.T, e *concEnv) {
+	inVault(t, func(t *testing.T, e *concEnv) {
 		restore, err := e.a.Checkpoint()
 		if err != nil {
 			t.Fatal(err)
@@ -350,34 +325,24 @@ func TestRestoreKeepsARotationOfTheSameVault(t *testing.T) {
 // The undo of the vault's first write leaves a role that another process changed since.
 func TestUndoOfTheFirstWriteKeepsARotation(t *testing.T) {
 	lowWorkFactor(t)
-	for _, encrypted := range []bool{false, true} {
-		t.Run(fmt.Sprintf("encrypted=%v", encrypted), func(t *testing.T) {
-			e := &concEnv{dir: t.TempDir(), encrypted: encrypted, passphrase: concPassphrase}
-			e.a = New(e.dir)
-			offer := PassphraseFunc(nil)
-			if encrypted {
-				offer = offering(concPassphrase)
-			} else {
-				vaulttest.Unencrypted(t, e.dir)
-			}
-			undo, err := e.a.SetUndoable(rotCredential, rotRole, rotOld, offer)
-			if err != nil {
-				t.Fatal(err)
-			}
-			e.rotate(t, rotCredential)
-			if err := undo(); err != nil {
-				t.Fatal(err)
-			}
-			e.wantRotated(t, rotCredential)
-		})
+	e := &concEnv{dir: t.TempDir(), passphrase: concPassphrase}
+	e.a = New(e.dir)
+	undo, err := e.a.SetUndoable(rotCredential, rotRole, rotOld, offering(concPassphrase))
+	if err != nil {
+		t.Fatal(err)
 	}
+	e.rotate(t, rotCredential)
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	e.wantRotated(t, rotCredential)
 }
 
 // Management writes and rotations through vault values of their own, as separate processes hold them, run
 // at the same time: no rotation is lost, every rotation is based on the one before it, and every management
 // write is kept.
 func TestManagementWritesAndRotationsInParallel(t *testing.T) {
-	forms(t, true, true, func(t *testing.T, e *concEnv) {
+	inVault(t, func(t *testing.T, e *concEnv) {
 		const (
 			rotators  = 3
 			managers  = 3
@@ -386,10 +351,8 @@ func TestManagementWritesAndRotationsInParallel(t *testing.T) {
 		)
 		open := func() *Vault {
 			v := New(e.dir)
-			if e.encrypted {
-				if _, err := v.Unlock(concPassphrase); err != nil {
-					t.Error(err)
-				}
+			if _, err := v.Unlock(concPassphrase); err != nil {
+				t.Error(err)
 			}
 			return v
 		}
@@ -433,13 +396,11 @@ func TestManagementWritesAndRotationsInParallel(t *testing.T) {
 						errs <- err
 						return
 					}
-					if e.encrypted {
-						scope := wikiScope()
-						scope.Connection = fmt.Sprintf("wiki-%d", j)
-						if err := v.Approve([]Scope{scope}); err != nil {
-							errs <- err
-							return
-						}
+					scope := wikiScope()
+					scope.Connection = fmt.Sprintf("wiki-%d", j)
+					if err := v.Approve([]Scope{scope}); err != nil {
+						errs <- err
+						return
 					}
 				}
 			}(j)
@@ -466,12 +427,10 @@ func TestManagementWritesAndRotationsInParallel(t *testing.T) {
 			if got, _, _, err := reader.Get("wiki-reader", fmt.Sprintf("role-%d", j), nil); err != nil || got != want {
 				t.Errorf("role-%d = %q, %v; want %q", j, got, err, want)
 			}
-			if e.encrypted {
-				scope := wikiScope()
-				scope.Connection = fmt.Sprintf("wiki-%d", j)
-				if err := reader.CheckApproval(scope); err != nil {
-					t.Errorf("approval of %s lost: %v", scope.Connection, err)
-				}
+			scope := wikiScope()
+			scope.Connection = fmt.Sprintf("wiki-%d", j)
+			if err := reader.CheckApproval(scope); err != nil {
+				t.Errorf("approval of %s lost: %v", scope.Connection, err)
 			}
 		}
 	})

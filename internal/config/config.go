@@ -405,8 +405,8 @@ const (
 	// CredentialTypeKeyring resolves from the system credential store. A derived environment variable
 	// overrides it, so the same credential still works in a container.
 	CredentialTypeKeyring = "keyring"
-	// CredentialTypeVault resolves from the vault directory beside this file, unencrypted or encrypted to
-	// a passphrase. Like CredentialTypeKeyring it is overridden by a derived environment variable, and it
+	// CredentialTypeVault resolves from the vault directory beside this file, encrypted to a
+	// passphrase. Like CredentialTypeKeyring it is overridden by a derived environment variable, and it
 	// consults no other stage: a vault credential either names its variable or keeps its secrets in the
 	// vault, never in the system keyring.
 	CredentialTypeVault = "vault"

@@ -219,9 +219,9 @@ type HandRename struct {
 // connection and the name of the credential it was given for.
 type approvalRef struct{ connectionID, credential string }
 
-// HandRenames finds the HandRename of every approval names lists, sorted by approval: the names of an
-// unencrypted vault or of one unlocked in this process (vault.Vault.KnownNames), or what a vault process that
-// holds it unlocked tells. It reads no secret and writes nothing.
+// HandRenames finds the HandRename of every approval names lists, sorted by approval: the names of a vault
+// unlocked in this process (vault.Vault.KnownNames), or what a vault process that holds it unlocked tells. It
+// reads no secret and writes nothing.
 func HandRenames(cfg *config.Config, names vault.Names) []HandRename {
 	refs := make(map[string]approvalRef, len(names.Approvals))
 	for name, id := range names.Approvals {

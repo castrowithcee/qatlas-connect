@@ -22,12 +22,12 @@ var workflowsCreate = capability.Descriptor{
 	Tags:     []string{"n8n", "workflows", "create", "automation"},
 	Risk:     n8nChangeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + createInputProperties + `,` +
+	InputSchema: json.RawMessage(`{"type":"object","properties":{` + workflowWriteInputProperties + `,` +
 		`"project_id":` + targetIDSchema + `,` + workflowDetailProperties + `},` +
 		`"required":["name","nodes","connections","settings"],` +
 		`"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(workflowDetailSchema),
-	Arguments: append(append(createWriteArguments("A parameter holding "+withheldPlaceholder+", or a node with "+
+	Arguments: append(append(workflowWriteArguments("A parameter holding "+withheldPlaceholder+", or a node with "+
 		"parameters_withheld true, is refused: a new workflow has no value to restore"),
 		capability.Argument{Name: "project_id", Description: "Project to create the workflow in; required, " +
 			"and must be inside this connection's project allow-list, when this connection restricts projects, " +

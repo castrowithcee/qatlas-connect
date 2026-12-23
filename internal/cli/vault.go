@@ -85,10 +85,11 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"what they changed; 'vault passphrase' and 'qconnect update' lock it first. A\n" +
 			"process at the vault's socket that fails the check or does not answer is reported with its\n" +
 			"process id and how to end it, never answered by asking for the passphrase instead. No command\n" +
-			"ever shows a stored secret back.\n\n" +
+			"ever shows a stored secret back. A vault an earlier version left without a passphrase hands out\n" +
+			"and takes no secret, also with vault-locked, until 'vault encrypt' sets one.\n\n" +
 			"Beside the vault itself, every invoke over the CLI and the MCP broker appends one entry to a\n" +
 			"hash-chained invocation log under this same directory, whether the vault exists or not, is locked,\n" +
-			"or is unencrypted. While a vault process holds the vault unlocked, it writes each entry itself and\n" +
+			"or has no passphrase. While a vault process holds the vault unlocked, it writes each entry itself and\n" +
 			"signs it with a key derived from the vault's key, which never leaves it; a run that unlocked the\n" +
 			"vault itself signs its entries the same way, and every other entry stays unverified. 'vault logs\n" +
 			"verify' checks that chain, and the check values too while a vault process runs.",
@@ -98,17 +99,17 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 
 	status := &cobra.Command{
 		Use:   "status",
-		Short: "Show whether the vault exists, is encrypted, and is unlocked",
-		Long: "Reports the vault's state (absent, unencrypted, locked, or unlocked), how many credentials it\n" +
-			"holds, and how many entries are queued in pending, added or changed while it was locked. The\n" +
-			"entry count is unknown unless this run holds the key: counting needs the passphrase, the same\n" +
-			"way reading a secret does. The state is the effective one: unlocked while a vault process holds\n" +
-			"the vault open for every connection. For an encrypted vault it also reports that process\n" +
-			"(process running, with its pid, when it locks itself, and its update behaviour, which says\n" +
-			"whether 'qconnect update' hands the vault over to the new program or locks it, or none), and warns\n" +
-			"of a vault process of the release before qatlas-connect that still holds the vault unlocked, with\n" +
-			"its pid; for an unencrypted one it warns that connections are not bound to approvals. It asks for\n" +
-			"no passphrase and shows no secret value." + keepStatusHelp,
+		Short: "Show whether the vault exists, has a passphrase, and is unlocked",
+		Long: "Reports the vault's state (absent, no passphrase, locked, or unlocked; the machine formats call no\n" +
+			"passphrase unencrypted), how many credentials it holds, and how many entries are queued in pending,\n" +
+			"added or changed while it was locked. The entry count is unknown unless this run holds the key:\n" +
+			"counting needs the passphrase, the same way reading a secret does. The state is the effective one:\n" +
+			"unlocked while a vault process holds the vault open for every connection. For an encrypted vault it\n" +
+			"also reports that process (process running, with its pid, when it locks itself, and its update\n" +
+			"behaviour, which says whether 'qconnect update' hands the vault over to the new program or locks it,\n" +
+			"or none), and warns of a vault process of the release before qatlas-connect that still holds the\n" +
+			"vault unlocked, with its pid; for one without a passphrase it says how to set it. It asks for no\n" +
+			"passphrase and shows no secret value." + keepStatusHelp,
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultStatus(c, opts)
@@ -132,8 +133,8 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"restart at the latest. It keeps other processes of this user from reading its memory, but less\n" +
 			"strictly than on Linux: a process of this user that takes over one of its threads, or that runs\n" +
 			"elevated with the debug privilege, still can. On other platforms the vault stays unlocked only for\n" +
-			"this process. Run against a vault that is not encrypted and locked, it asks for nothing and just\n" +
-			"reports the vault's status.\n\n" +
+			"this process. Run against a vault that is not locked, it asks for nothing and just reports the\n" +
+			"vault's status; one without a passphrase needs 'qconnect vault encrypt' instead.\n\n" +
 			"The first unlock after the idle timeout, the admin session timeout, and the log retention moved\n" +
 			"into the vault shows the values config.yaml still holds for them (vault.idle_timeout,\n" +
 			"vault.admin_timeout, logs.retention_days) on stderr and asks once whether to take them over into\n" +
@@ -177,14 +178,17 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 
 	encrypt := &cobra.Command{
 		Use:   "encrypt",
-		Short: "Switch the vault's encryption on",
+		Short: "Set the passphrase of a vault that has none",
 		Long: "Asks for a passphrase on the terminal, typed twice, and encrypts the vault to it: a fresh key\n" +
 			"pair is generated, the private key is wrapped with the passphrase as key.age, and whatever the\n" +
-			"vault already holds is re-encrypted as secrets.age. The plaintext document is removed only once\n" +
-			"the encrypted one is safely written. Run against a vault that is already encrypted, it changes\n" +
-			"nothing and says to use 'qconnect vault passphrase' instead; a passphrase left empty, or a mismatch\n" +
-			"between the two entries, aborts the same way, without touching any file.\n\n" +
-			"From then on the vault hands a secret only to a connection it approved as it is configured, and\n" +
+			"vault already holds is taken over into secrets.age. The plaintext document an earlier version left\n" +
+			"is removed only once the encrypted one is safely written, so an interrupted run is simply repeated.\n" +
+			"Run against a vault that is already encrypted, it changes nothing and says to use\n" +
+			"'qconnect vault passphrase' instead; a passphrase left empty, or a mismatch between the two\n" +
+			"entries, aborts the same way, without touching any file. Files of an earlier encrypted vault beside\n" +
+			"the plaintext document are moved to a directory of their own, which the command names.\n\n" +
+			"A vault without a passphrase hands out and takes no secret until this command, or 'qconnect tui',\n" +
+			"sets one. From then on it hands a secret only to a connection it approved as it is configured, and\n" +
 			"fails any other with approval-required. Every connection that reads from the vault at this\n" +
 			"moment is approved at once, except one whose extra certificate fails its check. The\ncommand names both.",
 		Args: noArgs,
@@ -199,7 +203,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 		Long: "Asks for the current passphrase once and the new one twice, all on the terminal, and\n" +
 			"re-encrypts only key.age with it. Every stored secret, the key pair, and the recipient stay\n" +
 			"exactly as they were. A wrong current passphrase, an empty new one, or a mismatch between the\n" +
-			"two new entries aborts without touching any file. Run against a vault that is not encrypted, it\n" +
+			"two new entries aborts without touching any file. Run against a vault without a passphrase, it\n" +
 			"refuses and says to use 'qconnect vault encrypt' instead. A vault process that holds the vault\n" +
 			"unlocked with the old passphrase is locked once all three entries are made, and the command\n" +
 			"says so; 'qconnect vault unlock' opens the vault again.",
@@ -273,9 +277,9 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"from the vault, is stale; approving every open connection also removes it and names it. One that\n" +
 			"a 'qconnect config rename' left when it stopped early is also named with its connection and the\n" +
 			"rename that gives the connection that name. So is a credential whose vault entry such a rename\n" +
-			"left under the new name, unencrypted vault included, with the command that finishes the rename\n" +
-			"and the one that puts it back. --output json lists both under rename_leftovers, each with its kind:\n" +
-			"connection with approval and connection, or credential with credential, new, and approvals.\n" +
+			"left under the new name, with the command that finishes the rename and the one that puts it\n" +
+			"back. --output json lists both under rename_leftovers, each with its kind: connection with\n" +
+			"approval and connection, or credential with credential, new, and approvals.\n" +
 			"A connection or credential renamed by hand in config.yaml, while the vault still holds its\n" +
 			"approval or entry under the old name, is always named with the 'qconnect config rename <kind> <old>\n" +
 			"<new> --adopt' command that moves them after it, or without a command where it is unclear which\n" +
@@ -285,10 +289,10 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"--connection leaves a stale approval untouched. A name given with --connection that does not read a\n" +
 			"stored vault credential at all is refused before anything is approved; one that is already approved\n" +
 			"as it is configured now is reported and left alone, nothing written.\n\n" +
-			"Run against a vault that is not encrypted, which binds no connection to any approval, it says so and\n" +
-			"changes nothing; with nothing open it says so too. Run from an interactive terminal it asks, like\n" +
-			"every 'vault' command but status, unlock, and lock, for the passphrase of an encrypted vault there\n" +
-			"once before doing anything; a wrong passphrase fails with usage.\n\n" +
+			"Without a vault there is nothing to approve, and it says so; a vault without a passphrase fails with\n" +
+			"vault-locked until one is set, which approves its connections. With nothing open it says so too.\n" +
+			"Run from an interactive terminal it asks, like every 'vault' command but status, unlock, and lock,\n" +
+			"for the vault's passphrase once before doing anything; a wrong passphrase fails with usage.\n\n" +
 			"Without a terminal it approves with an agent token instead (see 'qconnect vault token'): the one in\n" +
 			"QCONNECT_AGENT_TOKEN, else in the nearest .qatlas/local/connect/agent.env of the working directory or\n" +
 			"a directory above it, else in ~/.qatlas/local/connect/agent.env, as a line\n" +
@@ -334,7 +338,7 @@ func newVaultLogsCommand(opts *Options) *cobra.Command {
 			"An entry is written after the response, so a request that never got one is not logged, except an\n" +
 			"invoke that was cancelled after it started, which has no resp_bytes. No argument, search\n" +
 			"term, result, secret, target, or URL query ever reaches the log, and an entry is written even\n" +
-			"where the vault does not exist yet, is locked, or is unencrypted; a logging failure, such as an\n" +
+			"where the vault does not exist yet, is locked, or has no passphrase; a logging failure, such as an\n" +
 			"unwritable directory, is a warning beside the invoke's own result, never a reason to change it.\n\n" +
 			"Entries are linked by a SHA-256 hash chain that spans day boundaries, so a changed or deleted\n" +
 			"entry, or a day file missing from the middle, can be found later; 'vault logs verify' checks it.\n" +
@@ -366,14 +370,14 @@ func newVaultLogsVerifyCommand(opts *Options) *cobra.Command {
 			"An entry also carries a check value, an HMAC-SHA256 of the line under a log key derived from the\n" +
 			"vault's own key, when it was written while the vault's key was at hand: by the vault process that\n" +
 			"'qconnect vault unlock' starts, or by a run that unlocked the vault itself. Every other entry, one\n" +
-			"written while the vault was locked without a vault process, unencrypted, or absent, carries none\n" +
+			"written while the vault was locked without a vault process, without a passphrase, or absent, carries none\n" +
 			"and is unverified, which never breaks the chain by itself. While a vault process holds the vault\n" +
 			"unlocked, verify has it check every check value, without the key ever leaving it; a check value\n" +
 			"that does not match marks its entry changed and breaks the chain, even on the very last entry. While\n" +
 			"the vault is locked, verify checks the chain alone and reports the check values as not checked; it\n" +
 			"never asks for the passphrase, so run 'qconnect vault unlock' first to have them checked.\n\n" +
 			"The report says whether the check values were checked (mac_check: checked, vault-locked, or\n" +
-			"no-vault-key for a vault that is unencrypted or absent) and has one row per day: its date, how many\n" +
+			"no-vault-key for a vault without a passphrase or absent) and has one row per day: its date, how many\n" +
 			"entries it holds, how many of those carry no check value (unverified), how many carry one nobody\n" +
 			"checked (unchecked), how many lines are damaged, how many lines fail their check value (changed),\n" +
 			"how many entries are missing right before an entry of that day, and the first problem found, empty\n" +
@@ -384,7 +388,7 @@ func newVaultLogsVerifyCommand(opts *Options) *cobra.Command {
 			"stays intact. A line that does not parse and has no such marker right after it still breaks the\n" +
 			"chain, as does a changed line.\n\n" +
 			"It only reads the log: no terminal, no passphrase, and no provider are needed, and it runs the\n" +
-			"same way against a vault that does not exist yet, is locked, or is unencrypted.\n\n" +
+			"same way against a vault that does not exist yet, is locked, or has no passphrase.\n\n" +
 			"The chain only ever links an entry to the one after it, so removing the most recent entries\n" +
 			"without adding a new one leaves nothing to notice they are gone; only a change before the last\n" +
 			"surviving entry is caught this way. A check value catches a change to an entry itself, the last one\n" +
@@ -434,7 +438,7 @@ func newVaultLogsStatsCommand(opts *Options) *cobra.Command {
 			"the entries; either one left out leaves that end open, and without both every recorded day counts.\n\n" +
 			"It only reads the log, without checking its chain or check values (see 'vault logs verify'), and\n" +
 			"shows no argument, result, or secret: no terminal, no passphrase, and no provider are needed, and\n" +
-			"it runs the same way against a vault that does not exist yet, is locked, or is unencrypted.\n\n" +
+			"it runs the same way against a vault that does not exist yet, is locked, or has no passphrase.\n\n" +
 			"The output is " + toonContract + " with LF line endings. --output json returns the same data as\n" +
 			"JSON.",
 		Args: noArgs,
@@ -679,10 +683,6 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 	if err != nil {
 		return classifyUserError(err)
 	}
-	if status.State == vault.StateUnencrypted {
-		addWarning(&status.Warning, "while the vault is unencrypted, connections are not bound to approvals: "+
-			"any connection reading a vault credential gets its secret")
-	}
 	if status.ApprovalsMissing {
 		addWarning(&status.Warning, "the vault holds no approvals since it moved to a post-quantum key: every "+
 			"connection that reads a vault credential ends with approval-required until it is approved again with "+
@@ -697,7 +697,7 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 	if process.State != "" && process.State != "unsupported" {
 		noteEarlier(opts, v, &status.Warning)
 	}
-	return emit(c, opts, vaultStatusObject(status, process))
+	return emit(c, opts, statusFor(opts.Format, vaultStatusObject(status, process)))
 }
 
 func addWarning(warning *string, text string) {
@@ -813,8 +813,8 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 		return classifyUserError(err)
 	}
 	if state != vault.StateLocked {
-		// Nothing needs a passphrase: an absent or unencrypted vault has none, and one already unlocked in
-		// this process stays that way. Reporting the status is more useful than asking for nothing.
+		// Nothing to unlock: an absent vault or one without a passphrase has none to ask for, and one already
+		// unlocked in this process stays that way. The status says what to do instead.
 		return runVaultStatus(c, opts)
 	}
 
@@ -878,9 +878,8 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 
 // pendingApprovalNotice reports, right after a locked vault was just unlocked, that it holds connections
 // that are not approved as they are configured now, so 'qconnect vault approve' has something to release; ""
-// when there is nothing to say, because none is open, the vault holds no approvals to compare with (an
-// unencrypted vault, unreachable here since 'vault unlock' only ever asked for a passphrase to reach this
-// point), or the configuration cannot be read, which is not this command's own failure to report.
+// when there is nothing to say, because none is open or the configuration cannot be read, which is not this
+// command's own failure to report.
 func pendingApprovalNotice(opts *Options, reg *capability.Registry, v *vault.Vault) string {
 	path, err := config.Path(opts.Config)
 	if err != nil {
@@ -912,7 +911,7 @@ func runVaultLock(c *cobra.Command, opts *Options) error {
 	}
 	out := c.OutOrStdout()
 	if state != vault.StateLocked && state != vault.StateUnlocked {
-		fmt.Fprintln(out, "the vault is not encrypted, so there is nothing to lock")
+		fmt.Fprintln(out, "the vault does not exist yet or has no passphrase, so there is nothing to lock")
 		return nil
 	}
 	printNote(c, removeMachineKey(v))
@@ -1027,6 +1026,8 @@ func vaultStatusObject(status vault.Status, process vaultProcessState) output.Ob
 		entries = strconv.Itoa(status.Entries)
 	case state == vault.StateUnlocked:
 		entries = "unknown"
+	case state == vault.StateUnencrypted:
+		entries = "unknown, no passphrase"
 	}
 	fields := []output.Field{
 		{Name: "state", Value: string(state)},
@@ -1102,6 +1103,10 @@ func runVaultEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry) 
 		return classifyUserError(err)
 	}
 	fmt.Fprintln(c.OutOrStdout(), "the vault is encrypted"+approveOnEncrypt(c, opts, reg, v))
+	fmt.Fprint(c.OutOrStdout(), earlierVaultsText(v))
+	if vaultProcessSupported {
+		fmt.Fprintln(c.OutOrStdout(), "it is locked now; 'qconnect vault unlock' opens it for later commands and agents")
+	}
 	return nil
 }
 
@@ -1172,21 +1177,13 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 		return err
 	}
 	if state != vault.StateLocked && state != vault.StateUnlocked {
-		// An unencrypted vault can hold what a credential's rename left all the same; a configuration that does
-		// not load only goes unchecked here, since nothing else of this run needs it.
-		if cfg, err := config.Load(path, reg); err == nil {
-			if err := writeCredentialLeftovers(out, opts, cfg, v, &doc); err != nil {
-				return classifyUserError(err)
-			}
-			if err := writeHandRenames(out, opts, cfg, v, nil, &doc); err != nil {
-				return classifyUserError(err)
-			}
+		if state == vault.StateUnencrypted {
+			return classifyUserError(vault.ErrNoPassphrase)
 		}
 		if asJSON {
 			return emitDocument(c, output.FormatJSON, doc)
 		}
-		fmt.Fprintln(out,
-			"the vault is not encrypted; connections are not bound to approvals, so there is nothing to approve")
+		fmt.Fprintln(out, "there is no vault yet, so there is nothing to approve")
 		return nil
 	}
 
@@ -1594,7 +1591,7 @@ func runVaultPassphrase(c *cobra.Command, opts *Options) error {
 	}
 	if state != vault.StateLocked && state != vault.StateUnlocked {
 		return &UsageError{errors.New(
-			"the vault is not encrypted; run 'qconnect vault encrypt' to switch encryption on")}
+			"the vault has no passphrase yet; run 'qconnect vault encrypt' to set one")}
 	}
 
 	oldPassphrase, err := readVaultPassphrase("current vault passphrase: ")
