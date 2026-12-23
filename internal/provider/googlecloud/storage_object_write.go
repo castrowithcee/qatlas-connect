@@ -28,12 +28,12 @@ const (
 	objectsPatchID   = Provider + ".objects.patch"
 )
 
-// This file holds three of the four tools that write objects (storage v1, revision 20261114): objects.insert (a
-// multipart upload), objects.compose, and objects.patch; objects.copy has its own file. Every tool builds its request from structured
-// arguments. An object is never overwritten unless overwrite is true, and no tool can make an object readable
-// by anyone but the principals the bucket already names: the predefined ACLs publicRead and authenticatedRead
-// and every acl object are no argument, and the metadata of a copy and the body of a patch are built from a
-// fixed list of fields.
+// The four tools that write objects (storage v1, revision 20261114) are objects.insert (a multipart upload),
+// objects.copy (in storage_object_copy.go), objects.compose, and objects.patch. Every tool builds its request
+// from structured arguments. An object is never overwritten unless overwrite is true, and no tool can make an
+// object readable by anyone but the principals the bucket already names: the predefined ACLs publicRead and
+// authenticatedRead and every acl object are no argument, and the metadata of a copy and the body of a patch
+// are built from a fixed list of fields.
 
 const (
 	// maxUploadBytes bounds the content of one upload: 256 KiB, the bound of objects.download. It keeps the
