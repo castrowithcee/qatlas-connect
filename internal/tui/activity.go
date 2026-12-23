@@ -182,6 +182,7 @@ func (m *Model) setHeat(on bool) tea.Cmd {
 	}
 	now := m.timeNow()
 	lv.mode, lv.from, lv.to = logModeRange, m.heatStart(now), localDay(now)
+	m.syncLogBar()
 	return m.loadLogs()
 }
 
@@ -190,7 +191,7 @@ func (m *Model) setHeat(on bool) tea.Cmd {
 func (m *Model) logHeatLines(room int) string {
 	from, to := m.heatSpan()
 	today := localDay(m.timeNow())
-	days := invokelog.DailyActivity(m.logs.heatDays(), from, to)
+	days := m.logs.heatActivity(from, to)
 	width := m.logRoom() - 2
 	legend := []string{heatSquareLegend() + styles.hint.Render(tr(tHeatLevels)), styles.hint.Render(heatLegendMarks())}
 	// The totals and the weekday header stand above the weeks, the legend below them.

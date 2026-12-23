@@ -1,6 +1,6 @@
 // Package approval decides which connections an encrypted vault hands a vault credential's secret to. A
 // connection is approved for its scope as it is configured at that moment (see vault.Scope); any later
-// change of its endpoint, provider, effects, targets, tools list, paths, files, forward credentials with
+// change of its endpoint, further addresses, provider, effects, targets, tools list, paths, files, forward credentials with
 // their fields, state, or credential entry leaves it
 // open until a person approves it again. The approvals themselves live inside the encrypted vault.
 //
@@ -112,7 +112,9 @@ func Printable(s string) string {
 // former ID. It changes how a person reads the change, not whether the connection is open or what approving
 // it releases.
 type FieldChange struct {
-	Field   string
+	Field string
+	// Purpose is set for a further address of the service only (see AddressField).
+	Purpose string
 	Before  string
 	After   string
 	Added   []string
@@ -121,7 +123,7 @@ type FieldChange struct {
 	Renamed []Rename
 	// IsRename is true when a single-value field changed from a former ID to the current one.
 	IsRename bool
-	// CredentialsChanged is true when the origin differs only in the parts a display masks (user info, secret
+	// CredentialsChanged is true when an address differs only in the parts a display masks (user info, secret
 	// query values): Before and After are then equal as shown, and a person is told that credentials changed.
 	CredentialsChanged bool
 }
@@ -153,7 +155,7 @@ type Change struct {
 	// certificates that cannot be read.
 	Certificates []config.CACertificate
 	// UnconfirmedCertificates is set when approving the connection would trust other extra certificates for
-	// its address than a person agreed to. Only an explicit approval may release it, never a save.
+	// its addresses than a person agreed to. Only an explicit approval may release it, never a save.
 	UnconfirmedCertificates bool
 }
 
@@ -480,7 +482,7 @@ func tools(values []string) string {
 // rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form
 // hid that either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates).
 // A change no field names (see Change.Unnamed) is never approvable. Anything else - a changed provider, a
-// changed origin (a service's base_url), or a credential replaced under the same name - left it open outside
+// changed address of its service, or a credential replaced under the same name - left it open outside
 // the fields the form shows, so saving unrelated fields must never approve it in passing.
 //
 // A caller that knows what was open before the save judges by that instead (see

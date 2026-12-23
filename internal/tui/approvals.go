@@ -19,7 +19,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // approvalsReport is the Approvals section's data: which connections still need approval, right now, in an
@@ -89,6 +88,12 @@ var approvalFields = []string{
 	approval.FieldServiceAccount,
 }
 
+// approvalFieldsOf is approvalFields with every further address of the service of c behind the endpoint.
+func approvalFieldsOf(c approval.Change) []string {
+	at := slices.Index(approvalFields, approval.FieldOrigin) + 1
+	return slices.Insert(slices.Clone(approvalFields), at, approval.AddressFields(c)...)
+}
+
 // approvalDetailRows is the detail screen's text with unchanged entries folded away: see approvalBody.
 func approvalDetailRows(c approval.Change) []string {
 	rows := approvalBody(c, false, func(entry string) string { return entry })
@@ -112,8 +117,8 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 		changed[f.Field] = f
 	}
 	current := approvalCurrent(c)
-	rows := make([]approvalRow, 0, len(approvalFields))
-	for _, field := range approvalFields {
+	var rows []approvalRow
+	for _, field := range approvalFieldsOf(c) {
 		f, ok := changed[field]
 		if !ok && approvalFieldHidden(c, field) {
 			continue
@@ -155,7 +160,7 @@ func approvalSide(field, text string, scope *vault.Scope, tools func(string) str
 
 // approvalCurrent is the current value of every field of c's scope as text.
 func approvalCurrent(c approval.Change) map[string]string {
-	return map[string]string{
+	current := map[string]string{
 		approval.FieldCredential:     choiceText(c.After.Credential),
 		approval.FieldProvider:       choiceText(c.After.Provider),
 		approval.FieldOrigin:         choiceText(approval.OriginText(c.After.Origin)),
@@ -170,10 +175,14 @@ func approvalCurrent(c approval.Change) map[string]string {
 		approval.FieldActiveUntil:    approval.ActiveUntilText(c.After.ActiveUntil),
 		approval.FieldServiceAccount: approval.ServiceAccountText(c.After.ServiceAccount),
 	}
+	for _, address := range c.After.Addresses {
+		current[approval.AddressField(address.Purpose)] = approval.AddressText(address.Address)
+	}
+	return current
 }
 
 // approvalFieldHidden reports whether an unchanged field has nothing to say: most connections exclude nothing,
-// only one that impersonates has a service account, and most services trust no extra certificates.
+// only one that impersonates has a service account, and few services trust extra certificates or lack an endpoint.
 func approvalFieldHidden(c approval.Change, field string) bool {
 	switch field {
 	case approval.FieldExclude:
@@ -182,6 +191,8 @@ func approvalFieldHidden(c approval.Change, field string) bool {
 		return c.After.ServiceAccount == ""
 	case approval.FieldCACertificates:
 		return len(c.After.CACertificates) == 0
+	case approval.FieldOrigin:
+		return c.After.Origin == "" && len(c.After.Addresses) > 0
 	}
 	return false
 }
@@ -226,7 +237,7 @@ func certificateRows(c approval.Change, f approval.FieldChange, changed, expande
 // certificateSentence says what approving c means for the extra certificates of its service: for which address
 // they count and who issued them.
 func certificateSentence(c approval.Change) string {
-	address := approval.OriginText(c.After.Origin)
+	address := approval.AddressesText(c.After)
 	issuers := make([]string, len(c.Certificates))
 	for i, cert := range c.Certificates {
 		issuers[i] = cert.Issuer
@@ -382,32 +393,6 @@ func (m *Model) approvalRoom(keys string, lines int) int {
 	return max(room, 1)
 }
 
-// approveAllAsk is the Approvals bulk-approval confirmation, with the count of what it would
-// approve and, where there is one, of the stale approvals it would also remove (see approveAll).
-func (m *Model) approveAllAsk() ask {
-	report, _ := m.approvalsReport()
-	q := ask{
-		title:       tAskApproveAll,
-		question:    tr(tApproveAllTitle, len(report.Open)),
-		consequence: tr(tApproveAllConsequence),
-		answers:     yesNo("{yes} approve all", "{no}/{back} cancel"),
-		keep:        actNo,
-	}
-	for _, c := range report.Open {
-		if c.UnconfirmedCertificates {
-			q.details = append(q.details, kittui.DialogLine{Prefix: "* ",
-				Text: m.safeText(c.Connection + ": " + certificateSentence(c))})
-		}
-	}
-	if stale := report.RevocableStale(); len(stale) > 0 {
-		q.details = append(q.details, kittui.DialogLine{Text: tr(tApproveAllStale, len(stale))})
-	}
-	if n := len(report.HandRenames); n > 0 {
-		q.details = append(q.details, kittui.DialogLine{Text: tr(tApproveAllHand, n)})
-	}
-	return q
-}
-
 // approvalActionMsg carries the outcome of approveOne or approveAll back into the event loop: the Approvals
 // list's own actions, run asynchronously like every other write this editor sends to the vault (see
 // runVaultActionField, writeVaultSecret). name is "" for approveAll, the one connection approveOne named;
@@ -450,53 +435,6 @@ func (m *Model) approveOne(name string) tea.Cmd {
 	}
 }
 
-// approveAll approves every connection the Approvals section currently lists open, and, like
-// 'qconnect vault approve' with no --connection, also removes every stale approval it finds: one left over
-// from a connection that was deleted or renamed outside a delete this editor itself ran, which already
-// revokes it on its own (see revokeApproval). An approval of a rename made by hand stays, so that adopting
-// the rename still finds it (see approval.Report.RevocableStale).
-func (m *Model) approveAll() tea.Cmd {
-	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
-		return nil
-	}
-	v := m.secrets.Vault()
-	if v == nil {
-		m.fail = tr(tVaultNone)
-		return nil
-	}
-	cfg, svc, base := m.cfg, m.svc, m.rev
-	m.vaultBusy = true
-	m.writes++
-	m.busy = tr(tBusyApprovingAll)
-	return func() tea.Msg {
-		if changedSince(svc, base) {
-			return approvalActionMsg{changed: true}
-		}
-		report, err := approval.Pending(cfg, v)
-		if err != nil {
-			return approvalActionMsg{err: err}
-		}
-		approved, warning, err := approval.Approve(context.Background(), cfg, v, nil)
-		if err != nil {
-			return approvalActionMsg{err: err}
-		}
-		var removed int
-		if stale := report.RevocableStale(); len(stale) > 0 {
-			var staleWarning string
-			removed, staleWarning, err = approval.Revoke(context.Background(), v, stale)
-			if err != nil {
-				return approvalActionMsg{err: err}
-			}
-			if warning == "" {
-				warning = staleWarning
-			}
-		}
-		return approvalActionMsg{approved: approved, staleRemoved: removed, warning: warning,
-			changed: changedSince(svc, base)}
-	}
-}
-
 // handleApprovalAction applies the outcome of approveOne or approveAll. A failure is reported the same way
 // every other refused vault write in this editor is, on the screen the action was taken from; success
 // returns to the Approvals list, freshly rebuilt, since approving changed what belongs on it.
@@ -507,6 +445,11 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	}
 	if m.writes == 0 {
 		m.busy = ""
+	}
+	if errors.Is(msg.err, manage.ErrOpenApprovalsMoved) {
+		cmd := m.returnToList("")
+		m.fail = tr(tApproveAllMoved)
+		return cmd
 	}
 	if msg.err != nil {
 		m.fail = m.redactor.Apply(msg.err.Error())

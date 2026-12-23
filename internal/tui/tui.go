@@ -460,7 +460,11 @@ type Model struct {
 	barTargets []kittui.Target
 	// noticeFocus is set while the hint line about the renames found has the focus, the stop below the last
 	// row; noticeAt and noticeRows are where the last frame drew that line in the foot (see renamefind.go).
-	noticeFocus          bool
+	noticeFocus bool
+	// storeFocus is set while the line of the default store above the Defaults list has the focus, keyring is
+	// what is known about the system keyring it offers.
+	storeFocus           bool
+	keyring              keyringState
 	noticeAt, noticeRows int
 	// detailFocus is set while the detail pane of a list has the focus, detailTab is the tab it shows then.
 	detailFocus bool
@@ -548,6 +552,7 @@ type Model struct {
 	// open. Both stand over the Approvals list, not a form; see approvals.go.
 	approvalDetail    string
 	approveAllConfirm bool
+	approveAllShown   manage.OpenApprovals
 	// requests are the open tool requests, read by refreshRequests, and requestsErr why the queue cannot be
 	// read. requestDetail is the ID of the request whose detail screen is open (it shares screenConfirm),
 	// requestTicks the ticked entries, requestCursor the row under the cursor, requestTop the first line
@@ -1290,8 +1295,8 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 	if m.setupUpdateKey(key) {
 		return nil
 	}
-	if m.noticeFocused() {
-		if cmd, done := m.updateNotice(key); done {
+	if m.stopFocused() {
+		if cmd, done := m.updateStop(key); done {
 			return cmd
 		}
 	}
@@ -1337,7 +1342,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 			if m.listBarShown() {
 				m.focusBar()
 			} else {
-				m.focusNav()
+				m.aboveList()
 			}
 		}
 	case keyIs(key, actDown):
@@ -1415,9 +1420,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 		// approve' with no --connection does.
 		if report, unavailable := m.approvalsReport(); unavailable == "" &&
 			(len(report.Open) > 0 || len(report.RevocableStale()) > 0) {
-			m.approveAllConfirm = true
-			m.screen = screenConfirm
-			m.clearMessages()
+			m.openApproveAll()
 		}
 	}
 	return nil
@@ -2488,7 +2491,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	case m.approveAllConfirm:
 		m.approveAllConfirm, m.screen = false, screenList
 		if yes {
-			return m.requireAdmin(m.approveAll)
+			return m.requireAdmin(m.approveAll(m.approveAllShown))
 		}
 		m.status = tr(tCancelled)
 		return nil
@@ -2730,6 +2733,9 @@ func (m *Model) showList() tea.Cmd {
 	m.screen = screenList
 	if m.section == sectionOverview {
 		return m.loadOverviewActivity()
+	}
+	if m.section == sectionDefaults {
+		return m.checkKeyring()
 	}
 	if m.section != sectionCredentials {
 		return nil
@@ -3184,9 +3190,9 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
 		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
-		// No row edits the options, so the form keeps those of the entry it started from.
+		// No row edits the options and the addresses, so the form keeps those of the entry it started from.
 		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
-			Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
+			Addresses: kept.AddressesFor(provider), Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
 		}); err != nil {
 			return err
 		}
@@ -4131,8 +4137,7 @@ func (m *Model) listFrame() (string, string) {
 		}
 		return panelSide(text, room, m.tableFocused()) + "\n"
 	}
-	total := len(m.names)
-	position := m.list.Position()
+	total, position := len(m.names), m.list.Position()
 	if framed {
 		head.WriteString(m.titled(fmt.Sprintf("%s (%d)", m.section.title(), total), position, room+4))
 		head.WriteString(panelTop("", "", room, m.tableFocused()) + "\n")
@@ -4143,6 +4148,7 @@ func (m *Model) listFrame() (string, string) {
 		}
 		head.WriteString(title + "\n")
 	}
+	head.WriteString(m.defaultStoreHead(strings.Count(head.String(), "\n"), room, inside))
 	switch {
 	case m.listBarShown():
 		line, targets := m.barView(room)
@@ -4196,7 +4202,7 @@ func (m *Model) listFoot(finds []renameFinding, total, drop int) string {
 	if drop < 3 || m.noticeFocused() {
 		notice = m.findingsNotice(finds)
 	}
-	foot := notice + m.keyHint(m.listKeys())
+	foot := notice + m.keyHint(m.listOrStoreKeys())
 	m.noticeAt, m.noticeRows = -1, 0
 	if notice != "" {
 		// The notice starts with the blank line a hint has, so its text is the second line of the foot.

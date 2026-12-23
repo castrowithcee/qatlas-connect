@@ -6,40 +6,40 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 // CertificateConsent is what one question asks a person about the extra certificates of a service: to trust
-// exactly Certificates for exactly Address. A surface shows all of it and hands it to ApproveConsented only
-// for a yes; Service.Agree remembers a yes for a service without an approved connection.
+// exactly Certificates for exactly the addresses in Address. A surface shows all of it and hands it to
+// ApproveConsented only for a yes; Service.Agree remembers a yes for a service without an approved connection.
 type CertificateConsent struct {
-	// Address is the address of the service as a person may read it.
+	// Address is every address of the service as a person may read it (see approval.AddressesText).
 	Address      string
 	Certificates []config.CACertificate
 	// Connections are the connections a yes approves, sorted: those the change opens for nothing but the
-	// certificates and the address.
+	// certificates and the addresses.
 	Connections []string
 	// Ask says that the question is due: the vault, encrypted and unlocked, would leave a connection of the
 	// service open without a yes, one of Connections or the next one saved.
 	Ask bool
 
-	origin  string
-	digests []string
+	// trust is the addresses and the digests of Certificates (see serviceTrust).
+	trust vault.Scope
 	// pem is the text of Certificates for a service that is not saved yet (see ServerCheck.Consent).
 	pem string
 }
 
 // CertificateConsentFor is the question that saving changed over saved needs for service: none (no Ask)
-// where the change leaves the certificates and the address of the service alone or removes the certificates,
+// where the change leaves the certificates and the addresses of the service alone or removes the certificates,
 // and where v is not encrypted and unlocked, since nothing binds a connection then. It writes nothing.
 func CertificateConsentFor(v *vault.Vault, saved, changed *config.Config, service string) CertificateConsent {
 	now, was := serviceTrust(changed, service), serviceTrust(saved, service)
 	certs, err := config.DescribeCACertificates(changed.Services[service].CACertificates)
-	if err != nil || len(certs) == 0 || (now.Origin == was.Origin && slices.Equal(now.CACertificates, was.CACertificates)) {
+	if err != nil || len(certs) == 0 || sameTrust(now, was) {
 		return CertificateConsent{}
 	}
-	consent := CertificateConsent{Address: approval.OriginText(now.Origin), Certificates: certs,
-		origin: now.Origin, digests: now.CACertificates}
+	consent := CertificateConsent{Address: approval.AddressesText(now), Certificates: certs, trust: now}
 	before := SnapshotApprovals(v, saved)
 	if !before.ok {
 		return consent
@@ -56,7 +56,7 @@ func CertificateConsentFor(v *vault.Vault, saved, changed *config.Config, servic
 }
 
 // ApproveConsented approves, after saved was written, the connections consent names that are open for
-// nothing but the certificates and the address it shows; before is the snapshot taken right before saving.
+// nothing but the certificates and the addresses it shows; before is the snapshot taken right before saving.
 // Every other connection the change opened follows ApprovalSweepNewlyOpened.
 func ApproveConsented(ctx context.Context, v *vault.Vault, before ApprovalSnapshot, saved *config.Config,
 	consent CertificateConsent) ApprovalResult {
@@ -70,8 +70,17 @@ func serviceTrust(cfg *config.Config, name string) vault.Scope {
 	if !ok {
 		return vault.Scope{}
 	}
-	return vault.Scope{Origin: cfg.ServiceBaseURL(service),
+	return trustOf(cfg, service)
+}
+
+func trustOf(cfg *config.Config, service config.Service) vault.Scope {
+	return vault.Scope{Origin: cfg.ServiceBaseURL(service), Addresses: secret.AddressesOf(cfg.ServiceAddresses(service)),
 		CACertificates: config.CACertificateDigests(service.CACertificates)}.Normalized()
+}
+
+// sameTrust reports whether a and b, both normalized, trust the same extra certificates for the same addresses.
+func sameTrust(a, b vault.Scope) bool {
+	return a.SameAddresses(b) && slices.Equal(a.CACertificates, b.CACertificates)
 }
 
 // covers reports whether the person agreed to what opens the connection of change.
@@ -79,21 +88,22 @@ func (c *CertificateConsent) covers(change approval.Change, before approval.Repo
 	return c != nil && slices.Contains(c.Connections, change.Connection) && c.allows(change, before)
 }
 
-// allows reports whether change trusts exactly the shown certificates for the shown address and is open for
+// allows reports whether change trusts exactly the shown certificates for the shown addresses and is open for
 // nothing else, neither now nor in before.
 func (c *CertificateConsent) allows(change approval.Change, before approval.Report) bool {
-	if change.After.Origin != c.origin || !slices.Equal(change.After.CACertificates, c.digests) {
+	if !sameTrust(change.After, c.trust) {
 		return false
 	}
-	if was, open := OpenChange(before, change.Connection); open && !onlyFields(was, approval.FieldCACertificates) {
+	if was, open := OpenChange(before, change.Connection); open && !onlyCertificates(was, false) {
 		return false
 	}
-	return onlyFields(change, approval.FieldCACertificates, approval.FieldOrigin)
+	return onlyCertificates(change, true)
 }
 
-// onlyFields reports whether change is a change of an approved connection in some of fields and nothing else.
-func onlyFields(change approval.Change, fields ...string) bool {
+// onlyCertificates reports whether change is a change of an approved connection in its extra certificates and,
+// with addresses, the addresses of its service, and in nothing else.
+func onlyCertificates(change approval.Change, addresses bool) bool {
 	return !change.New && !change.Unnamed() && !slices.ContainsFunc(change.Fields, func(f approval.FieldChange) bool {
-		return !slices.Contains(fields, f.Field)
+		return f.Field != approval.FieldCACertificates && !(addresses && f.IsAddress())
 	})
 }

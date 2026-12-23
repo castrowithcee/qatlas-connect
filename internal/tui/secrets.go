@@ -41,6 +41,9 @@ type Secrets interface {
 	// StoreValue is what planning a migration needs to resolve a switched keyring credential's role the way
 	// the keyring-then-plaintext cascade always did: see vaultmigrate.KeyringStore, which this satisfies too.
 	StoreValue(ctx context.Context, credential, role string) (string, secret.StoreState)
+	// StoreReady says whether the system keyring can be used here, without unlocking it (see
+	// secret.Resolver.StoreReady). It may take a moment, so it is asked in a command.
+	StoreReady(ctx context.Context) error
 	// SetVaultUndoable is SetVault that also returns what puts the vault back as it was (see manage.Secrets).
 	SetVaultUndoable(credential, credentialID, role, value string, offer vault.PassphraseFunc) (func() error, error)
 }
@@ -65,6 +68,7 @@ func (noSecrets) Plaintext() *secret.File                                     { 
 func (noSecrets) SetVaultUndoable(string, string, string, string, vault.PassphraseFunc) (func() error, error) {
 	return nil, ErrNoResolver
 }
+func (noSecrets) StoreReady(context.Context) error { return ErrNoResolver }
 func (noSecrets) StoreValue(context.Context, string, string) (string, secret.StoreState) {
 	return "", secret.StoreUnavailable
 }
@@ -120,7 +124,7 @@ func storageHint(choice string) string {
 	case storageVault:
 		return tr(tSecretStorageVaultHint)
 	}
-	return tr(tSecretNothingToSetUp, secret.StoreLabel(platform))
+	return tr(tSecretStorageKeyringHint, secret.StoreName(platform))
 }
 
 // storageDetail says what each place for new secrets is for.
