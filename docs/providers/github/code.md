@@ -221,6 +221,17 @@ ref update ever moves it, though the object it was creating may still exist as a
 effect until referenced. The answer names `parent_sha`, the commit the branch was at before the push, and the
 paths written in the order given, never any file's content.
 
+`author` and `committer` are `{name, email, date}` with an RFC 3339 `date`; `name` and `email` are required and
+may hold no `<`, `>`, or control character. Without `date` GitHub stamps the current time, without `committer`
+it uses the author, and without both it uses the token's user. A file's `mode` is `100644` (default), `100755`
+(executable), or `120000`: a symlink whose `content` is the target path. `040000` (directory) and `160000`
+(submodule) name a tree or a commit rather than a blob of the given content, so they are refused. A symlink at
+`.github` or `.github/workflows` is refused as well, since it would move the workflow files out of the locked
+paths. `signature` is one ASCII-armored detached PGP signature, at most 16 KiB; Qatlas checks only its form. It
+verifies only if `tree`, parent, `author`, `committer`, their dates, and `message` are exactly the signed ones,
+so it needs `author` with `date`, a `date` on `committer` when given, and `expected_head_sha` set to the signed
+parent. The given names and addresses are never quoted in a Qatlas refusal.
+
 `github.branches.rename` takes `branch` and `new_name` as plain names, both without a `refs/` prefix and
 different from each other. Renaming the default branch is allowed. GitHub retargets open pull requests and the
 default branch setting and moves branch protection rules that name the branch exactly to the new name; links to

@@ -372,6 +372,8 @@ type objectsInsertArguments struct {
 	ContentEncodingKind string `json:"content_encoding_kind"`
 	objectWriteFieldsArguments
 	writeGuardsArguments
+	objectHoldsArguments
+	objectChecksumArguments
 	KMSKeyName            string `json:"kms_key_name"`
 	PredefinedACL         string `json:"predefined_acl"`
 	IfGenerationMatch     string `json:"if_generation_match"`
@@ -428,6 +430,9 @@ func (a objectsInsertArguments) check() ([]byte, error) {
 	if err := a.writeGuardsArguments.check(); err != nil {
 		return nil, err
 	}
+	if err := a.objectChecksumArguments.check(); err != nil {
+		return nil, err
+	}
 	if _, err := overwriteGeneration(a.Overwrite, a.IfGenerationMatch); err != nil {
 		return nil, err
 	}
@@ -437,7 +442,7 @@ func (a objectsInsertArguments) check() ([]byte, error) {
 func (a objectsInsertArguments) summary(size int) string {
 	out := "Upload " + strconv.Itoa(size) + " bytes as object " + quoted(a.Name) + " in bucket " + quoted(a.Bucket) +
 		" (" + classNote(a.StorageClass, "storage class: the default class of the bucket") + "); " +
-		overwriteNote(a.Overwrite)
+		overwriteNote(a.Overwrite) + a.objectHoldsArguments.note()
 	if a.PredefinedACL != "" {
 		out += "; predefined ACL " + a.PredefinedACL
 	}
@@ -477,7 +482,8 @@ var objectsInsert = capability.Descriptor{
 		`},"content_encoding_kind":{"type":"string","enum":["text","base64"]},` + objectFieldProps("", true) +
 		`,"kms_key_name":` + writeKMSProp + `,"predefined_acl":` + writeACLProp + `,"if_generation_match":` +
 		writeGenerationOne + `,"if_metageneration_match":` + writeGenerationOne + `,` + writeGuardProps +
-		`,"overwrite":` + writeOverwriteProp + `,` + storageUserProjectProp + `},"required":["bucket","name","content"],"additionalProperties":false}`),
+		`,"overwrite":` + writeOverwriteProp + `,` + objectHoldProps + `,` + objectChecksumProps + `,` +
+		storageUserProjectProp + `},"required":["bucket","name","content"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(objectSchema),
 	Arguments: []capability.Argument{storageBucketArgument,
 		{Name: "name", Required: true, Description: "Name of the object to create, at most 1024 bytes of UTF-8 " +
@@ -491,7 +497,8 @@ var objectsInsert = capability.Descriptor{
 		writeLanguageArgument, writeMetadataArgument, writeContextsArgument, writeCustomTimeArgument,
 		writeClassArgument, writeKMSArgument, writeACLArgument, writeIfGenerationArgument,
 		writeIfMetagenerationArgument, writeProjectionArgument, writeIfGenerationNotMatchArgument,
-		writeIfMetagenerationNotMatchArgument, writeOverwriteArgument, storageUserProjectArgument},
+		writeIfMetagenerationNotMatchArgument, writeOverwriteArgument, writeTemporaryHoldArgument,
+		writeEventBasedHoldArgument, writeCRC32CArgument, writeMD5Argument, storageUserProjectArgument},
 	Fields: objectWriteFields,
 	Examples: []capability.Example{{
 		Description: "Create a text object that must not exist yet",
@@ -518,6 +525,8 @@ func handleObjectsInsert(ctx context.Context, resolved *config.Resolved, secrets
 	metadata := a.objectWriteFieldsArguments.body()
 	metadata["name"] = a.Name
 	delete(metadata, "contentType")
+	a.objectHoldsArguments.apply(metadata)
+	a.objectChecksumArguments.apply(metadata)
 	contentType := "application/octet-stream"
 	if a.ContentType != "" {
 		contentType = a.ContentType
@@ -553,18 +562,18 @@ type composeSource struct {
 }
 
 type objectsComposeArguments struct {
-	Bucket                string            `json:"bucket"`
-	DestinationObject     string            `json:"destination_object"`
-	SourceObjects         []composeSource   `json:"source_objects"`
-	ContentType           string            `json:"content_type"`
-	Contexts              map[string]string `json:"contexts"`
-	DropContextGroups     []string          `json:"drop_context_groups"`
-	IfMetagenerationMatch string            `json:"if_metageneration_match"`
-	DestinationACL        string            `json:"destination_predefined_acl"`
-	KMSKeyName            string            `json:"kms_key_name"`
-	IfGenerationMatch     string            `json:"if_generation_match"`
-	Overwrite             bool              `json:"overwrite"`
-	UserProject           string            `json:"user_project"`
+	Bucket            string          `json:"bucket"`
+	DestinationObject string          `json:"destination_object"`
+	SourceObjects     []composeSource `json:"source_objects"`
+	objectWriteFieldsArguments
+	objectHoldsArguments
+	DropContextGroups     []string `json:"drop_context_groups"`
+	IfMetagenerationMatch string   `json:"if_metageneration_match"`
+	DestinationACL        string   `json:"destination_predefined_acl"`
+	KMSKeyName            string   `json:"kms_key_name"`
+	IfGenerationMatch     string   `json:"if_generation_match"`
+	Overwrite             bool     `json:"overwrite"`
+	UserProject           string   `json:"user_project"`
 }
 
 func (a objectsComposeArguments) check() error {
@@ -587,7 +596,7 @@ func (a objectsComposeArguments) check() error {
 			}
 		}
 	}
-	if err := (objectWriteFieldsArguments{ContentType: a.ContentType, Contexts: a.Contexts}).check(""); err != nil {
+	if err := a.objectWriteFieldsArguments.check(""); err != nil {
 		return err
 	}
 	if len(a.DropContextGroups) > 1 || len(a.DropContextGroups) == 1 && a.DropContextGroups[0] != "custom" {
@@ -610,8 +619,9 @@ func (a objectsComposeArguments) check() error {
 
 func (a objectsComposeArguments) summary() string {
 	out := "Compose " + strconv.Itoa(len(a.SourceObjects)) + " objects of bucket " + quoted(a.Bucket) +
-		" into object " + quoted(a.DestinationObject) + " (size: the sum of the sources; storage class: the " +
-		"default class of the bucket); " + overwriteNote(a.Overwrite)
+		" into object " + quoted(a.DestinationObject) + " (size: the sum of the sources; " +
+		classNote(a.StorageClass, "storage class: the default class of the bucket") + "); " +
+		overwriteNote(a.Overwrite) + a.objectHoldsArguments.note()
 	if a.DestinationACL != "" {
 		out += "; predefined ACL " + a.DestinationACL
 	}
@@ -646,8 +656,8 @@ var objectsCompose = capability.Descriptor{
 		`{"type":"string","minLength":1,"maxLength":1024},"source_objects":{"type":"array","minItems":2,` +
 		`"maxItems":32,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,` +
 		`"maxLength":1024},"generation":` + writeGenerationOne + `,"if_generation_match":` + writeGenerationOne +
-		`},"required":["name"],"additionalProperties":false}},"content_type":` + writeContentTypeProp +
-		`,"contexts":` + writeMetadataProp + `,"drop_context_groups":{"type":"array","maxItems":1,"items":` +
+		`},"required":["name"],"additionalProperties":false}},` + objectFieldProps("", true) + `,` + objectHoldProps +
+		`,"drop_context_groups":{"type":"array","maxItems":1,"items":` +
 		`{"type":"string","enum":["custom"]}},"destination_predefined_acl":` + writeACLProp + `,"kms_key_name":` +
 		writeKMSProp + `,"if_generation_match":` + writeGenerationOne + `,"if_metageneration_match":` +
 		writeGenerationOne + `,"overwrite":` + writeOverwriteProp + `,` +
@@ -664,7 +674,9 @@ var objectsCompose = capability.Descriptor{
 		{Name: "content_type", Description: "Content type of the composed object; application/octet-stream when " +
 			"omitted"},
 		{Name: "destination_predefined_acl", Description: writeACLArgument.Description},
-		writeContextsArgument,
+		writeCacheControlArgument, writeDispositionArgument, writeEncodingArgument, writeLanguageArgument,
+		writeMetadataArgument, writeCustomTimeArgument, writeClassArgument, writeTemporaryHoldArgument,
+		writeEventBasedHoldArgument, writeContextsArgument,
 		{Name: "drop_context_groups", Description: "[\"custom\"] to drop the custom contexts of the source " +
 			"objects; without it and without contexts the sources' contexts are kept, and contexts given here " +
 			"replace them"},
@@ -704,8 +716,9 @@ func handleObjectsCompose(ctx context.Context, resolved *config.Resolved, secret
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
-	destination := objectWriteFieldsArguments{Contexts: a.Contexts}.body()
+	destination := a.objectWriteFieldsArguments.body()
 	destination["contentType"] = contentType
+	a.objectHoldsArguments.apply(destination)
 	payload, err := json.Marshal(map[string]any{"kind": "storage#composeRequest", "sourceObjects": sources,
 		"destination": destination})
 	if err != nil {
