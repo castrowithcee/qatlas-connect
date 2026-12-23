@@ -51,10 +51,11 @@ func batchOutput() string {
 var rowsBatchCreate = batchDescriptor("batch_create", "Create up to 100 SeaTable rows", capability.EffectCreate,
 	capability.IdempotencyNonIdempotent, false,
 	"Create up to 100 rows in one table allowed by an explicit SeaTable connection with one request",
-	batchInput(`"rows":{"type":"array",`+batchRowsSchema+`,"items":{"type":"object","minProperties":1}}`, `"rows"`),
+	batchInput(`"rows":{"type":"array",`+batchRowsSchema+`,"items":{"type":"object","minProperties":1}},"apply_default":{"type":"boolean"}`, `"rows"`),
 	[]capability.Argument{
 		{Name: "table", Description: tableArgumentDescription, Target: tableKind},
 		{Name: "rows", Description: "1 to 100 objects of column name to value; link columns are refused", Required: true},
+		applyDefaultArgument,
 	})
 var rowsBatchUpdate = batchDescriptor("batch_update", "Update up to 100 SeaTable rows", capability.EffectUpdate,
 	capability.IdempotencyIdempotent, false,
@@ -73,6 +74,10 @@ var rowsBatchDelete = batchDescriptor("batch_delete", "Delete up to 100 SeaTable
 		{Name: "table", Description: tableArgumentDescription, Target: tableKind},
 		{Name: "row_ids", Description: "1 to 100 distinct row identifiers of 22 characters", Required: true},
 	})
+
+// applyDefaultArgument is shared by the tools that create rows.
+var applyDefaultArgument = capability.Argument{Name: "apply_default",
+	Description: "true fills columns without a value with their default; SeaTable leaves them empty when omitted"}
 
 func batchDescriptor(action, title string, effect capability.Effect, idempotency capability.Idempotency,
 	allowList bool, description, input string, arguments []capability.Argument) capability.Descriptor {
@@ -155,8 +160,9 @@ func invokeRowsBatchCreate(ctx context.Context, resolved *config.Resolved, secre
 		return nil, err
 	}
 	var input struct {
-		Table string                       `json:"table"`
-		Rows  []map[string]json.RawMessage `json:"rows"`
+		Table        string                       `json:"table"`
+		Rows         []map[string]json.RawMessage `json:"rows"`
+		ApplyDefault *bool                        `json:"apply_default"`
 	}
 	if json.Unmarshal(raw, &input) != nil {
 		return nil, providerError(op, "the validated arguments could not be read")
@@ -168,7 +174,7 @@ func invokeRowsBatchCreate(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	return client.BatchCreateRows(ctx, input.Table, input.Rows)
+	return client.BatchCreateRows(ctx, input.Table, input.Rows, input.ApplyDefault)
 }
 
 func invokeRowsBatchUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -237,13 +243,29 @@ func checkBatchUpdates(op string, rows []BatchUpdate) error {
 	return checkRowIDs(op, ids, 1, maxBatchRows)
 }
 
+// rowCreateInput carries the arguments of rows.create.
+type rowCreateInput struct {
+	rowMutationInput
+	ApplyDefault *bool `json:"apply_default"`
+}
+
+// newRowsPayload holds the new rows and, only when the caller chose it, whether SeaTable fills in defaults.
+func newRowsPayload(rows any, applyDefault *bool) map[string]any {
+	payload := map[string]any{"rows": rows}
+	if applyDefault != nil {
+		payload["apply_default"] = *applyDefault
+	}
+	return payload
+}
+
 // BatchCreateRows creates 1 to 100 rows with exactly one request.
-func (c *Client) BatchCreateRows(ctx context.Context, table string, rows []map[string]json.RawMessage) (*BatchResult, error) {
+func (c *Client) BatchCreateRows(ctx context.Context, table string, rows []map[string]json.RawMessage,
+	applyDefault *bool) (*BatchResult, error) {
 	const op = "batch create rows"
 	if err := checkBatchCount(op, len(rows)); err != nil {
 		return nil, err
 	}
-	return c.batchChange(ctx, op, http.MethodPost, table, map[string]any{"rows": rows}, rows, len(rows), "inserted_row_count")
+	return c.batchChange(ctx, op, http.MethodPost, table, newRowsPayload(rows, applyDefault), rows, len(rows), "inserted_row_count")
 }
 
 // BatchUpdateRows updates 1 to 100 distinct rows with exactly one request.
