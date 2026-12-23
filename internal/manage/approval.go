@@ -37,7 +37,7 @@ type ApprovalSnapshot struct {
 }
 
 // Valid reports whether the snapshot has something to compare with. It does not for a missing vault
-// handle, an unreadable vault state, a vault that exists but is not encrypted (it binds no connection,
+// handle, an unreadable vault state, a vault that exists without a passphrase (it approves nothing,
 // whatever the change does), a locked vault (nothing here unlocks it merely to compare), and a failed
 // check. It does for a vault that does not exist yet: nothing is open before it exists either, so a change
 // that creates and encrypts the vault in one step can still tell what it newly opened.
@@ -299,6 +299,9 @@ func ApproveOnEncrypt(ctx context.Context, v *vault.Vault, load func() (*config.
 		res.ConfigErr = err
 		return res
 	}
+	// The ids a migration could not record while the vault had no passphrase. They are only hints, so a failure
+	// changes nothing here.
+	_, _, _ = v.RecordCredentialIDs(vaultCredentialIDs(cfg))
 	approved, warning, err := approval.Approve(ctx, cfg, v, nil)
 	if err != nil {
 		res.ApproveErr = err

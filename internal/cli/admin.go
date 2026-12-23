@@ -17,9 +17,9 @@ var checkInteractive = kitvault.Interactive
 
 // requireAdminTerminal is the half of the admin check that every CLI management command needs: a person
 // has to be at an interactive terminal, checked before the command reads a secret from standard input,
-// opens a file, or touches the credential store or the vault. 'qconnect vault passphrase' and 'qconnect vault
-// decrypt' call only this, because asking for and verifying the vault's current passphrase is already the
-// first thing each of them does; asking again through requireAdmin would ask the same question twice.
+// opens a file, or touches the credential store or the vault. 'qconnect vault passphrase'
+// calls only this, because asking for and verifying the vault's current passphrase is already the first
+// thing it does; asking again through requireAdmin would ask the same question twice.
 func requireAdminTerminal() error {
 	if !checkInteractive() {
 		return &UsageError{&application.AdminRequiredError{}}

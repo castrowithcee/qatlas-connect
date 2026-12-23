@@ -160,22 +160,22 @@ func TestRoleStateVaultVocabulary(t *testing.T) {
 	}
 
 	v := vault.New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("c", "other", "seed-value", nil); err != nil {
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()),
+		vaulttest.Secret{Credential: "c", Role: "other", Value: "seed-value"})
+	if got := state(v, false); got != StateVaultNoPhrase {
+		t.Errorf("vault without a passphrase: %q, want %q", got, StateVaultNoPhrase)
+	}
+	if err := v.Encrypt("passphrase"); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(v, false); got != StateEmpty {
-		t.Errorf("unencrypted vault without the role: %q, want %q", got, StateEmpty)
+		t.Errorf("unlocked vault without the role: %q, want %q", got, StateEmpty)
 	}
 	if err := v.Set("c", "r", "stored-value", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(v, false); got != StateStoredVault {
-		t.Errorf("unencrypted vault with the role: %q, want %q", got, StateStoredVault)
-	}
-
-	if err := v.Encrypt("passphrase"); err != nil {
-		t.Fatal(err)
+		t.Errorf("unlocked vault with the role: %q, want %q", got, StateStoredVault)
 	}
 	locked := vault.New(dir)
 	if got := state(locked, false); got != StateVaultLocked {

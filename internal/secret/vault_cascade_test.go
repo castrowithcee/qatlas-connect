@@ -3,13 +3,11 @@ package secret
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -36,21 +34,13 @@ func approveWiki(t *testing.T, v *vault.Vault) {
 	}
 }
 
-// vaultFixture builds a resolver whose vault is a fresh, unencrypted vault in a temporary directory. ask
+// vaultFixture builds a resolver whose vault is one in a temporary directory that does not exist yet. ask
 // stands in for the terminal: nil means none is attached.
 func vaultFixture(t *testing.T, ask vault.PassphraseFunc) (*Resolver, *vault.Vault, *redact.Redactor) {
 	t.Helper()
 	red := &redact.Redactor{}
 	v := vault.New(t.TempDir())
 	r := NewWith(func(string) string { return "" }, nil, nil, red).WithVault(v, ask)
-	return r, v, red
-}
-
-// plainVaultFixture is vaultFixture over the unencrypted vault of an earlier version.
-func plainVaultFixture(t *testing.T, ask vault.PassphraseFunc) (*Resolver, *vault.Vault, *redact.Redactor) {
-	t.Helper()
-	r, v, red := vaultFixture(t, ask)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	return r, v, red
 }
 
@@ -61,8 +51,8 @@ func TestResolveVault(t *testing.T) {
 	t.Run("the derived environment variable wins over the vault", func(t *testing.T) {
 		derived := DerivedEnvName(credName, role)
 		red := &redact.Redactor{}
-		v := vault.New(vaulttest.Unencrypted(t, t.TempDir()))
-		if err := v.Set(credName, role, canaryVault, nil); err != nil {
+		v := vault.New(t.TempDir())
+		if err := v.Set(credName, role, canaryVault, offeringPassphrase("s3cret")); err != nil {
 			t.Fatalf("vault Set() = %v", err)
 		}
 		env := map[string]string{derived: canaryEnv}
@@ -77,13 +67,13 @@ func TestResolveVault(t *testing.T) {
 		}
 	})
 
-	t.Run("an unencrypted vault delivers without asking for a passphrase", func(t *testing.T) {
-		r, v, red := plainVaultFixture(t, nil)
-		if err := v.Set(credName, role, canaryVault, nil); err != nil {
+	t.Run("a vault unlocked here delivers without asking for a passphrase", func(t *testing.T) {
+		r, v, red := vaultFixture(t, nil)
+		if err := v.Set(credName, role, canaryVault, offeringPassphrase("s3cret")); err != nil {
 			t.Fatalf("vault Set() = %v", err)
 		}
-
-		got, err := r.Resolve(context.Background(), credName, vaultCred(), role)
+		approveWiki(t, v)
+		got, err := r.Resolve(throughWiki(), credName, vaultCred(), role)
 		if err != nil {
 			t.Fatalf("Resolve() = %v", err)
 		}

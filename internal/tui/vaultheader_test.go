@@ -15,7 +15,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
@@ -70,8 +69,8 @@ func unencryptedVaultModel(t *testing.T) *Model {
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
 	secrets, _ := newVaultResolver(t, dir)
-	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
-	mustNoError(t, secrets.SetVault("other", "role", "seed", nil))
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()),
+		vaulttest.Secret{Credential: "other", Role: "role", Value: "seed"})
 	m, err := buildModel(store, nil, secrets, nil)
 	if err != nil {
 		t.Fatalf("New() = %v", err)
@@ -79,8 +78,8 @@ func unencryptedVaultModel(t *testing.T) *Model {
 	return m
 }
 
-// The header names all three states of an encrypted or unencrypted vault, symbol and word together, and a
-// run without a vault at all keeps the plain header it always had (Vorgabe 1's own narrower reading: nothing
+// The header names the states of a vault, locked, unlocked and without a passphrase, symbol and word together,
+// and a run without a vault at all keeps the plain header it always had (Vorgabe 1's own narrower reading: nothing
 // instead of a warning for something that does not exist yet). The header stays one row without a path.
 func TestVaultHeaderThreeStatesAndNoVault(t *testing.T) {
 	for _, width := range []int{100, 60} {
@@ -96,7 +95,7 @@ func TestVaultHeaderThreeStatesAndNoVault(t *testing.T) {
 				build func(t *testing.T) *Model
 				want  string
 			}{
-				{"unencrypted", unencryptedVaultModel, "vault unencrypted"},
+				{"unencrypted", unencryptedVaultModel, "vault: no passphrase"},
 				{"locked", func(t *testing.T) *Model {
 					m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", false)
 					return m
@@ -177,7 +176,7 @@ func TestVaultHeaderReadsWithoutColour(t *testing.T) {
 		build func(t *testing.T) *Model
 		want  string
 	}{
-		{"unencrypted", unencryptedVaultModel, "vault unencrypted"},
+		{"unencrypted", unencryptedVaultModel, "vault: no passphrase"},
 		{"locked", func(t *testing.T) *Model {
 			m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", false)
 			return m
@@ -413,17 +412,18 @@ func TestKeyLineNamesTheLockKey(t *testing.T) {
 	}
 }
 
-// An unencrypted vault has nothing to lock: 'ctrl+l' says so and touches nothing.
-func TestCtrlLOnAnUnencryptedVault(t *testing.T) {
+// A vault without a passphrase has nothing to lock: 'ctrl+l' leads to setting one instead.
+func TestCtrlLOnAVaultWithoutAPassphrase(t *testing.T) {
 	m := unencryptedVaultModel(t)
 	openSectionByName(t, m, sectionServices)
 
 	pump(t, m, "ctrl+l")
-	if m.screen != screenList {
-		t.Fatalf("ctrl+l on an unencrypted vault opened screen %v, want it to stay on the list", m.screen)
+	if m.screen != screenVaultOffer {
+		t.Fatalf("ctrl+l opened screen %v, want the passphrase prompt", m.screen)
 	}
-	if !strings.Contains(m.status, "nothing to lock") {
-		t.Fatalf("status = %q, want it to say there is nothing to lock", m.status)
+	pump(t, m, "esc")
+	if m.screen != screenList || m.vaultState() != vault.StateUnencrypted {
+		t.Fatalf("esc = screen %v, vault %v, want the list and an unchanged vault", m.screen, m.vaultState())
 	}
 }
 
@@ -534,10 +534,4 @@ func TestUnlockDeadlineTextAddsTheDateOnlyOffToday(t *testing.T) {
 	if got := unlockDeadlineText(time.Date(2026, 5, 5, 1, 5, 0, 0, time.Local), now); got != "2026-05-05 01:05" {
 		t.Errorf("tomorrow = %q, want the date added", got)
 	}
-}
-
-// newPlainVaultResolver is newVaultResolver over the unencrypted vault of an earlier version.
-func newPlainVaultResolver(t *testing.T, dir string) (*secret.Resolver, *secret.MemoryStore) {
-	t.Helper()
-	return newVaultResolver(t, vaulttest.Unencrypted(t, dir))
 }

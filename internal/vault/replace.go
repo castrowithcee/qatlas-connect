@@ -18,8 +18,8 @@ var ErrEmptyReplacement = errors.New("vault: a replacement needs the old and the
 // none. It never creates or removes an entry or a role. An open Checkpoint never takes a replacement back,
 // because the old value may no longer be valid.
 //
-// An unencrypted vault is replaced directly. An encrypted one needs its key: it must be unlocked in this
-// process or opened with OpenWithKey. Pending entries are merged first, as an unlock does, so a value queued
+// The vault needs its key: it must be unlocked in this process or opened with OpenWithKey, and an unencrypted
+// one fails with ErrNoPassphrase. Pending entries are merged first, as an unlock does, so a value queued
 // while the vault was locked counts as stored and is never merged over the replacement later.
 func (v *Vault) ReplaceRole(name, role, old, value string) (current string, replaced bool, err error) {
 	if old == "" || value == "" {

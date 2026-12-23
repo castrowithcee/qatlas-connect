@@ -2,10 +2,7 @@ package vault
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
-
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func mustGet(t *testing.T, v *Vault, name, role string) (string, bool) {
@@ -18,9 +15,9 @@ func mustGet(t *testing.T, v *Vault, name, role string) (string, bool) {
 }
 
 func TestSetUndoableAbsentRemovesTheRole(t *testing.T) {
+	lowWorkFactor(t)
 	v := New(t.TempDir())
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	undo, err := v.SetUndoable("c", "r", "value", nil)
+	undo, err := v.SetUndoable("c", "r", "value", offering("phrase"))
 	if err != nil {
 		t.Fatalf("SetUndoable() = %v", err)
 	}
@@ -29,34 +26,6 @@ func TestSetUndoableAbsentRemovesTheRole(t *testing.T) {
 	}
 	if _, found := mustGet(t, v, "c", "r"); found {
 		t.Error("the role survived the undo of the vault's first write")
-	}
-}
-
-func TestSetUndoableUnencryptedRestoresOrRemoves(t *testing.T) {
-	v := New(t.TempDir())
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("c", "old", "old-value", nil); err != nil {
-		t.Fatal(err)
-	}
-	undoOld, err := v.SetUndoable("c", "old", "new-value", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	undoNew, err := v.SetUndoable("c", "fresh", "fresh-value", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := undoOld(); err != nil {
-		t.Fatal(err)
-	}
-	if err := undoNew(); err != nil {
-		t.Fatal(err)
-	}
-	if value, found := mustGet(t, v, "c", "old"); !found || value != "old-value" {
-		t.Errorf("old = %q, %v, want its previous value", value, found)
-	}
-	if _, found := mustGet(t, v, "c", "fresh"); found {
-		t.Error("a role without a previous value survived the undo")
 	}
 }
 

@@ -259,6 +259,9 @@ func (m *Model) openFindings() tea.Cmd {
 	case m.vaultLocked():
 		m.status = tr(tFindVaultLocked)
 		return nil
+	case m.vaultUnencrypted():
+		m.status = tr(tFindVaultNoPhrase)
+		return nil
 	case m.vaultProcessOnly():
 		m.status = tr(tFindVaultProcessOnly, sectionApprovals.ref(), sectionTokens.ref())
 		return nil

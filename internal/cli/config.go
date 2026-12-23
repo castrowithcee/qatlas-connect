@@ -55,8 +55,8 @@ func newConfigCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"on stderr and still succeeds. Validate itself checks every connection, wherever it is run.\n\n" +
 			"Validate also looks for a connection or credential renamed by hand in the file while the vault\n" +
 			"still holds its approval or entry under the old name. It reads the vault's names, never a secret,\n" +
-			"and never asks for a passphrase or starts a vault process: an unencrypted vault is read directly,\n" +
-			"an encrypted one only where a running vault process holds it unlocked. Each rename it finds is a\n" +
+			"and never asks for a passphrase or starts a vault process: it reads the vault only where a\n" +
+			"running vault process holds it unlocked. Each rename it finds is a\n" +
 			"note on stderr with the 'qconnect config rename <kind> <old> <new> --adopt' command that moves the\n" +
 			"vault after it, or, where it cannot tell which entry is meant, a note without a command. The\n" +
 			"validation still succeeds. Where the vault cannot be read this way, one note says it was not\n" +
@@ -141,8 +141,8 @@ func vaultHandRenames(c *cobra.Command, opts *Options, cfg *config.Config) (foun
 	case !present:
 		return nil, false
 	case !checked:
-		fmt.Fprintln(c.ErrOrStderr(), "qconnect: note: the vault was not checked for renames made by hand: it is "+
-			"encrypted and no vault process holds it unlocked that can tell its names")
+		fmt.Fprintln(c.ErrOrStderr(), "qconnect: note: the vault was not checked for renames made by hand: it has no "+
+			"passphrase yet, or no vault process holds it unlocked that can tell its names")
 		return nil, true
 	}
 	for _, r := range manage.HandRenames(cfg, names) {

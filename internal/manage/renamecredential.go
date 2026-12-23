@@ -162,7 +162,7 @@ func (s *Service) planKeyring(plan *RenamePlan, roles []string) error {
 
 // planCredentialVault fills in what the vault holds for the credential and the approvals of its readers, and
 // refuses a new name the vault holds secrets or pending writes under (see findVaultEntry). A vault that is
-// encrypted but not unlocked in this process is only reported unread.
+// encrypted but not unlocked in this process is only reported unread, and one without a passphrase is refused.
 func (s *Service) planCredentialVault(plan *RenamePlan, cred config.Credential, approve bool) error {
 	v := s.vault()
 	if v == nil {
@@ -176,7 +176,9 @@ func (s *Service) planCredentialVault(plan *RenamePlan, cred config.Credential, 
 	case vault.StateLocked:
 		plan.VaultUnread = true
 		return nil
-	case vault.StateUnencrypted, vault.StateUnlocked:
+	case vault.StateUnencrypted:
+		return vault.ErrNoPassphrase
+	case vault.StateUnlocked:
 	default:
 		return nil
 	}
@@ -187,9 +189,6 @@ func (s *Service) planCredentialVault(plan *RenamePlan, cred config.Credential, 
 	isVault := cred.Type == config.CredentialTypeVault
 	if err := plan.findVaultEntry(names, isVault); err != nil {
 		return err
-	}
-	if state == vault.StateUnencrypted {
-		return nil
 	}
 	pending, err := v.PendingWrites()
 	if err != nil {

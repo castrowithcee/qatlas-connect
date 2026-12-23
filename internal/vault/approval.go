@@ -279,7 +279,7 @@ func (d *document) bindings(approvals map[string]Approval) Bindings {
 }
 
 // unlockedDocument returns the document of an encrypted vault unlocked in this process. Approvals exist only
-// there: an unencrypted vault binds no connection, and a locked one cannot be read.
+// there: a vault without a passphrase has none, and a locked one cannot be read.
 func (v *Vault) unlockedDocument() (*document, error) {
 	if _, err := v.identity(); err != nil {
 		return nil, err

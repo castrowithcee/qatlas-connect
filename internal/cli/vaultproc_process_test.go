@@ -356,7 +356,7 @@ func TestVaultLockWithoutAProcess(t *testing.T) {
 
 	plain := vaultCredentialFixture(t)
 	code, stdout, _ = runWithInput(t, &Options{}, "", "vault", "lock", "--config", configIn(plain))
-	if code != exitOK || !strings.Contains(stdout, "not encrypted") {
+	if code != exitOK || !strings.Contains(stdout, "nothing to lock") {
 		t.Fatalf("lock of an absent vault: exit code = %d, stdout = %q", code, stdout)
 	}
 	code, stdout, _ = runWithInput(t, &Options{}, "", "vault", "status", "--config", configIn(plain), "--output", "json")

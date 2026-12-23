@@ -88,8 +88,8 @@ func newRequestWorld(t *testing.T, vaultState string) *requestWorld {
 		secrets = secrets.WithVault(vault.New(dir), nil)
 	case "unencrypted":
 		setup, _ := newVaultResolver(t, dir)
-		vaulttest.Unencrypted(t, filepath.Dir(setup.Vault().Dir()))
-		mustNoError(t, setup.SetVault("other", "role", "synthetic-seed", nil))
+		vaulttest.Unencrypted(t, filepath.Dir(setup.Vault().Dir()),
+			vaulttest.Secret{Credential: "other", Role: "role", Value: "synthetic-seed"})
 		secrets, _ = newVaultResolver(t, dir)
 	case "locked", "unlocked":
 		setup, _ := newVaultResolver(t, dir)
@@ -194,7 +194,7 @@ func TestRequestsShowForEveryStateOfTheVault(t *testing.T) {
 func TestNoRequestKeepsThePlaceholderOfTheApprovals(t *testing.T) {
 	w := newRequestWorld(t, "absent")
 	w.open()
-	if view := flatText(w.m.render()); !strings.Contains(view, "Approvals are not used") || strings.Contains(view, "Connection approvals:") {
+	if view := flatText(w.m.render()); !strings.Contains(view, "Approvals need a vault with a passphrase") || strings.Contains(view, "Connection approvals:") {
 		t.Errorf("empty section:\n%s", view)
 	}
 }

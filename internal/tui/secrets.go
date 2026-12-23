@@ -482,6 +482,9 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 // passphrase asked for, see manage.NeedsPassphraseOffer. Deciding needs nothing but the vault's local files,
 // so it happens right here, never inside the command the write itself runs as.
 func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(func() tea.Cmd { return m.beginVaultSecret(credential, role, value) })
+	}
 	offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
 	if errors.Is(err, manage.ErrNoVault) {
 		m.fail = err.Error()
@@ -800,6 +803,8 @@ func secretState(source string) string {
 		return tr(tSecretEnvOverride)
 	case stateVaultLocked, stateVaultElsewhere:
 		return tr(tSecretLocked)
+	case manage.StateVaultNoPhrase:
+		return tr(tSecretNoPassphrase)
 	}
 	return source
 }

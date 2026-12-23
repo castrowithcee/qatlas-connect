@@ -83,7 +83,8 @@ func newConnectionsCommand(opts *Options, registry *capability.Registry) *cobra.
 			"While the vault is encrypted and locked, a connection whose credential is of type vault cannot\n" +
 			"be used, and every row gets a column unusable: vault-locked for such a connection, the code its\n" +
 			"invoke would end with, and empty for the others. Locked means that no vault process holds the\n" +
-			"vault unlocked; 'qconnect vault unlock' starts one. An encrypted vault also hands its secrets only\n" +
+			"vault unlocked; 'qconnect vault unlock' starts one. A vault an earlier version left without a\n" +
+			"passphrase gives the same code; 'qconnect vault encrypt' sets one. The vault hands its secrets only\n" +
 			"to a connection a person approved as it is configured now; one that was never approved or changed\n" +
 			"since gets unusable: approval-required. Without such a connection the column is left out.\n\n" +
 			"A connection a person switched off, or whose active_until has passed, gets state: disabled, a column\n" +

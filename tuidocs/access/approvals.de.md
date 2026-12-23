@@ -23,9 +23,9 @@ Die Spalte ÄNDERUNG sagt, worum es geht: wie viele Tools und wie lange die Anfr
 
 ## Wenn Connections fehlen
 
-Freigaben gibt es nur mit einem verschlüsselten Tresor. Die Liste sagt, warum sie keine zeigen kann:
+Freigaben gibt es nur mit einem Tresor, der eine Passphrase hat. Die Liste sagt, warum sie keine zeigen kann:
 
-- Der Tresor ist unverschlüsselt: Jede Connection darf daraus lesen, und nichts muss freigegeben werden. Willst du diese Prüfung, setze eine Passphrase unter Einstellungen im Reiter Tresor.
+- Es gibt noch keinen Tresor, oder ihm fehlt die Passphrase: Er gibt keine Secrets heraus, also ist auch nichts freizugeben. Eine fehlende Passphrase setzt du unter Einstellungen im Reiter Tresor. Die Connections, die dann daraus lesen, sind damit freigegeben.
 - Der Tresor ist gesperrt oder in diesem Fenster noch nicht offen: {enter} fragt nach der Passphrase. Ist eine Anfrage markiert, öffnet {enter} stattdessen diese.
 
 Anfragen erscheinen in jedem Zustand des Tresors. `Keine offenen Freigaben` heißt, dass nichts zu tun ist.

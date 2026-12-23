@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -68,7 +69,7 @@ func runAtTerminalWithin(t *testing.T, c *runner, limit time.Duration, input str
 
 	// The prompt is written before the echo is switched off, so typing waits for both: input typed in
 	// between would be echoed back and look like a leaked passphrase.
-	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(text(), "passphrase: ") || !echoOff(master); {
+	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(text(), cmp.Or(c.prompt, "passphrase: ")) || !echoOff(master); {
 		if time.Now().After(deadline) {
 			_ = cmd.Process.Kill()
 			t.Fatalf("no passphrase prompt with echo off appeared: %q", text())

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -278,16 +277,15 @@ func (b vaultBlockingSecrets) SetVaultUndoable(credential, credentialID, role, v
 func TestVaultWriteIsAsyncAndNotDoubleTriggered(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
-	// Seed an unrelated entry so the vault is already unencrypted: the write under test is not the vault's
-	// first secret, and the blocking wrapper below exercises the write itself, not the offer.
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", nil))
+	secrets, _ := newVaultResolver(t, dir)
+	// Seed an unrelated entry: the write under test is not the vault's first secret, and the blocking wrapper
+	// below exercises the write itself, not the offer.
+	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return "hunter2", nil }))
 	blocking := vaultBlockingSecrets{Resolver: secrets, gate: make(chan struct{})}
 
 	m, err := buildModel(store, nil, blocking, nil)
-	if err != nil {
-		t.Fatalf("New() = %v", err)
-	}
+	mustNoError(t, err)
+	m.startAdminSession()
 	addVaultCredential(t, m, "reader")
 	openSectionByName(t, m, sectionCredentials)
 	press(t, m, "enter")
