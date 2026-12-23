@@ -623,7 +623,6 @@ internal/provider/dav/multistatus.go:(Server).ParseMultiStatus 164 127
 internal/provider/dav/original.go:parseError 53 21
 internal/provider/dav/tasks.go:ParseTask 58 16
 internal/provider/dav/tasks_write.go:(Server).ExistingTaskOf 60 28
-internal/provider/dav/tasks_write.go:NewTaskDraft 53 24
 internal/provider/excalidrawplus/browse.go:browseList 60 22
 internal/provider/excalidrawplus/browse_test.go:TestBrowseLevels 22 18
 internal/provider/excalidrawplus/content_manage.go 601
