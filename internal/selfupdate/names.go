@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"time"
 )
@@ -20,47 +19,8 @@ const (
 	formerName = "qatlas"
 )
 
-// AdoptCurrentName gives an installation that runs as <prefix>/bin/qatlas, as an updater of a release before
-// the rename leaves it, its current name: the program becomes <prefix>/bin/qconnect and qatlas an alias of
-// it (see adoptName). It returns the program's new path and true only to the one process that did it. It
-// does nothing for a program elsewhere, under another name, or beside an existing qconnect, which is never
-// replaced, whoever put it there; and it is silent, since a failure leaves a working installation.
-// Transition until the next major release.
-func AdoptCurrentName() (string, bool) {
-	executable, err := os.Executable()
-	if err != nil {
-		return "", false
-	}
-	path, done, err := adoptName(executable)
-	if err != nil || !done {
-		return "", false
-	}
-	if runtime.GOOS != "windows" {
-		adoptManpages(filepath.Join(filepath.Dir(filepath.Dir(path)), "share", "man", "man1"))
-	}
-	return path, true
-}
-
 // subpageName is the only form of a manual page besides qconnect.1 that an archive may install.
 var subpageName = regexp.MustCompile(`^qconnect-[a-z0-9-]+\.1$`)
-
-// adoptManpages gives the manual pages of an installation whose program just took its current name the
-// same step: qatlas.1, a regular file, becomes qconnect.1 and qatlas.1 a link to it, and the pages
-// qatlas-*.1 go. A qconnect.1 that is there already is never replaced, and then qatlas.1 stays as it is.
-// A link, not a .so redirect, because it needs no search path and mirrors the alias in bin. Best effort:
-// what fails stays as it was, and man still finds a page for either name. Transition until the next major
-// release.
-func adoptManpages(manDir string) {
-	former := filepath.Join(manDir, formerName+".1")
-	current := filepath.Join(manDir, currentName+".1")
-	if info, err := os.Lstat(former); err == nil && info.Mode().IsRegular() {
-		// A hard link never replaces an entry, so a qconnect.1 that is there stays.
-		if os.Link(former, current) == nil {
-			_ = linkOver(former, currentName+".1")
-		}
-	}
-	removeRegular(manDir, formerName+"-*.1", nil)
-}
 
 // removeRegular removes the regular files in dir whose name matches pattern, except those in keep.
 func removeRegular(dir, pattern string, keep map[string]string) {

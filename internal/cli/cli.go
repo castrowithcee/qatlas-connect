@@ -64,8 +64,6 @@ type Options struct {
 	// program is the command tree with the shared conventions; the commands register their gates and
 	// field selections through it, and run executes it.
 	program *cobracli.Program
-	// notice is written to stderr once before the command runs, see legacyNotice.
-	notice string
 	// errOut is where the audit event of a failed run goes, after its diagnostic; run sets it.
 	errOut io.Writer
 	// audit is the audit event of the mutation the failed command completed, if any.
@@ -140,14 +138,13 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	// Fallbacks to the former QATLAS_ variable names warn on stderr, never on stdout.
 	defer envvar.SetWarnWriter(opts.Redactor.Writer(stderr))()
 	reg := registryForRun()
-	opts.notice = legacyNotice(os.Args[0], args, reg)
 	root := newRootCommand(opts, reg)
 	return run(root, opts, args, stdout, stderr)
 }
 
 // run executes the command tree of root, which newRootCommand built for opts, and returns the exit code.
-// The diagnostic of a failure, the usage block of a syntax error, the exit code and the notice before the
-// command belong to the kit's Execute; the audit event of a completed mutation follows the diagnostic.
+// The diagnostic of a failure, the usage block of a syntax error and the exit code belong to the kit's
+// Execute; the audit event of a completed mutation follows the diagnostic.
 func run(root *cobra.Command, opts *Options, args []string, stdout, stderr io.Writer) int {
 	opts.errOut = stderr
 	// The tree is complete here, also where a test replaced the function of a command.
@@ -183,7 +180,6 @@ func newRootCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 		PersistentPreRunE: func(c *cobra.Command, _ []string) error {
 			// The kit resolved --output and --agent before this hook runs; the commands read them from opts.
 			opts.Agent, opts.Format = opts.program.Agent(), opts.program.Format()
-			adoptProgramName(c)
 			migrateConfig(c, opts, reg)
 			return nil
 		},
@@ -203,7 +199,6 @@ func newRootCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"write toon (default) or json; invoke writes json",
 		AgentHelp: "agent mode: default output compact, next steps for agents, no progress display, update needs --yes --confirm, " +
 			"tui is refused",
-		Notice: opts.notice,
 		Diagnosed: func(cobracli.Diagnosis) {
 			writeAudit(opts.errOut, opts.audit, opts.Redactor)
 		},

@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-10
-updated: 2026-11-10
+updated: 2026-12-23
 ---
 
 # Identity and Access Management
@@ -63,7 +63,7 @@ before trying again.
 | `aws.iam.instance-profile.create` | `CreateInstanceProfile` | `instance_profile_name` (required), `path`, `tags` | `instance_profile`, `truncated` |
 | `aws.iam.instance-profile.delete` | `DeleteInstanceProfile` | `instance_profile_name` (required) | |
 | `aws.iam.instance-profile.add-role` | `AddRoleToInstanceProfile` | `instance_profile_name`, `role_name`, both required | |
-| `aws.iam.instance-profile.remove-role` | `RemoveRoleFromInstanceProfile` | `instance_profile_name`, `role_name`, both required | |
+| `aws.iam.instance-profile.remove-role` (effect `delete`) | `RemoveRoleFromInstanceProfile` | `instance_profile_name`, `role_name`, both required | |
 
 `permissions_boundary` must be an AWS managed policy (`arn:aws:iam::aws:policy/...`) or an ARN of the bound
 account. Any other ARN is refused before a request. `aws.iam.role.delete` and `aws.iam.instance-profile.delete` do
@@ -111,7 +111,7 @@ not repeated after an unclear outcome.
 | `aws.iam.policy-version.create` | `CreatePolicyVersion` | `policy_arn`, `policy_document` (both required), `set_as_default` |
 | `aws.iam.policy-version.set-default`, `.delete` | `SetDefaultPolicyVersion`, `DeletePolicyVersion` | `policy_arn`, `version_id`, both required |
 | `aws.iam.policy.tag`, `.untag` | `TagPolicy`, `UntagPolicy` | `policy_arn`, and `tags` or `tag_keys`, both required |
-| `aws.iam.attached-policy.attach-to-user`, `-group`, `-role`; `.detach-from-user`, `-group`, `-role` | `Attach*Policy`, `Detach*Policy` | `user_name`, `group_name`, or `role_name`, and `policy_arn`, both required |
+| `aws.iam.attached-policy.attach-to-user`, `-group`, `-role`; `.detach-from-user`, `-group`, `-role` (the detach tools have the effect `delete`) | `Attach*Policy`, `Detach*Policy` | `user_name`, `group_name`, or `role_name`, and `policy_arn`, both required |
 | `aws.iam.inline-policy.put-for-user`, `-group`, `-role` | `Put*Policy` | the identity name, `policy_name`, `policy_document`, all required |
 | `aws.iam.inline-policy.delete-for-user`, `-group`, `-role` | `Delete*Policy` | the identity name and `policy_name`, both required |
 | `aws.iam.user.put-permissions-boundary`, `.delete-permissions-boundary` | `PutUserPermissionsBoundary`, `DeleteUserPermissionsBoundary` | `user_name`, and `permissions_boundary` to put, both required |
@@ -149,7 +149,7 @@ delete is not repeated after an unclear outcome.
 | `aws.iam.group.create` | `CreateGroup` | `group_name` (required), `path` | `group` |
 | `aws.iam.group.update` | `UpdateGroup` | `group_name` (required), `new_group_name`, `new_path` | |
 | `aws.iam.group.delete` | `DeleteGroup` | `group_name` (required) | |
-| `aws.iam.group.add-user`, `.remove-user` | `AddUserToGroup`, `RemoveUserFromGroup` | `group_name`, `user_name`, both required | |
+| `aws.iam.group.add-user`, `.remove-user` (the latter has the effect `delete`) | `AddUserToGroup`, `RemoveUserFromGroup` | `group_name`, `user_name`, both required | |
 
 The user and the group must exist in the bound account. AWS refuses `user.delete` with a conflict while the user still
 has access keys, a password, MFA devices, certificates, policies, or group memberships, and `group.delete` while the

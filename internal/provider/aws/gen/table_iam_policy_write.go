@@ -74,7 +74,7 @@ func policyTargetTools() []Operation {
 				TargetCheck: "arn-account-or-managed-policy", TargetArgs: []string{"PolicyArn"},
 				Examples: []Example{{Description: "Detach a managed policy",
 					Arguments: `{"` + snake(id.name) + `":"web","policy_arn":"arn:aws:iam::aws:policy/ReadOnlyAccess"}`}},
-			}, id, "update", "idempotent", "policy"),
+			}, id, "delete", "idempotent", "policy"),
 			policyTargetWrite(Operation{
 				Operation: "Put" + title(id.kind) + "Policy", Object: "inline-policy", Action: "put-for-" + id.kind,
 				Title: "Write an inline policy of an IAM " + id.kind,
