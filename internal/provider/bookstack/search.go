@@ -295,7 +295,11 @@ func (c *Client) searchPages(ctx context.Context, query string, page, count int)
 			break
 		}
 	}
-	start := min((page-1)*count, len(kept))
+	// Compared before the multiplication, which overflows for a huge page number.
+	start := len(kept)
+	if page-1 <= len(kept)/count {
+		start = min((page-1)*count, len(kept))
+	}
 	results := kept[start:min(start+count, len(kept))]
 	if results == nil {
 		results = []map[string]any{}
