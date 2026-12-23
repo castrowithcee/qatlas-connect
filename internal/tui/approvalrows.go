@@ -76,7 +76,7 @@ type approvalSweepMsg struct {
 // autoApprove approves, in an encrypted and unlocked vault only, what the core decides a managing action
 // that just succeeded opened (manage.ApprovalSweepNewlyOpened): the connections newly open compared with
 // before. direct, a connection saved directly by name in its own form or created by the guided setup, stays
-// open when it was open before; the status then names the Approvals section as the way to review and release
+// open when it was open before or reads the vault for the first time; the status then names the Approvals section as the way to review and release
 // it. Nothing runs when before has nothing to compare with (see manage.SnapshotApprovals). A failure to
 // approve never undoes the action that already succeeded; it is reported as a warning appended to m.status
 // once the write lands, and never carries a secret value.
@@ -114,6 +114,8 @@ func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
 	if res.StayedOpen != "" && res.ForwardChanged {
 		// A release of payload secrets is a decision of its own, never approved in passing.
 		note = tr(tApprovalForwardOpen, res.StayedOpen, sectionApprovals.ref())
+	} else if res.StayedOpen != "" && res.FirstVaultRead {
+		note = tr(tApprovalFirstVaultRead, res.StayedOpen, sectionApprovals.ref())
 	} else if res.StayedOpen != "" && !slices.Contains(res.CertificatesOpen, res.StayedOpen) {
 		note = tr(tApprovalOutsideOpen, res.StayedOpen, sectionApprovals.ref())
 	}

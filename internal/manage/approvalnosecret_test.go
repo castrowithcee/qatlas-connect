@@ -69,6 +69,36 @@ func TestFirstSecretLeavesAnExistingConnectionOpen(t *testing.T) {
 	}
 }
 
+// A connection that was there before and reads the vault for the first time stays open, whether its own form or
+// its credential was saved: an entry added to it outside was never up for approval.
+func TestSwitchingToTheVaultLeavesAnExistingConnectionOpen(t *testing.T) {
+	v := vault.New(t.TempDir())
+	offer := func(string) (string, error) { return approvalPassphrase, nil }
+	if err := v.Set("cred", "token", "synthetic", offer); err != nil {
+		t.Fatal(err)
+	}
+	for _, before := range []config.Credential{
+		{Type: config.CredentialTypeEnv, Values: map[string]string{"token": "TOKEN"}},
+		{Type: config.CredentialTypeKeyring},
+	} {
+		for _, direct := range []string{"foreign", ""} {
+			existing := noSecretConfig("foreign")
+			existing.Credentials["cred"] = before
+			after := noSecretConfig("foreign", "fresh")
+			res := ApproveAfterChange(context.Background(), v, SnapshotApprovals(v, existing), after, direct, ApprovalSweepNewlyOpened)
+			if !reflect.DeepEqual(res.Approved, []string{"fresh"}) {
+				t.Errorf("%s, direct %q: Approved = %v, want only the new connection", before.Type, direct, res.Approved)
+			}
+			if res.StayedOpen != direct || res.FirstVaultRead != (direct != "") || (len(res.SecretStored) == 1) != (direct == "") {
+				t.Errorf("%s, direct %q: result = %+v", before.Type, direct, res)
+			}
+			if _, err := v.Revoke([]string{"fresh"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
 // Replacing a secret that is already stored behaves as before: the connection stays approved and nothing
 // is left open on account of a first secret.
 func TestReplacingASecretKeepsTheConnectionApproved(t *testing.T) {
