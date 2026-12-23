@@ -43,6 +43,7 @@ func markupOf(k keyboard) *replyMarkup {
 
 type replyParameters struct {
 	MessageID int64 `json:"message_id"`
+	replyExtras
 }
 
 type linkPreviewOptions struct {
