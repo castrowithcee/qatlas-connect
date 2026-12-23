@@ -226,7 +226,7 @@ func (s *Server) parseTemplates() error {
 		return err
 	}
 	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
-		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates +
+		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + addressTemplates +
 			findingTemplates + consentTemplates)
 	return err
 }

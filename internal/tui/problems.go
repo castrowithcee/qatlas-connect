@@ -114,7 +114,7 @@ func (m *Model) problemRow(p config.Problem, name string) string {
 			label = m.entryKey().label
 		}
 	default:
-		label = problemRows[p.Section][field]
+		label = m.fieldRow(p.Section, field)
 	}
 	return m.shownRow(m.accessRow(p, label))
 }
@@ -149,7 +149,7 @@ func (m *Model) setupProblemLabel(p config.Problem) (int, string) {
 		if field == "provider" {
 			return stepProvider, providerLabel
 		}
-		return stepService, problemRows[p.Section][field]
+		return stepService, m.fieldRow(p.Section, field)
 	case config.SectionCredentials:
 		switch {
 		case field == "provider":
@@ -207,6 +207,10 @@ func (m *Model) firstRoleRow() string {
 
 // problemLine is the cause of a problem and, after a dash, the way to resolve it, both from the core.
 func (m *Model) problemLine(p config.Problem) string {
+	// The core words an address as one text; here it is typed in parts, so the editor words its rules itself.
+	if id, ok := addressTexts[p.Code]; ok && strings.HasPrefix(p.Field, "addresses.") {
+		return tr(id)
+	}
 	line := p.Detail()
 	if hint := p.Hint(); hint != "" {
 		line += " - " + hint

@@ -36,13 +36,16 @@ func (m *Model) formTail() string {
 	return b.String()
 }
 
-// kitFormWarnings are the warnings of the rows of a kit form, which stand whether or not their row is focused;
-// the kit form has no place for them, so they stand below it, named by row.
+// kitFormWarnings are the warnings of the rows of a kit form and where the secret of a connection goes, which
+// stand whether or not their row is focused; the kit form has no place for them, so they stand below it.
 func (m *Model) kitFormWarnings() string {
 	if !m.kitFormUsed() {
 		return ""
 	}
 	var lines []string
+	if where := m.secretGoesTo(); where != "" {
+		lines = append(lines, m.wrapped(styles.hint, where))
+	}
 	for _, f := range m.fields {
 		if warning := m.fieldWarning(f); warning != "" && !f.hidden {
 			lines = append(lines, m.wrapped(styles.warning, m.shownLabel(f.label)+": "+warningLine(m.logText(warning))))

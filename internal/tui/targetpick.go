@@ -48,8 +48,8 @@ type pickLoadedMsg struct {
 	retried bool
 	page    config.TargetPage
 	err     error
-	// server is what stands behind a failed secure connection, nil for any other outcome.
-	server *manage.ServerCheck
+	// servers is what stands behind a failed secure connection, nil for any other outcome.
+	servers serverFindings
 }
 
 // pickSearchMsg is the pause after the last key of a search text of a level.

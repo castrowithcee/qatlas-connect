@@ -63,7 +63,7 @@ var overviewTemplate = strings.TrimSpace(`
 <h2 id="services-heading">Services</h2>
 <div class="table-wrap" role="region" aria-labelledby="services-heading" tabindex="0">
 <table>
-<thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Base URL</th><th scope="col">Certificates</th></tr></thead>
+<thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Address</th><th scope="col">Certificates</th></tr></thead>
 <tbody>
 {{range .Services}}<tr><td>{{.Name}}</td><td>{{.Provider}}</td><td>{{.BaseURL}}</td><td><a href="{{path "/services/" .Name "/certificates"}}">Manage</a></td></tr>
 {{end}}</tbody>

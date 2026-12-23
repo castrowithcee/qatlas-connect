@@ -434,12 +434,11 @@ func (m *Model) detailFacts(name string, tab detailTab) []detailFact {
 	switch m.section {
 	case sectionServices:
 		svc := m.cfg.Services[name]
+		facts = append(facts, m.whereFacts(svc)...)
 		if tab == tabOverview {
-			add("Base URL", config.MaskURL(svc.BaseURL))
 			add("Connections", fmt.Sprint(len(m.connectionsOf(name))))
 			break
 		}
-		add("Base URL", config.MaskURL(svc.BaseURL))
 		keys := make([]string, 0, len(svc.Options))
 		for k := range svc.Options {
 			keys = append(keys, k)
@@ -471,7 +470,7 @@ func (m *Model) detailFacts(name string, tab detailTab) []detailFact {
 		cells := m.cells(name)
 		if tab == tabOverview {
 			add("Service", conn.Service)
-			add("Base URL", config.MaskURL(m.cfg.Services[conn.Service].BaseURL))
+			facts = append(facts, m.whereFacts(m.cfg.Services[conn.Service])...)
 			add("Credential", conn.Credential)
 			add("State", cells[1])
 			if name == m.testName {

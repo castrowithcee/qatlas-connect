@@ -13,6 +13,7 @@ This question comes when a connection fails because your system does not know th
 - When you test a connection, in the guided setup or when you pick targets, and the address of the service fails at the certificate.
 - Only if the address of the service points to private addresses only, such as a device in your home network or on this computer. For any other address the question never comes. You get a note instead and the connection stays refused.
 - Also when the service already has a certificate and the device now shows another one. The question then says first that the certificate has changed, for example after an update or a new setup of the device.
+- A service with several addresses, such as one to receive and one to send, is asked about one address after the other. The question names the address and what it is for. A no changes nothing for that address, and the next one is still asked. The test runs again only after a yes to every question.
 
 If the certificate is expired, does not fit the address or cannot be used, there is no question. The note says what to do instead.
 

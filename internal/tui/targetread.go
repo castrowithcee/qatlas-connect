@@ -30,6 +30,10 @@ func (m *Model) pickRead(lv *pickLevel, cursor string, proof manage.AdminProof, 
 		lv.sent = req.Query
 	}
 	svc, connection, draft, rawURL := m.svc, p.connection, p.draft, p.url
+	if draft != nil {
+		draft.Shown = m.rev
+	}
+	probe := m.serverProbe(connection, draft)
 	msg := pickLoadedMsg{req: lv.req, replace: cursor == "" || rawURL != "", cursor: cursor, retried: retried}
 	return func() tea.Msg {
 		switch {
@@ -43,8 +47,7 @@ func (m *Model) pickRead(lv *pickLevel, cursor string, proof manage.AdminProof, 
 			msg.page, _, msg.err = svc.ListTargets(ctx, proof, connection, req)
 		}
 		if targetErrorCode(msg.err) == string(provider.ClassTLS) {
-			check := svc.CheckServer(ctx, connection, draft)
-			msg.server = &check
+			msg.servers = probe(ctx)
 		}
 		return msg
 	}
@@ -63,8 +66,8 @@ func targetErrorCode(err error) string {
 func (m *Model) pickFailed(lv *pickLevel, msg pickLoadedMsg) tea.Cmd {
 	p := m.targetPick
 	lv.err = m.pickError(msg.err)
-	if msg.server != nil {
-		if note := m.serverNote(*msg.server); note != "" {
+	if msg.servers != nil {
+		if note := m.serverNote(msg.servers.main()); note != "" {
 			lv.err = note
 		}
 	}
@@ -72,9 +75,7 @@ func (m *Model) pickFailed(lv *pickLevel, msg pickLoadedMsg) tea.Cmd {
 		if m.targetPick != p || !slices.Contains(p.levels, lv) {
 			return nil
 		}
-		if p.draft != nil && m.wizard != nil {
-			p.draft.Consent = m.wizard.agreed
-		}
+		m.agreeDraft(p)
 		return m.pickRead(lv, msg.cursor, freshProof(), true)
 	}
 	failed := func() {
@@ -84,8 +85,14 @@ func (m *Model) pickFailed(lv *pickLevel, msg pickLoadedMsg) tea.Cmd {
 			m.fail = lv.err
 		}
 	}
-	if msg.server != nil && m.screen == screenTargets && m.askDevice(*msg.server, again, failed) {
-		return nil
+	if msg.servers != nil && m.screen == screenTargets {
+		round := &deviceRound{connection: p.connection, retry: again, cancelled: failed}
+		if p.draft != nil {
+			round.draft = func() *manage.ConnectionDraft { m.agreeDraft(p); return p.draft }
+		}
+		if m.askDevices(round, msg.servers) {
+			return nil
+		}
 	}
 	if targetErrorCode(msg.err) == "admin-required" {
 		if msg.retried || m.screen != screenTargets {
@@ -96,4 +103,11 @@ func (m *Model) pickFailed(lv *pickLevel, msg pickLoadedMsg) tea.Cmd {
 	}
 	failed()
 	return nil
+}
+
+// agreeDraft gives the draft the picker reads what the person agreed to during the guided setup.
+func (m *Model) agreeDraft(p *targetPick) {
+	if p.draft != nil && m.wizard != nil {
+		p.draft.Consent = m.wizard.agreed
+	}
 }

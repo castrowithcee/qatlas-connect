@@ -731,11 +731,11 @@ func TestAChangedFormReadsTheDraftNotTheSavedConnection(t *testing.T) {
 		"lst": {Service: "wiki", Credential: "reader"},
 	})
 	other := config.Service{Provider: "lister", BaseURL: "https://other.example.invalid"}
-	mustNoError(t, m.cfg.SetService("other", other))
 	stored, err := m.store.Load()
 	mustNoError(t, err)
 	mustNoError(t, stored.SetService("other", other))
 	mustNoError(t, m.store.Save(stored))
+	mustNoError(t, m.reloadConfig())
 	m.svc = m.svc.WithTargetSource(src.targetSource())
 	openEntryForm(t, m, sectionConnections, "lst")
 	focusField(t, m, "service")

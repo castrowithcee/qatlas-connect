@@ -149,11 +149,12 @@
       if (!f.name || (f.type === "radio" && !f.checked)) {
         return;
       }
-      if (draftFields.indexOf(f.name) >= 0 || f.name.indexOf("envname_") === 0) {
+      if (draftFields.indexOf(f.name) >= 0 || f.name.indexOf("envname_") === 0 || f.name.indexOf("addr_") === 0) {
         p.append(f.name, f.value);
       }
     });
     p.append("csrf", csrf);
+    p.append("cfgver", root.dataset.cfgver || "");
     return p;
   }
 
