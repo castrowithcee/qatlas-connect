@@ -29,10 +29,10 @@ var scenariosCreate = capability.Descriptor{
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 		`"blueprint":{"type":"object"},"scheduling":` + schedulingWriteSchema + `,` +
 		`"folder_id":` + idSchema + `,"description":{"type":"string","maxLength":` +
-		strconv.Itoa(maxDescriptionLength) + `},"confirm_new_app":{"type":"boolean"}},` +
+		strconv.Itoa(maxDescriptionLength) + `},"confirm_new_app":{"type":"boolean"},` + scenarioOriginSchema + `},` +
 		`"required":["blueprint","scheduling"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(scenarioSummarySchema),
-	Arguments: []capability.Argument{
+	Arguments: append([]capability.Argument{
 		{Name: "blueprint", Description: "The scenario's modules, their wiring, and their configuration, as " +
 			"a JSON object; Make validates every module and any connection, key, or webhook reference itself", Required: true},
 		{Name: "scheduling", Description: "Scheduling configuration, a JSON object with at least a \"type\" " +
@@ -42,10 +42,13 @@ var scenariosCreate = capability.Descriptor{
 		{Name: "description", Description: "Scenario description, up to " + strconv.Itoa(maxDescriptionLength) + " characters"},
 		{Name: "confirm_new_app", Description: "Set true to confirm creating this scenario when its blueprint " +
 			"uses an app for the first time in this organization; Make otherwise refuses the create"},
-	},
+	}, scenarioOriginArguments...),
 	Fields: scenarioSummaryFields,
 	Examples: []capability.Example{{Description: "Create a minimal on-demand scenario",
-		Arguments: json.RawMessage(`{"blueprint":{"name":"My scenario","flow":[]},"scheduling":{"type":"on-demand"}}`)}},
+		Arguments: json.RawMessage(`{"blueprint":{"name":"My scenario","flow":[]},"scheduling":{"type":"on-demand"}}`)},
+		{Description: "Create a scenario that declares one input field",
+			Arguments: json.RawMessage(`{"blueprint":{"name":"My scenario","flow":[]},"scheduling":{"type":"on-demand"},` +
+				`"input_spec":[{"name":"customer","type":"text"}]}`)}},
 }
 
 type scenariosCreateArguments struct {
@@ -54,6 +57,7 @@ type scenariosCreateArguments struct {
 	FolderID      int64           `json:"folder_id"`
 	Description   string          `json:"description"`
 	ConfirmNewApp bool            `json:"confirm_new_app"`
+	scenarioOrigin
 }
 
 func invokeScenariosCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -80,12 +84,14 @@ func invokeScenariosCreate(ctx context.Context, resolved *config.Resolved, secre
 	if err := validJSONObject(input.Scheduling, maxSchedulingWriteBytes, maxSchedulingDepth, "scheduling"); err != nil {
 		return nil, err
 	}
+	if err := input.scenarioOrigin.validate(); err != nil {
+		return nil, err
+	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
-	return client.CreateScenario(ctx, input.Blueprint, input.Scheduling, input.FolderID, input.Description,
-		input.ConfirmNewApp)
+	return client.CreateScenario(ctx, input)
 }
 
 // CreateScenario sends the one changing POST /scenarios request, teamId always the connection's own bound
@@ -93,27 +99,30 @@ func invokeScenariosCreate(ctx context.Context, resolved *config.Resolved, secre
 // request body wants (see the package doc). Make's own create response already carries the full created
 // scenario, unlike n8n's own createWorkflow, so this reads it directly instead of a second, separate GET, and
 // re-applies the bound team and scenario allow-list to it before returning.
-func (c *Client) CreateScenario(ctx context.Context, blueprint, scheduling json.RawMessage, folderID int64,
-	description string, confirmNewApp bool) (*ScenarioSummary, error) {
+func (c *Client) CreateScenario(ctx context.Context, input scenariosCreateArguments) (*ScenarioSummary, error) {
 	const op = "create scenario"
-	if excluded, err := c.inExcludedFolder(ctx, op, folderID); err != nil {
+	if excluded, err := c.inExcludedFolder(ctx, op, input.FolderID); err != nil {
 		return nil, err
 	} else if excluded {
 		return nil, invalidRequest("folder_id is outside the targets of this connection")
 	}
+	if err := c.verifyTemplate(ctx, op, input.TemplateID); err != nil {
+		return nil, err
+	}
 	body := map[string]any{
 		"teamId":     c.scope.teamID,
-		"blueprint":  string(blueprint),
-		"scheduling": string(scheduling),
+		"blueprint":  string(input.Blueprint),
+		"scheduling": string(input.Scheduling),
 	}
-	if folderID > 0 {
-		body["folderId"] = folderID
+	if input.FolderID > 0 {
+		body["folderId"] = input.FolderID
 	}
-	if description != "" {
-		body["description"] = description
+	if input.Description != "" {
+		body["description"] = input.Description
 	}
+	input.scenarioOrigin.addTo(body)
 	var query url.Values
-	if confirmNewApp {
+	if input.ConfirmNewApp {
 		query = url.Values{"confirmed": {"true"}}
 	}
 	var wrapper struct {
