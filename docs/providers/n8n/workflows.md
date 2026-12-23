@@ -50,9 +50,10 @@ flag itself is unaffected.
 A node's `credentials` only ever carry the `id`/`name` reference pair n8n itself resolves and validates, the
 same shape a workflow read already reports; this provider never accepts anything else of a credential.
 `settings` accepts the subset of n8n's own settings object a caller can reasonably set programmatically,
-including `custom_telemetry_tags` (`create` takes one more, see below); the top-level `nodeGroups` are not
-written. A node writes the execution attributes n8n's create and update schemas accept (`notes`, `on_error`,
-`retry_on_fail`, `max_tries`, the telemetry tags, and the like), numbers exactly as given; a node's
+including `custom_telemetry_tags` and `redact_caller_executions` (n8n's default is `true`); the top-level
+`nodeGroups` are not written. A node writes the attributes n8n's create and update schemas accept (`notes`,
+`on_error`, `retry_on_fail`, `max_tries`, the telemetry tags, `extends_credential` with at most 128 characters,
+and the like), numbers exactly as given; a node's
 `webhookId` is never taken from a caller. Everything a workflow read reports is accepted, so a read workflow
 can be sent back unchanged, but some of it is not written: `binary_mode` and `credential_resolver_id`, which
 n8n ignores on write, and the `created_at` and `updated_at` of a node. A save setting a read reports as
@@ -65,14 +66,12 @@ error trigger it names would actually run.
 
 All are optional, and one left out is not sent. `description` (at most 4096 characters), `parent_folder_id`
 (n8n refuses a folder outside the target project, so a folder never changes the project the targets check;
-omitted or `null` means the project root), `static_data` (an object, or a string holding JSON), `pin_data`
-(an object keyed by node name, or `null`), `settings.redact_caller_executions` (n8n's default is `true`), and
-`nodes[].extends_credential` (at most 128 characters). `static_data` and `pin_data` count towards the 4 MiB
-limit of the whole definition, may hold confidential data, and no error quotes them; put no secret into them.
+omitted or `null` means the project root), `static_data` (an object, or a string holding JSON), and `pin_data`
+(an object keyed by node name, or `null`). `static_data` and `pin_data` count towards the 4 MiB limit of the
+whole definition, may hold confidential data, and no error quotes them; put no secret into them.
 
-`workflows.update` takes none of these, and `workflows.get` does not report `parent_folder_id`,
-`static_data`, `pin_data`, `redact_caller_executions`, or `extends_credential`. Because `update` replaces
-`nodes` and `settings`, an update drops `extends_credential` and `redact_caller_executions` from what it sends.
+`workflows.update` takes none of these, and `workflows.get` does not report `parent_folder_id`, `static_data`,
+or `pin_data`.
 
 ### Withheld node parameters
 
