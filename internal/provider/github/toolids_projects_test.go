@@ -44,7 +44,7 @@ func init() {
 		{id: "github.projects.link-team", allow: true, output: TeamLink{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
 		{id: "github.projects.list", output: ProjectList{}, risk: readRisk},
 		{id: "github.projects.unlink", output: Linked{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
-		{id: "github.projects.unlink-team", allow: true, output: TeamLink{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
+		{id: "github.projects.unlink-team", allow: true, output: TeamLink{}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyIdempotent)},
 		{id: "github.projects.update", output: ProjectState{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
 	})
 }

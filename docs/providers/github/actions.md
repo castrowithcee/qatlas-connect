@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-11-14
+updated: 2026-12-23
 ---
 
 # GitHub Actions
@@ -310,7 +310,7 @@ and Qatlas keeps them behind a boundary of their own:
 | `github.actions-permissions.get` | reads whether Actions run, which actions they may use, and whether they must be pinned to a commit SHA |
 | `github.actions-permissions.update` | changes whether Actions run and which actions they may use |
 | `github.workflow-permissions.get` | reads the default `GITHUB_TOKEN` permissions and whether Actions may approve pull request reviews |
-| `github.workflow-permissions.update` | changes either of them |
+| `github.workflow-permissions.update` | changes either of them; in no profile |
 | `github.actions-selected.get` / `.set` | reads or changes which actions and reusable workflows may run while `allowed_actions` is `selected`; repository or organization |
 | `github.actions-fork-approval.get` / `.set` | reads or changes which contributors' fork pull requests need approval before workflows run; repository or organization |
 | `github.actions-retention.get` / `.set` | reads or changes how many days checks, runs, statuses, artifacts, and logs are kept; repository or organization |

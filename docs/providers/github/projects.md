@@ -212,7 +212,7 @@ connection offers them only while its `tools` list names them, and no setup prof
 | `github.project-teams.list` | lists the teams the project is linked to, in name order, in batches |
 | `github.project-collaborators.update` | grants teams and members of the owning organization a role, changes it, or removes direct access; listed only |
 | `github.projects.link-team` | links a project of an organization to one of its teams, which GitHub grants read access; listed only |
-| `github.projects.unlink-team` | removes that link and the read access it granted; listed only |
+| `github.projects.unlink-team` | removes that link and the read access it granted; a delete, listed only |
 
 `github.project-teams.list` follows the [cursor contract](README.md#cursor-contract) with a cursor bound to the project.
 The `team` slug of an entry is what `github.projects.link-team` takes. A team reports its settings, its parent, and its
