@@ -364,7 +364,9 @@ func approveMockCertificates(t *testing.T, c *runner, path, passphrase string) {
 	if err := store.Save(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if out, code := runAtTerminal(t, c, passphrase+"\n", "vault", "approve"); code != 0 ||
+	// The approval of the earlier release is not read, so the address counts as new.
+	answers := []dialogStep{{"passphrase: ", passphrase, true}, {"? [y/N] ", "y", false}}
+	if out, code := runDialog(t, c, "", answers, "vault", "approve"); code != 0 ||
 		!strings.Contains(out, "approved 1 connection: wiki") {
 		t.Fatalf("vault approve with the mocks' certificate: exit %d, output %q", code, out)
 	}
