@@ -88,13 +88,13 @@ type MissingSecretError struct {
 	Type       string
 	Checked    []string
 	Err        error
-	// absent is whether every stage answered that it holds nothing, as opposed to a stage that could not be
+	// Absent is whether every stage answered that it holds nothing, as opposed to a stage that could not be
 	// asked and may hold the value; only then is an optional role simply not set (see ResolveOptional).
-	absent bool
-	// forward is whether the credential is a forward credential, which no environment variable delivers.
-	forward bool
-	// unmigrated is whether the plaintext file of an earlier version holds the secret.
-	unmigrated bool
+	Absent bool
+	// Forward is whether the credential is a forward credential, which no environment variable delivers.
+	Forward bool
+	// Unmigrated is whether the plaintext file of an earlier version holds the secret.
+	Unmigrated bool
 }
 
 func (e *MissingSecretError) Error() string {
@@ -128,10 +128,10 @@ func (e *MissingSecretError) Unwrap() error { return e.Err }
 // storing the secret again would run into the same keyring. The variable is the way that works in a session
 // without a desktop, such as SSH, where nobody can unlock the keyring.
 func (e *MissingSecretError) remedy() string {
-	if e.forward {
+	if e.Forward {
 		return e.forwardRemedy()
 	}
-	if e.unmigrated {
+	if e.Unmigrated {
 		return "it is still in " + FileName + ", which is no longer read; run 'qconnect vault migrate' to move " +
 			"it into the vault"
 	}
@@ -594,7 +594,7 @@ func (r *Resolver) notFound(credential string, cred config.Credential, role stri
 		held, cause = r.plaintext.Holds(credential, role)
 	}
 	err := missing(credential, cred, role, checked, cause)
-	err.unmigrated = held
+	err.Unmigrated = held
 	if settled && !held && cause == nil {
 		absent(err)
 	}
@@ -611,7 +611,7 @@ func (r *Resolver) ResolveOptional(ctx context.Context, credential string, cred 
 	value, err = r.Resolve(ctx, credential, cred, role)
 	var missing *MissingSecretError
 	switch {
-	case errors.As(err, &missing) && missing.absent:
+	case errors.As(err, &missing) && missing.Absent:
 		return Value{}, false, nil
 	case err != nil:
 		return Value{}, false, err
@@ -907,13 +907,13 @@ func (r *Resolver) fromVariablesAlone(resolved *config.Resolved) bool {
 func missing(credential string, cred config.Credential, role string, checked []string, cause error) *MissingSecretError {
 	return &MissingSecretError{
 		Credential: credential, Role: role, Type: cred.Type, Checked: checked, Err: cause,
-		forward: cred.Forward,
+		Forward: cred.Forward,
 	}
 }
 
 // absent marks a missing secret every stage answered for.
 func absent(err *MissingSecretError) error {
-	err.absent = true
+	err.Absent = true
 	return err
 }
 
@@ -937,7 +937,7 @@ func (r *Resolver) OptionalStatusContext(ctx context.Context, credential string,
 	role string) (Source, []string) {
 	value, err := r.Resolve(ctx, credential, cred, role)
 	var missing *MissingSecretError
-	if errors.As(err, &missing) && missing.absent {
+	if errors.As(err, &missing) && missing.Absent {
 		return SourceNotSet, missing.Checked
 	}
 	return statusOf(value, err)

@@ -467,7 +467,7 @@ func teamBody(p *product, given map[string]json.RawMessage) (map[string]any, err
 	return body, nil
 }
 
-var teamsCreate = &tool{
+var teamsCreate = grantsAccess(&tool{
 	group: "teams", action: "create", since: everywhere,
 	describe: func(p *product) capability.Descriptor {
 		return capability.Descriptor{
@@ -525,7 +525,7 @@ var teamsCreate = &tool{
 			return project(p, teamMembersOf, created), nil
 		}, nil
 	},
-}
+})
 
 func withRequired(arguments []capability.Argument, name string) []capability.Argument {
 	for i := range arguments {
@@ -536,7 +536,7 @@ func withRequired(arguments []capability.Argument, name string) []capability.Arg
 	return arguments
 }
 
-var teamsUpdate = &tool{
+var teamsUpdate = grantsAccess(&tool{
 	group: "teams", action: "update", since: everywhere,
 	describe: func(p *product) capability.Descriptor {
 		return capability.Descriptor{
@@ -589,7 +589,7 @@ var teamsUpdate = &tool{
 			return project(p, teamMembersOf, changed), nil
 		}, nil
 	},
-}
+})
 
 var teamsDelete = &tool{
 	group: "teams", action: "delete", since: everywhere,
@@ -897,10 +897,10 @@ func newTeamMemberChange(action, key, method, title, text string, idempotency ca
 	}
 }
 
-var teamMembersAdd = newTeamMemberChange("add", "added", http.MethodPut, "Add a user to a %s team",
+var teamMembersAdd = grantsAccess(newTeamMemberChange("add", "added", http.MethodPut, "Add a user to a %s team",
 	"Add one existing user to one team by its ID; the user must already exist, an invitation by email address is "+
 		"not offered. With targets, a read of the team first proves that its organization is named as orgs/NAME. "+
-		"The token must own the organization.", capability.IdempotencyIdempotent)
+		"The token must own the organization.", capability.IdempotencyIdempotent))
 
 var teamMembersRemove = revokesAccess(newTeamMemberChange("remove", "removed", http.MethodDelete, "Remove a user from a %s team",
 	"Remove one user from one team by its ID; the user loses the access the team gave. With targets, a read of the "+

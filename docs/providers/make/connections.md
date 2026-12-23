@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Make: connections and credential requests
@@ -64,7 +64,7 @@ connection stop working. A connection that is not in any scenario is deleted by 
 deletion is final, the tool is in no profile and is offered only when a connection's `tools` list names it.
 
 `make.connection-access.list` (profile `connections-access-read`) and
-`make.connection-access.set` (profile `connections-access-manage`) use
+`make.connection-access.set` (in no profile; offered only when a connection's `tools` list names it) use
 Make's access-list endpoints
 (`GET /teams/{teamId}/connections/{id}/access-list`, `POST .../access-list/users`, and
 `PATCH .../access-list/users/{userId}`; the team is always the bound team and the connection is bound first).

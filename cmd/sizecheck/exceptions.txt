@@ -3272,8 +3272,6 @@ internal/provider/twentycrm/viewsorts.go:(*Client).CreateViewSort 51 16
 internal/provider/twentycrm/viewsorts.go:parseSort 18 17
 internal/provider/twentycrm/viewsorts_test.go:TestViewSortsCreateSendsOneCheckedBodyAndNamesTheSort 35 17
 internal/provider/twentycrm/viewswrite.go:(*Client).UpdateView 40 16
-internal/provider/twentycrm/viewswrite.go:newViewCreate 45 23
-internal/provider/twentycrm/viewswrite.go:newViewUpdate 21 16
 internal/provider/twentycrm/workflowcontrol_test.go:TestActivateDecidesOnTriggerAndStepTypes 37 16
 internal/provider/twentycrm/workflows.go 733
 internal/provider/twentycrm/workflows.go:(*Client).ListWorkflowRuns 64 20
@@ -3497,7 +3495,6 @@ internal/tui/versions_test.go:TestChoosingAPrereleaseAsksWithTheDirectionAndInst
 internal/tui/visual_test.go:(*sgrState).apply 55 26
 internal/tui/visual_test.go:TestVisualSnapshots 72 18
 internal/tui/visual_test.go:visualShots 202 1
-internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
