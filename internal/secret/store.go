@@ -17,11 +17,6 @@ import (
 // the platform's own key manager and removable without qconnect.
 const StoreService = "qatlas-connect"
 
-// LegacyStoreService is the service name of the versions before the rename. An entry missing under
-// StoreService is looked up there and taken over; the legacy entries stay for a rollback. Transitional
-// until the next major release.
-const LegacyStoreService = "qatlas-cli"
-
 // The calls into the platform store; a test replaces them to run without a desktop session.
 var (
 	storeReady    = ready
@@ -135,13 +130,6 @@ func StoreAdvice(state StoreState, goos string) string {
 // the provider. It is a variable only so a test can shorten it.
 var storeTimeout = 10 * time.Second
 
-type noAdoptKey struct{}
-
-// WithoutAdoption returns ctx for a read that must not write: a legacy entry answers but is not copied.
-func WithoutAdoption(ctx context.Context) context.Context {
-	return context.WithValue(ctx, noAdoptKey{}, true)
-}
-
 // noPromptKey marks a context whose request nobody can answer an unlock prompt for.
 type noPromptKey struct{}
 
@@ -160,22 +148,12 @@ func promptable(ctx context.Context) bool {
 
 type systemStore struct{}
 
-// Get returns the entry under StoreService, else the legacy entry, which it then copies to StoreService.
-// A failed copy does not fail the read: the legacy entry answers again next time.
 func (systemStore) Get(ctx context.Context, key string) (string, error) {
 	value, err := within(ctx, func(ctx context.Context) (string, error) {
 		if err := storeReady(ctx); err != nil {
 			return "", err
 		}
-		value, err := keyringGet(StoreService, key)
-		if !errors.Is(err, keyring.ErrNotFound) {
-			return value, err
-		}
-		value, err = keyringGet(LegacyStoreService, key)
-		if keep, _ := ctx.Value(noAdoptKey{}).(bool); err == nil && !keep {
-			_ = keyringSet(StoreService, key, value)
-		}
-		return value, err
+		return keyringGet(StoreService, key)
 	})
 	return value, storeError(err)
 }
@@ -190,68 +168,14 @@ func (systemStore) Set(key, value string) error {
 	return storeError(err)
 }
 
-// Delete removes the entry under both service names, so the legacy entry cannot bring a deleted secret
-// back.
 func (systemStore) Delete(key string) error {
 	_, err := within(context.Background(), func(ctx context.Context) (struct{}, error) {
 		if err := storeReady(ctx); err != nil {
 			return struct{}{}, err
 		}
-		current := keyringDelete(StoreService, key)
-		legacy := keyringDelete(LegacyStoreService, key)
-		currentGone, legacyGone := errors.Is(current, keyring.ErrNotFound), errors.Is(legacy, keyring.ErrNotFound)
-		switch {
-		case current != nil && !currentGone:
-			return struct{}{}, current
-		case legacy != nil && !legacyGone:
-			return struct{}{}, legacy
-		case currentGone && legacyGone:
-			return struct{}{}, keyring.ErrNotFound
-		}
-		return struct{}{}, nil
+		return struct{}{}, keyringDelete(StoreService, key)
 	})
 	return storeError(err)
-}
-
-// AdoptLegacy copies the legacy entry of each key to StoreService where StoreService has none, and reads
-// every copy back. It returns how many entries it copied. Keys without a legacy entry are skipped; an error
-// leaves the remaining keys to the lookup in Get. Nothing happens while the store is switched off.
-func AdoptLegacy(ctx context.Context, keys []string) (int, error) {
-	if os.Getenv(StoreSelector) == StoreNone {
-		return 0, nil
-	}
-	copied := 0
-	for _, key := range keys {
-		done, err := within(ctx, func(ctx context.Context) (bool, error) {
-			if err := storeReady(ctx); err != nil {
-				return false, err
-			}
-			if _, err := keyringGet(StoreService, key); !errors.Is(err, keyring.ErrNotFound) {
-				return false, err
-			}
-			value, err := keyringGet(LegacyStoreService, key)
-			if errors.Is(err, keyring.ErrNotFound) {
-				return false, nil
-			}
-			if err != nil {
-				return false, err
-			}
-			if err := keyringSet(StoreService, key, value); err != nil {
-				return false, err
-			}
-			if back, err := keyringGet(StoreService, key); err != nil || back != value {
-				return false, fmt.Errorf("%w: an entry did not read back after copying", ErrUnavailable)
-			}
-			return true, nil
-		})
-		if err != nil {
-			return copied, storeError(err)
-		}
-		if done {
-			copied++
-		}
-	}
-	return copied, nil
 }
 
 // storeError maps what a store call returned onto the classes the cascade acts on.
