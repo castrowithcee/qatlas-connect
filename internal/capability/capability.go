@@ -1085,14 +1085,3 @@ func sorted(m map[string]Descriptor) []Descriptor {
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
-
-// Summary is the short machine-readable form of an operation, used by the output layer.
-func (d Descriptor) Summary() string {
-	required := make([]string, 0, len(d.Arguments))
-	for _, argument := range d.Arguments {
-		if argument.Required {
-			required = append(required, argument.Name)
-		}
-	}
-	return fmt.Sprintf("%s %s(%s)", d.Risk.Effect, d.ID, strings.Join(required, ","))
-}
