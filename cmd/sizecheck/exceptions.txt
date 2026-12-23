@@ -143,7 +143,6 @@ internal/cli/operations_test.go:TestConfirmedProviderFailureKeepsCodeFirstAndAud
 internal/cli/operations_test.go:TestDefaultConnectionRefusalStopsBeforeSecretsAndAudit 70 9
 internal/cli/paths_test.go:TestBoundConnectionsFollowTheWorkingDirectory 109 36
 internal/cli/providerdetail_test.go:TestMCPErrorKeepsQatlasMessageAndSeparatesProviderAnswer 36 16
-internal/cli/registry.go:defaultRegistry 111 36
 internal/cli/registry_test.go:TestDefaultRegistry 127 8
 internal/cli/rename.go:newConfigRenameCommand 87 4
 internal/cli/rename.go:runRename 109 30

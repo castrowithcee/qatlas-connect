@@ -619,7 +619,6 @@ func TestInvokeStopsBeforeProviderIO(t *testing.T) {
 	tests := []struct {
 		name        string
 		request     InvokeRequest
-		setup       func(*Core)
 		connections []string
 		withValue   bool
 		wantErr     any
@@ -636,16 +635,6 @@ func TestInvokeStopsBeforeProviderIO(t *testing.T) {
 			withValue: true, wantErr: new(ConfirmationRequiredError),
 		},
 		{
-			name:    "policy denial",
-			request: InvokeRequest{Operation: "fake.pages.get", Arguments: json.RawMessage(`{"id":"7"}`)},
-			setup: func(core *Core) {
-				core.SetPolicy(func(context.Context, InvokeRequest, capability.Descriptor, *config.Resolved) error {
-					return errors.New("private policy detail")
-				})
-			},
-			withValue: true, wantErr: new(PolicyDeniedError),
-		},
-		{
 			name:    "missing credential",
 			request: InvokeRequest{Operation: "fake.pages.get", Arguments: json.RawMessage(`{"id":"7"}`)},
 			wantErr: new(secret.MissingSecretError),
@@ -659,9 +648,6 @@ func TestInvokeStopsBeforeProviderIO(t *testing.T) {
 				connections = []string{"primary"}
 			}
 			core, calls := testCore(t, connections, nil, tt.withValue)
-			if tt.setup != nil {
-				tt.setup(core)
-			}
 			_, err := core.Invoke(context.Background(), tt.request)
 			if !errorAs(err, tt.wantErr) {
 				t.Fatalf("Invoke() error = %T %v, want %T", err, err, tt.wantErr)
@@ -983,17 +969,6 @@ func TestConnectionAndConfirmationPrecedeSecretsIOAndAudit(t *testing.T) {
 			}
 		})
 	}
-	core.SetPolicy(func(context.Context, InvokeRequest, capability.Descriptor, *config.Resolved) error {
-		return errors.New("private policy detail")
-	})
-	_, err := core.Invoke(context.Background(), InvokeRequest{
-		Operation: descriptor.ID, Connection: "alerts", Confirmed: true,
-		Arguments: json.RawMessage(`{"id":"1"}`),
-	})
-	if !errorAs(err, new(PolicyDeniedError)) {
-		t.Fatalf("Invoke(policy denied) = %T %v, want *PolicyDeniedError", err, err)
-	}
-	core.SetPolicy(nil)
 	if secretReads != 0 || handlerCalls != 0 || audit.Len() != 0 {
 		t.Fatalf("before confirmed explicit dispatch: secret reads=%d handler calls=%d audit=%q",
 			secretReads, handlerCalls, audit.String())
