@@ -113,14 +113,6 @@ var viewsGet = capability.Descriptor{
 	Examples: []capability.Example{{Description: "Read one view by name", Arguments: json.RawMessage(`{"view":"Aktive"}`)}},
 }
 
-var viewsCreate = viewMutationDescriptor("create", capability.EffectCreate, capability.IdempotencyNonIdempotent, false,
-	"Create an empty view with a name in a table allowed by the connection; set filters, sorts and hidden columns with update",
-	`{"type":"object","properties":{"table":`+tableSelectionSchema+`,"name":`+viewNameSchema+
-		`},"required":["name"],"additionalProperties":false}`,
-	`{"type":"object","properties":{"created":{"type":"boolean"}},"required":["created"],"additionalProperties":false}`,
-	[]capability.Argument{viewTableArg, {Name: "name", Description: "Name of the new view", Required: true}},
-	json.RawMessage(`{"name":"Offene Posten"}`))
-
 var viewsUpdate = viewMutationDescriptor("update", capability.EffectUpdate, capability.IdempotencyIdempotent, false,
 	"Rename a view or replace its filters, sorts, filter conjunction or hidden columns; a view that is a "+
 		"connection target cannot be changed",
@@ -183,6 +175,7 @@ type ViewInput struct {
 	FilterConjunction string             `json:"filter_conjunction"`
 	Sorts             *[]ViewSortInput   `json:"sorts"`
 	HiddenColumns     *[]string          `json:"hidden_columns"`
+	viewCreateSettings
 }
 
 // openForView decodes the arguments and settles the connection's own table boundary and the shape of the
@@ -256,8 +249,8 @@ func checkViewRequest(op, kind string, input ViewInput) error {
 			return providerError(op, "the selected SeaTable view is unusable")
 		}
 	case "create":
-		if !validName(input.Name) || strings.Contains(input.Name, "/") {
-			return providerError(op, "a view name has 1 to 255 printable characters without '/'")
+		if err := checkViewCreate(input); err != nil {
+			return providerError(op, err.Error())
 		}
 	case "update":
 		if _, _, err := parseReference(input.View); err != nil {
@@ -590,29 +583,6 @@ func (c *Client) GetView(ctx context.Context, input ViewInput) (*ViewResult, err
 		return nil, err
 	}
 	return &ViewResult{Table: formatTarget(scoped.selected), View: view}, nil
-}
-
-// CreateView sends exactly one request that creates an empty view.
-func (c *Client) CreateView(ctx context.Context, op string, input ViewInput) error {
-	if err := checkViewRequest(op, "create", input); err != nil {
-		return err
-	}
-	scoped, err := c.resolveViewTable(ctx, op, input.Table)
-	if err != nil {
-		return err
-	}
-	if scoped.selected.view != "" {
-		return providerError(op, "a table selection narrowed to one view cannot create views")
-	}
-	if c.scope.claimsViewName(scoped.table, input.Name) {
-		return providerError(op, errViewNameClaimed)
-	}
-	body, err := json.Marshal(map[string]string{"name": input.Name})
-	if err != nil {
-		return providerError(op, "the request could not be built")
-	}
-	path := gatewayPath + url.PathEscape(scoped.access.uuid) + viewsPath + "?" + scoped.query().Encode()
-	return c.changeOnce(ctx, op, http.MethodPost, path, scoped.access.token, body, viewUncertain)
 }
 
 // changeTarget resolves the view of an update or delete and refuses a view outside the binding and a view

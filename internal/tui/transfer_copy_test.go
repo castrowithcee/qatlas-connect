@@ -42,7 +42,7 @@ func copyExport(t *testing.T, v *exportViews, row int, encrypted bool) string {
 func TestCopiedExportIsPastedIntoTheImport(t *testing.T) {
 	source, _ := vaultExportModel(t)
 	source.startExport(testExportVaultPass)
-	text := copyExport(t, source, 4, true)
+	text := copyExport(t, source, 3, true)
 	source.assertHidden(testExportCanary, testExportPass)
 	if strings.Contains(text, testExportCanary) || !strings.HasPrefix(text, "-----BEGIN AGE ENCRYPTED FILE-----\n") {
 		t.Fatalf("the copy is no encrypted text: %.60q", text)
@@ -72,7 +72,7 @@ func TestCopiedExportIsPastedIntoTheImport(t *testing.T) {
 func TestCopiedExportWithoutSecretsAndBack(t *testing.T) {
 	source, _ := plainExportModel(t)
 	source.startExport("")
-	text := copyExport(t, source, 3, false)
+	text := copyExport(t, source, 2, false)
 
 	v := plainImportTarget(t)
 	v.startImport("")
@@ -90,7 +90,7 @@ func TestCopiedExportWithoutSecretsAndBack(t *testing.T) {
 func TestARefusedCreateKeepsThePastedText(t *testing.T) {
 	source, _ := plainExportModel(t)
 	source.startExport("")
-	text := copyExport(t, source, 3, false)
+	text := copyExport(t, source, 2, false)
 
 	v := plainImportTarget(t)
 	m := v.m
@@ -129,7 +129,7 @@ func TestARefusedCreateKeepsThePastedText(t *testing.T) {
 func TestEscOnTheCopyPreviewGoesBackToTheMode(t *testing.T) {
 	v, _ := plainExportModel(t)
 	v.startExport("")
-	v.pump("up", " ", "enter", "down", "down", "down", "enter", "esc")
+	v.pump("up", " ", "enter", "down", "down", "enter", "esc")
 	if v.m.export == nil || v.m.export.step != exportMode {
 		t.Fatalf("esc = %+v, want the mode question", v.m.export)
 	}

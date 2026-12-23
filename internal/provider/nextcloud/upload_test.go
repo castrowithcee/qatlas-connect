@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -31,8 +32,8 @@ func TestFilesCreateSetsTheFileTimesOnTheWritingRequest(t *testing.T) {
 	}
 	for name, tc := range map[string]struct{ source, times, writer string }{
 		"inline":           {`"content_base64":"eA=="`, given, http.MethodPut},
-		"local":            {`"local_path":"` + small + `"`, given, http.MethodPut},
-		"chunked":          {`"local_path":"` + large + `"`, given, "MOVE"},
+		"local":            {`"local_path":` + strconv.Quote(small), given, http.MethodPut},
+		"chunked":          {`"local_path":` + strconv.Quote(large), given, "MOVE"},
 		"inline, no times": {`"content_base64":"eA=="`, "", http.MethodPut},
 	} {
 		t.Run(name, func(t *testing.T) {

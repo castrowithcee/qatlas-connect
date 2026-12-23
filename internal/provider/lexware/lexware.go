@@ -14,6 +14,7 @@ package lexware
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -234,7 +235,7 @@ var invoiceWriteRisk = capability.Risk{
 const (
 	voucherCoreProperties = `"voucher_date":{"type":"string","minLength":1,"maxLength":40},` +
 		`"address":{"type":"object","properties":{"contact_id":{"type":"string","maxLength":36},"name":{"type":"string","maxLength":255},"supplement":{"type":"string","maxLength":255},"street":{"type":"string","maxLength":255},"city":{"type":"string","maxLength":255},"zip":{"type":"string","maxLength":32},"country_code":{"type":"string","minLength":2,"maxLength":2}},"additionalProperties":false},` +
-		`"line_items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{"type":{"type":"string","enum":["custom","text","service","material"]},"id":{"type":"string","maxLength":36},"name":{"type":"string","minLength":1,"maxLength":255},"description":{"type":"string","maxLength":4096},"quantity":{"type":"number"},"unit_name":{"type":"string","maxLength":64},"currency":{"type":"string","minLength":3,"maxLength":3},"net_amount":{"type":"number"},"gross_amount":{"type":"number"},"tax_rate_percentage":{"type":"number"},"discount_percentage":{"type":"number"}},"required":["type","name"],"additionalProperties":false}},` + detailProperties
+		plainLineItems + `,` + detailProperties
 	currencyProperty      = `"currency":{"type":"string","minLength":3,"maxLength":3}`
 	shippingProperties    = `"shipping_date":{"type":"string","minLength":1,"maxLength":40},"shipping_end_date":{"type":"string","minLength":1,"maxLength":40},"shipping_type":{"type":"string","enum":["delivery","deliveryperiod","service","serviceperiod","none"]}`
 	textProperties        = `"title":{"type":"string","maxLength":255},"introduction":{"type":"string","maxLength":4096},"remark":{"type":"string","maxLength":4096}`
@@ -269,7 +270,7 @@ var (
 	voucherRequired = []string{"voucher_date", "address", "line_items", "currency", "tax_type", "shipping_type"}
 
 	// Creating and issuing an invoice take the same members, including the optional predecessor.
-	invoiceCreateInputSchema = inputSchema(properties(voucherProperties, precedingProperty), voucherRequired...)
+	invoiceCreateInputSchema = inputSchema(properties(voucherProperties, precedingProperty, buyerReferenceProperty), voucherRequired...)
 	quotationInputSchema     = inputSchema(properties(voucherProperties, expirationProperty),
 		append(append([]string{}, voucherRequired...), "expiration_date")...)
 	orderConfirmationInputSchema = inputSchema(properties(voucherProperties, precedingProperty, deliveryTermsProperty), voucherRequired...)
@@ -304,7 +305,7 @@ var voucherArguments = append([]capability.Argument{
 }, detailArguments...)
 
 var invoiceCreateArguments = append(append([]capability.Argument{}, voucherArguments...),
-	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the invoice is then created as its successor"})
+	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the invoice is then created as its successor"}, buyerReferenceArgument)
 
 var quotationArguments = append([]capability.Argument{
 	{Name: "expiration_date", Description: "Date until the quotation is valid, as an RFC 3339 timestamp", Required: true},
@@ -384,9 +385,9 @@ var quotationsCreate = capability.Descriptor{
 		"Finalizing is not part of this tool",
 	Tags:     []string{"lexware", "quotations", "create", "draft", "accounting"},
 	Provider: Provider, Risk: invoiceWriteRisk,
-	InputSchema:  json.RawMessage(quotationInputSchema),
+	InputSchema:  json.RawMessage(withAlternatives(quotationInputSchema)),
 	OutputSchema: json.RawMessage(invoiceOutputSchema),
-	Arguments:    quotationArguments, Fields: voucherFields("quotation"),
+	Arguments:    alternativeArguments(quotationArguments), Fields: voucherFields("quotation"),
 	Examples: []capability.Example{{
 		Description: "One article position for an existing contact, valid for 30 days",
 		Arguments: json.RawMessage(`{"voucher_date":"2026-09-12T00:00:00+02:00","expiration_date":"2026-10-12T00:00:00+02:00",` +
@@ -394,7 +395,7 @@ var quotationsCreate = capability.Descriptor{
 			`"line_items":[{"type":"service","id":"66666666-7777-8888-9999-000000000000","name":"Consulting","quantity":2,` +
 			`"unit_name":"hour","net_amount":120,"tax_rate_percentage":19}],` +
 			`"currency":"EUR","tax_type":"net","shipping_type":"none"}`),
-	}},
+	}, alternativesExample},
 }
 
 var orderConfirmationsCreate = capability.Descriptor{
@@ -497,7 +498,7 @@ func withExample(descriptor capability.Descriptor, description, arguments string
 
 var (
 	quotationsIssue = issueDescriptor(quotationsCreate, Provider+".quotations.issue", "Issue a Lexware quotation",
-		"quotation", "", quotationInputSchema, quotationArguments)
+		"quotation", "", string(quotationsCreate.InputSchema), quotationsCreate.Arguments)
 	orderConfirmationsIssue = withExample(issueDescriptor(orderConfirmationsCreate, Provider+".order-confirmations.issue",
 		"Issue a Lexware order confirmation", "order confirmation", "", orderConfirmationIssueInputSchema,
 		orderConfirmationIssueArguments), "Confirm one custom position", `{"voucher_date":"2026-09-12T00:00:00+02:00",`+
@@ -742,7 +743,7 @@ func invokeDraftPost(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err := input.validate(kind); err != nil {
 		return nil, providerError(kind.op, err.Error())
 	}
-	if err := input.checkTax(input.TaxType); err != nil {
+	if err := cmp.Or(input.checkTax(input.TaxType), input.checkSubItems()); err != nil {
 		return nil, &provider.InvalidRequestError{Message: err.Error()}
 	}
 	client, err := Open(ctx, resolved, secrets, red)
@@ -766,18 +767,8 @@ func (input createInput) validate(kind draftKind) error {
 		return errors.New("at least one line item is required")
 	}
 	for _, item := range input.LineItems {
-		if item.Type != "text" && (item.Quantity == "" || item.UnitName == "") {
-			return errors.New("a custom, service, or material line item needs quantity and unit_name")
-		}
-		if err := item.validatePrice(input.TaxType, input.Currency, kind.unpriced); err != nil {
+		if err := item.validate(input.TaxType, input.Currency, kind.unpriced); err != nil {
 			return err
-		}
-		article := item.Type == "service" || item.Type == "material"
-		if article && !validUUID(item.ID) {
-			return errors.New("a service or material line item needs an id that is a UUID")
-		}
-		if !article && item.ID != "" {
-			return errors.New("only a service or material line item takes an id")
 		}
 	}
 	if input.PrintLayoutID != "" && !validUUID(input.PrintLayoutID) {
@@ -1344,24 +1335,7 @@ func draftPayload(kind draftKind, input createInput) map[string]any {
 	}
 	items := make([]map[string]any, 0, len(input.LineItems))
 	for _, item := range input.LineItems {
-		value := map[string]any{"type": item.Type, "name": item.Name}
-		if item.ID != "" {
-			value["id"] = item.ID
-		}
-		if item.Description != "" {
-			value["description"] = item.Description
-		}
-		if item.Type != "text" {
-			value["quantity"] = item.Quantity
-			value["unitName"] = item.UnitName
-		}
-		if price := item.unitPrice(input.Currency, input.TaxType); price != nil {
-			value["unitPrice"] = price
-			if item.Discount != "" {
-				value["discountPercentage"] = item.Discount
-			}
-		}
-		items = append(items, value)
+		items = append(items, item.payload(input.Currency, input.TaxType))
 	}
 	payload := map[string]any{"voucherDate": input.VoucherDate, "address": address, "lineItems": items, "taxConditions": input.taxConditions(input.TaxType)}
 	if !kind.unpriced {
@@ -1406,7 +1380,7 @@ func (c *Client) postDraft(ctx context.Context, kind draftKind, input createInpu
 		UpdatedDate string `json:"updatedDate"`
 		Version     int    `json:"version"`
 	}
-	if err := c.post(ctx, kind.op, "", kind.path, query, draftPayload(kind, input), &response, kind.mayExist); err != nil {
+	if err := c.post(ctx, kind.op, "", kind.path, query, input.withXRechnung(draftPayload(kind, input)), &response, kind.mayExist); err != nil {
 		var failure *provider.Error
 		if kind.follow && input.PrecedingVoucherID != "" && errors.As(err, &failure) && failure.Message == validationMessage {
 			failure.Message = precedingMessage(kind)
