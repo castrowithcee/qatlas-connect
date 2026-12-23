@@ -575,8 +575,8 @@ var pullRequestsMerge = &tool{
 				"refused, and otherwise exactly one merge request is sent and never repeated. The instance applies " +
 				"its protections, so a merge it does not allow fails. A merge cannot be undone. Only a connection " +
 				"whose tools list names it offers this tool.",
-			Tags:                  []string{p.id, "pull-requests", "merge", "update"},
-			Risk:                  changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, p.id+pullSensitivity),
+			Tags:                  []string{p.id, "pull-requests", "merge", "delete"},
+			Risk:                  changeRisk(capability.EffectDelete, capability.IdempotencyIdempotent, p.id+pullSensitivity),
 			RequiresToolAllowList: true,
 			InputSchema:           inputSchema(properties, "number", "sha", "do"),
 			OutputSchema:          json.RawMessage(schemaOf(p, pullMergeMembers, "number", "merged")),

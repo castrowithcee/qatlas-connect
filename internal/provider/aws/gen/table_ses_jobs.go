@@ -51,7 +51,7 @@ var sesJobWriteTools = []Operation{
 			{Description: "Import a file of addresses into the suppression list", Arguments: `{"region":"eu-central-1","import_destination":{"suppression_list_destination":{"suppression_list_import_action":"PUT"}},"import_data_source":{"s3_url":"s3://my-bucket/addresses.csv","data_format":"CSV"}}`},
 			{Description: "Import validated contacts into a contact list", Arguments: `{"region":"eu-central-1","import_destination":{"contact_list_destination":{"contact_list_name":"newsletter","contact_list_import_action":"PUT","email_address_validation":{"status":"ENABLED","confidence_verdict_threshold":"HIGH"}}},"import_data_source":{"s3_url":"s3://my-bucket/contacts.csv","data_format":"CSV"}}`},
 		},
-	}, "create", "non-idempotent", "import"),
+	}, "delete", "non-idempotent", "import"),
 	sesJobWrite(Operation{
 		Operation: "CreateExportJob", Object: "export-job", Action: "create",
 		Title: "Start an SES export job",

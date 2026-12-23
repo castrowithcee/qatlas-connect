@@ -25,7 +25,7 @@ var route53CIDRTools = []Operation{
 		Examples:    []Example{{Description: "Create a collection", Arguments: `{"name":"offices"}`}},
 	}, "cidr-collection"),
 	r53Write(Operation{
-		Operation: "ChangeCidrCollection", Object: "cidr-collection", Action: "change", Effect: "update", Idempotency: "non-idempotent",
+		Operation: "ChangeCidrCollection", Object: "cidr-collection", Action: "change", Effect: "delete", Idempotency: "non-idempotent",
 		Title: "Change the locations and CIDR blocks of a Route 53 CIDR collection",
 		Description: "Add or remove CIDR blocks of a collection in one call. Each change names a location_name (1 to 16 letters, digits, hyphens, " +
 			"and underscores; a PUT creates the location), an action (PUT adds the blocks, DELETE_IF_EXISTS removes them, and a location " +

@@ -76,7 +76,7 @@ func (m *Model) payloadFields(edit, source string) []field {
 		choice = storageVault
 	}
 	storage := choiceField(storageLabel, []string{storageKeyring, storageVault}, choice).
-		withHint(tr(tPayloadStorageHint)).withDetail(tr(tPayloadStorageDetail))
+		withDetail(tr(tPayloadStorageDetail))
 	// Moving the values to the other place is not offered: delete the secret and create it again.
 	storage.readOnly = edit != ""
 	fields := []field{key, m.idField(edit), storage,

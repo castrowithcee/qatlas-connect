@@ -40,7 +40,7 @@ The changes:
 | `todoist.comments.create` | `create` | adds a second comment | one text comment on one `task_id` or one `project_id`, optionally notifying users |
 | `todoist.comments.update` | `update` | same state | the text of one comment |
 | `todoist.comments.delete` | `delete`, listed only | same state | deletes one comment permanently |
-| `todoist.reminders.create` | `create` | adds a second reminder | one time-based reminder of one task |
+| `todoist.reminders.create` | `create` | adds a second reminder | one time-based reminder of one task, optionally for a collaborator and in a time zone |
 | `todoist.reminders.update` | `update` | same state | the time or urgency of one reminder |
 | `todoist.reminders.delete` | `delete` | same state | deletes one reminder |
 
@@ -48,7 +48,7 @@ The structure changes:
 
 | Tool | Effect | Repeating it | Connection | Changes |
 | --- | --- | --- | --- | --- |
-| `todoist.projects.create` | `create` | creates a second project | `*`, or below a tree | one personal project, optionally below a personal parent |
+| `todoist.projects.create` | `create` | creates a second project | `*`, or below a tree | one personal project, optionally below a personal parent, with icon and position |
 | `todoist.projects.update` | `update` | same state | any | name, description, color, favorite mark, view style |
 | `todoist.projects.archive` | `update` | same state | any | archives one project with all its subprojects |
 | `todoist.projects.unarchive` | `update` | same state | any | restores one archived project alone, as a top-level project |
@@ -81,8 +81,8 @@ Location reminders are not read.
 
 The terminal editor starts a new connection on the setup profile `read`, every read tool except
 `todoist.filters.list`. `account-read` adds the saved filters for a `*` connection, `tasks` the task,
-comment, and reminder changes except the deletes, and `organize`, for a `*` connection, also the creates,
-updates, reorders, and moves of projects, sections, and labels. No profile selects an archive, an unarchive,
-or a delete: select those tools deliberately. A profile is a visible starting selection, not a role: only
+comment, and reminder changes except the deletes, and `organize`, for a `*` connection, also the creates and
+updates of projects, sections, and labels, the reorders of sections and labels, and the
+move of sections. No profile selects an archive, an unarchive, or a delete: select those tools deliberately. A profile is a visible starting selection, not a role: only
 the ticked `tools` are saved.
 
