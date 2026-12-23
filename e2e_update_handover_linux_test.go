@@ -346,7 +346,8 @@ func seedVault(t *testing.T, v *vault.Vault, configPath, storedID, storedSecret,
 	}
 }
 
-// seedVaultWith does what seedVault does with the program of r, at a terminal.
+// seedVaultWith does what seedVault does with the program of r, at a terminal. That program is an earlier
+// release, whose prompt for a new vault still offers to leave it unencrypted.
 func seedVaultWith(t *testing.T, r *runner, storedID, storedSecret, passphrase string) {
 	t.Helper()
 	ask := dialogStep{"passphrase: ", passphrase, true}
@@ -355,7 +356,7 @@ func seedVaultWith(t *testing.T, r *runner, storedID, storedSecret, passphrase s
 		answers []dialogStep
 		args    []string
 	}{
-		{storedID, []dialogStep{{"new vault: ", passphrase, true}, {"confirm the passphrase: ", passphrase, true}},
+		{storedID, []dialogStep{{"unencrypted: ", passphrase, true}, {"confirm the passphrase: ", passphrase, true}},
 			[]string{"credential", "set", "vault-reader", "token-id"}},
 		{storedSecret, []dialogStep{ask}, []string{"credential", "set", "vault-reader", "token-secret"}},
 		{"", []dialogStep{ask}, []string{"vault", "approve"}},
