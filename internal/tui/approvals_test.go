@@ -101,34 +101,50 @@ func unlockWithAdminPassphrase(t *testing.T, m *Model, passphrase string) {
 	}
 }
 
-// Saving a connection's own form in an admin session approves it, whether or not anything about it changed:
-// rule (a) of the binding, checked here through the resolver, which is what actually decides whether an
-// invoke gets the secret.
-func TestSavingAConnectionApprovesIt(t *testing.T) {
+// A connection added to the file by hand was never approved. Saving its form does not approve it in passing.
+func TestSavingAConnectionAddedOutsideKeepsItOpen(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, _, _ := newApprovalFixture(t, dir, passphrase)
 	m := openApprovalModel(t, store, dir)
 
-	if isApproved(t, dir, passphrase, m.cfg, "personal") {
-		t.Fatal("the fixture's connection is already approved; the test would prove nothing")
-	}
-
 	openEntryForm(t, m, sectionConnections, "personal")
 	press(t, m, "f2")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
-	if !strings.Contains(m.status, "approved") {
-		t.Errorf("status = %q, want it to mention the approval", m.status)
+	if !strings.Contains(m.status, "outside this form") || !strings.Contains(m.status, "Approvals") {
+		t.Errorf("status = %q, want it to point at Approvals", m.status)
 	}
-	if !isApproved(t, dir, passphrase, m.cfg, "personal") {
-		t.Error("saving the connection's own form did not approve it")
+	if isApproved(t, dir, passphrase, m.cfg, "personal") {
+		t.Error("saving the form approved a connection nobody looked at")
+	}
+}
+
+// What a person changes in the form of an approved connection is approved with the save.
+func TestSavingAConnectionApprovesItsOwnChange(t *testing.T) {
+	const passphrase = "correct horse battery staple"
+	dir := filepath.Join(t.TempDir(), "qconnect")
+	store, cfg, v := newApprovalFixture(t, dir, passphrase)
+	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+		t.Fatalf("Approve() = %v", err)
+	}
+	m := openApprovalModel(t, store, dir)
+
+	openEntryForm(t, m, sectionConnections, "personal")
+	m.field(pathsLabel).entries = []string{t.TempDir()}
+	press(t, m, "f2")
+	unlockWithAdminPassphrase(t, m, passphrase)
+
+	if len(m.cfg.Connections["personal"].Paths) != 1 {
+		t.Fatalf("the path was not saved: %q", m.fail)
+	}
+	if !strings.Contains(m.status, "approved") || !isApproved(t, dir, passphrase, m.cfg, "personal") {
+		t.Errorf("status = %q, want the connection approved", m.status)
 	}
 }
 
 // A new connection saved in its own form, through the real key sequence of the guided form (not the
-// guided setup, covered separately), is approved the same way TestSavingAConnectionApprovesIt already
-// checks for the fixture's pre-existing, never-approved one.
+// guided setup, covered separately), is approved with that save.
 func TestNewConnectionSavedInTheFormIsApproved(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
@@ -183,10 +199,9 @@ func TestSavingAConnectionDoesNotApproveAHiddenServiceChange(t *testing.T) {
 	}
 }
 
-// Saving a connection's own form does approve a change that was already open, when every open field is one
-// the form itself shows and a person saving it could see and review: here its permissions widened outside
-// this run.
-func TestSavingAConnectionApprovesAVisiblePermissionsChange(t *testing.T) {
+// Saving a connection's own form must not approve what was written into the file outside this run, even where
+// the form shows it: here the effects widened, and the person only changes the description.
+func TestSavingAConnectionKeepsAnOutsideChangeOpen(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, passphrase)
@@ -207,14 +222,19 @@ func TestSavingAConnectionApprovesAVisiblePermissionsChange(t *testing.T) {
 	}
 
 	openEntryForm(t, m, sectionConnections, "personal")
+	focusField(t, m, "description")
+	typeText(t, m, "handbook")
 	press(t, m, "f2")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
-	if m.fail != "" {
-		t.Fatalf("saving the connection form reported %q", m.fail)
+	if got := m.cfg.Connections["personal"].Description; got != "handbook" {
+		t.Fatalf("description = %q, fail %q, want it saved", got, m.fail)
 	}
-	if !isApproved(t, dir, passphrase, m.cfg, "personal") {
-		t.Error("saving the connection's own form did not approve a permissions change the form itself shows")
+	if isApproved(t, dir, passphrase, m.cfg, "personal") {
+		t.Error("saving the description approved an effect that was added outside")
+	}
+	if !strings.Contains(m.status, "outside this form") || !strings.Contains(m.status, "Approvals") {
+		t.Errorf("status = %q, want it to point at Approvals", m.status)
 	}
 }
 

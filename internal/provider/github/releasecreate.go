@@ -6,10 +6,22 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
+
+// releaseCreatedOutput is the answer of a release read plus not_applied.
+var releaseCreatedOutput = json.RawMessage(strings.Replace(string(releasesGet.OutputSchema), `"properties":{`,
+	`"properties":{"not_applied":`+stringListSchema+`,`, 1))
+
+// ReleaseCreated is the answer of github.releases.create.
+type ReleaseCreated struct {
+	Release
+	NotApplied []string `json:"not_applied,omitempty"`
+}
 
 var releasesCreate = capability.Descriptor{
 	ID:      Provider + ".releases.create",
@@ -24,8 +36,9 @@ var releasesCreate = capability.Descriptor{
 	Provider: Provider,
 	InputSchema: inputSchema(`"tag":`+refSchema+`,"target":`+refSchema+`,"name":`+releaseNameSchema+`,`+
 		`"body":`+bodySchema+`,"draft":{"type":"boolean"},"prerelease":{"type":"boolean"},`+
-		`"generate_notes":{"type":"boolean"},"make_latest":`+makeLatestSchema, "tag"),
-	OutputSchema: releasesGet.OutputSchema,
+		`"generate_notes":{"type":"boolean"},"make_latest":`+makeLatestSchema+`,`+
+		`"discussion_category_name":{"type":"string","minLength":1,"maxLength":100}`, "tag"),
+	OutputSchema: releaseCreatedOutput,
 	Arguments: []capability.Argument{
 		{Name: "tag", Description: "Tag to cut the release from; GitHub creates it at target if it does not " +
 			"exist yet", Required: true},
@@ -38,8 +51,11 @@ var releasesCreate = capability.Descriptor{
 		{Name: "generate_notes", Description: "true has GitHub generate notes from merged pull requests and " +
 			"append them to body"},
 		{Name: "make_latest", Description: "true, false, or legacy; GitHub's default when omitted"},
+		{Name: "discussion_category_name", Description: "Existing discussion category of the repository; " +
+			"GitHub opens a discussion in it and links it to the release"},
 	},
-	Fields: releasesGet.Fields,
+	Fields: append(slices.Clone(releasesGet.Fields), capability.Field{Name: "not_applied", Description: "Requested " +
+		"values GitHub's answer does not show; the release exists, so do not create it again"}),
 	Examples: []capability.Example{{
 		Description: "Publish a release from an existing tag",
 		Arguments:   json.RawMessage(`{"tag":"v1.2.0","name":"v1.2.0"}`),
@@ -62,6 +78,10 @@ func checkReleasesCreateArguments(a *releaseArguments, _ target) error {
 		if err := checkBoundedText("body", *a.Body, maxBodyLength); err != nil {
 			return err
 		}
+	}
+	if a.DiscussionCategoryName != "" &&
+		(strings.TrimSpace(a.DiscussionCategoryName) == "" || hasControl(a.DiscussionCategoryName)) {
+		return invalidRequest("discussion_category_name must be the name of a discussion category")
 	}
 	return checkMakeLatest(a.MakeLatest)
 }
@@ -90,6 +110,9 @@ func (a *releaseArguments) createPayload() map[string]any {
 	}
 	if a.MakeLatest != "" {
 		payload["make_latest"] = a.MakeLatest
+	}
+	if a.DiscussionCategoryName != "" {
+		payload["discussion_category_name"] = a.DiscussionCategoryName
 	}
 	return payload
 }
@@ -144,4 +167,17 @@ func (c *Client) createRelease(ctx context.Context, a *releaseArguments) (*Relea
 		return nil, invalidResponse(op, true)
 	}
 	return releaseView(op, raw, true)
+}
+
+// createReleaseReporting names a requested discussion GitHub's answer does not link, as for a draft.
+func (c *Client) createReleaseReporting(ctx context.Context, a *releaseArguments) (*ReleaseCreated, error) {
+	release, err := c.createRelease(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	created := &ReleaseCreated{Release: *release}
+	if a.DiscussionCategoryName != "" && release.Links["discussion_url"] == "" {
+		created.NotApplied = []string{"discussion_category_name"}
+	}
+	return created, nil
 }

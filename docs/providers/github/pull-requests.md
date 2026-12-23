@@ -208,6 +208,13 @@ The `head` of `github.pull-requests.create` may name a fork as `LOGIN:branch` on
 repository of that login under the name of the bound repository, as for the sides of a comparison; any other source
 is refused before a credential is resolved.
 
+`head_repo` (`OWNER/REPO`) names the repository of the head branch for a pull request between two repositories of
+one organization. It must have the same owner as the bound repository and lie within the connection's targets and
+exclusions, and a `LOGIN:branch` head must name that owner.
+
+`issue` turns an existing issue of the repository into the pull request, which takes the issue's title, body,
+and comments. It replaces `title` and `body`, so neither may be given with it, and it cannot be undone.
+
 `github.pull-requests.create` and `github.pull-requests.update` write `title` and `body` through REST, exactly
 as the issue tools do. `github.pull-requests.update` writes a
 `draft` change through a separate GraphQL mutation, `markPullRequestReadyForReview` or
