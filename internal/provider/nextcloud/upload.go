@@ -5,8 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -18,7 +21,7 @@ import (
 // Creating and replacing files: the two tools, and the single-request upload from inline content or a local
 // file. The chunked upload is in chunked.go.
 
-var filesCreate = uploadDescriptor(fileMutationDescriptor("create", capability.EffectCreate, `{"type":"object","properties":{"path":`+pathSchema+`,"content_base64":{"type":"string","maxLength":5592408},"`+localfile.LocalPathArgument+`":`+localfile.LocalPathSchema+`},"required":["path"],"additionalProperties":false}`), false)
+var filesCreate = fileTimesDescriptor(uploadDescriptor(fileMutationDescriptor("create", capability.EffectCreate, `{"type":"object","properties":{"path":`+pathSchema+`,"content_base64":{"type":"string","maxLength":5592408},"`+localfile.LocalPathArgument+`":`+localfile.LocalPathSchema+`,"modified_at":`+fileTimeSchema+`,"created_at":`+fileTimeSchema+`},"required":["path"],"additionalProperties":false}`), false))
 var filesUpdate = uploadDescriptor(fileMutationDescriptor("update", capability.EffectUpdate, `{"type":"object","properties":{"path":`+pathSchema+`,"content_base64":{"type":"string","maxLength":5592408},"`+localfile.LocalPathArgument+`":`+localfile.LocalPathSchema+`,"etag":{"type":"string","minLength":1,"maxLength":1024,"pattern":"[^*\\s\"]","x-form":"the ETag of an existing version, never *"}},"required":["path","etag"],"additionalProperties":false}`), true)
 
 // uploadDescriptor lets create and update take their content from a local file as well; a local upload
@@ -44,6 +47,38 @@ func uploadDescriptor(d capability.Descriptor, etag bool) capability.Descriptor 
 	return d
 }
 
+const fileTimeSchema = `{"type":"string","maxLength":40,"x-form":"RFC 3339 time, not before 1970-01-02"}`
+
+// minFileTime is the smallest X-OC-MTime and X-OC-CTime Nextcloud accepts, one day after the Unix epoch.
+const minFileTime = 24*60*60 + 1
+
+// fileTimesDescriptor adds the two times a new file can be given.
+func fileTimesDescriptor(d capability.Descriptor) capability.Descriptor {
+	d.Arguments = append(d.Arguments,
+		capability.Argument{Name: "modified_at", Description: "Modification time of the new file as RFC 3339, kept to the second; default now"},
+		capability.Argument{Name: "created_at", Description: "Creation time of the new file as RFC 3339, kept to the second"})
+	return d
+}
+
+// fileTimeHeader turns the given times into the headers that set them on the request that writes the file.
+func fileTimeHeader(input contentArguments) (http.Header, error) {
+	header := http.Header{}
+	for _, t := range []struct {
+		name, header string
+		value        *string
+	}{{"modified_at", "X-OC-MTime", input.ModifiedAt}, {"created_at", "X-OC-CTime", input.CreatedAt}} {
+		if t.value == nil {
+			continue
+		}
+		parsed, err := time.Parse(time.RFC3339, *t.value)
+		if err != nil || parsed.Unix() < minFileTime {
+			return nil, invalidChoice(t.name + " must be an RFC 3339 time, not before 1970-01-02")
+		}
+		header.Set(t.header, strconv.FormatInt(parsed.Unix(), 10))
+	}
+	return header, nil
+}
+
 func invokeFilesCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (any, error) {
 	return invokeUpload(ctx, resolved, secrets, red, raw, "create file", "created", true)
 }
@@ -66,6 +101,10 @@ func invokeUpload(ctx context.Context, resolved *config.Resolved, secrets *secre
 			return nil, providerError(op, "etag is not a usable file version")
 		}
 	}
+	times, err := fileTimeHeader(input)
+	if err != nil {
+		return nil, err
+	}
 	if err := preflight(resolved, op, input.Path, uploadGate(create)); err != nil {
 		return nil, err
 	}
@@ -74,13 +113,13 @@ func invokeUpload(ctx context.Context, resolved *config.Resolved, secrets *secre
 		return nil, err
 	}
 	if kind != localfile.SourceContent {
-		return uploadLocal(ctx, resolved, secrets, red, input, op, key, create)
+		return uploadLocal(ctx, resolved, secrets, red, input, op, key, create, times)
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
 	}
-	etag, err := client.PutFile(ctx, op, input.Path, *input.Content, create, match)
+	etag, err := client.PutFile(ctx, op, input.Path, *input.Content, create, match, times)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +128,7 @@ func invokeUpload(ctx context.Context, resolved *config.Resolved, secrets *secre
 
 // uploadLocal sends a local file, in one request or in chunks. match is empty for a create.
 func uploadLocal(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
-	input contentArguments, op, key string, create bool) (any, error) {
+	input contentArguments, op, key string, create bool, times http.Header) (any, error) {
 	match := ""
 	if !create {
 		match = input.ETag
@@ -115,9 +154,9 @@ func uploadLocal(ctx context.Context, resolved *config.Resolved, secrets *secret
 	var etag string
 	if chunked {
 		method = "chunked"
-		etag, err = client.uploadChunked(ctx, op, rel, upload, create, match)
+		etag, err = client.uploadChunked(ctx, op, rel, upload, create, match, times)
 	} else {
-		etag, err = client.putStream(ctx, op, rel, upload, create, match)
+		etag, err = client.putStream(ctx, op, rel, upload, create, match, times)
 	}
 	if err != nil {
 		return nil, err
@@ -130,7 +169,8 @@ func uploadLocal(ctx context.Context, resolved *config.Resolved, secrets *secret
 		"size": upload.Size, "sha256": sum, "method": method}, nil
 }
 
-func (c *Client) PutFile(ctx context.Context, op, path, encoded string, create bool, match string) (string, error) {
+func (c *Client) PutFile(ctx context.Context, op, path, encoded string, create bool, match string,
+	times http.Header) (string, error) {
 	rel, err := splitRelative(path)
 	if err != nil || len(rel) == 0 {
 		return "", providerError(op, "a file path below the connection root is required")
@@ -149,7 +189,7 @@ func (c *Client) PutFile(ctx context.Context, op, path, encoded string, create b
 		}
 		header = "If-Match"
 	}
-	response, err := c.webdav(ctx, op, http.MethodPut, rel, strings.NewReader(string(content)), header, match, uncertainStored)
+	response, err := c.webdavWith(ctx, op, http.MethodPut, rel, strings.NewReader(string(content)), header, match, uncertainStored, times)
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +199,8 @@ func (c *Client) PutFile(ctx context.Context, op, path, encoded string, create b
 
 // putStream sends one PUT with the local file as its body. The result of a failed request is never
 // retried.
-func (c *Client) putStream(ctx context.Context, op string, rel []string, upload *localfile.Upload, create bool, match string) (string, error) {
+func (c *Client) putStream(ctx context.Context, op string, rel []string, upload *localfile.Upload, create bool, match string,
+	times http.Header) (string, error) {
 	if err := uploadGate(create)(c.scope, op, rel); err != nil {
 		return "", err
 	}
@@ -175,6 +216,7 @@ func (c *Client) putStream(ctx context.Context, op string, rel []string, upload 
 	if err != nil {
 		return "", providerError(op, "the request could not be built")
 	}
+	maps.Copy(req.Header, times)
 	req.ContentLength = upload.Size
 	req.Header.Set("Authorization", c.auth)
 	if create {
