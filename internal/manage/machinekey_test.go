@@ -47,7 +47,7 @@ func TestMachineKeyStaysOutOfBackupsAndExports(t *testing.T) {
 	if err != nil || len(copies) == 0 {
 		t.Fatalf("backupVaultFiles() = %v, %v", copies, err)
 	}
-	out, _ := exportWithSecrets(t, w, SecretExport{Unencrypted: true})
+	out, _ := plainWithSecrets(t, w, SecretExport{})
 	for _, file := range append(copies, out) {
 		if strings.Contains(filepath.Base(file), vault.MachineKeyFile) {
 			t.Errorf("%s copies the vault's key file for the machine key", file)

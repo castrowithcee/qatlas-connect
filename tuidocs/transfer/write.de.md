@@ -15,7 +15,7 @@ Eine vorhandene Datei wird nie ersetzt. Wähle dann einen anderen Namen. Die neu
 
 ## Die Vorschau
 
-Sie nennt die Datei und was mitkommt. Bei einem Service oder Credential, das du nicht selbst angehakt hast, nennt sie die Connection, die es braucht. Secrets werden genannt, nie gezeigt. Achte auf eine Zeile `Warnung`: Sie sagt dir, wenn Secrets lesbar in der Datei stünden.
+Sie nennt die Datei und was mitkommt. Bei einem Service oder Credential, das du nicht selbst angehakt hast, nennt sie die Connection, die es braucht. Secrets werden genannt, nie gezeigt.
 
 - {save} schreibt die Datei oder gibt den Text an die Zwischenablage.
 - {back} geht einen Schritt zurück. Bis jetzt ist nichts geschrieben.

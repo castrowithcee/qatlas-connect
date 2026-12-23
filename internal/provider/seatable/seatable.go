@@ -280,9 +280,9 @@ var rowsGet = capability.Descriptor{
 }
 
 var rowsCreate = rowMutationDescriptor("create", capability.EffectCreate, capability.IdempotencyNonIdempotent,
-	`{"type":"object","properties":{"table":`+tableSelectionSchema+`,"values":{"type":"object"}},"required":["values"],"additionalProperties":false}`,
+	`{"type":"object","properties":{"table":`+tableSelectionSchema+`,"values":{"type":"object"},"apply_default":{"type":"boolean"}},"required":["values"],"additionalProperties":false}`,
 	`{"type":"object","properties":{"created":{"type":"boolean"}},"required":["created"],"additionalProperties":false}`,
-	rowTableArgument, rowValuesArgument)
+	rowTableArgument, rowValuesArgument, applyDefaultArgument)
 var rowsUpdate = rowMutationDescriptor("update", capability.EffectUpdate, capability.IdempotencyIdempotent,
 	`{"type":"object","properties":{"table":`+tableSelectionSchema+`,"row_id":{"type":"string","minLength":22,"maxLength":22,"pattern":"^[A-Za-z0-9_-]{22}$"},"values":{"type":"object"}},"required":["row_id","values"],"additionalProperties":false}`,
 	`{"type":"object","properties":{"updated":{"type":"boolean"}},"required":["updated"],"additionalProperties":false}`,
@@ -464,7 +464,7 @@ type rowMutationInput struct {
 }
 
 func invokeRowsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (any, error) {
-	var input rowMutationInput
+	var input rowCreateInput
 	if json.Unmarshal(raw, &input) != nil {
 		return nil, providerError("create row", "the validated arguments could not be read")
 	}
@@ -472,7 +472,7 @@ func invokeRowsCreate(ctx context.Context, resolved *config.Resolved, secrets *s
 	if err != nil {
 		return nil, err
 	}
-	if err := client.CreateRowIn(ctx, input.Table, input.Values); err != nil {
+	if err := client.CreateRowIn(ctx, input.Table, input.Values, input.ApplyDefault); err != nil {
 		return nil, err
 	}
 	return map[string]bool{"created": true}, nil
@@ -1357,12 +1357,12 @@ func (c *Client) linkAllowed(document metadataJSON, current *tableJSON, column s
 }
 
 func (c *Client) CreateRow(ctx context.Context, values map[string]json.RawMessage) error {
-	return c.CreateRowIn(ctx, "", values)
+	return c.CreateRowIn(ctx, "", values, nil)
 }
 
-func (c *Client) CreateRowIn(ctx context.Context, table string, values map[string]json.RawMessage) error {
+func (c *Client) CreateRowIn(ctx context.Context, table string, values map[string]json.RawMessage, applyDefault *bool) error {
 	return c.changeRows(ctx, "create row", http.MethodPost, table,
-		map[string]any{"rows": []any{values}}, values, "")
+		newRowsPayload([]any{values}, applyDefault), values, "")
 }
 
 func (c *Client) UpdateRow(ctx context.Context, rowID string, values map[string]json.RawMessage) error {
