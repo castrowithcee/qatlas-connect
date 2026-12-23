@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -92,53 +90,6 @@ var widgetPositionArgument = capability.Argument{Name: "position", Required: tru
 	"0 through 99, column 0 through 11, row_span 1 through 100, column_span 1 through 12, all integers, column + " +
 	"column_span at most 12 and row + row_span at most 100"}
 
-var pagelayoutwidgetsCreate = capability.Descriptor{
-	ID: Provider + ".page-layout-widgets.create", Version: 1, Title: "Add a widget to a Twenty CRM dashboard tab",
-	Description: "Add one rich text widget (Markdown), one table widget, or one chart widget (GRAPH) to a tab of a " +
-		"dashboard layout of the Twenty workspace of a connection. Tab and layout are read first; the layout must be " +
-		"a live dashboard layout. A table widget shows a custom table view of the whole workspace that is read first " +
-		"too, never an index, standard, personal, or widget view, and takes the object of that view. A chart widget " +
-		"is an aggregate number, bar, line, or pie chart of the records of one object, whose schema is read first and " +
-		"needs the Twenty permission \"Data model\" too; every field must belong to the object, be active, and not be " +
-		"a system field. Filters are simple and checked like those of twenty-crm.view-filters.create: " + viewFilterNote +
-		"Display options are only the ones named as arguments. Qatlas Connect builds the widget configuration itself. Other " +
-		"widget types are not offered. " + widgetWriteNote,
-	Tags:     []string{"twentycrm", "dashboards", "pagelayoutwidgets", "create"},
-	Risk:     pageLayoutWriteRisk,
-	Provider: Provider, RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"tab_id":` + uuidSchema + `,"type":{"type":"string",` +
-		`"enum":["STANDALONE_RICH_TEXT","RECORD_TABLE","GRAPH"]},"title":{"type":"string","minLength":1,"maxLength":100},` +
-		`"position":` + widgetGridPositionSchema + `,"markdown":{"type":"string","minLength":1,"maxLength":20000},` +
-		`"view_id":` + uuidSchema + `,` + chartInputProperties +
-		`},"required":["tab_id","type","title","position"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(widgetResultSchema),
-	Arguments: append([]capability.Argument{
-		{Name: "tab_id", Required: true, Description: "UUID of the dashboard tab, as returned by twenty-crm.page-layouts.get"},
-		{Name: "type", Required: true, Description: "STANDALONE_RICH_TEXT, RECORD_TABLE, or GRAPH"},
-		{Name: "title", Required: true, Description: "Widget title, 1 through 100 characters, without control characters"},
-		widgetPositionArgument,
-		{Name: "markdown", Description: "Only for STANDALONE_RICH_TEXT and required there: the text as Markdown, 1 through " +
-			"20000 characters, without control characters other than line breaks and tabs"},
-		{Name: "view_id", Description: "Only for RECORD_TABLE and required there: UUID of a custom table view of the " +
-			"whole workspace, as returned by twenty-crm.views.list; never an index, standard, or personal view"},
-	}, chartArguments...),
-	Fields: []capability.Field{
-		{Name: "id", Description: "The new widget; use it with twenty-crm.page-layout-widgets.update"},
-		{Name: "tab_id", Description: "The dashboard tab that holds the widget"},
-		{Name: "title", Description: "Title of the widget, untrusted data"},
-		{Name: "chart_type", Description: "Type of a chart widget"},
-	},
-	Examples: []capability.Example{{Description: "Add a note",
-		Arguments: json.RawMessage(`{"tab_id":"123e4567-e89b-42d3-a456-426614174000","type":"STANDALONE_RICH_TEXT",` +
-			`"title":"Notes","position":{"row":0,"column":0,"row_span":4,"column_span":6},"markdown":"# Goals"}`)},
-		{Description: "Add a bar chart of the sum of an amount per stage",
-			Arguments: json.RawMessage(`{"tab_id":"123e4567-e89b-42d3-a456-426614174000","type":"GRAPH",` +
-				`"title":"Amount per stage","position":{"row":4,"column":0,"row_span":6,"column_span":6},` +
-				`"chart_type":"BAR_CHART","object_id":"123e4567-e89b-42d3-a456-426614174001",` +
-				`"aggregate_field_id":"123e4567-e89b-42d3-a456-426614174002","aggregate_operation":"SUM",` +
-				`"group_by_field_id":"123e4567-e89b-42d3-a456-426614174003","bar_layout":"VERTICAL"}`)}},
-}
-
 var pagelayoutwidgetsUpdate = capability.Descriptor{
 	ID: Provider + ".page-layout-widgets.update", Version: 1, Title: "Update a widget of a Twenty CRM dashboard",
 	Description: "Change the title, the position, the chart, or any of them for one widget of a dashboard layout of the " +
@@ -185,15 +136,8 @@ type DashboardWidgetResult struct {
 	Position *WidgetPosition `json:"position,omitempty"`
 	// ChartType is set only for a chart widget.
 	ChartType string `json:"chart_type,omitempty"`
-}
-
-// widgetGridPosition is the whole position of a widget in a grid tab.
-type widgetGridPosition struct {
-	LayoutMode string `json:"layoutMode"`
-	Row        int    `json:"row"`
-	Column     int    `json:"column"`
-	RowSpan    int    `json:"rowSpan"`
-	ColumnSpan int    `json:"columnSpan"`
+	// Ignored is set only by page-layout-widgets.create.
+	Ignored []string `json:"ignored,omitempty"`
 }
 
 type widgetRichTextConfiguration struct {
@@ -206,16 +150,6 @@ type widgetRichTextConfiguration struct {
 type widgetTableConfiguration struct {
 	ConfigurationType string `json:"configurationType"`
 	ViewID            string `json:"viewId"`
-}
-
-// pageLayoutWidgetCreate is the whole body of a widget create; Qatlas builds every member.
-type pageLayoutWidgetCreate struct {
-	PageLayoutTabID  string             `json:"pageLayoutTabId"`
-	Title            string             `json:"title"`
-	Type             string             `json:"type"`
-	ObjectMetadataID string             `json:"objectMetadataId,omitempty"`
-	Position         widgetGridPosition `json:"position"`
-	Configuration    any                `json:"configuration"`
 }
 
 // pageLayoutWidgetPatch is the whole body of a widget update: title, position, and the chart configuration.
@@ -251,61 +185,6 @@ type wantedWidget struct {
 	position *widgetGridPosition
 	// chartType is the configuration type a chart answer has to carry.
 	chartType string
-}
-
-func widgetTextClean(value string, max int, multiline bool) bool {
-	if !utf8.ValidString(value) || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > max {
-		return false
-	}
-	for _, r := range value {
-		if multiline && (r == '\n' || r == '\t') {
-			continue
-		}
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return false
-		}
-	}
-	return true
-}
-
-// widgetTitle checks a title and returns it the way Twenty stores it: trimmed, with runs of white space
-// collapsed, so that the answer can be compared with it.
-func widgetTitle(title string) (string, bool) {
-	if !widgetTextClean(title, dashboardWidgetTitleMax, false) {
-		return "", false
-	}
-	return strings.Join(strings.Fields(title), " "), true
-}
-
-// widgetPositionArgs is the position argument; every member must be present.
-type widgetPositionArgs struct {
-	Row        *float64 `json:"row"`
-	Column     *float64 `json:"column"`
-	RowSpan    *float64 `json:"row_span"`
-	ColumnSpan *float64 `json:"column_span"`
-}
-
-func wholeNumber(value *float64, min, max int) (int, bool) {
-	if value == nil || *value < float64(min) || *value > float64(max) || *value != float64(int(*value)) {
-		return 0, false
-	}
-	return int(*value), true
-}
-
-// gridPosition checks the grid rules of Twenty: columns 0 through 11 inside 12 columns, rows inside 100.
-func gridPosition(args *widgetPositionArgs) (*widgetGridPosition, bool) {
-	if args == nil {
-		return nil, false
-	}
-	row, rowOK := wholeNumber(args.Row, 0, widgetGridRows-1)
-	column, columnOK := wholeNumber(args.Column, 0, widgetGridColumns-1)
-	rowSpan, rowSpanOK := wholeNumber(args.RowSpan, 1, widgetGridRows)
-	columnSpan, columnSpanOK := wholeNumber(args.ColumnSpan, 1, widgetGridColumns)
-	if !rowOK || !columnOK || !rowSpanOK || !columnSpanOK || column+columnSpan > widgetGridColumns ||
-		row+rowSpan > widgetGridRows {
-		return nil, false
-	}
-	return &widgetGridPosition{LayoutMode: "GRID", Row: row, Column: column, RowSpan: rowSpan, ColumnSpan: columnSpan}, true
 }
 
 // dashboardTabTarget is a live tab of a live dashboard layout.
@@ -410,41 +289,6 @@ func (c *Client) readTableView(ctx context.Context, op, id string) (string, erro
 	return record.ObjectMetadataID, nil
 }
 
-func samePosition(raw json.RawMessage, want *widgetGridPosition) bool {
-	var got struct {
-		LayoutMode string   `json:"layoutMode"`
-		Row        *float64 `json:"row"`
-		Column     *float64 `json:"column"`
-		RowSpan    *float64 `json:"rowSpan"`
-		ColumnSpan *float64 `json:"columnSpan"`
-	}
-	if json.Unmarshal(raw, &got) != nil || got.LayoutMode != want.LayoutMode {
-		return false
-	}
-	return got.Row != nil && *got.Row == float64(want.Row) && got.Column != nil && *got.Column == float64(want.Column) &&
-		got.RowSpan != nil && *got.RowSpan == float64(want.RowSpan) &&
-		got.ColumnSpan != nil && *got.ColumnSpan == float64(want.ColumnSpan)
-}
-
-func projectWidgetPosition(raw json.RawMessage) *WidgetPosition {
-	var position struct {
-		LayoutMode string   `json:"layoutMode"`
-		Row        *float64 `json:"row"`
-		Column     *float64 `json:"column"`
-		RowSpan    *float64 `json:"rowSpan"`
-		ColumnSpan *float64 `json:"columnSpan"`
-		Index      *float64 `json:"index"`
-	}
-	if isNull(raw) || json.Unmarshal(raw, &position) != nil {
-		return nil
-	}
-	return &WidgetPosition{LayoutMode: enumToken(tabLayoutModes, position.LayoutMode),
-		Row: optionalNumber(position.Row), Column: optionalNumber(position.Column),
-		RowSpan: optionalNumber(position.RowSpan), ColumnSpan: optionalNumber(position.ColumnSpan),
-		Index: optionalNumber(position.Index)}
-}
-
-// parseWidgetAnswer checks that the answer names the requested widget in the requested tab, and reports it.
 func parseWidgetAnswer(op string, raw json.RawMessage, want wantedWidget) (*DashboardWidgetResult, error) {
 	var wire pageLayoutWidgetWire
 	if json.Unmarshal(raw, &wire) != nil || !validUUID(wire.ID) || !validUUID(wire.PageLayoutTabID) {
@@ -528,6 +372,7 @@ func (c *Client) CreatePageLayoutWidget(ctx context.Context, request widgetCreat
 	if err != nil {
 		return nil, uncertainly(err, pageLayoutWidgetCreateUncertain)
 	}
+	widget.Ignored = ignoredArguments(body, answer, widgetVersioned)
 	return widget, nil
 }
 
@@ -601,66 +446,6 @@ func (c *Client) UpdatePageLayoutWidget(ctx context.Context, id string, patch pa
 		return nil, uncertainly(err, pageLayoutWidgetUpdateUncertain)
 	}
 	return updated, nil
-}
-
-func invokePageLayoutWidgetsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	if err := requireWorkspaceScope(resolved); err != nil {
-		return nil, err
-	}
-	var args struct {
-		TabID    string              `json:"tab_id"`
-		Type     string              `json:"type"`
-		Title    string              `json:"title"`
-		Position *widgetPositionArgs `json:"position"`
-		Markdown *string             `json:"markdown"`
-		ViewID   *string             `json:"view_id"`
-		chartArgs
-	}
-	if json.Unmarshal(raw, &args) != nil {
-		return nil, providerError("add dashboard widget", "the validated arguments could not be read")
-	}
-	if !validUUID(args.TabID) {
-		return nil, invalidRequest("tab_id must be a UUID")
-	}
-	title, ok := widgetTitle(args.Title)
-	if !ok {
-		return nil, invalidRequest(errWidgetTitle)
-	}
-	position, ok := gridPosition(args.Position)
-	if !ok {
-		return nil, invalidRequest(errWidgetPosition)
-	}
-	request := widgetCreateRequest{body: pageLayoutWidgetCreate{PageLayoutTabID: strings.ToLower(args.TabID), Title: title,
-		Type: args.Type, Position: *position}}
-	switch {
-	case args.Type == widgetTypeRichText && args.Markdown != nil && args.ViewID == nil && !args.given():
-		if !widgetTextClean(*args.Markdown, dashboardMarkdownMax, true) {
-			return nil, invalidRequest(errWidgetMarkdown)
-		}
-		configuration := widgetRichTextConfiguration{ConfigurationType: widgetTypeRichText}
-		configuration.Body.Markdown = *args.Markdown
-		request.body.Configuration = configuration
-	case args.Type == widgetTypeTable && args.ViewID != nil && args.Markdown == nil && !args.given():
-		if !validUUID(*args.ViewID) {
-			return nil, invalidRequest("view_id must be a UUID")
-		}
-		request.viewID = strings.ToLower(*args.ViewID)
-		request.body.Configuration = widgetTableConfiguration{ConfigurationType: widgetTypeTable, ViewID: request.viewID}
-	case args.Type == widgetTypeGraph && args.Markdown == nil && args.ViewID == nil && args.ChartType != "":
-		if !validUUID(args.ObjectID) {
-			return nil, invalidRequest("object_id must be a UUID")
-		}
-		request.body.Type = widgetTypeGraph
-		request.chart = &args.chartArgs
-	default:
-		return nil, invalidRequest(errWidgetType)
-	}
-	client, err := Open(ctx, resolved, secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	return client.CreatePageLayoutWidget(ctx, request)
 }
 
 func invokePageLayoutWidgetsUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

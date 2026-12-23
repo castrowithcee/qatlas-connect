@@ -1883,7 +1883,6 @@ internal/provider/googlecloud/dns_write_test.go:TestDNSWritesNeedConfirmationAnd
 internal/provider/googlecloud/errors.go:googleError 72 21
 internal/provider/googlecloud/googlecloud.go 541
 internal/provider/googlecloud/googlecloud.go:Register 424 4
-internal/provider/googlecloud/googlecloud_test.go 1004
 internal/provider/googlecloud/googlecloud_test.go:TestConnectionTest 114 33
 internal/provider/googlecloud/googlecloud_test.go:TestOperationsGet 80 24
 internal/provider/googlecloud/googlecloud_test.go:TestProjectsGetProvesMembershipAlongTheParentChain 90 19
@@ -3224,9 +3223,7 @@ internal/provider/twentycrm/pagelayouts.go 584
 internal/provider/twentycrm/pagelayouts.go:projectWidget 82 14
 internal/provider/twentycrm/pagelayouts_test.go:TestPageLayoutsGetReducesTabsAndWidgets 37 31
 internal/provider/twentycrm/pagelayouts_test.go:TestPageLayoutsListAsksForDashboardsOnlyAndShowsLiveOnes 26 20
-internal/provider/twentycrm/pagelayoutwidgets.go 715
 internal/provider/twentycrm/pagelayoutwidgets.go:(*Client).readDashboardTab 47 16
-internal/provider/twentycrm/pagelayoutwidgets.go:invokePageLayoutWidgetsCreate 59 22
 internal/provider/twentycrm/pagelayoutwidgets.go:parseWidgetAnswer 21 18
 internal/provider/twentycrm/pagelayoutwidgets_test.go:TestPageLayoutWidgetsCreateRefusesWithoutAWritingRequest 69 10
 internal/provider/twentycrm/pagelayoutwidgets_test.go:serveWidgets 70 8

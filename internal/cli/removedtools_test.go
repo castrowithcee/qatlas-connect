@@ -149,25 +149,3 @@ func TestConfigValidateWarnsAboutRemovedTools(t *testing.T) {
 		}
 	}
 }
-
-// The removed kDrive tools keep their former IDs: a file that still names the former provider ID warns about
-// them as removed, next to the provider rename.
-func TestConfigValidateWarnsAboutRemovedToolsUnderTheFormerProviderID(t *testing.T) {
-	t.Setenv("QCONNECT_CONFIG", "")
-	t.Setenv("QCONNECT_HOME", "")
-	cfg := writeConfig(t, strings.Replace(removedToolsConfig(4, "[infomaniakdrive.links.create, infomaniakdrive.links.get]"),
-		"provider: infomaniak.drive", "provider: infomaniakdrive", 1))
-	code, stdout, stderr := runTools(t, nil, "config", "validate", "--config", cfg)
-	if code != exitOK || !strings.HasPrefix(stdout, "configuration is valid") {
-		t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout, stderr)
-	}
-	for _, want := range []string{
-		`tool "infomaniakdrive.links.create" was removed from qconnect and is ignored`,
-		`tool "infomaniakdrive.links.get" was renamed to "infomaniak.drive.links.get"`,
-		`"infomaniak.drive"`,
-	} {
-		if !strings.Contains(stderr, want) {
-			t.Errorf("stderr lacks %q:\n%s", want, stderr)
-		}
-	}
-}
