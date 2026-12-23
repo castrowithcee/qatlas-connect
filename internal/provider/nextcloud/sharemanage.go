@@ -84,12 +84,14 @@ var sharesCreate = capability.Descriptor{
 	ID: Provider + ".shares.shares.create", Version: 1, Title: "Share a Nextcloud item with a user or group",
 	Description: "Share exactly one file or folder below the fixed root folder with one existing user or group of the " +
 		"Nextcloud instance; the recipient always may read, the other rights default to false. Links, e-mail, " +
-		"federated, team, and Talk shares cannot be created, and no password is set",
+		"federated, team, and Talk shares cannot be created, and no password is set. For a user share Nextcloud may " +
+		"e-mail the recipient; send_mail decides it",
 	Tags: []string{"nextcloud", "shares", "sharing", "create", "ocs"}, Provider: Provider, Group: groupShares,
 	Risk: shareManageRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"type":{"type":"string","enum":["user","group"]},` +
 		`"path":` + pathSchema + `,"share_with":` + shareWithSchema + `,` + rightFlags +
 		`,"expires_at":` + expiresSchema + `,"note":` + noteSchema +
+		`,"attributes":` + shareAttributesSchema + `,"send_mail":{"type":"boolean"}` +
 		`},"required":["type","path","share_with"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"created":{"type":"boolean"},"share":` + shareSchema +
 		`},"required":["created","share"],"additionalProperties":false}`),
@@ -97,7 +99,7 @@ var sharesCreate = capability.Descriptor{
 		{Name: "type", Required: true, Description: "user or group"},
 		{Name: "path", Required: true, Description: "File or folder relative to the fixed root folder of this connection"},
 		{Name: "share_with", Required: true, Description: "User ID or group ID as reported by shares.sharees.search"},
-	}, append(rightsArguments, expiresArgument, noteArgument)...),
+	}, append(rightsArguments, expiresArgument, noteArgument, attributesArgument, sendMailArgument)...),
 	Fields: append([]capability.Field{{Name: "created", Description: "True when Nextcloud created the share"}},
 		shareManageFields...),
 	Examples: []capability.Example{{Description: "Share a report read-only with a colleague",
@@ -154,6 +156,10 @@ type shareManageArguments struct {
 	Share     *bool   `json:"share"`
 	ExpiresAt *string `json:"expires_at"`
 	Note      *string `json:"note"`
+
+	// Create only.
+	Attributes []shareAttribute `json:"attributes"`
+	SendMail   *bool            `json:"send_mail"`
 }
 
 func (a shareManageArguments) hasRights() bool {
@@ -263,6 +269,9 @@ func invokeSharesCreate(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
+	if err := input.checkCreateOptions(); err != nil {
+		return nil, err
+	}
 	if err := preflightRel(resolved, op, rel, scope.gateSource); err != nil {
 		return nil, err
 	}
@@ -343,6 +352,7 @@ func (c *Client) createShare(ctx context.Context, op string, input shareManageAr
 	if input.Note != nil {
 		form.Set("note", *input.Note)
 	}
+	input.setCreateOptions(form)
 	data, err := c.ocsSend(ctx, op, http.MethodPost, shareEndpoint, form, uncertainShareCreate)
 	if err != nil {
 		return nil, tagAdminError(op, err, shareManageErrors)

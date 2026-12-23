@@ -66,7 +66,6 @@ const (
 	StateVaultElsewhere = "locked in this window, unlocked in the vault process"
 	StateNoVault        = "no vault is configured for this run"
 	StateOverride       = "environment variable, overrides keyring"
-	StatePlaintext      = "unencrypted file"
 	StateEmpty          = "not stored yet"
 	StateKeyringLocked  = "keyring locked"
 	StateUnreachable    = "keyring unreachable"
@@ -102,8 +101,6 @@ func RoleState(in RoleStateInput) string {
 		return StateStored
 	case secret.SourceEnv:
 		return StateOverride
-	case secret.SourcePlaintext:
-		return StatePlaintext
 	}
 	switch secret.StoreStage(in.Checked) {
 	case secret.StoreEmpty:
@@ -119,25 +116,45 @@ func RoleState(in RoleStateInput) string {
 }
 
 func vaultRoleState(in RoleStateInput) string {
-	v := in.Vault
+	return VaultRolesOf(in.Vault, in.Process).State(in.Credential, in.Role)
+}
+
+// VaultRoles places the roles of any number of vault credentials from one read of the vault. It knows which
+// roles are stored, never what they hold.
+type VaultRoles struct {
+	// everywhere is the one answer for every role where the vault cannot tell them apart.
+	everywhere string
+	stored     map[string]map[string]bool
+}
+
+// VaultRolesOf reads v once; process is the last known status of the vault process (see RoleStateInput).
+func VaultRolesOf(v *vault.Vault, process VaultProcess) VaultRoles {
 	if v == nil {
-		return StateNoVault
+		return VaultRoles{everywhere: StateNoVault}
 	}
-	switch vs := VaultStateOf(v, in.Process); vs.Kind {
+	switch vs := VaultStateOf(v, process); vs.Kind {
 	case VaultUnreadable:
-		return vs.Err.Error()
+		return VaultRoles{everywhere: vs.Err.Error()}
 	case VaultNone:
-		return StateEmpty
+		return VaultRoles{everywhere: StateEmpty}
 	case VaultLocked:
-		return StateVaultLocked
+		return VaultRoles{everywhere: StateVaultLocked}
 	case VaultProcessOnly:
-		return StateVaultElsewhere
+		return VaultRoles{everywhere: StateVaultElsewhere}
 	}
-	_, found, _, err := v.Get(in.Credential, in.Role, nil)
+	stored, err := v.StoredRoles()
 	if err != nil {
-		return err.Error()
+		return VaultRoles{everywhere: err.Error()}
 	}
-	if found {
+	return VaultRoles{stored: stored}
+}
+
+// State is what RoleState says of a role of a vault credential.
+func (r VaultRoles) State(credential, role string) string {
+	switch {
+	case r.everywhere != "":
+		return r.everywhere
+	case r.stored[credential][role]:
 		return StateStoredVault
 	}
 	return StateEmpty

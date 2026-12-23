@@ -59,8 +59,8 @@ func TestTakeoverLeavesForgedApprovalsOut(t *testing.T) {
 	}
 }
 
-// An approvals.age an interrupted Decrypt left beside the plaintext document does not stand in the way of
-// approving once the vault is encrypted anew.
+// An approvals.age an interrupted switch to unencrypted left beside the plaintext document does
+// not stand in the way of approving once the vault is encrypted anew.
 func TestEncryptDropsALeftoverApprovalsFile(t *testing.T) {
 	v := approvedVault(t)
 	path := filepath.Join(v.Dir(), approvalsFile)
@@ -68,7 +68,7 @@ func TestEncryptDropsALeftoverApprovalsFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Decrypt("s3cret-phrase"); err != nil {
+	if err := v.kv.Decrypt("s3cret-phrase"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, left, 0o600); err != nil {
@@ -121,35 +121,6 @@ func TestDocumentApprovalsDoNotReviveARevokedOne(t *testing.T) {
 	}
 	if len(heldDocument(t, again).Approvals) != 0 {
 		t.Error("the unlock left the approvals in secrets.age")
-	}
-}
-
-// Approvals are in approvals.age alone, never in the document or a plaintext file, and Decrypt removes them.
-func TestApprovalsFileGoesWithTheEncryption(t *testing.T) {
-	v := approvedVault(t)
-	if !approvalsFileExists(t, v) {
-		t.Fatal("approving wrote no approvals.age")
-	}
-	if doc := heldDocument(t, v); len(doc.Approvals) != 0 {
-		t.Error("approving wrote into secrets.age")
-	}
-	if err := v.Decrypt("s3cret-phrase"); err != nil {
-		t.Fatal(err)
-	}
-	if approvalsFileExists(t, v) {
-		t.Error("Decrypt() left approvals.age")
-	}
-	if plain, err := os.ReadFile(v.plainPath()); err != nil || strings.Contains(string(plain), "approvals") {
-		t.Errorf("secrets.json holds approvals, err %v", err)
-	}
-	if err := v.Encrypt("s3cret-phrase"); err != nil {
-		t.Fatal(err)
-	}
-	if err := v.CheckApproval(wikiScope()); !errors.Is(err, ErrApprovalRequired) {
-		t.Errorf("CheckApproval() after encrypting anew = %v, want ErrApprovalRequired", err)
-	}
-	if err := v.Approve([]Scope{wikiScope()}); err != nil {
-		t.Errorf("Approve() after encrypting anew = %v", err)
 	}
 }
 

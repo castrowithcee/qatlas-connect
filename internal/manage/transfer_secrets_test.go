@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -12,6 +13,7 @@ import (
 
 	"filippo.io/age"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -29,7 +31,7 @@ func secretsWorld(t *testing.T) *transferWorld {
 	t.Helper()
 	w := newTransferWorld(t, transferSource)
 	w.secrets.entries["mail-key.api-key"] = secKeyring
-	v := vault.New(w.dir)
+	v := vault.New(vaulttest.Unencrypted(t, w.dir))
 	w.secrets.vault = v
 	if err := v.Set("spare-key", "api-key", secVault, asking("")); err != nil {
 		t.Fatal(err)
@@ -50,6 +52,35 @@ func exportWithSecrets(t *testing.T, w *transferWorld, opts SecretExport) (strin
 	return out, res
 }
 
+// plainWithSecrets is the plain text file a person gets by decrypting an export with secrets: an import
+// still reads one.
+func plainWithSecrets(t *testing.T, w *transferWorld, opts SecretExport) (string, *ExportResult) {
+	t.Helper()
+	opts.ExportPassphrase = asking(secExportP)
+	enc, res := exportWithSecrets(t, w, opts)
+	id, err := age.NewScryptIdentity(secExportP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := age.Decrypt(bytes.NewReader(data), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "export.yaml")
+	if err := os.WriteFile(out, plain, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return out, res
+}
+
 func noValues(t *testing.T, what string, text string) {
 	t.Helper()
 	for _, v := range []string{secKeyring, secVault, secForward, secVaultPP, secExportP} {
@@ -59,29 +90,28 @@ func noValues(t *testing.T, what string, text string) {
 	}
 }
 
-func TestExportWithSecretsUnencrypted(t *testing.T) {
+func TestExportWithSecretsContentAndFile(t *testing.T) {
 	w := secretsWorld(t)
-	out, res := exportWithSecrets(t, w, SecretExport{Unencrypted: true})
+	out, res := plainWithSecrets(t, w, SecretExport{})
 	data, _ := os.ReadFile(out)
 	for _, v := range []string{secKeyring, secVault, secForward, "format_version: 2"} {
 		if !bytes.Contains(data, []byte(v)) {
 			t.Errorf("the file lacks %q", v)
 		}
 	}
-	if res.Encrypted || len(res.Warnings) != 1 {
-		t.Errorf("Encrypted = %v, Warnings = %v", res.Encrypted, res.Warnings)
-	}
 	want := []ExportedSecret{{"mail-key", []string{"api-key"}}, {"payload", []string{"user"}}, {"spare-key", []string{"api-key"}}}
 	if fmt.Sprint(res.SecretsIncluded) != fmt.Sprint(want) {
 		t.Errorf("SecretsIncluded = %v, want %v", res.SecretsIncluded, want)
 	}
 	noValues(t, "the result", fmt.Sprintf("%+v", res))
+	file, _ := exportWithSecrets(t, w, SecretExport{ExportPassphrase: asking(secExportP)})
 	if runtime.GOOS != "windows" {
-		if info, _ := os.Stat(out); info.Mode().Perm() != 0o600 {
+		if info, _ := os.Stat(file); info.Mode().Perm() != 0o600 {
 			t.Errorf("mode = %v", info.Mode().Perm())
 		}
 	}
-	if _, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, out, SecretExport{Unencrypted: true}); err == nil {
+	opts := SecretExport{ExportPassphrase: asking(secExportP)}
+	if _, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, file, opts); err == nil {
 		t.Error("an existing file was replaced")
 	}
 }
@@ -89,8 +119,8 @@ func TestExportWithSecretsUnencrypted(t *testing.T) {
 func TestExportWithSecretsEncryptedAndImport(t *testing.T) {
 	w := secretsWorld(t)
 	out, res := exportWithSecrets(t, w, SecretExport{ExportPassphrase: asking(secExportP)})
-	if !res.Encrypted || len(res.Warnings) != 0 {
-		t.Errorf("Encrypted = %v, Warnings = %v", res.Encrypted, res.Warnings)
+	if !res.Encrypted {
+		t.Error("the export is not encrypted")
 	}
 	data, _ := os.ReadFile(out)
 	noValues(t, "the encrypted file", string(data))
@@ -130,7 +160,7 @@ func TestExportWithSecretsEncryptedAndImport(t *testing.T) {
 }
 
 func TestPlanImportReadsPlainFileWithSecrets(t *testing.T) {
-	out, _ := exportWithSecrets(t, secretsWorld(t), SecretExport{Unencrypted: true})
+	out, _ := plainWithSecrets(t, secretsWorld(t), SecretExport{})
 	dst := newTransferWorld(t, targetConfig)
 	plan, err := dst.svc.PlanImport(out, ImportModeMerge)
 	if err != nil {
@@ -142,7 +172,7 @@ func TestPlanImportReadsPlainFileWithSecrets(t *testing.T) {
 }
 
 func TestPlanImportSkippedCredentialBringsNoSecret(t *testing.T) {
-	out, _ := exportWithSecrets(t, secretsWorld(t), SecretExport{Unencrypted: true})
+	out, _ := plainWithSecrets(t, secretsWorld(t), SecretExport{})
 	dst := newTransferWorld(t, "version: 4\ncredentials:\n    mail-key:\n        provider: mail\n        type: keyring\n")
 	plan, err := dst.svc.PlanImport(out, ImportModeMerge)
 	if err != nil {
@@ -162,7 +192,7 @@ func TestExportWithSecretsVaultEncryptedAndMissing(t *testing.T) {
 	}
 	locked := vault.New(w.dir)
 	w.secrets.vault = locked
-	out, res := exportWithSecrets(t, w, SecretExport{Unencrypted: true, VaultPassphrase: asking(secVaultPP)})
+	out, res := plainWithSecrets(t, w, SecretExport{VaultPassphrase: asking(secVaultPP)})
 	if fmt.Sprint(res.SecretsIncluded) != "[{spare-key [api-key]}]" {
 		t.Errorf("SecretsIncluded = %v", res.SecretsIncluded)
 	}
@@ -175,7 +205,7 @@ func TestExportWithSecretsVaultEncryptedAndMissing(t *testing.T) {
 	// A wrong vault passphrase fails the export and leaves no file.
 	w.secrets.vault = vault.New(w.dir)
 	bad := filepath.Join(t.TempDir(), "bad.yaml")
-	if _, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, bad, SecretExport{Unencrypted: true, VaultPassphrase: asking("nope")}); err == nil {
+	if _, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, bad, SecretExport{ExportPassphrase: asking(secExportP), VaultPassphrase: asking("nope")}); err == nil {
 		t.Error("a wrong vault passphrase exported")
 	}
 	if _, err := os.Stat(bad); err == nil {
@@ -187,25 +217,25 @@ func TestExportWithSecretsRefusals(t *testing.T) {
 	w := secretsWorld(t)
 	out := filepath.Join(t.TempDir(), "e.yaml")
 	sel := ExportSelection{All: true}
-	for name, opts := range map[string]SecretExport{
-		"neither":      {},
-		"both":         {Unencrypted: true, ExportPassphrase: asking("x")},
-		"empty phrase": {ExportPassphrase: asking("")},
-	} {
-		if _, err := w.svc.ExportConfigWithSecrets(sel, out, opts); err == nil {
-			t.Errorf("%s was accepted", name)
-		}
+	// Reading this keyring fails, so a refusal that names the passphrase came before any secret was read.
+	w.secrets.readErr["api-key"] = errors.New("locked")
+	if _, err := w.svc.ExportConfigWithSecrets(sel, out, SecretExport{}); !errors.Is(err, errNoExportPassphrase) {
+		t.Errorf("no passphrase = %v", err)
 	}
-	if _, err := os.Stat(out); err == nil {
-		t.Error("a refused export wrote a file")
+	empty := SecretExport{ExportPassphrase: asking("")}
+	if _, err := w.svc.ExportConfigWithSecrets(sel, out, empty); !errors.Is(err, vault.ErrEmptyExportPassphrase) {
+		t.Errorf("empty passphrase = %v", err)
 	}
-	if _, err := w.svc.ExportConfigWithSecrets(sel, "", SecretExport{Unencrypted: true}); err == nil {
+	opts := SecretExport{ExportPassphrase: asking(secExportP)}
+	if _, err := w.svc.ExportConfigWithSecrets(sel, "", opts); err == nil {
 		t.Error("a preview with secrets was accepted")
 	}
 	// A keyring that cannot be read is an error, not a missing secret.
-	w.secrets.readErr["api-key"] = errors.New("locked")
-	if _, err := w.svc.ExportConfigWithSecrets(sel, out, SecretExport{Unencrypted: true}); err == nil {
+	if _, err := w.svc.ExportConfigWithSecrets(sel, out, opts); err == nil {
 		t.Error("an unreadable keyring exported")
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("a refused export wrote a file")
 	}
 }
 
@@ -229,7 +259,7 @@ func lowCostEncrypted(t *testing.T, plain, phrase string) string {
 }
 
 func TestImportEncryptedFileFailures(t *testing.T) {
-	out, _ := exportWithSecrets(t, secretsWorld(t), SecretExport{Unencrypted: true})
+	out, _ := plainWithSecrets(t, secretsWorld(t), SecretExport{})
 	text, _ := os.ReadFile(out)
 	enc := lowCostEncrypted(t, string(text), secExportP)
 	dst := newTransferWorld(t, targetConfig)
@@ -254,7 +284,7 @@ func TestImportEncryptedFileFailures(t *testing.T) {
 }
 
 func TestImportRefusesBadSecretsSections(t *testing.T) {
-	out, _ := exportWithSecrets(t, secretsWorld(t), SecretExport{Unencrypted: true})
+	out, _ := plainWithSecrets(t, secretsWorld(t), SecretExport{})
 	raw, _ := os.ReadFile(out)
 	good := string(raw)
 	// withSecrets is a small version 2 file whose secrets section is entry.

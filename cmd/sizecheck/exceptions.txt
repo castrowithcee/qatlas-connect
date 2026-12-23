@@ -414,7 +414,6 @@ internal/provider/aws/restxml/error_test.go:TestErrorInSuccessStatus 53 16
 internal/provider/aws/restxml/error_test.go:TestS3ErrorAnswers 77 18
 internal/provider/aws/restxml/parse.go:(*decoder).structure 48 17
 internal/provider/aws/restxml/parse.go:parse 57 26
-internal/provider/aws/route53.go:checkRoute53Health 32 18
 internal/provider/aws/route53_delegation_test.go:TestRoute53CIDRCollectionLifecycle 53 21
 internal/provider/aws/route53_delegation_test.go:TestRoute53DelegationSetCreateReturnsNameServersAndToken 35 16
 internal/provider/aws/route53_dnssec_test.go:TestRoute53DNSSECToolsAreListedOnlyWrites 35 21
@@ -614,19 +613,16 @@ internal/provider/brave/web_test.go:TestWebSearchTextAndListsAreBounded 89 38
 internal/provider/dav/contactfilter.go:writeContactPropFilter 40 20
 internal/provider/dav/contactfull_test.go:TestParseContactReadsEveryRFC2426Property 68 17
 internal/provider/dav/contacts.go:ParseContact 67 13
-internal/provider/dav/contacts_write.go:NewContactCard 96 35
 internal/provider/dav/dav_test.go:TestEventDraftRoundTrip 26 16
 internal/provider/dav/eventfilter.go:writePropFilter 59 24
 internal/provider/dav/eventfull.go:fullFields 74 24
 internal/provider/dav/eventfull_test.go:TestFullEventBoundsListsAndOverrides 38 32
 internal/provider/dav/eventfull_test.go:TestFullEventReadsEveryProperty 86 43
-internal/provider/dav/events_write.go:NewEventDraft 56 16
 internal/provider/dav/events_write.go:timeProps 51 20
 internal/provider/dav/multistatus.go:(Server).ParseMultiStatus 164 127
 internal/provider/dav/original.go:parseError 53 21
 internal/provider/dav/tasks.go:ParseTask 58 16
 internal/provider/dav/tasks_write.go:(Server).ExistingTaskOf 60 28
-internal/provider/dav/tasks_write.go:NewTaskDraft 53 24
 internal/provider/excalidrawplus/browse.go:browseList 60 22
 internal/provider/excalidrawplus/browse_test.go:TestBrowseLevels 22 18
 internal/provider/excalidrawplus/content_manage.go 601
@@ -1046,7 +1042,6 @@ internal/provider/github/contents_test.go:TestContentsSatisfyTheirContractThroug
 internal/provider/github/contentswrite.go 917
 internal/provider/github/contentswrite.go:(*Client).createBranch 69 18
 internal/provider/github/contentswrite.go:(*Client).fastForwardRef 68 17
-internal/provider/github/contentswrite.go:checkFilesPushArguments 44 17
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).contentRoute 60 16
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).route 146 42
 internal/provider/github/contentswrite_test.go:TestContentsWriteToolsSatisfyTheirContractThroughTheApplicationCore 70 30
@@ -2019,7 +2014,6 @@ internal/provider/googlemaps/weather_test.go:TestWeatherCurrentSendsQueryAndShap
 internal/provider/googlemaps/weather_test.go:TestWeatherDaysSendsDaysAndShapesResult 24 16
 internal/provider/googlemaps/weather_test.go:TestWeatherHoursPagesThroughTheCursor 62 25
 internal/provider/googlemaps/weather_test.go:TestWeatherToolsRiskAndDescriptions 50 19
-internal/provider/googlemeasurementprotocol/events.go:buildBody 101 44
 internal/provider/googlemeasurementprotocol/googlemeasurementprotocol_test.go:TestSendOneEventSendsTheDocumentedRequest 34 19
 internal/provider/googlemerchant/accounts_write_test.go:TestAccountWriteDescriptorsCarryRiskAndToolListRequirement 47 20
 internal/provider/googlemerchant/accounts_write_test.go:TestUpdateSendsOnlyThePassedMembersAndTheirMask 30 17
@@ -2350,8 +2344,6 @@ internal/provider/infomaniakdrive/trash_test.go:TestTrashListPaginatesAndBoundsS
 internal/provider/infomaniakdrive/upload.go 611
 internal/provider/infomaniakdrive/upload.go:(*Client).exchange 68 23
 internal/provider/infomaniakdrive/upload.go:(*Client).uploadSession 76 19
-internal/provider/infomaniakdrive/upload.go:checkUploadTarget 29 16
-internal/provider/infomaniakdrive/upload.go:invokeFilesUpload 85 25
 internal/provider/infomaniakdrive/upload_test.go:TestUploadAboveTheDirectLimitUsesASessionOfChunks 33 22
 internal/provider/infomaniakdrive/upload_test.go:TestUploadInlineSendsOneDirectRequestToANewFile 24 21
 internal/provider/infomaniakmail/content_test.go:TestAttachmentsGetInline 48 18
@@ -2394,7 +2386,6 @@ internal/provider/lexware/lexware.go 1917
 internal/provider/lexware/lexware.go:(*Client).sendRaw 61 22
 internal/provider/lexware/lexware.go:(createInput).validate 61 40
 internal/provider/lexware/lexware.go:Register 98 3
-internal/provider/lexware/lexware.go:draftPayload 58 18
 internal/provider/lexware/lexware_test.go 1219
 internal/provider/lexware/lexware_test.go:TestCreateReportsUncertainOutcome 107 13
 internal/provider/lexware/lexware_test.go:TestGetInvoiceReadsExactlyTheRequestedInvoice 38 29
@@ -2887,8 +2878,6 @@ internal/provider/nextcloud/deck_attachments_write_test.go:TestDeckAttachmentsUp
 internal/provider/nextcloud/deck_boards_write.go:readDeckWriteArguments 34 16
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsDeleteDeletesOnceAndIsAllowListOnly 45 26
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsUnclearOutcomeIsNeverRepeated 66 12
-internal/provider/nextcloud/deck_cards_write.go 528
-internal/provider/nextcloud/deck_cards_write.go:readDeckCardArguments 71 30
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsCreateMoveDeleteSendOneFixedRequest 56 29
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsDeleteIsAllowListOnly 33 17
 internal/provider/nextcloud/deck_comments.go 512
@@ -2923,7 +2912,6 @@ internal/provider/nextcloud/multistatus.go:parseMultiStatusBounded 123 61
 internal/provider/nextcloud/nextcloud.go 1943
 internal/provider/nextcloud/nextcloud.go:(*Client).ListFiles 55 16
 internal/provider/nextcloud/nextcloud.go:Register 220 3
-internal/provider/nextcloud/nextcloud.go:invokeUpload 65 18
 internal/provider/nextcloud/nextcloud.go:open 64 13
 internal/provider/nextcloud/nextcloud_test.go 1256
 internal/provider/nextcloud/nextcloud_test.go:TestConnectionTestChecksTheRootWithoutWriting 78 11
@@ -3372,7 +3360,6 @@ internal/tui/keyline_test.go:assertSameGroups 52 21
 internal/tui/keymap_test.go:TestRebindingChangesFooterAndDispatchTogether 49 16
 internal/tui/keys.go:(*Model).typing 34 24
 internal/tui/kitdialog.go:(*Model).currentAsk 48 23
-internal/tui/kitinput_test.go:TestInputDialogsAnswerEnterEscAndTyping 38 19
 internal/tui/kitinput_test.go:inputDialogCases 68 4
 internal/tui/kitlist_behaviour_test.go:TestMainListsFitTheirColumns 34 16
 internal/tui/kitlistbar.go:(*Model).updateBar 27 18
@@ -3427,7 +3414,6 @@ internal/tui/provider_metadata_test.go:TestProviderMetadataDrivesMultipleProvide
 internal/tui/providers_test.go:TestEveryProviderRowOpensTheSameTable 61 19
 internal/tui/providers_test.go:TestGuidedSetupChoosesItsProviderInTheTable 53 21
 internal/tui/providers_test.go:TestTheProviderTableTakesOnlyTheMarkedProvider 78 22
-internal/tui/rename.go:(*Model).runRename 62 14
 internal/tui/rename_test.go:TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer 35 17
 internal/tui/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 54 19
 internal/tui/renamefind_test.go:TestUnfinishedCredentialRenameIsFinishedOrPutBack 65 15
@@ -3475,8 +3461,6 @@ internal/tui/tokens_test.go:TestRevokingATokenAsksFirst 37 16
 internal/tui/tools_test.go:TestManyToolsStayPickableInASmallTerminal 67 9
 internal/tui/tools_test.go:TestToolsArePickedTickedAndSaved 73 18
 internal/tui/transfer.go 851
-internal/tui/transfer.go:(*Model).exportLines 54 17
-internal/tui/transfer.go:(*Model).updateExport 60 18
 internal/tui/transfer_import.go 841
 internal/tui/transfer_import.go:(*Model).importApprovalLines 40 18
 internal/tui/transfer_import.go:(*Model).updateImport 62 19
@@ -3523,7 +3507,6 @@ internal/tui/vault_test.go:TestVaultOfferSetsAPassphrase 72 18
 internal/tui/vault_test.go:TestVaultRoleDeleteUnlocksTheVaultThenRemoves 76 21
 internal/tui/vault_test.go:TestVaultWriteIsAsyncAndNotDoubleTriggered 75 15
 internal/tui/vaultsettings_test.go:TestVaultChangePassphrase 90 18
-internal/tui/vaultsettings_test.go:TestVaultDecrypt 93 21
 internal/tui/vaultsettings_test.go:TestVaultEncryptTurnsEncryptionOn 84 21
 internal/tui/vaultsettings_test.go:TestVaultSectionSavesSettingsInTheVault 67 21
 internal/tui/vaultsettings_test.go:TestVaultSectionShowsStateAndActions 78 17
@@ -3541,7 +3524,6 @@ internal/vault/compat_test.go:TestPlainDocumentErrors 42 18
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17
 internal/vault/concurrent_test.go:TestManagementWritesAndRotationsInParallel 100 23
 internal/vault/concurrent_test.go:TestUndoKeepsATokenRotatedSince 101 21
-internal/vault/create_test.go:TestFirstSetAndItsUndo 42 16
 internal/vault/legacylabels_test.go:TestLegacyVaultReadsWithoutAction 36 20
 internal/vault/legacylabels_test.go:TestLegacyVaultRewritesUnderNewLabels 56 19
 internal/vault/pending_test.go:TestRecordCredentialIDsInEveryState 111 34

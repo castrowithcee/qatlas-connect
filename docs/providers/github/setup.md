@@ -113,7 +113,7 @@ Find your tool group, then add the scope or permission to the token. Each row is
 | Create or change labels or milestones, add, remove or reorder sub-issues, add or remove dependencies | `repo` | Issues: read and write, in every repository the call names |
 | Issue types and issue fields of an organization: read | `read:org` | Issue types: read, or Administration: read (organization); as far as GitHub documents it |
 | Set an issue's type or an issue field value | `repo` | Issues: read and write |
-| Create an issue with type, milestone, issue fields, or a parent issue | `repo`, plus `read:org` for `issue_fields` | Issues: read and write in the repository of the issue and of its parent, plus the issue field read right above for `issue_fields` |
+| Create an issue with type, milestone, issue fields, or a parent issue (also with `github.project-issues.create`, which also needs the right to change projects, listed below) | `repo`, plus `read:org` for `issue_fields` | Issues: read and write in the repository of the issue and of its parent, plus the issue field read right above for `issue_fields` |
 | React to an issue or an issue comment | `repo` | Issues: read and write |
 | Hide or show an issue comment | `repo` | Issues: read and write |
 | Lock or unlock an issue conversation | `repo`, or `public_repo` for public repositories, plus push access | Issues: read and write |
@@ -136,7 +136,7 @@ assignment; `repo` is the scope of the issue and pull request routes it changes.
 | Change projects, fields, views, status updates, items, drafts, links | `project` | Projects: read and write (organization projects only) |
 | Convert a draft to an issue | `project`, plus `repo` for write access to the issues of the repository | Projects: read and write, plus Issues: read and write on the repository |
 | Link or unlink a repository | `project`, plus a token that can see the repository | Projects: read and write, plus access to the repository |
-| List teams of a project, resolve teams or members, change collaborators | `read:org`, plus `project` to change | Members: read, plus Projects: read and write to change |
+| List teams of a project, resolve teams or members (also for `github.projects.create` with `team`), change collaborators | `read:org`, plus `project` to change | Members: read, plus Projects: read and write to change |
 
 - A **project owned by a user** needs a classic token. A fine-grained token cannot read it; GitHub refuses with
   `permission`.
@@ -238,7 +238,7 @@ Files below `.github/workflows/` are changed only with the workflow file tools; 
 | Tools | Classic | Fine-grained |
 | --- | --- | --- |
 | List the repositories of an owner | none for public, `repo` for private | Access to the repositories |
-| Create or fork a repository | `repo` | Administration: read and write |
+| Create or fork a repository | `repo`; `read:org` as well to give a new repository a `team` | Administration: read and write; Members: read (organization) as well for `team` |
 | Rename a repository | `repo`, with the Admin role on the repository | Administration: read and write |
 | Delete a repository | `repo` and `delete_repo` | Administration: read and write |
 | List collaborators | `repo` | Metadata: read |

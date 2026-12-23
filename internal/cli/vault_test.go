@@ -18,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/output"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -135,7 +136,7 @@ func TestVaultStatusCLI(t *testing.T) {
 	}
 
 	// An unencrypted vault is named as one that binds no connection.
-	if err := vault.New(dir).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatalf("vault Set() = %v", err)
 	}
 	_, stdout, _ = runWithInput(t, opts, "", "vault", "status", "--config", configIn(dir), "--output", "json")
@@ -150,6 +151,7 @@ func TestVaultStatusCLI(t *testing.T) {
 func TestCredentialSetVaultExistingUnencrypted(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-vault", "token-id", "already-there", nil); err != nil {
 		t.Fatalf("vault Set() = %v", err)
 	}
@@ -184,6 +186,7 @@ func TestCredentialSetVaultExistingUnencrypted(t *testing.T) {
 func TestCredentialDeleteVault(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatalf("vault Set() = %v", err)
 	}
@@ -215,6 +218,7 @@ func TestCredentialDeleteVaultFileTooOpenIsRefused(t *testing.T) {
 	}
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatalf("vault Set() = %v", err)
 	}
@@ -325,6 +329,7 @@ func offeringPassphrase(passphrase string) vault.PassphraseFunc {
 func TestVaultEncryptCLI(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatalf("vault Set() = %v", err)
 	}
@@ -390,6 +395,7 @@ func TestInvokeThroughAChangedConnectionNeedsApproval(t *testing.T) {
 func TestVaultEncryptRefusesAMismatchedConfirmation(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatalf("vault Set() = %v", err)
 	}
@@ -468,57 +474,6 @@ func TestVaultPassphraseWrongCurrentIsRefused(t *testing.T) {
 	}
 }
 
-// TestVaultDecryptCLI switches encryption off with --confirm and the passphrase, and afterwards the vault
-// is a plain document 'vault status' warns about.
-func TestVaultDecryptCLI(t *testing.T) {
-	dir := vaultCredentialFixture(t)
-	seedEncryptedVault(t, dir, "wiki-vault", "token-id", canaryVault, "s3cret-phrase")
-
-	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
-	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "decrypt", "--confirm", "--config", configIn(dir))
-	if code != exitOK {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
-	}
-	if !strings.Contains(stdout, "the vault is decrypted") {
-		t.Errorf("stdout = %q, want the outcome reported", stdout)
-	}
-
-	fresh := vault.New(dir)
-	got, found, state, err := fresh.Get("wiki-vault", "token-id", nil)
-	if err != nil || !found || got != canaryVault || state != vault.StateUnencrypted {
-		t.Fatalf("Get() = %q, %v, %v, %v, want %q, true, unencrypted, nil", got, found, err, state, canaryVault)
-	}
-
-	_, stdout, stderr = runWithInput(t, &Options{}, "", "vault", "status", "--config", configIn(dir), "--output", "json")
-	if stderr != "" {
-		t.Fatalf("stderr = %q, want none", stderr)
-	}
-	if !strings.Contains(stdout, `"state":"unencrypted"`) || !strings.Contains(stdout, "unencrypted") {
-		t.Errorf("stdout = %q, want the unencrypted state and its warning", stdout)
-	}
-}
-
-// Without --confirm 'vault decrypt' refuses before asking for anything, and changes nothing.
-func TestVaultDecryptNeedsConfirmFlag(t *testing.T) {
-	dir := vaultCredentialFixture(t)
-	seedEncryptedVault(t, dir, "wiki-vault", "token-id", canaryVault, "s3cret-phrase")
-
-	withVaultPassphrase(t, func(string) (string, error) {
-		t.Fatal("the passphrase was asked for without --confirm")
-		return "", nil
-	})
-	code, _, stderr := runWithInput(t, &Options{}, "", "vault", "decrypt", "--config", configIn(dir))
-	if code != exitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, exitUsage, stderr)
-	}
-	if !strings.Contains(stderr, "confirmation-required") || !strings.Contains(stderr, "--confirm") {
-		t.Errorf("stderr = %q, want confirmation-required naming --confirm", stderr)
-	}
-	if state, err := vault.New(dir).State(); err != nil || state != vault.StateLocked {
-		t.Fatalf("State() = %v, %v, want locked, nil", state, err)
-	}
-}
-
 // keyringVaultMigrationConfig has one keyring credential whose secrets a legacy credentials.yaml holds.
 const keyringVaultMigrationConfig = `
 version: 4
@@ -577,7 +532,7 @@ func TestVaultMigrateCLI(t *testing.T) {
 	writeLegacyCredentials(t, dir, true)
 	store := secret.NewMemoryStore()
 
-	withVaultPassphrase(t, func(string) (string, error) { return "", nil }) // leave the vault unencrypted
+	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
 	withVaultConfirm(t, confirming(true))
 
 	code, stdout, stderr := runWithInput(t, migrateOptions(t, dir, store), "", "vault", "migrate", "--config", configIn(dir))
@@ -591,7 +546,7 @@ func TestVaultMigrateCLI(t *testing.T) {
 		t.Errorf("stderr = %q, want no keyring warning: the store held nothing", stderr)
 	}
 
-	v := vault.New(dir)
+	v := unlockedCLIVault(t, dir, "s3cret-phrase")
 	for _, want := range []struct{ role, value string }{
 		{"token-id", canaryVault}, {"token-secret", "second-" + canaryVault},
 	} {
@@ -624,30 +579,12 @@ func TestVaultMigrateCLI(t *testing.T) {
 
 	_, stdout, stderr = runWithInput(t, migrateOptions(t, dir, store), "", "config", "validate", "--secrets",
 		"--config", configIn(dir), "--output", "json")
-	if stderr != "" {
+	// The new vault is encrypted and locked here, which only the note about hand renames says.
+	if !strings.Contains(stderr, "it is encrypted and no vault process holds it unlocked") {
 		t.Fatalf("config validate --secrets stderr = %q", stderr)
 	}
-	if !strings.Contains(stdout, `"source":"vault"`) {
-		t.Errorf("config validate --secrets stdout = %q, want source vault", stdout)
-	}
-}
-
-// Migration reads every entry regardless of allow_plaintext: the switch decided what the old build would
-// deliver, never what there was to carry over.
-func TestVaultMigrateIgnoresTheAllowPlaintextSwitch(t *testing.T) {
-	dir := migrationFixture(t)
-	writeLegacyCredentials(t, dir, false)
-
-	withVaultPassphrase(t, func(string) (string, error) { return "", nil })
-	withVaultConfirm(t, confirming(true))
-
-	code, stdout, stderr := runWithInput(t, migrateOptions(t, dir, secret.NewMemoryStore()), "",
-		"vault", "migrate", "--config", configIn(dir))
-	if code != exitOK {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
-	}
-	if !strings.Contains(stdout, "migrated 2 entries") {
-		t.Errorf("stdout = %q, want both entries migrated despite the switch", stdout)
+	if !strings.Contains(stdout, "the vault holding the secret of wiki-reader.token-id is locked") {
+		t.Errorf("config validate --secrets stdout = %q, want the secret looked for in the vault", stdout)
 	}
 }
 
@@ -655,6 +592,7 @@ func TestVaultMigrateIgnoresTheAllowPlaintextSwitch(t *testing.T) {
 // next step; nothing already migrated is lost or duplicated on a later run.
 func TestVaultMigrateWithoutTerminalKeepsTheFile(t *testing.T) {
 	dir := migrationFixture(t)
+	vaulttest.Unencrypted(t, dir)
 	writeLegacyCredentials(t, dir, true)
 
 	withVaultPassphrase(t, func(string) (string, error) { return "", nil })
@@ -680,6 +618,7 @@ func TestVaultMigrateWithoutTerminalKeepsTheFile(t *testing.T) {
 // credential already switched to type vault stays that way.
 func TestVaultMigrateIsRepeatable(t *testing.T) {
 	dir := migrationFixture(t)
+	vaulttest.Unencrypted(t, dir)
 	writeLegacyCredentials(t, dir, true)
 	store := secret.NewMemoryStore()
 
@@ -723,6 +662,7 @@ func TestVaultMigrateIsRepeatable(t *testing.T) {
 // deletion question was declined and migrate was run again.
 func TestVaultMigrateRerunKeepsTheKeyringValueInTheVault(t *testing.T) {
 	dir := migrationFixture(t)
+	vaulttest.Unencrypted(t, dir)
 	writeLegacyCredentials(t, dir, true) // token-id: canaryVault in the plaintext file
 	store := secret.NewMemoryStore()
 	if err := store.Set(secret.StoreKey("wiki-reader", "token-id"), "keyring-wins-"+canaryVault); err != nil {
@@ -760,6 +700,7 @@ func TestVaultMigrateRerunKeepsTheKeyringValueInTheVault(t *testing.T) {
 // credentials.yaml only after the first migrate already ran.
 func TestVaultMigrateRerunAddsAStillMissingRole(t *testing.T) {
 	dir := migrationFixture(t)
+	vaulttest.Unencrypted(t, dir)
 	// The first run only ever sees token-id.
 	body := fmt.Sprintf("version: 4\nallow_plaintext: true\ncredentials:\n  wiki-reader:\n    token-id: %s\n",
 		canaryVault)
@@ -795,26 +736,6 @@ func TestVaultMigrateRerunAddsAStillMissingRole(t *testing.T) {
 	got, found, _, err = vault.New(dir).Get("wiki-reader", "token-id", nil)
 	if err != nil || !found || got != canaryVault {
 		t.Errorf("Get(token-id) = %q, %v, %v, want the first run's value unchanged", got, found, err)
-	}
-}
-
-// 'vault status' and 'config validate' both point at 'vault migrate' while credentials.yaml exists.
-func TestVaultStatusAndConfigValidateNameMigrate(t *testing.T) {
-	dir := migrationFixture(t)
-	writeLegacyCredentials(t, dir, true)
-	opts := migrateOptions(t, dir, secret.NewMemoryStore())
-
-	_, stdout, stderr := runWithInput(t, opts, "", "vault", "status", "--config", configIn(dir), "--output", "json")
-	if stderr != "" {
-		t.Fatalf("vault status stderr = %q", stderr)
-	}
-	if !strings.Contains(stdout, "vault migrate") {
-		t.Errorf("vault status stdout = %q, want the migration hint", stdout)
-	}
-
-	_, _, stderr = runWithInput(t, opts, "", "config", "validate", "--config", configIn(dir))
-	if !strings.Contains(stderr, "vault migrate") {
-		t.Errorf("config validate stderr = %q, want the migration hint", stderr)
 	}
 }
 
@@ -908,6 +829,7 @@ func vaultFiles(t *testing.T, dir string) map[string][]byte {
 // its credential is switched, so the type change does not orphan it.
 func TestVaultMigrateCarriesOverAKeyringOnlyRole(t *testing.T) {
 	dir := migrationFixture(t)
+	vaulttest.Unencrypted(t, dir)
 	// credentials.yaml only ever names token-id; token-secret sits in the keyring alone.
 	body := fmt.Sprintf("version: 4\nallow_plaintext: true\ncredentials:\n  wiki-reader:\n    token-id: %s\n",
 		canaryVault)
@@ -943,6 +865,7 @@ func TestVaultMigrateCarriesOverAKeyringOnlyRole(t *testing.T) {
 // cascade always gave it over the plaintext file.
 func TestVaultMigrateKeyringWinsOverPlaintextForTheSameRole(t *testing.T) {
 	dir := migrationFixture(t)
+	vaulttest.Unencrypted(t, dir)
 	writeLegacyCredentials(t, dir, true) // token-id: canaryVault in the plaintext file
 	store := secret.NewMemoryStore()
 	if err := store.Set(secret.StoreKey("wiki-reader", "token-id"), "keyring-wins-"+canaryVault); err != nil {
@@ -974,6 +897,7 @@ func TestVaultMigrateKeyringWinsOverPlaintextForTheSameRole(t *testing.T) {
 // is never deleted.
 func TestVaultMigrateWarnsWhenTheKeyringCannotBeChecked(t *testing.T) {
 	dir := migrationFixture(t)
+	vaulttest.Unencrypted(t, dir)
 	writeLegacyCredentials(t, dir, true)
 	store := secret.NewMemoryStore()
 	store.Fail(secret.ErrUnavailable)
@@ -1210,7 +1134,7 @@ func TestVaultApproveRemovesStaleApprovals(t *testing.T) {
 // and changes nothing.
 func TestVaultApproveOnUnencryptedVault(t *testing.T) {
 	dir := vaultCredentialFixture(t)
-	if err := vault.New(dir).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatalf("vault Set() = %v", err)
 	}
 

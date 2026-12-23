@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Matomo tracking
@@ -16,7 +16,7 @@ The tracking tools of the [Matomo provider](README.md). The profiles are describ
 
 | Tool | Does |
 | --- | --- |
-| `matomo.tracking.record-page-view` | records a page view, optionally with page load timings (effect `create`) |
+| `matomo.tracking.record-page-view` | records a page view, optionally with page load timings and a product view (effect `create`) |
 | `matomo.tracking.record-event` | records an event with category, action, name, and value (effect `create`) |
 | `matomo.tracking.record-site-search` | records an internal search with keyword, category, and result count (effect `create`) |
 | `matomo.tracking.record-link` | records a download or a click on an outgoing link, chosen by `kind` (effect `create`) |
@@ -57,7 +57,11 @@ that runs Qatlas, and the user agent is `qatlas-connect` unless `userAgent` is g
 visit as arguments: `referrer`, `pageTitle`, `pageViewId`, `visitorId`, `userId`, `newVisit`, `language`,
 `screenResolution`, `userAgent`, the local time (`hour`, `minute`, `second`, only together), `campaignName`,
 `campaignKeyword`, `visitCount`, `firstVisitTime`, `previousVisitTime`, and `dimensions` for custom dimensions
-(see [custom dimensions](dimensions.md)). The page view also takes `performance` timings and `generationTime`.
+(see [custom dimensions](dimensions.md)). Two arguments describe the client of the visitor:
+`cookiesSupported` (true sends `cookie=1`) and `clientHints`, an object with the User-Agent Client Hints of the
+browser. It is sent as JSON in `uadata`, has 1 to 20 members and at most 2048 bytes, and adds to what Matomo
+detects from the user agent (Matomo 4.12.0 or newer); what the members mean is left to Matomo. The page view
+also takes `performance` timings and `generationTime`.
 
 Addresses (`url`, `referrer`, `target`) must be http or https addresses of at most 2048 characters; they are
 passed on as text and never fetched. Texts are limited as the tool schema says. Matomo's own limits apply on top.
@@ -69,6 +73,11 @@ refuses an unknown one as invalid, so no token is needed to check it. An order i
 update one without; Matomo reads the cart items of a request as the full cart and marks items missing from a later
 update as removed. Matomo normally refuses an order ID it already holds for the website, but a queue confirms
 before it checks.
+
+A page view, alone or as a bulk entry, can carry `product`, the product or category the page shows, for the
+e-commerce product reports: `sku` (`_pks`), `name` (`_pkn`), `categories` (`_pkc`, at most 5; one is sent as text,
+several as a JSON list), and `price` (`_pkp`). It needs at least one of `sku`, `name`, or `categories`, because a
+price alone names nothing; a category page takes `categories` only.
 
 ## Bulk tracking
 

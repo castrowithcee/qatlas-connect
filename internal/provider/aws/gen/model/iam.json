@@ -109,6 +109,15 @@
           "target": "com.amazonaws.iam#CreateVirtualMFADevice"
         },
         {
+          "target": "com.amazonaws.iam#CreateWorkloadIdentityProvider"
+        },
+        {
+          "target": "com.amazonaws.iam#CreateWorkloadIdentityProviderOutboundSigner"
+        },
+        {
+          "target": "com.amazonaws.iam#CreateWorkloadIdentityTemplate"
+        },
+        {
           "target": "com.amazonaws.iam#DeactivateMFADevice"
         },
         {
@@ -181,6 +190,21 @@
           "target": "com.amazonaws.iam#DeleteVirtualMFADevice"
         },
         {
+          "target": "com.amazonaws.iam#DeleteWorkloadIdentityProvider"
+        },
+        {
+          "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderOutboundSigner"
+        },
+        {
+          "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderResourcePolicy"
+        },
+        {
+          "target": "com.amazonaws.iam#DeleteWorkloadIdentityTemplate"
+        },
+        {
+          "target": "com.amazonaws.iam#DeleteWorkloadIdentityTemplateAttestationPolicy"
+        },
+        {
           "target": "com.amazonaws.iam#DetachGroupPolicy"
         },
         {
@@ -188,6 +212,9 @@
         },
         {
           "target": "com.amazonaws.iam#DetachUserPolicy"
+        },
+        {
+          "target": "com.amazonaws.iam#DisableOrganizationLevelResources"
         },
         {
           "target": "com.amazonaws.iam#DisableOrganizationsRootCredentialsManagement"
@@ -199,7 +226,13 @@
           "target": "com.amazonaws.iam#DisableOutboundWebIdentityFederation"
         },
         {
+          "target": "com.amazonaws.iam#DisableWorkloadIdentityProviderOutboundSigner"
+        },
+        {
           "target": "com.amazonaws.iam#EnableMFADevice"
+        },
+        {
+          "target": "com.amazonaws.iam#EnableOrganizationLevelResources"
         },
         {
           "target": "com.amazonaws.iam#EnableOrganizationsRootCredentialsManagement"
@@ -209,6 +242,9 @@
         },
         {
           "target": "com.amazonaws.iam#EnableOutboundWebIdentityFederation"
+        },
+        {
+          "target": "com.amazonaws.iam#EnableWorkloadIdentityProviderOutboundSigner"
         },
         {
           "target": "com.amazonaws.iam#GenerateCredentialReport"
@@ -311,6 +347,21 @@
         },
         {
           "target": "com.amazonaws.iam#GetUserPolicy"
+        },
+        {
+          "target": "com.amazonaws.iam#GetWorkloadIdentityProvider"
+        },
+        {
+          "target": "com.amazonaws.iam#GetWorkloadIdentityProviderDeletionStatus"
+        },
+        {
+          "target": "com.amazonaws.iam#GetWorkloadIdentityProviderResourcePolicy"
+        },
+        {
+          "target": "com.amazonaws.iam#GetWorkloadIdentityTemplate"
+        },
+        {
+          "target": "com.amazonaws.iam#GetWorkloadIdentityTemplateAttestationPolicy"
         },
         {
           "target": "com.amazonaws.iam#ListAccessKeys"
@@ -421,6 +472,21 @@
           "target": "com.amazonaws.iam#ListVirtualMFADevices"
         },
         {
+          "target": "com.amazonaws.iam#ListWorkloadIdentityProviderOutboundSigners"
+        },
+        {
+          "target": "com.amazonaws.iam#ListWorkloadIdentityProviders"
+        },
+        {
+          "target": "com.amazonaws.iam#ListWorkloadIdentityProviderTags"
+        },
+        {
+          "target": "com.amazonaws.iam#ListWorkloadIdentityTemplates"
+        },
+        {
+          "target": "com.amazonaws.iam#ListWorkloadIdentityTemplateTags"
+        },
+        {
           "target": "com.amazonaws.iam#PutAccountProperties"
         },
         {
@@ -437,6 +503,12 @@
         },
         {
           "target": "com.amazonaws.iam#PutUserPolicy"
+        },
+        {
+          "target": "com.amazonaws.iam#PutWorkloadIdentityProviderResourcePolicy"
+        },
+        {
+          "target": "com.amazonaws.iam#PutWorkloadIdentityTemplateAttestationPolicy"
         },
         {
           "target": "com.amazonaws.iam#RejectDelegationRequest"
@@ -496,6 +568,12 @@
           "target": "com.amazonaws.iam#TagUser"
         },
         {
+          "target": "com.amazonaws.iam#TagWorkloadIdentityProvider"
+        },
+        {
+          "target": "com.amazonaws.iam#TagWorkloadIdentityTemplate"
+        },
+        {
           "target": "com.amazonaws.iam#UntagInstanceProfile"
         },
         {
@@ -520,6 +598,12 @@
           "target": "com.amazonaws.iam#UntagUser"
         },
         {
+          "target": "com.amazonaws.iam#UntagWorkloadIdentityProvider"
+        },
+        {
+          "target": "com.amazonaws.iam#UntagWorkloadIdentityTemplate"
+        },
+        {
           "target": "com.amazonaws.iam#UpdateAccessKey"
         },
         {
@@ -536,6 +620,9 @@
         },
         {
           "target": "com.amazonaws.iam#UpdateLoginProfile"
+        },
+        {
+          "target": "com.amazonaws.iam#UpdateOpenIDConnectProvider"
         },
         {
           "target": "com.amazonaws.iam#UpdateOpenIDConnectProviderThumbprint"
@@ -563,6 +650,9 @@
         },
         {
           "target": "com.amazonaws.iam#UpdateUser"
+        },
+        {
+          "target": "com.amazonaws.iam#UpdateWorkloadIdentityProviderOutboundSigner"
         },
         {
           "target": "com.amazonaws.iam#UploadServerCertificate"
@@ -4791,6 +4881,46 @@
     "com.amazonaws.iam#ContextKeyValueType": {
       "type": "string"
     },
+    "com.amazonaws.iam#ContextProvider": {
+      "type": "structure",
+      "members": {
+        "KeyDefinitionList": {
+          "target": "com.amazonaws.iam#keyDefinitionListType",
+          "traits": {}
+        },
+        "SubjectSourceKey": {
+          "target": "com.amazonaws.iam#contextProviderSourceKeyType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SubjectTypeValue": {
+          "target": "com.amazonaws.iam#subjectTypeValueType",
+          "traits": {}
+        },
+        "SubjectTypeSourceKey": {
+          "target": "com.amazonaws.iam#contextProviderSourceKeyType",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#ContextProviderKeyDefinition": {
+      "type": "structure",
+      "members": {
+        "SourceKey": {
+          "target": "com.amazonaws.iam#contextProviderSourceKeyType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "TargetKey": {
+          "target": "com.amazonaws.iam#contextProviderTargetKeyType",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.iam#CreateAccessKey": {
       "type": "operation",
       "input": {
@@ -5137,6 +5267,10 @@
           "traits": {
             "smithy.api#default": false
           }
+        },
+        "MaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#maxSigninSessionDurationType",
+          "traits": {}
         }
       },
       "traits": {
@@ -5206,6 +5340,14 @@
         },
         "Tags": {
           "target": "com.amazonaws.iam#tagListType",
+          "traits": {}
+        },
+        "ContextProvider": {
+          "target": "com.amazonaws.iam#ContextProvider",
+          "traits": {}
+        },
+        "IdentityCenterInstanceArn": {
+          "target": "com.amazonaws.iam#identityCenterInstanceArnType",
           "traits": {}
         }
       },
@@ -5425,6 +5567,10 @@
           "target": "com.amazonaws.iam#roleMaxSessionDurationType",
           "traits": {}
         },
+        "MaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#maxSigninSessionDurationType",
+          "traits": {}
+        },
         "PermissionsBoundary": {
           "target": "com.amazonaws.iam#arnType",
           "traits": {}
@@ -5504,6 +5650,14 @@
         },
         "AddPrivateKey": {
           "target": "com.amazonaws.iam#privateKeyType",
+          "traits": {}
+        },
+        "ContextProvider": {
+          "target": "com.amazonaws.iam#ContextProvider",
+          "traits": {}
+        },
+        "IdentityCenterInstanceArn": {
+          "target": "com.amazonaws.iam#identityCenterInstanceArnType",
           "traits": {}
         }
       },
@@ -5764,6 +5918,330 @@
       "members": {
         "VirtualMFADevice": {
           "target": "com.amazonaws.iam#VirtualMFADevice",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityProvider": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#CreateWorkloadIdentityProviderRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#CreateWorkloadIdentityProviderResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#EntityAlreadyExistsException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#LimitExceededException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityProviderOutboundSigner": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#CreateWorkloadIdentityProviderOutboundSignerRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#CreateWorkloadIdentityProviderOutboundSignerResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#EntityAlreadyExistsException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityProviderOutboundSignerRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "OutboundSigner": {
+          "target": "com.amazonaws.iam#WorkloadIdentityOutboundSignerConfiguration",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SigningDelayInHours": {
+          "target": "com.amazonaws.iam#workloadIdentitySigningDelayInHoursType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityProviderOutboundSignerResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityProviderRequest": {
+      "type": "structure",
+      "members": {
+        "ProviderName": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderNameType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderDescriptionType",
+          "traits": {}
+        },
+        "Scheme": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderSchemeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "WorkloadIdentityDomain": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDomainType",
+          "traits": {}
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderScopeType",
+          "traits": {}
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityProviderResponse": {
+      "type": "structure",
+      "members": {
+        "Arn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderScopeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ProviderName": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderNameType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ProviderId": {
+          "target": "com.amazonaws.iam#idType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderDescriptionType",
+          "traits": {}
+        },
+        "Scheme": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderSchemeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "WorkloadIdentityDomain": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDomainType",
+          "traits": {}
+        },
+        "OutboundSigners": {
+          "target": "com.amazonaws.iam#WorkloadIdentityOutboundSigners",
+          "traits": {}
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {}
+        },
+        "CreateDate": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityTemplate": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#CreateWorkloadIdentityTemplateRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#CreateWorkloadIdentityTemplateResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#EntityAlreadyExistsException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#LimitExceededException"
+        },
+        {
+          "target": "com.amazonaws.iam#MalformedPolicyDocumentException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityTemplateRequest": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplateNameType",
+          "traits": {}
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDescriptionType",
+          "traits": {}
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#WorkloadIdentityResourceScopeType",
+          "traits": {}
+        },
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {}
+        },
+        "PathPrefix": {
+          "target": "com.amazonaws.iam#WorkloadIdentityPathPrefixType",
+          "traits": {}
+        },
+        "PathPattern": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplatePathPatternType",
+          "traits": {}
+        },
+        "AttestationPolicy": {
+          "target": "com.amazonaws.iam#policyDocumentType",
+          "traits": {}
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {}
+        },
+        "TemplateDefinition": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplateDefinitionType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#CreateWorkloadIdentityTemplateResponse": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplateNameType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "TemplateId": {
+          "target": "com.amazonaws.iam#idType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDescriptionType",
+          "traits": {}
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#WorkloadIdentityResourceScopeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Arn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "PathPrefix": {
+          "target": "com.amazonaws.iam#WorkloadIdentityPathPrefixType",
+          "traits": {}
+        },
+        "PathPattern": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplatePathPatternType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "AttestationPolicy": {
+          "target": "com.amazonaws.iam#policyDocumentType",
+          "traits": {}
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {}
+        },
+        "CreateDate": {
+          "target": "com.amazonaws.iam#dateType",
           "traits": {
             "smithy.api#required": {}
           }
@@ -6243,6 +6721,9 @@
       },
       "errors": [
         {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
           "target": "com.amazonaws.iam#InvalidInputException"
         },
         {
@@ -6488,6 +6969,9 @@
         "target": "smithy.api#Unit"
       },
       "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
         {
           "target": "com.amazonaws.iam#InvalidInputException"
         },
@@ -6869,6 +7353,277 @@
         "smithy.api#input": {}
       }
     },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProvider": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#DeleteConflictException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderOutboundSigner": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderOutboundSignerRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderOutboundSignerResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderOutboundSignerRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "OutboundSigner": {
+          "target": "com.amazonaws.iam#WorkloadIdentityOutboundSignerConfiguration",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderOutboundSignerResponse": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "OutboundSigner": {
+          "target": "com.amazonaws.iam#WorkloadIdentityOutboundSignerConfiguration",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.iam#workloadIdentityOutboundSignerDeletionStatusType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderResourcePolicy": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderResourcePolicyRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityProviderResourcePolicyResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderResourcePolicyRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderResourcePolicyResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityProviderResponse": {
+      "type": "structure",
+      "members": {
+        "DeletionTaskId": {
+          "target": "com.amazonaws.iam#DeletionTaskIdType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityTemplate": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityTemplateRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityTemplateResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityTemplateAttestationPolicy": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityTemplateAttestationPolicyRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#DeleteWorkloadIdentityTemplateAttestationPolicyResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityTemplateAttestationPolicyRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityTemplateAttestationPolicyResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityTemplateRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#DeleteWorkloadIdentityTemplateResponse": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplateDeletionStatusType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.iam#DeletionTaskFailureReasonType": {
       "type": "structure",
       "members": {
@@ -7056,6 +7811,59 @@
         "smithy.api#input": {}
       }
     },
+    "com.amazonaws.iam#DisableOrganizationLevelResources": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#DisableOrganizationLevelResourcesRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#DisableOrganizationLevelResourcesResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#CallerIsNotManagementAccountException"
+        },
+        {
+          "target": "com.amazonaws.iam#OrganizationLevelResourcesExistException"
+        },
+        {
+          "target": "com.amazonaws.iam#OrganizationNotFoundException"
+        },
+        {
+          "target": "com.amazonaws.iam#OrganizationNotInAllFeaturesModeException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceAccessNotEnabledException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#DisableOrganizationLevelResourcesRequest": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#DisableOrganizationLevelResourcesResponse": {
+      "type": "structure",
+      "members": {
+        "OrganizationId": {
+          "target": "com.amazonaws.iam#OrganizationIdType",
+          "traits": {}
+        },
+        "EnabledFeatures": {
+          "target": "com.amazonaws.iam#FeaturesListType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.iam#DisableOrganizationsRootCredentialsManagement": {
       "type": "operation",
       "input": {
@@ -7165,6 +7973,57 @@
       ],
       "traits": {}
     },
+    "com.amazonaws.iam#DisableWorkloadIdentityProviderOutboundSigner": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#DisableWorkloadIdentityProviderOutboundSignerRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#DisableWorkloadIdentityProviderOutboundSignerResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#DisableWorkloadIdentityProviderOutboundSignerRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SignerType": {
+          "target": "com.amazonaws.iam#workloadIdentityOutboundSignerTypeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#DisableWorkloadIdentityProviderOutboundSignerResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.iam#DuplicateCertificateException": {
       "type": "structure",
       "members": {
@@ -7260,6 +8119,56 @@
       },
       "traits": {
         "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#EnableOrganizationLevelResources": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#EnableOrganizationLevelResourcesRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#EnableOrganizationLevelResourcesResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#CallerIsNotManagementAccountException"
+        },
+        {
+          "target": "com.amazonaws.iam#OrganizationNotFoundException"
+        },
+        {
+          "target": "com.amazonaws.iam#OrganizationNotInAllFeaturesModeException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceAccessNotEnabledException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#EnableOrganizationLevelResourcesRequest": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#EnableOrganizationLevelResourcesResponse": {
+      "type": "structure",
+      "members": {
+        "OrganizationId": {
+          "target": "com.amazonaws.iam#OrganizationIdType",
+          "traits": {}
+        },
+        "EnabledFeatures": {
+          "target": "com.amazonaws.iam#FeaturesListType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
       }
     },
     "com.amazonaws.iam#EnableOrganizationsRootCredentialsManagement": {
@@ -7385,6 +8294,61 @@
           "traits": {}
         }
       },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#EnableWorkloadIdentityProviderOutboundSigner": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#EnableWorkloadIdentityProviderOutboundSignerRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#EnableWorkloadIdentityProviderOutboundSignerResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#EnableWorkloadIdentityProviderOutboundSignerRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SignerType": {
+          "target": "com.amazonaws.iam#workloadIdentityOutboundSignerTypeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SigningDelayInHours": {
+          "target": "com.amazonaws.iam#workloadIdentitySigningDelayInHoursType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#EnableWorkloadIdentityProviderOutboundSignerResponse": {
+      "type": "structure",
+      "members": {},
       "traits": {
         "smithy.api#output": {}
       }
@@ -7648,6 +8612,12 @@
           "target": "smithy.api#Unit",
           "traits": {
             "smithy.api#enumValue": "RootSessions"
+          }
+        },
+        "ORGANIZATION_IAM_RESOURCES": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "OrganizationIamResources"
           }
         }
       }
@@ -8602,6 +9572,18 @@
         "Tags": {
           "target": "com.amazonaws.iam#tagListType",
           "traits": {}
+        },
+        "ContextProvider": {
+          "target": "com.amazonaws.iam#ContextProvider",
+          "traits": {}
+        },
+        "IdentityCenterInstanceArn": {
+          "target": "com.amazonaws.iam#identityCenterInstanceArnType",
+          "traits": {}
+        },
+        "IdentityStoreArn": {
+          "target": "com.amazonaws.iam#identityStoreArnType",
+          "traits": {}
         }
       },
       "traits": {
@@ -9086,6 +10068,14 @@
           "target": "com.amazonaws.iam#SAMLMetadataDocumentType",
           "traits": {}
         },
+        "ContextProvider": {
+          "target": "com.amazonaws.iam#ContextProvider",
+          "traits": {}
+        },
+        "SAMLKeyHashes": {
+          "target": "com.amazonaws.iam#SAMLKeyHashListType",
+          "traits": {}
+        },
         "CreateDate": {
           "target": "com.amazonaws.iam#dateType",
           "traits": {}
@@ -9104,6 +10094,14 @@
         },
         "PrivateKeyList": {
           "target": "com.amazonaws.iam#privateKeyList",
+          "traits": {}
+        },
+        "IdentityCenterInstanceArn": {
+          "target": "com.amazonaws.iam#identityCenterInstanceArnType",
+          "traits": {}
+        },
+        "IdentityStoreArn": {
+          "target": "com.amazonaws.iam#identityStoreArnType",
           "traits": {}
         }
       },
@@ -9594,6 +10592,363 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.iam#GetWorkloadIdentityProvider": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityProviderRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityProviderResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderDeletionStatus": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityProviderDeletionStatusRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityProviderDeletionStatusResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderDeletionStatusRequest": {
+      "type": "structure",
+      "members": {
+        "DeletionTaskId": {
+          "target": "com.amazonaws.iam#DeletionTaskIdType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderDeletionStatusResponse": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.iam#DeletionTaskStatusType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderResourcePolicy": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityProviderResourcePolicyRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityProviderResourcePolicyResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderResourcePolicyRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderResourcePolicyResponse": {
+      "type": "structure",
+      "members": {
+        "Arn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "PolicyDocument": {
+          "target": "com.amazonaws.iam#policyDocumentType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityProviderResponse": {
+      "type": "structure",
+      "members": {
+        "Arn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderScopeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ProviderName": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderNameType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ProviderId": {
+          "target": "com.amazonaws.iam#idType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderDescriptionType",
+          "traits": {}
+        },
+        "Scheme": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderSchemeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "WorkloadIdentityDomain": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDomainType",
+          "traits": {}
+        },
+        "OutboundSigners": {
+          "target": "com.amazonaws.iam#WorkloadIdentityOutboundSigners",
+          "traits": {}
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {}
+        },
+        "CreateDate": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityTemplate": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityTemplateRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityTemplateResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityTemplateAttestationPolicy": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityTemplateAttestationPolicyRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#GetWorkloadIdentityTemplateAttestationPolicyResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityTemplateAttestationPolicyRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityTemplateAttestationPolicyResponse": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "AttestationPolicy": {
+          "target": "com.amazonaws.iam#policyDocumentType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityTemplateRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#GetWorkloadIdentityTemplateResponse": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplateNameType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "TemplateId": {
+          "target": "com.amazonaws.iam#idType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDescriptionType",
+          "traits": {}
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#WorkloadIdentityResourceScopeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Arn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "PathPrefix": {
+          "target": "com.amazonaws.iam#WorkloadIdentityPathPrefixType",
+          "traits": {}
+        },
+        "PathPattern": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplatePathPatternType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {}
+        },
+        "CreateDate": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.iam#Group": {
       "type": "structure",
       "members": {
@@ -9830,6 +11185,13 @@
         "smithy.api#error": "client",
         "smithy.api#httpError": 400
       }
+    },
+    "com.amazonaws.iam#KeyHashListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#stringType"
+      },
+      "traits": {}
     },
     "com.amazonaws.iam#KeyPairMismatchException": {
       "type": "structure",
@@ -12336,6 +13698,381 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.iam#ListWorkloadIdentityProviderOutboundSigners": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityProviderOutboundSignersRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityProviderOutboundSignersResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {
+        "smithy.api#paginated": {
+          "inputToken": "Marker",
+          "outputToken": "Marker",
+          "items": "OutboundSigners",
+          "pageSize": "MaxItems"
+        }
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProviderOutboundSignersRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#markerType",
+          "traits": {}
+        },
+        "MaxItems": {
+          "target": "com.amazonaws.iam#maxItemsType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProviderOutboundSignersResponse": {
+      "type": "structure",
+      "members": {
+        "OutboundSigners": {
+          "target": "com.amazonaws.iam#workloadIdentityOutboundSignerSummaryListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "IsTruncated": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false,
+            "smithy.api#required": {}
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#responseMarkerType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProviderTags": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityProviderTagsRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityProviderTagsResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {
+        "smithy.api#paginated": {
+          "inputToken": "Marker",
+          "outputToken": "Marker",
+          "items": "Tags",
+          "pageSize": "MaxItems"
+        }
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProviderTagsRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#markerType",
+          "traits": {}
+        },
+        "MaxItems": {
+          "target": "com.amazonaws.iam#maxItemsType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProviderTagsResponse": {
+      "type": "structure",
+      "members": {
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "IsTruncated": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#responseMarkerType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProviders": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityProvidersRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityProvidersResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {
+        "smithy.api#paginated": {
+          "inputToken": "Marker",
+          "outputToken": "Marker",
+          "items": "WorkloadIdentityProviders",
+          "pageSize": "MaxItems"
+        }
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProvidersRequest": {
+      "type": "structure",
+      "members": {
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderScopeType",
+          "traits": {}
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#markerType",
+          "traits": {}
+        },
+        "MaxItems": {
+          "target": "com.amazonaws.iam#maxItemsType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityProvidersResponse": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviders": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "IsTruncated": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#responseMarkerType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityTemplateTags": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityTemplateTagsRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityTemplateTagsResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {
+        "smithy.api#paginated": {
+          "inputToken": "Marker",
+          "outputToken": "Marker",
+          "items": "Tags",
+          "pageSize": "MaxItems"
+        }
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityTemplateTagsRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#markerType",
+          "traits": {}
+        },
+        "MaxItems": {
+          "target": "com.amazonaws.iam#maxItemsType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityTemplateTagsResponse": {
+      "type": "structure",
+      "members": {
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "IsTruncated": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#responseMarkerType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityTemplates": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityTemplatesRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#ListWorkloadIdentityTemplatesResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {
+        "smithy.api#paginated": {
+          "inputToken": "Marker",
+          "outputToken": "Marker",
+          "items": "WorkloadIdentityTemplates",
+          "pageSize": "MaxItems"
+        }
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityTemplatesRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#WorkloadIdentityResourceScopeType",
+          "traits": {}
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#markerType",
+          "traits": {}
+        },
+        "MaxItems": {
+          "target": "com.amazonaws.iam#maxItemsType",
+          "traits": {}
+        },
+        "Filter": {
+          "target": "com.amazonaws.iam#workloadIdentityTemplateFilterType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#ListWorkloadIdentityTemplatesResponse": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplates": {
+          "target": "com.amazonaws.iam#workloadIdentityTemplateSummaryListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "IsTruncated": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false,
+            "smithy.api#required": {}
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.iam#responseMarkerType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.iam#LoginProfile": {
       "type": "structure",
       "members": {
@@ -12356,6 +14093,10 @@
           "traits": {
             "smithy.api#default": false
           }
+        },
+        "MaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#maxSigninSessionDurationType",
+          "traits": {}
         }
       },
       "traits": {}
@@ -12514,6 +14255,12 @@
       "members": {
         "Arn": {
           "target": "com.amazonaws.iam#arnType"
+        },
+        "IsTrustedIdentityPropagationEnabled": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
         }
       },
       "traits": {}
@@ -12568,6 +14315,18 @@
           "max": 34
         },
         "smithy.api#pattern": "^o-[a-z0-9]{10,32}$"
+      }
+    },
+    "com.amazonaws.iam#OrganizationLevelResourcesExistException": {
+      "type": "structure",
+      "members": {
+        "Message": {
+          "target": "com.amazonaws.iam#ExceptionMessage"
+        }
+      },
+      "traits": {
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 400
       }
     },
     "com.amazonaws.iam#OrganizationNotFoundException": {
@@ -13472,6 +15231,120 @@
         "smithy.api#input": {}
       }
     },
+    "com.amazonaws.iam#PutWorkloadIdentityProviderResourcePolicy": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#PutWorkloadIdentityProviderResourcePolicyRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#PutWorkloadIdentityProviderResourcePolicyResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#LimitExceededException"
+        },
+        {
+          "target": "com.amazonaws.iam#MalformedPolicyDocumentException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#PutWorkloadIdentityProviderResourcePolicyRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "PolicyDocument": {
+          "target": "com.amazonaws.iam#policyDocumentType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#PutWorkloadIdentityProviderResourcePolicyResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.iam#PutWorkloadIdentityTemplateAttestationPolicy": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#PutWorkloadIdentityTemplateAttestationPolicyRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#PutWorkloadIdentityTemplateAttestationPolicyResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#LimitExceededException"
+        },
+        {
+          "target": "com.amazonaws.iam#MalformedPolicyDocumentException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#PutWorkloadIdentityTemplateAttestationPolicyRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "AttestationPolicy": {
+          "target": "com.amazonaws.iam#policyDocumentType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#PutWorkloadIdentityTemplateAttestationPolicyResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.iam#ReasonType": {
       "type": "string",
       "traits": {
@@ -13942,6 +15815,10 @@
           "target": "com.amazonaws.iam#roleMaxSessionDurationType",
           "traits": {}
         },
+        "MaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#maxSigninSessionDurationType",
+          "traits": {}
+        },
         "PermissionsBoundary": {
           "target": "com.amazonaws.iam#AttachedPermissionsBoundary",
           "traits": {}
@@ -14182,6 +16059,36 @@
       },
       "traits": {}
     },
+    "com.amazonaws.iam#SAMLIssuerURLType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 1024
+        }
+      }
+    },
+    "com.amazonaws.iam#SAMLKeyHashEntry": {
+      "type": "structure",
+      "members": {
+        "IssuerURL": {
+          "target": "com.amazonaws.iam#SAMLIssuerURLType",
+          "traits": {}
+        },
+        "KeyHashes": {
+          "target": "com.amazonaws.iam#KeyHashListType",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#SAMLKeyHashListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#SAMLKeyHashEntry"
+      },
+      "traits": {}
+    },
     "com.amazonaws.iam#SAMLMetadataDocumentType": {
       "type": "string",
       "traits": {
@@ -14219,6 +16126,12 @@
         "CreateDate": {
           "target": "com.amazonaws.iam#dateType",
           "traits": {}
+        },
+        "IsTrustedIdentityPropagationEnabled": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
         }
       },
       "traits": {}
@@ -15392,6 +17305,100 @@
         "smithy.api#input": {}
       }
     },
+    "com.amazonaws.iam#TagWorkloadIdentityProvider": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#TagWorkloadIdentityProviderRequest"
+      },
+      "output": {
+        "target": "smithy.api#Unit"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#LimitExceededException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#TagWorkloadIdentityProviderRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#TagWorkloadIdentityTemplate": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#TagWorkloadIdentityTemplateRequest"
+      },
+      "output": {
+        "target": "smithy.api#Unit"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#LimitExceededException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#TagWorkloadIdentityTemplateRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Tags": {
+          "target": "com.amazonaws.iam#tagListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
     "com.amazonaws.iam#TrackedActionLastAccessed": {
       "type": "structure",
       "members": {
@@ -15797,6 +17804,94 @@
         "smithy.api#input": {}
       }
     },
+    "com.amazonaws.iam#UntagWorkloadIdentityProvider": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#UntagWorkloadIdentityProviderRequest"
+      },
+      "output": {
+        "target": "smithy.api#Unit"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#UntagWorkloadIdentityProviderRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "TagKeys": {
+          "target": "com.amazonaws.iam#tagKeyListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#UntagWorkloadIdentityTemplate": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#UntagWorkloadIdentityTemplateRequest"
+      },
+      "output": {
+        "target": "smithy.api#Unit"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#UntagWorkloadIdentityTemplateRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityTemplateArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "TagKeys": {
+          "target": "com.amazonaws.iam#tagKeyListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
     "com.amazonaws.iam#UpdateAccessKey": {
       "type": "operation",
       "input": {
@@ -16071,6 +18166,9 @@
           "target": "com.amazonaws.iam#EntityTemporarilyUnmodifiableException"
         },
         {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
           "target": "com.amazonaws.iam#LimitExceededException"
         },
         {
@@ -16101,6 +18199,72 @@
         "PasswordResetRequired": {
           "target": "com.amazonaws.iam#booleanObjectType",
           "traits": {}
+        },
+        "MaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#maxSigninSessionDurationType",
+          "traits": {}
+        },
+        "ResetMaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#booleanObjectType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#UpdateOpenIDConnectProvider": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#UpdateOpenIDConnectProviderRequest"
+      },
+      "output": {
+        "target": "smithy.api#Unit"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#UpdateOpenIDConnectProviderRequest": {
+      "type": "structure",
+      "members": {
+        "OpenIDConnectProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ContextProvider": {
+          "target": "com.amazonaws.iam#ContextProvider",
+          "traits": {}
+        },
+        "IdentityCenterInstanceArn": {
+          "target": "com.amazonaws.iam#identityCenterInstanceArnType",
+          "traits": {}
+        },
+        "RemoveContextProvider": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
+        },
+        "RemoveIdentityCenterInstance": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
         }
       },
       "traits": {
@@ -16160,6 +18324,9 @@
         "target": "com.amazonaws.iam#UpdateRoleResponse"
       },
       "errors": [
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
         {
           "target": "com.amazonaws.iam#NoSuchEntityException"
         },
@@ -16241,6 +18408,14 @@
         "MaxSessionDuration": {
           "target": "com.amazonaws.iam#roleMaxSessionDurationType",
           "traits": {}
+        },
+        "MaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#maxSigninSessionDurationType",
+          "traits": {}
+        },
+        "ResetMaxSigninSessionDuration": {
+          "target": "com.amazonaws.iam#booleanObjectType",
+          "traits": {}
         }
       },
       "traits": {
@@ -16305,6 +18480,26 @@
         "RemovePrivateKey": {
           "target": "com.amazonaws.iam#privateKeyIdType",
           "traits": {}
+        },
+        "ContextProvider": {
+          "target": "com.amazonaws.iam#ContextProvider",
+          "traits": {}
+        },
+        "IdentityCenterInstanceArn": {
+          "target": "com.amazonaws.iam#identityCenterInstanceArnType",
+          "traits": {}
+        },
+        "RemoveContextProvider": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
+        },
+        "RemoveIdentityCenterInstance": {
+          "target": "com.amazonaws.iam#booleanType",
+          "traits": {
+            "smithy.api#default": false
+          }
         }
       },
       "traits": {
@@ -16550,6 +18745,64 @@
       },
       "traits": {
         "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#UpdateWorkloadIdentityProviderOutboundSigner": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.iam#UpdateWorkloadIdentityProviderOutboundSignerRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.iam#UpdateWorkloadIdentityProviderOutboundSignerResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.iam#ConcurrentModificationException"
+        },
+        {
+          "target": "com.amazonaws.iam#InvalidInputException"
+        },
+        {
+          "target": "com.amazonaws.iam#LimitExceededException"
+        },
+        {
+          "target": "com.amazonaws.iam#NoSuchEntityException"
+        },
+        {
+          "target": "com.amazonaws.iam#ServiceFailureException"
+        }
+      ],
+      "traits": {}
+    },
+    "com.amazonaws.iam#UpdateWorkloadIdentityProviderOutboundSignerRequest": {
+      "type": "structure",
+      "members": {
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "OutboundSigner": {
+          "target": "com.amazonaws.iam#WorkloadIdentityOutboundSignerConfiguration",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SigningDelayInHours": {
+          "target": "com.amazonaws.iam#workloadIdentitySigningDelayInHoursType",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.iam#UpdateWorkloadIdentityProviderOutboundSignerResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
       }
     },
     "com.amazonaws.iam#UploadSSHPublicKey": {
@@ -16891,6 +19144,372 @@
       },
       "traits": {}
     },
+    "com.amazonaws.iam#WorkloadIdentityDescriptionType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 1000
+        },
+        "smithy.api#pattern": "^[\\u0009\\u000A\\u000D\\u0020-\\u007E\\u00A1-\\u00FF]*$"
+      }
+    },
+    "com.amazonaws.iam#WorkloadIdentityDomainType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        },
+        "smithy.api#pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?){0,31}$"
+      }
+    },
+    "com.amazonaws.iam#WorkloadIdentityJwtOutboundSignerDetail": {
+      "type": "structure",
+      "members": {
+        "SigningAlgorithm": {
+          "target": "com.amazonaws.iam#workloadIdentitySignerAlgorithmType",
+          "traits": {}
+        },
+        "Configuration": {
+          "target": "com.amazonaws.iam#WorkloadIdentityJwtSignerConfiguration",
+          "traits": {}
+        },
+        "StartSigningTime": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityJwtSignerConfiguration": {
+      "type": "structure",
+      "members": {
+        "KeyAlgorithm": {
+          "target": "com.amazonaws.iam#workloadIdentitySignerAlgorithmType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityOutboundSignerConfiguration": {
+      "type": "union",
+      "members": {
+        "X509": {
+          "target": "com.amazonaws.iam#WorkloadIdentityPrivateCa",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityOutboundSignerDetailConfiguration": {
+      "type": "union",
+      "members": {
+        "X509": {
+          "target": "com.amazonaws.iam#WorkloadIdentityPrivateCa",
+          "traits": {}
+        },
+        "Jwt": {
+          "target": "com.amazonaws.iam#WorkloadIdentityJwtSignerConfiguration",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityOutboundSignerSummary": {
+      "type": "structure",
+      "members": {
+        "SignerType": {
+          "target": "com.amazonaws.iam#workloadIdentityOutboundSignerTypeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Configuration": {
+          "target": "com.amazonaws.iam#WorkloadIdentityOutboundSignerDetailConfiguration",
+          "traits": {}
+        },
+        "Status": {
+          "target": "com.amazonaws.iam#workloadIdentityOutboundSignerStatusType",
+          "traits": {}
+        },
+        "SigningAlgorithm": {
+          "target": "com.amazonaws.iam#workloadIdentitySignerAlgorithmType",
+          "traits": {}
+        },
+        "StartSigningTime": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "EndSigningTime": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {}
+        },
+        "DiscoveryExpirationTime": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityOutboundSigners": {
+      "type": "structure",
+      "members": {
+        "X509": {
+          "target": "com.amazonaws.iam#workloadIdentityX509OutboundSignerListType",
+          "traits": {}
+        },
+        "Jwt": {
+          "target": "com.amazonaws.iam#workloadIdentityJwtOutboundSignerListType",
+          "traits": {}
+        },
+        "OidcIssuerUri": {
+          "target": "com.amazonaws.iam#workloadIdentitySignerUriType",
+          "traits": {}
+        },
+        "BundleEndpointUrl": {
+          "target": "com.amazonaws.iam#workloadIdentitySignerUriType",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityPathPrefixType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        },
+        "smithy.api#pattern": "^(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*$"
+      }
+    },
+    "com.amazonaws.iam#WorkloadIdentityPrivateCa": {
+      "type": "structure",
+      "members": {
+        "CertificateAuthorityId": {
+          "target": "com.amazonaws.iam#workloadIdentityCertificateAuthorityIdType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "AccountId": {
+          "target": "com.amazonaws.iam#accountIdType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityProviderListEntry": {
+      "type": "structure",
+      "members": {
+        "Arn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ProviderName": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderNameType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ProviderId": {
+          "target": "com.amazonaws.iam#idType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderScopeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Scheme": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderSchemeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#workloadIdentityProviderDescriptionType",
+          "traits": {}
+        },
+        "WorkloadIdentityDomain": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDomainType",
+          "traits": {}
+        },
+        "CreateDate": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityReplacementValueEntry": {
+      "type": "structure",
+      "members": {
+        "Values": {
+          "target": "com.amazonaws.iam#workloadIdentityReplacementValueListType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityResourceScopeType": {
+      "type": "enum",
+      "members": {
+        "ACCOUNT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACCOUNT"
+          }
+        },
+        "ORGANIZATION": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ORGANIZATION"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityTemplateDefinitionType": {
+      "type": "structure",
+      "members": {
+        "TemplateDefinitionArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ReplacementValues": {
+          "target": "com.amazonaws.iam#mapStringWorkloadIdentityReplacementValueEntry",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityTemplateDeletionStatusType": {
+      "type": "enum",
+      "members": {
+        "SUCCEEDED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SUCCEEDED"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityTemplateNameType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 128
+        },
+        "smithy.api#pattern": "^[A-Za-z0-9_-]+$"
+      }
+    },
+    "com.amazonaws.iam#WorkloadIdentityTemplatePathPatternType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 3,
+          "max": 16384
+        },
+        "smithy.api#pattern": "^(?=.*\\{)(?:\\{[A-Za-z0-9:/._-]+\\}|(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)(?:/(?:\\{[A-Za-z0-9:/._-]+\\}|(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+))*$"
+      }
+    },
+    "com.amazonaws.iam#WorkloadIdentityTemplateSummary": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplateNameType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Arn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "WorkloadIdentityProviderArn": {
+          "target": "com.amazonaws.iam#arnType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ResourceScope": {
+          "target": "com.amazonaws.iam#WorkloadIdentityResourceScopeType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Description": {
+          "target": "com.amazonaws.iam#WorkloadIdentityDescriptionType",
+          "traits": {}
+        },
+        "PathPrefix": {
+          "target": "com.amazonaws.iam#WorkloadIdentityPathPrefixType",
+          "traits": {}
+        },
+        "PathPattern": {
+          "target": "com.amazonaws.iam#WorkloadIdentityTemplatePathPatternType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "CreateDate": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#WorkloadIdentityX509OutboundSignerDetail": {
+      "type": "structure",
+      "members": {
+        "Configuration": {
+          "target": "com.amazonaws.iam#WorkloadIdentityPrivateCa",
+          "traits": {}
+        },
+        "Status": {
+          "target": "com.amazonaws.iam#workloadIdentityOutboundSignerStatusType",
+          "traits": {}
+        },
+        "StartSigningTime": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {}
+        },
+        "EndSigningTime": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {}
+        },
+        "DiscoveryExpirationTime": {
+          "target": "com.amazonaws.iam#dateType",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.iam#accessKeyIdType": {
       "type": "string",
       "traits": {
@@ -17105,6 +19724,24 @@
         }
       }
     },
+    "com.amazonaws.iam#contextProviderSourceKeyType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 128
+        }
+      }
+    },
+    "com.amazonaws.iam#contextProviderTargetKeyType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 128
+        }
+      }
+    },
     "com.amazonaws.iam#credentialAgeDays": {
       "type": "integer",
       "traits": {
@@ -17282,6 +19919,24 @@
         "smithy.api#pattern": "^[\\w]+$"
       }
     },
+    "com.amazonaws.iam#identityCenterInstanceArnType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 10,
+          "max": 1224
+        }
+      }
+    },
+    "com.amazonaws.iam#identityStoreArnType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 62,
+          "max": 93
+        }
+      }
+    },
     "com.amazonaws.iam#inlinePolicyTemplateListType": {
       "type": "list",
       "member": {
@@ -17355,6 +20010,18 @@
         }
       }
     },
+    "com.amazonaws.iam#keyDefinitionListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#ContextProviderKeyDefinition"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 10
+        }
+      }
+    },
     "com.amazonaws.iam#keyPairMismatchMessage": {
       "type": "string"
     },
@@ -17423,6 +20090,21 @@
         }
       }
     },
+    "com.amazonaws.iam#mapStringWorkloadIdentityReplacementValueEntry": {
+      "type": "map",
+      "key": {
+        "target": "com.amazonaws.iam#stringType"
+      },
+      "value": {
+        "target": "com.amazonaws.iam#WorkloadIdentityReplacementValueEntry"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 30
+        }
+      }
+    },
     "com.amazonaws.iam#markerType": {
       "type": "string",
       "traits": {
@@ -17448,6 +20130,15 @@
         "smithy.api#range": {
           "min": 1,
           "max": 1095
+        }
+      }
+    },
+    "com.amazonaws.iam#maxSigninSessionDurationType": {
+      "type": "integer",
+      "traits": {
+        "smithy.api#range": {
+          "min": 3600,
+          "max": 7776000
         }
       }
     },
@@ -18315,6 +21006,15 @@
     "com.amazonaws.iam#stringType": {
       "type": "string"
     },
+    "com.amazonaws.iam#subjectTypeValueType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 128
+        }
+      }
+    },
     "com.amazonaws.iam#summaryContentType": {
       "type": "string",
       "traits": {
@@ -18708,6 +21408,233 @@
           "min": 1
         },
         "smithy.api#pattern": "^[\\w+=,.@-]+$"
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityCertificateAuthorityIdType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 256
+        },
+        "smithy.api#pattern": "^[a-zA-Z0-9_-]+$"
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityJwtOutboundSignerListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#WorkloadIdentityJwtOutboundSignerDetail"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 10
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityOutboundSignerDeletionStatusType": {
+      "type": "enum",
+      "members": {
+        "SUCCEEDED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SUCCEEDED"
+          }
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityOutboundSignerStatusType": {
+      "type": "enum",
+      "members": {
+        "IN_TRANSITION": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "IN_TRANSITION"
+          }
+        },
+        "ACTIVE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACTIVE"
+          }
+        },
+        "VALIDATING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "VALIDATING"
+          }
+        },
+        "INACTIVE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INACTIVE"
+          }
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityOutboundSignerSummaryListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#WorkloadIdentityOutboundSignerSummary"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 1000
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityOutboundSignerTypeType": {
+      "type": "enum",
+      "members": {
+        "X509": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "X509"
+          }
+        },
+        "JWT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "JWT"
+          }
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityProviderDescriptionType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 255
+        },
+        "smithy.api#pattern": "^[\\u0009\\u000A\\u000D\\u0020-\\u007E\\u00A1-\\u00FF]*$"
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityProviderListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#WorkloadIdentityProviderListEntry"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 1000
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityProviderNameType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 128
+        },
+        "smithy.api#pattern": "^[A-Za-z0-9_.-]+$"
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityProviderSchemeType": {
+      "type": "enum",
+      "members": {
+        "NONE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NONE"
+          }
+        },
+        "SPIFFE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SPIFFE"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#workloadIdentityProviderScopeType": {
+      "type": "enum",
+      "members": {
+        "ACCOUNT": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACCOUNT"
+          }
+        },
+        "ORGANIZATION": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ORGANIZATION"
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#workloadIdentityReplacementValueListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#stringType"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 20
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentitySignerAlgorithmType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        },
+        "smithy.api#pattern": "^[A-Z0-9_]+$"
+      }
+    },
+    "com.amazonaws.iam#workloadIdentitySignerUriType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 255
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentitySigningDelayInHoursType": {
+      "type": "integer",
+      "traits": {
+        "smithy.api#range": {
+          "min": 1,
+          "max": 48
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityTemplateFilterType": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 256
+        }
+      }
+    },
+    "com.amazonaws.iam#workloadIdentityTemplateSummaryListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#WorkloadIdentityTemplateSummary"
+      },
+      "traits": {}
+    },
+    "com.amazonaws.iam#workloadIdentityX509OutboundSignerListType": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.iam#WorkloadIdentityX509OutboundSignerDetail"
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 10
+        }
       }
     }
   }

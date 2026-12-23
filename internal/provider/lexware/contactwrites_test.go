@@ -257,8 +257,8 @@ func TestContactWriteFailuresAreClassifiedWithoutProviderText(t *testing.T) {
 		t.Run("create "+tt.name, func(t *testing.T) {
 			requests := scripted(t, storedGet, tt.reply)
 			c, _ := client(t)
-			_, err := c.CreateContact(context.Background(), contactChanges{Roles: &contactRoles{Customer: new(bool)},
-				Person: &personChanges{LastName: str("M")}})
+			_, err := c.CreateContact(context.Background(), contactCreation{contactChanges: contactChanges{Roles: &contactRoles{Customer: new(bool)},
+				Person: &personChanges{LastName: str("M")}}})
 			if err == nil || (tt.class != "" && classOf(err) != tt.class) || strings.Contains(err.Error(), bodyCanary) {
 				t.Fatalf("err = %v, want class %q", err, tt.class)
 			}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -53,16 +54,17 @@ var tasksCreate = capability.Descriptor{
 		"object itself and generates its UID and resource id; nothing raw comes from an argument. Without " +
 		"parent_uid one read-only pre-check of the calendar refuses a read-only calendar or one without tasks; " +
 		"with it one query of the calendar must find exactly one task with that UID, otherwise nothing is " +
-		"written. Then one PUT that never replaces an existing task stores it. Recurrence and alarms are not " +
+		"written. Then one PUT that never replaces an existing task stores it. A task created with start, " +
+		"location, or url cannot be replaced or completed with calendar.tasks.update. Recurrence and alarms are not " +
 		"supported. The request is never repeated after an unclear result",
 	Tags: []string{"nextcloud", "calendar", "task", "create"}, Provider: Provider,
 	Risk: eventWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + taskFieldSchemas + `,` +
-		taskParentSchema + `},"required":["calendar","title"],"additionalProperties":false}`),
+		dav.TaskCreateExtraSchemas + `,` + taskParentSchema + `},"required":["calendar","title"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + eventWriteOutProps + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"created":{"type":"boolean"}},"required":["calendar","id","uid","created"],` +
 		`"additionalProperties":false}`),
-	Arguments: append(append([]capability.Argument{calendarArgument}, taskFieldArguments...),
+	Arguments: append(slices.Concat([]capability.Argument{calendarArgument}, taskFieldArguments, dav.TaskCreateExtraArguments),
 		capability.Argument{Name: "parent_uid", Description: "UID of a task of the same calendar that becomes the parent"}),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Generated resource id, the id argument of the other task tools"},
@@ -71,7 +73,10 @@ var tasksCreate = capability.Descriptor{
 		{Name: "created", Description: "True when Nextcloud stored the task"},
 	},
 	Examples: []capability.Example{{Description: "Create a task due on a day",
-		Arguments: json.RawMessage(`{"calendar":"tasks","title":"Send invoice","due":"2026-03-10","priority":3}`)}},
+		Arguments: json.RawMessage(`{"calendar":"tasks","title":"Send invoice","due":"2026-03-10","priority":3}`)},
+		{Description: "Create a task with a start and a place",
+			Arguments: json.RawMessage(`{"calendar":"tasks","title":"Inventory","start":"2026-03-09","due":"2026-03-10",` +
+				`"location":"Warehouse"}`)}},
 }
 
 var tasksUpdate = capability.Descriptor{

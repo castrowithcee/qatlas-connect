@@ -7,6 +7,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -20,11 +21,13 @@ func secretFormOf(t *testing.T, credType string) (*Model, *config.Store, *secret
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
 	secrets, _ := newVaultResolver(t, dir)
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 	mustNoError(t, secrets.SetVault("other", "role", "seed", nil))
 	m, err := buildModel(store, nil, secrets, nil)
 	mustNoError(t, err)
 	if credType == config.CredentialTypeVault {
 		addVaultCredential(t, m, "reader")
+		vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 		mustNoError(t, secrets.SetVault("reader", "token-id", firstValue, nil))
 	} else {
 		addKeyringCredential(t, m, "reader")

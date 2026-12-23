@@ -124,7 +124,9 @@ Each [SES tool](ses.md) needs the permission `ses:<Operation>` of its AWS operat
 `ses:GetContact`, `ses:CreateContact`, `ses:UpdateContact`, `ses:DeleteContact`, `ses:SendEmail`, and
 `ses:SendBulkEmail`, each for its own tool. `ses:TagResource`, `ses:UntagResource`, and
 `ses:ListTagsForResource` also serve the tags of configuration sets. Creating an identity, a configuration set, a template,
-or a contact list with tags also needs `ses:TagResource`. No permission for creating, changing, or deleting event destinations is needed: those
+or a contact list with tags also needs `ses:TagResource`. `configuration-set.create` with `contact_list_options` needs
+`ses:CreateConfigurationSet` on the contact list as well, and `import-job.create` with `email_address_validation` also
+needs `ses:GetEmailAddressInsights` and `ses:GetSuppressedDestination`. No permission for creating, changing, or deleting event destinations is needed: those
 actions are not tools. The account tools need `ses:GetAccount`, `ses:PutAccountDetails`,
 `ses:PutAccountSendingAttributes`, `ses:PutAccountSuppressionAttributes`, `ses:PutAccountDedicatedIpWarmupAttributes`,
 and `ses:PutAccountVdmAttributes`. The dedicated IP tools need `ses:GetDedicatedIps`, `ses:GetDedicatedIp`,
@@ -147,7 +149,7 @@ the reputation tools `ses:GetReputationEntity`, `ses:ListReputationEntities`,
 `ses:DeleteMultiRegionEndpoint`; creating an endpoint also needs `iam:CreateServiceLinkedRole` for `ses.amazonaws.com`
 and `ses:TagResource` with tags, and AWS charges for global endpoints. The dashboard subscription, the inbox placement
 tests, and Virtual Deliverability Manager are charged by AWS; the tools need confirmation where they start a charge and
-retrieve no price. The identity policy write tools are offered only when the tools list
+retrieve no price. The identity policy write tools and the deletes of an identity and of a contact list are offered only when the tools list
 of the connection names them, the send tools by the effect `execute`. Grant only the actions of the tools the connection offers. An account without production
 access is in the SES sandbox and sends only to verified recipients.
 
@@ -209,7 +211,7 @@ the object `arn:aws:s3:::<bucket>/<key>` except the two lists. The writes and th
 | `aws.s3.intelligent-tiering.put`, `aws.s3.intelligent-tiering.delete` | `s3:PutIntelligentTieringConfiguration` |
 | `aws.s3.accelerate.put` | `s3:PutAccelerateConfiguration` |
 
-The bucket policy write tools are offered only when the tools list of the connection names them. Creating with tags also needs `s3:PutBucketTagging`. Setting a KMS key also needs the permissions the key's policy
+The bucket policy write tools and the deletes of a bucket and of objects are offered only when the tools list of the connection names them. Creating with tags also needs `s3:PutBucketTagging`. Setting a KMS key also needs the permissions the key's policy
 requires for the identity. Grant only the actions of the tools the connection offers; a policy such as `s3:*` also
 grants every object action.
 
@@ -261,7 +263,7 @@ Route 53 permissions name hosted zones as `arn:aws:route53:::hostedzone/<id>`, h
 `route53:GetHealthCheckCount`, `route53:ListQueryLoggingConfigs`, `route53:ListReusableDelegationSets`, `route53:ListTrafficPolicies`, `route53:ListTrafficPolicyInstances`, `route53:GetTrafficPolicyInstanceCount`, `route53:ListCidrCollections`, `route53:GetAccountLimit`, `route53:ListGeoLocations`, `route53:GetGeoLocation`, `route53:GetCheckerIpRanges`, and `route53:ListHostedZonesByVPC` apply to all resources. The tag tools need `route53:ListTagsForResource` (`route53:ListTagsForResources` for `tag.list-many`) and
 `route53:ChangeTagsForResource` for health checks as for zones. `route53:ListHostedZonesByVPC` also needs `ec2:DescribeVpcs` for the VPC. Grant only the actions of the tools the connection offers; a policy such as `route53:*` also
 grants every change of the records of a zone. The `kms` permissions are the minimum the policy of the identity needs on the
-one KMS key in `us-east-1`; the DNSSEC writes are listed-only and need the tools to be named in the connection's tools list.
+one KMS key in `us-east-1`; the DNSSEC writes and the delete of a hosted zone are listed-only and need the tools to be named in the connection's tools list.
 
 **The log group policy.** A query logging configuration needs a CloudWatch Logs log group in `us-east-1` of the bound
 account, which the connection must allow, and a resource policy of CloudWatch Logs that allows the service principal

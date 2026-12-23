@@ -250,7 +250,7 @@ func TestVaultCredentialKeepsItsTypeOnAnUnchangedSave(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
-	secrets, mem := newVaultResolver(t, dir)
+	secrets, mem := newPlainVaultResolver(t, dir)
 	// The vault already holds an unrelated entry, so storing this credential's role below is not the
 	// vault's very first secret and asks for no passphrase; that offer has its own tests.
 	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", nil))

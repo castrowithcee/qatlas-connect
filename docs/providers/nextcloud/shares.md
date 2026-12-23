@@ -49,7 +49,15 @@ refuses an unknown ID without naming a target.
 confirmation, and a tools list; no profile contains them. `create` shares one existing item below the root, never
 the root itself, with one existing user or group (`type` `user` or `group`; find IDs with `shares.sharees.search`).
 Reading is always granted; the other rights are flags that default to false. Links, e-mail, federated, and team
-shares cannot be created or changed, Talk shares only by `talk.files.share`; no password or label is set. `update`
+shares cannot be created or changed, Talk shares only by `talk.files.share`; no password or label is set.
+
+`attributes` takes only `{"scope":"permissions","key":"download","value":false}` (or `true`) and only on `create`,
+where `false` forbids the recipient to download. The other attributes the API knows (`fileRequest`/`enabled`,
+`shareWith`/`emails`) belong to link and e-mail shares and are refused. `send_mail` is accepted for `user` shares
+only, because Nextcloud sends no share mail for a group. Without it the instance default applies, which normally
+e-mails the user; `true` still sends nothing if share mails are off or the user has no address.
+
+`update`
 changes rights, expiry, or note of a `user` or `group` share the identity made; rights not given keep their value.
 `delete` revokes any share the identity made below the root, whatever its type; shares made to it stay untouched.
 

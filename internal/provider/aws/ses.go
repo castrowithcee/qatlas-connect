@@ -15,6 +15,19 @@ func init() {
 	registerGuard("ses-multi-region", checkSESMultiRegion)
 	registerGuard("ses-reputation-policy-arn", checkSESReputationPolicyARN)
 	registerGuard("ses-configuration-set-values", checkSESConfigurationSetValues)
+	registerGuard("ses-tracking-domain", checkSESTrackingDomain)
+}
+
+// checkSESTrackingDomain keeps the redirect domain of tracking options mandatory, except with message
+// threading, for which the API makes it optional.
+func checkSESTrackingDomain(_ binding, _ string, args map[string]any) error {
+	if options, ok := args["tracking_options"].(map[string]any); ok {
+		_, threading := options["message_threading"]
+		if _, ok := options["custom_redirect_domain"]; !ok && !threading {
+			return &provider.InvalidRequestError{Message: "tracking_options.custom_redirect_domain is required"}
+		}
+	}
+	return nil
 }
 
 // The SES tools work on sender identities of the bound account. The checks here run before any I/O, and the

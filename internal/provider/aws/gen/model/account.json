@@ -42,9 +42,7 @@
       "members": {
         "AccountId": {
           "target": "com.amazonaws.account#AccountId",
-          "traits": {
-            "smithy.api#required": {}
-          }
+          "traits": {}
         },
         "PrimaryEmail": {
           "target": "com.amazonaws.account#PrimaryEmailAddress",
@@ -57,6 +55,10 @@
           "traits": {
             "smithy.api#required": {}
           }
+        },
+        "RequesterComment": {
+          "target": "com.amazonaws.account#RequesterComment",
+          "traits": {}
         }
       },
       "traits": {
@@ -68,6 +70,10 @@
       "members": {
         "Status": {
           "target": "com.amazonaws.account#PrimaryEmailUpdateStatus",
+          "traits": {}
+        },
+        "MpaSessionArn": {
+          "target": "com.amazonaws.account#MpaSessionArn",
           "traits": {}
         }
       },
@@ -111,6 +117,9 @@
         },
         {
           "target": "com.amazonaws.account#ContactInformationResource"
+        },
+        {
+          "target": "com.amazonaws.account#MpaConfigurationResource"
         },
         {
           "target": "com.amazonaws.account#PhoneNumberVerificationResource"
@@ -1434,6 +1443,44 @@
         "smithy.api#sensitive": {}
       }
     },
+    "com.amazonaws.account#ConfigurationRequestDetails": {
+      "type": "structure",
+      "members": {
+        "CurrentTeamSessionArn": {
+          "target": "com.amazonaws.account#MpaSessionArn",
+          "traits": {}
+        },
+        "NewTeamSessionArn": {
+          "target": "com.amazonaws.account#MpaSessionArn",
+          "traits": {}
+        },
+        "Operation": {
+          "target": "com.amazonaws.account#Operation",
+          "traits": {}
+        },
+        "Status": {
+          "target": "com.amazonaws.account#RequestStatus",
+          "traits": {}
+        },
+        "RequestedTeamArn": {
+          "target": "com.amazonaws.account#MpaApprovalTeamArn",
+          "traits": {}
+        },
+        "RequestedProtectedActionsVersion": {
+          "target": "com.amazonaws.account#ProtectedActionsVersion",
+          "traits": {}
+        },
+        "StartedAt": {
+          "target": "com.amazonaws.account#IsoTimestamp",
+          "traits": {}
+        },
+        "CompletedAt": {
+          "target": "com.amazonaws.account#IsoTimestamp",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.account#ConflictException": {
       "type": "structure",
       "members": {
@@ -1606,6 +1653,70 @@
       },
       "traits": {
         "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.account#DeleteMpaConfiguration": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.account#DeleteMpaConfigurationRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.account#DeleteMpaConfigurationResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.account#AccessDeniedException"
+        },
+        {
+          "target": "com.amazonaws.account#ConflictException"
+        },
+        {
+          "target": "com.amazonaws.account#InternalServerException"
+        },
+        {
+          "target": "com.amazonaws.account#TooManyRequestsException"
+        },
+        {
+          "target": "com.amazonaws.account#ValidationException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "uri": "/deleteMpaConfiguration",
+          "method": "POST",
+          "code": 202
+        },
+        "smithy.api#idempotent": {}
+      }
+    },
+    "com.amazonaws.account#DeleteMpaConfigurationRequest": {
+      "type": "structure",
+      "members": {
+        "ClientToken": {
+          "target": "smithy.api#String",
+          "traits": {
+            "smithy.api#idempotencyToken": {}
+          }
+        },
+        "RequesterComment": {
+          "target": "com.amazonaws.account#RequesterComment",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.account#DeleteMpaConfigurationResponse": {
+      "type": "structure",
+      "members": {
+        "MpaSessionArn": {
+          "target": "com.amazonaws.account#MpaSessionArn",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
       }
     },
     "com.amazonaws.account#DisableRegion": {
@@ -2012,6 +2123,61 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.account#GetMpaConfiguration": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.account#GetMpaConfigurationRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.account#GetMpaConfigurationResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.account#AccessDeniedException"
+        },
+        {
+          "target": "com.amazonaws.account#InternalServerException"
+        },
+        {
+          "target": "com.amazonaws.account#TooManyRequestsException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "uri": "/getMpaConfiguration",
+          "method": "POST",
+          "code": 200
+        },
+        "smithy.api#readonly": {}
+      }
+    },
+    "com.amazonaws.account#GetMpaConfigurationRequest": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.account#GetMpaConfigurationResponse": {
+      "type": "structure",
+      "members": {
+        "MpaApprovalTeamArn": {
+          "target": "com.amazonaws.account#MpaApprovalTeamArn",
+          "traits": {}
+        },
+        "ProtectedActionsVersion": {
+          "target": "com.amazonaws.account#ProtectedActionsVersion",
+          "traits": {}
+        },
+        "ConfigurationRequest": {
+          "target": "com.amazonaws.account#ConfigurationRequestDetails",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.account#GetPrimaryEmail": {
       "type": "operation",
       "input": {
@@ -2054,9 +2220,7 @@
       "members": {
         "AccountId": {
           "target": "com.amazonaws.account#AccountId",
-          "traits": {
-            "smithy.api#required": {}
-          }
+          "traits": {}
         }
       },
       "traits": {
@@ -2135,6 +2299,10 @@
         },
         "UpdatedAt": {
           "target": "smithy.api#Timestamp",
+          "traits": {}
+        },
+        "MpaStatus": {
+          "target": "com.amazonaws.account#PrimaryEmailMpaStatus",
           "traits": {}
         }
       },
@@ -2232,6 +2400,12 @@
         "smithy.api#retryable": {}
       }
     },
+    "com.amazonaws.account#IsoTimestamp": {
+      "type": "timestamp",
+      "traits": {
+        "smithy.api#timestampFormat": "date-time"
+      }
+    },
     "com.amazonaws.account#ListRegions": {
       "type": "operation",
       "input": {
@@ -2321,6 +2495,45 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.account#MpaApprovalTeamArn": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 20,
+          "max": 2048
+        },
+        "smithy.api#pattern": "^arn:aws(-[^:]+)?:mpa:[a-z0-9-]{1,20}:[0-9]{12}:approval-team/[a-zA-Z0-9._-]+$"
+      }
+    },
+    "com.amazonaws.account#MpaConfigurationResource": {
+      "type": "resource",
+      "operations": [
+        {
+          "target": "com.amazonaws.account#DeleteMpaConfiguration"
+        },
+        {
+          "target": "com.amazonaws.account#GetMpaConfiguration"
+        },
+        {
+          "target": "com.amazonaws.account#PutMpaConfiguration"
+        }
+      ],
+      "traits": {
+        "aws.api#arn": {
+          "template": "MpaConfiguration"
+        }
+      }
+    },
+    "com.amazonaws.account#MpaSessionArn": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 20,
+          "max": 2048
+        },
+        "smithy.api#pattern": "^arn:aws(-[^:]+)?:mpa:[a-z0-9-]{1,20}:[0-9]{12}:session/[a-zA-Z0-9._-]+/[a-zA-Z0-9_-]+$"
+      }
+    },
     "com.amazonaws.account#Name": {
       "type": "string",
       "traits": {
@@ -2329,6 +2542,21 @@
           "max": 64
         },
         "smithy.api#sensitive": {}
+      }
+    },
+    "com.amazonaws.account#Operation": {
+      "type": "string",
+      "traits": {
+        "smithy.api#enum": [
+          {
+            "value": "PutMpaConfiguration",
+            "name": "PutMpaConfiguration"
+          },
+          {
+            "value": "DeleteMpaConfiguration",
+            "name": "DeleteMpaConfiguration"
+          }
+        ]
       }
     },
     "com.amazonaws.account#Otp": {
@@ -2408,6 +2636,43 @@
         "smithy.api#sensitive": {}
       }
     },
+    "com.amazonaws.account#PrimaryEmailMpaSessionStatus": {
+      "type": "string",
+      "traits": {
+        "smithy.api#enum": [
+          {
+            "value": "PENDING_APPROVAL",
+            "name": "PENDING_APPROVAL"
+          },
+          {
+            "value": "APPROVED",
+            "name": "APPROVED"
+          },
+          {
+            "value": "CANCELLED",
+            "name": "CANCELLED"
+          },
+          {
+            "value": "FAILED",
+            "name": "FAILED"
+          }
+        ]
+      }
+    },
+    "com.amazonaws.account#PrimaryEmailMpaStatus": {
+      "type": "structure",
+      "members": {
+        "SessionArn": {
+          "target": "com.amazonaws.account#MpaSessionArn",
+          "traits": {}
+        },
+        "Status": {
+          "target": "com.amazonaws.account#PrimaryEmailMpaSessionStatus",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
     "com.amazonaws.account#PrimaryEmailResource": {
       "type": "resource",
       "operations": [
@@ -2449,6 +2714,21 @@
           {
             "value": "FAILED",
             "name": "FAILED"
+          },
+          {
+            "value": "PENDING_APPROVAL",
+            "name": "PENDING_APPROVAL"
+          }
+        ]
+      }
+    },
+    "com.amazonaws.account#ProtectedActionsVersion": {
+      "type": "string",
+      "traits": {
+        "smithy.api#enum": [
+          {
+            "value": "V1",
+            "name": "V1"
           }
         ]
       }
@@ -2624,6 +2904,86 @@
         "smithy.api#input": {}
       }
     },
+    "com.amazonaws.account#PutMpaConfiguration": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.account#PutMpaConfigurationRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.account#PutMpaConfigurationResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.account#AccessDeniedException"
+        },
+        {
+          "target": "com.amazonaws.account#ConflictException"
+        },
+        {
+          "target": "com.amazonaws.account#InternalServerException"
+        },
+        {
+          "target": "com.amazonaws.account#TooManyRequestsException"
+        },
+        {
+          "target": "com.amazonaws.account#ValidationException"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "uri": "/putMpaConfiguration",
+          "method": "POST",
+          "code": 202
+        },
+        "smithy.api#idempotent": {}
+      }
+    },
+    "com.amazonaws.account#PutMpaConfigurationRequest": {
+      "type": "structure",
+      "members": {
+        "MpaApprovalTeamArn": {
+          "target": "com.amazonaws.account#MpaApprovalTeamArn",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ProtectedActionsVersion": {
+          "target": "com.amazonaws.account#ProtectedActionsVersion",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ClientToken": {
+          "target": "smithy.api#String",
+          "traits": {
+            "smithy.api#idempotencyToken": {}
+          }
+        },
+        "RequesterComment": {
+          "target": "com.amazonaws.account#RequesterComment",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.account#PutMpaConfigurationResponse": {
+      "type": "structure",
+      "members": {
+        "CurrentTeamSessionArn": {
+          "target": "com.amazonaws.account#MpaSessionArn",
+          "traits": {}
+        },
+        "NewTeamSessionArn": {
+          "target": "com.amazonaws.account#MpaSessionArn",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.account#Region": {
       "type": "structure",
       "members": {
@@ -2706,6 +3066,38 @@
       "type": "list",
       "member": {
         "target": "com.amazonaws.account#RegionOptStatus"
+      }
+    },
+    "com.amazonaws.account#RequestStatus": {
+      "type": "string",
+      "traits": {
+        "smithy.api#enum": [
+          {
+            "value": "PENDING",
+            "name": "PENDING"
+          },
+          {
+            "value": "APPROVED",
+            "name": "APPROVED"
+          },
+          {
+            "value": "FAILED",
+            "name": "FAILED"
+          },
+          {
+            "value": "CANCELLED",
+            "name": "CANCELLED"
+          }
+        ]
+      }
+    },
+    "com.amazonaws.account#RequesterComment": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "max": 200
+        },
+        "smithy.api#sensitive": {}
       }
     },
     "com.amazonaws.account#ResourceNotFoundException": {
@@ -2857,9 +3249,7 @@
       "members": {
         "AccountId": {
           "target": "com.amazonaws.account#AccountId",
-          "traits": {
-            "smithy.api#required": {}
-          }
+          "traits": {}
         },
         "PrimaryEmail": {
           "target": "com.amazonaws.account#PrimaryEmailAddress",
