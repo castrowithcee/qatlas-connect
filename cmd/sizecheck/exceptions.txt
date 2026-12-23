@@ -1045,7 +1045,6 @@ internal/provider/github/contents_test.go:TestContentsSatisfyTheirContractThroug
 internal/provider/github/contentswrite.go 917
 internal/provider/github/contentswrite.go:(*Client).createBranch 69 18
 internal/provider/github/contentswrite.go:(*Client).fastForwardRef 68 17
-internal/provider/github/contentswrite.go:checkFilesPushArguments 44 17
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).contentRoute 60 16
 internal/provider/github/contentswrite_test.go:(*fakeContentsWrite).route 146 42
 internal/provider/github/contentswrite_test.go:TestContentsWriteToolsSatisfyTheirContractThroughTheApplicationCore 70 30
