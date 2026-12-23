@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Messages
@@ -13,6 +13,12 @@ updated: 2026-10-26
 `reply_to_message_id` replies only within the same chat. The further [send options](README.md#send-options) apply;
 with `business`, `direct_messages_topic_id`, `ephemeral_message_parameters`, and `suggested_post_parameters` are
 refused.
+
+## Link preview
+
+`link_preview_options` chooses the preview of the sent message: `url`, a plain `http://` or `https://` link that
+Qatlas never fetches, `prefer_small_media` or `prefer_large_media`, not both and only with `url`, and
+`show_above_text`. It cannot be combined with `disable_link_preview`.
 
 ## Inline keyboard
 
