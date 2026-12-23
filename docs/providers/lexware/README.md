@@ -129,9 +129,18 @@ for example a quotation with optional positions, and the error says so in Qatlas
 optional `payment_conditions` (label, duration, optional discount); all accept `print_layout_id`. Every
 identifier is checked as a UUID before any request.
 
-The unit price of a position follows `tax_type`: with `net` and `vatfree` it is `net_amount`, with `gross` it is
-`gross_amount`, always together with `tax_rate_percentage`. The other amount is refused before any request, and
-the error names the one the tax type needs.
+`tax_type` is `net`, `gross`, `vatfree`, `intraCommunitySupply`, `constructionService13b`, `externalService13b`,
+`thirdPartyCountryService` or `thirdPartyCountryDelivery`; Lexware decides whether the organization and the
+recipient are eligible, and a dunning must repeat the tax conditions of its invoice. The unit price of a position
+follows it: with `gross` it is `gross_amount`, with every other type `net_amount`, always together with
+`tax_rate_percentage`. The other amount is refused before any request, and the error names the one the tax type
+needs.
+
+Every sales voucher draft and issue tool takes `language` (`de` or `en`), `tax_sub_type` (`distanceSales` or
+`electronicServices`, only with `net` or `gross`) and `tax_type_note` (only with the other tax types). The tools
+for invoices, quotations, order confirmations and credit notes also take `total_discount_absolute` and
+`total_discount_percentage`. Delivery notes have no total price and Lexware documents no total discount for
+dunnings, so neither takes a discount.
 
 Breaking change: `lexware.invoices.create` version 2 no longer accepts `finalize` and rejects it as an unknown
 argument; its result no longer carries `finalized`. A connection that finalized invoices through `create`

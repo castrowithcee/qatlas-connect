@@ -29,6 +29,9 @@ zone.
 
 `calendar.events.list` reports the same fields per event as `calendar.events.get`, with the limits and the `overrides`
 rule of [infomaniak.dav](../infomaniak.dav/README.md#events).
+`calendar.events.create` takes `alarms`, `categories`, `url`, `transp`, and `class` with the forms of
+[infomaniak.dav](../infomaniak.dav/README.md#writing-events); `calendar.events.update` takes none of them, so a
+replacement removes them.
 
 Of `calendar-timezone` only the TZID is reported; the VTIMEZONE rule definition is not evaluated or passed on.
 Vendor properties such as `getctag`, `calendar-color`, `calendar-order`, and `schedule-*` are not standards and are
