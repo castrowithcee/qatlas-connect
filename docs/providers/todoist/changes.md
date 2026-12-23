@@ -34,6 +34,8 @@ because Todoist takes them only as an uploaded file or a link to one.
 absolute. `todoist.reminders.update` changes the time or the urgency; Todoist decides which time fits the
 reminder's type. Location reminders are not offered: their coordinates and triggers are outside this
 provider's contract. The delivery channel of a reminder is left to the account.
+A create also takes `notify_uid`, the collaborator who receives the reminder, and, with `due_string` or
+`due_datetime`, the `timezone` of that time.
 
 A section create without `project_id` goes to the connection's only project or project tree. Reordering is a
 tool of its own: `todoist.sections.reorder` and `todoist.labels.reorder` set one `order` position and change
