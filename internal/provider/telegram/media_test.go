@@ -95,7 +95,7 @@ func (e *mediaEnv) run(t *testing.T, tool string, arguments any) (any, error) {
 	raw, _ := json.Marshal(arguments)
 	httpClient := newHTTPClient()
 	httpClient.Transport = e.transport()
-	ctx := capability.WithConfirmed(context.Background())
+	ctx := capability.WithConfirmed(withFiles(context.Background()))
 	switch tool {
 	case kindLivePhoto:
 		return invokeLivePhotosSendWith(ctx, e.resolved, e.secrets, e.red, raw, httpClient)

@@ -33,7 +33,7 @@ func TestFilesListReportsAnIncompletePageTransparently(t *testing.T) {
 	if err := json.Unmarshal([]byte(result), &page); err != nil {
 		t.Fatalf("unmarshal result: %v", err)
 	}
-	if !page.HasMore || page.Cursor != (listFilter{}).sealCursor("page2-canary") || page.Count != 1 || page.Entries[0].Type != "folder" {
+	if !page.HasMore || page.Cursor != (listFilter{}).sealCursor(listOrigin{filesList.ID, ownDrive, rootID}, "page2-canary") || page.Count != 1 || page.Entries[0].Type != "folder" {
 		t.Fatalf("page = %+v, want an incomplete page with its continuation cursor", page)
 	}
 	// One extra request confirms the drive belongs to the bound account before the folder is listed.

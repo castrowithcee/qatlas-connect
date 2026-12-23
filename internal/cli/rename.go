@@ -182,9 +182,7 @@ func runRename(c *cobra.Command, opts *Options, reg *capability.Registry, kind, 
 		fmt.Fprintln(c.ErrOrStderr(), withQatlasPrefix(warning))
 	}
 	doc.Renamed, doc.VaultBackups = true, append(doc.VaultBackups, res.VaultCopies...)
-	if len(res.VaultCopies) > 0 {
-		fmt.Fprintf(out, "the vault files are backed up as %s\n", strings.Join(res.VaultCopies, ", "))
-	}
+	printVaultCopies(out, res.VaultCopies, res.DeletedCopies)
 	apply := opts.Redactor.Apply
 	if doc.Credential != nil {
 		doc.Credential.Carried = redactEach(opts.Redactor, res.Carried)

@@ -238,6 +238,7 @@ func (v *Vault) unlock(passphrase string) (merged int, err error) {
 		return 0, mapDocumentErr(err)
 	}
 	v.setAdmin(admin)
+	v.proven.Store(true)
 	// Settings or tokens that cannot be written now read as untrusted, which their readers report, and the next
 	// unlock tries again.
 	_ = v.Relabel()

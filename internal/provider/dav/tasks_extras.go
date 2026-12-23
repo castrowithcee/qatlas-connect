@@ -7,8 +7,8 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
-// TaskExtras are the optional members of a task that only a create tool offers. A provider offers them by
-// adding TaskCreateExtraSchemas and TaskCreateExtraArguments to its descriptor.
+// TaskExtras are the optional members of a task. A provider offers them by adding the create schemas and arguments
+// to its descriptor; an update derives its own from them.
 type TaskExtras struct {
 	Start    string `json:"start"`
 	Location string `json:"location"`

@@ -234,8 +234,8 @@ func validStoryID(op string, id int64) error {
 
 // openStoryContent opens the local file once the release and the size bound are checked, so a path outside the
 // release or an oversized file is refused before the credential is resolved.
-func openStoryContent(ctx context.Context, resolved *config.Resolved, op string, s storyContent) (*localfile.Upload, error) {
-	upload, err := localfile.OpenForUpload(ctx, resolved, *s.LocalPath)
+func openStoryContent(ctx context.Context, resolved *config.Resolved, op string, s storyContent) (localfile.UploadFile, error) {
+	upload, err := localfile.OpenUpload(ctx, resolved, *s.LocalPath)
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +243,7 @@ func openStoryContent(ctx context.Context, resolved *config.Resolved, op string,
 	if s.Type == kindVideo {
 		limit = maxStoryVideoBytes
 	}
-	if upload.Size == 0 || upload.Size > limit {
+	if upload.FileSize() == 0 || upload.FileSize() > limit {
 		_ = upload.Close()
 		return nil, providerError(op, "the file is empty or larger than allowed for this kind of story")
 	}
@@ -257,12 +257,12 @@ type storyItem struct {
 	data []byte
 }
 
-func readStoryContent(upload *localfile.Upload, s storyContent) (storyItem, error) {
+func readStoryContent(upload localfile.UploadFile, s storyContent) (storyItem, error) {
 	data, err := io.ReadAll(upload)
 	if err != nil {
 		return storyItem{}, err
 	}
-	return storyItem{storyContent: s, name: neutralName(0, 1, upload.Name), data: data}, nil
+	return storyItem{storyContent: s, name: neutralName(0, 1, upload.FileName()), data: data}, nil
 }
 
 func (i storyItem) encode(op string) (string, error) {

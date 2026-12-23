@@ -220,12 +220,12 @@ func readVoucherFile(ctx context.Context, op string, resolved *config.Resolved, 
 	if !ok {
 		return nil, argumentError("the file must be a pdf, jpg, jpeg, png or xml file")
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, path)
+	upload, err := localfile.OpenUpload(ctx, resolved, path)
 	if err != nil {
 		return nil, err
 	}
 	defer upload.Close()
-	if upload.Size == 0 || upload.Size > maxVoucherFileBytes {
+	if upload.FileSize() == 0 || upload.FileSize() > maxVoucherFileBytes {
 		return nil, argumentError("the file must not be empty or larger than 5 MB")
 	}
 	data, err := io.ReadAll(upload)
@@ -236,7 +236,7 @@ func readVoucherFile(ctx context.Context, op string, resolved *config.Resolved, 
 		}
 		return nil, providerError(op, "the local file could not be read completely")
 	}
-	return &multipartFile{filename: upload.Name, contentType: contentType, data: data}, nil
+	return &multipartFile{filename: upload.FileName(), contentType: contentType, data: data}, nil
 }
 
 // postFile sends one multipart upload through the common send path. Lexware's text of a 406 is replaced by a
