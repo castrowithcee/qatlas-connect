@@ -10,8 +10,6 @@ import (
 	"time"
 
 	"github.com/zalando/go-keyring"
-
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 )
 
 // StoreService is the service name every qconnect entry lives under: one namespace in Secret Service on
@@ -54,7 +52,7 @@ const (
 // the three platforms this project targets. Anything richer would add a backend zoo that nothing in the
 // cascade needs.
 func SystemStore() (Store, error) {
-	switch envvar.Get(StoreSelector) {
+	switch os.Getenv(StoreSelector) {
 	case "", StoreAuto:
 		return systemStore{}, nil
 	case StoreNone:
@@ -219,7 +217,7 @@ func (systemStore) Delete(key string) error {
 // every copy back. It returns how many entries it copied. Keys without a legacy entry are skipped; an error
 // leaves the remaining keys to the lookup in Get. Nothing happens while the store is switched off.
 func AdoptLegacy(ctx context.Context, keys []string) (int, error) {
-	if envvar.Get(StoreSelector) == StoreNone {
+	if os.Getenv(StoreSelector) == StoreNone {
 		return 0, nil
 	}
 	copied := 0
