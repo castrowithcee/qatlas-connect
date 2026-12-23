@@ -11,8 +11,8 @@ const linkPreviewSchema = `{"type":"object","properties":{"url":{"type":"string"
 	`"prefer_small_media":{"type":"boolean"},"prefer_large_media":{"type":"boolean"},` +
 	`"show_above_text":{"type":"boolean"}},"additionalProperties":false}`
 
-const linkPreviewArgument = "Object with url (http or https link to preview instead of the first link in the " +
-	"text), prefer_small_media or prefer_large_media (not both, each needs url) and show_above_text; not with " +
+const linkPreviewArgument = "Object with url (web link to preview instead of the first link in the text), at " +
+	"most one of prefer_small_media and prefer_large_media (each needs url), and show_above_text; not with " +
 	"disable_link_preview"
 
 // linkPreview holds the members of LinkPreviewOptions a caller chooses besides disabling the preview.
