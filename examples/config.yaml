@@ -101,12 +101,12 @@ credentials:
     type: keyring
 
   # type: vault keeps the secrets in the vault instead: a directory named vault beside this file,
-  # unencrypted or encrypted to a passphrase, for a machine without a usable system keyring. Fill it the
-  # same way, with `qconnect credential set`; storing the vault's very first secret offers a passphrase on
-  # the terminal, and leaving it empty keeps the vault unencrypted. `qconnect vault status` shows whether it
-  # exists, is encrypted, and is unlocked; `qconnect vault unlock` opens it in a vault process for every later
+  # encrypted to a passphrase, for a machine without a usable system keyring. Fill it the same way, with
+  # `qconnect credential set`; storing the vault's very first secret asks on the terminal for its new
+  # passphrase, typed twice, and refuses an empty one. `qconnect vault status` shows whether it exists and
+  # is unlocked; `qconnect vault unlock` opens it in a vault process for every later
   # CLI and MCP call on Linux and macOS, elsewhere only for the current process. `credential
-  # set`, `credential delete`, and `vault encrypt`/`passphrase`/`decrypt`/`migrate` manage a credential or the
+  # set`, `credential delete`, and `vault encrypt`/`passphrase`/`migrate` manage a credential or the
   # vault and run only from an interactive terminal; where the vault is encrypted they also ask for its
   # passphrase there, once per command. QCONNECT_WIKI_STANDBY_TOKEN_ID and QCONNECT_WIKI_STANDBY_TOKEN_SECRET
   # still override it.

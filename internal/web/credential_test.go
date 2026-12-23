@@ -222,9 +222,9 @@ func TestCreateEnvCredentialStoresOnlyNames(t *testing.T) {
 	}
 }
 
-// TestCreateVaultCredentialUnencrypted proves the vault's very first secret, offered no passphrase, leaves
-// the vault unencrypted, exactly the same choice 'qconnect credential set' and the TUI already offer.
-func TestCreateVaultCredentialUnencrypted(t *testing.T) {
+// TestCreateVaultCredentialRefusesAnEmptyPassphrase proves the vault's very first secret is not stored
+// without a passphrase.
+func TestCreateVaultCredentialRefusesAnEmptyPassphrase(t *testing.T) {
 	v := vaultAbsent(t)
 	s, store, _, _ := newCredentialTestServer(t, v)
 	cookie, csrf := coupleAndApprove(t, s, nil)
@@ -236,19 +236,19 @@ func TestCreateVaultCredentialUnencrypted(t *testing.T) {
 		"provider": {"wiki"}, "name": {"wiki-vault"}, "storage": {"vault"}, "cfgver": {cfgver},
 		"secret_token-id": {canarySecretID}, "secret_token-secret": {canarySecretValue},
 	})
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want 303, body: %s", rec.Code, rec.Body.String())
+	if rec.Code == http.StatusSeeOther || !strings.Contains(rec.Body.String(), "a new vault needs a passphrase") {
+		t.Fatalf("status = %d, want the refusal, body: %s", rec.Code, rec.Body.String())
 	}
-	state, err := v.State()
-	if err != nil || state != vault.StateUnencrypted {
-		t.Fatalf("vault state = %v, err = %v, want %v: leaving the passphrase empty must keep the vault "+
-			"unencrypted", state, err, vault.StateUnencrypted)
+	if state, err := v.State(); err != nil || state != vault.StateAbsent {
+		t.Errorf("vault state = %v, %v, want absent: nothing is written", state, err)
 	}
-	value, found, _, err := v.Get("wiki-vault", "token-id", nil)
-	if err != nil || !found || value != canarySecretID {
-		t.Fatalf("v.Get(token-id) = %q, %v, %v, want %q, true, nil", value, found, err, canarySecretID)
+	cfg, err := store.Load()
+	if err != nil {
+		t.Fatalf("store.Load: %v", err)
 	}
-	_ = store
+	if _, ok := cfg.Credentials["wiki-vault"]; ok {
+		t.Error("the credential was saved although its secrets were refused")
+	}
 }
 
 // TestCreateVaultCredentialEncryptsOnPassphrase proves a typed and confirmed passphrase becomes the vault's

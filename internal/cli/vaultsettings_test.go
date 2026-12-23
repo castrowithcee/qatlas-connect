@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // storedSettings reads settings.age of the fixture vault with its passphrase.
@@ -135,7 +136,7 @@ func TestVaultSettingsCommandNeedsAdminAndEncryption(t *testing.T) {
 	}
 
 	plain := vaultCredentialFixture(t)
-	if err := vault.New(plain).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, plain)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"vault", "settings"}, {"vault", "settings", "--retention-days", "5"}} {

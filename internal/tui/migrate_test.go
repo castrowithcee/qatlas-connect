@@ -138,7 +138,7 @@ func TestVaultMigrateWritesSwitchesAndDeletes(t *testing.T) {
 		t.Fatalf("confirming did not offer a passphrase for the vault's first secret: screen %v fail %q",
 			m.screen, m.fail)
 	}
-	pump(t, m, "enter") // leave it empty: the vault stays unencrypted
+	typeFirstPassphrase(t, m)
 	if m.fail != "" {
 		t.Fatalf("writing the plan reported %q", m.fail)
 	}
@@ -158,7 +158,7 @@ func TestVaultMigrateWritesSwitchesAndDeletes(t *testing.T) {
 		t.Errorf("credentials.yaml still exists: %v", err)
 	}
 
-	v := vault.New(dir)
+	v := unlockedVault(t, dir)
 	for _, want := range []struct{ role, value string }{
 		{"token-id", canaryID}, {"token-secret", canarySecret},
 	} {

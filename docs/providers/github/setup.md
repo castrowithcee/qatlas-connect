@@ -238,7 +238,7 @@ Files below `.github/workflows/` are changed only with the workflow file tools; 
 | Tools | Classic | Fine-grained |
 | --- | --- | --- |
 | List the repositories of an owner | none for public, `repo` for private | Access to the repositories |
-| Create or fork a repository | `repo` | Administration: read and write |
+| Create or fork a repository | `repo`; `read:org` as well to give a new repository a `team` | Administration: read and write; Members: read (organization) as well for `team` |
 | Rename a repository | `repo`, with the Admin role on the repository | Administration: read and write |
 | Delete a repository | `repo` and `delete_repo` | Administration: read and write |
 | List collaborators | `repo` | Metadata: read |

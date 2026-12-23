@@ -165,9 +165,9 @@ ends the call before the copy is sent. Argument names are lowercase with undersc
 
 | Tool | Effect | Google method | Arguments |
 | --- | --- | --- | --- |
-| `objects.insert` | create | `objects.insert`, `POST /upload/storage/v1/b/{bucket}/o?uploadType=multipart` | `bucket`, `name`, `content`, `content_encoding_kind`, `content_type`, `cache_control`, `content_disposition`, `content_encoding`, `content_language`, `metadata`, `contexts`, `storage_class`, `custom_time`, `kms_key_name`, `predefined_acl`, `if_generation_match`, `if_generation_not_match`, `if_metageneration_match`, `if_metageneration_not_match`, `projection`, `overwrite`, `user_project` |
-| `objects.copy` | create | `objects.copy`, `POST .../copyTo/b/{destination}/o/{name}` | `source_bucket`, `source_object`, `source_generation`, `destination_bucket`, `destination_object`, `destination_metadata`, `destination_kms_key_name`, `destination_predefined_acl`, `if_generation_match`, `if_generation_not_match`, `if_metageneration_match`, `if_metageneration_not_match`, `if_source_generation_match`, `if_source_generation_not_match`, `if_source_metageneration_match`, `if_source_metageneration_not_match`, `projection`, `overwrite`, `user_project` |
-| `objects.compose` | create | `objects.compose` | `bucket`, `destination_object`, `source_objects` (2 to 32, each `name`, `generation`, `if_generation_match`), `content_type`, `contexts`, `drop_context_groups`, `destination_predefined_acl`, `kms_key_name`, `if_generation_match`, `if_metageneration_match`, `overwrite`, `user_project` |
+| `objects.insert` | create | `objects.insert`, `POST /upload/storage/v1/b/{bucket}/o?uploadType=multipart` | `bucket`, `name`, `content`, `content_encoding_kind`, `content_type`, `cache_control`, `content_disposition`, `content_encoding`, `content_language`, `metadata`, `contexts`, `storage_class`, `custom_time`, `kms_key_name`, `predefined_acl`, `if_generation_match`, `if_generation_not_match`, `if_metageneration_match`, `if_metageneration_not_match`, `projection`, `overwrite`, `temporary_hold`, `event_based_hold`, `crc32c`, `md5_hash`, `user_project` |
+| `objects.copy` | create | `objects.copy`, `POST .../copyTo/b/{destination}/o/{name}` | `source_bucket`, `source_object`, `source_generation`, `destination_bucket`, `destination_object`, `destination_metadata`, `destination_kms_key_name`, `destination_predefined_acl`, `if_generation_match`, `if_generation_not_match`, `if_metageneration_match`, `if_metageneration_not_match`, `if_source_generation_match`, `if_source_generation_not_match`, `if_source_metageneration_match`, `if_source_metageneration_not_match`, `projection`, `overwrite`, `temporary_hold`, `event_based_hold`, `user_project` |
+| `objects.compose` | create | `objects.compose` | `bucket`, `destination_object`, `source_objects` (2 to 32, each `name`, `generation`, `if_generation_match`), `content_type`, `cache_control`, `content_disposition`, `content_encoding`, `content_language`, `metadata`, `custom_time`, `storage_class`, `temporary_hold`, `event_based_hold`, `contexts`, `drop_context_groups`, `destination_predefined_acl`, `kms_key_name`, `if_generation_match`, `if_metageneration_match`, `overwrite`, `user_project` |
 | `objects.patch` | update | `objects.patch` | `bucket`, `object`, `generation`, `content_type`, `cache_control`, `content_disposition`, `content_encoding`, `content_language`, `metadata`, `remove_metadata_keys`, `contexts`, `custom_time`, `temporary_hold`, `event_based_hold`, `predefined_acl`, `if_generation_match`, `if_generation_not_match`, `if_metageneration_match`, `if_metageneration_not_match`, `projection`, `user_project` |
 
 The result of each tool is the written object as `objects.get` returns it, never its content. A name of an object
@@ -193,12 +193,41 @@ Content, object names, and metadata never go to the call log or into an error me
 object is `content_type`; without it a text upload is stored as `text/plain; charset=utf-8` and a base64 upload as
 `application/octet-stream`.
 
+### Holds
+
+`objects.insert`, `objects.copy`, and `objects.compose` take `temporary_hold` and `event_based_hold`, sent as
+`temporaryHold` and `eventBasedHold` of the new object. A held object cannot be deleted or replaced until
+`objects.patch` releases the hold. A hold that is not named is not sent, so the bucket's default event-based hold
+applies; `false` is sent as `false`. The confirmation names each hold that is given.
+
+A copy without a request body keeps the editable metadata of the source, but not its holds. Once the request has a
+body, [Google applies the body to the copy](https://cloud.google.com/storage/docs/json_api/v1/objects/copy), and a
+hold is part of the body. `objects.copy` with a hold therefore behaves like this:
+
+- With `destination_metadata`, the body holds those fields and the hold. As without a hold, nothing else of the
+  source's metadata is sent.
+- Without `destination_metadata`, Qatlas reads the source once (`objects.get`, after the proof of its bucket) and
+  sends its content type, cache control, content disposition, content encoding, content language, custom time,
+  custom metadata, and storage class together with the hold. The copy is pinned to the generation read and, unless
+  `if_source_metageneration_match` is given, to the metageneration read, so a source changed in between ends the call
+  with a precondition failure. Holds, ACL, and retention of the source are not taken over; Google keeps its contexts.
+
+### Checksums
+
+`objects.insert` takes `crc32c` (base64 of the 4 bytes in big-endian order) and `md5_hash` (base64 of the 16 bytes)
+of the content after decoding. Any other form is refused before any request. They are sent in the metadata part of
+the multipart upload, where [Cloud Storage validates them](https://cloud.google.com/storage/docs/data-validation)
+and refuses the upload on a mismatch. Qatlas computes no checksum of its own. `objects.compose` takes none, because
+Google does not validate a compose request.
+
 ### The confirmation
 
 The confirmation text is built from the arguments alone and names the bucket, the object, the size, the storage
-class (or that the default class of the bucket applies, which decides the price), and whether the call overwrites.
+class (or that the default class of the bucket applies, which decides the price), whether the call overwrites, and
+the holds given.
 `objects.copy` cannot show the size, which is that of the source, and names the class only if
-`destination_metadata` gives one. `objects.compose` names the number of sources; its size is their sum. A call whose
+`destination_metadata` gives one; with a hold and without `destination_metadata` it says that metadata and storage
+class are those of the source. `objects.compose` names the number of sources; its size is their sum. A call whose
 confirmation text would exceed 500 characters is refused before anything is written, because a cut text could hide
 what is written; shorten the names.
 

@@ -3,11 +3,13 @@ package secret
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -139,6 +141,7 @@ func TestResolveRefusesACredentialStoredAnew(t *testing.T) {
 func TestApprovalLeavesOtherSourcesAlone(t *testing.T) {
 	t.Run("unencrypted vault", func(t *testing.T) {
 		r, v, _ := vaultFixture(t, nil)
+		vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 		if err := v.Set(credName, role, canaryVault, nil); err != nil {
 			t.Fatalf("vault Set() = %v", err)
 		}

@@ -1,10 +1,8 @@
 package github
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -12,7 +10,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -160,41 +157,6 @@ var releaseAssetsList = capability.Descriptor{
 	Examples: []capability.Example{{Description: "List the assets of a release", Arguments: json.RawMessage(`{"id":1}`)}},
 }
 
-var releasesCreate = capability.Descriptor{
-	ID:      Provider + ".releases.create",
-	Version: 1,
-	Title:   "Create a GitHub release",
-	Description: "Cut one release from a tag of a repository a connection allows; a repeated call " +
-		"with the same tag is refused with a clear message instead of making a second attempt, because GitHub " +
-		"already holds one release per tag. When the tag does not exist yet, GitHub creates it at target when " +
-		"the release is published",
-	Tags:     []string{"github", "releases", "create"},
-	Risk:     changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider,
-	InputSchema: inputSchema(`"tag":`+refSchema+`,"target":`+refSchema+`,"name":`+releaseNameSchema+`,`+
-		`"body":`+bodySchema+`,"draft":{"type":"boolean"},"prerelease":{"type":"boolean"},`+
-		`"generate_notes":{"type":"boolean"},"make_latest":`+makeLatestSchema, "tag"),
-	OutputSchema: releasesGet.OutputSchema,
-	Arguments: []capability.Argument{
-		{Name: "tag", Description: "Tag to cut the release from; GitHub creates it at target if it does not " +
-			"exist yet", Required: true},
-		{Name: "target", Description: "Branch or commit the tag is created at when it does not exist yet; " +
-			"the repository's default branch when omitted"},
-		{Name: "name", Description: "Release name, at most 256 characters, untrusted data; the tag when omitted"},
-		{Name: "body", Description: "Release notes in Markdown, at most 65536 characters; stored as given"},
-		{Name: "draft", Description: "true creates it unpublished; false when omitted"},
-		{Name: "prerelease", Description: "true marks it a prerelease; false when omitted"},
-		{Name: "generate_notes", Description: "true has GitHub generate notes from merged pull requests and " +
-			"append them to body"},
-		{Name: "make_latest", Description: "true, false, or legacy; GitHub's default when omitted"},
-	},
-	Fields: releasesGet.Fields,
-	Examples: []capability.Example{{
-		Description: "Publish a release from an existing tag",
-		Arguments:   json.RawMessage(`{"tag":"v1.2.0","name":"v1.2.0"}`),
-	}},
-}
-
 var releasesUpdate = capability.Descriptor{
 	ID:      Provider + ".releases.update",
 	Version: 1,
@@ -270,7 +232,7 @@ func releaseOperations() []capability.Operation {
 			return c.listReleaseAssets(ctx, a)
 		}),
 		bind(releasesCreate, checkReleasesCreateArguments, func(ctx context.Context, c *Client, a *releaseArguments) (any, error) {
-			return c.createRelease(ctx, a)
+			return c.createReleaseReporting(ctx, a)
 		}),
 		bind(releasesUpdate, checkReleasesUpdateArguments, func(ctx context.Context, c *Client, a *releaseArguments) (any, error) {
 			return c.updateRelease(ctx, a)
@@ -300,6 +262,8 @@ type releaseArguments struct {
 	Prerelease    *bool   `json:"prerelease"`
 	GenerateNotes bool    `json:"generate_notes"`
 	MakeLatest    string  `json:"make_latest"`
+
+	DiscussionCategoryName string `json:"discussion_category_name"`
 
 	// The arguments of the notes and release asset tools.
 	PreviousTag           string  `json:"previous_tag"`
@@ -390,26 +354,6 @@ func checkMakeLatest(value string) error {
 	return nil
 }
 
-func checkReleasesCreateArguments(a *releaseArguments, _ target) error {
-	if !validRef(a.Tag) {
-		return invalidRequest("tag must be a usable ref name")
-	}
-	if a.Target != "" && !validRef(a.Target) {
-		return invalidRequest("target must be a branch name or a commit SHA")
-	}
-	if a.Name != nil {
-		if err := checkBoundedText("name", *a.Name, maxReleaseName); err != nil {
-			return err
-		}
-	}
-	if a.Body != nil {
-		if err := checkBoundedText("body", *a.Body, maxBodyLength); err != nil {
-			return err
-		}
-	}
-	return checkMakeLatest(a.MakeLatest)
-}
-
 func checkReleasesUpdateArguments(a *releaseArguments, bound target) error {
 	if err := checkReleaseIDArgument(a, bound); err != nil {
 		return err
@@ -439,34 +383,6 @@ func checkReleasesUpdateArguments(a *releaseArguments, bound target) error {
 
 func (a *releaseArguments) query() url.Values {
 	return url.Values{"per_page": {strconv.Itoa(a.perPage)}, "page": {strconv.Itoa(a.page)}}
-}
-
-// createPayload is the REST body a create sends. tag is always sent; every other field travels only when
-// given, so GitHub's own defaults apply to the rest.
-func (a *releaseArguments) createPayload() map[string]any {
-	payload := map[string]any{"tag_name": a.Tag}
-	if a.Target != "" {
-		payload["target_commitish"] = a.Target
-	}
-	if a.Name != nil {
-		payload["name"] = *a.Name
-	}
-	if a.Body != nil {
-		payload["body"] = *a.Body
-	}
-	if a.Draft != nil {
-		payload["draft"] = *a.Draft
-	}
-	if a.Prerelease != nil {
-		payload["prerelease"] = *a.Prerelease
-	}
-	if a.GenerateNotes {
-		payload["generate_release_notes"] = true
-	}
-	if a.MakeLatest != "" {
-		payload["make_latest"] = a.MakeLatest
-	}
-	return payload
 }
 
 // updatePayload is the REST body an update sends: only the fields set travel, so a field left out stays.
@@ -814,58 +730,6 @@ func (c *Client) listReleaseAssets(ctx context.Context, a *releaseArguments) (*R
 	}
 	result.HasMore, result.NextCursor = morePage(a.binding, a.page, a.perPage, hasNext)
 	return result, nil
-}
-
-// createRelease sends the create request directly, instead of through restChange, so a 422 answer can be
-// read once and, when it names an existing release for the tag, turned into a clear refusal instead of the
-// generic "rejected as invalid" message; the request is still sent exactly once. Every other status is
-// classified exactly like restChange would.
-func (c *Client) createRelease(ctx context.Context, a *releaseArguments) (*Release, error) {
-	const op = "create release"
-	payload, err := json.Marshal(a.createPayload())
-	if err != nil {
-		return nil, providerError(op, "the request could not be built")
-	}
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, provider.Waited(op, "GitHub", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoints.rest+c.repoPath("releases"),
-		bytes.NewReader(payload))
-	if err != nil {
-		return nil, providerError(op, "the request could not be built")
-	}
-	c.authorize(req)
-	req.Header.Set("Content-Type", "application/json")
-	response, err := c.http.Do(req)
-	defer c.limiter.HoldFor(mutationInterval)
-	if err != nil {
-		failure := provider.Transport(op, "GitHub", err)
-		if failure.MayHaveArrived() {
-			failure.Message += uncertain
-		}
-		return nil, failure
-	}
-	defer response.Body.Close()
-	c.observeRateLimit(response.Header)
-	if response.StatusCode < 200 || response.StatusCode > 299 {
-		data, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-		if response.StatusCode == http.StatusUnprocessableEntity && bytes.Contains(data, []byte(`"already_exists"`)) {
-			return nil, invalidRequest("GitHub already holds a release for tag " + a.Tag +
-				"; update or delete that release instead of creating another")
-		}
-		response.Body = io.NopCloser(bytes.NewReader(data))
-		return nil, actionsFailure(c.statusError(op, response, true), releasesChangePermission)
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
-	if err != nil || len(data) > maxResponseBytes {
-		return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op,
-			Message: "the GitHub response could not be read within the size limit" + uncertain}
-	}
-	var raw releaseJSON
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, invalidResponse(op, true)
-	}
-	return releaseView(op, raw, true)
 }
 
 func (c *Client) updateRelease(ctx context.Context, a *releaseArguments) (*Release, error) {

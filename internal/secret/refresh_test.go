@@ -12,6 +12,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -77,7 +78,7 @@ func askRefreshPass(string) (string, error) { return refreshPass, nil }
 // write is logged without a value.
 func TestStoreRefreshTokenInAnUnencryptedVault(t *testing.T) {
 	dir := t.TempDir()
-	if err := vault.New(dir).Set(credName, config.RoleRefreshToken, refreshOld, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, dir)).Set(credName, config.RoleRefreshToken, refreshOld, nil); err != nil {
 		t.Fatal(err)
 	}
 	log := &recordingLog{}

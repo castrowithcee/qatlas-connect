@@ -1,5 +1,4 @@
-// The flows that change the vault's passphrase or turn its encryption off, split from the vault form
-// (vaultsettings.go) without a change of behaviour.
+// The flows that change the vault's passphrase, split from the vault form (vaultsettings.go).
 package tui
 
 import (
@@ -23,8 +22,7 @@ func (m *Model) startVaultChangePassphrase() tea.Cmd {
 }
 
 // vaultPassphraseVerifiedMsg carries the outcome of checking the vault's current passphrase before asking
-// for anything a wrong one would make pointless: a new passphrase typed twice, or the explicit confirmation
-// before turning encryption off. See startVaultCurrentPassphrase.
+// for a new passphrase typed twice, which a wrong one would make pointless. See startVaultCurrentPassphrase.
 type vaultPassphraseVerifiedMsg struct {
 	// visit is the visit of the vault form the passphrase was typed in (see Model.vaultVisit).
 	visit      int
@@ -37,11 +35,10 @@ type vaultPassphraseVerifiedMsg struct {
 
 // startVaultCurrentPassphrase asks for the vault's current passphrase and verifies it asynchronously, since
 // that decrypts key.age, before calling next with it. A wrong passphrase reopens this very prompt with the
-// error shown, instead of moving on to ask for a new passphrase or an explicit confirmation that would only
-// be typed for nothing; esc still cancels back to the vault form, unchanged, at any point. It is how
-// 'change passphrase' and 'turn off encryption' both start.
+// error shown, instead of moving on to ask for a new passphrase that would only be typed for nothing; esc
+// still cancels back to the vault form, unchanged, at any point. It is how 'change passphrase' starts.
 func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func(string) tea.Cmd) tea.Cmd {
-	m.openVaultOffer(title, hint, false, false,
+	m.openVaultOffer(title, hint, false,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			current, _ := offer("")
 			// The offer's own prompt is gone the moment resume runs (see answerVaultOffer); the form is what
@@ -102,7 +99,7 @@ func (m *Model) startVaultNewPassphrase(current string) tea.Cmd {
 	m.openVaultOffer(
 		tVaultNewTitle,
 		tr(tVaultNewHint),
-		false, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			newPassphrase, _ := offer("")
 			m.screen = screenForm
@@ -132,46 +129,5 @@ func (m *Model) runVaultChangePassphrase(current, newPassphrase string) tea.Cmd 
 		return vaultActionMsg{
 			action: vaultActionPassphrase, err: v.ChangePassphrase(current, newPassphrase), procNote: note,
 		}
-	}
-}
-
-// startVaultDecrypt asks for the current passphrase once, verifies it, then the explicit y/n confirmation,
-// and turns encryption off with the passphrase once it is answered y. See startVaultCurrentPassphrase for
-// why the current passphrase is checked before the confirmation is ever asked.
-func (m *Model) startVaultDecrypt() tea.Cmd {
-	return m.startVaultCurrentPassphrase(
-		tVaultCurrentTitle,
-		tr(tVaultCurrentHintOff),
-		func(current string) tea.Cmd {
-			m.decryptPassphrase = current
-			m.decryptConfirm = true
-			m.screen = screenConfirm
-			m.clearMessages()
-			return nil
-		},
-	)
-}
-
-// decryptVaultFn is (*vault.Vault).Decrypt; a test replaces it to open a vault process just before it.
-var decryptVaultFn = (*vault.Vault).Decrypt
-
-func (m *Model) runVaultDecrypt(passphrase string) tea.Cmd {
-	v := m.secrets.Vault()
-	if v == nil {
-		m.fail = tr(tVaultNone)
-		return nil
-	}
-	m.vaultBusy = true
-	m.writes++
-	m.busy = tr(tBusyDecrypting)
-	svc := m.svc
-	noUnlock := tr(tVaultNoUnlocking)
-	return func() tea.Msg {
-		// Once the vault is decrypted, its recipient is gone and a vault process could not be checked, nor
-		// therefore asked to lock, any more; it would hold the secrets until its idle timeout. Locking first
-		// mirrors 'qconnect vault decrypt'.
-		note, err := svc.DecryptVault(context.Background(), "", noUnlock,
-			func() error { return decryptVaultFn(v, passphrase) })
-		return vaultActionMsg{action: vaultActionDecrypt, err: err, procNote: note}
 	}
 }

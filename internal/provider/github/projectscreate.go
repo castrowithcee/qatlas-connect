@@ -241,9 +241,8 @@ func invokeProjectsCreate(ctx context.Context, resolved *config.Resolved, secret
 			return nil, err
 		}
 		// A team link grants access, which only a tools list that names link-team releases.
-		if !config.ToolListCovers(Provider, resolved.Tools, teamsLink.Tool()) {
-			return nil, invalidRequest("team needs " + teamsLink.ID + " in the tools list of this connection; " +
-				"omit team, or have it added")
+		if err := needListed("team", teamsLink, resolved.Tools); err != nil {
+			return nil, err
 		}
 	}
 	client, err := openAt(ctx, resolved, secrets, red, owner)

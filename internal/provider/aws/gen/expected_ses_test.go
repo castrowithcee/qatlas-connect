@@ -5,7 +5,7 @@ package gen
 func init() {
 	expectGuarded(
 		"AssociateEmailIdentityCertificate",
-		"CreateConfigurationSet",
+		"CreateConfigurationSet", "CreateContactList",
 		"CreateExportJob",
 		"CreateImportJob",
 		"CreateMultiRegionEndpoint",
