@@ -123,6 +123,8 @@ const (
 	screenCerts
 	// screenCertTrust is the question whether to trust the certificates of the service being saved.
 	screenCertTrust
+	// screenFirstVault is the introduction before the passphrase of a missing vault.
+	screenFirstVault
 	// screenVaultOffer is the passphrase offer that follows a vault's very first secret, over the form or
 	// the guided setup summary that led to it.
 	screenVaultOffer
@@ -638,6 +640,10 @@ type Model struct {
 	// nil otherwise. vaultBusy is true while a vault write, or the offer that may lead to one, is in flight,
 	// so a second one cannot start before it is done.
 	vaultOffer *vaultOffer
+	// firstStart, set by Run alone, introduces a missing vault as the editor starts; firstVault is that
+	// introduction while it or its passphrase prompt is open.
+	firstStart bool
+	firstVault *firstVault
 	vaultBusy  bool
 	// vaultVisit counts every time a form or a section is left, so a passphrase check started in the vault form
 	// can tell that its form was left meanwhile.
@@ -896,7 +902,7 @@ func asNotFound(err error, target **config.NotFoundError) bool {
 func (m *Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{m.refreshSources(m.keyringQueries()), m.checkUpdate(), m.checkVaultProcess(), vaultTick(),
 		m.loadOverviewActivity(), terminalColourQuery(m.prefs.Theme), m.checkKeyring()}
-	if m.start != areaOverview {
+	if m.start != areaOverview && !(m.firstStart && m.vaultRead().missing()) {
 		// The chosen area opens like a tab pick: on its first part, with the focus on the tab line.
 		notice := m.status
 		cmds = append(cmds, m.previewArea(m.start))
@@ -908,6 +914,7 @@ func (m *Model) Init() tea.Cmd {
 		}
 	}
 	m.askMissingPassphrase()
+	m.askFirstVault()
 	return tea.Batch(cmds...)
 }
 
@@ -4784,6 +4791,7 @@ func Run(opts Options) error {
 	if err != nil {
 		return err
 	}
+	model.firstStart = true
 	model.updater = opts.Updater
 	model.version = opts.Version
 	model.restart = opts.Restart

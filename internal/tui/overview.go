@@ -21,11 +21,11 @@ import (
 // overviewItem is one selectable item of the Overview: a count or a next step, and the section it opens. A
 // count also carries its label and value for the card; a value that is a word (the vault cannot say) is dim.
 type overviewItem struct {
-	text   string
-	target section
-	label  string
-	value  string
-	dim    bool
+	text            string
+	target          section
+	label           string
+	value           string
+	dim, firstVault bool // firstVault opens the setup of the missing vault, not the target
 }
 
 // overviewHit is the cells of the Overview that select one item: the rectangle [x0, x1) by [y0, y1) of the
@@ -107,7 +107,7 @@ func (m *Model) unavailableWord() string {
 
 // overviewSteps are the next steps as selectable lines.
 func (m *Model) overviewSteps() []overviewItem {
-	var items []overviewItem
+	items := m.firstVaultSteps()
 	for _, s := range m.nextSteps() {
 		items = append(items, overviewItem{text: s.text, target: s.target})
 	}
@@ -497,7 +497,7 @@ func (m *Model) updateOverview(key tea.KeyPressMsg) tea.Cmd {
 		m.overviewCursor = len(items) - 1
 	case keyIs(key, actEnter):
 		if m.overviewCursor >= 0 && m.overviewCursor < len(items) {
-			return m.openSection(items[m.overviewCursor].target)
+			return m.openOverviewItem(items[m.overviewCursor])
 		}
 	}
 	return nil
