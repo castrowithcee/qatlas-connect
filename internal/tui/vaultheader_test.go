@@ -54,6 +54,8 @@ func TestMain(m *testing.M) {
 	// terminal without UTF-8 sets its own environment.
 	os.Setenv("LC_ALL", "C.UTF-8")
 	os.Setenv("TERM", "xterm-256color")
+	// The package resolved its default styles while loading, from the caller's locale.
+	setTheme(noColorTheme())
 	os.Exit(m.Run())
 }
 
