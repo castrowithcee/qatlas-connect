@@ -167,7 +167,7 @@ func validBaseURL(raw string) error {
 // Register adds Infomaniak DAV metadata, its connection test, and its read operations.
 func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
-		ID: Provider, Name: "Infomaniak Calendar and Contacts", FormerIDs: []string{"infomaniakdav"}, RenamedTools: renamedTools, DefaultBaseURL: origin, ValidateBaseURL: validBaseURL,
+		ID: Provider, Name: "Infomaniak Calendar and Contacts", DefaultBaseURL: origin, ValidateBaseURL: validBaseURL,
 		DefaultEffects: []config.Effect{config.EffectRead},
 		Description:    "Infomaniak Sync over CalDAV and CardDAV, calendars and address books of one identity listed, calendar events read, created, changed, and deleted, contacts read",
 		SecretRoles: []config.SecretRole{{

@@ -1,16 +1,13 @@
 package nextcloud
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
-func renameRegistry(t *testing.T) *capability.Registry {
+func toolRegistry(t *testing.T) *capability.Registry {
 	t.Helper()
 	reg := capability.NewRegistry()
 	if err := Register(reg); err != nil {
@@ -20,7 +17,7 @@ func renameRegistry(t *testing.T) *capability.Registry {
 }
 
 func TestToolIDsHaveServiceLevel(t *testing.T) {
-	reg := renameRegistry(t)
+	reg := toolRegistry(t)
 	all := reg.All()
 	if len(all) != len(wantToolIDs) {
 		t.Fatalf("tools = %d, want %d", len(all), len(wantToolIDs))
@@ -34,87 +31,6 @@ func TestToolIDsHaveServiceLevel(t *testing.T) {
 		segments := strings.Split(d.ID, ".")
 		if len(segments) != 4 || segments[1] != d.Group {
 			t.Errorf("%s: want four segments with the group %q as the second", d.ID, d.Group)
-		}
-	}
-}
-
-func TestRenamedToolsCoverEveryChangedID(t *testing.T) {
-	reg := renameRegistry(t)
-	if err := reg.ValidateRenames(); err != nil {
-		t.Fatal(err)
-	}
-	current := map[string]bool{}
-	for _, d := range reg.All() {
-		current[d.ID] = true
-	}
-	if len(renamedTools) != 144 {
-		t.Errorf("renamedTools has %d entries, want 144", len(renamedTools))
-	}
-	covered := map[string]bool{}
-	for old, now := range renamedTools {
-		if current[old] || !current[now] {
-			t.Errorf("%s -> %s: old must be gone and new registered", old, now)
-		}
-		covered[now] = true
-	}
-	for id := range current {
-		if !covered[id] {
-			t.Errorf("%s is not the target of any rename", id)
-		}
-	}
-	for old, want := range map[string]string{
-		"nextcloud.files.list":               "nextcloud.files.files.list",
-		"nextcloud.deckcards.get":            "nextcloud.deck.cards.get",
-		"nextcloud.addressbooks.share":       "nextcloud.contacts.address-books.share",
-		"nextcloud.notifications.dismissall": "nextcloud.account.notifications.dismiss-all",
-		"nextcloud.talkrooms.markread":       "nextcloud.talk.rooms.mark-read",
-		"nextcloud.filetags.add":             "nextcloud.files.file-tags.add",
-	} {
-		if got := renamedTools[old]; got != want {
-			t.Errorf("renamedTools[%s] = %q, want %q", old, got, want)
-		}
-	}
-}
-
-func TestConfigWithFormerIDsLoadsWithRenameWarnings(t *testing.T) {
-	const text = `version: 1
-services:
-  svc:
-    provider: nextcloud
-    base_url: https://cloud.example.invalid
-credentials:
-  cred:
-    type: env
-    provider: nextcloud
-    values:
-      user-id: NC_USER
-      app-password: NC_PASS
-connections:
-  conn:
-    service: svc
-    credential: cred
-    targets: [folder]
-    tools: [nextcloud.files.list, nextcloud.folders.create]
-`
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := config.Load(path, renameRegistry(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := strings.Join(cfg.Connections["conn"].Tools, ",")
-	if got != "nextcloud.files.files.list,nextcloud.files.folders.create" {
-		t.Errorf("tools = %s", got)
-	}
-	warnings := strings.Join(cfg.ToolWarnings(), "\n")
-	for _, want := range []string{
-		`tool "nextcloud.files.list" was renamed to "nextcloud.files.files.list"`,
-		`tool "nextcloud.folders.create" was renamed to "nextcloud.files.folders.create"`,
-	} {
-		if !strings.Contains(warnings, want) {
-			t.Errorf("warnings lack %q:\n%s", want, warnings)
 		}
 	}
 }

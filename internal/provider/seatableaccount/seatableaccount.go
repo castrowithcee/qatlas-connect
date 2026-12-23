@@ -243,7 +243,7 @@ func TestConnection(ctx context.Context, resolved *config.Resolved, secrets *sec
 // Register adds the provider metadata, its connection test, and its two operations.
 func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
-		ID: Provider, Name: "SeaTable account", FormerIDs: []string{"seatableaccount"}, RenamedTools: renamedTools, DefaultBaseURL: cloudOrigin,
+		ID: Provider, Name: "SeaTable account", DefaultBaseURL: cloudOrigin,
 		Description:    "SeaTable account API, snapshots of one base listed and restored into a new base",
 		DefaultEffects: []config.Effect{config.EffectRead},
 		SecretRoles: []config.SecretRole{{
