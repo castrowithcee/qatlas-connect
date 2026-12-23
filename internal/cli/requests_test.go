@@ -13,6 +13,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-kit/output"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 const (
@@ -246,5 +247,40 @@ func TestRequestSourceFollowsTheConfigFile(t *testing.T) {
 	}
 	if src.Queue.Path() != accessrequest.PathFor(path) || len(src.Tools) == 0 {
 		t.Errorf("queue %q with %d tools", src.Queue.Path(), len(src.Tools))
+	}
+}
+
+// A registered secret in the wished name, a target, or the project of a request never reaches the list.
+func TestRequestsListRedactsTheWishedNameTargetsAndProject(t *testing.T) {
+	cfgPath := writeConfig(t, "version: 4\n")
+	reg := sharedRegistry()
+	cfg, err := config.Load(cfgPath, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := manage.NewRequestSource(cfgPath, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const known = "synthetic-known-secret-7d3a"
+	_, err = src.Queue.Add(accessrequest.Env{Config: cfg, Tools: src.Tools, Now: time.Now()}, accessrequest.Input{
+		Kind: accessrequest.KindCreateConnection, Connection: "x-" + known, Provider: "github",
+		Targets: []string{"repos/acme/" + known}, Tools: []string{"github.issues.get"}, Project: "/work/" + known,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	redactor := &redact.Redactor{}
+	redactor.Add(known)
+	code, stdout, stderr := runWithInput(t, &Options{Redactor: redactor}, "", "requests", "--config", cfgPath, "--output", "json")
+	if code != exitOK || !strings.Contains(stdout, "create-connection") || strings.Contains(stdout+stderr, known) {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
+func TestRequestsListWithoutAConfigurationReportsIt(t *testing.T) {
+	code, stdout, stderr := runWithInput(t, &Options{}, "", "requests", "--config", filepath.Join(t.TempDir(), "config.yaml"))
+	if code == exitOK || stdout != "" || !strings.Contains(stderr, "config-missing") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }

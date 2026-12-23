@@ -120,12 +120,9 @@ func TestRequestToolsStoresAndLogsOneEntryPerTool(t *testing.T) {
 	if entries := logEntries(t, dir); len(entries) != 2 || entries[1].Tool != "fake.pages.*" {
 		t.Fatalf("log = %+v", entries)
 	}
-	open, err := core.OpenToolRequests()
+	open, err := openRequests(core)
 	if err != nil || len(open) != 1 || open[0].Reason != "" || open[0].ConnectionID == "" {
 		t.Fatalf("open = %+v, %v", open, err)
-	}
-	if len(open[0].Entries) != len(open[0].Tools) || open[0].Entries[0].Tool != open[0].Tools[0] || open[0].Entries[0].Group != "" {
-		t.Fatalf("entries = %+v, want each tool, flat for a provider without groups", open[0].Entries)
 	}
 }
 
@@ -137,7 +134,7 @@ func TestRequestReasonIsCleanedAndNeverLogged(t *testing.T) {
 	if _, err := core.RequestTools(ToolRequest{Tools: []string{"fake.pages.delete"}, Reason: reason}); err != nil {
 		t.Fatal(err)
 	}
-	open, err := core.OpenToolRequests()
+	open, err := openRequests(core)
 	if err != nil || len(open) != 1 {
 		t.Fatalf("open = %+v, %v", open, err)
 	}
@@ -236,7 +233,7 @@ func TestRequestFollowsTheProjectPathBinding(t *testing.T) {
 
 	// A person sees every project's requests, the project path included.
 	core.SetProjects([]string{l.kundeB})
-	open, err := core.OpenToolRequests()
+	open, err := openRequests(core)
 	if err != nil || len(open) != 2 {
 		t.Fatalf("open = %+v, %v", open, err)
 	}
@@ -279,7 +276,7 @@ func TestRequestExpiryDropAndRenameAreLogged(t *testing.T) {
 	delete(core.all.Connections, "only")
 	core.all.Defaults.Connections = nil
 
-	open, err := core.OpenToolRequests()
+	open, err := openRequests(core)
 	if err != nil || len(open) != 1 || open[0].Connection != "renamed" {
 		t.Fatalf("open = %+v, %v", open, err)
 	}
@@ -297,7 +294,7 @@ func TestRequestExpiryDropAndRenameAreLogged(t *testing.T) {
 	}
 
 	core.SetClock(func() time.Time { return requestEpoch.Add(14 * 24 * time.Hour) })
-	if open, err := core.OpenToolRequests(); err != nil || len(open) != 0 {
+	if open, err := openRequests(core); err != nil || len(open) != 0 {
 		t.Fatalf("after expiry: %+v, %v", open, err)
 	}
 	expired := 0
@@ -316,4 +313,11 @@ func TestRequestWithoutAQueueFails(t *testing.T) {
 	if _, err := core.RequestTools(ToolRequest{Tools: []string{"fake.pages.delete"}}); err == nil {
 		t.Fatal("RequestTools without a queue succeeded")
 	}
+}
+
+// openRequests settles the queue as a new request does, logging what expired or was dropped.
+func openRequests(c *Core) ([]accessrequest.Request, error) {
+	requests, events, err := c.requests.Open(c.requestEnv())
+	c.logRequestEvents(events)
+	return requests, err
 }

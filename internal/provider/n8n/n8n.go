@@ -507,13 +507,6 @@ func Register(reg *capability.Registry) error {
 				"project allow-list; needs a project target and the Enterprise Projects feature; changes nothing",
 			Tools: []string{membersList.ID},
 		}, {
-			ID: "members-manage", Title: "Manage project members",
-			Description: "lists members, adds existing users to a project, and changes their role, within this " +
-				"connection's project allow-list; every change needs its own confirmation. Removing a member is " +
-				"never part of a profile: n8n.project-members.remove is offered only by a connection whose " +
-				"tools list names it",
-			Tools: []string{membersList.ID, membersAdd.ID, membersSetRole.ID},
-		}, {
 			ID: "datatables-read", Title: "Read data tables",
 			Description: "lists and reads the data tables (name, project, columns, never rows) of this " +
 				"connection's project allow-list; changes nothing",
@@ -579,13 +572,6 @@ func Register(reg *capability.Registry) error {
 			Description: "lists and reads the instance users (email, name, role, pending status; personal data); " +
 				"owner-only and only on a connection without project and workflow targets; changes nothing",
 			Tools: []string{usersList.ID, usersGet.ID},
-		}, {
-			ID: "users-manage", Title: "Manage users",
-			Description: "lists, reads, and changes the instance role of users (never global:owner); " +
-				"owner-only and only on a connection without project and workflow targets; every change needs " +
-				"its own confirmation. Deleting a user is never part of a profile: n8n.users.delete is offered " +
-				"only by a connection whose tools list names it",
-			Tools: []string{usersList.ID, usersGet.ID, usersSetRole.ID},
 		}, {
 			ID: "audit", Title: "Generate a security audit",
 			Description: "generates n8n's security audit report (credentials, database, nodes, filesystem, " +

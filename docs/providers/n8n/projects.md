@@ -5,7 +5,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # n8n projects and project members
@@ -20,10 +20,10 @@ contract of every change is in [workflows.md](workflows.md#changes-and-their-ret
 | `projects-read` | `n8n.projects.list` |
 | `projects-manage` | `n8n.projects.list`, `n8n.projects.create`, `n8n.projects.update` |
 | `members-read` | `n8n.project-members.list` |
-| `members-manage` | `n8n.project-members.list`, `n8n.project-members.add`, `n8n.project-members.set-role` |
 
-These are in neither the workflow profiles nor each other, and the member profiles are recommended in none.
-`n8n.projects.delete` and `n8n.project-members.remove` are in no profile and offered only by a `tools` list.
+These are in neither the workflow profiles nor each other, and the member profile is recommended in none.
+`n8n.projects.delete`, `n8n.project-members.add`, `n8n.project-members.set-role`, and `n8n.project-members.remove`
+are in no profile and offered only by a `tools` list.
 
 ## Projects
 

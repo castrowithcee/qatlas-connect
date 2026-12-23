@@ -52,13 +52,13 @@ var route53VPCTools = []Operation{
 		Examples:   []Example{{Description: "Release a VPC", Arguments: `{"hosted_zone_id":"Z0123456789ABCDEFGHIJ","vpc":{"vpc_region":"eu-central-1","vpc_id":"vpc-0123456789abcdef0"}}`}},
 	}, "hosted-zone"),
 	r53Write(Operation{
-		Operation: "DeleteVPCAssociationAuthorization", Object: "vpc-association-authorization", Action: "delete", Effect: "delete", Idempotency: "non-idempotent",
+		Operation: "DeleteVPCAssociationAuthorization", Object: "vpc-association-authorization", Action: "delete", Effect: "delete", Idempotency: "non-idempotent", ListedOnly: true,
 		Title: "Withdraw the authorization of a VPC for a Route 53 private hosted zone",
 		Description: "Withdraw the authorization that lets a VPC, also one of another account, associate with a private hosted zone. A VPC that " +
 			"is already associated stays associated; release it with aws.route53.hosted-zone.disassociate-vpc. vpc.vpc_region must be a region " +
 			"the connection allows and vpc.vpc_id a VPC ID such as vpc-0123456789abcdef0; both are checked before any request. An authorization " +
 			"that does not exist answers VPCAssociationAuthorizationNotFound. Granting an authorization is not part of the tools. " +
-			"Needs route53:DeleteVPCAssociationAuthorization." + r53VPCConfirm,
+			"Needs route53:DeleteVPCAssociationAuthorization. Offered only by a connection whose tools list names this tool exactly." + r53VPCConfirm,
 		Arguments: map[string]Argument{
 			"HostedZoneId": {Description: descR53Zone},
 			"VPC":          {Description: "VPC whose authorization is withdrawn: vpc_region (a region the connection allows) and vpc_id (vpc-...); both are required together"},

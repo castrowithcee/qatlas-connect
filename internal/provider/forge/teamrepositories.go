@@ -243,11 +243,12 @@ func newTeamRepositoryChange(action, key, method, title, text string) *tool {
 	}
 }
 
-var teamRepositoriesAdd = newTeamRepositoryChange("add", "added", http.MethodPut, "Give a %s team access to a repository",
+var teamRepositoriesAdd = grantsAccess(newTeamRepositoryChange("add", "added", http.MethodPut,
+	"Give a %s team access to a repository",
 	"Give one team by its ID access to one repository of its own organization, at the permission level of the team. "+
 		"The team's organization must be named as orgs/NAME and the repository must lie inside the targets; a "+
 		"repository of another organization is refused. A read of the team comes first. The token must belong to a "+
-		"member of the team or an owner of the organization.")
+		"member of the team or an owner of the organization."))
 
 var teamRepositoriesRemove = revokesAccess(newTeamRepositoryChange("remove", "removed", http.MethodDelete,
 	"Take a repository away from a %s team",
@@ -419,10 +420,11 @@ func newRepositoryTeamChange(action, key, method, title, text string) *tool {
 	}
 }
 
-var repositoryTeamsAdd = newRepositoryTeamChange("add", "added", http.MethodPut, "Give a %s team access to a repository by name",
+var repositoryTeamsAdd = grantsAccess(newRepositoryTeamChange("add", "added", http.MethodPut,
+	"Give a %s team access to a repository by name",
 	"Give the team of that name access to one repository inside the connection's targets, at the permission level of "+
 		"the team. The repository's owner must be an organization named as orgs/NAME. The instance answers 422 when "+
-		"the team already has access. The token must be an administrator of the repository.")
+		"the team already has access. The token must be an administrator of the repository."))
 
 var repositoryTeamsRemove = revokesAccess(newRepositoryTeamChange("remove", "removed", http.MethodDelete,
 	"Take a repository away from a %s team by name",
