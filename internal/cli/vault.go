@@ -695,7 +695,7 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 	}
 	process := vaultProcessOf(c.Context(), v, status.State, &status.Warning)
 	if process.State != "" && process.State != "unsupported" {
-		noteEarlier(opts, v, &status.Warning)
+		noteEarlier(v, &status.Warning)
 	}
 	return emit(c, opts, statusFor(opts.Format, vaultStatusObject(status, process)))
 }
@@ -747,19 +747,17 @@ func vaultProcessOf(ctx context.Context, v *vault.Vault, state vault.State, warn
 	return vaultProcessState{State: "unknown"}
 }
 
-// noteEarlier adds to warning every vault process of the release before qatlas-connect that holds v
+// noteEarlier adds to warning a vault process of the release before qatlas-connect that holds v
 // unlocked, which this release cannot ask, with its pid and how to end it, and anything at such a process's
 // socket that cannot be identified.
-func noteEarlier(opts *Options, v *vault.Vault, warning *string) {
-	for _, f := range manage.FindEarlierProcesses(opts.Config, v) {
-		pid := f.PID
-		switch {
-		case f.Err != nil:
-			addWarning(warning, f.Err.Error())
-		case pid > 0:
-			addWarning(warning, fmt.Sprintf("a vault process of the release before qatlas-connect (pid %d) still "+
-				"holds the vault unlocked, and this release cannot reach it; 'qconnect vault lock' ends it", pid))
-		}
+func noteEarlier(v *vault.Vault, warning *string) {
+	pid, err := vaultproc.FindEarlier(v.Dir())
+	switch {
+	case err != nil:
+		addWarning(warning, err.Error())
+	case pid > 0:
+		addWarning(warning, fmt.Sprintf("a vault process of the release before qatlas-connect (pid %d) still "+
+			"holds the vault unlocked, and this release cannot reach it; 'qconnect vault lock' ends it", pid))
 	}
 }
 
@@ -933,7 +931,7 @@ func runVaultLock(c *cobra.Command, opts *Options) error {
 	}
 	// Locking only takes access away, so a vault process of the earlier release is ended whatever became of
 	// this release's own.
-	ended, endErr := manage.EndEarlier(ctx, opts.Config, v)
+	ended, endErr := manage.EndEarlier(ctx, v)
 	for _, pid := range ended {
 		fmt.Fprintf(out, "the vault is locked: ended the vault process of the release before qatlas-connect "+
 			"(pid %d)\n", pid)
