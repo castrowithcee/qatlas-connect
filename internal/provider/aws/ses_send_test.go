@@ -3,6 +3,7 @@ package aws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -175,6 +176,43 @@ func addressList(prefix string, n int) string {
 		out = append(out, fmt.Sprintf(`"%s%d@example.com"`, prefix, i))
 	}
 	return "[" + strings.Join(out, ",") + "]"
+}
+
+// A header with an argument of its own is refused in every headers list before any I/O; any other passes.
+func TestSESSendRefusesReservedHeaders(t *testing.T) {
+	f := sesFake(func(sent) reply { return ok(`{"MessageId":"m-1","BulkEmailEntryResults":[]}`) })
+	e := sendEnv(t, f)
+	const from = `{"from_email_address":"sender@example.com",`
+	const to = `"destination":{"to_addresses":["to@example.com"]}`
+	calls := []struct{ tool, args string }{
+		{sendTool, from + to + `,"content":{"simple":{"subject":{"data":"a"},"body":{"text":{"data":"a"}},"headers":[HEADERS]}}}`},
+		{sendTool, from + to + `,"content":{"template":{"template_name":"t","headers":[HEADERS]}}}`},
+		{sendBulkTool, from + `"default_content":{"template":{"template_name":"t","headers":[HEADERS]}},"bulk_email_entries":[{` + to + `}]}`},
+		{sendBulkTool, from + `"default_content":{"template":{"template_name":"t"}},"bulk_email_entries":[{` + to + `},{` + to + `,"replacement_headers":[HEADERS]}]}`},
+	}
+	for header, instead := range map[string]string{
+		"fRoM": "from_email_address", "SENDER": "from_email_address", "tO": "destination.to_addresses",
+		"cC": "destination.cc_addresses", "bCC": "destination.bcc_addresses", "Reply-TO": "reply_to_addresses",
+		"return-PATH": "feedback_forwarding_email_address", "sUBJECT": "the subject",
+	} {
+		for _, c := range calls {
+			args := strings.Replace(c.args, "HEADERS", `{"name":"X-Tag","value":"a"},{"name":"`+header+`","value":"a"}`, 1)
+			_, err := e.invokeConfirmed(c.tool, args, true)
+			var invalid *provider.InvalidRequestError
+			if !errors.As(err, &invalid) || !strings.Contains(err.Error(), instead) {
+				t.Errorf("%s %s: err = %v, want an invalid request that names %s", c.tool, args, err, instead)
+			}
+		}
+	}
+	if len(f.requests) != 0 {
+		t.Errorf("a refused call sent %v", f.actions())
+	}
+	for _, c := range calls {
+		args := strings.Replace(c.args, "HEADERS", `{"name":"X-Subject","value":"a"}`, 1)
+		if _, err := e.invokeConfirmed(c.tool, args, true); err != nil {
+			t.Errorf("%s %s: %v", c.tool, args, err)
+		}
+	}
 }
 
 // Too many recipients, an address of no valid form, and an identity or template ARN of another account,

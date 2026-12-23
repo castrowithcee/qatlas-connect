@@ -571,7 +571,7 @@ func TestPackageChangeNamesAreOneSegmentAndDescriptorsOfferNoToken(t *testing.T)
 }
 
 // A connection that limits repositories reads the package once before a change and refuses one linked to a
-// repository it does not reach, without naming it; a package without a linked repository belongs to the owner.
+// repository it does not reach, without naming it, or one for which GitHub names none.
 func TestPackageChangesKeepTheRepositoryLimit(t *testing.T) {
 	f, p, core := servePackages(t, nil)
 	linked := func(name string) string { return `{"id":3,"name":"x","full_name":"` + name + `"}` }
@@ -581,7 +581,8 @@ func TestPackageChangesKeepTheRepositoryLimit(t *testing.T) {
 		sent                   bool
 	}{
 		{"pkg-one-repo", linked("octo-org/example"), 0, true},
-		{"pkg-one-repo", "null", 0, true},
+		{"pkg-one-repo", "null", 0, false},
+		{"pkg-repo-excluded", "null", 0, false},
 		{"pkg-one-repo", linked("octo-org/hidden"), 0, false},
 		{"pkg-one-repo", linked("other/hidden"), 0, false},
 		{"pkg-one-repo", `{"id":3}`, 0, false},
@@ -607,6 +608,18 @@ func TestPackageChangesKeepTheRepositoryLimit(t *testing.T) {
 				strings.Contains(err.Error(), uncertain)) {
 				t.Errorf("%s refusal = %v", call.id, err)
 			}
+		}
+	}
+}
+
+func TestPackageChangesWithoutARepositoryLimitNeedNoLinkedRepository(t *testing.T) {
+	f, p, core := servePackages(t, nil)
+	p.linked = "null"
+	for _, call := range packageChangeCalls {
+		before := len(f.recorded())
+		_, err := invoke(t, core, call.id, "pkg-listed", `{"owner":"orgs/octo-org",`+call.arguments+`}`, true)
+		if requests := f.recorded()[before:]; err != nil || len(requests) != 1 {
+			t.Errorf("%s = %v after %+v, want the change alone", call.id, err, requests)
 		}
 	}
 }
