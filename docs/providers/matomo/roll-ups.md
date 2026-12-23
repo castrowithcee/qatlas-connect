@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-03
-updated: 2026-11-03
+updated: 2026-12-23
 ---
 
 # Matomo roll-ups
@@ -24,6 +24,7 @@ whose targets name `instance` and reach websites, for example `instance` with `s
   Otherwise the call is refused before any secret is read and any request, without naming the website.
 - `matomo.roll-ups.list` returns only the roll-ups whose own website lies inside the targets, and cuts their source
   lists to the websites inside the targets. A roll-up can therefore show fewer sources than it has.
+- The figures `matomo.reports.get` returns for a roll-up include all its source websites, also those outside the targets and exclusions.
 
 ## Tools
 

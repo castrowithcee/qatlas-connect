@@ -47,8 +47,9 @@ updated is currently active, n8n republishes the new content live unless `publis
 `false`, in which case the change is saved as a draft on the still-live version; either way the `active`
 flag itself is unaffected.
 
-A node's `credentials` only ever carry the `id`/`name` reference pair n8n itself resolves and validates, the
-same shape a workflow read already reports; this provider never accepts anything else of a credential.
+A node's `credentials` only ever carry the `id`/`name` reference pair, the same shape a workflow read already
+reports; this provider never accepts anything else of a credential, and does not check the reference against this
+connection's targets or exclusions.
 `settings` accepts the subset of n8n's own settings object a caller can reasonably set programmatically,
 including `custom_telemetry_tags` (`create` takes one more, see below); the top-level `nodeGroups` are not
 written. A node writes the execution attributes n8n's create and update schemas accept (`notes`, `on_error`,
