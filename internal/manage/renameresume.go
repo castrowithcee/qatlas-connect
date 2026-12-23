@@ -298,6 +298,7 @@ func (s *Service) revertCredential(ctx context.Context, plan *RenamePlan, v *vau
 	var res RenameResult
 	err := s.store.Transact(plan.base, func(func(*config.Config) error) error {
 		if v == nil || !plan.VaultEntry && plan.PendingWrites == 0 && len(plan.carry) == 0 {
+			s.keepNewestCopies(&res, plan.Kind, nil)
 			return nil
 		}
 		copies, err := s.backupVaultFiles(v)
@@ -320,7 +321,7 @@ func (s *Service) revertCredential(ctx context.Context, plan *RenamePlan, v *vau
 			}
 			return fmt.Errorf("putting %s back in the vault: %w", plan.Old, err)
 		}
-		res.VaultCopies = copies
+		s.keepNewestCopies(&res, plan.Kind, copies)
 		return nil
 	})
 	if err != nil {

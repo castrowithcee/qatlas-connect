@@ -366,7 +366,7 @@ func (s *Service) renameCredential(ctx context.Context, plan *RenamePlan, v *vau
 			}
 			return undoKeyring(plan.New, undos, err)
 		}
-		res.VaultCopies = copies
+		s.keepNewestCopies(&res, plan.Kind, copies)
 		return nil
 	})
 	if err != nil {
