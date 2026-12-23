@@ -7,6 +7,11 @@ import (
 
 const packageOutOfReach = "this package is not available for changes on this connection; nothing was changed"
 
+// packageUnlinked refuses an answer without a repository: it does not tell a package without one from one linked to
+// a repository the credential cannot read.
+const packageUnlinked = "GitHub names no repository for this package, so this connection, whose targets limit the " +
+	"repositories, cannot tell whether the package is within them; nothing was changed"
+
 // packageChange guards a package change: where the connection limits the repositories of the owner, the package
 // is read once first, and a failed read sends no change.
 func packageChange[T any](change func(*Client, context.Context, *packagesArguments) (T, error),
@@ -31,7 +36,10 @@ func (c *Client) checkPackageReach(ctx context.Context, a *packagesArguments) er
 	if _, ok := raw.project(c.allowed); !ok {
 		return invalidEntry(op, "a package")
 	}
-	if raw.Repository != nil && !c.allowed.reachesLinked(c.target.owner, filled(raw.Repository.FullName)) {
+	if raw.Repository == nil {
+		return invalidRequest(packageUnlinked)
+	}
+	if !c.allowed.reachesLinked(c.target.owner, filled(raw.Repository.FullName)) {
 		return invalidRequest(packageOutOfReach)
 	}
 	return nil
