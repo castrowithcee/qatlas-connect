@@ -12,6 +12,9 @@ var overviewTemplate = strings.TrimSpace(`
 
 <section class="section" id="admin" aria-labelledby="admin-heading">
 <h2 id="admin-heading">Admin</h2>
+{{if .VaultNoPassphrase}}
+<p class="notice notice-error" role="alert">No passphrase: the vault is left from an earlier version without one, so it neither hands out nor stores a secret. Set one in a terminal with <code>qconnect vault encrypt</code> or in <code>qconnect tui</code>. Every secret in it is kept.</p>
+{{end}}
 {{if .AdminUnprotected}}
 <p class="notice notice-ok" role="status">This vault holds no passphrase: every coupled browser may manage without one.</p>
 {{else if .AdminActive}}

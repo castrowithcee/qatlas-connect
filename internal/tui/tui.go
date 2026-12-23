@@ -895,6 +895,7 @@ func (m *Model) Init() tea.Cmd {
 			m.screen = screenVaultUnlock
 		}
 	}
+	m.askMissingPassphrase()
 	return tea.Batch(cmds...)
 }
 
@@ -2568,7 +2569,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	if role != "" {
 		return m.requireAdmin(func() tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
-				return m.removeVaultSecret(m.editing, role)
+				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
 			}
 			return m.removeSecret(m.editing, role)
 		})
@@ -2611,6 +2612,13 @@ func (m *Model) testConnection(name string) tea.Cmd {
 		msg := testDoneMsg{id: id, class: class}
 		if err != nil {
 			msg.err = connectionTestError(err)
+			// A connection that waits for approval never reaches its server; where it trusts certificates,
+			// the server may show why.
+			if manage.NeedsApproval(err) {
+				if check := svc.CheckServer(ctx, name, nil); check.Changed {
+					msg.server = &check
+				}
+			}
 		} else if class == provider.ClassTLS {
 			check := svc.CheckServer(ctx, name, nil)
 			msg.server = &check
@@ -2623,7 +2631,10 @@ func (m *Model) testConnection(name string) tea.Cmd {
 // errors stay intact for redaction, but receive context when they are displayed by finishTest.
 func connectionTestError(err error) string {
 	var locked *secret.VaultLockedError
-	if errors.As(err, &locked) {
+	if errors.As(err, &locked) && locked.NoPassphrase {
+		return err.Error()
+	}
+	if locked != nil {
 		// The resolver never asked this editor's own terminal for the passphrase (see tuiSecrets in
 		// internal/cli); it just reported the vault locked, the same as an agent gets over MCP.
 		return err.Error() + tr(tFormRunQatlasVaultUnlockFirst)
@@ -2656,12 +2667,11 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
+	m.testNote = ""
 	if done.err != "" {
-		// Redaction happens before anything reaches the model, including an unexpected provider error.
-		m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+		m.failTest(done)
 		return
 	}
-	m.testNote = ""
 	if done.server != nil {
 		name := m.testName
 		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
@@ -2670,6 +2680,28 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.testNote = m.serverNote(*done.server)
 	}
 	m.testClass = done.class
+}
+
+// failTest shows why the test could not run. Where the server of a connection that waits for approval was
+// read (see testConnection), the question about it or what stands in its way goes first.
+func (m *Model) failTest(done testDoneMsg) {
+	// Redaction happens before anything reaches the model, including an unexpected provider error.
+	m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+	if done.server == nil {
+		return
+	}
+	name := m.testName
+	switch done.server.Finding {
+	case provider.CertificateUnread:
+	case provider.CertificateTrusted:
+		m.fail = tr(trustedButOpen(*done.server), name)
+	default:
+		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
+			m.fail = ""
+			return
+		}
+		m.fail = m.serverNote(*done.server)
+	}
 }
 
 // quit ends the editor. A running test is cancelled first, so its context never outlives the editor.

@@ -25,6 +25,7 @@ Das Ergebnis öffnet sich als Meldung unter dem Namen der Connection.
 ## Wenn ein Test fehlschlägt
 
 - Die sichere Verbindung scheitert am Zertifikat eines Geräts in deinem privaten Netz: Die TUI fragt „Ist das dein eigenes Gerät?“, und nach einem Ja läuft der Test erneut.
+- Die Connection wartet auf Freigabe und ihr Service hat ein Zertifikat: Der Test sieht sich trotzdem das Zertifikat des Geräts an und fragt oder sagt, was damit nicht stimmt. Ein Ja gibt eine nie freigegebene Connection nicht frei, die Meldung nennt dann den zweiten Schritt: Zugriff, dann Freigaben.
 - Server antwortet nicht oder sichere Verbindung scheitert: prüfe die `Basis-URL` des Services und dein Netz.
 - Der Service lehnt das Credential ab oder verweigert: prüfe die Secrets des Credentials und die Rechte des Tokens.
 - Ein Secret fehlt: öffne Credentials, bearbeite das Credential und trage das Secret dort ein.

@@ -57,9 +57,6 @@ func TestUpdateBehaviourNeedsAnEncryptedUnlockedVault(t *testing.T) {
 	lowWorkFactor(t)
 	plain := New(t.TempDir())
 	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
-	if err := plain.Set("gh", "token", "synthetic", nil); err != nil {
-		t.Fatal(err)
-	}
 	if err := plain.SetUpdateBehaviour(UpdateLock); !errors.Is(err, ErrNotEncrypted) {
 		t.Errorf("SetUpdateBehaviour() on an unencrypted vault = %v, want ErrNotEncrypted", err)
 	}
@@ -341,9 +338,6 @@ func TestEffectiveSettingsFollowTheVaultState(t *testing.T) {
 	lowWorkFactor(t)
 	plain := New(t.TempDir())
 	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
-	if err := plain.Set("gh", "token", "synthetic", nil); err != nil {
-		t.Fatal(err)
-	}
 	if got, err := EffectiveSettings(plain); got != DefaultSettings() || err != nil {
 		t.Errorf("EffectiveSettings(unencrypted) = %+v, %v, want the defaults", got, err)
 	}

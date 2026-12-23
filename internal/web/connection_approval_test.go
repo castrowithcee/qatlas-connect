@@ -204,31 +204,36 @@ func TestGuidedConnectionApprovalFailureIsAWarning(t *testing.T) {
 	}
 }
 
-// TestGuidedConnectionUnencryptedVaultShowsNoApprovalNotice proves an unencrypted vault gets no approval
-// notice at all, never a false "approved".
-func TestGuidedConnectionUnencryptedVaultShowsNoApprovalNotice(t *testing.T) {
+// A save whose secrets go into a vault without a passphrase is refused with the next step, on the overview as
+// on the form, and writes neither the vault nor the configuration.
+func TestVaultWithoutAPassphraseRefusesTheGuidedConnection(t *testing.T) {
 	v := vaultAbsent(t)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	s, _, _, _ := newConnectionTestServer(t, v)
-	cookie, csrf := coupleAndApprove(t, s, nil) // an unencrypted vault needs no admin approval either
-
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()), vaulttest.Secret{Credential: "kept", Role: "token", Value: "synthetic-kept"})
+	s, _, _, path := newConnectionTestServer(t, v)
+	cookie, csrf := coupleAndApprove(t, s, nil)
+	read := func(file string) string {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	document := filepath.Join(v.Dir(), "secrets.json")
 	form := createBookConnForm(t, s, cookie)
-	rec := s.postForm(t, "/connections/new/review", s.addr, cookie, "http://"+s.addr, csrf, form)
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want 303, body: %s", rec.Code, rec.Body.String())
-	}
-	location := rec.Header().Get("Location")
-	if location != s.path("/connections/book-conn?created=1") {
-		t.Fatalf("redirect location = %q, want no message carried in it", location)
-	}
+	vaultBefore, configBefore := read(document), read(path)
 
-	result := s.request(t, http.MethodGet, location, s.addr, cookie, nil)
-	body := result.Body.String()
-	if strings.Contains(body, "approved") || strings.Contains(body, "stays open") || strings.Contains(body, "approval failed") {
-		t.Fatalf("an unencrypted vault must show no approval notice at all:\n%s", body)
+	rec := s.postForm(t, "/connections/new/review", s.addr, cookie, "http://"+s.addr, csrf, form)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want the form again with the reason", rec.Code)
 	}
-	if !strings.Contains(body, "Connection created.") {
-		t.Fatalf("the plain creation notice is missing:\n%s", body)
+	overview := s.request(t, http.MethodGet, "/", s.addr, cookie, nil)
+	for name, body := range map[string]string{"form": rec.Body.String(), "overview": overview.Body.String()} {
+		if !strings.Contains(body, "qconnect vault encrypt") || !strings.Contains(body, "qconnect tui") {
+			t.Errorf("the %s does not say how to set the passphrase", name)
+		}
+	}
+	if read(document) != vaultBefore || read(path) != configBefore {
+		t.Error("the vault or the configuration changed")
 	}
 }
 

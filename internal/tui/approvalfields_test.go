@@ -11,7 +11,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
@@ -24,7 +23,6 @@ var formScopeFields = []string{"Credential", "Effects", "Targets", "Tools", "Exc
 // comparison, the screen or the rule forgets fails here.
 func TestEveryScopeFieldIsShownWhenItChanges(t *testing.T) {
 	_, cfg, v := newApprovalFixture(t, filepath.Join(t.TempDir(), "qconnect"), rand.Text())
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	mustNoError(t, v.Set("other", "token-id", rand.Text(), nil))
 	report, err := approval.Pending(cfg, v)
 	if err != nil || len(report.Open) != 1 {

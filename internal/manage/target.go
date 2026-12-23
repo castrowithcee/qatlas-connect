@@ -60,7 +60,11 @@ func (s *Service) CanBrowseTargets(providerID string) bool {
 // vault-locked, missing-secret, approval-required, runtime, and for a draft unsaved-secret,
 // certificates-unconfirmed and vault-locked-here); the text is fixed per code and never carries anything a
 // provider or a value said.
-type TargetChoiceError struct{ Code string }
+type TargetChoiceError struct {
+	Code string
+	// noPassphrase tells a vault without a passphrase from a locked one, which share the code vault-locked.
+	noPassphrase bool
+}
 
 func (e *TargetChoiceError) Error() string {
 	switch e.Code {
@@ -71,6 +75,9 @@ func (e *TargetChoiceError) Error() string {
 	case "unsupported-capability":
 		return "this provider cannot list its targets"
 	case "vault-locked":
+		if e.noPassphrase {
+			return vault.ErrNoPassphrase.Error()
+		}
 		return "the vault is locked"
 	case "missing-secret":
 		return "a credential of the connection is missing"
@@ -396,7 +403,7 @@ func classifyTargetError(err error) *TargetChoiceError {
 	case errors.Is(err, config.ErrTargetBrowseUnsupported):
 		return &TargetChoiceError{Code: "unsupported-capability"}
 	case errors.As(err, &locked):
-		return &TargetChoiceError{Code: "vault-locked"}
+		return &TargetChoiceError{Code: "vault-locked", noPassphrase: locked.NoPassphrase}
 	case errors.As(err, &missing):
 		return &TargetChoiceError{Code: "missing-secret"}
 	case errors.As(err, &unapproved):

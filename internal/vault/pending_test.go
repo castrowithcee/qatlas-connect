@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func TestCredentialIDSurvivesPendingMergeAndUnlock(t *testing.T) {
@@ -64,31 +62,6 @@ func TestRecordCredentialIDsInEveryState(t *testing.T) {
 		}
 		if _, err := os.Stat(v.Dir()); !os.IsNotExist(err) {
 			t.Errorf("an absent vault was created: %v", err)
-		}
-	})
-
-	t.Run("unencrypted", func(t *testing.T) {
-		v := New(vaulttest.Unencrypted(t, t.TempDir()))
-		if err := v.Set("reader", "token", "x", nil); err != nil {
-			t.Fatal(err)
-		}
-		before, _ := os.ReadFile(v.plainPath())
-		n, undo, err := v.RecordCredentialIDs(ids)
-		if err != nil || n != 1 {
-			t.Fatalf("RecordCredentialIDs() = %d, %v, want 1", n, err)
-		}
-		doc, _ := loadPlainDocument(v.plainPath())
-		if e, _ := doc.byName("reader"); e.CredentialID != idReader || e.Roles["token"] != "x" {
-			t.Errorf("entry = %+v", e)
-		}
-		if _, ok := doc.byName("missing"); ok {
-			t.Error("an entry was created for a name the vault does not hold")
-		}
-		if err := undo(); err != nil {
-			t.Fatal(err)
-		}
-		if after, _ := os.ReadFile(v.plainPath()); !bytes.Equal(before, after) {
-			t.Errorf("undo left\n%s\nwant\n%s", after, before)
 		}
 	})
 

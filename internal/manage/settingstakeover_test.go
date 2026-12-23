@@ -172,10 +172,8 @@ func TestUntrustedSettingsNoTakeover(t *testing.T) {
 func TestUnencryptedAndLockedNoTakeover(t *testing.T) {
 	dir := t.TempDir()
 	plain := vault.New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
-	if err := plain.Set("c", "token", "synthetic", nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()),
+		vaulttest.Secret{Credential: "c", Role: "token", Value: "synthetic"})
 	store := config.NewStore(filepath.Join(dir, "config.yaml"))
 	cfg := store.New()
 	cfg.Vault.IdleTimeout = "2h"

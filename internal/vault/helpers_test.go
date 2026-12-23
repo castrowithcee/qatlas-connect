@@ -56,24 +56,10 @@ func writeSecretsDoc(t *testing.T, v *Vault, doc *document) {
 	}
 }
 
-// heldDocument returns the document of an unencrypted vault or one unlocked in this process.
+// heldDocument returns the document of a vault unlocked in this process.
 func heldDocument(t *testing.T, v *Vault) *document {
 	t.Helper()
 	doc, err := v.load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return doc
-}
-
-// plainDocument reads secrets.json of the vault directly, approvals included.
-func plainDocument(t *testing.T, v *Vault) *document {
-	t.Helper()
-	data, err := os.ReadFile(v.plainPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := decodeDocument(v.plainPath(), data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +101,7 @@ func (v *Vault) pendingFiles() ([]string, error) {
 	return names, nil
 }
 
-// loadPlainDocument reads secrets.json the way an unencrypted vault does: approvals are dropped.
+// loadPlainDocument reads secrets.json without its approvals.
 func loadPlainDocument(path string) (*document, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -159,3 +145,6 @@ func settingsMAC(key *kitvault.Key, doc settingsDocument) (string, error) {
 func (v *Vault) ApproveWithToken(value string, current []Scope, only []string, now time.Time) (TokenApproval, error) {
 	return v.ApproveWithTokenConnections(value, current, nil, nil, only, now)
 }
+
+// plainPath is the plaintext document of a vault an earlier release left unencrypted.
+func (v *Vault) plainPath() string { return filepath.Join(v.dir, plainFile) }

@@ -85,6 +85,9 @@ func (m *Model) startVaultMigrate() tea.Cmd {
 		return nil
 	}
 
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(m.startVaultMigrate)
+	}
 	if m.vaultState() == vault.StateLocked {
 		return m.startVaultCurrentPassphrase(
 			tMigratePassphraseTitle,

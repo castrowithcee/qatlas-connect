@@ -46,10 +46,10 @@ func invokeContactsCreate(ctx context.Context, resolved *config.Resolved, secret
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&input) != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	if err := input.validate(); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {

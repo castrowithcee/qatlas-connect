@@ -25,12 +25,10 @@ func TestVaultRetriesFilesAndSharesTheWriteLock(t *testing.T) {
 	if opts.Files.Lock != ".secrets.lock" {
 		t.Errorf("lock file = %q, want .secrets.lock", opts.Files.Lock)
 	}
-	for _, encrypted := range []bool{false, true} {
-		e := newConcEnv(t, encrypted)
-		info, err := os.Stat(filepath.Join(e.a.Dir(), ".secrets.lock"))
-		if err != nil || !info.Mode().IsRegular() {
-			t.Errorf("encrypted=%v: lock file after a write = %v, %v", encrypted, info, err)
-		}
-		noTempFiles(t, e.a.Dir())
+	e := newConcEnv(t)
+	info, err := os.Stat(filepath.Join(e.a.Dir(), ".secrets.lock"))
+	if err != nil || !info.Mode().IsRegular() {
+		t.Errorf("lock file after a write = %v, %v", info, err)
 	}
+	noTempFiles(t, e.a.Dir())
 }

@@ -7,7 +7,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // Switching a stored vault credential to the system keyring or to env while the vault still holds a secret
@@ -20,17 +19,18 @@ func TestVaultTypeChangeRefusedWhileASecretIsStored(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "qconnect")
 			path := filepath.Join(dir, "config.yaml")
 			store := newTestStore(t, path)
-			secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
+			secrets, _ := newVaultResolver(t, dir)
 
 			cfg := newTestConfig(t)
 			mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeVault}))
 			mustNoError(t, store.Save(cfg))
-			mustNoError(t, secrets.SetVault("reader", "token-secret", "canary-orphan-vault-9a1c", nil))
+			mustNoError(t, secrets.SetVault("reader", "token-secret", "canary", func(string) (string, error) { return "hunter2", nil }))
 
 			m, err := buildModel(store, nil, secrets, nil)
 			if err != nil {
 				t.Fatalf("New() = %v", err)
 			}
+			m.startAdminSession()
 			editEntry(t, m, "reader")
 			focusField(t, m, storageLabel)
 			selectChoice(t, m, newStorage)
@@ -40,14 +40,12 @@ func TestVaultTypeChangeRefusedWhileASecretIsStored(t *testing.T) {
 				t.Fatalf("error = %q, want it to name the stored role", m.fail)
 			}
 			saved, err := loadTestConfig(t, path)
-			if err != nil {
-				t.Fatalf("Load() = %v", err)
-			}
+			mustNoError(t, err)
 			if got := saved.Credentials["reader"].Type; got != config.CredentialTypeVault {
 				t.Errorf("the type changed to %q although a secret is stored in the vault", got)
 			}
-			got, found, _, err := vault.New(dir).Get("reader", "token-secret", nil)
-			if err != nil || !found || got != "canary-orphan-vault-9a1c" {
+			got, found, _, err := vault.New(dir).Get("reader", "token-secret", func(string) (string, error) { return "hunter2", nil })
+			if err != nil || !found || got != "canary" {
 				t.Errorf("the vault secret is gone: %q, %v, %v", got, found, err)
 			}
 

@@ -6,6 +6,7 @@ func init() {
 	expectGuarded(
 		"AssociateEmailIdentityCertificate",
 		"CreateConfigurationSet", "CreateContactList",
+		"UpdateContactList",
 		"CreateExportJob",
 		"CreateImportJob",
 		"CreateMultiRegionEndpoint",

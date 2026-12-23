@@ -232,18 +232,18 @@ func TestDraftTargetsNeedSavedSecrets(t *testing.T) {
 	}
 }
 
-func TestDraftTargetsWithoutEncryptedVaultReadLikeAConnectionTest(t *testing.T) {
+// A vault without a passphrase hands a draft nothing and says what is missing, under the code of a locked one.
+func TestDraftTargetsOfAVaultWithoutAPassphrase(t *testing.T) {
 	plain := vault.New(t.TempDir())
-	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
-	if err := plain.Set("vault-cred", "token", canarySecret, nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()),
+		vaulttest.Secret{Credential: "vault-cred", Role: "token", Value: canarySecret})
 	f := newBrowseFixture(t, plain)
 	f.readSecret = true
 	f.list = func(config.TargetListRequest) (config.TargetPage, error) { return config.TargetPage{}, nil }
-	if _, _, err := f.svc.ListDraftTargets(context.Background(), AdminProof{}, vaultDraft(),
-		config.TargetListRequest{Kind: "space"}); err != nil || f.seen != canarySecret {
-		t.Errorf("unencrypted vault: err = %v, secret read %v", err, f.seen == canarySecret)
+	_, _, err := f.svc.ListDraftTargets(context.Background(), AdminProof{}, vaultDraft(),
+		config.TargetListRequest{Kind: "space"})
+	if choiceCode(err) != "vault-locked" || !strings.Contains(err.Error(), "no passphrase yet") || f.seen != "" {
+		t.Errorf("err = %v, secret read %v, want vault-locked with the missing passphrase", err, f.seen != "")
 	}
 }
 

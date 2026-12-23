@@ -197,6 +197,7 @@ type nodeJSON struct {
 	MaxTries            json.Number            `json:"maxTries"`
 	WaitBetweenTries    json.Number            `json:"waitBetweenTries"`
 	OnError             string                 `json:"onError"`
+	ExtendsCredential   string                 `json:"extendsCredential"`
 	CustomTelemetryTags *nodeTelemetryTagsJSON `json:"customTelemetryTags"`
 	CreatedAt           string                 `json:"createdAt"`
 	UpdatedAt           string                 `json:"updatedAt"`
@@ -552,6 +553,9 @@ var nodeWriteSchema = `{"type":"object","properties":{` +
 	`"credentials":` + nodeCredentialsSchema + `,` + readOnlyNodeProperties + `},` +
 	`"required":["id","name","type"],"additionalProperties":false}`
 
+// maxExtendsCredentialLength bounds the extends_credential member of a node.
+const maxExtendsCredentialLength = 128
+
 // readOnlyNodeProperties are the node attributes workflows.get reports beyond the core ones. All are written
 // except created_at and updated_at, which n8n marks read-only: those are accepted and never sent.
 var readOnlyNodeProperties = `"notes_in_flow":{"type":"boolean"},` +
@@ -561,6 +565,7 @@ var readOnlyNodeProperties = `"notes_in_flow":{"type":"boolean"},` +
 	`"on_error":{"type":"string","maxLength":` + strconv.Itoa(maxCredentialTextLength) + `},` +
 	`"custom_telemetry_tags":{"type":"object","properties":{"tag":` + telemetryTagsSchema + `},` +
 	`"additionalProperties":false},` +
+	`"extends_credential":{"type":"string","minLength":1,"maxLength":` + strconv.Itoa(maxExtendsCredentialLength) + `},` +
 	`"created_at":{"type":"string","maxLength":64},"updated_at":{"type":"string","maxLength":64}`
 
 // nodeInput is one node argument of workflows.create or workflows.update, in this provider's own snake_case
@@ -579,17 +584,16 @@ type nodeInput struct {
 	// WebhookID is set only by restoreWithheld, never from an argument.
 	WebhookID string `json:"-"`
 	// Execution attributes; wire sends each only when set. Numbers stay json.Number so large values stay exact.
-	Notes            string                 `json:"notes"`
-	NotesInFlow      *bool                  `json:"notes_in_flow"`
-	ExecuteOnce      *bool                  `json:"execute_once"`
-	AlwaysOutputData *bool                  `json:"always_output_data"`
-	RetryOnFail      *bool                  `json:"retry_on_fail"`
-	MaxTries         json.Number            `json:"max_tries"`
-	WaitBetweenTries json.Number            `json:"wait_between_tries"`
-	OnError          string                 `json:"on_error"`
-	TelemetryTags    *nodeTelemetryTagsJSON `json:"custom_telemetry_tags"`
-	// ExtendsCredential is offered by workflows.create only.
-	ExtendsCredential string `json:"extends_credential"`
+	Notes             string                 `json:"notes"`
+	NotesInFlow       *bool                  `json:"notes_in_flow"`
+	ExecuteOnce       *bool                  `json:"execute_once"`
+	AlwaysOutputData  *bool                  `json:"always_output_data"`
+	RetryOnFail       *bool                  `json:"retry_on_fail"`
+	MaxTries          json.Number            `json:"max_tries"`
+	WaitBetweenTries  json.Number            `json:"wait_between_tries"`
+	OnError           string                 `json:"on_error"`
+	TelemetryTags     *nodeTelemetryTagsJSON `json:"custom_telemetry_tags"`
+	ExtendsCredential string                 `json:"extends_credential"`
 	// created_at and updated_at are accepted by the schema and not decoded: n8n marks them read-only.
 }
 
@@ -644,6 +648,13 @@ func (n nodeInput) wire() map[string]any {
 	return n.addExtendsCredential(out)
 }
 
+func (n nodeInput) addExtendsCredential(out map[string]any) map[string]any {
+	if n.ExtendsCredential != "" {
+		out["extendsCredential"] = n.ExtendsCredential
+	}
+	return out
+}
+
 const writeSaveFlagSchema = `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["DEFAULT"]}]}`
 
 // settingsWriteSchema is the JSON Schema of the workflow settings this provider offers, the subset of
@@ -665,7 +676,7 @@ var settingsWriteSchema = `{"type":"object","properties":{` +
 	`"time_saved_mode":{"type":"string","enum":["fixed","dynamic"]},` +
 	`"time_saved_per_execution":{"type":"number"},` +
 	`"redaction_policy":{"type":"string","enum":["none","non-manual","manual-only","all"]},` +
-	`"available_in_mcp":{"type":"boolean"},` +
+	`"redact_caller_executions":{"type":"boolean"},"available_in_mcp":{"type":"boolean"},` +
 	`"binary_mode":{"type":"string","maxLength":` + strconv.Itoa(maxCredentialTextLength) + `},` +
 	`"credential_resolver_id":{"type":"string","maxLength":` + strconv.Itoa(maxCredentialTextLength) + `},` +
 	`"custom_telemetry_tags":` + telemetryTagsSchema + `},"additionalProperties":false}`
@@ -687,11 +698,10 @@ type settingsInput struct {
 	TimeSavedMode            string          `json:"time_saved_mode"`
 	TimeSavedPerExecution    *float64        `json:"time_saved_per_execution"`
 	RedactionPolicy          string          `json:"redaction_policy"`
+	RedactCallerExecutions   *bool           `json:"redact_caller_executions"`
 	AvailableInMCP           *bool           `json:"available_in_mcp"`
 	// TelemetryTags: nil means not set.
 	TelemetryTags []telemetryTagJSON `json:"custom_telemetry_tags"`
-	// RedactCallerExecutions is offered by workflows.create only.
-	RedactCallerExecutions *bool `json:"redact_caller_executions"`
 }
 
 // wire converts the settings argument to the camelCase shape n8n's own settings object reads.
@@ -745,6 +755,13 @@ func (s settingsInput) wire() map[string]any {
 	return s.addCallerRedaction(out)
 }
 
+func (s settingsInput) addCallerRedaction(out map[string]any) map[string]any {
+	if s.RedactCallerExecutions != nil {
+		out["redactCallerExecutions"] = *s.RedactCallerExecutions
+	}
+	return out
+}
+
 // defaultSetting is what workflows.get reports for a save setting n8n has not set; n8n's write schema takes
 // no such value, so it is never sent.
 const defaultSetting = "DEFAULT"
@@ -776,13 +793,14 @@ func workflowWriteArguments(withheld string) []capability.Argument {
 		{Name: "nodes", Description: "Every node of the workflow, replacing whatever it held before; the id, " +
 			"name, and type n8n itself validates are required, and a credential reference carries only the id " +
 			"and name n8n itself resolves. The execution attributes workflows.get reports for a node (notes, " +
-			"on_error, retry_on_fail, and the like) are written; created_at and updated_at are accepted and " +
-			"not written, so a read node can be sent back unchanged. " + withheld, Required: true},
+			"on_error, retry_on_fail, extends_credential, and the like) are written; created_at and updated_at " +
+			"are accepted and not written, so a read node can be sent back unchanged. " + withheld, Required: true},
 		{Name: "connections", Description: "How the nodes are wired together, keyed by source node name, " +
 			"replacing whatever the workflow held before", Required: true},
 		{Name: "settings", Description: "Execution and behaviour settings of the workflow, replacing whatever " +
-			"it held before; {} keeps n8n's own defaults. A save setting read as DEFAULT is accepted and not " +
-			"written, which leaves n8n's default; binary_mode and credential_resolver_id are accepted and not " +
+			"it held before; {} keeps n8n's own defaults. redact_caller_executions says whether a workflow that " +
+			"calls this one as a sub-workflow has its executions redacted like this one; n8n's default is true. " +
+			"A save setting read as DEFAULT is accepted and not written, which leaves n8n's default; binary_mode and credential_resolver_id are accepted and not " +
 			"written", Required: true},
 	}
 }

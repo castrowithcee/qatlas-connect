@@ -475,6 +475,9 @@ func (m *Model) beginImportWrite() tea.Cmd {
 		return nil
 	}
 	if e.hasSecrets && e.store == config.CredentialTypeVault {
+		if m.vaultUnencrypted() {
+			return m.withVaultPassphrase(m.beginImportWrite)
+		}
 		offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
 		if err != nil {
 			m.fail = m.redactor.Apply(err.Error())
