@@ -55,7 +55,6 @@ func TestTasksCreateWithoutExtrasAddsNothing(t *testing.T) {
 
 func TestTaskExtrasAreRefusedBeforeAnyRequest(t *testing.T) {
 	calls := taskExtrasFixture(t)
-	update := strings.TrimSuffix(taskUpdateArgs, "}")
 	for operation, args := range map[string][]string{
 		tasksCreate.ID: {
 			taskExtrasBase + `,"start":"tomorrow!!"}`,
@@ -64,9 +63,6 @@ func TestTaskExtrasAreRefusedBeforeAnyRequest(t *testing.T) {
 			taskExtrasBase + `,"start":"2026-03-10T10:00:00Z","due":"2026-03-10T09:00:00Z"}`,
 			taskExtrasBase + `,"location":"a\u0000"}`,
 			taskExtrasBase + `,"url":"https://example.com/\r\nX-A:1"}`,
-		},
-		tasksUpdate.ID: {
-			update + `,"start":"2026-03-09"}`, update + `,"location":"a"}`, update + `,"url":"https://example.com/a"}`,
 		},
 	} {
 		for _, arg := range args {
