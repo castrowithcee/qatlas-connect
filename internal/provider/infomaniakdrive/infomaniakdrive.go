@@ -538,24 +538,7 @@ func Register(reg *capability.Registry) error {
 			Validate:    validateTarget,
 			ValidateSet: func(values []string) error { _, err := parseAllowlist(values); return err },
 		},
-		Profiles: []config.ToolProfile{{
-			ID: "read", Title: "Read files", Recommended: true,
-			Description: "lists the reachable drives, lists folder contents page by page, and reads file and " +
-				"folder metadata and bounded content, lists the trash, or writes a file to a released local path; " +
-				"changes nothing in kDrive",
-			Tools: []string{drivesList.ID, filesList.ID, filesStat.ID, filesGet.ID, filesDownload.ID, trashListDescriptor.ID},
-		}, {
-			ID: "write", Title: "Read and organise files",
-			Description: "also creates a confirmed folder and renames, moves, or copies one confirmed file or " +
-				"folder inside one drive; never uploads, shares, or deletes",
-			Tools: []string{drivesList.ID, filesList.ID, filesStat.ID, filesGet.ID, filesDownload.ID, foldersCreate.ID,
-				filesRename.ID, filesMove.ID, filesCopy.ID},
-		}, {
-			ID: "upload", Title: "Read and upload files",
-			Description: "also uploads one confirmed file into a folder of a drive, or replaces the content of one " +
-				"file given its current etag, from a released local file or inline up to 4 MiB; never shares or deletes",
-			Tools: []string{drivesList.ID, filesList.ID, filesStat.ID, filesGet.ID, filesDownload.ID, filesUpload.ID},
-		}},
+		Profiles: toolProfiles(),
 	}, TestConnection); err != nil {
 		return err
 	}
@@ -573,6 +556,7 @@ func Register(reg *capability.Registry) error {
 		capability.Operation{Descriptor: filesMove, Handler: capability.Handler(invokeFilesMove)},
 		capability.Operation{Descriptor: filesCopy, Handler: capability.Handler(invokeFilesCopy)},
 		capability.Operation{Descriptor: filesUpload, Handler: capability.Handler(invokeFilesUpload)},
+		capability.Operation{Descriptor: filesReplace, Handler: capability.Handler(invokeFilesReplace)},
 		capability.Operation{Descriptor: trashListDescriptor, Handler: capability.Handler(invokeTrashList)},
 		capability.Operation{Descriptor: filesTrash, Handler: capability.Handler(invokeFilesTrash)},
 		capability.Operation{Descriptor: trashRestore, Handler: capability.Handler(invokeTrashRestore)},

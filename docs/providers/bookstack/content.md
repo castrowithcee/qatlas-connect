@@ -37,7 +37,7 @@ at most 1900 characters) and `description_html` (at most 2000 characters), `tags
 requires `book_id` and `name`, `chapters.update` requires only `id`. `books.update` and `chapters.update`
 need at least one field to change. A violation of these limits is refused locally as `invalid-request` before
 any secret is read and before any request. A description cannot be emptied through these tools. For deleting
-see [Deleting](#deleting), for cover images see [Cover images](#cover-images).
+see [Deleting](#deleting), for cover images see [Cover images](#cover-images); `books.create` can set one with `local_path`.
 
 - `tags` replaces all existing tags; an empty list removes them. Omit `tags` to keep them.
 - `default_template_id` is the identifier of a template page. On `update`, `null` removes the default
@@ -67,7 +67,8 @@ never be rendered or run.
 
 `bookstack.shelves.create` and `bookstack.shelves.update` take `name` (1 to 255 characters), at most one of
 `description` (at most 1900 characters) and `description_html` (at most 2000 characters), `tags`, and `books`.
-`create` requires `name`, `update` requires `id` and at least one field to change.
+`create` requires `name`, `update` requires `id` and at least one field to change. `create` can set a cover image with
+`local_path`, see [Cover images](#cover-images).
 
 - `tags` replaces all existing tags; an empty list removes them. Omit `tags` to keep them.
 - `books` is an ordered list of at most 500 unique positive book identifiers. On `update` it replaces all books
@@ -89,6 +90,10 @@ request is a multipart `POST` with `_method=PUT` and the file in the field `imag
 the other fields and is a valid change on its own, and `false` sends nothing. On a connection with targets the
 book is proven and the shelf variants are refused (see [Targets](README.md#targets)). All of these require
 confirmation, are not part of any profile, send one request without retry, and `set-cover` is not idempotent.
+
+`books.create` and `shelves.create` take an optional `local_path` with the same file rules and set the cover in the
+create request itself, a multipart `POST` with the other arguments as form fields. Only such a call needs a
+directory released for reading; without `local_path` the tools work on any connection that offers them.
 
 ## Tags and instance information
 
@@ -123,9 +128,9 @@ same instead of failing the write, which has taken effect.
 
 `pages.create` takes `name` and exactly one of `book_id` and `chapter_id`, and exactly one of `html` and
 `markdown`. It takes optional `tags` (at most 50 entries of `name` and `value`, each at most 255 characters)
-and `priority` (0 or more, the position among the siblings). `pages.update` takes `id` and any of `name`,
-`html` or `markdown` (mutually exclusive), `tags`, `priority`, and `changelog` (1 to 180 characters, the note
-of the new revision). BookStack stores a revision when the content or title changes or when a `changelog` is
+`priority` (0 or more, the position among the siblings), and `changelog` (1 to 180 characters, the note of the
+first revision; BookStack's standard text when omitted). `pages.update` takes `id` and any of `name`,
+`html` or `markdown` (mutually exclusive), `tags`, `priority`, and `changelog` (the note of the new revision). BookStack stores a revision when the content or title changes or when a `changelog` is
 given. `html` or `markdown` larger than 1 MiB, more or longer tags, and `html` together with `markdown` are
 refused locally as `invalid-request` before any secret is read and before any request. Draft and template
 status and revisions cannot be set; BookStack offers no API for them.

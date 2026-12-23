@@ -11,6 +11,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // failingStore is a credential store that answers every read with err.
@@ -23,6 +24,7 @@ func (s failingStore) Delete(string) error                         { return s.er
 func TestMissingForwardFieldNamesNoVariable(t *testing.T) {
 	set := func(string) string { return "from-env-value" }
 	v := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("shared", "other", "x", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -55,6 +57,7 @@ func TestForwardFieldNamesWhyTheVaultCannotBeRead(t *testing.T) {
 		t.Skip("the mode does not govern access on Windows")
 	}
 	v := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("shared", "user", "stored-value", nil); err != nil {
 		t.Fatal(err)
 	}

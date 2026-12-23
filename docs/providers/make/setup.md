@@ -91,7 +91,7 @@ says more. Which tools a connection can reach at all depends on its mode and tar
 | Tools | Scopes |
 | --- | --- |
 | List and read scenarios, read a blueprint, list and read runs | `scenarios:read` |
-| Create, update, start, stop a scenario | `scenarios:read`, `scenarios:write` |
+| Create, update, start, stop a scenario | `scenarios:read`, `scenarios:write`; `templates:read` as well to create one with a `template_id` |
 | Run a scenario on demand | `scenarios:read`, `scenarios:write`, `scenarios:run` |
 
 Create, update, start, and stop also read the scenario they change; the connection test itself needs

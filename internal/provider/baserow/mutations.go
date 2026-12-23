@@ -51,22 +51,26 @@ const mutationOutputRow = rowSchema
 
 var rowsCreate = capability.Descriptor{
 	ID: Provider + ".rows.create", Version: 1, Title: "Create a Baserow row",
-	Description: "Create one row in a table with cell values keyed by field name. " + changeNote,
-	Tags:        []string{"baserow", "rows", "create", "records"}, Provider: Provider,
+	Description: "Create one row in a table with cell values keyed by field name, at the end or before the row " +
+		"named by before_id. " + changeNote,
+	Tags: []string{"baserow", "rows", "create", "records"}, Provider: Provider,
 	Risk: rowChangeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"table_id":` + idSchema + `,"fields":` +
-		fieldsInputSchema + `},"required":["table_id","fields"],"additionalProperties":false}`),
+		fieldsInputSchema + `,"before_id":` + idSchema + `},"required":["table_id","fields"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(mutationOutputRow),
 	Arguments: []capability.Argument{tableIDArgument,
-		{Name: "fields", Required: true, Description: "Cell values keyed by field name; {} creates an empty row"}},
+		{Name: "fields", Required: true, Description: "Cell values keyed by field name; {} creates an empty row"},
+		{Name: "before_id", Description: "Row of the same table to place the new row before; the end of the table when omitted"}},
 	Fields: []capability.Field{
 		{Name: "id", Description: "Identifier of the new row"},
 		{Name: "order", Description: "Row order as Baserow reports it"},
 		{Name: "fields", Description: "Cell values as Baserow reports them"},
 		{Name: "omitted_fields", Description: omittedNote},
 	},
-	Examples: []capability.Example{{Description: "Create a row",
-		Arguments: json.RawMessage(`{"table_id":1,"fields":{"Name":"Acme"}}`)}},
+	Examples: []capability.Example{
+		{Description: "Create a row", Arguments: json.RawMessage(`{"table_id":1,"fields":{"Name":"Acme"}}`)},
+		{Description: "Create a row before another",
+			Arguments: json.RawMessage(`{"table_id":1,"fields":{"Name":"Acme"},"before_id":3}`)}},
 }
 
 var rowsUpdate = capability.Descriptor{
@@ -252,6 +256,16 @@ func invokeRowsUpdate(ctx context.Context, resolved *config.Resolved, secrets *s
 	return changeRow(ctx, "update row", http.MethodPatch, "update", resolved, secrets, red, raw, true)
 }
 
+// rowWriteQuery is the query of a row write; the create endpoints name the row to insert before "before", the
+// move endpoint "before_id".
+func rowWriteQuery(beforeID int64) url.Values {
+	query := url.Values{"user_field_names": {"true"}}
+	if beforeID > 0 {
+		query.Set("before", strconv.FormatInt(beforeID, 10))
+	}
+	return query
+}
+
 // changeRow runs rows.create and rows.update. The field read is the only provider I/O before a
 // schema-based refusal; the change itself is one request.
 func changeRow(ctx context.Context, op, method, right string, resolved *config.Resolved, secrets *secret.Resolver,
@@ -274,8 +288,8 @@ func changeRow(ctx context.Context, op, method, right string, resolved *config.R
 	if err := client.checkFields(fields, input.Fields); err != nil {
 		return nil, err
 	}
-	query := url.Values{"user_field_names": {"true"}}
-	data, err := client.sendOnce(ctx, op, method, rowChangePath(input.TableID, input.RowID), query, body, right)
+	data, err := client.sendOnce(ctx, op, method, rowChangePath(input.TableID, input.RowID),
+		rowWriteQuery(input.BeforeID), body, right)
 	if err != nil {
 		return nil, err
 	}

@@ -361,25 +361,17 @@ func (m *Model) askFinding(revert bool) tea.Cmd {
 // because this runs in the admin session (or against an unencrypted vault), like the rename key.
 func (m *Model) planFinding(f renameFinding, revert bool) tea.Cmd {
 	m.clearMessages()
-	var (
-		plan *manage.RenamePlan
-		err  error
-	)
-	switch {
-	case revert:
-		plan, err = m.svc.PlanRevertRename(f.from, f.to, true)
-	case f.leftover:
-		plan, err = m.svc.PlanRename(f.kind, f.from, f.to, true)
-	default:
-		plan, err = m.svc.PlanAdopt(f.kind, f.from, f.to, true)
-	}
-	if err != nil {
-		m.fail = m.redactor.Apply(err.Error())
-		return nil
-	}
-	m.rename = &renameState{kind: f.kind, old: f.from, plan: plan, back: screenFindings}
-	m.screen = screenRename
-	return nil
+	svc := m.svc
+	state := &renameState{kind: f.kind, old: f.from, back: screenFindings}
+	return m.planRename(state, func() (*manage.RenamePlan, error) {
+		switch {
+		case revert:
+			return svc.PlanRevertRename(f.from, f.to, true)
+		case f.leftover:
+			return svc.PlanRename(f.kind, f.from, f.to, true)
+		}
+		return svc.PlanAdopt(f.kind, f.from, f.to, true)
+	})
 }
 
 // findingsKeys is the key text of the findings screen, for the selected finding.

@@ -5,7 +5,7 @@ keywords: [vault settings, idle timeout, max unlock time, admin timeout, log ret
 ---
 # Vault settings
 
-These rows of the Vault page say how long the vault stays open and what happens on an update. They are stored in the vault itself, so you can change them only while it is encrypted and unlocked in this window. Otherwise they are read-only and say why. If the header says the vault is unlocked and they are still read-only, open Tokens under Access and press {enter} to enter the passphrase for this window.
+These rows of the Vault page say how long the vault stays open and what happens on an update. They are stored in the vault itself, so you can change them only while it is encrypted and unlocked in this window. Otherwise they are read-only and say why. If the header says the vault is unlocked and they are still read-only, press {enter} on the row `window passphrase` to enter the passphrase for this window. The vault stays unlocked for your agents.
 
 Write a duration as a number with a unit: `30m` is 30 minutes, `12h` is 12 hours.
 

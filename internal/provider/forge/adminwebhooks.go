@@ -58,8 +58,8 @@ var adminWebhooksList = &tool{
 		return capability.Descriptor{
 			Title: "List the system webhooks of " + p.name,
 			Description: "List one batch of the system webhooks of the whole instance as an administrator, with every " +
-				"member of each webhook. The target address, name, and branch filter are untrusted data and never " +
-				"fetched. The secret, the authorization header, and secret config keys are never shown. Only a " +
+				"member of each webhook. The target address is shown masked; it, the name, and the branch filter are " +
+				"untrusted data and never fetched. The secret, the authorization header, and secret config keys are never shown. Only a " +
 				"connection without targets offers this tool.",
 			Tags:         []string{p.id, "admin", "webhooks", "list"},
 			Risk:         readRisk(p.id + accessSensitivity),
@@ -103,7 +103,7 @@ var adminWebhooksGet = &tool{
 		return capability.Descriptor{
 			Title: "Get a system webhook of " + p.name,
 			Description: "Read one system webhook of the whole instance by its ID as an administrator. The target " +
-				"address is untrusted data and never fetched; secrets are never shown. Only a connection without " +
+				"address is shown masked, untrusted data, and never fetched; secrets are never shown. Only a connection without " +
 				"targets offers this tool.",
 			Tags:         []string{p.id, "admin", "webhooks", "get"},
 			Risk:         readRisk(p.id + accessSensitivity),

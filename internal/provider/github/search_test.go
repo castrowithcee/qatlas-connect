@@ -421,6 +421,62 @@ func TestSearchDropsRowsFromExclusions(t *testing.T) {
 	}
 }
 
+// The forced qualifiers are only an optimization: a row outside the targets, or one that cannot be placed, is
+// dropped by every search, with and without advanced_search and search_type, and by an owner target as by a
+// repository target. A connection without targets keeps every row.
+func TestSearchDropsRowsOutsideTheTargets(t *testing.T) {
+	issues := `{"total_count":2,"incomplete_results":false,"items":[` +
+		`{"number":1,"repository_url":"https://api.github.com/repos/foreign/any"},` +
+		`{"number":2,"repository_url":"https://api.github.com/repos/Octo-Org/Example"}]}`
+	f := &fakeGitHub{searchBodies: map[string]string{
+		"repositories": `{"total_count":2,"incomplete_results":false,"items":[` +
+			`{"full_name":"foreign/any"},{"full_name":"Octo-Org/Example"}]}`,
+		"code": `{"total_count":2,"incomplete_results":false,"items":[` +
+			`{"path":"a.go","repository":{"full_name":"foreign/any"}},` +
+			`{"path":"b.go","repository":{"full_name":"Octo-Org/Example"}}]}`,
+		"issues": issues,
+		"commits": `{"total_count":2,"incomplete_results":false,"items":[` +
+			`{"sha":"s1","repository":{"full_name":"foreign/any"},"commit":{"message":"m","author":{"name":"n"}}},` +
+			`{"sha":"s2","repository":{"full_name":"Octo-Org/Example"},"commit":{"message":"m","author":{"name":"n"}}}]}`,
+	}}
+	red := &redact.Redactor{}
+	core := application.New(registry(t), discoveryConfig(serve(t, f)), resolver(red, nil), red)
+	for _, tt := range []struct{ operation, arguments, key string }{
+		{repositoriesSearch.ID, `{"terms":"x"}`, "repositories"},
+		{codeSearch.ID, `{"terms":"x"}`, "files"},
+		{issuesSearch.ID, `{"terms":"x"}`, "issues"},
+		{issuesSearch.ID, `{"terms":"x","advanced_search":true}`, "issues"},
+		{issuesSearch.ID, `{"terms":"x","search_type":"semantic"}`, "issues"},
+		{pullRequestsSearch.ID, `{"terms":"x"}`, "pull_requests"},
+		{pullRequestsSearch.ID, `{"terms":"x","advanced_search":true}`, "pull_requests"},
+		{pullRequestsSearch.ID, `{"terms":"x","search_type":"semantic"}`, "pull_requests"},
+		{commitsSearch.ID, `{"terms":"x"}`, "commits"},
+	} {
+		for connection, want := range map[string]int{"org": 1, "starrepo": 1, "open": 2} {
+			raw, err := invoke(t, core, tt.operation, connection, tt.arguments, false)
+			if err != nil {
+				t.Fatalf("%s on %s: %v", tt.operation, connection, err)
+			}
+			var result map[string]json.RawMessage
+			var rows []json.RawMessage
+			if json.Unmarshal(raw, &result) != nil || json.Unmarshal(result[tt.key], &rows) != nil {
+				t.Fatalf("%s on %s = %s", tt.operation, connection, raw)
+			}
+			if len(rows) != want || !strings.Contains(string(raw), "Octo-Org/Example") ||
+				strings.Contains(string(raw), "foreign") != (want == 2) {
+				t.Errorf("%s %s on %s = %s, want %d rows", tt.operation, tt.arguments, connection, raw, want)
+			}
+		}
+	}
+
+	// A row without a readable repository cannot be checked, so a connection with targets drops it too.
+	f.searchBodies["code"] = `{"total_count":1,"incomplete_results":false,"items":[{"path":"a.go","repository":{}}]}`
+	raw, err := invoke(t, core, codeSearch.ID, "org", `{"terms":"x"}`, false)
+	if err != nil || strings.Contains(string(raw), "a.go") {
+		t.Errorf("a row without a repository = %s, %v, want it left out", raw, err)
+	}
+}
+
 // A positive qualifier that hits an exclusion is refused before any request, without naming the object; a
 // connection that only excludes keeps OR and parentheses, and other qualifiers.
 func TestSearchRefusesQualifiersOnExclusions(t *testing.T) {

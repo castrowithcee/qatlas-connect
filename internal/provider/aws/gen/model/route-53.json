@@ -68,6 +68,9 @@
           "target": "com.amazonaws.route53#CreateHealthCheck"
         },
         {
+          "target": "com.amazonaws.route53#CreateHealthCheckSource"
+        },
+        {
           "target": "com.amazonaws.route53#CreateHostedZone"
         },
         {
@@ -75,6 +78,9 @@
         },
         {
           "target": "com.amazonaws.route53#CreateQueryLoggingConfig"
+        },
+        {
+          "target": "com.amazonaws.route53#CreateResourceRecordSetProtections"
         },
         {
           "target": "com.amazonaws.route53#CreateReusableDelegationSet"
@@ -101,6 +107,9 @@
           "target": "com.amazonaws.route53#DeleteHealthCheck"
         },
         {
+          "target": "com.amazonaws.route53#DeleteHealthCheckSource"
+        },
+        {
           "target": "com.amazonaws.route53#DeleteHostedZone"
         },
         {
@@ -108,6 +117,9 @@
         },
         {
           "target": "com.amazonaws.route53#DeleteQueryLoggingConfig"
+        },
+        {
+          "target": "com.amazonaws.route53#DeleteResourceRecordSetProtections"
         },
         {
           "target": "com.amazonaws.route53#DeleteReusableDelegationSet"
@@ -155,10 +167,16 @@
           "target": "com.amazonaws.route53#GetHealthCheckLastFailureReason"
         },
         {
+          "target": "com.amazonaws.route53#GetHealthCheckSource"
+        },
+        {
           "target": "com.amazonaws.route53#GetHealthCheckStatus"
         },
         {
           "target": "com.amazonaws.route53#GetHostedZone"
+        },
+        {
+          "target": "com.amazonaws.route53#GetHostedZoneChangeBatch"
         },
         {
           "target": "com.amazonaws.route53#GetHostedZoneCount"
@@ -200,6 +218,15 @@
           "target": "com.amazonaws.route53#ListHealthChecks"
         },
         {
+          "target": "com.amazonaws.route53#ListHealthChecksBySource"
+        },
+        {
+          "target": "com.amazonaws.route53#ListHealthCheckSources"
+        },
+        {
+          "target": "com.amazonaws.route53#ListHostedZoneChangeBatches"
+        },
+        {
           "target": "com.amazonaws.route53#ListHostedZones"
         },
         {
@@ -210,6 +237,12 @@
         },
         {
           "target": "com.amazonaws.route53#ListQueryLoggingConfigs"
+        },
+        {
+          "target": "com.amazonaws.route53#ListResourceRecordSetChanges"
+        },
+        {
+          "target": "com.amazonaws.route53#ListResourceRecordSetProtections"
         },
         {
           "target": "com.amazonaws.route53#ListResourceRecordSets"
@@ -252,6 +285,9 @@
         },
         {
           "target": "com.amazonaws.route53#UpdateHostedZoneFeatures"
+        },
+        {
+          "target": "com.amazonaws.route53#UpdateHostedZoneTier"
         },
         {
           "target": "com.amazonaws.route53#UpdateTrafficPolicyComment"
@@ -2526,6 +2562,64 @@
         }
       }
     },
+    "com.amazonaws.route53#AZAffinity": {
+      "type": "structure",
+      "members": {
+        "LocationType": {
+          "target": "com.amazonaws.route53#AZAffinityLocationType",
+          "traits": {}
+        },
+        "LocationId": {
+          "target": "com.amazonaws.route53#AZAffinityLocationId",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#AZAffinityLocationId": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
+    "com.amazonaws.route53#AZAffinityLocationType": {
+      "type": "enum",
+      "members": {
+        "AvailabilityZone": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "AvailabilityZone"
+          }
+        },
+        "AvailabilityZoneGroup": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "AvailabilityZoneGroup"
+          }
+        },
+        "Region": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "Region"
+          }
+        },
+        "Partition": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "Partition"
+          }
+        },
+        "Global": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "Global"
+          }
+        }
+      }
+    },
     "com.amazonaws.route53#AcceleratedRecoveryEnabled": {
       "type": "boolean"
     },
@@ -2631,6 +2725,12 @@
           "target": "smithy.api#Unit",
           "traits": {
             "smithy.api#enumValue": "MAX_TRAFFIC_POLICIES_BY_OWNER"
+          }
+        },
+        "MAX_HEALTH_CHECK_SOURCES_BY_OWNER": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "MAX_HEALTH_CHECK_SOURCES_BY_OWNER"
           }
         }
       }
@@ -2849,6 +2949,15 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.route53#AvailabilityZoneId": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
     "com.amazonaws.route53#Bias": {
       "type": "integer",
       "traits": {
@@ -2908,6 +3017,57 @@
         },
         "Changes": {
           "target": "com.amazonaws.route53#Changes",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ChangeBatchSummaries": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#ChangeBatchSummary",
+        "traits": {
+          "smithy.api#xmlName": "ChangeBatchSummary"
+        }
+      }
+    },
+    "com.amazonaws.route53#ChangeBatchSummary": {
+      "type": "structure",
+      "members": {
+        "ChangeId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Operation": {
+          "target": "com.amazonaws.route53#ChangeHistoryOperation",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SubmittedAt": {
+          "target": "com.amazonaws.route53#TimeStamp",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SubmittedBy": {
+          "target": "com.amazonaws.route53#ChangeSubmitter",
+          "traits": {}
+        },
+        "RequestId": {
+          "target": "com.amazonaws.route53#ChangeRequestId",
+          "traits": {}
+        },
+        "Comment": {
+          "target": "com.amazonaws.route53#ResourceDescription",
+          "traits": {}
+        },
+        "ChangeCount": {
+          "target": "com.amazonaws.route53#ChangeCount",
           "traits": {
             "smithy.api#required": {}
           }
@@ -2990,6 +3150,168 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.route53#ChangeCount": {
+      "type": "long",
+      "traits": {
+        "smithy.api#range": {
+          "min": 0
+        }
+      }
+    },
+    "com.amazonaws.route53#ChangeGuardrail": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "target": "com.amazonaws.route53#ChangeGuardrailName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Status": {
+          "target": "com.amazonaws.route53#ChangeGuardrailStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ChangeGuardrailName": {
+      "type": "enum",
+      "members": {
+        "NS_FORMAT_CHECK": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NS_FORMAT_CHECK"
+          }
+        },
+        "NS_DELEGATION_AUTHORITY_CHECK": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NS_DELEGATION_AUTHORITY_CHECK"
+          }
+        },
+        "NS_OCCLUSION_CHECK": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "NS_OCCLUSION_CHECK"
+          }
+        },
+        "ALIAS_TARGET_CHECK": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ALIAS_TARGET_CHECK"
+          }
+        },
+        "ACTIVE_RECORD_CHECK": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACTIVE_RECORD_CHECK"
+          }
+        },
+        "ACTIVE_DELEGATION_CHECK": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ACTIVE_DELEGATION_CHECK"
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#ChangeGuardrailStatus": {
+      "type": "enum",
+      "members": {
+        "ENABLED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ENABLED"
+          }
+        },
+        "DISABLED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DISABLED"
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#ChangeGuardrails": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#ChangeGuardrail",
+        "traits": {
+          "smithy.api#xmlName": "ChangeGuardrail"
+        }
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1
+        }
+      }
+    },
+    "com.amazonaws.route53#ChangeHistoryFeature": {
+      "type": "structure",
+      "members": {
+        "Status": {
+          "target": "com.amazonaws.route53#FeatureEnablement",
+          "traits": {}
+        },
+        "RetentionStartsAt": {
+          "target": "com.amazonaws.route53#TimeStamp",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ChangeHistoryOperation": {
+      "type": "enum",
+      "members": {
+        "CreateHostedZone": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CreateHostedZone"
+          }
+        },
+        "DeleteHostedZone": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DeleteHostedZone"
+          }
+        },
+        "ChangeResourceRecordSets": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ChangeResourceRecordSets"
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#ChangeHistorySortOrder": {
+      "type": "enum",
+      "members": {
+        "ASCENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ASCENDING"
+          }
+        },
+        "DESCENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DESCENDING"
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#ChangeHistoryTimeBound": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 0,
+          "max": 35
+        },
+        "smithy.api#pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+      }
+    },
     "com.amazonaws.route53#ChangeId": {
       "type": "string",
       "traits": {
@@ -3026,6 +3348,15 @@
         }
       },
       "traits": {}
+    },
+    "com.amazonaws.route53#ChangeRequestId": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
     },
     "com.amazonaws.route53#ChangeResourceRecordSets": {
       "type": "operation",
@@ -3112,6 +3443,15 @@
         }
       }
     },
+    "com.amazonaws.route53#ChangeSubmitter": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 2048
+        }
+      }
+    },
     "com.amazonaws.route53#ChangeTagsForResource": {
       "type": "operation",
       "input": {
@@ -3126,6 +3466,9 @@
         },
         {
           "target": "com.amazonaws.route53#NoSuchHealthCheck"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHealthCheckSource"
         },
         {
           "target": "com.amazonaws.route53#NoSuchHostedZone"
@@ -3765,6 +4108,12 @@
           "traits": {
             "smithy.api#enumValue": "eusc-de-east-1"
           }
+        },
+        "sa_west_1": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "sa-west-1"
+          }
         }
       },
       "traits": {
@@ -4040,6 +4389,87 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.route53#CreateHealthCheckSource": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#CreateHealthCheckSourceRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#CreateHealthCheckSourceResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#HealthCheckSourceAlreadyExists"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidVPCId"
+        },
+        {
+          "target": "com.amazonaws.route53#TooManyHealthCheckSources"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "POST",
+          "uri": "/2013-04-01/healthchecksource",
+          "code": 201
+        }
+      }
+    },
+    "com.amazonaws.route53#CreateHealthCheckSourceRequest": {
+      "type": "structure",
+      "members": {
+        "CallerReference": {
+          "target": "com.amazonaws.route53#HealthCheckNonce",
+          "traits": {
+            "smithy.api#idempotencyToken": {}
+          }
+        },
+        "HealthCheckSourceConfig": {
+          "target": "com.amazonaws.route53#HealthCheckSourceConfig",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Tags": {
+          "target": "com.amazonaws.route53#TagList",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#CreateHealthCheckSourceResponse": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "HealthCheckSourceStatus": {
+          "target": "com.amazonaws.route53#HealthCheckSourceStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Location": {
+          "target": "com.amazonaws.route53#ResourceURI",
+          "traits": {
+            "smithy.api#httpHeader": "Location",
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.route53#CreateHostedZone": {
       "type": "operation",
       "input": {
@@ -4110,6 +4540,14 @@
         },
         "DelegationSetId": {
           "target": "com.amazonaws.route53#ResourceId",
+          "traits": {}
+        },
+        "EnablePublicDNSFallback": {
+          "target": "com.amazonaws.route53#PublicDNSFallbackEnabled",
+          "traits": {}
+        },
+        "ChangeGuardrails": {
+          "target": "com.amazonaws.route53#ChangeGuardrails",
           "traits": {}
         }
       },
@@ -4340,6 +4778,70 @@
           }
         }
       },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.route53#CreateResourceRecordSetProtections": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#CreateResourceRecordSetProtectionsRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#CreateResourceRecordSetProtectionsResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidResourceRecordSetProtectionBatch"
+        },
+        {
+          "target": "com.amazonaws.route53#LimitsExceeded"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHostedZone"
+        },
+        {
+          "target": "com.amazonaws.route53#PriorRequestNotComplete"
+        },
+        {
+          "target": "com.amazonaws.route53#ProtectionAlreadyExists"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "POST",
+          "uri": "/2013-04-01/hostedzone/{HostedZoneId}/rrsetprotection",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.route53#CreateResourceRecordSetProtectionsRequest": {
+      "type": "structure",
+      "members": {
+        "HostedZoneId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "Protections": {
+          "target": "com.amazonaws.route53#ResourceRecordSetProtectionConfigBatch",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#CreateResourceRecordSetProtectionsResponse": {
+      "type": "structure",
+      "members": {},
       "traits": {
         "smithy.api#output": {}
       }
@@ -5059,6 +5561,68 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.route53#DeleteHealthCheckSource": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#DeleteHealthCheckSourceRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#DeleteHealthCheckSourceResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHealthCheckSource"
+        },
+        {
+          "target": "com.amazonaws.route53#PriorRequestNotComplete"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "DELETE",
+          "uri": "/2013-04-01/healthchecksource/{HealthCheckSourceId}",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.route53#DeleteHealthCheckSourceRequest": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#DeleteHealthCheckSourceResponse": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "HealthCheckSourceStatus": {
+          "target": "com.amazonaws.route53#HealthCheckSourceStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.route53#DeleteHostedZone": {
       "type": "operation",
       "input": {
@@ -5236,6 +5800,64 @@
       }
     },
     "com.amazonaws.route53#DeleteQueryLoggingConfigResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.route53#DeleteResourceRecordSetProtections": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#DeleteResourceRecordSetProtectionsRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#DeleteResourceRecordSetProtectionsResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidResourceRecordSetProtectionBatch"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHostedZone"
+        },
+        {
+          "target": "com.amazonaws.route53#PriorRequestNotComplete"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "POST",
+          "uri": "/2013-04-01/hostedzone/{HostedZoneId}/rrsetprotection/delete",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.route53#DeleteResourceRecordSetProtectionsRequest": {
+      "type": "structure",
+      "members": {
+        "HostedZoneId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "Protections": {
+          "target": "com.amazonaws.route53#ResourceRecordSetProtectionKeyBatch",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#DeleteResourceRecordSetProtectionsResponse": {
       "type": "structure",
       "members": {},
       "traits": {
@@ -5654,6 +6276,12 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.route53#DryRun": {
+      "type": "boolean",
+      "traits": {
+        "smithy.api#default": false
+      }
+    },
     "com.amazonaws.route53#EnableHostedZoneDNSSEC": {
       "type": "operation",
       "input": {
@@ -5731,6 +6359,23 @@
     "com.amazonaws.route53#EnableSNI": {
       "type": "boolean"
     },
+    "com.amazonaws.route53#EndpointType": {
+      "type": "enum",
+      "members": {
+        "PUBLIC": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "PUBLIC"
+          }
+        },
+        "PRIVATE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "PRIVATE"
+          }
+        }
+      }
+    },
     "com.amazonaws.route53#ErrorMessage": {
       "type": "string"
     },
@@ -5760,6 +6405,65 @@
         "smithy.api#range": {
           "min": 1,
           "max": 10
+        }
+      }
+    },
+    "com.amazonaws.route53#FeatureEnablement": {
+      "type": "enum",
+      "members": {
+        "ENABLED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ENABLED"
+          }
+        },
+        "DISABLED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DISABLED"
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#FeatureNotEnabled": {
+      "type": "structure",
+      "members": {
+        "message": {
+          "target": "com.amazonaws.route53#ErrorMessage",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 403
+      }
+    },
+    "com.amazonaws.route53#FeatureStatus": {
+      "type": "enum",
+      "members": {
+        "ENABLED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ENABLED"
+          }
+        },
+        "DISABLED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DISABLED"
+          }
+        },
+        "ENABLING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ENABLING"
+          }
+        },
+        "DISABLING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DISABLING"
+          }
         }
       }
     },
@@ -6341,6 +7045,123 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.route53#GetHealthCheckSource": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#GetHealthCheckSourceRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#GetHealthCheckSourceResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHealthCheckSource"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/2013-04-01/healthchecksource/{HealthCheckSourceId}",
+          "code": 200
+        },
+        "smithy.waiters#waitable": {
+          "HealthCheckSourceCreated": {
+            "acceptors": [
+              {
+                "state": "success",
+                "matcher": {
+                  "output": {
+                    "path": "HealthCheckSource.HealthCheckSourceStatus",
+                    "expected": "CREATE_COMPLETED",
+                    "comparator": "stringEquals"
+                  }
+                }
+              },
+              {
+                "state": "failure",
+                "matcher": {
+                  "output": {
+                    "path": "HealthCheckSource.HealthCheckSourceStatus",
+                    "expected": "CREATE_FAILED",
+                    "comparator": "stringEquals"
+                  }
+                }
+              },
+              {
+                "state": "retry",
+                "matcher": {
+                  "errorType": "NoSuchHealthCheckSource"
+                }
+              }
+            ],
+            "minDelay": 15
+          },
+          "HealthCheckSourceDeleted": {
+            "acceptors": [
+              {
+                "state": "success",
+                "matcher": {
+                  "errorType": "NoSuchHealthCheckSource"
+                }
+              },
+              {
+                "state": "success",
+                "matcher": {
+                  "output": {
+                    "path": "HealthCheckSource.HealthCheckSourceStatus",
+                    "expected": "DELETE_COMPLETED",
+                    "comparator": "stringEquals"
+                  }
+                }
+              },
+              {
+                "state": "failure",
+                "matcher": {
+                  "output": {
+                    "path": "HealthCheckSource.HealthCheckSourceStatus",
+                    "expected": "DELETE_FAILED",
+                    "comparator": "stringEquals"
+                  }
+                }
+              }
+            ],
+            "minDelay": 15
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#GetHealthCheckSourceRequest": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#GetHealthCheckSourceResponse": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSource": {
+          "target": "com.amazonaws.route53#HealthCheckSource",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.route53#GetHealthCheckStatus": {
       "type": "operation",
       "input": {
@@ -6431,6 +7252,78 @@
             }
           }
         ]
+      }
+    },
+    "com.amazonaws.route53#GetHostedZoneChangeBatch": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#GetHostedZoneChangeBatchRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#GetHostedZoneChangeBatchResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#FeatureNotEnabled"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchChange"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHostedZone"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/2013-04-01/hostedzone/{HostedZoneId}/changebatches/{ChangeId}",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.route53#GetHostedZoneChangeBatchRequest": {
+      "type": "structure",
+      "members": {
+        "HostedZoneId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "ChangeId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#GetHostedZoneChangeBatchResponse": {
+      "type": "structure",
+      "members": {
+        "ChangeBatchSummary": {
+          "target": "com.amazonaws.route53#ChangeBatchSummary",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ChangeBatch": {
+          "target": "com.amazonaws.route53#ChangeBatch",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
       }
     },
     "com.amazonaws.route53#GetHostedZoneCount": {
@@ -7035,6 +7928,14 @@
         "RoutingControlArn": {
           "target": "com.amazonaws.route53#RoutingControlArn",
           "traits": {}
+        },
+        "EndpointType": {
+          "target": "com.amazonaws.route53#EndpointType",
+          "traits": {}
+        },
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {}
         }
       },
       "traits": {}
@@ -7172,6 +8073,189 @@
         "smithy.api#length": {
           "min": 3,
           "max": 64
+        }
+      }
+    },
+    "com.amazonaws.route53#HealthCheckSource": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "HealthCheckSourceStatus": {
+          "target": "com.amazonaws.route53#HealthCheckSourceStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "HealthCheckSourceConfig": {
+          "target": "com.amazonaws.route53#HealthCheckSourceConfig",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "StatusReasonCode": {
+          "target": "com.amazonaws.route53#HealthCheckSourceStatusReasonCode",
+          "traits": {}
+        },
+        "StatusReason": {
+          "target": "com.amazonaws.route53#HealthCheckSourceStatusReason",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#HealthCheckSourceAlreadyExists": {
+      "type": "structure",
+      "members": {
+        "message": {
+          "target": "com.amazonaws.route53#ErrorMessage"
+        }
+      },
+      "traits": {
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 409
+      }
+    },
+    "com.amazonaws.route53#HealthCheckSourceConfig": {
+      "type": "structure",
+      "members": {
+        "VpcId": {
+          "target": "com.amazonaws.route53#VPCId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SubnetConfigurationList": {
+          "target": "com.amazonaws.route53#SubnetConfigurationList",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#HealthCheckSourceId": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
+    "com.amazonaws.route53#HealthCheckSourceStatus": {
+      "type": "enum",
+      "members": {
+        "CREATE_PENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CREATE_PENDING"
+          }
+        },
+        "CREATE_IN_PROGRESS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CREATE_IN_PROGRESS"
+          }
+        },
+        "CREATE_COMPLETED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CREATE_COMPLETED"
+          }
+        },
+        "CREATE_FAILED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "CREATE_FAILED"
+          }
+        },
+        "DELETE_PENDING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DELETE_PENDING"
+          }
+        },
+        "DELETE_IN_PROGRESS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DELETE_IN_PROGRESS"
+          }
+        },
+        "DELETE_COMPLETED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DELETE_COMPLETED"
+          }
+        },
+        "DELETE_FAILED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "DELETE_FAILED"
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#HealthCheckSourceStatusReason": {
+      "type": "string"
+    },
+    "com.amazonaws.route53#HealthCheckSourceStatusReasonCode": {
+      "type": "enum",
+      "members": {
+        "INSUFFICIENT_SUBNET_IPS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INSUFFICIENT_SUBNET_IPS"
+          }
+        },
+        "EC2_LIMIT_EXCEEDED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "EC2_LIMIT_EXCEEDED"
+          }
+        },
+        "INVALID_SUBNET": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INVALID_SUBNET"
+          }
+        },
+        "INVALID_SECURITY_GROUP": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INVALID_SECURITY_GROUP"
+          }
+        },
+        "INVALID_CONFIGURATION": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INVALID_CONFIGURATION"
+          }
+        },
+        "SLR_MISSING_OR_NOT_ASSUMABLE": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "SLR_MISSING_OR_NOT_ASSUMABLE"
+          }
+        },
+        "INTERNAL_ERROR": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INTERNAL_ERROR"
+          }
+        }
+      }
+    },
+    "com.amazonaws.route53#HealthCheckSources": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#HealthCheckSource",
+        "traits": {
+          "smithy.api#xmlName": "HealthCheckSource"
         }
       }
     },
@@ -7331,6 +8415,10 @@
           "traits": {
             "smithy.api#default": false
           }
+        },
+        "HostedZoneTier": {
+          "target": "com.amazonaws.route53#HostedZoneTier",
+          "traits": {}
         }
       },
       "traits": {}
@@ -7355,8 +8443,20 @@
           "target": "com.amazonaws.route53#AcceleratedRecoveryStatus",
           "traits": {}
         },
+        "PublicDNSFallbackStatus": {
+          "target": "com.amazonaws.route53#FeatureStatus",
+          "traits": {}
+        },
+        "ChangeHistory": {
+          "target": "com.amazonaws.route53#ChangeHistoryFeature",
+          "traits": {}
+        },
         "FailureReasons": {
           "target": "com.amazonaws.route53#HostedZoneFailureReasons",
+          "traits": {}
+        },
+        "ChangeGuardrails": {
+          "target": "com.amazonaws.route53#ChangeGuardrails",
           "traits": {}
         }
       },
@@ -7503,6 +8603,23 @@
         }
       },
       "traits": {}
+    },
+    "com.amazonaws.route53#HostedZoneTier": {
+      "type": "enum",
+      "members": {
+        "STANDARD": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "STANDARD"
+          }
+        },
+        "ADVANCED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "ADVANCED"
+          }
+        }
+      }
     },
     "com.amazonaws.route53#HostedZoneType": {
       "type": "enum",
@@ -7680,6 +8797,29 @@
         }
       },
       "traits": {
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 400
+      }
+    },
+    "com.amazonaws.route53#InvalidResourceRecordSetProtectionBatch": {
+      "type": "structure",
+      "members": {
+        "Message": {
+          "target": "com.amazonaws.route53#ErrorMessage",
+          "traits": {}
+        },
+        "Errors": {
+          "target": "com.amazonaws.route53#ProtectionErrors",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "aws.protocols#awsQueryError": {
+          "code": "InvalidResourceRecordSetProtectionBatch",
+          "httpResponseCode": 400
+        },
         "smithy.api#error": "client",
         "smithy.api#httpError": 400
       }
@@ -8227,6 +9367,71 @@
         "smithy.api#output": {}
       }
     },
+    "com.amazonaws.route53#ListHealthCheckSources": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#ListHealthCheckSourcesRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#ListHealthCheckSourcesResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/2013-04-01/healthchecksource",
+          "code": 200
+        },
+        "smithy.api#paginated": {
+          "inputToken": "NextToken",
+          "outputToken": "NextToken",
+          "items": "HealthCheckSources",
+          "pageSize": "MaxResults"
+        }
+      }
+    },
+    "com.amazonaws.route53#ListHealthCheckSourcesRequest": {
+      "type": "structure",
+      "members": {
+        "NextToken": {
+          "target": "com.amazonaws.route53#PageMarker",
+          "traits": {
+            "smithy.api#httpQuery": "nexttoken"
+          }
+        },
+        "MaxResults": {
+          "target": "smithy.api#Integer",
+          "traits": {
+            "smithy.api#httpQuery": "maxresults"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#ListHealthCheckSourcesResponse": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSources": {
+          "target": "com.amazonaws.route53#HealthCheckSources",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.route53#PageMarker",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
     "com.amazonaws.route53#ListHealthChecks": {
       "type": "operation",
       "input": {
@@ -8255,6 +9460,98 @@
           "items": "HealthChecks",
           "pageSize": "MaxItems"
         }
+      }
+    },
+    "com.amazonaws.route53#ListHealthChecksBySource": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#ListHealthChecksBySourceRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#ListHealthChecksBySourceResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHealthCheckSource"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/2013-04-01/healthchecks/source/{HealthCheckSourceId}",
+          "code": 200
+        },
+        "smithy.api#paginated": {
+          "inputToken": "Marker",
+          "outputToken": "NextMarker",
+          "items": "HealthChecks",
+          "pageSize": "MaxItems"
+        }
+      }
+    },
+    "com.amazonaws.route53#ListHealthChecksBySourceRequest": {
+      "type": "structure",
+      "members": {
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.route53#PageMarker",
+          "traits": {
+            "smithy.api#httpQuery": "marker"
+          }
+        },
+        "MaxItems": {
+          "target": "smithy.api#Integer",
+          "traits": {
+            "smithy.api#httpQuery": "maxitems"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#ListHealthChecksBySourceResponse": {
+      "type": "structure",
+      "members": {
+        "HealthChecks": {
+          "target": "com.amazonaws.route53#HealthChecks",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Marker": {
+          "target": "com.amazonaws.route53#PageMarker",
+          "traits": {}
+        },
+        "IsTruncated": {
+          "target": "com.amazonaws.route53#PageTruncated",
+          "traits": {
+            "smithy.api#default": false,
+            "smithy.api#required": {}
+          }
+        },
+        "NextMarker": {
+          "target": "com.amazonaws.route53#PageMarker",
+          "traits": {}
+        },
+        "MaxItems": {
+          "target": "smithy.api#Integer",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
       }
     },
     "com.amazonaws.route53#ListHealthChecksRequest": {
@@ -8308,6 +9605,111 @@
           "traits": {
             "smithy.api#required": {}
           }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.route53#ListHostedZoneChangeBatches": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#ListHostedZoneChangeBatchesRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#ListHostedZoneChangeBatchesResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#FeatureNotEnabled"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidPaginationToken"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHostedZone"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/2013-04-01/hostedzone/{HostedZoneId}/changebatches",
+          "code": 200
+        },
+        "smithy.api#paginated": {
+          "inputToken": "NextToken",
+          "outputToken": "NextToken",
+          "items": "ChangeBatchSummaries",
+          "pageSize": "MaxResults"
+        }
+      }
+    },
+    "com.amazonaws.route53#ListHostedZoneChangeBatchesRequest": {
+      "type": "structure",
+      "members": {
+        "HostedZoneId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "SubmittedAfter": {
+          "target": "com.amazonaws.route53#ChangeHistoryTimeBound",
+          "traits": {
+            "smithy.api#httpQuery": "submittedafter"
+          }
+        },
+        "SubmittedBefore": {
+          "target": "com.amazonaws.route53#ChangeHistoryTimeBound",
+          "traits": {
+            "smithy.api#httpQuery": "submittedbefore"
+          }
+        },
+        "StartAfterChangeId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpQuery": "startafterchangeid"
+          }
+        },
+        "SortOrder": {
+          "target": "com.amazonaws.route53#ChangeHistorySortOrder",
+          "traits": {
+            "smithy.api#httpQuery": "sortorder"
+          }
+        },
+        "MaxResults": {
+          "target": "smithy.api#Integer",
+          "traits": {
+            "smithy.api#httpQuery": "maxresults"
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.route53#PaginationToken",
+          "traits": {
+            "smithy.api#httpQuery": "nexttoken"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#ListHostedZoneChangeBatchesResponse": {
+      "type": "structure",
+      "members": {
+        "ChangeBatchSummaries": {
+          "target": "com.amazonaws.route53#ChangeBatchSummaries",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.route53#PaginationToken",
+          "traits": {}
         }
       },
       "traits": {
@@ -8474,6 +9876,12 @@
           "method": "GET",
           "uri": "/2013-04-01/hostedzonesbyvpc",
           "code": 200
+        },
+        "smithy.api#paginated": {
+          "inputToken": "NextToken",
+          "outputToken": "NextToken",
+          "items": "HostedZoneSummaries",
+          "pageSize": "MaxItems"
         }
       }
     },
@@ -8668,6 +10076,207 @@
       "members": {
         "QueryLoggingConfigs": {
           "target": "com.amazonaws.route53#QueryLoggingConfigs",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.route53#PaginationToken",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.route53#ListResourceRecordSetChanges": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#ListResourceRecordSetChangesRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#ListResourceRecordSetChangesResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#FeatureNotEnabled"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidPaginationToken"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHostedZone"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/2013-04-01/hostedzone/{HostedZoneId}/rrsetchanges",
+          "code": 200
+        },
+        "smithy.api#paginated": {
+          "inputToken": "NextToken",
+          "outputToken": "NextToken",
+          "items": "ResourceRecordSetChanges",
+          "pageSize": "MaxResults"
+        }
+      }
+    },
+    "com.amazonaws.route53#ListResourceRecordSetChangesRequest": {
+      "type": "structure",
+      "members": {
+        "HostedZoneId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "RecordName": {
+          "target": "com.amazonaws.route53#DNSName",
+          "traits": {
+            "smithy.api#httpQuery": "recordname"
+          }
+        },
+        "RecordType": {
+          "target": "com.amazonaws.route53#RRType",
+          "traits": {
+            "smithy.api#httpQuery": "recordtype"
+          }
+        },
+        "SubmittedAfter": {
+          "target": "com.amazonaws.route53#ChangeHistoryTimeBound",
+          "traits": {
+            "smithy.api#httpQuery": "submittedafter"
+          }
+        },
+        "SubmittedBefore": {
+          "target": "com.amazonaws.route53#ChangeHistoryTimeBound",
+          "traits": {
+            "smithy.api#httpQuery": "submittedbefore"
+          }
+        },
+        "SortOrder": {
+          "target": "com.amazonaws.route53#ChangeHistorySortOrder",
+          "traits": {
+            "smithy.api#httpQuery": "sortorder"
+          }
+        },
+        "MaxResults": {
+          "target": "smithy.api#Integer",
+          "traits": {
+            "smithy.api#httpQuery": "maxresults"
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.route53#PaginationToken",
+          "traits": {
+            "smithy.api#httpQuery": "nexttoken"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#ListResourceRecordSetChangesResponse": {
+      "type": "structure",
+      "members": {
+        "ResourceRecordSetChanges": {
+          "target": "com.amazonaws.route53#ResourceRecordSetChanges",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.route53#PaginationToken",
+          "traits": {}
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.route53#ListResourceRecordSetProtections": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#ListResourceRecordSetProtectionsRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#ListResourceRecordSetProtectionsResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#InvalidPaginationToken"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHostedZone"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/2013-04-01/hostedzone/{HostedZoneId}/rrsetprotection",
+          "code": 200
+        },
+        "smithy.api#paginated": {
+          "inputToken": "NextToken",
+          "outputToken": "NextToken",
+          "items": "ResourceRecordSetProtections",
+          "pageSize": "MaxResults"
+        }
+      }
+    },
+    "com.amazonaws.route53#ListResourceRecordSetProtectionsRequest": {
+      "type": "structure",
+      "members": {
+        "HostedZoneId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "StartRecordName": {
+          "target": "com.amazonaws.route53#DNSName",
+          "traits": {
+            "smithy.api#httpQuery": "name"
+          }
+        },
+        "StartRecordType": {
+          "target": "com.amazonaws.route53#RRType",
+          "traits": {
+            "smithy.api#httpQuery": "type"
+          }
+        },
+        "MaxResults": {
+          "target": "smithy.api#Integer",
+          "traits": {
+            "smithy.api#httpQuery": "maxresults"
+          }
+        },
+        "NextToken": {
+          "target": "com.amazonaws.route53#PaginationToken",
+          "traits": {
+            "smithy.api#httpQuery": "nexttoken"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#ListResourceRecordSetProtectionsResponse": {
+      "type": "structure",
+      "members": {
+        "ResourceRecordSetProtections": {
+          "target": "com.amazonaws.route53#ResourceRecordSetProtections",
           "traits": {
             "smithy.api#required": {}
           }
@@ -8877,6 +10486,9 @@
           "target": "com.amazonaws.route53#NoSuchHealthCheck"
         },
         {
+          "target": "com.amazonaws.route53#NoSuchHealthCheckSource"
+        },
+        {
           "target": "com.amazonaws.route53#NoSuchHostedZone"
         },
         {
@@ -8944,6 +10556,9 @@
         },
         {
           "target": "com.amazonaws.route53#NoSuchHealthCheck"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHealthCheckSource"
         },
         {
           "target": "com.amazonaws.route53#NoSuchHostedZone"
@@ -9696,6 +11311,18 @@
         "smithy.api#httpError": 404
       }
     },
+    "com.amazonaws.route53#NoSuchHealthCheckSource": {
+      "type": "structure",
+      "members": {
+        "message": {
+          "target": "com.amazonaws.route53#ErrorMessage"
+        }
+      },
+      "traits": {
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 404
+      }
+    },
     "com.amazonaws.route53#NoSuchHostedZone": {
       "type": "structure",
       "members": {
@@ -9833,6 +11460,74 @@
         "smithy.api#error": "client",
         "smithy.api#httpError": 400
       }
+    },
+    "com.amazonaws.route53#ProtectionAlreadyExists": {
+      "type": "structure",
+      "members": {
+        "Message": {
+          "target": "com.amazonaws.route53#ErrorMessage",
+          "traits": {}
+        },
+        "Errors": {
+          "target": "com.amazonaws.route53#ProtectionErrors",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "aws.protocols#awsQueryError": {
+          "code": "ProtectionAlreadyExists",
+          "httpResponseCode": 409
+        },
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 409
+      }
+    },
+    "com.amazonaws.route53#ProtectionError": {
+      "type": "structure",
+      "members": {
+        "RecordName": {
+          "target": "com.amazonaws.route53#DNSName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "RecordType": {
+          "target": "com.amazonaws.route53#RRType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Code": {
+          "target": "com.amazonaws.route53#ProtectionErrorCode",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Message": {
+          "target": "com.amazonaws.route53#ErrorMessage",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ProtectionErrorCode": {
+      "type": "string"
+    },
+    "com.amazonaws.route53#ProtectionErrors": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#ProtectionError",
+        "traits": {
+          "smithy.api#xmlName": "ProtectionError"
+        }
+      }
+    },
+    "com.amazonaws.route53#PublicDNSFallbackEnabled": {
+      "type": "boolean"
     },
     "com.amazonaws.route53#PublicZoneVPCAssociation": {
       "type": "structure",
@@ -10198,9 +11893,66 @@
         "GeoProximityLocation": {
           "target": "com.amazonaws.route53#GeoProximityLocation",
           "traits": {}
+        },
+        "AZAffinity": {
+          "target": "com.amazonaws.route53#AZAffinity",
+          "traits": {}
         }
       },
       "traits": {}
+    },
+    "com.amazonaws.route53#ResourceRecordSetChange": {
+      "type": "structure",
+      "members": {
+        "ChangeId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Operation": {
+          "target": "com.amazonaws.route53#ChangeHistoryOperation",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SubmittedAt": {
+          "target": "com.amazonaws.route53#TimeStamp",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SubmittedBy": {
+          "target": "com.amazonaws.route53#ChangeSubmitter",
+          "traits": {}
+        },
+        "RequestId": {
+          "target": "com.amazonaws.route53#ChangeRequestId",
+          "traits": {}
+        },
+        "Action": {
+          "target": "com.amazonaws.route53#ChangeAction",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "ResourceRecordSet": {
+          "target": "com.amazonaws.route53#ResourceRecordSet",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ResourceRecordSetChanges": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#ResourceRecordSetChange",
+        "traits": {
+          "smithy.api#xmlName": "ResourceRecordSetChange"
+        }
+      }
     },
     "com.amazonaws.route53#ResourceRecordSetFailover": {
       "type": "enum",
@@ -10230,6 +11982,105 @@
     },
     "com.amazonaws.route53#ResourceRecordSetMultiValueAnswer": {
       "type": "boolean"
+    },
+    "com.amazonaws.route53#ResourceRecordSetProtection": {
+      "type": "structure",
+      "members": {
+        "RecordName": {
+          "target": "com.amazonaws.route53#DNSName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "RecordType": {
+          "target": "com.amazonaws.route53#RRType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Comment": {
+          "target": "com.amazonaws.route53#ResourceDescription",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ResourceRecordSetProtectionConfig": {
+      "type": "structure",
+      "members": {
+        "RecordName": {
+          "target": "com.amazonaws.route53#DNSName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "RecordType": {
+          "target": "com.amazonaws.route53#RRType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "Comment": {
+          "target": "com.amazonaws.route53#ResourceDescription",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ResourceRecordSetProtectionConfigBatch": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#ResourceRecordSetProtectionConfig",
+        "traits": {
+          "smithy.api#xmlName": "ResourceRecordSetProtectionConfig"
+        }
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1
+        }
+      }
+    },
+    "com.amazonaws.route53#ResourceRecordSetProtectionKey": {
+      "type": "structure",
+      "members": {
+        "RecordName": {
+          "target": "com.amazonaws.route53#DNSName",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "RecordType": {
+          "target": "com.amazonaws.route53#RRType",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#ResourceRecordSetProtectionKeyBatch": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#ResourceRecordSetProtectionKey",
+        "traits": {
+          "smithy.api#xmlName": "ResourceRecordSetProtectionKey"
+        }
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1
+        }
+      }
+    },
+    "com.amazonaws.route53#ResourceRecordSetProtections": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#ResourceRecordSetProtection",
+        "traits": {
+          "smithy.api#xmlName": "ResourceRecordSetProtection"
+        }
+      }
     },
     "com.amazonaws.route53#ResourceRecordSetRegion": {
       "type": "enum",
@@ -10467,6 +12318,12 @@
           "traits": {
             "smithy.api#enumValue": "eusc-de-east-1"
           }
+        },
+        "sa_west_1": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "sa-west-1"
+          }
         }
       },
       "traits": {
@@ -10591,6 +12448,30 @@
         }
       }
     },
+    "com.amazonaws.route53#SecurityGroupId": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
+    "com.amazonaws.route53#SecurityGroupIdList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#SecurityGroupId",
+        "traits": {
+          "smithy.api#xmlName": "SecurityGroupId"
+        }
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 10
+        }
+      }
+    },
     "com.amazonaws.route53#ServeSignature": {
       "type": "string",
       "traits": {
@@ -10707,6 +12588,54 @@
       },
       "traits": {}
     },
+    "com.amazonaws.route53#SubnetConfiguration": {
+      "type": "structure",
+      "members": {
+        "SubnetId": {
+          "target": "com.amazonaws.route53#SubnetId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "AvailabilityZoneId": {
+          "target": "com.amazonaws.route53#AvailabilityZoneId",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "SecurityGroupIdList": {
+          "target": "com.amazonaws.route53#SecurityGroupIdList",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.route53#SubnetConfigurationList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.route53#SubnetConfiguration",
+        "traits": {
+          "smithy.api#xmlName": "SubnetConfiguration"
+        }
+      },
+      "traits": {
+        "smithy.api#length": {
+          "min": 2,
+          "max": 3
+        }
+      }
+    },
+    "com.amazonaws.route53#SubnetId": {
+      "type": "string",
+      "traits": {
+        "smithy.api#length": {
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
     "com.amazonaws.route53#SubnetMask": {
       "type": "string",
       "traits": {
@@ -10815,6 +12744,12 @@
           "target": "smithy.api#Unit",
           "traits": {
             "smithy.api#enumValue": "hostedzone"
+          }
+        },
+        "healthchecksource": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "healthchecksource"
           }
         }
       }
@@ -10960,6 +12895,17 @@
     },
     "com.amazonaws.route53#TimeStamp": {
       "type": "timestamp"
+    },
+    "com.amazonaws.route53#TooManyHealthCheckSources": {
+      "type": "structure",
+      "members": {
+        "message": {
+          "target": "com.amazonaws.route53#ErrorMessage"
+        }
+      },
+      "traits": {
+        "smithy.api#error": "client"
+      }
     },
     "com.amazonaws.route53#TooManyHealthChecks": {
       "type": "structure",
@@ -11428,6 +13374,10 @@
         "ResetElements": {
           "target": "com.amazonaws.route53#ResettableElementNameList",
           "traits": {}
+        },
+        "HealthCheckSourceId": {
+          "target": "com.amazonaws.route53#HealthCheckSourceId",
+          "traits": {}
         }
       },
       "traits": {
@@ -11551,6 +13501,20 @@
         "EnableAcceleratedRecovery": {
           "target": "com.amazonaws.route53#AcceleratedRecoveryEnabled",
           "traits": {}
+        },
+        "EnablePublicDNSFallback": {
+          "target": "com.amazonaws.route53#PublicDNSFallbackEnabled",
+          "traits": {}
+        },
+        "ChangeGuardrails": {
+          "target": "com.amazonaws.route53#ChangeGuardrails",
+          "traits": {}
+        },
+        "DryRun": {
+          "target": "com.amazonaws.route53#DryRun",
+          "traits": {
+            "smithy.api#default": false
+          }
         }
       },
       "traits": {
@@ -11558,6 +13522,67 @@
       }
     },
     "com.amazonaws.route53#UpdateHostedZoneFeaturesResponse": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.route53#UpdateHostedZoneTier": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.route53#UpdateHostedZoneTierRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.route53#UpdateHostedZoneTierResponse"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.route53#InvalidInput"
+        },
+        {
+          "target": "com.amazonaws.route53#NoSuchHostedZone"
+        },
+        {
+          "target": "com.amazonaws.route53#PriorRequestNotComplete"
+        }
+      ],
+      "traits": {
+        "smithy.api#http": {
+          "method": "POST",
+          "uri": "/2013-04-01/hostedzone/{HostedZoneId}/tier",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.route53#UpdateHostedZoneTierRequest": {
+      "type": "structure",
+      "members": {
+        "HostedZoneId": {
+          "target": "com.amazonaws.route53#ResourceId",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {}
+          }
+        },
+        "HostedZoneTier": {
+          "target": "com.amazonaws.route53#HostedZoneTier",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        },
+        "DryRun": {
+          "target": "com.amazonaws.route53#DryRun",
+          "traits": {
+            "smithy.api#default": false
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.route53#UpdateHostedZoneTierResponse": {
       "type": "structure",
       "members": {},
       "traits": {
@@ -12047,6 +14072,12 @@
           "target": "smithy.api#Unit",
           "traits": {
             "smithy.api#enumValue": "eusc-de-east-1"
+          }
+        },
+        "sa_west_1": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "sa-west-1"
           }
         }
       },

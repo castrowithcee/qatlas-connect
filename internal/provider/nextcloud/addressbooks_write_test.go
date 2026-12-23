@@ -95,7 +95,7 @@ func TestAddressbooksCreateNeedsTheGeneralTargetAndValidInput(t *testing.T) {
 		"control":      "{\"name\":\"a\\u0007b\"}",
 		"long name":    `{"name":"` + strings.Repeat("n", 129) + `"}`,
 		"uri argument": `{"name":"X","addressbook":"mine"}`,
-		"description":  `{"name":"X","description":"d"}`,
+		"description":  `{"name":"X","description":"  "}`,
 		"free field":   `{"name":"X","url":"https://evil.example.invalid"}`,
 	} {
 		if _, err := manageBooks(t, []string{"addressbook"}, "nextcloud.contacts.address-books.create", args, true); err == nil {

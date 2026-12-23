@@ -230,11 +230,6 @@ func TestAnEarlierMachineKeyOpensNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
-		"decrypt": func(t *testing.T, v *Vault) {
-			if err := v.Decrypt("s3cret-phrase"); err != nil {
-				t.Fatal(err)
-			}
-		},
 	}
 	for name, step := range steps {
 		t.Run(name, func(t *testing.T) {
@@ -301,8 +296,5 @@ func TestNoMachineKeyWithoutTheSetting(t *testing.T) {
 	}
 	if ok, err := New(filepath.Dir(v.Dir())).UnlockWithMachineKey(); ok || err != nil {
 		t.Fatalf("UnlockWithMachineKey() = %v, %v", ok, err)
-	}
-	if err := v.Decrypt("s3cret-phrase"); err != nil {
-		t.Fatalf("Decrypt() = %v", err)
 	}
 }

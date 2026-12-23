@@ -137,11 +137,11 @@ func TestPayloadSecretWithTwoFieldsIsStored(t *testing.T) {
 			h.addField(t, "password", canaryPayload2)
 			h.press(t, "f2")
 			if tt.withVault {
-				// The vault's very first secret offers a passphrase; empty keeps it unencrypted.
+				// The vault's very first secret asks for its passphrase, typed twice.
 				if h.m.screen != screenVaultOffer {
 					t.Fatalf("screen = %v, want the vault passphrase offer", h.m.screen)
 				}
-				h.press(t, "enter")
+				typeFirstPassphrase(t, h.m)
 			}
 			if h.m.fail != "" {
 				t.Fatalf("saving reported %q", h.m.fail)

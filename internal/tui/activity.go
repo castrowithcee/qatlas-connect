@@ -218,9 +218,13 @@ func (m *Model) logHeatLines(room int) string {
 }
 
 // overviewActivity is what the Overview shows of the log: the latest weeks and the latest invokes. It is
-// read once at the start and again when the vault is locked or unlocked, never on the event loop.
+// read at the start, whenever the Overview opens and when the vault is locked or unlocked, never on the event loop.
 type overviewActivity struct {
+	// loadID guards against an answer to a load that a later one replaced.
+	loadID int
 	loaded bool
+	// err is why the log could not be read, safe to print.
+	err    string
 	days   []invokelog.DayActivity
 	recent []invokelog.Entry
 }
@@ -237,14 +241,17 @@ func (a overviewActivity) hasActivity() bool {
 
 // overviewActivityMsg carries the Overview's activity back into the event loop.
 type overviewActivityMsg struct {
+	id     int
+	err    error
 	days   []invokelog.DayActivity
 	recent []invokelog.Entry
 }
 
-// loadOverviewActivity reads and checks the latest weeks as a command. A log that cannot be read leaves the
-// Overview without the block.
+// loadOverviewActivity reads and checks the latest weeks as a command.
 func (m *Model) loadOverviewActivity() tea.Cmd {
 	m.refreshLogRetention()
+	m.overviewAct.loadID++
+	id := m.overviewAct.loadID
 	v := m.logVault()
 	now := m.timeNow()
 	from := localDay(now.AddDate(0, 0, -7*overviewHeatWeeks))
@@ -257,9 +264,9 @@ func (m *Model) loadOverviewActivity() tea.Cmd {
 			lines, err = invokelog.VerifyLines(v.Dir(), nil, utcFrom, utcTo)
 		}
 		if err != nil {
-			return overviewActivityMsg{}
+			return overviewActivityMsg{id: id, err: err}
 		}
-		msg := overviewActivityMsg{days: invokelog.DailyActivity(lines, from, localDay(now))}
+		msg := overviewActivityMsg{id: id, days: invokelog.DailyActivity(lines, from, localDay(now))}
 		entries := invokelog.LocalDayEntries(lines, from, localDay(now))
 		for i := len(entries) - 1; i >= 0 && len(msg.recent) < overviewRecent; i-- {
 			if invokelog.IsInvoke(entries[i]) {
@@ -270,6 +277,23 @@ func (m *Model) loadOverviewActivity() tea.Cmd {
 	}
 }
 
+// handleOverviewActivity takes the answer of the latest load; an earlier one is dropped.
 func (m *Model) handleOverviewActivity(msg overviewActivityMsg) {
-	m.overviewAct = overviewActivity{loaded: true, days: msg.days, recent: msg.recent}
+	if msg.id != m.overviewAct.loadID {
+		return
+	}
+	m.overviewAct = overviewActivity{loadID: msg.id, loaded: true, days: msg.days, recent: msg.recent}
+	if msg.err != nil {
+		m.overviewAct.err = m.safeText(msg.err.Error())
+	}
+}
+
+// overviewNote is what a panel without calls says in at most rows lines of inner cells: why the log cannot be read,
+// or that it holds no call.
+func (m *Model) overviewNote(inner, rows int) []string {
+	if m.overviewAct.err == "" {
+		return []string{styles.hint.Render(tr(tOverviewNoCalls))}
+	}
+	lines := strings.Split(render(styles.fail, inner, tr(tLogError, m.overviewAct.err)), "\n")
+	return lines[:min(len(lines), max(rows, 1))]
 }
