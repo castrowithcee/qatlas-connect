@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-17
-updated: 2026-11-18
+updated: 2026-12-23
 ---
 
 # Google Analytics access bindings
@@ -40,10 +40,9 @@ lists for them. It does not allow changing a binding. It is the one read scope o
 [setup](setup.md#rights-and-scopes).
 
 The changing tools need `analytics.manage.users`, the only scope Google accepts for them. It also allows adding
-users, which no Qatlas tool does. So `access-bindings.update` and `access-bindings.delete` are in neither `read`
-nor `write` but in their own profile `access-bindings`, which is `read` plus these two tools and is not
-recommended. `access-bindings.batch-delete` is in no profile, because it removes up to 1000 users at once: a
-connection offers it only when its `tools` list names it.
+users, which no Qatlas tool does. `access-bindings.update`, `access-bindings.delete`, and
+`access-bindings.batch-delete` change who has access, so they are in no profile: a connection offers them only when
+its `tools` list names them. `update` has the effect `update`, the two removing tools the effect `delete`.
 
 ## No new access
 

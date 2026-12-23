@@ -259,7 +259,7 @@ func TestMetaFieldsCreateRefusesBeforeAnyRequest(t *testing.T) {
 		"text with target":      `{` + base + `,"type":"TEXT","target_object_id":"` + metaOtherID + `"}`,
 		"text with rel type":    `{` + base + `,"type":"TEXT","relation_type":"MANY_TO_ONE"}`,
 		"text with target lbl":  `{` + base + `,"type":"TEXT","target_label":"x"}`,
-		"free body":             `{` + base + `,"type":"TEXT","settings":{}}`,
+		"free body":             `{` + base + `,"type":"TEXT","body":{}}`,
 		"is_active":             `{` + base + `,"type":"TEXT","is_active":false}`,
 	} {
 		t.Run(name, func(t *testing.T) {

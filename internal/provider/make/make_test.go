@@ -161,6 +161,10 @@ func coreConfig() *config.Config {
 				Targets: []string{"team/" + itoa64(ownTeam), "folder/" + itoa64(ownFolder)}},
 			"folderscenario": {Service: "make", Credential: "make-reader", Effects: allEffects,
 				Targets: []string{"team/" + itoa64(ownTeam), "folder/" + itoa64(ownFolder), "scenario/" + itoa64(foreignScenario)}},
+			"accessset": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools: []string{Provider + ".connection-access.set"}, Target: "team/" + itoa64(ownTeam)},
+			"scenarioaccessset": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools: []string{Provider + ".connection-access.set"}, Targets: []string{"team/" + itoa64(ownTeam), "scenario/" + itoa64(ownScenario)}},
 			"scenario": {Service: "make", Credential: "make-reader", Effects: allEffects,
 				Targets: []string{"team/" + itoa64(ownTeam), "scenario/" + itoa64(ownScenario)}},
 		},
@@ -235,7 +239,7 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 	for _, profile := range metadata.Profiles {
 		profiles[profile.ID] = len(profile.Tools)
 	}
-	if len(profiles) != 22 || profiles["org-admin"] != 5 || profiles["hookqueue-read"] != 3 || profiles["hooks-read"] != 4 || profiles["hooks-manage"] != 7 || profiles["team"] != 3 || profiles["datastorerecords-manage"] != 4 || profiles["organization"] != 1 {
+	if len(profiles) != 21 || profiles["org-admin"] != 5 || profiles["hookqueue-read"] != 3 || profiles["hooks-read"] != 4 || profiles["hooks-manage"] != 7 || profiles["team"] != 3 || profiles["datastorerecords-manage"] != 4 || profiles["organization"] != 1 {
 		t.Fatalf("profiles = %+v, want read, manage, team (3), and organization (1)", profiles)
 	}
 }

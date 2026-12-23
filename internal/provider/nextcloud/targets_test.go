@@ -120,10 +120,10 @@ func TestFilesToolsRefuseWithoutAFolderBeforeSecretsAndIO(t *testing.T) {
 	for _, targets := range [][]string{{"calendar/SECRETID"}, {"account"}, {"admin"}} {
 		for name, h := range map[string]func() (any, error){
 			"list": func() (any, error) {
-				return folderBound(invokeFilesList)(context.Background(), listed(targets...), res, &redact.Redactor{}, json.RawMessage(`{}`))
+				return folderBound(invokeFilesList)(withFiles(context.Background()), listed(targets...), res, &redact.Redactor{}, json.RawMessage(`{}`))
 			},
 			"create": func() (any, error) {
-				return folderBound(invokeFilesCreate)(context.Background(), listed(targets...), res, &redact.Redactor{},
+				return folderBound(invokeFilesCreate)(withFiles(context.Background()), listed(targets...), res, &redact.Redactor{},
 					json.RawMessage(`{"path":"a.txt","local_path":"/nonexistent"}`))
 			},
 			"open": func() (any, error) {

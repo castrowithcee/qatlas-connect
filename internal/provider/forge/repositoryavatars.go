@@ -96,17 +96,17 @@ func avatarBody(ctx context.Context, resolved *config.Resolved, localPath *strin
 	if localPath == nil {
 		return nil, nil, invalidArgument("local_path is required")
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *localPath)
+	upload, err := localfile.OpenUpload(ctx, resolved, *localPath)
 	if err != nil {
 		return nil, nil, err
 	}
 	release := func() { _ = upload.Close() }
-	if upload.Size < 1 || upload.Size > maxAvatarBytes {
+	if upload.FileSize() < 1 || upload.FileSize() > maxAvatarBytes {
 		release()
 		return nil, nil, invalidArgument("the image must be a file of 1 byte to 4 MiB")
 	}
-	content, err := io.ReadAll(io.LimitReader(upload, upload.Size+1))
-	if err != nil || int64(len(content)) != upload.Size {
+	content, err := io.ReadAll(io.LimitReader(upload, upload.FileSize()+1))
+	if err != nil || int64(len(content)) != upload.FileSize() {
 		release()
 		return nil, nil, provider.Fail(op, "the local file could not be read completely")
 	}

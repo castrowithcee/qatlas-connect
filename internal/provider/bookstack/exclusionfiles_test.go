@@ -122,7 +122,7 @@ func (s *areaServer) fileCall(t *testing.T, tool, args, dir string, targets, exc
 	resolved := boundResolved(s.URL, targets...)
 	resolved.Exclude = excludes
 	resolved.Files = config.Files{Read: []string{dir}, Write: []string{dir}}
-	return lookup(t, tool)(context.Background(), resolved, resolver(nil), nil, json.RawMessage(args))
+	return lookup(t, tool)(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(args))
 }
 
 func readsOf(reqs []string, prefix string) []string {
