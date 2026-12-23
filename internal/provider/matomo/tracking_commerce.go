@@ -170,22 +170,9 @@ func commerceItems(form url.Values, items []commerceItem, required bool) error {
 			}
 			name = *item.Name
 		}
-		if len(item.Categories) > maxItemCategory {
-			return invalidArgument("an item has at most 5 categories")
-		}
-		for _, category := range item.Categories {
-			if err := commerceItemText(category, "a category"); err != nil {
-				return err
-			}
-		}
-		// Matomo reads a single category as text and several as a list.
-		var category any = ""
-		switch len(item.Categories) {
-		case 0:
-		case 1:
-			category = item.Categories[0]
-		default:
-			category = item.Categories
+		category, err := commerceCategory(item.Categories)
+		if err != nil {
+			return err
 		}
 		price := 0.0
 		if item.Price != nil {
@@ -203,14 +190,40 @@ func commerceItems(form url.Values, items []commerceItem, required bool) error {
 		}
 		rows = append(rows, []any{*item.SKU, name, category, price, quantity})
 	}
+	encoded, err := commerceJSON(rows)
+	if err != nil {
+		return invalidArgument("items could not be encoded")
+	}
+	form.Set("ec_items", encoded)
+	return nil
+}
+
+// commerceCategory validates categories. Matomo reads a single category as text and several as a list.
+func commerceCategory(categories []string) (any, error) {
+	if len(categories) > maxItemCategory {
+		return nil, invalidArgument("there are at most 5 categories")
+	}
+	for _, category := range categories {
+		if err := commerceItemText(category, "a category"); err != nil {
+			return nil, err
+		}
+	}
+	switch len(categories) {
+	case 0:
+		return "", nil
+	case 1:
+		return categories[0], nil
+	}
+	return categories, nil
+}
+
+// commerceJSON encodes a value as Matomo reads it, without HTML escapes.
+func commerceJSON(value any) (string, error) {
 	var out bytes.Buffer
 	encoder := json.NewEncoder(&out)
 	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(rows); err != nil {
-		return invalidArgument("items could not be encoded")
-	}
-	form.Set("ec_items", strings.TrimSpace(out.String()))
-	return nil
+	err := encoder.Encode(value)
+	return strings.TrimSpace(out.String()), err
 }
 
 func goalEntry() (any, *trackingContext, func(url.Values) error) {
