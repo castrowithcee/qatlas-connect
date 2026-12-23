@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -32,6 +34,8 @@ func newConcEnv(t *testing.T, encrypted bool) *concEnv {
 	offer := PassphraseFunc(nil)
 	if encrypted {
 		offer = offering(concPassphrase)
+	} else {
+		vaulttest.Unencrypted(t, e.dir)
 	}
 	if err := New(e.dir).Set(rotCredential, rotRole, rotOld, offer); err != nil {
 		t.Fatal(err)
@@ -173,9 +177,6 @@ func TestEveryWriteKeepsATokenRotatedMeanwhile(t *testing.T) {
 		{"change passphrase", true, false, func(t *testing.T, e *concEnv) func() error {
 			e.passphrase = concNext
 			return func() error { return e.a.ChangePassphrase(concPassphrase, concNext) }
-		}},
-		{"decrypt", true, false, func(t *testing.T, e *concEnv) func() error {
-			return func() error { return e.a.Decrypt(concPassphrase) }
 		}},
 		{"unlock merging a pending write", true, false, func(t *testing.T, e *concEnv) func() error {
 			e.a.Forget()
@@ -356,6 +357,8 @@ func TestUndoOfTheFirstWriteKeepsARotation(t *testing.T) {
 			offer := PassphraseFunc(nil)
 			if encrypted {
 				offer = offering(concPassphrase)
+			} else {
+				vaulttest.Unencrypted(t, e.dir)
 			}
 			undo, err := e.a.SetUndoable(rotCredential, rotRole, rotOld, offer)
 			if err != nil {

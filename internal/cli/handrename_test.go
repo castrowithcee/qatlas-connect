@@ -2,11 +2,13 @@ package cli
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // handRenameConnection renames connection wiki to wiki-main in the configuration of dir by hand: the key
@@ -256,6 +258,7 @@ func TestConfigValidateNotesHandRenamesOfAnUnencryptedVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}

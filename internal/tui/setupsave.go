@@ -37,7 +37,7 @@ func (m *Model) finishSetupSave() tea.Cmd {
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd { return m.saveSetup(offer) },
 		func() tea.Cmd { m.screen = screenSummary; m.status = tr(tCancelled); return nil },
 	)

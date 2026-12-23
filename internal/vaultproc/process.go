@@ -53,8 +53,7 @@ func SyncChange(ctx context.Context, v *vault.Vault, change func(context.Context
 // answers, so the very next read already finds the vault locked. It is the shared core the CLI's own
 // lockVaultProcess and the TUI's equivalent both run ahead of a change after which a still-running process
 // would serve what the vault no longer holds, or has no key to check any more: 'qconnect vault passphrase'
-// and 'qconnect vault decrypt' retire the identity a process was unlocked with, and the TUI's own change
-// passphrase and turn off encryption actions do the same. The change goes ahead either way.
+// retires the identity a process was unlocked with, and the TUI's own change passphrase action does the same. The change goes ahead either way.
 //
 // locked is true only once the process actually answered a lock; false with a nil err means there was
 // nothing to lock at all (v nil, an unencrypted vault with no process, or none currently running). Any
