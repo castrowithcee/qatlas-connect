@@ -100,7 +100,7 @@ func validAddress(s string) bool {
 
 // checkSESSend judges the arguments of a send before any I/O: every address has the form of one, the
 // recipients of the call are at most sesMaxRecipients, a template ARN names a template of the bound account
-// in an allowed region, and the message stays within the SES size.
+// in an allowed region, no headers list holds a reserved header, and the message stays within the SES size.
 func checkSESSend(b binding, _ string, args map[string]any) error {
 	if raw, err := json.Marshal(args); err != nil || len(raw) > sesMaxMessage {
 		return &provider.InvalidRequestError{Message: "the message is larger than the 40 MB SES takes"}
@@ -170,7 +170,7 @@ func checkSESSend(b binding, _ string, args map[string]any) error {
 			}
 		}
 	}
-	return nil
+	return checkSESHeaders(args)
 }
 
 // checkSESTemplateARN accepts only the ARN of an SES template in the bound account and an allowed region.
