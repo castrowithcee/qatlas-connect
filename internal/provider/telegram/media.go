@@ -116,7 +116,7 @@ func singleDescriptor(kind, title, limit string) capability.Descriptor {
 	}, options...)
 	arguments[0].Description = "Local " + noun + " to send, absolute or starting with ~/, inside a directory the " +
 		"connection releases for reading, up to " + limit + "; instead of file_ref"
-	return capability.Descriptor{
+	return withMediaDetails(kind, capability.Descriptor{
 		ID:      Provider + "." + kindSpecs[kind].segment + ".send",
 		Version: 1,
 		Title:   title,
@@ -136,7 +136,7 @@ func singleDescriptor(kind, title, limit string) capability.Descriptor {
 			Description: "Send a local " + noun + " to this connection's chat",
 			Arguments:   json.RawMessage(`{"local_path":"~/reports/file` + kindSpecs[kind].example + `"}`),
 		}},
-	}
+	})
 }
 
 var photosSend = withExtras(mediaExtras, singleDescriptor(kindPhoto, "Send a Telegram photo", "10 MB"))
@@ -164,7 +164,7 @@ var livePhotosSend = withExtras(mediaExtras, func() capability.Descriptor {
 		{Name: "photo_file_ref", Description: "Signed file reference of a photo received in the same bound chat or " +
 			"returned by an earlier send to it; instead of photo_local_path"},
 	}, mediaArguments("Caption of the live photo")...)
-	return capability.Descriptor{
+	return withMediaDetails(kindLivePhoto, capability.Descriptor{
 		ID:      Provider + ".live-photos.send",
 		Version: 1,
 		Title:   "Send a Telegram live photo",
@@ -188,7 +188,7 @@ var livePhotosSend = withExtras(mediaExtras, func() capability.Descriptor {
 			Description: "Send a live photo from a local video and a local still image",
 			Arguments:   json.RawMessage(`{"local_path":"~/shots/live.mp4","photo_local_path":"~/shots/live.jpg"}`),
 		}},
-	}
+	})
 }())
 
 var mediaGroupsSend = withExtras(xTopic|xEffect|xQuote, capability.Descriptor{
@@ -241,6 +241,7 @@ type mediaOptions struct {
 	ProtectContent      bool     `json:"protect_content"`
 	InlineKeyboard      keyboard `json:"inline_keyboard"`
 	sendExtras
+	mediaDetails
 }
 
 func (o mediaOptions) validate(op string) error {
@@ -267,6 +268,9 @@ type mediaItem struct {
 	fileID string
 	name   string
 	data   []byte
+	// thumbnail and cover are the further files of a medium.
+	thumbnail []byte
+	cover     *mediaItem
 }
 
 // preparedSource is a source that passed every check that needs neither the credential nor the network.
@@ -294,7 +298,7 @@ func prepareSources(ctx context.Context, resolved *config.Resolved, op, binding 
 		kind := kinds[i]
 		limit := int64(maxUploadBytes)
 		switch kind {
-		case kindPhoto:
+		case kindPhoto, kindCover:
 			limit = maxPhotoBytes
 		case kindLivePhoto, kindLiveStill:
 			limit = maxLivePhotoBytes
@@ -428,6 +432,10 @@ func invokeLivePhotosSendWith(ctx context.Context, resolved *config.Resolved, se
 	if err := arguments.mediaOptions.validate(op); err != nil {
 		return nil, err
 	}
+	if err := checkDetails(kindLivePhoto, arguments.mediaDetails, mediaFiles{},
+		arguments.LocalPath != nil); err != nil {
+		return nil, err
+	}
 	if (arguments.PhotoLocalPath != nil) == (arguments.PhotoFileRef != "") {
 		return nil, providerError(op, "exactly one of photo_local_path and photo_file_ref is required")
 	}
@@ -468,6 +476,7 @@ func invokeSingleSend(ctx context.Context, resolved *config.Resolved, secrets *s
 	var arguments struct {
 		Chat string `json:"chat"`
 		mediaSource
+		mediaFiles
 		mediaOptions
 	}
 	if err := decodeStrict(raw, &arguments); err != nil {
@@ -478,6 +487,10 @@ func invokeSingleSend(ctx context.Context, resolved *config.Resolved, secrets *s
 	}
 	if kind == kindVideoNote && (arguments.Caption != "" || arguments.ParseMode != "") {
 		return nil, providerError(op, "a video note has no caption")
+	}
+	if err := checkDetails(kind, arguments.mediaDetails, arguments.mediaFiles,
+		arguments.LocalPath != nil); err != nil {
+		return nil, err
 	}
 	if resolved == nil {
 		return nil, providerError(op, "no connection was selected")
@@ -491,16 +504,17 @@ func invokeSingleSend(ctx context.Context, resolved *config.Resolved, secrets *s
 		arguments.ReplyToMessageID}, arguments.InlineKeyboard); err != nil {
 		return nil, err
 	}
-	prepared, err := prepareSources(ctx, resolved, op, binding, []string{kind}, []mediaSource{arguments.mediaSource})
+	prepared, err := prepareMedia(ctx, resolved, op, binding, []string{kind}, []mediaSource{arguments.mediaSource},
+		[]mediaFiles{arguments.mediaFiles})
 	if err != nil {
 		return nil, err
 	}
-	defer closeUploads(prepared)
+	defer closeUploads(prepared.sources)
 	client, err := openSelected(ctx, resolved, secrets, red, chat, binding, httpClient)
 	if err != nil {
 		return nil, err
 	}
-	items, err := client.load(op, prepared)
+	items, err := client.loadMedia(op, prepared)
 	if err != nil {
 		return nil, err
 	}
@@ -633,15 +647,10 @@ func (c *Client) sendSingle(ctx context.Context, kind string, item mediaItem, o 
 		return nil, err
 	}
 	var raw json.RawMessage
-	if item.fileID != "" {
-		body := map[string]any{"chat_id": c.target, kindSpec.field: item.fileID}
-		o.addTo(body)
-		extras.addTo(body)
-		raw, err = c.call(ctx, s, body)
+	if item.needsUpload() {
+		raw, err = c.uploadSingle(ctx, s, kindSpec.field, item, o, extras)
 	} else {
-		fields := append(c.commonFields(o), extras.members()...)
-		raw, err = c.withUploadTimeout().callMultipart(ctx, s, append(fields, o.captionFields()...),
-			[]filePart{{field: kindSpec.field, name: item.name, data: item.data}})
+		raw, err = c.call(ctx, s, c.singleBody(kindSpec.field, item, o, extras))
 	}
 	if err != nil {
 		return nil, err
