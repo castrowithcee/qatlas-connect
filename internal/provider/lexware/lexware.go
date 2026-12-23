@@ -738,13 +738,13 @@ func invokeDraftPost(ctx context.Context, resolved *config.Resolved, secrets *se
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&input) != nil {
-		return nil, providerError(kind.op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	if err := input.validate(kind); err != nil {
-		return nil, providerError(kind.op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	if err := cmp.Or(input.checkTax(input.TaxType), input.checkSubItems()); err != nil {
-		return nil, &provider.InvalidRequestError{Message: err.Error()}
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
@@ -1819,6 +1819,10 @@ const (
 func providerError(op, message string) error {
 	return &provider.Error{Class: provider.ClassProviderError, Op: op, Message: message}
 }
+
+// argumentError is a value-free refusal of the caller's own arguments, raised before the secret and the
+// network. An answer of Lexware never becomes one.
+func argumentError(message string) error { return &provider.InvalidRequestError{Message: message} }
 
 // validAPIKey keeps an obviously unusable value out of a request. The real check is the provider's.
 func validAPIKey(value string) bool {

@@ -7,7 +7,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # n8n
@@ -182,6 +182,7 @@ above for what happens when it never does. The plan it needs is in [rights per t
 response either, only a referenced credential's `id` and `name` per node, which is what a person editing the
 workflow in the n8n editor already sees, and what this provider passes on unmodified. Webhook paths and
 credentials in node parameters are withheld, see [workflows.md](workflows.md#withheld-node-parameters).
+`workflows.create` and `.update` do not check a node's credential references against targets or exclusions.
 `staticData` and `pinData`, which can hold accumulated runtime state or pinned example payloads with real
 data, are not read.
 

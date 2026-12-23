@@ -297,6 +297,67 @@ func TestIAMCreateRoleSigninSessionDuration(t *testing.T) {
 	}
 }
 
+// UpdateRole sends the sign-in session duration and its reset only when given; an invalid or contradictory call ends
+// before a request.
+func TestIAMUpdateRoleSigninSessionDuration(t *testing.T) {
+	f := direct(func(sent, int) reply { return iamAnswer("UpdateRole", "") })
+	e := iamWriteEnv(t, f, "aws.iam.role.update")
+
+	for _, c := range []struct{ args, want string }{
+		{`{"role_name":"web","description":"x"}`, "Action=UpdateRole&Description=x&RoleName=web&Version=2010-05-08"},
+		{`{"role_name":"web","max_signin_session_duration":86400}`,
+			"Action=UpdateRole&MaxSigninSessionDuration=86400&RoleName=web&Version=2010-05-08"},
+		{`{"role_name":"web","reset_max_signin_session_duration":true}`,
+			"Action=UpdateRole&ResetMaxSigninSessionDuration=true&RoleName=web&Version=2010-05-08"},
+		{`{"role_name":"web","max_signin_session_duration":3600,"reset_max_signin_session_duration":false}`,
+			"Action=UpdateRole&MaxSigninSessionDuration=3600&ResetMaxSigninSessionDuration=false&RoleName=web&Version=2010-05-08"},
+	} {
+		if _, err := e.invokeConfirmed("aws.iam.role.update", c.args, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.requests[len(f.requests)-1].form.Encode(); got != c.want {
+			t.Errorf("%s: sent %q", c.args, got)
+		}
+	}
+
+	before := len(f.requests)
+	for _, bad := range []string{
+		`"max_signin_session_duration":3599`,
+		`"max_signin_session_duration":7776001`,
+		`"reset_max_signin_session_duration":"true"`,
+		`"max_signin_session_duration":3600,"reset_max_signin_session_duration":true`,
+	} {
+		_, err := e.invokeConfirmed("aws.iam.role.update", `{"role_name":"web",`+bad+`}`, true)
+		if !isInvalidRequest(err) || len(f.requests) != before {
+			t.Errorf("%s: %v after %d requests", bad, err, len(f.requests)-before)
+		}
+	}
+}
+
+// The role readers return the sign-in session duration when AWS states it.
+func TestIAMRoleReadsSigninSessionDuration(t *testing.T) {
+	role := iamRoleXML(`%7B%7D`) + `<MaxSigninSessionDuration>86400</MaxSigninSessionDuration>`
+	profile := `<Path>/</Path><InstanceProfileName>web</InstanceProfileName><InstanceProfileId>AIPAEXAMPLE</InstanceProfileId>` +
+		`<Arn>arn:aws:iam::123456789012:instance-profile/web</Arn><CreateDate>2026-01-01T00:00:00Z</CreateDate>` +
+		`<Roles><member>` + role + `</member></Roles>`
+	for _, c := range []struct{ id, args, action, body, path string }{
+		{"aws.iam.role.get", `{"role_name":"web"}`, "GetRole", `<Role>` + role + `</Role>`, "role"},
+		{"aws.iam.role.list", `{}`, "ListRoles", `<Roles><member>` + role + `</member></Roles>`, "roles"},
+		{"aws.iam.instance-profile.get", `{"instance_profile_name":"web"}`, "GetInstanceProfile",
+			`<InstanceProfile>` + profile + `</InstanceProfile>`, "instance_profile"},
+	} {
+		f := direct(func(sent, int) reply { return iamAnswer(c.action, c.body) })
+		e := iamWriteEnv(t, f, c.id)
+		text, err := e.invoke(c.id, c.args)
+		if err != nil {
+			t.Fatalf("%s: %v", c.id, err)
+		}
+		if !strings.Contains(text, `"max_signin_session_duration":86400`) {
+			t.Errorf("%s: %s lacks the duration in %s", c.id, c.path, text)
+		}
+	}
+}
+
 // UpdateAssumeRolePolicy passes a malformed document AWS refuses as an invalid request of AWS; DeleteRole keeps
 // the conflict of a role that still has attachments.
 func TestIAMRoleWriteErrors(t *testing.T) {

@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-12-23
 ---
 
 # Interactions
@@ -12,7 +12,9 @@ updated: 2026-10-22
 ## Polls, reactions, and chat actions
 
 `telegram.polls.send` (`create`) sends one poll or quiz as plain text, without entities, media, or paid or
-business parameters; Telegram's limits are checked before the credential is read. `telegram.polls.stop`
+business parameters; Telegram's limits are checked before the credential is read. `allow_adding_options` needs a
+regular poll with `is_anonymous` false. `members_only` and `country_codes` are for channels, so a private chat and
+a topic are refused. `telegram.polls.stop`
 (`update`) closes a poll of the bot for good, requires a `tools` list, and reports only `stopped`, never counts
 or voters. `telegram.reactions.set` (`update`) sets at most one reaction of the bot from Telegram's fixed emoji
 list or a `custom_emoji_id`; an empty list removes it, and paid reactions are not offered.
@@ -25,7 +27,8 @@ Telegram's fixed actions for about five seconds.
 
 `telegram.locations.send`, `telegram.venues.send`, `telegram.contacts.send`, and `telegram.dice.send` (`create`)
 send one structured value to a bound chat, checked against the Bot API limits before the credential is read; place
-identifiers and vCards are not offered. Keyboards and paid broadcasts are not offered. Locations, venues, and
+identifiers and vCards are not offered. Keyboards and paid broadcasts are not offered. These tools and
+`telegram.polls.send` take [send options](README.md#send-options). Locations, venues, and
 contacts carry the data class `telegram-personal-data` and appear only in the request, never in errors, logs, or the
 audit trail. `telegram.locations.edit-live` (`update`) moves a live location within these limits, and omitted
 optional values keep their setting; `telegram.locations.stop-live` (`update`, idempotent) ends it through a `tools`

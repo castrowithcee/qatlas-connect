@@ -39,7 +39,7 @@ var checklistArguments = []capability.Argument{
 var checklistOutputSchema = json.RawMessage(`{"type":"object","properties":{"message_id":{"type":"integer"},` +
 	`"date":{"type":"integer"}},"required":["message_id"],"additionalProperties":false}`)
 
-var checklistsSend = capability.Descriptor{
+var checklistsSend = withExtras(xEffect|xReplyTo|xQuote|xChecklistTask, capability.Descriptor{
 	ID:          Provider + ".checklists.send",
 	Version:     1,
 	Title:       "Send a Telegram checklist as a business account",
@@ -66,7 +66,7 @@ var checklistsSend = capability.Descriptor{
 		Arguments: json.RawMessage(`{"business":"<connection id>","chat":"<business_chat_ref>",` +
 			`"checklist":{"title":"Packing","tasks":[{"id":1,"text":"Passport"},{"id":2,"text":"Charger"}]}}`),
 	}},
-}
+})
 
 var checklistsEdit = capability.Descriptor{
 	ID:          Provider + ".checklists.edit",
@@ -138,6 +138,20 @@ type checklistArgs struct {
 	Checklist           checklistInput `json:"checklist"`
 	DisableNotification bool           `json:"disable_notification"`
 	ProtectContent      bool           `json:"protect_content"`
+	ReplyToMessageID    int64          `json:"reply_to_message_id"`
+	sendExtras
+}
+
+// checkOptions checks the shared options: checklists.send takes a reply and an effect, checklists.edit none.
+func (a *checklistArgs) checkOptions(op string, resolved *config.Resolved, chat parsedRef, edit bool) error {
+	other := a.DirectMessagesTopicID != 0 || a.Ephemeral != nil || a.SuggestedPost != nil
+	if other || (edit && (a.ReplyToMessageID != 0 || a.MessageEffectID != "" || a.set())) {
+		return providerError(op, "the validated arguments could not be read")
+	}
+	if a.ReplyToMessageID < 0 {
+		return refuse("the reply identifier must be positive")
+	}
+	return a.check(resolved, sendPlace{chat: chat.id, binding: chat.binding, reply: a.ReplyToMessageID}, nil)
 }
 
 // prepareChecklist runs every check that needs no credential: arguments, scope, and reference format and binding.
@@ -165,6 +179,9 @@ func prepareChecklist(op string, resolved *config.Resolved, raw json.RawMessage,
 	if parsed.binding != businessBinding(a.Business) {
 		return a, parsedRef{}, providerError(op, "the reference does not belong to this business connection")
 	}
+	if err := a.checkOptions(op, resolved, parsed, edit); err != nil {
+		return a, parsedRef{}, err
+	}
 	return a, parsed, nil
 }
 
@@ -183,7 +200,7 @@ func invokeChecklistsSendWith(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	return client.SendChecklist(ctx, a.Business, parsed, a.Checklist, a.DisableNotification, a.ProtectContent)
+	return client.SendChecklist(ctx, parsed, a)
 }
 
 func invokeChecklistsEdit(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -227,9 +244,9 @@ func (c *Client) businessChatID(op, method, id string, parsed parsedRef) (int64,
 }
 
 // SendChecklist performs exactly one sendChecklist request without retrying an ambiguous result.
-func (c *Client) SendChecklist(ctx context.Context, id string, parsed parsedRef, l checklistInput,
-	silent, protect bool) (map[string]any, error) {
+func (c *Client) SendChecklist(ctx context.Context, parsed parsedRef, a checklistArgs) (map[string]any, error) {
 	const op = "send business checklist"
+	id, l := a.Business, a.Checklist
 	if err := l.validate(op); err != nil {
 		return nil, err
 	}
@@ -243,7 +260,11 @@ func (c *Client) SendChecklist(ctx context.Context, id string, parsed parsedRef,
 		Checklist           checklistInput `json:"checklist"`
 		DisableNotification bool           `json:"disable_notification,omitempty"`
 		ProtectContent      bool           `json:"protect_content,omitempty"`
-	}{id, chat, l, silent, protect})
+
+		ReplyParameters *replyParameters `json:"reply_parameters,omitempty"`
+		MessageEffectID string           `json:"message_effect_id,omitempty"`
+	}{id, chat, l, a.DisableNotification, a.ProtectContent, replyTo(a.ReplyToMessageID, a.replyExtras),
+		a.MessageEffectID})
 	if err != nil {
 		return nil, err
 	}

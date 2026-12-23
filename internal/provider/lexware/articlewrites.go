@@ -138,7 +138,7 @@ func decodeArticleChanges(op string, raw json.RawMessage) (articleChanges, error
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&input) != nil {
-		return input, providerError(op, "the validated arguments could not be read")
+		return input, argumentError("the validated arguments could not be read")
 	}
 	return input, nil
 }
@@ -229,10 +229,10 @@ func invokeArticlesCreate(ctx context.Context, resolved *config.Resolved, secret
 		return nil, err
 	}
 	if input.ID != "" || input.Title == nil || input.Type == nil || input.UnitName == nil || input.Price == nil {
-		return nil, providerError(op, "title, type, unit_name, and price are required")
+		return nil, argumentError("title, type, unit_name, and price are required")
 	}
 	if err := input.validate(); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
@@ -249,15 +249,15 @@ func invokeArticlesUpdate(ctx context.Context, resolved *config.Resolved, secret
 		return nil, err
 	}
 	if !validUUID(input.ID) {
-		return nil, providerError(op, "the article identifier must be a UUID")
+		return nil, argumentError("the article identifier must be a UUID")
 	}
 	changed := input
 	changed.ID = ""
 	if changed == (articleChanges{}) {
-		return nil, providerError(op, "at least one field to change is required")
+		return nil, argumentError("at least one field to change is required")
 	}
 	if err := input.validate(); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
@@ -328,10 +328,10 @@ func invokeArticlesDelete(ctx context.Context, resolved *config.Resolved, secret
 		ID string `json:"id"`
 	}
 	if err := json.Unmarshal(raw, &arguments); err != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	if !validUUID(arguments.ID) {
-		return nil, providerError(op, "the article identifier must be a UUID")
+		return nil, argumentError("the article identifier must be a UUID")
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {

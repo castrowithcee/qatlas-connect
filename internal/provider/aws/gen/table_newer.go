@@ -38,19 +38,11 @@ func withholdNewer(t Table, added map[string]newer) Table {
 }
 
 var newerIAM = map[string]newer{
-	"ListRoles":                      {out: []string{"Roles.MaxSigninSessionDuration"}},
-	"GetRole":                        {out: []string{"Role.MaxSigninSessionDuration"}},
-	"ListInstanceProfiles":           {out: []string{"InstanceProfiles.Roles.MaxSigninSessionDuration"}},
-	"GetInstanceProfile":             {out: []string{"InstanceProfile.Roles.MaxSigninSessionDuration"}},
-	"ListInstanceProfilesForRole":    {out: []string{"InstanceProfiles.Roles.MaxSigninSessionDuration"}},
-	"GetLoginProfile":                {out: []string{"LoginProfile.MaxSigninSessionDuration"}},
-	"CreateInstanceProfile":          {out: []string{"InstanceProfile.Roles.MaxSigninSessionDuration"}},
-	"GetAccountAuthorizationDetails": {out: []string{"RoleDetailList.InstanceProfileList.Roles.MaxSigninSessionDuration"}},
-	"UpdateRole":                     {in: []string{"MaxSigninSessionDuration", "ResetMaxSigninSessionDuration"}},
-	"ListOpenIDConnectProviders":     {out: []string{"OpenIDConnectProviderList.IsTrustedIdentityPropagationEnabled"}},
-	"GetOpenIDConnectProvider":       {out: []string{"ContextProvider", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
-	"ListSAMLProviders":              {out: []string{"SAMLProviderList.IsTrustedIdentityPropagationEnabled"}},
-	"GetSAMLProvider":                {out: []string{"ContextProvider", "SAMLKeyHashes", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
+	"GetLoginProfile":            {out: []string{"LoginProfile.MaxSigninSessionDuration"}},
+	"ListOpenIDConnectProviders": {out: []string{"OpenIDConnectProviderList.IsTrustedIdentityPropagationEnabled"}},
+	"GetOpenIDConnectProvider":   {out: []string{"ContextProvider", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
+	"ListSAMLProviders":          {out: []string{"SAMLProviderList.IsTrustedIdentityPropagationEnabled"}},
+	"GetSAMLProvider":            {out: []string{"ContextProvider", "SAMLKeyHashes", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
 }
 
 var newerSES = map[string]newer{

@@ -364,12 +364,15 @@ func approveOnEncrypt(store *config.Store, v *vault.Vault) string {
 		return tr(tApproveOnEncryptConfigErr, res.ConfigErr.Error())
 	case res.ApproveErr != nil:
 		return tr(tApproveOnEncryptErr, res.ApproveErr.Error())
-	case res.Warning != "":
-		return tr(tWarningPrefix, res.Warning)
-	case len(res.Approved) == 0:
-		return ""
 	}
-	return tr(tApproveOnEncryptDone, len(res.Approved), strings.Join(res.Approved, ", "))
+	var notes []string
+	switch {
+	case res.Warning != "":
+		notes = append(notes, tr(tWarningPrefix, res.Warning))
+	case len(res.Approved) > 0:
+		notes = append(notes, tr(tApproveOnEncryptDone, len(res.Approved), strings.Join(res.Approved, ", ")))
+	}
+	return strings.Join(append(notes, certificateCheckNotes(res.Certificates)...), ". ")
 }
 
 // handleVaultAction applies the outcome of Encrypt or ChangePassphrase. A wrong passphrase is
