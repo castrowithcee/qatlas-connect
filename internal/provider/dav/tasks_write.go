@@ -35,15 +35,18 @@ type TaskDraft struct {
 	due, start                                    *ical.Prop
 	location, url                                 string
 	categories                                    []string
+	noStatus                                      bool
 }
 
 // TaskCarry is what a replacement takes over from the stored task: its sequence number, its creation time,
-// an earlier completion time, and its relations, none of which an argument can set.
+// an earlier completion time, its relations, and the stored task.
 type TaskCarry struct {
 	Sequence  int
 	Created   *ical.Prop
 	Completed string
 	Related   []ical.Prop
+	calendar  *ical.Calendar
+	task      *ical.Component
 }
 
 // ParentUID is the parent relation the draft sets; only a new task can have one.
@@ -90,7 +93,7 @@ func NewTaskDraft(op, productID string, input TaskInput) (*TaskDraft, error) {
 func (draft *TaskDraft) setState(op, input string) error {
 	switch status := strings.ToUpper(input); status {
 	case "":
-		draft.status = "NEEDS-ACTION"
+		draft.status, draft.noStatus = "NEEDS-ACTION", true
 	case "NEEDS-ACTION", "IN-PROCESS", "COMPLETED", "CANCELLED":
 		draft.status = status
 	default:
@@ -138,6 +141,11 @@ func momentProp(name, value string) (*ical.Prop, error) {
 // line break in an argument can never start a property of its own. A completed task gets a completion time:
 // the carried one, otherwise now.
 func (d *TaskDraft) Encode(op, uid string, carry TaskCarry, now time.Time) (string, error) {
+	task := d.component(uid, carry, now)
+	return encodeCalendar(op, "task", newCalendar(d.productID, task))
+}
+
+func (d *TaskDraft) component(uid string, carry TaskCarry, now time.Time) *ical.Component {
 	task := ical.NewComponent(ical.CompToDo)
 	task.Props.SetText(ical.PropUID, uid)
 	task.Props.SetDateTime(ical.PropDateTimeStamp, now.UTC())
@@ -183,15 +191,7 @@ func (d *TaskDraft) Encode(op, uid string, carry TaskCarry, now time.Time) (stri
 	for i := range carry.Related {
 		task.Props.Add(&carry.Related[i])
 	}
-	calendar := ical.NewCalendar()
-	calendar.Props.SetText(ical.PropVersion, "2.0")
-	calendar.Props.SetText(ical.PropProductID, d.productID)
-	calendar.Children = append(calendar.Children, task)
-	var buf bytes.Buffer
-	if err := ical.NewEncoder(&buf).Encode(calendar); err != nil || buf.Len() > MaxEventBytes {
-		return "", provider.Fail(op, "the task could not be encoded within the size limit")
-	}
-	return buf.String(), nil
+	return task
 }
 
 // SEQUENCE and the like are INTEGER; SetText would add VALUE=TEXT.
@@ -213,7 +213,8 @@ var managedTaskProps = map[string]bool{
 	ical.PropUID: true, ical.PropDateTimeStamp: true, ical.PropSummary: true, ical.PropDescription: true,
 	ical.PropStatus: true, ical.PropPriority: true, ical.PropDue: true, ical.PropPercentComplete: true,
 	ical.PropCompleted: true, ical.PropCategories: true, ical.PropRelatedTo: true, ical.PropSequence: true,
-	ical.PropLastModified: true, ical.PropCreated: true,
+	ical.PropLastModified: true, ical.PropCreated: true, ical.PropDateTimeStart: true, ical.PropLocation: true,
+	ical.PropURL: true,
 }
 
 // ExistingTaskOf reads the stored task for a replacement. It refuses an object that is no single plain task or
@@ -276,7 +277,7 @@ func (s Server) ExistingTaskOf(op string, data []byte) (found ExistingTask, err 
 	if prop := chosen.Props.Get(ical.PropCompleted); prop != nil {
 		found.Carry.Completed = strings.TrimSpace(prop.Value)
 	}
-	found.Carry.Related = chosen.Props.Values(ical.PropRelatedTo)
+	found.Carry.take(calendar, chosen)
 	return found, nil
 }
 

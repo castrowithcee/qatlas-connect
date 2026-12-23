@@ -183,6 +183,9 @@ func (s *Server) renameNotice(lead string, res manage.RenameResult) string {
 	if len(res.VaultCopies) > 0 {
 		parts = append(parts, "The vault files are backed up as "+strings.Join(res.VaultCopies, ", ")+".")
 	}
+	if res.DeletedCopies > 0 {
+		parts = append(parts, deletedCopiesText(res.DeletedCopies))
+	}
 	if len(res.Carried) > 0 {
 		parts = append(parts, "Approvals carried over: "+strings.Join(res.Carried, ", ")+".")
 	}

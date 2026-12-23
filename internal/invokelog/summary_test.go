@@ -97,3 +97,13 @@ func TestEstimateTokens(t *testing.T) {
 		t.Errorf("EstimateTokens = %d and %d", EstimateTokens(3500), EstimateTokens(0))
 	}
 }
+
+// An entry under a navigation name of an earlier release stays navigation and never counts as an invoke.
+func TestFormerNavigationNamesAreNoInvokes(t *testing.T) {
+	for _, operation := range []string{"qatlas.search", "qatlas.describe"} {
+		e := Entry{Path: "mcp", Operation: operation, Result: "success"}
+		if area, ok := areaOf(e); !ok || area != AreaNavigation || IsInvoke(e) || !IsReservedOperation(operation) {
+			t.Errorf("%s = area %q, %v, want navigation and no invoke", operation, area, ok)
+		}
+	}
+}

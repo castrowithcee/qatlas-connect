@@ -83,6 +83,7 @@ func proofOf(kv *kitvault.Vault, passphrase string) (kitapproval.Admin, error) {
 func (v *Vault) authorize(passphrase string) {
 	admin, _ := proofOf(v.kv, passphrase)
 	v.setAdmin(admin)
+	v.proven.Store(true)
 }
 
 // setAdmin keeps admin as the proof of this process. A new proof, or none, ends what an earlier unlock kept

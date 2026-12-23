@@ -41,8 +41,7 @@ func (e *mcpExchange) classify(message mcpMessage) {
 			Name string `json:"name"`
 		}
 		_ = json.Unmarshal(message.Params, &params)
-		// The former names count as the tool they stand for.
-		switch canonicalMCPTool(params.Name) {
+		switch params.Name {
 		case "search":
 			e.area, e.operation = invokelog.AreaNavigation, invokelog.OperationMCPSearch
 		case "describe":

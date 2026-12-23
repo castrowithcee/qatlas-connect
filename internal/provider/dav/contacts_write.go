@@ -21,9 +21,10 @@ var (
 	phonePattern = regexp.MustCompile(`^[0-9+()./ -]+$`)
 	// contactTypes is the fixed allow-list of type parameters; "other" writes no type.
 	contactTypes = []string{"home", "work", "cell", "voice", "fax", "other"}
-	// modeledFields are the vCard properties an update can reproduce; a card with any other property is refused.
+	// modeledFields are the vCard properties an update can reproduce or keep; a card with any other property is refused.
 	modeledFields = map[string]bool{"VERSION": true, "UID": true, "FN": true, "N": true, "EMAIL": true, "TEL": true,
-		"ADR": true, "ORG": true, "TITLE": true, "BDAY": true, "NOTE": true, "URL": true, "PRODID": true, "REV": true}
+		"ADR": true, "ORG": true, "TITLE": true, "BDAY": true, "NOTE": true, "URL": true, "PRODID": true, "REV": true,
+		"NICKNAME": true, "CATEGORIES": true}
 )
 
 // ContactInput is the structured content of a contact to write.
