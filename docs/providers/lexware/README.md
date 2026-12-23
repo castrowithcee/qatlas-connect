@@ -141,6 +141,8 @@ Every sales voucher draft and issue tool takes `language` (`de` or `en`), `tax_s
 for invoices, quotations, order confirmations and credit notes also take `total_discount_absolute` and
 `total_discount_percentage`. Delivery notes have no total price and Lexware documents no total discount for
 dunnings, so neither takes a discount.
+The invoice tools also take `buyer_reference` (the XRechnung Leitweg-ID, which replaces the contact's; an empty
+string makes a standard invoice; it needs an XRechnung contact as `address.contact_id` and `tax_type` `net`).
 
 Breaking change: `lexware.invoices.create` version 2 no longer accepts `finalize` and rejects it as an unknown
 argument; its result no longer carries `finalized`. A connection that finalized invoices through `create`
