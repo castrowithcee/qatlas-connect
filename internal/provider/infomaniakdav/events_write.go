@@ -60,12 +60,13 @@ var eventsCreate = capability.Descriptor{
 		"never repeated after an unclear result",
 	Tags: []string{"infomaniak", "dav", "calendar", "event", "create"}, Provider: Provider,
 	Risk: eventWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + eventFieldSchemas +
-		`},"required":["calendar","summary","start"],"additionalProperties":false}`),
+	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + eventFieldSchemas + `,` +
+		dav.EventCreateExtraSchemas + `},"required":["calendar","summary","start"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + writeOutProps + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"created":{"type":"boolean"}},"required":["calendar","id","uid","created"],` +
 		`"additionalProperties":false}`),
-	Arguments: append([]capability.Argument{calendarArgument}, eventFieldArguments...),
+	Arguments: append(append([]capability.Argument{calendarArgument}, eventFieldArguments...),
+		dav.EventCreateExtraArguments...),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Generated resource id, the id argument of the other event tools"},
 		{Name: "uid", Description: "Generated iCalendar UID"},
@@ -74,7 +75,10 @@ var eventsCreate = capability.Descriptor{
 	},
 	Examples: []capability.Example{{Description: "Create a one-hour meeting with one attendee",
 		Arguments: json.RawMessage(`{"calendar":"work","summary":"Review","start":"2026-03-10T09:00:00",` +
-			`"end":"2026-03-10T10:00:00","timezone":"Europe/Zurich","attendees":[{"address":"anna@example.org"}]}`)}},
+			`"end":"2026-03-10T10:00:00","timezone":"Europe/Zurich","attendees":[{"address":"anna@example.org"}]}`)},
+		{Description: "Create a private event with a reminder 15 minutes before the start",
+			Arguments: json.RawMessage(`{"calendar":"work","summary":"Dentist","start":"2026-03-10T09:00:00Z",` +
+				`"end":"2026-03-10T10:00:00Z","class":"PRIVATE","alarms":[{"trigger":"-PT15M"}]}`)}},
 }
 
 var eventsUpdate = capability.Descriptor{

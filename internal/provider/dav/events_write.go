@@ -50,6 +50,7 @@ type EventInput struct {
 	Status      string        `json:"status"`
 	Organizer   *PersonInput  `json:"organizer"`
 	Attendees   []PersonInput `json:"attendees"`
+	EventExtras
 }
 
 // EventDraft is a validated event, ready to be encoded with a UID.
@@ -58,6 +59,7 @@ type EventDraft struct {
 	start, end                                               *ical.Prop
 	organizer                                                *PersonInput
 	attendees                                                []PersonInput
+	extras                                                   EventExtras
 }
 
 func checkPerson(op string, person PersonInput) (PersonInput, error) {
@@ -190,6 +192,9 @@ func NewEventDraft(op, productID string, input EventInput) (*EventDraft, error) 
 	if err := draft.setPeople(op, input); err != nil {
 		return nil, err
 	}
+	if draft.extras, err = checkExtras(draft.summary, input.EventExtras); err != nil {
+		return nil, err
+	}
 	if _, err := draft.Encode(op, "placeholder", 0, time.Now()); err != nil {
 		return nil, err
 	}
@@ -274,6 +279,7 @@ func (d *EventDraft) Encode(op, uid string, sequence int, now time.Time) (string
 		prop := personProp(ical.PropAttendee, person, true)
 		event.Props.Add(&prop)
 	}
+	addExtras(event.Component, d.extras)
 	calendar := ical.NewCalendar()
 	calendar.Props.SetText(ical.PropVersion, "2.0")
 	calendar.Props.SetText(ical.PropProductID, d.productID)
