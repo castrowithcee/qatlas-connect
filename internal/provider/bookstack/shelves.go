@@ -101,10 +101,10 @@ var (
 		ID: Provider + ".shelves.update", Version: 1, Title: "Update a BookStack shelf",
 		Description: "Change the name, description, tags, or books of one shelf by identifier. tags replaces all " +
 			"existing tags; books replaces all books on the shelf with the given ordered list, an empty list removes " +
-			"every book from the shelf, and omitting books leaves them unchanged. remove_cover true removes the cover image. Shelves span the whole instance, " +
+			"every book from the shelf, and omitting books leaves them unchanged. remove_cover true deletes the cover image. Shelves span the whole instance, " +
 			"so a connection with targets cannot use this tool",
 		Tags: []string{"knowledge", "shelves", "bookstack", "update"}, Provider: Provider,
-		Risk:         bookWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+		Risk:         bookWriteRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
 		InputSchema:  json.RawMessage(`{"type":"object","properties":{"id":{"type":"integer","minimum":1},"name":{"type":"string","minLength":1,"maxLength":255},` + shelfWriteProperties + `,"remove_cover":{"type":"boolean"}},"required":["id"],"additionalProperties":false}`),
 		OutputSchema: json.RawMessage(shelfWriteOutput),
 		Arguments: []capability.Argument{

@@ -14,7 +14,7 @@ import (
 )
 
 const complianceSetConnections = `
-  cs-writer: {service: matomo, credential: token, effects: [read, update], targets: [site/2, instance]}
+  cs-writer: {service: matomo, credential: token, effects: [read, update, delete], targets: [site/2, instance]}
   cs-instance: {service: matomo, credential: token, effects: [read, update], targets: [instance]}
   cs-site: {service: matomo, credential: token, effects: [read, update], targets: [site/2]}
   cs-unlisted: {service: matomo, credential: token, effects: [read, update, execute], targets: [site/2, instance]}
@@ -215,11 +215,11 @@ func TestComplianceEnforceIsOfferedOnlyThroughTheToolsList(t *testing.T) {
 	for _, tool := range metadata.Tools {
 		switch tool.ID {
 		case enforceOp:
-			if !tool.RequiresToolAllowList || tool.Effect != config.EffectExecute {
+			if !tool.RequiresToolAllowList || tool.Effect != config.EffectDelete {
 				t.Errorf("enforce = %+v", tool)
 			}
 		case setPolicy, setStatus:
-			if tool.RequiresToolAllowList || tool.Effect != config.EffectUpdate {
+			if tool.RequiresToolAllowList || tool.Effect != config.EffectDelete {
 				t.Errorf("%s = %+v", tool.ID, tool)
 			}
 		}

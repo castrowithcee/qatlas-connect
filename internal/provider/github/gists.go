@@ -197,7 +197,7 @@ var gistsUpdate = capability.Descriptor{
 		"one request; the gist is read first when the connection has targets and a gist of a user no user target " +
 		"names is refused; at least one change is required",
 	Tags:     []string{"github", "gists", "update"},
-	Risk:     changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+	Risk:     changeRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
 	Provider: Provider,
 	InputSchema: inputSchema(`"gist_id":`+gistIDSchema+`,"description":`+gistDescSchema+`,"files":`+
 		gistUpdateFilesInput+`,"remove_files":{"type":"array","minItems":1,"maxItems":20,"items":`+
