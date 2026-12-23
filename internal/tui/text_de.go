@@ -1236,6 +1236,7 @@ var textDE = map[textID]string{
 	valueID("credential", "(new credential)"):                      "(neues Credential)",
 	valueID("effects", "default"):                                  "Standard",
 	footerID("{prev} previous"):                                    "{prev} zurück",
+	footerID("{enter} switch"):                                     "{enter} wechseln",
 	footerID("{down} rows"):                                        "{down} Zeilen",
 	footerID("{area}/{back}/{up} areas"):                           "{area}/{back}/{up} Bereiche",
 	footerID("{enter}/{edit} edit"):                                "{enter}/{edit} bearbeiten",

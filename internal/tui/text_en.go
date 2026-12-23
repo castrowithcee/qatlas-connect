@@ -1218,6 +1218,7 @@ var textEN = map[textID]string{
 	valueID("credential", "(new credential)"):                      "(new credential)",
 	valueID("effects", "default"):                                  "default",
 	footerID("{prev} previous"):                                    "{prev} previous",
+	footerID("{enter} switch"):                                     "{enter} switch",
 	footerID("{down} rows"):                                        "{down} rows",
 	footerID("{area}/{back}/{up} areas"):                           "{area}/{back}/{up} areas",
 	footerID("{enter}/{edit} edit"):                                "{enter}/{edit} edit",
