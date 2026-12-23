@@ -2736,6 +2736,9 @@ func (m *Model) showList() tea.Cmd {
 		return nil
 	}
 	m.screen = screenList
+	if m.section == sectionOverview {
+		return m.loadOverviewActivity()
+	}
 	if m.section != sectionCredentials {
 		return nil
 	}
