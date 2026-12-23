@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -77,10 +75,12 @@ var eventsSend = capability.Descriptor{
 		"characters; Google's reserved event names and the app-only names screen_view, ad_impression, and " +
 		"in_app_purchase are refused. A parameter has up to 25 entries per event and a scalar value; Google " +
 		"silently drops a value above 100 characters (500 for Analytics 360). user_properties allows 25 entries " +
-		"with names up to 24 and values up to 36 characters. timestamp_micros (microseconds) is only for past " +
-		"events within 72 hours. consent is never set by Qatlas: pass ad_user_data and ad_personalization " +
-		"only when the user has decided them. client_id, user_id, user_properties, and parameters can be " +
-		"personal data and are sent to Google; they are not logged. Only web data streams are supported.",
+		"with names up to 24 and values up to 36 characters. timestamp_micros (microseconds), for the request or " +
+		"one event, is only for past events within 72 hours. Send user_data only hashed: never put a clear-text " +
+		"email address, phone number, name, or street into any argument. consent is never set by Qatlas: " +
+		"pass ad_user_data and ad_personalization only when the user has decided them. client_id, user_id, user_properties, parameters, user_data, " +
+		"user_location, and ip_override can be personal data and are sent to Google; they are not logged. " +
+		"Only web data streams are supported.",
 	Tags: []string{"google", "analytics", "measurement-protocol"}, Provider: Provider, RequiresToolAllowList: true,
 	Risk: capability.Risk{
 		Effect:          capability.EffectCreate,
@@ -101,7 +101,8 @@ var eventsSend = capability.Descriptor{
 		`"events":{"type":"array","minItems":1,"maxItems":` + strconv.Itoa(maxEvents) + `,"items":{"type":"object",` +
 		`"properties":{"name":{"type":"string","minLength":1,"maxLength":` + strconv.Itoa(maxNameLength) + `},` +
 		`"params":{"type":"object","maxProperties":` + strconv.Itoa(maxParams) + `,"additionalProperties":` +
-		paramValueSchema + `}},"required":["name"],"additionalProperties":false}}},` +
+		paramValueSchema + `},"timestamp_micros":{"type":"integer","minimum":1}},` +
+		`"required":["name"],"additionalProperties":false}},` + detailSchema + `},` +
 		`"required":["client_id","events"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"sent":{"type":"boolean"},` +
 		`"event_count":{"type":"integer"},"note":{"type":"string"}},"additionalProperties":false}`),
@@ -112,7 +113,13 @@ var eventsSend = capability.Descriptor{
 		{Name: "non_personalized_ads", Description: "Deprecated by Google; true marks the data as not for personalized ads"},
 		{Name: "consent", Description: "Object with ad_user_data and ad_personalization, each GRANTED or DENIED; only the user's own decision"},
 		{Name: "user_properties", Description: "Object of up to 25 name to scalar value entries, names up to 24 and values up to 36 characters"},
-		{Name: "events", Required: true, Description: "List of 1 to 25 events, each {name, params}; params is an object of up to 25 scalar values"},
+		{Name: "events", Required: true, Description: "List of 1 to 25 events, each {name, params, timestamp_micros}; params is an object of up to 25 scalar values; timestamp_micros overrides the request's for this event, at most 72 hours back"},
+		{Name: "user_data", Description: "Object with sha256_email_address and sha256_phone_number (lists of up to 3 hashes) and address (list of up to 2 objects with sha256_first_name, sha256_last_name, sha256_street, city, region, postal_code, country). sha256_ values are SHA-256 hex of the normalized value, never clear text"},
+		{Name: "user_location", Description: "Object with city, region_id (ISO 3166-2, as US-CA), country_id (ISO 3166-1 alpha-2), subcontinent_id and continent_id (UN M49)"},
+		{Name: "ip_override", Description: "IPv4 or IPv6 address Google derives the location from; Google ignores it when user_location is sent"},
+		{Name: "device", Description: "Object with category, language, screen_resolution (WIDTHxHEIGHT), operating_system, operating_system_version, model, brand, browser, browser_version"},
+		{Name: "user_agent", Description: "User agent Google derives the device from; Google ignores it when device is sent"},
+		{Name: "validation_behavior", Description: "RELAXED (Google's default) or ENFORCE_RECOMMENDATIONS, which makes Google reject more; the result still never says so"},
 	},
 	Fields: []capability.Field{
 		{Name: "sent", Description: "True when Google answered with a success status; it does not mean the events were accepted"},
@@ -120,14 +127,18 @@ var eventsSend = capability.Descriptor{
 		{Name: "note", Description: "States that Google does not report whether events were accepted"},
 	},
 	Examples: []capability.Example{{Description: "Send one event",
-		Arguments: json.RawMessage(`{"client_id":"1234567890.1700000000","events":[{"name":"qatlas_example","params":{"step":1}}]}`)}},
+		Arguments: json.RawMessage(`{"client_id":"1234567890.1700000000","events":[{"name":"qatlas_example","params":{"step":1}}]}`)},
+		{Description: "Send one event with device and location", Arguments: json.RawMessage(`{"client_id":"1234567890.1700000000",` +
+			`"events":[{"name":"qatlas_example"}],"device":{"category":"mobile","language":"en"},` +
+			`"user_location":{"country_id":"US","region_id":"US-CA"}}`)}},
 }
 
 const sentNote = "Google answers every request with success and reports nothing about the events, so they may still have been dropped"
 
 type eventArgument struct {
-	Name   string                     `json:"name"`
-	Params map[string]json.RawMessage `json:"params"`
+	Name            string                     `json:"name"`
+	Params          map[string]json.RawMessage `json:"params"`
+	TimestampMicros *int64                     `json:"timestamp_micros"`
 }
 
 type sendArguments struct {
@@ -138,148 +149,7 @@ type sendArguments struct {
 	Consent         map[string]string          `json:"consent"`
 	UserProperties  map[string]json.RawMessage `json:"user_properties"`
 	Events          []eventArgument            `json:"events"`
-}
-
-// scalar reports whether raw is a JSON string, number, or boolean, and the length of a string in characters.
-func scalar(raw json.RawMessage) (isString bool, length int, ok bool) {
-	if len(raw) == 0 {
-		return false, 0, false
-	}
-	switch raw[0] {
-	case '"':
-		var s string
-		if json.Unmarshal(raw, &s) != nil {
-			return false, 0, false
-		}
-		return true, utf8.RuneCountInString(s), true
-	case 't', 'f':
-		return false, 0, true
-	case 'n', '{', '[':
-		return false, 0, false
-	}
-	return false, 0, true
-}
-
-// checkName applies the rules shared by event, parameter, and user property names.
-func checkName(kind, name string, limit int) error {
-	switch {
-	case len(name) > limit:
-		return badRequest(kind + " names must be at most " + strconv.Itoa(limit) + " characters")
-	case !namePattern.MatchString(name):
-		return badRequest(kind + " names must use only letters, digits, and underscores and start with a letter")
-	}
-	return nil
-}
-
-func reservedPrefix(name string, prefixes ...string) bool {
-	for _, p := range prefixes {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return false
-}
-
-func buildBody(a *sendArguments) ([]byte, error) {
-	if strings.TrimSpace(a.ClientID) == "" || !utf8.ValidString(a.ClientID) || utf8.RuneCountInString(a.ClientID) > maxIdentifierLength {
-		return nil, badRequest("client_id is required: a non-empty UTF-8 text of at most " + strconv.Itoa(maxIdentifierLength) + " characters")
-	}
-	if a.UserID != "" && (!utf8.ValidString(a.UserID) || utf8.RuneCountInString(a.UserID) > maxIdentifierLength) {
-		return nil, badRequest("user_id must be UTF-8 text of at most " + strconv.Itoa(maxIdentifierLength) + " characters")
-	}
-	if len(a.Events) == 0 {
-		return nil, badRequest("events needs at least one event")
-	}
-	if len(a.Events) > maxEvents {
-		return nil, badRequest("events holds at most " + strconv.Itoa(maxEvents) + " events per request")
-	}
-	if a.TimestampMicros != nil {
-		current := now().UnixMicro()
-		if *a.TimestampMicros > current || *a.TimestampMicros < current-maxPastMicros {
-			return nil, badRequest("timestamp_micros must be a time in microseconds within the past 72 hours")
-		}
-	}
-	for key, value := range a.Consent {
-		if (key != "ad_user_data" && key != "ad_personalization") || (value != "GRANTED" && value != "DENIED") {
-			return nil, badRequest("consent takes ad_user_data and ad_personalization, each GRANTED or DENIED")
-		}
-	}
-	if len(a.UserProperties) > maxUserProps {
-		return nil, badRequest("user_properties holds at most " + strconv.Itoa(maxUserProps) + " entries")
-	}
-	properties := make(map[string]map[string]json.RawMessage, len(a.UserProperties))
-	for name, raw := range a.UserProperties {
-		if err := checkName("user property", name, maxPropNameLen); err != nil {
-			return nil, err
-		}
-		if reservedUserProps[name] || reservedPrefix(name, "firebase_", "ga_", "google_") {
-			return nil, badRequest("a user property name is reserved by Google")
-		}
-		isString, length, ok := scalar(raw)
-		if !ok {
-			return nil, badRequest("a user property value must be a string, number, or boolean")
-		}
-		if isString && length > maxPropValueLen {
-			return nil, badRequest("a user property value must be at most " + strconv.Itoa(maxPropValueLen) + " characters")
-		}
-		properties[name] = map[string]json.RawMessage{"value": raw}
-	}
-	events := make([]map[string]any, 0, len(a.Events))
-	for _, e := range a.Events {
-		if err := checkName("event", e.Name, maxNameLength); err != nil {
-			return nil, err
-		}
-		if reservedEvents[e.Name] {
-			return nil, badRequest("an event name is reserved by Google or allowed only for app streams")
-		}
-		if len(e.Params) > maxParams {
-			return nil, badRequest("an event holds at most " + strconv.Itoa(maxParams) + " parameters")
-		}
-		for name, raw := range e.Params {
-			if err := checkName("parameter", name, maxNameLength); err != nil {
-				return nil, err
-			}
-			if name == "firebase_conversion" || reservedPrefix(name, "firebase_", "ga_", "google_") {
-				return nil, badRequest("a parameter name is reserved by Google")
-			}
-			isString, length, ok := scalar(raw)
-			if !ok {
-				return nil, badRequest("a parameter value must be a string, number, or boolean")
-			}
-			if isString && length > maxParamValue {
-				return nil, badRequest("a parameter value must be at most " + strconv.Itoa(maxParamValue) + " characters")
-			}
-		}
-		event := map[string]any{"name": e.Name}
-		if len(e.Params) > 0 {
-			event["params"] = e.Params
-		}
-		events = append(events, event)
-	}
-	body := map[string]any{"client_id": a.ClientID, "events": events}
-	if a.UserID != "" {
-		body["user_id"] = a.UserID
-	}
-	if a.TimestampMicros != nil {
-		body["timestamp_micros"] = *a.TimestampMicros
-	}
-	if a.NonPersonalized != nil {
-		body["non_personalized_ads"] = *a.NonPersonalized
-	}
-	if len(a.Consent) > 0 {
-		body["consent"] = a.Consent
-	}
-	if len(properties) > 0 {
-		body["user_properties"] = properties
-	}
-	payload, err := json.Marshal(body)
-	if err != nil {
-		return nil, badRequest("the arguments could not be encoded")
-	}
-	if len(payload) >= maxBodyBytes {
-		return nil, badRequest("the request body must stay under 130 kB; send fewer or smaller events")
-	}
-	return payload, nil
+	requestDetails
 }
 
 func handleEventsSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
