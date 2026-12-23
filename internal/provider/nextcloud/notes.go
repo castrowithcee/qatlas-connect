@@ -431,7 +431,7 @@ func invokeNotesAttachmentsGet(ctx context.Context, resolved *config.Resolved, s
 		return client.GetNoteAttachment(ctx, sel, input.ID, input.Path)
 	}
 	// As in files.files.get, the local target is prepared before the credential is resolved.
-	download, err := localfile.CreateForDownload(ctx, resolved, *input.LocalPath)
+	download, err := localfile.CreateDownload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
@@ -647,7 +647,7 @@ func (c *Client) GetNoteAttachment(ctx context.Context, sel selection, id, path 
 }
 
 // DownloadNoteAttachment streams one attachment into the prepared local file.
-func (c *Client) DownloadNoteAttachment(ctx context.Context, sel selection, id, path string, download *localfile.Download, done *bool) (*NoteAttachmentDownload, error) {
+func (c *Client) DownloadNoteAttachment(ctx context.Context, sel selection, id, path string, download localfile.DownloadFile, done *bool) (*NoteAttachmentDownload, error) {
 	const op = "get note attachment"
 	if _, err := c.fetchNote(ctx, op, sel, id, false); err != nil {
 		return nil, err

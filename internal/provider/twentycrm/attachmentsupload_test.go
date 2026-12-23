@@ -148,7 +148,7 @@ func inlineArgs(content string) string {
 func runUpload(t *testing.T, resolved *config.Resolved, args string) (*AttachmentUpload, *redact.Redactor, error) {
 	t.Helper()
 	red := &redact.Redactor{}
-	result, err := invokeAttachmentsUpload(t.Context(), resolved, resolver(red), red, json.RawMessage(args))
+	result, err := invokeAttachmentsUpload(withFiles(t.Context()), resolved, resolver(red), red, json.RawMessage(args))
 	if err != nil {
 		return nil, red, err
 	}
@@ -395,7 +395,7 @@ func TestAttachmentUploadRefusesBadSourcesBeforeSecretAndIO(t *testing.T) {
 		"outside release":  {uploadConnection(dir), base + `,"local_path":` + strconv.Quote(filepath.Join(other, "a.pdf")) + `}`, true},
 		"no release":       {uploadConnection(""), base + `,"local_path":` + strconv.Quote(filepath.Join(other, "a.pdf")) + `}`, true},
 	} {
-		_, err := invokeAttachmentsUpload(t.Context(), c.resolved, counting, &redact.Redactor{}, json.RawMessage(c.args))
+		_, err := invokeAttachmentsUpload(withFiles(t.Context()), c.resolved, counting, &redact.Redactor{}, json.RawMessage(c.args))
 		var pathErr *localfile.PathError
 		var invalid *provider.InvalidRequestError
 		if err == nil || (!errors.As(err, &invalid) && !errors.As(err, &pathErr)) {

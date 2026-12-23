@@ -32,8 +32,8 @@ type transfer struct {
 	// part is the range of the file a tool with offset and length sends; nil sends the whole file.
 	part *localfile.Range
 	// upload is open for a LocalFilesRead tool, download for a LocalFilesWrite tool.
-	upload   *localfile.Upload
-	download *localfile.Download
+	upload   localfile.UploadFile
+	download localfile.DownloadFile
 	// size and sha256 describe the content that was sent or written once the call succeeded.
 	size   int64
 	sha256 string
@@ -69,12 +69,12 @@ func (s toolSpec) openTransfer(ctx context.Context, resolved *config.Resolved, a
 		if x.upload, err = x.openUpload(ctx); err != nil {
 			return nil, err
 		}
-		if x.upload.Size > httpbind.MaxStreamBytes {
+		if x.upload.FileSize() > httpbind.MaxStreamBytes {
 			x.close()
 			return nil, &provider.InvalidRequestError{Message: "the file is larger than the limit of 100 MiB; nothing was sent"}
 		}
 	case config.LocalFilesWrite:
-		if x.download, err = localfile.CreateForDownload(ctx, resolved, path); err != nil {
+		if x.download, err = localfile.CreateDownload(ctx, resolved, path); err != nil {
 			return nil, err
 		}
 	default:
@@ -104,11 +104,11 @@ func takeRange(args map[string]any) (*localfile.Range, error) {
 
 // openUpload opens the file of an upload, the range of it when the tool takes one. It is used a second time to
 // stream what the first pass hashed.
-func (x *transfer) openUpload(ctx context.Context) (*localfile.Upload, error) {
+func (x *transfer) openUpload(ctx context.Context) (localfile.UploadFile, error) {
 	if x.part == nil {
-		return localfile.OpenForUpload(ctx, x.resolved, x.path)
+		return localfile.OpenUpload(ctx, x.resolved, x.path)
 	}
-	up, err := localfile.OpenRangeForUpload(ctx, x.resolved, x.path, *x.part, httpbind.MaxStreamBytes)
+	up, err := localfile.OpenUploadRange(ctx, x.resolved, x.path, *x.part, httpbind.MaxStreamBytes)
 	var rangeErr *localfile.RangeError
 	if errors.As(err, &rangeErr) {
 		return nil, &provider.InvalidRequestError{Message: "offset and length: " + rangeErr.Error()}
@@ -148,10 +148,10 @@ func (s toolSpec) encodeTransfer(args map[string]any, owner string, x *transfer)
 				return false, provider.Fail(s.op, "the local file could not be opened again: "+err.Error())
 			}
 			defer up.Close()
-			if up.Size != x.upload.Size {
+			if up.FileSize() != x.upload.FileSize() {
 				return false, provider.Fail(s.op, "the local file changed while it was read; nothing was sent")
 			}
-			if err := req.SetStream(s.rest, httpbind.StreamBody{Reader: up, Size: up.Size}); err != nil {
+			if err := req.SetStream(s.rest, httpbind.StreamBody{Reader: up, Size: up.FileSize()}); err != nil {
 				return false, provider.Fail(s.op, "the tool description is invalid")
 			}
 			meta, failure := c.sendRest(ctx, s.op, s.service, region, creds, s.descriptor.Risk.Idempotency, codec, s.rest, req, out)

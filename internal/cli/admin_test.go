@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -34,6 +36,7 @@ func TestMain(m *testing.M) {
 	// inherit it, since they run this TestMain too.
 	vault.LowerWorkFactorForTests()
 	vaultproctest.RunIfHelper()
+	vaultproc.KeepEnvironmentForTests(cliTestPrefix)
 	trustTestServers()
 	if os.Getenv(runAsQatlasEnv) == "1" {
 		guardTestBinary()
@@ -42,6 +45,7 @@ func TestMain(m *testing.M) {
 		if at, err := time.Parse(time.RFC3339, os.Getenv(invokeLogClockEnv)); err == nil {
 			invokeLogClock = func() time.Time { return at }
 		}
+		prepareAsQatlas()
 		code := Run(os.Args[1:], os.Stdout, os.Stderr)
 		unregisterPID()
 		os.Exit(code)
@@ -87,6 +91,33 @@ func TestMain(m *testing.M) {
 
 // invokeLogClockEnv is the RFC 3339 time a test hands the vault process it starts as its log clock.
 const invokeLogClockEnv = "QATLAS_CLI_TEST_LOG_CLOCK"
+
+// cliTestPrefix starts the name of every variable the helper processes of this package read. Their vault
+// processes keep these variables.
+const cliTestPrefix = "QATLAS_CLI_TEST_"
+
+const (
+	// environDirEnv names a directory in which every vault process writes its environment, once fixed, to a
+	// file named after its process id.
+	environDirEnv = "QATLAS_CLI_TEST_ENVIRON_DIR"
+	// keepEnvironmentEnv makes a vault process that is no successor keep the environment it was started
+	// with, as one of an earlier release does.
+	keepEnvironmentEnv = "QATLAS_CLI_TEST_KEEP_ENVIRONMENT"
+)
+
+// prepareAsQatlas does what the program does before Run.
+func prepareAsQatlas() {
+	if os.Getenv(keepEnvironmentEnv) != "1" || slices.Contains(os.Args, vaultproc.SuccessorFlag) {
+		if err := PrepareVaultServe(os.Args[1:]); err != nil {
+			panic(err)
+		}
+	} else {
+		vaultServePrepared = true
+	}
+	if dir := os.Getenv(environDirEnv); dir != "" && slices.Contains(os.Args, "serve") {
+		_ = os.WriteFile(filepath.Join(dir, strconv.Itoa(os.Getpid())), []byte(strings.Join(os.Environ(), "\n")), 0o600)
+	}
+}
 
 // runAsQatlasEnv makes the test binary run as qconnect, the way a vault process it starts runs.
 const runAsQatlasEnv = "QATLAS_CLI_TEST_RUN_AS_QATLAS"

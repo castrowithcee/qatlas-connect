@@ -581,7 +581,7 @@ func invokeFilesGet(ctx context.Context, resolved *config.Resolved, secrets *sec
 	}
 	// The local target is prepared before the credential is resolved, so a path outside the release is
 	// refused without secret access or provider I/O.
-	download, err := localfile.CreateForDownload(ctx, resolved, *input.LocalPath)
+	download, err := localfile.CreateDownload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
@@ -1155,7 +1155,7 @@ type DownloadResult struct {
 
 // DownloadFile checks the node below the connection root, then streams it into the prepared local file.
 // done is set once the download is committed or must no longer be aborted by the caller.
-func (c *Client) DownloadFile(ctx context.Context, path string, download *localfile.Download, done *bool) (*DownloadResult, error) {
+func (c *Client) DownloadFile(ctx context.Context, path string, download localfile.DownloadFile, done *bool) (*DownloadResult, error) {
 	const op = "get file"
 	rel, err := splitRelative(path)
 	if err != nil || len(rel) == 0 {
@@ -1186,23 +1186,23 @@ func (c *Client) DownloadFile(ctx context.Context, path string, download *localf
 
 // downloadTo streams the GET of an absolute URL, built from checked segments, into the prepared local file
 // and commits it. It returns the headers of the answer. A failed answer is read in the format of the Notes API.
-func (c *Client) downloadTo(ctx context.Context, op, target string, download *localfile.Download, done *bool) (http.Header, error) {
+func (c *Client) downloadTo(ctx context.Context, op, target string, download localfile.DownloadFile, done *bool) (http.Header, error) {
 	return c.downloadFrom(ctx, op, target, download, done, nil, notesFormat)
 }
 
 // downloadToWith is downloadTo with extra request headers, for a Deck attachment: a failed answer is read in
 // the format of the Deck API.
-func (c *Client) downloadToWith(ctx context.Context, op, target string, download *localfile.Download, done *bool, extra http.Header) (http.Header, error) {
+func (c *Client) downloadToWith(ctx context.Context, op, target string, download localfile.DownloadFile, done *bool, extra http.Header) (http.Header, error) {
 	return c.downloadFrom(ctx, op, target, download, done, extra, deckFormat)
 }
 
 // downloadDAVTo is downloadTo for a WebDAV resource: a failed answer carries the DAV error body as its original.
-func (c *Client) downloadDAVTo(ctx context.Context, op, target string, download *localfile.Download,
+func (c *Client) downloadDAVTo(ctx context.Context, op, target string, download localfile.DownloadFile,
 	done *bool) (http.Header, error) {
 	return c.downloadFrom(ctx, op, target, download, done, nil, davFormat)
 }
 
-func (c *Client) downloadFrom(ctx context.Context, op, target string, download *localfile.Download, done *bool,
+func (c *Client) downloadFrom(ctx context.Context, op, target string, download localfile.DownloadFile, done *bool,
 	extra http.Header, format errorFormat) (http.Header, error) {
 	if err := c.guardURLs(op, target); err != nil {
 		return nil, err
