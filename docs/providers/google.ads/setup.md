@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-19
-updated: 2026-11-23
+updated: 2026-12-23
 ---
 
 # Set up Google Ads
@@ -54,8 +54,8 @@ settings (see [settings tools](settings.md)), campaigns (see [campaign tools](ca
 turn down a request, change a manager or client link or remove a link, and `recommendations.apply` (see [recommendation tools](recommendations.md))
 are offered only when the
 `tools` list of a connection names them (the link changes need at least the Basic access level); Google does not document which call needs which role, so test them with
-`validate_only` first. The link tools `product-link-invitations.update` and `data-links.update` are offered by the
-effect `update` as well, and they and `data-links.remove` have no `validate_only` (see [link tools](account-links.md)).
+`validate_only` first. The link tool `data-links.update` is offered by the
+effect `update` as well; it, `product-link-invitations.update`, and `data-links.remove` have no `validate_only` (see [link tools](account-links.md)).
 Give the account no more than it needs, since the token itself would allow changes.
 
 The [billing tools](billing.md) only read. Google blocks `PaymentsAccountService`, which `payments-accounts.list`

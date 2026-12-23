@@ -15,13 +15,18 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 )
 
-// OpenRequest is one open request as a person reads it. Reason and Project are untrusted text of the
-// requester, cleaned and shortened: secrets are redacted and control characters are shown escaped.
+// OpenRequest is one open request as a person reads it. Reason, Project, and, for a request to create a
+// connection, Connection and Targets are untrusted text of the requester, cleaned and shortened: secrets
+// are redacted and control characters are shown escaped.
 type OpenRequest struct {
 	ID         string
 	Kind       accessrequest.Kind
 	Connection string
 	Provider   string
+	// Targets are those of a request to create a connection.
+	Targets []string
+	// Tools are the requested tools and prefixes in the order of the queue.
+	Tools []string
 	// Entries are the requested tools and prefixes with their groups, in the order of the groups of the
 	// provider (entries without a group last), then by name.
 	Entries     []RequestTool
@@ -58,10 +63,18 @@ func (s *Service) OpenRequests() ([]OpenRequest, error) {
 	out := make([]OpenRequest, len(requests))
 	for i, r := range requests {
 		metadata, _ := cfg.ProviderMetadata(r.Provider)
+		connection, targets := r.Connection, r.Targets
+		if r.Kind == accessrequest.KindCreateConnection {
+			// The requested name and targets come from a file an agent may have written.
+			connection, targets = s.cleanText(connection, accessrequest.MaxReasonRunes), make([]string, len(r.Targets))
+			for j, target := range r.Targets {
+				targets[j] = s.cleanText(target, accessrequest.MaxReasonRunes)
+			}
+		}
 		out[i] = OpenRequest{
-			ID: r.ID, Kind: r.Kind, Connection: r.Connection, Provider: r.Provider, Entries: orderedEntries(metadata, r.Tools),
-			Reason: s.cleanText(r.Reason, accessrequest.MaxReasonRunes), Project: s.cleanText(r.Project, 0),
-			RequestedAt: r.RequestedAt, ExpiresAt: r.ExpiresAt,
+			ID: r.ID, Kind: r.Kind, Connection: connection, Provider: r.Provider, Targets: targets, Tools: r.Tools,
+			Entries: orderedEntries(metadata, r.Tools), Reason: s.cleanText(r.Reason, accessrequest.MaxReasonRunes),
+			Project: s.cleanText(r.Project, accessrequest.MaxReasonRunes), RequestedAt: r.RequestedAt, ExpiresAt: r.ExpiresAt,
 		}
 	}
 	return out, nil
