@@ -628,20 +628,13 @@ func (s *mcpServer) startToolCall(parent context.Context, message mcpMessage, cl
 		defer s.wg.Done()
 		defer cancel()
 		call := &mcpCall{}
-		result, audit, err := s.callTool(requestContext, params.Name, params.Arguments, client, session, call)
-		s.writeAudit(audit)
-		err = endedCall(parent, requestContext, s.timeout, err, s.registry, call.operation)
-		response := mcpResultResponse(message.ID, toolResult(result, err, s.opts.Redactor))
-
-		var n int
-		var written bool
-		s.mu.Lock()
-		if !pending.cancelled {
-			n, written = s.writeResponse(response)
-		}
-		delete(s.pending, key)
-		s.mu.Unlock()
-		s.logToolCall(ex, call, err, n, written)
+		result, err := s.runToolCall(call, func() (map[string]any, error) {
+			result, audit, err := s.callTool(requestContext, params.Name, params.Arguments, client, session, call)
+			s.writeAudit(audit)
+			err = endedCall(parent, requestContext, s.timeout, err, s.registry, call.operation)
+			return toolResult(result, err, s.opts.Redactor), err
+		})
+		s.finishToolCall(ex, call, key, pending, mcpResultResponse(message.ID, result), err)
 	}()
 }
 
@@ -663,9 +656,7 @@ func (s *mcpServer) callTool(ctx context.Context, name string, raw json.RawMessa
 	if session {
 		projects = s.sessionProjects(ctx)
 	}
-	s.coreMu.Lock()
-	core, _, configPath, err := loadCore(s.opts, s.registry, name == "invoke")
-	s.coreMu.Unlock()
+	core, configPath, err := s.loadCore(name == "invoke")
 	if err != nil {
 		return nil, nil, err
 	}

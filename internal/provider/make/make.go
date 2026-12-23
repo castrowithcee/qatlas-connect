@@ -656,7 +656,6 @@ func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
 		ID: Provider, Name: "Make", DefaultEffects: []config.Effect{config.EffectRead},
 		RemovedTools: []string{"make.hooks.create", "make.organization.invite"},
-		RenamedTools: renamedTools,
 		Description: "Visual automation platform, scenarios and their run history read, created, changed, " +
 			"started, stopped, and run through its zone-scoped REST API",
 		ValidateBaseURL: func(raw string) error {
