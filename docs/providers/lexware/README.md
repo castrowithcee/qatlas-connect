@@ -156,6 +156,9 @@ four always need confirmation and take closed, length-bounded fields. An article
 amount (`NET` or `GROSS`) with its tax rate, and Lexware derives the other amount. A contact is a person or a
 company, holds the roles customer and vendor, and carries at most one billing and one shipping address, one
 e-mail address per kind, one phone number per kind and, for a company, one contact person.
+Only a creation can set the XRechnung data of a public authority: `x_rechnung` with your vendor number there and
+the Leitweg-ID (`buyer_reference`), which Lexware accepts only together with the vendor number. An update keeps
+it unchanged.
 An update reads the object, replaces only the given fields, keeps every other member the way Lexware
 returned it, and writes it back with the version it read. If someone else changed it in between, Lexware
 refuses the write and the error reports a conflict; Qatlas never overwrites it and never retries, so read the

@@ -103,7 +103,7 @@ var contactWriteArguments = []capability.Argument{
 func contactCreateArguments() []capability.Argument {
 	arguments := append([]capability.Argument{}, contactWriteArguments...)
 	arguments[0].Required = true
-	return arguments
+	return append(arguments, xRechnungArgument)
 }
 
 var contactsCreate = capability.Descriptor{
@@ -112,7 +112,7 @@ var contactsCreate = capability.Descriptor{
 	Tags:        []string{"lexware", "contacts", "create", "customers", "vendors", "accounting"},
 	Provider:    Provider, Risk: contactCreateRisk,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + contactWriteProperties(true) +
-		`},"required":["roles"],"additionalProperties":false}`),
+		`,"x_rechnung":` + xRechnungSchema + `},"required":["roles"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(articleWriteOutputSchema),
 	Arguments:    contactCreateArguments(),
 	Fields:       contactWriteFields,
@@ -120,6 +120,10 @@ var contactsCreate = capability.Descriptor{
 		Description: "A customer company with a billing address",
 		Arguments: json.RawMessage(`{"roles":{"customer":true},"company":{"name":"Example Company"},` +
 			`"billing_address":{"street":"Example Street 1","zip":"00000","city":"Example City","country_code":"DE"}}`),
+	}, {
+		Description: "A public authority that receives XRechnung invoices",
+		Arguments: json.RawMessage(`{"roles":{"customer":true},"company":{"name":"Example Authority"},` +
+			`"x_rechnung":{"buyer_reference":"04011000-12345-34","vendor_number_at_customer":"70000"}}`),
 	}},
 }
 
@@ -521,23 +525,6 @@ func (c contactChanges) setCompany(op string, object rawObject) error {
 	return object.set("company", company)
 }
 
-func invokeContactsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	const op = "create contact"
-	input, err := decodeContactChanges(op, raw)
-	if err != nil {
-		return nil, err
-	}
-	if err := input.validateCreate(); err != nil {
-		return nil, providerError(op, err.Error())
-	}
-	client, err := Open(ctx, resolved, secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	return client.CreateContact(ctx, input)
-}
-
 func invokeContactsUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	const op = "update contact"
@@ -561,19 +548,6 @@ func invokeContactsUpdate(ctx context.Context, resolved *config.Resolved, secret
 		return nil, err
 	}
 	return client.UpdateContact(ctx, input)
-}
-
-// CreateContact posts one contact at version 0: exactly one request, never repeated.
-func (c *Client) CreateContact(ctx context.Context, input contactChanges) (*createResult, error) {
-	const op = "create contact"
-	object := rawObject{}
-	if err := object.set("version", 0); err != nil {
-		return nil, providerError(op, "the change could not be applied")
-	}
-	if err := input.set(op, false, object); err != nil {
-		return nil, err
-	}
-	return c.postObject(ctx, op, "/v1/contacts", object, contactMayExist, "a contact")
 }
 
 // UpdateContact reads the contact and writes it back with the given fields replaced and the version it read.
