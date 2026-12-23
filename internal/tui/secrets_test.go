@@ -510,7 +510,7 @@ func TestNamedWayOutWithoutAStore(t *testing.T) {
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", canary)
 
-	for _, want := range []string{"cannot be reached", "retry s"} {
+	for _, want := range []string{"cannot be reached", "retry " + keyLabel(actEnter)} {
 		if !strings.Contains(m.fail, want) {
 			t.Fatalf("error = %q, want it to contain %q", m.fail, want)
 		}
