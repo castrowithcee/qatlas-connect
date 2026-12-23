@@ -38,7 +38,7 @@ func init() {
 		{id: "github.project-workflows.delete", allow: true, output: DeletedProjectWorkflow{}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyUnknown)},
 		{id: "github.project-workflows.list", output: ProjectWorkflowList{}, risk: readRisk},
 		{id: "github.projects.copy", output: Created{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
-		{id: "github.projects.create", output: Created{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
+		{id: "github.projects.create", output: CreatedProject{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
 		{id: "github.projects.delete", allow: true, output: Deleted{}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyUnknown)},
 		{id: "github.projects.link", output: Linked{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
 		{id: "github.projects.link-team", allow: true, output: TeamLink{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
