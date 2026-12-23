@@ -83,7 +83,8 @@ as a timeout or a 5xx answer, may have been applied: read the package again befo
 
 Where a target names a single repository of the owner or an exclusion covers repositories of it, each of the four
 tools first reads the package once. A package linked to a repository outside that reach is refused, and nothing is
-changed when the read fails. A package without a linked repository belongs to the owner alone and is changed.
+changed when the read fails. A package for which GitHub names no repository is refused too, since the answer does not
+tell whether it has none or the token cannot read it. Change such a package through a connection without these limits.
 GitHub does not document reading a deleted package, so on such a connection `github.packages.restore` ends with the
 failure of that read unless GitHub still answers for the package.
 
