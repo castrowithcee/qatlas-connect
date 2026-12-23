@@ -37,7 +37,6 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
@@ -88,13 +87,13 @@ type MissingSecretError struct {
 	Type       string
 	Checked    []string
 	Err        error
-	// absent is whether every stage answered that it holds nothing, as opposed to a stage that could not be
+	// Absent is whether every stage answered that it holds nothing, as opposed to a stage that could not be
 	// asked and may hold the value; only then is an optional role simply not set (see ResolveOptional).
-	absent bool
-	// forward is whether the credential is a forward credential, which no environment variable delivers.
-	forward bool
-	// unmigrated is whether the plaintext file of an earlier version holds the secret.
-	unmigrated bool
+	Absent bool
+	// Forward is whether the credential is a forward credential, which no environment variable delivers.
+	Forward bool
+	// Unmigrated is whether the plaintext file of an earlier version holds the secret.
+	Unmigrated bool
 }
 
 func (e *MissingSecretError) Error() string {
@@ -128,10 +127,10 @@ func (e *MissingSecretError) Unwrap() error { return e.Err }
 // storing the secret again would run into the same keyring. The variable is the way that works in a session
 // without a desktop, such as SSH, where nobody can unlock the keyring.
 func (e *MissingSecretError) remedy() string {
-	if e.forward {
+	if e.Forward {
 		return e.forwardRemedy()
 	}
-	if e.unmigrated {
+	if e.Unmigrated {
 		return "it is still in " + FileName + ", which is no longer read; run 'qconnect vault migrate' to move " +
 			"it into the vault"
 	}
@@ -397,11 +396,14 @@ func EnvName(credential string, cred config.Credential, role string) string {
 	return DerivedEnvName(credential, role)
 }
 
+// envPrefix is the prefix of every user-facing environment variable.
+const envPrefix = "QCONNECT_"
+
 // DerivedEnvName is the deterministic variable name of a credential that does not name one itself:
 // QCONNECT_<CREDENTIAL>_<ROLE>, upper-cased, with every character that is not a letter or a digit replaced
 // by an underscore. The fixed prefix also guarantees a name that cannot start with a digit.
 func DerivedEnvName(credential, role string) string {
-	return envvar.Prefix + envPart(credential) + "_" + envPart(role)
+	return envPrefix + envPart(credential) + "_" + envPart(role)
 }
 
 func envPart(s string) string {
@@ -515,13 +517,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	checked := make([]string, 0, 3)
 
 	envName := EnvName(credential, cred, role)
-	var value string
-	if cred.Type == config.CredentialTypeEnv {
-		value = r.env(envName)
-	} else {
-		// A derived name also reads the name of the versions before the rename, until the next major release.
-		value = envvar.GetWith(r.env, envName)
-	}
+	value := r.env(envName)
 	switch {
 	case envName == "":
 		// Only a credential of type env can stay silent about its variable, and then the role is not
@@ -594,7 +590,7 @@ func (r *Resolver) notFound(credential string, cred config.Credential, role stri
 		held, cause = r.plaintext.Holds(credential, role)
 	}
 	err := missing(credential, cred, role, checked, cause)
-	err.unmigrated = held
+	err.Unmigrated = held
 	if settled && !held && cause == nil {
 		absent(err)
 	}
@@ -611,7 +607,7 @@ func (r *Resolver) ResolveOptional(ctx context.Context, credential string, cred 
 	value, err = r.Resolve(ctx, credential, cred, role)
 	var missing *MissingSecretError
 	switch {
-	case errors.As(err, &missing) && missing.absent:
+	case errors.As(err, &missing) && missing.Absent:
 		return Value{}, false, nil
 	case err != nil:
 		return Value{}, false, err
@@ -894,7 +890,7 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 // request of it reaches the vault.
 func (r *Resolver) fromVariablesAlone(resolved *config.Resolved) bool {
 	for _, role := range resolved.SecretRoles {
-		if envvar.GetWith(r.env, EnvName(resolved.Credential, resolved.Secrets, role)) == "" {
+		if r.env(EnvName(resolved.Credential, resolved.Secrets, role)) == "" {
 			return false
 		}
 	}
@@ -904,13 +900,13 @@ func (r *Resolver) fromVariablesAlone(resolved *config.Resolved) bool {
 func missing(credential string, cred config.Credential, role string, checked []string, cause error) *MissingSecretError {
 	return &MissingSecretError{
 		Credential: credential, Role: role, Type: cred.Type, Checked: checked, Err: cause,
-		forward: cred.Forward,
+		Forward: cred.Forward,
 	}
 }
 
 // absent marks a missing secret every stage answered for.
 func absent(err *MissingSecretError) error {
-	err.absent = true
+	err.Absent = true
 	return err
 }
 
@@ -934,7 +930,7 @@ func (r *Resolver) OptionalStatusContext(ctx context.Context, credential string,
 	role string) (Source, []string) {
 	value, err := r.Resolve(ctx, credential, cred, role)
 	var missing *MissingSecretError
-	if errors.As(err, &missing) && missing.absent {
+	if errors.As(err, &missing) && missing.Absent {
 		return SourceNotSet, missing.Checked
 	}
 	return statusOf(value, err)
@@ -1176,16 +1172,6 @@ func (r *Resolver) StoreSkipped() bool {
 // Lookup reports whether an environment variable carries a value, without returning it. It answers the one
 // question a user interface has about stage one: does something shadow the store?
 func (r *Resolver) Lookup(name string) bool { return name != "" && r.env(name) != "" }
-
-// LookupDerived is Lookup for a derived name (see DerivedEnvName): it also sees the name of the versions
-// before the rename, without a warning.
-func (r *Resolver) LookupDerived(name string) bool {
-	if r.Lookup(name) {
-		return true
-	}
-	old := envvar.Legacy(name)
-	return old != "" && r.env(old) != ""
-}
 
 // deliver registers the value with the redactor before it leaves the resolver, so everything printed after
 // this point is covered even if a provider echoes the credential back.

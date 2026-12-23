@@ -9,6 +9,7 @@ import "strings"
 var overviewTemplate = strings.TrimSpace(`
 {{template "layout-top" (page "Overview" "overview")}}
 <h1>Overview</h1>
+{{if .Notice}}<p class="notice notice-ok" role="status">{{.Notice}}</p>{{end}}
 
 {{if .VaultMissing}}
 <section class="section" id="next" aria-labelledby="next-heading">

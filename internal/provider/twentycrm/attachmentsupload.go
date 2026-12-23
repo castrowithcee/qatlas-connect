@@ -145,7 +145,7 @@ func invokeAttachmentsUpload(ctx context.Context, resolved *config.Resolved, sec
 	}
 	var (
 		source io.Reader
-		upload *localfile.Upload
+		upload localfile.UploadFile
 		name   string
 		size   int64
 	)
@@ -153,11 +153,11 @@ func invokeAttachmentsUpload(ctx context.Context, resolved *config.Resolved, sec
 		if args.Name != nil {
 			return nil, invalidRequest("name is only used with " + localfile.ContentArgument)
 		}
-		if upload, err = localfile.OpenForUpload(ctx, resolved, *args.LocalPath); err != nil {
+		if upload, err = localfile.OpenUpload(ctx, resolved, *args.LocalPath); err != nil {
 			return nil, err
 		}
 		defer upload.Close()
-		name, size, source = upload.Name, upload.Size, upload
+		name, size, source = upload.FileName(), upload.FileSize(), upload
 	} else {
 		if args.Name == nil {
 			return nil, invalidRequest("name is required with " + localfile.ContentArgument)
@@ -190,7 +190,7 @@ func invokeAttachmentsUpload(ctx context.Context, resolved *config.Resolved, sec
 // UploadAttachment runs the five steps in order, each as exactly one request. The target record is read
 // first, so a record that cannot be reached leaves no file behind.
 func (c *Client) UploadAttachment(ctx context.Context, args *uploadInput, name string, size int64,
-	source io.Reader, local *localfile.Upload) (*AttachmentUpload, error) {
+	source io.Reader, local localfile.UploadFile) (*AttachmentUpload, error) {
 	const op = "upload attachment"
 	object, err := c.attachmentObject(ctx, op)
 	if err != nil {

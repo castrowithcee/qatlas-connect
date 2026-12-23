@@ -41,8 +41,7 @@ func (e *mcpExchange) classify(message mcpMessage) {
 			Name string `json:"name"`
 		}
 		_ = json.Unmarshal(message.Params, &params)
-		// The former names count as the tool they stand for.
-		switch canonicalMCPTool(params.Name) {
+		switch params.Name {
 		case "search":
 			e.area, e.operation = invokelog.AreaNavigation, invokelog.OperationMCPSearch
 		case "describe":
@@ -160,9 +159,7 @@ func (s *mcpServer) appendEntry(ex *mcpExchange, call *mcpCall, fields invokelog
 	}
 	// The log is appended to without holding any lock of the server but the one that guards the resolver:
 	// an append takes a file lock and may ask the vault process.
-	s.coreMu.Lock()
-	writer := newInvokeLogWriter(s.opts, dir)
-	s.coreMu.Unlock()
+	writer := s.logWriter(dir)
 	if warning := application.InvokeLogWarning(writer.Append(fields)); warning != "" {
 		s.writeAudit([]byte(warning))
 	}

@@ -132,18 +132,18 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 		name   string
 		size   int64
 		body   io.Reader
-		stream *localfile.Upload
+		stream localfile.UploadFile
 	)
 	if kind == localfile.SourceLocalPath {
 		if input.Name != nil {
 			return nil, invalidRequest("name is only used with " + localfile.ContentArgument)
 		}
-		stream, err = localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+		stream, err = localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 		if err != nil {
 			return nil, err
 		}
 		defer stream.Close()
-		name, size, body = stream.Name, stream.Size, stream
+		name, size, body = stream.FileName(), stream.FileSize(), stream
 	} else {
 		if input.Name == nil {
 			return nil, invalidRequest("name is required with " + localfile.ContentArgument)
@@ -216,7 +216,7 @@ type uploadAnswer struct {
 }
 
 // upload sends the one upload request, once, and never repeats it.
-func (c *Client) upload(ctx context.Context, op, channelID string, size int64, local *localfile.Upload,
+func (c *Client) upload(ctx context.Context, op, channelID string, size int64, local localfile.UploadFile,
 	body rawBody) (*UploadResult, error) {
 	long := *c.http
 	long.Timeout = uploadTimeout

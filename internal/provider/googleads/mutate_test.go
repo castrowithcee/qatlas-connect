@@ -25,7 +25,7 @@ var changeToolIDs = []string{customersUpdateID, customerBudgetNetworkSettingsCre
 	customerManagerLinksUpdateID, customerClientLinksUpdateID,
 	customAudiencesRemoveID, userListsRemoveID,
 	campaignsCreateID, campaignsUpdateID, campaignsRemoveID, campaignsEnablePMaxBrandGuidelinesID, labelsRemoveID,
-	accountLinksRemoveID, productLinksRemoveID, dataLinksRemoveID, adGroupsCreateID, adGroupsUpdateID, adGroupsRemoveID,
+	accountLinksRemoveID, productLinksRemoveID, productLinkInvitationsUpdateID, dataLinksRemoveID, adGroupsCreateID, adGroupsUpdateID, adGroupsRemoveID,
 	campaignBudgetsCreateID, campaignBudgetsUpdateID, campaignBudgetsRemoveID, campaignGroupsRemoveID, assetSetsRemoveID,
 	adGroupAdsCreateID, adGroupAdsUpdateID, adGroupAdsRemoveID, adGroupAdCreatedAssetsRemoveID,
 	biddingStrategiesCreateID, biddingStrategiesUpdateID, biddingStrategiesRemoveID,
@@ -49,13 +49,13 @@ var notListedOnly = []string{customInterestsCreateID, customInterestsUpdateID, a
 	conversionCustomVariablesCreateID, conversionCustomVariablesUpdateID, remarketingActionsCreateID, remarketingActionsUpdateID,
 	customAudiencesCreateID, customAudiencesUpdateID,
 	userListsCreateID, userListsUpdateID, userListCustomerTypesCreateID, userListCustomerTypesRemoveID,
-	recommendationsDismissID, productLinkInvitationsUpdateID, dataLinksUpdateID, adParametersCreateID,
+	recommendationsDismissID, dataLinksUpdateID, adParametersCreateID,
 	adParametersUpdateID}
 
 // noValidateOnly are the changing tools whose Mutate request has no validate_only in v26; they offer none.
 var noValidateOnly = []string{customerUserAccessesUpdateID, customerUserAccessesRemoveID,
 	customerUserAccessInvitationsRemoveID, multiPartyAuthReviewsResolveID, campaignsEnablePMaxBrandGuidelinesID,
-	dataLinksRemoveID, adGroupAdCreatedAssetsRemoveID}
+	dataLinksRemoveID, adGroupAdCreatedAssetsRemoveID, productLinkInvitationsUpdateID}
 
 func mutatePath(id string) string { return "/v26/customers/" + id + ":mutate" }
 func networkPath(id string) string {
@@ -108,13 +108,14 @@ func TestChangeToolsAreListedOnlyConfirmedAndOutsideTheReadProfile(t *testing.T)
 		conversionGoalCampaignConfigsUpdateID: capability.EffectUpdate, customerSkAdNetworkSchemasUpdateID: capability.EffectUpdate,
 		customConversionGoalsCreateID: capability.EffectCreate, customConversionGoalsUpdateID: capability.EffectUpdate,
 		customConversionGoalsRemoveID: capability.EffectDelete,
-		customerManagerLinksUpdateID:  capability.EffectUpdate, customerClientLinksUpdateID: capability.EffectUpdate,
+		customerManagerLinksUpdateID:  capability.EffectDelete, customerClientLinksUpdateID: capability.EffectUpdate,
 		customAudiencesRemoveID: capability.EffectDelete,
 		userListsRemoveID:       capability.EffectDelete,
 		campaignsCreateID:       capability.EffectCreate, campaignsUpdateID: capability.EffectUpdate,
 		campaignsRemoveID: capability.EffectDelete, campaignsEnablePMaxBrandGuidelinesID: capability.EffectUpdate,
 		labelsRemoveID: capability.EffectDelete, accountLinksRemoveID: capability.EffectDelete,
-		productLinksRemoveID: capability.EffectDelete, dataLinksRemoveID: capability.EffectDelete,
+		productLinkInvitationsUpdateID: capability.EffectUpdate,
+		productLinksRemoveID:           capability.EffectDelete, dataLinksRemoveID: capability.EffectDelete,
 		adGroupsCreateID: capability.EffectCreate, adGroupsUpdateID: capability.EffectUpdate,
 		adGroupsRemoveID:        capability.EffectDelete,
 		campaignBudgetsCreateID: capability.EffectCreate, campaignBudgetsUpdateID: capability.EffectUpdate,

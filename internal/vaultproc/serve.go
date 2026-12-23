@@ -142,14 +142,18 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 }
 
 // processConfig is the kit configuration of the vault process of the vault in vaultDir, from settings.age
-// read with key. An untrusted settings.age gives the defaults: the default idle time, no maximum, no log
-// truncation, and lock on an update.
+// read with key, after a file under the former label was taken over (see vault.Vault.Relabel). An untrusted
+// settings.age gives the defaults: the default idle time, no maximum, no log truncation, and lock on an update.
 func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, configPath string,
 	clock func() time.Time) (
 	kitvaultproc.Config, error) {
 	endpoint, err := Endpoint(vaultDir)
 	if err != nil {
 		return kitvaultproc.Config{}, err
+	}
+	// A successor and a process opened with the machine key get the key without an unlock that relabels.
+	if v, err := vault.OpenWithKey(vaultDir, key); err == nil {
+		_ = v.Relabel()
 	}
 	idle, maxUnlock, retention := processSettings(vaultDir, key)
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: true, retentionDays: retention, tokens: true,

@@ -230,9 +230,9 @@ func invokeAttachmentsGet(ctx context.Context, resolved *config.Resolved, secret
 	if _, err := boundScope(resolved); err != nil {
 		return nil, err
 	}
-	var download *localfile.Download
+	var download localfile.DownloadFile
 	if args.LocalPath != nil {
-		if download, err = localfile.CreateForDownload(ctx, resolved, *args.LocalPath); err != nil {
+		if download, err = localfile.CreateDownload(ctx, resolved, *args.LocalPath); err != nil {
 			return nil, err
 		}
 	}
@@ -463,7 +463,7 @@ func (c *Client) ListAttachments(ctx context.Context, args *attachmentInput, bin
 
 // GetAttachment reads the attachment, checks its target against the connection, and only then fetches the
 // file.
-func (c *Client) GetAttachment(ctx context.Context, id string, download *localfile.Download) (*AttachmentFile, error) {
+func (c *Client) GetAttachment(ctx context.Context, id string, download localfile.DownloadFile) (*AttachmentFile, error) {
 	const op = "get attachment"
 	object, err := c.attachmentObject(ctx, op)
 	if err != nil {
@@ -555,7 +555,7 @@ func (c *Client) checkAddress(op, raw, prefix, fileID string) (string, error) {
 // downloadFile fetches the file without the API key: the signed token in the address is its only
 // credential. With a download it streams into it, otherwise it returns the content inline up to 4 MiB.
 // Redirects are not followed; Twenty answers with one when it serves files from external storage.
-func (c *Client) downloadFile(ctx context.Context, op, link string, result *AttachmentFile, download *localfile.Download) error {
+func (c *Client) downloadFile(ctx context.Context, op, link string, result *AttachmentFile, download localfile.DownloadFile) error {
 	if err := c.limiter.Wait(ctx); err != nil {
 		return provider.Waited(op, "Twenty", err)
 	}

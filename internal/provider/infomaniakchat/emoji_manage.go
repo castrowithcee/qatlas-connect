@@ -115,12 +115,12 @@ func invokeEmojiCreate(ctx context.Context, resolved *config.Resolved, secrets *
 	}
 	// The image is read and checked before the credential is resolved, so a source outside the release, a
 	// wrong type, or an oversized file is refused without secret access or provider I/O.
-	stream, err := localfile.OpenForUpload(ctx, resolved, input.LocalPath)
+	stream, err := localfile.OpenUpload(ctx, resolved, input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
 	defer stream.Close()
-	if stream.Size > maxEmojiBytes {
+	if stream.FileSize() > maxEmojiBytes {
 		return nil, invalidRequest("the emoji image is larger than the limit of 1 MiB")
 	}
 	content, err := io.ReadAll(stream)
@@ -131,7 +131,7 @@ func invokeEmojiCreate(ctx context.Context, resolved *config.Resolved, secrets *
 	if fileType == "" {
 		return nil, invalidRequest("the emoji image must be a PNG, GIF, or JPEG file")
 	}
-	if !validFileName(stream.Name) {
+	if !validFileName(stream.FileName()) {
 		return nil, invalidRequest("the file name must be a plain name of 1 to " + itoa(maxFileNameBytes) +
 			" bytes without a path or control characters")
 	}
@@ -140,7 +140,7 @@ func invokeEmojiCreate(ctx context.Context, resolved *config.Resolved, secrets *
 	if err != nil {
 		return nil, err
 	}
-	return client.CreateEmoji(ctx, input.Name, stream.Name, fileType, content)
+	return client.CreateEmoji(ctx, input.Name, stream.FileName(), fileType, content)
 }
 
 // CreateEmoji sends exactly one multipart POST with the image and the emoji resource, whose creator is the

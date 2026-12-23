@@ -589,7 +589,7 @@ func (s *mcpServer) startToolCall(parent context.Context, message mcpMessage, cl
 		s.reply(ex, mcpErrorResponse(message.ID, mcpInvalidParams, "invalid tool call parameters", nil))
 		return
 	}
-	tool := canonicalMCPTool(params.Name)
+	tool := params.Name
 	if !knownMCPTool(tool) {
 		s.reply(ex, mcpErrorResponse(message.ID, mcpInvalidParams, "Unknown tool: "+params.Name, nil))
 		return
@@ -628,20 +628,13 @@ func (s *mcpServer) startToolCall(parent context.Context, message mcpMessage, cl
 		defer s.wg.Done()
 		defer cancel()
 		call := &mcpCall{}
-		result, audit, err := s.callTool(requestContext, params.Name, params.Arguments, client, session, call)
-		s.writeAudit(audit)
-		err = endedCall(parent, requestContext, s.timeout, err, s.registry, call.operation)
-		response := mcpResultResponse(message.ID, toolResult(result, err, s.opts.Redactor))
-
-		var n int
-		var written bool
-		s.mu.Lock()
-		if !pending.cancelled {
-			n, written = s.writeResponse(response)
-		}
-		delete(s.pending, key)
-		s.mu.Unlock()
-		s.logToolCall(ex, call, err, n, written)
+		result, err := s.runToolCall(call, func() (map[string]any, error) {
+			result, audit, err := s.callTool(requestContext, params.Name, params.Arguments, client, session, call)
+			s.writeAudit(audit)
+			err = endedCall(parent, requestContext, s.timeout, err, s.registry, call.operation)
+			return toolResult(result, err, s.opts.Redactor), err
+		})
+		s.finishToolCall(ex, call, key, pending, mcpResultResponse(message.ID, result), err)
 	}()
 }
 
@@ -663,9 +656,7 @@ func (s *mcpServer) callTool(ctx context.Context, name string, raw json.RawMessa
 	if session {
 		projects = s.sessionProjects(ctx)
 	}
-	s.coreMu.Lock()
-	core, _, configPath, err := loadCore(s.opts, s.registry, name == "invoke")
-	s.coreMu.Unlock()
+	core, configPath, err := s.loadCore(name == "invoke")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -835,18 +826,6 @@ func mcpTools() []mcpTool {
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","description":"The tool ID"},"version":{"type":"integer","description":"Version of the tool; the current one when omitted"},"connection":{"type":"string","description":"Connection to run the tool through"},"arguments":{"type":"object","description":"The arguments of the tool, as its contract describes them"},"confirm":{"type":"boolean","description":"Confirms this one call; it is never kept for another"},"fields":{"type":"array","items":{"type":"string"},"description":"Keep only these members in each entry of the tool's result list, or of a result without one; see selectable_fields of describe, and an unknown name is invalid-request"},"full":{"type":"boolean","description":"Return the whole result instead of the default fields describe lists"}},"required":["operation"],"additionalProperties":false}`),
 		},
 	}
-}
-
-// canonicalMCPTool maps the former tool names to the current ones so every path past the entry of
-// tools/call sees one name. tools/list offers only the current names.
-// Transition: the former names keep working until the next major release.
-func canonicalMCPTool(name string) string {
-	for _, prefix := range []string{"qconnect.", "qatlas."} {
-		if rest, ok := strings.CutPrefix(name, prefix); ok && knownMCPTool(rest) {
-			return rest
-		}
-	}
-	return name
 }
 
 func knownMCPTool(name string) bool {

@@ -280,7 +280,7 @@ type preparedSource struct {
 	kind   string
 	ref    parsedRef
 	hasRef bool
-	local  *localfile.Upload
+	local  localfile.UploadFile
 }
 
 // prepareSources validates each source and opens each local file, so a foreign reference, a path outside the
@@ -323,14 +323,14 @@ func prepareSources(ctx context.Context, resolved *config.Resolved, op, binding 
 			prepared = append(prepared, preparedSource{kind: kind, ref: parsed, hasRef: true})
 			continue
 		}
-		upload, err := localfile.OpenForUpload(ctx, resolved, *source.LocalPath)
+		upload, err := localfile.OpenUpload(ctx, resolved, *source.LocalPath)
 		if err != nil {
 			closeAll()
 			return nil, err
 		}
 		prepared = append(prepared, preparedSource{kind: kind, local: upload})
-		total += upload.Size
-		if upload.Size > limit || total > maxUploadBytes {
+		total += upload.FileSize()
+		if upload.FileSize() > limit || total > maxUploadBytes {
 			closeAll()
 			return nil, providerError(op, "a file is larger than Telegram accepts for this kind of upload")
 		}
@@ -354,7 +354,7 @@ func (c *Client) load(op string, prepared []preparedSource) ([]mediaItem, error)
 		if err != nil {
 			return nil, err
 		}
-		items[i] = mediaItem{kind: p.kind, name: neutralName(i, len(prepared), p.local.Name), data: data}
+		items[i] = mediaItem{kind: p.kind, name: neutralName(i, len(prepared), p.local.FileName()), data: data}
 	}
 	return items, nil
 }

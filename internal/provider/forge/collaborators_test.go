@@ -115,11 +115,11 @@ func TestCollaboratorsAddSendsEachPermissionOnceAndRefusesOthers(t *testing.T) {
 		for _, permission := range []string{"read", "write", "admin"} {
 			status := 204
 			e := newEnvironment(t, p, collaboratorServer(&status))
-			if _, err := e.invokeAs(t, collaboratorsAdd, "repo", `{"collaborator":"carol","permission":"`+permission+`"}`,
+			if _, err := e.invokeAs(t, collaboratorsAdd, via(collaboratorsAdd, "repo"), `{"collaborator":"carol","permission":"`+permission+`"}`,
 				false); err == nil || len(*e.calls) != 0 || *e.reads != 0 {
 				t.Fatalf("%s: unconfirmed add: %v", p.id, err)
 			}
-			result, err := e.invoke(t, collaboratorsAdd, "repo", `{"collaborator":"carol","permission":"`+permission+`"}`)
+			result, err := e.invoke(t, collaboratorsAdd, via(collaboratorsAdd, "repo"), `{"collaborator":"carol","permission":"`+permission+`"}`)
 			if err != nil || result["added"] != true || result["permission"] != permission ||
 				result["collaborator"] != "carol" || result["repository"] != "acme/widget" {
 				t.Fatalf("%s %s: %v, %v", p.id, permission, result, err)
@@ -134,7 +134,7 @@ func TestCollaboratorsAddSendsEachPermissionOnceAndRefusesOthers(t *testing.T) {
 			`{"collaborator":"carol","permission":"none"}`, `{"collaborator":"carol","permission":"WRITE"}`,
 			`{"collaborator":"carol"}`, `{"collaborator":"carol","permission":"read","email":"x"}`} {
 			e := newEnvironment(t, p, collaboratorServer(&status))
-			_, err := e.invoke(t, collaboratorsAdd, "repo", args)
+			_, err := e.invoke(t, collaboratorsAdd, via(collaboratorsAdd, "repo"), args)
 			refused(t, e, "add "+args, err)
 		}
 	}
@@ -185,7 +185,7 @@ func TestCollaboratorToolsRisk(t *testing.T) {
 				t.Fatalf("%s is missing", p.toolID(tl))
 			}
 			change := tl == collaboratorsAdd || tl == collaboratorsRemove
-			if d.RequiresToolAllowList != (tl == collaboratorsRemove) || d.Risk.Idempotency == "" || !d.Risk.OpenWorld ||
+			if d.RequiresToolAllowList != change || d.Risk.Idempotency == "" || !d.Risk.OpenWorld ||
 				!strings.HasSuffix(d.Risk.DataSensitivity, "-personal-data") ||
 				(change != (d.Risk.Confirmation == "required")) || (change != (d.Risk.Effect == map[*tool]capability.Effect{collaboratorsAdd: "update", collaboratorsRemove: "delete"}[tl])) {
 				t.Errorf("%s risk = %+v", d.ID, d.Risk)

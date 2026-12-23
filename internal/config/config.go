@@ -20,8 +20,6 @@ import (
 	"unicode/utf8"
 
 	yaml "go.yaml.in/yaml/v3"
-
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 )
 
 // Schema versions this build reads. Version 2 adds the stable id of a service, a credential and a
@@ -438,15 +436,15 @@ func (e *InvalidError) Unwrap() error { return e.Err }
 
 // Path returns the configuration file to use. An explicit path wins, then the file named by
 // QCONNECT_CONFIG, then config.yaml inside the directory named by QCONNECT_HOME, then
-// ~/.qatlas/connect/config.yaml, or ~/.qatlas/cli/config.yaml while only that directory exists.
+// ~/.qatlas/connect/config.yaml.
 func Path(explicit string) (string, error) {
 	if explicit != "" {
 		return explicit, nil
 	}
-	if p := envvar.Get("QCONNECT_CONFIG"); p != "" {
+	if p := os.Getenv("QCONNECT_CONFIG"); p != "" {
 		return p, nil
 	}
-	if dir := envvar.Get("QCONNECT_HOME"); dir != "" {
+	if dir := os.Getenv("QCONNECT_HOME"); dir != "" {
 		return filepath.Join(dir, "config.yaml"), nil
 	}
 	home, err := os.UserHomeDir()

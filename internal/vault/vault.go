@@ -118,11 +118,10 @@ type Vault struct {
 	// admin proves that a person gave this vault its passphrase in this process. Whether that person may
 	// approve right now, such as within an admin session, is the surface's to check before it asks.
 	admin kitapproval.Admin
-	// earlier is the copy keepEarlier made of the approvals an earlier release left in the document, nil
-	// where this process may take none over.
-	earlier map[string]Approval
 	// seen is secrets.age as load last found it, nil until the first load after an unlock; see reload.
 	seen os.FileInfo
+	// proven is set where a person set or gave the passphrase; see TakePassphraseProof.
+	proven atomic.Bool
 }
 
 // New returns the vault below dir, the directory holding config.yaml. The vault does not have to exist.
@@ -160,7 +159,7 @@ func options(dir string) kitvault.Options {
 		},
 		Schemas:       []int{schemaVersion},
 		EmptyDocument: emptyDocument,
-		SwitchFilter:  withoutApprovals,
+		SwitchFilter:  readableDocument,
 		Merge:         mergeFunc(dir),
 		Revert:        revertFunc(dir),
 		WorkFactor:    scryptLogN,

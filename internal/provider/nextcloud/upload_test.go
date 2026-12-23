@@ -48,7 +48,7 @@ func TestFilesCreateSetsTheFileTimesOnTheWritingRequest(t *testing.T) {
 				return status(http.StatusCreated), nil
 			})
 			red := &redact.Redactor{}
-			if _, err := invokeFilesCreate(context.Background(), localConnection(dir, ""), resolver(red), red,
+			if _, err := invokeFilesCreate(withFiles(context.Background()), localConnection(dir, ""), resolver(red), red,
 				json.RawMessage(`{"path":"a.bin",`+tc.source+tc.times+`}`)); err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +74,7 @@ func TestFilesCreateRefusesBadTimesBeforeAnyRequest(t *testing.T) {
 	red := &redact.Redactor{}
 	for _, times := range []string{`"modified_at":"yesterday"`, `"modified_at":""`, `"created_at":"1970-01-01T00:00:00Z"`,
 		`"created_at":"1794733200"`} {
-		if _, err := invokeFilesCreate(context.Background(), localConnection("", ""), resolver(red), red,
+		if _, err := invokeFilesCreate(withFiles(context.Background()), localConnection("", ""), resolver(red), red,
 			json.RawMessage(`{"path":"a.txt","content_base64":"eA==",`+times+`}`)); !errors.As(err, new(*application.InvalidRequestError)) {
 			t.Errorf("%s was accepted", times)
 		}

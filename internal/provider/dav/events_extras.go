@@ -31,8 +31,8 @@ type AlarmInput struct {
 	Description    string `json:"description"`
 }
 
-// EventExtras are the optional members of an event that only a create tool offers. A provider offers them by
-// adding EventCreateExtraSchemas and EventCreateExtraArguments to its descriptor.
+// EventExtras are the optional members of an event. A provider offers them by adding the create schemas and arguments
+// to its descriptor; an update derives its own from them.
 type EventExtras struct {
 	Categories []string     `json:"categories"`
 	Alarms     []AlarmInput `json:"alarms"`

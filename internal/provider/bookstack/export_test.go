@@ -88,7 +88,7 @@ func TestExportAndDownloadUseFixedPathsPerTypeAndFormat(t *testing.T) {
 			server := exportServer(t, rec, []byte("body"))
 			dir := t.TempDir()
 			target := filepath.Join(dir, "out."+format)
-			if _, err := lookup(t, contentDownload.ID)(context.Background(), exportResolved(server.URL, dir), resolver(nil), nil, exportArgs(kind, 5, format, target)); err != nil {
+			if _, err := lookup(t, contentDownload.ID)(withFiles(context.Background()), exportResolved(server.URL, dir), resolver(nil), nil, exportArgs(kind, 5, format, target)); err != nil {
 				t.Fatalf("download %s %s: %v", kind, format, err)
 			}
 			methods, paths, queries, auth := rec.snapshot()
@@ -100,7 +100,7 @@ func TestExportAndDownloadUseFixedPathsPerTypeAndFormat(t *testing.T) {
 		for _, format := range inlineFormats {
 			rec := &recorder{}
 			server := exportServer(t, rec, []byte("body"))
-			result, err := lookup(t, contentExport.ID)(context.Background(), exportResolved(server.URL, ""), resolver(nil), nil, exportArgs(kind, 5, format, ""))
+			result, err := lookup(t, contentExport.ID)(withFiles(context.Background()), exportResolved(server.URL, ""), resolver(nil), nil, exportArgs(kind, 5, format, ""))
 			if err != nil {
 				t.Fatalf("export %s %s: %v", kind, format, err)
 			}
@@ -132,7 +132,7 @@ func TestExportRejectsUnknownEnumsBeforeAnyIO(t *testing.T) {
 		"id":              {contentExport.ID, exportArgs("page", 0, "html", "")},
 		"no path":         {contentDownload.ID, exportArgs("page", 1, "html", "")},
 	} {
-		if _, err := lookup(t, test.tool)(context.Background(), exportResolved(server.URL, dir), resolver(nil), nil, test.args); !isInvalidRequest(err) {
+		if _, err := lookup(t, test.tool)(withFiles(context.Background()), exportResolved(server.URL, dir), resolver(nil), nil, test.args); !isInvalidRequest(err) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
@@ -155,7 +155,7 @@ func TestExportIsCappedInline(t *testing.T) {
 		"multibyte split": {[]byte("äöü"), true},
 	} {
 		server := exportServer(t, &recorder{}, test.body)
-		_, err := lookup(t, contentExport.ID)(context.Background(), exportResolved(server.URL, ""), resolver(nil), nil, exportArgs("book", 3, "markdown", ""))
+		_, err := lookup(t, contentExport.ID)(withFiles(context.Background()), exportResolved(server.URL, ""), resolver(nil), nil, exportArgs("book", 3, "markdown", ""))
 		if (err == nil) != test.ok {
 			t.Errorf("%s: err = %v", name, err)
 		}
@@ -176,7 +176,7 @@ func TestDownloadReturnsOnlyMetadataAndReplacesOnlyWithConfirmation(t *testing.T
 	resolved := exportResolved(server.URL, dir)
 	handler := lookup(t, contentDownload.ID)
 
-	result, err := handler(context.Background(), resolved, resolver(nil), nil, exportArgs("book", 7, "zip", target))
+	result, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, exportArgs("book", 7, "zip", target))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,13 +198,13 @@ func TestDownloadReturnsOnlyMetadataAndReplacesOnlyWithConfirmation(t *testing.T
 
 	// Replacing needs confirmation, and nothing is requested before the refusal.
 	before := len(exportPaths(rec))
-	if _, err := handler(context.Background(), resolved, resolver(nil), nil, exportArgs("book", 7, "zip", target)); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
+	if _, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, exportArgs("book", 7, "zip", target)); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Fatalf("unconfirmed overwrite: %v", err)
 	}
 	if len(exportPaths(rec)) != before {
 		t.Error("an unconfirmed overwrite reached BookStack")
 	}
-	if _, err := handler(capability.WithConfirmed(context.Background()), resolved, resolver(nil), nil, exportArgs("book", 7, "zip", target)); err != nil {
+	if _, err := handler(capability.WithConfirmed(withFiles(context.Background())), resolved, resolver(nil), nil, exportArgs("book", 7, "zip", target)); err != nil {
 		t.Fatalf("confirmed overwrite: %v", err)
 	}
 }
@@ -215,7 +215,7 @@ func TestDownloadRefusesAPathOutsideTheReleaseAndAnOversizedExport(t *testing.T)
 	rec := &recorder{}
 	server := exportServer(t, rec, []byte("x"))
 	dir, other := t.TempDir(), t.TempDir()
-	if _, err := lookup(t, contentDownload.ID)(context.Background(), exportResolved(server.URL, dir), resolver(nil), nil,
+	if _, err := lookup(t, contentDownload.ID)(withFiles(context.Background()), exportResolved(server.URL, dir), resolver(nil), nil,
 		exportArgs("page", 1, "pdf", filepath.Join(other, "a.pdf"))); err == nil {
 		t.Error("a path outside the released directory was accepted")
 	}
@@ -231,7 +231,7 @@ func TestDownloadRefusesAPathOutsideTheReleaseAndAnOversizedExport(t *testing.T)
 	}))
 	t.Cleanup(big.Close)
 	target := filepath.Join(dir, "big.pdf")
-	_, err := lookup(t, contentDownload.ID)(context.Background(), exportResolved(big.URL, dir), resolver(nil), nil, exportArgs("book", 1, "pdf", target))
+	_, err := lookup(t, contentDownload.ID)(withFiles(context.Background()), exportResolved(big.URL, dir), resolver(nil), nil, exportArgs("book", 1, "pdf", target))
 	if err == nil || !strings.Contains(err.Error(), "512 MiB") {
 		t.Errorf("err = %v", err)
 	}
@@ -265,7 +265,7 @@ func TestExportBindingPerType(t *testing.T) {
 		} {
 			rec := &recorder{}
 			server := exportServer(t, rec, []byte("x"))
-			_, err := lookup(t, tool)(context.Background(), exportResolved(server.URL, dir, "book/7"), resolver(nil), nil, exportArgs(test.kind, test.id, "html", path(tool+name)))
+			_, err := lookup(t, tool)(withFiles(context.Background()), exportResolved(server.URL, dir, "book/7"), resolver(nil), nil, exportArgs(test.kind, test.id, "html", path(tool+name)))
 			if (err == nil) != test.ok {
 				t.Errorf("%s %s: err = %v", tool, name, err)
 			}
@@ -282,7 +282,7 @@ func TestExportBindingPerType(t *testing.T) {
 		server := exportServer(t, rec, []byte("x"))
 		t.Setenv("TEST_TOKEN_ID", "")
 		t.Setenv("TEST_TOKEN_SECRET", "")
-		_, err := lookup(t, tool)(context.Background(), exportResolved(server.URL, dir, "book/7"), resolver(nil), nil, exportArgs("book", 9, "html", path("foreign")))
+		_, err := lookup(t, tool)(withFiles(context.Background()), exportResolved(server.URL, dir, "book/7"), resolver(nil), nil, exportArgs("book", 9, "html", path("foreign")))
 		if !isInvalidRequest(err) || !strings.Contains(err.Error(), "outside the books") || strings.Contains(err.Error(), "9") || len(exportPaths(rec)) != 0 {
 			t.Errorf("%s foreign book: err = %v, requests = %v", tool, err, exportPaths(rec))
 		}
@@ -303,7 +303,7 @@ func TestExportHidesProviderText(t *testing.T) {
 		contentExport.ID:   exportArgs("page", 403, "html", ""),
 		contentDownload.ID: exportArgs("page", 403, "pdf", filepath.Join(dir, "x.pdf")),
 	} {
-		_, err := lookup(t, tool)(context.Background(), exportResolved(server.URL, dir), resolver(nil), nil, args)
+		_, err := lookup(t, tool)(withFiles(context.Background()), exportResolved(server.URL, dir), resolver(nil), nil, args)
 		if err == nil || strings.Contains(err.Error(), exportCanary) || !strings.Contains(err.Error(), "role permission") {
 			t.Errorf("%s: err = %v", tool, err)
 		}
@@ -414,7 +414,7 @@ func TestExportRefusesIncludesOutsideTheTargets(t *testing.T) {
 						path = filepath.Join(dir, "out-"+format)
 					}
 					resolved := exportResolved(server.url, dir, "book/1")
-					_, err := lookup(t, tool)(context.Background(), resolved, resolver(nil), nil, exportArgs(tc.kind, tc.id, format, path))
+					_, err := lookup(t, tool)(withFiles(context.Background()), resolved, resolver(nil), nil, exportArgs(tc.kind, tc.id, format, path))
 					label := name + " " + tool + " " + tc.kind + " " + format
 					if !isInvalidRequest(err) {
 						t.Errorf("%s: err = %v, want an invalid request", label, err)
@@ -458,7 +458,7 @@ func TestExportWithIncludesInReachIsUnchanged(t *testing.T) {
 		{"book", 1, []string{"/api/books/1", "/api/pages/10", "/api/pages/11", "/api/pages/12", "/api/pages/13", "/api/pages/14", "/api/pages/15"}},
 	} {
 		server := newIncludeExportServer(t, raw)
-		result, err := lookup(t, contentExport.ID)(context.Background(), exportResolved(server.url, "", "book/1"), resolver(nil), nil, exportArgs(tc.kind, tc.id, "html", ""))
+		result, err := lookup(t, contentExport.ID)(withFiles(context.Background()), exportResolved(server.url, "", "book/1"), resolver(nil), nil, exportArgs(tc.kind, tc.id, "html", ""))
 		if err != nil {
 			t.Fatalf("%s: %v", tc.kind, err)
 		}
@@ -484,7 +484,7 @@ func TestExportWithoutTargetsReadsNothingExtra(t *testing.T) {
 	server := newIncludeExportServer(t, map[int64]string{11: "{{@222}}"})
 	for _, kind := range []string{"page", "chapter", "book"} {
 		id := map[string]int{"page": 11, "chapter": 5, "book": 1}[kind]
-		if _, err := lookup(t, contentExport.ID)(context.Background(), exportResolved(server.url, ""), resolver(nil), nil, exportArgs(kind, id, "html", "")); err != nil {
+		if _, err := lookup(t, contentExport.ID)(withFiles(context.Background()), exportResolved(server.url, ""), resolver(nil), nil, exportArgs(kind, id, "html", "")); err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}
 	}
@@ -520,7 +520,7 @@ func TestExportReportsARateLimitWhileCheckingIncludes(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	t.Cleanup(server.Close)
-	_, err := lookup(t, contentExport.ID)(context.Background(), exportResolved(server.URL, "", "book/1"), resolver(nil), nil, exportArgs("page", 10, "html", ""))
+	_, err := lookup(t, contentExport.ID)(withFiles(context.Background()), exportResolved(server.URL, "", "book/1"), resolver(nil), nil, exportArgs("page", 10, "html", ""))
 	var perr *provider.Error
 	if !errors.As(err, &perr) || perr.Class != provider.ClassRateLimited {
 		t.Errorf("err = %v, want rate-limited", err)
@@ -558,7 +558,7 @@ func TestExportOfALargeBookReadsEveryPageOnce(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	if _, err := lookup(t, contentExport.ID)(context.Background(), exportResolved(server.URL, "", "book/1"), resolver(nil), nil, exportArgs("book", 1, "html", "")); err != nil {
+	if _, err := lookup(t, contentExport.ID)(withFiles(context.Background()), exportResolved(server.URL, "", "book/1"), resolver(nil), nil, exportArgs("book", 1, "html", "")); err != nil {
 		t.Fatal(err)
 	}
 	got := exportPaths(rec)

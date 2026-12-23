@@ -148,12 +148,12 @@ func inlineContent(label, name, encoded string) ([]byte, error) {
 // fileContent reads a released local file. An empty name becomes the name of the file.
 func fileContent(ctx context.Context, resolved *config.Resolved, label, name, path string,
 	remaining int64) (string, []byte, error) {
-	upload, err := localfile.OpenForUpload(ctx, resolved, path)
+	upload, err := localfile.OpenUpload(ctx, resolved, path)
 	if err != nil {
 		return "", nil, err
 	}
 	defer upload.Close()
-	if upload.Size > remaining {
+	if upload.FileSize() > remaining {
 		return "", nil, invalidRequest(label + ": the attachments of a draft are limited to 15 MiB together")
 	}
 	content, err := io.ReadAll(upload)
@@ -161,7 +161,7 @@ func fileContent(ctx context.Context, resolved *config.Resolved, label, name, pa
 		return "", nil, err
 	}
 	if name == "" {
-		name = upload.Name
+		name = upload.FileName()
 		if !validFileName(name) {
 			return "", nil, invalidRequest(label + ": the local file name is not usable; pass name")
 		}
