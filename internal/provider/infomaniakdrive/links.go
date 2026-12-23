@@ -142,7 +142,7 @@ var linksList = capability.Descriptor{
 		`"required":["drive_id","entries","has_more","count"],"additionalProperties":false}`),
 	Arguments: slices.Concat([]capability.Argument{
 		driveIDArgument,
-		{Name: "cursor", Description: "Opaque cursor from a previous call's has_more page, valid only with the same filter and sort arguments; omitted for the first page"},
+		{Name: "cursor", Description: "Opaque cursor from a previous call's has_more page, valid only for the same drive with the same filter and sort arguments; omitted for the first page"},
 		{Name: "limit", Description: "Entries per page, 5 to 1000; 10 when omitted"},
 	}, listFilterArguments(true), []capability.Argument{
 		{Name: "with", Description: "Related data to load per entry; each value adds the fields it documents, " +
@@ -368,7 +368,8 @@ func invokeLinksList(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err := input.validate(linksOrderByValues, true); err != nil {
 		return nil, err
 	}
-	cursor, err := input.openCursor(input.Cursor)
+	origin := listOrigin{tool: linksList.ID, driveID: input.DriveID}
+	cursor, err := input.openCursor(origin, input.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -384,7 +385,7 @@ func invokeLinksList(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err != nil {
 		return nil, err
 	}
-	page.Cursor = input.sealCursor(page.Cursor)
+	page.Cursor = input.sealCursor(origin, page.Cursor)
 	return page, nil
 }
 
