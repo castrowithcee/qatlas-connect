@@ -138,7 +138,7 @@ func TestUserChangesRequireConfirmation(t *testing.T) {
 func TestUserDeleteIsOnlyOfferedByAToolsListAndProfilesAreOwn(t *testing.T) {
 	r := usersDelete.Risk
 	if !usersDelete.RequiresToolAllowList || r.Effect != "delete" || r.Confirmation != "required" ||
-		r.DataSensitivity != "n8n-users-personal" || usersSetRole.RequiresToolAllowList || usersList.Risk.Confirmation != "none" ||
+		r.DataSensitivity != "n8n-users-personal" || !usersSetRole.RequiresToolAllowList || usersList.Risk.Confirmation != "none" ||
 		!strings.Contains(usersDelete.Description, "permanently") ||
 		!strings.Contains(usersDelete.Description, "transfer_project_id") {
 		t.Fatalf("descriptor = %+v", usersDelete)
@@ -156,7 +156,7 @@ func TestUserDeleteIsOnlyOfferedByAToolsListAndProfilesAreOwn(t *testing.T) {
 			}
 		}
 	}
-	if len(got["users-read"]) != 2 || len(got["users-manage"]) != 3 {
+	if len(got["users-read"]) != 2 || got["users-manage"] != nil {
 		t.Fatalf("profiles = %v", got)
 	}
 	var calls []call
