@@ -270,7 +270,7 @@ var (
 	voucherRequired = []string{"voucher_date", "address", "line_items", "currency", "tax_type", "shipping_type"}
 
 	// Creating and issuing an invoice take the same members, including the optional predecessor.
-	invoiceCreateInputSchema = inputSchema(properties(voucherProperties, precedingProperty), voucherRequired...)
+	invoiceCreateInputSchema = inputSchema(properties(voucherProperties, precedingProperty, buyerReferenceProperty), voucherRequired...)
 	quotationInputSchema     = inputSchema(properties(voucherProperties, expirationProperty),
 		append(append([]string{}, voucherRequired...), "expiration_date")...)
 	orderConfirmationInputSchema = inputSchema(properties(voucherProperties, precedingProperty), voucherRequired...)
@@ -305,7 +305,7 @@ var voucherArguments = append([]capability.Argument{
 }, detailArguments...)
 
 var invoiceCreateArguments = append(append([]capability.Argument{}, voucherArguments...),
-	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the invoice is then created as its successor"})
+	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the invoice is then created as its successor"}, buyerReferenceArgument)
 
 var quotationArguments = append([]capability.Argument{
 	{Name: "expiration_date", Description: "Date until the quotation is valid, as an RFC 3339 timestamp", Required: true},
@@ -1380,7 +1380,7 @@ func (c *Client) postDraft(ctx context.Context, kind draftKind, input createInpu
 		UpdatedDate string `json:"updatedDate"`
 		Version     int    `json:"version"`
 	}
-	if err := c.post(ctx, kind.op, "", kind.path, query, draftPayload(kind, input), &response, kind.mayExist); err != nil {
+	if err := c.post(ctx, kind.op, "", kind.path, query, input.withXRechnung(draftPayload(kind, input)), &response, kind.mayExist); err != nil {
 		var failure *provider.Error
 		if kind.follow && input.PrecedingVoucherID != "" && errors.As(err, &failure) && failure.Message == validationMessage {
 			failure.Message = precedingMessage(kind)
