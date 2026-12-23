@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-23
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # Nextcloud files
@@ -138,6 +138,9 @@ A chunked upload uses the chunked upload v2 of Nextcloud on the same instance, s
 the result to the target at the end; a failure before that removes the upload best effort and leaves no file.
 The final move has no documented precondition, so Qatlas stats the target before the first chunk and again
 before the move (`create`: absent, `update`: the given `etag`); a change in between is not detected.
+
+`modified_at` and `created_at` of `files.files.create` are sent as `X-OC-MTime` and `X-OC-CTime` with the request
+that writes the file, the final move for a chunked upload.
 
 `nextcloud.files.files.get` reads one file below the root. With `local_path` it writes the file atomically into a
 directory released for writing (`files.write`) and reports only path, name, size, SHA-256, and ETag; an existing
