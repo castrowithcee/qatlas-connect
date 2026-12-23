@@ -98,16 +98,10 @@ func checkSignature(signature string, people commitPeople) error {
 	return checkText("signature", signature)
 }
 
-// checkFileMode admits the blob modes. A symlink in place of .github or .github/workflows would move the
-// workflow directory to paths the workflow lock does not cover.
+// checkFileMode admits the blob modes.
 func checkFileMode(file filePushEntry) error {
 	switch file.Mode {
-	case "", modeFile, modeExecutable:
-		return nil
-	case modeSymlink:
-		if strings.EqualFold(file.Path, ".github") || strings.EqualFold(file.Path+"/", workflowsDir) {
-			return invalidRequest("files must not make .github or .github/workflows a symlink")
-		}
+	case "", modeFile, modeExecutable, modeSymlink:
 		return nil
 	}
 	return invalidRequest("mode must be 100644, 100755, or 120000")

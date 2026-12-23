@@ -161,6 +161,9 @@ func checkPushFile(file filePushEntry) error {
 	if isWorkflowPath(file.Path) {
 		return invalidRequest(workflowPutMessage)
 	}
+	if isWorkflowParent(file.Path) {
+		return invalidRequest(workflowParentMessage)
+	}
 	if err := checkFileMode(file); err != nil {
 		return err
 	}

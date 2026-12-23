@@ -523,6 +523,8 @@ type pullArguments struct {
 	CommitTitle         string  `json:"commit_title"`
 	CommitMessage       string  `json:"commit_message"`
 	ExpectedHeadSHA     string  `json:"expected_head_sha"`
+	HeadRepo            string  `json:"head_repo"`
+	Issue               int     `json:"issue"`
 
 	allowed       allowlist
 	page, perPage int

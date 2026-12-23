@@ -15,8 +15,11 @@ The group `contacts` (profile `contacts`) reads address books and contacts (untr
 [limits](../infomaniak.dav/README.md#contacts); the list reports the same fields per contact as the get, and neither requests
 photo, logo, sound, key, or agent data, as it would come embedded. The system address book needs its own `addressbook/URI` target and is never written or shared. Writing is in
 no profile; deleting and sharing need a tools list. A contact update replaces by `etag`, refusing a card it cannot write
-whole. A new address book needs the general `addressbook` target; changing, deleting (with all contacts), or sharing one
-needs it bound and owned. Sharing: one user or group, never link, e-mail, or team; unknown ones are ignored (`shares`).
+whole.
+`contacts.contacts.create` also takes `nicknames` and `categories`, one property per entry; the read tools split an
+entry at a comma. The update takes neither, so a contact that holds one cannot be replaced.
+A new address book needs the general `addressbook` target; changing, deleting (with all contacts), or sharing one
+needs it bound and owned. A `description` can be given at creation. Sharing: one user or group, never link, e-mail, or team; unknown ones are ignored (`shares`).
 An excluded address book is neither listed nor reachable (contacts, shares, and changes answer as for a missing
 address book); see [Exclusions](README.md#exclusions). The system address book is not in the reach of the kind alone,
 so it cannot be excluded.

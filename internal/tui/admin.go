@@ -58,6 +58,11 @@ type adminVerifiedMsg struct {
 // it, runs nothing: whatever screen opened it is left exactly as it was, with every unsaved field still
 // there.
 func (m *Model) requireAdmin(action func() tea.Cmd) tea.Cmd {
+	// A rename in flight rewrites entries and secrets that any other change could meet halfway.
+	if m.renaming {
+		m.status = tr(tChangeWait, m.busy)
+		return nil
+	}
 	required, locked, err := manage.AdminRequired(m.secrets.Vault())
 	if err != nil {
 		// Failing open here would let a managing action through without ever having checked whether the
