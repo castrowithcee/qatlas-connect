@@ -121,6 +121,8 @@ type Server struct {
 	// own URL, and the next page that shows it consumes it, so it never sits in the address bar, browser
 	// history, or a referrer. It never outlives the session it was set for (see close and redeem).
 	pendingNotice string
+	// offerFirstVault is set at coupling and spent by the first view (see firstvault.go).
+	offerFirstVault bool
 	// consent is the one consent this run waits for, started by the coupled session (see consent.go).
 	consent *pendingConsent
 
@@ -227,7 +229,7 @@ func (s *Server) parseTemplates() error {
 	}
 	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
 		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + storageTemplates +
-			findingTemplates + consentTemplates)
+			findingTemplates + consentTemplates + firstVaultTemplates)
 	return err
 }
 
@@ -355,6 +357,8 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("POST "+targetListPath, s.withTargetGuard(s.handleTargetList))
 	mux.HandleFunc("POST "+targetResolvePath, s.withTargetGuard(s.handleTargetResolve))
 	mux.HandleFunc("POST /admin", s.withSessionGuard(s.handleAdminAuth))
+	mux.HandleFunc("GET "+firstVaultPath, s.withSession(s.handleFirstVaultForm))
+	mux.HandleFunc("POST "+firstVaultPath, s.withSessionGuard(s.handleCreateFirstVault))
 	mux.HandleFunc("GET /credentials/new", s.withSession(s.handleNewCredentialForm))
 	mux.HandleFunc("POST /credentials/new", s.withAdminGuard(s.handleCreateCredential))
 	mux.HandleFunc("GET /credentials/new/payload", s.withSession(s.handleNewPayloadForm))
@@ -448,6 +452,10 @@ func (s *Server) withLocalBoundary(next http.Handler) http.Handler {
 func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && s.validSession(cookie.Value) {
 		s.touchAdminIfActive()
+		if s.takeFirstVaultOffer() && manage.VaultMissing(s.vault) {
+			s.redirect(w, r, firstVaultPath)
+			return
+		}
 		s.renderOverview(w, "")
 		return
 	}
@@ -493,6 +501,7 @@ func (s *Server) redeem(token string) (session string, ok bool) {
 		return "", false
 	}
 	s.tokenUsed = true
+	s.offerFirstVault = true
 	close(s.coupled)
 	s.session = newSession
 	s.sessionSet = true
@@ -523,6 +532,7 @@ type pageData struct {
 	AdminActive        bool
 	AdminUnprotected   bool
 	VaultNoPassphrase  bool
+	VaultMissing       bool
 	VaultKept          bool
 	AdminRemainingText string
 	AdminError         string
@@ -602,6 +612,7 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		Findings:           findings,
 		Overview:           overview,
 		AdminActive:        active,
+		VaultMissing:       manage.VaultMissing(s.vault),
 		AdminUnprotected:   unprotected,
 		VaultNoPassphrase:  manage.VaultStateOf(s.vault, manage.VaultProcess{}).Kind == manage.VaultUnencrypted,
 		VaultKept:          manage.VaultKept(context.Background(), s.vault),

@@ -10,13 +10,20 @@ var overviewTemplate = strings.TrimSpace(`
 {{template "layout-top" (page "Overview" "overview")}}
 <h1>Overview</h1>
 
+{{if .VaultMissing}}
+<section class="section" id="next" aria-labelledby="next-heading">
+<h2 id="next-heading">Next step</h2>
+<p class="actions"><a href="{{path "/vault/new"}}">Set up the vault</a></p>
+</section>
+{{end}}
+
 <section class="section" id="admin" aria-labelledby="admin-heading">
 <h2 id="admin-heading">Admin</h2>
 {{if .VaultNoPassphrase}}
 <p class="notice notice-error" role="alert">No passphrase: the vault is left from an earlier version without one, so it neither hands out nor stores a secret. Set one in a terminal with <code>qconnect vault encrypt</code> or in <code>qconnect tui</code>. Every secret in it is kept.</p>
 {{end}}
 {{if .AdminUnprotected}}
-<p class="notice notice-ok" role="status">This vault holds no passphrase: every coupled browser may manage without one.</p>
+<p class="notice notice-ok" role="status">{{if .VaultMissing}}There is no vault yet, so no passphrase protects changes: every coupled browser may manage.{{else}}This vault holds no passphrase: every coupled browser may manage without one.{{end}}</p>
 {{else if .AdminActive}}
 <p class="notice notice-ok" role="status">Admin approval active{{if .AdminRemainingText}} ({{.AdminRemainingText}}){{end}}.</p>
 {{else}}
