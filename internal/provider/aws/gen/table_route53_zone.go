@@ -36,10 +36,11 @@ var (
 		"Id":                     {Description: "ID of the zone as Route 53 reports it, /hostedzone/Z...; the tools take it with or without the prefix"},
 		"Name":                   {Description: "Domain name of the zone, with the trailing dot"},
 		"CallerReference":        {Description: "Token the zone was created with"},
-		"Config":                 {Description: "comment and private_zone"},
+		"Config":                 {Description: "comment, private_zone, and hosted_zone_tier (STANDARD or ADVANCED)"},
 		"ResourceRecordSetCount": {Description: "Number of records in the zone, including the NS and SOA records Route 53 makes"},
 		"LinkedService":          {Description: "service_principal and description of the AWS service that manages the zone, when one does"},
-		"Features":               {Description: "accelerated_recovery_status and failure_reasons"},
+		"Features": {Description: "accelerated_recovery_status, failure_reasons, public_dns_fallback_status (ENABLED, DISABLED, ENABLING, or " +
+			"DISABLING), change_history (status and retention_starts_at), and change_guardrails (each with name and status)"},
 	}
 	r53ChangeInfo = map[string]Field{
 		"Id":          {Description: "ID of the change as Route 53 reports it, /change/C...; aws.route53.change.get takes it with or without the prefix"},
@@ -172,7 +173,7 @@ var route53ZoneTools = []Operation{
 			"Comment": {Description: "New comment, up to 256 characters; left out to remove the comment"},
 		},
 		Fields: map[string]Field{
-			"HostedZone": {Description: "The zone after the change: id, name, caller_reference, config, resource_record_set_count"},
+			"HostedZone": {Description: "The zone after the change: id, name, caller_reference, config, resource_record_set_count, and features"},
 		},
 		Examples: []Example{{Description: "Set the comment", Arguments: `{"id":"Z0123456789ABCDEFGHIJ","comment":"main site"}`}},
 	}, "hosted-zone"),
