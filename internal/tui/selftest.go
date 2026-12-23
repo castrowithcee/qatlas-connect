@@ -177,10 +177,7 @@ func (m *Model) handleSelftest(msg selftestMsg) tea.Cmd {
 		st.failure = m.redactor.Apply(msg.err.Error())
 		st.report = nil
 	}
-	if st.quitWhenDone {
-		return m.quit()
-	}
-	return nil
+	return m.afterSelftest(st)
 }
 
 // endSelftest is esc while a run is on: it cancels the run and waits for selftest.Run to return.
