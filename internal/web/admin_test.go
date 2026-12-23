@@ -199,6 +199,7 @@ func TestAbsentVaultApprovesOnceCoupled(t *testing.T) {
 		t.Fatalf("status = %d, calls = %d, want 200 and 1 for an absent vault", rec.Code, calls)
 	}
 
+	s.request(t, http.MethodGet, "/", s.addr, cookie, nil) // the first view leads to the vault page
 	overview := s.request(t, http.MethodGet, "/", s.addr, cookie, nil)
 	if !strings.Contains(overview.Body.String(), "no passphrase") {
 		t.Fatalf("overview body = %q, want a clear no-encryption notice", overview.Body.String())
