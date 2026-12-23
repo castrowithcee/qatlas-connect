@@ -41,6 +41,8 @@ const complianceSetNote = " It needs Super User rights and a connection bound to
 	"website, because releasing a website under an enforcing instance changes the instance and the other websites; " +
 	"a policy controlled by Matomo's configuration file is refused"
 
+const complianceListedNote = "; offered only where a connection's tools list names it"
+
 const complianceSiteSchema = `"policy":{"type":"string","pattern":"` + policyPattern + `","maxLength":64},` +
 	`"idSite":{"type":"integer","minimum":1},"all_sites":{"type":"boolean"}`
 
@@ -77,9 +79,9 @@ var complianceSetPolicySettings = capability.Descriptor{
 		"5.14.0 and works only where Matomo's granular compliance feature is enabled (feature flag " +
 		"GranularPrivacyCompliance); read the settings first with matomo.compliance.get. Names and texts in the " +
 		"answer are translated by Matomo and untrusted." + complianceSetNote +
-		complianceSentOnce,
+		complianceListedNote + complianceSentOnce,
 	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "delete", "instance"},
-	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider,
+	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + complianceSiteSchema + `,"settingValues":` +
 		`{"type":"object","minProperties":1,"maxProperties":50,"propertyNames":{"pattern":"` + policySettingPattern +
 		`"},"additionalProperties":{"type":"boolean"}}},"required":["policy","settingValues"],"additionalProperties":false}`),
@@ -103,7 +105,7 @@ var complianceEnforce = capability.Descriptor{
 		"matomo.compliance.set-policy-settings sets them to explicitly not enforced; the earlier inherited state " +
 		"cannot be restored through the API. It needs Matomo 5.14.0 and Matomo's granular compliance feature " +
 		"(feature flag GranularPrivacyCompliance); read the policy first with matomo.compliance.get. Names and texts in the answer are translated by " +
-		"Matomo and untrusted." + complianceSetNote + "; offered only where a connection's tools list names it" + complianceSentOnce,
+		"Matomo and untrusted." + complianceSetNote + complianceListedNote + complianceSentOnce,
 	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "delete", "instance"},
 	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + complianceSiteSchema +
@@ -122,9 +124,9 @@ var complianceSetStatus = capability.Descriptor{
 		"without a state of its own counts as enforced; off for a website under an active instance also turns " +
 		"the instance off. Mixing it with matomo.compliance.set-policy-settings gives states that are hard to " +
 		"follow. It needs Matomo 5.9.0. The answer only echoes the value sent; read the result with " +
-		"matomo.compliance.get." + complianceSetNote + complianceSentOnce,
+		"matomo.compliance.get." + complianceSetNote + complianceListedNote + complianceSentOnce,
 	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "delete", "instance"},
-	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider,
+	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + complianceSiteSchema + `,"enforce":{"type":"boolean"}},` +
 		`"required":["policy","enforce"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"policy":{"type":"string"},"enforce":{"type":"boolean"}},` +

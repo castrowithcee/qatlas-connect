@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	kithelp "github.com/castrowithcee/qatlas-kit/helptopics"
@@ -43,8 +44,13 @@ func (l keyLabels) KeyLabel(id action) (string, bool) {
 			return extra, true
 		}
 	}
+	keysMu.RLock()
+	defer keysMu.RUnlock()
 	return keymap.KeyLabel(id)
 }
+
+// textMu guards uiLang and translators: background commands make texts while the event loop changes the language.
+var textMu sync.RWMutex
 
 // translators are the Translators of the language in force: one for the keys of a screen that names the
 // info key by its first key, one for a screen where the info key is only reachable by its second key.
@@ -55,6 +61,8 @@ var translators struct {
 
 // translator returns the Translator of uiLang, built anew when the language changed.
 func translator(extraInfo bool) kit.Translator {
+	textMu.Lock()
+	defer textMu.Unlock()
 	if translators.plain == nil || translators.lang != uiLang {
 		plain, err := kit.NewTranslator(uiLang, catalogs, keyLabels{})
 		if err != nil {
@@ -95,12 +103,22 @@ func init() {
 }
 
 // uiLang is the language the editor draws in. Like the theme it is process-wide: one editor runs per
-// process, and the text helpers are called from places that hold no model.
+// process, and the text helpers are called from places that hold no model. Only the event loop writes it, so the
+// event loop may read it as it is; everything a background command may call reads it through language.
 var uiLang = i18n.English
 
 // setLanguage makes the preference the language of every text drawn from now on.
 func setLanguage(pref string) {
+	textMu.Lock()
+	defer textMu.Unlock()
 	uiLang = kitprefs.Language(pref)
+}
+
+// language is uiLang for any goroutine.
+func language() i18n.Lang {
+	textMu.RLock()
+	defer textMu.RUnlock()
+	return uiLang
 }
 
 // tr is the text of id in the current language; args are formatted into it. A text names a key by the
@@ -177,7 +195,7 @@ func columnText(title string) string { return trOr(columnID(title), title) }
 // kindText is the kind of a renamed entry ("service", "credential", "connection") as the sentence of the
 // editor's language wants it: the German nouns are capitalised.
 func kindText(kind string) string {
-	if uiLang == i18n.English || kind == "" {
+	if language() == i18n.English || kind == "" {
 		return kind
 	}
 	return strings.ToUpper(kind[:1]) + kind[1:]
