@@ -157,7 +157,7 @@ func objectCases() []objectCase {
 				return driveArgs(fmt.Sprintf(`,"directory_id":%d,"name":"a.txt","content_base64":"ZGF0YQ=="`, o))
 			},
 			effect: func(_, _ int64) (string, string) { return "POST", fmt.Sprintf("/3/drive/%d/upload", ownDrive) }},
-		{name: "upload replace", tool: filesUpload.ID, proofs: 1,
+		{name: "upload replace", tool: filesReplace.ID, proofs: 1,
 			args: func(_ string, o, _ int64) string {
 				return driveArgs(fmt.Sprintf(`,"file_id":%d,"etag":%q,"content_base64":"ZGF0YQ=="`, o, knownEtag))
 			},
@@ -292,7 +292,7 @@ func TestSubtreeAllowsObjectsInsideWithExactlyOneReadEach(t *testing.T) {
 				}
 				_, err := env.invokeConfirmed(tc.tool, "sub", tc.args(dir, object, destination))
 				noIdentifiers(t, err, subInside, subTarget)
-				if tc.tool == filesUpload.ID && err != nil {
+				if (tc.tool == filesUpload.ID || tc.tool == filesReplace.ID) && err != nil {
 					t.Fatalf("upload inside the scope failed: %v", err)
 				}
 				method, path := tc.effect(object, destination)

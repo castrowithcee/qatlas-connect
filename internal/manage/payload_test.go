@@ -13,6 +13,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func TestPayloadFieldProblem(t *testing.T) {
@@ -226,6 +227,7 @@ func TestForwardBindingStates(t *testing.T) {
 		t.Errorf("absent vault = %v, want unbound", got)
 	}
 	plain := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("c", "r", "v", nil); err != nil {
 		t.Fatal(err)
 	}

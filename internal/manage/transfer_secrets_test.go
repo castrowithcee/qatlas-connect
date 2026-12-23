@@ -12,6 +12,7 @@ import (
 
 	"filippo.io/age"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -29,7 +30,7 @@ func secretsWorld(t *testing.T) *transferWorld {
 	t.Helper()
 	w := newTransferWorld(t, transferSource)
 	w.secrets.entries["mail-key.api-key"] = secKeyring
-	v := vault.New(w.dir)
+	v := vault.New(vaulttest.Unencrypted(t, w.dir))
 	w.secrets.vault = v
 	if err := v.Set("spare-key", "api-key", secVault, asking("")); err != nil {
 		t.Fatal(err)

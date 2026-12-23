@@ -40,6 +40,9 @@ import (
 // provider knowledge of its own; the caller supplies this function.
 type Tester func(ctx context.Context, connection string) (provider.Class, error)
 
+// loopMsg is the outcome of a command that applies itself in the event loop.
+type loopMsg interface{ apply(*Model) tea.Cmd }
+
 // testDoneMsg carries the outcome of a connection test back into the event loop.
 type testDoneMsg struct {
 	id    int
@@ -602,6 +605,8 @@ type Model struct {
 	// revision.go). Every write is committed against it, so a change another writer made meanwhile is
 	// reported as a conflict and never overwritten.
 	rev config.Revision
+	// foreignNote is the message last given about a change of the file (see foreign.go).
+	foreignNote string
 
 	// Credential store state. The editor never holds a secret: it holds where each role resolves from and
 	// which stages the resolver checked, both of which name no value.
@@ -636,11 +641,6 @@ type Model struct {
 	admin             manage.AdminSession
 	adminTimeoutValue time.Duration
 	adminTimeoutRead  bool
-	// decryptConfirm is the explicit y/n question before the vault's encryption is switched off, holding the
-	// already-verified current passphrase to run the switch with once it is answered y. It is cleared, and
-	// the passphrase dropped, the moment the question is answered either way.
-	decryptConfirm    bool
-	decryptPassphrase string
 	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
 	// warning, is open; it is cleared the moment it is answered.
 	keepConfirm *shownSettings
@@ -709,8 +709,7 @@ type Model struct {
 	// updateUnlocked is whether the vault was unlocked when the installation started; the restarted editor
 	// is told. restart replaces the process after an installation, nil where this platform cannot, and
 	// execute runs the command that does so with the terminal released. restartPath, restartFrom and
-	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to,
-	// and restartNote what a restarted editor says in the unlock dialog it opens.
+	// restartTo are what a pending restart runs and tells, restartBack the screen the question returns to.
 	updateUnlocked bool
 	restart        *Restart
 	execute        func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
@@ -718,7 +717,6 @@ type Model struct {
 	restartFrom    string
 	restartTo      string
 	restartBack    screen
-	restartNote    string
 	// backdrop is set while a screen is drawn as the background of a dialog: the dialog shows what the
 	// screen would show for its own input.
 	backdrop bool
@@ -965,9 +963,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleApprovalSweep(msg)
 	case approvalActionMsg:
 		return m, m.handleApprovalAction(msg)
-	case approvalOriginMsg:
-		m.handleApprovalOrigin(msg)
-		return m, nil
+	case loopMsg:
+		return m, msg.apply(m)
 	case tokenActionMsg:
 		return m, m.handleTokenAction(msg)
 	case vaultUnlockedMsg:
@@ -988,7 +985,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case vaultTickMsg:
 		m.refreshRequests()
 		m.syncRequestList()
-		return m, tea.Batch(m.vaultKeyTick(), vaultTick())
+		return m, tea.Batch(m.vaultKeyTick(), vaultTick(), m.checkConfig())
 	case requestDecisionMsg:
 		return m, m.handleRequestDecision(msg)
 	case requestClosedMsg:
@@ -2501,14 +2498,6 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 			return m.beginVaultLock()
 		}
 		m.status = tr(tCancelledUnlocked)
-		return nil
-	case m.decryptConfirm:
-		passphrase := m.decryptPassphrase
-		m.decryptConfirm, m.decryptPassphrase, m.screen = false, "", screenForm
-		if yes {
-			return m.runVaultDecrypt(passphrase)
-		}
-		m.status = tr(tCancelledEncrypted)
 		return nil
 	case m.migratePlanConfirm:
 		m.migratePlanConfirm = false
@@ -4833,15 +4822,6 @@ func (m *Model) confirmAsk() (ask, bool) {
 		return m.settingsTakeoverAsk(), true
 	case m.vaultLockConfirm:
 		return m.vaultLockAsk(), true
-	case m.decryptConfirm:
-		return ask{
-			title:        tAskDecrypt,
-			question:     tr(tDecryptTitle),
-			consequence:  tr(tDecryptConsequence),
-			irreversible: true,
-			answers:      yesNo("{yes} turn off", "{no}/{back} keep it encrypted"),
-			keep:         actNo,
-		}, true
 	case m.migratePlanConfirm:
 		return m.migratePlanAsk(), true
 	case m.migrateDeleteConfirm:

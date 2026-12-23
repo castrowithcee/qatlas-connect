@@ -156,6 +156,11 @@ var accountContactTools = []Operation{
 		Arguments: map[string]Argument{"AccountId": {Description: "12-digit ID of the account; required, and only the account this connection is bound to is accepted"}},
 		Fields:    map[string]Field{"PrimaryEmail": {Description: "Email address of the root user; personal data", MaxLen: 64}},
 		Release:   accountContactRelease("", "PrimaryEmail"),
+		Guards:    []string{"account-id-required"},
 		Examples:  []Example{{Description: "Read the root user email address", Arguments: `{"account_id":"123456789012"}`}},
 	}, "primary-email"),
+}
+
+func init() {
+	declareGuards("account-id-required")
 }

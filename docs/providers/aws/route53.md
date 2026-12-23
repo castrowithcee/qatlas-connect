@@ -16,7 +16,7 @@ signs the request, so one of another account cannot be reached.
 
 ## Tools
 
-Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writes are listed-only: a connection offers them only when its tools list names each tool exactly; no effect and no prefix such as `aws.route53.*` offers them.
+Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writes and `hosted-zone.delete` are listed-only: a connection offers them only when its tools list names each tool exactly; no effect and no prefix such as `aws.route53.*` offers them.
 
 | Tool | AWS operation | Effect | Confirmation |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 | `aws.route53.tag.list-many` | `ListTagsForResources` | read | no |
 | `aws.route53.hosted-zone.create` | `CreateHostedZone` | create, not repeated | yes |
 | `aws.route53.hosted-zone.update-comment` | `UpdateHostedZoneComment` | update | yes |
-| `aws.route53.hosted-zone.delete` | `DeleteHostedZone` | delete, not repeated | yes |
+| `aws.route53.hosted-zone.delete` | `DeleteHostedZone` | delete, not repeated | yes, listed-only |
 | `aws.route53.hosted-zone.associate-vpc` | `AssociateVPCWithHostedZone` | update, not repeated | yes |
 | `aws.route53.hosted-zone.disassociate-vpc` | `DisassociateVPCFromHostedZone` | update, not repeated | yes |
 | `aws.route53.vpc-association-authorization.delete` | `DeleteVPCAssociationAuthorization` | delete, not repeated | yes |
@@ -116,9 +116,14 @@ them, with the prefix.
 
 ### Creating a zone
 
-`hosted-zone.create` takes `name`, `hosted_zone_config` (`comment`, `private_zone`), for a private zone `vpc`
-(`vpc_region`, `vpc_id`), and for a public zone optionally `delegation_set_id` (see [Delegation sets](#delegation-sets)). A zone is billed monthly while it exists, a private zone too; the confirmation of the call is
-the moment to check name, comment, and zone type, since the call creates a billed resource.
+`hosted-zone.create` takes `name`, `hosted_zone_config` (`comment`, `private_zone`, `hosted_zone_tier` `STANDARD` or
+`ADVANCED`), for a private zone `vpc` (`vpc_region`, `vpc_id`) and optionally `enable_public_dns_fallback`, for a public
+zone optionally `delegation_set_id` (see [Delegation sets](#delegation-sets)), and optionally `change_guardrails`
+(entries of `name` and `status` `ENABLED` or `DISABLED`). Route 53 decides which guardrails a tier offers and refuses
+others; `NS_DELEGATION_AUTHORITY_CHECK` applies to public zones only. With public DNS fallback a name that the private
+zone does not hold is answered from public DNS instead of `NXDOMAIN`. A zone is billed monthly while it exists, a
+private zone too; the confirmation of the call is the moment to check name, comment, and zone type, since the call
+creates a billed resource.
 
 The result names the name servers in `delegation_set.name_servers`. A public zone answers no queries until the domain
 registrar lists exactly these servers as the name servers of the domain; the tools do not change a registrar. A zone
@@ -131,10 +136,11 @@ exists. A create is never repeated automatically. Route 53 answers `InvalidDomai
 conflicting state; these are provider errors that keep their code.
 
 A private zone needs `hosted_zone_config.private_zone` true and a `vpc`. The checks run before any request: `vpc_region`
-must be a region the connection allows, `vpc_id` must have the form `vpc-` and 8 or 17 hexadecimal digits, a private zone
-without a VPC and a VPC for a public zone are refused. A VPC ID carries no account, so whether the VPC belongs to the
-bound account is not checked by the tool; Route 53 refuses the VPC of another account that has not authorized the
-association. Without `delegation_set_id` a zone gets name servers of its own.
+must be a region the connection allows, `vpc_id` must have the form `vpc-` and 8 or 17 hexadecimal digits, a private
+zone without a VPC, a VPC for a public zone, and `enable_public_dns_fallback` true for a public zone are refused. A VPC
+ID carries no account, so whether the VPC belongs to the bound account is not checked by the tool; Route 53 refuses the
+VPC of another account that has not authorized the association. Without `delegation_set_id` a zone gets name servers of
+its own.
 
 ### Changing and deleting a zone
 
@@ -270,10 +276,14 @@ of each region. The status texts come from the checked endpoint and are data.
 
 ### Creating a check
 
-`health-check.create` takes `health_check_config` (`type` is required). The tool generates the `CallerReference` and
-returns it as `client_token`; pass `client_token` to send a token of your own. The same token with the same configuration
-returns the existing check, the same token with another configuration answers `HealthCheckAlreadyExists`, and the account's
-quota answers `TooManyHealthChecks`. A create is never repeated automatically.
+`health-check.create` takes `health_check_config` (`type` is required). For an endpoint in a VPC, set `endpoint_type` to
+`PRIVATE` (default `PUBLIC`, fixed after creation) and name the `health_check_source_id`; the source must exist already,
+the tools do not create one. A private check is refused before a request without a source, a source is refused without
+`PRIVATE`, and so is `PRIVATE` for `CALCULATED`, `CLOUDWATCH_METRIC`, and `RECOVERY_CONTROL`. The tool generates the
+`CallerReference` and returns it as `client_token`; pass `client_token` to send a token of your own. The same token with
+the same configuration returns the existing check, the same token with another configuration answers
+`HealthCheckAlreadyExists`, and the account's quota answers `TooManyHealthChecks`. A create is never repeated
+automatically.
 
 A health check is billed per month while it exists, with extra charges for HTTPS, string matching, latency
 measurement, a 10 second request interval, and endpoints outside AWS. The tools read no price: check the Route 53 pricing
@@ -284,12 +294,13 @@ before confirming.
 The checkers send a request to the target in many regions every 10 or 30 seconds, so the target is judged before any
 request, in `create` (inside `health_check_config`) and in `update`:
 
-- `ip_address` must be a public unicast address. Refused are the unspecified, loopback, link-local, multicast, and
-  private addresses (RFC 1918, `fc00::/7`), shared address space `100.64.0.0/10`, `0.0.0.0/8`, `192.0.0.0/24`,
-  the documentation ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`, `3fff::/20`),
-  `192.88.99.0/24`, benchmarking `198.18.0.0/15`, the reserved block `240.0.0.0/4`, the IPv6 protocol range `2001::/23`,
-  6to4 `2002::/16`, and every IPv6 address outside `2000::/3`. An IPv4-mapped IPv6 address is judged as IPv4, and a zone
-  suffix is refused.
+- `ip_address` must be a public unicast address, except in `create` with `endpoint_type` `PRIVATE`, where it must be a
+  private one (RFC 1918 or `fc00::/7`; an `update` still takes public addresses only). Refused are the unspecified,
+  loopback, link-local, multicast, and private addresses (RFC 1918, `fc00::/7`), shared address space `100.64.0.0/10`,
+  `0.0.0.0/8`, `192.0.0.0/24`, the documentation ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`,
+  `2001:db8::/32`, `3fff::/20`), `192.88.99.0/24`, benchmarking `198.18.0.0/15`, the reserved block `240.0.0.0/4`, the
+  IPv6 protocol range `2001::/23`, 6to4 `2002::/16`, and every IPv6 address outside `2000::/3`. An IPv4-mapped IPv6
+  address is judged as IPv4, and a zone suffix is refused.
 - `fully_qualified_domain_name` must be a domain name of at most 255 characters: labels of letters, digits, hyphens, and
   underscores separated by dots, no escapes, no wildcard, not `localhost` or a name below it. A name that is the text of an
   IP address is judged by the address rule.

@@ -119,6 +119,20 @@ func coreConfig() *config.Config {
 		Connections: map[string]config.Connection{
 			"open": {Service: "make", Credential: "make-reader", Effects: allEffects,
 				Target: "team/" + itoa64(ownTeam)},
+			"credentialcreate": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools: []string{Provider + ".credential-requests.create"}, Target: "team/" + itoa64(ownTeam)},
+			"teamvariableslist": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools: []string{Provider + ".team-variables.list"}, Target: "team/" + itoa64(ownTeam)},
+			"orgvariableslist": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools: []string{Provider + ".organization-variables.list"}, Target: "organization/" + itoa64(ownOrg)},
+			"folderlisted": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools:   []string{Provider + ".team-variables.list"},
+				Targets: []string{"team/" + itoa64(ownTeam), "folder/" + itoa64(ownFolder)}},
+			"scenariolisted": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools:   []string{Provider + ".team-variables.list", Provider + ".team-variables.create", Provider + ".credential-requests.create"},
+				Targets: []string{"team/" + itoa64(ownTeam), "scenario/" + itoa64(ownScenario)}},
+			"teamorglisted": {Service: "make", Credential: "make-reader", Effects: allEffects,
+				Tools: []string{Provider + ".organization-variables.list"}, Target: "team/" + itoa64(ownTeam)},
 			"hookurl": {Service: "make", Credential: "make-reader", Effects: allEffects,
 				Tools: []string{Provider + ".hooks.url"}, Target: "team/" + itoa64(ownTeam)},
 			"hookdelete": {Service: "make", Credential: "make-reader", Effects: allEffects,
@@ -221,7 +235,7 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 	for _, profile := range metadata.Profiles {
 		profiles[profile.ID] = len(profile.Tools)
 	}
-	if len(profiles) != 25 || profiles["org-admin"] != 5 || profiles["hookqueue-read"] != 3 || profiles["hooks-read"] != 4 || profiles["hooks-manage"] != 7 || profiles["team"] != 3 || profiles["datastorerecords-manage"] != 4 || profiles["organization"] != 1 {
+	if len(profiles) != 22 || profiles["org-admin"] != 5 || profiles["hookqueue-read"] != 3 || profiles["hooks-read"] != 4 || profiles["hooks-manage"] != 7 || profiles["team"] != 3 || profiles["datastorerecords-manage"] != 4 || profiles["organization"] != 1 {
 		t.Fatalf("profiles = %+v, want read, manage, team (3), and organization (1)", profiles)
 	}
 }

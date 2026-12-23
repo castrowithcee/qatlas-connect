@@ -166,9 +166,9 @@ var credentialRequestsCreate = capability.Descriptor{
 		"(provider_user_id, verified live against the team first); no new user is ever invited. The answer carries the request link, which is a " +
 		"way to enter secrets and is returned only here, never by get or list; hand it only to that person. " +
 		"A repeated call creates a second request. Refused on a connection with a scenario or folder allow-list. " +
-		"Needs the credential-requests:write and user:read scopes",
+		"Needs the credential-requests:write and user:read scopes. Offered only if tools names it, in no profile",
 	Tags: []string{"make", "credentialrequests", "create", "automation"}, Risk: credentialRequestChangeRisk(
-		capability.EffectCreate, capability.IdempotencyNonIdempotent), Provider: Provider,
+		capability.EffectCreate, capability.IdempotencyNonIdempotent), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 		`"name":{"type":"string","minLength":1,"maxLength":` + strconv.Itoa(maxCredentialNameLength) + `},` +
 		`"description":{"type":"string","maxLength":` + strconv.Itoa(maxCredentialDescription) + `},` +

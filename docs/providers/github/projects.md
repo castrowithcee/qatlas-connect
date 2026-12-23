@@ -52,13 +52,13 @@ The lifecycle tools make and maintain projects themselves, not their items. Ever
 | `github.project-templates.unmark` | stops offering `project` as a template |
 | `github.projects.delete` | deletes `project` with its items, fields, and views; listed only |
 
-`closed` closes or reopens a project, and `public` switches its visibility, which an organization policy may
-forbid. At least one setting is required. `short_description` and `readme` need at least one character: GitHub
-ignores an empty value and answers with success, so it cannot clear either through its API, and Qatlas refuses
-`""` before a secret is read. A repeated link or unlink succeeds again and leaves the project linked once or
-unlinked. A repeated delete ends as `not-found` when the project is resolved, before any mutation; its
-idempotency stays `unknown` because a delete addresses the project by number: read the current state before
-repeating one.
+`closed` closes or reopens a project. `public` takes only `false`, which makes a project private; `true` is
+refused before a secret is read, because a project becomes public only on GitHub. At least one setting is
+required. `short_description` and `readme` need at least one character: GitHub ignores an empty value and
+answers with success, so it cannot clear either through its API, and Qatlas refuses `""` before a secret is
+read. A repeated link or unlink succeeds again and leaves the project linked once or unlinked. A repeated delete
+ends as `not-found` when the project is resolved, before any mutation; its idempotency stays `unknown` because a
+delete addresses the project by number: read the current state before repeating one.
 
 A template is a project its organization offers when someone creates a project; `github.projects.copy` copies
 any allowed project, template or not. The template tools answer the project's state with `template`. GitHub

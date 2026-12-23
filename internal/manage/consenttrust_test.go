@@ -1,10 +1,12 @@
 package manage
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // A consent sends the secrets of a vault credential sealed unless the vault is known to be unencrypted;
@@ -24,6 +26,7 @@ func TestConsentTrustFollowsTheVault(t *testing.T) {
 	if sealed() {
 		t.Error("an absent vault seals")
 	}
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("c", "token", "value-plain", nil); err != nil {
 		t.Fatal(err)
 	}
