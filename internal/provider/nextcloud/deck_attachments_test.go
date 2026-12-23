@@ -60,7 +60,7 @@ func fileAnswer(body string) func() *http.Response {
 
 func getAttachment(resolved *config.Resolved, args string) (any, error) {
 	red := &redact.Redactor{}
-	return invokeDeckAttachmentsGet(context.Background(), resolved, resolver(red), red, json.RawMessage(args))
+	return invokeDeckAttachmentsGet(withFiles(context.Background()), resolved, resolver(red), red, json.RawMessage(args))
 }
 
 const getArgs = `"board_id":"2","stack_id":"5","card_id":"21","attachment_id":`
@@ -68,7 +68,7 @@ const getArgs = `"board_id":"2","stack_id":"5","card_id":"21","attachment_id":`
 func TestDeckAttachmentsListHidesDeletedAndForeign(t *testing.T) {
 	calls := attachmentServer(t, fileAnswer(""))
 	red := &redact.Redactor{}
-	result, err := invokeDeckAttachmentsList(context.Background(), attachmentConnection("", "deck/2"), resolver(red), red,
+	result, err := invokeDeckAttachmentsList(withFiles(context.Background()), attachmentConnection("", "deck/2"), resolver(red), red,
 		json.RawMessage(`{"board_id":"2","stack_id":"5","card_id":"21"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestDeckAttachmentsListCapsAndCutsUntrustedText(t *testing.T) {
 		return jsonResponse(http.StatusOK, `[`+strings.Join(items, ",")+`]`), nil
 	})
 	red := &redact.Redactor{}
-	result, err := invokeDeckAttachmentsList(context.Background(), attachmentConnection("", "deck"), resolver(red), red,
+	result, err := invokeDeckAttachmentsList(withFiles(context.Background()), attachmentConnection("", "deck"), resolver(red), red,
 		json.RawMessage(`{"board_id":"2","stack_id":"5","card_id":"21"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -209,9 +209,9 @@ func TestDeckAttachmentsUnboundBoardIsRefusedLocally(t *testing.T) {
 		resolved := attachmentConnection(dir, "deck/2")
 		var err error
 		if strings.Contains(args, "attachment_id") {
-			_, err = invokeDeckAttachmentsGet(context.Background(), resolved, resolver(red), red, json.RawMessage(args))
+			_, err = invokeDeckAttachmentsGet(withFiles(context.Background()), resolved, resolver(red), red, json.RawMessage(args))
 		} else {
-			_, err = invokeDeckAttachmentsList(context.Background(), resolved, resolver(red), red, json.RawMessage(args))
+			_, err = invokeDeckAttachmentsList(withFiles(context.Background()), resolved, resolver(red), red, json.RawMessage(args))
 		}
 		if err == nil || !strings.Contains(err.Error(), "not bound") {
 			t.Errorf("args %s: err = %v", args, err)

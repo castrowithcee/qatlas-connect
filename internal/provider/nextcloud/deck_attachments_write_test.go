@@ -31,7 +31,7 @@ func uploadConnection(dir string, targets ...string) *config.Resolved {
 
 func runAttachmentWrite(handler capability.Handler, resolved *config.Resolved, args string) (any, error) {
 	red := &redact.Redactor{}
-	return handler(context.Background(), resolved, resolver(red), red, json.RawMessage(args))
+	return handler(withFiles(context.Background()), resolved, resolver(red), red, json.RawMessage(args))
 }
 
 // writeServer answers the two reads and gives the one change to change.
