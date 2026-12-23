@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func TestCredentialIDSurvivesPendingMergeAndUnlock(t *testing.T) {
@@ -66,7 +68,7 @@ func TestRecordCredentialIDsInEveryState(t *testing.T) {
 	})
 
 	t.Run("unencrypted", func(t *testing.T) {
-		v := New(t.TempDir())
+		v := New(vaulttest.Unencrypted(t, t.TempDir()))
 		if err := v.Set("reader", "token", "x", nil); err != nil {
 			t.Fatal(err)
 		}

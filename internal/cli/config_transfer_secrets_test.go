@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func TestConfigImportPlanNamesStoredSecrets(t *testing.T) {
 	withInteractive(t, true)
 	file := exportAll(t, transferSource(t))
 	target := transferTarget(t)
-	if err := vault.New(target).Set("wiki-vault", "token-id", canaryVault, offeringPassphrase("")); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, target)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}
 

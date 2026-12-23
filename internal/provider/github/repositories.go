@@ -349,7 +349,7 @@ func invokeRepositoriesCreate(ctx context.Context, resolved *config.Resolved, se
 			return nil, err
 		}
 	}
-	if err := arguments.check(raw, bound); err != nil {
+	if err := arguments.check(raw, bound, resolved.Tools); err != nil {
 		return nil, err
 	}
 	var client *Client

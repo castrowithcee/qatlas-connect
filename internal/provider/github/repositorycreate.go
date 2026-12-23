@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 // The settings github.repositories.create sends in the same request as the repository itself. Names and forms
@@ -91,15 +92,19 @@ var repositoryCreateSettingArguments = []capability.Argument{
 	{Name: "merge_commit_message", Description: "PR_BODY, PR_TITLE, or BLANK; needs merge_commit_title"},
 	{Name: "hash_algorithm", Description: "sha1 (default) or sha256, a preview of GitHub; permanent"},
 	{Name: "team", Description: "Slug of a team of the organization that gets access to the repository; " +
-		"only under an organization"},
+		"only under an organization, and needs github.team-repositories.set in the tools list"},
 	{Name: "properties", Description: "Custom property values, each property_name and value (a string, an " +
-		"array of strings for a multi-select property, or null); only under an organization"},
+		"array of strings for a multi-select property, or null); only under an organization, and needs " +
+		"github.custom-properties.set in the tools list"},
 }
 
 // check refuses, before any credential is resolved, a setting the chosen route does not take or a combination
-// GitHub's contract rules out. organization reports the organization route.
-func (a *repositoryCreateArguments) check(raw json.RawMessage, organization bool) error {
+// GitHub's contract rules out. organization reports the organization route, tools is the connection's list.
+func (a *repositoryCreateArguments) check(raw json.RawMessage, organization bool, tools []string) error {
 	if err := a.checkRoute(organization); err != nil {
+		return err
+	}
+	if err := a.checkGrants(tools); err != nil {
 		return err
 	}
 	switch {
@@ -133,6 +138,29 @@ func (a *repositoryCreateArguments) checkRoute(organization bool) error {
 		return invalidRequest("properties is only taken for a repository under an organization; pass owner")
 	}
 	return nil
+}
+
+// checkGrants keeps team and properties to connections whose tools list names the tool that makes the same
+// change afterwards: a team gains access, and a property can decide which rulesets apply.
+func (a *repositoryCreateArguments) checkGrants(tools []string) error {
+	if a.Team != "" {
+		if err := needListed("team", teamRepositoriesSet, tools); err != nil {
+			return err
+		}
+	}
+	if len(a.Properties) > 0 {
+		return needListed("properties", customPropertiesSet, tools)
+	}
+	return nil
+}
+
+// needListed refuses an argument with the effect of a tool that only a tools list releases.
+func needListed(argument string, tool capability.Descriptor, tools []string) error {
+	if config.ToolListCovers(Provider, tools, tool.Tool()) {
+		return nil
+	}
+	return invalidRequest(argument + " needs " + tool.ID + " in the tools list of this connection; omit " +
+		argument + ", or have it added")
 }
 
 func (a *repositoryCreateArguments) checkProperties(raw json.RawMessage) error {

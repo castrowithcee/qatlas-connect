@@ -1178,7 +1178,7 @@ func TestPublicSurfaceIsTheToolTaxonomy(t *testing.T) {
 		"describe", "invoke", "mcp", "providers", "request", "requests", "requests approve", "requests block",
 		"requests decline", "selftest", "selftest storage", "tools", "tui", "update", "vault",
 		"vault approve",
-		"vault decrypt", "vault encrypt", "vault handover", "vault lock", "vault logs", "vault migrate", "vault passphrase", "vault settings",
+		"vault encrypt", "vault handover", "vault lock", "vault logs", "vault migrate", "vault passphrase", "vault settings",
 		"vault status", "vault token", "vault unlock", "wait", "web",
 	}
 	if got := commandNames(root); !reflect.DeepEqual(got, want) {
