@@ -54,18 +54,11 @@ var newerIAM = map[string]newer{
 }
 
 var newerSES = map[string]newer{
-	"GetAccount":                         {out: []string{"VdmAttributes.GuardianAttributes.ActionMode", "DeliveryAttributes"}},
-	"PutAccountVdmAttributes":            {in: []string{"VdmAttributes.GuardianAttributes.ActionMode"}},
-	"GetConfigurationSet":                {out: []string{"TrackingOptions.MessageThreading", "DeliveryOptions.SharedPoolDeliveryMode", "ContactListOptions"}},
-	"PutConfigurationSetDeliveryOptions": {in: []string{"SharedPoolDeliveryMode"}},
-	"GetContactList":                     {out: []string{"Topics.SubscriptionManagement", "AttributesSchemaDetails"}},
-	"UpdateContactList":                  {in: []string{"Topics.SubscriptionManagement", "AttributesSchema"}},
-	"ListContacts":                       {in: []string{"Filter.AttributeFilter", "AttributesToGet"}, out: []string{"Contacts.AttributesData", "Contacts.ContactExpiryTime", "Contacts.DefaultSubscriptionStatus"}},
-	"GetContact":                         {out: []string{"ContactExpiryTime", "DefaultSubscriptionStatus"}},
-	"UpdateContact":                      {in: []string{"DefaultSubscriptionStatus"}},
-	"ListRecommendations":                {out: []string{"Recommendations.RecommendationId", "Recommendations.Title", "Recommendations.Vital"}},
-	"GetImportJob":                       {out: []string{"ImportDestination.ContactListDestination.EmailAddressValidation"}},
-	"ListImportJobs":                     {out: []string{"ImportJobs.ImportDestination.ContactListDestination.EmailAddressValidation"}},
+	"GetAccount":              {out: []string{"VdmAttributes.GuardianAttributes.ActionMode", "DeliveryAttributes"}},
+	"PutAccountVdmAttributes": {in: []string{"VdmAttributes.GuardianAttributes.ActionMode"}},
+	"ListContacts":            {in: []string{"Filter.AttributeFilter", "AttributesToGet"}, out: []string{"Contacts.AttributesData", "Contacts.ContactExpiryTime"}},
+	"GetContact":              {out: []string{"ContactExpiryTime"}},
+	"ListRecommendations":     {out: []string{"Recommendations.RecommendationId", "Recommendations.Title", "Recommendations.Vital"}},
 }
 
 var newerS3 = map[string]newer{

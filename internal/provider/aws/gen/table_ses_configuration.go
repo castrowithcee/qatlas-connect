@@ -95,10 +95,15 @@ var sesConfigurationTools = []Operation{
 		Operation: "GetConfigurationSet", Object: "configuration-set", Action: "get",
 		Title: "Get an SES configuration set",
 		Description: "Return one configuration set with its tracking, delivery, reputation, sending, suppression, VDM, " +
-			"archiving, and message security options and its tags. Needs ses:GetConfigurationSet.",
+			"archiving, message security, and contact list options and its tags. Needs ses:GetConfigurationSet.",
 		Arguments: map[string]Argument{"ConfigurationSetName": {Description: descSESSetName}},
 		Fields: mergeFields(sesSetOptionFields, map[string]Field{
 			"ConfigurationSetName": {Description: "Name of the configuration set"},
+			"TrackingOptions": {Description: descSESTrack + ", and message_threading (status, reply_to_local_part_prefix, " +
+				"reply_to_display_name, reply_rule_set_arn) when set"},
+			"DeliveryOptions": {Description: descSESDeliver + ", and shared_pool_delivery_mode (GLOBAL, REGIONAL, ACCOUNT) when set"},
+			"ContactListOptions": {Description: "Contact list SES applies to the mail of the set: list_management_options " +
+				"(contact_list_name, topic_name); left out when the set applies no list. A list the set uses cannot be deleted"},
 		}),
 		Examples: []Example{{Description: "Show a configuration set", Arguments: `{"configuration_set_name":"default"}`}},
 	}),
@@ -145,13 +150,15 @@ var sesConfigurationTools = []Operation{
 	sesPut(Operation{
 		Operation: "PutConfigurationSetDeliveryOptions", Object: "configuration-set", Action: "put-delivery-options",
 		Title: "Set the delivery options of an SES configuration set",
-		Description: "Set the TLS policy, the sending pool, and the maximum delivery time of a configuration set. Needs " +
-			"ses:PutConfigurationSetDeliveryOptions. " + sesWriteRule,
+		Description: "Set the TLS policy, the sending pool, the maximum delivery time, and the shared pool delivery mode of " +
+			"a configuration set. Needs ses:PutConfigurationSetDeliveryOptions. " + sesWriteRule,
 		Arguments: map[string]Argument{
 			"ConfigurationSetName": {Description: descSESSetName},
 			"TlsPolicy":            {Description: "REQUIRE sends only over TLS, OPTIONAL falls back to plain text; OPTIONAL when left out"},
 			"SendingPoolName":      {Description: "Name of the dedicated IP pool the set sends with; leave out for the shared pool"},
 			"MaxDeliverySeconds":   {Description: "Seconds SES tries to deliver a message before it gives up"},
+			"SharedPoolDeliveryMode": {Description: "Delivery from the shared IP pool: GLOBAL, REGIONAL, or ACCOUNT (the setting " +
+				"of the account); unchanged when left out"},
 		},
 		Examples: []Example{{Description: "Require TLS", Arguments: `{"configuration_set_name":"default","tls_policy":"REQUIRE"}`}},
 	}),
