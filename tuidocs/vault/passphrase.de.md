@@ -16,7 +16,7 @@ keywords: [Passphrase, festlegen, ändern, bestätigen, verschlüsseln, neue Pas
 
 ## Einen älteren Tresor verschlüsseln
 
-Ein Tresor aus einer früheren Version kann noch ohne Passphrase sein. `Passphrase für den Tresor festlegen` fragt zweimal nach einer neuen Passphrase und verschlüsselt dann alles im Tresor. Die Connections, die jetzt daraus lesen, werden dabei freigegeben, sieh sie also vorher durch. {back} lässt den Tresor unverschlüsselt. Eine frühere Kopie, etwa eine Datensicherung, bleibt lesbar.
+Ein Tresor aus einer früheren Version kann noch ohne Passphrase sein. `Passphrase für den Tresor festlegen` fragt zweimal nach einer neuen Passphrase und verschlüsselt dann alles im Tresor. Die Connections, die jetzt daraus lesen, werden dabei freigegeben, sieh sie also vorher durch. Eine Connection mit einem zusätzlichen Zertifikat wird nur freigegeben, wenn das Gerät in deinem eigenen Netz steht und zu diesem Zertifikat passt. Sonst bleibt sie offen, und die Meldung sagt, warum und was als Nächstes zu tun ist. {back} lässt den Tresor unverschlüsselt. Eine frühere Kopie, etwa eine Datensicherung, bleibt lesbar.
 
 ## Ändern
 
