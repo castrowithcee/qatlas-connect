@@ -39,7 +39,7 @@ The channels tools of the [Infomaniak kChat provider](README.md). The effects an
 - `categories.update` changes only the `display_name` of a custom category and its reachable `channel_ids`;
   other properties are written back as read, and channels the connection cannot reach stay in the category,
   after the given ones. System categories accept only `channel_ids`; `categories.create` and `.delete` handle
-  only `custom` ones. Category order is not offered.
+  only `custom` ones. `categories.delete` also takes excluded channels out of the deleted category of the own sidebar. Category order is not offered.
 - `channel-notifications.update` sends only the given fields and no direct or group channel.
 - Read state is always the token's own, never an argument, and the marks are idempotent. `channels.unread`
   reads only the bound channel. `channels.mark-read` is kChat's channel view, so it also

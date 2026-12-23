@@ -21,6 +21,8 @@ an update never moves or completes a task, and a close never reopens one.
 project must be the one of the section or parent. Without any of them the task goes to the connection's only
 target, to the Inbox on a `*` connection without exclusions, and is refused on any other connection
 with several targets.
+It also takes `deadline_date` (YYYY-MM-DD, separate from the due date) and `order`, the position in the project
+or section.
 `todoist.tasks.update` changes only the values it names, and removes a due date, a duration, or the assignee
 only through its own `clear_due`, `clear_duration`, or `unassign`. Qatlas interprets no natural language
 itself: `due_string` is passed to Todoist unchanged.

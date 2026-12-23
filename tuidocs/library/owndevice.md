@@ -18,7 +18,7 @@ If the certificate is expired, does not fit the address or cannot be used, there
 
 ## Your answer
 
-- {yes} saves exactly the certificate shown for this service and approves the connections that were closed only because of it. Then the test runs again. After a yes on a changed certificate, the new one replaces the old one. If your vault asks for the admin passphrase, it comes next.
+- {yes} saves exactly the certificate shown for this service and approves the connections that were closed only because of it. Then the test runs again. A connection that was never approved stays closed, and the message names the second step: approve it under Access, then Approvals. After a yes on a changed certificate, the new one replaces the old one. If your vault asks for the admin passphrase, it comes next.
 - {no} or {back} cancels. Nothing is changed and the connection stays refused. This is the preselected answer.
 - {info} shows the details: who issued the certificate, until when it is valid and its SHA-256 fingerprint. You can compare the fingerprint with the one your device shows.
 

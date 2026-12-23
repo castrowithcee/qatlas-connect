@@ -14,6 +14,8 @@ type voucherDetails struct {
 	TaxTypeNote             string      `json:"tax_type_note,omitempty"`
 	TotalDiscountAbsolute   json.Number `json:"total_discount_absolute,omitempty"`
 	TotalDiscountPercentage json.Number `json:"total_discount_percentage,omitempty"`
+	// Invoices only. A pointer, because an empty reference is a request of its own.
+	BuyerReference *string `json:"buyer_reference,omitempty"`
 }
 
 const (
@@ -25,7 +27,22 @@ const (
 		`"total_discount_percentage":{"type":"number","minimum":0,"maximum":100}`
 	taxTypeProperty = `"tax_type":{"type":"string","enum":["net","gross","vatfree","intraCommunitySupply",` +
 		`"constructionService13b","externalService13b","thirdPartyCountryService","thirdPartyCountryDelivery"]}`
+	buyerReferenceProperty = `"buyer_reference":{"type":"string","maxLength":255}`
 )
+
+var buyerReferenceArgument = capability.Argument{Name: "buyer_reference", Description: "Leitweg-ID of an XRechnung, " +
+	"replacing the contact's for this invoice; an empty string makes a standard invoice; omit to use the contact's. " +
+	"Needs an XRechnung contact as address.contact_id and tax_type net"}
+
+// withXRechnung adds the xRechnung member only when a buyer reference was given, even an empty one.
+func (d voucherDetails) withXRechnung(payload map[string]any) map[string]any {
+	if d.BuyerReference != nil {
+		payload["xRechnung"] = map[string]string{"buyerReference": *d.BuyerReference}
+	}
+	return payload
+}
+
+var deliveryTermsArgument = capability.Argument{Name: "delivery_terms", Description: "Delivery terms text, up to 4096 characters"}
 
 var detailArguments = []capability.Argument{
 	{Name: "language", Description: "Document language, de (Lexware's default) or en; also selects the default texts"},
