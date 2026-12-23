@@ -136,6 +136,9 @@ follows it: with `gross` it is `gross_amount`, with every other type `net_amount
 `tax_rate_percentage`. The other amount is refused before any request, and the error names the one the tax type
 needs.
 
+The quotation tools also take `optional` on a position and alternatives to it in `sub_items`, each with
+`alternative: true` and no `optional` or further `sub_items`; Lexware refuses to follow up such a quotation.
+
 Every sales voucher draft and issue tool takes `language` (`de` or `en`), `tax_sub_type` (`distanceSales` or
 `electronicServices`, only with `net` or `gross`) and `tax_type_note` (only with the other tax types). The tools
 for invoices, quotations, order confirmations and credit notes also take `total_discount_absolute` and
