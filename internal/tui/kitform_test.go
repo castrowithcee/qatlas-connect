@@ -173,6 +173,13 @@ func formTargetKeys(t *testing.T, m *Model, target kittui.Target) []string {
 			keys = []string{firstKey(t, actBack)}
 		}
 		section := strings.TrimPrefix(item, formSectionItem)
+		if m.sectionClosed(section) {
+			// Tab steps over a closed section, so it is entered by jumping there.
+			at := func(name string) int {
+				return slices.IndexFunc(m.formSections(), func(e sectionEntry) bool { return e.name == name })
+			}
+			return append(keys, slices.Repeat([]string{firstKey(t, actPageDown)}, at(section)-at(m.currentSection()))...)
+		}
 		for _, f := range m.fields {
 			if f.section == section && !f.readOnly && !f.hidden {
 				if open && f.label == m.fields[m.focus].label {

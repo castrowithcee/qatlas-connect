@@ -168,10 +168,7 @@ func (m *Model) setupRows(step int) []field {
 		}
 	case stepCredential:
 		credentials := append(m.providerCredentials(provider), newCredential)
-		storage := storageKeyring
-		if m.cfg.SecretStore() == config.CredentialTypeVault {
-			storage = storageVault
-		}
+		storage := m.storageChoice(config.Credential{}, "")
 		fields := []field{
 			choiceField("credential", credentials, credentials[0]).withHint(tr(tSetupSetupCredentialHint)).withDetail(tr(tSetupSetupCredentialDetail)),
 			textField("name", "", false).withHint(tr(tDomainHint)).withDetail(tr(tFormNameDetail)),

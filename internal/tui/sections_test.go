@@ -296,7 +296,7 @@ func TestTheGuidedSetupUsesTheSections(t *testing.T) {
 		m.wizard = &setup{provider: "bookstack"}
 		want := map[int]string{
 			stepService:    "Service",
-			stepCredential: "Credential",
+			stepCredential: "Credential,Advanced",
 			stepScope:      "General,Targets",
 			stepEffects:    "Tools,Access",
 		}

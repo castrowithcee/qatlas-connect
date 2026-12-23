@@ -104,7 +104,18 @@ func newEnvModel(t *testing.T, env map[string]string) (*Model, *config.Store, st
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	// This resolver has no vault, so the system keyring is the default store here.
+	model.cfg.Defaults.SecretStore = config.CredentialTypeKeyring
 	return model, store, path
+}
+
+// saveKeyringDefault writes the system keyring as the default store to the file, for what reads it from there.
+func saveKeyringDefault(t *testing.T, m *Model) {
+	t.Helper()
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring
+	mustNoError(t, m.store.Save(m.cfg))
+	syncRevision(t, m)
+	m.configExists = true
 }
 
 // newResolver builds a resolver over a credential store that lives in this process only, a plaintext
@@ -137,8 +148,7 @@ func addVaultCredential(t *testing.T, m *Model, name string) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, name)
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageVault)
 	pump(t, m, "f2")
 	if m.fail != "" {
@@ -274,11 +284,16 @@ func addCredential(t *testing.T, m *Model, name string, envNames ...string) {
 	typeText(t, m, name)
 	// A credential may name its provider; these helpers leave that choice empty, which is what an entry
 	// written before the field looks like, and then every compiled role is offered.
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
-	for _, env := range envNames {
-		press(t, m, "tab")
+	var roles []string
+	for _, f := range m.fields {
+		if f.kind == fieldEnvName {
+			roles = append(roles, f.label)
+		}
+	}
+	for i, env := range envNames {
+		focusField(t, m, roles[i])
 		typeText(t, m, env)
 	}
 	press(t, m, "f2")
@@ -291,8 +306,7 @@ func addKeyringCredential(t *testing.T, m *Model, name string) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, name)
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
 	pump(t, m, "f2")
 	if m.fail != "" {
@@ -788,9 +802,9 @@ func TestRebuildWithoutADashboard(t *testing.T) {
 	typeText(t, m, "go credentials")
 	step("enter", "n", "enter")
 	typeText(t, m, "reader")
-	step("tab", "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
-	step("tab")
+	focusField(t, m, "token-id")
 	typeText(t, m, "WIKI_ID")
 	step("tab")
 	typeText(t, m, "WIKI_SECRET")
@@ -1512,10 +1526,9 @@ func TestFieldHintsSayWhatAFieldExpects(t *testing.T) {
 	if view := screenOf(m); !strings.Contains(view, "a key you choose, without spaces") {
 		t.Errorf("the name field has no hint:\n%s", view)
 	}
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
-	if words := explained(m); !strings.Contains(words, "system keyring keeps the secrets in "+secret.StoreLabel(platform)) {
+	if words := explained(m); !strings.Contains(words, "system keyring keeps them in "+secret.StoreLabel(platform)) {
 		t.Errorf("the form does not say what the secrets row decides: %s", words)
 	}
 
@@ -1927,10 +1940,9 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, "wiki-reader")
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	press(t, m, "tab")
+	focusField(t, m, "token-id")
 
 	before := strings.Join(strings.Fields(screenOf(m)), " ")
 	if !strings.Contains(before, "F2 save credential first") {
@@ -2151,8 +2163,7 @@ func TestAHintBelongsToTheFieldAboveIt(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: width})
 		openSectionByName(t, m, sectionCredentials)
 		pressNew(t, m)
-		press(t, m, "tab")
-		press(t, m, "tab")
+		focusField(t, m, storageLabel)
 		selectChoice(t, m, storageEnv)
 
 		for _, f := range m.fields {
@@ -2203,8 +2214,7 @@ func TestNoHintStandsTwice(t *testing.T) {
 
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
 	assertNoRepeatedHint(t, m, "the env credential form")
 
@@ -2376,10 +2386,10 @@ func TestNamingTheProviderKeepsTheRestOfTheCredential(t *testing.T) {
 
 	addKeyringCredential(t, m, "bookstack-personal")
 	// The name of an existing entry is read-only and the provider row is passed over, so the form opens on
-	// the secrets row.
+	// the first secret row; the secrets row stands under Advanced.
 	editEntry(t, m, "bookstack-personal")
-	if got := m.fields[m.focus].label; got != storageLabel {
-		t.Fatalf("the form opened on %q, want the secrets row", got)
+	if got := m.fields[m.focus]; got.kind != fieldSecret {
+		t.Fatalf("the form opened on %q, want a secret row", got.label)
 	}
 	focusField(t, m, providerLabel)
 	selectChoice(t, m, "bookstack")

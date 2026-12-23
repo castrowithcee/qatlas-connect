@@ -68,6 +68,7 @@ func decryptExport(t *testing.T, path string) {
 func plainImportTarget(t *testing.T) *exportViews {
 	t.Helper()
 	m, _, _ := newModel(t)
+	saveKeyringDefault(t, m)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.screen = screenList
 	return &exportViews{t: t, m: m}

@@ -220,7 +220,8 @@ func TestConfigImportSecretsEncryptedFileIntoKeyring(t *testing.T) {
 	target := transferTarget(t)
 	store := secret.NewMemoryStore()
 
-	code, stdout, stderr := importInto(t, target, store, file, "--confirm", "--output", "json")
+	code, stdout, stderr := importInto(t, target, store, file, "--confirm", "--output", "json",
+		"--secret-store", "keyring")
 	if code != exitOK {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}

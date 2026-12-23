@@ -53,6 +53,9 @@ func (m *Model) sectionOfRow(f field, step int) string {
 		case stepProvider, stepService:
 			return secService
 		case stepCredential:
+			if f.label == storageLabel {
+				return secAdvanced
+			}
 			return secCredential
 		}
 		return connectionSection(f.label)
@@ -63,6 +66,9 @@ func (m *Model) sectionOfRow(f field, step int) string {
 	case sectionCredentials:
 		if f.label == "name" || f.label == "id" || f.kind == fieldProvider {
 			return secGeneral
+		}
+		if f.label == storageLabel {
+			return secAdvanced
 		}
 		return secCredential
 	case sectionGeneral:
@@ -187,7 +193,7 @@ func (m *Model) formSections() []sectionEntry {
 			i = len(out)
 			out = append(out, sectionEntry{name: f.section, closed: m.sectionClosed(f.section)})
 		}
-		if !out[i].alert && (m.fieldWarning(f) != "" || len(m.fieldProblems(f)) > 0) {
+		if !out[i].alert && (m.rowWarning(f) != "" || len(m.fieldProblems(f)) > 0) {
 			out[i].alert = true
 		}
 	}

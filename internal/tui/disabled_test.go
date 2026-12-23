@@ -123,6 +123,7 @@ func TestNewConnectionAndSetupStartActive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sm.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // no vault in this resolver
 	walkSetup(t, sm, stepSummary)
 	pump(t, sm, "f2")
 	if sm.fail != "" {

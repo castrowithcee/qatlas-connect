@@ -39,6 +39,8 @@ func newOptionalModel(t *testing.T) (*Model, *config.Store, *secret.MemoryStore)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The secrets of its setups go to the system keyring, so it is the default store here.
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring
 	return m, store, mem
 }
 
@@ -63,7 +65,7 @@ func TestGuidedSetupLeavesAnOptionalRoleEmpty(t *testing.T) {
 	t.Run("keyring", func(t *testing.T) {
 		m, store, mem := newOptionalModel(t)
 		walkOptionalSetup(t, m)
-		press(t, m, "tab", "tab")
+		press(t, m, "tab")
 		if f := m.fields[m.focus]; f.label != "password" || !strings.Contains(m.fieldHint(f), tr(tFormOptionalRole)) {
 			t.Errorf("row %q hint %q, want the optional password row to say it may stay empty", f.label, m.fieldHint(f))
 		}
@@ -101,7 +103,7 @@ func TestGuidedSetupLeavesAnOptionalRoleEmpty(t *testing.T) {
 	t.Run("a required role is still missing", func(t *testing.T) {
 		m, _, _ := newOptionalModel(t)
 		walkOptionalSetup(t, m)
-		press(t, m, "tab", "tab")
+		press(t, m, "tab")
 		typeText(t, m, canarySitePassword)
 		press(t, m, "f2")
 		if m.wizard.step != stepCredential || !strings.Contains(m.fail, "token") {
@@ -115,9 +117,9 @@ func TestGuidedSetupLeavesAnOptionalRoleEmpty(t *testing.T) {
 	t.Run("env", func(t *testing.T) {
 		m, store, _ := newOptionalModel(t)
 		walkOptionalSetup(t, m)
-		press(t, m, "tab")
+		focusField(t, m, storageLabel)
 		selectChoice(t, m, storageEnv)
-		press(t, m, "tab", "tab")
+		focusField(t, m, "token")
 		typeText(t, m, "SITE_TOKEN")
 		press(t, m, "f2", "f2", "f2")
 		pump(t, m, "f2")
