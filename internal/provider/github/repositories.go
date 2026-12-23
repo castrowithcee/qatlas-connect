@@ -54,7 +54,7 @@ const (
 
 const repositoryCreatedOutput = `{"type":"object","properties":{"repository":{"type":"string"},` +
 	`"owner":{"type":"string"},"private":{"type":"boolean"},"default_branch":{"type":"string"},` +
-	`"url":{"type":"string"}},"required":["repository","owner","private"],"additionalProperties":false}`
+	`"url":{"type":"string"},"not_applied":{"type":"array","items":{"type":"string"}}},` + repositoryCreatedRequired
 
 var repositoriesCreate = capability.Descriptor{
 	ID:      Provider + ".repositories.create",
@@ -67,9 +67,10 @@ var repositoriesCreate = capability.Descriptor{
 	Risk:     changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	Provider: Provider,
 	InputSchema: inputSchema(`"owner":`+ownerSchema+`,"name":`+repositoryNameSchema+`,"description":`+
-		repositoryDescriptionSchema+`,"private":{"type":"boolean"},"auto_init":{"type":"boolean"}`, "name"),
+		repositoryDescriptionSchema+`,"private":{"type":"boolean"},"auto_init":{"type":"boolean"},`+
+		repositoryCreateProperties, "name"),
 	OutputSchema: json.RawMessage(repositoryCreatedOutput),
-	Arguments: []capability.Argument{
+	Arguments: append([]capability.Argument{
 		{Name: "owner", Description: "Organization to create the repository in, as orgs/LOGIN; left out " +
 			"creates it under the token's own account, which needs users/LOGIN of that account in the targets when " +
 			"the connection lists any; must be an organization the connection names as an owner target when it " +
@@ -79,13 +80,14 @@ var repositoriesCreate = capability.Descriptor{
 		{Name: "private", Description: "false makes the repository public; true (the default) keeps it private"},
 		{Name: "auto_init", Description: "true creates an initial commit with a README; false (the default) " +
 			"creates an empty repository with no branches"},
-	},
+	}, repositoryCreateSettingArguments...),
 	Fields: []capability.Field{
 		{Name: "repository", Description: "Repository GitHub created, as OWNER/REPO"},
 		{Name: "owner", Description: "Account the repository was created under, as users/LOGIN or orgs/LOGIN"},
 		{Name: "private", Description: "True while the repository is private"},
 		{Name: "default_branch", Description: "Default branch name, present once GitHub set one"},
 		{Name: "url", Description: "Web address of the repository"},
+		repositoryNotAppliedField,
 	},
 	Examples: []capability.Example{{
 		Description: "Create a private repository under an organization",
@@ -314,6 +316,7 @@ type repositoryCreateArguments struct {
 	Description string `json:"description"`
 	Private     *bool  `json:"private"`
 	AutoInit    bool   `json:"auto_init"`
+	repositoryCreateOptions
 }
 
 // invokeRepositoriesCreate checks the arguments and the destination owner before a credential is resolved,
@@ -346,6 +349,9 @@ func invokeRepositoriesCreate(ctx context.Context, resolved *config.Resolved, se
 			return nil, err
 		}
 	}
+	if err := arguments.check(raw, bound); err != nil {
+		return nil, err
+	}
 	var client *Client
 	if bound {
 		client, err = openAt(ctx, resolved, secrets, red, owner)
@@ -360,39 +366,33 @@ func invokeRepositoriesCreate(ctx context.Context, resolved *config.Resolved, se
 			return nil, err
 		}
 	}
-	private := true
-	if arguments.Private != nil {
-		private = *arguments.Private
+	body, err := client.createRepositoryBody(ctx, &arguments)
+	if err != nil {
+		return nil, err
 	}
-	return client.createRepository(ctx, owner, bound, arguments.Name, arguments.Description, private, arguments.AutoInit)
+	return client.createRepository(ctx, owner, bound, arguments.Name, body)
 }
 
 // RepositoryCreated describes the repository github.repositories.create made.
 type RepositoryCreated struct {
-	Repository    string `json:"repository"`
-	Owner         string `json:"owner"`
-	Private       bool   `json:"private"`
-	DefaultBranch string `json:"default_branch,omitempty"`
-	URL           string `json:"url,omitempty"`
+	Repository    string   `json:"repository"`
+	Owner         string   `json:"owner"`
+	Private       bool     `json:"private"`
+	DefaultBranch string   `json:"default_branch,omitempty"`
+	URL           string   `json:"url,omitempty"`
+	NotApplied    []string `json:"not_applied,omitempty"`
 }
 
 // createRepository creates one repository under the token's own account, or, while bound is true, under
 // owner. The request is sent directly, instead of through restChange, so a 422 answer can be read once and,
 // when it names an existing repository, turned into a clear refusal instead of the generic rejected message;
 // the request is still sent exactly once, and every other status is classified exactly like restChange would.
-func (c *Client) createRepository(ctx context.Context, owner target, bound bool, name, description string,
-	private, autoInit bool) (*RepositoryCreated, error) {
+func (c *Client) createRepository(ctx context.Context, owner target, bound bool, name string,
+	body map[string]any) (*RepositoryCreated, error) {
 	const op = "create repository"
 	path := "/user/repos"
 	if bound {
 		path = "/orgs/" + url.PathEscape(owner.owner) + "/repos"
-	}
-	body := map[string]any{"name": name, "private": private}
-	if description != "" {
-		body["description"] = description
-	}
-	if autoInit {
-		body["auto_init"] = true
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {
@@ -457,7 +457,8 @@ func (c *Client) createRepository(ctx context.Context, owner target, bound bool,
 		scope = "orgs"
 	}
 	return &RepositoryCreated{Repository: answer.FullName, Owner: scope + "/" + answer.Owner.Login,
-		Private: answer.Private, DefaultBranch: answer.DefaultBranch, URL: answer.HTMLURL}, nil
+		Private: answer.Private, DefaultBranch: answer.DefaultBranch, URL: answer.HTMLURL,
+		NotApplied: repositoryNotApplied(body, data)}, nil
 }
 
 // repositoryForkArguments holds the arguments of github.repositories.fork.
