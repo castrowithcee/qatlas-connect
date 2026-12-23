@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -106,21 +107,22 @@ var contactsCreate = capability.Descriptor{
 
 var contactsUpdate = capability.Descriptor{
 	ID: Provider + ".contacts.contacts.update", Version: 1, Title: "Replace a Nextcloud contact",
-	Description: "Replace one contact of a bound, writable address book completely by structured fields, bound to " +
-		"its etag. One read-only GET of the contact keeps its UID and refuses a changed etag and a contact that " +
-		"holds a photo, a group card, or any other property Qatlas Connect does not model; it is left unchanged. Then one " +
-		"PUT with If-Match follows. The system address book is never writable. The request is never repeated " +
-		"after an unclear result",
+	Description: "Change one contact of a bound, writable address book by structured fields, bound to its etag. " +
+		"Every optional argument the call omits keeps the stored value; an empty value removes it. " +
+		"One read-only GET of the contact keeps its UID and refuses a changed etag and a contact that holds a photo, " +
+		"a group card, or any other property Qatlas Connect does not model; it is left unchanged. Then one PUT with " +
+		"If-Match follows. The system address book is never writable. The request is never repeated after an unclear " +
+		"result",
 	Tags: []string{"nextcloud", "contacts", "contact", "update"}, Provider: Provider,
 	Risk: contactWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookArgSchema + `,` + contactIDArgSchema + `,` +
-		contactETagArgSchema + `,` + contactFieldSchemas +
+		contactETagArgSchema + `,` + dav.UpdateSchema(contactFieldSchemas+`,`+dav.ContactCreateExtraSchemas) +
 		`},"required":["addressbook","id","etag","name"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + contactWriteOut + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"updated":{"type":"boolean"}},"required":["addressbook","id","uid","updated"],` +
 		`"additionalProperties":false}`),
-	Arguments: append([]capability.Argument{addressbookArgument, contactIDArgument, contactETagArgument},
-		contactFieldArguments...),
+	Arguments: slices.Concat([]capability.Argument{addressbookArgument, contactIDArgument, contactETagArgument},
+		dav.UpdateArguments(slices.Concat(contactFieldArguments, dav.ContactCreateExtraArguments))),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Contact id"},
 		{Name: "uid", Description: "vCard UID of the contact, kept"},
@@ -267,11 +269,7 @@ func invokeContactsUpdate(ctx context.Context, resolved *config.Resolved, secret
 	if err != nil {
 		return nil, err
 	}
-	uid, err := client.contactServer().StoredContactUID(op, data)
-	if err != nil {
-		return nil, err
-	}
-	body, err := dav.EncodeContact(op, card, uid)
+	uid, body, err := client.contactServer().ReplaceContact(op, data, card, dav.Named(raw))
 	if err != nil {
 		return nil, err
 	}

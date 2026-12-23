@@ -152,7 +152,9 @@ func run(root *cobra.Command, opts *Options, args []string, stdout, stderr io.Wr
 	if opts.Input != nil {
 		root.SetIn(opts.Input)
 	}
-	return opts.program.Execute(args, stdout, stderr)
+	code := opts.program.Execute(args, stdout, stderr)
+	removePlainCopies(root, opts, args, stderr)
+	return code
 }
 
 func newRootCommand(opts *Options, reg *capability.Registry) *cobra.Command {

@@ -3494,7 +3494,6 @@ internal/tui/versions_test.go:TestChoosingAPrereleaseAsksWithTheDirectionAndInst
 internal/tui/visual_test.go:(*sgrState).apply 55 26
 internal/tui/visual_test.go:TestVisualSnapshots 72 18
 internal/tui/visual_test.go:visualShots 202 1
-internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
