@@ -42,6 +42,8 @@ func (d voucherDetails) withXRechnung(payload map[string]any) map[string]any {
 	return payload
 }
 
+var deliveryTermsArgument = capability.Argument{Name: "delivery_terms", Description: "Delivery terms text, up to 4096 characters"}
+
 var detailArguments = []capability.Argument{
 	{Name: "language", Description: "Document language, de (Lexware's default) or en; also selects the default texts"},
 	{Name: "tax_sub_type", Description: "distanceSales or electronicServices for a B2C customer in the EU; only with tax_type net or gross"},
