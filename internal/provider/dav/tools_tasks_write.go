@@ -107,7 +107,7 @@ func (t Tools) TasksUpdate(ctx context.Context, resolved *config.Resolved, secre
 	if served := header.Get("ETag"); served != "" && client.Server.ETagOf(served) != etag {
 		return nil, errPrecondition(op, taskKind.noun)
 	}
-	body, err := draft.Encode(op, current.UID, current.Carry, time.Now())
+	body, err := draft.Replace(op, current, Named(raw), time.Now())
 	if err != nil {
 		return nil, err
 	}

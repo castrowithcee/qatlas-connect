@@ -178,6 +178,9 @@ func (m *Model) renameResult(plan *manage.RenamePlan, res manage.RenameResult) s
 	if len(res.VaultCopies) > 0 {
 		parts = append(parts, tr(tRenameVaultFiles, strings.Join(res.VaultCopies, ", ")))
 	}
+	if res.DeletedCopies > 0 {
+		parts = append(parts, tr(tOldCopiesDeleted, res.DeletedCopies))
+	}
 	if len(res.Carried) > 0 {
 		parts = append(parts, tr(carried, apply(strings.Join(res.Carried, ", "))))
 	}
