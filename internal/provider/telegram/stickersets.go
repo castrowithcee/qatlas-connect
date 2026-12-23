@@ -290,12 +290,12 @@ func invokeStickersUploadFileWith(ctx context.Context, resolved *config.Resolved
 	if err := requireBotScope(resolved); err != nil {
 		return nil, err
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *arguments.LocalPath)
+	upload, err := localfile.OpenUpload(ctx, resolved, *arguments.LocalPath)
 	if err != nil {
 		return nil, err
 	}
 	defer upload.Close()
-	if upload.Size > maxStickerBytes {
+	if upload.FileSize() > maxStickerBytes {
 		return nil, providerError(op, "a sticker file is larger than 512 KB")
 	}
 	client, err := openWithHTTP(ctx, resolved, secrets, red, httpClient)
@@ -309,7 +309,7 @@ func invokeStickersUploadFileWith(ctx context.Context, resolved *config.Resolved
 	answer, err := client.withUploadTimeout().callMultipart(ctx,
 		spec{op: op, method: "uploadStickerFile", limit: defaultResponseBytes},
 		[]field{{"user_id", strconv.FormatInt(arguments.UserID, 10)}, {"sticker_format", format}},
-		[]filePart{{field: "sticker", name: neutralName(0, 1, upload.Name), data: data}})
+		[]filePart{{field: "sticker", name: neutralName(0, 1, upload.FileName()), data: data}})
 	if err != nil {
 		return nil, err
 	}
