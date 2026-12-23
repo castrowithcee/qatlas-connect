@@ -36,7 +36,8 @@ func (m *Model) timeNow() time.Time {
 }
 
 // activeForField is the active-for row of conn. A connection that is active and has a limit gets its
-// remaining time, or expired, as the first and selected choice, which keeps the instant when saved as it is.
+// remaining time, expired, or the limit that does not read as the first and selected choice, which keeps the limit
+// when saved as it is, so a connection a malformed limit locks stays locked.
 // A disabled connection starts without one: switching it on sets a new duration.
 func (m *Model) activeForField(conn config.Connection) field {
 	choices := []string{activeForUnlimited}
@@ -44,12 +45,17 @@ func (m *Model) activeForField(conn config.Connection) field {
 		choices = append(choices, step.text)
 	}
 	choices = append(choices, activeForCustom)
-	f := choiceField(activeForLabel, choices, activeForUnlimited).withHint(tr(tActiveActiveForHint)).withDetail(tr(tActiveActiveForDetail))
-	if at, ok := conn.Until(); ok && !conn.Disabled {
-		lead := remainingText(at, m.timeNow())
-		if lead != expiredText {
+	// lead stands for the limit the connection already has.
+	lead := ""
+	if at, ok := conn.Until(); ok {
+		if lead = remainingText(at, m.timeNow()); lead != expiredText {
 			lead = tr(tActiveLeft, lead)
 		}
+	} else if conn.ActiveUntil != "" {
+		lead = tr(tActiveUnreadable, m.logText(conn.ActiveUntil))
+	}
+	f := choiceField(activeForLabel, choices, activeForUnlimited).withHint(tr(tActiveActiveForHint)).withDetail(tr(tActiveActiveForDetail))
+	if lead != "" && !conn.Disabled {
 		f.choices = append([]string{lead}, choices...)
 		f.index, f.keep = 0, conn.ActiveUntilCanonical()
 	}
