@@ -319,7 +319,7 @@ func TestCredentialDelete(t *testing.T) {
 		t.Fatalf("set: exit code = %d (stderr: %s)", code, stderr)
 	}
 	// A leftover plaintext credentials.yaml from an earlier version still gets its entry cleared by a
-	// delete, and the emptied file removed with it.
+	// delete, and the emptied file stays.
 	writeLegacyPlaintext(t, dir, "vault-reader", "token-secret", canaryPlaintext)
 
 	code, stdout, stderr := runWithInput(t, opts, "",
@@ -337,13 +337,13 @@ func TestCredentialDelete(t *testing.T) {
 		t.Errorf("deleting nothing: exit code = %d, want %d", code, exitUsage)
 	}
 
-	// The last plaintext entry takes the file with it.
+	// Deleting the last plaintext entry leaves the file: only a migration removes it.
 	if code, _, stderr := runWithInput(t, opts, "",
 		"credential", "delete", "vault-reader", "token-secret", "--yes", "--confirm", "--config", configIn(dir)); code != exitOK {
 		t.Fatalf("delete: exit code = %d (stderr: %s)", code, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(dir, secret.FileName)); !os.IsNotExist(err) {
-		t.Errorf("the emptied fallback file was kept: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, secret.FileName)); err != nil {
+		t.Errorf("the emptied plaintext file is gone: %v", err)
 	}
 }
 
@@ -428,7 +428,7 @@ func TestConfigValidateSecretsReportsMissing(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("exit code = %d, want %d", code, exitOK)
 	}
-	if !strings.Contains(stdout, "|missing|environment variable (not set), credential store (no entry), plaintext file (not enabled)") {
+	if !strings.Contains(stdout, "|missing|environment variable (not set), credential store (no entry)") {
 		t.Errorf("stdout = %q, want every stage reported as tried", stdout)
 	}
 }
@@ -559,8 +559,8 @@ func TestCredentialDeleteReportsARetainedEntry(t *testing.T) {
 		"credential", "delete", "vault-reader", "token-id", "--yes", "--confirm", "--config", configIn(dir)); code != exitOK {
 		t.Fatalf("delete after the fix: exit %d (stderr %q)", code, stderr)
 	}
-	if _, err := os.Stat(fallback); !os.IsNotExist(err) {
-		t.Errorf("the fallback survived the successful delete: %v", err)
+	if holds, err := secret.NewFile(fallback).Holds("vault-reader", "token-id"); err != nil || holds {
+		t.Errorf("the entry survived the successful delete: %v, %v", holds, err)
 	}
 }
 

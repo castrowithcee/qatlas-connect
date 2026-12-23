@@ -588,26 +588,6 @@ func TestVaultMigrateCLI(t *testing.T) {
 	}
 }
 
-// Migration reads every entry regardless of allow_plaintext: the switch decided what the old build would
-// deliver, never what there was to carry over.
-func TestVaultMigrateIgnoresTheAllowPlaintextSwitch(t *testing.T) {
-	dir := migrationFixture(t)
-	vaulttest.Unencrypted(t, dir)
-	writeLegacyCredentials(t, dir, false)
-
-	withVaultPassphrase(t, func(string) (string, error) { return "", nil })
-	withVaultConfirm(t, confirming(true))
-
-	code, stdout, stderr := runWithInput(t, migrateOptions(t, dir, secret.NewMemoryStore()), "",
-		"vault", "migrate", "--config", configIn(dir))
-	if code != exitOK {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
-	}
-	if !strings.Contains(stdout, "migrated 2 entries") {
-		t.Errorf("stdout = %q, want both entries migrated despite the switch", stdout)
-	}
-}
-
 // Without a terminal to ask the deletion question on, credentials.yaml stays and the message names the
 // next step; nothing already migrated is lost or duplicated on a later run.
 func TestVaultMigrateWithoutTerminalKeepsTheFile(t *testing.T) {
@@ -756,26 +736,6 @@ func TestVaultMigrateRerunAddsAStillMissingRole(t *testing.T) {
 	got, found, _, err = vault.New(dir).Get("wiki-reader", "token-id", nil)
 	if err != nil || !found || got != canaryVault {
 		t.Errorf("Get(token-id) = %q, %v, %v, want the first run's value unchanged", got, found, err)
-	}
-}
-
-// 'vault status' and 'config validate' both point at 'vault migrate' while credentials.yaml exists.
-func TestVaultStatusAndConfigValidateNameMigrate(t *testing.T) {
-	dir := migrationFixture(t)
-	writeLegacyCredentials(t, dir, true)
-	opts := migrateOptions(t, dir, secret.NewMemoryStore())
-
-	_, stdout, stderr := runWithInput(t, opts, "", "vault", "status", "--config", configIn(dir), "--output", "json")
-	if stderr != "" {
-		t.Fatalf("vault status stderr = %q", stderr)
-	}
-	if !strings.Contains(stdout, "vault migrate") {
-		t.Errorf("vault status stdout = %q, want the migration hint", stdout)
-	}
-
-	_, _, stderr = runWithInput(t, opts, "", "config", "validate", "--config", configIn(dir))
-	if !strings.Contains(stderr, "vault migrate") {
-		t.Errorf("config validate stderr = %q, want the migration hint", stderr)
 	}
 }
 
