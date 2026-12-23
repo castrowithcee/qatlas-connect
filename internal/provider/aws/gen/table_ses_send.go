@@ -26,6 +26,7 @@ const (
 	descSESConfigSet   = "Name of a configuration set of the bound account to send with"
 	descSESTenant      = "Name of a tenant of the bound account to send through; every identity, configuration set, and template named must belong to it"
 	descSESOverrides   = "Overrides of open and click tracking for this call only: ENABLED or DISABLED"
+	descSESHeaders     = "From, Sender, To, Cc, Bcc, Reply-To, Return-Path, and Subject are refused as headers: use their arguments"
 	descSESTemplate    = "template_name or template_arn of a stored template (the ARN in the bound account and an allowed region, " +
 		"such as arn:aws:ses:REGION:ACCOUNT:template/NAME), or template_content with subject, text, and html; template_data as JSON " +
 		"text, headers, and attachments"
@@ -108,7 +109,7 @@ var sesSendTools = []Operation{
 			"Content": {Description: "Content, exactly one of simple (subject and body with text or html, each with data and " +
 				"charset, plus headers and attachments), template (" + descSESTemplate + "), or raw (data: base64 MIME content of " +
 				"at most 10 MB with exactly one From header, no Bcc or Return-Path header, and at most 10 attachments; the recipients " +
-				"are those of destination, never the headers; not signed or changed, attachments not inspected)"},
+				"are those of destination, never the headers; not signed or changed, attachments not inspected). " + descSESHeaders},
 			"EmailTags":             {Description: descSESMsgTags},
 			"ListManagementOptions": {Description: "Contact list (contact_list_name) and topic (topic_name) the mail belongs to, for unsubscribe handling"},
 		}),
@@ -136,8 +137,8 @@ var sesSendTools = []Operation{
 			"per destination in request order; a destination can fail while others succeed. The 50 recipients count across " +
 			"all destinations of the call. Needs ses:SendBulkEmail. " + sesSendRule,
 		Arguments: withArguments(map[string]Argument{
-			"DefaultContent":   {Description: "Template of every destination: " + descSESTemplate},
-			"BulkEmailEntries": {Description: "Destinations, each with destination (recipients as in send), replacement_email_content.replacement_template.replacement_template_data, replacement_headers, and replacement_tags"},
+			"DefaultContent":   {Description: "Template of every destination: " + descSESTemplate + ". " + descSESHeaders},
+			"BulkEmailEntries": {Description: "Destinations, each with destination (recipients as in send), replacement_email_content.replacement_template.replacement_template_data, replacement_headers (same headers refused as in default_content), and replacement_tags"},
 			"DefaultEmailTags": {Description: descSESMsgTags + ", for every destination"},
 		}),
 		Fields: map[string]Field{"BulkEmailEntryResults": {Description: "One entry per destination in request order: status " +
