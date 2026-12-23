@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-23
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # Nextcloud notes
@@ -16,6 +16,7 @@ filters categories exactly, so the list is read unfiltered and foreign notes are
 counted; a chunk may be empty despite a next cursor. A foreign note or attachment reads like a missing note; attachments
 stay note-relative, `local_path` follows `files.files.get`. Writes are in no profile: create, update, and
 `notes.attachments.upload` need a bound category, update also its new one and the `etag`; delete needs a tools list.
+`modified_at` of `notes.notes.create` is sent as `modified`, whole Unix seconds.
 
 The rules are in [Exclusions](README.md#exclusions). A note whose category lies on or below an excluded category
 reads like a missing note, is left out of `notes.notes.list` and not counted, and takes its attachments with it. Create

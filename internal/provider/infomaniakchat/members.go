@@ -97,7 +97,8 @@ var channelsMembersAdd = capability.Descriptor{
 	Risk:     memberChangeRisk(capability.EffectCreate, capability.IdempotencyIdempotent),
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"channel_id":` + idSchema + `,"user_ids":` +
-		`{"type":"array","minItems":1,"maxItems":` + itoa(maxAddMembers) + `,"uniqueItems":true,"items":` + idSchema + `}},` +
+		`{"type":"array","minItems":1,"maxItems":` + itoa(maxAddMembers) + `,"uniqueItems":true,"items":` + idSchema + `},` +
+		`"post_root_id":` + idSchema + `},` +
 		`"required":["channel_id","user_ids"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"channel_id":` + idSchema + `,` +
 		`"user_ids":{"type":"array","items":` + idSchema + `},"count":{"type":"integer"}},` +
@@ -105,6 +106,8 @@ var channelsMembersAdd = capability.Descriptor{
 	Arguments: []capability.Argument{
 		{Name: "channel_id", Description: "Channel identifier", Required: true},
 		{Name: "user_ids", Description: "1 to " + itoa(maxAddMembers) + " user identifiers", Required: true},
+		{Name: "post_root_id", Description: "Identifier of the thread root whose add-to-channel link led here; " +
+			"the root must belong to channel_id"},
 	},
 	Fields: []capability.Field{
 		{Name: "channel_id", Description: "Channel the users were added to"},
@@ -258,6 +261,8 @@ type membersListArguments struct {
 type membersAddArguments struct {
 	ChannelID string   `json:"channel_id"`
 	UserIDs   []string `json:"user_ids"`
+
+	PostRootID string `json:"post_root_id"`
 }
 
 type memberArguments struct {
@@ -353,8 +358,14 @@ func invokeChannelsMembersAdd(ctx context.Context, resolved *config.Resolved, se
 			unique = append(unique, id)
 		}
 	}
+	if input.PostRootID != "" && !validMattermostID(input.PostRootID) {
+		return nil, invalidRequest("post_root_id must be a kChat-style identifier")
+	}
 	client, ch, err := openMemberChannel(ctx, resolved, secrets, red, op, input.ChannelID)
 	if err != nil {
+		return nil, err
+	}
+	if err := client.verifyLinkRoot(ctx, op, input.ChannelID, input.PostRootID); err != nil {
 		return nil, err
 	}
 	if _, err := client.ownUserID(ctx, op); err != nil {
@@ -371,16 +382,37 @@ func invokeChannelsMembersAdd(ctx context.Context, resolved *config.Resolved, se
 	if len(allowed) != len(unique) {
 		return nil, invalidRequest(membersOutOfScope)
 	}
-	return client.AddMembers(ctx, input.ChannelID, unique)
+	return client.AddMembers(ctx, input.ChannelID, unique, input.PostRootID)
+}
+
+// verifyLinkRoot confirms that the named post, if any, is a live thread root of the channel.
+func (c *Client) verifyLinkRoot(ctx context.Context, op, channelID, postID string) error {
+	if postID == "" {
+		return nil
+	}
+	var root postJSON
+	if err := c.do(ctx, op, http.MethodGet, "/api/v4/posts/"+url.PathEscape(postID), nil, nil, &root,
+		false); err != nil {
+		return err
+	}
+	if root.ID != postID || root.ChannelID != channelID || root.RootID != "" || root.DeleteAt > 0 {
+		return invalidRequest("post_root_id must be a thread root of channel_id")
+	}
+	return nil
 }
 
 // AddMembers sends exactly one POST built from the typed user IDs and never repeats it: a failure after the
 // request may have reached kChat says so instead.
-func (c *Client) AddMembers(ctx context.Context, channelID string, userIDs []string) (*MembersAdded, error) {
+func (c *Client) AddMembers(ctx context.Context, channelID string, userIDs []string,
+	postRootID string) (*MembersAdded, error) {
 	const op = "add channel members"
+	body := map[string]any{"user_ids": userIDs}
+	if postRootID != "" {
+		body["post_root_id"] = postRootID
+	}
 	var answer json.RawMessage
 	if err := c.doWith(ctx, op, http.MethodPost, "/api/v4/channels/"+url.PathEscape(channelID)+"/members", nil,
-		map[string][]string{"user_ids": userIDs}, &answer, uncertainMemberAdd); err != nil {
+		body, &answer, uncertainMemberAdd); err != nil {
 		return nil, err
 	}
 	var members []memberJSON

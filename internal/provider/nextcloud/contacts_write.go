@@ -85,12 +85,13 @@ var contactsCreate = capability.Descriptor{
 		"The request is never repeated after an unclear result",
 	Tags: []string{"nextcloud", "contacts", "contact", "create"}, Provider: Provider,
 	Risk: contactWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookArgSchema + `,` + contactFieldSchemas +
-		`},"required":["addressbook","name"],"additionalProperties":false}`),
+	InputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookArgSchema + `,` + contactFieldSchemas + `,` +
+		dav.ContactCreateExtraSchemas + `},"required":["addressbook","name"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + contactWriteOut + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"created":{"type":"boolean"}},"required":["addressbook","id","uid","created"],` +
 		`"additionalProperties":false}`),
-	Arguments: append([]capability.Argument{addressbookArgument}, contactFieldArguments...),
+	Arguments: append(append([]capability.Argument{addressbookArgument}, contactFieldArguments...),
+		dav.ContactCreateExtraArguments...),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Generated resource id, the id argument of the other contact tools"},
 		{Name: "uid", Description: "Generated vCard UID"},
@@ -98,7 +99,9 @@ var contactsCreate = capability.Descriptor{
 		{Name: "created", Description: "True when Nextcloud stored the contact"},
 	},
 	Examples: []capability.Example{{Description: "Create a contact with one e-mail address",
-		Arguments: json.RawMessage(`{"addressbook":"contacts","name":"Ada Example","emails":[{"value":"ada@example.org","type":"work"}]}`)}},
+		Arguments: json.RawMessage(`{"addressbook":"contacts","name":"Ada Example","emails":[{"value":"ada@example.org","type":"work"}]}`)},
+		{Description: "Create a contact with a nickname and a category",
+			Arguments: json.RawMessage(`{"addressbook":"contacts","name":"Ada Example","nicknames":["Ada"],"categories":["Friends"]}`)}},
 }
 
 var contactsUpdate = capability.Descriptor{

@@ -244,8 +244,6 @@ var filesGet = capability.Descriptor{
 		Arguments: json.RawMessage(`{"path":"Reports/q1.pdf","local_path":"~/downloads/q1.pdf"}`)}},
 }
 
-var filesCreate = uploadDescriptor(fileMutationDescriptor("create", capability.EffectCreate, `{"type":"object","properties":{"path":`+pathSchema+`,"content_base64":{"type":"string","maxLength":5592408},"`+localfile.LocalPathArgument+`":`+localfile.LocalPathSchema+`},"required":["path"],"additionalProperties":false}`), false)
-var filesUpdate = uploadDescriptor(fileMutationDescriptor("update", capability.EffectUpdate, `{"type":"object","properties":{"path":`+pathSchema+`,"content_base64":{"type":"string","maxLength":5592408},"`+localfile.LocalPathArgument+`":`+localfile.LocalPathSchema+`,"etag":{"type":"string","minLength":1,"maxLength":1024,"pattern":"[^*\\s\"]","x-form":"the ETag of an existing version, never *"}},"required":["path","etag"],"additionalProperties":false}`), true)
 var filesDelete = allowListOnly(withArguments(fileMutationDescriptor("delete", capability.EffectDelete, `{"type":"object","properties":{"path":`+pathSchema+`,"etag":{"type":"string","minLength":1,"maxLength":1024}},"required":["path","etag"],"additionalProperties":false}`),
 	capability.Argument{Name: "path", Description: "File relative to the fixed root folder of this connection", Required: true},
 	capability.Argument{Name: "etag", Description: "Entity tag of the version to delete", Required: true}))
@@ -271,29 +269,6 @@ func fileMutationDescriptor(action string, effect capability.Effect, input strin
 		Tags:        []string{"nextcloud", "files", "webdav", action}, Provider: Provider,
 		Risk:        capability.Risk{Effect: effect, Idempotency: capability.IdempotencyIdempotent, Confirmation: capability.ConfirmationRequired, OpenWorld: true, DataSensitivity: dataSensitivity},
 		InputSchema: json.RawMessage(input), OutputSchema: json.RawMessage(`{"type":"object","properties":{"` + action + `d":{"type":"boolean"},"etag":{"type":"string"}},"required":["` + action + `d"],"additionalProperties":false}`)}
-}
-
-// uploadDescriptor lets create and update take their content from a local file as well; a local upload
-// reports only metadata.
-func uploadDescriptor(d capability.Descriptor, etag bool) capability.Descriptor {
-	action := strings.TrimPrefix(d.ID, Provider+".files.")
-	d.LocalFiles = config.LocalFilesRead
-	d.Description += "; the content comes from content_base64 up to 4 MiB or from local_path, a file in a directory " +
-		"the connection releases for reading, which is then reported by metadata only; a file above 64 MiB is " +
-		"uploaded in chunks"
-	d.OutputSchema = json.RawMessage(`{"type":"object","properties":{"` + action + `d":{"type":"boolean"},"etag":{"type":"string"},` +
-		`"path":{"type":"string"},"name":{"type":"string"},"size":{"type":"integer"},"sha256":{"type":"string"},` +
-		`"method":{"type":"string","enum":["single","chunked"]}},` +
-		`"required":["` + action + `d"],"additionalProperties":false}`)
-	d.Arguments = []capability.Argument{
-		{Name: "path", Description: "File relative to the fixed root folder of this connection", Required: true},
-		{Name: localfile.ContentArgument, Description: "File content as base64, up to 4 MiB; instead of " + localfile.LocalPathArgument},
-		localfile.UploadPathArgument(),
-	}
-	if etag {
-		d.Arguments = append(d.Arguments, capability.Argument{Name: "etag", Description: "Entity tag of the version to replace", Required: true})
-	}
-	return d
 }
 
 // Register adds Nextcloud metadata, its read-only connection test, and the bounded file operations.
@@ -386,7 +361,7 @@ func Register(reg *capability.Registry) error {
 		capability.Operation{Descriptor: grouped(versionsRestore), Handler: folderBound(invokeVersionsRestore)},
 		capability.Operation{Descriptor: inGroup(sharesList, groupShares), Handler: folderBound(invokeSharesList)},
 		capability.Operation{Descriptor: inGroup(sharesGet, groupShares), Handler: folderBound(invokeSharesGet)},
-		capability.Operation{Descriptor: sharesCreate, Handler: folderBound(invokeSharesCreate)},
+		capability.Operation{Descriptor: sharesCreate, Handler: folderBound(invokeSharesCreate), ConfirmationSummary: sharesCreateSummary},
 		capability.Operation{Descriptor: sharesUpdate, Handler: folderBound(invokeSharesUpdate)},
 		capability.Operation{Descriptor: sharesDelete, Handler: folderBound(invokeSharesDelete)},
 		capability.Operation{Descriptor: inGroup(shareesSearch, groupShares), Handler: accountBound(invokeShareesSearch)},
@@ -622,82 +597,6 @@ func invokeFilesGet(ctx context.Context, resolved *config.Resolved, secrets *sec
 		return nil, err
 	}
 	return result, nil
-}
-
-func invokeFilesCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeUpload(ctx, resolved, secrets, red, raw, "create file", "created", true)
-}
-
-func invokeFilesUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeUpload(ctx, resolved, secrets, red, raw, "update file", "updated", false)
-}
-
-// invokeUpload serves create and update. Exactly one content source is accepted, and a local file is
-// opened before the credential is resolved.
-func invokeUpload(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage, op, key string, create bool) (any, error) {
-	var input contentArguments
-	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
-	}
-	match := ""
-	if !create {
-		match = input.ETag
-		if !validETag(match) {
-			return nil, providerError(op, "etag is not a usable file version")
-		}
-	}
-	if err := preflight(resolved, op, input.Path, uploadGate(create)); err != nil {
-		return nil, err
-	}
-	kind, err := localfile.UploadSource(input.LocalPath, input.Content)
-	if err != nil {
-		return nil, err
-	}
-	if kind == localfile.SourceContent {
-		client, err := Open(ctx, resolved, secrets, red)
-		if err != nil {
-			return nil, err
-		}
-		etag, err := client.PutFile(ctx, op, input.Path, *input.Content, create, match)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{key: true, "etag": etag}, nil
-	}
-	rel, err := splitRelative(input.Path)
-	if err != nil || len(rel) == 0 {
-		return nil, providerError(op, "a file path below the connection root is required")
-	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
-	if err != nil {
-		return nil, err
-	}
-	defer upload.Close()
-	chunked := upload.Size > maxPathUploadBytes
-	if chunked && chunkCount(upload.Size) > maxChunks {
-		return nil, providerError(op, "the local file needs more chunks than one Nextcloud upload allows")
-	}
-	client, err := Open(ctx, resolved, secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	method := "single"
-	var etag string
-	if chunked {
-		method = "chunked"
-		etag, err = client.uploadChunked(ctx, op, rel, upload, create, match)
-	} else {
-		etag, err = client.putStream(ctx, op, rel, upload, create, match)
-	}
-	if err != nil {
-		return nil, err
-	}
-	sum, ok := upload.SHA256()
-	if !ok {
-		return nil, providerError(op, "the local file changed while it was read")
-	}
-	return map[string]any{key: true, "etag": etag, "path": input.Path, "name": rel[len(rel)-1],
-		"size": upload.Size, "sha256": sum, "method": method}, nil
 }
 
 func invokeFoldersDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (any, error) {
@@ -1241,42 +1140,6 @@ func (c *Client) transferClient() *http.Client {
 	return &client
 }
 
-// putStream sends one PUT with the local file as its body. The result of a failed request is never
-// retried.
-func (c *Client) putStream(ctx context.Context, op string, rel []string, upload *localfile.Upload, create bool, match string) (string, error) {
-	if err := uploadGate(create)(c.scope, op, rel); err != nil {
-		return "", err
-	}
-	var body io.Reader = http.NoBody
-	if upload.Size > 0 {
-		body = upload
-	}
-	target := c.requestURL(rel)
-	if err := c.guardURLs(op, target); err != nil {
-		return "", err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target, body)
-	if err != nil {
-		return "", providerError(op, "the request could not be built")
-	}
-	req.ContentLength = upload.Size
-	req.Header.Set("Authorization", c.auth)
-	if create {
-		req.Header.Set("If-None-Match", "*")
-	} else {
-		req.Header.Set("If-Match", `"`+strings.Trim(match, `"`)+`"`)
-	}
-	response, err := c.transferClient().Do(req)
-	if err != nil {
-		return "", sentTransportError(op, err, uncertainStored)
-	}
-	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return "", sentDAVStatusError(op, response, uncertainStored)
-	}
-	return bounded(strings.Trim(response.Header.Get("ETag"), `"`)), nil
-}
-
 // DownloadResult is what get reports for a local download: metadata of the written file, never content.
 type DownloadResult struct {
 	Path        string `json:"path"`
@@ -1375,33 +1238,6 @@ func (c *Client) downloadFrom(ctx context.Context, op, target string, download *
 		return nil, err
 	}
 	return response.Header, nil
-}
-
-func (c *Client) PutFile(ctx context.Context, op, path, encoded string, create bool, match string) (string, error) {
-	rel, err := splitRelative(path)
-	if err != nil || len(rel) == 0 {
-		return "", providerError(op, "a file path below the connection root is required")
-	}
-	if err := uploadGate(create)(c.scope, op, rel); err != nil {
-		return "", err
-	}
-	content, err := base64.StdEncoding.Strict().DecodeString(encoded)
-	if err != nil || len(content) > maxFileBytes {
-		return "", providerError(op, "content_base64 is invalid or exceeds the size limit")
-	}
-	header := "If-None-Match"
-	if !create {
-		if !validETag(match) {
-			return "", providerError(op, "etag is not a usable file version")
-		}
-		header = "If-Match"
-	}
-	response, err := c.webdav(ctx, op, http.MethodPut, rel, strings.NewReader(string(content)), header, match, uncertainStored)
-	if err != nil {
-		return "", err
-	}
-	defer response.Body.Close()
-	return bounded(strings.Trim(response.Header.Get("ETag"), `"`)), nil
 }
 
 func (c *Client) DeleteFile(ctx context.Context, path, etag string) error {

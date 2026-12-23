@@ -106,7 +106,7 @@ func TestTokenLifecycle(t *testing.T) {
 		t.Errorf("Tokens() after RevokeToken() = %+v, want kunde-b alone", tokens)
 	}
 
-	if err := again.Decrypt("s3cret-phrase"); err != nil {
+	if err := again.kv.Decrypt("s3cret-phrase"); err != nil {
 		t.Fatalf("Decrypt() = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(v.Dir(), tokensFile)); !os.IsNotExist(err) {

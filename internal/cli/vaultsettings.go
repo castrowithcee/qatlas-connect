@@ -44,7 +44,7 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 			"passphrase every time, like every 'vault' command but status, unlock, and lock; without a terminal\n" +
 			"they fail with admin-required, with a wrong passphrase with usage, before anything is read or\n" +
 			"written. A vault that is not encrypted has no place for the settings and is refused.\n" +
-			"'qconnect vault passphrase' keeps the settings and 'qconnect vault decrypt' removes them.\n\n" +
+			"'qconnect vault passphrase' keeps the settings.\n\n" +
 			"--keep-unlocked keeps the vault unlocked across restarts: a call that finds no vault process opens\n" +
 			"the vault with a machine key stored on this device, and the idle timeout and the maximum unlock\n" +
 			"time do not apply. It is off unless set, turning it on needs the passphrase and a yes to the\n" +
