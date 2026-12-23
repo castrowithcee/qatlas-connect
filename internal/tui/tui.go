@@ -548,7 +548,7 @@ type Model struct {
 	// open. Both stand over the Approvals list, not a form; see approvals.go.
 	approvalDetail    string
 	approveAllConfirm bool
-	approveAllShown   approveAllState
+	approveAllShown   manage.OpenApprovals
 	// requests are the open tool requests, read by refreshRequests, and requestsErr why the queue cannot be
 	// read. requestDetail is the ID of the request whose detail screen is open (it shares screenConfirm),
 	// requestTicks the ticked entries, requestCursor the row under the cursor, requestTop the first line

@@ -434,7 +434,7 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	if m.writes == 0 {
 		m.busy = ""
 	}
-	if errors.Is(msg.err, errApproveAllMoved) {
+	if errors.Is(msg.err, manage.ErrOpenApprovalsMoved) {
 		cmd := m.returnToList("")
 		m.fail = tr(tApproveAllMoved)
 		return cmd

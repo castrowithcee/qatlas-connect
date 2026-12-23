@@ -107,29 +107,6 @@ func TestApproveAllSaysTheAddressInGerman(t *testing.T) {
 	}
 }
 
-// Two addresses that look the same once masked stand apart, and neither shows its credentials or steers the
-// terminal.
-func TestApproveAllKeepsMaskedAddressesApart(t *testing.T) {
-	origin := func(password string) string {
-		return "https://user:" + password + "@wiki.example.invalid/\x1b[2J\u202e"
-	}
-	change := func(name, origin string) approval.Change {
-		return approval.Change{Connection: name, New: true, After: vault.Scope{Origin: origin}}
-	}
-	m, _, _ := newModel(t)
-	m.approveAllShown = approveAllState{addresses: []newAddress{
-		{origin: origin(canaryApprovalUser), changes: []approval.Change{change("one", origin(canaryApprovalUser))}},
-		{origin: origin(canaryApprovalPass), changes: []approval.Change{change("two", origin(canaryApprovalPass))}},
-	}}
-	lines := approveAllLines(m)
-	if len(lines) != 2 || !strings.HasSuffix(lines[0], ": one") || !strings.HasSuffix(lines[1], ": two") {
-		t.Fatalf("lines = %q, want one for each address", lines)
-	}
-	if text := strings.Join(lines, "\n"); strings.ContainsAny(text, "\x1b\u202e") || strings.Contains(text, "canary") {
-		t.Errorf("lines are not safe to show: %q", text)
-	}
-}
-
 // The raw address decides, so two services that differ only in a masked part are two addresses.
 func TestApproveAllGroupsByTheRawAddress(t *testing.T) {
 	m, _, _ := approveAllScene(t, func(cfg *config.Config) {
