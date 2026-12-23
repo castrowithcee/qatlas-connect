@@ -57,15 +57,15 @@ func (a stickerArguments) validate(op string) error {
 }
 
 // openSticker opens the local sticker file after its format and size checks.
-func openSticker(ctx context.Context, resolved *config.Resolved, op, path string) (*localfile.Upload, error) {
+func openSticker(ctx context.Context, resolved *config.Resolved, op, path string) (localfile.UploadFile, error) {
 	if _, ok := stickerFormatOf(path); !ok {
 		return nil, providerError(op, "a sticker file must end in .webp, .tgs, or .webm")
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, path)
+	upload, err := localfile.OpenUpload(ctx, resolved, path)
 	if err != nil {
 		return nil, err
 	}
-	if upload.Size > maxStickerBytes {
+	if upload.FileSize() > maxStickerBytes {
 		_ = upload.Close()
 		return nil, providerError(op, "a sticker file is larger than 512 KB")
 	}
@@ -96,7 +96,7 @@ func invokeStickersSendWith(ctx context.Context, resolved *config.Resolved, secr
 	}
 	var (
 		ref    parsedRef
-		upload *localfile.Upload
+		upload localfile.UploadFile
 	)
 	if arguments.FileRef != "" {
 		if ref, err = parseRef(resolved, refFile, arguments.FileRef); err != nil {
@@ -120,7 +120,7 @@ func invokeStickersSendWith(ctx context.Context, resolved *config.Resolved, secr
 }
 
 // loadSticker resolves the reference, or reads the local file when upload is set, and sends the sticker.
-func (c *Client) loadSticker(ctx context.Context, ref parsedRef, upload *localfile.Upload,
+func (c *Client) loadSticker(ctx context.Context, ref parsedRef, upload localfile.UploadFile,
 	o stickerOptions) (map[string]any, error) {
 	if upload == nil {
 		id, err := c.checkRef(ref)
@@ -133,7 +133,7 @@ func (c *Client) loadSticker(ctx context.Context, ref parsedRef, upload *localfi
 	if err != nil {
 		return nil, err
 	}
-	return c.sendSticker(ctx, mediaItem{name: neutralName(0, 1, upload.Name), data: data}, o)
+	return c.sendSticker(ctx, mediaItem{name: neutralName(0, 1, upload.FileName()), data: data}, o)
 }
 
 // sendSticker performs exactly one sendSticker request; the answer is reduced to message_id and date.

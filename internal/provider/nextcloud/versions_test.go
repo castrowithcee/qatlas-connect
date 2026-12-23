@@ -76,7 +76,7 @@ func ownList() string {
 func TestVersionsListIsNewestFirstAndFixed(t *testing.T) {
 	calls, _ := versionServer(t, ownList(), okMove)
 	red := &redact.Redactor{}
-	got, err := invokeVersionsList(context.Background(), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"note.txt"}`))
+	got, err := invokeVersionsList(withFiles(context.Background()), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"note.txt"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestVersionsListIsCappedAndReportsTheCut(t *testing.T) {
 	}
 	versionServer(t, multistatus(entries...), okMove)
 	red := &redact.Redactor{}
-	got, err := invokeVersionsList(context.Background(), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"note.txt"}`))
+	got, err := invokeVersionsList(withFiles(context.Background()), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"note.txt"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestVersionsListRefusesForeignNodes(t *testing.T) {
 			versionServer(t, multistatus(folderXML(versionFolder+"/", "1003", "1003", "0"),
 				versionXML(href, "1", "Wed, 01 Apr 2026 07:05:00 GMT")), okMove)
 			red := &redact.Redactor{}
-			if _, err := invokeVersionsList(context.Background(), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"note.txt"}`)); err == nil {
+			if _, err := invokeVersionsList(withFiles(context.Background()), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"note.txt"}`)); err == nil {
 				t.Error("a foreign node was accepted")
 			}
 		})
@@ -166,7 +166,7 @@ func TestVersionsRefuseFoldersAndBadInputBeforeSecretsAndIO(t *testing.T) {
 		}
 	}
 	for _, etag := range []string{"*", `"*"`, "", "  "} {
-		if _, err := invokeVersionsRestore(capability.WithConfirmed(context.Background()), conn, secrets, red,
+		if _, err := invokeVersionsRestore(capability.WithConfirmed(withFiles(context.Background())), conn, secrets, red,
 			json.RawMessage(`{"path":"a","version_id":"1","etag":`+strconv.Quote(etag)+`}`)); err == nil {
 			t.Errorf("etag %q was accepted", etag)
 		}
@@ -205,15 +205,15 @@ func TestVersionsRefuseAFolder(t *testing.T) {
 	red := &redact.Redactor{}
 	for name, fn := range map[string]func() error{
 		"list": func() error {
-			_, err := invokeVersionsList(context.Background(), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"folder"}`))
+			_, err := invokeVersionsList(withFiles(context.Background()), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"folder"}`))
 			return err
 		},
 		"get": func() error {
-			_, err := invokeVersionsGet(context.Background(), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"folder","version_id":"1"}`))
+			_, err := invokeVersionsGet(withFiles(context.Background()), localConnection("", ""), resolver(red), red, json.RawMessage(`{"path":"folder","version_id":"1"}`))
 			return err
 		},
 		"restore": func() error {
-			_, err := invokeVersionsRestore(capability.WithConfirmed(context.Background()), localConnection("", ""), resolver(red), red,
+			_, err := invokeVersionsRestore(capability.WithConfirmed(withFiles(context.Background())), localConnection("", ""), resolver(red), red,
 				json.RawMessage(`{"path":"folder","version_id":"1","etag":"60f1c8a2e4b19"}`))
 			return err
 		},
@@ -228,7 +228,7 @@ func TestVersionsGetInlineAndLimit(t *testing.T) {
 	calls, _ := versionServer(t, ownList(), okMove)
 	red := &redact.Redactor{}
 	args := json.RawMessage(`{"path":"note.txt","version_id":"` + versionID + `"}`)
-	got, err := invokeVersionsGet(context.Background(), localConnection("", ""), resolver(red), red, args)
+	got, err := invokeVersionsGet(withFiles(context.Background()), localConnection("", ""), resolver(red), red, args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestVersionsGetInlineAndLimit(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(strings.Repeat("a", maxFileBytes+1)))}, nil
 	})
-	if _, err := invokeVersionsGet(context.Background(), localConnection("", ""), resolver(red), red, args); err == nil ||
+	if _, err := invokeVersionsGet(withFiles(context.Background()), localConnection("", ""), resolver(red), red, args); err == nil ||
 		!strings.Contains(err.Error(), "4 MiB") {
 		t.Errorf("err = %v, want the inline limit", err)
 	}
@@ -258,7 +258,7 @@ func TestVersionsGetToAReleasedFolder(t *testing.T) {
 	red := &redact.Redactor{}
 	target := filepath.Join(dir, "old.txt")
 	args := json.RawMessage(`{"path":"note.txt","version_id":"` + versionID + `","local_path":` + strconv.Quote(target) + `}`)
-	got, err := invokeVersionsGet(context.Background(), localConnection("", dir), resolver(red), red, args)
+	got, err := invokeVersionsGet(withFiles(context.Background()), localConnection("", dir), resolver(red), red, args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestVersionsGetToAReleasedFolder(t *testing.T) {
 	refuse(t)
 	other := filepath.Join(t.TempDir(), "x.txt")
 	var pathErr *localfile.PathError
-	_, err = invokeVersionsGet(context.Background(), localConnection("", dir), resolver(red), red,
+	_, err = invokeVersionsGet(withFiles(context.Background()), localConnection("", dir), resolver(red), red,
 		json.RawMessage(`{"path":"note.txt","version_id":"`+versionID+`","local_path":`+strconv.Quote(other)+`}`))
 	if !errors.As(err, &pathErr) {
 		t.Errorf("err = %v", err)
@@ -288,7 +288,7 @@ func TestVersionsRestoreChecksTheETagThenMovesOnce(t *testing.T) {
 	calls, moves := versionServer(t, ownList(), okMove)
 	red := &redact.Redactor{}
 	run := func(etag string) (any, error) {
-		return invokeVersionsRestore(capability.WithConfirmed(context.Background()), localConnection("", ""), resolver(red), red,
+		return invokeVersionsRestore(capability.WithConfirmed(withFiles(context.Background())), localConnection("", ""), resolver(red), red,
 			json.RawMessage(`{"path":"note.txt","version_id":"`+versionID+`","etag":`+strconv.Quote(etag)+`}`))
 	}
 	if _, err := run("stale"); err == nil || !strings.Contains(err.Error(), "changed") || len(*moves) != 0 {
@@ -329,7 +329,7 @@ func TestVersionsUnclearRestoreIsNotRepeated(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			calls, moves := versionServer(t, ownList(), answer)
 			red := &redact.Redactor{}
-			_, err := invokeVersionsRestore(capability.WithConfirmed(context.Background()), localConnection("", ""), resolver(red), red,
+			_, err := invokeVersionsRestore(capability.WithConfirmed(withFiles(context.Background())), localConnection("", ""), resolver(red), red,
 				json.RawMessage(`{"path":"note.txt","version_id":"`+versionID+`","etag":"`+fileETag+`"}`))
 			if err == nil || !strings.Contains(err.Error(), "may have been restored") || strings.Contains(err.Error(), bodyCanary) {
 				t.Errorf("err = %v", err)
@@ -342,7 +342,7 @@ func TestVersionsUnclearRestoreIsNotRepeated(t *testing.T) {
 	for _, code := range []int{400, 403, 404, 409, 412} {
 		_, _ = versionServer(t, ownList(), func() (*http.Response, error) { return status(code), nil })
 		red := &redact.Redactor{}
-		_, err := invokeVersionsRestore(capability.WithConfirmed(context.Background()), localConnection("", ""), resolver(red), red,
+		_, err := invokeVersionsRestore(capability.WithConfirmed(withFiles(context.Background())), localConnection("", ""), resolver(red), red,
 			json.RawMessage(`{"path":"note.txt","version_id":"`+versionID+`","etag":"`+fileETag+`"}`))
 		if err == nil || strings.Contains(err.Error(), "may have been") {
 			t.Errorf("%d: err = %v", code, err)
@@ -367,7 +367,7 @@ func TestVersionsNeverFollowRedirects(t *testing.T) {
 					return xmlResponse(http.StatusMultiStatus, multistatus(fileXML(aliceRoot+"/note.txt", "note.txt", "1003", "5"))), nil
 				})
 				red := &redact.Redactor{}
-				ctx := capability.WithConfirmed(context.Background())
+				ctx := capability.WithConfirmed(withFiles(context.Background()))
 				conn := localConnection("", "")
 				var err error
 				switch step {

@@ -164,7 +164,7 @@ func (c *Client) autoMergeFailure(ctx context.Context, op string, number int, ex
 		}
 		return invalidRequest(fmt.Sprintf("GitHub refused to enable auto-merge on pull request #%d because its "+
 			"head branch changed: expected head commit %s, now %s; read the pull request again and enable "+
-			"auto-merge with its current head commit", number, expected, current))
+			"auto-merge with its current head commit", number, expected, provider.ShownCommit(current)))
 	case mentions("clean status"):
 		refused.Message = fmt.Sprintf("GitHub refused to enable auto-merge on pull request #%d because it is "+
 			"already ready to merge, so there is nothing to wait for; merge it instead", number)
@@ -191,7 +191,7 @@ func (c *Client) enablePullRequestAutoMerge(ctx context.Context, a *pullArgument
 	if current.Head.SHA != a.ExpectedHeadSHA {
 		return nil, invalidRequest(fmt.Sprintf("pull request #%d has head commit %s, not the expected %s; read "+
 			"the pull request again and enable auto-merge with its current head commit", a.Number,
-			current.Head.SHA, a.ExpectedHeadSHA))
+			provider.ShownCommit(current.Head.SHA), a.ExpectedHeadSHA))
 	}
 	variables := map[string]any{"id": current.NodeID, "method": strings.ToUpper(a.MergeMethod),
 		"oid": a.ExpectedHeadSHA, "headline": nil, "body": nil}

@@ -179,7 +179,7 @@ func TestImagesDownloadWritesFileAndReturnsMetadata(t *testing.T) {
 	t.Setenv("TEST_TOKEN_SECRET", canarySecret)
 	resolved := exportResolved(server.URL, dir, "book/7")
 	handler := lookup(t, imagesDownload.ID)
-	result, err := handler(context.Background(), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target)))
+	result, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,10 +193,10 @@ func TestImagesDownloadWritesFileAndReturnsMetadata(t *testing.T) {
 	if data, _ := os.ReadFile(target); string(data) != imageCanary {
 		t.Errorf("file = %q", data)
 	}
-	if _, err := handler(context.Background(), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
+	if _, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Errorf("unconfirmed overwrite: %v", err)
 	}
-	if _, err := handler(capability.WithConfirmed(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); err != nil {
+	if _, err := handler(capability.WithConfirmed(withFiles(context.Background())), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); err != nil {
 		t.Errorf("confirmed overwrite: %v", err)
 	}
 }
@@ -207,7 +207,7 @@ func TestImagesDownloadRequestsNoDataForAForeignImage(t *testing.T) {
 	t.Setenv("TEST_TOKEN_ID", canaryID)
 	t.Setenv("TEST_TOKEN_SECRET", canarySecret)
 	handler := lookup(t, imagesDownload.ID)
-	_, err := handler(context.Background(), exportResolved(server.URL, dir, "book/7"), resolver(nil), nil,
+	_, err := handler(withFiles(context.Background()), exportResolved(server.URL, dir, "book/7"), resolver(nil), nil,
 		json.RawMessage(downloadArgs(5, filepath.Join(dir, "x.bin"))))
 	if !isInvalidRequest(err) || strings.Contains(err.Error(), "9") {
 		t.Errorf("err = %v", err)
@@ -230,7 +230,7 @@ func TestImagesDownloadCapsSize(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TEST_TOKEN_ID", canaryID)
 	t.Setenv("TEST_TOKEN_SECRET", canarySecret)
-	_, err := lookup(t, imagesDownload.ID)(context.Background(), exportResolved(server.URL, dir), resolver(nil), nil,
+	_, err := lookup(t, imagesDownload.ID)(withFiles(context.Background()), exportResolved(server.URL, dir), resolver(nil), nil,
 		json.RawMessage(downloadArgs(3, filepath.Join(dir, "big.bin"))))
 	if err == nil {
 		t.Fatal("an image over 64 MiB is written")
@@ -244,7 +244,7 @@ func TestImagesDownloadRefusesAPathOutsideTheReleaseBeforeIO(t *testing.T) {
 	server := newImageServer(t, false, canaryData)
 	t.Setenv("TEST_TOKEN_ID", "")
 	t.Setenv("TEST_TOKEN_SECRET", "")
-	_, err := lookup(t, imagesDownload.ID)(context.Background(), exportResolved(server.URL, t.TempDir()), resolver(nil), nil,
+	_, err := lookup(t, imagesDownload.ID)(withFiles(context.Background()), exportResolved(server.URL, t.TempDir()), resolver(nil), nil,
 		json.RawMessage(downloadArgs(3, filepath.Join(t.TempDir(), "a"))))
 	if err == nil || len(server.requests()) != 0 {
 		t.Errorf("err = %v, requests = %v", err, server.requests())

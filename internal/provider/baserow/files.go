@@ -207,7 +207,7 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 	}
 	var (
 		source  io.Reader
-		upload  *localfile.Upload
+		upload  localfile.UploadFile
 		name    string
 		size    int64
 		content []byte
@@ -239,12 +239,12 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 			if input.Name != nil {
 				return nil, invalidRequest("name is only used with " + localfile.ContentArgument + " or url")
 			}
-			upload, err = localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+			upload, err = localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 			if err != nil {
 				return nil, err
 			}
 			defer upload.Close()
-			name, size, source = upload.Name, upload.Size, upload
+			name, size, source = upload.FileName(), upload.FileSize(), upload
 		} else {
 			if input.Name == nil {
 				return nil, invalidRequest("name is required with " + localfile.ContentArgument)
@@ -458,9 +458,9 @@ func invokeFilesGet(ctx context.Context, resolved *config.Resolved, secrets *sec
 	if input.Name != nil && input.Index != nil {
 		return nil, invalidRequest("name and index exclude each other")
 	}
-	var download *localfile.Download
+	var download localfile.DownloadFile
 	if input.LocalPath != nil {
-		if download, err = localfile.CreateForDownload(ctx, resolved, *input.LocalPath); err != nil {
+		if download, err = localfile.CreateDownload(ctx, resolved, *input.LocalPath); err != nil {
 			return nil, err
 		}
 	}
@@ -568,7 +568,7 @@ func (c *Client) checkMediaURL(op string, file cellFile) (*url.URL, error) {
 // download fetches the file without the token: the stored files are served publicly under an unguessable
 // name, and the token belongs to the API only. With a download it streams into it, otherwise it returns the
 // content inline up to 4 MiB.
-func (c *Client) download(ctx context.Context, op string, link *url.URL, file cellFile, download *localfile.Download) (*FileResult, error) {
+func (c *Client) download(ctx context.Context, op string, link *url.URL, file cellFile, download localfile.DownloadFile) (*FileResult, error) {
 	if err := c.limiter.Wait(ctx); err != nil {
 		return nil, provider.Waited(op, "Baserow", err)
 	}

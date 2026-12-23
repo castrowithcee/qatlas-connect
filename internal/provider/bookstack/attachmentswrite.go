@@ -213,15 +213,15 @@ func invokeAttachmentsLink(ctx context.Context, resolved *config.Resolved, secre
 }
 
 // openUpload opens the local file before any secret is resolved and holds it to the size limit.
-func openUpload(ctx context.Context, resolved *config.Resolved, path *string) (*localfile.Upload, error) {
+func openUpload(ctx context.Context, resolved *config.Resolved, path *string) (localfile.UploadFile, error) {
 	if path == nil {
 		return nil, invalidRequest("local_path is required")
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *path)
+	upload, err := localfile.OpenUpload(ctx, resolved, *path)
 	if err != nil {
 		return nil, err
 	}
-	if upload.Size > maxUploadBytes {
+	if upload.FileSize() > maxUploadBytes {
 		_ = upload.Close()
 		return nil, invalidRequest("the file is larger than the limit of 50 MiB")
 	}
@@ -269,7 +269,7 @@ func invokeAttachmentsUpload(ctx context.Context, resolved *config.Resolved, sec
 
 // sendFile sends the one multipart upload request. The body is framed by hand, so its length is known and
 // the file streams from disk without being held in memory; the transfer has its own long timeout.
-func (c *Client) sendFile(ctx context.Context, op, path, fileField string, fields [][2]string, upload *localfile.Upload,
+func (c *Client) sendFile(ctx context.Context, op, path, fileField string, fields [][2]string, upload localfile.UploadFile,
 	out any, arguments []string) error {
 	var head bytes.Buffer
 	form := multipart.NewWriter(&head)
@@ -278,12 +278,12 @@ func (c *Client) sendFile(ctx context.Context, op, path, fileField string, field
 			return providerError(op, "the request could not be built")
 		}
 	}
-	if _, err := form.CreateFormFile(fileField, upload.Name); err != nil {
+	if _, err := form.CreateFormFile(fileField, upload.FileName()); err != nil {
 		return providerError(op, "the request could not be built")
 	}
 	tail := "\r\n--" + form.Boundary() + "--\r\n"
-	body := io.MultiReader(bytes.NewReader(head.Bytes()), io.LimitReader(upload, upload.Size), strings.NewReader(tail))
-	length := int64(head.Len()) + upload.Size + int64(len(tail))
+	body := io.MultiReader(bytes.NewReader(head.Bytes()), io.LimitReader(upload, upload.FileSize()), strings.NewReader(tail))
+	length := int64(head.Len()) + upload.FileSize() + int64(len(tail))
 	long := *c.http
 	long.Timeout = uploadTimeout
 	return c.send(ctx, &long, op, http.MethodPost, path, body, length, form.FormDataContentType(), out, arguments)

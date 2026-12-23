@@ -418,7 +418,7 @@ func (c *Client) reviewFailure(ctx context.Context, op string, number int, expec
 	if current != "unknown" && current != expected {
 		return invalidRequest(fmt.Sprintf("GitHub refused the review of pull request #%d because its head "+
 			"commit changed: expected commit %s, now %s; read the pull request again and review its current "+
-			"head commit", number, expected, current))
+			"head commit", number, expected, provider.ShownCommit(current)))
 	}
 	return &provider.Error{Class: provider.ClassProviderError, Op: op, Message: fmt.Sprintf(
 		"GitHub refused the review of pull request #%d as invalid, for example because it is the "+
