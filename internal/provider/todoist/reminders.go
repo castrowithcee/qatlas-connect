@@ -21,6 +21,11 @@ import (
 const maxMinuteOffset = 43200
 
 const (
+	maxTimezone    = 64
+	timezoneSchema = `{"type":"string","minLength":1,"maxLength":64,"pattern":"^[^\\x00-\\x1f\\x7f]+$"}`
+)
+
+const (
 	reminderIDSchema = `{"type":"object","properties":{"reminder_id":` + idSchema + `},"required":["reminder_id"],` +
 		`"additionalProperties":false}`
 	minuteOffsetSchema  = `{"type":"integer","minimum":0,"maximum":43200}`
@@ -64,11 +69,15 @@ var remindersCreate = changing(capability.EffectCreate, capability.IdempotencyNo
 		"the task is due or at due_string or due_datetime; reminders depend on the account's plan, and a "+
 		"repeated call adds a second reminder"+retryNote,
 	[]string{"reminders", "create"},
-	`{"type":"object","properties":{"task_id":`+idSchema+`,`+reminderTimingInput+`},"required":["task_id"],`+
-		`"additionalProperties":false}`,
+	`{"type":"object","properties":{"task_id":`+idSchema+`,`+reminderTimingInput+`,"notify_uid":`+idSchema+`,`+
+		`"timezone":`+timezoneSchema+`},"required":["task_id"],"additionalProperties":false}`,
 	json.RawMessage(reminderSchema),
 	append([]capability.Argument{{Name: "task_id", Description: "Task of the connection the reminder belongs to",
-		Required: true}}, reminderTimingArguments...),
+		Required: true}}, append(append([]capability.Argument{}, reminderTimingArguments...),
+		capability.Argument{Name: "notify_uid", Description: "User ID of the collaborator who receives the " +
+			"reminder; yourself when omitted"},
+		capability.Argument{Name: "timezone", Description: "Time zone of an absolute reminder, such as " +
+			"Europe/Madrid; only together with due_string or due_datetime"})...),
 	reminderFields,
 	[]capability.Example{{Description: "Remind 30 minutes before a task is due",
 		Arguments: json.RawMessage(`{"task_id":"6X7rM8997g3RQmvh","minute_offset":30}`)}}))
@@ -155,6 +164,24 @@ func (t reminderTiming) body() (map[string]any, error) {
 	return body, nil
 }
 
+// addRecipient adds who receives a new reminder and the time zone of its absolute time to the body.
+func addRecipient(body map[string]any, notifyUID, timezone string) error {
+	if err := checkID("notify_uid", notifyUID); err != nil {
+		return err
+	}
+	if timezone != "" {
+		due, absolute := body["due"].(map[string]any)
+		if !absolute || !validText(timezone, maxTimezone) {
+			return invalidRequest("timezone must be 1 to 64 characters and comes only with due_string or due_datetime")
+		}
+		due["timezone"] = timezone
+	}
+	if notifyUID != "" {
+		body["notify_uid"] = notifyUID
+	}
+	return nil
+}
+
 // parentTask returns the task a reminder names.
 func parentTask(raw rawReminder) string {
 	if raw.TaskID != "" {
@@ -223,7 +250,9 @@ func prepareRemindersGet(_ scope, arguments struct {
 }
 
 func prepareRemindersCreate(_ scope, arguments struct {
-	TaskID string `json:"task_id"`
+	TaskID    string `json:"task_id"`
+	NotifyUID string `json:"notify_uid"`
+	Timezone  string `json:"timezone"`
 	reminderTiming
 }) (run, error) {
 	const op = "create reminder"
@@ -235,6 +264,9 @@ func prepareRemindersCreate(_ scope, arguments struct {
 	}
 	body, err := arguments.body()
 	if err != nil {
+		return nil, err
+	}
+	if err := addRecipient(body, arguments.NotifyUID, arguments.Timezone); err != nil {
 		return nil, err
 	}
 	body["task_id"] = arguments.TaskID

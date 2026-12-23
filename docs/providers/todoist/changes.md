@@ -38,6 +38,8 @@ absolute. `todoist.reminders.update` changes the time or the urgency; Todoist de
 
 reminder's type. Location reminders are not offered: their coordinates and triggers are outside this
 provider's contract. The delivery channel of a reminder is left to the account.
+A create also takes `notify_uid`, the collaborator who receives the reminder, and, with `due_string` or
+`due_datetime`, the `timezone` of that time.
 
 A project create also takes `icon`, a Todoist icon name, and `order_key`, the position among the sibling
 projects, which Todoist supports for personal projects only.

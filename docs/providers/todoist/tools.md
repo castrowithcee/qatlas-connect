@@ -40,7 +40,7 @@ The changes:
 | `todoist.comments.create` | `create` | adds a second comment | one text comment on one `task_id` or one `project_id`, optionally notifying users |
 | `todoist.comments.update` | `update` | same state | the text of one comment |
 | `todoist.comments.delete` | `delete`, listed only | same state | deletes one comment permanently |
-| `todoist.reminders.create` | `create` | adds a second reminder | one time-based reminder of one task |
+| `todoist.reminders.create` | `create` | adds a second reminder | one time-based reminder of one task, optionally for a collaborator and in a time zone |
 | `todoist.reminders.update` | `update` | same state | the time or urgency of one reminder |
 | `todoist.reminders.delete` | `delete` | same state | deletes one reminder |
 
