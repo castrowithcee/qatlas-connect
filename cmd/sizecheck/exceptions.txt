@@ -3275,8 +3275,6 @@ internal/provider/twentycrm/viewsorts.go:(*Client).CreateViewSort 51 16
 internal/provider/twentycrm/viewsorts.go:parseSort 18 17
 internal/provider/twentycrm/viewsorts_test.go:TestViewSortsCreateSendsOneCheckedBodyAndNamesTheSort 35 17
 internal/provider/twentycrm/viewswrite.go:(*Client).UpdateView 40 16
-internal/provider/twentycrm/viewswrite.go:newViewCreate 45 23
-internal/provider/twentycrm/viewswrite.go:newViewUpdate 21 16
 internal/provider/twentycrm/workflowcontrol_test.go:TestActivateDecidesOnTriggerAndStepTypes 37 16
 internal/provider/twentycrm/workflows.go 733
 internal/provider/twentycrm/workflows.go:(*Client).ListWorkflowRuns 64 20

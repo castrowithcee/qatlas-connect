@@ -60,31 +60,6 @@ var viewColumnFields = []capability.Field{
 	{Name: "field", Description: "API name of the field, untrusted data"},
 }
 
-var viewfieldsCreate = capability.Descriptor{
-	ID: Provider + ".view-fields.create", Version: 1, Title: "Add a column to a Twenty CRM view",
-	Description: "Add one field as a column to a view of the Twenty workspace of a connection. The field must belong " +
-		"to the object of the view, be active, and not be a system field, and must not be a column of the view yet. " +
-		"The new column is visible unless is_visible is false. " + viewPartWriteNote,
-	Tags:     []string{"twentycrm", "views", "columns", "create"},
-	Risk:     viewWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider, RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"view_id":` + uuidSchema + `,"field_id":` + uuidSchema +
-		`,"is_visible":{"type":"boolean"},"size":` + viewColumnSizeSchema + `,"position":` + viewColumnPositionSchema +
-		`},"required":["view_id","field_id"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(viewColumnSchema),
-	Arguments: []capability.Argument{
-		{Name: "view_id", Required: true, Description: "UUID of the view, as returned by twenty-crm.views.list"},
-		{Name: "field_id", Required: true, Description: "UUID of the field, as returned by twenty-crm.meta-objects.get"},
-		{Name: "is_visible", Description: "Whether the column is shown; true when omitted"},
-		{Name: "size", Description: "Width of the column, an integer from 1 through 2000"},
-		{Name: "position", Description: "Position among the columns, a number from 0 through 1000000"},
-	},
-	Fields: viewColumnFields,
-	Examples: []capability.Example{{Description: "Add a hidden column",
-		Arguments: json.RawMessage(`{"view_id":"123e4567-e89b-42d3-a456-426614174000",` +
-			`"field_id":"123e4567-e89b-42d3-a456-426614174001","is_visible":false}`)}},
-}
-
 var viewfieldsUpdate = capability.Descriptor{
 	ID: Provider + ".view-fields.update", Version: 1, Title: "Update a column of a Twenty CRM view",
 	Description: "Show or hide one column of a view of the Twenty workspace of a connection, or change its position " +
@@ -116,6 +91,8 @@ type ViewColumn struct {
 	IsVisible *bool   `json:"is_visible,omitempty"`
 	Size      float64 `json:"size"`
 	Position  float64 `json:"position"`
+	// Ignored is set only by view-fields.create.
+	Ignored []string `json:"ignored,omitempty"`
 }
 
 // viewColumnWire is the positive projection of Twenty's view field: the creator and application are never decoded.
@@ -134,15 +111,6 @@ type viewColumnPatch struct {
 	IsVisible *bool    `json:"isVisible,omitempty"`
 	Size      *int     `json:"size,omitempty"`
 	Position  *float64 `json:"position,omitempty"`
-}
-
-// viewColumnCreate is the whole body of a column create.
-type viewColumnCreate struct {
-	ViewID          string   `json:"viewId"`
-	FieldMetadataID string   `json:"fieldMetadataId"`
-	IsVisible       *bool    `json:"isVisible,omitempty"`
-	Size            *int     `json:"size,omitempty"`
-	Position        *float64 `json:"position,omitempty"`
 }
 
 func validColumnShape(size *int, position *float64) bool {
@@ -227,46 +195,6 @@ func parseColumn(op string, raw json.RawMessage, wantID, wantView, wantField str
 		Size: number(wire.Size), Position: number(wire.Position)}, nil
 }
 
-// CreateViewColumn reads the view and its object, then sends exactly one POST.
-func (c *Client) CreateViewColumn(ctx context.Context, body viewColumnCreate) (*ViewColumn, error) {
-	const op = "add view column"
-	view, err := c.fetchChangeableView(ctx, op, body.ViewID, viewStatusTexts)
-	if err != nil {
-		return nil, err
-	}
-	object, err := c.GetMetaObject(ctx, view.record.ObjectMetadataID)
-	if err != nil {
-		return nil, err
-	}
-	fieldName, usable := "", false
-	for _, field := range object.Fields {
-		if equalUUID(field.ID, body.FieldMetadataID) {
-			fieldName, usable = field.Name, isTrue(field.IsActive) && !isTrue(field.IsSystem)
-		}
-	}
-	if !usable {
-		return nil, invalidRequest("the field is not an active, non-system field of the object of this view")
-	}
-	existing, found, err := view.columnOf(op, body.FieldMetadataID)
-	if err != nil {
-		return nil, err
-	}
-	if found {
-		return nil, invalidRequest("this field is already a column of the view (column " + existing +
-			"); change it with twenty-crm.view-fields.update")
-	}
-	var answer json.RawMessage
-	if err := c.changeWith(ctx, op, viewColumnUncertain, http.MethodPost, viewFieldsPath, body, &answer); err != nil {
-		return nil, mapViewWritePermission(err)
-	}
-	column, err := parseColumn(op, answer, "", body.ViewID, body.FieldMetadataID)
-	if err != nil {
-		return nil, uncertainly(err, viewColumnUncertain)
-	}
-	column.Field = metaText(&fieldName, metaNameMax)
-	return column, nil
-}
-
 // UpdateViewColumn reads the column and its view, then sends exactly one PATCH. The view of the column, not
 // one named by the caller, decides what may change.
 func (c *Client) UpdateViewColumn(ctx context.Context, id string, patch viewColumnPatch) (*ViewColumn, error) {
@@ -296,35 +224,6 @@ func (c *Client) UpdateViewColumn(ctx context.Context, id string, patch viewColu
 		return nil, uncertainly(err, viewColumnUncertain)
 	}
 	return updated, nil
-}
-
-func invokeViewFieldsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	if err := requireWorkspaceScope(resolved); err != nil {
-		return nil, err
-	}
-	var args struct {
-		ViewID    string   `json:"view_id"`
-		FieldID   string   `json:"field_id"`
-		IsVisible *bool    `json:"is_visible"`
-		Size      *int     `json:"size"`
-		Position  *float64 `json:"position"`
-	}
-	if json.Unmarshal(raw, &args) != nil {
-		return nil, providerError("add view column", "the validated arguments could not be read")
-	}
-	if !validUUID(args.ViewID) || !validUUID(args.FieldID) {
-		return nil, invalidRequest("view_id and field_id must be UUIDs")
-	}
-	if !validColumnShape(args.Size, args.Position) {
-		return nil, invalidRequest(errViewColumnInput)
-	}
-	client, err := Open(ctx, resolved, secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	return client.CreateViewColumn(ctx, viewColumnCreate{ViewID: strings.ToLower(args.ViewID),
-		FieldMetadataID: strings.ToLower(args.FieldID), IsVisible: args.IsVisible, Size: args.Size, Position: args.Position})
 }
 
 func invokeViewFieldsUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
