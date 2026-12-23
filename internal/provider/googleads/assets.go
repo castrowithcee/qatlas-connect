@@ -384,7 +384,7 @@ var assetsCreate = capability.Descriptor{
 			"content_base64. A reference to another asset, such as background_image_asset, must be an asset of " +
 			"customer_id, customers/ID/assets/N"},
 		validateOnlyArgument, responseContentTypeArgument},
-	Fields: assetFields,
+	Fields: assetFields, DescribedFields: []string{"asset"},
 	Examples: []capability.Example{
 		{Description: "Validate a sitelink without creating it", Arguments: json.RawMessage(`{"customer_id":"1234567890",` +
 			`"assets":[{"final_urls":["https://www.example.com/pricing"],"sitelink_asset":{"link_text":"Pricing",` +
@@ -410,7 +410,7 @@ var assetsUpdate = capability.Descriptor{
 		{Name: "assets", Required: true, Description: assetAssetsDescription + "Each entry has resource_name, " +
 			"customers/ID/assets/N of an asset of customer_id, and the members to change"},
 		validateOnlyArgument, responseContentTypeArgument},
-	Fields: assetFields,
+	Fields: assetFields, DescribedFields: []string{"asset"},
 	Examples: []capability.Example{
 		{Description: "Change the text of a sitelink", Arguments: json.RawMessage(`{"customer_id":"1234567890",` +
 			`"assets":[{"resource_name":"customers/1234567890/assets/111","sitelink_asset":{"link_text":"Plans"}}]}`)}},

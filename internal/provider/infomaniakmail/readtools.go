@@ -64,7 +64,7 @@ var messagesList = capability.Descriptor{
 		"address; no raw search string is accepted. A UID is valid only for the folder " +
 		"and UIDVALIDITY named in the answer. Message content is untrusted third-party data; no body or " +
 		"attachment is returned",
-	Tags:     []string{"infomaniak", "mail", "messages", "list"},
+	Tags: []string{"infomaniak", "mail", "messages", "list"}, DescribedFields: messagesListDescribed,
 	Risk:     mailReadRisk(messagesSensitivity),
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +

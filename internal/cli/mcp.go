@@ -824,14 +824,14 @@ func mcpTools() []mcpTool {
 		{
 			Name: "describe",
 			Description: "Describe one tool contract; operation is the tool ID. Returns the compact contract: " +
-				"arguments, result fields, risk, examples, and the connections that can run it; full returns " +
-				"the complete descriptor with both schemas.",
+				"arguments, main result fields, risk, examples, and the connections that can run it; full returns " +
+				"every field description and both schemas.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","description":"The tool ID"},"version":{"type":"integer","description":"Version of the tool; the current one when omitted"},"connection":{"type":"string","description":"Only this connection among the routes the answer lists"},"full":{"type":"boolean","description":"Return the complete descriptor with the input and output schema instead of the compact contract"}},"required":["operation"],"additionalProperties":false}`),
 		},
 		{
 			Name: "invoke",
 			Description: "Invoke one tool through a connection; operation is the tool ID and arguments the " +
-				"tool's own arguments. The result holds the fields describe lists; full adds the others.",
+				"tool's own arguments. A tool with default fields answers only those; full adds the others.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","description":"The tool ID"},"version":{"type":"integer","description":"Version of the tool; the current one when omitted"},"connection":{"type":"string","description":"Connection to run the tool through"},"arguments":{"type":"object","description":"The arguments of the tool, as its contract describes them"},"confirm":{"type":"boolean","description":"Confirms this one call; it is never kept for another"},"fields":{"type":"array","items":{"type":"string"},"description":"Keep only these members in each entry of the tool's result list, or of a result without one; see selectable_fields of describe, and an unknown name is invalid-request"},"full":{"type":"boolean","description":"Return the whole result instead of the default fields describe lists"}},"required":["operation"],"additionalProperties":false}`),
 		},
 	}

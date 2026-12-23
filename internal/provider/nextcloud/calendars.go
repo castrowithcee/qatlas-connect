@@ -150,7 +150,7 @@ var eventsList = capability.Descriptor{
 	Description: "List the events of one bound calendar that overlap a time range, ordered by start; a " +
 		"repeating event is reported once with its recurrence rule unless expand lists its occurrences; " +
 		"optional structured filters narrow the answer; the result is limited and carries the fields of the get tool",
-	Tags: []string{"nextcloud", "calendar", "event", "list"}, Risk: calendarRisk, Provider: Provider,
+	Tags: []string{"nextcloud", "calendar", "event", "list"}, Risk: calendarRisk, Provider: Provider, DescribedFields: dav.DescribedEventFields,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` +
 		`"start":{"type":"string","minLength":20,"maxLength":40},"end":{"type":"string","minLength":20,"maxLength":40},` +
 		`"limit":{"type":"integer","minimum":1,"maximum":200},` + dav.EventFilterSchema() + `},` +

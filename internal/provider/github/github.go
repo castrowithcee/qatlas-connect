@@ -334,7 +334,7 @@ var itemsList = capability.Descriptor{
 	Description: "List one bounded, server-side filtered batch of compact items of " +
 		"a GitHub project a connection allows, its issues, pull requests, and draft issues, each with its " +
 		"content and field values; without a status filter only items whose status is not Done are listed",
-	Tags:     []string{"github", "projects", "items", "list", "planning"},
+	Tags: []string{"github", "projects", "items", "list", "planning"}, DescribedFields: itemsListDescribed,
 	Risk:     readRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
@@ -434,7 +434,7 @@ var issuesList = capability.Descriptor{
 	Description: "List one bounded batch of issues of a repository a connection allows, newest created " +
 		"first unless ordered otherwise, with the members of GitHub's issue, a shortened body, the counts of " +
 		"its comments and other lists, and no pull requests",
-	Tags:     []string{"github", "issues", "list"},
+	Tags: []string{"github", "issues", "list"}, DescribedFields: issuesListDescribed,
 	Risk:     readRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
