@@ -2914,7 +2914,6 @@ internal/provider/nextcloud/multistatus.go:parseMultiStatusBounded 123 61
 internal/provider/nextcloud/nextcloud.go 1943
 internal/provider/nextcloud/nextcloud.go:(*Client).ListFiles 55 16
 internal/provider/nextcloud/nextcloud.go:Register 220 3
-internal/provider/nextcloud/nextcloud.go:invokeUpload 65 18
 internal/provider/nextcloud/nextcloud.go:open 64 13
 internal/provider/nextcloud/nextcloud_test.go 1256
 internal/provider/nextcloud/nextcloud_test.go:TestConnectionTestChecksTheRootWithoutWriting 78 11
