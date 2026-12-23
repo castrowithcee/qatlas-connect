@@ -26,6 +26,8 @@ type ServerCheck struct {
 	Certificate config.CACertificate
 	// Changed says that the service already trusts certificates, which the shown one would replace.
 	Changed bool
+	// For provider.CertificateTrusted only, as provider.ServerCertificate has them.
+	TrustedWithout, Unneeded bool
 
 	service  string
 	unsaved  bool
@@ -76,6 +78,7 @@ func (s *Service) CheckServer(ctx context.Context, connection string, draft *Con
 	shown := provider.ReadServerCertificate(ctx, provider.ServerCertificateRequest{BaseURL: check.origin,
 		ProviderURL: metadata.DefaultBaseURL, Trusted: service.CACertificates, Lookup: s.lookup})
 	check.Finding, check.pem = shown.Finding, shown.PEM
+	check.TrustedWithout, check.Unneeded = shown.TrustedWithout, shown.Unneeded
 	if described, err := config.DescribeCACertificates(shown.PEM); err == nil && len(described) == 1 {
 		check.Certificate = described[0]
 	}
