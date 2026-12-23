@@ -33,6 +33,8 @@ func newStoreModel(t *testing.T) (*Model, *config.Store, string, *secret.Resolve
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	// Its tests are about the system keyring, so it is the default store here.
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring
 	return m, store, path, secrets, mem
 }
 
@@ -418,23 +420,6 @@ func TestTypeChangeIsRefusedWhileASecretIsStored(t *testing.T) {
 	}
 }
 
-func focusField(t *testing.T, m *Model, label string) {
-	t.Helper()
-	for pass := 0; pass < 2; pass++ {
-		for i := 0; i <= len(m.fields); i++ {
-			if m.fields[m.focus].label == label {
-				return
-			}
-			press(t, m, "tab")
-		}
-		// A row of a closed section is reached the way a person reaches it: by jumping to the section.
-		for range sectionRank {
-			press(t, m, "pgdown")
-		}
-	}
-	t.Fatalf("the form has no field %q", label)
-}
-
 // The typed value is masked, and it exists in no rendered screen and in no field of the model.
 func TestTypedSecretIsMaskedAndLeavesTheModel(t *testing.T) {
 	const canary = "canary-masked-1f4b7c"
@@ -504,9 +489,8 @@ func TestNamedWayOutWithoutAStore(t *testing.T) {
 	const canary = "canary-plaintext-2c9a"
 
 	m, _, _, _, mem := newStoreModel(t)
-	mem.Fail(secret.ErrUnavailable)
-
 	addKeyringCredential(t, m, "reader")
+	mem.Fail(secret.ErrUnavailable)
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", canary)
 
@@ -708,8 +692,7 @@ func TestSlowStoreDoesNotBlockTheEditor(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, "reader")
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
 	press(t, m, "f2")
 	if m.fail != "" {
@@ -772,8 +755,7 @@ func TestSlowStatusQueryDoesNotBlockTheEditor(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, "reader")
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
 	press(t, m, "f2")
 
@@ -813,9 +795,8 @@ func TestSlowStatusQueryDoesNotBlockTheEditor(t *testing.T) {
 // used to be cut off at the right edge of the terminal.
 func TestLongMessagesStayReadable(t *testing.T) {
 	m, _, _, _, mem := newStoreModel(t)
-	mem.Fail(secret.ErrUnavailable)
-
 	addKeyringCredential(t, m, "reader")
+	mem.Fail(secret.ErrUnavailable)
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", "canary-wrapped-9e21")
 	if len(m.fail) <= 100 {
@@ -857,12 +838,15 @@ func TestLongMessagesStayReadable(t *testing.T) {
 func TestWithoutAResolver(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
+	// The keyring cannot be chosen without a resolver, so the credential that uses it is in the file already.
+	cfg := newTestConfig(t)
+	mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeKeyring}))
+	mustNoError(t, store.Save(cfg))
 	m, err := buildModel(store, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
 
-	addKeyringCredential(t, m, "reader")
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", "canary-no-resolver")
 

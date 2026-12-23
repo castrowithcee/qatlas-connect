@@ -133,11 +133,11 @@ func storageDetail() string {
 		secret.StoreLabel(platform))
 }
 
-// storageField is the row that chooses where the secrets of a credential are kept: the system keyring, the
-// vault, or environment variables. Every credential offers the same three choices in the same order,
+// storageField is the row that chooses where the secrets of a credential are kept: the vault, the system
+// keyring, or environment variables. Every credential offers the same three choices in the same order,
 // whichever it is now, so moving a secret from one place to another is one change to this row.
 func storageField(value string) field {
-	f := choiceField(storageLabel, []string{storageKeyring, storageVault, storageEnv}, value)
+	f := choiceField(storageLabel, []string{storageVault, storageKeyring, storageEnv}, value)
 	f.detail = storageDetail()
 	return f
 }

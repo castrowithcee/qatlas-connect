@@ -70,12 +70,7 @@ func (m *Model) payloadFields(edit, source string) []field {
 	}
 	cred := m.cfg.Credentials[name]
 	key := m.nameField(shown, edit)
-	choice := storageKeyring
-	if cred.Type == config.CredentialTypeVault ||
-		(cred.Type == "" && m.cfg.SecretStore() == config.CredentialTypeVault) {
-		choice = storageVault
-	}
-	storage := choiceField(storageLabel, []string{storageKeyring, storageVault}, choice).
+	storage := choiceField(storageLabel, []string{storageVault, storageKeyring}, m.storageChoice(cred, edit)).
 		withDetail(tr(tPayloadStorageDetail))
 	// Moving the values to the other place is not offered: delete the secret and create it again.
 	storage.readOnly = edit != ""

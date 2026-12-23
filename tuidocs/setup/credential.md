@@ -11,8 +11,8 @@ A **credential** says how you log in to a service and where its secrets are kept
 - `credential` lists the credentials you have for this provider, and `(new credential)` at the end. With one you have, it is reused unchanged and keeps its secrets where they are.
 - With `(new credential)`, more rows appear:
   - `name`: a short name you choose, without spaces.
-  - `secrets`: where the values are kept. `system keyring` is the password store of your computer. `vault` is a protected file next to the configuration, locked with a passphrase if you set one. `environment variables` suit servers and containers.
   - One row for each secret the provider asks for, such as `token-id`.
+  - Under Advanced, `secrets`: where the values are kept. `vault` is a protected file next to the configuration, locked with a passphrase. `system keyring` is the password store of your computer. `environment variables` suit servers and containers. It starts on the default store, which is the `vault` until you change it, and the section stays closed while the row stands on `vault`. A system keyring that cannot be used here is marked as not available and cannot be chosen. If it is the default store, the vault is chosen and the step says so.
 
 Typed secrets are masked and never shown. They are stored only when you save in step 6. With `environment variables` the rows take the name of a variable that holds the secret, never the secret itself.
 

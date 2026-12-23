@@ -96,9 +96,10 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"only what the chosen provider defines, and offers the configured services and credentials of that\n" +
 			"provider first, so they are reused instead of duplicated; the same checks as every other save\n" +
 			"refuse a step before the next one opens, and a refused step keeps its input. A new credential\n" +
-			"keeps its secrets in the system keyring, in the vault, or names environment variables;\n" +
-			"defaults.secret_store decides which of the first two is preselected, and none is called a\n" +
-			"recommendation. Secrets are typed masked and never shown. Storing the vault's very first\n" +
+			"keeps its secrets in the vault, in the system keyring, or names environment variables; the\n" +
+			"choice is under Advanced, preselected from defaults.secret_store (vault unless set, changed in\n" +
+			"Settings > Defaults), and a system keyring that cannot be used here cannot be chosen.\n" +
+			"Secrets are typed masked and never shown. Storing the vault's very first\n" +
 			"secret asks for its new passphrase, typed masked and twice; an empty one is refused.\n" +
 			"Nothing is written before the summary is saved: esc goes back one step, and on the\n" +
 			"first step cancels the setup, asking first once a provider is chosen, and should the\n" +
@@ -109,12 +110,12 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"a role. The state row of a connection form switches it between active and disabled; a disabled\n" +
 			"connection keeps its whole selection but serves nothing until it is active again, and can still be\n" +
 			"tested. The active for row, shown while the state is active, limits how long it stays active: from\n" +
-			"then on it refuses like a disabled one; the list shows the time that remains, or expired. The secrets row of a credential offers the same places as the guided setup, in the same\n" +
-			"order and words: system keyring, vault, and environment variables, whichever is now chosen; none\n" +
-			"is a recommendation.\n\n" +
+			"then on it refuses like a disabled one; the list shows the time that remains, or expired. The secrets row of a credential, under Advanced, offers the same\n" +
+			"places as the guided setup, in the same order and words: vault, system keyring, and environment\n" +
+			"variables, whichever is now chosen.\n\n" +
 			"A payload secret is a credential with freely named fields whose values a tool may pass on to a\n" +
 			"third party by reference. In 2 Credentials, s opens the form of a new one (and enter edits an\n" +
-			"existing one): a name, where its values are kept (system keyring or vault, never environment\n" +
+			"existing one): a name, where its values are kept (vault or system keyring, never environment\n" +
 			"variables), an optional description that discovery publishes, and one masked row per field. Type\n" +
 			"a field name in the new field row and press enter to add its row; F8 removes the focused\n" +
 			"field after asking, and a removed field's stored value is deleted when you save. Each value is typed masked,\n" +

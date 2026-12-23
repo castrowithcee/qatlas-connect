@@ -279,6 +279,7 @@ func TestGuidedSetupStartsOnTheRecommendedProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // no vault in this resolver
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 60})
 	walkSetup(t, m, stepEffects)
 	if m.fieldValue(profileLabel) != "read" || m.fieldValue(accessLabel) != accessTools ||

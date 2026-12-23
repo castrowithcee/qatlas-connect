@@ -44,7 +44,7 @@ func (m *Model) kitFormWarnings() string {
 	}
 	var lines []string
 	for _, f := range m.fields {
-		if warning := m.fieldWarning(f); warning != "" && !f.hidden {
+		if warning := m.rowWarning(f); warning != "" && !f.hidden {
 			lines = append(lines, m.wrapped(styles.warning, m.shownLabel(f.label)+": "+warningLine(m.logText(warning))))
 		}
 	}
@@ -144,8 +144,10 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	onRow := !m.formButtonFocused() && !m.kf.form.Open()
-	if onRow && m.isPayloadForm() && m.payloadKey(key) {
-		return nil
+	if onRow {
+		if cmd, done := m.takeRowKey(key); done {
+			return cmd
+		}
 	}
 	var act action
 	handled := true

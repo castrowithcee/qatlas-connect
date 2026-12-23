@@ -44,21 +44,21 @@ func TestDefaultStoreIsSetWithoutAConnectionAndNewCredentialsFollowIt(t *testing
 	m, store := defaultStoreModel(t, "", nil)
 	openSectionByName(t, m, sectionDefaults)
 	pump(t, m, "up", "enter")
-	if !strings.Contains(screenOf(m), "[vault]  system keyring") {
+	if !strings.Contains(screenOf(m), "vault  [system keyring]") {
 		t.Fatalf("after enter, fail %q:\n%s", m.fail, screenOf(m))
 	}
-	wantStored(t, store, config.CredentialTypeVault)
+	wantStored(t, store, config.CredentialTypeKeyring)
 
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
-	if row := m.field(storageLabel); row == nil || row.value() != storageVault {
-		t.Errorf("a new credential starts on %+v, want the vault", row)
+	if row := m.field(storageLabel); row == nil || row.value() != storageKeyring {
+		t.Errorf("a new credential starts on %+v, want the keyring", row)
 	}
 
 	pump(t, m, "esc")
 	openSectionByName(t, m, sectionDefaults)
 	pump(t, m, "up", "right")
-	wantStored(t, store, config.CredentialTypeKeyring)
+	wantStored(t, store, config.CredentialTypeVault)
 }
 
 func TestDefaultStoreDoesNotOfferAKeyringThatCannotBeUsed(t *testing.T) {

@@ -46,7 +46,7 @@ func walkSetupFrom(t *testing.T, m *Model, key string, until int) {
 		func() {
 			press(t, m, "tab")
 			typeText(t, m, "reader")
-			press(t, m, "tab", "tab")
+			press(t, m, "tab")
 			typeText(t, m, canaryID)
 			press(t, m, "tab")
 			typeText(t, m, canarySecret)
@@ -104,13 +104,12 @@ func TestGuidedSetupFromAnEmptyConfiguration(t *testing.T) {
 	// The secrets are typed right here, masked; the rows of a variable name stay out of sight.
 	press(t, m, "tab")
 	typeText(t, m, "reader")
-	press(t, m, "tab")
 	if m.fieldValue(storageLabel) != storageKeyring {
 		t.Errorf("the recommended storage is not preselected: %q", m.fieldValue(storageLabel))
 	}
 	// The keyring is named as this platform calls it, so it reads as something the machine already has.
-	if words := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(words, "system keyring: "+secret.StoreName(platform)) {
-		t.Errorf("the storage row does not name the platform keyring %q:\n%s", secret.StoreName(platform), screenOf(m))
+	if hint := m.fieldHint(*m.field(storageLabel)); !strings.Contains(hint, "system keyring: "+secret.StoreName(platform)) {
+		t.Errorf("the storage row does not name the platform keyring %q: %s", secret.StoreName(platform), hint)
 	}
 	press(t, m, "tab")
 	typeText(t, m, canaryID)
@@ -300,7 +299,7 @@ func TestARefusedStepKeepsItsInput(t *testing.T) {
 	selectChoice(t, m, newCredential)
 	press(t, m, "tab")
 	typeText(t, m, "reader")
-	press(t, m, "tab", "tab")
+	press(t, m, "tab")
 	typeText(t, m, canaryID)
 	press(t, m, "f2")
 	if m.wizard.step != stepCredential || !strings.Contains(m.fail, "token-secret is empty") {
@@ -387,11 +386,11 @@ func TestGuidedSetupOtherSecretSources(t *testing.T) {
 		walkSetup(t, m, stepCredential)
 		press(t, m, "tab")
 		typeText(t, m, "reader")
-		press(t, m, "tab")
+		focusField(t, m, storageLabel)
 		selectChoice(t, m, storageEnv)
-		press(t, m, "tab")
+		focusField(t, m, "token-id")
 		typeText(t, m, "WIKI_ID")
-		press(t, m, "tab")
+		focusField(t, m, "token-secret")
 		typeText(t, m, "WIKI_SECRET")
 		press(t, m, "f2", "f2", "f2")
 		pump(t, m, "f2")
@@ -425,6 +424,7 @@ func TestGuidedSetupTestsWithTheSameTester(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // no vault in this resolver
 	walkSetup(t, m, stepSummary)
 	pump(t, m, "f2")
 	if m.fail != "" {
@@ -459,7 +459,7 @@ func TestSetupAndEditorOfferTheSameStorageRow(t *testing.T) {
 		t.Fatalf("the credential form has no %q row: %v", storageLabel, labelsOf(e.fields))
 	}
 
-	want := []string{storageKeyring, storageVault, storageEnv}
+	want := []string{storageVault, storageKeyring, storageEnv}
 	for what, row := range map[string]field{"setup": setupRow, "editor": *editorRow} {
 		if !reflect.DeepEqual(row.choices, want) || row.value() != storageKeyring {
 			t.Errorf("the %s row offers %v at %q, want %v at %q", what,
@@ -582,11 +582,11 @@ func TestSetupAndEditorStoreAlike(t *testing.T) {
 			walkSetup(t, m, stepCredential)
 			press(t, m, "tab")
 			typeText(t, m, "reader")
-			press(t, m, "tab")
+			focusField(t, m, storageLabel)
 			selectChoice(t, m, choice)
-			for _, value := range values(choice) {
-				press(t, m, "tab")
-				typeText(t, m, value)
+			for i, role := range []string{"token-id", "token-secret"} {
+				focusField(t, m, role)
+				typeText(t, m, values(choice)[i])
 			}
 			press(t, m, "f2")
 			press(t, m, "f2", "f2")
@@ -845,10 +845,7 @@ func TestStorageRowNamesThePlatformKeyringWhole(t *testing.T) {
 				walkSetup(t, m, stepCredential)
 				press(t, m, "tab")
 				typeText(t, m, "reader")
-				press(t, m, "tab")
-				if m.fields[m.focus].label != storageLabel {
-					t.Fatalf("focus on %q, want the storage row", m.fields[m.focus].label)
-				}
+				focusField(t, m, storageLabel)
 				label, hint := secret.StoreLabel(goos), "system keyring: "+secret.StoreName(goos)
 				if words := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(words, hint) {
 					t.Errorf("the storage row does not name %q:\n%s", hint, screenOf(m))
