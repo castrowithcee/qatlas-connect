@@ -20,7 +20,7 @@ The column CHANGE says what it is about: how many tools and how long the request
 ## Keys
 
 - {enter} opens the entry. That decides nothing yet.
-- {approve.all} approves all connections at once, after a question. Requests are not part of it. Use it only when you know where every change came from.
+- {approve.all} approves all connections at once, after a question. The question names every new address that would get a secret, with its connections and, where the address changed, the one before. Requests are not part of it. Use it only when you know where every change came from.
 - {search} narrows the list.
 
 ## When connections are missing

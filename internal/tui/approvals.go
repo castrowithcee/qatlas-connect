@@ -19,7 +19,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // approvalsReport is the Approvals section's data: which connections still need approval, right now, in an
@@ -382,32 +381,6 @@ func (m *Model) approvalRoom(keys string, lines int) int {
 	return max(room, 1)
 }
 
-// approveAllAsk is the Approvals bulk-approval confirmation, with the count of what it would
-// approve and, where there is one, of the stale approvals it would also remove (see approveAll).
-func (m *Model) approveAllAsk() ask {
-	report, _ := m.approvalsReport()
-	q := ask{
-		title:       tAskApproveAll,
-		question:    tr(tApproveAllTitle, len(report.Open)),
-		consequence: tr(tApproveAllConsequence),
-		answers:     yesNo("{yes} approve all", "{no}/{back} cancel"),
-		keep:        actNo,
-	}
-	for _, c := range report.Open {
-		if c.UnconfirmedCertificates {
-			q.details = append(q.details, kittui.DialogLine{Prefix: "* ",
-				Text: m.safeText(c.Connection + ": " + certificateSentence(c))})
-		}
-	}
-	if stale := report.RevocableStale(); len(stale) > 0 {
-		q.details = append(q.details, kittui.DialogLine{Text: tr(tApproveAllStale, len(stale))})
-	}
-	if n := len(report.HandRenames); n > 0 {
-		q.details = append(q.details, kittui.DialogLine{Text: tr(tApproveAllHand, n)})
-	}
-	return q
-}
-
 // approvalActionMsg carries the outcome of approveOne or approveAll back into the event loop: the Approvals
 // list's own actions, run asynchronously like every other write this editor sends to the vault (see
 // runVaultActionField, writeVaultSecret). name is "" for approveAll, the one connection approveOne named;
@@ -450,53 +423,6 @@ func (m *Model) approveOne(name string) tea.Cmd {
 	}
 }
 
-// approveAll approves every connection the Approvals section currently lists open, and, like
-// 'qconnect vault approve' with no --connection, also removes every stale approval it finds: one left over
-// from a connection that was deleted or renamed outside a delete this editor itself ran, which already
-// revokes it on its own (see revokeApproval). An approval of a rename made by hand stays, so that adopting
-// the rename still finds it (see approval.Report.RevocableStale).
-func (m *Model) approveAll() tea.Cmd {
-	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
-		return nil
-	}
-	v := m.secrets.Vault()
-	if v == nil {
-		m.fail = tr(tVaultNone)
-		return nil
-	}
-	cfg, svc, base := m.cfg, m.svc, m.rev
-	m.vaultBusy = true
-	m.writes++
-	m.busy = tr(tBusyApprovingAll)
-	return func() tea.Msg {
-		if changedSince(svc, base) {
-			return approvalActionMsg{changed: true}
-		}
-		report, err := approval.Pending(cfg, v)
-		if err != nil {
-			return approvalActionMsg{err: err}
-		}
-		approved, warning, err := approval.Approve(context.Background(), cfg, v, nil)
-		if err != nil {
-			return approvalActionMsg{err: err}
-		}
-		var removed int
-		if stale := report.RevocableStale(); len(stale) > 0 {
-			var staleWarning string
-			removed, staleWarning, err = approval.Revoke(context.Background(), v, stale)
-			if err != nil {
-				return approvalActionMsg{err: err}
-			}
-			if warning == "" {
-				warning = staleWarning
-			}
-		}
-		return approvalActionMsg{approved: approved, staleRemoved: removed, warning: warning,
-			changed: changedSince(svc, base)}
-	}
-}
-
 // handleApprovalAction applies the outcome of approveOne or approveAll. A failure is reported the same way
 // every other refused vault write in this editor is, on the screen the action was taken from; success
 // returns to the Approvals list, freshly rebuilt, since approving changed what belongs on it.
@@ -507,6 +433,11 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	}
 	if m.writes == 0 {
 		m.busy = ""
+	}
+	if errors.Is(msg.err, errApproveAllMoved) {
+		cmd := m.returnToList("")
+		m.fail = tr(tApproveAllMoved)
+		return cmd
 	}
 	if msg.err != nil {
 		m.fail = m.redactor.Apply(msg.err.Error())

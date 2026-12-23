@@ -548,6 +548,7 @@ type Model struct {
 	// open. Both stand over the Approvals list, not a form; see approvals.go.
 	approvalDetail    string
 	approveAllConfirm bool
+	approveAllShown   approveAllState
 	// requests are the open tool requests, read by refreshRequests, and requestsErr why the queue cannot be
 	// read. requestDetail is the ID of the request whose detail screen is open (it shares screenConfirm),
 	// requestTicks the ticked entries, requestCursor the row under the cursor, requestTop the first line
@@ -1415,9 +1416,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 		// approve' with no --connection does.
 		if report, unavailable := m.approvalsReport(); unavailable == "" &&
 			(len(report.Open) > 0 || len(report.RevocableStale()) > 0) {
-			m.approveAllConfirm = true
-			m.screen = screenConfirm
-			m.clearMessages()
+			m.openApproveAll()
 		}
 	}
 	return nil
@@ -2488,7 +2487,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	case m.approveAllConfirm:
 		m.approveAllConfirm, m.screen = false, screenList
 		if yes {
-			return m.requireAdmin(m.approveAll)
+			return m.requireAdmin(m.approveAll(m.approveAllShown))
 		}
 		m.status = tr(tCancelled)
 		return nil

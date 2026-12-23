@@ -153,8 +153,14 @@ func TestApproveAllDoesNotCutTheCertificateLine(t *testing.T) {
 	}))
 	mustNoError(t, store.Save(cfg))
 	m := openApprovalDetail(t, dir, passphrase, store)
+	m.openApproveAll()
 	details := m.approveAllAsk().details
-	if len(details) != 1 || !strings.Contains(details[0].Text, host) || details[0].Prefix == "" {
-		t.Errorf("details = %+v, want the whole line behind a mark", details)
+	if len(details) != 2 {
+		t.Fatalf("details = %+v, want the address and the certificate", details)
+	}
+	for _, line := range details {
+		if !strings.Contains(line.Text, host) || line.Prefix == "" {
+			t.Errorf("line = %+v, want the whole line behind a mark", line)
+		}
 	}
 }
