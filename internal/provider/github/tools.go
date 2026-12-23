@@ -308,30 +308,6 @@ var itemsArchive = capability.Descriptor{
 	}},
 }
 
-var draftsCreate = capability.Descriptor{
-	ID:      Provider + ".project-drafts.create",
-	Version: 1,
-	Title:   "Create a GitHub project draft",
-	Description: "Add one draft issue to a GitHub project a connection allows, then set field " +
-		"values; a repeated call adds a second draft",
-	Tags:     []string{"github", "projects", "drafts", "create", "planning"},
-	Risk:     changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"title":` + titleSchema + `,` +
-		`"body":` + bodySchema + `,"fields":` + fieldsSchema + `},"required":["title"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(planningOutput),
-	Arguments: []capability.Argument{
-		{Name: "title", Description: "Draft title, 1 to 256 characters", Required: true},
-		{Name: "body", Description: "Draft body in Markdown, at most 65536 characters"},
-		{Name: "fields", Description: fieldsDescription},
-	},
-	Fields: issuePlanningFields,
-	Examples: []capability.Example{{
-		Description: "Note an idea as a draft",
-		Arguments:   json.RawMessage(`{"title":"Evaluate a cache for reads","fields":{"Status":"Todo"}}`),
-	}},
-}
-
 var projectIssuesCreate = capability.Descriptor{
 	ID:      Provider + ".project-issues.create",
 	Version: 1,
@@ -569,33 +545,6 @@ func invokeItemsArchive(ctx context.Context, resolved *config.Resolved, secrets 
 		return nil, err
 	}
 	return bound.locate(client.ArchiveItem(ctx, arguments.ItemID))
-}
-
-func invokeDraftsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	var arguments struct {
-		Title  string      `json:"title"`
-		Body   *string     `json:"body"`
-		Fields FieldValues `json:"fields"`
-	}
-	if err := json.Unmarshal(raw, &arguments); err != nil {
-		return nil, unreadable("create draft issue")
-	}
-	bound, err := selectTarget(resolved, kindProject, raw)
-	if err != nil {
-		return nil, err
-	}
-	if err := (IssueContent{Title: &arguments.Title, Body: arguments.Body}).check(true); err != nil {
-		return nil, err
-	}
-	if _, err := arguments.Fields.inputs(); err != nil {
-		return nil, err
-	}
-	client, err := openAt(ctx, resolved, secrets, red, bound)
-	if err != nil {
-		return nil, err
-	}
-	return bound.locate(client.CreateDraft(ctx, arguments.Title, arguments.Body, arguments.Fields))
 }
 
 func invokeProjectIssuesCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
