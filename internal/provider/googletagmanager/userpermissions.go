@@ -22,7 +22,7 @@ const (
 	userPermissionsDeleteID = Provider + ".user-permissions.delete"
 )
 
-// userPermissionsProfile holds the four tools. Their API methods accept only the scope that manages users,
+// userPermissionsProfile holds the two reading tools. Their API methods accept only the scope that manages users,
 // which also allows changes, so no tool of the group is in the read or the write profile.
 const userPermissionsProfile = "user-permissions"
 
@@ -130,11 +130,13 @@ var userPermissionsUpdate = capability.Descriptor{
 		"read first: a path that does not exist ends as not-found without a change, and the tool has no " +
 		"argument for an address, so it never gives rights to a new person. Rights may be widened for the " +
 		"existing user, also on containers not held so far. A container is a path of the same account. " +
-		userPermissionUpdateNote + "Needs the scope that manages users. " + selfNote + personalNote,
+		userPermissionUpdateNote + "Needs the scope that manages users. " + selfNote + personalNote +
+		"Offered only where a connection's tools list names it",
 	Tags: []string{"google", "tag-manager", "user-permissions", "update"}, Provider: Provider,
-	Risk:         userRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
-	InputSchema:  userPermissionUpdateInput(),
-	OutputSchema: json.RawMessage(userPermissionSchema),
+	RequiresToolAllowList: true,
+	Risk:                  userRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+	InputSchema:           userPermissionUpdateInput(),
+	OutputSchema:          json.RawMessage(userPermissionSchema),
 	Arguments: []capability.Argument{userPermissionArgument,
 		{Name: "accountAccess", Required: true, Description: "Object with permission: noAccess, user, or admin"},
 		{Name: "containerAccess", Required: true, Description: "List of objects with container (as " +
@@ -157,12 +159,14 @@ var userPermissionsUpdate = capability.Descriptor{
 var userPermissionsDelete = capability.Descriptor{
 	ID: userPermissionsDeleteID, Version: 1, Title: "Delete a Tag Manager user permission",
 	Description: "Remove a user from the account, which revokes the access to it and to all its containers. " +
-		"Needs the scope that manages users. " + selfNote + personalNote,
+		"Needs the scope that manages users. " + selfNote + personalNote +
+		"Offered only where a connection's tools list names it",
 	Tags: []string{"google", "tag-manager", "user-permissions", "delete"}, Provider: Provider,
-	Risk:         userRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
-	InputSchema:  inputSchema([]string{"user_permission"}, member("user_permission", userPermissionSchemaArg)),
-	OutputSchema: json.RawMessage(objectSchema(member("user_permission", stringSchema), member("deleted", boolSchema))),
-	Arguments:    []capability.Argument{userPermissionArgument},
+	RequiresToolAllowList: true,
+	Risk:                  userRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
+	InputSchema:           inputSchema([]string{"user_permission"}, member("user_permission", userPermissionSchemaArg)),
+	OutputSchema:          json.RawMessage(objectSchema(member("user_permission", stringSchema), member("deleted", boolSchema))),
+	Arguments:             []capability.Argument{userPermissionArgument},
 	Fields: []capability.Field{{Name: "user_permission", Description: "The path that was deleted"},
 		{Name: "deleted", Description: "True once Google accepted the deletion"}},
 	Examples: []capability.Example{{Description: "Remove one user",

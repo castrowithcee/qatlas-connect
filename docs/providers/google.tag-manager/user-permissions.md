@@ -1,10 +1,10 @@
 ---
 description: >
-  Describes the user permission tools of the Google Tag Manager provider: listing and reading the users of an account, changing the rights of an existing user, removing a user, why no tool adds a user, the own profile and scope, the availability by target, the personal data in the results, the confirmation, and what is not verified.
+  Describes the user permission tools of the Google Tag Manager provider: listing and reading the users of an account, changing the rights of an existing user, removing a user, why no tool adds a user, the profile, tools list, and scope, the availability by target, the personal data in the results, the confirmation, and what is not verified.
 type: knowledge
 edit: shared
 created: 2026-11-17
-updated: 2026-11-17
+updated: 2026-12-23
 ---
 
 # Google Tag Manager: user permissions
@@ -63,10 +63,10 @@ stored ones. The confirmation of `delete` names the path and the removal, not th
 
 ## Profile, scope, and availability
 
-All four tools are in the profile `user-permissions`, which is not recommended and is in neither `read` nor
-`write`. They need `https://www.googleapis.com/auth/tagmanager.manage.users`, also the two that only read,
+`list` and `get` are in the profile `user-permissions`, which is not recommended and is in neither `read` nor
+`write`. `update` and `delete` are in no profile: a connection offers them only when its `tools` list names them. They need `https://www.googleapis.com/auth/tagmanager.manage.users`, also the two that only read,
 because Google lists no other scope for these methods. A token with that scope can change users, although the
-tools of the profile change only what is described here. The account of the credential needs the right to
+tools change only what is described here. The account of the credential needs the right to
 manage users in Tag Manager.
 
 A connection bound to a container does not offer the group, because user rights belong to an account. A

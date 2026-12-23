@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-25
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Matomo users and roles
@@ -26,7 +26,7 @@ capabilities. No user tool is in a setup profile.
 | `matomo.users.logout` | ends the web sessions of a user (target `instance`; effect `execute`) |
 | `matomo.access.set` | sets or removes the role of a user on websites (effect `update`, only via `tools`) |
 | `matomo.capabilities.add` | adds capabilities of a user on websites (effect `update`, only via `tools`) |
-| `matomo.capabilities.remove` | removes capabilities of a user on websites (effect `update`, only via `tools`) |
+| `matomo.capabilities.remove` | removes capabilities of a user on websites (effect `delete`, only via `tools`) |
 | `matomo.roles.list` | reads the roles and capabilities Matomo offers |
 | `matomo.ldap-users.count` | counts the LDAP directory entries matching a filter or a group (target `instance`; only via `tools`) |
 | `matomo.ldap-users.list` | lists the Matomo logins stored as LDAP users (target `instance`; only via `tools`) |
