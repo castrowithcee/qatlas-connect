@@ -43,7 +43,8 @@ func serveArgs(configPath string, successor bool) []string {
 
 // StartProcess starts 'qconnect vault serve' for the configuration at configPath as the vault process of the
 // unlocked vault snap describes, through the kit (kitvaultproc.Start): this same program, detached, handed
-// the vault's key and secrets through an inherited pipe only. It returns once client reaches the process.
+// the vault's key and secrets through an inherited pipe only, with the fixed environment of a vault process.
+// It returns once client reaches the process.
 func StartProcess(ctx context.Context, configPath string, snap vault.Snapshot, client *Client) (Status, error) {
 	if !Supported {
 		return Status{}, ErrUnsupported
@@ -62,8 +63,8 @@ func StartProcess(ctx context.Context, configPath string, snap vault.Snapshot, c
 	if err := client.check(); err != nil {
 		return Status{}, err
 	}
-	st, err := kitvaultproc.Start(ctx, client.kit(), background.Command{Args: serveArgs(configPath, false)},
-		kitvault.Snapshot{Identity: key, Document: doc}, background.Options{Timeout: StartTimeout})
+	st, err := kitvaultproc.Start(ctx, client.kit(), background.Command{Args: serveArgs(configPath, false),
+		Env: processEnvironment()}, kitvault.Snapshot{Identity: key, Document: doc}, background.Options{Timeout: StartTimeout})
 	if err != nil {
 		return Status{}, translateStart(ctx, err)
 	}
