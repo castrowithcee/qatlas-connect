@@ -22,7 +22,7 @@ const (
 	maxInlineResultRunes = 64
 )
 
-var inlineAnswer = capability.Descriptor{
+var inlineAnswer = withInlineExtras(capability.Descriptor{
 	ID:      Provider + ".inline.answer",
 	Version: 1,
 	Title:   "Answer a Telegram inline query",
@@ -51,7 +51,8 @@ var inlineAnswer = capability.Descriptor{
 		{Name: "inline_ref", Description: "inline_ref of an inline_query update from telegram.updates.list", Required: true},
 		{Name: "results", Description: "From 1 through 50 text articles, each with a unique id of 1 through 64 bytes, a title, " +
 			"an optional description, a message_text of 1 through 4096 characters sent when the user picks it, and an " +
-			"optional parse_mode HTML or MarkdownV2; no url, media, or keyboard", Required: true},
+			"optional parse_mode HTML or MarkdownV2, and optional disable_link_preview or link_preview_options of " +
+			"the sent message (" + linkPreviewArgument + "); no result url, media, or keyboard", Required: true},
 		{Name: "cache_time", Description: "Seconds Telegram may cache the answer, from 0 through 3600; Telegram's default when omitted"},
 		{Name: "is_personal", Description: "Cache the answer only for the user who sent the query"},
 	},
@@ -60,7 +61,7 @@ var inlineAnswer = capability.Descriptor{
 		Description: "Offer one text article for an inline query",
 		Arguments:   json.RawMessage(`{"inline_ref":"<inline_ref>","results":[{"id":"1","title":"Hello","message_text":"Hello"}]}`),
 	}},
-}
+})
 
 type inlineResultArgs struct {
 	ID          string `json:"id"`
@@ -68,6 +69,9 @@ type inlineResultArgs struct {
 	Description string `json:"description"`
 	MessageText string `json:"message_text"`
 	ParseMode   string `json:"parse_mode"`
+
+	DisableLinkPreview bool         `json:"disable_link_preview"`
+	LinkPreview        *linkPreview `json:"link_preview_options"`
 }
 
 // checkInlineResults is the only gate for the answer content: it runs before any credential or request.
@@ -96,7 +100,7 @@ func checkInlineResults(op string, results []inlineResultArgs, cacheTime *int) e
 		}
 		seen[r.ID] = true
 	}
-	return nil
+	return checkInlinePreviews(results)
 }
 
 func validRunes(s string, minRunes, maxRunes int) bool {
@@ -117,11 +121,15 @@ func invokeInlineAnswerWith(ctx context.Context, resolved *config.Resolved, secr
 		Results    []inlineResultArgs `json:"results"`
 		CacheTime  *int               `json:"cache_time"`
 		IsPersonal bool               `json:"is_personal"`
+		Button     *inlineButton      `json:"button"`
 	}
 	if err := decodeStrict(raw, &arguments); err != nil {
 		return nil, providerError(op, "the validated arguments could not be read")
 	}
 	if err := checkInlineResults(op, arguments.Results, arguments.CacheTime); err != nil {
+		return nil, err
+	}
+	if err := checkInlineButton(arguments.Button); err != nil {
 		return nil, err
 	}
 	if resolved == nil {
@@ -143,15 +151,18 @@ func invokeInlineAnswerWith(ctx context.Context, resolved *config.Resolved, secr
 	if err != nil {
 		return nil, err
 	}
-	return client.AnswerInline(ctx, parsed, arguments.Results, arguments.CacheTime, arguments.IsPersonal)
+	return client.AnswerInline(ctx, parsed, arguments.Results, arguments.CacheTime, arguments.IsPersonal, arguments.Button)
 }
 
 // AnswerInline verifies the reference's signature, then performs exactly one answerInlineQuery request. The
-// results are rebuilt as article results with plain text content, so no url, media, or keyboard can reach it.
+// results are rebuilt as article results with text content, so no result url, media, or keyboard can reach it.
 func (c *Client) AnswerInline(ctx context.Context, parsed parsedRef, results []inlineResultArgs, cacheTime *int,
-	isPersonal bool) (map[string]any, error) {
+	isPersonal bool, button *inlineButton) (map[string]any, error) {
 	const op = "answer inline query"
 	if err := checkInlineResults(op, results, cacheTime); err != nil {
+		return nil, err
+	}
+	if err := checkInlineButton(button); err != nil {
 		return nil, err
 	}
 	if parsed.binding != botTarget {
@@ -164,6 +175,8 @@ func (c *Client) AnswerInline(ctx context.Context, parsed parsedRef, results []i
 	type content struct {
 		MessageText string `json:"message_text"`
 		ParseMode   string `json:"parse_mode,omitempty"`
+
+		LinkPreview *linkPreviewOptions `json:"link_preview_options,omitempty"`
 	}
 	type article struct {
 		Type        string  `json:"type"`
@@ -174,14 +187,17 @@ func (c *Client) AnswerInline(ctx context.Context, parsed parsedRef, results []i
 	}
 	articles := make([]article, len(results))
 	for i, r := range results {
-		articles[i] = article{"article", r.ID, r.Title, r.Description, content{r.MessageText, r.ParseMode}}
+		articles[i] = article{"article", r.ID, r.Title, r.Description, content{r.MessageText, r.ParseMode,
+			previewOptions(r.DisableLinkPreview, r.LinkPreview)}}
 	}
 	err = c.confirmed(ctx, spec{op: op, method: "answerInlineQuery", limit: defaultResponseBytes}, struct {
 		InlineQueryID string    `json:"inline_query_id"`
 		Results       []article `json:"results"`
 		CacheTime     *int      `json:"cache_time,omitempty"`
 		IsPersonal    bool      `json:"is_personal,omitempty"`
-	}{id, articles, cacheTime, isPersonal})
+
+		Button *inlineButton `json:"button,omitempty"`
+	}{id, articles, cacheTime, isPersonal, button})
 	if err != nil {
 		return nil, err
 	}
