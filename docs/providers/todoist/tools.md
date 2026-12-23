@@ -31,7 +31,7 @@ The changes:
 
 | Tool | Effect | Repeating it | Changes |
 | --- | --- | --- | --- |
-| `todoist.tasks.create` | `create` | creates a second task | one task in a project, section, or below a parent task |
+| `todoist.tasks.create` | `create` | creates a second task | one task in a project, section, or below a parent task, with optional deadline and position |
 | `todoist.tasks.update` | `update` | same state | content, description, labels, priority, assignee, due date, duration |
 | `todoist.tasks.move` | `update` | same state | the project, section, or parent task of one task and its subtasks |
 | `todoist.tasks.close` | `update` | skips an occurrence of a recurring task | completes one task with its subtasks |
