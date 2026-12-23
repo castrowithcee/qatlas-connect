@@ -18,7 +18,7 @@ const editedOK = `{"ok":true,"result":{"message_id":91,"date":1787220000,"captio
 var editTools = []capability.Descriptor{messagesEditCaption, messagesEditMedia, locationsEditLive, locationsStopLive}
 
 func TestEditCaptionAndLiveBodiesAndResults(t *testing.T) {
-	ctx := context.Background()
+	ctx := withFiles(context.Background())
 	lat, lon, acc := 52.52, 13.405, 12.5
 	live, heading, radius := int64(foreverLivePeriod), int64(360), int64(1)
 	client, bodies, paths := capture(t, "-1001", 200, editedOK)
@@ -53,7 +53,7 @@ func TestEditCaptionAndLiveBodiesAndResults(t *testing.T) {
 }
 
 func TestEditValuesRejectedBeforeIO(t *testing.T) {
-	ctx := context.Background()
+	ctx := withFiles(context.Background())
 	f := func(v float64) *float64 { return &v }
 	n := func(v int64) *int64 { return &v }
 	client, bodies, _ := capture(t, "-1001", 200, editedOK)
@@ -140,13 +140,13 @@ func TestEditHandlersRejectBeforeSecretAndIO(t *testing.T) {
 			"zero message":  `{` + strings.Replace(valid[name], `"message_id":1`, `"message_id":0`, 1) + `}`,
 		}
 		for what, args := range cases {
-			_, err := invoke(context.Background(), resolvedWith("-1001"), resolver, nil, json.RawMessage(args))
+			_, err := invoke(withFiles(context.Background()), resolvedWith("-1001"), resolver, nil, json.RawMessage(args))
 			if err == nil || strings.Contains(err.Error(), "-2002") {
 				t.Errorf("%s %s err = %v", name, what, err)
 			}
 		}
 		// Two bound chats without a chat argument are ambiguous.
-		if _, err := invoke(context.Background(), resolvedWith("-1001", "-1002"), resolver, nil,
+		if _, err := invoke(withFiles(context.Background()), resolvedWith("-1001", "-1002"), resolver, nil,
 			json.RawMessage(`{`+valid[name]+`}`)); err == nil {
 			t.Errorf("%s accepted a missing chat with two bound chats", name)
 		}
@@ -157,7 +157,7 @@ func TestEditHandlersRejectBeforeSecretAndIO(t *testing.T) {
 }
 
 func TestEditSingleRequestAndUncertainty(t *testing.T) {
-	ctx := context.Background()
+	ctx := withFiles(context.Background())
 	lat := 1.0
 	ops := map[string]func(*Client) error{
 		"caption": func(c *Client) error { _, err := c.EditCaption(ctx, 91, "x", ""); return err },
@@ -209,7 +209,7 @@ func TestEditMediaUploadsLocalFileAsMultipart(t *testing.T) {
 	e := newMediaEnv(t)
 	e.answer = func(*http.Request) (*http.Response, error) { return response(200, editedOK), nil }
 	path := e.write(t, "private-name.JPG", 12)
-	got, err := invokeMessagesEditMediaWith(capability.WithConfirmed(context.Background()), e.resolved, e.secrets, e.red,
+	got, err := invokeMessagesEditMediaWith(capability.WithConfirmed(withFiles(context.Background())), e.resolved, e.secrets, e.red,
 		json.RawMessage(`{"message_id":91,"type":"photo","local_path":`+quote(path)+`,"caption":"New","parse_mode":"HTML"}`),
 		e.client())
 	if err != nil {
@@ -238,7 +238,7 @@ func TestEditMediaUploadsLocalFileAsMultipart(t *testing.T) {
 func TestEditMediaSendsFileRefAsJSON(t *testing.T) {
 	e := newMediaEnv(t)
 	e.answer = func(*http.Request) (*http.Response, error) { return response(200, editedOK), nil }
-	got, err := invokeMessagesEditMediaWith(capability.WithConfirmed(context.Background()), e.resolved, e.secrets, e.red,
+	got, err := invokeMessagesEditMediaWith(capability.WithConfirmed(withFiles(context.Background())), e.resolved, e.secrets, e.red,
 		json.RawMessage(`{"message_id":91,"type":"document","file_ref":`+quote(e.ref(mediaChat, "DOC"))+`}`), e.client())
 	if err != nil {
 		t.Fatal(err)
@@ -271,7 +271,7 @@ func TestEditMediaRejectsBeforeSecretAndIO(t *testing.T) {
 		"long caption":   `{"message_id":1,"type":"photo","local_path":` + quote(small) + `,"chat":"` + mediaChat + `","caption":"` + strings.Repeat("x", 1025) + `"}`,
 	}
 	for name, args := range cases {
-		if _, err := invokeMessagesEditMediaWith(capability.WithConfirmed(context.Background()), e.resolved, e.secrets,
+		if _, err := invokeMessagesEditMediaWith(capability.WithConfirmed(withFiles(context.Background())), e.resolved, e.secrets,
 			e.red, json.RawMessage(args), e.client()); err == nil {
 			t.Errorf("%s was accepted", name)
 		}

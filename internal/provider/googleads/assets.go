@@ -61,16 +61,16 @@ func (m *mediaLoader) load(local, content *string, path string) ([]byte, error) 
 	}
 	var data []byte
 	if kind == localfile.SourceLocalPath {
-		up, err := localfile.OpenForUpload(m.ctx, m.resolved, *local)
+		up, err := localfile.OpenUpload(m.ctx, m.resolved, *local)
 		if err != nil {
 			return nil, err
 		}
 		defer up.Close()
-		if up.Size == 0 || up.Size > maxMediaBytes {
+		if up.FileSize() == 0 || up.FileSize() > maxMediaBytes {
 			return nil, badRequest(path + "the file must have 1 byte to 5120 KiB")
 		}
 		data, err = io.ReadAll(up)
-		if err != nil || int64(len(data)) != up.Size {
+		if err != nil || int64(len(data)) != up.FileSize() {
 			return nil, badRequest(path + "the local file could not be read completely or changed while it was read")
 		}
 	} else {

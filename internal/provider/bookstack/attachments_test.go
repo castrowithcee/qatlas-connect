@@ -210,7 +210,7 @@ func TestAttachmentsDownloadWritesFileAndReturnsMetadata(t *testing.T) {
 	t.Setenv("TEST_TOKEN_SECRET", canarySecret)
 	resolved := exportResolved(server.URL, dir, "book/7")
 	handler := lookup(t, attachmentsDownload.ID)
-	result, err := handler(context.Background(), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target)))
+	result, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,10 +223,10 @@ func TestAttachmentsDownloadWritesFileAndReturnsMetadata(t *testing.T) {
 	if data, _ := os.ReadFile(target); string(data) != attachmentCanary {
 		t.Errorf("file = %q", data)
 	}
-	if _, err := handler(context.Background(), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
+	if _, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Errorf("unconfirmed overwrite: %v", err)
 	}
-	if _, err := handler(capability.WithConfirmed(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); err != nil {
+	if _, err := handler(capability.WithConfirmed(withFiles(context.Background())), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(3, target))); err != nil {
 		t.Errorf("confirmed overwrite: %v", err)
 	}
 }
@@ -239,7 +239,7 @@ func TestAttachmentsDownloadWritesNothingForForeignOrLinkAttachments(t *testing.
 	resolved := exportResolved(server.URL, dir, "book/7")
 	handler := lookup(t, attachmentsDownload.ID)
 	for _, id := range []int{4, 5, 99} {
-		_, err := handler(context.Background(), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(id, filepath.Join(dir, "x.bin"))))
+		_, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(id, filepath.Join(dir, "x.bin"))))
 		if err == nil {
 			t.Errorf("attachment %d: no error", id)
 		}
@@ -255,7 +255,7 @@ func TestAttachmentsDownloadWritesNothingForForeignOrLinkAttachments(t *testing.
 	}
 	// An unbound connection refuses a link as well.
 	resolved = exportResolved(server.URL, dir)
-	if _, err := handler(context.Background(), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(4, filepath.Join(dir, "x.bin")))); !isInvalidRequest(err) {
+	if _, err := handler(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(downloadArgs(4, filepath.Join(dir, "x.bin")))); !isInvalidRequest(err) {
 		t.Errorf("unbound link: %v", err)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
@@ -267,7 +267,7 @@ func TestAttachmentsDownloadRefusesAPathOutsideTheReleaseBeforeIO(t *testing.T) 
 	server := newAttachmentServer(t, false)
 	t.Setenv("TEST_TOKEN_ID", "")
 	t.Setenv("TEST_TOKEN_SECRET", "")
-	_, err := lookup(t, attachmentsDownload.ID)(context.Background(), exportResolved(server.URL, t.TempDir()), resolver(nil), nil,
+	_, err := lookup(t, attachmentsDownload.ID)(withFiles(context.Background()), exportResolved(server.URL, t.TempDir()), resolver(nil), nil,
 		json.RawMessage(downloadArgs(3, filepath.Join(t.TempDir(), "a"))))
 	if err == nil || len(server.requests()) != 0 {
 		t.Errorf("err = %v, requests = %v", err, server.requests())

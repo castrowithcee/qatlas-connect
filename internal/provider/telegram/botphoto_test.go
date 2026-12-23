@@ -14,7 +14,7 @@ import (
 
 func (e *mediaEnv) setProfilePhoto(arguments any) (any, error) {
 	raw, _ := json.Marshal(arguments)
-	return invokeProfileSetPhotoWith(capability.WithConfirmed(context.Background()), e.resolved, e.secrets, e.red,
+	return invokeProfileSetPhotoWith(capability.WithConfirmed(withFiles(context.Background())), e.resolved, e.secrets, e.red,
 		raw, e.client())
 }
 
@@ -70,7 +70,7 @@ func TestProfileToolsRefuseWithoutBotTargetBeforeSecret(t *testing.T) {
 	}
 	resolutions := 0
 	resolver := secret.NewWith(func(string) string { resolutions++; return testToken }, nil, nil, nil)
-	if _, err := invokeProfileRemovePhoto(context.Background(), resolvedWith("42"), resolver, nil, json.RawMessage(`{}`)); err == nil {
+	if _, err := invokeProfileRemovePhoto(withFiles(context.Background()), resolvedWith("42"), resolver, nil, json.RawMessage(`{}`)); err == nil {
 		t.Error("removephoto accepted without bot target")
 	}
 	if resolutions != 0 || e.lookups != 0 || len(e.requests) != 0 {

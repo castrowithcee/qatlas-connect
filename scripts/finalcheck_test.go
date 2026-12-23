@@ -48,7 +48,8 @@ func checkPartsCoverage(t *testing.T, file string) {
 
 	runs := map[string]string{}
 	for _, part := range wf.Jobs.Part.Strategy.Matrix.Include {
-		if part["os"] != "" && part["os"] != "ubuntu-latest" || part["packages"] == "" {
+		if part["os"] != "" && part["os"] != "ubuntu-latest" || part["packages"] == "" ||
+			part["race"] != "" { // runs packages of the other parts a second time
 			continue
 		}
 		for _, pkg := range matchArgs(module, all, strings.Fields(part["packages"])) {

@@ -222,14 +222,12 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 }
 
 // newDescribeCommand describes exactly one tool. The tool ID is the only argument: there is no second verb
-// below it, because the tool itself is the leaf of the public taxonomy. The former name "tool" stays a
-// hidden alias, so existing scripts keep working while help and documentation name the verb only.
-func newDescribeCommand(opts *Options, registry *capability.Registry, use string, hidden bool) *cobra.Command {
+// below it, because the tool itself is the leaf of the public taxonomy.
+func newDescribeCommand(opts *Options, registry *capability.Registry) *cobra.Command {
 	var full bool
 	cmd := &cobra.Command{
-		Use:    use + " <tool-id>",
-		Hidden: hidden,
-		Short:  "Describe one tool contract",
+		Use:   "describe <tool-id>",
+		Short: "Describe one tool contract",
 		Long: "Describe prints the compact contract of one tool: its ID, version, title, description, risk\n" +
 			"metadata, its arguments and result fields as tables, secret-free examples, and the\n" +
 			"connections that can run it, each with its invoke value and description. It is answered from\n" +
