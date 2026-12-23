@@ -350,11 +350,12 @@ copied from the answer:
 A configuration set groups sending settings that mail uses when a sender names the set or an identity has it as its
 default. `create` takes every option as a structured argument: `tracking_options`, `delivery_options`,
 `reputation_options`, `sending_options`, `tags`, `suppression_options`, `vdm_options`, `archiving_options`,
-`message_security_options`, and `contact_list_options`. `contact_list_options`, `tracking_options.message_threading`,
-and `delivery_options.shared_pool_delivery_mode` can only be set with `create`, and `get` does not return them. Each
-other option also has its own `put-...` tool. `get` returns the other options and the tags. `delete`
-removes the set with its event destinations; mail that names it afterwards is rejected. `put-sending-options` with
-`sending_enabled` false pauses sending with the set. `UpdateConfigurationSet` of the SES API is not offered yet.
+`message_security_options`, and `contact_list_options`. `get` returns the options and the tags; `contact_list_options`
+is left out when the set applies no list. `contact_list_options` and `tracking_options.message_threading` can only be
+set with `create`. Each other option except message security has its own `put-...` tool;
+`put-delivery-options` also sets `shared_pool_delivery_mode`, which is unchanged when left out. `delete` removes the set
+with its event destinations; mail that names it afterwards is rejected. `put-sending-options` with `sending_enabled`
+false pauses sending with the set. `UpdateConfigurationSet` of the SES API is not offered yet.
 
 Event destinations are read only. `aws.ses.configuration-set-event-destination.get` returns the destinations of a set,
 including their targets; the answer is untrusted data. These actions are not tools, because an event destination sends
@@ -390,16 +391,22 @@ untrusted data, and a part longer than 131072 characters is cut, which `truncate
 
 A contact list holds contacts and topics. A topic has a `topic_name`, a `display_name`, a `description`, and a
 `default_subscription_status` (`OPT_IN` or `OPT_OUT`) that applies to contacts who state no preference for it.
-`create` also takes `topics[].subscription_management`, which cannot be changed later, and `attributes_schema`, a map of
-attribute name to type (`STRING`, `NUMBER`, `BOOLEAN`, `DATE`).
-`contact-list.update` replaces the topics and the description: the topics given replace all existing ones. Deleting a
-list with `contact-list.delete` deletes all its contacts too.
+`create` also takes `topics[].subscription_management`, which cannot be changed for an existing topic, and
+`attributes_schema`, a map of attribute name to type (`STRING`, `NUMBER`, `BOOLEAN`, `DATE`). `get` returns the
+management of each topic and the schema as `attributes_schema_details`, with the status of each attribute.
+`contact-list.update` replaces the topics and the description: the topics given replace all existing ones, and what is
+left out is removed. `attributes_schema` is the exception: it is unchanged when left out, a map replaces the whole
+schema, and `{}` removes it. SES refuses to remove a topic a configuration set uses, and to change the schema while an
+attribute is `PENDING`. Deleting a list with `contact-list.delete` deletes all its contacts too; SES refuses it while a
+configuration set uses the list.
 
 ## Contacts and privacy
 
 A contact is an email address in one list, with `topic_preferences` (`OPT_IN` or `OPT_OUT` per topic), `unsubscribe_all`,
-and `attributes_data`, JSON text; `create` also takes `default_subscription_status` (`INHERIT` or `OPT_OUT`). The email address is limited to 254 characters. `contact.update` replaces preferences, state, and
-attributes, so what is left out is reset. `contact.list` filters by `filtered_status` and `topic_filter`. Contacts are
+and `attributes_data`, JSON text; `create` and `update` also take `default_subscription_status` (`INHERIT` or
+`OPT_OUT`), which `get` and `list` return. The email address is limited to 254 characters. `contact.update` replaces
+preferences, state, and attributes, so what is left out is reset; `default_subscription_status` is unchanged when left
+out. `contact.list` filters by `filtered_status` and `topic_filter`. Contacts are
 added one by one with `contact.create` or from a file in S3 with [`import-job.create`](ses-deliverability.md).
 
 Email addresses and attributes are personal data. They are classified as recipient data (`aws-ses-recipient-data`) in the

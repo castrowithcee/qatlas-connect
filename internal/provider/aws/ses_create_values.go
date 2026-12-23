@@ -9,7 +9,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
-// Rules the SES API states for members of the create tools that the input schema does not carry.
+// Rules the SES API states for members of the create and update tools that the input schema does not carry.
 
 func init() {
 	registerGuard("ses-message-threading", checkSESMessageThreading)
