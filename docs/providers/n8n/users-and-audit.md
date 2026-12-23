@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # n8n users and security audit
@@ -19,11 +19,10 @@ contract of every change is in [workflows.md](workflows.md#changes-and-their-ret
 | Profile | Tools |
 | --- | --- |
 | `users-read` | `n8n.users.list`, `n8n.users.get` |
-| `users-manage` | `n8n.users.list`, `n8n.users.get`, `n8n.users.set-role` |
 | `audit` | `n8n.audit.generate` |
 
-These are in none of the other profiles. `n8n.users.delete` is in no profile and offered only by a `tools`
-list.
+These are in none of the other profiles. `n8n.users.set-role` and `n8n.users.delete` are in no profile and offered
+only by a `tools` list.
 
 ## Users
 
