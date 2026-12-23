@@ -14,6 +14,20 @@ const (
 	logFieldTo   kit.FieldID = "to"
 )
 
+// resetDays sets what the user did not choose to its start at now: the single day today, and the range the last week.
+func (lv *logView) resetDays(now time.Time) {
+	today := now.In(time.Local)
+	if !lv.pickedMode {
+		lv.mode = logModeDay
+	}
+	if !lv.pickedDay {
+		lv.day = today.Format(logDateLayout)
+	}
+	if !lv.pickedRange {
+		lv.from, lv.to = today.AddDate(0, 0, -6).Format(logDateLayout), today.Format(logDateLayout)
+	}
+}
+
 // openLogDateDialog opens the form of the bar's date field over the Logs: one day, or from and to. The save
 // key or its button takes the days, back or its button closes it without a question, since nothing is saved.
 func (m *Model) openLogDateDialog() {
@@ -81,10 +95,11 @@ func (m *Model) applyLogDates(f *kit.Form) tea.Cmd {
 		return nil
 	}
 	if day, ok := days[logFieldDay]; ok {
-		lv.day = day
+		lv.day, lv.pickedDay = day, true
 	} else {
-		lv.from, lv.to = days[logFieldFrom], days[logFieldTo]
+		lv.from, lv.to, lv.pickedRange = days[logFieldFrom], days[logFieldTo], true
 	}
+	lv.pickedMode = true
 	m.closeModal()
 	return m.loadLogs()
 }
