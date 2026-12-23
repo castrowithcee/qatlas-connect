@@ -2882,8 +2882,6 @@ internal/provider/nextcloud/deck_attachments_write_test.go:TestDeckAttachmentsUp
 internal/provider/nextcloud/deck_boards_write.go:readDeckWriteArguments 34 16
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsDeleteDeletesOnceAndIsAllowListOnly 45 26
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsUnclearOutcomeIsNeverRepeated 66 12
-internal/provider/nextcloud/deck_cards_write.go 528
-internal/provider/nextcloud/deck_cards_write.go:readDeckCardArguments 71 30
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsCreateMoveDeleteSendOneFixedRequest 56 29
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsDeleteIsAllowListOnly 33 17
 internal/provider/nextcloud/deck_comments.go 512
