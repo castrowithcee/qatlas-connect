@@ -1371,7 +1371,7 @@ func TestChangedNameOfAnExistingEntryIsARenameNotACopy(t *testing.T) {
 	focusField(t, m, "name")
 	clearField(t, m)
 	typeText(t, m, "renamed")
-	press(t, m, "f2")
+	pump(t, m, "f2")
 	if m.screen != screenRename || m.rename == nil || m.rename.plan == nil {
 		t.Fatalf("F2 = screen %v, want the dry run", m.screen)
 	}

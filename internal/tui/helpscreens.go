@@ -130,7 +130,7 @@ var dialogTitles = []textID{
 var (
 	setupStepNames  = lowered(setupTitles[:])
 	exportStepNames = [exportSteps]string{exportSelect: "select", exportMode: "mode", exportPassphrase: "passphrase",
-		exportPlainConfirm: "plain", exportTarget: "target", exportPreview: "preview", exportResult: "result"}
+		exportTarget: "target", exportPreview: "preview", exportResult: "result"}
 	importStepNames = [importSteps]string{importFile: "file", importPassphrase: "passphrase", importMode: "mode",
 		importPreview: "preview", importResult: "result", importApprove: "approve", importDelete: "delete"}
 )

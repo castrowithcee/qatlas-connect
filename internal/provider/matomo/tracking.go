@@ -7,7 +7,6 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -71,7 +70,8 @@ const trackingContextBaseSchema = `"url":{"type":"string","minLength":1,"maxLeng
 	`"campaignKeyword":{"type":"string","minLength":1,"maxLength":255},` +
 	`"visitCount":{"type":"integer","minimum":1,"maximum":2147483647},` +
 	`"firstVisitTime":{"type":"integer","minimum":946684800,"maximum":4102444800},` +
-	`"previousVisitTime":{"type":"integer","minimum":946684800,"maximum":4102444800}`
+	`"previousVisitTime":{"type":"integer","minimum":946684800,"maximum":4102444800},` +
+	trackingClientSchema
 
 const trackingOverrideSchema = `"clientIp":{"type":"string","minLength":2,"maxLength":45},` +
 	`"timestamp":{"type":"integer","minimum":946684800,"maximum":4102444800},` +
@@ -113,7 +113,7 @@ func trackingRisk() capability.Risk {
 }
 
 func trackingContextArguments() []capability.Argument {
-	return []capability.Argument{
+	return append([]capability.Argument{
 		idSiteArgument(),
 		{Name: "url", Required: true, Description: "Address of the page the visitor is on, an http or https address up " +
 			"to 2048 characters; passed on as text and never fetched"},
@@ -153,7 +153,7 @@ func trackingContextArguments() []capability.Argument {
 		{Name: "longitude", Description: "Overrides the visitor's longitude (long), -180 to 180 degrees; needs the token"},
 		{Name: "dimensions", Description: "Values of custom dimensions of the visit or the action, keyed by dimension " +
 			"ID from matomo.dimensions.list as a number, at most 20, each up to 255 characters (dimension1, dimension2, ...)"},
-	}
+	}, trackingClientArguments()...)
 }
 
 var trackingResultFields = []capability.Field{
@@ -170,12 +170,13 @@ var trackingRecordPageView = capability.Descriptor{
 	Tags: []string{"matomo", "tracking", "page-view", "create"}, Risk: trackingRisk(), Provider: Provider,
 	RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + idSiteSchema + `,` + trackingContextSchema + `,` +
-		trackingPerformanceSchema + `},"required":["url"],"additionalProperties":false}`),
+		trackingPerformanceSchema + `,` + productViewSchema + `},"required":["url"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(trackingOutputSchema),
-	Arguments:    append(trackingContextArguments(), trackingPerformanceArguments()...),
+	Arguments:    append(append(trackingContextArguments(), trackingPerformanceArguments()...), productViewArgument()),
 	Fields:       trackingResultFields,
 	Examples: []capability.Example{{Description: "Record a page view of website 1",
-		Arguments: json.RawMessage(`{"idSite":1,"url":"https://example.org/pricing","pageTitle":"Pricing"}`)}},
+		Arguments: json.RawMessage(`{"idSite":1,"url":"https://example.org/pricing","pageTitle":"Pricing","cookiesSupported":true,` +
+			`"clientHints":{"platform":"Linux","mobile":false}}`)}, productViewExample},
 }
 
 var trackingRecordEvent = capability.Descriptor{
@@ -292,6 +293,7 @@ type trackingContext struct {
 	City              *string           `json:"city"`
 	Latitude          *float64          `json:"latitude"`
 	Longitude         *float64          `json:"longitude"`
+	trackingClient
 }
 
 // trackingText validates an optional text and stores it. A blank text is refused: Matomo ignores it silently.
@@ -369,6 +371,8 @@ func (c *trackingContext) values() (url.Values, error) {
 		trackingRange(form, "_idvc", "visitCount", asInt64(c.VisitCount), 1, math.MaxInt32),
 		trackingRange(form, "_idts", "firstVisitTime", c.FirstVisitTime, minTrackingTime, maxTrackingTime),
 		trackingRange(form, "_viewts", "previousVisitTime", c.PreviousVisitTime, minTrackingTime, maxTrackingTime),
+		trackingDimensions(form, c.Dimensions),
+		c.trackingClient.store(form),
 	} {
 		if step != nil {
 			return nil, step
@@ -385,21 +389,6 @@ func (c *trackingContext) values() (url.Values, error) {
 		form.Set("h", strconv.Itoa(*c.Hour))
 		form.Set("m", strconv.Itoa(*c.Minute))
 		form.Set("s", strconv.Itoa(*c.Second))
-	}
-	if len(c.Dimensions) > maxDimensions {
-		return nil, invalidArgument("dimensions holds at most 20 values")
-	}
-	ids := make([]string, 0, len(c.Dimensions))
-	for id := range c.Dimensions {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		value := c.Dimensions[id]
-		if !dimensionPattern.MatchString(id) || !formText(value) || utf8.RuneCountInString(value) > maxTrackingShort {
-			return nil, invalidArgument("a dimension needs a numeric ID and a text of at most 255 characters")
-		}
-		form.Set("dimension"+id, value)
 	}
 	return form, nil
 }
@@ -533,35 +522,6 @@ func record(ctx context.Context, resolved *config.Resolved, secrets *secret.Reso
 		return nil, err
 	}
 	return &TrackingSent{IDSite: site, Sent: true, Message: trackingSent}, nil
-}
-
-func pageViewEntry() (any, *trackingContext, func(url.Values) error) {
-	var args struct {
-		trackingContext
-		Performance    map[string]*int `json:"performance"`
-		GenerationTime *int            `json:"generationTime"`
-	}
-	return &args, &args.trackingContext, func(form url.Values) error {
-		timings := map[string]string{"network": "pf_net", "server": "pf_srv", "transfer": "pf_tfr",
-			"domProcessing": "pf_dm1", "domCompletion": "pf_dm2", "onLoad": "pf_onl"}
-		if len(args.Performance) > len(timings) {
-			return invalidArgument("performance names only the six timings")
-		}
-		for name, value := range args.Performance {
-			key, known := timings[name]
-			if !known || value == nil || *value < 0 || *value > maxTrackingMillis {
-				return invalidArgument("performance holds only the six timings, each 0 to 3600000 milliseconds")
-			}
-			form.Set(key, strconv.Itoa(*value))
-		}
-		if args.GenerationTime != nil {
-			if *args.GenerationTime < 0 || *args.GenerationTime > maxTrackingMillis {
-				return invalidArgument("generationTime must be 0 to 3600000 milliseconds")
-			}
-			form.Set("gt_ms", strconv.Itoa(*args.GenerationTime))
-		}
-		return nil
-	}
 }
 
 func invokeTrackingRecordPageView(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

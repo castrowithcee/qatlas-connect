@@ -96,11 +96,13 @@ func (m *Model) askUpdate() {
 	m.clearMessages()
 }
 
-// updateBlocker names the store or vault work in flight, if any. An installation locks the vault process
-// and replaces the program, which such work must not meet halfway: a vault process still starting would be
-// refused by the new program, and a restart would not happen.
+// updateBlocker names the installation, store, or vault work in flight, if any. An installation locks the
+// vault process and replaces the program, which such work must not meet halfway: a vault process still
+// starting would be refused by the new program, and a restart would not happen.
 func (m *Model) updateBlocker() string {
 	switch {
+	case m.updating:
+		return tr(tUpdateBlockerInstall)
 	case m.busy != "":
 		return m.busy
 	case m.vaultBusy:

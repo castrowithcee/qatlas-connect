@@ -356,6 +356,39 @@ func TestChoosingAVersionMeetsTheBlockersOfU(t *testing.T) {
 	}
 }
 
+// The list can arrive after an installation was started with u, because its lookup runs in the background.
+func TestNoSecondInstallationStartsBesideARunningOne(t *testing.T) {
+	for name, move := range map[string]string{"newer release": "up", "rollback": "down"} {
+		t.Run(name, func(t *testing.T) {
+			fake := choosable()
+			m := startedVersions(t, fake)
+			pump(t, m, ":")
+			typeText(t, m, "version")
+			_, lookup := m.Update(keyMsg("enter"))
+			if !m.versionsLoading {
+				t.Fatal("the lookup did not start")
+			}
+			pump(t, m, "U")
+			if _, install := m.Update(keyMsg("y")); install == nil || !m.updating {
+				t.Fatalf("the update did not start: status %q", m.status)
+			}
+			deliver(m, lookup)
+			if m.screen != screenVersions {
+				t.Fatalf("the late list did not open: screen %v", m.screen)
+			}
+			m.Update(keyMsg(move))
+			m.Update(keyMsg("enter"))
+			_, second := m.Update(keyMsg("y"))
+			if second != nil || m.screen == screenUpdate || !strings.Contains(m.status, "running installation") {
+				t.Errorf("a second installation was offered: screen %v status %q", m.screen, m.status)
+			}
+			if len(fake.installed) != 0 || len(fake.prepared) != 0 {
+				t.Errorf("installed %v prepared %v", fake.installed, fake.prepared)
+			}
+		})
+	}
+}
+
 func TestTheRunningVersionIsNotInstalledAgain(t *testing.T) {
 	fake := choosable()
 	m := startedVersions(t, fake)

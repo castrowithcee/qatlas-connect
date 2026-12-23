@@ -544,6 +544,9 @@ type contentArguments struct {
 	Content   *string `json:"content_base64"`
 	LocalPath *string `json:"local_path"`
 	ETag      string  `json:"etag"`
+	// ModifiedAt and CreatedAt are accepted by create only; the schema of every other tool refuses them.
+	ModifiedAt *string `json:"modified_at"`
+	CreatedAt  *string `json:"created_at"`
 }
 
 func openForContent(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, raw json.RawMessage) (*Client, contentArguments, error) {
