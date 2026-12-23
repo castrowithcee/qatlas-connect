@@ -44,7 +44,7 @@ func systemHome() (string, error) {
 // processEnvironment is the whole environment of a vault process, whoever starts it. A user without a home
 // directory in the user database gets none.
 func processEnvironment() []string {
-	var env []string
+	env := []string{} // never nil, which would mean the environment of the starter
 	for _, name := range keptVariables {
 		if value, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+value)

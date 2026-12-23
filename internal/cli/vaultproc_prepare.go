@@ -9,6 +9,9 @@ import (
 // place of the configuration; PrepareVaultServe removes the variables that do.
 var vaultServePlaceNamed bool
 
+// vaultServePrepared reports that PrepareVaultServe fixed the environment; 'vault serve' does not run without.
+var vaultServePrepared bool
+
 // PrepareVaultServe gives the process of 'qconnect vault serve' its fixed environment (see
 // vaultproc.FixEnvironment) and does nothing for any other command line. The program calls it before Run, so
 // that nothing of the run reads a variable of whoever started the process.
@@ -17,5 +20,9 @@ func PrepareVaultServe(args []string) error {
 		return nil
 	}
 	vaultServePlaceNamed = config.PlaceNamed()
-	return vaultproc.FixEnvironment()
+	if err := vaultproc.FixEnvironment(); err != nil {
+		return err
+	}
+	vaultServePrepared = true
+	return nil
 }

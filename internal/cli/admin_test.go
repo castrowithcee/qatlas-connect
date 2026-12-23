@@ -111,6 +111,8 @@ func prepareAsQatlas() {
 		if err := PrepareVaultServe(os.Args[1:]); err != nil {
 			panic(err)
 		}
+	} else {
+		vaultServePrepared = true
 	}
 	if dir := os.Getenv(environDirEnv); dir != "" && slices.Contains(os.Args, "serve") {
 		_ = os.WriteFile(filepath.Join(dir, strconv.Itoa(os.Getpid())), []byte(strings.Join(os.Environ(), "\n")), 0o600)

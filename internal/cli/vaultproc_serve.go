@@ -24,6 +24,10 @@ const vaultProcessPlatform = true
 // refuses before it reads anything. As a successor it is started by a running vault process from the program
 // an update installed; only a platform that hands the vault over starts one (see vaultHandoverPlatform).
 func runVaultServe(opts *Options, _ *capability.Registry, successor bool) error {
+	byHand := &UsageError{errors.New("'qconnect vault serve' is started by 'qconnect vault unlock'; run that instead")}
+	if !vaultServePrepared {
+		return byHand
+	}
 	path, err := absConfigPath(opts)
 	if err != nil {
 		return err
@@ -35,7 +39,7 @@ func runVaultServe(opts *Options, _ *capability.Registry, successor bool) error 
 	err = vaultproc.Serve(context.Background(), vaultproc.ServeOptions{ConfigPath: path, Successor: successor,
 		SuccessorConfig: successorConfigPath, TrustedKeys: keys, Clock: invokeLogClock})
 	if errors.Is(err, vaultproc.ErrNotStarted) {
-		return &UsageError{errors.New("'qconnect vault serve' is started by 'qconnect vault unlock'; run that instead")}
+		return byHand
 	}
 	return err
 }
