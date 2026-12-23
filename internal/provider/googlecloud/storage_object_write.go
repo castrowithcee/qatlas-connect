@@ -28,8 +28,8 @@ const (
 	objectsPatchID   = Provider + ".objects.patch"
 )
 
-// This file holds the four tools that write objects (storage v1, revision 20261114): objects.insert (a multipart
-// upload), objects.copy, objects.compose, and objects.patch. Every tool builds its request from structured
+// This file holds three of the four tools that write objects (storage v1, revision 20261114): objects.insert (a
+// multipart upload), objects.compose, and objects.patch; objects.copy has its own file. Every tool builds its request from structured
 // arguments. An object is never overwritten unless overwrite is true, and no tool can make an object readable
 // by anyone but the principals the bucket already names: the predefined ACLs publicRead and authenticatedRead
 // and every acl object are no argument, and the metadata of a copy and the body of a patch are built from a
@@ -372,6 +372,8 @@ type objectsInsertArguments struct {
 	ContentEncodingKind string `json:"content_encoding_kind"`
 	objectWriteFieldsArguments
 	writeGuardsArguments
+	objectHoldsArguments
+	objectChecksumArguments
 	KMSKeyName            string `json:"kms_key_name"`
 	PredefinedACL         string `json:"predefined_acl"`
 	IfGenerationMatch     string `json:"if_generation_match"`
@@ -428,6 +430,9 @@ func (a objectsInsertArguments) check() ([]byte, error) {
 	if err := a.writeGuardsArguments.check(); err != nil {
 		return nil, err
 	}
+	if err := a.objectChecksumArguments.check(); err != nil {
+		return nil, err
+	}
 	if _, err := overwriteGeneration(a.Overwrite, a.IfGenerationMatch); err != nil {
 		return nil, err
 	}
@@ -437,7 +442,7 @@ func (a objectsInsertArguments) check() ([]byte, error) {
 func (a objectsInsertArguments) summary(size int) string {
 	out := "Upload " + strconv.Itoa(size) + " bytes as object " + quoted(a.Name) + " in bucket " + quoted(a.Bucket) +
 		" (" + classNote(a.StorageClass, "storage class: the default class of the bucket") + "); " +
-		overwriteNote(a.Overwrite)
+		overwriteNote(a.Overwrite) + a.objectHoldsArguments.note()
 	if a.PredefinedACL != "" {
 		out += "; predefined ACL " + a.PredefinedACL
 	}
@@ -477,7 +482,8 @@ var objectsInsert = capability.Descriptor{
 		`},"content_encoding_kind":{"type":"string","enum":["text","base64"]},` + objectFieldProps("", true) +
 		`,"kms_key_name":` + writeKMSProp + `,"predefined_acl":` + writeACLProp + `,"if_generation_match":` +
 		writeGenerationOne + `,"if_metageneration_match":` + writeGenerationOne + `,` + writeGuardProps +
-		`,"overwrite":` + writeOverwriteProp + `,` + storageUserProjectProp + `},"required":["bucket","name","content"],"additionalProperties":false}`),
+		`,"overwrite":` + writeOverwriteProp + `,` + objectHoldProps + `,` + objectChecksumProps + `,` +
+		storageUserProjectProp + `},"required":["bucket","name","content"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(objectSchema),
 	Arguments: []capability.Argument{storageBucketArgument,
 		{Name: "name", Required: true, Description: "Name of the object to create, at most 1024 bytes of UTF-8 " +
@@ -491,7 +497,8 @@ var objectsInsert = capability.Descriptor{
 		writeLanguageArgument, writeMetadataArgument, writeContextsArgument, writeCustomTimeArgument,
 		writeClassArgument, writeKMSArgument, writeACLArgument, writeIfGenerationArgument,
 		writeIfMetagenerationArgument, writeProjectionArgument, writeIfGenerationNotMatchArgument,
-		writeIfMetagenerationNotMatchArgument, writeOverwriteArgument, storageUserProjectArgument},
+		writeIfMetagenerationNotMatchArgument, writeOverwriteArgument, writeTemporaryHoldArgument,
+		writeEventBasedHoldArgument, writeCRC32CArgument, writeMD5Argument, storageUserProjectArgument},
 	Fields: objectWriteFields,
 	Examples: []capability.Example{{
 		Description: "Create a text object that must not exist yet",
@@ -518,6 +525,8 @@ func handleObjectsInsert(ctx context.Context, resolved *config.Resolved, secrets
 	metadata := a.objectWriteFieldsArguments.body()
 	metadata["name"] = a.Name
 	delete(metadata, "contentType")
+	a.objectHoldsArguments.apply(metadata)
+	a.objectChecksumArguments.apply(metadata)
 	contentType := "application/octet-stream"
 	if a.ContentType != "" {
 		contentType = a.ContentType
@@ -544,205 +553,6 @@ func handleObjectsInsert(ctx context.Context, resolved *config.Resolved, secrets
 	return writtenObject(op, wire, a.Bucket, a.Name)
 }
 
-// --- objects.copy ---
-
-type objectsCopyArguments struct {
-	SourceBucket      string `json:"source_bucket"`
-	SourceObject      string `json:"source_object"`
-	SourceGeneration  string `json:"source_generation"`
-	DestinationBucket string `json:"destination_bucket"`
-	DestinationObject string `json:"destination_object"`
-	writeGuardsArguments
-	IfMetagenerationMatch          string                      `json:"if_metageneration_match"`
-	IfSourceGenerationNotMatch     string                      `json:"if_source_generation_not_match"`
-	IfSourceMetagenerationMatch    string                      `json:"if_source_metageneration_match"`
-	IfSourceMetagenerationNotMatch string                      `json:"if_source_metageneration_not_match"`
-	DestinationMetadata            *objectWriteFieldsArguments `json:"destination_metadata"`
-	DestinationKMSKeyName          string                      `json:"destination_kms_key_name"`
-	DestinationPredefinedACL       string                      `json:"destination_predefined_acl"`
-	IfGenerationMatch              string                      `json:"if_generation_match"`
-	IfSourceGenerationMatch        string                      `json:"if_source_generation_match"`
-	Overwrite                      bool                        `json:"overwrite"`
-	UserProject                    string                      `json:"user_project"`
-}
-
-func (a objectsCopyArguments) class() string {
-	if a.DestinationMetadata != nil {
-		return a.DestinationMetadata.StorageClass
-	}
-	return ""
-}
-
-func (a objectsCopyArguments) check() error {
-	for _, check := range []error{checkBucket(a.SourceBucket), checkBucket(a.DestinationBucket),
-		checkWriteName("source_object", a.SourceObject), checkWriteName("destination_object", a.DestinationObject),
-		checkNumberArgument("source_generation", a.SourceGeneration),
-		checkNumberArgument("if_source_generation_match", a.IfSourceGenerationMatch),
-		checkNumberArgument("if_metageneration_match", a.IfMetagenerationMatch),
-		checkNumberArgument("if_source_generation_not_match", a.IfSourceGenerationNotMatch),
-		checkNumberArgument("if_source_metageneration_match", a.IfSourceMetagenerationMatch),
-		checkNumberArgument("if_source_metageneration_not_match", a.IfSourceMetagenerationNotMatch),
-		a.writeGuardsArguments.check(),
-		checkWriteACL("destination_predefined_acl", a.DestinationPredefinedACL),
-		checkWriteKMS("destination_kms_key_name", a.DestinationKMSKeyName)} {
-		if check != nil {
-			return check
-		}
-	}
-	if a.DestinationMetadata != nil {
-		if err := a.DestinationMetadata.check("destination_metadata."); err != nil {
-			return err
-		}
-	}
-	if _, err := overwriteGeneration(a.Overwrite, a.IfGenerationMatch); err != nil {
-		return err
-	}
-	return fitConfirmation(a.summary())
-}
-
-func (a objectsCopyArguments) summary() string {
-	source := "object " + quoted(a.SourceObject)
-	if a.SourceGeneration != "" {
-		source += " (generation " + a.SourceGeneration + ")"
-	}
-	out := "Copy " + source + " of bucket " + quoted(a.SourceBucket) + " to object " + quoted(a.DestinationObject) +
-		" in bucket " + quoted(a.DestinationBucket) + " (size of the source object; " +
-		classNote(a.class(), "no storage class given, so Google applies its default") + "); " +
-		overwriteNote(a.Overwrite)
-	if a.DestinationPredefinedACL != "" {
-		out += "; predefined ACL " + a.DestinationPredefinedACL
-	}
-	return out
-}
-
-func objectsCopySummary(raw json.RawMessage) string {
-	var a objectsCopyArguments
-	if json.Unmarshal(raw, &a) != nil {
-		return ""
-	}
-	return a.summary()
-}
-
-var objectsCopyRisk = func() capability.Risk {
-	risk := storageChangeRisk(capability.EffectCreate)
-	risk.DataSensitivity = contentSensitivity
-	return risk
-}()
-
-var objectsCopy = capability.Descriptor{
-	ID: objectsCopyID, Version: 1, Title: "Copy a Cloud Storage object",
-	Description: "Copy one object to another name, in the same bucket or another (objects.copy): optionally a " +
-		"specific source generation, with new metadata for the copy (destination_metadata, from a fixed list of " +
-		"fields), a Cloud KMS key, and a predefined ACL. Source and destination bucket must each belong to a " +
-		"project in the targets: Qatlas proves both, one after the other, before the copy is sent. Nothing is " +
-		"overwritten unless overwrite is true: otherwise the call sets ifGenerationMatch=0 and Google refuses " +
-		"with 412 when the destination exists. The size of the copy is that of the source, which the " +
-		"confirmation cannot show. The result is the new object, not its content." + objectWriteTail,
-	Tags: []string{"google", "cloud", "storage", "objects", "copy", "create"}, Risk: objectsCopyRisk,
-	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"source_bucket":` + bucketProp() +
-		`,"source_object":{"type":"string","minLength":1,"maxLength":1024},"source_generation":` + writeGenerationOne +
-		`,"destination_bucket":` + bucketProp() + `,"destination_object":{"type":"string","minLength":1,` +
-		`"maxLength":1024},"destination_metadata":{"type":"object","properties":{` + objectFieldProps("", true) +
-		`},"additionalProperties":false},"destination_kms_key_name":` + writeKMSProp +
-		`,"destination_predefined_acl":` + writeACLProp + `,"if_generation_match":` + writeGenerationOne +
-		`,"if_source_generation_match":` + writeGenerationOne + `,"if_metageneration_match":` +
-		writeGenerationOne + `,"if_source_generation_not_match":` + writeGenerationOne +
-		`,"if_source_metageneration_match":` + writeGenerationOne + `,"if_source_metageneration_not_match":` +
-		writeGenerationOne + `,` + writeGuardProps + `,"overwrite":` + writeOverwriteProp + `,` +
-		storageUserProjectProp + `},"required":["source_bucket","source_object","destination_bucket",` +
-		`"destination_object"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(objectSchema),
-	Arguments: []capability.Argument{
-		{Name: "source_bucket", Required: true, Description: "Bucket of the object to copy; never a path or URL"},
-		{Name: "source_object", Required: true, Description: "Name of the object to copy, at most 1024 bytes"},
-		{Name: "source_generation", Description: "Generation of the source object to copy, a decimal number; the " +
-			"live version when omitted"},
-		{Name: "destination_bucket", Required: true, Description: "Bucket the copy goes to; never a path or URL"},
-		{Name: "destination_object", Required: true, Description: "Name of the copy, at most 1024 bytes of UTF-8 " +
-			"without control or format characters. It is part of the confirmation, so a name that does not fit " +
-			"is refused"},
-		{Name: "destination_metadata", Description: "New metadata of the copy as an object with the members " +
-			"content_type, cache_control, content_disposition, content_encoding, content_language, metadata, " +
-			"contexts, custom_time, and storage_class (each as in objects.insert); without it the copy keeps the metadata " +
-			"of the source"},
-		{Name: "destination_kms_key_name", Description: writeKMSArgument.Description},
-		{Name: "destination_predefined_acl", Description: writeACLArgument.Description},
-		writeIfGenerationArgument,
-		{Name: "if_source_generation_match", Description: "Only copy if the generation of the source object is " +
-			"this decimal number"},
-		writeIfMetagenerationArgument,
-		{Name: "if_source_generation_not_match", Description: "Only copy if the generation of the source object is " +
-			"not this decimal number"},
-		{Name: "if_source_metageneration_match", Description: "Only copy if the metageneration of the source " +
-			"object is this decimal number"},
-		{Name: "if_source_metageneration_not_match", Description: "Only copy if the metageneration of the source " +
-			"object is not this decimal number"},
-		writeProjectionArgument, writeIfGenerationNotMatchArgument, writeIfMetagenerationNotMatchArgument,
-		writeOverwriteArgument, storageUserProjectArgument},
-	Fields: objectWriteFields,
-	Examples: []capability.Example{{
-		Description: "Copy an object into another bucket",
-		Arguments: json.RawMessage(`{"source_bucket":"example-bucket","source_object":"a.txt",` +
-			`"destination_bucket":"archive-bucket","destination_object":"2026/a.txt"}`),
-	}},
-}
-
-func bucketProp() string {
-	return `{"type":"string","minLength":3,"maxLength":63,"pattern":"^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$"}`
-}
-
-func copyPath(a objectsCopyArguments) string {
-	return objectPath(a.SourceBucket, a.SourceObject) + "/copyTo/b/" + url.PathEscape(a.DestinationBucket) + "/o/" +
-		url.PathEscape(a.DestinationObject)
-}
-
-func handleObjectsCopy(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	const op = "copy object"
-	var a objectsCopyArguments
-	if err := json.Unmarshal(raw, &a); err != nil {
-		return nil, failure(op, "the validated arguments could not be read")
-	}
-	if err := a.check(); err != nil {
-		return nil, err
-	}
-	generation, _ := overwriteGeneration(a.Overwrite, a.IfGenerationMatch)
-	var payload []byte
-	if a.DestinationMetadata != nil {
-		if body := a.DestinationMetadata.body(); len(body) > 0 {
-			var err error
-			if payload, err = json.Marshal(body); err != nil {
-				return nil, failure(op, "the request could not be built")
-			}
-		}
-	}
-	s, err := openStorage(ctx, op, objectsCopyID, []namedProject{{"user_project", a.UserProject}}, resolved,
-		secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	// Both buckets are bound by their own reading before the copy is sent; change binds the destination.
-	if a.SourceBucket != a.DestinationBucket {
-		if err := s.bindBucket(ctx, objectsCopyID, a.SourceBucket, a.UserProject); err != nil {
-			return nil, err
-		}
-	}
-	query := url.Values{}
-	setQueryValues(query, mergeValues(map[string]string{"sourceGeneration": a.SourceGeneration,
-		"destinationKmsKeyName": a.DestinationKMSKeyName, "destinationPredefinedAcl": a.DestinationPredefinedACL,
-		"ifGenerationMatch": generation, "ifSourceGenerationMatch": a.IfSourceGenerationMatch,
-		"ifMetagenerationMatch": a.IfMetagenerationMatch, "ifSourceGenerationNotMatch": a.IfSourceGenerationNotMatch,
-		"ifSourceMetagenerationMatch":    a.IfSourceMetagenerationMatch,
-		"ifSourceMetagenerationNotMatch": a.IfSourceMetagenerationNotMatch}, a.writeGuardsArguments.values()))
-	var wire json.RawMessage
-	if err := s.change(ctx, storageChange{op: op, tool: objectsCopyID, method: http.MethodPost, path: copyPath(a),
-		bucket: a.DestinationBucket, userProject: a.UserProject, query: query, payload: payload}, &wire); err != nil {
-		return nil, err
-	}
-	return writtenObject(op, wire, a.DestinationBucket, a.DestinationObject)
-}
-
 // --- objects.compose ---
 
 type composeSource struct {
@@ -752,18 +562,18 @@ type composeSource struct {
 }
 
 type objectsComposeArguments struct {
-	Bucket                string            `json:"bucket"`
-	DestinationObject     string            `json:"destination_object"`
-	SourceObjects         []composeSource   `json:"source_objects"`
-	ContentType           string            `json:"content_type"`
-	Contexts              map[string]string `json:"contexts"`
-	DropContextGroups     []string          `json:"drop_context_groups"`
-	IfMetagenerationMatch string            `json:"if_metageneration_match"`
-	DestinationACL        string            `json:"destination_predefined_acl"`
-	KMSKeyName            string            `json:"kms_key_name"`
-	IfGenerationMatch     string            `json:"if_generation_match"`
-	Overwrite             bool              `json:"overwrite"`
-	UserProject           string            `json:"user_project"`
+	Bucket            string          `json:"bucket"`
+	DestinationObject string          `json:"destination_object"`
+	SourceObjects     []composeSource `json:"source_objects"`
+	objectWriteFieldsArguments
+	objectHoldsArguments
+	DropContextGroups     []string `json:"drop_context_groups"`
+	IfMetagenerationMatch string   `json:"if_metageneration_match"`
+	DestinationACL        string   `json:"destination_predefined_acl"`
+	KMSKeyName            string   `json:"kms_key_name"`
+	IfGenerationMatch     string   `json:"if_generation_match"`
+	Overwrite             bool     `json:"overwrite"`
+	UserProject           string   `json:"user_project"`
 }
 
 func (a objectsComposeArguments) check() error {
@@ -786,7 +596,7 @@ func (a objectsComposeArguments) check() error {
 			}
 		}
 	}
-	if err := (objectWriteFieldsArguments{ContentType: a.ContentType, Contexts: a.Contexts}).check(""); err != nil {
+	if err := a.objectWriteFieldsArguments.check(""); err != nil {
 		return err
 	}
 	if len(a.DropContextGroups) > 1 || len(a.DropContextGroups) == 1 && a.DropContextGroups[0] != "custom" {
@@ -809,8 +619,9 @@ func (a objectsComposeArguments) check() error {
 
 func (a objectsComposeArguments) summary() string {
 	out := "Compose " + strconv.Itoa(len(a.SourceObjects)) + " objects of bucket " + quoted(a.Bucket) +
-		" into object " + quoted(a.DestinationObject) + " (size: the sum of the sources; storage class: the " +
-		"default class of the bucket); " + overwriteNote(a.Overwrite)
+		" into object " + quoted(a.DestinationObject) + " (size: the sum of the sources; " +
+		classNote(a.StorageClass, "storage class: the default class of the bucket") + "); " +
+		overwriteNote(a.Overwrite) + a.objectHoldsArguments.note()
 	if a.DestinationACL != "" {
 		out += "; predefined ACL " + a.DestinationACL
 	}
@@ -845,8 +656,8 @@ var objectsCompose = capability.Descriptor{
 		`{"type":"string","minLength":1,"maxLength":1024},"source_objects":{"type":"array","minItems":2,` +
 		`"maxItems":32,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,` +
 		`"maxLength":1024},"generation":` + writeGenerationOne + `,"if_generation_match":` + writeGenerationOne +
-		`},"required":["name"],"additionalProperties":false}},"content_type":` + writeContentTypeProp +
-		`,"contexts":` + writeMetadataProp + `,"drop_context_groups":{"type":"array","maxItems":1,"items":` +
+		`},"required":["name"],"additionalProperties":false}},` + objectFieldProps("", true) + `,` + objectHoldProps +
+		`,"drop_context_groups":{"type":"array","maxItems":1,"items":` +
 		`{"type":"string","enum":["custom"]}},"destination_predefined_acl":` + writeACLProp + `,"kms_key_name":` +
 		writeKMSProp + `,"if_generation_match":` + writeGenerationOne + `,"if_metageneration_match":` +
 		writeGenerationOne + `,"overwrite":` + writeOverwriteProp + `,` +
@@ -863,7 +674,9 @@ var objectsCompose = capability.Descriptor{
 		{Name: "content_type", Description: "Content type of the composed object; application/octet-stream when " +
 			"omitted"},
 		{Name: "destination_predefined_acl", Description: writeACLArgument.Description},
-		writeContextsArgument,
+		writeCacheControlArgument, writeDispositionArgument, writeEncodingArgument, writeLanguageArgument,
+		writeMetadataArgument, writeCustomTimeArgument, writeClassArgument, writeTemporaryHoldArgument,
+		writeEventBasedHoldArgument, writeContextsArgument,
 		{Name: "drop_context_groups", Description: "[\"custom\"] to drop the custom contexts of the source " +
 			"objects; without it and without contexts the sources' contexts are kept, and contexts given here " +
 			"replace them"},
@@ -903,8 +716,9 @@ func handleObjectsCompose(ctx context.Context, resolved *config.Resolved, secret
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
-	destination := objectWriteFieldsArguments{Contexts: a.Contexts}.body()
+	destination := a.objectWriteFieldsArguments.body()
 	destination["contentType"] = contentType
+	a.objectHoldsArguments.apply(destination)
 	payload, err := json.Marshal(map[string]any{"kind": "storage#composeRequest", "sourceObjects": sources,
 		"destination": destination})
 	if err != nil {
