@@ -66,35 +66,6 @@ const (
 var viewResult = json.RawMessage(`{"type":"object","properties":{` + viewSummaryProps + `},` + viewSummaryRequired +
 	`,"additionalProperties":false}`)
 
-var viewsCreate = capability.Descriptor{
-	ID: Provider + ".views.create", Version: 1, Title: "Create a Twenty CRM view",
-	Description: "Create one view of the given type for one object of the Twenty workspace of a connection, without " +
-		"columns, filters, sorts, or groups. A KANBAN view needs a SELECT field to group by; a CALENDAR view needs a " +
-		"DATE or DATE_TIME field and a layout. The object and every field are checked against the data model first, " +
-		"which needs the permission \"Data model\" as well. " + viewWriteNote,
-	Tags:     []string{"twentycrm", "views", "create"},
-	Risk:     viewWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider, RequiresToolAllowList: true,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"name":` + viewNameSchema + `,"object_id":` +
-		uuidSchema + `,"type":` + enumSchema(viewCreatableTypes) + `,"icon":` + viewIconSchema +
-		`,"main_group_by_field_id":` + uuidSchema + `,"calendar_layout":` + enumSchema(viewCalendarLayouts) +
-		`,"calendar_field_id":` + uuidSchema + `,"calendar_end_field_id":` + uuidSchema +
-		`},"required":["name","object_id"],"additionalProperties":false}`),
-	OutputSchema: viewResult,
-	Arguments: []capability.Argument{
-		{Name: "name", Required: true, Description: "View name, at most 100 characters, without ' \" \\ ; . = * /"},
-		{Name: "object_id", Required: true, Description: "UUID of the object, as returned by twenty-crm.meta-objects.list"},
-		{Name: "type", Description: "View type, one of " + strings.Join(viewCreatableTypes, ", ") + "; TABLE when omitted"},
-		{Name: "icon", Description: "Icon name such as IconList, matching " + viewIconPattern + "; " + viewDefaultIcon + " when omitted"},
-		{Name: "main_group_by_field_id", Description: "UUID of a SELECT field of the object; required for KANBAN, refused otherwise"},
-		{Name: "calendar_layout", Description: "One of " + strings.Join(viewCalendarLayouts, ", ") + "; required for CALENDAR, refused otherwise"},
-		{Name: "calendar_field_id", Description: "UUID of a DATE or DATE_TIME field of the object; required for CALENDAR, refused otherwise"},
-		{Name: "calendar_end_field_id", Description: "UUID of an end field of the same type as calendar_field_id; CALENDAR only"},
-	},
-	Examples: []capability.Example{{Description: "Create a table view",
-		Arguments: json.RawMessage(`{"name":"Open deals","object_id":"123e4567-e89b-42d3-a456-426614174000"}`)}},
-}
-
 var viewsUpdate = capability.Descriptor{
 	ID: Provider + ".views.update", Version: 1, Title: "Update a Twenty CRM view",
 	Description: "Rename one custom view of the Twenty workspace of a connection, change its icon, or change the SELECT " +
@@ -131,6 +102,7 @@ type viewWriteArgs struct {
 	CalendarLayout     string  `json:"calendar_layout"`
 	CalendarFieldID    string  `json:"calendar_field_id"`
 	CalendarEndFieldID string  `json:"calendar_end_field_id"`
+	viewCreateOptions
 }
 
 // viewChange is a locally checked request: the payload is built from validated values only.
@@ -141,6 +113,7 @@ type viewChange struct {
 	object  string // object of a new view
 	main    string // grouping field of a new KANBAN view
 	dates   []string
+	fields  []string // other fields the new view names
 }
 
 func readViewArgs(raw json.RawMessage) (*viewWriteArgs, error) {
@@ -165,56 +138,9 @@ func validViewIcon(value *string) bool { return value != nil && viewIconRegexp.M
 
 func optionalFieldID(id string) bool { return id == "" || validUUID(id) }
 
-func newViewCreate(args *viewWriteArgs) (*viewChange, error) {
-	kind := args.Type
-	if kind == "" {
-		kind = "TABLE"
-	}
-	icon := args.Icon
-	if icon == nil {
-		defaultIcon := viewDefaultIcon
-		icon = &defaultIcon
-	}
-	if args.ID != "" || !validViewName(args.Name) || !validUUID(args.ObjectID) || !contains(viewCreatableTypes, kind) ||
-		!validViewIcon(icon) || !optionalFieldID(args.MainGroupByFieldID) || !optionalFieldID(args.CalendarFieldID) ||
-		!optionalFieldID(args.CalendarEndFieldID) {
-		return nil, invalidRequest(errViewArguments)
-	}
-	change := &viewChange{kind: kind, object: args.ObjectID, main: args.MainGroupByFieldID}
-	// The visibility is fixed: a personal view of a key without a user would belong to nobody.
-	change.payload = map[string]any{"name": *args.Name, "objectMetadataId": args.ObjectID, "type": kind, "icon": *icon,
-		"visibility": "WORKSPACE"}
-	calendar := args.CalendarLayout != "" || args.CalendarFieldID != "" || args.CalendarEndFieldID != ""
-	switch kind {
-	case "KANBAN":
-		if args.MainGroupByFieldID == "" || calendar {
-			return nil, invalidRequest("a KANBAN view needs main_group_by_field_id and takes no calendar argument")
-		}
-		change.payload["mainGroupByFieldMetadataId"] = args.MainGroupByFieldID
-	case "CALENDAR":
-		if args.MainGroupByFieldID != "" || args.CalendarFieldID == "" || !contains(viewCalendarLayouts, args.CalendarLayout) {
-			return nil, invalidRequest("a CALENDAR view needs calendar_layout and calendar_field_id and takes " +
-				"no main_group_by_field_id")
-		}
-		change.payload["calendarLayout"] = args.CalendarLayout
-		change.payload["calendarFieldMetadataId"] = args.CalendarFieldID
-		change.dates = []string{args.CalendarFieldID}
-		if args.CalendarEndFieldID != "" {
-			change.payload["calendarEndFieldMetadataId"] = args.CalendarEndFieldID
-			change.dates = append(change.dates, args.CalendarEndFieldID)
-		}
-	default:
-		if args.MainGroupByFieldID != "" || calendar {
-			return nil, invalidRequest("only KANBAN and CALENDAR views take grouping or calendar arguments")
-		}
-	}
-	return change, nil
-}
-
 func newViewUpdate(args *viewWriteArgs) (*viewChange, error) {
 	if !validUUID(args.ID) || args.ObjectID != "" || args.Type != "" || !optionalFieldID(args.MainGroupByFieldID) ||
-		args.CalendarLayout != "" || args.CalendarFieldID != "" || args.CalendarEndFieldID != "" ||
-		(args.Name != nil && !validViewName(args.Name)) || (args.Icon != nil && !validViewIcon(args.Icon)) {
+		args.hasCreateOnly() || (args.Name != nil && !validViewName(args.Name)) || (args.Icon != nil && !validViewIcon(args.Icon)) {
 		return nil, invalidRequest(errViewArguments)
 	}
 	payload := map[string]any{}
@@ -308,11 +234,17 @@ func checkViewFields(object *MetaObject, change *viewChange) error {
 		}
 		first = field.Type
 	}
+	for _, id := range change.fields {
+		if !usable(fieldOf(object, id)) {
+			return invalidRequest("kanban_aggregate_operation_field_id and list_pinned_field_id must be active, " +
+				"non-system fields of the object")
+		}
+	}
 	return nil
 }
 
 // CreateView checks the object and its fields, then sends exactly one POST.
-func (c *Client) CreateView(ctx context.Context, change *viewChange) (*ViewSummary, error) {
+func (c *Client) CreateView(ctx context.Context, change *viewChange) (*createdView, error) {
 	const op = "create view"
 	object, err := c.GetMetaObject(ctx, change.object)
 	if err != nil {
@@ -328,8 +260,12 @@ func (c *Client) CreateView(ctx context.Context, change *viewChange) (*ViewSumma
 	if err != nil {
 		return nil, err
 	}
-	return projectChangedView(op, viewCreateUncertain, entity, "", change.object, change.kind,
+	summary, err := projectChangedView(op, viewCreateUncertain, entity, "", change.object, change.kind,
 		map[string]string{strings.ToLower(object.ID): object.NameSingular})
+	if err != nil {
+		return nil, err
+	}
+	return &createdView{ViewSummary: summary, Ignored: ignoredArguments(change.payload, entity, viewVersioned)}, nil
 }
 
 // UpdateView reads the view once, then sends exactly one PATCH. Only custom views change.
@@ -375,9 +311,9 @@ func (c *Client) UpdateView(ctx context.Context, change *viewChange) (*ViewSumma
 }
 
 // invokeViewsWrite gates the connection, checks every argument, and only then opens the client.
-func invokeViewsWrite(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+func invokeViewsWrite[T any](ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage, build func(*viewWriteArgs) (*viewChange, error),
-	send func(*Client, context.Context, *viewChange) (*ViewSummary, error)) (any, error) {
+	send func(*Client, context.Context, *viewChange) (T, error)) (any, error) {
 	if err := requireWorkspaceScope(resolved); err != nil {
 		return nil, err
 	}

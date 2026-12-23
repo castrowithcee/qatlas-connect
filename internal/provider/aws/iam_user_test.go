@@ -30,7 +30,7 @@ var iamUserTools = []iamUserCase{
 	{"aws.iam.group.update", "UpdateGroup", `{"group_name":"developers","new_group_name":"engineers","new_path":"/teams/"}`, "NewGroupName", capability.EffectUpdate, capability.IdempotencyIdempotent, false},
 	{"aws.iam.group.delete", "DeleteGroup", `{"group_name":"developers"}`, "GroupName", capability.EffectDelete, capability.IdempotencyNonIdempotent, false},
 	{"aws.iam.group.add-user", "AddUserToGroup", `{"group_name":"developers","user_name":"%s"}`, "UserName", capability.EffectUpdate, capability.IdempotencyNonIdempotent, false},
-	{"aws.iam.group.remove-user", "RemoveUserFromGroup", `{"group_name":"developers","user_name":"%s"}`, "UserName", capability.EffectUpdate, capability.IdempotencyNonIdempotent, true},
+	{"aws.iam.group.remove-user", "RemoveUserFromGroup", `{"group_name":"developers","user_name":"%s"}`, "UserName", capability.EffectDelete, capability.IdempotencyNonIdempotent, true},
 }
 
 func iamUserArgs(w iamUserCase, user string) string { return strings.ReplaceAll(w.args, "%s", user) }
