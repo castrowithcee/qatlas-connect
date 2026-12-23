@@ -3151,7 +3151,6 @@ internal/provider/todoist/browse.go:browseResolveURL 42 19
 internal/provider/todoist/browse_test.go:TestBrowseProjectTreeAcrossPages 63 16
 internal/provider/todoist/changes.go 763
 internal/provider/todoist/changes.go:(taskFields).check 54 33
-internal/provider/todoist/changes.go:prepareTasksCreate 55 17
 internal/provider/todoist/changes.go:prepareTasksUpdate 46 20
 internal/provider/todoist/changes_test.go:TestChangesAreRefusedBeforeAnyIO 87 10
 internal/provider/todoist/changes_test.go:TestTaskChangesSendOneRequestEach 103 18
