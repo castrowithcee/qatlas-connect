@@ -88,9 +88,8 @@ connection releases for reading). The file type is checked before any secret is 
 request is a multipart `POST` with `_method=PUT` and the file in the field `image`. `books.update` and
 `shelves.update` take `remove_cover: true` to remove the cover (sent as `image: null`); it can be combined with
 the other fields and is a valid change on its own, and `false` sends nothing. Because `remove_cover` deletes the image,
-both tools have the effect `delete`. To let a connection only change books or shelves, name the tool in its `tools`
-list. On a connection with targets the
-book is proven and the shelf variants are refused (see [Targets](README.md#targets)). All of these require
+both tools have the effect `delete` and are offered only by a connection whose `tools` list names them. On a
+connection with targets the book is proven and the shelf variants are refused (see [Targets](README.md#targets)). All of these require
 confirmation, are not part of any profile, send one request without retry, and `set-cover` is not idempotent.
 
 `books.create` and `shelves.create` take an optional `local_path` with the same file rules and set the cover in the

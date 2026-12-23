@@ -287,3 +287,9 @@ func lookupDescriptor(t *testing.T, op string) capability.Descriptor {
 	}
 	return d
 }
+
+// listedOnlyContent reports whether only a tools list that names the tool offers it: the deletes, the updates that can
+// delete a cover image, and the change of content permissions.
+func listedOnlyContent(id string) bool {
+	return strings.HasSuffix(id, ".delete") || id == booksUpdate.ID || id == shelvesUpdate.ID || id == contentPermissionsUpdate.ID
+}
