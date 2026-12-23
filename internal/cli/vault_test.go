@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,7 +74,7 @@ func approveConnections(t *testing.T, dir string, v *vault.Vault) {
 	if err != nil {
 		t.Fatalf("config.Load() = %v", err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("approval.Approve() = %v", err)
 	}
 }

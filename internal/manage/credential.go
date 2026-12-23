@@ -11,7 +11,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // NotStorableError reports a credential whose type keeps no stored secret: its secrets come from the
@@ -122,8 +121,6 @@ type SecretWrite struct {
 
 // SecretOutcome is what a stored or removed secret leaves for the surface to show.
 type SecretOutcome struct {
-	// ProcessWarning is the redacted warning of handing a vault change on to a vault process, "" for none.
-	ProcessWarning string
 	// Approval is the outcome of the approvals the policy asked for; zero when none ran.
 	Approval ApprovalResult
 	// Cleared lists the stores a keyring removal cleared.
@@ -135,10 +132,9 @@ type SecretOutcome struct {
 
 // SetSecret stores one secret of an existing credential, in the vault when w.Entry is a vault credential
 // and otherwise the system keyring, after checking the target as CheckSecretTarget does and a forward
-// credential's value. A vault change is handed on to a vault process that holds the vault unlocked, and
-// connections are approved by w.Approval afterwards. A refused target or value is returned as the typed
-// errors above; a store failure is returned as the store reported it.
-func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
+// credential's value. After a vault change connections are approved by w.Approval. A refused target or value is
+// returned as the typed errors above; a store failure is returned as the store reported it.
+func (s *Service) SetSecret(cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
 	var out SecretOutcome
 	if err := checkEntry(cfg, w.Name, w.Entry, w.Role); err != nil {
 		return out, err
@@ -158,16 +154,13 @@ func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWri
 	if _, err := s.secrets.SetVaultUndoable(w.Name, cfg.Credentials[w.Name].ID, w.Role, w.Value, w.Offer); err != nil {
 		return out, err
 	}
-	out.ProcessWarning = s.SyncVaultProcess(ctx, func(ctx context.Context, client *vaultproc.Client) error {
-		return client.Set(ctx, w.Name, w.Role, w.Value)
-	})
-	out.Approval = ApproveAfterChange(ctx, s.vault(), before, cfg, "", w.Approval)
+	out.Approval = ApproveAfterChange(s.vault(), before, cfg, "", w.Approval)
 	return out, nil
 }
 
 // DeleteSecret removes one secret of an existing credential from the vault when w.Entry is a vault
-// credential and otherwise from every place the system keyring keeps one, with the checks, the hand-over
-// to a vault process and the approvals of SetSecret. w.Value and w.Offer are not used. Errors are the
+// credential and otherwise from every place the system keyring keeps one, with the checks and the approvals
+// of SetSecret. w.Value and w.Offer are not used. Errors are the
 // typed ones above or the store's own, secret.ErrNoEntry among them.
 //
 // The refresh token of a credential that holds a consent (see HoldsConsent) is first revoked at the
@@ -189,7 +182,7 @@ func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w Secret
 		}
 		out.Revocation = revocation
 	}
-	err := s.deleteSecret(ctx, cfg, w, &out)
+	err := s.deleteSecret(cfg, w, &out)
 	switch {
 	case err != nil && out.Revocation != nil && out.Revocation.Confirmed:
 		return out, fmt.Errorf("the provider confirmed the revocation of the consent, but the refresh token "+
@@ -208,7 +201,7 @@ func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w Secret
 }
 
 // deleteSecret is the removal of DeleteSecret once its checks passed.
-func (s *Service) deleteSecret(ctx context.Context, cfg *config.Config, w SecretWrite, out *SecretOutcome) error {
+func (s *Service) deleteSecret(cfg *config.Config, w SecretWrite, out *SecretOutcome) error {
 	if w.Entry.Type != config.CredentialTypeVault {
 		cleared, err := s.secrets.Delete(w.Name, w.Role)
 		out.Cleared = cleared
@@ -218,10 +211,7 @@ func (s *Service) deleteSecret(ctx context.Context, cfg *config.Config, w Secret
 	if err := s.secrets.DeleteVault(w.Name, w.Role); err != nil {
 		return err
 	}
-	out.ProcessWarning = s.SyncVaultProcess(ctx, func(ctx context.Context, client *vaultproc.Client) error {
-		return client.Delete(ctx, w.Name, w.Role)
-	})
-	out.Approval = ApproveAfterChange(ctx, s.vault(), before, cfg, "", w.Approval)
+	out.Approval = ApproveAfterChange(s.vault(), before, cfg, "", w.Approval)
 	return nil
 }
 
@@ -395,7 +385,7 @@ type NewCredential struct {
 type CreatedCredential struct {
 	// Config is the configuration as saved.
 	Config *config.Config
-	// Warning is the redacted warning of the vault process hand-over and the connection log, "" for none.
+	// Warning is the redacted warning of the connection log, "" for none.
 	Warning string
 }
 
@@ -467,17 +457,11 @@ func (s *Service) CreateCredential(cfg *config.Config, rev config.Revision, n Ne
 		res.Warning = warning
 		return res, nil
 	}
-	warning, err := s.CommitSecrets(candidate, rev, n.Name, n.Type == config.CredentialTypeVault, roles,
+	err := s.CommitSecrets(candidate, rev, n.Name, n.Type == config.CredentialTypeVault, roles,
 		typedSecrets(n.Secrets), n.Offer)
 	if err != nil {
 		return CreatedCredential{}, err
 	}
-	if logged := s.RecordConnections(cfg, candidate); logged != "" {
-		if warning != "" {
-			warning += "; "
-		}
-		warning += logged
-	}
-	res.Warning = warning
+	res.Warning = s.RecordConnections(cfg, candidate)
 	return res, nil
 }

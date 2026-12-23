@@ -192,8 +192,8 @@ func TestStartProcessTellsAFailedStartAsBefore(t *testing.T) {
 // A process of the previous protocol version and a client of this one refuse each other, in both
 // directions, with ErrVersion.
 func TestProtocolVersionMismatchIsReported(t *testing.T) {
-	if Version != 14 {
-		t.Fatalf("Version = %d, want 14", Version)
+	if Version != 15 {
+		t.Fatalf("Version = %d, want 15", Version)
 	}
 	tv := newTestVault(t)
 	ctx := withTimeout(t)
@@ -211,6 +211,11 @@ func TestProtocolVersionMismatchIsReported(t *testing.T) {
 	go func() { _ = previous.Serve(l); close(done) }()
 	if _, err := tv.client(t).Status(ctx); !errors.Is(err, ErrVersion) {
 		t.Errorf("Status() of a process of version %d = %v, want ErrVersion", Version-1, err)
+	}
+	// Such a process does not read the vault itself, so it is asked for nothing at all.
+	if value, found, err := tv.client(t).Get(ctx, "wiki", "token", tv.scope); !errors.Is(err, ErrVersion) ||
+		found || value != "" {
+		t.Errorf("Get() from a process of version %d = %q, %v, %v, want ErrVersion", Version-1, value, found, err)
 	}
 	_ = previous.Close()
 	<-done

@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -704,20 +703,8 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 	}
 
 	notice := withWarning(s.approvalNotice(cand.Config, connName), res.Logged)
-	s.setNotice(createdNotice(notice, s.redact(res.Warning)))
+	s.setNotice(notice)
 	s.redirect(w, r, "/connections/"+url.PathEscape(connName)+"?created=1")
-}
-
-// createdNotice puts the warning of a saved setup, if any, ahead of the notice. The warning already starts
-// with its own "warning: " (see manage.Service.SyncVaultProcess).
-func createdNotice(notice, warning string) string {
-	switch {
-	case warning == "":
-		return notice
-	case notice == "":
-		return warning
-	}
-	return warning + "; " + notice
 }
 
 // approvalNotice approves, in an encrypted and unlocked vault only, the one connection connName of cand - the
@@ -735,8 +722,9 @@ func createdNotice(notice, warning string) string {
 // "" means there is nothing to say: no vault, a missing one or one without a passphrase (which approves
 // nothing), or a connection whose credential is not a vault credential in the first place.
 func (s *Server) approvalNotice(cand *config.Config, connName string) string {
-	res := manage.ApproveAfterChange(context.Background(), s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
+	res := manage.ApproveAfterChange(s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
 		connName, manage.ApprovalDirectOnly)
+
 	switch {
 	case res.CheckErr != nil:
 		return "approval failed: " + s.redact(res.CheckErr.Error())
@@ -745,8 +733,6 @@ func (s *Server) approvalNotice(cand *config.Config, connName string) string {
 			res.StayReason)
 	case res.ApproveErr != nil:
 		return "approval failed: " + s.redact(res.ApproveErr.Error())
-	case res.Warning != "":
-		return "approval failed: " + s.redact(res.Warning)
 	case len(res.Approved) > 0:
 		return "approved"
 	}

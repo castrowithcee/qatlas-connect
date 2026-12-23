@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -78,7 +77,7 @@ func (m *Model) answerCertTrust(act action) tea.Cmd {
 func (m *Model) approveConsented(before manage.ApprovalSnapshot, consent manage.CertificateConsent) tea.Cmd {
 	v, cfg := m.secrets.Vault(), m.cfg
 	return m.sweep(before, func() manage.ApprovalResult {
-		return manage.ApproveConsented(context.Background(), v, before, cfg, consent)
+		return manage.ApproveConsented(v, before, cfg, consent)
 	})
 }
 

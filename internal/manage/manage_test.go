@@ -147,10 +147,10 @@ func (f *fixture) credentialsOnDisk(t *testing.T) []string {
 func TestCommitSecretsStoresSecretsAndConfiguration(t *testing.T) {
 	f := newFixture(t)
 	cand, rev := f.candidate(t, "new")
-	warning, err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b", "skipped"},
+	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b", "skipped"},
 		map[string]string{"a": "value-a", "b": "value-b"}, nil)
-	if err != nil || warning != "" {
-		t.Fatalf("CommitSecrets() = %q, %v", warning, err)
+	if err != nil {
+		t.Fatalf("CommitSecrets() = %v", err)
 	}
 	if f.secrets.entries["new.a"] != "value-a" || f.secrets.entries["new.b"] != "value-b" || len(f.secrets.entries) != 2 {
 		t.Errorf("entries = %v, want exactly the two given roles", f.secrets.entries)
@@ -168,7 +168,7 @@ func TestCommitSecretsConflictWritesNothing(t *testing.T) {
 	if err := f.store.Save(other); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
+	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
 	if !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("CommitSecrets() = %v, want a conflict", err)
 	}
@@ -187,7 +187,7 @@ func TestCommitSecretsRollsBackOnWriteError(t *testing.T) {
 	f := newFixture(t)
 	f.secrets.setErr["b"] = errors.New("keyring offline")
 	cand, rev := f.candidate(t, "new")
-	_, err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b"},
+	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b"},
 		map[string]string{"a": "value-a", "b": "value-b"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "storing the secret for new.b: keyring offline") {
 		t.Fatalf("CommitSecrets() = %v, want the write error", err)
@@ -205,7 +205,7 @@ func TestCommitSecretsRollsBackOnSaveError(t *testing.T) {
 	cand, rev := f.candidate(t, "new")
 	// An entry that does not validate makes the save inside the transaction fail.
 	cand.Credentials["new"] = config.Credential{Type: "no-such-type"}
-	_, err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
+	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
 	if err == nil {
 		t.Fatal("CommitSecrets() = nil, want the save error")
 	}
@@ -220,7 +220,7 @@ func TestCommitSecretsNamesSecretsThatCannotBeRemoved(t *testing.T) {
 	f.secrets.deleteErr["a"] = errors.New("locked")
 	f.secrets.deleteErr["b"] = secret.ErrNoEntry
 	cand, rev := f.candidate(t, "new")
-	_, err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b", "c"},
+	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b", "c"},
 		map[string]string{"a": "value-a", "b": "value-b", "c": "value-c"}, nil)
 	if err == nil {
 		t.Fatal("CommitSecrets() = nil, want an error")
@@ -243,7 +243,7 @@ func TestCommitSecretsChecksForwardValuesBeforeWriting(t *testing.T) {
 	}
 	cand := cfg.Clone()
 	cand.Credentials["fwd"] = config.Credential{Type: config.CredentialTypeKeyring, Forward: true, Fields: []string{"user", "pass"}}
-	_, err = f.svc.CommitSecrets(cand, rev, "fwd", false, []string{"user", "pass"},
+	err = f.svc.CommitSecrets(cand, rev, "fwd", false, []string{"user", "pass"},
 		map[string]string{"user": "long-enough-user", "pass": "qzw"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "credential fwd:") || !strings.Contains(err.Error(), `"pass"`) {
 		t.Fatalf("CommitSecrets() = %v, want the forward value refused", err)
@@ -259,9 +259,9 @@ func TestCommitSecretsChecksForwardValuesBeforeWriting(t *testing.T) {
 func TestCommitSecretsVaultWithoutVaultHasNoWarning(t *testing.T) {
 	f := newFixture(t)
 	cand, rev := f.candidate(t, "new")
-	warning, err := f.svc.CommitSecrets(cand, rev, "new", true, []string{"a"}, map[string]string{"a": "value-a"}, nil)
-	if err != nil || warning != "" {
-		t.Fatalf("CommitSecrets() = %q, %v", warning, err)
+	err := f.svc.CommitSecrets(cand, rev, "new", true, []string{"a"}, map[string]string{"a": "value-a"}, nil)
+	if err != nil {
+		t.Fatalf("CommitSecrets() = %v", err)
 	}
 }
 
@@ -360,16 +360,13 @@ func TestNilRedactorLeavesWarningsUnchanged(t *testing.T) {
 
 func TestVaultProcessOperationsAreSilentWhenUnsupportedOrWithoutVault(t *testing.T) {
 	f := newFixture(t)
-	if got := f.svc.SyncVaultProcess(context.Background(), nil); got != "" {
-		t.Errorf("SyncVaultProcess() unsupported = %q", got)
-	}
 	if got := f.svc.LockVaultProcess(context.Background(), "why", "next"); got != "" {
 		t.Errorf("LockVaultProcess() unsupported = %q", got)
 	}
 	f.secrets.vault = nil
-	svc := New(f.store, f.secrets, connlog.SurfaceTUI, nil).WithVaultProcessSupport(true)
-	if got := svc.SyncVaultProcess(context.Background(), nil); got != "" {
-		t.Errorf("SyncVaultProcess() without a vault = %q", got)
+	if got := New(f.store, f.secrets, connlog.SurfaceTUI, nil).WithVaultProcessSupport(true).
+		LockVaultProcess(context.Background(), "", ""); got != "" {
+		t.Errorf("LockVaultProcess() without a vault = %q", got)
 	}
 	if got := New(f.store, nil, connlog.SurfaceTUI, nil).WithVaultProcessSupport(true).
 		LockVaultProcess(context.Background(), "", ""); got != "" {

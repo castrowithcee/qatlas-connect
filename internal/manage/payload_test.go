@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"reflect"
@@ -170,30 +169,6 @@ func TestSavePayloadOfANewCredentialRemovesNothing(t *testing.T) {
 	}
 }
 
-func TestSavePayloadRefusesAShortValueWithoutNamingIt(t *testing.T) {
-	f := newPayloadFixture(t, config.CredentialTypeKeyring)
-	cand := f.prev.Clone()
-	_ = cand.SetCredential("shared", config.Credential{Type: config.CredentialTypeKeyring, Forward: true,
-		Fields: []string{"user"}})
-	_, err := f.svc.SavePayload(PayloadSave{Previous: f.prev, Base: f.rev, Candidate: cand, Name: "shared",
-		Editing: "shared", Roles: []string{"user"}, Values: map[string]string{"user": "abc"}})
-	if err == nil || strings.Contains(err.Error(), "abc") {
-		t.Fatalf("SavePayload() = %v, want a refusal without the value", err)
-	}
-	if f.secrets.entries["shared.pass"] != "old-pass-1" {
-		t.Error("a refused save removed a stored value")
-	}
-}
-
-func TestChainWarnings(t *testing.T) {
-	if got := chainWarnings("", "a", "", "b"); got != "a; b" {
-		t.Errorf("chainWarnings() = %q, want %q", got, "a; b")
-	}
-	if got := chainWarnings("", ""); got != "" {
-		t.Errorf("chainWarnings() = %q, want none", got)
-	}
-}
-
 func TestForwardChoices(t *testing.T) {
 	cfg := config.New()
 	for name, cred := range map[string]config.Credential{
@@ -289,7 +264,7 @@ func newReleaseFixture(t *testing.T) (*Service, *config.Config, config.Revision)
 	if err := v.Set("c-a", "token-id", "synthetic-a", func(string) (string, error) { return approvalPassphrase, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Save(cfg); err != nil {

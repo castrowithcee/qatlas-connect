@@ -583,9 +583,6 @@ func (m *Model) importResultLines(plan *manage.ImportPlan, res manage.ImportResu
 func (m *Model) importApprovalLines(res manage.ImportResult, report manage.ImportApproval, asked bool) []string {
 	apply := m.redactor.Apply
 	var lines []string
-	for _, w := range report.Warnings {
-		lines = append(lines, tr(tExLineWarning, apply(w)))
-	}
 	if report.Err != nil {
 		lines = append(lines, tr(tImLineCheckFailed, apply(report.Err.Error())))
 	}

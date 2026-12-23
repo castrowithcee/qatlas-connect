@@ -222,9 +222,6 @@ func TestProcessRefusesATamperedVault(t *testing.T) {
 			if err := client.Check(ctx, tv.scope); !errors.Is(err, want) || strings.Contains(err.Error(), tv.dir) {
 				t.Errorf("Check() = %v, want %v without a path", err, want)
 			}
-			if err := client.Bind(ctx, tv.snap.Bindings); !errors.Is(err, want) {
-				t.Errorf("Bind() = %v, want %v", err, want)
-			}
 			if _, err := client.Names(ctx); err == nil {
 				t.Error("Names() succeeded")
 			}
@@ -241,34 +238,6 @@ func TestProcessRefusesATamperedVault(t *testing.T) {
 			wantValue(t, client, tv.scope, testSecret)
 		})
 	}
-}
-
-// set, delete and bind change nothing the vault on disk does not hold: neither a secret nor an approval gets
-// into the process through them, and none leaves it.
-func TestProcessHoldsNothingAClientHandsIt(t *testing.T) {
-	tv := newTestVault(t)
-	_, client := tv.serve(t, ServerOptions{})
-	ctx := withTimeout(t)
-	wider := tv.scope
-	wider.Effects = []string{"read", "delete"}
-	forged := vault.Bindings{IDs: tv.snap.Bindings.IDs,
-		Approvals: map[string]string{"wiki": vault.Fingerprint(wider, tv.snap.Bindings.IDs["wiki"])}}
-	if err := client.Bind(ctx, forged); err != nil {
-		t.Fatalf("Bind() = %v", err)
-	}
-	wantRefused(t, client, wider, vault.ErrApprovalRequired)
-	if err := client.Set(ctx, "wiki", "token", "synthetic-forged"); err != nil {
-		t.Fatalf("Set() = %v", err)
-	}
-	wantValue(t, client, tv.scope, testSecret)
-	if err := client.Delete(ctx, "wiki", "token"); err != nil {
-		t.Fatalf("Delete() = %v", err)
-	}
-	wantValue(t, client, tv.scope, testSecret)
-	if err := client.Bind(ctx, vault.Bindings{}); err != nil {
-		t.Fatalf("Bind() = %v", err)
-	}
-	wantValue(t, client, tv.scope, testSecret)
 }
 
 // Two processes that rename credentials, each with its approval in a second file, never let the process see

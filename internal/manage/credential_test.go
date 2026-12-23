@@ -110,13 +110,13 @@ func TestSecretWriteRoleRuleUsesTheProviderField(t *testing.T) {
 	f := newCredentialFixture(t)
 	f.cfg.Services = map[string]config.Service{"mail-svc": {Provider: "mail"}}
 	f.cfg.Connections = map[string]config.Connection{"c": {Service: "mail-svc", Credential: "free"}}
-	if _, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("free", "token-id", canary, ApprovalNone)); err != nil {
+	if _, err := f.svc.SetSecret(f.cfg, f.write("free", "token-id", canary, ApprovalNone)); err != nil {
 		t.Fatalf("SetSecret() = %v: a credential without the provider field accepts every role", err)
 	}
 	cred := f.cfg.Credentials["reader"]
 	cred.Provider = "mail"
 	f.cfg.Credentials["reader"] = cred
-	_, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("reader", "token-id", canary, ApprovalNone))
+	_, err := f.svc.SetSecret(f.cfg, f.write("reader", "token-id", canary, ApprovalNone))
 	var unknown *UnknownRoleError
 	if !errors.As(err, &unknown) {
 		t.Fatalf("SetSecret() = %v, want the foreign role refused", err)
@@ -125,15 +125,15 @@ func TestSecretWriteRoleRuleUsesTheProviderField(t *testing.T) {
 
 func TestSetSecretKeyring(t *testing.T) {
 	f := newCredentialFixture(t)
-	out, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("reader", "token-id", canary, ApprovalSweepNewlyOpened))
+	out, err := f.svc.SetSecret(f.cfg, f.write("reader", "token-id", canary, ApprovalSweepNewlyOpened))
 	if err != nil {
 		t.Fatalf("SetSecret() = %v", err)
 	}
 	if f.secrets.entries["reader.token-id"] != canary {
 		t.Errorf("entries = %v, want the secret stored", f.secrets.entries)
 	}
-	if out.ProcessWarning != "" || len(out.Approval.Approved) != 0 {
-		t.Errorf("outcome = %+v, want nothing to hand on or approve for a keyring secret", out)
+	if len(out.Approval.Approved) != 0 {
+		t.Errorf("outcome = %+v, want nothing to approve for a keyring secret", out)
 	}
 }
 
@@ -145,7 +145,7 @@ func TestSetSecretRefusesBeforeStoring(t *testing.T) {
 		f.write("shared", "pass", "abc", ApprovalNone),
 		f.write("kept", "api-key", canary, ApprovalSweepNewlyOpened),
 	} {
-		_, err := f.svc.SetSecret(context.Background(), f.cfg, w)
+		_, err := f.svc.SetSecret(f.cfg, w)
 		if err == nil {
 			t.Errorf("SetSecret(%s.%s) succeeded, want a refusal", w.Name, w.Role)
 		}
@@ -160,12 +160,12 @@ func TestSetSecretRefusesBeforeStoring(t *testing.T) {
 
 func TestSetSecretForwardValueError(t *testing.T) {
 	f := newCredentialFixture(t)
-	_, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("shared", "pass", "abc", ApprovalNone))
+	_, err := f.svc.SetSecret(f.cfg, f.write("shared", "pass", "abc", ApprovalNone))
 	var invalid *ValueError
 	if !errors.As(err, &invalid) || !strings.HasPrefix(err.Error(), "credential shared: ") || strings.Contains(err.Error(), `"abc"`) {
 		t.Fatalf("SetSecret() = %v, want a refusal naming the credential and no value", err)
 	}
-	if _, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("shared", "pass", "abcd", ApprovalNone)); err != nil {
+	if _, err := f.svc.SetSecret(f.cfg, f.write("shared", "pass", "abcd", ApprovalNone)); err != nil {
 		t.Fatalf("SetSecret() = %v, want success for four characters", err)
 	}
 }
@@ -174,10 +174,10 @@ func TestSetSecretStoreErrorIsReturnedAsIs(t *testing.T) {
 	f := newCredentialFixture(t)
 	want := errors.New("store is locked")
 	f.secrets.setErr["token-id"] = want
-	if _, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("reader", "token-id", canary, ApprovalNone)); err != want {
+	if _, err := f.svc.SetSecret(f.cfg, f.write("reader", "token-id", canary, ApprovalNone)); err != want {
 		t.Errorf("SetSecret() = %v, want the store's own error", err)
 	}
-	if _, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("kept", "token-id", canary, ApprovalNone)); err != want {
+	if _, err := f.svc.SetSecret(f.cfg, f.write("kept", "token-id", canary, ApprovalNone)); err != want {
 		t.Errorf("SetSecret() = %v, want the vault's own error", err)
 	}
 }
@@ -185,7 +185,7 @@ func TestSetSecretStoreErrorIsReturnedAsIs(t *testing.T) {
 func TestSetSecretWithoutStore(t *testing.T) {
 	f := newCredentialFixture(t)
 	svc := New(f.store, nil, connlog.SurfaceCLI, nil)
-	if _, err := svc.SetSecret(context.Background(), f.cfg, f.write("reader", "token-id", canary, ApprovalNone)); err == nil {
+	if _, err := svc.SetSecret(f.cfg, f.write("reader", "token-id", canary, ApprovalNone)); err == nil {
 		t.Error("SetSecret() succeeded without a store")
 	}
 	if _, err := svc.DeleteSecret(context.Background(), f.cfg, f.write("reader", "token-id", "", ApprovalNone)); err == nil {
@@ -199,11 +199,11 @@ func TestSetSecretFollowsTheEntryType(t *testing.T) {
 	f := newCredentialFixture(t)
 	w := f.write("reader", "token-id", canary, ApprovalNone)
 	w.Entry.Type = config.CredentialTypeVault
-	if _, err := f.svc.SetSecret(context.Background(), f.cfg, w); err != nil {
+	if _, err := f.svc.SetSecret(f.cfg, w); err != nil {
 		t.Fatalf("SetSecret() = %v", err)
 	}
 	w.Entry.Type = config.CredentialTypeEnv
-	if _, err := f.svc.SetSecret(context.Background(), f.cfg, w); err == nil {
+	if _, err := f.svc.SetSecret(f.cfg, w); err == nil {
 		t.Error("SetSecret() succeeded for an env entry")
 	}
 }
@@ -236,7 +236,7 @@ func TestDeleteSecret(t *testing.T) {
 func TestSecretPoliciesWithoutVaultHandle(t *testing.T) {
 	f := newCredentialFixture(t)
 	for _, policy := range []ApprovalPolicy{ApprovalNone, ApprovalDirectOnly, ApprovalSweepNewlyOpened} {
-		out, err := f.svc.SetSecret(context.Background(), f.cfg, f.write("kept", "token-id", canary, policy))
+		out, err := f.svc.SetSecret(f.cfg, f.write("kept", "token-id", canary, policy))
 		if err != nil || len(out.Approval.Approved) != 0 || out.Approval.CheckErr != nil || out.Approval.ApproveErr != nil {
 			t.Errorf("policy %d: SetSecret() = %+v, %v", policy, out, err)
 		}
@@ -484,7 +484,7 @@ func TestSecretWriteApprovalPolicies(t *testing.T) {
 		if err := v.Set("c-other", "token-id", "synthetic-old", offer); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+		if _, err := approval.Approve(cfg, v, nil); err != nil {
 			t.Fatal(err)
 		}
 		secrets := &vaultSecrets{fakeSecrets: *newFakeSecrets(), v: v}
@@ -505,7 +505,7 @@ func TestSecretWriteApprovalPolicies(t *testing.T) {
 
 	t.Run("sweep policy leaves open a connection that had no secret before", func(t *testing.T) {
 		svc, cfg, v := setup(t)
-		out, err := svc.SetSecret(context.Background(), cfg, write(cfg, ApprovalSweepNewlyOpened))
+		out, err := svc.SetSecret(cfg, write(cfg, ApprovalSweepNewlyOpened))
 		if err != nil {
 			t.Fatalf("SetSecret() = %v", err)
 		}
@@ -515,7 +515,7 @@ func TestSecretWriteApprovalPolicies(t *testing.T) {
 	})
 	t.Run("no policy approves nothing", func(t *testing.T) {
 		svc, cfg, v := setup(t)
-		out, err := svc.SetSecret(context.Background(), cfg, write(cfg, ApprovalNone))
+		out, err := svc.SetSecret(cfg, write(cfg, ApprovalNone))
 		if err != nil {
 			t.Fatalf("SetSecret() = %v", err)
 		}
@@ -530,7 +530,7 @@ func TestSecretWriteApprovalPolicies(t *testing.T) {
 		svc, cfg, v := setup(t)
 		w := write(cfg, ApprovalSweepNewlyOpened)
 		w.Role = "nope"
-		if _, err := svc.SetSecret(context.Background(), cfg, w); err == nil {
+		if _, err := svc.SetSecret(cfg, w); err == nil {
 			t.Fatal("SetSecret() accepted an unknown role")
 		}
 		if got := open(t, cfg, v); got != 0 {

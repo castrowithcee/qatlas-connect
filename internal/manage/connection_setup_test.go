@@ -323,7 +323,7 @@ func TestSaveConnectionSetupStoresSecretsAndConnection(t *testing.T) {
 	}
 	secrets := map[string]string{"key-id": "id-1", "key-secret": "sec-2"}
 	res, err := f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, secrets, nil)
-	if err != nil || res.Warning != "" {
+	if err != nil {
 		t.Fatalf("SaveConnectionSetup() = %+v, %v", res, err)
 	}
 	if f.secrets.entries["fresh.key-id"] != "id-1" || f.secrets.entries["fresh.key-secret"] != "sec-2" {

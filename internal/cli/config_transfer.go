@@ -312,9 +312,6 @@ func approveImported(c *cobra.Command, opts *Options, svc *manage.Service, res m
 			report = svc.ApproveImport(contextOrBackground(c.Context()), res, manage.ApprovalDirectOnly)
 		}
 	}
-	for _, warning := range report.Warnings {
-		fmt.Fprintln(errOut, withQatlasPrefix(warning))
-	}
 	if report.Err != nil {
 		fmt.Fprintln(errOut, withQatlasPrefix("could not check the approvals: "+opts.Redactor.Apply(report.Err.Error())))
 	}

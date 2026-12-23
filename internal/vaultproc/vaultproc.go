@@ -5,14 +5,13 @@
 // The process, its channel, the check of both ends, the challenge, the locks and the handover to a successor
 // are the kit's (qatlas-kit vaultproc and localipc). This package holds what is Connect's own: the names of
 // the channel (Endpoint), the proof label, the document the process holds (the secrets and the bindings that
-// say which connection may read which credential), the operations on it (get, check, set, delete, bind, log,
+// say which connection may read which credential), the operations on it (get, check, log,
 // logcheck, approve-token, names, update and store-refresh), what the process reads from settings.age with
 // its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
 // it still takes a vault over from or ends.
 //
 // Before every operation that needs a secret or an approval the process looks whether the files of the vault
-// changed and reads them again where they did (see follow), so the vault on disk alone says what it serves; set,
-// delete and bind only make it look.
+// changed and reads them again where they did (see follow), so the vault on disk alone says what it serves.
 //
 // A secret leaves the process only for a connection the vault approved (see vault.Bindings). While it runs,
 // the process is the one writer of the invocation log that signs its entries, with the log key it derives
@@ -38,8 +37,15 @@ import (
 // and match an approval given without them. Version 13 lets a token approval carry the tools a connection
 // offers only when its tools list names them; an older process would drop them and approve such a tool.
 // Version 14 lets a scope carry the addresses of its service besides the endpoint; an older process would drop
-// them and match an approval, or cover a change with a token, without them.
-const Version = 14
+// them and match an approval, or cover a change with a token, without them. Version 15 reads the vault on disk
+// itself; an older process waits to be told of a change and would go on serving an approval withdrawn since.
+const Version = 15
+
+// spokenVersion is the version both sides speak; only a test sets another.
+var spokenVersion = Version
+
+// SpeakVersionForTests makes this program speak version, as one of an earlier release does.
+func SpeakVersionForTests(version int) { spokenVersion = version }
 
 // DefaultIdleTimeout is how long the process holds the vault without a get before it locks itself, where
 // settings.age names no idle time.

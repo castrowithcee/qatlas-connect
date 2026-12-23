@@ -1,9 +1,9 @@
 // Package manage holds the write completion every management surface shares: the terminal editor, the
 // browser interface and the management commands of the command line all change the configuration, store
-// secrets, keep a running vault process in step with the vault, and log connection changes the same way.
+// secrets, lock a running vault process, and log connection changes the same way.
 // Service is that one copy. It loads the configuration with its revision and saves it only if the file is
 // unchanged, commits a credential's secrets together with its configuration entry and rolls the secrets
-// back when the commit fails, hands vault changes on to the vault process or locks it, and appends the
+// back when the commit fails, locks the vault process, and appends the
 // connection log. A warning that comes back from the vault process or the log is passed through the
 // service's redaction, so no surface prints a secret value by way of one.
 package manage
@@ -161,22 +161,10 @@ func (s *Service) SaveConfig(before, after *config.Config, base config.Revision)
 // write, and one that cannot be read, other than by being absent, fails the commit with nothing written. The
 // vault hands out the undo of each write itself, which needs no passphrase. A role missing from values is
 // skipped. offer is asked for a passphrase only when a vault secret here would be the vault's very first.
-//
-// Once the configuration is saved, a vault credential's secrets are handed on to a vault process that holds
-// the vault unlocked. The redacted warning that returns, if any, is no reason to roll anything back.
 func (s *Service) CommitSecrets(cfg *config.Config, base config.Revision, credential string, toVault bool,
-	roles []string, values map[string]string, offer vault.PassphraseFunc) (warning string, err error) {
-	written, err := s.commitSecretSets(cfg, base, []secretSet{{credential: credential, toVault: toVault, roles: roles,
+	roles []string, values map[string]string, offer vault.PassphraseFunc) error {
+	return s.commitSecretSets(cfg, base, []secretSet{{credential: credential, toVault: toVault, roles: roles,
 		values: values}}, offer, nil)
-	if err != nil {
-		return "", err
-	}
-	if len(written) == 0 || !written[0].toVault {
-		return "", nil
-	}
-	return s.SyncVaultProcess(context.Background(), func(ctx context.Context, client *vaultproc.Client) error {
-		return written[0].sendTo(ctx, client)
-	}), nil
 }
 
 // secretSet is the secrets of one credential a commit writes: the roles in order, each with its value in
@@ -188,32 +176,22 @@ type secretSet struct {
 	values     map[string]string
 }
 
-// sendTo hands the roles of set to a vault process.
-func (set secretSet) sendTo(ctx context.Context, client *vaultproc.Client) error {
-	for _, role := range set.roles {
-		if err := client.Set(ctx, set.credential, role, set.values[role]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // commitSecretSets is the commit of CommitSecrets for the secrets of several credentials: all of them are
 // written first, in order, and the configuration is saved as the commit point; any failure rolls back every
-// secret of every set written so far. It returns the sets as written, each with only the roles it wrote.
+// secret of every set written so far.
 //
 // prepare, when set, runs under the lock after the revision check and before the first secret. A failing
 // prepare must leave nothing behind itself. The restore it returns, when not nil, puts the vault back as a
 // whole on a rollback, in place of the undo of each vault secret.
 func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, sets []secretSet,
-	offer vault.PassphraseFunc, prepare func() (restoreVault func() error, err error)) ([]secretSet, error) {
+	offer vault.PassphraseFunc, prepare func() (restoreVault func() error, err error)) error {
 	// A forward credential's fields are checked before anything is written. The message never carries a value.
 	for _, set := range sets {
 		if cred, ok := cfg.Credentials[set.credential]; ok && cred.Forward {
 			for _, role := range set.roles {
 				if value, ok := set.values[role]; ok {
 					if err := cred.CheckForwardValue(role, value); err != nil {
-						return nil, fmt.Errorf("credential %s: %v", set.credential, err)
+						return fmt.Errorf("credential %s: %v", set.credential, err)
 					}
 				}
 			}
@@ -221,12 +199,11 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 	}
 	// The save would assign a new credential's id anyway; it is assigned now so its vault entry records it.
 	cfg.AssignIDs()
-	var written []secretSet
 	var undos []undoStep
 	// The revision is checked before the first secret is written and the lock is held until the configuration
 	// is saved, so a conflict is found before any secret of another change could be overwritten, and a
 	// rollback never races a second writer that uses the same credential name.
-	err := s.store.Transact(base, func(save func(*config.Config) error) error {
+	return s.store.Transact(base, func(save func(*config.Config) error) error {
 		previous := map[string]previousSecret{}
 		for _, set := range sets {
 			if set.toVault {
@@ -251,7 +228,6 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 			}
 		}
 		for _, set := range sets {
-			done := secretSet{credential: set.credential, toVault: set.toVault, values: set.values}
 			for _, role := range set.roles {
 				value, ok := set.values[role]
 				if !ok {
@@ -271,10 +247,6 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 				}
 				undos = append(undos, undoStep{credential: set.credential, role: role, undo: undo, vault: set.toVault,
 					removal: !set.toVault && !prev.had})
-				done.roles = append(done.roles, role)
-			}
-			if len(done.roles) > 0 {
-				written = append(written, done)
 			}
 		}
 		if err := save(cfg); err != nil {
@@ -282,10 +254,6 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return written, nil
 }
 
 // previousSecret is what one keyring role held before a commit.
@@ -381,24 +349,6 @@ func rollback(steps []undoStep, restoreVault func() error, cause error) error {
 		}
 	}
 	return cause
-}
-
-// SyncVaultProcess hands one change already written to the vault on to the vault process that holds it
-// unlocked outside this run (see vaultproc.SyncChange). An unsupported platform, no vault, an
-// unencrypted vault or no process running needs nothing said and returns "". Any other failure returns the
-// redacted warning, which starts with "warning: " and carries no secret value; the vault already holds the
-// change and keeps it. The surface adds its own prefix and decides where the text goes.
-func (s *Service) SyncVaultProcess(ctx context.Context, change func(context.Context, *vaultproc.Client) error) string {
-	v := s.vault()
-	if !s.processOK || v == nil {
-		return ""
-	}
-	if err := vaultproc.SyncChange(ctx, v, change); err != nil {
-		return s.redact(fmt.Sprintf("warning: the vault holds the change, but the vault process that holds it "+
-			"unlocked could not take it and still answers with what it held before: %s; %s",
-			err, secret.VaultProcessRemedy(err)))
-	}
-	return ""
 }
 
 // LockVaultProcess locks the vault process that holds the vault unlocked, ahead of a change after which it

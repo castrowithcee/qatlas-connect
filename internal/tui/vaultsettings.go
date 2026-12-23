@@ -362,10 +362,7 @@ func approveOnEncrypt(store *config.Store, v *vault.Vault) string {
 		return tr(tApproveOnEncryptErr, res.ApproveErr.Error())
 	}
 	var notes []string
-	switch {
-	case res.Warning != "":
-		notes = append(notes, tr(tWarningPrefix, res.Warning))
-	case len(res.Approved) > 0:
+	if len(res.Approved) > 0 {
 		notes = append(notes, tr(tApproveOnEncryptDone, len(res.Approved), strings.Join(res.Approved, ", ")))
 	}
 	return strings.Join(append(notes, certificateCheckNotes(res.Certificates)...), ". ")

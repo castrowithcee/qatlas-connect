@@ -4,7 +4,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -341,7 +340,7 @@ func seedVault(t *testing.T, v *vault.Vault, configPath, storedID, storedSecret,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if approved, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil || len(approved) != 1 {
+	if approved, err := approval.Approve(cfg, v, nil); err != nil || len(approved) != 1 {
 		t.Fatalf("approving the connection: %v, %v", approved, err)
 	}
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // The kinds of entry a rename applies to.
@@ -222,11 +221,10 @@ var saveRename = func(save func(*config.Config) error, cfg *config.Config) error
 // commit point. A failed save puts the vault's approvals back as they were. A vault that is encrypted but not
 // unlocked in this process is refused before anything is written.
 //
-// Once committed it removes the approval under the old name, hands the approvals to a vault process that
-// holds the vault unlocked, and logs a connection's rename as one config.connection.rename entry. A failure
-// there leaves at most a stale approval that names its connection (see approval.Leftover) and is returned as
-// a warning. A credential's rename is carried out by renameCredential, and a plan of PlanRevertRename by
-// revertCredential.
+// Once committed it removes the approval under the old name and logs a connection's rename as one
+// config.connection.rename entry. A failure there leaves at most a stale approval that names its connection
+// (see approval.Leftover) and is returned as a warning. A credential's rename is carried out by renameCredential,
+// and a plan of PlanRevertRename by revertCredential.
 func (s *Service) Rename(ctx context.Context, plan *RenamePlan) (RenameResult, error) {
 	var res RenameResult
 	if plan == nil || plan.cfg == nil {
@@ -299,15 +297,6 @@ func (s *Service) Rename(ctx context.Context, plan *RenamePlan) (RenameResult, e
 			res.Warnings = append(res.Warnings, s.redact(fmt.Sprintf("warning: the approval under the old name "+
 				"%s could not be removed: %v; it approves nothing while no connection has that name, and "+
 				"'qconnect vault approve' removes it", plan.Old, err)))
-		}
-		if warning := s.SyncVaultProcess(ctx, func(ctx context.Context, client *vaultproc.Client) error {
-			bindings, err := v.Bindings()
-			if err != nil {
-				return err
-			}
-			return client.Bind(ctx, bindings)
-		}); warning != "" {
-			res.Warnings = append(res.Warnings, warning)
 		}
 	}
 	if plan.Kind == RenameConnection {

@@ -59,14 +59,7 @@ func (m *Model) saveSetup(offer vault.PassphraseFunc) tea.Cmd {
 	svc, previous := m.svc, m.cfg
 	return func() tea.Msg {
 		res, err := svc.SaveConnectionSetup(previous, built, base, plan.secrets, offer)
-		warning := res.Warning
-		if err == nil && res.Logged != "" {
-			if warning != "" {
-				warning += "; "
-			}
-			warning += res.Logged
-		}
-		return setupSavedMsg{cfg: candidate, name: plan.connection, err: err, warning: warning}
+		return setupSavedMsg{cfg: candidate, name: plan.connection, err: err, warning: res.Logged}
 	}
 }
 

@@ -164,7 +164,7 @@ func messageSize(op string, body any) int {
 		App  int    `json:"app"`
 		Op   string `json:"op"`
 		Body any    `json:"body"`
-	}{kitvaultproc.ProtocolVersion, Version, op, body})
+	}{kitvaultproc.ProtocolVersion, spokenVersion, op, body})
 	defer clear(data)
 	if err != nil {
 		return 0

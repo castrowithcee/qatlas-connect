@@ -314,8 +314,8 @@ func TestChangedForwardListOfApprovedConnectionStaysOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, warning, err := approval.Approve(context.Background(), cfg, v, []string{"shelf-conn"}); err != nil || warning != "" {
-		t.Fatalf("Approve: %v %q", err, warning)
+	if _, err := approval.Approve(cfg, v, []string{"shelf-conn"}); err != nil {
+		t.Fatalf("Approve: %v", err)
 	}
 	report, err := approval.Pending(cfg, v)
 	if err != nil {

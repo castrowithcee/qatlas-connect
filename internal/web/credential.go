@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -368,9 +367,8 @@ func (s *Server) roleState(credential string, cred config.Credential, role strin
 // handleReplaceRole replaces the stored secret of one role of one existing credential, without touching any
 // other role and without changing the configuration file: a keyring or vault credential's roles are never
 // named in it. A vault write follows the exact path 'qconnect credential set' already takes for a vault
-// credential (secrets.SetVault, then a vault process outside this run is told); it never sweeps any
-// connection approval, the same restraint the CLI already keeps, so replacing a secret here never grants an
-// approval nobody gave.
+// credential (secrets.SetVault); it never sweeps any connection approval, the same restraint the CLI already
+// keeps, so replacing a secret here never grants an approval nobody gave.
 func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
 		return
@@ -415,7 +413,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 	s.registerSecret(value)
 
 	// Replacing a vault secret here approves no connection: nobody gave an approval for it.
-	out, err := s.svc.SetSecret(context.Background(), cfg, manage.SecretWrite{
+	_, err = s.svc.SetSecret(cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: vaultOfferFromForm(r),
 		Approval: manage.ApprovalNone,
 	})
@@ -423,13 +421,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 		fail(s.redact(err.Error()))
 		return
 	}
-	warning := out.ProcessWarning
-
-	target := "/credentials/" + url.PathEscape(name) + "?replaced=" + url.QueryEscape(role)
-	if warning != "" {
-		target += "&warning=" + url.QueryEscape(warning)
-	}
-	s.redirect(w, r, target)
+	s.redirect(w, r, "/credentials/"+url.PathEscape(name)+"?replaced="+url.QueryEscape(role))
 }
 
 // vaultOfferFromForm reads a masked vault passphrase form's two fields, the same offer 'qconnect credential

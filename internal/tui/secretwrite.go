@@ -15,7 +15,7 @@ func setSecretOf(svc *manage.Service, cfg *config.Config, w manage.SecretWrite) 
 	if err := checkUnchanged(svc, cfg, w.Name); err != nil {
 		return manage.SecretOutcome{}, err
 	}
-	return svc.SetSecret(context.Background(), cfg, w)
+	return svc.SetSecret(cfg, w)
 }
 
 // deleteSecretOf is manage.Service.DeleteSecret behind checkUnchanged.
@@ -91,9 +91,6 @@ func (m *Model) handleWritten(msg writtenMsg) tea.Cmd {
 		}
 	} else if m.fail == "" {
 		m.status = msg.done
-		if msg.procWarning != "" {
-			m.status += "; " + msg.procWarning
-		}
 		m.addWarning(msg.revocation)
 		// Storing or removing a vault secret can change the credential entry a connection's fingerprint
 		// is checked against (see vault.Fingerprint), which can open it; the write approved whatever it

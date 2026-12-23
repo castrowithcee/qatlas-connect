@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -17,7 +16,7 @@ func (w *requestWorld) approveVaulted() {
 	v := vault.New(w.dir)
 	_, err := v.Unlock(requestPassphrase)
 	mustNoError(w.t, err)
-	_, _, err = approval.Approve(context.Background(), w.config(), v, nil)
+	_, err = approval.Approve(w.config(), v, nil)
 	mustNoError(w.t, err)
 }
 
