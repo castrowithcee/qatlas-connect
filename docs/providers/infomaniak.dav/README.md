@@ -166,6 +166,8 @@ break or `;`, `,`, `\` in `summary`, `description`, or `location` stays text. Fi
 | `status` | `TENTATIVE`, `CONFIRMED`, or `CANCELLED` |
 | `organizer` | optional `{address, name}` |
 | `attendees` | at most 50 `{address, name}`, each once; written as `mailto:` with `PARTSTAT=NEEDS-ACTION` |
+| `categories`, `url`, `transp`, `class` | `events.create` only: at most 20 categories of 64 bytes; an `http` or `https` URL without credentials, at most 256 bytes, written unescaped as a URI (one with a query or fragment is not reported back); `OPAQUE` or `TRANSPARENT`; `PUBLIC`, `PRIVATE`, or `CONFIDENTIAL` |
+| `alarms` | `events.create` only: at most 20 `{trigger, trigger_related, duration, repeat, description}`, always `ACTION:DISPLAY`; `trigger` is an RFC 5545 duration such as `-PT15M` or a UTC time `YYYYMMDDTHHMMSSZ`; `trigger_related` `START` or `END`, durations only; `duration` (positive) and `repeat` (1 to 100) come together; `description` (at most 1024 bytes) is the summary by default |
 
 An address must be a plain e-mail address (no display name, comment, or list); a name has no control character
 or double quote. The generated object may be at most 64 KiB. A recurring event is only its main event:
@@ -179,11 +181,9 @@ One PUT with `If-None-Match: *` stores the event, so no existing event can be re
 `events.get` or `events.list` report it (one pair of surrounding quotes is accepted; `*`, weak tags, and
 control characters are refused). Qatlas first reads the event with one GET to keep its UID and raise its
 `SEQUENCE`, and refuses without writing if the entity tag no longer matches. It then sends exactly one PUT
-with `If-Match`. Everything Qatlas does not model, such as alarms and other properties, is lost. An event with
+with `If-Match`. Everything its own fields do not cover, such as alarms, categories, and other properties, is lost. An event with
 overrides of single occurrences (`RECURRENCE-ID`), more than one event component, or other components than
-events is refused before any write: change it in a calendar application.
-
-`events.delete` sends one DELETE with `If-Match` and the required `etag`.
+events is refused before any write: change it in a calendar application. `events.delete` sends one DELETE with `If-Match` and the required `etag`.
 
 A changed entity tag (HTTP 412) is reported as a failed precondition with nothing changed: read the event
 again. A write is sent once and never repeated. If its result stays open (timeout, interrupted connection,
