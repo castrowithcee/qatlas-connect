@@ -2019,7 +2019,6 @@ internal/provider/googlemaps/weather_test.go:TestWeatherCurrentSendsQueryAndShap
 internal/provider/googlemaps/weather_test.go:TestWeatherDaysSendsDaysAndShapesResult 24 16
 internal/provider/googlemaps/weather_test.go:TestWeatherHoursPagesThroughTheCursor 62 25
 internal/provider/googlemaps/weather_test.go:TestWeatherToolsRiskAndDescriptions 50 19
-internal/provider/googlemeasurementprotocol/events.go:buildBody 101 44
 internal/provider/googlemeasurementprotocol/googlemeasurementprotocol_test.go:TestSendOneEventSendsTheDocumentedRequest 34 19
 internal/provider/googlemerchant/accounts_write_test.go:TestAccountWriteDescriptorsCarryRiskAndToolListRequirement 47 20
 internal/provider/googlemerchant/accounts_write_test.go:TestUpdateSendsOnlyThePassedMembersAndTheirMask 30 17

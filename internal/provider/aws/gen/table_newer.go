@@ -46,7 +46,6 @@ var newerIAM = map[string]newer{
 	"GetLoginProfile":                {out: []string{"LoginProfile.MaxSigninSessionDuration"}},
 	"CreateInstanceProfile":          {out: []string{"InstanceProfile.Roles.MaxSigninSessionDuration"}},
 	"GetAccountAuthorizationDetails": {out: []string{"RoleDetailList.InstanceProfileList.Roles.MaxSigninSessionDuration"}},
-	"CreateRole":                     {in: []string{"MaxSigninSessionDuration"}, out: []string{"Role.MaxSigninSessionDuration"}},
 	"UpdateRole":                     {in: []string{"MaxSigninSessionDuration", "ResetMaxSigninSessionDuration"}},
 	"ListOpenIDConnectProviders":     {out: []string{"OpenIDConnectProviderList.IsTrustedIdentityPropagationEnabled"}},
 	"GetOpenIDConnectProvider":       {out: []string{"ContextProvider", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
