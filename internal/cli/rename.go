@@ -49,8 +49,8 @@ func newConfigRenameCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			"token whose model's approval the rename does not carry, because it ran without an admin session,\n" +
 			"no longer covers anything through it. Environment variables derived from the old name, which\n" +
 			"override its stored secrets, are read under the new name from then on; the list names both, and\n" +
-			"qconnect changes no environment. A name the vault, the system keyring, or the unencrypted fallback\n" +
-			"file already holds secrets under is refused. Should the run stop after the secrets and before the\n" +
+			"qconnect changes no environment. A name the vault, the system keyring, or credentials.yaml\n" +
+			"already holds secrets under is refused. Should the run stop after the secrets and before the\n" +
 			"configuration, 'qconnect vault approve' names what it left; running the same rename again finishes\n" +
 			"it, and the same command with --revert puts the secrets and the approvals back under the old name\n" +
 			"and removes keyring keys under the new name that copy the old ones, leaving the configuration as it\n" +

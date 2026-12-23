@@ -36,7 +36,7 @@ var sectionColumns = map[section][]kit.Column{
 	sectionServices: {{Title: "NAME"}, {Title: "BASE URL", Flex: true}},
 	sectionCredentials: {{Title: "NAME"},
 		{Title: "STORAGE", Optional: true, Dimmed: true, Short: map[string]string{
-			placeKeyring: "keyring", placeEnv: "env", placePlaintext: "file", placeVault: "vault"}},
+			placeKeyring: "keyring", placeEnv: "env", placeVault: "vault"}},
 		{Title: "SECRETS", Flex: true}},
 	sectionConnections: {{Title: "NAME"}, {Title: "STATE", Optional: true, Tone: connectionStateTone},
 		{Title: "SERVICE"}, {Title: "EFFECTS", Optional: true, Dimmed: true},
