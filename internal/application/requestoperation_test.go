@@ -32,7 +32,7 @@ func TestInvokeRequestOperationStoresARequestWithoutAnInvokeEntry(t *testing.T) 
 			t.Errorf("entry %+v is no request entry", entry)
 		}
 	}
-	if open, err := core.OpenToolRequests(); err != nil || len(open) != 1 {
+	if open, err := openRequests(core); err != nil || len(open) != 1 {
 		t.Fatalf("open = %+v, %v (queue %s)", open, err, queue.Path())
 	}
 }
