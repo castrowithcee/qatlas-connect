@@ -43,7 +43,7 @@ func maskValues(typ string, values map[string]string) map[string]string {
 }
 
 // rawLines is the configuration entry name as YAML, one line each, with no secret value in it and no control
-// character from any text of the configuration.
+// character from any text of the configuration. No line is cut, since the copy key takes them too.
 func (m *Model) rawLines(name string) []string {
 	var doc any
 	switch m.section {
@@ -77,7 +77,18 @@ func (m *Model) rawLines(name string) []string {
 	}
 	var lines []string
 	for _, line := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
-		lines = append(lines, m.logText(ansi.Strip(line)))
+		lines = append(lines, m.safeText(ansi.Strip(line)))
 	}
 	return lines
+}
+
+// rawBody are the raw lines of the entry as the pane of width cells draws them, a long one wrapped.
+func (m *Model) rawBody(name string, width int) []string {
+	var body []string
+	for _, line := range m.rawLines(name) {
+		for _, piece := range strings.Split(ansi.Hardwrap(line, max(width, 1), true), "\n") {
+			body = append(body, styles.cell.Render(piece))
+		}
+	}
+	return body
 }

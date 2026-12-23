@@ -199,9 +199,7 @@ func (m *Model) detailPanel(name string, height int) ([]string, int, []kit.Span)
 	case isGroupRow(name):
 		body = factLines(m.groupFacts(name), inner, m.logText)
 	case m.shownTab() == tabRaw:
-		for _, line := range m.rawLines(name) {
-			body = append(body, styles.cell.Render(truncateCells(line, inner)))
-		}
+		body = m.rawBody(name, inner)
 	default:
 		body = factLines(m.detailFacts(name, m.shownTab()), inner, m.logText)
 	}
