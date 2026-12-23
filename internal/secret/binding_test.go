@@ -5,12 +5,14 @@ import (
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // testCertPEM is the certificate of Go's TLS test server as PEM.
@@ -28,6 +30,7 @@ func TestSealedFollowsTheEncryptedVault(t *testing.T) {
 	envConn := wikiConnection()
 	envConn.Secrets = envCred("WIKI_MARKER_VAR")
 	plain := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set(credName, role, canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}

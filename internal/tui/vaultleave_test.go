@@ -9,7 +9,7 @@ import (
 )
 
 // vaultCheckFlows are the actions of the vault form that check the current passphrase first.
-var vaultCheckFlows = []string{"change passphrase", "turn off encryption", migrateFlow}
+var vaultCheckFlows = []string{"change passphrase", migrateFlow}
 
 const migrateFlow = "migrate credentials.yaml"
 
@@ -47,9 +47,9 @@ func startVaultCheck(t *testing.T, m *Model, flow, typed string) tea.Cmd {
 
 func assertVaultCheckDropped(t *testing.T, m *Model, want screen) {
 	t.Helper()
-	if m.screen != want || m.vaultOffer != nil || m.decryptConfirm || m.migratePlanConfirm {
-		t.Errorf("screen %v offer %v decrypt %v migrate %v, want screen %v and no question",
-			m.screen, m.vaultOffer != nil, m.decryptConfirm, m.migratePlanConfirm, want)
+	if m.screen != want || m.vaultOffer != nil || m.migratePlanConfirm {
+		t.Errorf("screen %v offer %v migrate %v, want screen %v and no question",
+			m.screen, m.vaultOffer != nil, m.migratePlanConfirm, want)
 	}
 	if m.adminSessionActive() {
 		t.Error("the check of a form that was left started an admin session")

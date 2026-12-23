@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // encryptedTokenFixture writes the vault fixture's configuration and an encrypted vault holding wiki-vault,
@@ -119,7 +120,7 @@ func TestVaultTokenCommandsNeedAdminAndEncryption(t *testing.T) {
 	}
 
 	plain := vaultCredentialFixture(t)
-	if err := vault.New(plain).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, plain)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}
 	withInteractive(t, true)
@@ -155,7 +156,7 @@ func TestVaultApproveWithoutTerminalNeedsAToken(t *testing.T) {
 	}
 
 	plain := vaultCredentialFixture(t)
-	if err := vault.New(plain).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, plain)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}
 	code, _, stderr = approve(plain)
@@ -222,7 +223,7 @@ func TestVaultHandoverCommandNeedsAdminAndEncryption(t *testing.T) {
 	}
 
 	plain := vaultCredentialFixture(t)
-	if err := vault.New(plain).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, plain)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}
 	code, _, stderr = runWithInput(t, &Options{}, "", "vault", "handover", "lock", "--config", configIn(plain))

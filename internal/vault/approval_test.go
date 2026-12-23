@@ -3,8 +3,11 @@ package vault
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func wikiScope() Scope {
@@ -137,12 +140,13 @@ func TestApproveCheckAndRevoke(t *testing.T) {
 	}
 }
 
-// An unencrypted vault binds no connection: it keeps no approvals, turning encryption off drops them, and a
+// An unencrypted vault binds no connection: it keeps no approvals, a switch to unencrypted drops them, and a
 // plaintext document that carries some is never trusted when encryption is turned on again.
 func TestApprovalsExistOnlyWhileEncrypted(t *testing.T) {
 	lowWorkFactor(t)
 	dir := t.TempDir()
 	v := New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
 		t.Fatalf("Set() = %v", err)
 	}
@@ -155,7 +159,7 @@ func TestApprovalsExistOnlyWhileEncrypted(t *testing.T) {
 	if err := v.Approve([]Scope{wikiScope()}); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
-	if err := v.Decrypt("s3cret-phrase"); err != nil {
+	if err := v.kv.Decrypt("s3cret-phrase"); err != nil {
 		t.Fatalf("Decrypt() = %v", err)
 	}
 	plain, err := os.ReadFile(v.plainPath())

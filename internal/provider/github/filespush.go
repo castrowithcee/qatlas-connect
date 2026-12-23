@@ -31,7 +31,8 @@ const (
 )
 
 const filesPushFileSchema = `{"type":"object","properties":{"path":` + contentsPathSchema + `,"content":` +
-	workflowTextSchema + `},"required":["path","content"],"additionalProperties":false}`
+	workflowTextSchema + `,"mode":{"type":"string","enum":["` + modeFile + `","` + modeExecutable + `","` +
+	modeSymlink + `"]}},"required":["path","content"],"additionalProperties":false}`
 
 const filesPushFilesSchema = `{"type":"array","minItems":1,"maxItems":100,"items":` + filesPushFileSchema + `}`
 
@@ -55,16 +56,24 @@ var filesPush = capability.Descriptor{
 	Provider:              Provider,
 	RequiresToolAllowList: true,
 	InputSchema: inputSchema(`"branch":`+refSchema+`,"message":`+commitMessageSchema+`,"files":`+
-		filesPushFilesSchema+`,"expected_head_sha":`+blobSHASchema, "branch", "message", "files"),
+		filesPushFilesSchema+`,"expected_head_sha":`+blobSHASchema+`,"author":`+commitPersonSchema+
+		`,"committer":`+commitPersonSchema+`,"signature":`+signatureSchema, "branch", "message", "files"),
 	OutputSchema: json.RawMessage(filesPushOutput),
 	Arguments: []capability.Argument{
 		{Name: "branch", Description: "Branch to commit to; refused with nothing written if it moved since " +
 			"this call read it", Required: true},
 		{Name: "message", Description: "Commit message, at most 1000 characters", Required: true},
 		{Name: "files", Description: "Files to write, 1 to 100, each with path (never below " +
-			".github/workflows/, no path repeated) and content as UTF-8 text", Required: true},
+			".github/workflows/, no path repeated), content as UTF-8 text, and optionally mode: 100644 file " +
+			"(default), 100755 executable, or 120000 symlink whose content is the target path", Required: true},
 		{Name: "expected_head_sha", Description: "Commit SHA the branch is expected to be at; when given and " +
 			"the branch is at another commit, the call is refused before any blob is created"},
+		{Name: "author", Description: "Author of the commit as {name, email, date}, date in RFC 3339 and " +
+			"optional; the token's user when omitted"},
+		{Name: "committer", Description: "Committer of the commit, same form as author; the author when omitted"},
+		{Name: "signature", Description: "ASCII-armored detached PGP signature of this exact commit (tree, " +
+			"parent, author, committer with their dates, message); needs author and a date on every given person; " +
+			"set expected_head_sha to the signed parent"},
 	},
 	Fields: []capability.Field{
 		{Name: "branch", Description: "Branch the commit was written to"},
@@ -86,12 +95,15 @@ type filesPushArguments struct {
 	Message         string          `json:"message"`
 	Files           []filePushEntry `json:"files"`
 	ExpectedHeadSHA string          `json:"expected_head_sha"`
+	Signature       string          `json:"signature"`
+	commitPeople
 }
 
 // filePushEntry is one file of a github.files.push call.
 type filePushEntry struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
+	Mode    string `json:"mode"`
 }
 
 // checkFilesPushArguments validates every argument before a credential is resolved, so an unusable path, a
@@ -111,6 +123,12 @@ func checkFilesPushArguments(a *filesPushArguments) error {
 	}
 	if a.ExpectedHeadSHA != "" && !validCommitSHA(a.ExpectedHeadSHA) {
 		return invalidRequest("expected_head_sha must be a full commit SHA")
+	}
+	if err := a.commitPeople.check(); err != nil {
+		return err
+	}
+	if err := checkSignature(a.Signature, a.commitPeople); err != nil {
+		return err
 	}
 	return checkPushFiles(a.Files)
 }
@@ -142,6 +160,9 @@ func checkPushFile(file filePushEntry) error {
 	}
 	if isWorkflowPath(file.Path) {
 		return invalidRequest(workflowPutMessage)
+	}
+	if err := checkFileMode(file); err != nil {
+		return err
 	}
 	if file.Content == "" || len(file.Content) > maxContentsPutBytes {
 		return invalidRequest(fmt.Sprintf("each file's content must hold between 1 byte and %d KiB",
@@ -260,14 +281,18 @@ func (c *Client) createTree(ctx context.Context, baseTree string, entries []map[
 
 // createCommit creates one new Git commit above tree with exactly one parent: the branch's head github.
 // files.push read, so the commit it moves the branch to is always built on the branch's own history.
-func (c *Client) createCommit(ctx context.Context, message, tree, parent string) (string, string, error) {
+func (c *Client) createCommit(ctx context.Context, a *filesPushArguments, tree, parent string) (string, string, error) {
 	const op = "push repository files"
 	var raw struct {
 		SHA     string `json:"sha"`
 		HTMLURL string `json:"html_url"`
 	}
-	if err := c.restChange(ctx, op, http.MethodPost, c.repoPath("git/commits"),
-		map[string]any{"message": message, "tree": tree, "parents": []string{parent}}, &raw); err != nil {
+	body := map[string]any{"message": a.Message, "tree": tree, "parents": []string{parent}}
+	a.commitPeople.addTo(body)
+	if a.Signature != "" {
+		body["signature"] = a.Signature
+	}
+	if err := c.restChange(ctx, op, http.MethodPost, c.repoPath("git/commits"), body, &raw); err != nil {
 		return "", "", err
 	}
 	if !validCommitSHA(raw.SHA) {
@@ -322,16 +347,16 @@ func (c *Client) pushFiles(ctx context.Context, a *filesPushArguments) (*FilesPu
 		if err != nil {
 			return nil, c.noBranchEffect(err, a.Branch)
 		}
-		entries = append(entries, map[string]any{"path": file.Path, "mode": "100644", "type": "blob", "sha": blob})
+		entries = append(entries, map[string]any{"path": file.Path, "mode": file.gitMode(), "type": "blob", "sha": blob})
 		paths = append(paths, file.Path)
 	}
 	tree, err := c.createTree(ctx, baseTree, entries)
 	if err != nil {
 		return nil, c.noBranchEffect(err, a.Branch)
 	}
-	commitSHA, commitURL, err := c.createCommit(ctx, a.Message, tree, head)
+	commitSHA, commitURL, err := c.createCommit(ctx, a, tree, head)
 	if err != nil {
-		return nil, c.noBranchEffect(err, a.Branch)
+		return nil, a.commitPeople.scrub(c.noBranchEffect(err, a.Branch))
 	}
 	if err := c.fastForwardRef(ctx, a.Branch, commitSHA); err != nil {
 		return nil, err
