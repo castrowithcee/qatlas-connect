@@ -2,6 +2,8 @@ package github
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -26,18 +28,18 @@ func setTestScopes(t *testing.T, header string) {
 	t.Helper()
 	auth := "Bearer " + tokenValue
 	grantedScopes.Lock()
-	grantedScopes.byAuth[auth] = parseScopes(header)
+	grantedScopes.byAuth[sumAuth(auth)] = parseScopes(header)
 	grantedScopes.Unlock()
 	t.Cleanup(func() {
 		grantedScopes.Lock()
-		delete(grantedScopes.byAuth, auth)
+		delete(grantedScopes.byAuth, sumAuth(auth))
 		grantedScopes.Unlock()
 	})
 }
 
 func clearTestScopes() {
 	grantedScopes.Lock()
-	delete(grantedScopes.byAuth, "Bearer "+tokenValue)
+	delete(grantedScopes.byAuth, sumAuth("Bearer "+tokenValue))
 	grantedScopes.Unlock()
 }
 
@@ -159,5 +161,20 @@ func TestDocumentsFollowTheTokenScopes(t *testing.T) {
 				t.Fatalf("sent %d of the two list documents", len(documents))
 			}
 		})
+	}
+}
+
+// The map outlives every call, so it must not keep a token in its keys.
+func TestGrantedScopesHoldNoToken(t *testing.T) {
+	setTestScopes(t, ghScopes)
+	c := &Client{auth: "Bearer " + tokenValue}
+	c.observeScopes(http.Header{"X-Oauth-Scopes": {"repo"}})
+	if granted, ok := c.knownScopes(); !ok || !granted["repo"] {
+		t.Errorf("knownScopes() = %v, %t, want the observed scopes", granted, ok)
+	}
+	grantedScopes.Lock()
+	defer grantedScopes.Unlock()
+	if held := fmt.Sprint(grantedScopes.byAuth); strings.Contains(held, tokenValue) {
+		t.Error("the map of the scopes holds the token")
 	}
 }

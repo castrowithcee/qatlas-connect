@@ -102,6 +102,13 @@ func TestSuccessorConfigPathKeepsEveryOtherPath(t *testing.T) {
 			t.Setenv("QCONNECT_HOME", dir)
 			return filepath.Join(dir, "config.yaml")
 		},
+		"a place named before the environment was fixed": func(t *testing.T, home string) string {
+			path := filepath.Join(home, ".qatlas", "cli", "config.yaml")
+			serveEarlier(t, vault.New(filepath.Dir(path)).Dir())
+			vaultServePlaceNamed = true
+			t.Cleanup(func() { vaultServePlaceNamed = false })
+			return path
+		},
 		"no earlier vault process": func(t *testing.T, home string) string {
 			return filepath.Join(home, ".qatlas", "cli", "config.yaml")
 		},
