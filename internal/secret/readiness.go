@@ -28,8 +28,9 @@ func (r *Resolver) StoreReady(ctx context.Context) error {
 }
 
 func (systemStore) Ready(ctx context.Context) error {
+	ready := storeReady // read here: a hanging check outlives this call, and a test replaces the variable
 	_, err := within(ctx, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, storeReady(ctx)
+		return struct{}{}, ready(ctx)
 	})
 	return storeError(err)
 }

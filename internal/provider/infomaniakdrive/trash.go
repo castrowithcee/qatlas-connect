@@ -35,7 +35,7 @@ var trashListDescriptor = capability.Descriptor{
 		`"required":["drive_id","entries","has_more","count"],"additionalProperties":false}`),
 	Arguments: slices.Concat([]capability.Argument{
 		driveIDArgument,
-		{Name: "cursor", Description: "Opaque cursor from a previous call's has_more page, valid only with the same filter and sort arguments; omitted for the first page"},
+		{Name: "cursor", Description: "Opaque cursor from a previous call's has_more page, valid only for the same drive with the same filter and sort arguments; omitted for the first page"},
 		{Name: "limit", Description: "Entries per page, 5 to 1000; 10 when omitted"},
 	}, listFilterArguments(false), []capability.Argument{fileWithArgument}),
 	Fields: append(slices.Concat(entryFields, fileWithFields),
@@ -181,7 +181,8 @@ func invokeTrashList(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err := input.validate(trashOrderByValues, false); err != nil {
 		return nil, err
 	}
-	cursor, err := input.openCursor(input.Cursor)
+	origin := listOrigin{tool: trashListDescriptor.ID, driveID: input.DriveID}
+	cursor, err := input.openCursor(origin, input.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +198,7 @@ func invokeTrashList(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err != nil {
 		return nil, err
 	}
-	page.Cursor = input.sealCursor(page.Cursor)
+	page.Cursor = input.sealCursor(origin, page.Cursor)
 	return page, nil
 }
 

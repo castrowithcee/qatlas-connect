@@ -150,7 +150,7 @@ func TestImportsAreRefusedOnABoundConnectionBeforeAnySecretOrRequest(t *testing.
 	} {
 		resolved := boundResolved(server.URL, "book/7")
 		resolved.Files = config.Files{Read: []string{dir}}
-		_, err := lookup(t, tt.op)(context.Background(), resolved, resolver(nil), nil, json.RawMessage(tt.args))
+		_, err := lookup(t, tt.op)(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(tt.args))
 		if !isInvalidRequest(err) || strings.Contains(err.Error(), "7") {
 			t.Errorf("%s: err = %v", tt.op, err)
 		}
@@ -254,7 +254,7 @@ func TestImportsUploadSendsMultipartFileFieldAndChecksBeforeIO(t *testing.T) {
 	t.Setenv("TEST_TOKEN_SECRET", "")
 	resolved := boundResolved(server.URL)
 	for _, p := range []string{other, filepath.Join(dir, "missing")} {
-		_, err = lookup(t, importsUpload.ID)(context.Background(), resolved, resolver(nil), nil,
+		_, err = lookup(t, importsUpload.ID)(withFiles(context.Background()), resolved, resolver(nil), nil,
 			json.RawMessage(jsonArgs(t, map[string]any{"local_path": p})))
 		if !isInvalidRequest(err) || !strings.Contains(err.Error(), ".zip") {
 			t.Errorf("%s: err = %v", p, err)
@@ -272,7 +272,7 @@ func TestImportsUploadSendsMultipartFileFieldAndChecksBeforeIO(t *testing.T) {
 	}
 	file.Close()
 	resolved.Files = config.Files{Read: []string{dir}}
-	_, err = lookup(t, importsUpload.ID)(context.Background(), resolved, resolver(nil), nil,
+	_, err = lookup(t, importsUpload.ID)(withFiles(context.Background()), resolved, resolver(nil), nil,
 		json.RawMessage(jsonArgs(t, map[string]any{"local_path": big})))
 	if !isInvalidRequest(err) || !strings.Contains(err.Error(), "50 MiB") {
 		t.Errorf("big: err = %v", err)

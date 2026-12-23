@@ -61,7 +61,7 @@ type noteAttachmentUploadArguments struct {
 
 // UploadNoteAttachment sends the open local file as one multipart request after the note was found in a
 // bound category and is writable.
-func (c *Client) UploadNoteAttachment(ctx context.Context, sel selection, id string, upload *localfile.Upload) (*NoteAttachmentUpload, error) {
+func (c *Client) UploadNoteAttachment(ctx context.Context, sel selection, id string, upload localfile.UploadFile) (*NoteAttachmentUpload, error) {
 	const op = "upload note attachment"
 	current, err := c.fetchNote(ctx, op, sel, id, false)
 	if err != nil {
@@ -70,7 +70,7 @@ func (c *Client) UploadNoteAttachment(ctx context.Context, sel selection, id str
 	if current.Readonly {
 		return nil, noteReadOnly(op)
 	}
-	head, tail, contentType, err := multipartFrame(upload.Name, false)
+	head, tail, contentType, err := multipartFrame(upload.FileName(), false)
 	if err != nil {
 		return nil, providerError(op, "the request could not be built")
 	}
@@ -79,7 +79,7 @@ func (c *Client) UploadNoteAttachment(ctx context.Context, sel selection, id str
 	if err != nil {
 		return nil, providerError(op, "the request could not be built")
 	}
-	req.ContentLength = int64(len(head)) + upload.Size + int64(len(tail))
+	req.ContentLength = int64(len(head)) + upload.FileSize() + int64(len(tail))
 	req.Header.Set("Authorization", c.auth)
 	req.Header.Set("OCS-APIRequest", "true")
 	req.Header.Set("Accept", "application/json")
@@ -106,7 +106,7 @@ func (c *Client) UploadNoteAttachment(ctx context.Context, sel selection, id str
 	}
 	path, cut := cutNoteText(answer.Filename, maxValueLength)
 	sum, _ := upload.SHA256()
-	return &NoteAttachmentUpload{Uploaded: true, ID: id, Path: path, Name: upload.Name, Size: upload.Size, SHA256: sum,
+	return &NoteAttachmentUpload{Uploaded: true, ID: id, Path: path, Name: upload.FileName(), Size: upload.FileSize(), SHA256: sum,
 		Truncated: cut}, nil
 }
 
@@ -128,15 +128,15 @@ func invokeNoteAttachmentsUpload(ctx context.Context, resolved *config.Resolved,
 		return nil, providerError(op, "local_path is required")
 	}
 	// The local file is checked before the credential is resolved or any request is made.
-	upload, err := localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+	upload, err := localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
 	defer upload.Close()
-	if upload.Size > maxPathUploadBytes {
+	if upload.FileSize() > maxPathUploadBytes {
 		return nil, providerError(op, "the local file exceeds the limit of 64 MiB for one note attachment")
 	}
-	if err := attachmentFileName(op, upload.Name); err != nil {
+	if err := attachmentFileName(op, upload.FileName()); err != nil {
 		return nil, err
 	}
 	client, err := open(ctx, resolved, secrets, red, false)

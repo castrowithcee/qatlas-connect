@@ -584,7 +584,7 @@ func TestUploadFromAReleasedLocalFile(t *testing.T) {
 	}
 	red := &redact.Redactor{}
 	arguments := `{"row_id":"` + rowID + `","column":"Anhang","local_path":` + strconv.Quote(filepath.Join(dir, "offer.txt")) + `}`
-	result, err := invokeFilesUpload(context.Background(), filesConnection(dir, ""), resolver(red), red, json.RawMessage(arguments))
+	result, err := invokeFilesUpload(withFiles(context.Background()), filesConnection(dir, ""), resolver(red), red, json.RawMessage(arguments))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -611,7 +611,7 @@ func TestUploadRefusesPathsOutsideTheReleaseBeforeAnyProviderIO(t *testing.T) {
 		"both":    `"local_path":` + strconv.Quote(released+"/a") + `,"content_base64":"aGk=","name":"a"`,
 		"neither": `"name":"a"`,
 	} {
-		_, err := invokeFilesUpload(context.Background(), filesConnection(released, ""), resolver(red), red,
+		_, err := invokeFilesUpload(withFiles(context.Background()), filesConnection(released, ""), resolver(red), red,
 			json.RawMessage(`{"row_id":"`+rowID+`","column":"Anhang",`+arguments+`}`))
 		var pathErr *localfile.PathError
 		if err == nil || (name != "neither" && name != "both" && !errors.As(err, &pathErr)) {
@@ -622,7 +622,7 @@ func TestUploadRefusesPathsOutsideTheReleaseBeforeAnyProviderIO(t *testing.T) {
 		}
 	}
 	// Without a released directory no file is read at all.
-	if _, err := invokeFilesUpload(context.Background(), filesConnection("", ""), resolver(red), red,
+	if _, err := invokeFilesUpload(withFiles(context.Background()), filesConnection("", ""), resolver(red), red,
 		json.RawMessage(`{"row_id":"`+rowID+`","column":"Anhang","local_path":`+strconv.Quote(filepath.Join(other, "secret.txt"))+`}`)); err == nil {
 		t.Error("an upload without a released directory succeeded")
 	}
@@ -635,7 +635,7 @@ func TestUploadInlineNeedsANameAndStaysBelow4MiB(t *testing.T) {
 	serveFiles(t, fake)
 	red := &redact.Redactor{}
 	call := func(extra string) (any, error) {
-		return invokeFilesUpload(context.Background(), filesConnection(t.TempDir(), ""), resolver(red), red,
+		return invokeFilesUpload(withFiles(context.Background()), filesConnection(t.TempDir(), ""), resolver(red), red,
 			json.RawMessage(`{"row_id":"`+rowID+`","column":"Anhang"`+extra+`}`))
 	}
 	if _, err := call(`,"content_base64":"aGk="`); err == nil {
@@ -672,7 +672,7 @@ func TestDownloadToAReleasedPathWritesOnlyMetadataAndChecksTheSize(t *testing.T)
 	red := &redact.Redactor{}
 	arguments := json.RawMessage(`{"row_id":"` + rowID + `","column":"Anhang","local_path":` + strconv.Quote(target) + `}`)
 
-	result, err := invokeFilesGet(context.Background(), filesConnection("", dir), resolver(red), red, arguments)
+	result, err := invokeFilesGet(withFiles(context.Background()), filesConnection("", dir), resolver(red), red, arguments)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -685,11 +685,11 @@ func TestDownloadToAReleasedPathWritesOnlyMetadataAndChecksTheSize(t *testing.T)
 	}
 
 	// An existing file is replaced only with confirmation.
-	if _, err := invokeFilesGet(context.Background(), filesConnection("", dir), resolver(red), red, arguments); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
+	if _, err := invokeFilesGet(withFiles(context.Background()), filesConnection("", dir), resolver(red), red, arguments); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Fatalf("unconfirmed overwrite: %v", err)
 	}
 	fake.content = []byte("world")
-	if _, err := invokeFilesGet(capability.WithConfirmed(context.Background()), filesConnection("", dir), resolver(red), red, arguments); err != nil {
+	if _, err := invokeFilesGet(capability.WithConfirmed(withFiles(context.Background())), filesConnection("", dir), resolver(red), red, arguments); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(target); string(data) != "world" {
@@ -698,7 +698,7 @@ func TestDownloadToAReleasedPathWritesOnlyMetadataAndChecksTheSize(t *testing.T)
 
 	// Content that disagrees with the announced size is discarded and leaves the file as it was.
 	fake.content, fake.announce = []byte("longer than announced"), 3
-	_, err = invokeFilesGet(capability.WithConfirmed(context.Background()), filesConnection("", dir), resolver(red), red, arguments)
+	_, err = invokeFilesGet(capability.WithConfirmed(withFiles(context.Background())), filesConnection("", dir), resolver(red), red, arguments)
 	var integrity *localfile.IntegrityError
 	if !errors.As(err, &integrity) {
 		t.Fatalf("err = %v, want an integrity error", err)
@@ -716,7 +716,7 @@ func TestDownloadRefusesPathsOutsideTheReleaseBeforeAnyProviderIO(t *testing.T) 
 	refuse(t)
 	released, other := t.TempDir(), t.TempDir()
 	red := &redact.Redactor{}
-	_, err := invokeFilesGet(context.Background(), filesConnection("", released), resolver(red), red,
+	_, err := invokeFilesGet(withFiles(context.Background()), filesConnection("", released), resolver(red), red,
 		json.RawMessage(`{"row_id":"`+rowID+`","column":"Anhang","local_path":`+strconv.Quote(filepath.Join(other, "a.txt"))+`}`))
 	var pathErr *localfile.PathError
 	if !errors.As(err, &pathErr) || strings.Contains(err.Error(), other) {

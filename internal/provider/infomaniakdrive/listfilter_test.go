@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/application"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 type filterTool struct {
@@ -193,11 +196,61 @@ func TestListCursorRoundTripsAndBindsTheFilters(t *testing.T) {
 	}
 }
 
+// A cursor continues only the list it came from: another tool, drive or folder is refused without a request.
+func TestListCursorBelongsToItsToolDriveAndFolder(t *testing.T) {
+	var calls []call
+	cfg := coreConfig()
+	for _, name := range []string{"drive", "links"} {
+		connection := cfg.Connections[name]
+		connection.Targets = append(connection.Targets, fmt.Sprintf("drive/%d", foreignDrive))
+		cfg.Connections[name] = connection
+	}
+	serve(t, &calls, pageHandler(), nil)
+	reads := 0
+	red := &redact.Redactor{}
+	env := &environment{core: application.New(registry(t), cfg, resolver(red, &reads), red), red: red, reads: &reads}
+
+	tools := filterTools()
+	for _, tool := range tools {
+		result, err := env.invoke(tool.id, tool.connection, listArgs(""))
+		if err != nil {
+			t.Fatalf("%s: %v", tool.id, err)
+		}
+		var page struct{ Cursor string }
+		if err := json.Unmarshal([]byte(result), &page); err != nil || page.Cursor == "" {
+			t.Fatalf("%s: cursor = %q, %v", tool.id, page.Cursor, err)
+		}
+		refused := func(name string, other filterTool, args string) {
+			t.Helper()
+			calls, reads = nil, 0
+			_, err := env.invoke(other.id, other.connection, args)
+			if !isInvalidRequest(err) || !strings.Contains(err.Error(), "first page") || len(calls) != 0 || reads != 0 {
+				t.Errorf("%s with %s: err = %v, calls = %+v, reads = %d", tool.id, name, err, calls, reads)
+			}
+		}
+		cursor := fmt.Sprintf(`,"cursor":%q`, page.Cursor)
+		refused("another drive", tool, fmt.Sprintf(`{"drive_id":%d%s}`, foreignDrive, cursor))
+		for _, other := range tools {
+			if other.id != tool.id {
+				refused(other.id, other, listArgs(cursor))
+			}
+		}
+		if tool.id != filesList.ID {
+			continue
+		}
+		refused("another folder", tool, listArgs(fmt.Sprintf(`,"folder_id":%d`, childFolderID)+cursor))
+		// The default folder and the same folder named explicitly are one list.
+		if _, err := env.invoke(tool.id, tool.connection, listArgs(fmt.Sprintf(`,"folder_id":%d`, rootID)+cursor)); err != nil {
+			t.Errorf("same folder named explicitly: %v", err)
+		}
+	}
+}
+
 func TestListFingerprintIgnoresSetOrderAndKeepsSortPriority(t *testing.T) {
 	a := listFilter{Type: []string{"dir", "file"}, OrderBy: []string{"name", "size"}}
 	b := listFilter{Type: []string{"file", "dir"}, OrderBy: []string{"name", "size"}}
 	c := listFilter{Type: []string{"dir", "file"}, OrderBy: []string{"size", "name"}}
-	if string(a.fingerprint()) != string(b.fingerprint()) || string(a.fingerprint()) == string(c.fingerprint()) {
+	if string(a.fingerprint(listOrigin{})) != string(b.fingerprint(listOrigin{})) || string(a.fingerprint(listOrigin{})) == string(c.fingerprint(listOrigin{})) {
 		t.Fatal("fingerprint must ignore set order but keep order_by priority")
 	}
 }
