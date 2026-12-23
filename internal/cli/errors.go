@@ -67,7 +67,8 @@ func failureFor(err error, format output.Format, redactor *redact.Redactor) erro
 	step := nextStep(err, routeCLI)
 	if step == "" {
 		step = fallbackStep
-		if deadline != nil && deadline.unsure {
+		var panicked *application.PanicError
+		if deadline != nil && deadline.unsure || errors.As(err, &panicked) && panicked.MayHaveChanged {
 			step = unsureStep
 		}
 	}
