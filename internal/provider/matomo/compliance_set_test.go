@@ -14,13 +14,10 @@ import (
 )
 
 const complianceSetConnections = `
-  cs-writer: {service: matomo, credential: token, effects: [read, update], targets: [site/2, instance]}
-  cs-instance: {service: matomo, credential: token, effects: [read, update], targets: [instance]}
-  cs-site: {service: matomo, credential: token, effects: [read, update], targets: [site/2]}
-  cs-unlisted: {service: matomo, credential: token, effects: [read, update, execute], targets: [site/2, instance]}
-  cs-enforce-site: {service: matomo, credential: token, tools: [matomo.compliance.enforce], targets: [site/2]}
-  cs-enforce-instance: {service: matomo, credential: token, tools: [matomo.compliance.enforce], targets: [instance]}
-  cs-enforce: {service: matomo, credential: token, tools: [matomo.compliance.enforce], targets: [site/2, instance]}
+  cs-writer: {service: matomo, credential: token, tools: [matomo.compliance.enforce, matomo.compliance.set-policy-settings, matomo.compliance.set-status], targets: [site/2, instance]}
+  cs-instance: {service: matomo, credential: token, tools: [matomo.compliance.enforce, matomo.compliance.set-policy-settings, matomo.compliance.set-status], targets: [instance]}
+  cs-site: {service: matomo, credential: token, tools: [matomo.compliance.enforce, matomo.compliance.set-policy-settings, matomo.compliance.set-status], targets: [site/2]}
+  cs-unlisted: {service: matomo, credential: token, effects: [read, create, update, delete, execute], targets: [site/2, instance]}
 `
 
 const (
@@ -67,23 +64,12 @@ func newComplianceSetEnvironment(t *testing.T, calls *[]call, handler func(call)
 	return &environment{cfg: cfg, core: application.New(reg, cfg, resolver(red, &reads), red), red: red, reads: &reads}
 }
 
-// enforceConnections are the connections of the tools list that stand in for the connections of the effects.
-var enforceConnections = map[string]string{"cs-site": "cs-enforce-site", "cs-instance": "cs-enforce-instance"}
-
-// connectionFor is the connection that offers the tool to the tests.
-func connectionFor(op string) string {
-	if op == enforceOp {
-		return "cs-enforce"
-	}
-	return "cs-writer"
-}
-
 func TestComplianceSettersSendOneFixedRequest(t *testing.T) {
 	var calls []call
 	env := newComplianceSetEnvironment(t, &calls, complianceSetAnswers(nil).handler(t))
 	for _, c := range complianceSetCalls {
 		calls = nil
-		result, err := env.change(c.op, connectionFor(c.op), c.args)
+		result, err := env.change(c.op, "cs-writer", c.args)
 		if err != nil {
 			t.Fatalf("%s: %v", c.op, err)
 		}
@@ -144,21 +130,17 @@ func TestComplianceSettersRefuseBeforeSecretAndRequest(t *testing.T) {
 		if v := valid[op]; v != "" {
 			extra = "," + v
 		}
-		connection := connectionFor(op)
 		for name, tc := range map[string]struct{ connection, args string }{
 			"no instance":   {"cs-site", `{"policy":"cnil_v1","idSite":2` + extra + `}`},
-			"foreign site":  {connection, `{"policy":"cnil_v1","idSite":9` + extra + `}`},
+			"foreign site":  {"cs-writer", `{"policy":"cnil_v1","idSite":9` + extra + `}`},
 			"instance only": {"cs-instance", `{"policy":"cnil_v1","idSite":2` + extra + `}`},
-			"no scope":      {connection, `{"policy":"cnil_v1"` + extra + `}`},
-			"both scopes":   {connection, `{"policy":"cnil_v1","idSite":2,"all_sites":true` + extra + `}`},
-			"no policy":     {connection, `{"all_sites":true` + extra + `}`},
-			"bad policy":    {connection, `{"policy":"a b","all_sites":true` + extra + `}`},
-			"zero site":     {connection, `{"policy":"cnil_v1","idSite":0` + extra + `}`},
-			"password":      {connection, `{"policy":"cnil_v1","all_sites":true,"passwordConfirmation":"x"` + extra + `}`},
+			"no scope":      {"cs-writer", `{"policy":"cnil_v1"` + extra + `}`},
+			"both scopes":   {"cs-writer", `{"policy":"cnil_v1","idSite":2,"all_sites":true` + extra + `}`},
+			"no policy":     {"cs-writer", `{"all_sites":true` + extra + `}`},
+			"bad policy":    {"cs-writer", `{"policy":"a b","all_sites":true` + extra + `}`},
+			"zero site":     {"cs-writer", `{"policy":"cnil_v1","idSite":0` + extra + `}`},
+			"password":      {"cs-writer", `{"policy":"cnil_v1","all_sites":true,"passwordConfirmation":"x"` + extra + `}`},
 		} {
-			if renamed, listed := enforceConnections[tc.connection]; op == enforceOp && listed {
-				tc.connection = renamed
-			}
 			if _, err := env.change(op, tc.connection, tc.args); err == nil {
 				t.Errorf("%s %s: accepted", op, name)
 			}
@@ -186,7 +168,7 @@ func TestComplianceSettersRefuseBeforeSecretAndRequest(t *testing.T) {
 	for _, op := range []string{setPolicy, enforceOp, setStatus} {
 		args := map[string]string{setPolicy: complianceSetCalls[0].args, enforceOp: complianceSetCalls[1].args,
 			setStatus: complianceSetCalls[2].args}[op]
-		if _, err := env.invoke(op, connectionFor(op), args); err == nil ||
+		if _, err := env.invoke(op, "cs-writer", args); err == nil ||
 			!strings.Contains(err.Error(), "confirm") {
 			t.Errorf("%s: err = %v, want a confirmation request", op, err)
 		}
@@ -196,30 +178,28 @@ func TestComplianceSettersRefuseBeforeSecretAndRequest(t *testing.T) {
 	}
 }
 
-func TestComplianceEnforceIsOfferedOnlyThroughTheToolsList(t *testing.T) {
+func TestComplianceSettersAreOfferedOnlyThroughTheToolsList(t *testing.T) {
 	var calls []call
 	env := newComplianceSetEnvironment(t, &calls, complianceSetAnswers(nil).handler(t))
-	for _, connection := range []string{"cs-writer", "cs-unlisted", "writer"} {
-		if _, err := env.change(enforceOp, connection, `{"policy":"cnil_v1","all_sites":true}`); err == nil {
-			t.Errorf("%s: enforce was offered without a tools entry", connection)
+	for _, c := range complianceSetCalls {
+		for _, connection := range []string{"cs-unlisted", "writer"} {
+			if _, err := env.change(c.op, connection, c.args); err == nil {
+				t.Errorf("%s was offered to %s without a tools entry", c.op, connection)
+			}
 		}
 	}
 	if len(calls) != 0 || *env.reads != 0 {
 		t.Errorf("%d requests, %d secret reads", len(calls), *env.reads)
 	}
-	if _, err := env.change(enforceOp, "cs-enforce", `{"policy":"cnil_v1","all_sites":true}`); err != nil {
-		t.Errorf("listed enforce: %v", err)
-	}
+}
+
+func TestComplianceSettersAreListedOnlyAndInNoProfile(t *testing.T) {
 	reg := registry(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for _, tool := range metadata.Tools {
 		switch tool.ID {
-		case enforceOp:
-			if !tool.RequiresToolAllowList || tool.Effect != config.EffectExecute {
-				t.Errorf("enforce = %+v", tool)
-			}
-		case setPolicy, setStatus:
-			if tool.RequiresToolAllowList || tool.Effect != config.EffectUpdate {
+		case enforceOp, setPolicy, setStatus:
+			if !tool.RequiresToolAllowList || tool.Effect != config.EffectDelete {
 				t.Errorf("%s = %+v", tool.ID, tool)
 			}
 		}
@@ -231,6 +211,10 @@ func TestComplianceEnforceIsOfferedOnlyThroughTheToolsList(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestComplianceSettersNeedConfirmationAndTheInstanceTarget(t *testing.T) {
+	reg := registry(t)
 	for _, id := range []string{setPolicy, setStatus, enforceOp} {
 		d, _, _ := reg.Lookup(id)
 		if d.Risk.Confirmation != "required" || !d.Risk.OpenWorld || d.Risk.DataSensitivity == "" || d.Risk.Idempotency == "" {
@@ -252,7 +236,7 @@ func TestComplianceSettersNeedTheirMatomoRelease(t *testing.T) {
 		env := newComplianceSetEnvironment(t, &calls, with(complianceSetAnswers(nil), versionOnly(tc.version)).handler(t))
 		args := map[string]string{setPolicy: complianceSetCalls[0].args, enforceOp: complianceSetCalls[1].args,
 			setStatus: complianceSetCalls[2].args}[tc.op]
-		_, err := env.change(tc.op, connectionFor(tc.op), args)
+		_, err := env.change(tc.op, "cs-writer", args)
 		if !isUnsupported(err) || !strings.Contains(err.Error(), "or newer") {
 			t.Errorf("%s on %s: err = %v", tc.op, tc.version, err)
 		}
@@ -292,7 +276,7 @@ func TestComplianceSettersMapMatomoRefusals(t *testing.T) {
 			env := newComplianceSetEnvironment(t, &calls, complianceSetAnswers(answers{
 				c.method: func(call) *http.Response { return failure(tc.message + bodyCanary) },
 			}).handler(t))
-			_, err := env.change(c.op, connectionFor(c.op), c.args)
+			_, err := env.change(c.op, "cs-writer", c.args)
 			switch {
 			case err == nil, strings.Contains(err.Error(), bodyCanary), strings.Contains(err.Error(), "A.b"):
 				t.Errorf("%s %s: err = %v", c.op, name, err)
@@ -317,7 +301,7 @@ func TestComplianceSettersMapMatomoRefusals(t *testing.T) {
 			return failure("The method 'PrivacyManager.x' does not exist or is not available in the module 'PrivacyManager'.")
 		},
 	}).handler(t))
-	_, err := env.change(enforceOp, "cs-enforce", complianceSetCalls[1].args)
+	_, err := env.change(enforceOp, "cs-writer", complianceSetCalls[1].args)
 	if !isUnsupported(err) || strings.Contains(err.Error(), "FeatureFlags") {
 		t.Errorf("missing method: err = %v", err)
 	}
@@ -342,7 +326,7 @@ func TestComplianceSettersSendOnceAndReportUncertainty(t *testing.T) {
 				}
 				return complianceSetAnswers(nil).handler(t)(x)
 			})
-			_, err := env.change(c.op, connectionFor(c.op), c.args)
+			_, err := env.change(c.op, "cs-writer", c.args)
 			if err == nil || strings.Contains(err.Error(), bodyCanary) || countMethod(calls, c.method) != 1 ||
 				!strings.Contains(err.Error(), "never repeated") {
 				t.Errorf("%s %s: err = %v, sent %d", c.op, name, err, countMethod(calls, c.method))
@@ -355,7 +339,7 @@ func TestComplianceSettersSendOnceAndReportUncertainty(t *testing.T) {
 			}
 			return complianceSetAnswers(nil).handler(t)(x)
 		})
-		_, err := env.change(c.op, connectionFor(c.op), c.args)
+		_, err := env.change(c.op, "cs-writer", c.args)
 		if classOf(err) != provider.ClassRateLimited || strings.Contains(err.Error(), bodyCanary) || countMethod(calls, c.method) != 1 {
 			t.Errorf("%s 429: err = %v", c.op, err)
 		}

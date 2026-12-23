@@ -189,7 +189,7 @@ func (m *Model) resetList(s section) {
 // field of the filter bar, the notice below the rows nor the detail pane has it. Only then does a click on
 // the marked row open it.
 func (m *Model) rowsFocused() bool {
-	return m.screen == screenList && !m.barFocused() && !m.noticeFocused() && !m.detailFocused()
+	return m.screen == screenList && !m.barFocused() && !m.stopFocused() && !m.detailFocused()
 }
 
 // marked is the marked row of the list: the name of an entry, or groupRow of the key of a group row.

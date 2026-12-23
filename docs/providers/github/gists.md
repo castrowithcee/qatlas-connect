@@ -44,7 +44,8 @@ bounded content `github.gists.get` already shows. An account inside another obje
 GitHub's own REST answers give it; the full profile is read with the account tools.
 
 `github.gists.create` makes a gist that is secret unless `public=true`. `github.gists.update` changes the
-description (an empty text clears it), writes files, and removes files in one request. `github.gists.delete`
+description (an empty text clears it), writes files, and removes files in one request. Because it removes files, it has
+the effect `delete`. `github.gists.delete`
 removes a gist permanently and is offered only where the connection's `tools` list names it.
 
 The targets act as follows. A connection without targets reaches whatever its token reaches. A connection with

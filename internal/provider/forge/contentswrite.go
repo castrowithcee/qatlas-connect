@@ -492,8 +492,7 @@ var contentsDelete = &tool{
 	},
 }
 
-// changeOperations are the operations of a batch per product: Gitea adds upload and rename. A delete is never
-// part of a batch.
+// changeOperations are the operations of a batch per product. None deletes; Gitea's rename removes a path.
 func changeOperations(p *product) []string {
 	if p == gitea {
 		return []string{"create", "update", "upload", "rename"}
@@ -582,20 +581,21 @@ func changeFilesSchema(p *product) string {
 var contentsChangeFiles = &tool{
 	group: "contents", action: "change-files", since: everywhere,
 	describe: func(p *product) capability.Descriptor {
-		operations := "create and update"
+		operations, effect := "create and update", capability.EffectUpdate
+		removal := "A batch never deletes: contents.delete deletes one file. "
 		if p == gitea {
-			operations = "create, update, upload (create or replace), and rename"
+			operations, effect = "create, update, upload (create or replace), and rename", capability.EffectDelete
+			removal = "rename removes the file at from_path; contents.delete deletes one file. "
 		}
 		return capability.Descriptor{
 			Title: "Change several files in a " + p.name + " repository",
 			Description: "Write up to 50 files of a repository inside the connection's targets as one commit " +
 				"(" + operations + "), each path at most once. update needs the sha of the version being " +
 				"replaced. Each file's content is text of at most 256 KiB or a local file from a directory the " +
-				"connection releases for reading, together at most 8 MiB. A batch never deletes: contents.delete " +
-				"deletes one file. No force push is offered. Not idempotent: a repeated call is refused or adds " +
+				"connection releases for reading, together at most 8 MiB. " + removal + "No force push is offered. Not idempotent: a repeated call is refused or adds " +
 				"another commit on the instance.",
 			Tags:       []string{p.id, "contents", "change-files"},
-			Risk:       changeRisk(capability.EffectUpdate, capability.IdempotencyNonIdempotent, p.id+writeSensitivity),
+			Risk:       changeRisk(effect, capability.IdempotencyNonIdempotent, p.id+writeSensitivity),
 			LocalFiles: config.LocalFilesRead,
 			InputSchema: inputSchema(`"repository":`+repoSchema+`,"files":`+changeFilesSchema(p)+`,`+commitKeys,
 				"files"),
@@ -665,10 +665,10 @@ var contentsApplyDiff = &tool{
 		return capability.Descriptor{
 			Title: "Apply a patch to a " + p.name + " repository",
 			Description: "Apply a unified diff of at most 1 MiB to a repository inside the connection's targets as " +
-				"one commit. A patch that does not apply is refused by the instance. No force push is offered. " +
+				"one commit; a patch can delete and rename files. A patch that does not apply is refused by the instance. No force push is offered. " +
 				"Not idempotent: a repeated call is refused or adds another commit on the instance.",
 			Tags: []string{p.id, "contents", "apply-diff"},
-			Risk: changeRisk(capability.EffectUpdate, capability.IdempotencyNonIdempotent, p.id+writeSensitivity),
+			Risk: changeRisk(capability.EffectDelete, capability.IdempotencyNonIdempotent, p.id+writeSensitivity),
 			InputSchema: inputSchema(`"repository":`+repoSchema+`,"content":{"type":"string","minLength":1,`+
 				`"maxLength":1048576},`+commitKeys, "content"),
 			OutputSchema: writeOutput(p, fileResultMembers),

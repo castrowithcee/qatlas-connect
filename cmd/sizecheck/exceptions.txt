@@ -2483,9 +2483,7 @@ internal/provider/matomo/channel_attribution_test.go:TestChannelAttributionSetSe
 internal/provider/matomo/channel_attribution_test.go:TestChannelAttributionToolsAreRegisteredWithTheirRisk 34 18
 internal/provider/matomo/client.go:(*Client).send 49 16
 internal/provider/matomo/compliance.go:invokeComplianceGet 85 23
-internal/provider/matomo/compliance_set_test.go:TestComplianceEnforceIsOfferedOnlyThroughTheToolsList 48 27
 internal/provider/matomo/compliance_set_test.go:TestComplianceSettersMapMatomoRefusals 52 20
-internal/provider/matomo/compliance_set_test.go:TestComplianceSettersRefuseBeforeSecretAndRequest 61 17
 internal/provider/matomo/compliance_set_test.go:TestComplianceSettersSendOneFixedRequest 55 31
 internal/provider/matomo/conversion_exports.go:collectSecrets 39 19
 internal/provider/matomo/conversion_exports.go:invokeConversionExportsList 67 20
@@ -2629,7 +2627,6 @@ internal/provider/matomo/operations_admin.go:trustedHostEntry 37 17
 internal/provider/matomo/operations_admin_test.go:TestOperationsToolsMapErrorsAndNeverRetry 62 23
 internal/provider/matomo/operations_admin_test.go:TestOperationsToolsRefuseBeforeSecretsAndIO 67 18
 internal/provider/matomo/operations_admin_test.go:TestOperationsToolsSendTheFixedParameters 29 16
-internal/provider/matomo/operations_admin_test.go:TestTrustedHostsAreOfferedOnlyThroughTheToolsList 61 30
 internal/provider/matomo/optout.go:invokeOptOutCodeGet 111 36
 internal/provider/matomo/optout_test.go:TestOptOutCodeGetJSSendsTheShapeOnce 39 23
 internal/provider/matomo/paging.go:startPage 23 16
@@ -3468,7 +3465,6 @@ internal/tui/tui.go:(*Model).confirmAsk 51 18
 internal/tui/tui.go:(*Model).editorView 81 30
 internal/tui/tui.go:(*Model).fieldWarning 31 16
 internal/tui/tui.go:(*Model).formScreenKeys 58 26
-internal/tui/tui.go:(*Model).interrupt 38 17
 internal/tui/tui.go:(*Model).leaveScreen 129 38
 internal/tui/tui.go:(*Model).leaveSubject 38 16
 internal/tui/tui.go:(*Model).listFrame 66 19

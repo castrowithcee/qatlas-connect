@@ -257,12 +257,12 @@ func TestContainerWriteRisk(t *testing.T) {
 	}{
 		{booksCreate, capability.EffectCreate, capability.IdempotencyNonIdempotent},
 		{chaptersCreate, capability.EffectCreate, capability.IdempotencyNonIdempotent},
-		{booksUpdate, capability.EffectUpdate, capability.IdempotencyIdempotent},
+		{booksUpdate, capability.EffectDelete, capability.IdempotencyIdempotent},
 		{chaptersUpdate, capability.EffectUpdate, capability.IdempotencyIdempotent},
 	} {
 		want := capability.Risk{Effect: tt.effect, Idempotency: tt.idempotency, Confirmation: capability.ConfirmationRequired,
 			OpenWorld: true, DataSensitivity: "bookstack-content"}
-		if tt.d.Risk != want || tt.d.RequiresToolAllowList {
+		if tt.d.Risk != want || tt.d.RequiresToolAllowList != listedOnlyContent(tt.d.ID) {
 			t.Errorf("%s risk = %+v allowlist = %v", tt.d.ID, tt.d.Risk, tt.d.RequiresToolAllowList)
 		}
 	}

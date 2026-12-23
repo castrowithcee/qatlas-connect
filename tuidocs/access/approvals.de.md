@@ -18,7 +18,7 @@ Die Spalte ÄNDERUNG sagt, worum es geht: wie viele Tools und wie lange die Anfr
 ## Tasten
 
 - {enter} öffnet den Eintrag. Entschieden ist damit noch nichts.
-- {approve.all} gibt nach einer Frage alle Connections auf einmal frei. Anfragen gehören nicht dazu. Nutze es nur, wenn du bei jeder Änderung weißt, woher sie kommt.
+- {approve.all} gibt nach einer Frage alle Connections auf einmal frei. Die Frage nennt jede neue Adresse, die ein Secret bekäme, mit ihren Connections und bei einer geänderten Adresse der vorigen. Anfragen gehören nicht dazu. Nutze es nur, wenn du bei jeder Änderung weißt, woher sie kommt.
 - {search} engt die Liste ein.
 
 ## Wenn Connections fehlen

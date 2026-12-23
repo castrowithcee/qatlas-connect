@@ -83,6 +83,7 @@ func (lv *logView) syncList() {
 // fill hands the list the rows every filter keeps, in file order. The search of the list narrows them
 // further. SearchText adds the effect and the status to what the cells say.
 func (lv *logView) fill() {
+	lv.fills++
 	items := make([]kit.ListItem, 0, len(lv.rows))
 	for i, row := range lv.rows {
 		keep := true
@@ -161,19 +162,26 @@ func newSummaryList(columns []kit.Column, empty textID) *kit.List {
 }
 
 // summaryList is the list of the summary the tab shows, made anew where there is none or the language changed
-// and filled with the rows the filters and the search keep. A line stands for its index, never for a value of
-// the log.
+// and filled again when the rows the filters and the search keep changed. A line stands for its index, never for
+// a value of the log.
 func (m *Model) summaryList() *kit.List {
 	lv := m.logs
 	if lv.statList == nil || lv.summaryLang != uiLang {
 		lv.statList, lv.sessionList, lv.summaryLang = newSummaryList(logStatColumns, tLogNoMatch),
 			newSummaryList(logSessionColumns, tLogNoSession), uiLang
+		lv.derived.stats, lv.derived.sessions = logBasis{}, logBasis{}
 	}
-	l, items := lv.statList, m.logStatItems()
+	l, of, itemsOf := lv.statList, &lv.derived.stats, m.logStatItems
 	if lv.sessions {
-		l, items = lv.sessionList, m.logSessionItems()
+		l, of, itemsOf = lv.sessionList, &lv.derived.sessions, m.logSessionItems
 	}
-	if err := l.SetItems(items); err != nil {
+	basis := lv.basis()
+	if *of == basis {
+		return l
+	}
+	*of = basis
+	lv.derived.computed++
+	if err := l.SetItems(itemsOf()); err != nil {
 		// Never an entry the kit refused shown as if it were a line.
 		_ = l.SetItems(nil)
 	}

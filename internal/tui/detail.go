@@ -71,9 +71,9 @@ func (m *Model) shownTab() detailTab {
 	return tabOverview
 }
 
-// leaveDetail takes the focus off the pane and returns it to the overview.
+// leaveDetail takes the focus off the pane, back to the overview, and off the store line.
 func (m *Model) leaveDetail() {
-	m.detailFocus, m.detailTab = false, tabOverview
+	m.detailFocus, m.detailTab, m.storeFocus = false, tabOverview, false
 }
 
 // marksEntry reports whether the marked row is an entry, which has tabs; a group row has none.

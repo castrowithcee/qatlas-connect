@@ -460,7 +460,11 @@ type Model struct {
 	barTargets []kittui.Target
 	// noticeFocus is set while the hint line about the renames found has the focus, the stop below the last
 	// row; noticeAt and noticeRows are where the last frame drew that line in the foot (see renamefind.go).
-	noticeFocus          bool
+	noticeFocus bool
+	// storeFocus is set while the line of the default store above the Defaults list has the focus, keyring is
+	// what is known about the system keyring it offers.
+	storeFocus           bool
+	keyring              keyringState
 	noticeAt, noticeRows int
 	// detailFocus is set while the detail pane of a list has the focus, detailTab is the tab it shows then.
 	detailFocus bool
@@ -548,6 +552,7 @@ type Model struct {
 	// open. Both stand over the Approvals list, not a form; see approvals.go.
 	approvalDetail    string
 	approveAllConfirm bool
+	approveAllShown   manage.OpenApprovals
 	// requests are the open tool requests, read by refreshRequests, and requestsErr why the queue cannot be
 	// read. requestDetail is the ID of the request whose detail screen is open (it shares screenConfirm),
 	// requestTicks the ticked entries, requestCursor the row under the cursor, requestTop the first line
@@ -814,6 +819,11 @@ type Model struct {
 	payloadRemoveAsk bool
 
 	quitting bool
+	// quitNotice is the warning shown while quitting waits, quitArmed that ctrl+c raised it, so the next one
+	// quits anyway. restartDue is a restart that waits for a selftest.
+	quitNotice string
+	quitArmed  bool
+	restartDue bool
 
 	// prefs are the device-local preferences and savePrefs stores them; the latter is nil when they cannot be
 	// saved.
@@ -909,8 +919,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Deferred last, so it runs first: the vault or admin state, and with it the header, may have changed.
 	defer m.layoutWorkspace()
 	// A question is shown before the message, which it takes, and after it, which may have asked it. A list
-	// that is a screen of its own opens or closes with its screen the same way, always before the question,
-	// which opens only where no modal stands.
+	// of its own opens or closes with its screen the same way, before the question, which needs no modal.
+	defer m.settleQuit()
 	defer m.syncQuestion()
 	defer m.syncChoice()
 	m.syncChoice()
@@ -1285,8 +1295,8 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 	if m.setupUpdateKey(key) {
 		return nil
 	}
-	if m.noticeFocused() {
-		if cmd, done := m.updateNotice(key); done {
+	if m.stopFocused() {
+		if cmd, done := m.updateStop(key); done {
 			return cmd
 		}
 	}
@@ -1332,7 +1342,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 			if m.listBarShown() {
 				m.focusBar()
 			} else {
-				m.focusNav()
+				m.aboveList()
 			}
 		}
 	case keyIs(key, actDown):
@@ -1410,9 +1420,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 		// approve' with no --connection does.
 		if report, unavailable := m.approvalsReport(); unavailable == "" &&
 			(len(report.Open) > 0 || len(report.RevocableStale()) > 0) {
-			m.approveAllConfirm = true
-			m.screen = screenConfirm
-			m.clearMessages()
+			m.openApproveAll()
 		}
 	}
 	return nil
@@ -1644,47 +1652,6 @@ func (m *Model) askLeave(quit bool) {
 	m.leaveFrom, m.leaveQuit = m.screen, quit
 	m.screen = screenLeave
 	m.clearMessages()
-}
-
-// interrupt is ctrl+c on every screen: it ends the program at once, unless that would lose unsaved
-// changes. A prompt over the form is closed first, so the question is asked, and answered, on the form.
-func (m *Model) interrupt() tea.Cmd {
-	if m.valuePick != nil && m.screen == screenForm {
-		// The leave question asks for the ticks of the value picker too.
-		m.suspendValuePicker()
-	}
-	if m.screen == screenLeave {
-		m.leaveQuit = true
-		return nil
-	}
-	if m.st != nil && !m.st.done {
-		// The scratch directory is removed only when selftest.Run has returned; quit then.
-		m.endSelftest()
-		m.st.quitWhenDone = true
-		return nil
-	}
-	if m.export != nil && m.export.writing {
-		// The file is being written; quitting now could leave it half done.
-		m.status = tr(tQuitWaitExport)
-		return nil
-	}
-	if m.imp != nil && m.imp.working != "" {
-		// The configuration and the secrets are being written; quitting now could leave them half done.
-		m.status = tr(map[string]textID{"reading": tQuitWaitImportRead, "writing": tQuitWaitImportWritten}[m.imp.working])
-		return nil
-	}
-	if m.payloadSaving || (m.wizard != nil && (m.wizard.saving || m.wizard.saved != "")) || !m.unsaved() {
-		return m.quit()
-	}
-	var cmd tea.Cmd
-	switch m.screen {
-	case screenTransfer:
-	case screenForm, screenSummary, screenProviders, screenPicker, screenTargets, screenPaths:
-	default:
-		cmd = m.leaveScreen()
-	}
-	m.askLeave(true)
-	return cmd
 }
 
 // unsaved reports whether the screen shown, or the form under it, holds changes that no key has kept yet.
@@ -2524,7 +2491,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	case m.approveAllConfirm:
 		m.approveAllConfirm, m.screen = false, screenList
 		if yes {
-			return m.requireAdmin(m.approveAll)
+			return m.requireAdmin(m.approveAll(m.approveAllShown))
 		}
 		m.status = tr(tCancelled)
 		return nil
@@ -2704,14 +2671,6 @@ func (m *Model) failTest(done testDoneMsg) {
 	}
 }
 
-// quit ends the editor. A running test is cancelled first, so its context never outlives the editor.
-func (m *Model) quit() tea.Cmd {
-	m.stopTest()
-	m.closePick()
-	m.quitting = true
-	return tea.Quit
-}
-
 // stopTest abandons a running test. Its result is ignored when it arrives.
 func (m *Model) stopTest() {
 	if m.cancelTest != nil {
@@ -2774,6 +2733,9 @@ func (m *Model) showList() tea.Cmd {
 	m.screen = screenList
 	if m.section == sectionOverview {
 		return m.loadOverviewActivity()
+	}
+	if m.section == sectionDefaults {
+		return m.checkKeyring()
 	}
 	if m.section != sectionCredentials {
 		return nil
@@ -3228,9 +3190,9 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
 		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
-		// No row edits the options, so the form keeps those of the entry it started from.
+		// No row edits the options and the addresses, so the form keeps those of the entry it started from.
 		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
-			Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
+			Addresses: kept.AddressesFor(provider), Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
 		}); err != nil {
 			return err
 		}
@@ -4175,8 +4137,7 @@ func (m *Model) listFrame() (string, string) {
 		}
 		return panelSide(text, room, m.tableFocused()) + "\n"
 	}
-	total := len(m.names)
-	position := m.list.Position()
+	total, position := len(m.names), m.list.Position()
 	if framed {
 		head.WriteString(m.titled(fmt.Sprintf("%s (%d)", m.section.title(), total), position, room+4))
 		head.WriteString(panelTop("", "", room, m.tableFocused()) + "\n")
@@ -4187,6 +4148,7 @@ func (m *Model) listFrame() (string, string) {
 		}
 		head.WriteString(title + "\n")
 	}
+	head.WriteString(m.defaultStoreHead(strings.Count(head.String(), "\n"), room, inside))
 	switch {
 	case m.listBarShown():
 		line, targets := m.barView(room)
@@ -4240,7 +4202,7 @@ func (m *Model) listFoot(finds []renameFinding, total, drop int) string {
 	if drop < 3 || m.noticeFocused() {
 		notice = m.findingsNotice(finds)
 	}
-	foot := notice + m.keyHint(m.listKeys())
+	foot := notice + m.keyHint(m.listOrStoreKeys())
 	m.noticeAt, m.noticeRows = -1, 0
 	if notice != "" {
 		// The notice starts with the blank line a hint has, so its text is the second line of the foot.
@@ -4555,15 +4517,7 @@ func (m *Model) fieldDetail(f field) string {
 func (m *Model) fieldHintText(f field, full bool) string {
 	if f.kind == fieldSecret {
 		if m.editing == "" {
-			parts := m.roleDescription(m.formProvider(), f.label, full)
-			if f.roleLead && (full || len(parts) == 0) {
-				lead := tr(tFormSaveTheCredentialWithF2)
-				if full {
-					lead = tr(tFormSaveThisCredentialWithF2)
-				}
-				parts = append(parts, lead)
-			}
-			return strings.Join(parts, "; ")
+			return m.newSecretRowHint(f, full)
 		}
 		return m.secretRowHint(m.editing, f.label, f.roleLead, full)
 	}
@@ -4574,11 +4528,27 @@ func (m *Model) fieldHintText(f field, full bool) string {
 	if f.kind == fieldProvider && !full {
 		return providerHint(f)
 	}
+	if f.kind == fieldChoice && f.label == storageLabel && !full {
+		return storageHint(f.value())
+	}
 	if full && f.kind == fieldToolList && f.label != forwardLabel && len(f.marked()) > 0 {
 		// The ticks are what is saved, so the explanation of the row lists them in full.
 		return text + tr(tFormTicked, strings.Join(f.marked(), ", "))
 	}
 	return text
+}
+
+// newSecretRowHint is the hint of a secret row of a credential that is not saved yet.
+func (m *Model) newSecretRowHint(f field, full bool) string {
+	parts := m.roleDescription(m.formProvider(), f.label, full)
+	if f.roleLead && (full || len(parts) == 0) {
+		lead := tr(tFormSaveTheCredentialWithF2)
+		if full {
+			lead = tr(tFormSaveThisCredentialWithF2)
+		}
+		parts = append(parts, lead)
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (m *Model) fieldWarning(f field) string {

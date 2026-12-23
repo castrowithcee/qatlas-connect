@@ -82,7 +82,7 @@ type model struct {
 // only, when not empty, limits the changes to the connections it names.
 //
 // A change is covered when a model V of the token, as V is approved, not as it may be configured now, has
-// the same service (provider and endpoint) and the same credential entry, and the change stays inside V:
+// the same service (provider and addresses) and the same credential entry, and the change stays inside V:
 // its effects a subset of V's; its tools a subset of V's tools list, where V has one, and none of
 // listedOnly, where V has none; its targets among V's, where V has any; its paths inside V's, where V is bound to any; its local file directories, per
 // direction, inside V's of that direction, and none where V has none; its forward credentials a subset of
@@ -381,10 +381,10 @@ func subset(values, of []string) bool {
 	return true
 }
 
-// sameService reports whether a and b name the same provider, endpoint and CA certificates: a model covers
-// no other service and no other trust in its endpoint.
+// sameService reports whether a and b name the same provider, addresses and CA certificates: a model covers
+// no other service and no other trust in its addresses.
 func sameService(a, b Scope) bool {
-	return a.Provider == b.Provider && a.Origin == b.Origin && slices.Equal(a.CACertificates, b.CACertificates)
+	return a.Provider == b.Provider && a.SameAddresses(b) && slices.Equal(a.CACertificates, b.CACertificates)
 }
 
 // filesWithin reports whether every entry of files lies inside one of bases, the entries of the same

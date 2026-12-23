@@ -192,8 +192,8 @@ func TestStartProcessTellsAFailedStartAsBefore(t *testing.T) {
 // A process of the previous protocol version and a client of this one refuse each other, in both
 // directions, with ErrVersion.
 func TestProtocolVersionMismatchIsReported(t *testing.T) {
-	if Version != 13 {
-		t.Fatalf("Version = %d, want 13", Version)
+	if Version != 14 {
+		t.Fatalf("Version = %d, want 14", Version)
 	}
 	tv := newTestVault(t)
 	ctx := withTimeout(t)

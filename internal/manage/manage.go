@@ -68,7 +68,7 @@ type Service struct {
 // vault process is used where vaultproc.Supported says it runs.
 func New(store *config.Store, secrets Secrets, surface string, redactor *redact.Redactor) *Service {
 	return &Service{store: store, secrets: secrets, surface: surface, redactor: redactor, processOK: vaultproc.Supported,
-		agreed: &agreedTrust{byOrigin: map[string][]string{}}}
+		agreed: &agreedTrust{byAddresses: map[string][]string{}}}
 }
 
 // ForVault returns the service for surface over exactly the vault v, for a caller that reaches no secret

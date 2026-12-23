@@ -109,7 +109,7 @@ func TestCheckServerOfADraft(t *testing.T) {
 // Only the terminal editor asks a person at hand, so no other surface reaches a yes: not the command line,
 // not MCP, not the browser.
 func TestOnlyTheEditorTrustsAServer(t *testing.T) {
-	calls := regexp.MustCompile(`\.(TrustServer|CheckServer|Agree|ApproveConsented|ApproveSaved|CertificateConsentFor)\(`)
+	calls := regexp.MustCompile(`\.(TrustServer|CheckServer|CheckServerAddress|Agree|ApproveConsented|ApproveSaved|CertificateConsentFor)\(`)
 	seen := false
 	err := fs.WalkDir(os.DirFS(".."), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {

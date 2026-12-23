@@ -41,7 +41,7 @@ func TestRegisterPublishesMetadata(t *testing.T) {
 		switch {
 		case tool.ID == serviceAccountsCreateID, tool.ID == projectsCreateID, tool.ID == foldersCreateID, tool.ID == disksInsertID, tool.ID == disksCreateSnapshotID,
 			tool.ID == imagesInsertID, tool.ID == objectsInsertID, tool.ID == objectsCopyID, tool.ID == objectsComposeID,
-			tool.ID == changesCreateID, tool.ID == recordSetsCreateID:
+			tool.ID == recordSetsCreateID:
 			wantEffect = config.EffectCreate
 		case tool.ID == serviceAccountsPatchID, tool.ID == serviceAccountsDisableID, tool.ID == serviceAccountsEnableID,
 			tool.ID == serviceAccountKeysDisableID, tool.ID == serviceAccountKeysEnableID, tool.ID == apiKeysUndeleteID,
@@ -58,7 +58,7 @@ func TestRegisterPublishesMetadata(t *testing.T) {
 			tool.ID == snapshotsDeleteID, tool.ID == imagesDeleteID, tool.ID == objectsDeleteID,
 			tool.ID == bucketsDeleteID, tool.ID == hmacKeysDeleteID,
 			tool.ID == projectsDeleteID, tool.ID == foldersDeleteID,
-			tool.ID == notificationsDeleteID, tool.ID == recordSetsDeleteID:
+			tool.ID == notificationsDeleteID, tool.ID == recordSetsDeleteID, tool.ID == changesCreateID:
 			wantEffect = config.EffectDelete
 		case tool.ID == instancesInsertID:
 			wantEffect = config.EffectCreate
