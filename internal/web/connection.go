@@ -725,8 +725,8 @@ func createdNotice(notice, warning string) string {
 // at once, the moment this very save is what first encrypts the vault - is deliberately left alone: unlike
 // internal/tui, this never sweeps and approves the rest.
 //
-// "" means there is nothing to say: no vault, an unencrypted or missing vault (which binds no connection
-// at all), or a connection whose credential is not a vault credential in the first place.
+// "" means there is nothing to say: no vault, a missing one or one without a passphrase (which approves
+// nothing), or a connection whose credential is not a vault credential in the first place.
 func (s *Server) approvalNotice(cand *config.Config, connName string) string {
 	res := manage.ApproveAfterChange(context.Background(), s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
 		connName, manage.ApprovalDirectOnly)

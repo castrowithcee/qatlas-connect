@@ -278,7 +278,6 @@ internal/manage/renamecredential.go:(*Service).planApprovals 96 29
 internal/manage/renamecredential.go:(*Service).planKeyring 51 18
 internal/manage/renamecredential.go:(*Service).renameCredential 86 27
 internal/manage/renamecredential_test.go:TestRenameVaultCredentialRenamesTheEntryAndCarriesValidApprovals 75 30
-internal/manage/renamefind.go:RenameFindings 41 16
 internal/manage/renameresume.go:(*Service).planRevertVault 78 27
 internal/manage/renameresume.go:CredentialLeftovers 44 17
 internal/manage/renameresume_test.go:TestAStoppedCredentialRenameIsNamedAndFinished 65 27
@@ -3290,7 +3289,6 @@ internal/provider/twentycrm/write.go:(*valueShape).accepts 64 25
 internal/provider/twentycrm/write_test.go:TestRecordsWriteNeverRepeatsAfterAnUnclearResult 49 17
 internal/release/version.go:(Version).Compare 50 19
 internal/release/version.go:ParseVersion 46 26
-internal/secret/forward_test.go:TestResolveForwarded 79 20
 internal/secret/forward_vault_test.go:TestResolveForwardedFromAnEncryptedVault 69 22
 internal/secret/optional_test.go:TestResolveOptional 140 37
 internal/secret/secret.go 1230
@@ -3470,7 +3468,6 @@ internal/tui/tui.go:(*Model).confirmAsk 51 18
 internal/tui/tui.go:(*Model).editorView 81 30
 internal/tui/tui.go:(*Model).fieldWarning 31 16
 internal/tui/tui.go:(*Model).formScreenKeys 58 26
-internal/tui/tui.go:(*Model).interrupt 38 17
 internal/tui/tui.go:(*Model).leaveScreen 129 38
 internal/tui/tui.go:(*Model).leaveSubject 38 16
 internal/tui/tui.go:(*Model).listFrame 66 19
@@ -3510,7 +3507,6 @@ internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
-internal/vault/compat_test.go:TestPlainDocumentErrors 42 18
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17
 internal/vault/concurrent_test.go:TestManagementWritesAndRotationsInParallel 100 23
 internal/vault/concurrent_test.go:TestUndoKeepsATokenRotatedSince 101 21
@@ -3520,9 +3516,6 @@ internal/vault/pending_test.go:TestRecordCredentialIDsInEveryState 111 34
 internal/vault/rename_test.go:TestRenameCredentialMarksTheEntryUntilCleared 68 18
 internal/vault/rename_test.go:TestRenameCredentialRenamesTheEntryAndCarriesValidApprovals 65 22
 internal/vault/rename_test.go:TestRenameCredentialResumesAStoppedRename 53 18
-internal/vault/replace_test.go:TestReplaceRoleComparesWithTheOldValue 42 18
-internal/vault/replace_test.go:TestReplaceRoleParallelWritersOneWins 66 17
-internal/vault/settings_test.go:TestEffectiveSettingsFollowTheVaultState 36 16
 internal/vault/settings_test.go:TestTamperedSettingsAreUntrustedAsAWhole 65 7
 internal/vault/tokencover.go:approveWithToken 118 39
 internal/vault/tokencover.go:coverGaps 44 19
@@ -3531,7 +3524,6 @@ internal/vault/tokens_test.go:TestApproveWithTokenVorbildRules 74 23
 internal/vault/tokens_test.go:TestFindAgentTokenOrder 58 17
 internal/vault/tokens_test.go:TestTokenLifecycle 64 27
 internal/vault/vault_test.go:TestPendingMerge 55 17
-internal/vault/vault_test.go:TestUnencryptedRoundTrip 39 19
 internal/vault/write.go:(*document).revert 81 30
 internal/vaultproc/errors.go:translateIn 54 18
 internal/vaultproc/handlers.go 586

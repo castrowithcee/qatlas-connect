@@ -1,0 +1,158 @@
+package vault
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/castrowithcee/qatlas-kit/fileretry"
+)
+
+const (
+	// earlierPrefix begins the name of a directory below the vault that keeps the files of an earlier key.
+	earlierPrefix = "earlier-"
+	// earlierPartDir is that directory while it is being filled, so an interrupted setAside goes on in it.
+	earlierPartDir = ".earlier.part"
+)
+
+// earlierNames are the files and the directory of an encrypted vault, everything its key belongs to.
+func earlierNames() []string {
+	return []string{keyFile, bridgeFile, previousFile, machineKeyFile, recipientFile, secretsFile, pendingDir,
+		approvalsFile, tokensFile, settingsFile}
+}
+
+// EarlierVaults returns the directories below the vault directory that Encrypt moved the files of an earlier
+// encrypted vault to. Each is a vault of its own that its earlier passphrase opens.
+func (v *Vault) EarlierVaults() []string {
+	entries, err := os.ReadDir(v.dir)
+	if err != nil {
+		return nil
+	}
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), earlierPrefix) {
+			dirs = append(dirs, filepath.Join(v.dir, e.Name()))
+		}
+	}
+	return dirs
+}
+
+// setAside moves every file of an earlier key that lies beside the plaintext document into a directory of its
+// own, before a new key is made: left in place, such a file would keep the new vault from opening, or be
+// overwritten and lost. It moves nothing beside a plaintext document that Encrypt could not take over, and
+// creates no directory where there is nothing to move. A run that was interrupted is finished by the next one.
+func (v *Vault) setAside() error {
+	unlock, err := v.lockFile(writeLockFile)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if state, err := v.State(); err != nil || state != StateUnencrypted {
+		return err
+	}
+	plain, err := v.kv.Document()
+	if err != nil {
+		return mapDocumentErr(err)
+	}
+	_, err = decodeDocument(filepath.Join(v.dir, plainFile), plain)
+	clear(plain)
+	if err != nil {
+		return err
+	}
+	part := filepath.Join(v.dir, earlierPartDir)
+	names, err := v.earlierHere(part)
+	if err != nil {
+		return err
+	}
+	if len(names) > 0 {
+		// The machine key goes as on a lock: the vault set aside opens with its passphrase alone.
+		if err := v.RemoveMachineKey(); err != nil && !errors.Is(err, errMachineKeyPlace) {
+			return err
+		}
+		if err := makeEarlierPart(part); err != nil {
+			return err
+		}
+	}
+	for _, name := range names {
+		if err := renameFile(filepath.Join(v.dir, name), filepath.Join(part, name)); err != nil {
+			return fmt.Errorf("cannot move %s aside: %w", name, err)
+		}
+	}
+	return v.keepEarlierPart(part)
+}
+
+// makeEarlierPart makes the directory part below the vault directory, whose access control list Windows passes
+// on. One that is there already is taken over, but never a link that leads elsewhere.
+func makeEarlierPart(part string) error {
+	if err := os.Mkdir(part, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("cannot create %s: %w", part, err)
+	}
+	info, err := os.Lstat(part)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s is not a directory; remove it", part)
+	}
+	return os.Chmod(part, 0o700)
+}
+
+// earlierHere returns the names of the files of an earlier key in the vault directory. What an interrupted run
+// moved to part belongs to another key than a file of the same name here, so part gets its lasting name then.
+func (v *Vault) earlierHere(part string) ([]string, error) {
+	var names []string
+	for _, name := range earlierNames() {
+		if exists, err := holdsFile(filepath.Join(v.dir, name)); err != nil {
+			return nil, err
+		} else if !exists {
+			continue
+		}
+		names = append(names, name)
+		if _, err := os.Lstat(filepath.Join(part, name)); err == nil {
+			if err := v.keepEarlierPart(part); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return names, nil
+}
+
+// keepEarlierPart gives the filled directory part its lasting name, and removes an empty one. It does nothing
+// where there is none.
+func (v *Vault) keepEarlierPart(part string) error {
+	entries, err := os.ReadDir(part)
+	if isNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		return os.Remove(part)
+	}
+	name := earlierPrefix + time.Now().UTC().Format("20060102T150405Z") + "-" + newID()[:8]
+	if err := renameFile(part, filepath.Join(v.dir, name)); err != nil {
+		return fmt.Errorf("cannot name the directory of the earlier vault: %w", err)
+	}
+	return nil
+}
+
+// holdsFile reports whether path exists and is not an empty directory.
+func holdsFile(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if isNotExist(err) {
+		return false, nil
+	}
+	if err != nil || !info.IsDir() {
+		return err == nil, err
+	}
+	entries, err := os.ReadDir(path)
+	return len(entries) > 0, err
+}
+
+func renameFile(from, to string) error {
+	return fileretry.Do(func() error { return os.Rename(from, to) }, fileretry.Options{Transient: fileretry.Transient})
+}

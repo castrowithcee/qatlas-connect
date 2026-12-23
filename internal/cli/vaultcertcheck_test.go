@@ -95,9 +95,7 @@ func TestVaultEncryptAndApproveLeaveUncheckedCertificatesOpen(t *testing.T) {
 // Encrypting names what it could not check and approves only the rest.
 func TestVaultEncryptLeavesUncheckedCertificatesOpen(t *testing.T) {
 	dir := twoConnectionVaultFixture(t)
-	if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, dir, vaulttest.Secret{Credential: "wiki-vault", Role: "token-id", Value: canaryVault})
 	data, err := os.ReadFile(configIn(dir))
 	if err != nil {
 		t.Fatal(err)
@@ -271,9 +269,7 @@ func TestVaultNamesCheckedAndOpenCertificates(t *testing.T) {
 			dir := twoConnectionVaultFixture(t)
 			args := []string{"vault", command, "--config", configIn(dir)}
 			if command == "encrypt" {
-				if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
-					t.Fatal(err)
-				}
+				vaulttest.Unencrypted(t, dir, vaulttest.Secret{Credential: "wiki-vault", Role: "token-id", Value: canaryVault})
 			} else {
 				seedEncryptedVault(t, dir, "wiki-vault", "token-id", canaryVault, "s3cret-phrase")
 				args = append(args, "--output", "json")

@@ -11,7 +11,7 @@ Hier entscheidest du, was ein **Agent**, ein KI-Programm, das für dich arbeitet
 
 ## Was ein Agent ohne dich kann
 
-Er kann die eingerichteten und freigegebenen Connections nutzen. Er kann um mehr bitten, und er kann die Konfigurationsdatei bearbeiten, wenn er Zugriff auf deine Dateien hat. Solange der Tresor, die geschützte Ablage für deine Secrets, verschlüsselt ist, bekommt eine geänderte Connection, die daraus liest, kein Secret, bis du oder ein Token sie freigibt. Bei einem unverschlüsselten Tresor oder bei Secrets im System-Schlüsselbund oder in Umgebungsvariablen gibt es diese Prüfung nicht.
+Er kann die eingerichteten und freigegebenen Connections nutzen. Er kann um mehr bitten, und er kann die Konfigurationsdatei bearbeiten, wenn er Zugriff auf deine Dateien hat. Eine geänderte Connection, die aus dem Tresor liest, der geschützten Ablage für deine Secrets, bekommt kein Secret, bis du oder ein Token sie freigibt. Bei Secrets im System-Schlüsselbund oder in Umgebungsvariablen gibt es diese Prüfung nicht.
 
 ## Womit du anfängst
 

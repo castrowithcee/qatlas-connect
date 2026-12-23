@@ -14,10 +14,7 @@ func TestEncryptUnencryptedVault(t *testing.T) {
 	lowWorkFactor(t)
 	dir := t.TempDir()
 	v := New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
+	vaulttest.Unencrypted(t, dir, vaulttest.Secret{Credential: "wiki-reader", Role: "token-id", Value: "id-1"})
 
 	if err := v.Encrypt("s3cret-phrase"); err != nil {
 		t.Fatalf("Encrypt() error = %v", err)
@@ -144,10 +141,7 @@ func TestChangePassphraseRefusals(t *testing.T) {
 	}
 
 	unencrypted := New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(unencrypted.Dir()))
-	if err := unencrypted.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
+	vaulttest.Unencrypted(t, dir)
 	if err := unencrypted.ChangePassphrase("old", "new"); !errors.Is(err, ErrNotEncrypted) {
 		t.Errorf("ChangePassphrase() of an unencrypted vault = %v, want ErrNotEncrypted", err)
 	}

@@ -21,7 +21,7 @@ Lists what would move, as `credential.field`, never a value. It also names the c
 
 If the keyring could not be checked for a credential, a warning names it. A value that only the keyring holds is then not moved. Cancel, unlock the keyring and repeat the action if you want to be sure.
 
-If there is no vault yet, the offer to set a passphrase follows. Without one the secrets are as readable as before.
+If there is no vault yet, or it has no passphrase, you set one now. Without it nothing moves.
 
 ## Delete credentials.yaml?
 

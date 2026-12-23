@@ -81,7 +81,7 @@ func TestTokensNeedAnEncryptedVault(t *testing.T) {
 	openSectionByName(t, m, sectionTokens)
 
 	view := m.render()
-	for _, want := range []string{"Agent tokens need an encrypted vault.", "Open Settings > Vault (6)", "(Tokens)"} {
+	for _, want := range []string{"Agent tokens need a vault with a passphrase.", "Open Settings > Vault (6)", "(Tokens)"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the section does not show %q:\n%s", want, view)
 		}
@@ -92,7 +92,7 @@ func TestTokensNeedAnEncryptedVault(t *testing.T) {
 		}
 	}
 	press(t, m, "n")
-	if m.screen != screenList || !strings.Contains(m.fail, "Agent tokens need an encrypted vault.") {
+	if m.screen != screenList || !strings.Contains(m.fail, "Agent tokens need a vault with a passphrase.") {
 		t.Errorf("n = screen %v error %q, want it refused on the list", m.screen, m.fail)
 	}
 }

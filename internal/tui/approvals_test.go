@@ -429,9 +429,9 @@ func TestBulkApproveRemovesStaleApprovals(t *testing.T) {
 	}
 }
 
-// An unencrypted vault is unaffected by any of this: saving a connection never mentions an approval, and the
-// resolver never refuses it either, exactly as before this task.
-func TestUnencryptedVaultUnaffectedBySaving(t *testing.T) {
+// A vault that does not exist yet is unaffected by any of this: saving a connection never mentions an approval,
+// and the resolver never refuses it either.
+func TestAbsentVaultUnaffectedBySaving(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
@@ -447,16 +447,15 @@ func TestUnencryptedVaultUnaffectedBySaving(t *testing.T) {
 	press(t, m, "enter")
 	typeText(t, m, "canary-token-id-9f31")
 	pump(t, m, "enter")
-	if m.screen == screenVaultOffer {
-		// Leaving the offer empty keeps the vault unencrypted, the way declining it on 'qconnect credential
-		// set' does.
-		pump(t, m, "enter")
+	if m.screen != screenVaultOffer {
+		t.Fatalf("screen = %v, want the passphrase offer of the first secret", m.screen)
 	}
+	pump(t, m, "esc") // declining stores nothing and creates no vault
 	press(t, m, "esc")
 
 	addConnection(t, m, "personal", "wiki", "reader")
 	if strings.Contains(m.status, "approved") {
-		t.Errorf("status = %q, an unencrypted vault must never mention an approval", m.status)
+		t.Errorf("status = %q, an absent vault must never mention an approval", m.status)
 	}
 
 	resolved, err := m.cfg.Resolve("personal", "")
@@ -464,7 +463,7 @@ func TestUnencryptedVaultUnaffectedBySaving(t *testing.T) {
 		t.Fatalf("Resolve() = %v", err)
 	}
 	if err := secrets.Usable(context.Background(), resolved); err != nil {
-		t.Errorf("Usable() = %v, want an unencrypted vault to refuse nothing", err)
+		t.Errorf("Usable() = %v, want an absent vault to refuse nothing", err)
 	}
 }
 
@@ -546,8 +545,9 @@ func TestApprovalsSectionListsDetailsAndApproves(t *testing.T) {
 	}
 }
 
-// An unencrypted vault has no approvals at all: the section says so, and the tab line points at Vault.
-func TestApprovalsSectionWhileUnencrypted(t *testing.T) {
+// Without a vault there are no approvals at all: the section says what they need, and the Overview asks for
+// nothing yet.
+func TestApprovalsSectionWithoutAVault(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
@@ -558,24 +558,24 @@ func TestApprovalsSectionWhileUnencrypted(t *testing.T) {
 		t.Fatalf("New() = %v", err)
 	}
 	openSectionByName(t, m, sectionApprovals)
-	if !strings.Contains(screenOf(m), "unencrypted") {
-		t.Errorf("the section does not explain the unencrypted vault:\n%s", screenOf(m))
+	if !strings.Contains(screenOf(m), "need a vault with a passphrase") {
+		t.Errorf("the section does not say what approvals need:\n%s", screenOf(m))
 	}
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
 	view := m.render()
 	if strings.Contains(view, "next: open Vault") {
-		t.Errorf("a vault that does not exist yet already gets the unencrypted next step:\n%s", view)
+		t.Errorf("a vault that does not exist yet already gets the next step of a missing passphrase:\n%s", view)
 	}
 }
 
-// The Overview names open approvals and an unencrypted vault as the next step, each with its section.
+// The Overview names open approvals and a missing passphrase as the next step, each with its section.
 func TestNextStepNamesApprovalsAndAnUnencryptedVault(t *testing.T) {
 	m := unencryptedVaultModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
 	for _, size := range []int{160, 80} {
 		m.Update(tea.WindowSizeMsg{Width: size, Height: 28})
 		m.section, m.screen = sectionOverview, screenNav
-		if view := strings.Join(strings.Fields(m.render()), " "); !strings.Contains(view, "open Settings > Vault (6) to set a passphrase") {
+		if view := strings.Join(strings.Fields(m.render()), " "); !strings.Contains(view, "the vault has no passphrase: open Settings > Vault (6) to set one") {
 			t.Errorf("%d columns: the unencrypted vault is not the next step:\n%s", size, m.render())
 		}
 	}
