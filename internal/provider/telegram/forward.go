@@ -60,7 +60,7 @@ func transferTail() []capability.Argument {
 	}
 }
 
-var messagesForward = withExtras(xTopic|xEffect|xSuggested, capability.Descriptor{
+var messagesForward = withTransferDetails(false, withExtras(xTopic|xEffect|xSuggested, capability.Descriptor{
 	ID:      Provider + ".messages.forward",
 	Version: 1,
 	Title:   "Forward Telegram messages between bound chats",
@@ -79,9 +79,9 @@ var messagesForward = withExtras(xTopic|xEffect|xSuggested, capability.Descripto
 		Description: "Forward one message from a bound chat to another bound chat",
 		Arguments:   json.RawMessage(`{"chat":"-1001","from_chat":"-1002","message_id":91}`),
 	}},
-})
+}))
 
-var messagesCopy = withExtras(xTopic|xEffect|xSuggested|xKeyboard|xReplyTo|xQuote|xChecklistTask, capability.Descriptor{
+var messagesCopy = withTransferDetails(true, withExtras(xTopic|xEffect|xSuggested|xKeyboard|xReplyTo|xQuote|xChecklistTask, capability.Descriptor{
 	ID:      Provider + ".messages.copy",
 	Version: 1,
 	Title:   "Copy Telegram messages between bound chats",
@@ -105,7 +105,7 @@ var messagesCopy = withExtras(xTopic|xEffect|xSuggested|xKeyboard|xReplyTo|xQuot
 		Description: "Copy several messages from a bound chat to another bound chat",
 		Arguments:   json.RawMessage(`{"chat":"-1001","from_chat":"-1002","message_ids":[91,92,93]}`),
 	}},
-})
+}))
 
 // TransferOptions are the arguments both forward and copy share. Exactly one of MessageID and MessageIDs
 // is set; a list of identifiers selects the batch method.
@@ -117,6 +117,7 @@ type TransferOptions struct {
 	DisableNotification bool    `json:"disable_notification"`
 	ProtectContent      bool    `json:"protect_content"`
 	sendExtras
+	transferDetails
 }
 
 // CopyOptions add the caption override that copyMessage offers and copyMessages lacks.
@@ -126,6 +127,7 @@ type CopyOptions struct {
 	ParseMode        string   `json:"parse_mode"`
 	ReplyToMessageID int64    `json:"reply_to_message_id"`
 	InlineKeyboard   keyboard `json:"inline_keyboard"`
+	copyDetails
 }
 
 func (o TransferOptions) validate(op string) error {
@@ -137,10 +139,8 @@ func (o TransferOptions) validate(op string) error {
 		return providerError(op, "the message identifier must be positive")
 	case o.MessageThreadID < 0:
 		return providerError(op, "the topic identifier must be positive")
-	case batch && o.singleOnly():
-		return refuse("message_effect_id and suggested_post_parameters need a single message_id")
 	case !batch:
-		return nil
+		return o.optionProblem(false)
 	case len(o.MessageIDs) < minTransferMessages || len(o.MessageIDs) > maxTransferMessages:
 		return providerError(op, "message_ids needs from 2 through 100 identifiers; use message_id for one message")
 	}
@@ -156,11 +156,25 @@ func (o TransferOptions) validate(op string) error {
 			return providerError(op, "the message identifiers must be in ascending order")
 		}
 	}
+	return o.optionProblem(true)
+}
+
+// optionProblem checks the options that depend on whether several messages are transferred.
+func (o TransferOptions) optionProblem(batch bool) error {
+	switch {
+	case o.negativeStart():
+		return refuse("video_start_timestamp must not be negative")
+	case batch && o.singleOnly():
+		return refuse("message_effect_id, suggested_post_parameters, and video_start_timestamp need a " +
+			"single message_id")
+	}
 	return nil
 }
 
 // singleOnly reports an option the batch methods do not accept.
-func (o TransferOptions) singleOnly() bool { return o.MessageEffectID != "" || o.SuggestedPost != nil }
+func (o TransferOptions) singleOnly() bool {
+	return o.MessageEffectID != "" || o.SuggestedPost != nil || o.VideoStartTimestamp != nil
+}
 
 func (o CopyOptions) validateReply(op string) error {
 	switch {
@@ -178,6 +192,9 @@ func (o CopyOptions) validate() error {
 		return err
 	}
 	if err := o.validateReply(op); err != nil {
+		return err
+	}
+	if err := o.validateDetails(); err != nil {
 		return err
 	}
 	switch {
@@ -301,6 +318,8 @@ type transferBody struct {
 
 	ReplyParameters *replyParameters `json:"reply_parameters,omitempty"`
 	wireExtras
+	transferDetails
+	copyDetails
 }
 
 // Forward performs exactly one forwardMessage or forwardMessages request without retrying an ambiguous result.
@@ -323,7 +342,7 @@ func (c *Client) Copy(ctx context.Context, source string, o CopyOptions) (map[st
 	}
 	body := transferBody{FromChatID: source, Caption: caption, ParseMode: o.ParseMode,
 		ReplyParameters: replyTo(o.ReplyToMessageID, o.replyExtras),
-		wireExtras:      wireExtras{ReplyMarkup: markupOf(o.InlineKeyboard)}}
+		wireExtras:      wireExtras{ReplyMarkup: markupOf(o.InlineKeyboard)}, copyDetails: o.copyDetails}
 	return c.transfer(ctx, "copy messages", "copyMessage", "copyMessages", o.TransferOptions, body)
 }
 
@@ -341,6 +360,7 @@ func (c *Client) completeTransfer(ctx context.Context, o TransferOptions, body *
 	body.ChatID, body.MessageThreadID, body.MessageID = c.target, o.MessageThreadID, o.MessageID
 	body.MessageIDs = o.MessageIDs
 	body.DisableNotification, body.ProtectContent = o.DisableNotification, o.ProtectContent
+	body.transferDetails = o.transferDetails
 	return nil
 }
 

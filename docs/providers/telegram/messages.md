@@ -49,3 +49,7 @@ leaves out the link to the original, and its `caption` replaces the caption of a
 `message_ids`. Both take [send options](README.md#send-options); `copy` also replies with `reply_to_message_id` and
 takes an inline keyboard, both for a single message only. Telegram skips sources it cannot transfer without notice,
 so the list can be shorter than the request.
+
+A single `message_id` also takes `video_start_timestamp`, the new start second of a video, when forwarding or
+copying. Copying takes `show_caption_above_media` together with a new `caption`, and `remove_caption` with
+`message_ids`. Anything else is refused before the credential is read.
