@@ -11,7 +11,7 @@ Alles, was auf deine Entscheidung wartet, Anfragen von Agents zuerst. Einträge 
 - `Anfrage`: Ein Agent bittet um Tools, die eine Connection nicht anbietet. Ein **Tool** ist eine einzelne Aktion, etwa eine Seite lesen.
 - `Tools entfernen`: Ein Agent bittet, einer Connection Tools wegzunehmen.
 - `Connection anlegen`: Ein Agent bittet um eine neue Connection.
-- `Freigabe`: eine Connection, die neu ist oder geändert wurde. Bis du sie freigibst, gibt ihr der Tresor, die geschützte Ablage für deine Secrets, keines, und Aufrufe darüber schlagen fehl.
+- `Freigabe`: eine Connection, die neu ist oder geändert wurde. Bis du sie freigibst, gibt ihr der Tresor, die geschützte Ablage für deine Secrets, keines, und Aufrufe darüber schlagen fehl. Auch eine Connection, die es schon gab und die zum ersten Mal aus dem Tresor liest, steht hier, selbst wenn du sie gerade gespeichert hast.
 
 Die Spalte ÄNDERUNG sagt, worum es geht: wie viele Tools und wie lange die Anfrage offen bleibt, oder welche Teile der Connection sich geändert haben.
 

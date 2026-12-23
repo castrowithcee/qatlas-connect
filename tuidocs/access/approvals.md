@@ -13,7 +13,7 @@ Everything that waits for your decision, requests of agents first. Entries appea
 - `request`: an agent asks for tools that a connection does not offer. A **tool** is a single action, such as reading a page.
 - `remove tools`: an agent asks to take tools away from a connection.
 - `create connection`: an agent asks for a new connection.
-- `approval`: a connection that is new or was changed. Until you approve it, the vault, the protected store for your secrets, gives it none, and calls through it fail.
+- `approval`: a connection that is new or was changed. Until you approve it, the vault, the protected store for your secrets, gives it none, and calls through it fail. A connection that was there before and reads from the vault for the first time also appears here, even when you saved it yourself.
 
 The column CHANGE says what it is about: how many tools and how long the request stays open, or which parts of the connection changed.
 
