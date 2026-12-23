@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Twenty CRM: dashboards
@@ -31,3 +31,8 @@ tabs; a widget is Markdown, a custom workspace TABLE view (no index, standard, o
 (aggregate, bar, line, pie), which also reads the object schema ([Data model](data-model.md)); its fields are
 active non-system fields fit for their role, filters work as on views. `update` replaces a chart's whole
 configuration, the object stays. `delete` is permanent and takes a tab's widgets; no tool deletes a layout.
+
+`page-layout-tabs.create` (Twenty v2.67 or newer) and `page-layout-widgets.create` (Twenty v2.63 or newer) take
+`conditional_availability`, a visibility rule as a `ConditionalEvaluationNode` tree. Its shape is checked locally;
+Twenty checks the variables and functions. An older Twenty creates the tab or widget without the rule; the result
+names it in `ignored`.
