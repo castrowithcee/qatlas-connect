@@ -15,6 +15,7 @@ It lists what the import would do. Nothing is written yet.
 - `brings local access from the file`: the connection may read or write folders on this computer, or pass on stored logins.
 - `without`: a credential that has no secret here until you enter one.
 - `secret` and `warning` say which secrets the file brings, where they go, and whether they stand readable in it. They go to the **system keyring**, the password store of your computer, or to the **vault**, the protected store of this program.
+- `Secrets go to` names both places, the chosen one in brackets. {left} and {right} change it for this import only. A place that says `not available` cannot be chosen.
 
 - {save} writes everything in one go. If something fails, nothing stays half done.
 - {back} goes a step back. Nothing is changed.

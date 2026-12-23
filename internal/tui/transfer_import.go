@@ -74,8 +74,11 @@ type importState struct {
 	encrypted  bool
 	modeCursor int
 	// plan is what the preview shows, and carries the secret values of the file until the import ends.
-	plan  *manage.ImportPlan
-	store string
+	plan *manage.ImportPlan
+	// store is where the secrets of the plan go. keyringOff says the system keyring cannot be chosen, and
+	// storeReplaced that the vault therefore stands in for it as the default.
+	store                     string
+	keyringOff, storeReplaced bool
 	// lines and view are the preview or the result, one line each, and the scroll position in them.
 	lines []string
 	view  textScroll
@@ -95,6 +98,8 @@ type importPlannedMsg struct {
 	plan  *manage.ImportPlan
 	err   error
 	stage importPlanStage
+	// keyringErr is why the system keyring cannot take the secrets of plan.
+	keyringErr error
 }
 
 // importDoneMsg carries the outcome of the write, and what the vault holds open for the imported connections.
@@ -201,13 +206,7 @@ func (m *Model) updateImport(key tea.KeyPressMsg) tea.Cmd {
 	case importMode:
 		return m.updateImportMode(key)
 	case importPreview:
-		switch {
-		case keyIs(key, actSave):
-			m.clearMessages()
-			return m.requireAdmin(m.beginImportWrite)
-		default:
-			e.view.scroll(key, halfPage(m.height))
-		}
+		return m.updateImportPreview(key)
 	case importResult:
 		if keyIs(key, actEnter) {
 			m.importNext()
@@ -356,7 +355,7 @@ func (m *Model) planImport(mode manage.ImportMode, stage importPlanStage) tea.Cm
 	e := m.imp
 	e.working = "reading"
 	m.busy = tr(tBusyReadingImport)
-	src, passphrase, svc := manage.ImportSource{Path: e.path, Text: e.text}, e.passphrase, m.svc
+	src, passphrase, svc, secrets := manage.ImportSource{Path: e.path, Text: e.text}, e.passphrase, m.svc, m.secrets
 	return func() tea.Msg {
 		ask := func(string) (string, error) {
 			if passphrase == "" {
@@ -365,7 +364,11 @@ func (m *Model) planImport(mode manage.ImportMode, stage importPlanStage) tea.Cm
 			return passphrase, nil
 		}
 		plan, err := svc.PlanImportFile(src, mode, ask)
-		return importPlannedMsg{plan: plan, err: err, stage: stage}
+		msg := importPlannedMsg{plan: plan, err: err, stage: stage}
+		if err == nil && stage == planFinal && len(plan.SecretRoles) > 0 {
+			msg.keyringErr = secrets.StoreReady(context.Background())
+		}
+		return msg
 	}
 }
 
@@ -380,19 +383,7 @@ func (m *Model) handleImportPlanned(msg importPlannedMsg) tea.Cmd {
 	existsErr := errors.As(msg.err, &exists)
 	switch {
 	case msg.stage == planFinal && msg.err == nil:
-		e.plan = msg.plan
-		e.hasSecrets = len(msg.plan.SecretRoles) > 0
-		e.sourceEncrypted = msg.plan.SourceEncrypted
-		store, overSSH, err := msg.plan.SecretStoreFor("")
-		if err != nil {
-			e.plan = nil
-			m.fail = m.redactor.Apply(err.Error())
-			return nil
-		}
-		e.store = store
-		e.view.reset()
-		e.lines = m.importPlanLines(msg.plan, store, overSSH)
-		e.step = importPreview
+		m.showImportPreview(msg.plan, msg.keyringErr)
 	case errors.Is(msg.err, errImportNeedsPassphrase):
 		e.encrypted = true
 		m.askImportPassphrase()
@@ -507,9 +498,9 @@ func (m *Model) runImport(offer func(string) (string, error)) tea.Cmd {
 	e.working = "writing"
 	m.busy = tr(tBusyWritingImport)
 	m.vaultBusy = e.hasSecrets && e.store == config.CredentialTypeVault
-	plan, svc := e.plan, m.svc
+	plan, svc, store := e.plan, m.svc, e.store
 	return func() tea.Msg {
-		res, err := svc.ApplyImportWith(plan, manage.ImportOptions{Offer: offer})
+		res, err := svc.ApplyImportWith(plan, manage.ImportOptions{SecretStore: store, Offer: offer})
 		msg := importDoneMsg{res: res, err: err}
 		if err == nil && len(res.Connections)+len(res.UsedBy) > 0 {
 			msg.report = svc.ApproveImport(context.Background(), res, manage.ApprovalNone)
@@ -733,19 +724,17 @@ func (m *Model) importView() string {
 		b.WriteString(p.blank() + p.hint(tr(tImportModeNote)) + p.bottom())
 		return b.String() + m.importKeys(keysImportMode) + m.notes()
 	}
-	title, question := tr(tImportPreviewTitle), tr(tTransferPreviewQuestion)
-	lines := e.lines
+	question, lines := "", e.lines
 	switch e.step {
-	case importResult:
-		title, question = tr(tImportWrittenTitle), ""
+	case importPreview:
+		return m.importPreviewView()
 	case importApprove:
-		title, question = tr(tImportWrittenTitle), tr(tImportApproveQuestion)
+		question = tr(tImportApproveQuestion)
 		lines = append(slices.Clone(lines), e.toApprove...)
 	case importDelete:
-		title, question = tr(tImportWrittenTitle), tr(tImportDeleteQuestion, m.redactor.Apply(e.path))
+		question = tr(tImportDeleteQuestion, m.redactor.Apply(e.path))
 	}
-	return m.linesView(title, question, m.importKeyText(), lines, &e.view,
-		e.step == importResult || e.step == importApprove || e.step == importDelete)
+	return m.linesView(tr(tImportWrittenTitle), question, m.importKeyText(), lines, &e.view, true)
 }
 
 // importKeyText is the key text of the step the import is at.
@@ -767,6 +756,9 @@ func (m *Model) importKeyText() string {
 			if created, replaced, _ := e.plan.Count(); created+replaced == 0 {
 				return keysImportNothing
 			}
+		}
+		if e.hasSecrets {
+			return keysImportPreviewStore
 		}
 	case e.step == importResult:
 		if e.pendingApprove || e.pendingDelete {
