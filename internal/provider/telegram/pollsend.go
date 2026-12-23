@@ -21,6 +21,9 @@ func invokePollsSend(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err := arguments.PollOptions.validate(); err != nil {
 		return nil, err
 	}
+	if err := checkPollPlace(resolved, arguments.Chat, arguments.PollOptions); err != nil {
+		return nil, err
+	}
 	client, err := openSend(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
 		arguments.ReplyToMessageID, &arguments.sendExtras, arguments.InlineKeyboard, nil)
 	if err != nil {
@@ -64,12 +67,14 @@ func (c *Client) SendPoll(ctx context.Context, o PollOptions) (map[string]any, e
 		ProtectContent        bool             `json:"protect_content,omitempty"`
 		ReplyParameters       *replyParameters `json:"reply_parameters,omitempty"`
 		wireExtras
+		pollExtras
 	}{
 		ChatID: c.target, MessageThreadID: o.MessageThreadID, Question: o.Question, Options: options,
 		IsAnonymous: o.IsAnonymous, Type: o.Type, AllowsMultipleAnswers: o.AllowsMultipleAnswers,
 		CorrectOptionIDs: o.CorrectOptionIDs, Explanation: o.Explanation, OpenPeriod: o.OpenPeriod,
 		CloseDate: o.CloseDate, DisableNotification: o.DisableNotification, ProtectContent: o.ProtectContent,
 		ReplyParameters: replyTo(o.ReplyToMessageID, o.replyExtras), wireExtras: extras,
+		pollExtras: o.pollExtras,
 	}
 	raw, err := c.call(ctx, spec{op: "send poll", method: "sendPoll", limit: defaultResponseBytes}, body)
 	if err != nil {
