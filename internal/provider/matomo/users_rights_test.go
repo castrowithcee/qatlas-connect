@@ -21,11 +21,15 @@ func rightsAnswers(handler func(call) *http.Response) answers {
 		"UsersManager.removeCapabilities": handler})
 }
 
-func TestRightsToolsAreListedOnlyUpdatesWithFullRisk(t *testing.T) {
+func TestRightsToolsAreListedOnlyChangesWithFullRisk(t *testing.T) {
 	reg := registry(t)
 	for _, c := range rightsCases {
 		d, _, found := reg.Lookup(c.tool)
-		if !found || d.Risk.Effect != capability.EffectUpdate || d.Risk.Idempotency != capability.IdempotencyIdempotent ||
+		effect := capability.EffectUpdate
+		if c.tool == "matomo.capabilities.remove" {
+			effect = capability.EffectDelete
+		}
+		if !found || d.Risk.Effect != effect || d.Risk.Idempotency != capability.IdempotencyIdempotent ||
 			d.Risk.Confirmation != capability.ConfirmationRequired || !d.Risk.OpenWorld || d.Risk.DataSensitivity != usersSensitive ||
 			!d.RequiresToolAllowList {
 			t.Errorf("%s: found %t, %+v", c.tool, found, d)
