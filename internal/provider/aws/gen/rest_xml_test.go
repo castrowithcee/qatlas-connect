@@ -53,7 +53,7 @@ func TestEveryOperationOfTheXMLModelsBinds(t *testing.T) {
 		count       int
 		noWrap      bool
 		unsupported map[string][]string
-	}{{s3Table, 112, true, s3Unsupported}, {route53Table, 71, false, nil}} {
+	}{{s3Table, 115, true, s3Unsupported}, {route53Table, 83, false, nil}} {
 		m := loadXML(t, c.table)
 		if m.NoErrorWrapping != c.noWrap {
 			t.Errorf("%s: noErrorWrapping = %t", c.table.Service, m.NoErrorWrapping)

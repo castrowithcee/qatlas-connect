@@ -81,6 +81,12 @@
           "traits": {
             "smithy.api#httpHeader": "x-amz-request-charged"
           }
+        },
+        "VersionId": {
+          "target": "com.amazonaws.s3#ObjectVersionId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-version-id"
+          }
         }
       },
       "traits": {
@@ -338,6 +344,9 @@
           "target": "com.amazonaws.s3#GetBucketCors"
         },
         {
+          "target": "com.amazonaws.s3#GetBucketDefaultStorageClass"
+        },
+        {
           "target": "com.amazonaws.s3#GetBucketEncryption"
         },
         {
@@ -419,6 +428,9 @@
           "target": "com.amazonaws.s3#GetObjectTorrent"
         },
         {
+          "target": "com.amazonaws.s3#GetPart"
+        },
+        {
           "target": "com.amazonaws.s3#GetPublicAccessBlock"
         },
         {
@@ -477,6 +489,9 @@
         },
         {
           "target": "com.amazonaws.s3#PutBucketCors"
+        },
+        {
+          "target": "com.amazonaws.s3#PutBucketDefaultStorageClass"
         },
         {
           "target": "com.amazonaws.s3#PutBucketEncryption"
@@ -27516,6 +27531,23 @@
         }
       }
     },
+    "com.amazonaws.s3#BucketDefaultStorageClass": {
+      "type": "enum",
+      "members": {
+        "STANDARD": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "STANDARD"
+          }
+        },
+        "INTELLIGENT_TIERING": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "INTELLIGENT_TIERING"
+          }
+        }
+      }
+    },
     "com.amazonaws.s3#BucketInfo": {
       "type": "structure",
       "members": {
@@ -29573,6 +29605,12 @@
           "traits": {
             "smithy.api#httpHeader": "x-amz-checksum-type"
           }
+        },
+        "VersionId": {
+          "target": "com.amazonaws.s3#ObjectVersionId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-version-id"
+          }
         }
       },
       "traits": {
@@ -29967,6 +30005,20 @@
         }
       },
       "traits": {}
+    },
+    "com.amazonaws.s3#DefaultStorageClassConfiguration": {
+      "type": "structure",
+      "members": {
+        "DefaultStorageClass": {
+          "target": "com.amazonaws.s3#BucketDefaultStorageClass",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#xmlName": "DefaultStorageClassConfiguration"
+      }
     },
     "com.amazonaws.s3#Delete": {
       "type": "structure",
@@ -31335,6 +31387,10 @@
         "ReplicaKmsKeyID": {
           "target": "com.amazonaws.s3#ReplicaKmsKeyID",
           "traits": {}
+        },
+        "UseSourceMultiRegionKey": {
+          "target": "com.amazonaws.s3#UseSourceMultiRegionKey",
+          "traits": {}
         }
       },
       "traits": {}
@@ -31628,6 +31684,30 @@
           "target": "smithy.api#Unit",
           "traits": {
             "smithy.api#enumValue": "s3:ObjectRetention:Put"
+          }
+        },
+        "s3_MultipartUpload_": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "s3:MultipartUpload:*"
+          }
+        },
+        "s3_MultipartUpload_PartUploaded": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "s3:MultipartUpload:PartUploaded"
+          }
+        },
+        "s3_MultipartUpload_PartCopied": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "s3:MultipartUpload:PartCopied"
+          }
+        },
+        "s3_MultipartUpload_Aborted": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "s3:MultipartUpload:Aborted"
           }
         }
       },
@@ -32115,6 +32195,65 @@
       }
     },
     "com.amazonaws.s3#GetBucketCorsRequest": {
+      "type": "structure",
+      "members": {
+        "Bucket": {
+          "target": "com.amazonaws.s3#BucketName",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {},
+            "smithy.rules#contextParam": {
+              "name": "Bucket"
+            }
+          }
+        },
+        "ExpectedBucketOwner": {
+          "target": "com.amazonaws.s3#AccountId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-expected-bucket-owner"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.s3#GetBucketDefaultStorageClass": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.s3#GetBucketDefaultStorageClassRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.s3#GetBucketDefaultStorageClassOutput"
+      },
+      "traits": {
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/{Bucket}?default-storage-class",
+          "code": 200
+        },
+        "smithy.rules#staticContextParams": {
+          "UseS3ExpressControlEndpoint": {
+            "value": true
+          }
+        }
+      }
+    },
+    "com.amazonaws.s3#GetBucketDefaultStorageClassOutput": {
+      "type": "structure",
+      "members": {
+        "DefaultStorageClassConfiguration": {
+          "target": "com.amazonaws.s3#DefaultStorageClassConfiguration",
+          "traits": {
+            "smithy.api#httpPayload": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.s3#GetBucketDefaultStorageClassRequest": {
       "type": "structure",
       "members": {
         "Bucket": {
@@ -34586,6 +34725,258 @@
           "target": "com.amazonaws.s3#AccountId",
           "traits": {
             "smithy.api#httpHeader": "x-amz-expected-bucket-owner"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.s3#GetPart": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.s3#GetPartRequest"
+      },
+      "output": {
+        "target": "com.amazonaws.s3#GetPartOutput"
+      },
+      "errors": [
+        {
+          "target": "com.amazonaws.s3#InvalidObjectState"
+        },
+        {
+          "target": "com.amazonaws.s3#NoSuchBucket"
+        },
+        {
+          "target": "com.amazonaws.s3#NoSuchPart"
+        },
+        {
+          "target": "com.amazonaws.s3#NoSuchUpload"
+        }
+      ],
+      "traits": {
+        "aws.protocols#httpChecksum": {
+          "requestValidationModeMember": "ChecksumMode",
+          "responseAlgorithms": [
+            "CRC64NVME",
+            "CRC32",
+            "CRC32C",
+            "SHA256",
+            "SHA1",
+            "SHA512",
+            "MD5",
+            "XXHASH64",
+            "XXHASH3",
+            "XXHASH128"
+          ]
+        },
+        "smithy.api#http": {
+          "method": "GET",
+          "uri": "/{Bucket}/{Key+}?part",
+          "code": 200
+        }
+      }
+    },
+    "com.amazonaws.s3#GetPartOutput": {
+      "type": "structure",
+      "members": {
+        "Body": {
+          "target": "com.amazonaws.s3#StreamingBlob",
+          "traits": {
+            "smithy.api#default": "",
+            "smithy.api#httpPayload": {}
+          }
+        },
+        "AcceptRanges": {
+          "target": "com.amazonaws.s3#AcceptRanges",
+          "traits": {
+            "smithy.api#httpHeader": "accept-ranges"
+          }
+        },
+        "ContentLength": {
+          "target": "com.amazonaws.s3#ContentLength",
+          "traits": {
+            "smithy.api#httpHeader": "Content-Length"
+          }
+        },
+        "ETag": {
+          "target": "com.amazonaws.s3#ETag",
+          "traits": {
+            "smithy.api#httpHeader": "ETag"
+          }
+        },
+        "MultipartUploadStatus": {
+          "target": "com.amazonaws.s3#MultipartUploadStatus",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-multipart-upload-status"
+          }
+        },
+        "ChecksumCRC32": {
+          "target": "com.amazonaws.s3#ChecksumCRC32",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-crc32"
+          }
+        },
+        "ChecksumCRC32C": {
+          "target": "com.amazonaws.s3#ChecksumCRC32C",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-crc32c"
+          }
+        },
+        "ChecksumCRC64NVME": {
+          "target": "com.amazonaws.s3#ChecksumCRC64NVME",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-crc64nvme"
+          }
+        },
+        "ChecksumSHA1": {
+          "target": "com.amazonaws.s3#ChecksumSHA1",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-sha1"
+          }
+        },
+        "ChecksumSHA256": {
+          "target": "com.amazonaws.s3#ChecksumSHA256",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-sha256"
+          }
+        },
+        "ChecksumSHA512": {
+          "target": "com.amazonaws.s3#ChecksumSHA512",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-sha512"
+          }
+        },
+        "ChecksumMD5": {
+          "target": "com.amazonaws.s3#ChecksumMD5",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-md5"
+          }
+        },
+        "ChecksumXXHASH64": {
+          "target": "com.amazonaws.s3#ChecksumXXHASH64",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-xxhash64"
+          }
+        },
+        "ChecksumXXHASH3": {
+          "target": "com.amazonaws.s3#ChecksumXXHASH3",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-xxhash3"
+          }
+        },
+        "ChecksumXXHASH128": {
+          "target": "com.amazonaws.s3#ChecksumXXHASH128",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-xxhash128"
+          }
+        },
+        "VersionId": {
+          "target": "com.amazonaws.s3#ObjectVersionId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-version-id"
+          }
+        },
+        "ContentRange": {
+          "target": "com.amazonaws.s3#ContentRange",
+          "traits": {
+            "smithy.api#httpHeader": "Content-Range"
+          }
+        },
+        "ServerSideEncryption": {
+          "target": "com.amazonaws.s3#ServerSideEncryption",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-server-side-encryption"
+          }
+        },
+        "SSEKMSKeyId": {
+          "target": "com.amazonaws.s3#SSEKMSKeyId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-server-side-encryption-aws-kms-key-id"
+          }
+        },
+        "BucketKeyEnabled": {
+          "target": "com.amazonaws.s3#BucketKeyEnabled",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-server-side-encryption-bucket-key-enabled"
+          }
+        },
+        "StorageClass": {
+          "target": "com.amazonaws.s3#StorageClass",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-storage-class"
+          }
+        },
+        "RequestCharged": {
+          "target": "com.amazonaws.s3#RequestCharged",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-request-charged"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#output": {}
+      }
+    },
+    "com.amazonaws.s3#GetPartRequest": {
+      "type": "structure",
+      "members": {
+        "Bucket": {
+          "target": "com.amazonaws.s3#BucketName",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {},
+            "smithy.rules#contextParam": {
+              "name": "Bucket"
+            }
+          }
+        },
+        "Key": {
+          "target": "com.amazonaws.s3#ObjectKey",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {},
+            "smithy.rules#contextParam": {
+              "name": "Key"
+            }
+          }
+        },
+        "Range": {
+          "target": "com.amazonaws.s3#Range",
+          "traits": {
+            "smithy.api#httpHeader": "Range"
+          }
+        },
+        "RequestPayer": {
+          "target": "com.amazonaws.s3#RequestPayer",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-request-payer"
+          }
+        },
+        "UploadId": {
+          "target": "com.amazonaws.s3#MultipartUploadId",
+          "traits": {
+            "smithy.api#httpQuery": "uploadId",
+            "smithy.api#required": {}
+          }
+        },
+        "PartNumber": {
+          "target": "com.amazonaws.s3#PartNumber",
+          "traits": {
+            "smithy.api#httpQuery": "partNumber",
+            "smithy.api#required": {}
+          }
+        },
+        "ExpectedBucketOwner": {
+          "target": "com.amazonaws.s3#AccountId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-expected-bucket-owner"
+          }
+        },
+        "ChecksumMode": {
+          "target": "com.amazonaws.s3#ChecksumMode",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-checksum-mode"
           }
         }
       },
@@ -37618,6 +38009,12 @@
         "ChecksumType": {
           "target": "com.amazonaws.s3#ChecksumType",
           "traits": {}
+        },
+        "VersionId": {
+          "target": "com.amazonaws.s3#ObjectVersionId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-version-id"
+          }
         }
       },
       "traits": {
@@ -38127,6 +38524,10 @@
         "ChecksumType": {
           "target": "com.amazonaws.s3#ChecksumType",
           "traits": {}
+        },
+        "VersionId": {
+          "target": "com.amazonaws.s3#ObjectVersionId",
+          "traits": {}
         }
       },
       "traits": {}
@@ -38138,6 +38539,23 @@
       "type": "list",
       "member": {
         "target": "com.amazonaws.s3#MultipartUpload"
+      }
+    },
+    "com.amazonaws.s3#MultipartUploadStatus": {
+      "type": "enum",
+      "members": {
+        "IN_PROGRESS": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "IN_PROGRESS"
+          }
+        },
+        "COMPLETED": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "COMPLETED"
+          }
+        }
       }
     },
     "com.amazonaws.s3#NextKeyMarker": {
@@ -38175,6 +38593,14 @@
       }
     },
     "com.amazonaws.s3#NoSuchKey": {
+      "type": "structure",
+      "members": {},
+      "traits": {
+        "smithy.api#error": "client",
+        "smithy.api#httpError": 404
+      }
+    },
+    "com.amazonaws.s3#NoSuchPart": {
       "type": "structure",
       "members": {},
       "traits": {
@@ -39627,6 +40053,75 @@
           "target": "com.amazonaws.s3#AccountId",
           "traits": {
             "smithy.api#httpHeader": "x-amz-expected-bucket-owner"
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.s3#PutBucketDefaultStorageClass": {
+      "type": "operation",
+      "input": {
+        "target": "com.amazonaws.s3#PutBucketDefaultStorageClassRequest"
+      },
+      "output": {
+        "target": "smithy.api#Unit"
+      },
+      "traits": {
+        "aws.protocols#httpChecksum": {
+          "requestAlgorithmMember": "ChecksumAlgorithm",
+          "requestChecksumRequired": true
+        },
+        "smithy.api#http": {
+          "method": "PUT",
+          "uri": "/{Bucket}?default-storage-class",
+          "code": 200
+        },
+        "smithy.rules#staticContextParams": {
+          "UseS3ExpressControlEndpoint": {
+            "value": true
+          }
+        }
+      }
+    },
+    "com.amazonaws.s3#PutBucketDefaultStorageClassRequest": {
+      "type": "structure",
+      "members": {
+        "Bucket": {
+          "target": "com.amazonaws.s3#BucketName",
+          "traits": {
+            "smithy.api#httpLabel": {},
+            "smithy.api#required": {},
+            "smithy.rules#contextParam": {
+              "name": "Bucket"
+            }
+          }
+        },
+        "ContentMD5": {
+          "target": "com.amazonaws.s3#ContentMD5",
+          "traits": {
+            "smithy.api#httpHeader": "Content-MD5"
+          }
+        },
+        "ChecksumAlgorithm": {
+          "target": "com.amazonaws.s3#ChecksumAlgorithm",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-sdk-checksum-algorithm"
+          }
+        },
+        "ExpectedBucketOwner": {
+          "target": "com.amazonaws.s3#AccountId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-expected-bucket-owner"
+          }
+        },
+        "DefaultStorageClassConfiguration": {
+          "target": "com.amazonaws.s3#DefaultStorageClassConfiguration",
+          "traits": {
+            "smithy.api#httpPayload": {},
+            "smithy.api#required": {},
+            "smithy.api#xmlName": "DefaultStorageClassConfiguration"
           }
         }
       },
@@ -42306,6 +42801,15 @@
       },
       "traits": {}
     },
+    "com.amazonaws.s3#ReplicationPrefixList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.s3#Prefix",
+        "traits": {
+          "smithy.api#xmlName": "Prefix"
+        }
+      }
+    },
     "com.amazonaws.s3#ReplicationRule": {
       "type": "structure",
       "members": {
@@ -42365,6 +42869,10 @@
             "smithy.api#xmlFlattened": {},
             "smithy.api#xmlName": "Tag"
           }
+        },
+        "Not": {
+          "target": "com.amazonaws.s3#ReplicationRuleNotOperator",
+          "traits": {}
         }
       },
       "traits": {}
@@ -42383,6 +42891,48 @@
         "And": {
           "target": "com.amazonaws.s3#ReplicationRuleAndOperator",
           "traits": {}
+        },
+        "Not": {
+          "target": "com.amazonaws.s3#ReplicationRuleNotOperator",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.s3#ReplicationRuleNotOperator": {
+      "type": "structure",
+      "members": {
+        "Prefix": {
+          "target": "com.amazonaws.s3#Prefix",
+          "traits": {}
+        },
+        "Tag": {
+          "target": "com.amazonaws.s3#Tag",
+          "traits": {}
+        },
+        "Or": {
+          "target": "com.amazonaws.s3#ReplicationRuleOrOperator",
+          "traits": {}
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.s3#ReplicationRuleOrOperator": {
+      "type": "structure",
+      "members": {
+        "Prefixes": {
+          "target": "com.amazonaws.s3#ReplicationPrefixList",
+          "traits": {
+            "smithy.api#xmlFlattened": {},
+            "smithy.api#xmlName": "Prefix"
+          }
+        },
+        "Tags": {
+          "target": "com.amazonaws.s3#TagSet",
+          "traits": {
+            "smithy.api#xmlFlattened": {},
+            "smithy.api#xmlName": "Tag"
+          }
         }
       },
       "traits": {}
@@ -44281,6 +44831,12 @@
           "traits": {
             "smithy.api#httpHeader": "x-amz-request-charged"
           }
+        },
+        "VersionId": {
+          "target": "com.amazonaws.s3#ObjectVersionId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-version-id"
+          }
         }
       },
       "traits": {
@@ -44521,6 +45077,12 @@
           "traits": {
             "smithy.api#httpHeader": "x-amz-request-charged"
           }
+        },
+        "VersionId": {
+          "target": "com.amazonaws.s3#ObjectVersionId",
+          "traits": {
+            "smithy.api#httpHeader": "x-amz-version-id"
+          }
         }
       },
       "traits": {
@@ -44682,6 +45244,35 @@
       },
       "traits": {
         "smithy.api#input": {}
+      }
+    },
+    "com.amazonaws.s3#UseSourceMultiRegionKey": {
+      "type": "structure",
+      "members": {
+        "Status": {
+          "target": "com.amazonaws.s3#UseSourceMultiRegionKeyStatus",
+          "traits": {
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {}
+    },
+    "com.amazonaws.s3#UseSourceMultiRegionKeyStatus": {
+      "type": "enum",
+      "members": {
+        "Enabled": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "Enabled"
+          }
+        },
+        "Disabled": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#enumValue": "Disabled"
+          }
+        }
       }
     },
     "com.amazonaws.s3#UserMetadata": {

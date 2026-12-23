@@ -69,10 +69,26 @@ func (m *Model) openVaultForm() tea.Cmd {
 	return nil
 }
 
+// rebuildVaultRows rebuilds the read-only rows of an open Vault page after the vault process started or ended.
+// Rows that were editable stay, so nothing typed is lost.
+func (m *Model) rebuildVaultRows() {
+	if m.section != sectionVault || m.settingsShown != nil || len(m.fields) == 0 || m.fields[0].kind != fieldVaultState ||
+		m.vaultState() != vault.StateLocked {
+		return
+	}
+	m.fields = m.vaultFields()
+	m.focus = m.firstEditable()
+	m.pristine = m.formState()
+}
+
 // vaultFields builds the rows of the vault form: the state, the actions that apply to it, and the vault
 // settings, which are stored in the vault itself and so are editable only while this run holds it unlocked.
 func (m *Model) vaultFields() []field {
 	fields := []field{{label: "state", kind: fieldVaultState, readOnly: true}}
+
+	if m.vaultProcessOnly() {
+		fields = append(fields, vaultActionField(vaultActionWindowKey, windowKeyLabel, tr(tVaultWindowKeyHint), tr(tVaultWindowKeyDetail)))
+	}
 
 	switch m.vaultState() {
 	case vault.StateUnencrypted:
@@ -128,6 +144,9 @@ func (m *Model) vaultSettingFields() []field {
 		return []field{behaviour, idle, maxUnlock, admin, retention, keep}
 	case vault.StateLocked:
 		reason = tr(tVaultLockedUnlockKey)
+		if m.vaultProcessOnly() {
+			reason = tr(tVaultSettingsProcessOnly)
+		}
 	default:
 		reason = tr(tVaultNeedsPassphrase)
 	}
@@ -144,51 +163,61 @@ func vaultActionField(action, label, hint, detail string) field {
 	return field{label: label, kind: fieldVaultAction, action: action, hint: hint, detail: detail}
 }
 
+// ownVault is the state of the vault as this process alone finds it, whatever a vault process holds.
+type ownVault struct {
+	configured bool
+	state      vault.State
+	err        error
+}
+
+func (m *Model) readOwnVault() ownVault {
+	v := m.secrets.Vault()
+	if v == nil {
+		return ownVault{}
+	}
+	state, err := v.State()
+	return ownVault{configured: true, state: state, err: err}
+}
+
 // vaultState is the vault's current state, StateAbsent when this run has no vault configured at all or
 // reading it failed; either way there is nothing more specific to act on.
 func (m *Model) vaultState() vault.State {
-	v := m.secrets.Vault()
-	if v == nil {
+	own := m.vaultRead().own()
+	if !own.configured || own.err != nil {
 		return vault.StateAbsent
 	}
-	state, err := v.State()
-	if err != nil {
-		return vault.StateAbsent
-	}
-	return state
+	return own.state
 }
 
 // vaultStateText is what the state row of the vault form shows.
 func (m *Model) vaultStateText() string {
-	v := m.secrets.Vault()
-	if v == nil {
+	own := m.vaultRead().own()
+	if !own.configured {
 		return tr(tVaultNone)
 	}
-	state, err := v.State()
-	if err != nil {
-		return m.redactor.Apply(err.Error())
+	if own.err != nil {
+		return m.redactor.Apply(own.err.Error())
 	}
-	switch state {
+	switch own.state {
 	case vault.StateAbsent:
 		return tr(tVaultStateNone)
 	case vault.StateUnencrypted:
 		return tr(tVaultStateUnencrypted)
 	case vault.StateLocked:
+		if m.vaultProcessOnly() {
+			return tr(tVaultStateProcessOnly)
+		}
 		return tr(tVaultStateLocked)
 	case vault.StateUnlocked:
 		return tr(tVaultStateUnlocked)
 	}
-	return string(state)
+	return string(own.state)
 }
 
 // vaultStateWarning names the one state worth a person's attention, in the same words 'qconnect vault status'
 // uses, so the two never drift apart.
 func (m *Model) vaultStateWarning() string {
-	v := m.secrets.Vault()
-	if v == nil {
-		return ""
-	}
-	if state, err := v.State(); err != nil || state != vault.StateUnencrypted {
+	if m.vaultState() != vault.StateUnencrypted {
 		return ""
 	}
 	return tr(tVaultStateWarning)
@@ -272,6 +301,9 @@ func (m *Model) runVaultActionField(action string) tea.Cmd {
 		return nil
 	}
 	switch action {
+	case vaultActionWindowKey:
+		// Rebuilding the page is all there is to do: the passphrase gives this window the key.
+		return m.requireAdmin(m.openVaultForm)
 	case vaultActionEncrypt:
 		return m.startVaultEncrypt()
 	case vaultActionPassphrase:

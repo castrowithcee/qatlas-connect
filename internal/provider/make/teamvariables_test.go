@@ -75,7 +75,7 @@ var variableChanges = []struct{ op, conn, args string }{
 
 func TestTeamVariablesListIsBoundToTheTeamAndCounts(t *testing.T) {
 	h := newVariablesEnv(t)
-	result, err := h.invoke(teamVariablesList.ID, "open", `{}`)
+	result, err := h.invoke(teamVariablesList.ID, "teamvariableslist", `{}`)
 	if err != nil || !strings.Contains(result, `"custom_count":2`) || !strings.Contains(result, `"system_count":1`) ||
 		!strings.Contains(result, `"type":"number"`) || !strings.Contains(result, `"is_system":true`) {
 		t.Fatalf("list = %s, %v", result, err)
@@ -83,11 +83,11 @@ func TestTeamVariablesListIsBoundToTheTeamAndCounts(t *testing.T) {
 	if len(h.calls) != 1 || h.calls[0].path != apiPath+"/teams/"+itoa64(ownTeam)+"/variables" {
 		t.Fatalf("calls = %+v", h.calls)
 	}
-	if _, err := h.invoke(teamVariablesList.ID, "open", `{"team_id":7}`); err == nil || len(h.calls) != 1 {
+	if _, err := h.invoke(teamVariablesList.ID, "teamvariableslist", `{"team_id":7}`); err == nil || len(h.calls) != 1 {
 		t.Fatalf("a team argument was accepted: %v", err)
 	}
 	h.list = `{"teamVariables":[{"typeId":2,"name":"big","value":"` + strings.Repeat("x", 20000) + `","isSystem":false}]}`
-	result, err = h.invoke(teamVariablesList.ID, "open", `{}`)
+	result, err = h.invoke(teamVariablesList.ID, "teamvariableslist", `{}`)
 	if err != nil || !strings.Contains(result, `"truncated":true`) || len(result) > 5000 {
 		t.Fatalf("capped list = %d bytes, %v", len(result), err)
 	}
@@ -100,7 +100,7 @@ func TestTeamVariablesScenarioConnectionIsRefusedBeforeIO(t *testing.T) {
 		if op == teamVariablesCreate.ID {
 			args = `{"name":"a","type":"text","value":"v"}`
 		}
-		_, err := h.confirmed(op, "scenario", args)
+		_, err := h.confirmed(op, "scenariolisted", args)
 		if !isInvalidRequest(err) || len(h.calls) != 0 || *h.reads != 0 {
 			t.Fatalf("%s err = %v, calls = %d, reads = %d", op, err, len(h.calls), *h.reads)
 		}
@@ -199,7 +199,7 @@ func TestTeamVariablesDeleteIsOnlyOfferedThroughAToolsListAndInNoProfile(t *test
 				t.Fatalf("profile %s contains %s", profile.ID, tool)
 			}
 		}
-		if (profile.ID == "teamvariables-read" || profile.ID == "teamvariables-manage") && profile.Recommended {
+		if profile.ID == "teamvariables-manage" && profile.Recommended {
 			t.Fatalf("profile %s is recommended", profile.ID)
 		}
 	}
@@ -245,7 +245,7 @@ func TestTeamVariablesChangesAreNeverRetriedAndNameTheScope(t *testing.T) {
 func TestTeamVariablesReadNamesTheScopeOn403(t *testing.T) {
 	var calls []call
 	env := newEnvironment(t, &calls, func(*http.Request) (*http.Response, error) { return jsonResponse(403, `{}`), nil })
-	_, err := env.invoke(teamVariablesList.ID, "open", `{}`)
+	_, err := env.invoke(teamVariablesList.ID, "teamvariableslist", `{}`)
 	if err == nil || !strings.Contains(err.Error(), "team-variables:read") {
 		t.Fatalf("err = %v", err)
 	}

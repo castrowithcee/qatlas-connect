@@ -15,7 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider/aws/awsquery"
 )
 
-const pinnedCommit = "1b9ff13fe6c28ea9774a527e53cda6a3b91369dc"
+const pinnedCommit = "b62fee37db08daa9e8155b8217b59c755bf40ea0"
 
 // The extracts match the pin file, which names the pinned commit, the upstream hashes, and the change; the
 // upstream LICENSE and NOTICE lie beside them.
@@ -24,17 +24,17 @@ func TestPinMatchesTheExtracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Commit != pinnedCommit || p.RetrievedOn != "2026-11-07" ||
+	if p.Commit != pinnedCommit || p.RetrievedOn != "2026-12-23" ||
 		!strings.Contains(p.Modification, "smithy.api#documentation") || !strings.Contains(p.Modification, "smithy.api#examples") {
 		t.Errorf("pin = %+v", p)
 	}
 	want := map[string]string{
-		"sts":      "794c8b2142e3a65bc6cc7922005eb85d6b71b02353fef03c0f395e8f902ee2d0",
-		"iam":      "c1f74d3eda269e4fa2f00b57d57ed19c0e0a6d7fc7c70d4e351e319d178430f9",
-		"account":  "c4ce6a205189e3ae2223da18bf426a0eda6aadb347598e787b1cfc1e4bd4b509",
-		"sesv2":    "8866fe8e17fe960ab5b7fb3615326fff0a8af73bbebeb5ba87ba6ee1f694e467",
-		"s3":       "73e4f75747396176053a0fcc910261cf670c7e133c1cebcfffefa703fad3ce68",
-		"route-53": "ecd97d60ded217f7e7e7b5eb7835027b7b426204bfae30c1340f4f55062afcf6",
+		"sts":      "314eff1c27c0d7286a972e297842fd4f1a50631e2f863dc978bb89b298a9bfb5",
+		"iam":      "ae3d050512e56577af160b5fc759524ca5ff8cb23e7cbfe66ede80078587bd9e",
+		"account":  "aa5e1da95d8f4cba72acab9da92c80549f829aeb2c7851c1dfe209cf7d84eb90",
+		"sesv2":    "08c593e0edd815bca8112f92db6abe741a9a1d346e57a376e30a740d12560680",
+		"s3":       "1e10ed99d1ae61dac51ba16cb1159b94284aa20d2ff6783a53bc49e74cb2bfb5",
+		"route-53": "354b49922043bdb932419f520f4207939176ed5839f0133c1f15ac05316736b7",
 	}
 	for _, table := range Tables {
 		entry, ok := p.Model(table.Service)
@@ -153,7 +153,7 @@ func TestTablesAreComplete(t *testing.T) {
 		t.Errorf("a missing operation: %v", err)
 	}
 	unknown := stsTable
-	unknown.Defer = []Omission{{Operation: "InventedOperation", Reason: "test"}}
+	unknown.Defer = append(slices.Clone(stsTable.Defer), Omission{Operation: "InventedOperation", Reason: "test"})
 	if err := Complete(unknown, m); err == nil || !strings.Contains(err.Error(), "InventedOperation") {
 		t.Errorf("an unknown operation: %v", err)
 	}

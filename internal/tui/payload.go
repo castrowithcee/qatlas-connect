@@ -349,7 +349,7 @@ func (m *Model) wantsForwardRow(conn config.Connection) bool {
 // of the connection the note is about, "" for the payload secret's own form, where that is not known yet.
 func (m *Model) forwardBindingNote(connCredential string) string {
 	only := tr(tPayloadOnlyTheForwardSecretsList)
-	switch m.svc.ForwardBinding(m.cfg, connCredential) {
+	switch m.vaultRead().forwardBinding(m, connCredential) {
 	case manage.ForwardUnbound:
 		return tr(tPayloadNoEncryptedVaultBindsThis) + only
 	case manage.ForwardCredentialOutside:

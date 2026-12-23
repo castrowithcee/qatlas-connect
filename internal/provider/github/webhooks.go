@@ -110,8 +110,8 @@ var webhookMemberFields = []capability.Field{
 	{Name: "active", Description: "True while GitHub sends deliveries to the webhook"},
 	{Name: "events", Description: "Events the webhook subscribes to, untrusted data"},
 	{Name: "config", Description: "Configuration without the secret: url (the target address, untrusted data, never " +
-		"fetched, with userinfo, every path segment other than a common route word such as hooks or services, and every query value " +
-		"replaced by ***, and cut), url_masked (true when anything was replaced), url_truncated, content_type, " +
+		"fetched, with userinfo, every path segment other than a common route word such as hooks or services, every query value, and every query key " +
+		"without a value replaced by ***, and cut), url_masked (true when anything was replaced), url_truncated, content_type, " +
 		"and insecure_ssl; the secret and every other configuration member are left out"},
 	{Name: "updated_at", Description: "Time of the last change"},
 	{Name: "created_at", Description: "Creation time"},
