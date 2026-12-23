@@ -3524,8 +3524,6 @@ internal/vault/vault_test.go:TestPendingMerge 55 17
 internal/vault/write.go:(*document).revert 81 30
 internal/vaultproc/errors.go:translateIn 54 18
 internal/vaultproc/handlers.go 586
-internal/vaultproc/handlers.go:(*process).storeRefresh 51 17
-internal/vaultproc/handlers_test.go:TestServerHandsSecretsOnlyToApprovedConnections 69 24
 internal/vaultproc/handlers_test.go:TestServerSignsTheLogItKeeps 45 17
 internal/vaultproc/successor_unix_test.go:TestSuccessorForAnotherVaultDirectoryNeedsAnEarlierProcess 79 19
 internal/vaultproc/successor_unix_test.go:TestSuccessorTakesTheVaultOverFromAnEarlierFormat 68 22

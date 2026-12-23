@@ -22,7 +22,7 @@ import (
 )
 
 // The vault process hands a secret only to a connection the vault approved as it is now, answers what it
-// does not hold as not found, takes a set, a delete and new bindings, and checks without a value.
+// does not hold as not found, and checks without a value.
 func TestServerHandsSecretsOnlyToApprovedConnections(t *testing.T) {
 	tv := newTestVault(t)
 	_, client := tv.serve(t, ServerOptions{})
@@ -49,47 +49,6 @@ func TestServerHandsSecretsOnlyToApprovedConnections(t *testing.T) {
 	other.Credential = "crm"
 	if _, _, err := client.Get(ctx, "wiki", "token", other); !errors.Is(err, vault.ErrApprovalRequired) {
 		t.Fatalf("Get() of another credential than the connection reads = %v, want ErrApprovalRequired", err)
-	}
-
-	if err := client.Set(ctx, "wiki", "token", "changed-"+testSecret); err != nil {
-		t.Fatalf("Set() = %v", err)
-	}
-	if value, _, err := client.Get(ctx, "wiki", "token", tv.scope); err != nil || value != "changed-"+testSecret {
-		t.Fatalf("Get() after Set() = %q, %v", value, err)
-	}
-	// A credential stored while the process runs is bound to no connection until the bindings say so.
-	if err := client.Set(ctx, "crm", "token", "crm-secret"); err != nil {
-		t.Fatal(err)
-	}
-	crm := vault.Scope{Connection: "crm", Credential: "crm", Provider: "x", Origin: "https://crm.example"}
-	if _, _, err := client.Get(ctx, "crm", "token", crm); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Fatalf("Get() of an unbound credential = %v, want ErrApprovalRequired", err)
-	}
-	if err := client.Bind(ctx, vault.Bindings{}); err != nil {
-		t.Fatalf("Bind() = %v", err)
-	}
-	if _, _, err := client.Get(ctx, "wiki", "token", tv.scope); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Fatalf("Get() after the approvals were dropped = %v, want ErrApprovalRequired", err)
-	}
-	bindings, err := tv.vault.Bindings()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := client.Bind(ctx, bindings); err != nil {
-		t.Fatal(err)
-	}
-	if err := client.Delete(ctx, "wiki", "token"); err != nil {
-		t.Fatalf("Delete() = %v", err)
-	}
-	if _, found, err := client.Get(ctx, "wiki", "token", tv.scope); err != nil || found {
-		t.Fatalf("Get() after Delete() = %v, %v, want not found", found, err)
-	}
-	// The entry went with its last role, and so did its id: storing it again needs new bindings.
-	if err := client.Set(ctx, "wiki", "token", testSecret); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := client.Get(ctx, "wiki", "token", tv.scope); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Fatalf("Get() of an entry stored again = %v, want ErrApprovalRequired", err)
 	}
 }
 
@@ -447,18 +406,12 @@ func TestServerHandsForwardCredentialToTheReleasingConnection(t *testing.T) {
 		s.Forward = []vault.ForwardSecret{{Name: "shared", Fields: []string{"user", "pass"}}}
 		return s
 	}
-	snap := tv.snap
-	snap.Secrets = map[string]map[string]string{"wiki": tv.snap.Secrets["wiki"],
-		"shared": {"user": "synthetic-user", "pass": "synthetic-pass", "key": "synthetic-key"}}
-	wikiID := tv.snap.Bindings.IDs["wiki"]
-	snap.Bindings = vault.Bindings{IDs: map[string]string{"wiki": wikiID, "shared": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		Approvals: map[string]string{"wiki": vault.Fingerprint(forward(), wikiID)}}
-	server, err := NewServer(tv.vault.Dir(), snap, ServerOptions{})
-	if err != nil {
-		t.Fatal(err)
+	for role, value := range map[string]string{"user": "synthetic-user", "pass": "synthetic-pass", "key": "synthetic-key"} {
+		done(t, tv.vault.Set("shared", role, value, nil))
 	}
-	t.Cleanup(func() { _ = server.Close() })
-	client, ctx := tv.client(t), withTimeout(t)
+	done(t, tv.vault.Approve([]vault.Scope{forward()}))
+	_, client := tv.serve(t, ServerOptions{})
+	ctx := withTimeout(t)
 
 	if value, found, err := client.Get(ctx, "shared", "user", forward()); err != nil || !found || value != "synthetic-user" {
 		t.Fatalf("Get() of a released forward credential = %q, %v, %v, want its value", value, found, err)

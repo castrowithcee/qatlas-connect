@@ -45,26 +45,17 @@ func serveVaultProcess(t *testing.T, dir, passphrase string) (*vaultproc.Server,
 	return server, client
 }
 
-// probeScope approves a probe connection for credential in the running vault process, so the test can read
-// back what the process holds.
-func probeScope(t *testing.T, client *vaultproc.Client, dir, passphrase, credential string) vault.Scope {
+// probeScope approves a probe connection for credential in the vault on disk, so the test can read back what the
+// running vault process holds.
+func probeScope(t *testing.T, dir, passphrase, credential string) vault.Scope {
 	t.Helper()
 	v := vault.New(dir)
 	if _, err := v.Unlock(passphrase); err != nil {
 		t.Fatalf("Unlock() = %v", err)
 	}
-	id, ok, err := v.CredentialID(credential)
-	if err != nil || !ok {
-		t.Fatalf("CredentialID(%q) = %v, %v", credential, ok, err)
-	}
-	bindings, err := v.Bindings()
-	if err != nil {
-		t.Fatalf("Bindings() = %v", err)
-	}
 	scope := vault.Scope{Connection: "probe", Credential: credential}
-	bindings.Approvals[scope.Connection] = vault.Fingerprint(scope, id)
-	if err := client.Bind(context.Background(), bindings); err != nil {
-		t.Fatalf("Bind() = %v", err)
+	if err := v.Approve([]vault.Scope{scope}); err != nil {
+		t.Fatalf("Approve() = %v", err)
 	}
 	return scope
 }
@@ -86,7 +77,7 @@ func TestPayloadFieldRemovedInTheWebIsForgottenByTheVaultProcess(t *testing.T) {
 		t.Fatalf("create status = %d, body: %s", rec.Code, rec.Body.String())
 	}
 	ctx := context.Background()
-	probe := probeScope(t, client, dir, syntheticPassphrase, "shared")
+	probe := probeScope(t, dir, syntheticPassphrase, "shared")
 	for field, want := range map[string]string{"user": payloadValueUser, "pass": payloadValuePass} {
 		if got, found, err := client.Get(ctx, "shared", field, probe); err != nil || !found || got != want {
 			t.Fatalf("process Get(%s) after create = found %v, err %v, want the stored value", field, found, err)
@@ -102,7 +93,7 @@ func TestPayloadFieldRemovedInTheWebIsForgottenByTheVaultProcess(t *testing.T) {
 		t.Fatalf("edit status = %d, location %q, body: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	// Removing a field changes the credential's entry, so the probe is approved again for what is on disk now.
-	probe = probeScope(t, client, dir, syntheticPassphrase, "shared")
+	probe = probeScope(t, dir, syntheticPassphrase, "shared")
 	if _, found, err := client.Get(ctx, "shared", "pass", probe); err != nil || found {
 		t.Fatalf("process Get(pass) after removal = found %v, err %v, want it forgotten", found, err)
 	}

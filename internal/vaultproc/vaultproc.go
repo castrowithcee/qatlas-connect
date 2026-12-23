@@ -10,6 +10,10 @@
 // its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
 // it still takes a vault over from or ends.
 //
+// Before every operation that needs a secret or an approval the process looks whether the files of the vault
+// changed and reads them again where they did (see follow), so the vault on disk alone says what it serves; set,
+// delete and bind only make it look.
+//
 // A secret leaves the process only for a connection the vault approved (see vault.Bindings). While it runs,
 // the process is the one writer of the invocation log that signs its entries, with the log key it derives
 // from the vault's key, which never leaves it; see invokelog. No error or answer other than a successful get
@@ -84,6 +88,8 @@ var (
 	ErrNoNames = errors.New("the vault process cannot tell the names the vault holds")
 	// ErrNoTokens reports a vault process that does not approve with agent tokens.
 	ErrNoTokens = errors.New("the vault process does not approve with agent tokens")
+	// ErrUnreadable reports a vault on disk the vault process cannot read. It hands out nothing until it can.
+	ErrUnreadable = errors.New("the vault process cannot read the vault as it is on disk, so it hands out no secret")
 	// ErrUnsupported reports a platform the vault process does not run on.
 	ErrUnsupported = fmt.Errorf("the vault process is not supported on this platform: %w", errors.ErrUnsupported)
 )

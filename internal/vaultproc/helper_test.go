@@ -37,6 +37,8 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 //     say "listening", answer every connection with Line, and on SIGTERM say "locked" and end.
 //   - successor: run 'qconnect vault serve --successor' for ConfigPath (see Serve), trusting the release key
 //     TrustedKey, serving ToConfig where it is set.
+//   - rename: say "renaming", rename the credential Line of the vault beside ConfigPath back and forth (see
+//     runRenameHelper) and say "renamed".
 //   - exit: end at once, as a vault process that ends before it reports.
 //   - fail: report Line as the reason a vault process did not start.
 type helperSpec struct {
@@ -97,6 +99,14 @@ func runHelper(spec helperSpec) int {
 		select {}
 	case "successor":
 		return runSuccessorHelper(spec)
+	case "rename":
+		fmt.Println("renaming")
+		if err := runRenameHelper(spec); err != nil {
+			fmt.Println(err)
+			return 1
+		}
+		fmt.Println("renamed")
+		return 0
 	case "exit":
 		// Taking the handover first keeps the starter's write from failing, so the start fails because the
 		// process ended and not because it did not take the vault.
@@ -325,4 +335,37 @@ func withTimeout(t *testing.T) context.Context {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
 	return ctx
+}
+
+// done fails the test unless err is nil.
+func done(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// scopeOf is the connection name that reads credential.
+func scopeOf(name, credential string) vault.Scope {
+	return vault.Scope{Connection: name, Credential: credential, Provider: "bookstack",
+		Origin: "https://" + name + ".example", Effects: []string{"read"}}
+}
+
+// runRenameHelper renames the credential of spec.Line to another name and back, as a process of its own.
+func runRenameHelper(spec helperSpec) error {
+	v := vault.New(filepath.Dir(spec.ConfigPath))
+	if _, err := v.Unlock(testPassphrase); err != nil {
+		return err
+	}
+	from, to := spec.Line, spec.Line+"-renamed"
+	for range 30 {
+		_, _, err := v.RenameCredential(vault.CredentialRename{From: from, To: to, CredentialID: "c0ffee", Entry: true,
+			Carry: []vault.ScopeRename{{Before: scopeOf(spec.Line, from), After: scopeOf(spec.Line, to),
+				ConnectionID: "conn-" + spec.Line}}})
+		if err != nil {
+			return err
+		}
+		from, to = to, from
+	}
+	return nil
 }

@@ -117,9 +117,14 @@ func (v *Vault) KnownNames() (Names, error) {
 	if err != nil && !errors.Is(err, ErrNotEncrypted) {
 		return Names{}, err
 	}
-	names := Names{Entries: make(map[string]string, len(doc.Entries)),
+	return doc.names(approvals), nil
+}
+
+// names is KnownNames of the document and the approvals given for it.
+func (d *document) names(approvals map[string]Approval) Names {
+	names := Names{Entries: make(map[string]string, len(d.Entries)),
 		Approvals: make(map[string]string, len(approvals))}
-	for _, entry := range doc.Entries {
+	for _, entry := range d.Entries {
 		names.Entries[entry.Name] = entry.CredentialID
 		if entry.RenamedFrom != "" {
 			if names.Renamed == nil {
@@ -137,7 +142,7 @@ func (v *Vault) KnownNames() (Names, error) {
 			names.ApprovalCredentials[name] = approval.Scope.Credential
 		}
 	}
-	return names, nil
+	return names
 }
 
 // resumable reports whether doc holds what r.Resume expects: the entry To with r.CredentialID and no entry
