@@ -173,7 +173,7 @@ func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWri
 // The refresh token of a credential that holds a consent (see HoldsConsent) is first revoked at the
 // provider and then removed, whether the provider confirmed the revocation or not; Revocation says which,
 // and each connection of the credential gets an entry in the connection log. A refresh token that cannot be
-// read is not removed.
+// read is not removed. A keyring secret a similarly named credential may share is kept (see keepSharedKey).
 func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
 	var out SecretOutcome
 	if err := checkEntry(cfg, w.Name, w.Entry, w.Role); err != nil {
@@ -181,6 +181,11 @@ func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w Secret
 	}
 	if s.secrets == nil {
 		return out, errNoSecretStore
+	}
+	if w.Entry.Type != config.CredentialTypeVault {
+		if err := s.keepSharedKey(ctx, cfg, w.Name, w.Role); err != nil {
+			return out, err
+		}
 	}
 	if w.Role == config.RoleRefreshToken && entryHoldsConsent(cfg, w.Entry) {
 		revocation, err := s.revokeStored(ctx, w.Name, w.Entry)

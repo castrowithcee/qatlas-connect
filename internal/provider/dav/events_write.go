@@ -245,6 +245,11 @@ func personProp(name string, person PersonInput, attendee bool) ical.Prop {
 // Encode renders the draft as one iCalendar object. Text values are escaped by the encoder library, so a
 // line break in an argument can never start a property of its own.
 func (d *EventDraft) Encode(op, uid string, sequence int, now time.Time) (string, error) {
+	calendar := newCalendar(d.productID, d.component(uid, sequence, now))
+	return encodeCalendar(op, "event", calendar)
+}
+
+func (d *EventDraft) component(uid string, sequence int, now time.Time) *ical.Component {
 	event := ical.NewEvent()
 	event.Props.SetText(ical.PropUID, uid)
 	event.Props.SetDateTime(ical.PropDateTimeStamp, now.UTC())
@@ -280,25 +285,19 @@ func (d *EventDraft) Encode(op, uid string, sequence int, now time.Time) (string
 		event.Props.Add(&prop)
 	}
 	addExtras(event.Component, d.extras)
-	calendar := ical.NewCalendar()
-	calendar.Props.SetText(ical.PropVersion, "2.0")
-	calendar.Props.SetText(ical.PropProductID, d.productID)
-	calendar.Children = append(calendar.Children, event.Component)
-	var buf bytes.Buffer
-	if err := ical.NewEncoder(&buf).Encode(calendar); err != nil || buf.Len() > MaxEventBytes {
-		return "", provider.Fail(op, "the event could not be encoded within the size limit")
-	}
-	return buf.String(), nil
+	return event.Component
 }
 
-// ExistingEvent is the identity of a stored event.
+// ExistingEvent is the identity and the content of a stored event.
 type ExistingEvent struct {
 	UID      string
 	Sequence int
+	calendar *ical.Calendar
+	event    *ical.Component
 }
 
 // ExistingEventOf reads the UID and the SEQUENCE of the stored event. It refuses an object that holds
-// anything but exactly one plain event, so an update never silently drops overrides of single occurrences.
+// anything but exactly one plain event, so an update never touches overrides of single occurrences.
 func (s Server) ExistingEventOf(op string, data []byte) (found ExistingEvent, err error) {
 	notValid := s.subject() + " returned an event that is not a valid iCalendar object"
 	defer func() {
@@ -333,5 +332,5 @@ func (s Server) ExistingEventOf(op string, data []byte) (found ExistingEvent, er
 			sequence = n
 		}
 	}
-	return ExistingEvent{UID: uid, Sequence: sequence}, nil
+	return ExistingEvent{UID: uid, Sequence: sequence, calendar: calendar, event: chosen}, nil
 }

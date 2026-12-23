@@ -72,8 +72,8 @@ func TestDifferentNameAndRolePairsCanShareAVariable(t *testing.T) {
 	if err := cfg.SetCredential("a", config.Credential{Forward: true, Fields: []string{"b_c"}}); err != nil {
 		t.Fatal(err)
 	}
-	wantClash(t, envNameClash(cfg, "a-b", config.Credential{Forward: true, Fields: []string{"c"}}), "a")
-	if err := envNameClash(cfg, "a-b", config.Credential{Forward: true, Fields: []string{"d"}}); err != nil {
+	wantClash(t, envNameClash(cfg, "a-b", []string{"c"}), "a")
+	if err := envNameClash(cfg, "a-b", []string{"d"}); err != nil {
 		t.Errorf("unrelated field: %v", err)
 	}
 }
@@ -130,6 +130,136 @@ func TestExistingNamesThatDifferInCaseLoadAndKeepTheirSharedKey(t *testing.T) {
 	}
 	if keys.entries["mail-key.api-key"] != "syn-mail" {
 		t.Errorf("keyring = %v, the other credential's secret is gone", keys.entries)
+	}
+}
+
+func TestADeletedSecretIsNeverThatOfACredentialSpelledAlike(t *testing.T) {
+	const role = config.RoleRefreshToken
+	for _, tt := range []struct {
+		name          string
+		folded        bool
+		entries, left map[string]string
+		refused       bool
+	}{
+		{"one shared key", true, map[string]string{"lonely": consentRefresh}, map[string]string{"lonely": consentRefresh}, true},
+		{"two keys", false, map[string]string{"lonely": "syn-other", "Lonely": consentRefresh}, map[string]string{"lonely": "syn-other"}, false},
+		{"only its own key", false, map[string]string{"Lonely": consentRefresh}, nil, false},
+	} {
+		f := newConsentFixture(t)
+		cfg := mustLoad(t, f.svc)
+		twin := cfg.Credentials["lonely"]
+		twin.ID = ""
+		if err := cfg.SetCredential("Lonely", twin); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.svc.store.Save(cfg); err != nil {
+			t.Fatal(err)
+		}
+		for name, value := range tt.entries {
+			f.secrets.entries[name+"."+role] = value
+		}
+		f.secrets.entries["Lonely."+config.RoleClientID] = consentClientID
+		if tt.folded {
+			f.svc.secrets = foldedSecrets{f.secrets}
+		}
+		cfg, rev, err := f.svc.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.svc.DeleteCredential(context.Background(), cfg, rev, "Lonely")
+		if (err != nil) != tt.refused || (f.endpoints.sent("/revoke") == nil) != tt.refused {
+			t.Errorf("%s: DeleteCredential() = %v, revoked = %v", tt.name, err, f.endpoints.sent("/revoke") != nil)
+		}
+		for _, name := range []string{"lonely", "Lonely"} {
+			if got := f.secrets.entries[name+"."+role]; got != tt.left[name] {
+				t.Errorf("%s: %s holds %q, want %q", tt.name, name, got, tt.left[name])
+			}
+		}
+	}
+}
+
+func TestAKeyringThatDoesNotAnswerLosesNothing(t *testing.T) {
+	f := newCredentialFixture(t)
+	if err := f.cfg.SetCredential("Reader", config.Credential{Provider: "wiki", Type: config.CredentialTypeKeyring}); err != nil {
+		t.Fatal(err)
+	}
+	f.secrets.entries["reader.token-id"] = "syn"
+	f.secrets.readErr["token-id"] = errors.New("locked")
+	if _, err := f.svc.DeleteSecret(context.Background(), f.cfg, f.write("reader", "token-id", "", ApprovalNone)); !errors.Is(err, secret.ErrUnavailable) {
+		t.Errorf("DeleteSecret() = %v, want ErrUnavailable", err)
+	}
+	if f.secrets.entries["reader.token-id"] != "syn" {
+		t.Error("the secret is gone")
+	}
+}
+
+func TestARemovedFieldKeepsAKeySharedWithACredentialSpelledAlike(t *testing.T) {
+	f := newCredentialFixture(t)
+	forward := func(fields ...string) config.Credential {
+		return config.Credential{Type: config.CredentialTypeKeyring, Forward: true, Fields: fields}
+	}
+	twin := f.cfg.Clone()
+	if err := twin.SetCredential("Shared", forward("user", "pass")); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Save(twin); err != nil {
+		t.Fatal(err)
+	}
+	cfg, rev, err := f.svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.secrets.entries["shared.pass"] = "syn-pass"
+	f.svc.secrets = foldedSecrets{f.secrets}
+	edited := cfg.Clone()
+	cred := edited.Credentials["Shared"]
+	cred.Fields = []string{"user"}
+	if err := edited.SetCredential("Shared", cred); err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.svc.SavePayload(PayloadSave{Previous: cfg, Base: rev, Candidate: edited, Name: "Shared", Editing: "Shared"})
+	if err != nil || len(res.Leftover) != 1 || res.Leftover[0] != "pass" {
+		t.Errorf("SavePayload() = %+v, %v, want pass left over", res, err)
+	}
+	if f.secrets.entries["shared.pass"] != "syn-pass" {
+		t.Error("the other credential's secret is gone")
+	}
+}
+
+func TestANewRoleThatSharesAVariableIsRefused(t *testing.T) {
+	f := newCredentialFixture(t)
+	twin := f.cfg.Clone()
+	if err := twin.SetCredential("Reader", config.Credential{Provider: "mail", Type: config.CredentialTypeKeyring}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Save(twin); err != nil {
+		t.Fatal(err)
+	}
+	cfg, rev, err := f.svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	switched := cfg.Clone()
+	cred := switched.Credentials["Reader"]
+	cred.Provider = "wiki"
+	if err := switched.SetCredential("Reader", cred); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.SaveConfig(cfg, switched, rev)
+	wantClash(t, err, "reader")
+	_, err = f.svc.SavePayload(PayloadSave{Previous: cfg, Base: rev, Candidate: switched, Name: "Reader"})
+	wantClash(t, err, "reader")
+
+	// Roles that clash already stay usable.
+	if err := f.store.Save(switched); err != nil {
+		t.Fatal(err)
+	}
+	cfg, rev, err = f.svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.SaveConfig(cfg, cfg.Clone(), rev); err != nil {
+		t.Errorf("saving an unchanged clash: %v", err)
 	}
 }
 

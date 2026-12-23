@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # Twenty CRM: data model
@@ -33,3 +33,9 @@ schema of both; the target may be any object Twenty accepts, workspace members i
 changes label, description, and active state of a relation field; `meta-fields.delete` removes a deactivated
 custom relation field together with its counterpart on the other object and the links of all records. Morph
 relations cannot be created, changed, or deleted.
+
+`meta-objects.create` also takes `icon`, `color`, `shortcut`, `skip_name_field`, and `is_label_synced_with_name`.
+`meta-fields.create` also takes `icon`, `default_value` (JSON in Twenty's form for the type), `settings` (a JSON
+object), `is_unique`, `is_label_synced_with_name`, `is_searchable` (Twenty v2.40 or newer), and `is_audit_logged`
+(Twenty v2.40 or newer). An older Twenty creates the field without these two and the result names them in
+`ignored`. `default_value` and `settings` are refused for `RELATION`; Twenty checks their content.

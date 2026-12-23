@@ -86,11 +86,11 @@ func (s *Service) InvokeAttachmentsGet(ctx context.Context, resolved *config.Res
 	if _, ok := parsePart(input.Part); !ok {
 		return nil, invalidRequest("part must be a part number from messages.get, such as 2 or 1.2")
 	}
-	var download *localfile.Download
+	var download localfile.DownloadFile
 	if input.LocalPath != "" {
 		// The local target is prepared before the credential is resolved, so a path outside the release is
 		// refused without secret access or provider I/O.
-		download, err = localfile.CreateForDownload(ctx, resolved, input.LocalPath)
+		download, err = localfile.CreateDownload(ctx, resolved, input.LocalPath)
 		if err != nil {
 			return nil, err
 		}
@@ -105,7 +105,7 @@ func (s *Service) InvokeAttachmentsGet(ctx context.Context, resolved *config.Res
 
 // GetAttachment reads one attachment: inline when download is nil, else into download, which it commits.
 // The part number must name a part that the message's BODYSTRUCTURE lists as an attachment.
-func (c *Client) GetAttachment(ctx context.Context, ref messageRef, part string, download *localfile.Download) (*AttachmentContent, error) {
+func (c *Client) GetAttachment(ctx context.Context, ref messageRef, part string, download localfile.DownloadFile) (*AttachmentContent, error) {
 	const op = "get attachment"
 	timeout := defaultTimeout
 	if download != nil {
@@ -182,7 +182,7 @@ func (c *Client) readInline(conn *session, op string, uid imap.UID, part mimePar
 
 // writeFile streams the decoded content into the download and commits it.
 func (c *Client) writeFile(conn *session, op string, uid imap.UID, part mimePart, result *AttachmentContent,
-	download *localfile.Download) error {
+	download localfile.DownloadFile) error {
 	err := streamPart(conn, op, uid, part.path, nil, func(r io.Reader) error {
 		decoded, _ := decodeReader(part.single.Encoding, r)
 		if _, err := download.ReadFrom(decoded); err != nil {

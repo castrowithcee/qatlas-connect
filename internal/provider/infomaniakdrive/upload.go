@@ -128,7 +128,7 @@ type uploadPlan struct {
 	name, etag, conflict, token  string
 	size                         int64
 	body                         io.Reader
-	local                        *localfile.Upload
+	local                        localfile.UploadFile
 	sum                          string
 }
 
@@ -225,13 +225,13 @@ func (p *uploadPlan) load(ctx context.Context, resolved *config.Resolved, input 
 		if input.Name != nil {
 			return nil, invalidRequest("name is only used with " + localfile.ContentArgument)
 		}
-		upload, err := localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+		upload, err := localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 		if err != nil {
 			return nil, err
 		}
-		p.local, p.body, p.size = upload, upload, upload.Size
+		p.local, p.body, p.size = upload, upload, upload.FileSize()
 		if !p.replace() {
-			p.name = upload.Name
+			p.name = upload.FileName()
 		}
 		return func() { upload.Close() }, nil
 	}

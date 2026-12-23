@@ -35,7 +35,7 @@ func redirectCases() []redirectCase {
 	invoke := func(fn func(context.Context, *config.Resolved, *secret.Resolver, *redact.Redactor, json.RawMessage) (any, error),
 		args func(dir string) string, write bool) func(*testing.T, *config.Resolved, *redact.Redactor, string) error {
 		return func(t *testing.T, resolved *config.Resolved, red *redact.Redactor, dir string) error {
-			ctx := context.Background()
+			ctx := withFiles(context.Background())
 			if write {
 				ctx = capability.WithConfirmed(ctx)
 			}
@@ -89,7 +89,7 @@ func chunked(create bool, source func(string) string) func(*testing.T, *config.R
 			fn = invokeFilesUpdate
 			args += `,"etag":"` + fileETag + `"`
 		}
-		_, err := fn(capability.WithConfirmed(context.Background()), resolved, resolver(red), red, json.RawMessage(args+`}`))
+		_, err := fn(capability.WithConfirmed(withFiles(context.Background())), resolved, resolver(red), red, json.RawMessage(args+`}`))
 		return err
 	}
 }

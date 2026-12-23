@@ -225,7 +225,7 @@ var workflowJobLogsGet = &tool{
 
 // cappedDownload stops a download at a size limit the instance does not announce.
 type cappedDownload struct {
-	download *localfile.Download
+	download localfile.DownloadFile
 	limit    int64
 	op       string
 	subject  string
@@ -287,7 +287,7 @@ var workflowRunLogsGet = &tool{
 		}
 		// The target is prepared before the token is resolved, so a path outside the released directories, or a
 		// file that would be replaced without confirmation, is refused without secret access or a request.
-		download, err := localfile.CreateForDownload(ctx, resolved, *a.LocalPath)
+		download, err := localfile.CreateDownload(ctx, resolved, *a.LocalPath)
 		if err != nil {
 			return nil, nil, err
 		}

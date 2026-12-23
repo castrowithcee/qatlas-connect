@@ -286,7 +286,7 @@ var workflowArtifactsDownload = &tool{
 		}
 		// The target is prepared before the token is resolved, so a path outside the released directories, or a
 		// file that would be replaced without confirmation, is refused without secret access or a request.
-		download, err := localfile.CreateForDownload(ctx, resolved, *a.LocalPath)
+		download, err := localfile.CreateDownload(ctx, resolved, *a.LocalPath)
 		if err != nil {
 			return nil, nil, err
 		}

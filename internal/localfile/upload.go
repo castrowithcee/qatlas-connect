@@ -33,6 +33,12 @@ type Upload struct {
 	ranged bool
 }
 
+// FileName returns Name.
+func (u *Upload) FileName() string { return u.Name }
+
+// FileSize returns Size.
+func (u *Upload) FileSize() int64 { return u.Size }
+
 // OpenForUpload opens the regular file at path for reading, if it lies inside a directory the connection
 // releases for reading. A path the request may not use yields a *PathError.
 func OpenForUpload(ctx context.Context, resolved *config.Resolved, path string) (*Upload, error) {

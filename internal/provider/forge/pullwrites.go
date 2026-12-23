@@ -507,9 +507,7 @@ func (a mergeArguments) body(p *product) (map[string]any, error) {
 
 // headMoved names both commits when the head of a pull request is not the one the caller expected.
 func headMoved(number int64, expected, current string) error {
-	if current == "" {
-		current = "unknown"
-	}
+	current = provider.ShownCommit(current)
 	return invalidArgument("the head branch of pull request " + strconv.FormatInt(number, 10) + " is at " + current +
 		", not at the expected " + expected + "; read the pull request again and pass its current head commit, or " +
 		"accept the current one and call again")
@@ -614,7 +612,7 @@ var pullRequestsMerge = &tool{
 				if merged, _ := pr.flag("merged"); merged {
 					if !sameCommit(head, arguments.SHA) {
 						return nil, invalidArgument("pull request " + strconv.FormatInt(arguments.Number, 10) +
-							" is already merged with head commit " + head + ", not " + arguments.SHA)
+							" is already merged with head commit " + provider.ShownCommit(head) + ", not " + arguments.SHA)
 					}
 					result := map[string]any{"number": arguments.Number, "merged": true, "changed": false,
 						"head_sha": head}

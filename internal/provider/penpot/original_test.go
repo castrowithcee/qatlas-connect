@@ -20,7 +20,7 @@ func exportFailure(t *testing.T, handler func(call) (*http.Response, error)) *pr
 	serve(t, &calls, handler)
 	dir := t.TempDir()
 	red := &redact.Redactor{}
-	_, err := invokeFilesExport(context.Background(), resolvedFor([]string{"team/" + teamA}, "", dir),
+	_, err := invokeFilesExport(withOpener(context.Background()), resolvedFor([]string{"team/" + teamA}, "", dir),
 		resolver(red, nil), red,
 		json.RawMessage(`{"project_id":"`+projectA1+`","file_id":"`+fileA1+`","local_path":`+
 			strconv.Quote(filepath.Join(dir, "o.penpot"))+`}`))
