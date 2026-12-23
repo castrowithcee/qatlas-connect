@@ -27,7 +27,7 @@ var ErrRenameUnsupported = errors.New("this kind of entry cannot be renamed")
 
 // RenameRefusedError reports a rename that the names themselves rule out, before anything was written: the
 // kind or the entry is unknown, the new name is invalid or taken, or the vault or, for a credential, the
-// system keyring or the unencrypted fallback file already gives that name something.
+// system keyring or the plaintext file already gives that name something.
 type RenameRefusedError struct{ Err error }
 
 func (e *RenameRefusedError) Error() string { return e.Err.Error() }

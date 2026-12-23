@@ -77,8 +77,8 @@ credentials:
 	}
 }
 
-// A keyring credential is also delivered from the unencrypted fallback file, and an unreachable keyring is
-// waited for once, not once per role.
+// A credentials.yaml entry counts as nothing stored, and an unreachable keyring is waited for once, not once
+// per role.
 func TestImportPlanAsksTheResolver(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, secret.FileName)
@@ -92,8 +92,10 @@ func TestImportPlanAsksTheResolver(t *testing.T) {
 	if got := s.storedSecret(nil, "payload", cred); got != storedUnknown || store.reads != 1 {
 		t.Errorf("unreachable keyring: answer %d after %d reads", got, store.reads)
 	}
-	if got := s.storedInKeyring("mail-key", "api-key", false); got != storedHeld {
-		t.Errorf("fallback file: answer %d", got)
+	store.err = secret.ErrNoEntry
+	s = &Service{secrets: secret.NewWith(nil, store, secret.NewFile(path), nil)}
+	if got := s.storedInKeyring("mail-key", "api-key"); got != storedNone {
+		t.Errorf("plaintext file: answer %d", got)
 	}
 }
 

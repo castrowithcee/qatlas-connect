@@ -270,12 +270,12 @@ var (
 	voucherRequired = []string{"voucher_date", "address", "line_items", "currency", "tax_type", "shipping_type"}
 
 	// Creating and issuing an invoice take the same members, including the optional predecessor.
-	invoiceCreateInputSchema = inputSchema(properties(voucherProperties, precedingProperty), voucherRequired...)
+	invoiceCreateInputSchema = inputSchema(properties(voucherProperties, precedingProperty, buyerReferenceProperty), voucherRequired...)
 	quotationInputSchema     = inputSchema(properties(voucherProperties, expirationProperty),
 		append(append([]string{}, voucherRequired...), "expiration_date")...)
-	orderConfirmationInputSchema = inputSchema(properties(voucherProperties, precedingProperty), voucherRequired...)
+	orderConfirmationInputSchema = inputSchema(properties(voucherProperties, precedingProperty, deliveryTermsProperty), voucherRequired...)
 	// Issuing an order confirmation or a delivery note is not a follow-up; the closed schema rejects a predecessor.
-	orderConfirmationIssueInputSchema = inputSchema(voucherProperties, voucherRequired...)
+	orderConfirmationIssueInputSchema = inputSchema(properties(voucherProperties, deliveryTermsProperty), voucherRequired...)
 	creditNoteInputSchema             = inputSchema(creditNoteProperties, "voucher_date", "address", "line_items", "currency", "tax_type")
 	deliveryNoteInputSchema           = inputSchema(deliveryNoteProperties, "voucher_date", "address", "line_items", "tax_type", "shipping_type")
 	deliveryNoteIssueInputSchema      = inputSchema(properties(voucherCoreProperties, currencyProperty, taxTypeProperty,
@@ -305,14 +305,14 @@ var voucherArguments = append([]capability.Argument{
 }, detailArguments...)
 
 var invoiceCreateArguments = append(append([]capability.Argument{}, voucherArguments...),
-	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the invoice is then created as its successor"})
+	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the invoice is then created as its successor"}, buyerReferenceArgument)
 
 var quotationArguments = append([]capability.Argument{
 	{Name: "expiration_date", Description: "Date until the quotation is valid, as an RFC 3339 timestamp", Required: true},
 }, voucherArguments...)
 
 var orderConfirmationArguments = append(append([]capability.Argument{}, voucherArguments...),
-	capability.Argument{Name: "preceding_voucher_id", Description: "Quotation to follow up, as a UUID; the order confirmation is then created as its successor"})
+	capability.Argument{Name: "preceding_voucher_id", Description: "Quotation to follow up, as a UUID; the order confirmation is then created as its successor"}, deliveryTermsArgument)
 
 // without drops the named arguments, optional makes them optional.
 func without(arguments []capability.Argument, names ...string) []capability.Argument {
@@ -339,7 +339,7 @@ var creditNoteArguments = append(without(voucherArguments, "shipping_type", "shi
 	capability.Argument{Name: "preceding_voucher_id", Description: "Invoice to credit, as a UUID; the credit note is then created as its successor"})
 
 var deliveryNoteArguments = append(append(optional(without(voucherArguments, append(discountNames, "payment_conditions")...), "currency"),
-	capability.Argument{Name: "delivery_terms", Description: "Delivery terms text, up to 4096 characters"}),
+	deliveryTermsArgument),
 	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the delivery note is then created as its successor"})
 
 var orderConfirmationIssueArguments = without(orderConfirmationArguments, "preceding_voucher_id")
@@ -680,8 +680,8 @@ type createInput struct {
 	} `json:"payment_conditions,omitempty"`
 	PrintLayoutID string `json:"print_layout_id,omitempty"`
 	voucherDetails
-	// ExpirationDate belongs to quotations, DeliveryTerms to delivery notes, and PrecedingVoucherID to the
-	// follow-up capable types; the schema of the other tools does not admit them.
+	// ExpirationDate belongs to quotations, DeliveryTerms to delivery notes and order confirmations,
+	// PrecedingVoucherID to the follow-up capable types; the schema of the other tools does not admit them.
 	ExpirationDate     string `json:"expiration_date,omitempty"`
 	DeliveryTerms      string `json:"delivery_terms,omitempty"`
 	PrecedingVoucherID string `json:"preceding_voucher_id,omitempty"`
@@ -1380,7 +1380,7 @@ func (c *Client) postDraft(ctx context.Context, kind draftKind, input createInpu
 		UpdatedDate string `json:"updatedDate"`
 		Version     int    `json:"version"`
 	}
-	if err := c.post(ctx, kind.op, "", kind.path, query, draftPayload(kind, input), &response, kind.mayExist); err != nil {
+	if err := c.post(ctx, kind.op, "", kind.path, query, input.withXRechnung(draftPayload(kind, input)), &response, kind.mayExist); err != nil {
 		var failure *provider.Error
 		if kind.follow && input.PrecedingVoucherID != "" && errors.As(err, &failure) && failure.Message == validationMessage {
 			failure.Message = precedingMessage(kind)
