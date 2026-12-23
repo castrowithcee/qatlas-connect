@@ -9,6 +9,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const passphrase = "synthetic-passphrase-7d2a"
@@ -194,6 +195,7 @@ func TestApproveNeedsAnUnlockedEncryptedVault(t *testing.T) {
 		t.Errorf("Approve() on a locked vault = %v, want vault.ErrNotUnlocked", err)
 	}
 	plain := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("reader", "token", "synthetic-reader", nil); err != nil {
 		t.Fatal(err)
 	}

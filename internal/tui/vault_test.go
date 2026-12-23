@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -212,58 +213,13 @@ func TestVaultOfferMismatchStaysOpen(t *testing.T) {
 		t.Errorf("the typed secret reached the screen:\n%s", screenOf(m))
 	}
 
-	// Leaving it empty from here on is answering it by skipping: the secret is still stored, unencrypted.
+	// Leaving it empty from here on is refused as well.
 	pump(t, m, "enter")
-	if m.fail != "" {
-		t.Fatalf("skipping after a mismatch reported %q", m.fail)
+	if m.screen != screenVaultOffer || m.fail != tr(tPassphraseEmpty) {
+		t.Fatalf("screen %v fail %q, want the empty passphrase refused", m.screen, m.fail)
 	}
-	if state, err := vault.New(dir).State(); err != nil || state != vault.StateUnencrypted {
-		t.Fatalf("State() = %v, %v, want the vault unencrypted once skipped", state, err)
-	}
-}
-
-// Skipping the offer, by leaving it empty, stores the secret in an unencrypted vault, the same as
-// 'qconnect credential set' answered the same way on the terminal.
-func TestVaultOfferSkippedLeavesTheVaultUnencrypted(t *testing.T) {
-	const secretValue = "canary-skipped-2e88"
-	dir := filepath.Join(t.TempDir(), "qconnect")
-	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, dir)
-
-	m, err := buildModel(store, nil, secrets, nil)
-	if err != nil {
-		t.Fatalf("New() = %v", err)
-	}
-	addVaultCredential(t, m, "reader")
-	openSectionByName(t, m, sectionCredentials)
-	press(t, m, "enter")
-	focusRole(t, m, "token-id")
-	press(t, m, "enter")
-	typeText(t, m, secretValue)
-	pump(t, m, "enter")
-	if m.screen != screenVaultOffer {
-		t.Fatalf("the offer did not open: screen %v", m.screen)
-	}
-
-	pump(t, m, "enter") // nothing typed: the offer is declined
-	if m.fail != "" {
-		t.Fatalf("skipping the offer reported %q", m.fail)
-	}
-	if m.screen != screenForm {
-		t.Fatalf("screen = %v, want back on the form", m.screen)
-	}
-	if !strings.HasPrefix(m.status, "Stored") {
-		t.Errorf("status = %q, want the write confirmed", m.status)
-	}
-
-	fresh := vault.New(dir)
-	state, err := fresh.State()
-	if err != nil || state != vault.StateUnencrypted {
-		t.Fatalf("State() = %v, %v, want an unencrypted vault", state, err)
-	}
-	got, found, _, err := fresh.Get("reader", "token-id", nil)
-	if err != nil || !found || got != secretValue {
-		t.Errorf("Get() = %q, %v, %v, want the value just stored", got, found, err)
+	if state, err := vault.New(dir).State(); err != nil || state != vault.StateAbsent {
+		t.Fatalf("State() = %v, %v, want nothing written", state, err)
 	}
 }
 
@@ -322,7 +278,7 @@ func (b vaultBlockingSecrets) SetVaultUndoable(credential, credentialID, role, v
 func TestVaultWriteIsAsyncAndNotDoubleTriggered(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, dir)
+	secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
 	// Seed an unrelated entry so the vault is already unencrypted: the write under test is not the vault's
 	// first secret, and the blocking wrapper below exercises the write itself, not the offer.
 	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", nil))

@@ -83,15 +83,20 @@ func createdIssueSchema() json.RawMessage {
 	if json.Unmarshal(issuesGet.OutputSchema, &schema) != nil {
 		panic("the issue output schema is not valid JSON")
 	}
-	schema.Properties["applied"] = json.RawMessage(`{"type":"object","properties":{"type":{"type":"string"},` +
+	addProofSchema(schema.Properties)
+	encoded, _ := json.Marshal(schema)
+	return encoded
+}
+
+// addProofSchema adds the output members of IssueProof.
+func addProofSchema(properties map[string]json.RawMessage) {
+	properties["applied"] = json.RawMessage(`{"type":"object","properties":{"type":{"type":"string"},` +
 		`"milestone":{"type":"integer"},"parent":` + issueRefOutput + `,` +
 		`"issue_fields":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}`)
-	schema.Properties["not_applied"] = json.RawMessage(`{"type":"array","items":{"type":"object","properties":{` +
+	properties["not_applied"] = json.RawMessage(`{"type":"array","items":{"type":"object","properties":{` +
 		`"argument":{"type":"string","enum":["type","milestone","parent","issue_fields"]},` +
 		`"field_id":{"type":"string"},"result":{"type":"string","enum":["not_set","not_verifiable"]},` +
 		`"tool":{"type":"string"}},"required":["argument","result","tool"],"additionalProperties":false}}`)
-	encoded, _ := json.Marshal(schema)
-	return encoded
 }
 
 // issueCreateArguments is github.issues.create's input: the issue content plus what GitHub sets with it.
@@ -176,13 +181,19 @@ func invokeIssuesCreate(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	return bound.locate(client.createIssueWith(ctx, arguments, parentRepo))
+	created, _, err := client.createIssueWith(ctx, arguments, parentRepo)
+	return bound.locate(created, err)
 }
 
 // CreatedIssue is a new issue and, when type, milestone, parent, or issue fields were requested, what GitHub
 // set of them and what it did not.
 type CreatedIssue struct {
 	Issue
+	IssueProof
+}
+
+// IssueProof says what GitHub set of the values a create requested; empty when none was requested.
+type IssueProof struct {
 	Applied    *AppliedIssueValues `json:"applied,omitempty"`
 	NotApplied []NotAppliedValue   `json:"not_applied,omitempty"`
 }
@@ -204,44 +215,46 @@ type NotAppliedValue struct {
 	Tool     string `json:"tool"`
 }
 
-// createIssueWith opens the issue once. Everything that can refuse the call, the parent and the field
-// identifiers, is resolved before the request; once the issue exists, nothing fails the call.
-func (c *Client) createIssueWith(ctx context.Context, a issueCreateArguments, parentRepo target) (*CreatedIssue, error) {
+// createIssueWith opens the issue once and also returns its node identifier. Everything that can refuse the
+// call, the parent and the field identifiers, is resolved before the request; once the issue exists, nothing
+// fails the call.
+func (c *Client) createIssueWith(ctx context.Context, a issueCreateArguments,
+	parentRepo target) (*CreatedIssue, string, error) {
 	const op = "create issue"
 	if c.target.kind != kindRepository {
-		return nil, providerError(op, "this connection is not bound to a repository")
+		return nil, "", providerError(op, "this connection is not bound to a repository")
 	}
 	if !a.extras() {
-		issue, _, err := c.createIssue(ctx, c.target, a.IssueContent)
+		issue, nodeID, err := c.createIssue(ctx, c.target, a.IssueContent)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
-		return &CreatedIssue{Issue: *issue}, nil
+		return &CreatedIssue{Issue: *issue}, nodeID, nil
 	}
 	request := requestedValues{content: a.IssueContent, parentNumber: a.ParentNumber, parentRepo: parentRepo}
 	extra := map[string]any{}
 	if a.ParentNumber != 0 {
 		id, err := c.issueDatabaseID(ctx, op, parentRepo, a.ParentNumber)
 		if err != nil {
-			return nil, actionsFailure(err, subIssuesReadPermission)
+			return nil, "", actionsFailure(err, subIssuesReadPermission)
 		}
 		extra["parent_issue_id"] = id
 	}
 	if a.IssueFields != nil {
 		fields, err := c.restIssueFields(ctx, a.IssueFields)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		request.fields = fields
 		extra["issue_field_values"] = restFieldValues(fields)
 	}
 	issue, raw, err := c.postIssue(ctx, c.target, a.IssueContent, extra)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	created := &CreatedIssue{Issue: *issue}
 	created.Applied, created.NotApplied = c.proveCreated(ctx, request, raw)
-	return created, nil
+	return created, raw.NodeID, nil
 }
 
 // postIssue sends the one request that opens an issue; extra joins the content in the body.

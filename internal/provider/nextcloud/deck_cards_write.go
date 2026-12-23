@@ -1,15 +1,12 @@
 package nextcloud
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -37,6 +34,10 @@ const (
 	deckDueSchema         = `{"type":"string","maxLength":40,"x-form":"RFC 3339 time, or an empty string to clear it"}`
 	deckCardResultSchema  = `{"type":"object","properties":{"%s":{"type":"boolean"},"card":` + deckCardSchema + `},` +
 		`"required":["%s","card"],"additionalProperties":false}`
+	deckStartSchema       = `{"type":"string","maxLength":40,"x-form":"RFC 3339 time"}`
+	deckCardCreatedSchema = `{"type":"object","properties":{"created":{"type":"boolean"},"card":` + deckCardSchema +
+		`,"not_applied":{"type":"array","items":{"type":"string"}}},"required":["created","card"],` +
+		`"additionalProperties":false}`
 )
 
 var (
@@ -68,16 +69,21 @@ var deckCardsCreate = capability.Descriptor{
 	Risk: deckWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"board_id":` + deckIDSchema + `,"stack_id":` +
 		deckIDSchema + `,"title":` + deckTitleSchema + `,"description":` + deckDescriptionSchema + `,"duedate":` +
-		deckDueSchema + `,"order":` + deckOrderSchema + `},"required":["board_id","stack_id","title"],` +
-		`"additionalProperties":false}`),
-	OutputSchema: deckCardResult("created"),
+		deckDueSchema + `,"startdate":` + deckStartSchema + `,"color":` + deckColorSchema + `,"order":` + deckOrderSchema +
+		`},"required":["board_id","stack_id","title"],"additionalProperties":false}`),
+	OutputSchema: json.RawMessage(deckCardCreatedSchema),
 	Arguments: []capability.Argument{deckBoardIDArgument,
 		{Name: "stack_id", Description: "Numeric ID of the target stack, as reported by deck.stacks.list", Required: true},
 		{Name: "title", Description: "Card title, 1 to 100 characters", Required: true},
-		deckDescriptionArgument, deckDueArgument, deckCardOrderArgument},
+		deckDescriptionArgument, deckDueArgument,
+		{Name: "startdate", Description: "Start time as RFC 3339; needs Deck 1.18 or later"},
+		{Name: "color", Description: "Card color as six hex digits without #; needs Deck 1.18 or later"},
+		deckCardOrderArgument},
 	Fields: []capability.Field{
 		{Name: "created", Description: "True when Deck created the card"},
 		{Name: "card", Description: "The new card as Deck reports it, untrusted data"},
+		{Name: "not_applied", Description: "Requested startdate or color the answer of Deck does not show; the card " +
+			"exists, an older Deck ignores both"},
 	},
 	Examples: []capability.Example{{Description: "Add a card", Arguments: json.RawMessage(`{"board_id":"7","stack_id":"3","title":"Plan"}`)}},
 }
@@ -156,123 +162,6 @@ var deckCardsDelete = capability.Descriptor{
 	RequiresToolAllowList: true,
 }
 
-type deckCardArguments struct {
-	BoardID       string  `json:"board_id"`
-	StackID       string  `json:"stack_id"`
-	CardID        string  `json:"card_id"`
-	TargetStackID string  `json:"target_stack_id"`
-	LastModified  *int64  `json:"last_modified"`
-	Title         *string `json:"title"`
-	Description   *string `json:"description"`
-	DueDate       *string `json:"duedate"`
-	Order         *int64  `json:"order"`
-	Archived      *bool   `json:"archived"`
-}
-
-// cleanDeckDescription accepts valid text up to 8 KiB with line breaks and tabs as the only control characters.
-func cleanDeckDescription(op string, raw *string) error {
-	if raw == nil {
-		return nil
-	}
-	if len(*raw) > maxTextBytes || !utf8.ValidString(*raw) {
-		return providerError(op, "the description must be valid text of at most 8 KiB")
-	}
-	for _, r := range *raw {
-		if (r < 0x20 && r != '\n' && r != '\r' && r != '\t') || r == 0x7f {
-			return providerError(op, "the description must not contain control characters other than line breaks and tabs")
-		}
-	}
-	return nil
-}
-
-// cleanDeckDue accepts an RFC 3339 time or an empty string, which clears the due time.
-func cleanDeckDue(op string, raw *string) error {
-	if raw == nil || *raw == "" {
-		return nil
-	}
-	if len(*raw) > maxDeckDueDate {
-		return providerError(op, "the due time must be an RFC 3339 time")
-	}
-	if _, err := time.Parse(time.RFC3339, *raw); err != nil {
-		return providerError(op, "the due time must be an RFC 3339 time")
-	}
-	return nil
-}
-
-// readDeckCardArguments decodes strictly and validates every value before any credential access. Each mode
-// accepts exactly its own fields.
-func readDeckCardArguments(op string, raw json.RawMessage, mode string) (deckCardArguments, error) {
-	var input deckCardArguments
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil {
-		return input, providerError(op, "the validated arguments could not be read")
-	}
-	ids := []string{input.BoardID, input.StackID}
-	if mode != modeCreate {
-		ids = append(ids, input.CardID)
-	}
-	if mode == modeMove {
-		ids = append(ids, input.TargetStackID)
-	}
-	for _, id := range ids {
-		if err := checkDeckID(op, id); err != nil {
-			return input, err
-		}
-	}
-	title, err := cleanDeckTitle(op, input.Title)
-	if err != nil {
-		return input, err
-	}
-	input.Title = title
-	if err := cleanDeckDescription(op, input.Description); err != nil {
-		return input, err
-	}
-	if err := cleanDeckDue(op, input.DueDate); err != nil {
-		return input, err
-	}
-	if input.Order != nil && (*input.Order < 0 || *input.Order > maxDeckStackOrder) {
-		return input, providerError(op, "the order must be a whole number from 0 to 10000")
-	}
-	if input.LastModified != nil && *input.LastModified < 0 {
-		return input, providerError(op, "last_modified must be a non-negative number")
-	}
-	fields := map[string]bool{
-		"card_id": input.CardID != "", "target_stack_id": input.TargetStackID != "", "last_modified": input.LastModified != nil,
-		"title": input.Title != nil, "description": input.Description != nil, "duedate": input.DueDate != nil,
-		"order": input.Order != nil, "archived": input.Archived != nil,
-	}
-	allowed := map[string][]string{
-		modeCreate: {"title", "description", "duedate", "order"},
-		modeUpdate: {"card_id", "last_modified", "title", "description", "duedate", "archived"},
-		modeMove:   {"card_id", "target_stack_id", "order"},
-		modeDelete: {"card_id"},
-	}[mode]
-	for name, given := range fields {
-		if given && !slices.Contains(allowed, name) {
-			return input, providerError(op, "the argument "+name+" is not accepted by this tool")
-		}
-	}
-	switch mode {
-	case modeCreate:
-		if input.Title == nil {
-			return input, providerError(op, "a title is required")
-		}
-	case modeUpdate:
-		if input.LastModified == nil {
-			return input, providerError(op, "last_modified is required")
-		}
-		changes := input.Title != nil || input.Description != nil || input.DueDate != nil || input.Archived != nil
-		if !changes {
-			return input, providerError(op, "at least one field to change is required")
-		}
-		if input.Archived != nil && !*input.Archived && (input.Title != nil || input.Description != nil || input.DueDate != nil) {
-			return input, providerError(op, "restoring an archived card takes no other field")
-		}
-	}
-	return input, nil
-}
-
 // deckCardState is the body of a card change. Deck needs title, type, owner, description, and order on every
 // change and drops done when it is missing, so the whole read state goes back with the change.
 type deckCardState struct {
@@ -294,6 +183,8 @@ type deckCardCreateState struct {
 	Order       int64   `json:"order"`
 	Description string  `json:"description"`
 	DueDate     *string `json:"duedate,omitempty"`
+	StartDate   *string `json:"startdate,omitempty"`
+	Color       *string `json:"color,omitempty"`
 }
 
 type deckCardMoveState struct {
@@ -371,6 +262,7 @@ func (c *Client) createDeckCard(ctx context.Context, op string, input deckCardAr
 	if input.DueDate != nil && *input.DueDate != "" {
 		state.DueDate = input.DueDate
 	}
+	state.StartDate, state.Color = input.StartDate, input.Color
 	raw, err := c.deckSend(ctx, op, uncertainDeckCard, http.MethodPost, state, "boards", input.BoardID, "stacks",
 		input.StackID, "cards")
 	if err != nil {
@@ -380,7 +272,36 @@ func (c *Client) createDeckCard(ctx context.Context, op string, input deckCardAr
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"created": true, "card": card}, nil
+	result := map[string]any{"created": true, "card": card}
+	if missing := notAppliedCard(raw, input); len(missing) > 0 {
+		result["not_applied"] = missing
+	}
+	return result, nil
+}
+
+// notAppliedCard names the start time and color the new card does not show: Deck before 1.18 ignores both
+// on creation without an error.
+func notAppliedCard(raw json.RawMessage, input deckCardArguments) []string {
+	var card rawCard
+	// readCardAnswer has already accepted raw.
+	_ = json.Unmarshal(raw, &card)
+	var missing []string
+	if input.StartDate != nil && !sameDeckTime(card.StartDate, *input.StartDate) {
+		missing = append(missing, "startdate")
+	}
+	if input.Color != nil && (card.Color == nil || !strings.EqualFold(*card.Color, *input.Color)) {
+		missing = append(missing, "color")
+	}
+	return missing
+}
+
+func sameDeckTime(got *string, want string) bool {
+	if got == nil {
+		return false
+	}
+	a, errGot := time.Parse(time.RFC3339, *got)
+	b, errWant := time.Parse(time.RFC3339, want)
+	return errGot == nil && errWant == nil && a.Unix() == b.Unix()
 }
 
 func (c *Client) updateDeckCard(ctx context.Context, op string, input deckCardArguments) (any, error) {

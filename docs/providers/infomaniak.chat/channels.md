@@ -5,7 +5,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Infomaniak kChat channels
@@ -22,7 +22,8 @@ The channels tools of the [Infomaniak kChat provider](README.md). The effects an
 - `channels.update`, `.archive`, `.restore`, `.privacy`, and the `channel-members` tools bind their channel
   with the live check and refuse direct and group channels; `channels.update`, `.archive`, and `.privacy`
   also refuse archived channels, and `.restore` accepts only archived ones. `channel-members.add` proves each
-  user a current member of the channel's own team, not merely of some bound team.
+  user a current member of the channel's own team, not merely of some bound team, and reads a given
+  `post_root_id` to prove it is a thread root of that channel.
 - `channel-members.list` binds its channel like the other member tools. Read state and notification settings
   of other members are returned for reachable channels only, like every member field.
 - `archived-channels.list` takes a bound `team_id`, checked locally, and drops channels of other teams,

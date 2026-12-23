@@ -248,7 +248,7 @@ func (m *Model) savePayload() tea.Cmd {
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd { m.screen = screenForm; return commit(offer) },
 		func() tea.Cmd { m.screen = screenForm; m.status = tr(tCancelled); return nil },
 	)
