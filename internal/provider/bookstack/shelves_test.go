@@ -284,7 +284,7 @@ func TestShelfWritesReportUncertaintyAndRisk(t *testing.T) {
 	} {
 		want := capability.Risk{Effect: tt.effect, Idempotency: tt.idempotency, Confirmation: capability.ConfirmationRequired,
 			OpenWorld: true, DataSensitivity: "bookstack-content"}
-		if tt.d.Risk != want || tt.d.RequiresToolAllowList {
+		if tt.d.Risk != want || tt.d.RequiresToolAllowList != listedOnlyContent(tt.d.ID) {
 			t.Errorf("%s risk = %+v", tt.d.ID, tt.d.Risk)
 		}
 	}

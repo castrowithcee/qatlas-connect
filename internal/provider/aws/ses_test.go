@@ -26,11 +26,11 @@ const (
 	dkimTokensJSON = `["` + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" + `","` + "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" + `","` + "cccccccccccccccccccccccccccccccc" + `"]`
 )
 
-// sesEnv is a connection that offers every SES and account tool by prefix, and by name the two deletes that need it.
+// sesEnv is a connection that offers every SES and account tool by prefix, and by name those that need it.
 func sesEnv(t *testing.T, f *fakeAWS, targets ...string) *env {
 	t.Helper()
-	conn := config.Connection{Tools: []string{"aws.account.*", "aws.ses.*", "aws.ses.email-identity.delete", "aws.ses.contact-list.delete"},
-		Targets: targets}
+	conn := config.Connection{Tools: []string{"aws.account.*", "aws.ses.*", "aws.ses.email-identity.delete", "aws.ses.contact-list.delete",
+		"aws.ses.import-job.create"}, Targets: targets}
 	return newConnEnv(t, f, baseValues(), conn)
 }
 
