@@ -57,7 +57,11 @@ that runs Qatlas, and the user agent is `qatlas-connect` unless `userAgent` is g
 visit as arguments: `referrer`, `pageTitle`, `pageViewId`, `visitorId`, `userId`, `newVisit`, `language`,
 `screenResolution`, `userAgent`, the local time (`hour`, `minute`, `second`, only together), `campaignName`,
 `campaignKeyword`, `visitCount`, `firstVisitTime`, `previousVisitTime`, and `dimensions` for custom dimensions
-(see [custom dimensions](dimensions.md)). The page view also takes `performance` timings and `generationTime`.
+(see [custom dimensions](dimensions.md)). Two arguments describe the client of the visitor:
+`cookiesSupported` (true sends `cookie=1`) and `clientHints`, an object with the User-Agent Client Hints of the
+browser. It is sent as JSON in `uadata`, has 1 to 20 members and at most 2048 bytes, and adds to what Matomo
+detects from the user agent (Matomo 4.12.0 or newer); what the members mean is left to Matomo. The page view
+also takes `performance` timings and `generationTime`.
 
 Addresses (`url`, `referrer`, `target`) must be http or https addresses of at most 2048 characters; they are
 passed on as text and never fetched. Texts are limited as the tool schema says. Matomo's own limits apply on top.

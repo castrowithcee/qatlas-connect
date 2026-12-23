@@ -966,7 +966,7 @@ func TestToolDescribesOneCompactContract(t *testing.T) {
 			{Name: "line_items[].quantity", Type: "number"},
 			{Name: "address", Type: "object", Required: true},
 			{Name: "address.country_code", Type: "string", Limits: "len 2"},
-			{Name: "tax_type", Type: "string", Required: true, Form: "net|gross|vatfree"},
+			{Name: "tax_type", Type: "string", Required: true, Form: "net|gross|vatfree|intraCommunitySupply|constructionService13b|externalService13b|thirdPartyCountryService|thirdPartyCountryDelivery"},
 		} {
 			got := rows[want.Name]
 			got.Description = ""
