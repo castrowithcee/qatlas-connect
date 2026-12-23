@@ -523,7 +523,7 @@ var textDE = map[textID]string{
 	tNoteWarning:                                               "; Warnung: %s",
 	tBusyApprovalCheck:                                         "Es wird geprüft, welche Connections freizugeben sind",
 	tApprovalForwardOpen:                                       "; %s bleibt offen: forward_secrets wurde geändert, was nur eine Freigabe unter %s freigibt",
-	tApprovalOutsideOpen:                                       "; %s bleibt offen: Service oder Credential wurden außerhalb dieses Formulars geändert; unter %s prüfen",
+	tApprovalOutsideOpen:                                       "; %s bleibt offen, weil sie außerhalb dieses Formulars angelegt oder geändert wurde: unter %s prüfen",
 	tNoteApproveFailed:                                         "; Warnung: Keine Connection wurde zum Lesen aus dem Tresor freigegeben: %s",
 	tNoteApproved:                                              "; %d Connection(s) zum Lesen aus dem Tresor freigegeben: %s",
 	tBusyRemovingApproval:                                      "Freigabe von %s wird entfernt",

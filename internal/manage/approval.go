@@ -20,8 +20,8 @@ const (
 	// ApprovalDirectOnly approves only the connection the change saved directly by name, and only when the
 	// connection's own form shows everything that opened it. Other connections the change opened stay open.
 	ApprovalDirectOnly
-	// ApprovalSweepNewlyOpened approves the direct connection by the same rule and also every connection the
-	// change newly opened, judged against the ApprovalSnapshot taken before it.
+	// ApprovalSweepNewlyOpened approves every connection the change newly opened, the direct one included,
+	// judged against the ApprovalSnapshot taken before it. One that was open before stays open.
 	// Like every policy it leaves a change of extra certificates open (see ApproveConsented).
 	ApprovalSweepNewlyOpened
 )
@@ -91,9 +91,10 @@ func withoutSecret(cfg *config.Config, v *vault.Vault) map[string]bool {
 type ApprovalResult struct {
 	// Approved lists the connections approved, sorted.
 	Approved []string
-	// StayedOpen names the direct connection that was left open because it is open for a reason its own
-	// form never shows; "" when it was not left open. StayReason is the short reason, and ForwardChanged
-	// says the reason is a changed release of payload secrets, which only an explicit approval releases.
+	// StayedOpen names the direct connection that was left open because something else than this change opened
+	// it, or a reason its own form never shows; "" when it was not left open. StayReason is the short
+	// reason, and ForwardChanged says the reason is a changed release of payload secrets, which only an
+	// explicit approval releases.
 	StayedOpen     string
 	StayReason     string
 	ForwardChanged bool
@@ -115,11 +116,11 @@ type ApprovalResult struct {
 // is the configuration as saved; before is the snapshot taken before the change (used by
 // ApprovalSweepNewlyOpened only); direct names the connection saved directly by name, "" for none.
 //
-// The direct connection is approved unless it is open for a reason the form never showed (see
-// approval.DirectApprovable) or its release of payload secrets changed: such a connection stays open and the
-// result says why. ApprovalSweepNewlyOpened additionally approves every connection open now that was not
-// open in before, and approves nothing when before is not Valid. ApprovalDirectOnly approves only in an
-// unlocked vault and needs no snapshot; it ignores before.
+// ApprovalSweepNewlyOpened approves every connection open now that was not open in before, and nothing when
+// before is not Valid. ApprovalDirectOnly approves only the direct connection, only in an unlocked vault, and
+// unless it is open for a reason the form never showed (see approval.DirectApprovable); it ignores before.
+// Neither approves a direct connection whose release of payload secrets changed. A direct connection that
+// stays open is named in the result with the reason.
 //
 // No policy approves a change no field names (see approval.Change.Unnamed), nor a connection for extra
 // certificates nobody agreed to (see approval.Change.UnconfirmedCertificates): that needs the answer to a
@@ -162,8 +163,8 @@ func (r approvalRule) directApproves(c approval.Change) bool {
 	if r.policy == ApprovalDirectOnly {
 		return approval.DirectApprovable(c)
 	}
-	was, wasOpen := OpenChange(r.before.report, r.direct)
-	return !wasOpen || approval.DirectApprovable(was)
+	_, wasOpen := OpenChange(r.before.report, r.direct)
+	return !wasOpen
 }
 
 // decide sorts the open change c into res, and reports whether it is to be approved.
@@ -179,7 +180,8 @@ func (r approvalRule) decide(c approval.Change, res *ApprovalResult) bool {
 		if r.directApproves(c) {
 			return true
 		}
-		// Open for a reason the connection's own form never showed: only an explicit approval may release it.
+		// This save is not what opened it, or its form never showed the reason: only an explicit approval may
+		// release it.
 		res.StayedOpen, res.StayReason, res.ForwardChanged = c.Connection, StaysOpenReason(c), releaseChanged(c)
 	} else if _, wasOpen := OpenChange(r.before.report, c.Connection); wasOpen {
 		return false
