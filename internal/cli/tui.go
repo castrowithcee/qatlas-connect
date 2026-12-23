@@ -195,8 +195,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"of asking for a new passphrase for nothing, and nothing is ever asked on this process's own\n" +
 			"terminal. On Linux, macOS, and Windows, changing the passphrase also locks a vault process that\n" +
 			"holds the vault unlocked with the old identity, the same way 'qconnect vault passphrase' already\n" +
-			"does, and says so once the change is done. While a plaintext\n" +
-			"credentials.yaml left over from an earlier version still holds an entry, migrate\n" +
+			"does, and says so once the change is done. A plaintext credentials.yaml\n" +
+			"of an earlier version resolves no secret; while it holds an entry, the Overview says so and migrate\n" +
 			"credentials.yaml carries every one of them into the vault the way 'qconnect vault migrate' does:\n" +
 			"an overview names every entry by credential and role, never a value, before asking to confirm;\n" +
 			"the result then names what moved and which credentials switched to type vault, and a separate\n" +

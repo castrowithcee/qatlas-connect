@@ -52,7 +52,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"passphrase. 'qconnect credential set' fills it for a credential of type vault, and asks for the\n" +
 			"new passphrase twice the first time it stores a secret there; an empty one is refused. 'vault\n" +
 			"encrypt' and 'vault passphrase' set and change the passphrase; 'vault migrate' carries the entries\n" +
-			"of a plaintext credentials.yaml left over from an earlier version into the vault and removes it.\n\n" +
+			"of an old plaintext credentials.yaml, which resolves no secret, into the vault and offers to remove it.\n\n" +
 			"'qconnect credential set', 'qconnect credential delete', and every 'vault' command but status,\n" +
 			"unlock, and lock manage a credential or the vault, keyring credentials included, and run only from an\n" +
 			"interactive terminal; where the vault is encrypted they ask for its passphrase there too, once per\n" +
@@ -216,8 +216,8 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 	migrate := &cobra.Command{
 		Use:   "migrate",
 		Short: "Carry the entries of a plaintext credentials.yaml into the vault",
-		Long: "Reads every entry credentials.yaml still holds, regardless of whether it was switched on, and\n" +
-			"stores each one in the vault the same way 'qconnect credential set' does: the vault's very first\n" +
+		Long: "credentials.yaml resolves no secret any more. This reads every entry it still holds and stores\n" +
+			"each one in the vault the same way 'qconnect credential set' does: the vault's very first\n" +
 			"secret asks for a new passphrase twice on the terminal, and an empty one is refused. Managing\n" +
 			"an already encrypted vault needs its passphrase up front instead, asked by the admin check every\n" +
 			"'vault' command but status, unlock, and lock runs before it does anything.\n\n" +
@@ -688,9 +688,10 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 			"connection that reads a vault credential ends with approval-required until it is approved again with "+
 			"'qconnect vault approve' or in 'qconnect tui'")
 	}
-	if legacyCredentialsExist(v) {
+	if legacyCredentialsPending(v) {
 		addWarning(&status.Warning,
-			"credentials.yaml still holds plaintext secrets; run 'qconnect vault migrate' to move them into the vault")
+			"credentials.yaml still holds plaintext secrets, which are not read; next step: run "+
+				"'qconnect vault migrate' to move them into the vault")
 	}
 	process := vaultProcessOf(c.Context(), v, status.State, &status.Warning)
 	if process.State != "" && process.State != "unsupported" {
@@ -788,11 +789,10 @@ func contextOrBackground(ctx context.Context) context.Context {
 	return ctx
 }
 
-// legacyCredentialsExist reports whether a plaintext credentials.yaml, left over from an earlier version,
-// still sits beside the configuration this vault belongs to. It reads no content, so it needs no
-// permissions this command does not already have.
-func legacyCredentialsExist(v *vault.Vault) bool {
-	return fileExists(filepath.Join(filepath.Dir(v.Dir()), secret.FileName))
+// legacyCredentialsPending reports whether the plaintext credentials.yaml of an earlier version, beside the
+// configuration this vault belongs to, still holds entries to migrate.
+func legacyCredentialsPending(v *vault.Vault) bool {
+	return secret.NewFile(filepath.Join(filepath.Dir(v.Dir()), secret.FileName)).Pending()
 }
 
 // runVaultUnlock unlocks the vault and, where the platform runs one, hands it to a vault process.
@@ -1674,7 +1674,7 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 	}
 	file := secrets.Plaintext()
 	if file == nil {
-		return errors.New("no plaintext fallback file is configured for this run")
+		return errors.New("no credentials.yaml is configured for this run")
 	}
 	entries, err := file.All()
 	if err != nil {

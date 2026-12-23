@@ -2385,7 +2385,6 @@ internal/provider/lexware/lexware.go 1917
 internal/provider/lexware/lexware.go:(*Client).sendRaw 61 22
 internal/provider/lexware/lexware.go:(createInput).validate 61 40
 internal/provider/lexware/lexware.go:Register 98 3
-internal/provider/lexware/lexware.go:draftPayload 58 18
 internal/provider/lexware/lexware_test.go 1219
 internal/provider/lexware/lexware_test.go:TestCreateReportsUncertainOutcome 107 13
 internal/provider/lexware/lexware_test.go:TestGetInvoiceReadsExactlyTheRequestedInvoice 38 29

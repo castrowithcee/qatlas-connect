@@ -17,7 +17,7 @@ This page explains what the Overview shows. An **agent** is an AI program that w
 
 ## Next steps
 
-The program names what is missing or waiting: set up a first connection, test one, decide a request, approve a connection, set a passphrase. {enter} opens the place. You may leave every step open.
+The program names what is missing or waiting: set up a first connection, test one, decide a request, approve a connection, set a passphrase, move an old `credentials.yaml` into the vault. {enter} opens the place. You may leave every step open.
 
 ## Recent activity
 

@@ -58,7 +58,7 @@ func TestConfigValidateSecretsReportsAnUnsetOptionalRole(t *testing.T) {
 	}
 	want := "connection|credential|role|source|checked\n" +
 		"site|site-key|token|credential store|environment variable (not set)\n" +
-		"site|site-key|password|not set|environment variable (not set), credential store (no entry), plaintext file (not enabled)\n"
+		"site|site-key|password|not set|environment variable (not set), credential store (no entry)\n"
 	if stdout.String() != want {
 		t.Errorf("stdout = %q,\nwant %q", stdout.String(), want)
 	}

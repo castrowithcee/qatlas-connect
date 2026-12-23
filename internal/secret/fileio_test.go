@@ -92,8 +92,8 @@ func TestWriteRetriesTransientReplaceUntilSuccess(t *testing.T) {
 	if *slept != 3 {
 		t.Errorf("waited %d times, want 3", *slept)
 	}
-	if got, err := f.Get(credName, role); err != nil || got != canaryPlaintext {
-		t.Errorf("Get = %q, %v", got, err)
+	if got, err := valueOf(f); err != nil || got != canaryPlaintext {
+		t.Errorf("All = %q, %v", got, err)
 	}
 	noTempFiles(t, filepath.Dir(f.Path()))
 }
@@ -121,7 +121,7 @@ func TestPermanentFileFailureIsNotRetried(t *testing.T) {
 	if err := f.write(fixtureContent()); err == nil {
 		t.Fatal("write succeeded")
 	}
-	if _, err := f.load(); err == nil || errors.Is(err, ErrDisabled) {
+	if _, err := f.load(); err == nil || errors.Is(err, errNoFile) {
 		t.Fatalf("load err = %v, want a read error", err)
 	}
 	if *slept != 0 {
@@ -133,8 +133,8 @@ func TestPermanentFileFailureIsNotRetried(t *testing.T) {
 func TestMissingFileIsNeverRetried(t *testing.T) {
 	f := tempFile(t)
 	slept := seamFile(t, true, nil)
-	if _, err := f.load(); !errors.Is(err, ErrDisabled) {
-		t.Errorf("load err = %v, want ErrDisabled", err)
+	if _, err := f.load(); !errors.Is(err, errNoFile) {
+		t.Errorf("load err = %v, want errNoFile", err)
 	}
 	if *slept != 0 {
 		t.Errorf("waited %d times, want none", *slept)

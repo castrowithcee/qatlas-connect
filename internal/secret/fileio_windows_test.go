@@ -61,8 +61,8 @@ func TestWriteWaitsForConcurrentReader(t *testing.T) {
 	if err := f.write(c); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	if got, err := f.Get(credName, role); err != nil || got != canaryPlaintext+"-next" {
-		t.Errorf("Get = %q, %v", got, err)
+	if got, err := valueOf(f); err != nil || got != canaryPlaintext+"-next" {
+		t.Errorf("All = %q, %v", got, err)
 	}
 	noTempFiles(t, filepath.Dir(f.Path()))
 }
@@ -73,8 +73,8 @@ func TestReadWaitsForExclusiveHandle(t *testing.T) {
 	h := holdExclusive(t, f.Path())
 	releaseAfter(t, 200*time.Millisecond, func() { _ = windows.CloseHandle(h) })
 
-	if got, err := f.Get(credName, role); err != nil || got != canaryPlaintext {
-		t.Fatalf("Get = %q, %v", got, err)
+	if got, err := valueOf(f); err != nil || got != canaryPlaintext {
+		t.Fatalf("All = %q, %v", got, err)
 	}
 }
 

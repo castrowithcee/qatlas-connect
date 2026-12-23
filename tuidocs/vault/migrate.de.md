@@ -4,7 +4,7 @@ keywords: [migrieren, credentials.yaml, alte Datei, frühere Version, Datei lös
 ---
 # Secrets aus credentials.yaml übernehmen
 
-Frühere Versionen hielten Secrets in der Datei `credentials.yaml`, lesbar für jeden, der deine Dateien lesen kann. Diese Aktion holt sie mit bis zu drei Fragen in den Tresor.
+Frühere Versionen hielten Secrets in der Datei `credentials.yaml`, lesbar für jeden, der deine Dateien lesen kann. Aus ihr wird kein Secret mehr gelesen: Ein Credential, dessen Secret nur dort steht, funktioniert erst, wenn das Secret im Tresor ist. Diese Aktion holt die Secrets mit bis zu drei Fragen in den Tresor.
 
 ## Passphrase des Tresors
 

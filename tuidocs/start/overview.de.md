@@ -16,7 +16,7 @@ Diese Seite erklärt, was die Übersicht zeigt. Ein **Agent** ist ein KI-Program
 
 ## Nächste Schritte
 
-Das Programm nennt, was fehlt oder wartet: eine erste Connection einrichten, eine testen, über eine Anfrage entscheiden, eine Connection freigeben, eine Passphrase setzen. {enter} öffnet die Stelle. Du darfst jeden Schritt offen lassen.
+Das Programm nennt, was fehlt oder wartet: eine erste Connection einrichten, eine testen, über eine Anfrage entscheiden, eine Connection freigeben, eine Passphrase setzen, eine alte `credentials.yaml` in den Tresor übernehmen. {enter} öffnet die Stelle. Du darfst jeden Schritt offen lassen.
 
 ## Letzte Aktivität
 

@@ -63,7 +63,7 @@ type EnvRename struct{ Role, Old, New string }
 
 // planCredential fills in what renaming a credential changes beyond the configuration, and refuses a new name
 // another store already gives something to: a vault entry or a pending write under it, and for a keyring
-// credential a key of the system keyring or an entry of the unencrypted fallback file. The keyring is read
+// credential a key of the system keyring or an entry of the plaintext file. The keyring is read
 // only for a keyring credential; one that cannot be asked fails the plan, since what it holds cannot be told.
 func (s *Service) planCredential(plan *RenamePlan, before *config.Config, approve bool) error {
 	plan.before = before
@@ -106,7 +106,7 @@ func (s *Service) planCredential(plan *RenamePlan, before *config.Config, approv
 }
 
 // planKeyring finds the keys of the system keyring the rename moves and refuses a new name the keyring or the
-// unencrypted fallback file already holds a secret under. A secret of the old name in the fallback file is
+// plaintext file already holds a secret under. A secret of the old name in the plaintext file is
 // refused as well: the file is read-only, so the rename could not carry it over.
 func (s *Service) planKeyring(plan *RenamePlan, roles []string) error {
 	if s.secrets == nil {
@@ -147,12 +147,12 @@ func (s *Service) planKeyring(plan *RenamePlan, roles []string) error {
 			}
 			switch {
 			case holds && name == plan.Old:
-				return &RenameRefusedError{fmt.Errorf("the unencrypted fallback file %s holds the %s secret of %s, "+
+				return &RenameRefusedError{fmt.Errorf("the plaintext file %s holds the %s secret of %s, "+
 					"which a rename cannot carry over; remove it with 'qconnect credential delete %s %s' and store it "+
 					"again with 'qconnect credential set %s %s' first", file.Path(), role, plan.Old, plan.Old, role,
 					plan.Old, role)}
 			case holds:
-				return &RenameRefusedError{fmt.Errorf("the unencrypted fallback file %s holds a secret under the "+
+				return &RenameRefusedError{fmt.Errorf("the plaintext file %s holds a secret under the "+
 					"name %s already; remove it before a credential takes that name", file.Path(), plan.New)}
 			}
 		}
