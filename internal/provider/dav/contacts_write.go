@@ -38,6 +38,7 @@ type ContactInput struct {
 	Birthday       string          `json:"birthday"`
 	Note           string          `json:"note"`
 	URLs           []string        `json:"urls"`
+	ContactExtras
 }
 
 // component checks one single-line text member; structured members may not hold the ";" separator.
@@ -115,6 +116,9 @@ func NewContactCard(op string, input ContactInput) (vcard.Card, error) {
 			return nil, provider.Fail(op, "note must be at most 4096 bytes without control characters")
 		}
 		card.SetValue(vcard.FieldNote, note)
+	}
+	if err := addContactExtras(card, input.ContactExtras); err != nil {
+		return nil, err
 	}
 	if _, err := EncodeContact(op, card, "placeholder"); err != nil {
 		return nil, err

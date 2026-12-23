@@ -60,6 +60,7 @@ func TestMain(m *testing.M) {
 	// No test runs at a terminal; a test of the bare call sets its own.
 	checkTerminal = func() bool { return false }
 	vaultProcessSupported = false
+	readVaultConfirm = func(string) (bool, error) { return false, vault.ErrNoTerminal }
 	// Helper processes end themselves once this binary is gone (see guardTestBinary).
 	_ = os.Setenv(testBinaryEnv, strconv.Itoa(os.Getpid()))
 	if os.Getenv(orphanEnv) == "1" {

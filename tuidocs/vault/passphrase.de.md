@@ -21,7 +21,7 @@ Ein Tresor aus einer früheren Version kann noch ohne Passphrase sein. Er gibt d
 - Eine neue Passphrase und {enter}, dann dieselbe noch einmal: Alles im Tresor wird verschlüsselt, kein Secret geht verloren. Danach läuft weiter, was du begonnen hast.
 - {back}: Alles bleibt, wie es ist. Du kannst dich weiter umsehen und die Passphrase später setzen.
 
-Die Connections, die jetzt daraus lesen, werden dabei freigegeben. Willst du sie vorher durchsehen, geh mit {back} zurück und öffne den Bereich Connections. Agents können den Tresor danach nutzen, sobald du `qconnect vault unlock` in einem Terminal ausführst. Eine frühere Kopie, etwa eine Datensicherung, bleibt lesbar.
+Die Connections, die jetzt daraus lesen, werden dabei freigegeben. Eine Connection mit einem zusätzlichen Zertifikat wird nur freigegeben, wenn das Gerät in deinem eigenen Netz steht und zu diesem Zertifikat passt. Sonst bleibt sie offen, und die Meldung sagt, warum und was als Nächstes zu tun ist. Willst du sie vorher durchsehen, geh mit {back} zurück und öffne den Bereich Connections. Agents können den Tresor danach nutzen, sobald du `qconnect vault unlock` in einem Terminal ausführst. Eine frühere Kopie, etwa eine Datensicherung, bleibt lesbar.
 
 Lag neben den lesbaren Secrets noch ein früherer verschlüsselter Tresor, geht er nicht verloren. Die Meldung danach nennt den Ordner, in dem er liegt. Seine frühere Passphrase öffnet ihn weiterhin.
 

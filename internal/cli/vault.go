@@ -190,7 +190,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"A vault without a passphrase hands out and takes no secret until this command, or 'qconnect tui',\n" +
 			"sets one. From then on it hands a secret only to a connection it approved as it is configured, and\n" +
 			"fails any other with approval-required. Every connection that reads from the vault at this\n" +
-			"moment is approved at once, since the passphrase was just set, and the command names them.",
+			"moment is approved at once, except one whose extra certificate fails its check. The\ncommand names both.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultEncrypt(c, opts, reg)
@@ -272,7 +272,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"added, removed, and kept), approved, already_approved, and removed_stale. Asks for the\n" +
 			"vault's passphrase once and then approves every open connection listed, or only the ones named with\n" +
 			"--connection (repeatable), and hands the change to a running vault process the way every other vault\n" +
-			"change does. What is approved is always the whole scope as configured now, however the change reads.\n\n" +
+			"change does. What is approved is always the whole scope as configured now, however the change reads.\nWithout --connection, a connection whose certificate check fails stays open (left_open), and an address\na secret holds no approval for is asked about first.\n\n" +
 			"An approval a connection no longer belongs to, because it was renamed, removed, or switched away\n" +
 			"from the vault, is stale; approving every open connection also removes it and names it. One that\n" +
 			"a 'qconnect config rename' left when it stopped early is also named with its connection and the\n" +
@@ -1135,17 +1135,21 @@ func approveOnEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry,
 	if res.Warning != "" {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", res.Warning)
 	}
-	if len(res.Approved) == 0 {
-		return ""
+	var text string
+	if len(res.Approved) > 0 {
+		text = fmt.Sprintf("; approved %d %s to read from it: %s", len(res.Approved),
+			plural(len(res.Approved), "connection", "connections"), strings.Join(res.Approved, ", "))
 	}
-	return fmt.Sprintf("; approved %d %s to read from it: %s", len(res.Approved),
-		plural(len(res.Approved), "connection", "connections"), strings.Join(res.Approved, ", "))
+	for _, line := range certificateCheckLines(opts.Redactor, res.Certificates) {
+		text += "\n" + line
+	}
+	return text
 }
 
 // runVaultApprove lists what changed about every connection the vault has not approved as it is configured
-// now and approves it, or only the connections names lists, once the vault's passphrase proved a person is
-// asking. Nothing is written before every name in names is checked: an unknown one, or one whose credential
-// is not of type vault or has no entry in the vault, refuses the whole run first.
+// now and approves it (see approveAllSelection), or only the connections names lists, once the vault's
+// passphrase proved a person is asking. Nothing is written before every name in names is checked: an unknown
+// one, or one whose credential is not of type vault or has no entry in the vault, refuses the whole run first.
 func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, names []string) error {
 	if !checkInteractive() {
 		// Without a terminal nobody can type the passphrase; an agent token may approve instead.
@@ -1264,19 +1268,13 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 	}
 
 	ctx := contextOrBackground(c.Context())
-	if len(names) == 0 || len(toApprove) > 0 {
-		approved, warning, err := approval.Approve(ctx, cfg, v, toApprove)
-		if err != nil {
+	if len(names) == 0 {
+		if toApprove, err = approveAllSelection(ctx, out, opts.Redactor, cfg, v, report.Open, &doc); err != nil {
 			return classifyUserError(err)
 		}
-		if warning != "" {
-			fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", warning)
-		}
-		if len(approved) > 0 {
-			fmt.Fprintf(out, "approved %d %s: %s\n", len(approved),
-				plural(len(approved), "connection", "connections"), redactAll(opts.Redactor, approved))
-			doc.Approved = redactEach(opts.Redactor, approved)
-		}
+	}
+	if err := approveNamed(c, opts, cfg, v, toApprove, out, &doc); err != nil {
+		return err
 	}
 	for _, name := range already {
 		fmt.Fprintf(out, "%s is already approved as it is configured now\n", opts.Redactor.Apply(name))
@@ -1313,6 +1311,7 @@ func writeApprovalChange(out io.Writer, redactor *redact.Redactor, change approv
 	writeCertificateChange(out, redactor, change)
 	if change.New {
 		fmt.Fprintln(out, "  new connection, not yet approved")
+		fmt.Fprintf(out, "  address  %s\n", redactor.Apply(approval.OriginText(change.After.Origin)))
 		return
 	}
 	for _, field := range change.Fields {
@@ -1357,8 +1356,8 @@ func writeApprovalChange(out io.Writer, redactor *redact.Redactor, change approv
 
 // vaultApproveDocument is what 'vault approve --output json' writes: the connections that were open, each
 // with its changed fields, then which were approved, which were named but already approved, which stale
-// approvals were removed, and which stale approvals an unfinished rename left, with the connection they
-// belong to.
+// approvals were removed, which stale approvals an unfinished rename left, with the connection they belong to,
+// and which connections were left open and why.
 type vaultApproveDocument struct {
 	Open            []approvalChangeDocument `json:"open"`
 	Approved        []string                 `json:"approved"`
@@ -1366,6 +1365,7 @@ type vaultApproveDocument struct {
 	RemovedStale    []string                 `json:"removed_stale"`
 	RenameLeftovers []renameLeftoverDocument `json:"rename_leftovers"`
 	HandRenames     []handRenameDocument     `json:"hand_renames"`
+	LeftOpen        []leftOpenDocument       `json:"left_open"`
 }
 
 // renameLeftoverDocument is one rest of an unfinished rename by kind: for a connection the stale approval and
@@ -1433,13 +1433,14 @@ func writeHandRenames(out io.Writer, opts *Options, cfg *config.Config, v *vault
 func newVaultApproveDocument() vaultApproveDocument {
 	return vaultApproveDocument{
 		Open: []approvalChangeDocument{}, Approved: []string{}, AlreadyApproved: []string{}, RemovedStale: []string{},
-		RenameLeftovers: []renameLeftoverDocument{}, HandRenames: []handRenameDocument{},
+		RenameLeftovers: []renameLeftoverDocument{}, HandRenames: []handRenameDocument{}, LeftOpen: []leftOpenDocument{},
 	}
 }
 
 type approvalChangeDocument struct {
 	Connection     string                  `json:"connection"`
 	New            bool                    `json:"new"`
+	Address        string                  `json:"address,omitempty"`
 	OriginOfChange approvalOriginDocument  `json:"origin_of_change"`
 	Fields         []approvalFieldDocument `json:"fields"`
 	// Certificates are the extra certificates of the service that approving trusts for the first time.
@@ -1514,6 +1515,9 @@ func approvalChangeJSON(redactor *redact.Redactor, change approval.Change,
 	doc := approvalChangeDocument{Connection: redactor.Apply(change.Connection), New: change.New,
 		OriginOfChange: approvalOriginJSON(origin), Fields: []approvalFieldDocument{},
 		Certificates: approvalCertificatesJSON(redactor, change)}
+	if change.New {
+		doc.Address = redactor.Apply(approval.OriginText(change.After.Origin))
+	}
 	for _, field := range change.Fields {
 		if field.IsRename {
 			before, after := redactor.Apply(field.Before), redactor.Apply(field.After)

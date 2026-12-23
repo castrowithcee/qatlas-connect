@@ -622,7 +622,6 @@ internal/provider/dav/multistatus.go:(Server).ParseMultiStatus 164 127
 internal/provider/dav/original.go:parseError 53 21
 internal/provider/dav/tasks.go:ParseTask 58 16
 internal/provider/dav/tasks_write.go:(Server).ExistingTaskOf 60 28
-internal/provider/dav/tasks_write.go:NewTaskDraft 53 24
 internal/provider/excalidrawplus/browse.go:browseList 60 22
 internal/provider/excalidrawplus/browse_test.go:TestBrowseLevels 22 18
 internal/provider/excalidrawplus/content_manage.go 601
@@ -2879,8 +2878,6 @@ internal/provider/nextcloud/deck_attachments_write_test.go:TestDeckAttachmentsUp
 internal/provider/nextcloud/deck_boards_write.go:readDeckWriteArguments 34 16
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsDeleteDeletesOnceAndIsAllowListOnly 45 26
 internal/provider/nextcloud/deck_boards_write_test.go:TestDeckBoardsUnclearOutcomeIsNeverRepeated 66 12
-internal/provider/nextcloud/deck_cards_write.go 528
-internal/provider/nextcloud/deck_cards_write.go:readDeckCardArguments 71 30
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsCreateMoveDeleteSendOneFixedRequest 56 29
 internal/provider/nextcloud/deck_cards_write_test.go:TestDeckCardsDeleteIsAllowListOnly 33 17
 internal/provider/nextcloud/deck_comments.go 512
@@ -2915,7 +2912,6 @@ internal/provider/nextcloud/multistatus.go:parseMultiStatusBounded 123 61
 internal/provider/nextcloud/nextcloud.go 1943
 internal/provider/nextcloud/nextcloud.go:(*Client).ListFiles 55 16
 internal/provider/nextcloud/nextcloud.go:Register 220 3
-internal/provider/nextcloud/nextcloud.go:invokeUpload 65 18
 internal/provider/nextcloud/nextcloud.go:open 64 13
 internal/provider/nextcloud/nextcloud_test.go 1256
 internal/provider/nextcloud/nextcloud_test.go:TestConnectionTestChecksTheRootWithoutWriting 78 11

@@ -458,6 +458,40 @@ func TestContentsPutAndDeleteRefuseWorkflowPathsBeforeIO(t *testing.T) {
 	}
 }
 
+// A file written at .github or .github/workflows would replace the directory with every workflow in it, so no
+// content write tool accepts these paths, in any case and with any mode.
+func TestContentsWritesRefuseTheWorkflowDirectoriesBeforeIO(t *testing.T) {
+	f := &fakeGitHub{}
+	reads := 0
+	red := &redact.Redactor{}
+	core := application.New(registry(t), contentsWriteConfig(serve(t, f)), resolver(red, &reads), red)
+
+	refuse := func(connection, operation, arguments string) {
+		t.Helper()
+		if _, err := invoke(t, core, operation, connection, arguments, true); !isInvalidRequest(err) ||
+			!strings.Contains(err.Error(), "path must not be .github or .github/workflows") {
+			t.Errorf("%s(%s) = %v, want the directory refused", operation, arguments, err)
+		}
+	}
+	sha := strings.Repeat("a", 40)
+	for _, path := range []string{".github", ".GitHub", ".github/workflows", ".GitHub/Workflows"} {
+		for _, mode := range []string{"", `,"mode":"100644"`, `,"mode":"100755"`, `,"mode":"120000"`} {
+			refuse("repo-listed", filesPush.ID, `{"branch":"main","message":"m","files":[{"path":"`+path+`","content":"x"`+mode+`}]}`)
+		}
+		refuse("repo", contentsPut.ID, `{"path":"`+path+`","content":"x","message":"m"}`)
+		refuse("repo-listed", contentsDelete.ID, `{"path":"`+path+`","sha":"`+sha+`","message":"m"}`)
+	}
+	if reads != 0 || len(f.recorded()) != 0 {
+		t.Errorf("a refused path reached the credential (%d reads) or GitHub (%d requests)", reads, len(f.recorded()))
+	}
+
+	for _, path := range []string{".github/CODEOWNERS", ".github/workflows.md", ".githubx"} {
+		if err := checkPushFile(filePushEntry{Path: path, Content: "x"}); err != nil {
+			t.Errorf("%s = %v, want it accepted", path, err)
+		}
+	}
+}
+
 // name, from, path, sha, message, and branch are checked before a credential is resolved, so an unusable
 // value never reaches GitHub, and a mutation without confirmation is refused the same way.
 func TestContentsWriteArgumentsAreValidatedBeforeIO(t *testing.T) {

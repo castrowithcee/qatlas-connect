@@ -117,7 +117,7 @@ func TestVaultApproveSyncsARunningVaultProcess(t *testing.T) {
 		t.Fatalf("Check() after the change = %v, want ErrApprovalRequired", err)
 	}
 
-	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+	answerEveryApproval(t)
 	code, stdout, stderr := runWithInput(t, &Options{}, "", "vault", "approve", "--config", configIn(dir))
 	if code != exitOK || !strings.Contains(stdout, "approved 1 connection: wiki") {
 		t.Fatalf("vault approve: exit %d, stdout %q, stderr %q", code, stdout, stderr)

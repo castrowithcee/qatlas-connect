@@ -23,7 +23,7 @@ A vault of an earlier version may still have no passphrase. It then hands out an
 - A new passphrase and {enter}, then the same once more: everything in the vault is encrypted and no secret is lost. What you had started then goes on.
 - {back}: everything stays as it is. You can go on looking around and set the passphrase later.
 
-The connections that read from the vault now are approved at the same time. To look through them first, go back with {back} and open the area Connections. Agents can use the vault afterwards, once you run `qconnect vault unlock` in a terminal. A copy made before, such as a backup, stays readable.
+The connections that read from the vault now are approved at the same time. A connection with an extra certificate is approved only when the device is in your own network and matches that certificate. Otherwise it stays open, and the message says why and what to do next. To look through them first, go back with {back} and open the area Connections. Agents can use the vault afterwards, once you run `qconnect vault unlock` in a terminal. A copy made before, such as a backup, stays readable.
 
 If an earlier encrypted vault lay beside the readable secrets, it is not lost. The message afterwards names the folder that keeps it. Its earlier passphrase still opens it.
 
