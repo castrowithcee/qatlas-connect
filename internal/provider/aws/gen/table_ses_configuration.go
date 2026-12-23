@@ -106,15 +106,21 @@ var sesConfigurationTools = []Operation{
 		Operation: "CreateConfigurationSet", Object: "configuration-set", Action: "create",
 		Title: "Create an SES configuration set",
 		Description: "Create a configuration set in the bound account with optional tracking, delivery, reputation, " +
-			"sending, suppression, VDM, archiving, and message security options and tags. The set sends nothing by " +
+			"sending, suppression, VDM, archiving, message security, and contact list options and tags. The set sends nothing by " +
 			"itself; mail uses it when a sender names it or an identity has it as its default. A custom redirect domain " +
 			"must have the form of a domain name, and an archive must be an ARN of the bound account and an allowed region. " +
-			"Needs ses:CreateConfigurationSet, and ses:TagResource with tags. Not repeated after an unclear outcome: " +
+			"The domain is required in tracking_options unless message_threading is given. " +
+			"Needs ses:CreateConfigurationSet, also on the contact list with contact_list_options, and ses:TagResource with tags. Not repeated after an unclear outcome: " +
 			"read the set before trying again. " + sesWriteRule,
 		Arguments: map[string]Argument{
-			"ConfigurationSetName":   {Description: descSESSetName},
-			"TrackingOptions":        {Description: descSESTrack},
-			"DeliveryOptions":        {Description: descSESDeliver},
+			"ConfigurationSetName": {Description: descSESSetName},
+			"TrackingOptions": {Description: descSESTrack + ". message_threading replaces the Reply-To header: status (ENABLED or DISABLED), " +
+				"reply_to_local_part_prefix, reply_to_display_name, and reply_rule_set_arn (needed when ENABLED), the ARN of a " +
+				"Mail Manager rule set of the bound account in the region of the call"},
+			"DeliveryOptions": {Description: descSESDeliver + ", and shared_pool_delivery_mode (GLOBAL, REGIONAL, ACCOUNT) for " +
+				"the shared IP pool; the setting of the account when left out"},
+			"ContactListOptions": {Description: "Contact list SES applies to the mail of the set; exactly one of " +
+				"list_management_options (contact_list_name, optionally topic_name) and no_contact_list_options"},
 			"ReputationOptions":      {Description: "Reputation settings: reputation_metrics_enabled, true to track reputation metrics"},
 			"SendingOptions":         {Description: "Sending settings: sending_enabled, false when left out, which pauses sending"},
 			"Tags":                   {Description: descSESTags},
@@ -123,10 +129,10 @@ var sesConfigurationTools = []Operation{
 			"ArchivingOptions":       {Description: "Mail archive: archive_arn, " + descSESArchive},
 			"MessageSecurityOptions": {Description: descSESSecure},
 		},
-		Guards:     []string{"ses-configuration-set-values"},
+		Guards:     []string{"ses-configuration-set-values", "ses-tracking-domain", "ses-message-threading"},
 		SampleArgs: `{"tracking_options":{"custom_redirect_domain":"track.example.com"}}`,
-		Examples: []Example{{Description: "Create a configuration set with tracking over HTTPS",
-			Arguments: `{"configuration_set_name":"newsletter","tracking_options":{"custom_redirect_domain":"track.example.com","https_policy":"REQUIRE"},"sending_options":{"sending_enabled":true}}`}},
+		Examples: []Example{{Description: "Create a configuration set with tracking over HTTPS that applies a contact list",
+			Arguments: `{"configuration_set_name":"newsletter","tracking_options":{"custom_redirect_domain":"track.example.com","https_policy":"REQUIRE"},"sending_options":{"sending_enabled":true},"contact_list_options":{"list_management_options":{"contact_list_name":"newsletter","topic_name":"news"}}}`}},
 	}, "create", "non-idempotent"),
 	sesSetWrite(Operation{
 		Operation: "DeleteConfigurationSet", Object: "configuration-set", Action: "delete",
@@ -295,5 +301,7 @@ func mergeFields(a, b map[string]Field) map[string]Field {
 func init() {
 	declareGuards(
 		"ses-configuration-set-values",
+		"ses-tracking-domain",
+		"ses-message-threading",
 	)
 }

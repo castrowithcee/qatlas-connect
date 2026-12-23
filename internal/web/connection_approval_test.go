@@ -15,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -207,8 +208,9 @@ func TestGuidedConnectionApprovalFailureIsAWarning(t *testing.T) {
 // notice at all, never a false "approved".
 func TestGuidedConnectionUnencryptedVaultShowsNoApprovalNotice(t *testing.T) {
 	v := vaultAbsent(t)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	s, _, _, _ := newConnectionTestServer(t, v)
-	cookie, csrf := coupleAndApprove(t, s, nil) // an absent vault needs no admin approval either
+	cookie, csrf := coupleAndApprove(t, s, nil) // an unencrypted vault needs no admin approval either
 
 	form := createBookConnForm(t, s, cookie)
 	rec := s.postForm(t, "/connections/new/review", s.addr, cookie, "http://"+s.addr, csrf, form)
@@ -261,5 +263,29 @@ func TestGuidedConnectionUsesTheTrimmedNameAfterSaving(t *testing.T) {
 		if c.Connection == "book-conn" {
 			t.Fatal("book-conn is still open; the approval looked for the untrimmed name")
 		}
+	}
+}
+
+// The guided setup stores nothing as the vault's very first secret without a passphrase: the review page
+// stays, with the reason.
+func TestGuidedConnectionRefusesAnEmptyFirstPassphrase(t *testing.T) {
+	v := vaultAbsent(t)
+	s, store, _, _ := newConnectionTestServer(t, v)
+	cookie, csrf := coupleAndApprove(t, s, nil)
+
+	form := createBookConnForm(t, s, cookie)
+	rec := s.postForm(t, "/connections/new/review", s.addr, cookie, "http://"+s.addr, csrf, form)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "a new vault needs a passphrase") {
+		t.Fatalf("status = %d, want the review page with the refusal, body: %s", rec.Code, rec.Body.String())
+	}
+	if state, err := v.State(); err != nil || state != vault.StateAbsent {
+		t.Errorf("vault state = %v, %v, want absent: nothing is written", state, err)
+	}
+	cfg, err := store.Load()
+	if err != nil {
+		t.Fatalf("store.Load: %v", err)
+	}
+	if _, ok := cfg.Connections["book-conn"]; ok {
+		t.Error("the connection was saved although its secrets were refused")
 	}
 }

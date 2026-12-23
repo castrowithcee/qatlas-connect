@@ -10,19 +10,19 @@ screens: [dialog:VaultOfferTitle, dialog:VaultEncryptingTitle, dialog:VaultNewTi
 
 ## The first secret
 
-`Set a passphrase for the vault?` comes when the first secret is about to go into the vault.
+`Set a passphrase for the vault?` comes when the first secret is about to go into the vault. There is no vault without a passphrase.
 
-- A passphrase and {enter}, then the same once more: the vault is encrypted.
-- {enter} on an empty line: the secret is stored in a file without encryption. Whoever can read your files can read it. You can encrypt later in Settings under Vault.
+- A passphrase and {enter}, then the same once more: the vault is encrypted and the secret is stored.
+- {enter} on an empty line: the entry is refused and nothing is stored.
 - {back}: nothing is stored.
 
-## Encrypt later
+## Encrypt an older vault
 
-`Set a passphrase for the vault` asks twice for a new passphrase and then encrypts everything in the vault. The connections that read from it now are approved at the same time, so look through them first. A connection with an extra certificate is approved only when the device is in your own network and matches that certificate. Otherwise it stays open, and the message says why and what to do next. {back} leaves the vault unencrypted. A copy made before, such as a backup, stays readable.
+A vault of an earlier version may still have no passphrase. `Set a passphrase for the vault` asks twice for a new passphrase and then encrypts everything in the vault. The connections that read from it now are approved at the same time, so look through them first. A connection with an extra certificate is approved only when the device is in your own network and matches that certificate. Otherwise it stays open, and the message says why and what to do next. {back} leaves the vault unencrypted. A copy made before, such as a backup, stays readable.
 
 ## Change it
 
-- `Current vault passphrase` first checks the passphrase that applies now. The same question comes before encryption is turned off.
+- `Current vault passphrase` first checks the passphrase that applies now.
 - `New vault passphrase` asks for the new one, and `Confirm the vault passphrase` for the same once more. If the two differ, nothing is changed and you start again with the first.
 - {back} in any of these steps keeps the old passphrase.
 

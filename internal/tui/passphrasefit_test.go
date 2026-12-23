@@ -16,10 +16,10 @@ func TestPassphraseDialogsFitMinimumSize(t *testing.T) {
 	noop := func() tea.Cmd { return nil }
 	cases := map[string]func(m *Model){
 		"first entry": func(m *Model) {
-			m.openVaultOffer(tVaultOfferTitle, vaultFirstSecretHint(), true, true, nil, nil)
+			m.openVaultOffer(tVaultOfferTitle, vaultFirstSecretHint(), true, nil, nil)
 		},
 		"confirmation": func(m *Model) {
-			m.openVaultOffer(tVaultOfferTitle, "y", true, true, nil, nil)
+			m.openVaultOffer(tVaultOfferTitle, "y", true, nil, nil)
 			m.vaultOffer.confirming = true
 		},
 		"encrypt":        func(m *Model) { m.startVaultEncrypt() },

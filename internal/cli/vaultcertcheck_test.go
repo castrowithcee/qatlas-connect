@@ -14,6 +14,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // A changed address is shown and asked about before anything is written; without a yes, and without an
@@ -94,7 +95,7 @@ func TestVaultEncryptAndApproveLeaveUncheckedCertificatesOpen(t *testing.T) {
 // Encrypting names what it could not check and approves only the rest.
 func TestVaultEncryptLeavesUncheckedCertificatesOpen(t *testing.T) {
 	dir := twoConnectionVaultFixture(t)
-	if err := vault.New(dir).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+	if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(configIn(dir))
@@ -270,7 +271,7 @@ func TestVaultNamesCheckedAndOpenCertificates(t *testing.T) {
 			dir := twoConnectionVaultFixture(t)
 			args := []string{"vault", command, "--config", configIn(dir)}
 			if command == "encrypt" {
-				if err := vault.New(dir).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
+				if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
 					t.Fatal(err)
 				}
 			} else {

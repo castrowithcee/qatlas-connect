@@ -355,7 +355,7 @@ func seedVaultWith(t *testing.T, r *runner, storedID, storedSecret, passphrase s
 		answers []dialogStep
 		args    []string
 	}{
-		{storedID, []dialogStep{{"unencrypted: ", passphrase, true}, {"confirm the passphrase: ", passphrase, true}},
+		{storedID, []dialogStep{{"new vault: ", passphrase, true}, {"confirm the passphrase: ", passphrase, true}},
 			[]string{"credential", "set", "vault-reader", "token-id"}},
 		{storedSecret, []dialogStep{ask}, []string{"credential", "set", "vault-reader", "token-secret"}},
 		{"", []dialogStep{ask}, []string{"vault", "approve"}},

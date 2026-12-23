@@ -19,10 +19,10 @@ func TestEncryptLeavesAnUnneededCertificateOpen(t *testing.T) {
 	cfg.Connections["wiki"] = config.Connection{Service: "wiki", Credential: "reader",
 		Effects: []config.Effect{config.EffectRead}}
 	v := vault.New(t.TempDir())
-	if err := v.Set("reader", "token", "synthetic-token", nil); err != nil {
+	if err := v.Encrypt("synthetic-passphrase"); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Encrypt("synthetic-passphrase"); err != nil {
+	if err := v.Set("reader", "token", "synthetic-token", nil); err != nil {
 		t.Fatal(err)
 	}
 	res := manage.ApproveOnEncrypt(context.Background(), v, func() (*config.Config, error) { return cfg, nil })

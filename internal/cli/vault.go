@@ -23,22 +23,20 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultmigrate"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
-	"github.com/castrowithcee/qatlas-kit/cobracli"
 	"github.com/castrowithcee/qatlas-kit/output"
 	"github.com/castrowithcee/qatlas-kit/redact"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
 // readVaultPassphrase is the terminal prompt every vault passphrase is asked with: the offer of the
-// vault's very first secret, 'vault unlock', 'vault encrypt', 'vault passphrase', and 'vault decrypt' all
-// go through it. It is a variable only so a test can simulate a terminal's answer, or its absence, without
+// vault's very first secret, 'vault unlock', 'vault encrypt', and 'vault passphrase' all go
+// through it. It is a variable only so a test can simulate a terminal's answer, or its absence, without
 // opening a real one; a real run always leaves it at kitvault.ReadPassphrase.
 var readVaultPassphrase vault.PassphraseFunc = kitvault.ReadPassphrase
 
 // readVaultConfirm is the terminal prompt a yes-or-no question is asked with, mainly before something is
 // removed: 'vault migrate', 'credential delete', 'vault token revoke', and the update, rename and config
-// transfer commands go through it. 'vault decrypt' does not: it takes --confirm instead. Like
-// readVaultPassphrase it is a seam for a test.
+// transfer commands go through it. Like readVaultPassphrase it is a seam for a test.
 var readVaultConfirm = kitvault.ReadConfirm
 
 // vaultProcessSupported reports whether 'vault unlock' hands the unlocked vault to a vault process on this
@@ -50,10 +48,10 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "vault",
 		Short: "Inspect and unlock the vault a credential of type vault reads from",
-		Long: "The vault is a directory named vault beside the configuration file, unencrypted or\n" +
-			"encrypted to a passphrase. 'qconnect credential set' fills it for a credential of type vault, and\n" +
-			"offers a passphrase the first time it stores a secret there. 'vault encrypt', 'vault passphrase',\n" +
-			"and 'vault decrypt' set, change, and remove that passphrase; 'vault migrate' carries the entries\n" +
+		Long: "The vault is a directory named vault beside the configuration file, encrypted to a\n" +
+			"passphrase. 'qconnect credential set' fills it for a credential of type vault, and asks for the\n" +
+			"new passphrase twice the first time it stores a secret there; an empty one is refused. 'vault\n" +
+			"encrypt' and 'vault passphrase' set and change the passphrase; 'vault migrate' carries the entries\n" +
 			"of a plaintext credentials.yaml left over from an earlier version into the vault and removes it.\n\n" +
 			"'qconnect credential set', 'qconnect credential delete', and every 'vault' command but status,\n" +
 			"unlock, and lock manage a credential or the vault, keyring credentials included, and run only from an\n" +
@@ -84,7 +82,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"ctrl+l in 'qconnect tui' unlocks and locks it the same way. Every later\n" +
 			"command and the MCP broker, one started before included, read their secrets from that process\n" +
 			"without asking for anything. 'credential set', 'credential delete', and 'vault migrate' hand it\n" +
-			"what they changed; 'vault passphrase', 'vault decrypt', and 'qconnect update' lock it first. A\n" +
+			"what they changed; 'vault passphrase' and 'qconnect update' lock it first. A\n" +
 			"process at the vault's socket that fails the check or does not answer is reported with its\n" +
 			"process id and how to end it, never answered by asking for the passphrase instead. No command\n" +
 			"ever shows a stored secret back.\n\n" +
@@ -211,33 +209,12 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 		},
 	}
 
-	var decryptGate *cobracli.Gate
-	decrypt := &cobra.Command{
-		Use:   "decrypt",
-		Short: "Switch the vault's encryption off",
-		Long: "Asks for the current passphrase on the terminal, merges every entry queued in pending first so\n" +
-			"nothing is lost, and then writes the document as plain secrets.json and removes key.age,\n" +
-			"bridge.age, previous.age, recipient, and secrets.age. --confirm is required (without it the\n" +
-			"command fails as confirmation-required), and a wrong passphrase aborts without\n" +
-			"touching any file. Afterwards 'qconnect vault status' warns that the vault is unencrypted, the same\n" +
-			"way it does for a vault that was never encrypted at all. Run against a vault that is not\n" +
-			"encrypted, it refuses and says there is nothing to decrypt. A vault process that holds the vault\n" +
-			"unlocked is locked once the passphrase is entered, since it could not be reached afterwards.\n" +
-			"Approvals, agent tokens, and the update behaviour exist only while the vault is encrypted and are\n" +
-			"removed with it.",
-		Args: noArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			return runVaultDecrypt(c, opts, decryptGate)
-		},
-	}
-	decryptGate = opts.program.AddGate(decrypt, cobracli.Gates{Change: true})
-
 	migrate := &cobra.Command{
 		Use:   "migrate",
 		Short: "Carry the entries of a plaintext credentials.yaml into the vault",
 		Long: "Reads every entry credentials.yaml still holds, regardless of whether it was switched on, and\n" +
 			"stores each one in the vault the same way 'qconnect credential set' does: the vault's very first\n" +
-			"secret offers a passphrase on the terminal, leaving it empty keeps the vault unencrypted. Managing\n" +
+			"secret asks for a new passphrase twice on the terminal, and an empty one is refused. Managing\n" +
 			"an already encrypted vault needs its passphrase up front instead, asked by the admin check every\n" +
 			"'vault' command but status, unlock, and lock runs before it does anything.\n\n" +
 			"Every credential that had an entry and is still of type keyring is switched to type vault, which\n" +
@@ -332,7 +309,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 	approve.Flags().StringArrayVar(&connectionNames, "connection", nil,
 		"approve only this connection, repeated per connection; the default approves every open one")
 
-	cmd.AddCommand(status, unlock, lock, serve, encrypt, passphrase, decrypt, migrate, approve,
+	cmd.AddCommand(status, unlock, lock, serve, encrypt, passphrase, migrate, approve,
 		newVaultTokenCommand(opts, reg), newVaultHandoverCommand(opts), newVaultSettingsCommand(opts), newVaultLogsCommand(opts))
 	return cmd
 }
@@ -1077,8 +1054,7 @@ func vaultStatusObject(status vault.Status, process vaultProcessState) output.Ob
 }
 
 // askNewPassphrase asks for a passphrase on the terminal, typed twice, the same confirmation
-// offerVaultPassphrase uses for the vault's very first secret. Unlike that offer an empty passphrase is not
-// a valid answer here: encrypting the vault or changing its passphrase always needs one.
+// offerVaultPassphrase uses for the vault's very first secret. An empty passphrase is never a valid answer.
 func askNewPassphrase(prompt string) (string, error) {
 	passphrase, err := readVaultPassphrase(prompt)
 	if err != nil {
@@ -1656,55 +1632,6 @@ func printNote(c *cobra.Command, note string) {
 	}
 }
 
-func runVaultDecrypt(c *cobra.Command, opts *Options, gate *cobracli.Gate) error {
-	// requireAdminTerminal alone: this command's own passphrase prompt below is already the check
-	// requireAdmin would otherwise repeat.
-	if err := requireAdminTerminal(); err != nil {
-		return err
-	}
-	v, err := vaultOf(opts)
-	if err != nil {
-		return err
-	}
-	state, err := v.State()
-	if err != nil {
-		return classifyUserError(err)
-	}
-	if state != vault.StateLocked && state != vault.StateUnlocked {
-		return &UsageError{errors.New("the vault is not encrypted; there is nothing to decrypt")}
-	}
-	return gate.Run(cobracli.Request{Changes: true}, func() error { return decryptVault(c, opts, v) })
-}
-
-// decryptVaultFn is (*vault.Vault).Decrypt; a test replaces it to open a vault process just before it.
-var decryptVaultFn = (*vault.Vault).Decrypt
-
-func decryptVault(c *cobra.Command, opts *Options, v *vault.Vault) error {
-	passphrase, err := readVaultPassphrase("vault passphrase: ")
-	if err != nil {
-		if errors.Is(err, vault.ErrNoTerminal) {
-			return &secret.VaultLockedError{}
-		}
-		return err
-	}
-
-	// Once the vault is decrypted, its recipient is gone and a vault process could not be checked, nor
-	// therefore asked to lock, any more; it would hold the secrets until its idle timeout.
-	note, err := vaultService(opts, nil, v).DecryptVault(contextOrBackground(c.Context()),
-		"before the vault was decrypted", "the unencrypted vault needs no unlocking",
-		func() error { return decryptVaultFn(v, passphrase) })
-	defer printNote(c, withQatlasPrefix(note))
-	if err != nil {
-		if errors.Is(err, vault.ErrWrongPassphrase) {
-			return &UsageError{err}
-		}
-		return classifyUserError(err)
-	}
-	fmt.Fprintln(c.OutOrStdout(),
-		"the vault is decrypted; 'qconnect vault status' warns until it is encrypted again")
-	return nil
-}
-
 // runVaultMigrate carries every entry of a plaintext credentials.yaml into the vault and, for every
 // credential that had one and is still of type keyring, switches it to type vault in the configuration.
 //
@@ -1713,7 +1640,7 @@ func decryptVault(c *cobra.Command, opts *Options, v *vault.Vault) error {
 // found, and asking whether to delete credentials.yaml stay here, on this command's own terminal.
 //
 // vaultmigrate.Write reuses Vault.Set for every entry rather than inventing a locked-vault path of its own:
-// an absent vault offers a passphrase exactly like 'qconnect credential set' does, and an encrypted, locked
+// an absent vault asks for a passphrase exactly like 'qconnect credential set' does, and an encrypted, locked
 // vault takes the entry as a pending write that needs no passphrase and is merged in on the next unlock.
 // That is the simplest correct choice available, since the vault already has to support exactly that write
 // for every other caller, and it keeps a migration from ever demanding a passphrase this command never had

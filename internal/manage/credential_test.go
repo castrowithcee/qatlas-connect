@@ -13,6 +13,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -250,6 +251,7 @@ func TestNeedsPassphraseOffer(t *testing.T) {
 	if need, err := NeedsPassphraseOffer(v); err != nil || !need {
 		t.Errorf("absent vault: NeedsPassphraseOffer() = %v, %v, want true", need, err)
 	}
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("kept", "token-id", canary, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -267,6 +269,7 @@ func TestHeldInVault(t *testing.T) {
 	if got, err := HeldInVault(f.cfg, v, "kept"); err != nil || got.Locked || len(got.Roles) != 0 {
 		t.Errorf("absent vault: HeldInVault() = %+v, %v, want nothing", got, err)
 	}
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("kept", "token-secret", canary, nil); err != nil {
 		t.Fatal(err)
 	}
