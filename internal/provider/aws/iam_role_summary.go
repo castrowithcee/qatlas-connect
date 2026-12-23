@@ -43,6 +43,8 @@ type roleSummaryArgs struct {
 	Boundary    string      `json:"permissions_boundary"`
 	Description *string     `json:"description"`
 	Session     json.Number `json:"max_session_duration"`
+	Signin      json.Number `json:"max_signin_session_duration"`
+	ResetSignin bool        `json:"reset_max_signin_session_duration"`
 	Tags        []struct {
 		Key string `json:"key"`
 	} `json:"tags"`
@@ -174,10 +176,23 @@ func roleUpdateSummary(raw json.RawMessage) string {
 		if a.Session != "" {
 			set = append(set, "maximum session duration to "+summaryClip(a.Session.String(), 10)+" seconds")
 		}
-		if len(set) == 0 {
+		if a.Signin != "" {
+			set = append(set, "maximum sign-in session duration to "+summaryClip(a.Signin.String(), 10)+" seconds")
+		}
+		var out string
+		if len(set) > 0 {
+			out = "Set the " + strings.Join(set, " and the ") + " of " + a.role()
+		}
+		if a.ResetSignin {
+			if out == "" {
+				return "Clear the maximum sign-in session duration of " + a.role()
+			}
+			out += " and clear its maximum sign-in session duration"
+		}
+		if out == "" {
 			return "Update " + a.role() + " with no change given"
 		}
-		return "Set the " + strings.Join(set, " and the ") + " of " + a.role()
+		return out
 	})
 }
 

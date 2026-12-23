@@ -121,11 +121,11 @@ func TestRoute53HealthCheckTargetAndAlarmAreJudgedBeforeAnyRequest(t *testing.T)
 	f := restAnswer(reply{status: 500})
 	e := route53Env(t, f, testRegion)
 	bad := []string{
-		`"ip_address":"10.0.0.1"`, `"ip_address":"172.16.5.4"`, `"ip_address":"192.168.1.1"`, `"ip_address":"127.0.0.1"`,
+		`"ip_address":"127.0.0.1"`, `"ip_address":"fd00:ec2::254"`,
 		`"ip_address":"169.254.169.254"`, `"ip_address":"0.0.0.0"`, `"ip_address":"224.0.0.1"`, `"ip_address":"100.64.0.1"`,
 		`"ip_address":"192.0.2.1"`, `"ip_address":"198.51.100.1"`, `"ip_address":"203.0.113.9"`, `"ip_address":"255.255.255.255"`,
-		`"ip_address":"::1"`, `"ip_address":"::"`, `"ip_address":"fe80::1"`, `"ip_address":"fd00::1"`, `"ip_address":"ff02::1"`,
-		`"ip_address":"2001:db8::1"`, `"ip_address":"::ffff:10.0.0.1"`, `"ip_address":"not-an-ip"`, `"ip_address":"8.8.8.8/32"`,
+		`"ip_address":"::1"`, `"ip_address":"::"`, `"ip_address":"fe80::1"`, `"ip_address":"ff02::1"`,
+		`"ip_address":"2001:db8::1"`, `"ip_address":"::ffff:127.0.0.1"`, `"ip_address":"not-an-ip"`, `"ip_address":"8.8.8.8/32"`,
 		`"fully_qualified_domain_name":"bad..name"`, `"fully_qualified_domain_name":"a b.example.com"`,
 		`"fully_qualified_domain_name":"*.example.com"`, `"fully_qualified_domain_name":"localhost"`,
 		`"fully_qualified_domain_name":"127.0.0.1"`, `"fully_qualified_domain_name":"169.254.169.254"`,
@@ -144,6 +144,12 @@ func TestRoute53HealthCheckTargetAndAlarmAreJudgedBeforeAnyRequest(t *testing.T)
 		before = len(f.requests)
 		if _, err := e.invokeConfirmed("aws.route53.health-check.update", update, true); err == nil || len(f.requests) != before {
 			t.Errorf("update %s: err = %v, requests %d", member, err, len(f.requests)-before)
+		}
+	}
+	// Private addresses are refused by create; an update settles them by a read of the check.
+	for _, ip := range []string{"10.0.0.1", "172.16.5.4", "192.168.1.1", "fd00::1", "::ffff:10.0.0.1"} {
+		if _, err := e.invokeConfirmed("aws.route53.health-check.create", `{"health_check_config":{"type":"HTTP","ip_address":"`+ip+`"}}`, true); !isInvalidRequest(err) {
+			t.Errorf("create %s: err = %v", ip, err)
 		}
 	}
 	if len(f.requests) != 0 {
@@ -206,12 +212,107 @@ func TestRoute53HealthCheckPrivateEndpoint(t *testing.T) {
 		`{"type":"TCP","ip_address":"10.0.0.1","endpoint_type":"PRIVATE","health_check_source_id":"` + strings.Repeat("a", 65) + `"}`,
 		`{"type":"CALCULATED",` + private + `}`, `{"type":"CLOUDWATCH_METRIC",` + private + `}`, `{"type":"RECOVERY_CONTROL",` + private + `}`,
 	}
-	for _, ip := range []string{"8.8.8.8", "127.0.0.1", "169.254.169.254", "0.0.0.0", "224.0.0.1", "100.64.0.1", "::1", "fe80::1", "2606:4700::1111", "fd00::1%eth0", "not-an-ip"} {
+	for _, ip := range []string{"8.8.8.8", "127.0.0.1", "169.254.169.254", "0.0.0.0", "224.0.0.1", "100.64.0.1", "::1", "fe80::1", "2606:4700::1111", "fd00:ec2::254", "fd00::1%eth0", "not-an-ip"} {
 		bad = append(bad, `{"type":"TCP","ip_address":"`+ip+`",`+private+`}`)
 	}
 	for _, config := range bad {
 		if _, err := create(config); !isInvalidRequest(err) || len(f.requests) != before {
 			t.Errorf("%s: err = %v, requests %d", config, err, len(f.requests)-before)
+		}
+	}
+}
+
+const privateCheck = `<EndpointType>PRIVATE</EndpointType><HealthCheckSourceId>source-1</HealthCheckSourceId>`
+
+func updatedCheck() reply {
+	return xmlReply(`<UpdateHealthCheckResponse ` + route53NS + `>` + healthXML("h1", httpsConfig+privateCheck) + `</UpdateHealthCheckResponse>`)
+}
+
+func readCheck(id, config string) reply {
+	return xmlReply(`<GetHealthCheckResponse ` + route53NS + `>` + healthXML(id, httpsConfig+config) + `</GetHealthCheckResponse>`)
+}
+
+// An update takes a private address only after a read shows that very check as PRIVATE.
+func TestRoute53HealthCheckUpdatePrivateAddress(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		read reply
+		sent bool
+	}{
+		{"private", readCheck("h1", privateCheck), true},
+		{"public", readCheck("h1", `<EndpointType>PUBLIC</EndpointType>`), false},
+		{"no type", readCheck("h1", ""), false},
+		{"another check", readCheck("h2", privateCheck), false},
+		{"failed read", route53Error(403, "AccessDenied"), false},
+	} {
+		t.Run(c.name, func(t *testing.T) { testPrivateUpdate(t, c.read, c.sent) })
+	}
+}
+
+func testPrivateUpdate(t *testing.T, read reply, sends bool) {
+	f := direct(func(r sent, _ int) reply {
+		if r.method == "GET" {
+			return read
+		}
+		return updatedCheck()
+	})
+	text, err := route53Env(t, f, testRegion).invokeConfirmed("aws.route53.health-check.update", `{"health_check_id":"h1","ip_address":"10.0.1.25"}`, true)
+	reqs := restRequests(f)
+	if reqs[0].method != "GET" || reqs[0].path != "/2013-04-01/healthcheck/h1" {
+		t.Fatalf("read = %+v", reqs[0])
+	}
+	if !sends {
+		if err == nil || len(reqs) != 1 {
+			t.Errorf("err = %v, requests = %+v", err, reqs)
+		}
+		return
+	}
+	if err != nil || len(reqs) != 2 || reqs[1].method != "POST" || !strings.Contains(reqs[1].body, "<IPAddress>10.0.1.25</IPAddress>") ||
+		!strings.Contains(text, `"endpoint_type":"PRIVATE"`) || !strings.Contains(text, `"health_check_source_id":"source-1"`) {
+		t.Errorf("result = %s (%v), requests = %+v", text, err, reqs)
+	}
+}
+
+// An update without a private address reads nothing; the source is sent only when given.
+func TestRoute53HealthCheckUpdateSourceWithoutRead(t *testing.T) {
+	f := direct(func(sent, int) reply { return updatedCheck() })
+	e := route53Env(t, f, testRegion)
+	update := func(member string) error {
+		_, err := e.invokeConfirmed("aws.route53.health-check.update", `{"health_check_id":"h1",`+member+`}`, true)
+		return err
+	}
+	for _, member := range []string{`"ip_address":"8.8.8.8"`, `"health_check_source_id":"source-2"`} {
+		if err := update(member); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reqs := restRequests(f)
+	if len(reqs) != 2 || reqs[0].method != "POST" || strings.Contains(reqs[0].body, "HealthCheckSourceId") ||
+		!strings.Contains(reqs[1].body, "<HealthCheckSourceId>source-2</HealthCheckSourceId>") {
+		t.Errorf("requests = %+v", reqs)
+	}
+	for _, id := range []string{"", strings.Repeat("a", 65)} {
+		if err := update(`"health_check_source_id":"` + id + `"`); !isInvalidRequest(err) || len(restRequests(f)) != 2 {
+			t.Errorf("source %q: err = %v", id, err)
+		}
+	}
+}
+
+// The zone tools return the tier and the features of a zone.
+func TestRoute53ZoneTierAndFeatures(t *testing.T) {
+	f := restAnswer(xmlReply(`<GetHostedZoneResponse ` + route53NS + `><HostedZone><Id>/hostedzone/Z0123456789ABCDEFGHIJ</Id><Name>example.com.</Name>` +
+		`<CallerReference>c</CallerReference><Config><PrivateZone>false</PrivateZone><HostedZoneTier>ADVANCED</HostedZoneTier></Config>` +
+		`<Features><PublicDNSFallbackStatus>DISABLED</PublicDNSFallbackStatus><ChangeHistory><Status>ENABLED</Status></ChangeHistory>` +
+		`<ChangeGuardrails><ChangeGuardrail><Name>NS_DELEGATION_AUTHORITY_CHECK</Name><Status>ENABLED</Status></ChangeGuardrail></ChangeGuardrails>` +
+		`</Features></HostedZone></GetHostedZoneResponse>`))
+	text, err := route53Env(t, f, testRegion).invoke("aws.route53.hosted-zone.get", `{"id":"Z0123456789ABCDEFGHIJ"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"hosted_zone_tier":"ADVANCED"`, `"public_dns_fallback_status":"DISABLED"`, `"change_history":{"status":"ENABLED"}`,
+		`"change_guardrails":[{"name":"NS_DELEGATION_AUTHORITY_CHECK","status":"ENABLED"}]`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("result lacks %s: %s", want, text)
 		}
 	}
 }

@@ -4,13 +4,21 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Messages
 
 `telegram.messages.send` sends text; Telegram's parser decides whether `parse_mode` markup is valid, and
-`reply_to_message_id` replies only within the same chat.
+`reply_to_message_id` replies only within the same chat. The further [send options](README.md#send-options) apply;
+with `business`, `direct_messages_topic_id`, `ephemeral_message_parameters`, and `suggested_post_parameters` are
+refused.
+
+## Link preview
+
+`link_preview_options` chooses the preview of the sent message: `url`, a plain `http://` or `https://` link that
+Qatlas never fetches, `prefer_small_media` or `prefer_large_media`, not both and only with `url`, and
+`show_above_text`. It cannot be combined with `disable_link_preview`.
 
 ## Inline keyboard
 
@@ -38,5 +46,6 @@ list. Their reach is that of `deleteMessage`; the bot rights are listed under
 bound chats that follow the [rule for `chat`](README.md#chat-argument) and may be the same. The source is one
 `message_id` or `message_ids` in strictly ascending order; another order is refused rather than sorted. `copy`
 leaves out the link to the original, and its `caption` replaces the caption of a single message and is refused with
-`message_ids`. Telegram skips sources it cannot transfer without notice, so the list can be shorter than the
-request.
+`message_ids`. Both take [send options](README.md#send-options); `copy` also replies with `reply_to_message_id` and
+takes an inline keyboard, both for a single message only. Telegram skips sources it cannot transfer without notice,
+so the list can be shorter than the request.

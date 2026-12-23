@@ -4,13 +4,14 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-23
+updated: 2026-12-23
 ---
 
 # Stickers
 
 `telegram.stickers.send` sends one sticker to a bound chat from a `local_path` (a `.webp`, `.tgs`, or `.webm` file
-of at most 512 KB) or a `file_ref` bound to the selected chat or to `bot`, never from a URL.
+of at most 512 KB) or a `file_ref` bound to the selected chat or to `bot`, never from a URL. It takes
+[send options](README.md#send-options).
 `telegram.sticker-sets.get`, `telegram.stickers.custom-emoji`, and `telegram.topics.icon-stickers` read public
 catalog data on every connection. The sticker file, `thumbnail`, and `premium_animation` appear only as `bot`-bound
 `file_ref`, and only on a connection that binds the `bot` target; without it they are left out whole.
@@ -20,7 +21,9 @@ catalog data on every connection. The sticker file, `thumbnail`, and `premium_an
 The set tools `telegram.stickers.upload-file`, `telegram.sticker-sets.create`, `telegram.sticker-sets.add-sticker`,
 and `telegram.sticker-sets.delete` and the sticker tools `telegram.stickers.set-position`,
 `telegram.stickers.replace`, and `telegram.stickers.delete` need the `bot` target. A set belongs to the given
-Telegram user, not to a chat, and takes files only as `bot`-bound references from `stickers.upload-file`. Only the
+Telegram user, not to a chat, and takes files only as `bot`-bound references from `stickers.upload-file`.
+`sticker-sets.create` takes `needs_repainting` for a `custom_emoji` set only and a `mask_position` per sticker for
+a `mask` set only. Only the
 bot's own sets change: the name must end in `_by_` and the bot's username, checked with one `getMe` read, and a
 sticker, addressed by the set `name` and a `bot`-bound `file_ref`, must belong to that set, checked with reads.
 Deleting a set or removing a sticker is final and available only through a tools list. The setters

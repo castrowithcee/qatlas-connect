@@ -87,7 +87,7 @@ func TestChecklistToolsRejectBeforeSecretAccess(t *testing.T) {
 	withList("empty title", list("", one))
 	withList("long text", list("x", []map[string]any{{"id": 1, "text": strings.Repeat("ä", 101)}}))
 	withList("empty text", list("x", []map[string]any{{"id": 1, "text": ""}}))
-	withList("unknown checklist field", map[string]any{"title": "x", "tasks": one, "parse_mode": "HTML"})
+	withList("unknown checklist field", map[string]any{"title": "x", "tasks": one, "title_entities": []int{}})
 	withList("unknown task field", list("x", []map[string]any{{"id": 1, "text": "a", "text_entities": []int{}}}))
 	withList("checklist string", "x")
 	withArgs("no business target", []string{"-100", "bot"}, nil)
@@ -98,7 +98,7 @@ func TestChecklistToolsRejectBeforeSecretAccess(t *testing.T) {
 	withArgs("file kind ref", both, map[string]any{"chat": signRef(testToken, refFile, "business/b1", "777")})
 	withArgs("raw chat id", both, map[string]any{"chat": "777"})
 	withArgs("reply markup", both, map[string]any{"reply_markup": map[string]any{}})
-	withArgs("message effect", both, map[string]any{"message_effect_id": "1"})
+	withArgs("long message effect", both, map[string]any{"message_effect_id": strings.Repeat("1", 65)})
 	withArgs("passthrough", both, map[string]any{"business_connection_id": "b2", "chat_id": 5})
 	cases["missing message id"] = testCase{both, func(tool string) map[string]any {
 		a := checklistArgsFor(tool, validChecklist(), nil)
