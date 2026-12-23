@@ -402,9 +402,8 @@ type LogSettings struct {
 const (
 	// CredentialTypeEnv resolves from the environment variables the credential names.
 	CredentialTypeEnv = "env"
-	// CredentialTypeKeyring resolves from the system credential store, and from the plaintext fallback
-	// beside this file when that fallback was switched on. Both are overridden by a derived environment
-	// variable, so the same credential still works in a container.
+	// CredentialTypeKeyring resolves from the system credential store. A derived environment variable
+	// overrides it, so the same credential still works in a container.
 	CredentialTypeKeyring = "keyring"
 	// CredentialTypeVault resolves from the vault directory beside this file, unencrypted or encrypted to
 	// a passphrase. Like CredentialTypeKeyring it is overridden by a derived environment variable, and it
