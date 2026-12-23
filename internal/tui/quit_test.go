@@ -28,6 +28,13 @@ var writeStates = map[string]func(*testing.T, *Model) (finish func()){
 		}
 		return func() { deliver(m, cmd) }
 	},
+	"rename": func(t *testing.T, m *Model) func() {
+		seedConnections(t, m, "docs")
+		startRename(t, m, sectionServices, "wiki", "handbook")
+		pump(t, m, "f2")
+		cmd := sendKey(m, "y")
+		return func() { deliver(m, cmd) }
+	},
 	"update": func(_ *testing.T, m *Model) func() {
 		m.screen = screenNav
 		cmd := m.runInstall("v1.2.3", func(func(done, total int64)) tea.Msg {
