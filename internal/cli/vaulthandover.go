@@ -34,8 +34,7 @@ func newVaultHandoverCommand(opts *Options) *cobra.Command {
 			"forms need an interactive terminal and ask for the passphrase every time, like every 'vault'\n" +
 			"command but status, unlock, and lock; without a terminal they fail with admin-required, with a\n" +
 			"wrong passphrase with usage, before anything is read or written. A vault that is not encrypted\n" +
-			"has no place for the setting and is refused. 'qconnect vault passphrase' keeps the setting and\n" +
-			"'qconnect vault decrypt' removes it.",
+			"has no place for the setting and is refused. 'qconnect vault passphrase' keeps the setting.",
 		Args: atMostOneArg("update behaviour"),
 		RunE: func(c *cobra.Command, args []string) error {
 			return runVaultHandover(c, opts, args)

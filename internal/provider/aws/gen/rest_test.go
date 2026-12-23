@@ -38,7 +38,7 @@ func TestEveryOperationOfTheRestModelsBinds(t *testing.T) {
 	for _, c := range []struct {
 		table Table
 		count int
-	}{{accountTable, 18}, {sesv2Table, 116}} {
+	}{{accountTable, 21}, {sesv2Table, 122}} {
 		m := loadRest(t, c.table)
 		ops, err := m.Operations()
 		if err != nil {
@@ -56,7 +56,8 @@ func TestEveryOperationOfTheRestModelsBinds(t *testing.T) {
 			if err := b.Operation.Validate(); err != nil {
 				t.Errorf("%s %s: %v", c.table.Service, op, err)
 			}
-			if b.Code != 200 {
+			accepted := op == "DeleteMpaConfiguration" || op == "PutMpaConfiguration"
+			if b.Code != 200 && !(accepted && b.Code == 202) {
 				t.Errorf("%s %s: success code %d", c.table.Service, op, b.Code)
 			}
 		}

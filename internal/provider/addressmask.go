@@ -25,8 +25,9 @@ var addressQueryKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,39}$`)
 
 // MaskAddress returns a web address that may carry a credential, such as the target of a webhook or the
 // source of a data feed, with userinfo removed, every path segment but a common route word and every query
-// value replaced, and the fragment dropped, cut to a bound. masked reports whether anything was replaced or
-// the address could not be read; an unreadable address is never passed on. Nothing here fetches it.
+// value and every query key without a value replaced, and the fragment dropped, cut to a bound. masked reports
+// whether anything was replaced or the address could not be read; an unreadable address is never passed on.
+// Nothing here fetches it.
 func MaskAddress(raw string) (text string, masked, cut bool) {
 	raw = strings.TrimSpace(raw)
 	parsed, err := url.Parse(raw)
@@ -73,8 +74,9 @@ func maskPath(path string) (string, bool) {
 func maskQuery(query string) string {
 	pairs := strings.Split(query, "&")
 	for i, pair := range pairs {
-		key, _, hasValue := strings.Cut(pair, "=")
-		if !addressQueryKey.MatchString(key) {
+		key, value, hasValue := strings.Cut(pair, "=")
+		// A padded token such as TOKEN== reads as a key with an empty value.
+		if !addressQueryKey.MatchString(key) || strings.Trim(value, "=") == "" {
 			key = maskedAddressSegment
 		}
 		pairs[i] = key

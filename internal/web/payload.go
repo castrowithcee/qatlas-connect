@@ -469,7 +469,7 @@ const payloadTemplates = `
 {{if .ShowPassphrase}}
 <fieldset class="field">
 <legend>Vault passphrase</legend>
-<p class="hint">Only used if the values go to the vault and this is the vault's very first secret. Leave both empty and it stays unencrypted. Type a passphrase, twice, to encrypt it instead.</p>
+<p class="hint">Only used if the values go to the vault and this is the vault's very first secret. The vault needs a passphrase then: type it twice. Without one nothing is stored.</p>
 <div class="field">
 <label for="vault-passphrase">New passphrase</label>
 <input id="vault-passphrase" type="password" name="vault_passphrase" autocomplete="new-password">

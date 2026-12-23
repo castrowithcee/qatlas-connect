@@ -15,6 +15,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/secret"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -68,6 +70,7 @@ func unencryptedVaultModel(t *testing.T) *Model {
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
 	secrets, _ := newVaultResolver(t, dir)
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
 	mustNoError(t, secrets.SetVault("other", "role", "seed", nil))
 	m, err := buildModel(store, nil, secrets, nil)
 	if err != nil {
@@ -531,4 +534,10 @@ func TestUnlockDeadlineTextAddsTheDateOnlyOffToday(t *testing.T) {
 	if got := unlockDeadlineText(time.Date(2026, 5, 5, 1, 5, 0, 0, time.Local), now); got != "2026-05-05 01:05" {
 		t.Errorf("tomorrow = %q, want the date added", got)
 	}
+}
+
+// newPlainVaultResolver is newVaultResolver over the unencrypted vault of an earlier version.
+func newPlainVaultResolver(t *testing.T, dir string) (*secret.Resolver, *secret.MemoryStore) {
+	t.Helper()
+	return newVaultResolver(t, vaulttest.Unencrypted(t, dir))
 }

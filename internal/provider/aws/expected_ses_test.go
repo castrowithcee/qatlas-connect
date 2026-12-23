@@ -4,7 +4,7 @@ package aws
 
 func init() {
 	expectGuarded(
-		"aws.ses.configuration-set.create",
+		"aws.ses.configuration-set.create", "aws.ses.contact-list.create",
 		"aws.ses.configuration-set.put-archiving-options",
 		"aws.ses.configuration-set.put-tracking-options",
 		"aws.ses.email-identity-certificate.associate",

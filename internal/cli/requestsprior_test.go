@@ -14,6 +14,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
@@ -54,7 +55,7 @@ func priorWorld(t *testing.T) (dir string, opts *Options, v *vault.Vault) {
 	if err := os.WriteFile(configIn(dir), []byte(priorConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	v = vault.New(dir)
+	v = vault.New(vaulttest.Unencrypted(t, dir))
 	if err := v.Set("wiki-vault", "token-id", "synthetic-id", nil); err != nil {
 		t.Fatal(err)
 	}

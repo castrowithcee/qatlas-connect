@@ -298,6 +298,7 @@ func candidates(cfg *config.Config, v *vault.Vault) (map[string]candidate, error
 	if cfg == nil {
 		return out, nil
 	}
+	var ids map[string]string
 	for name, connection := range cfg.Connections {
 		if cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault {
 			continue
@@ -306,11 +307,12 @@ func candidates(cfg *config.Config, v *vault.Vault) (map[string]candidate, error
 		if err != nil {
 			return nil, err
 		}
-		id, ok, err := v.CredentialID(connection.Credential)
-		if err != nil {
-			return nil, err
+		if ids == nil {
+			if ids, err = v.CredentialIDs(); err != nil {
+				return nil, err
+			}
 		}
-		if ok {
+		if id, ok := ids[connection.Credential]; ok {
 			out[name] = candidate{scope: secret.ScopeOf(resolved), id: id, certificates: resolved.CACertificates}
 		}
 	}
@@ -459,18 +461,18 @@ func tools(values []string) string {
 }
 
 // DirectApprovable reports whether change - a connection's own open change, found right after some action
-// that saved it directly by name (internal/tui's own Connections section, or a guided setup, terminal or
-// browser, that just created it) - is made entirely of fields that action's own form shows: effects,
-// targets, exclusions, tools, its state, its active-until limit, or a plain rename of its credential, never one "stored
-// anew" (the vault holds a different entry under the same credential name), which a form cannot tell apart
-// from an ordinary rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form hid that
-// either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates). A change no
-// field names (see Change.Unnamed) is never approvable. Anything else - a changed provider, a changed origin (a service's base_url), or a credential replaced under the same
-// name - left it open outside the fields the form shows, so saving unrelated fields must never approve it in
-// passing.
+// that saved it directly by name without comparing with what was open before, such as the setup in the
+// browser - is made entirely of fields that action's own form shows: effects, targets, exclusions, tools,
+// its state, its active-until limit, or a plain rename of its credential, never one "stored anew" (the vault
+// holds a different entry under the same credential name), which a form cannot tell apart from an ordinary
+// rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form
+// hid that either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates).
+// A change no field names (see Change.Unnamed) is never approvable. Anything else - a changed provider, a
+// changed origin (a service's base_url), or a credential replaced under the same name - left it open outside
+// the fields the form shows, so saving unrelated fields must never approve it in passing.
 //
-// This is the one rule every caller that saves a connection directly by name uses to decide whether that
-// save may approve it on its own; nothing else decides that on its own.
+// A caller that knows what was open before the save judges by that instead (see
+// manage.ApprovalSweepNewlyOpened).
 func DirectApprovable(change Change) bool {
 	if change.UnconfirmedCertificates || change.Unnamed() {
 		return false
@@ -640,27 +642,39 @@ func ConnectionIDs(cfg *config.Config) map[string]string {
 // vault.Vault.ApproveWithTokenConnections), so 'qconnect vault token list' and 'show' warn about exactly the
 // models an approval would skip.
 func LapsedModels(cfg *config.Config, v *vault.Vault, token vault.Token, now time.Time) ([]string, error) {
+	lapsed, err := LapsedModelsCheck(cfg, v)
+	if err != nil {
+		return nil, err
+	}
+	return lapsed(token, now), nil
+}
+
+// LapsedModelsCheck reads the vault once and returns LapsedModels for any number of its tokens.
+func LapsedModelsCheck(cfg *config.Config, v *vault.Vault) (func(token vault.Token, now time.Time) []string, error) {
 	approvals, err := v.Approvals()
 	if err != nil {
 		return nil, err
 	}
-	var lapsed []string
-	for _, name := range token.Models {
-		connection, ok := cfgConnection(cfg, name)
-		approved, isApproved := approvals[name]
-		if !ok || cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault || !isApproved {
-			lapsed = append(lapsed, name)
-			continue
-		}
-		id, held, err := v.CredentialID(approved.Scope.Credential)
-		if err != nil {
-			return nil, err
-		}
-		if !held || id != approved.CredentialID || approved.Scope.Disabled || approved.Scope.PastLimit(now) ||
-			connection.Off(now) {
-			lapsed = append(lapsed, name)
-		}
+	ids, err := v.CredentialIDs()
+	if err != nil {
+		return nil, err
 	}
-	sort.Strings(lapsed)
-	return lapsed, nil
+	return func(token vault.Token, now time.Time) []string {
+		var lapsed []string
+		for _, name := range token.Models {
+			connection, ok := cfgConnection(cfg, name)
+			approved, isApproved := approvals[name]
+			if !ok || cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault || !isApproved {
+				lapsed = append(lapsed, name)
+				continue
+			}
+			id, held := ids[approved.Scope.Credential]
+			if !held || id != approved.CredentialID || approved.Scope.Disabled || approved.Scope.PastLimit(now) ||
+				connection.Off(now) {
+				lapsed = append(lapsed, name)
+			}
+		}
+		sort.Strings(lapsed)
+		return lapsed
+	}, nil
 }

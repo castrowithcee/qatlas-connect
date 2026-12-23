@@ -10,7 +10,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -29,12 +28,13 @@ import (
 // repo:, org:, user:, or owner: qualifier from the caller could union the search back open, and OR and
 // parentheses could rearrange which qualifiers bind to which terms, terms may not carry them while a target
 // forces a qualifier of its own; a negated qualifier, such as -repo:, only narrows further and stays
-// allowed. github.users.search and github.organizations.search reach every account GitHub's index holds
-// unless a connection's targets narrow them: github.users.search accepts a connection without targets or
-// one naming exactly one organization as an owner target, whose members org: then bounds the search to,
-// since no other target gives it an account to narrow by; github.organizations.search accepts only a
-// connection without targets, since no qualifier restricts which organizations a search may return to one
-// target the way org: does for users.
+// allowed. The forced qualifiers only narrow what GitHub returns; every repository-bound row is also checked
+// against the targets, and one outside them is left out. github.users.search and github.organizations.search
+// reach every account GitHub's index holds unless a connection's targets narrow them: github.users.search
+// accepts a connection without targets or one naming exactly one organization as an owner target, whose
+// members org: then bounds the search to, since no other target gives it an account to narrow by;
+// github.organizations.search accepts only a connection without targets, since no qualifier restricts which
+// organizations a search may return to one target the way org: does for users.
 //
 // A connection that only excludes forces no positive qualifier and leaves OR and parentheses allowed. Its
 // exclusions are enforced by filtering result rows; negated qualifiers added to the query only save GitHub
@@ -192,9 +192,19 @@ func (a allowlist) searchNegations() []string {
 	return all
 }
 
-// dropsRow reports whether a search row of a repository must not be shown: with exclusions, a row whose
-// repository an exclusion covers, or that cannot be told apart from one, since the forced negations are only
-// an optimization. Without exclusions nothing is dropped.
+// dropsSearchRow reports whether a search row of a repository must not be shown: a row outside the targets,
+// one an exclusion covers, or one that cannot be placed, since the forced qualifiers are only an optimization.
+// A connection that narrows nothing drops nothing.
+func (a allowlist) dropsSearchRow(repository string) bool {
+	if a.open() {
+		return false
+	}
+	parsed, err := parseArgument(kindRepository, repository)
+	return err != nil || !a.admitsRepository(parsed)
+}
+
+// dropsRow reports whether an object of a repository must be left out for the exclusions alone: an exclusion
+// covers the repository, or it cannot be told apart from one. Without exclusions nothing is dropped.
 func (a allowlist) dropsRow(repository string) bool {
 	if len(a.excludes) == 0 {
 		return false
@@ -377,7 +387,7 @@ var repositoriesSearch = capability.Descriptor{
 	Fields: append(append(append(append([]capability.Field{
 		{Name: "repositories", Description: "Compact repositories: repository as OWNER/REPO, description " +
 			"(untrusted data), visibility, language, stars, fork, archived, and updated_at, then the members " +
-			"of GitHub's repository below; a repository outside the connection's targets keeps only id and node_id"},
+			"of GitHub's repository below; a repository outside the connection's targets is left out"},
 	}, repositorySearchWidthFields...), repositorySearchExtraFields...), searchCountFields...), pagingFields...),
 	Examples: []capability.Example{{
 		Description: "Search Go repositories about a topic",
@@ -974,7 +984,7 @@ func (c *Client) searchRepositories(ctx context.Context, a *searchArguments) (*R
 		TotalCount: raw.TotalCount, IncompleteResults: raw.Incomplete}
 	for _, item := range raw.Items {
 		compact := &item.compact
-		if a.allowed.dropsRow(compact.FullName) {
+		if a.allowed.dropsSearchRow(compact.FullName) {
 			continue
 		}
 		if !validRepository(compact.FullName) {
@@ -1075,7 +1085,7 @@ func (c *Client) searchCode(ctx context.Context, a *searchArguments) (*CodeSearc
 		IncompleteResults: raw.Incomplete}
 	for _, item := range raw.Items {
 		compact, more := &item.compact, &item.more
-		if a.allowed.dropsRow(compact.Repository.FullName) {
+		if a.allowed.dropsSearchRow(compact.Repository.FullName) {
 			continue
 		}
 		if compact.Path == "" || !validRepository(compact.Repository.FullName) {
@@ -1210,20 +1220,11 @@ func (c *Client) searchIssues(ctx context.Context, a *searchArguments) (*IssueSe
 	result.LexicalFallbackReason, result.LexicalFallbackReasonTruncated = capped(reasons)
 	for _, item := range raw.Items {
 		repository, ok := item.repository()
-		if a.allowed.dropsRow(repository) {
+		if a.allowed.dropsSearchRow(repository) {
 			continue
 		}
 		if item.Number < 1 || !ok {
 			return nil, invalidEntry(op, "an issue")
-		}
-		// The forced qualifiers bound the search. advanced_search and search_type change how GitHub reads the
-		// query, so with either set every match is checked against the targets as well, and an answer
-		// outside them is refused rather than shown.
-		owner, name, _ := strings.Cut(repository, "/")
-		if (a.advancedSearch != "" || a.searchType != "") && !a.allowed.open() &&
-			!a.allowed.admitsRepository(target{kind: kindRepository, owner: owner, repo: name}) {
-			return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op,
-				Message: "GitHub answered with an issue outside the connection's targets"}
 		}
 		width := &item.width
 		match := IssueSearchResult{Number: item.Number, Title: item.Title, Repository: repository, State: item.State,
@@ -1297,20 +1298,11 @@ func (c *Client) searchPullRequests(ctx context.Context, a *searchArguments) (*P
 	result.LexicalFallbackReason, result.LexicalFallbackReasonTruncated = capped(reasons)
 	for _, item := range raw.Items {
 		repository, ok := item.repository()
-		if a.allowed.dropsRow(repository) {
+		if a.allowed.dropsSearchRow(repository) {
 			continue
 		}
 		if item.Number < 1 || !ok {
 			return nil, invalidEntry(op, "a pull request")
-		}
-		// The forced qualifiers bound the search. advanced_search and search_type change how GitHub reads the
-		// query, so with either set every match is checked against the targets as well, and an answer
-		// outside them is refused rather than shown.
-		owner, name, _ := strings.Cut(repository, "/")
-		if (a.advancedSearch != "" || a.searchType != "") && !a.allowed.open() &&
-			!a.allowed.admitsRepository(target{kind: kindRepository, owner: owner, repo: name}) {
-			return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op,
-				Message: "GitHub answered with a pull request outside the connection's targets"}
 		}
 		width := &item.width
 		match := PullRequestSearchResult{Number: item.Number, Title: item.Title, Repository: repository,
@@ -1385,7 +1377,7 @@ func (c *Client) searchCommits(ctx context.Context, a *searchArguments) (*Commit
 		IncompleteResults: raw.Incomplete}
 	for _, item := range raw.Items {
 		compact := &item.compact
-		if a.allowed.dropsRow(compact.Repository.FullName) {
+		if a.allowed.dropsSearchRow(compact.Repository.FullName) {
 			continue
 		}
 		if compact.SHA == "" || !validRepository(compact.Repository.FullName) {
@@ -1544,8 +1536,7 @@ var codeSearchExtraFields = []capability.Field{
 	{Name: "line_numbers_truncated", Description: "True when more line ranges followed than shown"},
 	{Name: "links", Description: "REST url and git_url of the file by their GitHub names, untrusted data, never fetched"},
 	{Name: "repository_detail", Description: "Repository of the file with the members of GitHub's repository, " +
-		"untrusted data, addresses never fetched; a repository outside the connection's targets keeps only id, " +
-		"node_id, and full_name"},
+		"untrusted data, addresses never fetched"},
 	{Name: "text_matches", Description: "Where the terms matched, only when text_matches is set, at most 100: " +
 		"object_type, property, fragment (cut at 1000 characters, fragment_truncated says so), matches (text " +
 		"and indices), and links with the object_url; untrusted data, never fetched"},

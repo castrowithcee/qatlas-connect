@@ -91,23 +91,24 @@ func TestApproveAfterChangePolicyMatrix(t *testing.T) {
 		direct       string
 		wantApproved []string
 		wantOpen     []string
+		wantStayed   string
 	}{
 		{"sweep approves the direct and the newly opened, not the one already open", ApprovalSweepNewlyOpened, "a",
-			[]string{"a", "b"}, []string{"d"}},
+			[]string{"a", "b"}, []string{"d"}, ""},
 		{"sweep without a direct connection approves only the newly opened", ApprovalSweepNewlyOpened, "",
-			[]string{"a", "b"}, []string{"d"}},
-		{"sweep with a direct connection that was already open for a form field approves it", ApprovalSweepNewlyOpened, "d",
-			[]string{"a", "b", "d"}, nil},
+			[]string{"a", "b"}, []string{"d"}, ""},
+		{"sweep with a direct connection that was already open for a form field leaves it open", ApprovalSweepNewlyOpened, "d",
+			[]string{"a", "b"}, []string{"d"}, "d"},
 		{"direct only approves just the direct connection", ApprovalDirectOnly, "a",
-			[]string{"a"}, []string{"b", "d"}},
-		{"direct only without a direct connection approves nothing", ApprovalDirectOnly, "", nil, []string{"a", "b", "d"}},
-		{"none approves nothing", ApprovalNone, "a", nil, []string{"a", "b", "d"}},
+			[]string{"a"}, []string{"b", "d"}, ""},
+		{"direct only without a direct connection approves nothing", ApprovalDirectOnly, "", nil, []string{"a", "b", "d"}, ""},
+		{"none approves nothing", ApprovalNone, "a", nil, []string{"a", "b", "d"}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w, before, after := scenario(t)
 			res := ApproveAfterChange(context.Background(), w.v, before, after, tt.direct, tt.policy)
-			if res.CheckErr != nil || res.ApproveErr != nil || res.Warning != "" || res.StayedOpen != "" {
+			if res.CheckErr != nil || res.ApproveErr != nil || res.Warning != "" || res.StayedOpen != tt.wantStayed {
 				t.Fatalf("ApproveAfterChange() = %+v, want a clean outcome", res)
 			}
 			if !reflect.DeepEqual(res.Approved, tt.wantApproved) {
@@ -257,5 +258,37 @@ func TestApproveAfterChangeApprovesTheLimitOfTheSavedConnection(t *testing.T) {
 	}
 	if got := w.open(t, long); len(got) != 0 {
 		t.Errorf("still open = %v", got)
+	}
+}
+
+// A connection that was approved is approved with its own save, whatever its form changed. One that was open
+// before, changed or added outside, stays open.
+func TestSavingApprovesOnlyWhatTheSaveOpened(t *testing.T) {
+	changes := map[string]func(*config.Connection){
+		"tools": func(c *config.Connection) { c.Effects, c.Tools = nil, []string{"bookstack.pages.list"} },
+		"files": func(c *config.Connection) { c.Files = config.Files{Read: []string{"/srv/in"}} },
+		"paths": func(c *config.Connection) { c.Paths = []string{"/srv/project"} },
+	}
+	for name, change := range changes {
+		for _, outside := range []bool{false, true} {
+			w := newApprovalWorld(t)
+			after := w.base.Clone()
+			conn := after.Connections["a"]
+			change(&conn)
+			after.Connections["a"] = conn
+			before := w.base
+			if outside {
+				before = after.Clone()
+				conn.Description = "written in the form"
+				after.Connections["a"] = conn
+			}
+			if got := w.open(t, after); !reflect.DeepEqual(got, []string{"a"}) {
+				t.Fatalf("%s: open = %v, want a", name, got)
+			}
+			res := ApproveAfterChange(context.Background(), w.v, SnapshotApprovals(w.v, before), after, "a", ApprovalSweepNewlyOpened)
+			if stayed := res.StayedOpen == "a"; stayed != outside || slicesContain(res.Approved, "a") == outside {
+				t.Errorf("%s, outside %v: %+v", name, outside, res)
+			}
+		}
 	}
 }

@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-06
-updated: 2026-11-24
+updated: 2026-12-23
 ---
 
 # Amazon Web Services
@@ -37,7 +37,7 @@ new session is checked against the bound account again.
 The session credentials are internal. They are never a tool, an argument, a result, a log line, or part of an error
 message. `AssumeRole` is not a tool, and neither is any other STS action that returns a credential or a token
 (`AssumeRoleWithSAML`, `AssumeRoleWithWebIdentity`, `AssumeRoot`, `GetDelegatedAccessToken`, `GetFederationToken`,
-`GetSessionToken`, `GetWebIdentityToken`).
+`GetSessionToken`, `GetWebIdentityToken`, `GetCertificate`, `GetScopedCredentials`, `IssueWorkloadIdentityContext`).
 
 The role must live in the bound account: a `role_arn` of another account is refused before any request. Role
 ARNs of the partitions `aws-cn` and `aws-us-gov` are refused.
@@ -142,8 +142,8 @@ fixed model operation; there is no general call.
   hides it; a table can hide a top-level or a nested input member, and can exclude single values of an enum
   argument, so a value such as a key origin is never accepted. A table may name string shapes the service returns
   percent-encoded, such as the IAM policy documents; their values are decoded before the cap applies, and a
-  malformed value is an invalid answer. A table can also keep open a member the model marks sensitive when it is an identifier and not a secret, such
-  as the ID of a KMS key; the release names the member and gives a reason, covers input and output, and never applies to a
+  malformed value is an invalid answer. A table can also keep open a member the model marks sensitive when it is an identifier or
+  data the caller reads and writes, not a secret, such as the ID of a KMS key or the attributes of an SES contact; the release names the member and gives a reason, covers input and output, and never applies to a
   member whose name looks like a credential. A paged operation takes `page_size` (where the service has a page size) and `cursor` and returns
   `next_cursor` and `has_more`. An operation with an idempotency token generates the token, accepts `client_token`
   to repeat a request after a timeout, and returns the token it sent. A table can name a required string member of a

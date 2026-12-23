@@ -2,7 +2,6 @@ package github
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -304,8 +302,7 @@ const documentedSearchItem = `{"url":"https://api.github.com/repos/batterseapowe
 const documentedSearchPage = `{"total_count":280,"incomplete_results":false,"search_type":"hybrid",` +
 	`"items":[` + documentedSearchItem + `]}`
 
-// github.issues.search reports every member GitHub documents for a match and for the search; a repository
-// outside the connection's targets keeps only its identifiers.
+// github.issues.search reports every member GitHub documents for a match and for the search.
 func TestIssueSearchReportsEveryDocumentedMember(t *testing.T) {
 	const compact = `"number":132,"title":"Line Number Indexes Beyond 20 Not Displayed",` +
 		`"repository":"batterseapower/pinyin-toolkit","state":"open","labels":["bug"],` +
@@ -325,21 +322,16 @@ func TestIssueSearchReportsEveryDocumentedMember(t *testing.T) {
 		`"matches":[{"text":"Line","indices":[0,4]}],` +
 		`"links":{"object_url":"https://api.github.com/repositories/215335/issues/132"}}]`
 	const top = `"search_type":"hybrid","total_count":280,"incomplete_results":false,"has_more":false`
-	for _, c := range []struct{ connection, repository string }{
-		{"open", `{"full_name":"batterseapower/pinyin-toolkit","id":1296269,` +
-			`"links":{"url":"https://api.github.com/repos/batterseapower/pinyin-toolkit"},"name":"pinyin-toolkit",` +
-			`"node_id":"MDEwOlJlcG9zaXRvcnkxMjk2MjY5","private":false,` +
-			`"url":"https://github.com/batterseapower/pinyin-toolkit"}`},
-		{"org", `{"full_name":"batterseapower/pinyin-toolkit","id":1296269,"node_id":"MDEwOlJlcG9zaXRvcnkxMjk2MjY5"}`},
-	} {
-		_, core := cannedCore(t, documentedSearchPage, false, discoveryConfig)
-		got, err := invoke(t, core, issuesSearch.ID, c.connection, `{"terms":"windows","text_matches":true}`, false)
-		if err != nil {
-			t.Fatalf("%s: %v", c.connection, err)
-		}
-		sameJSON(t, issuesSearch.ID+" "+c.connection, got, `{"issues":[{`+compact+`,`+rest+
-			`,"repository_detail":`+c.repository+`}],`+top+`}`)
+	const repository = `{"full_name":"batterseapower/pinyin-toolkit","id":1296269,` +
+		`"links":{"url":"https://api.github.com/repos/batterseapower/pinyin-toolkit"},"name":"pinyin-toolkit",` +
+		`"node_id":"MDEwOlJlcG9zaXRvcnkxMjk2MjY5","private":false,` +
+		`"url":"https://github.com/batterseapower/pinyin-toolkit"}`
+	_, core := cannedCore(t, documentedSearchPage, false, discoveryConfig)
+	got, err := invoke(t, core, issuesSearch.ID, "open", `{"terms":"windows","text_matches":true}`, false)
+	if err != nil {
+		t.Fatal(err)
 	}
+	sameJSON(t, issuesSearch.ID, got, `{"issues":[{`+compact+`,`+rest+`,"repository_detail":`+repository+`}],`+top+`}`)
 }
 
 // Both searches answer what they always did when GitHub sends none of the new members.
@@ -525,22 +517,6 @@ func TestIssueSearchFiltersReachTheRequestAndTheCursor(t *testing.T) {
 		`{"terms":"crash","order":"up"}`} {
 		if _, err := invoke(t, core, issuesSearch.ID, "org", arguments, false); err == nil {
 			t.Errorf("%s was accepted", arguments)
-		}
-	}
-}
-
-// With advanced_search or search_type set, a match outside the connection's targets is refused rather than
-// shown, so no filter GitHub reads differently can widen the forced qualifiers.
-func TestIssueSearchModesNeverReachBeyondTheTargets(t *testing.T) {
-	for _, arguments := range []string{`{"terms":"x","search_type":"semantic"}`, `{"terms":"x","advanced_search":true}`} {
-		_, core := cannedCore(t, documentedSearchPage, false, discoveryConfig)
-		_, err := invoke(t, core, issuesSearch.ID, "org", arguments, false)
-		var failure *provider.Error
-		if !errors.As(err, &failure) || failure.Class != provider.ClassInvalidResponse {
-			t.Errorf("%s outside the targets = %v, want an invalid response", arguments, err)
-		}
-		if _, err := invoke(t, core, issuesSearch.ID, "open", arguments, false); err != nil {
-			t.Errorf("%s without targets = %v", arguments, err)
 		}
 	}
 }
