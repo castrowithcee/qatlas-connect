@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"sync"
 	"time"
@@ -28,13 +29,16 @@ func NewTokenCache(now func() time.Time) *TokenCache {
 var processTokens = NewTokenCache(time.Now)
 
 // tokenKey is the form of a connection a token belongs to. The client ID and the key bind it to the
-// credential's content as well, so a credential given another client or key never reuses a token.
+// credential's content as well, so a credential given another client or key never reuses a token. They are
+// checksums, because the cache outlives every call and must not keep these secrets in memory.
 type tokenKey struct {
 	provider, credential, credentialID string
-	clientID, serviceAccountKey        string
+	clientSum, accountKeySum           [sha256.Size]byte
 	procedure                          config.TokenProcedure
 	scopes, serviceAccount             string
 }
+
+func secretSum(value string) [sha256.Size]byte { return sha256.Sum256([]byte(value)) }
 
 type tokenEntry struct {
 	token Token
@@ -118,7 +122,7 @@ func (c *TokenCache) renew(ctx context.Context, key tokenKey,
 	fetch func(context.Context) (Token, error)) (Token, error) {
 	id := key.credentialID
 	if id == "" {
-		id = key.provider + "\x00" + key.credential + "\x00" + key.clientID
+		id = key.provider + "\x00" + key.credential + "\x00" + string(key.clientSum[:])
 	}
 	c.mu.Lock()
 	slot := c.slots[id]
