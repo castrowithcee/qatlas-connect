@@ -3367,7 +3367,6 @@ internal/tui/keyline_test.go:assertSameGroups 52 21
 internal/tui/keymap_test.go:TestRebindingChangesFooterAndDispatchTogether 49 16
 internal/tui/keys.go:(*Model).typing 34 24
 internal/tui/kitdialog.go:(*Model).currentAsk 48 23
-internal/tui/kitinput_test.go:TestInputDialogsAnswerEnterEscAndTyping 38 19
 internal/tui/kitinput_test.go:inputDialogCases 68 4
 internal/tui/kitlist_behaviour_test.go:TestMainListsFitTheirColumns 34 16
 internal/tui/kitlistbar.go:(*Model).updateBar 27 18
@@ -3518,7 +3517,6 @@ internal/tui/vault_test.go:TestVaultOfferSetsAPassphrase 72 18
 internal/tui/vault_test.go:TestVaultRoleDeleteUnlocksTheVaultThenRemoves 76 21
 internal/tui/vault_test.go:TestVaultWriteIsAsyncAndNotDoubleTriggered 75 15
 internal/tui/vaultsettings_test.go:TestVaultChangePassphrase 90 18
-internal/tui/vaultsettings_test.go:TestVaultDecrypt 93 21
 internal/tui/vaultsettings_test.go:TestVaultEncryptTurnsEncryptionOn 84 21
 internal/tui/vaultsettings_test.go:TestVaultSectionSavesSettingsInTheVault 67 21
 internal/tui/vaultsettings_test.go:TestVaultSectionShowsStateAndActions 78 17
@@ -3536,7 +3534,6 @@ internal/vault/compat_test.go:TestPlainDocumentErrors 42 18
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17
 internal/vault/concurrent_test.go:TestManagementWritesAndRotationsInParallel 100 23
 internal/vault/concurrent_test.go:TestUndoKeepsATokenRotatedSince 101 21
-internal/vault/create_test.go:TestFirstSetAndItsUndo 42 16
 internal/vault/legacylabels_test.go:TestLegacyVaultReadsWithoutAction 36 20
 internal/vault/legacylabels_test.go:TestLegacyVaultRewritesUnderNewLabels 56 19
 internal/vault/pending_test.go:TestRecordCredentialIDsInEveryState 111 34
