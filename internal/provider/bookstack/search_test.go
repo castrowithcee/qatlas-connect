@@ -249,3 +249,12 @@ func resultTotal(t *testing.T, got any) any {
 	t.Fatal("no total")
 	return nil
 }
+
+func TestSearchTotalWarnsAboutHitsOutOfReach(t *testing.T) {
+	for _, field := range contentSearch.Fields {
+		if field.Name == "total" && strings.Contains(field.Description, "may count hits outside the targets and exclusions") {
+			return
+		}
+	}
+	t.Error("content.search total does not warn that it may count hits outside the targets and exclusions")
+}

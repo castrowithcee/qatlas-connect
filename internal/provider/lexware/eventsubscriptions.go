@@ -205,7 +205,7 @@ type eventSubscriptionDeleted struct {
 func (c *Client) DeleteEventSubscription(ctx context.Context, id string) (*eventSubscriptionDeleted, error) {
 	const op = "delete event subscription"
 	if !validUUID(id) {
-		return nil, providerError(op, "the event subscription identifier must be a UUID")
+		return nil, argumentError("the event subscription identifier must be a UUID")
 	}
 	if err := c.delete(ctx, op, resourceEventSubscription, "/v1/event-subscriptions/"+url.PathEscape(id),
 		eventSubscriptionMayBeDeleted); err != nil {
@@ -232,10 +232,10 @@ func eventSubscriptionHandler(op string, run func(context.Context, *Client, stri
 			ID string `json:"id"`
 		}
 		if err := json.Unmarshal(raw, &arguments); err != nil {
-			return nil, providerError(op, "the validated arguments could not be read")
+			return nil, argumentError("the validated arguments could not be read")
 		}
 		if !validUUID(arguments.ID) {
-			return nil, providerError(op, "the event subscription identifier must be a UUID")
+			return nil, argumentError("the event subscription identifier must be a UUID")
 		}
 		client, err := Open(ctx, resolved, secrets, red)
 		if err != nil {

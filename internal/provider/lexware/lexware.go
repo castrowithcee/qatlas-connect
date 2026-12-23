@@ -273,9 +273,9 @@ var (
 	invoiceCreateInputSchema = inputSchema(properties(voucherProperties, precedingProperty, buyerReferenceProperty), voucherRequired...)
 	quotationInputSchema     = inputSchema(properties(voucherProperties, expirationProperty),
 		append(append([]string{}, voucherRequired...), "expiration_date")...)
-	orderConfirmationInputSchema = inputSchema(properties(voucherProperties, precedingProperty), voucherRequired...)
+	orderConfirmationInputSchema = inputSchema(properties(voucherProperties, precedingProperty, deliveryTermsProperty), voucherRequired...)
 	// Issuing an order confirmation or a delivery note is not a follow-up; the closed schema rejects a predecessor.
-	orderConfirmationIssueInputSchema = inputSchema(voucherProperties, voucherRequired...)
+	orderConfirmationIssueInputSchema = inputSchema(properties(voucherProperties, deliveryTermsProperty), voucherRequired...)
 	creditNoteInputSchema             = inputSchema(creditNoteProperties, "voucher_date", "address", "line_items", "currency", "tax_type")
 	deliveryNoteInputSchema           = inputSchema(deliveryNoteProperties, "voucher_date", "address", "line_items", "tax_type", "shipping_type")
 	deliveryNoteIssueInputSchema      = inputSchema(properties(voucherCoreProperties, currencyProperty, taxTypeProperty,
@@ -312,7 +312,7 @@ var quotationArguments = append([]capability.Argument{
 }, voucherArguments...)
 
 var orderConfirmationArguments = append(append([]capability.Argument{}, voucherArguments...),
-	capability.Argument{Name: "preceding_voucher_id", Description: "Quotation to follow up, as a UUID; the order confirmation is then created as its successor"})
+	capability.Argument{Name: "preceding_voucher_id", Description: "Quotation to follow up, as a UUID; the order confirmation is then created as its successor"}, deliveryTermsArgument)
 
 // without drops the named arguments, optional makes them optional.
 func without(arguments []capability.Argument, names ...string) []capability.Argument {
@@ -339,7 +339,7 @@ var creditNoteArguments = append(without(voucherArguments, "shipping_type", "shi
 	capability.Argument{Name: "preceding_voucher_id", Description: "Invoice to credit, as a UUID; the credit note is then created as its successor"})
 
 var deliveryNoteArguments = append(append(optional(without(voucherArguments, append(discountNames, "payment_conditions")...), "currency"),
-	capability.Argument{Name: "delivery_terms", Description: "Delivery terms text, up to 4096 characters"}),
+	deliveryTermsArgument),
 	capability.Argument{Name: "preceding_voucher_id", Description: "Voucher to follow up, as a UUID; the delivery note is then created as its successor"})
 
 var orderConfirmationIssueArguments = without(orderConfirmationArguments, "preceding_voucher_id")
@@ -680,8 +680,8 @@ type createInput struct {
 	} `json:"payment_conditions,omitempty"`
 	PrintLayoutID string `json:"print_layout_id,omitempty"`
 	voucherDetails
-	// ExpirationDate belongs to quotations, DeliveryTerms to delivery notes, and PrecedingVoucherID to the
-	// follow-up capable types; the schema of the other tools does not admit them.
+	// ExpirationDate belongs to quotations, DeliveryTerms to delivery notes and order confirmations,
+	// PrecedingVoucherID to the follow-up capable types; the schema of the other tools does not admit them.
 	ExpirationDate     string `json:"expiration_date,omitempty"`
 	DeliveryTerms      string `json:"delivery_terms,omitempty"`
 	PrecedingVoucherID string `json:"preceding_voucher_id,omitempty"`
@@ -738,13 +738,13 @@ func invokeDraftPost(ctx context.Context, resolved *config.Resolved, secrets *se
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&input) != nil {
-		return nil, providerError(kind.op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	if err := input.validate(kind); err != nil {
-		return nil, providerError(kind.op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	if err := cmp.Or(input.checkTax(input.TaxType), input.checkSubItems()); err != nil {
-		return nil, &provider.InvalidRequestError{Message: err.Error()}
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
@@ -1819,6 +1819,10 @@ const (
 func providerError(op, message string) error {
 	return &provider.Error{Class: provider.ClassProviderError, Op: op, Message: message}
 }
+
+// argumentError is a value-free refusal of the caller's own arguments, raised before the secret and the
+// network. An answer of Lexware never becomes one.
+func argumentError(message string) error { return &provider.InvalidRequestError{Message: message} }
 
 // validAPIKey keeps an obviously unusable value out of a request. The real check is the provider's.
 func validAPIKey(value string) bool {

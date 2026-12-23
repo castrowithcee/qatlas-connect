@@ -79,16 +79,13 @@ func (noSecrets) Stored(string, string) secret.Placement {
 }
 
 // What the row of a keyring role says once the resolver has answered. The environment is named as what it
-// is, an override. unencrypted file is shown only for a role that still resolves from a plaintext
-// credentials.yaml left over from an earlier version: this editor offers no way to write one any more, so
-// the state is read only, a nudge towards 'qconnect vault migrate' rather than a place a role can be sent to.
+// is, an override.
 const (
 	stateStored         = manage.StateStored
 	stateStoredVault    = manage.StateStoredVault
 	stateVaultLocked    = manage.StateVaultLocked
 	stateVaultElsewhere = manage.StateVaultElsewhere
 	stateOverride       = manage.StateOverride
-	statePlaintext      = manage.StatePlaintext
 	stateEmpty          = manage.StateEmpty
 	stateLocked         = manage.StateKeyringLocked
 	stateUnreachable    = manage.StateUnreachable
@@ -103,10 +100,9 @@ const (
 const (
 	storageLabel = "secrets"
 
-	placeKeyring   = "system keyring"
-	placeEnv       = "environment variables"
-	placePlaintext = "unencrypted file"
-	placeVault     = "vault"
+	placeKeyring = "system keyring"
+	placeEnv     = "environment variables"
+	placeVault   = "vault"
 
 	// storageKeyring, storageVault, and storageEnv are the choices of the storage row: exactly the place
 	// names above, kept under these names because they are what the row's tests and helpers refer to.
@@ -146,33 +142,16 @@ func storageType(choice string) string {
 	return config.CredentialTypeKeyring
 }
 
-// storagePlace names where the secrets of a configured credential are kept. A keyring credential counts
-// as kept in the unencrypted file once a role of it resolves from there, by the resolver's last answer; the
-// question is never asked here, because that would block the editor on the store.
-func (m *Model) storagePlace(name string, cred config.Credential) string {
+// storagePlace names where the secrets of a configured credential are kept, and so the choice the storage
+// row stands on.
+func storagePlace(cred config.Credential) string {
 	switch cred.Type {
 	case config.CredentialTypeEnv:
 		return placeEnv
 	case config.CredentialTypeVault:
 		return placeVault
 	}
-	for _, role := range m.credentialRoles(m.credentialProvider(name, cred)) {
-		if m.sources[secret.StoreKey(name, role)] == secret.SourcePlaintext {
-			return placePlaintext
-		}
-	}
 	return placeKeyring
-}
-
-// storageChoice is the choice of the storage row that stands for a place. A role that currently resolves
-// from a leftover plaintext credentials.yaml still shows as system keyring here: that file's entries belong
-// to a keyring credential, and writing a new secret for it goes to the keyring, the only such place the
-// row still offers.
-func storageChoice(place string) string {
-	if place == placePlaintext {
-		return storageKeyring
-	}
-	return place
 }
 
 // platform is the operating system whose keyring the texts name. The names themselves are checked for
@@ -792,7 +771,7 @@ func (m *Model) roleState(credential, role, credType string) string {
 // credential keeps it, and otherwise the state that needs attention.
 func secretState(source string) string {
 	switch source {
-	case stateStored, stateStoredVault, statePlaintext, string(secret.SourceEnv):
+	case stateStored, stateStoredVault, string(secret.SourceEnv):
 		return "✓"
 	case stateEmpty, string(secret.SourceMissing):
 		return tr(tSecretMissing)

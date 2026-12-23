@@ -66,7 +66,6 @@ const (
 	StateVaultElsewhere = "locked in this window, unlocked in the vault process"
 	StateNoVault        = "no vault is configured for this run"
 	StateOverride       = "environment variable, overrides keyring"
-	StatePlaintext      = "unencrypted file"
 	StateEmpty          = "not stored yet"
 	StateKeyringLocked  = "keyring locked"
 	StateUnreachable    = "keyring unreachable"
@@ -102,8 +101,6 @@ func RoleState(in RoleStateInput) string {
 		return StateStored
 	case secret.SourceEnv:
 		return StateOverride
-	case secret.SourcePlaintext:
-		return StatePlaintext
 	}
 	switch secret.StoreStage(in.Checked) {
 	case secret.StoreEmpty:

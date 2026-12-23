@@ -2611,6 +2611,13 @@ func (m *Model) testConnection(name string) tea.Cmd {
 		msg := testDoneMsg{id: id, class: class}
 		if err != nil {
 			msg.err = connectionTestError(err)
+			// A connection that waits for approval never reaches its server; where it trusts certificates,
+			// the server may show why.
+			if manage.NeedsApproval(err) {
+				if check := svc.CheckServer(ctx, name, nil); check.Changed {
+					msg.server = &check
+				}
+			}
 		} else if class == provider.ClassTLS {
 			check := svc.CheckServer(ctx, name, nil)
 			msg.server = &check
@@ -2656,12 +2663,11 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
+	m.testNote = ""
 	if done.err != "" {
-		// Redaction happens before anything reaches the model, including an unexpected provider error.
-		m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+		m.failTest(done)
 		return
 	}
-	m.testNote = ""
 	if done.server != nil {
 		name := m.testName
 		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
@@ -2670,6 +2676,28 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.testNote = m.serverNote(*done.server)
 	}
 	m.testClass = done.class
+}
+
+// failTest shows why the test could not run. Where the server of a connection that waits for approval was
+// read (see testConnection), the question about it or what stands in its way goes first.
+func (m *Model) failTest(done testDoneMsg) {
+	// Redaction happens before anything reaches the model, including an unexpected provider error.
+	m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
+	if done.server == nil {
+		return
+	}
+	name := m.testName
+	switch done.server.Finding {
+	case provider.CertificateUnread:
+	case provider.CertificateTrusted:
+		m.fail = tr(trustedButOpen(*done.server), name)
+	default:
+		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
+			m.fail = ""
+			return
+		}
+		m.fail = m.serverNote(*done.server)
+	}
 }
 
 // quit ends the editor. A running test is cancelled first, so its context never outlives the editor.
@@ -2993,7 +3021,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			choice = storageVault
 		}
 		if cred.Type != "" {
-			choice = storageChoice(m.storagePlace(name, cred))
+			choice = storagePlace(cred)
 		}
 		provider := m.credentialProvider(name, cred)
 		fields = append(fields,
@@ -4443,8 +4471,8 @@ type nextStepItem struct {
 	target section
 }
 
-// nextSteps are all the open next steps in order of importance, never empty: open approvals, then a vault
-// without a passphrase, then the connection setup or its test.
+// nextSteps are all the open next steps in order of importance, never empty: open approvals, then a
+// credentials.yaml to migrate, then a vault without a passphrase, then the connection setup or its test.
 func (m *Model) nextSteps() []nextStepItem {
 	var steps []nextStepItem
 	if n := len(m.requests); n > 0 {
@@ -4452,6 +4480,9 @@ func (m *Model) nextSteps() []nextStepItem {
 	}
 	if m.hasOpenApprovals() {
 		steps = append(steps, nextStepItem{tr(tStepOpen, sectionApprovals.ref()), sectionApprovals})
+	}
+	if m.vaultRead().legacy() {
+		steps = append(steps, nextStepItem{tr(tStepMigrate, sectionVault.ref()), sectionVault})
 	}
 	if m.vaultUnencrypted() {
 		steps = append(steps, nextStepItem{tr(tStepVaultPassphrase, sectionVault.ref()), sectionVault})
@@ -4677,7 +4708,7 @@ func (m *Model) cells(name string) []string {
 			}
 			roles = append(roles, role+" "+state)
 		}
-		return []string{name, m.storagePlace(name, cred), strings.Join(roles, ", ")}
+		return []string{name, storagePlace(cred), strings.Join(roles, ", ")}
 	case sectionConnections:
 		conn := m.cfg.Connections[name]
 		effects := make([]string, 0, len(config.Effects()))

@@ -247,7 +247,7 @@ func (m *Model) setupRefresh() {
 		if existing {
 			m.fields[0].hint = tr(tSetupReusesUnchanged, chosen)
 			m.fields[0].detail = tr(tSetupReusesUnchangedAndItsSecrets,
-				chosen, valueText(storageLabel, m.storagePlace(chosen, m.cfg.Credentials[chosen])), valueText("credential", newCredential))
+				chosen, valueText(storageLabel, storagePlace(m.cfg.Credentials[chosen])), valueText("credential", newCredential))
 		}
 	case stepEffects:
 		m.accessModeChosen()
@@ -637,7 +637,7 @@ func (m *Model) summaryRows() []summaryPair {
 	}
 	line := func(label, text string) summaryPair { return summaryPair{labelText(label), text} }
 
-	secrets := valueText(storageLabel, m.storagePlace(plan.credential, cfg.Credentials[plan.credential])) +
+	secrets := valueText(storageLabel, storagePlace(cfg.Credentials[plan.credential])) +
 		tr(tSetupItsSecretsStayWhereThey)
 	roles := strings.Join(plan.roles, ", ")
 	switch {
