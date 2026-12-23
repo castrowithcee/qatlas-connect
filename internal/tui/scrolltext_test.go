@@ -177,7 +177,7 @@ func TestDetailPaneScrollsLongTabs(t *testing.T) {
 		t.Fatalf("a long raw tab does not offer to scroll:\n%s", view)
 	}
 	press(t, m, "end")
-	if view = screenOf(m); !strings.Contains(view, "octo/repo59") {
+	if view = screenOf(m); !strings.Contains(view, "- tracker.issues.create") {
 		t.Fatalf("end does not reach the last line of the raw tab:\n%s", view)
 	}
 	press(t, m, "home")
