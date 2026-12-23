@@ -38,8 +38,8 @@ func (m *Model) createFacts(r manage.OpenRequest) []styledFact {
 	facts := []styledFact{fact(tr(tRequestLblProvider), m.logText(r.Provider))}
 	if p := m.requestPrefill; p != nil {
 		targets := tr(tRequestNoTargets)
-		if len(p.Targets) > 0 {
-			targets = m.logText(strings.Join(p.Targets, ", "))
+		if len(r.Targets) > 0 {
+			targets = m.logText(strings.Join(r.Targets, ", "))
 		}
 		facts = append(facts, fact(tr(tRequestLblTargets), targets))
 		if p.Problem != "" {

@@ -16,9 +16,13 @@ import (
 var revocations = []*tool{collaboratorsRemove, teamMembersRemove, teamRepositoriesRemove, repositoryTeamsRemove,
 	orgMembersRemove}
 
+// rightsTools are the tools that give or take access, offered only where a tools list names them.
+var rightsTools = append(slices.Clone(revocations), collaboratorsAdd, teamMembersAdd,
+	teamsCreate, teamsUpdate, teamRepositoriesAdd, repositoryTeamsAdd)
+
 func revoking(p *product, c config.Connection) config.Connection {
 	c.Tools = nil
-	for _, t := range revocations {
+	for _, t := range rightsTools {
 		c.Tools = append(c.Tools, p.toolID(t))
 	}
 	return c
@@ -26,14 +30,14 @@ func revoking(p *product, c config.Connection) config.Connection {
 
 // via is the connection that offers tl with the boundaries of name.
 func via(tl *tool, name string) string {
-	if slices.Contains(revocations, tl) {
+	if slices.Contains(rightsTools, tl) {
 		return name + "-revoke"
 	}
 	return name
 }
 
 // addRevokeConnections adds "<name>-revoke" for every connection: the same boundaries, naming the listed-only
-// tools that take access away.
+// rights tools.
 func addRevokeConnections(p *product, cfg *config.Config) *config.Config {
 	for name, c := range maps.Clone(cfg.Connections) {
 		cfg.Connections[name+"-revoke"] = revoking(p, c)

@@ -87,6 +87,7 @@ func (v *Vault) ChangePassphrase(oldPassphrase, newPassphrase string) error {
 		return err
 	}
 	if state == StateUnlocked {
+		v.proven.Store(true)
 		// The key pair stays, so this process keeps it and takes the document as it is on disk now: an
 		// update that changes nothing still holds what it read under the write lock.
 		_, _ = v.kv.Update(func([]byte, []kitvault.Pending) ([]byte, []string, error) {
@@ -118,5 +119,9 @@ func (v *Vault) VerifyPassphrase(passphrase string) error {
 	if err := v.requireEncrypted(); err != nil {
 		return err
 	}
-	return v.kv.VerifyPassphrase(passphrase)
+	err := v.kv.VerifyPassphrase(passphrase)
+	if err == nil {
+		v.proven.Store(true)
+	}
+	return err
 }

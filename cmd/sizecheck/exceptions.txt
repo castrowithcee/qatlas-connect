@@ -3,7 +3,6 @@
 e2e_envvar_test.go:TestLegacyEnvironmentNamesEndToEnd 95 18
 e2e_invokelog_process_test.go:TestSignedInvokeLogEndToEnd 274 86
 e2e_invokelog_test.go:TestInvokeLogEndToEnd 165 37
-e2e_legacyname_test.go:TestFormerProgramNameWorksAndNotesOnStderrOnly 52 19
 e2e_mcp_restart_linux_test.go:TestMCPServerRestartsAfterAnUpdate 219 42
 e2e_mcp_update_hint_linux_test.go:TestMCPServerThatCannotRestartAsksForAReconnect 224 42
 e2e_requests_test.go:TestRequestsEndToEnd 255 64
@@ -21,8 +20,6 @@ e2e_toolrequest_test.go:TestConnectionCreateRequestEndToEnd 60 22
 e2e_toolrequest_test.go:TestToolRemovalRequestEndToEnd 52 21
 e2e_toolrequest_test.go:TestToolRequestEndToEnd 102 29
 e2e_toolrequest_tui_linux_test.go:TestToolRequestDecidedInTheTUI 161 24
-e2e_update_former_linux_test.go:TestUpdateFromTheFormerReleaseAndRollBack 183 42
-e2e_update_former_linux_test.go:TestUpdateInTheFormerFormGetsTheCurrentName 119 28
 e2e_update_former_linux_test.go:runDialog 63 15
 e2e_update_handover_linux_test.go:updateHandoverCase 261 71
 e2e_update_rollback_linux_test.go:TestUpdateToAnOlderVersionRestoresABackupItReads 121 25
@@ -3272,8 +3269,6 @@ internal/provider/twentycrm/viewsorts.go:(*Client).CreateViewSort 51 16
 internal/provider/twentycrm/viewsorts.go:parseSort 18 17
 internal/provider/twentycrm/viewsorts_test.go:TestViewSortsCreateSendsOneCheckedBodyAndNamesTheSort 35 17
 internal/provider/twentycrm/viewswrite.go:(*Client).UpdateView 40 16
-internal/provider/twentycrm/viewswrite.go:newViewCreate 45 23
-internal/provider/twentycrm/viewswrite.go:newViewUpdate 21 16
 internal/provider/twentycrm/workflowcontrol_test.go:TestActivateDecidesOnTriggerAndStepTypes 37 16
 internal/provider/twentycrm/workflows.go 733
 internal/provider/twentycrm/workflows.go:(*Client).ListWorkflowRuns 64 20
@@ -3495,7 +3490,6 @@ internal/tui/versions_test.go:TestChoosingAPrereleaseAsksWithTheDirectionAndInst
 internal/tui/visual_test.go:(*sgrState).apply 55 26
 internal/tui/visual_test.go:TestVisualSnapshots 72 18
 internal/tui/visual_test.go:visualShots 202 1
-internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23

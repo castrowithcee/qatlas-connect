@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-23
-updated: 2026-10-23
+updated: 2026-12-23
 ---
 
 # Nextcloud contacts
@@ -14,10 +14,11 @@ Group `contacts`: address books and contacts.
 The group `contacts` (profile `contacts`) reads address books and contacts (untrusted personal data) under the contact
 [limits](../infomaniak.dav/README.md#contacts); the list reports the same fields per contact as the get, and neither requests
 photo, logo, sound, key, or agent data, as it would come embedded. The system address book needs its own `addressbook/URI` target and is never written or shared. Writing is in
-no profile; deleting and sharing need a tools list. A contact update replaces by `etag`, refusing a card it cannot write
-whole.
+no profile; deleting and sharing need a tools list. A contact update is bound to its `etag` and refuses a card it
+cannot write whole.
 `contacts.contacts.create` also takes `nicknames` and `categories`, one property per entry; the read tools split an
-entry at a comma. The update takes neither, so a contact that holds one cannot be replaced.
+entry at a comma. `contacts.contacts.update` keeps the stored lines of every optional field the call omits, and an empty
+value removes it, as [infomaniak.dav](../infomaniak.dav/README.md#writing-contacts) describes.
 A new address book needs the general `addressbook` target; changing, deleting (with all contacts), or sharing one
 needs it bound and owned. A `description` can be given at creation. Sharing: one user or group, never link, e-mail, or team; unknown ones are ignored (`shares`).
 An excluded address book is neither listed nor reachable (contacts, shares, and changes answer as for a missing

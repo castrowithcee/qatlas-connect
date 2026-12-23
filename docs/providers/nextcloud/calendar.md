@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-23
-updated: 2026-10-23
+updated: 2026-12-23
 ---
 
 # Nextcloud calendar
@@ -30,11 +30,14 @@ zone.
 `calendar.events.list` reports the same fields per event as `calendar.events.get`, with the limits and the `overrides`
 rule of [infomaniak.dav](../infomaniak.dav/README.md#events).
 `calendar.events.create` takes `alarms`, `categories`, `url`, `transp`, and `class` with the forms of
-[infomaniak.dav](../infomaniak.dav/README.md#writing-events); `calendar.events.update` takes none of them, so a
-replacement removes them.
+[infomaniak.dav](../infomaniak.dav/README.md#writing-events).
 `calendar.tasks.create` also takes `start`, `location`, and `url`. `start` has the form of `due`; with both, they are
-both dates or both times and `due` is later. The update takes none of them and refuses a task that holds one, so
-such a task cannot be completed here; the read tools do not report them.
+both dates or both times and `due` is later. The read tools do not report them.
+`calendar.events.update` and `calendar.tasks.update` take the same fields. Every optional field a call omits stays as
+stored, with its parameters, and an empty value removes it: `""`, `[]` for lists, `{}` for `organizer`, `0` for
+`priority` and `percent`. Events follow [infomaniak.dav](../infomaniak.dav/README.md#writing-events). For tasks, a
+named `status` also sets or removes the completion time and a percent of 100; `""` removes the status; `percent` of a
+completed task needs `status` too; and a named `start` or `due` must fit the other one.
 
 Of `calendar-timezone` only the TZID is reported; the VTIMEZONE rule definition is not evaluated or passed on.
 Vendor properties such as `getctag`, `calendar-color`, `calendar-order`, and `schedule-*` are not standards and are

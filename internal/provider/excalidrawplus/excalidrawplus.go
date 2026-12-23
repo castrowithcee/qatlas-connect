@@ -415,13 +415,12 @@ func Register(reg *capability.Registry) error {
 			Tools: append(append([]string{}, readTools...), scenesCreate.ID, scenesUpdate.ID, contentPatch.ID,
 				scenesDelete.ID),
 		}, {
-			ID: "people", Title: "Manage workspace users",
+			ID: "people", Title: "Read workspace users",
 			Description: "lists and reads the users of the workspace with name, e-mail address, role, and teams " +
-				"(personal data) and changes a user's name or role; " +
-				"works only on a connection with the * target, every change needs its own confirmation, and the " +
-				"change tool is offered only to a connection whose tools list names it. Removing a user is " +
-				"in no profile",
-			Tools: []string{usersList.ID, usersGet.ID, usersUpdate.ID},
+				"(personal data); " +
+				"works only on a connection with the * target, changing or removing a user " +
+				"is offered only to a connection whose tools list names the tool and is in no profile",
+			Tools: []string{usersList.ID, usersGet.ID},
 		}},
 	}, TestConnection); err != nil {
 		return err

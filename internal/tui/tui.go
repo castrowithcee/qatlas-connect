@@ -939,7 +939,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	defer m.keepScrollPosition()
 	// Deferred last, so it runs first: the vault or admin state, and with it the header, may have changed.
-	defer m.layoutWorkspace()
+	defer m.afterUpdate(m.movesOnly(msg))
 	// A question is shown before the message, which it takes, and after it, which may have asked it. A list
 	// of its own opens or closes with its screen the same way, before the question, which needs no modal.
 	defer m.settleQuit()

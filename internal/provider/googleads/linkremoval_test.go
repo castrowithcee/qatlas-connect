@@ -72,19 +72,19 @@ func TestLinkRemovalToolsAreRegisteredAsDescribed(t *testing.T) {
 		productLinkInvitationsUpdateID: capability.EffectUpdate, dataLinksUpdateID: capability.EffectUpdate}
 	for _, id := range linkRemovalToolIDs {
 		d, _, ok := reg.Lookup(id)
-		remove := wantEffect[id] == capability.EffectDelete
+		listed := id != dataLinksUpdateID
 		if !ok || d.Version != 1 || d.Risk.Effect != wantEffect[id] || len(d.OutputSchema) == 0 ||
 			d.Risk.Confirmation != capability.ConfirmationRequired || !d.Risk.OpenWorld {
 			t.Fatalf("%s = %+v", id, d)
 		}
-		if d.RequiresToolAllowList != remove {
+		if d.RequiresToolAllowList != listed {
 			t.Errorf("%s: tools list required = %v", id, d.RequiresToolAllowList)
 		}
 		note := changeNote
-		if remove {
+		if listed {
 			note = mutateNote
 		}
-		if !strings.HasSuffix(d.Description, note) || (!remove && strings.HasSuffix(d.Description, mutateNote)) {
+		if !strings.HasSuffix(d.Description, note) || (!listed && strings.HasSuffix(d.Description, mutateNote)) {
 			t.Errorf("%s: description does not end on the note of how it is offered", id)
 		}
 		if slices.Contains(metadata.Profiles[0].Tools, id) {
@@ -167,7 +167,7 @@ func TestLinkRemovalToolsAreReachedByEffectOrByTheToolsList(t *testing.T) {
 		return err == nil
 	}
 	for _, id := range linkRemovalToolIDs {
-		update := id == productLinkInvitationsUpdateID || id == dataLinksUpdateID
+		update := id == dataLinksUpdateID
 		t.Run(id, func(t *testing.T) {
 			if got := reached(config.Connection{Effects: all}, id); got != update {
 				t.Errorf("all effects: reached = %v, want %v", got, update)

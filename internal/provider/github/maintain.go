@@ -328,7 +328,7 @@ var (
 	maintainerTools = []string{workflowFilesList.ID, workflowFilesGet.ID, workflowFilesCreate.ID,
 		workflowFilesUpdate.ID, workflowsEnable.ID, workflowsDisable.ID}
 	adminTools = []string{actionsPermissionsGet.ID, actionsPermissionsUpdate.ID, workflowPermissionsGet.ID,
-		workflowPermissionsUpdate.ID, repositorySettingsGet.ID, repositorySettingsUpdate.ID,
+		repositorySettingsGet.ID, repositorySettingsUpdate.ID,
 		repositoryTopicsSet.ID}
 )
 
