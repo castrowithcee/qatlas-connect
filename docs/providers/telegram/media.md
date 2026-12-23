@@ -38,6 +38,12 @@ A thumbnail is a new JPEG under 200 kB, at most 320 pixels wide and high; Telegr
 cannot reuse one. A cover is a local image up to 10 MB or a `file_ref` of a photo of the selected chat. Both
 follow the file rules above and count against the upload limits.
 
+In `telegram.media-groups.send` these are members of an item, by its type: `has_spoiler` and
+`show_caption_above_media` for photos and videos; `duration` for videos and audio; `width`, `height`,
+`start_timestamp`, `supports_streaming`, and the cover for videos; `performer` and `title` for audio; the
+thumbnail for videos, documents, and audio with `local_path`. `disable_content_type_detection` is not offered
+there, since Telegram always sets it for a document of an album.
+
 ## Rich messages
 
 `telegram.rich-messages.send` (`create`) sends one rich message of the modeled block types, which its schema lists.
