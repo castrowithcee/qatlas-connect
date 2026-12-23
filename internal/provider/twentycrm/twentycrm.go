@@ -252,7 +252,7 @@ var readTools = []string{companiesList.ID, companiesGet.ID, objectsList.ID, obje
 // Register adds Twenty metadata, its read-only connection test, and the bounded company operations.
 func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
-		ID: Provider, Name: "Twenty CRM", FormerIDs: []string{"twentycrm"}, RenamedTools: renamedTools, DefaultBaseURL: cloudOrigin,
+		ID: Provider, Name: "Twenty CRM", DefaultBaseURL: cloudOrigin,
 		Description:    "Open-source customer relationship management (CRM) system",
 		DefaultEffects: []config.Effect{config.EffectRead},
 		SecretRoles: []config.SecretRole{{

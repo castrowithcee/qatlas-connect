@@ -68,6 +68,7 @@ func roundTripper(rt http.RoundTripper, trust Trust) http.RoundTripper {
 type trustTransport struct{ sealed bool }
 
 func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = guardBody(req)
 	sealed, roots := trustFor(req.Context(), Trust{Sealed: t.sealed}, req.URL)
 	if !sealed && len(roots) == 0 {
 		return http.DefaultTransport.RoundTrip(req)
