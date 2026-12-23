@@ -281,12 +281,16 @@ type EncryptApproval struct {
 	ApproveErr error
 	// Warning is a hint from handing the approvals to a running vault process, "" when there is none.
 	Warning string
+	// Certificates is what CheckCertificates found; the connections of a check that did not pass stay open.
+	Certificates []CertificateCheck
 }
 
 // ApproveOnEncrypt approves every connection that reads a secret the vault v just encrypted, since the
 // passphrase was proven a moment ago: from now on the vault hands a secret only to a connection it approved
-// as it is configured now. load reads the saved configuration. A configuration that cannot be read approves
-// nothing and is reported, and the encryption stands.
+// as it is configured now. A connection that would trust extra certificates is approved only when
+// CheckCertificates finds them in order, on the very configuration that is approved. load reads the saved
+// configuration. A configuration that cannot be read approves nothing and is reported, and the encryption
+// stands.
 func ApproveOnEncrypt(ctx context.Context, v *vault.Vault, load func() (*config.Config, error)) EncryptApproval {
 	var res EncryptApproval
 	if v == nil || load == nil {
@@ -301,7 +305,24 @@ func ApproveOnEncrypt(ctx context.Context, v *vault.Vault, load func() (*config.
 		res.ConfigErr = err
 		return res
 	}
-	approved, warning, err := approval.Approve(ctx, cfg, v, nil)
+	report, err := approval.Pending(cfg, v)
+	if err != nil {
+		res.ApproveErr = err
+		return res
+	}
+	res.Certificates = CheckCertificates(ctx, cfg, report.Open)
+	held := HeldByCertificates(res.Certificates)
+	var names []string
+	for _, c := range report.Open {
+		if !held[c.Connection] {
+			names = append(names, c.Connection)
+		}
+	}
+	// No name at all would approve every open connection.
+	if len(names) == 0 {
+		return res
+	}
+	approved, warning, err := approval.Approve(ctx, cfg, v, names)
 	if err != nil {
 		res.ApproveErr = err
 		return res

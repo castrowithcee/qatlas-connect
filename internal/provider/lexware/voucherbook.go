@@ -100,7 +100,7 @@ func decodeVoucherWithID(op string, raw json.RawMessage) (voucherWithID, error) 
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&input) != nil {
-		return input, providerError(op, "the validated arguments could not be read")
+		return input, argumentError("the validated arguments could not be read")
 	}
 	return input, nil
 }
@@ -110,7 +110,7 @@ func invokeVouchersBook(ctx context.Context, resolved *config.Resolved, secrets 
 	const op = "book voucher"
 	var members map[string]json.RawMessage
 	if json.Unmarshal(raw, &members) != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	input, err := decodeVoucherWithID(op, raw)
 	if err != nil {
@@ -118,10 +118,10 @@ func invokeVouchersBook(ctx context.Context, resolved *config.Resolved, secrets 
 	}
 	if _, byID := members["id"]; byID {
 		if len(members) != 1 {
-			return nil, providerError(op, "name either id alone or the voucher fields, not both")
+			return nil, argumentError("name either id alone or the voucher fields, not both")
 		}
 		if !validUUID(input.ID) {
-			return nil, providerError(op, "the voucher identifier must be a UUID")
+			return nil, argumentError("the voucher identifier must be a UUID")
 		}
 		client, err := Open(ctx, resolved, secrets, red)
 		if err != nil {
@@ -130,7 +130,7 @@ func invokeVouchersBook(ctx context.Context, resolved *config.Resolved, secrets 
 		return client.BookVoucher(ctx, input.ID)
 	}
 	if err := input.validate(voucherStatusOpen); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
@@ -147,10 +147,10 @@ func invokeVouchersUpdate(ctx context.Context, resolved *config.Resolved, secret
 		return nil, err
 	}
 	if !validUUID(input.ID) {
-		return nil, providerError(op, "the voucher identifier must be a UUID")
+		return nil, argumentError("the voucher identifier must be a UUID")
 	}
 	if err := input.validate(voucherStatusOpen); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
@@ -170,7 +170,7 @@ func voucherStatusOf(object rawObject) string {
 func (c *Client) BookVoucher(ctx context.Context, id string) (*createResult, error) {
 	const op = "book voucher"
 	if !validUUID(id) {
-		return nil, providerError(op, "the voucher identifier must be a UUID")
+		return nil, argumentError("the voucher identifier must be a UUID")
 	}
 	return c.updateObject(ctx, op, resourceVoucher, "/v1/vouchers", id, voucherChanged, "a voucher",
 		func(object rawObject) error {
@@ -185,7 +185,7 @@ func (c *Client) BookVoucher(ctx context.Context, id string) (*createResult, err
 func (c *Client) RecordBookedVoucher(ctx context.Context, input voucherInput) (*createResult, error) {
 	const op = "book voucher"
 	if err := input.validate(voucherStatusOpen); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	return c.postObject(ctx, op, "/v1/vouchers", voucherPayload(voucherStatusOpen, input),
 		voucherMayExist, "a voucher")
@@ -196,10 +196,10 @@ func (c *Client) RecordBookedVoucher(ctx context.Context, input voucherInput) (*
 func (c *Client) UpdateVoucher(ctx context.Context, id string, input voucherInput) (*createResult, error) {
 	const op = "update voucher"
 	if !validUUID(id) {
-		return nil, providerError(op, "the voucher identifier must be a UUID")
+		return nil, argumentError("the voucher identifier must be a UUID")
 	}
 	if err := input.validate(voucherStatusOpen); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	return c.updateObject(ctx, op, resourceVoucher, "/v1/vouchers", id, voucherChanged, "a voucher",
 		func(object rawObject) error {

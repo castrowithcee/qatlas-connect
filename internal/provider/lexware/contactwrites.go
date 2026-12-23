@@ -266,7 +266,7 @@ func decodeContactChanges(op string, raw json.RawMessage) (contactChanges, error
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&input) != nil {
-		return input, providerError(op, "the validated arguments could not be read")
+		return input, argumentError("the validated arguments could not be read")
 	}
 	return input, nil
 }
@@ -533,15 +533,15 @@ func invokeContactsUpdate(ctx context.Context, resolved *config.Resolved, secret
 		return nil, err
 	}
 	if !validUUID(input.ID) {
-		return nil, providerError(op, "the contact identifier must be a UUID")
+		return nil, argumentError("the contact identifier must be a UUID")
 	}
 	changed := input
 	changed.ID = ""
 	if changed == (contactChanges{}) {
-		return nil, providerError(op, "at least one field to change is required")
+		return nil, argumentError("at least one field to change is required")
 	}
 	if err := input.validate(true); err != nil {
-		return nil, providerError(op, err.Error())
+		return nil, argumentError(err.Error())
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
