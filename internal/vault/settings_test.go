@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
@@ -55,6 +56,7 @@ func TestUpdateBehaviourRoundTrip(t *testing.T) {
 func TestUpdateBehaviourNeedsAnEncryptedUnlockedVault(t *testing.T) {
 	lowWorkFactor(t)
 	plain := New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("gh", "token", "synthetic", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +137,7 @@ func TestUnknownUpdateBehaviourWithValidCheckValueLocks(t *testing.T) {
 	wantBehaviour(t, v, UpdateLock, ErrSettingsUntrusted)
 }
 
-func TestUpdateBehaviourSurvivesPassphraseChangeAndDecryptRemovesIt(t *testing.T) {
+func TestUpdateBehaviourSurvivesPassphraseChange(t *testing.T) {
 	v := tokenVault(t)
 	if err := v.SetUpdateBehaviour(UpdateLock); err != nil {
 		t.Fatal(err)
@@ -148,13 +150,6 @@ func TestUpdateBehaviourSurvivesPassphraseChangeAndDecryptRemovesIt(t *testing.T
 		t.Fatal(err)
 	}
 	wantBehaviour(t, reopened, UpdateLock, nil)
-
-	if err := reopened.Decrypt("other-phrase"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(v.Dir(), settingsFile)); !os.IsNotExist(err) {
-		t.Errorf("settings.age survived Decrypt: %v", err)
-	}
 }
 
 func TestEncryptCreatesNoSettingsFile(t *testing.T) {
@@ -345,6 +340,7 @@ func TestEffectiveSettingsFollowTheVaultState(t *testing.T) {
 
 	lowWorkFactor(t)
 	plain := New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("gh", "token", "synthetic", nil); err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -151,7 +152,6 @@ func TestVaultManagementCommandsRequireATerminal(t *testing.T) {
 	for _, args := range [][]string{
 		{"vault", "encrypt"},
 		{"vault", "passphrase"},
-		{"vault", "decrypt", "--confirm"},
 		{"vault", "migrate"},
 		{"vault", "approve"},
 		{"config", "rename", "connection", "wiki", "wiki-main"},
@@ -225,6 +225,7 @@ func TestCredentialSetAsksTheVaultPassphraseEvenForAKeyringCredential(t *testing
 func TestCredentialSetVaultWritesDirectlyAfterTheAdminCheckUnlocks(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-vault", "token-id", "already-there", nil); err != nil {
 		t.Fatalf("Set() = %v", err)
 	}
@@ -259,31 +260,22 @@ func TestCredentialSetVaultWritesDirectlyAfterTheAdminCheckUnlocks(t *testing.T)
 	}
 }
 
-// 'vault passphrase' and 'vault decrypt' ask for the vault's current passphrase only once: their own
-// prompt is the admin check's passphrase question, so requireAdminTerminal alone gates them, not the full
-// requireAdmin a wrong-passphrase, double-prompt run would otherwise produce.
-func TestVaultPassphraseAndDecryptAskThePassphraseOnlyOnce(t *testing.T) {
+// 'vault passphrase' asks for the vault's current passphrase only once: its own prompt is the admin check's
+// passphrase question, so requireAdminTerminal alone gates it, not the full requireAdmin a double-prompt run
+// would otherwise produce.
+func TestVaultPassphraseAsksTheCurrentOneOnlyOnce(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)
 	if err := v.Encrypt("correct-horse-battery-staple"); err != nil {
 		t.Fatalf("Encrypt() = %v", err)
 	}
 	withInteractive(t, true)
+	// The current one, then the new one and its confirmation; a further prompt finds no terminal.
+	withVaultPassphrase(t, sequencedPassphrases("correct-horse-battery-staple", "new-phrase", "new-phrase"))
 
-	asked := 0
-	withVaultPassphrase(t, func(prompt string) (string, error) {
-		asked++
-		if asked > 1 {
-			t.Fatalf("the passphrase was asked a second time")
-		}
-		return "correct-horse-battery-staple", nil
-	})
-	withVaultConfirm(t, confirming(true))
-
-	code, _, stderr := runWithInput(t, &Options{}, "",
-		"vault", "decrypt", "--confirm", "--config", configIn(dir))
+	code, _, stderr := runWithInput(t, &Options{}, "", "vault", "passphrase", "--config", configIn(dir))
 	if code != exitOK {
-		t.Fatalf("decrypt: exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
+		t.Fatalf("passphrase: exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
 	}
 }
 

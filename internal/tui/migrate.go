@@ -211,7 +211,7 @@ func (m *Model) beginVaultMigrateWrite() tea.Cmd {
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			m.screen = screenForm
 			return m.runVaultMigrateWrite(offer)
