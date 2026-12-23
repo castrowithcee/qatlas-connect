@@ -596,7 +596,7 @@ func TestUnaffectedToolsStayAllowedWithExclusions(t *testing.T) {
 	if err := c.DeleteRowFrom(ctx, "Tickets", rowID); err != nil {
 		t.Errorf("rows.delete on a reachable table = %v", err)
 	}
-	if err := c.CreateRowIn(ctx, "Tickets", map[string]json.RawMessage{"Titel": json.RawMessage(`"x"`)}); err != nil {
+	if err := c.CreateRowIn(ctx, "Tickets", map[string]json.RawMessage{"Titel": json.RawMessage(`"x"`)}, nil); err != nil {
 		t.Errorf("rows.create on a reachable table = %v", err)
 	}
 	if len(server.interns) != 0 {
