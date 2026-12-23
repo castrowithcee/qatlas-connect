@@ -86,12 +86,11 @@ func TestExistingTaskOfRefusesUnmodeledContent(t *testing.T) {
 		return wrap("BEGIN:VTODO\r\nUID:u1\r\nSUMMARY:S\r\n" + extra + "END:VTODO\r\n")
 	}
 	for name, data := range map[string]string{
-		"rrule":   task("RRULE:FREQ=DAILY\r\n"),
-		"alarm":   task("BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nDESCRIPTION:x\r\nEND:VALARM\r\n"),
-		"attach":  task("ATTACH:https://example.invalid/a\r\n"),
-		"x prop":  task("X-CUSTOM:1\r\n"),
-		"dtstart": task("DTSTART:20260310T090000Z\r\n"),
-		"two":     wrap("BEGIN:VTODO\r\nUID:u1\r\nEND:VTODO\r\nBEGIN:VTODO\r\nUID:u2\r\nEND:VTODO\r\n"),
+		"rrule":  task("RRULE:FREQ=DAILY\r\n"),
+		"alarm":  task("BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nDESCRIPTION:x\r\nEND:VALARM\r\n"),
+		"attach": task("ATTACH:https://example.invalid/a\r\n"),
+		"x prop": task("X-CUSTOM:1\r\n"),
+		"two":    wrap("BEGIN:VTODO\r\nUID:u1\r\nEND:VTODO\r\nBEGIN:VTODO\r\nUID:u2\r\nEND:VTODO\r\n"),
 		"cal prop": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//x//EN\r\nX-WR-CALNAME:n\r\n" +
 			"BEGIN:VTODO\r\nUID:u1\r\nEND:VTODO\r\nEND:VCALENDAR\r\n",
 	} {

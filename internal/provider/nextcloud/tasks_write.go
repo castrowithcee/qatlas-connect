@@ -54,9 +54,8 @@ var tasksCreate = capability.Descriptor{
 		"object itself and generates its UID and resource id; nothing raw comes from an argument. Without " +
 		"parent_uid one read-only pre-check of the calendar refuses a read-only calendar or one without tasks; " +
 		"with it one query of the calendar must find exactly one task with that UID, otherwise nothing is " +
-		"written. Then one PUT that never replaces an existing task stores it. A task created with start, " +
-		"location, or url cannot be replaced or completed with calendar.tasks.update. Recurrence and alarms are not " +
-		"supported. The request is never repeated after an unclear result",
+		"written. Then one PUT that never replaces an existing task stores it. " +
+		"Recurrence and alarms are not supported. The request is never repeated after an unclear result",
 	Tags: []string{"nextcloud", "calendar", "task", "create"}, Provider: Provider,
 	Risk: eventWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + taskFieldSchemas + `,` +
@@ -81,19 +80,22 @@ var tasksCreate = capability.Descriptor{
 
 var tasksUpdate = capability.Descriptor{
 	ID: Provider + ".calendar.tasks.update", Version: 1, Title: "Replace a Nextcloud calendar task",
-	Description: "Replace one task of a bound calendar completely by structured fields, bound to its etag; this is " +
-		"also how a task is completed. One read-only pre-check reads the task and refuses a changed etag and " +
-		"a task with content Qatlas Connect does not write, such as recurrence, alarms, attachments, or extensions; then " +
-		"one PUT with the etag follows. UID and parent relation are kept and SEQUENCE raised. A read-only " +
-		"calendar is refused by Nextcloud. The request is never repeated after an unclear result",
+	Description: "Change one task of a bound calendar by structured fields, bound to its etag; this is also how a task is " +
+		"completed. " +
+		"Every optional argument the call omits keeps the stored value; an empty value removes it. " +
+		"One read-only pre-check reads the task and refuses a changed etag and a task with content Qatlas Connect " +
+		"does not write, such as recurrence, alarms, attachments, or extensions; then one PUT with the etag follows. " +
+		"UID and parent relation are kept and SEQUENCE raised. A read-only calendar is refused by Nextcloud. The " +
+		"request is never repeated after an unclear result",
 	Tags: []string{"nextcloud", "calendar", "task", "update"}, Provider: Provider,
 	Risk: eventWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + eventIDArgSchema + `,` +
-		eventETagArgSchema + `,` + taskFieldSchemas + `},"required":["calendar","id","etag","title"],"additionalProperties":false}`),
+		eventETagArgSchema + `,` + dav.UpdateSchema(taskFieldSchemas+`,`+dav.TaskCreateExtraSchemas) +
+		`},"required":["calendar","id","etag","title"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + eventWriteOutProps + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"updated":{"type":"boolean"}},"required":["calendar","id","uid","updated"],` +
 		`"additionalProperties":false}`),
-	Arguments: append([]capability.Argument{calendarArgument, taskIDArgument, taskETagArgument}, taskFieldArguments...),
+	Arguments: slices.Concat([]capability.Argument{calendarArgument, taskIDArgument, taskETagArgument}, dav.UpdateArguments(slices.Concat(taskFieldArguments, dav.TaskCreateExtraArguments))),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Task id"},
 		{Name: "uid", Description: "iCalendar UID of the task, kept"},
@@ -210,7 +212,7 @@ func invokeTasksUpdate(ctx context.Context, resolved *config.Resolved, secrets *
 	if err != nil {
 		return nil, err
 	}
-	body, err := draft.Encode(op, current.UID, current.Carry, time.Now())
+	body, err := draft.Replace(op, current, dav.Named(raw), time.Now())
 	if err != nil {
 		return nil, err
 	}
