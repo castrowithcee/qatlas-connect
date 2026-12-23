@@ -49,8 +49,8 @@ var calendarColorArgument = capability.Argument{
 
 var calendarsCreate = capability.Descriptor{
 	ID: Provider + ".calendar.calendars.create", Version: 1, Title: "Create a Nextcloud calendar",
-	Description: "Create one calendar of the bound Nextcloud identity with a display name, an optional colour, and " +
-		"the component types it takes (events, tasks, or both). Qatlas Connect generates the calendar id; nothing raw " +
+	Description: "Create one calendar of the bound Nextcloud identity with a display name, the component types it " +
+		"takes (events, tasks, or both), and optional settings. Qatlas Connect generates the calendar id; nothing raw " +
 		"comes from an argument. It needs the general calendar target of the connection and binds the new " +
 		"calendar. One MKCALENDAR follows without a pre-check; the request is never repeated after an unclear " +
 		"result",
@@ -59,15 +59,15 @@ var calendarsCreate = capability.Descriptor{
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarNameSchema + `,` +
 		`"color":{"type":"string","pattern":"` + calendarColorExpr + `"},` +
 		`"components":{"type":"array","minItems":1,"maxItems":2,"uniqueItems":true,` +
-		`"items":{"type":"string","enum":["VEVENT","VTODO"]}}},` +
+		`"items":{"type":"string","enum":["VEVENT","VTODO"]}},` + calendarCreateSchema + `},` +
 		`"required":["name"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarWriteOutProps + `,` +
 		`"created":{"type":"boolean"}},"required":["id","created"],"additionalProperties":false}`),
-	Arguments: []capability.Argument{
+	Arguments: append([]capability.Argument{
 		{Name: "name", Description: "Display name, at most 128 characters, no control characters", Required: true},
 		calendarColorArgument,
 		{Name: "components", Description: "Component types as a subset of VEVENT and VTODO; both by default"},
-	},
+	}, calendarCreateOptionArguments...),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Generated id of the calendar, the calendar argument of the other calendar tools"},
 		{Name: "created", Description: "True when Nextcloud created the calendar"},
@@ -134,6 +134,7 @@ type calendarWriteArguments struct {
 	Name       string   `json:"name"`
 	Color      string   `json:"color"`
 	Components []string `json:"components"`
+	calendarCreateOptions
 }
 
 // checkCalendarName returns the trimmed display name, or refuses an empty, long, or control-character name.
@@ -158,7 +159,7 @@ func checkCalendarColor(op, color string) (string, error) {
 }
 
 // mkcalendarBody builds the MKCALENDAR body from checked values; every value is escaped.
-func mkcalendarBody(name, color string, components []string) string {
+func mkcalendarBody(name, color string, components []string, options string) string {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` +
 		`<c:mkcalendar xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:" xmlns:a="http://apple.com/ns/ical/">` +
@@ -170,7 +171,7 @@ func mkcalendarBody(name, color string, components []string) string {
 	for _, component := range components {
 		b.WriteString(`<c:comp name="` + xmlText(component) + `"/>`)
 	}
-	b.WriteString(`</c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`)
+	b.WriteString(`</c:supported-calendar-component-set>` + options + `</d:prop></d:set></c:mkcalendar>`)
 	return b.String()
 }
 
@@ -241,6 +242,10 @@ func invokeCalendarsCreate(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
+	options, err := input.properties(op)
+	if err != nil {
+		return nil, err
+	}
 	id, err := dav.RandomID()
 	if err != nil || checkSegment(id) != nil {
 		return nil, providerError(op, "a calendar id could not be generated")
@@ -250,7 +255,7 @@ func invokeCalendarsCreate(ctx context.Context, resolved *config.Resolved, secre
 		return nil, err
 	}
 	status, _, err := client.calendarSend(ctx, op, methodMkcalendar, client.calendarHome(id),
-		mkcalendarBody(name, color, components), map[int]string{
+		mkcalendarBody(name, color, components, options), map[int]string{
 			http.StatusMethodNotAllowed: "a calendar with this id already exists, nothing was created",
 			http.StatusConflict:         "Nextcloud cannot create a calendar here, nothing was created",
 		})
