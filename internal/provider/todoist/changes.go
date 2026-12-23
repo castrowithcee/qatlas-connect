@@ -92,27 +92,6 @@ var taskFieldArguments = []capability.Argument{
 	{Name: "duration_unit", Description: "minute or day; together with duration"},
 }
 
-var tasksCreate = taskTool(changing(capability.EffectCreate, capability.IdempotencyNonIdempotent, descriptor("tasks",
-	"create", "Create a Todoist task",
-	"Create one task in a project of an explicit Todoist connection, optionally in a section or below a parent "+
-		"task of that connection; a repeated call creates a second task"+retryNote,
-	[]string{"tasks", "create"},
-	`{"type":"object","properties":{"content":`+contentSchema+`,"project_id":`+idSchema+`,"section_id":`+idSchema+`,`+
-		`"parent_id":`+idSchema+`,`+taskFieldInput+`},"required":["content"],"additionalProperties":false}`,
-	json.RawMessage(taskSchema),
-	append([]capability.Argument{
-		{Name: "content", Description: "Task title, at most 500 characters on one line", Required: true},
-		{Name: "project_id", Description: "Project of the connection; the connection's only project when omitted, " +
-			"the Inbox on a * connection", Target: "project"},
-		{Name: "section_id", Description: "Section of a project of the connection; excludes parent_id"},
-		{Name: "parent_id", Description: "Task of the connection the new task becomes a subtask of; excludes section_id"},
-	}, taskFieldArguments...),
-	taskOutputFields,
-	[]capability.Example{{
-		Description: "Create a task due tomorrow",
-		Arguments:   json.RawMessage(`{"content":"Send the invoice","project_id":"6XGgm6PHrGgMpCFX","due_string":"tomorrow"}`),
-	}})))
-
 var tasksUpdate = taskTool(changing(capability.EffectUpdate, capability.IdempotencyIdempotent, descriptor("tasks", "update",
 	"Update a Todoist task",
 	"Change the content, description, labels, priority, assignee, due date, or duration of one task of an "+
@@ -189,23 +168,6 @@ var tasksDelete = listedOnly(changing(capability.EffectDelete, capability.Idempo
 	[]string{"tasks", "delete"},
 	taskIDInput, changeOutput("deleted"), taskIDArgument, changeFields,
 	[]capability.Example{{Description: "Delete a task", Arguments: json.RawMessage(`{"task_id":"6X7rM8997g3RQmvh"}`)}})))
-
-var commentsCreate = changing(capability.EffectCreate, capability.IdempotencyNonIdempotent, descriptor("comments",
-	"create", "Create a Todoist comment",
-	"Add one text comment to exactly one task or one project of an explicit Todoist connection, without an "+
-		"attachment; a repeated call adds a second comment"+retryNote,
-	[]string{"comments", "create"},
-	`{"type":"object","properties":{"task_id":`+idSchema+`,"project_id":`+idSchema+`,"content":`+commentTextSchema+`},`+
-		`"required":["content"],"additionalProperties":false}`,
-	json.RawMessage(commentSchema),
-	[]capability.Argument{
-		{Name: "task_id", Description: "Task to comment on; give task_id or project_id"},
-		{Name: "project_id", Description: "Project of the connection to comment on"},
-		{Name: "content", Description: "Comment text in Markdown, at most 15000 characters; stored as given", Required: true},
-	},
-	commentOutputFields,
-	[]capability.Example{{Description: "Comment on a task",
-		Arguments: json.RawMessage(`{"task_id":"6X7rM8997g3RQmvh","content":"Waiting for the signed offer"}`)}}))
 
 var commentIDSchema = `"comment_id":` + idSchema
 
@@ -444,62 +406,6 @@ func (c *Client) taskInScope(ctx context.Context, op, id string) error {
 	return err
 }
 
-func prepareTasksCreate(bound scope, arguments struct {
-	ProjectID string `json:"project_id"`
-	SectionID string `json:"section_id"`
-	ParentID  string `json:"parent_id"`
-	taskFields
-}) (run, error) {
-	const op = "create task"
-	if arguments.Content == nil {
-		return nil, invalidRequest("content is required")
-	}
-	if err := checkIDs(map[string]string{"project_id": arguments.ProjectID, "section_id": arguments.SectionID,
-		"parent_id": arguments.ParentID}); err != nil {
-		return nil, err
-	}
-	if err := arguments.check(); err != nil {
-		return nil, err
-	}
-	if err := bound.selectProject(arguments.ProjectID); err != nil {
-		return nil, err
-	}
-	if arguments.SectionID != "" && arguments.ParentID != "" {
-		return nil, invalidRequest("name section_id or parent_id, not both; a subtask stays in the section of its parent")
-	}
-	project, section := arguments.ProjectID, arguments.SectionID
-	// Without a place a task lands in the inbox, which an exclusion could name, so only an unrestricted
-	// connection may omit it.
-	if project == "" && section == "" && arguments.ParentID == "" && !bound.unrestricted() {
-		var ok bool
-		if project, section, ok = bound.defaultPlacement(); !ok {
-			return nil, invalidRequest("name project_id, section_id, or parent_id; a connection with several " +
-				"targets has no default place")
-		}
-	}
-	body := arguments.body()
-	return func(ctx context.Context, c *Client) (any, error) {
-		resolved, err := c.placement(ctx, op, project, section, arguments.ParentID)
-		if err != nil {
-			return nil, err
-		}
-		if resolved != "" {
-			body["project_id"] = resolved
-		}
-		if section != "" {
-			body["section_id"] = section
-		}
-		if arguments.ParentID != "" {
-			body["parent_id"] = arguments.ParentID
-		}
-		var raw rawTask
-		if err := c.change(ctx, op, http.MethodPost, "/tasks", body, &raw); err != nil {
-			return nil, err
-		}
-		return c.changedTask(ctx, op, raw)
-	}, nil
-}
-
 func prepareTasksUpdate(_ scope, arguments struct {
 	TaskID        string `json:"task_id"`
 	ClearDue      bool   `json:"clear_due"`
@@ -621,51 +527,6 @@ func prepareTaskState(op, method, suffix, result string) func(scope, struct {
 			return &Change{ID: arguments.TaskID, Result: result}, nil
 		}, nil
 	}
-}
-
-func prepareCommentsCreate(bound scope, arguments struct {
-	TaskID    string `json:"task_id"`
-	ProjectID string `json:"project_id"`
-	Content   string `json:"content"`
-}) (run, error) {
-	const op = "create comment"
-	if (arguments.TaskID == "") == (arguments.ProjectID == "") {
-		return nil, invalidRequest("name exactly one of task_id and project_id")
-	}
-	if err := checkIDs(map[string]string{"task_id": arguments.TaskID, "project_id": arguments.ProjectID}); err != nil {
-		return nil, err
-	}
-	if err := checkComment(arguments.Content); err != nil {
-		return nil, err
-	}
-	if err := bound.selectProject(arguments.ProjectID); err != nil {
-		return nil, err
-	}
-	body := map[string]any{"content": arguments.Content}
-	if arguments.TaskID != "" {
-		body["task_id"] = arguments.TaskID
-	} else {
-		body["project_id"] = arguments.ProjectID
-	}
-	return func(ctx context.Context, c *Client) (any, error) {
-		if err := c.requireProject(ctx, op, arguments.ProjectID); err != nil {
-			return nil, err
-		}
-		if arguments.TaskID != "" {
-			if err := c.taskInScope(ctx, op, arguments.TaskID); err != nil {
-				return nil, err
-			}
-		}
-		var raw rawComment
-		if err := c.change(ctx, op, http.MethodPost, "/comments", body, &raw); err != nil {
-			return nil, err
-		}
-		if raw.ID == "" {
-			return nil, invalidChange(op, true)
-		}
-		comment := commentOf(raw)
-		return &comment, nil
-	}, nil
 }
 
 func prepareCommentsUpdate(_ scope, arguments struct {

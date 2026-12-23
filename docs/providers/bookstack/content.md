@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # BookStack content
@@ -163,7 +163,7 @@ is checked on the client; shelves, hits without a book, and hits outside the tar
 hold fewer hits than `count`.
 
 A hit carries `tags` (at most 50) and previews (`preview_name`, `preview_content`). The previews are untrusted HTML, cut to 2000 characters; never
-render or run them. `total` is the number BookStack reports and is an estimate. On a connection with targets, `book` and `chapter` of a hit carry only `id` unless that book or chapter is bound.
+render or run them. `total` is the number BookStack reports and is an estimate; it may count hits outside the targets and exclusions, except on a connection bound to pages alone. On a connection with targets, `book` and `chapter` of a hit carry only `id` unless that book or chapter is bound.
 
 ## Export
 

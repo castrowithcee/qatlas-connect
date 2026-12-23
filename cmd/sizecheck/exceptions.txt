@@ -3070,18 +3070,15 @@ internal/provider/telegram/editmedia_test.go:TestEditMediaUploadsLocalFileAsMult
 internal/provider/telegram/editmedia_test.go:TestEditToolsRiskGroupAndProfiles 42 18
 internal/provider/telegram/editmedia_test.go:TestEditValuesRejectedBeforeIO 66 7
 internal/provider/telegram/files.go:invokeFilesDownloadWith 71 19
-internal/provider/telegram/forward.go:(*Client).transfer 54 16
 internal/provider/telegram/forward_test.go:TestTransferDescriptors 29 19
 internal/provider/telegram/gifts_test.go:TestGiftMembersAreInSchemaAndFields 71 18
 internal/provider/telegram/inline_test.go:TestUpdatesListShowsInlineUpdatesOnlyWithTheBotTarget 35 23
-internal/provider/telegram/interactions.go 514
 internal/provider/telegram/interactions.go:(PollOptions).validate 44 34
 internal/provider/telegram/interactions_test.go:TestInteractionBodiesAndPaths 69 25
 internal/provider/telegram/interactions_test.go:TestInteractionsRiskGroupAndAllowList 32 16
 internal/provider/telegram/media.go 862
 internal/provider/telegram/media.go:(*Client).parseSent 43 21
 internal/provider/telegram/media.go:(*Client).sendAlbum 78 20
-internal/provider/telegram/media.go:(*Client).sendSingle 55 17
 internal/provider/telegram/media_test.go:TestAlbumBuildsMediaWithAttachReferencesInOneRequest 41 18
 internal/provider/telegram/media_test.go:TestLivePhotoSendsOneMultipartRequestWithBothFiles 40 16
 internal/provider/telegram/media_test.go:TestMediaSchemaBoundsMatchTheCode 50 22
@@ -3113,13 +3110,9 @@ internal/provider/telegram/stickermeta.go 556
 internal/provider/telegram/stickermeta.go:invokeStickersetsSetThumbnailWith 79 19
 internal/provider/telegram/stickermeta_test.go:TestStickerMetaToolsRejectBeforeSecretsAndIO 91 12
 internal/provider/telegram/stickerorder_test.go:TestStickerOrderToolsRejectBeforeSecretsAndIO 101 15
-internal/provider/telegram/stickers.go 555
-internal/provider/telegram/stickers.go:invokeStickersSendWith 73 23
 internal/provider/telegram/stickers_test.go:TestStickerReadsPrintEveryDocumentedField 65 13
 internal/provider/telegram/stickers_test.go:TestStickerSetGetUsesAllowListAndRefsOnlyWithBot 44 27
-internal/provider/telegram/stickersets.go 530
 internal/provider/telegram/stickersets.go:invokeStickersUploadFileWith 62 14
-internal/provider/telegram/stickersets.go:invokeStickersetsCreateWith 69 17
 internal/provider/telegram/stickersets_test.go:TestStickerSetToolsRejectBeforeSecretsAndIO 82 20
 internal/provider/telegram/stickersets_test.go:TestStickerUploadFileSendsAnExactMultipartBodyAndReturnsABotRef 37 16
 internal/provider/telegram/stories.go 606
@@ -3151,7 +3144,6 @@ internal/provider/todoist/browse.go:browseResolveURL 42 19
 internal/provider/todoist/browse_test.go:TestBrowseProjectTreeAcrossPages 63 16
 internal/provider/todoist/changes.go 763
 internal/provider/todoist/changes.go:(taskFields).check 54 33
-internal/provider/todoist/changes.go:prepareTasksCreate 55 17
 internal/provider/todoist/changes.go:prepareTasksUpdate 46 20
 internal/provider/todoist/changes_test.go:TestChangesAreRefusedBeforeAnyIO 87 10
 internal/provider/todoist/changes_test.go:TestTaskChangesSendOneRequestEach 103 18
