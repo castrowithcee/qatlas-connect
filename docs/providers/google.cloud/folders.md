@@ -56,6 +56,9 @@ the call is refused before any request.
 - `display_name` is 3 to 30 characters: letters and digits, with spaces, hyphens, and underscores between them,
   starting and ending with a letter or digit. It must be unique among the folders of the same parent: a name that
   is taken ends as a `provider-error` that starts with `conflict`, also for `create`, which is not idempotent.
+- `create` does not offer the `tags` of the folder: Google marks
+  [adding tags at folder creation](https://cloud.google.com/resource-manager/docs/creating-managing-folders) as
+  Preview.
 - A parent of `create`, `current_parent`, and `destination_parent` is `organizations/ID` or `folders/ID`. An
   organization counts only if the connection names exactly that organization as a target, also a connection
   without targets is refused before any request. A folder counts without targets, as a folder target, or below a

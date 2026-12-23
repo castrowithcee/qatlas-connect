@@ -18,11 +18,12 @@ func init() {
 	registerGuard("ses-tracking-domain", checkSESTrackingDomain)
 }
 
-// checkSESTrackingDomain keeps the redirect domain of tracking options mandatory where the model no longer
-// demands it.
+// checkSESTrackingDomain keeps the redirect domain of tracking options mandatory, except with message
+// threading, for which the API makes it optional.
 func checkSESTrackingDomain(_ binding, _ string, args map[string]any) error {
 	if options, ok := args["tracking_options"].(map[string]any); ok {
-		if _, ok := options["custom_redirect_domain"]; !ok {
+		_, threading := options["message_threading"]
+		if _, ok := options["custom_redirect_domain"]; !ok && !threading {
 			return &provider.InvalidRequestError{Message: "tracking_options.custom_redirect_domain is required"}
 		}
 	}

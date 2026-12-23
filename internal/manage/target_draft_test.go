@@ -14,6 +14,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // Every vault of these tests lives in a fresh temporary directory and every provider is a fake, so nothing
@@ -233,6 +234,7 @@ func TestDraftTargetsNeedSavedSecrets(t *testing.T) {
 
 func TestDraftTargetsWithoutEncryptedVaultReadLikeAConnectionTest(t *testing.T) {
 	plain := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("vault-cred", "token", canarySecret, nil); err != nil {
 		t.Fatal(err)
 	}

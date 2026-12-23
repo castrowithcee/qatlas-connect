@@ -8,6 +8,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const retentionPassphrase = "retention-phrase"
@@ -99,6 +100,7 @@ func TestUntrustedSettingsAgeNeverTruncates(t *testing.T) {
 func TestUnencryptedVaultKeepsNinetyDays(t *testing.T) {
 	root := t.TempDir()
 	v := vault.New(root)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("gh", "token", "synthetic", nil); err != nil {
 		t.Fatal(err)
 	}

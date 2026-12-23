@@ -154,17 +154,21 @@ var sesContactTools = []Operation{
 	sesContactWrite(Operation{
 		Operation: "CreateContactList", Object: "contact-list", Action: "create",
 		Title: "Create an SES contact list",
-		Description: "Create a contact list with optional topics, description, and tags. Each topic has a default " +
+		Description: "Create a contact list with optional topics, description, attribute schema, and tags. Each topic has a default " +
 			"subscription status for contacts that state no preference. Needs ses:CreateContactList, and ses:TagResource " +
 			"with tags. Not repeated after an unclear outcome: read the list before trying again. " + sesWriteRule,
 		Arguments: map[string]Argument{
 			"ContactListName": {Description: descSESListName},
-			"Topics":          {Description: descSESTopics},
-			"Description":     {Description: descSESListDesc},
-			"Tags":            {Description: descSESTags},
+			"Topics": {Description: descSESTopics + ", and optionally subscription_management (ENABLED when left out, DISABLED " +
+				"for no unsubscribe link and no subscription check); it cannot be changed later"},
+			"Description": {Description: descSESListDesc},
+			"AttributesSchema": {Description: "Attributes of the contacts as a map of name to type (STRING, NUMBER, BOOLEAN, DATE), " +
+				"at most 20; names have no spaces or $, do not start with ses:, are not *, and use . for up to 5 levels"},
+			"Tags": {Description: descSESTags},
 		},
+		Guards:   []string{"ses-attributes-schema"},
 		Limits:   sesTagLimits,
-		Examples: []Example{{Description: "Create a list with one topic", Arguments: `{"contact_list_name":"newsletter","topics":[{"topic_name":"news","display_name":"News","default_subscription_status":"OPT_IN"}]}`}},
+		Examples: []Example{{Description: "Create a list with one topic", Arguments: `{"contact_list_name":"newsletter","topics":[{"topic_name":"news","display_name":"News","default_subscription_status":"OPT_IN"}],"attributes_schema":{"company":"STRING","signup_date":"DATE"}}`}},
 	}, "create", "non-idempotent", "contact-list"),
 	sesContactWrite(Operation{
 		Operation: "UpdateContactList", Object: "contact-list", Action: "update",
@@ -233,14 +237,15 @@ var sesContactTools = []Operation{
 			"before trying again. " + sesWriteRule,
 		Release: []Release{{Member: "AttributesData", Reason: reasonSESAttributes}},
 		Arguments: map[string]Argument{
-			"ContactListName":  {Description: descSESListName},
-			"EmailAddress":     {Description: descSESAddress},
-			"TopicPreferences": {Description: descSESTopicPref},
-			"UnsubscribeAll":   {Description: descSESUnsub},
-			"AttributesData":   {Description: descSESAttrs},
+			"ContactListName":           {Description: descSESListName},
+			"EmailAddress":              {Description: descSESAddress},
+			"TopicPreferences":          {Description: descSESTopicPref},
+			"UnsubscribeAll":            {Description: descSESUnsub},
+			"AttributesData":            {Description: descSESAttrs},
+			"DefaultSubscriptionStatus": {Description: "INHERIT (the default of the topics, also when left out) or OPT_OUT"},
 		},
 		Limits:   sesAddressLimit,
-		Examples: []Example{{Description: "Add a contact that opts in to a topic", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>","topic_preferences":[{"topic_name":"news","subscription_status":"OPT_IN"}]}`}},
+		Examples: []Example{{Description: "Add a contact that opts in to a topic", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>","topic_preferences":[{"topic_name":"news","subscription_status":"OPT_IN"}],"default_subscription_status":"OPT_OUT"}`}},
 	}, "create", "non-idempotent", "contact"),
 	sesContactWrite(Operation{
 		Operation: "UpdateContact", Object: "contact", Action: "update",
@@ -269,4 +274,10 @@ var sesContactTools = []Operation{
 		Limits:   sesAddressLimit,
 		Examples: []Example{{Description: "Remove a contact", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>"}`}},
 	}, "delete", "non-idempotent", "contact"),
+}
+
+func init() {
+	declareGuards(
+		"ses-attributes-schema",
+	)
 }

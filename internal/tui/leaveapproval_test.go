@@ -1,21 +1,28 @@
 package tui
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/approval"
 )
 
 // Saving from the leave question does what F2 does: the change is approved, and the editor is not left busy.
 func TestSavingFromTheLeaveQuestionApprovesTheConnection(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
-	store, _, _ := newApprovalFixture(t, dir, passphrase)
+	store, cfg, v := newApprovalFixture(t, dir, passphrase)
+	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+		t.Fatalf("Approve() = %v", err)
+	}
 	m := openApprovalModel(t, store, dir)
 
 	openEntryForm(t, m, sectionConnections, "personal")
 	focusRole(t, m, "description")
 	typeText(t, m, "for the wiki")
+	m.field(pathsLabel).entries = []string{t.TempDir()}
 	pump(t, m, "esc")
 	if m.screen != screenLeave {
 		t.Fatalf("screen %v, want the leave question", m.screen)
