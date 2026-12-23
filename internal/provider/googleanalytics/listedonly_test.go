@@ -30,7 +30,7 @@ func TestDeletionsOfEntitiesWithoutRestoreAreListedOnlyAndInNoProfile(t *testing
 		annotationsDeleteID: "write", channelGroupsDeleteID: "write", adsLinksDeleteID: "write",
 		firebaseLinksDeleteID: "write", bigQueryLinksDeleteID: "write", adsenseLinksDeleteID: "write",
 		searchAdsLinksDeleteID: "write", dv360LinksDeleteID: "write", dv360ProposalsCancelID: "write",
-		dv360ProposalsDeleteID: "write", rollupLinksDeleteID: "write", accessBindingsDeleteID: accessBindingsProfile}
+		dv360ProposalsDeleteID: "write", rollupLinksDeleteID: "write"}
 	for id, home := range kept {
 		d, _, found := reg.Lookup(id)
 		if !found || d.RequiresToolAllowList {

@@ -62,7 +62,7 @@ func (r *recordReader) Read(p []byte) (int, error) {
 //
 // The remaining gap: the manual documents no condition for the MOVE, so a file created or changed between
 // the final stat and the MOVE is overwritten (create) or replaced regardless of its version (update).
-func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upload *localfile.Upload, create bool, match string, times http.Header) (string, error) {
+func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upload localfile.UploadFile, create bool, match string, times http.Header) (string, error) {
 	if err := uploadGate(create)(c.scope, op, rel); err != nil {
 		return "", err
 	}
@@ -75,7 +75,7 @@ func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upl
 	}
 	destination := c.requestURL(rel)[len(c.origin):]
 	folder := c.uploadURL(id)
-	total := strconv.FormatInt(upload.Size, 10)
+	total := strconv.FormatInt(upload.FileSize(), 10)
 	fail := func(err error) (string, error) {
 		c.abortUpload(ctx, folder)
 		return "", err
@@ -92,9 +92,9 @@ func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upl
 	}
 	response.Body.Close()
 
-	count := chunkCount(upload.Size)
+	count := chunkCount(upload.FileSize())
 	for n := int64(1); n <= count; n++ {
-		length := min(chunkSize, upload.Size-(n-1)*chunkSize)
+		length := min(chunkSize, upload.FileSize()-(n-1)*chunkSize)
 		source := &recordReader{r: io.LimitReader(upload, length)}
 		response, err := c.chunkRequest(ctx, http.MethodPut, folder+"/"+strconv.FormatInt(n, 10), destination, total, source, length, nil)
 		if err != nil {

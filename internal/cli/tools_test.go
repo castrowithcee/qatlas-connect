@@ -1169,7 +1169,7 @@ func TestLargeCatalogGrowsOnlyTheData(t *testing.T) {
 
 // Acceptance 6: the public surface is the tool taxonomy: lists are nouns, single actions are verbs. The
 // replaced trees are gone from the command tree, from the help, and from the generated manpages, and the
-// former name of describe runs as a hidden alias that no help names.
+// former name of describe is gone.
 func TestPublicSurfaceIsTheToolTaxonomy(t *testing.T) {
 	root := DocumentationCommand("test")
 	want := []string{
@@ -1217,7 +1217,7 @@ func TestPublicSurfaceIsTheToolTaxonomy(t *testing.T) {
 			t.Fatal(err)
 		}
 		if singular.Match(page) {
-			t.Errorf("manpage %s names the hidden command 'qconnect tool'", entry.Name())
+			t.Errorf("manpage %s names the removed command 'qconnect tool'", entry.Name())
 		}
 	}
 
@@ -1261,7 +1261,7 @@ func TestPublicSurfaceIsTheToolTaxonomy(t *testing.T) {
 			return
 		}
 		if singular.MatchString(c.Long) || singular.MatchString(c.Short) {
-			t.Errorf("the help of %q names the hidden command 'qconnect tool'", c.CommandPath())
+			t.Errorf("the help of %q names the removed command 'qconnect tool'", c.CommandPath())
 		}
 		for _, sub := range c.Commands() {
 			walk(sub)
@@ -1270,23 +1270,11 @@ func TestPublicSurfaceIsTheToolTaxonomy(t *testing.T) {
 	walk(root)
 }
 
-// describe replaces the former tool command; the old name keeps working as a hidden alias with exactly the
-// same answer.
-func TestToolRunsAsAHiddenAliasOfDescribe(t *testing.T) {
+func TestToolIsAnUnknownCommand(t *testing.T) {
 	cfg, _, _ := catalogEnvironment(t)
-	for _, format := range [][]string{nil, {"--output", "json"}} {
-		code, described, stderr := runTools(t, nil, append([]string{"describe", "bookstack.pages.list", "--config", cfg}, format...)...)
-		if code != exitOK || stderr != "" || described == "" {
-			t.Fatalf("describe %v: exit=%d stderr=%q", format, code, stderr)
-		}
-		code, aliased, stderr := runTools(t, nil, append([]string{"tool", "bookstack.pages.list", "--config", cfg}, format...)...)
-		if code != exitOK || stderr != "" || aliased != described {
-			t.Errorf("tool %v: exit=%d stderr=%q stdout=%q, want %q", format, code, stderr, aliased, described)
-		}
-	}
-	code, _, stderr := runTools(t, nil, "tool", "bookstack.pages.list", "--connection", "alerts", "--config", cfg)
-	if code != exitUsage || !strings.HasPrefix(stderr, "qconnect: unsupported-capability: ") {
-		t.Errorf("tool with a foreign connection: exit=%d stderr=%q", code, stderr)
+	code, stdout, stderr := runTools(t, nil, "tool", "bookstack.pages.list", "--config", cfg)
+	if code != exitUsage || stdout != "" || !strings.Contains(stderr, `unknown command "tool"`) {
+		t.Errorf("exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }
 

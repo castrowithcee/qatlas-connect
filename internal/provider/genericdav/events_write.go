@@ -74,24 +74,23 @@ var eventsCreate = capability.Descriptor{
 
 var eventsUpdate = capability.Descriptor{
 	ID: Provider + ".events.update", Version: 1, Title: "Replace a calendar event",
-	Description: "Replace one event of an allow-listed calendar completely by structured fields, bound to its " +
-		"etag. The UID is kept and SEQUENCE is raised, which needs one GET before the single PUT with If-Match; " +
-		"an object that is no event is refused. " +
-		"Everything Qatlas Connect does not model, such as alarms and other properties, is lost. An event that holds " +
-		"overrides of single occurrences or more than one event component is refused. A changed etag or a " +
-		"failed precondition changes nothing. Attendees may receive an update from the server. The request is " +
-		"never repeated after an unclear result",
+	Description: "Change one event of an allow-listed calendar by structured fields, bound to its etag. " +
+		"Every optional argument the call omits keeps the stored value; an empty value removes it. " +
+		"The UID is kept and SEQUENCE is raised, which needs one GET before the single PUT with If-Match; an object " +
+		"that is no event is refused. An event that holds overrides of single occurrences or more than one event " +
+		"component is refused. A changed etag or a failed precondition changes nothing. Attendees may receive an " +
+		"update from the server. The request is never repeated after an unclear result",
 	Tags: []string{"dav", "calendar", "event", "update"}, Provider: Provider,
 	Risk: eventWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + idArgSchema + `,` +
-		etagArgSchema + `,` + eventFieldSchemas +
+		etagArgSchema + `,` + dav.UpdateSchema(eventFieldSchemas) +
 		`},"required":["calendar","id","etag","summary","start"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + writeOutProps + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"updated":{"type":"boolean"}},"required":["calendar","id","uid","updated"],` +
 		`"additionalProperties":false}`),
 	Arguments: append([]capability.Argument{calendarArgument,
 		{Name: "id", Description: "Event id as the list tool reports it", Required: true}, etagArgument},
-		eventFieldArguments...),
+		dav.UpdateArguments(eventFieldArguments)...),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Event id"},
 		{Name: "uid", Description: "iCalendar UID of the event, kept"},
