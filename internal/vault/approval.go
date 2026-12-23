@@ -155,10 +155,6 @@ func sortedOrNil(values []string) []string {
 // fingerprintLabel separates a connection fingerprint from any other use of the same hash.
 const fingerprintLabel = "qatlas-connect connection approval v1\x00"
 
-// legacyFingerprintLabel is the fingerprint label of approvals granted before the rename: accepted for
-// comparison until the next major release; never written.
-const legacyFingerprintLabel = "qatlas connection approval v1\x00"
-
 // Fingerprint returns the fingerprint of scope for the credential entry credentialID, the random id the vault
 // keeps for that entry: a credential deleted and stored again under the same name gets a new id, and with it
 // a new fingerprint. It is deterministic: lists whose order does not matter are sorted first. The connection
@@ -168,13 +164,10 @@ func Fingerprint(scope Scope, credentialID string) string {
 	return fingerprintWith(fingerprintLabel, scope, credentialID)
 }
 
-// FingerprintMatches reports whether stored is the approved fingerprint of scope for credentialID, under the
-// current label or, for an approval granted before the rename, the legacy one. The comparison is
-// constant-time and covers both labels without stopping at the first.
+// FingerprintMatches reports, in constant time, whether stored is the approved fingerprint of scope for
+// credentialID.
 func FingerprintMatches(stored string, scope Scope, credentialID string) bool {
-	current := subtle.ConstantTimeCompare([]byte(stored), []byte(Fingerprint(scope, credentialID)))
-	legacy := subtle.ConstantTimeCompare([]byte(stored), []byte(fingerprintWith(legacyFingerprintLabel, scope, credentialID)))
-	return current|legacy == 1
+	return subtle.ConstantTimeCompare([]byte(stored), []byte(Fingerprint(scope, credentialID))) == 1
 }
 
 // approvalState is the canonical form of an approved state, the one the fingerprint covers and the approvals
@@ -230,11 +223,10 @@ func fingerprintWith(label string, scope Scope, credentialID string) string {
 
 // Approval is what the vault keeps for one approved connection: the fingerprint an access must match, and the
 // scope and the credential entry it was given for, so a change can be shown field by field. It never holds a
-// secret. Its JSON is the form earlier releases kept in secrets.age. ConnectionID is the config id of the
-// connection, recorded when it is approved (see ApproveConnections) and by a rename (see CarryApproval), so
-// an approval or a copy left behind by a rename that did not finish names the connection it belongs to. An
-// approval from before the id was recorded has none. It is no trust anchor and no part of the fingerprint,
-// and an older build ignores it.
+// secret. ConnectionID is the config id of the connection, recorded when it is approved (see
+// ApproveConnections) and by a rename (see CarryApproval), so an approval or a copy left behind by a rename
+// that did not finish names the connection it belongs to. An approval from before the id was recorded has
+// none. It is no trust anchor and no part of the fingerprint, and an older build ignores it.
 type Approval struct {
 	Fingerprint  string    `json:"fingerprint"`
 	Scope        Scope     `json:"scope"`
