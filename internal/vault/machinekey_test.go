@@ -298,3 +298,15 @@ func TestNoMachineKeyWithoutTheSetting(t *testing.T) {
 		t.Fatalf("UnlockWithMachineKey() = %v, %v", ok, err)
 	}
 }
+
+// A vault opened with its machine key proves no person, so nothing may be deleted on its account.
+func TestMachineKeyGivesNoPassphraseProof(t *testing.T) {
+	v, _ := keptVault(t)
+	opened := New(filepath.Dir(v.Dir()))
+	if ok, err := opened.UnlockWithMachineKey(); !ok || err != nil {
+		t.Fatalf("UnlockWithMachineKey() = %v, %v", ok, err)
+	}
+	if opened.TakePassphraseProof() {
+		t.Error("a machine key counted as the passphrase")
+	}
+}
