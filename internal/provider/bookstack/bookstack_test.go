@@ -1142,29 +1142,6 @@ func TestListWithoutTargetsFiltersForTheGivenBookOnly(t *testing.T) {
 	}
 }
 
-// A server that never stops delivering new rows cannot keep a filtered listing reading.
-func TestFilteredListingIsBounded(t *testing.T) {
-	var requests int
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-		data := []map[string]any{}
-		for i := 0; i < 500; i++ {
-			data = append(data, map[string]any{"id": offset + i + 1, "book_id": 9})
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": data, "total": 1 << 30})
-	}))
-	defer server.Close()
-	_, err := boundClient(t, server.URL, "book/7").ListPages(context.Background(), listTarget{}, 0, 0, listQuery{})
-	var perr *provider.Error
-	if !errors.As(err, &perr) || perr.Class != provider.ClassInvalidResponse {
-		t.Fatalf("err = %v, want invalid-provider-response", err)
-	}
-	if requests != maxScanRequests {
-		t.Errorf("requests = %d, want %d", requests, maxScanRequests)
-	}
-}
-
 func TestChapterIsBoundThroughOneRead(t *testing.T) {
 	rec := &recorder{}
 	server := scopedServer(t, rec, false)

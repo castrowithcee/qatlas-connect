@@ -1,6 +1,7 @@
 package infomaniakdrive
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -110,7 +111,7 @@ var filesList = capability.Descriptor{
 	Arguments: slices.Concat([]capability.Argument{
 		driveIDArgument,
 		{Name: "folder_id", Description: "Folder identifier below the same drive; the drive's root (1) when omitted, or the one files target of a drive bound only by files targets"},
-		{Name: "cursor", Description: "Opaque cursor from a previous call's has_more page, valid only with the same filter and sort arguments; omitted for the first page"},
+		{Name: "cursor", Description: "Opaque cursor from a previous call's has_more page, valid only for the same drive and folder with the same filter and sort arguments; omitted for the first page"},
 		{Name: "limit", Description: "Entries per page, 5 to 1000; 10 when omitted"},
 	}, listFilterArguments(false), []capability.Argument{fileWithArgument}),
 	Fields: append(slices.Concat(entryFields, fileWithFields),
@@ -338,10 +339,6 @@ func invokeFilesList(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err := input.validate(filesOrderByValues, false); err != nil {
 		return nil, err
 	}
-	cursor, err := input.openCursor(input.Cursor)
-	if err != nil {
-		return nil, err
-	}
 	if err := selectDrive(resolved, input.DriveID); err != nil {
 		return nil, err
 	}
@@ -349,10 +346,12 @@ func invokeFilesList(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err != nil {
 		return nil, err
 	}
-	limit := input.Limit
-	if limit == 0 {
-		limit = defaultListLimit
+	origin := listOrigin{filesList.ID, input.DriveID, folderID}
+	cursor, err := input.openCursor(origin, input.Cursor)
+	if err != nil {
+		return nil, err
 	}
+	limit := cmp.Or(input.Limit, defaultListLimit)
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
 		return nil, err
@@ -371,7 +370,7 @@ func invokeFilesList(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err != nil {
 		return nil, err
 	}
-	page.Cursor = input.sealCursor(page.Cursor)
+	page.Cursor = input.sealCursor(origin, page.Cursor)
 	return page, nil
 }
 
