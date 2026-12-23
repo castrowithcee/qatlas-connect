@@ -239,6 +239,15 @@ func isWorkflowPath(path string) bool {
 	return len(path) >= len(workflowsDir) && strings.EqualFold(path[:len(workflowsDir)], workflowsDir)
 }
 
+// isWorkflowParent reports whether path is a directory above the workflow files. A file or a symlink written
+// there would replace the directory and every workflow in it.
+func isWorkflowParent(path string) bool {
+	return strings.EqualFold(path, ".github") || strings.EqualFold(path+"/", workflowsDir)
+}
+
+const workflowParentMessage = "path must not be .github or .github/workflows; these directories hold the " +
+	"workflow files"
+
 const workflowPutMessage = "path lies below .github/workflows/; github.workflow-files.create and " +
 	"github.workflow-files.update maintain workflow files instead, with their own workflow token requirement"
 
@@ -260,6 +269,8 @@ func checkContentsPutArguments(a *contentsWriteArguments) error {
 	switch {
 	case isWorkflowPath(a.Path):
 		return invalidRequest(workflowPutMessage)
+	case isWorkflowParent(a.Path):
+		return invalidRequest(workflowParentMessage)
 	case a.Content == "" || len(a.Content) > maxContentsPutBytes:
 		return invalidRequest(fmt.Sprintf("content must hold between 1 byte and %d KiB", maxContentsPutBytes>>10))
 	case strings.TrimSpace(a.Message) == "" || utf8.RuneCountInString(a.Message) > maxCommitMessage:
@@ -282,6 +293,8 @@ func checkContentsDeleteArguments(a *contentsWriteArguments) error {
 	switch {
 	case isWorkflowPath(a.Path):
 		return invalidRequest(workflowDeleteMessage)
+	case isWorkflowParent(a.Path):
+		return invalidRequest(workflowParentMessage)
 	case !validBlobSHA(a.SHA):
 		return invalidRequest("sha must be the blob SHA of the version to delete, as github.contents.get reports it")
 	case strings.TrimSpace(a.Message) == "" || utf8.RuneCountInString(a.Message) > maxCommitMessage:
