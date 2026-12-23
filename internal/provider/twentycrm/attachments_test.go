@@ -183,7 +183,7 @@ func TestAttachmentListSendsOneFixedFilterAndReportsNoAddress(t *testing.T) {
 		attachmentRowJSON(`"targetRocketId":"`+attOtherID+`"`, fileEntry(goodURL())),
 	}
 	serveAttachments(t, fake)
-	out, err := runAttachment(t, t.Context(), targetConnection("object/person", "object/company"), false,
+	out, err := runAttachment(t, withFiles(t.Context()), targetConnection("object/person", "object/company"), false,
 		`{"object":"person","record_id":"`+attPersonID+`","limit":4}`)
 	if err != nil {
 		t.Fatal(err)
@@ -208,14 +208,14 @@ func TestAttachmentListSendsOneFixedFilterAndReportsNoAddress(t *testing.T) {
 
 func TestAttachmentListCapsThePageAndRejectsOversizedAnswers(t *testing.T) {
 	refuse(t)
-	if _, err := runAttachment(t, t.Context(), targetConnection(), false,
+	if _, err := runAttachment(t, withFiles(t.Context()), targetConnection(), false,
 		`{"object":"person","record_id":"`+attPersonID+`","limit":101}`); err == nil {
 		t.Fatal("limit above the cap was accepted")
 	}
 	fake := okFake("")
 	fake.listed = []string{fake.row, fake.row}
 	serveAttachments(t, fake)
-	_, err := runAttachment(t, t.Context(), targetConnection(), false, `{"object":"person","record_id":"`+attPersonID+`","limit":1}`)
+	_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), false, `{"object":"person","record_id":"`+attPersonID+`","limit":1}`)
 	if classOf(err) != provider.ClassInvalidResponse {
 		t.Fatalf("more items than the limit: %v", err)
 	}
@@ -233,7 +233,7 @@ func TestAttachmentListRefusesBeforeAnyRequest(t *testing.T) {
 		"bad identifier":     {targetConnection(), `{"object":"person","record_id":"1 or 1"}`},
 		"get argument":       {targetConnection(), `{"object":"person","record_id":"` + attPersonID + `","id":"` + attachID + `"}`},
 	} {
-		_, err := runAttachment(t, t.Context(), c.resolved, false, c.args)
+		_, err := runAttachment(t, withFiles(t.Context()), c.resolved, false, c.args)
 		wantInvalid(t, err)
 		if strings.Contains(err.Error(), "message") || strings.Contains(err.Error(), attPersonID) {
 			t.Errorf("%s: error echoes input: %v", name, err)
@@ -245,7 +245,7 @@ func TestAttachmentListRefusesAnObjectWithoutATargetField(t *testing.T) {
 	fake := okFake("")
 	serveAttachments(t, fake)
 	// opportunity exists but the attachment object has no target relation to it.
-	_, err := runAttachment(t, t.Context(), targetConnection(), false, `{"object":"opportunity","record_id":"`+attPersonID+`"}`)
+	_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), false, `{"object":"opportunity","record_id":"`+attPersonID+`"}`)
 	wantInvalid(t, err)
 	if len(fake.calls) != 0 {
 		t.Fatalf("calls = %+v", fake.calls)
@@ -255,7 +255,7 @@ func TestAttachmentListRefusesAnObjectWithoutATargetField(t *testing.T) {
 func TestAttachmentGetReturnsInlineContentFetchedWithoutTheKey(t *testing.T) {
 	fake := okFake("hello")
 	serveAttachments(t, fake)
-	out, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+	out, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestAttachmentGetRefusesForeignAddressesWithoutFetching(t *testing.T) {
 		fake := okFake("secret")
 		fake.row = attachmentRowJSON(personTarget(), fileEntry(address))
 		serveAttachments(t, fake)
-		_, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+		_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 		if err == nil {
 			t.Errorf("%s: accepted", name)
 			continue
@@ -325,7 +325,7 @@ func TestAttachmentGetNamesExternalStorageForAnotherHost(t *testing.T) {
 	fake := okFake("x")
 	fake.row = attachmentRowJSON(personTarget(), fileEntry("https://bucket.s3.amazonaws.com/file/files-field/"+fileUUID+"?token="+fileToken))
 	serveAttachments(t, fake)
-	_, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+	_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 	if err == nil || !strings.Contains(err.Error(), "external storage") || fake.downloads() != 0 {
 		t.Fatalf("err = %v, calls = %+v", err, fake.calls)
 	}
@@ -338,7 +338,7 @@ func TestAttachmentGetDoesNotFollowARedirect(t *testing.T) {
 			Header: http.Header{"Location": []string{"https://bucket.s3.amazonaws.com/signed?X-Amz-Signature=abc"}}}
 	}
 	serveAttachments(t, fake)
-	_, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+	_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 	if err == nil || !strings.Contains(err.Error(), "external storage") || fake.downloads() != 1 ||
 		strings.Contains(err.Error(), "amazonaws") || strings.Contains(err.Error(), fileToken) {
 		t.Fatalf("err = %v, calls = %+v", err, fake.calls)
@@ -353,7 +353,7 @@ func TestAttachmentGetFailuresNeverQuoteTheToken(t *testing.T) {
 				Body: readCloser{bytes.NewReader([]byte("token=" + fileToken))}}
 		}
 		serveAttachments(t, fake)
-		_, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+		_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 		if err == nil || strings.Contains(err.Error(), fileToken) {
 			t.Errorf("status %d: err = %v", status, err)
 		}
@@ -369,7 +369,7 @@ func TestAttachmentGetFailuresNeverQuoteTheToken(t *testing.T) {
 		}
 		return previous.RoundTrip(request)
 	})
-	_, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+	_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 	if err == nil || strings.Contains(err.Error(), fileToken) {
 		t.Fatalf("transport failure: %v", err)
 	}
@@ -389,7 +389,7 @@ func TestAttachmentGetChecksTheTargetBeforeAnyDownload(t *testing.T) {
 		fake := okFake("secret")
 		fake.row = attachmentRowJSON(c.targets, fileEntry(goodURL()))
 		serveAttachments(t, fake)
-		_, err := runAttachment(t, t.Context(), c.resolved, true, getArgs(""))
+		_, err := runAttachment(t, withFiles(t.Context()), c.resolved, true, getArgs(""))
 		if classOf(err) != provider.ClassNotFound || fake.downloads() != 0 {
 			t.Errorf("%s: err = %v, calls = %+v", name, err, fake.calls)
 		}
@@ -400,7 +400,7 @@ func TestAttachmentGetAnswersForAnotherAttachmentAndMissingFile(t *testing.T) {
 	fake := okFake("x")
 	fake.row = strings.Replace(attachmentRowJSON(personTarget(), fileEntry(goodURL())), attachID, attOtherID, 1)
 	serveAttachments(t, fake)
-	_, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+	_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 	if classOf(err) != provider.ClassInvalidResponse || fake.downloads() != 0 {
 		t.Fatalf("different attachment: %v", err)
 	}
@@ -408,7 +408,7 @@ func TestAttachmentGetAnswersForAnotherAttachmentAndMissingFile(t *testing.T) {
 		fake = okFake("x")
 		fake.row = attachmentRowJSON(personTarget(), file)
 		serveAttachments(t, fake)
-		_, err = runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+		_, err = runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 		if err == nil || !strings.Contains(err.Error(), "no file") || fake.downloads() != 0 {
 			t.Errorf("file %q: err = %v", file, err)
 		}
@@ -416,7 +416,7 @@ func TestAttachmentGetAnswersForAnotherAttachmentAndMissingFile(t *testing.T) {
 	fake = okFake("x")
 	fake.row = attachmentRowJSON(personTarget(), `[`+fileEntry(goodURL())[1:len(fileEntry(goodURL()))-1]+`,`+fileEntry(goodURL())[1:])
 	serveAttachments(t, fake)
-	if _, err = runAttachment(t, t.Context(), targetConnection(), true, getArgs("")); classOf(err) != provider.ClassInvalidResponse {
+	if _, err = runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs("")); classOf(err) != provider.ClassInvalidResponse {
 		t.Fatalf("two files: %v", err)
 	}
 }
@@ -427,7 +427,7 @@ func TestAttachmentGetRefusesInlineContentAbove4MiB(t *testing.T) {
 		fake := okFake("")
 		fake.download = fileResponse(big, announce)
 		serveAttachments(t, fake)
-		_, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs(""))
+		_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs(""))
 		if err == nil || !strings.Contains(err.Error(), "4 MiB") {
 			t.Errorf("%s: err = %v", name, err)
 		}
@@ -435,7 +435,7 @@ func TestAttachmentGetRefusesInlineContentAbove4MiB(t *testing.T) {
 	fake := okFake("")
 	fake.download = fileResponse(big[:maxInlineFileBytes], int64(maxInlineFileBytes))
 	serveAttachments(t, fake)
-	if _, err := runAttachment(t, t.Context(), targetConnection(), true, getArgs("")); err != nil {
+	if _, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, getArgs("")); err != nil {
 		t.Fatalf("exactly 4 MiB: %v", err)
 	}
 }
@@ -447,7 +447,7 @@ func TestAttachmentGetWritesOnlyToAReleasedPathAndReplacesOnlyWithConfirmation(t
 	target := filepath.Join(dir, "offer.pdf")
 	extra := `,"local_path":` + strconv.Quote(target)
 
-	out, err := runAttachment(t, t.Context(), filesConnection(dir), true, getArgs(extra))
+	out, err := runAttachment(t, withFiles(t.Context()), filesConnection(dir), true, getArgs(extra))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,13 +459,13 @@ func TestAttachmentGetWritesOnlyToAReleasedPathAndReplacesOnlyWithConfirmation(t
 	}
 
 	fake.download = fileResponse([]byte("second"), 6)
-	if _, err := runAttachment(t, t.Context(), filesConnection(dir), true, getArgs(extra)); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
+	if _, err := runAttachment(t, withFiles(t.Context()), filesConnection(dir), true, getArgs(extra)); !errors.Is(err, localfile.ErrOverwriteNeedsConfirmation) {
 		t.Fatalf("unconfirmed overwrite: %v", err)
 	}
 	if data, _ := os.ReadFile(target); string(data) != "first" {
 		t.Errorf("file = %q, want it unchanged", data)
 	}
-	if _, err := runAttachment(t, capability.WithConfirmed(t.Context()), filesConnection(dir), true, getArgs(extra)); err != nil {
+	if _, err := runAttachment(t, capability.WithConfirmed(withFiles(t.Context())), filesConnection(dir), true, getArgs(extra)); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(target); string(data) != "second" {
@@ -474,7 +474,7 @@ func TestAttachmentGetWritesOnlyToAReleasedPathAndReplacesOnlyWithConfirmation(t
 
 	// A length that disagrees with the announced one leaves the file as it was.
 	fake.download = fileResponse([]byte("third"), 1)
-	if _, err := runAttachment(t, capability.WithConfirmed(t.Context()), filesConnection(dir), true, getArgs(extra)); err == nil {
+	if _, err := runAttachment(t, capability.WithConfirmed(withFiles(t.Context())), filesConnection(dir), true, getArgs(extra)); err == nil {
 		t.Fatal("size mismatch was accepted")
 	}
 	if data, _ := os.ReadFile(target); string(data) != "second" {
@@ -492,7 +492,7 @@ func TestAttachmentGetRefusesPathsOutsideTheReleaseBeforeAnyRequest(t *testing.T
 		"outside the release": filesConnection(released),
 		"no release":          filesConnection(""),
 	} {
-		_, err := runAttachment(t, t.Context(), resolved, true,
+		_, err := runAttachment(t, withFiles(t.Context()), resolved, true,
 			getArgs(`,"local_path":`+strconv.Quote(filepath.Join(other, "a.pdf"))))
 		var pathErr *localfile.PathError
 		if !errors.As(err, &pathErr) || strings.Contains(err.Error(), other) {
@@ -507,7 +507,7 @@ func TestAttachmentGetRefusesPathsOutsideTheReleaseBeforeAnyRequest(t *testing.T
 func TestAttachmentGetRefusesBadArgumentsBeforeAnyRequest(t *testing.T) {
 	refuse(t)
 	for _, args := range []string{`{"id":"x"}`, `{"id":"` + attachID + `","object":"person"}`, `{"id":"` + attachID + `","record_id":"` + attPersonID + `"}`} {
-		_, err := runAttachment(t, t.Context(), targetConnection(), true, args)
+		_, err := runAttachment(t, withFiles(t.Context()), targetConnection(), true, args)
 		wantInvalid(t, err)
 	}
 }

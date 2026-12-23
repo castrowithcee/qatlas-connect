@@ -67,19 +67,22 @@ var tasksCreate = capability.Descriptor{
 
 var tasksUpdate = capability.Descriptor{
 	ID: Provider + ".tasks.update", Version: 1, Title: "Replace a calendar task",
-	Description: "Replace one task of an allow-listed calendar completely by structured fields, bound to its etag; " +
-		"this is also how a task is completed. One GET reads the task first and refuses a changed etag, an object " +
-		"that is no task, and content Qatlas Connect does not write, such as recurrence, alarms, attachments, or " +
-		"extensions; then one PUT with If-Match follows. UID and parent relation are kept and SEQUENCE is " +
-		"raised. The request is never repeated after an unclear result",
+	Description: "Change one task of an allow-listed calendar by structured fields, bound to its etag; this is also how a " +
+		"task is completed. " +
+		"Every optional argument the call omits keeps the stored value; an empty value removes it. " +
+		"One GET reads the task first and refuses a changed etag, an object that is no task, and content Qatlas " +
+		"Connect does not write, such as recurrence, alarms, attachments, or extensions; then one PUT with If-Match " +
+		"follows. UID and parent relation are kept and SEQUENCE is raised. The request is never repeated after an " +
+		"unclear result",
 	Tags: []string{"dav", "calendar", "task", "update"}, Provider: Provider,
 	Risk: taskWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + idArgSchema + `,` +
-		etagArgSchema + `,` + taskFieldSchemas + `},"required":["calendar","id","etag","title"],"additionalProperties":false}`),
+		etagArgSchema + `,` + dav.UpdateSchema(taskFieldSchemas) +
+		`},"required":["calendar","id","etag","title"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + writeOutProps + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"updated":{"type":"boolean"}},"required":["calendar","id","uid","updated"],` +
 		`"additionalProperties":false}`),
-	Arguments: append([]capability.Argument{calendarArgument, taskIDArgument, taskETagArgument}, taskFieldArguments...),
+	Arguments: append([]capability.Argument{calendarArgument, taskIDArgument, taskETagArgument}, dav.UpdateArguments(taskFieldArguments)...),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Task id"},
 		{Name: "uid", Description: "iCalendar UID of the task, kept"},

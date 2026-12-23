@@ -277,7 +277,7 @@ func (o attachmentOwner) download() *tool {
 			}
 			// The target is prepared before the token is resolved, so a path outside the released directories,
 			// or a file that would be replaced without confirmation, is refused without secret access or a request.
-			download, err := localfile.CreateForDownload(ctx, resolved, *arguments.LocalPath)
+			download, err := localfile.CreateDownload(ctx, resolved, *arguments.LocalPath)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -362,11 +362,11 @@ func (o attachmentOwner) upload() *tool {
 			if arguments.LocalPath == nil {
 				return nil, nil, invalidArgument("local_path is required")
 			}
-			upload, err := localfile.OpenForUpload(ctx, resolved, *arguments.LocalPath)
+			upload, err := localfile.OpenUpload(ctx, resolved, *arguments.LocalPath)
 			if err != nil {
 				return nil, nil, err
 			}
-			if upload.Size > maxAssetBytes {
+			if upload.FileSize() > maxAssetBytes {
 				_ = upload.Close()
 				return nil, nil, invalidArgument("the file is larger than the limit of 2 GiB")
 			}
@@ -379,7 +379,7 @@ func (o attachmentOwner) upload() *tool {
 				}
 				var created object
 				if err := c.sendFile(ctx, op, o.attachmentsPath(repo, id), url.Values{"name": {name}},
-					"attachment", name, upload, upload.Size, &created); err != nil {
+					"attachment", name, upload, upload.FileSize(), &created); err != nil {
 					return nil, err
 				}
 				if got, ok := created.integer("id"); !ok || got < 1 {

@@ -709,3 +709,22 @@ func TestTokenServiceAccount(t *testing.T) {
 		t.Fatalf("error = %v, want auth", err)
 	}
 }
+
+// The cache outlives every call, so it must not keep a client ID or a service account key in its keys.
+func TestTokenCacheKeysHoldNoSecret(t *testing.T) {
+	for role, value := range map[string]string{
+		config.RoleClientID: "sample-client-id", config.RoleServiceAccountKey: "synthetic-key-file",
+	} {
+		h := newSampleHarness()
+		h.values = map[string]string{role: value}
+		if role == config.RoleClientID {
+			h.values[config.RoleRefreshToken] = "synthetic-refresh-1"
+		}
+		if err := h.call(t, &redact.Redactor{}, "sample.items.get"); err != nil {
+			t.Fatalf("%s: %v", role, err)
+		}
+		if held := fmt.Sprintf("%+v", h.cache); !strings.Contains(held, "login") || strings.Contains(held, value) {
+			t.Errorf("%s: the cache = %s, want its entry without the secret", role, held)
+		}
+	}
+}

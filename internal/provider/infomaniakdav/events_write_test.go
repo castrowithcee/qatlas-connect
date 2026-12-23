@@ -294,8 +294,8 @@ func TestEventsUpdateKeepsUIDAndSendsOneIfMatchPut(t *testing.T) {
 	if seq := e.Props.Get(ical.PropSequence); seq == nil || seq.Value != "3" {
 		t.Errorf("sequence = %+v", seq)
 	}
-	if len(e.Children) != 0 || strings.Contains(puts[0].body, "VALARM") {
-		t.Error("an unmodelled component was carried over")
+	if len(e.Children) != 1 || !strings.Contains(puts[0].body, "BEGIN:VALARM\r\nACTION:DISPLAY\r\n") {
+		t.Error("the stored alarm was not kept")
 	}
 }
 

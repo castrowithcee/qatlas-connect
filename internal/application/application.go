@@ -1196,7 +1196,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	}
 	// The secrets of the handler are resolved for the selected connection alone: an encrypted vault hands
 	// them out only when it approved that connection as it is configured now.
-	handlerCtx := c.secrets.ForConnection(ctx, resolved)
+	handlerCtx := c.secrets.ForConnection(withLocalFiles(ctx), resolved)
 	handlerCtx = secret.WithWarnings(handlerCtx, func(line string) {
 		c.lateAuditText("qconnect: warning: " + line)
 	})

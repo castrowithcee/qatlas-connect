@@ -35,7 +35,7 @@ func (e *mediaEnv) story(tool string, args map[string]any) (any, error) {
 	raw, _ := json.Marshal(args)
 	httpClient := newHTTPClient()
 	httpClient.Transport = e.transport()
-	ctx := capability.WithConfirmed(context.Background())
+	ctx := capability.WithConfirmed(withFiles(context.Background()))
 	switch tool {
 	case "post":
 		return invokeStoriesPostWith(ctx, e.resolved, e.secrets, e.red, raw, httpClient)

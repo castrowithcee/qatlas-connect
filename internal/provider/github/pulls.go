@@ -1449,7 +1449,7 @@ func (c *Client) mergeFailure(ctx context.Context, op string, number int, expect
 		}
 		return invalidRequest(fmt.Sprintf("GitHub refused to merge pull request #%d because its head branch "+
 			"changed: expected head commit %s, now %s; read the pull request again and merge with its current "+
-			"head commit, or accept the current one and merge again", number, expected, current))
+			"head commit, or accept the current one and merge again", number, expected, provider.ShownCommit(current)))
 	case methodNotAllowedMessage:
 		return &provider.Error{Class: provider.ClassProviderError, Op: op, Message: fmt.Sprintf(
 			"GitHub refused to merge pull request #%d because it is not mergeable in its current state, for "+
@@ -1473,7 +1473,7 @@ func (c *Client) mergePullRequest(ctx context.Context, a *pullArguments) (*PullR
 			return &PullRequestMerge{Number: a.Number, Merged: true, SHA: current.MergeCommitSHA}, nil
 		}
 		return nil, invalidRequest(fmt.Sprintf("pull request #%d is already merged with head commit %s, not %s",
-			a.Number, current.Head.SHA, a.SHA))
+			a.Number, provider.ShownCommit(current.Head.SHA), a.SHA))
 	}
 	payload := map[string]any{"sha": a.SHA}
 	if a.Method != "" {

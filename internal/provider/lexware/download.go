@@ -179,7 +179,7 @@ func invokeDownload(ctx context.Context, resolved *config.Resolved, secrets *sec
 	if !validUUID(input.ID) {
 		return nil, providerError(op, "the identifier must be a UUID")
 	}
-	download, err := localfile.CreateForDownload(ctx, resolved, input.LocalPath)
+	download, err := localfile.CreateDownload(ctx, resolved, input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func invokeDownload(ctx context.Context, resolved *config.Resolved, secrets *sec
 // fetchFile streams one file into download. Only an answer of 200 counts, and the announced size is checked
 // against the written content.
 func (c *Client) fetchFile(ctx context.Context, op, resource, path, accept string, explicit, draftable bool,
-	download *localfile.Download) error {
+	download localfile.DownloadFile) error {
 	if err := c.verifyOrganization(ctx, op); err != nil {
 		return err
 	}
