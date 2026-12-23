@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/application"
 )
 
 func TestNotesCreateSendsTheModificationTime(t *testing.T) {
@@ -24,7 +26,7 @@ func TestNotesCreateRefusesABadModificationTimeBeforeAnyRequest(t *testing.T) {
 	})
 	for _, value := range []string{"yesterday", "", "1794733200", "1970-01-01T00:00:00Z"} {
 		if _, err := noteWrite(t, noteWriteTools, notesCreate.ID,
-			`{"title":"T","category":"C","modified_at":"`+value+`"}`, true); err == nil {
+			`{"title":"T","category":"C","modified_at":"`+value+`"}`, true); !errors.As(err, new(*application.InvalidRequestError)) {
 			t.Errorf("%q was accepted", value)
 		}
 	}

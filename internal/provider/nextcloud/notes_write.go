@@ -165,13 +165,13 @@ type noteChange struct {
 }
 
 // noteModified turns the given time into the Unix seconds of the Notes API, which ignores 0 on creation.
-func noteModified(op string, raw *string) (*int64, error) {
+func noteModified(raw *string) (*int64, error) {
 	if raw == nil {
 		return nil, nil
 	}
 	parsed, err := time.Parse(time.RFC3339, *raw)
 	if err != nil || parsed.Unix() < 1 {
-		return nil, providerError(op, "modified_at must be an RFC 3339 time after 1970-01-01")
+		return nil, invalidChoice("modified_at must be an RFC 3339 time after 1970-01-01")
 	}
 	seconds := parsed.Unix()
 	return &seconds, nil
@@ -223,7 +223,7 @@ func invokeNotesCreate(ctx context.Context, resolved *config.Resolved, secrets *
 	if err := checkNoteFields(op, resolved, sel, input); err != nil {
 		return nil, err
 	}
-	modified, err := noteModified(op, input.ModifiedAt)
+	modified, err := noteModified(input.ModifiedAt)
 	if err != nil {
 		return nil, err
 	}
