@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-23
 ---
 
 # Google Business Profile: account admins
@@ -34,7 +34,8 @@ out with a `tools` list.
 ## google.business-profile.account-admins.update
 
 `PATCH https://mybusinessaccountmanagement.googleapis.com/v1/accounts/{account}/admins/{admin}?updateMask=role`.
-Changes the role of an existing admin. It needs confirmation and is part of the profile `write`.
+Changes the role of an existing admin. It needs confirmation and is listed-only: a connection offers it only when its
+`tools` list names it. No profile holds it.
 
 | Argument | Meaning |
 | --- | --- |
