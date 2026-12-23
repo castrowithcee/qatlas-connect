@@ -213,6 +213,7 @@ cannot start a property. Fields:
 | `birthday` | a valid date `YYYY-MM-DD` |
 | `note` | at most 4096 bytes; line breaks are kept |
 | `urls` | at most 20 `http` or `https` URLs with a host, no credentials, at most 256 bytes |
+| `nicknames`, `categories` | `contacts.create` only: at most 20 entries each, of 256 and 64 bytes, one line, one property per entry; the read tools split an entry at a comma |
 
 A `type` is one of `home`, `work`, `cell`, `voice`, `fax`, or `other`; `other` writes no type. The card may be
 at most 64 KiB. A photo and other binary data are never written.
@@ -226,9 +227,8 @@ with one GET to keep its UID, refuses without writing if the entity tag no longe
 exactly one PUT with `If-Match`. A contact that holds a property Qatlas does not model, such as a photo, a
 group kind, or an extension property, is refused before any write instead of losing that data: change it in a
 contacts application. Only `VERSION`, `UID`, `FN`, `N`, `EMAIL`, `TEL`, `ADR`, `ORG`, `TITLE`, `BDAY`, `NOTE`,
-`URL`, `PRODID`, and `REV` count as modeled.
-
-`contacts.delete` sends one DELETE with `If-Match` and the required `etag`.
+`URL`, `PRODID`, and `REV` count as modeled, so a contact created with `nicknames` or `categories` cannot be
+replaced. `contacts.delete` sends one DELETE with `If-Match` and the required `etag`.
 
 A changed entity tag (HTTP 412) is reported as a failed precondition with nothing changed. A write is sent
 once and never repeated. If its result stays open (timeout, interrupted connection, a 5xx answer, an

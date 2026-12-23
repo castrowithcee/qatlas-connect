@@ -84,4 +84,13 @@ var invoiceExamples = []capability.Example{{
 		`"gross_amount":142.8,"tax_rate_percentage":19}],` +
 		`"currency":"EUR","tax_type":"gross","shipping_type":"service",` +
 		`"shipping_date":"2026-09-12T00:00:00+02:00"}`),
+}, {
+	Description: "An English invoice with a total discount for a tax-exempt supply within the EU",
+	Arguments: json.RawMessage(`{"voucher_date":"2026-09-12T00:00:00+02:00",` +
+		`"address":{"contact_id":"11111111-2222-3333-4444-555555555555"},` +
+		`"line_items":[{"type":"custom","name":"Cable lock","quantity":2,"unit_name":"piece",` +
+		`"net_amount":20,"tax_rate_percentage":0}],` +
+		`"currency":"EUR","tax_type":"intraCommunitySupply","tax_type_note":"Tax-exempt intra-Community supply",` +
+		`"total_discount_percentage":5,"language":"en","shipping_type":"delivery",` +
+		`"shipping_date":"2026-09-12T00:00:00+02:00"}`),
 }}
