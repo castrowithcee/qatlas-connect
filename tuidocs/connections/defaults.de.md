@@ -8,6 +8,12 @@ Ein Standardwert sagt, welche **Connection** ein Tool nutzt, wenn niemand eine n
 
 Du findest die Standardwerte unter Einstellungen, als eigenen Reiter.
 
+## Die Standard-Ablage für Secrets
+
+Die Zeile über der Liste sagt, wohin die Secrets eines neuen Credentials kommen: in den `Tresor`, die geschützte Ablage für deine Secrets, oder in den `System-Schlüsselbund` dieses Rechners. Was in Klammern steht, gilt. Eine Connection braucht es dafür nicht.
+
+Von der ersten Zeile oder der leeren Liste aus erreicht {up} diese Zeile. {enter}, {left} oder {right} wechselt, ein Klick auch. Ist der System-Schlüsselbund nicht nutzbar, sagt die Zeile das und er lässt sich nicht wählen. Eine gespeicherte Wahl bleibt, bis du sie änderst. Vorhandene Credentials behalten ihre Ablage.
+
 ## Die Liste
 
 Jede Zeile paart `PROVIDER ODER TOOL` mit einer `CONNECTION`.
