@@ -182,6 +182,8 @@ func (m *Model) setHeat(on bool) tea.Cmd {
 	}
 	now := m.timeNow()
 	lv.mode, lv.from, lv.to = logModeRange, m.heatStart(now), localDay(now)
+	// The heatmap chose this range, not the user.
+	lv.pickedMode, lv.pickedRange = false, false
 	m.syncLogBar()
 	return m.loadLogs()
 }
