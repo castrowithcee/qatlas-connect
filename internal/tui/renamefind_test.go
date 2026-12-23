@@ -171,7 +171,7 @@ func TestHandRenamedConnectionIsNoticedAndAdopted(t *testing.T) {
 	wantInView(t, m, "the findings", "enter adopt")
 	wantRow(t, m, "connection", "personal", "main", "renamed by hand")
 
-	press(t, m, "enter")
+	pump(t, m, "enter")
 	if m.screen != screenRename || m.rename == nil || m.rename.plan == nil || !m.rename.plan.Adopt {
 		t.Fatalf("enter = screen %v, want the dry run of an adoption:\n%s", m.screen, screenOf(m))
 	}
