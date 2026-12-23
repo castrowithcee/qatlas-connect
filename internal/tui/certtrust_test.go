@@ -260,6 +260,7 @@ func TestApprovalNamesAddressAndIssuer(t *testing.T) {
 	if !ok {
 		t.Fatal("the connection is not open")
 	}
+	w.m.openApproveAll()
 	for lang, want := range map[i18n.Lang]string{i18n.English: "is also trusted with a certificate", i18n.German: "gilt zusätzlich ein Zertifikat"} {
 		useLanguage(t, lang)
 		text := strings.Join(approvalDetailRows(change), "\n")

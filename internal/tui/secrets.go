@@ -124,7 +124,7 @@ func storageHint(choice string) string {
 	case storageVault:
 		return tr(tSecretStorageVaultHint)
 	}
-	return tr(tSecretNothingToSetUp, secret.StoreLabel(platform))
+	return tr(tSecretStorageKeyringHint, secret.StoreName(platform))
 }
 
 // storageDetail says what each place for new secrets is for.

@@ -27,7 +27,7 @@ const reasonSESJobFilter = "the filter values the caller chooses for the export;
 // names no bucket.
 var sesJobWriteTools = []Operation{
 	sesJobWrite(Operation{
-		Operation: "CreateImportJob", Object: "import-job", Action: "create",
+		Operation: "CreateImportJob", Object: "import-job", Action: "create", ListedOnly: true,
 		Title: "Start an SES import job",
 		Description: "Start a job that reads a CSV or JSON file from S3 and puts its addresses into the suppression list " +
 			"(import_destination.suppression_list_destination with the action PUT or DELETE) or into a contact list " +
@@ -36,7 +36,7 @@ var sesJobWriteTools = []Operation{
 			"is never returned by this tool. With the action PUT, contact_list_destination.email_address_validation can " +
 			"import only addresses that pass validation; it then also needs ses:GetEmailAddressInsights and " +
 			"ses:GetSuppressedDestination. " + sesJobBucketRule + "Returns the job ID; follow the job with " +
-			"aws.ses.import-job.get. Needs ses:CreateImportJob. " + sesJobUnclear + " " + sesWriteRule,
+			"aws.ses.import-job.get. Offered only by a connection whose tools list names it. Needs ses:CreateImportJob. " + sesJobUnclear + " " + sesWriteRule,
 		Arguments: map[string]Argument{
 			"ImportDestination": {Description: "Where the addresses go: suppression_list_destination with suppression_list_import_action, or contact_list_destination with " +
 				"contact_list_name and contact_list_import_action (PUT or DELETE), and with PUT optionally " +

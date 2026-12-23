@@ -980,7 +980,7 @@ var textEN = map[textID]string{
 	tRenderNoToolIsOffered:                                         ": no tool is offered",
 	tRenderOf:                                                      "%d of %d",
 	tRenderOfTicked:                                                "%d of %d ticked",
-	tSecretNothingToSetUp:                                          "%s: nothing to set up",
+	tSecretStorageKeyringHint:                                      "system keyring: %s",
 	tSecretStorageVaultHint:                                        "vault: an encrypted file beside the configuration",
 	tSecretStorageEnvHint:                                          "environment variables: qconnect stores only their names",
 	tSecretSystemKeyringKeepsTheSecrets:                            "system keyring keeps the secrets in %s of this machine, with nothing to set up or export; vault keeps them in a file beside the configuration, encrypted to a passphrase; environment variables suit CI and containers",
