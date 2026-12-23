@@ -206,6 +206,41 @@ func TestTrustServerAddressByAddress(t *testing.T) {
 	}
 }
 
+// A yes keeps no certificate the question did not show, unless a person agreed to it before: one put into the
+// configuration by hand is dropped, also where the other server cannot be judged.
+func TestAYesKeepsOnlyCertificatesAPersonAgreedTo(t *testing.T) {
+	device, devicePEM := ownDevice(t, nil)
+	_, agreedPEM := ownDevice(t, nil)
+	_, strayPEM := ownDevice(t, nil)
+	for name, tt := range map[string]struct{ approved, stored, want string }{
+		"put in by hand":  {"", strayPEM, devicePEM},
+		"agreed before":   {agreedPEM, agreedPEM, agreedPEM + devicePEM},
+		"one of the two":  {agreedPEM, agreedPEM + strayPEM, agreedPEM + devicePEM},
+		"agreed, removed": {agreedPEM, strayPEM, devicePEM},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, plain := mailWorld(t)
+			svc := ForVault(plain.store, w.v, connlog.SurfaceTUI, nil)
+			// The server to send at is not in the own network, so it is never judged.
+			receive, send := mailDevice(t, device, config.AddressIMAPS), "smtps://203.0.113.7:465"
+			if _, _, err := approval.Approve(t.Context(), at(w.base, receive, send, tt.approved), w.v, []string{"work"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.store.Save(at(w.base, receive, send, tt.stored)); err != nil {
+				t.Fatal(err)
+			}
+			cfg, rev, err := svc.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := svc.TrustServer(cfg, rev, svc.CheckServerAddress(t.Context(), "work", nil, "receive"))
+			if err != nil || saved.Config.Services["mail"].CACertificates != tt.want {
+				t.Fatalf("TrustServer() = %v, certificates %q, want %q", err, saved.Config.Services["mail"].CACertificates, tt.want)
+			}
+		})
+	}
+}
+
 // An export and an import carry every address, and an imported address approves nothing.
 func TestAddressesSurviveExportAndImport(t *testing.T) {
 	_, svc := mailWorld(t)

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net"
@@ -122,14 +123,24 @@ func ParseAddress(raw string, forms []AddressFormMetadata) (Address, error) {
 	case u.Path != "" && forms[at].Form != AddressHTTPS:
 		return Address{}, errors.New("must end after the port; " + addressRule(forms))
 	}
-	address := Address{Form: forms[at].Form, Host: strings.ToLower(u.Hostname()), Port: forms[at].DefaultPort(),
-		Path: u.EscapedPath()}
-	if text := u.Port(); text != "" {
-		if address.Port, err = strconv.Atoi(text); err != nil || address.Port < 1 || address.Port > 65535 {
-			return Address{}, errors.New("must use a port from 1 to 65535")
-		}
+	port, ok := portOf(u, forms[at].DefaultPort())
+	if !ok {
+		return Address{}, errors.New("must use a port from 1 to 65535")
+	}
+	address := Address{Form: forms[at].Form, Host: strings.ToLower(u.Hostname()), Port: port, Path: u.EscapedPath()}
+	// Escaping can make the path longer than it was written, and the text must be readable again.
+	if len(address.String()) > maxAddressLength {
+		return Address{}, errors.New("is too long")
 	}
 	return address, nil
+}
+
+func portOf(u *url.URL, standard int) (int, bool) {
+	if u.Port() == "" {
+		return standard, true
+	}
+	port, err := strconv.Atoi(u.Port())
+	return port, err == nil && port >= 1 && port <= 65535
 }
 
 func validAddressHost(u *url.URL) bool {
@@ -177,7 +188,8 @@ func (m ProviderMetadata) AddressOf(purpose string) (AddressMetadata, bool) {
 }
 
 // ServiceAddresses returns the addresses a service reaches besides its base URL, sorted by purpose. Every key
-// of the service is among them, also one its provider does not declare.
+// of the service is among them. One its provider does not declare may be a pasted secret, so a digest stands for
+// it; its service is faulty.
 func (c *Config) ServiceAddresses(s Service) []ServiceAddress {
 	metadata, _ := c.providerCatalog().ProviderMetadata(s.Provider)
 	var out []ServiceAddress
@@ -187,6 +199,8 @@ func (c *Config) ServiceAddresses(s Service) []ServiceAddress {
 			if parsed, err := ParseAddress(address.URL, declared.Forms); err == nil {
 				address.URL = parsed.String()
 			}
+		} else {
+			address.Purpose = fmt.Sprintf("unknown-%x", sha256.Sum256([]byte(purpose)))[:16]
 		}
 		out = append(out, address)
 	}

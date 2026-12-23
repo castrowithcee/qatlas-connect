@@ -2,6 +2,7 @@ package manage
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -30,8 +31,8 @@ type ServerCheck struct {
 	Address string
 	// Certificate is what the server shows, zero where none was read.
 	Certificate config.CACertificate
-	// Changed says that the service already trusts certificates, which the shown one would replace, but for those
-	// another of its addresses may need.
+	// Changed says that the service already trusts certificates, which the shown one would replace, but for those a
+	// person agreed to and another of its addresses may need.
 	Changed bool
 	// For provider.CertificateTrusted only, as provider.ServerCertificate has them.
 	TrustedWithout, Unneeded bool
@@ -99,7 +100,7 @@ func (s *Service) CheckServerAddress(ctx context.Context, connection string, dra
 	shown := provider.ReadServerCertificate(ctx, request)
 	check.Finding, check.pem = shown.Finding, shown.PEM
 	if shown.Finding == provider.CertificateUnknown {
-		check.pem = neededElsewhere(ctx, slices.Delete(addresses, at, at+1), request) + shown.PEM
+		check.pem = s.neededElsewhere(ctx, check.trust, at, request) + shown.PEM
 	}
 	check.TrustedWithout, check.Unneeded = shown.TrustedWithout, shown.Unneeded
 	if described, err := config.DescribeCACertificates(shown.PEM); err == nil && len(described) == 1 {
@@ -137,7 +138,7 @@ type ServerTrusted struct {
 }
 
 // TrustServer saves, for a yes to the question about check, exactly the certificate it showed at its service in
-// cfg, loaded at rev, in place of any the service holds and no other address of it may need. A service that no
+// cfg, loaded at rev, in place of any the service holds, but for those a person agreed to and another address of it may need. A service that no
 // longer is what the question was about, and a file that changed since rev, are refused with config.ErrConflict
 // and nothing is written. The server is not asked again.
 func (s *Service) TrustServer(cfg *config.Config, rev config.Revision, check ServerCheck) (ServerTrusted, error) {
@@ -158,12 +159,16 @@ func (s *Service) TrustServer(cfg *config.Config, rev config.Revision, check Ser
 	return res, nil
 }
 
-// neededElsewhere returns the PEM text of the certificates of a service that one of its other addresses may
-// need: each that makes a server there trusted, and all of them where such a server could not be judged. asked is
-// the request that read the certificate shown.
-func neededElsewhere(ctx context.Context, others []vault.ServiceAddress, asked provider.ServerCertificateRequest) string {
+// neededElsewhere returns the PEM text of the certificates of trust that an address of it other than the one at
+// index at may need: each that makes a server there trusted, and all of them where such a server could not be
+// judged. The question shows none of them, so one no person agreed to is left out, and its address is asked for
+// its own. asked is the request that read the certificate shown.
+func (s *Service) neededElsewhere(ctx context.Context, trust vault.Scope, at int,
+	asked provider.ServerCertificateRequest) string {
+	others := slices.Delete(trust.AllAddresses(), at, at+1)
 	stored, _ := config.ParseCACertificates(asked.Trusted)
-	if len(stored) == 0 {
+	agreed := s.agreedCertificates(trust)
+	if len(agreed) == 0 {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, certificateCheckTimeout)
@@ -185,9 +190,34 @@ func neededElsewhere(ctx context.Context, others []vault.ServiceAddress, asked p
 	}
 	var kept strings.Builder
 	for i, cert := range stored {
-		if needed&(1<<i) != 0 {
-			_ = pem.Encode(&kept, &pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})
+		if needed&(1<<i) != 0 && agreed[config.CACertificateDigests(certificatePEM(cert))[0]] {
+			kept.WriteString(certificatePEM(cert))
 		}
 	}
 	return kept.String()
+}
+
+func certificatePEM(cert *x509.Certificate) string {
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw}))
+}
+
+// agreedCertificates are the digests of the extra certificates a person agreed to for exactly the addresses of
+// trust, by an approval the vault holds or in this process.
+func (s *Service) agreedCertificates(trust vault.Scope) map[string]bool {
+	agreed := map[string]bool{}
+	for _, digest := range s.agreed.at(trust) {
+		agreed[digest] = true
+	}
+	if v := s.vault(); v != nil {
+		// A vault that cannot be read confirms nothing.
+		approvals, _ := v.Approvals()
+		for _, approved := range approvals {
+			if approved.Scope.SameAddresses(trust) {
+				for _, digest := range approved.Scope.CACertificates {
+					agreed[digest] = true
+				}
+			}
+		}
+	}
+	return agreed
 }

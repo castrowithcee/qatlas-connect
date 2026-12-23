@@ -209,3 +209,15 @@ func addressCodes() map[string]bool {
 	return map[string]bool{CodeInvalidAddress: true, CodeAddressMissing: true, CodeUnknownAddress: true,
 		CodeAddressesUnsupported: true}
 }
+
+// An accepted address stays readable once normalized, and an undeclared key, which may be a pasted secret, is
+// never shown but still tells two entries apart.
+func TestServiceAddressesStayReadableAndHideUndeclaredKeys(t *testing.T) {
+	if _, err := ParseAddress("https://a.example.test/"+strings.Repeat("ü", 700), anyForm()); err == nil {
+		t.Error("an address is accepted that is too long once escaped")
+	}
+	addresses := New(nil).ServiceAddresses(Service{Provider: "none", Addresses: map[string]string{"marker-one": "x", "marker-two": "x"}})
+	if len(addresses) != 2 || addresses[0].Purpose == addresses[1].Purpose || strings.Contains(addresses[0].Purpose+addresses[1].Purpose, "marker") {
+		t.Errorf("ServiceAddresses() = %+v, want two hidden keys", addresses)
+	}
+}

@@ -67,3 +67,12 @@ func TestCertificatesAreConfirmedForAllAddresses(t *testing.T) {
 		}
 	}
 }
+
+// A base URL cannot add an address to the list that is none.
+func TestAddressesTextKeepsTheBaseURLOnePiece(t *testing.T) {
+	scope := vault.Scope{Origin: "https://a.example.test/, send smtps://b.example.test:465",
+		Addresses: []vault.ServiceAddress{{Purpose: "send", Address: "smtps://c.example.test:465"}}}
+	if got := AddressesText(scope); strings.Count(got, ", send ") != 1 || !strings.HasSuffix(got, ", send smtps://c.example.test:465") {
+		t.Errorf("AddressesText() = %q", got)
+	}
+}

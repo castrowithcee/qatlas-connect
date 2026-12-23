@@ -28,6 +28,13 @@ func (a *agreedTrust) holds(scope vault.Scope) bool {
 	return slices.Equal(a.byAddresses[scope.AddressKey()], scope.Normalized().CACertificates)
 }
 
+// at returns the digests of the extra certificates a person agreed to for the addresses of scope.
+func (a *agreedTrust) at(scope vault.Scope) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.byAddresses[scope.AddressKey()])
+}
+
 func (a *agreedTrust) drop(scope vault.Scope) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

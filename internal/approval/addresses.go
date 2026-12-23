@@ -34,7 +34,8 @@ func AddressesText(scope vault.Scope) string {
 		case address.Purpose != "":
 			texts = append(texts, Printable(address.Purpose)+" "+AddressText(address.Address))
 		case address.Address != "":
-			texts = append(texts, OriginText(address.Address))
+			// A space in a base URL must not make its rest look like another address of this list.
+			texts = append(texts, strings.ReplaceAll(OriginText(address.Address), " ", "%20"))
 		}
 	}
 	return strings.Join(texts, ", ")
