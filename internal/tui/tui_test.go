@@ -539,9 +539,14 @@ func TestNarrowListFocus(t *testing.T) {
 				t.Errorf("footer does not name tab:\n%s", m.render())
 			}
 
+			// The Defaults section has the line of the default store above its rows.
+			press(t, m, "up")
+			if !m.storeFocused() {
+				t.Fatalf("up at the first entry = screen %v, want the store line", m.screen)
+			}
 			press(t, m, "up")
 			if m.screen != screenNav {
-				t.Fatalf("up at the first entry = screen %v, want the tab line", m.screen)
+				t.Fatalf("up on the store line = screen %v, want the tab line", m.screen)
 			}
 
 			m.screen = screenList
@@ -562,14 +567,14 @@ func TestNarrowListFocus(t *testing.T) {
 				}
 			}
 
-			press(t, m, "up", "up", "up")
+			press(t, m, "up", "up", "up", "up")
 			if m.screen != screenNav {
 				t.Errorf("up to the first entry and past it = screen %v, want the tab line", m.screen)
 			}
 
 			m.screen = screenList
 			setNames(m)
-			press(t, m, "up")
+			press(t, m, "up", "up")
 			if m.screen != screenNav {
 				t.Errorf("up in an empty list = screen %v, want the tab line", m.screen)
 			}

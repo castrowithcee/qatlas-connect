@@ -6,6 +6,7 @@
 package tui
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -75,7 +76,7 @@ func (m *Model) payloadFields(edit, source string) []field {
 		choice = storageVault
 	}
 	storage := choiceField(storageLabel, []string{storageKeyring, storageVault}, choice).
-		withHint(tr(tPayloadStorageHint)).withDetail(tr(tPayloadStorageDetail))
+		withDetail(tr(tPayloadStorageDetail))
 	// Moving the values to the other place is not offered: delete the secret and create it again.
 	storage.readOnly = edit != ""
 	fields := []field{key, m.idField(edit), storage,
@@ -171,7 +172,7 @@ func (m *Model) removePayloadField() {
 	}
 }
 
-// savePayload checks the form, offers a passphrase when its first value would create the vault, and commits
+// savePayload checks the form, asks for a passphrase when its first value would create the vault, and commits
 // the values and the configuration entry together. It runs inside requireAdmin.
 func (m *Model) savePayload() tea.Cmd {
 	if m.payloadSaving || m.vaultBusy {
@@ -232,17 +233,24 @@ func (m *Model) savePayload() tea.Cmd {
 	if !toVault || len(values) == 0 {
 		return commit(nil)
 	}
-	v := m.secrets.Vault()
-	if v == nil {
+	return m.commitToVault(commit)
+}
+
+// commitToVault runs commit, whose values go to the vault, after asking for the passphrase the vault may need
+// first: that of a new one, which commit creates, or the missing one of an earlier release.
+func (m *Model) commitToVault(commit func(vault.PassphraseFunc) tea.Cmd) tea.Cmd {
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(m.savePayload)
+	}
+	offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
+	switch {
+	case errors.Is(err, manage.ErrNoVault):
 		m.fail = tr(tVaultNone)
 		return nil
-	}
-	state, err := v.State()
-	if err != nil {
+	case err != nil:
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
-	}
-	if state != vault.StateAbsent {
+	case !offerNeeded:
 		return commit(nil)
 	}
 	m.openVaultOffer(

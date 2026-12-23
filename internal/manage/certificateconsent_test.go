@@ -223,10 +223,8 @@ func TestConsentAsksOnlyForSomethingToApprove(t *testing.T) {
 	w := newApprovalWorld(t)
 	trusted := trusting(w.base, "a", "", selfSignedPEM(t, "device"))
 	plain := vault.New(t.TempDir())
-	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
-	if err := plain.Set("c-a", "token", "synthetic-a", nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()),
+		vaulttest.Secret{Credential: "c-a", Role: "token", Value: "synthetic-a"})
 	for name, consent := range map[string]CertificateConsent{
 		"nothing changed":        CertificateConsentFor(w.v, trusted, trusted, "s-a"),
 		"removed":                CertificateConsentFor(w.v, trusted, w.base, "s-a"),

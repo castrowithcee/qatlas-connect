@@ -3,11 +3,9 @@ package telegram
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -69,7 +67,7 @@ var stickerFields = "Each sticker has emoji, type (regular, mask, or custom_emoj
 	"needs_repainting, file_size, and, only when the connection binds the bot target, a file_ref for " +
 	"stickers.send, a thumbnail, and a premium_animation, each with a file_ref, file_unique_id, and file_size"
 
-var stickersSend = capability.Descriptor{
+var stickersSend = withExtras(mediaExtras, capability.Descriptor{
 	ID:      Provider + ".stickers.send",
 	Version: 1,
 	Title:   "Send a Telegram sticker",
@@ -107,7 +105,7 @@ var stickersSend = capability.Descriptor{
 		Description: "Send a local sticker to this connection's chat",
 		Arguments:   json.RawMessage(`{"local_path":"~/stickers/hello.webp"}`),
 	}},
-}
+})
 
 var stickersetsGet = capability.Descriptor{
 	ID:          Provider + ".sticker-sets.get",
@@ -169,141 +167,6 @@ var topicsIconStickers = capability.Descriptor{
 	OutputSchema: stickersCustomEmoji.OutputSchema,
 	Fields:       []capability.Field{{Name: "stickers", Description: stickerFields}},
 	Examples:     []capability.Example{{Description: "Read the topic icon stickers", Arguments: json.RawMessage(`{}`)}},
-}
-
-type stickerOptions struct {
-	Emoji               string `json:"emoji"`
-	ReplyToMessageID    int64  `json:"reply_to_message_id"`
-	MessageThreadID     int64  `json:"message_thread_id"`
-	DisableNotification bool   `json:"disable_notification"`
-	ProtectContent      bool   `json:"protect_content"`
-}
-
-func (o stickerOptions) mediaOptions() mediaOptions {
-	return mediaOptions{ReplyToMessageID: o.ReplyToMessageID, MessageThreadID: o.MessageThreadID,
-		DisableNotification: o.DisableNotification, ProtectContent: o.ProtectContent}
-}
-
-func invokeStickersSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersSendWith(ctx, resolved, secrets, red, raw, nil)
-}
-
-func invokeStickersSendWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage, httpClient *http.Client) (any, error) {
-	const op = "send sticker"
-	var arguments struct {
-		Chat string `json:"chat"`
-		mediaSource
-		stickerOptions
-	}
-	if err := decodeStrict(raw, &arguments); err != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
-	}
-	hasPath, hasRef := arguments.LocalPath != nil, arguments.FileRef != ""
-	switch {
-	case hasPath == hasRef:
-		return nil, providerError(op, "exactly one of local_path and file_ref is required")
-	case arguments.ReplyToMessageID < 0 || arguments.MessageThreadID < 0:
-		return nil, providerError(op, "the reply and topic identifiers must be positive")
-	case hasRef && arguments.Emoji != "":
-		return nil, providerError(op, "emoji applies only to a local file")
-	case arguments.Emoji != "" && (!utf8.ValidString(arguments.Emoji) ||
-		utf8.RuneCountInString(arguments.Emoji) > maxStickerEmoji):
-		return nil, providerError(op, "the emoji is not supported")
-	}
-	if resolved == nil {
-		return nil, providerError(op, "no connection was selected")
-	}
-	chat, binding, err := selectThread(resolved, arguments.Chat, "chat", &arguments.MessageThreadID,
-		arguments.ReplyToMessageID)
-	if err != nil {
-		return nil, err
-	}
-	var (
-		ref    parsedRef
-		upload *localfile.Upload
-	)
-	if hasRef {
-		if ref, err = parseRef(resolved, refFile, arguments.FileRef); err != nil {
-			return nil, err
-		}
-		// A sticker of the read tools is bound to the bot; anything else must come from the selected chat.
-		if ref.binding != binding && ref.binding != botTarget {
-			return nil, providerError(op, stickerRefBindingErrorText)
-		}
-	} else {
-		if _, ok := stickerFormatOf(*arguments.LocalPath); !ok {
-			return nil, providerError(op, "a sticker file must end in .webp, .tgs, or .webm")
-		}
-		if upload, err = localfile.OpenForUpload(ctx, resolved, *arguments.LocalPath); err != nil {
-			return nil, err
-		}
-		defer upload.Close()
-		if upload.Size > maxStickerBytes {
-			return nil, providerError(op, "a sticker file is larger than 512 KB")
-		}
-	}
-	client, err := openSelected(ctx, resolved, secrets, red, chat, binding, httpClient)
-	if err != nil {
-		return nil, err
-	}
-	options := arguments.stickerOptions
-	if hasRef {
-		id, err := client.checkRef(ref)
-		if err != nil {
-			return nil, err
-		}
-		return client.sendSticker(ctx, mediaItem{fileID: id}, options)
-	}
-	data, err := io.ReadAll(upload)
-	if err != nil {
-		return nil, err
-	}
-	return client.sendSticker(ctx, mediaItem{name: neutralName(0, 1, upload.Name), data: data}, options)
-}
-
-// sendSticker performs exactly one sendSticker request; the answer is reduced to message_id and date.
-func (c *Client) sendSticker(ctx context.Context, item mediaItem, o stickerOptions) (map[string]any, error) {
-	const op = "send sticker"
-	if c.target == "" {
-		return nil, providerError(op, "no chat was selected")
-	}
-	s := spec{op: op, method: "sendSticker", limit: defaultResponseBytes}
-	var (
-		raw json.RawMessage
-		err error
-	)
-	if item.fileID != "" {
-		body := struct {
-			ChatID              string           `json:"chat_id"`
-			Sticker             string           `json:"sticker"`
-			ReplyParameters     *replyParameters `json:"reply_parameters,omitempty"`
-			MessageThreadID     int64            `json:"message_thread_id,omitempty"`
-			DisableNotification bool             `json:"disable_notification,omitempty"`
-			ProtectContent      bool             `json:"protect_content,omitempty"`
-		}{ChatID: c.target, Sticker: item.fileID, MessageThreadID: o.MessageThreadID,
-			DisableNotification: o.DisableNotification, ProtectContent: o.ProtectContent}
-		if o.ReplyToMessageID > 0 {
-			body.ReplyParameters = &replyParameters{MessageID: o.ReplyToMessageID}
-		}
-		raw, err = c.call(ctx, s, body)
-	} else {
-		fields := c.commonFields(o.mediaOptions())
-		if o.Emoji != "" {
-			fields = append(fields, field{"emoji", o.Emoji})
-		}
-		raw, err = c.withUploadTimeout().callMultipart(ctx, s, fields,
-			[]filePart{{field: "sticker", name: item.name, data: item.data}})
-	}
-	if err != nil {
-		return nil, err
-	}
-	sent, ok := c.parseSent(raw, "sticker")
-	if !ok {
-		return nil, withUncertainty(spec{}, invalidResponse(op))
-	}
-	return sent, nil
 }
 
 // tgSticker holds the allow-listed fields of a Bot API Sticker; everything else is dropped on decoding.

@@ -120,9 +120,7 @@ func TestVaultTokenCommandsNeedAdminAndEncryption(t *testing.T) {
 	}
 
 	plain := vaultCredentialFixture(t)
-	if err := vault.New(vaulttest.Unencrypted(t, plain)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, plain, vaulttest.Secret{Credential: "wiki-vault", Role: "token-id", Value: canaryVault})
 	withInteractive(t, true)
 	code, _, stderr := runWithInput(t, &Options{}, "", "vault", "token", "create", "kunde-a", "--model", "wiki",
 		"--config", configIn(plain))
@@ -156,9 +154,7 @@ func TestVaultApproveWithoutTerminalNeedsAToken(t *testing.T) {
 	}
 
 	plain := vaultCredentialFixture(t)
-	if err := vault.New(vaulttest.Unencrypted(t, plain)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, plain, vaulttest.Secret{Credential: "wiki-vault", Role: "token-id", Value: canaryVault})
 	code, _, stderr = approve(plain)
 	if code != exitUsage || !strings.Contains(stderr, "admin-required: agent tokens need an encrypted vault") {
 		t.Errorf("with an unencrypted vault: exit %d, stderr %q, want admin-required", code, stderr)
@@ -223,9 +219,7 @@ func TestVaultHandoverCommandNeedsAdminAndEncryption(t *testing.T) {
 	}
 
 	plain := vaultCredentialFixture(t)
-	if err := vault.New(vaulttest.Unencrypted(t, plain)).Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, plain, vaulttest.Secret{Credential: "wiki-vault", Role: "token-id", Value: canaryVault})
 	code, _, stderr = runWithInput(t, &Options{}, "", "vault", "handover", "lock", "--config", configIn(plain))
 	if code != exitUsage || !strings.Contains(stderr, "run 'qconnect vault encrypt' first") {
 		t.Errorf("unencrypted vault: exit %d, stderr %q, want the encryption named", code, stderr)

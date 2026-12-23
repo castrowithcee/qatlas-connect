@@ -96,7 +96,7 @@ func (m *Model) workspaceKeys() string {
 		case sectionOverview:
 			return m.overviewKeys()
 		}
-		return m.listKeys()
+		return m.listOrStoreKeys()
 	case screenLogs:
 		return m.logsKeys()
 	case screenLogDetail:

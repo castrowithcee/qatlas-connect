@@ -9,10 +9,13 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/httpx"
 )
@@ -60,7 +63,7 @@ func roundTripper(rt http.RoundTripper, trust Trust) http.RoundTripper {
 // trustTransport decides per request whom it trusts. A request that may carry a secret of an encrypted
 // vault trusts the operating system's certificates, never one SSL_CERT_FILE or SSL_CERT_DIR names, and as
 // http it never goes through a proxy from the environment. The CA certificates of a service count only for
-// requests to the endpoint of that service. Every other request goes through Go's default transport.
+// requests to an address of that service. Every other request goes through Go's default transport.
 type trustTransport struct{ sealed bool }
 
 func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -82,8 +85,8 @@ func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 // trustFor returns whether a connection to u for the request ctx with a secret of trust is sealed, and the
 // CA certificates of its service that count for u.
 func trustFor(ctx context.Context, trust Trust, u *url.URL) (bool, []*x509.Certificate) {
-	origin, roots := secret.ServiceRoots(ctx)
-	if !sameEndpoint(u, origin) {
+	addresses, roots := secret.ServiceRoots(ctx)
+	if !slices.ContainsFunc(addresses, func(address string) bool { return sameEndpoint(u, address) }) {
 		roots = nil
 	}
 	return trust.Sealed || secret.Sealed(ctx), roots
@@ -115,16 +118,22 @@ const (
 )
 
 // peerCertificates returns the certificates the server at addr shows for serverName, unverified. It connects
-// to addr itself, never through a proxy, sends nothing but the handshake, and closes the connection before it
-// returns: the one unverified connection of this build never leaves this function, so nothing can be sent
-// over it.
-func peerCertificates(ctx context.Context, serverName string, addr netip.AddrPort) ([]*x509.Certificate, error) {
+// to addr itself, never through a proxy, sends nothing but the handshake and, for a STARTTLS form, the fixed
+// words before it (see startTLS), and closes the connection before it returns: the one unverified connection
+// of this build never leaves this function, so nothing can be sent over it. ctx must have a deadline.
+func peerCertificates(ctx context.Context, form config.AddressForm, serverName string,
+	addr netip.AddrPort) ([]*x509.Certificate, error) {
 	raw, err := (&net.Dialer{Timeout: peerDialTimeout}).DialContext(ctx, "tcp", addr.String())
 	if err != nil {
 		return nil, err
 	}
 	defer raw.Close()
-	conn := tls.Client(&boundedConn{Conn: raw, left: maxHandshakeBytes},
+	defer context.AfterFunc(ctx, func() { _ = raw.Close() })()
+	bounded := &boundedConn{Conn: raw, left: maxHandshakeBytes}
+	if err := startTLS(bounded, form); err != nil {
+		return nil, err
+	}
+	conn := tls.Client(bounded,
 		&tls.Config{ServerName: serverName, MinVersion: tls.VersionTLS12, InsecureSkipVerify: true})
 	if err := conn.HandshakeContext(ctx); err != nil {
 		return nil, err
@@ -250,16 +259,21 @@ func sealedProxy(req *http.Request) (*url.URL, error) {
 	return envProxy(req)
 }
 
-// sameEndpoint reports whether u addresses the host and port of origin.
-func sameEndpoint(u *url.URL, origin string) bool {
-	o, err := url.Parse(origin)
+// sameEndpoint reports whether u addresses the host and port of address, whatever the schemes: a mail server is
+// dialled by host and port alone.
+func sameEndpoint(u *url.URL, address string) bool {
+	o, err := url.Parse(address)
 	return err == nil && o.Host != "" && endpointOf(o) == endpointOf(u)
 }
 
 func endpointOf(u *url.URL) string {
 	port := u.Port()
 	if port == "" {
-		port = map[string]string{"https": "443", "http": "80"}[u.Scheme]
+		if u.Scheme == "http" {
+			port = "80"
+		} else if standard := config.AddressForm(u.Scheme).Port(); standard > 0 {
+			port = strconv.Itoa(standard)
+		}
 	}
 	return net.JoinHostPort(strings.ToLower(u.Hostname()), port)
 }

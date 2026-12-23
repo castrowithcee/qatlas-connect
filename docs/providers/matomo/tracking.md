@@ -16,7 +16,7 @@ The tracking tools of the [Matomo provider](README.md). The profiles are describ
 
 | Tool | Does |
 | --- | --- |
-| `matomo.tracking.record-page-view` | records a page view, optionally with page load timings (effect `create`) |
+| `matomo.tracking.record-page-view` | records a page view, optionally with page load timings and a product view (effect `create`) |
 | `matomo.tracking.record-event` | records an event with category, action, name, and value (effect `create`) |
 | `matomo.tracking.record-site-search` | records an internal search with keyword, category, and result count (effect `create`) |
 | `matomo.tracking.record-link` | records a download or a click on an outgoing link, chosen by `kind` (effect `create`) |
@@ -73,6 +73,11 @@ refuses an unknown one as invalid, so no token is needed to check it. An order i
 update one without; Matomo reads the cart items of a request as the full cart and marks items missing from a later
 update as removed. Matomo normally refuses an order ID it already holds for the website, but a queue confirms
 before it checks.
+
+A page view, alone or as a bulk entry, can carry `product`, the product or category the page shows, for the
+e-commerce product reports: `sku` (`_pks`), `name` (`_pkn`), `categories` (`_pkc`, at most 5; one is sent as text,
+several as a JSON list), and `price` (`_pkp`). It needs at least one of `sku`, `name`, or `categories`, because a
+price alone names nothing; a category page takes `categories` only.
 
 ## Bulk tracking
 

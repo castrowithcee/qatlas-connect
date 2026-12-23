@@ -12,8 +12,9 @@ import (
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
-// vaultCache is what drawing shows of the vault, its approvals and tokens, and the renames found in it. Each
-// part is read on first use and kept until dropVaultCache. It holds no secret and no token value.
+// vaultCache is what drawing shows of the vault, its approvals and tokens, the renames found in it, and
+// whether a credentials.yaml waits to be migrated. Each part is read on first use and kept until
+// dropVaultCache. It holds no secret and no token value.
 type vaultCache struct {
 	key       vaultCacheKey
 	place     func() manage.VaultState
@@ -23,6 +24,7 @@ type vaultCache struct {
 	approvals approvalsRead
 	noneKept  func() bool
 	renames   func() []renameFinding
+	legacy    func() bool
 	forwards  map[string]manage.ForwardBinding
 }
 
@@ -57,6 +59,7 @@ func (m *Model) vaultRead() *vaultCache {
 		approvals: sync.OnceValues(m.readApprovals),
 		noneKept:  sync.OnceValue(m.readApprovalsMissing),
 		renames:   sync.OnceValue(m.readRenameFindings),
+		legacy:    sync.OnceValue(m.readLegacyPending),
 		forwards:  map[string]manage.ForwardBinding{},
 	}
 	if !m.vaultChanging {
@@ -85,6 +88,12 @@ func (m *Model) readApprovalsMissing() bool {
 	}
 	missing, err := v.ApprovalsMissing()
 	return err == nil && missing
+}
+
+// readLegacyPending reports a credentials.yaml with entries left to migrate; see secret.File.Pending.
+func (m *Model) readLegacyPending() bool {
+	file := m.secrets.Plaintext()
+	return file != nil && file.Pending()
 }
 
 // forwardBinding is manage.Service.ForwardBinding, asked once per credential.

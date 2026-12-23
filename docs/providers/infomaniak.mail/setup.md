@@ -164,7 +164,7 @@ it was and locked it, rather than guess and give it more or fewer folders.
 2. Choose its folders again in the Targets list and save. Check the folder entries already marked as exclusions as
    well: they mean the same as the targets. See [Scope](README.md#scope) for the forms.
 3. Run `qconnect config validate`. It says the configuration is valid once the connection is correct.
-4. If your vault is encrypted, the changed connection needs its approval again: run `qconnect vault approve`, or open
-   Access > Approvals in `qconnect tui`.
+4. If the password is in the vault, the changed connection needs its approval again: run `qconnect vault approve`, or
+   open Access > Approvals in `qconnect tui`.
 
 Saving the same folders again does not unlock the connection; the choice has to differ from the stored one.

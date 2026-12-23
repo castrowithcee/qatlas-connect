@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-12-23
 ---
 
 # Business
@@ -23,7 +23,9 @@ chat appears only as `business_chat_ref`, a signed reference bound to that conne
 
 Only a `business_chat_ref` addresses a chat: `telegram.business.mark-read` marks a message as read,
 `telegram.messages.send` with `business` replies to it and `telegram.checklists.send` and `.edit` post and replace
-a checklist in it; none takes topic or keyboard, and a repeated send can post twice. A `tools` list is needed for
+a checklist in it; none takes topic or keyboard, and a repeated send can post twice. A checklist title and each
+task take a `parse_mode`; the length limits count the markup, and explicit entities are not offered. Both sends take
+[send options](README.md#send-options): reply and message effect. A `tools` list is needed for
 `telegram.business.delete-messages`, which does not report skipped messages, `.set-username`, as the old name can be
 lost, and `.remove-photo`. `telegram.business.set-photo` (a static JPEG) takes media only from `local_path`;
 `telegram.business.gifts` and `.star-balance` only read, and a sticker of a business gift has no `file_ref`.

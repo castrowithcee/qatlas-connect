@@ -12,4 +12,4 @@ updated: 2026-10-22
 `telegram.games.send` (`create`), `telegram.games.set-score` (`update`), and `telegram.games.high-scores` (`read`)
 send a game registered with BotFather, set a player's score, and list the scores around a player, only in a chat
 bound by its numeric ID. Scores carry the data class `telegram-member-data`; inline game messages and keyboards are
-not offered.
+not offered. `games.send` takes [send options](README.md#send-options).

@@ -273,8 +273,9 @@ var sesDeliverabilityTools = []Operation{
 			"ses:GetImportJob.",
 		Arguments: map[string]Argument{"JobId": {Description: descSESJobID}},
 		Fields: map[string]Field{
-			"JobId":                 {Description: "ID of the job"},
-			"ImportDestination":     {Description: "Where the data goes: suppression_list_destination or contact_list_destination"},
+			"JobId": {Description: "ID of the job"},
+			"ImportDestination": {Description: "Where the data goes: suppression_list_destination or contact_list_destination, the " +
+				"latter with email_address_validation (status, confidence_verdict_threshold) when set"},
 			"ImportDataSource":      {Description: "s3_url and data_format of the source"},
 			"FailureInfo":           {Description: "error_message; untrusted"},
 			"JobStatus":             {Description: "CREATED, PROCESSING, COMPLETED, FAILED, or CANCELLED"},
@@ -292,7 +293,7 @@ var sesDeliverabilityTools = []Operation{
 		Description: "List the import jobs of the account in one region, one page at a time, each with job ID, destination, " +
 			"status, creation time, and record counts. Needs ses:ListImportJobs.",
 		Arguments:   map[string]Argument{"ImportDestinationType": {Description: "SUPPRESSION_LIST or CONTACT_LIST; all when left out"}},
-		Fields:      map[string]Field{"ImportJobs": {Description: "Jobs of this page"}},
+		Fields:      map[string]Field{"ImportJobs": {Description: "Jobs of this page; a contact list destination carries email_address_validation when set"}},
 		PageSizeMax: 100,
 		Examples:    []Example{{Description: "List the jobs that fill the suppression list", Arguments: `{"region":"eu-central-1","import_destination_type":"SUPPRESSION_LIST"}`}},
 	}, sesJobSensitivity, "jobs"),

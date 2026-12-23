@@ -15,7 +15,8 @@ func TestEveryScopeFieldIsBoundAndUncovered(t *testing.T) {
 	base := Scope{Connection: "model", Credential: "c", Provider: "p", Origin: "o", Effects: []string{"read"},
 		Targets: []string{"t"}, Tools: []string{"p.read"}, Exclude: []string{"x"}, Paths: dir,
 		FilesRead: dir, FilesWrite: dir, Forward: []ForwardSecret{{Name: "f", Fields: []string{"a"}}},
-		ActiveUntil: "2030-01-01T00:00:00Z", ServiceAccount: "s", CACertificates: []string{"aa"}}
+		ActiveUntil: "2030-01-01T00:00:00Z", ServiceAccount: "s", CACertificates: []string{"aa"},
+		Addresses: []ServiceAddress{{Purpose: "send", Address: "smtps://a.example.test:465"}}}
 	now := time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC)
 	ids := map[string]string{"c": id, "other": id}
 	token := Token{Name: "agent", Models: []string{"model"}}
@@ -67,6 +68,8 @@ func setOther(t *testing.T, field reflect.Value) {
 		*value = []string{"other"}
 	case *[]ForwardSecret:
 		*value = []ForwardSecret{{Name: "other", Fields: []string{"other"}}}
+	case *[]ServiceAddress:
+		*value = []ServiceAddress{{Purpose: "other", Address: "other"}}
 	default:
 		t.Fatalf("teach this test to change a %s", field.Type())
 	}

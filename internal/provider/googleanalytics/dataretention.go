@@ -103,7 +103,7 @@ var dataRetentionUpdate = capability.Descriptor{
 		"Editor role on the property." + retentionNote,
 	RequiresToolAllowList: true,
 	Tags:                  []string{"google", "analytics", "data-retention", "update"}, Provider: Provider,
-	Risk: writeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+	Risk: writeRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"property":` + propertyArgSchema +
 		`,"event_data_retention":{"type":"string","enum":` + quoted(eventRetentions) +
 		`},"user_data_retention":{"type":"string","enum":` + quoted(userRetentions) +

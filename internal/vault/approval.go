@@ -12,7 +12,7 @@ import (
 
 // ErrApprovalRequired reports a connection whose current scope the encrypted vault has not approved for the
 // credential it reads: it was never approved, or something security relevant about it changed since, its
-// endpoint, its permissions, its targets, its tools list, its paths, its local file directories, or the credential entry itself. The
+// endpoint or another address of its service, its permissions, its targets, its tools list, its paths, its local file directories, or the credential entry itself. The
 // secret is not handed out until a person approves the connection as it is now.
 var ErrApprovalRequired = errors.New("the connection is not approved to read its vault credential")
 
@@ -72,6 +72,10 @@ type Scope struct {
 	// besides the operating system's. A secret is sent under that trust, so a change needs approval. A
 	// service without them keeps the fingerprint it had before they existed.
 	CACertificates []string `json:"ca_certificates,omitempty"`
+	// Addresses are the addresses of the connection's service besides Origin, each with its purpose. A secret is
+	// sent there too, so any change needs approval. A service without them keeps the fingerprint it had before
+	// they existed.
+	Addresses []ServiceAddress `json:"addresses,omitempty"`
 }
 
 // ForwardSecret is one forward credential a connection releases: its name and the names of the fields whose
@@ -119,6 +123,7 @@ func (s Scope) Normalized() Scope {
 	s.FilesWrite = sortedOrNil(s.FilesWrite)
 	s.CACertificates = sortedOrNil(s.CACertificates)
 	s.Forward = normalizedForward(s.Forward)
+	s.Addresses = normalizedAddresses(s.Addresses)
 	return s
 }
 
@@ -193,13 +198,16 @@ type approvalState struct {
 	ActiveUntil    string          `json:"active_until,omitempty"`
 	ServiceAccount string          `json:"service_account,omitempty"`
 	CACertificates []string        `json:"ca_certificates,omitempty"`
+	// Addresses holds each address with its purpose, so neither passes for another.
+	Addresses []ServiceAddress `json:"addresses,omitempty"`
 }
 
 // stateOf returns the canonical state of scope for the credential entry credentialID.
 func stateOf(scope Scope, credentialID string) approvalState {
 	n := scope.Normalized()
 	return approvalState{credentialID, n.Credential, n.Provider, n.Origin, n.Effects, n.Targets, n.Tools, n.Exclude,
-		n.Paths, n.FilesRead, n.FilesWrite, n.Forward, n.Disabled, n.ActiveUntil, n.ServiceAccount, n.CACertificates}
+		n.Paths, n.FilesRead, n.FilesWrite, n.Forward, n.Disabled, n.ActiveUntil, n.ServiceAccount, n.CACertificates,
+		n.Addresses}
 }
 
 // scope returns the scope of s for the connection it is approved under.
@@ -207,7 +215,8 @@ func (s approvalState) scope(connection string) Scope {
 	return Scope{Connection: connection, Credential: s.Credential, Provider: s.Provider, Origin: s.Origin,
 		Effects: s.Effects, Targets: s.Targets, Tools: s.Tools, Exclude: s.Exclude, Paths: s.Paths,
 		FilesRead: s.FilesRead, FilesWrite: s.FilesWrite, Forward: s.Forward, Disabled: s.Disabled,
-		ActiveUntil: s.ActiveUntil, ServiceAccount: s.ServiceAccount, CACertificates: s.CACertificates}
+		ActiveUntil: s.ActiveUntil, ServiceAccount: s.ServiceAccount, CACertificates: s.CACertificates,
+		Addresses: s.Addresses}
 }
 
 func fingerprintWith(label string, scope Scope, credentialID string) string {
@@ -279,7 +288,7 @@ func (d *document) bindings(approvals map[string]Approval) Bindings {
 }
 
 // unlockedDocument returns the document of an encrypted vault unlocked in this process. Approvals exist only
-// there: an unencrypted vault binds no connection, and a locked one cannot be read.
+// there: a vault without a passphrase has none, and a locked one cannot be read.
 func (v *Vault) unlockedDocument() (*document, error) {
 	if _, err := v.identity(); err != nil {
 		return nil, err

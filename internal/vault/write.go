@@ -2,7 +2,6 @@ package vault
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,26 +28,23 @@ func (v *Vault) update(change func(doc *document) (bool, error), options ...kitv
 }
 
 // updatePending is update for a change that picks the pending entries it merges itself and reports their
-// names.
+// names. An unencrypted vault fails with ErrNoPassphrase and is left as it is.
 func (v *Vault) updatePending(change func(doc *document, pending []kitvault.Pending) (bool, []string, error),
 	options ...kitvault.UpdateOption) (undo func() error, wrote bool, err error) {
-	state, err := v.kv.State()
-	if err != nil {
+	switch state, err := v.kv.State(); {
+	case err != nil:
 		return nil, false, err
+	case state == StateUnencrypted:
+		return nil, false, ErrNoPassphrase
+	case state != StateUnlocked:
+		// The kit would write whatever it finds next, a plaintext document included.
+		return nil, false, ErrNotUnlocked
 	}
-	// The kit refuses the write when another process switched the vault since.
-	encrypted := state == StateUnlocked
-	path := v.plainPath()
-	if encrypted {
-		path = v.secretsPath()
-	}
+	path := v.secretsPath()
 	undo, err = v.kv.UpdateWithOptions(func(data []byte, pending []kitvault.Pending) ([]byte, []string, error) {
 		doc, err := decodeDocument(path, data)
 		if err != nil {
 			return nil, nil, err
-		}
-		if !encrypted {
-			doc.Approvals = nil
 		}
 		before, err := encodeDocument(path, doc)
 		if err != nil {
@@ -82,24 +78,21 @@ func (v *Vault) updatePending(change func(doc *document, pending []kitvault.Pend
 }
 
 // revertFunc is the kit's Revert of the vault directory dir: it takes one write of this process out of a
-// document another process wrote since.
+// document another process wrote since. It never writes a plaintext document.
 func revertFunc(dir string) kitvault.RevertFunc {
 	return func(before, after, current []byte) ([]byte, error) {
 		// The kit holds the write lock, so no switch of the mode can come between this look and the write.
-		path, plain := filepath.Join(dir, plainFile), true
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			path, plain = filepath.Join(dir, secretsFile), false
-		} else if err != nil {
+		if _, err := os.Stat(filepath.Join(dir, plainFile)); err == nil {
+			return nil, ErrNoPassphrase
+		} else if !isNotExist(err) {
 			return nil, err
 		}
+		path := filepath.Join(dir, secretsFile)
 		docs := make([]*document, 0, 3)
 		for _, data := range [][]byte{before, after, current} {
 			doc, err := decodeDocument(path, data)
 			if err != nil {
 				return nil, err
-			}
-			if plain {
-				doc.Approvals = nil
 			}
 			docs = append(docs, doc)
 		}

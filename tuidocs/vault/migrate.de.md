@@ -4,7 +4,7 @@ keywords: [migrieren, credentials.yaml, alte Datei, frühere Version, Datei lös
 ---
 # Secrets aus credentials.yaml übernehmen
 
-Frühere Versionen hielten Secrets in der Datei `credentials.yaml`, lesbar für jeden, der deine Dateien lesen kann. Diese Aktion holt sie mit bis zu drei Fragen in den Tresor.
+Frühere Versionen hielten Secrets in der Datei `credentials.yaml`, lesbar für jeden, der deine Dateien lesen kann. Aus ihr wird kein Secret mehr gelesen: Ein Credential, dessen Secret nur dort steht, funktioniert erst, wenn das Secret im Tresor ist. Diese Aktion holt die Secrets mit bis zu drei Fragen in den Tresor.
 
 ## Passphrase des Tresors
 
@@ -19,7 +19,7 @@ Listet, was übernommen würde, als `Credential.Feld`, nie einen Wert. Außerdem
 
 Ließ sich der Schlüsselbund für ein Credential nicht prüfen, nennt eine Warnung es. Ein Wert, den nur der Schlüsselbund hat, wird dann nicht übernommen. Willst du sichergehen, brich ab, entsperre den Schlüsselbund und wiederhole die Aktion.
 
-Gibt es noch keinen Tresor, folgt das Angebot, eine Passphrase festzulegen. Ohne sie sind die Secrets so lesbar wie vorher.
+Gibt es noch keinen Tresor oder fehlt ihm die Passphrase, legst du sie jetzt fest. Ohne sie wird nichts übernommen.
 
 ## credentials.yaml löschen?
 

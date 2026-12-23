@@ -188,7 +188,7 @@ func TestAdminTimeoutZeroApprovesOnlyTheNextChange(t *testing.T) {
 	}
 }
 
-func TestUnencryptedVaultApprovesOnceCoupled(t *testing.T) {
+func TestAbsentVaultApprovesOnceCoupled(t *testing.T) {
 	v := vaultAbsent(t)
 	s, cookie, csrf := coupledServer(t, v, defaultTestAdminTimeout)
 
@@ -196,7 +196,7 @@ func TestUnencryptedVaultApprovesOnceCoupled(t *testing.T) {
 	guarded := s.withAdminGuard(testMutation(&calls))
 	rec := recordHandler(guarded, http.MethodPost, "/mutate", s.addr, cookie, "http://"+s.addr, url.Values{"csrf": {csrf}})
 	if rec.Code != http.StatusOK || calls != 1 {
-		t.Fatalf("status = %d, calls = %d, want 200 and 1 for an unencrypted/absent vault", rec.Code, calls)
+		t.Fatalf("status = %d, calls = %d, want 200 and 1 for an absent vault", rec.Code, calls)
 	}
 
 	overview := s.request(t, http.MethodGet, "/", s.addr, cookie, nil)
@@ -415,8 +415,8 @@ func TestLockedVaultAdminTimeoutIsSafeUntilProven(t *testing.T) {
 	}
 }
 
-// An untrusted settings.age never gives more than 0, an unencrypted vault has the default.
-func TestAdminTimeoutUntrustedAndUnencrypted(t *testing.T) {
+// An untrusted settings.age never gives more than 0, an absent vault has the default.
+func TestAdminTimeoutUntrustedAndAbsent(t *testing.T) {
 	v := encryptedTestVault(t)
 	storeAdminTimeout(t, v, time.Hour)
 	if err := os.WriteFile(filepath.Join(v.Dir(), "settings.age"), []byte("not an age file"), 0o600); err != nil {
@@ -428,6 +428,6 @@ func TestAdminTimeoutUntrustedAndUnencrypted(t *testing.T) {
 	}
 	s2, _, _ := storedAdminServer(t, vaultAbsent(t))
 	if got := s2.adminTimeout(); got != vault.DefaultAdminTimeout {
-		t.Fatalf("admin timeout of an unencrypted vault = %v, want the default", got)
+		t.Fatalf("admin timeout of an absent vault = %v, want the default", got)
 	}
 }

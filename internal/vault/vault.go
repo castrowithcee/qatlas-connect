@@ -1,16 +1,17 @@
-// Package vault stores credential secrets on disk next to the configuration, either unencrypted or
-// encrypted to a passphrase. It is the alternative to the system keyring for a machine that has none, and
-// the way a credential of type vault is filled and read.
+// Package vault stores credential secrets on disk next to the configuration, encrypted to a passphrase. It is
+// the alternative to the system keyring for a machine that has none, and the way a credential of type vault
+// is filled and read.
 //
 // The mechanics, sealing, check values, locking, key derivation and pending entries, are those of the kit
 // vault, and those of the approvals the kit approval; this package holds what Connect keeps in it: its file
 // names, the document of credential entries, what an approval covers, how pending writes merge, the settings
 // and the agent tokens.
 //
-// A vault lives in a directory named vault beside config.yaml. Unencrypted, it holds one file,
-// secrets.json, a plain JSON document. Encrypted, it holds key.age, the vault's own private key
-// wrapped with a passphrase; recipient, the matching public key; and secrets.age, the document encrypted to
-// that public key. Because recipient is public, a new or changed entry can always be added without the
+// A vault lives in a directory named vault beside config.yaml. It holds key.age, the vault's own private key
+// wrapped with a passphrase; recipient, the matching public key; and secrets.age, a JSON document encrypted to
+// that public key. An earlier release could also leave a vault unencrypted, as one plain JSON file,
+// secrets.json. Nothing but Encrypt reads or removes that file: every other read and write fails with
+// ErrNoPassphrase. Because recipient is public, a new or changed entry can always be added without the
 // passphrase: it is written to pending/<id>.age and merged into secrets.age the next time the vault is
 // unlocked. The first unlock moves a vault created with an X25519 key to a hybrid post-quantum key; it then
 // holds previous.age, the earlier key encrypted to the new one, and bridge.age while the move is under way
@@ -64,7 +65,8 @@ type State = kitvault.State
 const (
 	// StateAbsent means no vault directory exists yet; the first Set creates one.
 	StateAbsent = kitvault.StateAbsent
-	// StateUnencrypted means the vault holds its document as plain JSON, without a passphrase.
+	// StateUnencrypted means an earlier release left the vault as plain JSON, without a passphrase. It hands
+	// out and takes no secret until Encrypt sets one; see ErrNoPassphrase.
 	StateUnencrypted = kitvault.StateUnencrypted
 	// StateLocked means the vault is encrypted and its identity has not been unlocked in this process.
 	StateLocked = kitvault.StateLocked
@@ -91,6 +93,11 @@ type PermissionError = kitvault.PermissionError
 // ErrEmptyPassphrase.
 var ErrPassphraseRequired = fmt.Errorf("a new vault needs a passphrase, so nothing was stored; "+
 	"set one with 'qconnect vault encrypt': %w", ErrEmptyPassphrase)
+
+// ErrNoPassphrase reports a vault an earlier release left unencrypted. It never stands for an absent secret:
+// the secrets are still there, and Encrypt takes them over.
+var ErrNoPassphrase = errors.New("the vault has no passphrase yet, so it neither hands out nor stores a secret; " +
+	"a person sets one with 'qconnect vault encrypt' or in 'qconnect tui', which keeps every secret it holds")
 
 // ErrNotUnlocked reports a vault that was not unlocked in this process.
 var ErrNotUnlocked = errors.New("the vault is not unlocked in this process")
@@ -165,7 +172,6 @@ func options(dir string) kitvault.Options {
 func (v *Vault) Dir() string { return v.dir }
 
 func (v *Vault) secretsPath() string { return filepath.Join(v.dir, secretsFile) }
-func (v *Vault) plainPath() string   { return filepath.Join(v.dir, plainFile) }
 
 // State reports what the vault currently is. It reads no secret.
 func (v *Vault) State() (State, error) { return v.kv.State() }
@@ -188,12 +194,20 @@ func (v *Vault) Forget() {
 // the document in the meantime, it puts the very bytes back, with every pending entry this Vault merged, and
 // removes a pending entry this Vault queued. Otherwise it sets back what this Vault changed wherever nobody
 // changed it since, so a value another process stored meanwhile stays, and so does a rotation through
-// ReplaceRole of this Vault. A checkpoint across the creation of the vault or a switch between encrypted and
-// unencrypted puts the bytes back. restore needs no passphrase. Approvals, which RevokeUndoable takes back on
-// its own, agent tokens and settings are not covered.
-func (v *Vault) Checkpoint() (restore func() error, err error) { return v.kv.Checkpoint() }
+// ReplaceRole of this Vault. A checkpoint across the creation of the vault puts the bytes back. restore needs
+// no passphrase. Approvals, which RevokeUndoable takes back on its own, agent tokens and settings are not
+// covered. An unencrypted vault fails with ErrNoPassphrase, so restore never writes its plaintext back.
+func (v *Vault) Checkpoint() (restore func() error, err error) {
+	if state, err := v.kv.State(); err != nil {
+		return nil, err
+	} else if state == StateUnencrypted {
+		return nil, ErrNoPassphrase
+	}
+	return v.kv.Checkpoint()
+}
 
-// load returns the document of an unencrypted vault or one unlocked in this process, as it is on disk now.
+// load returns the document of a vault unlocked in this process, as it is on disk now. An unencrypted one
+// fails with ErrNoPassphrase.
 func (v *Vault) load() (*document, error) {
 	if err := v.reload(); err != nil {
 		return nil, err
@@ -233,37 +247,20 @@ func (v *Vault) setSeen(info os.FileInfo) {
 	v.seen = info
 }
 
-// held returns the document load returns as this process last read it. Approvals in a
-// plaintext document are never trusted: they are kept only in what the kit hands out as the document of the
-// unlocked vault, which it decides in the same step, so a Decrypt or Forget in between cannot pass one off.
+// held returns the document load returns as this process last read it. It takes it only from what the kit
+// hands out for the unlocked vault, never from a plaintext file, so a Forget in between cannot pass one off.
 func (v *Vault) held() (*document, error) {
-	state, err := v.kv.State()
-	if err != nil {
+	if state, err := v.kv.State(); err != nil {
 		return nil, err
+	} else if state == StateUnencrypted {
+		return nil, ErrNoPassphrase
 	}
-	var data []byte
-	if state == StateUnlocked {
-		snap, err := v.kv.Snapshot()
-		if err != nil {
-			return nil, ErrNotUnlocked
-		}
-		data = snap.Document
-	} else if data, err = v.kv.Document(); err != nil {
-		return nil, mapDocumentErr(err)
-	}
-	defer clear(data)
-	path := v.secretsPath()
-	if state == StateUnencrypted {
-		path = v.plainPath()
-	}
-	doc, err := decodeDocument(path, data)
+	snap, err := v.kv.Snapshot()
 	if err != nil {
-		return nil, err
+		return nil, ErrNotUnlocked
 	}
-	if state != StateUnlocked {
-		doc.Approvals = nil
-	}
-	return doc, nil
+	defer clear(snap.Document)
+	return decodeDocument(v.secretsPath(), snap.Document)
 }
 
 // identity returns the private key of the vault unlocked in this process without reading its document. A

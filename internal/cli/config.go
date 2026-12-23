@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -55,8 +54,8 @@ func newConfigCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"on stderr and still succeeds. Validate itself checks every connection, wherever it is run.\n\n" +
 			"Validate also looks for a connection or credential renamed by hand in the file while the vault\n" +
 			"still holds its approval or entry under the old name. It reads the vault's names, never a secret,\n" +
-			"and never asks for a passphrase or starts a vault process: an unencrypted vault is read directly,\n" +
-			"an encrypted one only where a running vault process holds it unlocked. Each rename it finds is a\n" +
+			"and never asks for a passphrase or starts a vault process: it reads the vault only where a\n" +
+			"running vault process holds it unlocked. Each rename it finds is a\n" +
 			"note on stderr with the 'qconnect config rename <kind> <old> <new> --adopt' command that moves the\n" +
 			"vault after it, or, where it cannot tell which entry is meant, a note without a command. The\n" +
 			"validation still succeeds. Where the vault cannot be read this way, one note says it was not\n" +
@@ -64,10 +63,10 @@ func newConfigCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"and vault_checked false when the vault was not checked.\n\n" +
 			"With --secrets it additionally resolves the secrets of every connection and reports which\n" +
 			"source delivers each of them, so an environment variable that overrides the credential store\n" +
-			"is visible instead of silent. It prints where a secret comes from, never what it is, and it\n" +
-			"may ask the credential store to unlock, or an encrypted vault for its passphrase, which is why\n" +
-			"it is not the default. The report always covers every connection; --fields restricts which\n" +
-			"columns it shows, in the order given.",
+			"is visible instead of silent; an old credentials.yaml delivers none. It prints where a secret\n" +
+			"comes from, never what it is, and it may ask the credential store to unlock, or an encrypted vault\n" +
+			"for its passphrase, which is why it is not the default. The report always covers every connection;\n" +
+			"--fields restricts which columns it shows, in the order given.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			path, err := config.Path(opts.Config)
@@ -93,9 +92,9 @@ func newConfigCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			for _, warning := range append(append(cfg.PathWarnings(), cfg.FilesWarnings()...), cfg.ToolWarnings()...) {
 				fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", warning)
 			}
-			if legacyPath := filepath.Join(filepath.Dir(path), secret.FileName); fileExists(legacyPath) {
-				fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s still holds plaintext secrets; run 'qconnect "+
-					"vault migrate' to move them into the vault\n", opts.Redactor.Apply(legacyPath))
+			if legacyPath := filepath.Join(filepath.Dir(path), secret.FileName); secret.NewFile(legacyPath).Pending() {
+				fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s still holds plaintext secrets, which are not "+
+					"read; next step: run 'qconnect vault migrate' to move them into the vault\n", opts.Redactor.Apply(legacyPath))
 			}
 			renames, notChecked := vaultHandRenames(c, opts, cfg)
 			if !secrets {
@@ -141,8 +140,8 @@ func vaultHandRenames(c *cobra.Command, opts *Options, cfg *config.Config) (foun
 	case !present:
 		return nil, false
 	case !checked:
-		fmt.Fprintln(c.ErrOrStderr(), "qconnect: note: the vault was not checked for renames made by hand: it is "+
-			"encrypted and no vault process holds it unlocked that can tell its names")
+		fmt.Fprintln(c.ErrOrStderr(), "qconnect: note: the vault was not checked for renames made by hand: it has no "+
+			"passphrase yet, or no vault process holds it unlocked that can tell its names")
 		return nil, true
 	}
 	for _, r := range manage.HandRenames(cfg, names) {
@@ -198,13 +197,6 @@ func sortedConnections(cfg *config.Config) []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-// fileExists reports whether path names a file or directory that is there, without saying anything about
-// its content: the caller of this helper only ever asks whether something must still be migrated away.
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }
 
 func noArgs(_ *cobra.Command, args []string) error {

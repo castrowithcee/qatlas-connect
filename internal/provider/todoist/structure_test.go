@@ -437,6 +437,9 @@ func TestNoToolReachesAccountAdministration(t *testing.T) {
 			schema = strings.ReplaceAll(schema, `"workspace_id"`, "")
 		}
 		switch descriptor.ID {
+		case "todoist.projects.create":
+			// folder is one of the icon names.
+			schema = strings.ReplaceAll(schema, `"folder"`, "")
 		case "todoist.projects.list":
 			// The read-only workspace_id and folder_id filters narrow the projects; the connection still holds them.
 			schema = strings.ReplaceAll(strings.ReplaceAll(schema, `"workspace_id"`, ""), `"folder_id"`, "")

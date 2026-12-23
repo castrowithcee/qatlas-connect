@@ -250,10 +250,10 @@ func TestVaultCredentialKeepsItsTypeOnAnUnchangedSave(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
-	secrets, mem := newPlainVaultResolver(t, dir)
+	secrets, mem := newVaultResolver(t, dir)
 	// The vault already holds an unrelated entry, so storing this credential's role below is not the
 	// vault's very first secret and asks for no passphrase; that offer has its own tests.
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", nil))
+	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return "hunter2", nil }))
 
 	cfg := newTestConfig(t)
 	mustNoError(t, cfg.SetService("wiki", config.Service{Provider: "bookstack", BaseURL: "https://wiki.example.invalid"}))
@@ -263,10 +263,9 @@ func TestVaultCredentialKeepsItsTypeOnAnUnchangedSave(t *testing.T) {
 
 	// The editor is started on that file, the way a user finds it.
 	m, err := buildModel(store, nil, secrets, nil)
-	if err != nil {
-		t.Fatalf("New() = %v", err)
-	}
+	mustNoError(t, err)
 
+	m.startAdminSession()
 	openSectionByName(t, m, sectionCredentials)
 	if view := screenOf(m); !strings.Contains(view, placeVault) {
 		t.Errorf("the list does not show the vault as where the secrets are kept:\n%s", view)
@@ -511,7 +510,7 @@ func TestNamedWayOutWithoutAStore(t *testing.T) {
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", canary)
 
-	for _, want := range []string{"cannot be reached", "retry s"} {
+	for _, want := range []string{"cannot be reached", "retry " + keyLabel(actEnter)} {
 		if !strings.Contains(m.fail, want) {
 			t.Fatalf("error = %q, want it to contain %q", m.fail, want)
 		}

@@ -109,8 +109,8 @@ func TestGuidedSetupFromAnEmptyConfiguration(t *testing.T) {
 		t.Errorf("the recommended storage is not preselected: %q", m.fieldValue(storageLabel))
 	}
 	// The keyring is named as this platform calls it, so it reads as something the machine already has.
-	if words := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(words, secret.StoreLabel(platform)) {
-		t.Errorf("the storage row does not name the platform keyring %q:\n%s", secret.StoreLabel(platform), screenOf(m))
+	if words := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(words, "system keyring: "+secret.StoreName(platform)) {
+		t.Errorf("the storage row does not name the platform keyring %q:\n%s", secret.StoreName(platform), screenOf(m))
 	}
 	press(t, m, "tab")
 	typeText(t, m, canaryID)
@@ -461,9 +461,9 @@ func TestSetupAndEditorOfferTheSameStorageRow(t *testing.T) {
 
 	want := []string{storageKeyring, storageVault, storageEnv}
 	for what, row := range map[string]field{"setup": setupRow, "editor": *editorRow} {
-		if !reflect.DeepEqual(row.choices, want) || row.value() != storageKeyring || row.hint != storageHint() {
-			t.Errorf("the %s row offers %v at %q with hint %q, want %v at %q with the shared hint", what,
-				row.choices, row.value(), row.hint, want, storageKeyring)
+		if !reflect.DeepEqual(row.choices, want) || row.value() != storageKeyring {
+			t.Errorf("the %s row offers %v at %q, want %v at %q", what,
+				row.choices, row.value(), want, storageKeyring)
 		}
 	}
 }
@@ -849,9 +849,9 @@ func TestStorageRowNamesThePlatformKeyringWhole(t *testing.T) {
 				if m.fields[m.focus].label != storageLabel {
 					t.Fatalf("focus on %q, want the storage row", m.fields[m.focus].label)
 				}
-				label := secret.StoreLabel(goos)
-				if words := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(words, label) {
-					t.Errorf("the storage row does not name %q:\n%s", label, screenOf(m))
+				label, hint := secret.StoreLabel(goos), "system keyring: "+secret.StoreName(goos)
+				if words := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(words, hint) {
+					t.Errorf("the storage row does not name %q:\n%s", hint, screenOf(m))
 				}
 				press(t, m, "i")
 				if !infoOpen(m) || !strings.Contains(m.explanation().Item().Body, "environment variables suit CI and containers") ||

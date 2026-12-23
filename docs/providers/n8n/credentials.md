@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # n8n credentials
@@ -60,8 +60,12 @@ without a field for it, so a stored value never reaches a result or an error, wh
   letters, digits, `_`, `-`, `.`, starting with a letter; values strings of at most 1024 characters, numbers,
   or booleans; never null, objects, or arrays) plus the fields of the `secret_ref`. At least one of them is
   required. With a project allow-list `project_id` is required and must be one of its projects; without one it
-  is optional and n8n defaults to the API key owner's personal project. A repeated call creates another
-  credential.
+  is optional and n8n defaults to the API key owner's personal project. Optional are `credential_id` (an own,
+  unused identifier of 1 to 16 letters, digits, `_` or `-`; n8n refuses a taken one with a conflict and creates
+  nothing, which also tells the caller that the identifier exists), `description` (up to 512 characters or
+  `null`, no control characters but line breaks and tabs; a blank value is saved as none; not redacted, so put
+  no secret into it), and `is_resolvable` (whether the credential has resolvable fields). `update` offers none
+  of the three. A repeated call without `credential_id` creates another credential.
 - **Update.** The type cannot be changed. An update with `data` or `secret_ref` **replaces the whole stored
   data**: Qatlas sends the merged `data` object without `isPartialData`, which n8n treats as false and
   replaces the entire data object. A field that is in neither `data` nor the referenced forward credential, a

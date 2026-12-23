@@ -40,7 +40,8 @@ const (
 
 // ServerCertificateRequest is the server to read a certificate of.
 type ServerCertificateRequest struct {
-	// BaseURL is the address of the service, ProviderURL the preset one of its provider, "" for none.
+	// BaseURL is the address of the service to ask, its base URL or a further one in any form of
+	// config.AddressForm; ProviderURL is the preset base URL of its provider, "" for none.
 	BaseURL, ProviderURL string
 	// Trusted is the PEM text of the certificates the service trusts already.
 	Trusted string
@@ -54,6 +55,11 @@ type ServerCertificateRequest struct {
 type ServerCertificate struct {
 	Finding CertificateFinding
 	PEM     string
+	// For CertificateTrusted only: TrustedWithout says that the server is trusted without the service's
+	// certificates too, Unneeded that one of them takes no part in trusting it.
+	TrustedWithout, Unneeded bool
+	// Fits has bit i set when certificate i of the service alone makes the server trusted.
+	Fits uint16
 }
 
 // ReadServerCertificate reads the certificate of an own device and says what stands in the way of trusting it.
@@ -63,7 +69,7 @@ func ReadServerCertificate(ctx context.Context, req ServerCertificateRequest) Se
 	ctx, cancel := context.WithTimeout(ctx, serverCertificateTimeout)
 	defer cancel()
 	u, err := url.Parse(req.BaseURL)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+	if err != nil || config.AddressForm(u.Scheme).Port() == 0 || u.Hostname() == "" {
 		return ServerCertificate{}
 	}
 	if preset, err := url.Parse(req.ProviderURL); err == nil && preset.Host != "" && hostOf(preset) == hostOf(u) {
@@ -74,7 +80,7 @@ func ReadServerCertificate(ctx context.Context, req ServerCertificateRequest) Se
 		return ServerCertificate{Finding: finding}
 	}
 	for _, addr := range addrs {
-		if shown, err := peerCertificates(ctx, u.Hostname(), addr); err == nil && len(shown) > 0 {
+		if shown, err := peerCertificates(ctx, config.AddressForm(u.Scheme), u.Hostname(), addr); err == nil && len(shown) > 0 {
 			return judge(shown, u.Hostname(), req.Trusted)
 		}
 	}
@@ -145,6 +151,15 @@ func judge(shown []*x509.Certificate, host, trusted string) ServerCertificate {
 	for _, cert := range shown[1:] {
 		chain.AddCert(cert)
 	}
+	// trustedWith reports whether the leaf is valid for host with certs besides the operating system's.
+	trustedWith := func(certs ...*x509.Certificate) bool {
+		pool, err := trustedPool(true, certs)
+		if err != nil {
+			return false
+		}
+		_, err = leaf.Verify(x509.VerifyOptions{DNSName: host, Roots: pool, Intermediates: chain})
+		return err == nil
+	}
 	verify := func() error {
 		_, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Roots: pool, Intermediates: chain})
 		return err
@@ -154,6 +169,14 @@ func judge(shown []*x509.Certificate, host, trusted string) ServerCertificate {
 	switch {
 	case verify() == nil:
 		found.Finding = CertificateTrusted
+		found.TrustedWithout = trustedWith()
+		for i, cert := range roots {
+			if trustedWith(cert) {
+				found.Fits |= 1 << i
+			} else {
+				found.Unneeded = true
+			}
+		}
 	case now.After(leaf.NotAfter):
 		found.Finding = CertificateExpired
 	case now.Before(leaf.NotBefore):
