@@ -21,6 +21,8 @@ import (
 const (
 	addressbookWriteOut = `"id":{"type":"string"}`
 
+	addressbookDescriptionSchema = `"description":{"type":"string","minLength":1,"maxLength":1024}`
+
 	addressbookUncertain = "; the change may have been applied, check the address book with contacts.address-books.list " +
 		"before repeating it"
 )
@@ -33,18 +35,21 @@ const addressbookOwnProbeBody = `<?xml version="1.0" encoding="UTF-8"?>` +
 
 var addressbooksCreate = capability.Descriptor{
 	ID: Provider + ".contacts.address-books.create", Version: 1, Title: "Create a Nextcloud address book",
-	Description: "Create one address book of the bound Nextcloud identity with a display name. Qatlas Connect generates the " +
+	Description: "Create one address book of the bound Nextcloud identity with a display name and an " +
+		"optional description. Qatlas Connect generates the " +
 		"address book id; nothing raw comes from an argument. It needs the general addressbook target of the " +
 		"connection and binds the new address book. One extended MKCOL follows without a pre-check; the request " +
 		"is never repeated after an unclear result",
 	Tags: []string{"nextcloud", "contacts", "addressbook", "create"}, Provider: Provider,
 	Risk: contactWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarNameSchema + `},` +
+	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarNameSchema + `,` +
+		addressbookDescriptionSchema + `},` +
 		`"required":["name"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookWriteOut + `,` +
 		`"created":{"type":"boolean"}},"required":["id","created"],"additionalProperties":false}`),
 	Arguments: []capability.Argument{
 		{Name: "name", Description: "Display name, at most 128 characters, no control characters", Required: true},
+		{Name: "description", Description: "Description, at most 1024 bytes"},
 	},
 	Fields: []capability.Field{
 		{Name: "id", Description: "Generated id of the address book, the addressbook argument of the contact tools"},
@@ -62,7 +67,7 @@ var addressbooksUpdate = capability.Descriptor{
 	Tags: []string{"nextcloud", "contacts", "addressbook", "update"}, Provider: Provider,
 	Risk: contactWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookArgSchema + `,` + calendarNameSchema + `,` +
-		`"description":{"type":"string","minLength":1,"maxLength":1024}},` +
+		addressbookDescriptionSchema + `},` +
 		`"required":["addressbook"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + addressbookWriteOut + `,` +
 		`"updated":{"type":"boolean"}},"required":["id","updated"],"additionalProperties":false}`),
@@ -113,12 +118,25 @@ type addressbookWriteArguments struct {
 	Description string `json:"description"`
 }
 
-// mkcolBody builds the extended MKCOL body (RFC 5689) of an address book from a checked name.
-func mkcolBody(name string) string {
+// checkAddressbookDescription returns the trimmed description, or refuses one the tools do not take.
+func checkAddressbookDescription(op, value string) (string, error) {
+	description, ok := dav.ValidText(strings.TrimSpace(value), maxAddressbookText, true)
+	if !ok || description == "" {
+		return "", providerError(op, "description must be plain text of at most 1024 bytes")
+	}
+	return description, nil
+}
+
+// mkcolBody builds the extended MKCOL body (RFC 5689) of an address book from checked values; an empty
+// description is left out.
+func mkcolBody(name, description string) string {
+	if description != "" {
+		description = `<card:addressbook-description>` + xmlText(description) + `</card:addressbook-description>`
+	}
 	return `<?xml version="1.0" encoding="UTF-8"?>` +
 		`<d:mkcol xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:set><d:prop>` +
 		`<d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>` +
-		`<d:displayname>` + xmlText(name) + `</d:displayname>` +
+		`<d:displayname>` + xmlText(name) + `</d:displayname>` + description +
 		`</d:prop></d:set></d:mkcol>`
 }
 
@@ -169,8 +187,8 @@ func invokeAddressbooksCreate(ctx context.Context, resolved *config.Resolved, se
 	if err := decodeEventWrite(op, raw, &input); err != nil {
 		return nil, err
 	}
-	if input.Addressbook != "" || input.Description != "" {
-		return nil, providerError(op, "creating an address book takes only a name; its id is generated")
+	if input.Addressbook != "" {
+		return nil, providerError(op, "the id of a new address book is generated")
 	}
 	bound, err := requireAddressbook(resolved)
 	if err != nil {
@@ -185,6 +203,12 @@ func invokeAddressbooksCreate(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
+	description := ""
+	if input.Description != "" {
+		if description, err = checkAddressbookDescription(op, input.Description); err != nil {
+			return nil, invalidChoice("description must be plain text of at most 1024 bytes")
+		}
+	}
 	id, err := dav.RandomID()
 	if err != nil || checkSegment(id) != nil {
 		return nil, providerError(op, "an address book id could not be generated")
@@ -193,7 +217,8 @@ func invokeAddressbooksCreate(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	status, _, err := client.collectionSend(ctx, op, methodMkcol, client.addressbookHome(id), mkcolBody(name),
+	status, _, err := client.collectionSend(ctx, op, methodMkcol, client.addressbookHome(id),
+		mkcolBody(name, description),
 		map[int]string{
 			http.StatusMethodNotAllowed: "an address book with this id already exists, nothing was created",
 			http.StatusConflict:         "Nextcloud cannot create an address book here, nothing was created",
@@ -225,9 +250,8 @@ func invokeAddressbooksUpdate(ctx context.Context, resolved *config.Resolved, se
 		}
 	}
 	if input.Description != "" {
-		var ok bool
-		if description, ok = dav.ValidText(strings.TrimSpace(input.Description), maxAddressbookText, true); !ok || description == "" {
-			return nil, providerError(op, "description must be plain text of at most 1024 bytes")
+		if description, err = checkAddressbookDescription(op, input.Description); err != nil {
+			return nil, err
 		}
 	}
 	client, err := openOwnAddressbook(ctx, op, resolved, secrets, red, input.Addressbook)
