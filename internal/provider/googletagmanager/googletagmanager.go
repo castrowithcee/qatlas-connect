@@ -124,12 +124,12 @@ func Register(reg *capability.Registry) error {
 				"container version, and publishing a version stay unticked",
 			Tools: writeIDs,
 		}, {
-			ID: userPermissionsProfile, Title: "User permissions",
-			Description: "reads the users of an account with their email addresses and rights, changes the rights of " +
-				"existing users, and removes a user from the account; no tool adds a user; these methods accept only " +
-				"the scope that manages users, so the token may also change what its account may in Tag Manager, " +
-				"every change needs its own confirmation, and a connection bound to a container does not offer them",
-			Tools: userPermissionIDs(),
+			ID: userPermissionsProfile, Title: "Read user permissions",
+			Description: "reads the users of an account with their email addresses and rights; changing the rights of " +
+				"a user and removing a user need a tools list that names them; these methods accept only the scope " +
+				"that manages users, so the token may change what its account may in Tag Manager, although no tool " +
+				"of this profile changes anything, and a connection bound to a container does not offer them",
+			Tools: []string{userPermissionsListID, userPermissionsGetID},
 		}},
 	}, TestConnection); err != nil {
 		return err
