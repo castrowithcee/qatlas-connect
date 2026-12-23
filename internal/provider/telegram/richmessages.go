@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
-	"strconv"
 	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -67,7 +66,7 @@ var richBlocksSchema = func() string {
 		`{"type":{"type":"string","enum":` + string(types) + `}},"required":["type"]}}`
 }()
 
-var richMessagesSend = capability.Descriptor{
+var richMessagesSend = withExtras(messageExtras, capability.Descriptor{
 	ID:      Provider + ".rich-messages.send",
 	Version: 1,
 	Title:   "Send a Telegram rich message",
@@ -100,13 +99,14 @@ var richMessagesSend = capability.Descriptor{
 		Arguments: json.RawMessage(`{"blocks":[{"type":"heading","size":2,"text":"Release"},` +
 			`{"type":"paragraph","text":["Version ",{"type":"bold","text":"1.2"}," is out"]}]}`),
 	}},
-}
+})
 
 type richSendOptions struct {
 	ReplyToMessageID    int64 `json:"reply_to_message_id"`
 	MessageThreadID     int64 `json:"message_thread_id"`
 	DisableNotification bool  `json:"disable_notification"`
 	ProtectContent      bool  `json:"protect_content"`
+	sendExtras
 }
 
 func invokeRichMessagesSend(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -137,6 +137,10 @@ func invokeRichMessagesSendWith(ctx context.Context, resolved *config.Resolved, 
 	if err != nil {
 		return nil, err
 	}
+	if err := arguments.check(richOp, resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+		arguments.ReplyToMessageID}, nil); err != nil {
+		return nil, err
+	}
 	b := &richBuilder{}
 	blocks, err := b.build(arguments.Blocks)
 	if err != nil {
@@ -163,68 +167,6 @@ type richMessage struct {
 	Blocks              []any `json:"blocks"`
 	IsRTL               bool  `json:"is_rtl,omitempty"`
 	SkipEntityDetection bool  `json:"skip_entity_detection,omitempty"`
-}
-
-// sendRich performs exactly one sendRichMessage request. A local file is uploaded as a multipart part that its
-// block names with attach://; a reference contributes the verified file identifier of its own chat.
-func (c *Client) sendRich(ctx context.Context, message richMessage, slots []map[string]any, items []mediaItem,
-	o richSendOptions) (map[string]any, error) {
-	if c.target == "" {
-		return nil, providerError(richOp, "no chat was selected")
-	}
-	if len(slots) != len(items) {
-		return nil, providerError(richOp, "the media of the message could not be matched")
-	}
-	var files []filePart
-	for i, item := range items {
-		if item.fileID != "" {
-			slots[i]["media"] = item.fileID
-			continue
-		}
-		part := "file" + strconv.Itoa(i)
-		slots[i]["media"] = "attach://" + part
-		files = append(files, filePart{field: part, name: item.name, data: item.data})
-	}
-	s := spec{op: richOp, method: "sendRichMessage", limit: defaultResponseBytes}
-	var (
-		raw json.RawMessage
-		err error
-	)
-	if files == nil {
-		body := struct {
-			ChatID              string           `json:"chat_id"`
-			RichMessage         richMessage      `json:"rich_message"`
-			ReplyParameters     *replyParameters `json:"reply_parameters,omitempty"`
-			MessageThreadID     int64            `json:"message_thread_id,omitempty"`
-			DisableNotification bool             `json:"disable_notification,omitempty"`
-			ProtectContent      bool             `json:"protect_content,omitempty"`
-		}{ChatID: c.target, RichMessage: message, MessageThreadID: o.MessageThreadID,
-			DisableNotification: o.DisableNotification, ProtectContent: o.ProtectContent}
-		if o.ReplyToMessageID > 0 {
-			body.ReplyParameters = &replyParameters{MessageID: o.ReplyToMessageID}
-		}
-		raw, err = c.call(ctx, s, body)
-	} else {
-		encoded, marshalErr := json.Marshal(message)
-		if marshalErr != nil {
-			return nil, providerError(richOp, "the request could not be encoded")
-		}
-		fields := append(c.commonFields(mediaOptions{ReplyToMessageID: o.ReplyToMessageID,
-			MessageThreadID: o.MessageThreadID, DisableNotification: o.DisableNotification,
-			ProtectContent: o.ProtectContent}), field{"rich_message", string(encoded)})
-		raw, err = c.withUploadTimeout().callMultipart(ctx, s, fields, files)
-	}
-	if err != nil {
-		return nil, err
-	}
-	var result struct {
-		MessageID int64 `json:"message_id"`
-		Date      int64 `json:"date"`
-	}
-	if json.Unmarshal(raw, &result) != nil || result.MessageID <= 0 || result.Date <= 0 {
-		return nil, withUncertainty(spec{}, invalidResponse(richOp))
-	}
-	return map[string]any{"message_id": result.MessageID, "date": result.Date}, nil
 }
 
 // richBuilder rebuilds every block from validated fields; nothing of the caller's JSON is passed through.

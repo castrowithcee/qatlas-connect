@@ -25,7 +25,8 @@ Telegram's fixed actions for about five seconds.
 
 `telegram.locations.send`, `telegram.venues.send`, `telegram.contacts.send`, and `telegram.dice.send` (`create`)
 send one structured value to a bound chat, checked against the Bot API limits before the credential is read; place
-identifiers and vCards are not offered. Keyboards and paid broadcasts are not offered. Locations, venues, and
+identifiers and vCards are not offered. Keyboards and paid broadcasts are not offered. These tools and
+`telegram.polls.send` take [send options](README.md#send-options). Locations, venues, and
 contacts carry the data class `telegram-personal-data` and appear only in the request, never in errors, logs, or the
 audit trail. `telegram.locations.edit-live` (`update`) moves a live location within these limits, and omitted
 optional values keep their setting; `telegram.locations.stop-live` (`update`, idempotent) ends it through a `tools`

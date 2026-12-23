@@ -70,7 +70,7 @@ func structuredArguments(specific ...capability.Argument) []capability.Argument 
 	return append(args, structuredCommonArguments...)
 }
 
-var locationsSend = capability.Descriptor{
+var locationsSend = withExtras(messageExtras, capability.Descriptor{
 	ID:          Provider + ".locations.send",
 	Version:     1,
 	Title:       "Send a Telegram location",
@@ -100,9 +100,9 @@ var locationsSend = capability.Descriptor{
 		Description: "Send a location to this connection's chat",
 		Arguments:   json.RawMessage(`{"latitude":52.52,"longitude":13.405}`),
 	}},
-}
+})
 
-var venuesSend = capability.Descriptor{
+var venuesSend = withExtras(messageExtras, capability.Descriptor{
 	ID:          Provider + ".venues.send",
 	Version:     1,
 	Title:       "Send a Telegram venue",
@@ -126,9 +126,9 @@ var venuesSend = capability.Descriptor{
 		Description: "Send a venue to this connection's chat",
 		Arguments:   json.RawMessage(`{"latitude":52.52,"longitude":13.405,"title":"Office","address":"Example Street 1"}`),
 	}},
-}
+})
 
-var contactsSend = capability.Descriptor{
+var contactsSend = withExtras(messageExtras, capability.Descriptor{
 	ID:          Provider + ".contacts.send",
 	Version:     1,
 	Title:       "Send a Telegram contact",
@@ -153,9 +153,9 @@ var contactsSend = capability.Descriptor{
 		Description: "Send a contact to this connection's chat",
 		Arguments:   json.RawMessage(`{"phone_number":"030 1234567","first_name":"Alex","last_name":"Example"}`),
 	}},
-}
+})
 
-var diceSend = capability.Descriptor{
+var diceSend = withExtras(xTopic|xEffect|xSuggested|xQuote, capability.Descriptor{
 	ID:          Provider + ".dice.send",
 	Version:     1,
 	Title:       "Send a Telegram dice",
@@ -176,7 +176,7 @@ var diceSend = capability.Descriptor{
 		Description: "Roll a dice in this connection's chat",
 		Arguments:   json.RawMessage(`{"emoji":"🎯"}`),
 	}},
-}
+})
 
 // SendCommon holds the optional arguments every structured send shares.
 type SendCommon struct {
@@ -184,6 +184,7 @@ type SendCommon struct {
 	MessageThreadID     int64 `json:"message_thread_id"`
 	DisableNotification bool  `json:"disable_notification"`
 	ProtectContent      bool  `json:"protect_content"`
+	sendExtras
 }
 
 func (o SendCommon) validate(op string) error {
@@ -199,14 +200,13 @@ type commonBody struct {
 	DisableNotification bool             `json:"disable_notification,omitempty"`
 	ProtectContent      bool             `json:"protect_content,omitempty"`
 	ReplyParameters     *replyParameters `json:"reply_parameters,omitempty"`
+	wireExtras
 }
 
 func (o SendCommon) body() commonBody {
 	b := commonBody{MessageThreadID: o.MessageThreadID, DisableNotification: o.DisableNotification,
 		ProtectContent: o.ProtectContent}
-	if o.ReplyToMessageID > 0 {
-		b.ReplyParameters = &replyParameters{MessageID: o.ReplyToMessageID}
-	}
+	b.ReplyParameters = replyTo(o.ReplyToMessageID, o.replyExtras)
 	return b
 }
 
@@ -339,8 +339,8 @@ func invokeLocationsSend(ctx context.Context, resolved *config.Resolved, secrets
 	if err := arguments.LocationOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openThread(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
-		arguments.ReplyToMessageID)
+	client, err := openSend(ctx, resolved, secrets, red, "send location", arguments.Chat, &arguments.MessageThreadID,
+		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -359,8 +359,8 @@ func invokeVenuesSend(ctx context.Context, resolved *config.Resolved, secrets *s
 	if err := arguments.VenueOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openThread(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
-		arguments.ReplyToMessageID)
+	client, err := openSend(ctx, resolved, secrets, red, "send venue", arguments.Chat, &arguments.MessageThreadID,
+		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -379,8 +379,8 @@ func invokeContactsSend(ctx context.Context, resolved *config.Resolved, secrets 
 	if err := arguments.ContactOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openThread(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
-		arguments.ReplyToMessageID)
+	client, err := openSend(ctx, resolved, secrets, red, "send contact", arguments.Chat, &arguments.MessageThreadID,
+		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -399,97 +399,10 @@ func invokeDiceSend(ctx context.Context, resolved *config.Resolved, secrets *sec
 	if err := arguments.DiceOptions.validate(); err != nil {
 		return nil, err
 	}
-	client, err := openThread(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
-		arguments.ReplyToMessageID)
+	client, err := openSend(ctx, resolved, secrets, red, "send dice", arguments.Chat, &arguments.MessageThreadID,
+		arguments.ReplyToMessageID, &arguments.sendExtras, nil, nil)
 	if err != nil {
 		return nil, err
 	}
 	return client.SendDice(ctx, arguments.DiceOptions)
-}
-
-// sendStructured performs exactly one request and reads only message_id and date of the sent message.
-func (c *Client) sendStructured(ctx context.Context, op, method string, body any) (map[string]any, error) {
-	raw, err := c.call(ctx, spec{op: op, method: method, limit: structuredResponseOver}, body)
-	if err != nil {
-		return nil, err
-	}
-	var message struct {
-		MessageID int64 `json:"message_id"`
-		Date      int64 `json:"date"`
-	}
-	if json.Unmarshal(raw, &message) != nil || message.MessageID <= 0 || message.Date <= 0 {
-		return nil, withUncertainty(spec{}, invalidResponse(op))
-	}
-	return map[string]any{"message_id": message.MessageID, "date": message.Date}, nil
-}
-
-// SendLocation performs exactly one sendLocation request without retrying an ambiguous result.
-func (c *Client) SendLocation(ctx context.Context, o LocationOptions) (map[string]any, error) {
-	if c.target == "" {
-		return nil, providerError("send location", "no chat was selected")
-	}
-	if err := o.validate(); err != nil {
-		return nil, err
-	}
-	return c.sendStructured(ctx, "send location", "sendLocation", struct {
-		ChatID               string   `json:"chat_id"`
-		Latitude             float64  `json:"latitude"`
-		Longitude            float64  `json:"longitude"`
-		HorizontalAccuracy   *float64 `json:"horizontal_accuracy,omitempty"`
-		LivePeriod           *int64   `json:"live_period,omitempty"`
-		Heading              *int64   `json:"heading,omitempty"`
-		ProximityAlertRadius *int64   `json:"proximity_alert_radius,omitempty"`
-		commonBody
-	}{c.target, *o.Latitude, *o.Longitude, o.HorizontalAccuracy, o.LivePeriod, o.Heading, o.ProximityAlertRadius,
-		o.SendCommon.body()})
-}
-
-// SendVenue performs exactly one sendVenue request without retrying an ambiguous result.
-func (c *Client) SendVenue(ctx context.Context, o VenueOptions) (map[string]any, error) {
-	if c.target == "" {
-		return nil, providerError("send venue", "no chat was selected")
-	}
-	if err := o.validate(); err != nil {
-		return nil, err
-	}
-	return c.sendStructured(ctx, "send venue", "sendVenue", struct {
-		ChatID    string  `json:"chat_id"`
-		Latitude  float64 `json:"latitude"`
-		Longitude float64 `json:"longitude"`
-		Title     string  `json:"title"`
-		Address   string  `json:"address"`
-		commonBody
-	}{c.target, *o.Latitude, *o.Longitude, o.Title, o.Address, o.SendCommon.body()})
-}
-
-// SendContact performs exactly one sendContact request without retrying an ambiguous result.
-func (c *Client) SendContact(ctx context.Context, o ContactOptions) (map[string]any, error) {
-	if c.target == "" {
-		return nil, providerError("send contact", "no chat was selected")
-	}
-	if err := o.validate(); err != nil {
-		return nil, err
-	}
-	return c.sendStructured(ctx, "send contact", "sendContact", struct {
-		ChatID      string `json:"chat_id"`
-		PhoneNumber string `json:"phone_number"`
-		FirstName   string `json:"first_name"`
-		LastName    string `json:"last_name,omitempty"`
-		commonBody
-	}{c.target, o.PhoneNumber, o.FirstName, o.LastName, o.SendCommon.body()})
-}
-
-// SendDice performs exactly one sendDice request without retrying an ambiguous result.
-func (c *Client) SendDice(ctx context.Context, o DiceOptions) (map[string]any, error) {
-	if c.target == "" {
-		return nil, providerError("send dice", "no chat was selected")
-	}
-	if err := o.validate(); err != nil {
-		return nil, err
-	}
-	return c.sendStructured(ctx, "send dice", "sendDice", struct {
-		ChatID string `json:"chat_id"`
-		Emoji  string `json:"emoji,omitempty"`
-		commonBody
-	}{c.target, o.Emoji, o.SendCommon.body()})
 }

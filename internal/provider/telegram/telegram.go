@@ -30,7 +30,7 @@ const (
 	dataSensitivity  = "telegram-message-content"
 )
 
-var messagesSend = capability.Descriptor{
+var messagesSend = withExtras(messageExtras, capability.Descriptor{
 	ID:          Provider + ".messages.send",
 	Version:     1,
 	Title:       "Send a Telegram message",
@@ -78,7 +78,7 @@ var messagesSend = capability.Descriptor{
 		Description: "Send one plain-text notification to the connection's chat",
 		Arguments:   json.RawMessage(`{"text":"Deployment finished"}`),
 	}},
-}
+})
 
 var messagesEdit = capability.Descriptor{
 	ID:          Provider + ".messages.edit",
@@ -465,8 +465,8 @@ func invokeMessagesSendWith(ctx context.Context, resolved *config.Resolved, secr
 	if arguments.Business != nil {
 		return sendBusinessReply(ctx, resolved, secrets, red, httpClient, *arguments.Business, arguments.Chat, arguments.SendOptions)
 	}
-	client, err := openThreadWithHTTP(ctx, resolved, secrets, red, arguments.Chat, &arguments.MessageThreadID,
-		arguments.ReplyToMessageID, httpClient)
+	client, err := openSend(ctx, resolved, secrets, red, "send message", arguments.Chat, &arguments.MessageThreadID,
+		arguments.ReplyToMessageID, &arguments.sendExtras, arguments.InlineKeyboard, httpClient)
 	if err != nil {
 		return nil, err
 	}
@@ -673,6 +673,7 @@ type SendOptions struct {
 	ProtectContent      bool     `json:"protect_content"`
 	DisableLinkPreview  bool     `json:"disable_link_preview"`
 	InlineKeyboard      keyboard `json:"inline_keyboard"`
+	sendExtras
 }
 
 // EditOptions are the options editMessageText accepts besides the chat and message.
@@ -747,6 +748,11 @@ func (c *Client) send(ctx context.Context, businessID string, chatID any, o Send
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
+	// The keyboard of this tool stays in its own member.
+	extras, err := c.wire(ctx, o.sendExtras, nil)
+	if err != nil {
+		return nil, err
+	}
 	body := struct {
 		BusinessConnectionID string              `json:"business_connection_id,omitempty"`
 		ChatID               any                 `json:"chat_id"`
@@ -758,15 +764,13 @@ func (c *Client) send(ctx context.Context, businessID string, chatID any, o Send
 		ProtectContent       bool                `json:"protect_content,omitempty"`
 		LinkPreviewOptions   *linkPreviewOptions `json:"link_preview_options,omitempty"`
 		ReplyMarkup          *replyMarkup        `json:"reply_markup,omitempty"`
+		wireExtras
 	}{
 		BusinessConnectionID: businessID,
 		ChatID:               chatID, Text: o.Text, ParseMode: o.ParseMode, MessageThreadID: o.MessageThreadID,
 		DisableNotification: o.DisableNotification, ProtectContent: o.ProtectContent,
-		ReplyMarkup: markupOf(o.InlineKeyboard),
-	}
-	if o.ReplyToMessageID > 0 {
-		// No chat_id: the reply stays in the chat this request addresses.
-		body.ReplyParameters = &replyParameters{MessageID: o.ReplyToMessageID}
+		ReplyMarkup: markupOf(o.InlineKeyboard), wireExtras: extras,
+		ReplyParameters: replyTo(o.ReplyToMessageID, o.replyExtras),
 	}
 	if o.DisableLinkPreview {
 		body.LinkPreviewOptions = &linkPreviewOptions{IsDisabled: true}
@@ -775,14 +779,13 @@ func (c *Client) send(ctx context.Context, businessID string, chatID any, o Send
 	if err != nil {
 		return nil, err
 	}
-	var result struct {
-		MessageID int64 `json:"message_id"`
-		Date      int64 `json:"date"`
-	}
-	if json.Unmarshal(raw, &result) != nil || result.MessageID <= 0 || result.Date <= 0 {
+	var result sentHead
+	decoded := json.Unmarshal(raw, &result)
+	sent, ok := result.out()
+	if decoded != nil || !ok {
 		return nil, withUncertainty(spec{}, invalidResponse("send message"))
 	}
-	return map[string]any{"message_id": result.MessageID, "date": result.Date}, nil
+	return sent, nil
 }
 
 // EditMessage replaces one message's plain text; see Edit.

@@ -98,7 +98,7 @@ func TestChecklistToolsRejectBeforeSecretAccess(t *testing.T) {
 	withArgs("file kind ref", both, map[string]any{"chat": signRef(testToken, refFile, "business/b1", "777")})
 	withArgs("raw chat id", both, map[string]any{"chat": "777"})
 	withArgs("reply markup", both, map[string]any{"reply_markup": map[string]any{}})
-	withArgs("message effect", both, map[string]any{"message_effect_id": "1"})
+	withArgs("long message effect", both, map[string]any{"message_effect_id": strings.Repeat("1", 65)})
 	withArgs("passthrough", both, map[string]any{"business_connection_id": "b2", "chat_id": 5})
 	cases["missing message id"] = testCase{both, func(tool string) map[string]any {
 		a := checklistArgsFor(tool, validChecklist(), nil)

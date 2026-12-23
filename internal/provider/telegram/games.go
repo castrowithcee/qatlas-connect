@@ -34,7 +34,7 @@ var gameUserArgument = capability.Argument{
 	Name: "user_id", Description: "Telegram user identifier of the player", Required: true,
 }
 
-var gamesSend = capability.Descriptor{
+var gamesSend = withExtras(xEffect|xQuote, capability.Descriptor{
 	ID:      Provider + ".games.send",
 	Version: 1,
 	Title:   "Send a Telegram game",
@@ -56,7 +56,7 @@ var gamesSend = capability.Descriptor{
 		Description: "Send a game to this connection's chat",
 		Arguments:   json.RawMessage(`{"game_short_name":"snake"}`),
 	}},
-}
+})
 
 var gamesSetScore = capability.Descriptor{
 	ID:      Provider + ".games.set-score",
@@ -172,6 +172,10 @@ func invokeGamesSend(ctx context.Context, resolved *config.Resolved, secrets *se
 	if err != nil {
 		return nil, err
 	}
+	if err := arguments.check("send game", resolved, sendPlace{chat, binding, arguments.MessageThreadID,
+		arguments.ReplyToMessageID}, nil); err != nil {
+		return nil, err
+	}
 	if err := requireNumericChat("sendGame", chat); err != nil {
 		return nil, err
 	}
@@ -232,11 +236,15 @@ func (c *Client) SendGame(ctx context.Context, o GameOptions) (map[string]any, e
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
+	body, err := c.commonBody(ctx, o.SendCommon)
+	if err != nil {
+		return nil, err
+	}
 	return c.sendStructured(ctx, op, method, struct {
 		ChatID        int64  `json:"chat_id"`
 		GameShortName string `json:"game_short_name"`
 		commonBody
-	}{chatID, o.GameShortName, o.SendCommon.body()})
+	}{chatID, o.GameShortName, body})
 }
 
 // SetGameScore performs exactly one setGameScore request without retrying an ambiguous result.
