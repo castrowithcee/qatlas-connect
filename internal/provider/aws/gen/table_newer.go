@@ -71,10 +71,6 @@ var newerS3 = map[string]newer{
 }
 
 var newerRoute53 = map[string]newer{
-	"ListHostedZones":                   {out: []string{"HostedZones.Config.HostedZoneTier", "HostedZones.Features.PublicDNSFallbackStatus", "HostedZones.Features.ChangeHistory", "HostedZones.Features.ChangeGuardrails"}},
-	"ListHostedZonesByName":             {out: []string{"HostedZones.Config.HostedZoneTier", "HostedZones.Features.PublicDNSFallbackStatus", "HostedZones.Features.ChangeHistory", "HostedZones.Features.ChangeGuardrails"}},
-	"GetHostedZone":                     {out: []string{"HostedZone.Config.HostedZoneTier", "HostedZone.Features.PublicDNSFallbackStatus", "HostedZone.Features.ChangeHistory", "HostedZone.Features.ChangeGuardrails"}},
-	"UpdateHostedZoneComment":           {out: []string{"HostedZone.Config.HostedZoneTier", "HostedZone.Features.PublicDNSFallbackStatus", "HostedZone.Features.ChangeHistory", "HostedZone.Features.ChangeGuardrails"}},
 	"CreateHostedZone":                  {enums: map[string][]string{"VPC.VPCRegion": {"sa-west-1"}}},
 	"AssociateVPCWithHostedZone":        {enums: map[string][]string{"VPC.VPCRegion": {"sa-west-1"}}},
 	"DisassociateVPCFromHostedZone":     {enums: map[string][]string{"VPC.VPCRegion": {"sa-west-1"}}},
@@ -86,8 +82,6 @@ var newerRoute53 = map[string]newer{
 	"GetAccountLimit":                   {enums: map[string][]string{"Type": {"MAX_HEALTH_CHECK_SOURCES_BY_OWNER"}}},
 	"ListResourceRecordSets":            {out: []string{"ResourceRecordSets.AZAffinity"}},
 	"ChangeResourceRecordSets":          {in: []string{"ChangeBatch.Changes.ResourceRecordSet.AZAffinity"}, enums: map[string][]string{"ChangeBatch.Changes.ResourceRecordSet.Region": {"sa-west-1"}}},
-	"ListHealthChecks":                  {out: []string{"HealthChecks.HealthCheckConfig.EndpointType", "HealthChecks.HealthCheckConfig.HealthCheckSourceId"}},
-	"GetHealthCheck":                    {out: []string{"HealthCheck.HealthCheckConfig.EndpointType", "HealthCheck.HealthCheckConfig.HealthCheckSourceId"}},
 	"CreateHealthCheck":                 {enums: map[string][]string{"HealthCheckConfig.AlarmIdentifier.Region": {"sa-west-1"}}},
-	"UpdateHealthCheck":                 {in: []string{"HealthCheckSourceId"}, out: []string{"HealthCheck.HealthCheckConfig.EndpointType", "HealthCheck.HealthCheckConfig.HealthCheckSourceId"}, enums: map[string][]string{"AlarmIdentifier.Region": {"sa-west-1"}}},
+	"UpdateHealthCheck":                 {enums: map[string][]string{"AlarmIdentifier.Region": {"sa-west-1"}}},
 }
