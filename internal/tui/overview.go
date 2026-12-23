@@ -124,7 +124,7 @@ var (
 // overviewStamp is the date and time of the header in the form of the language.
 func overviewStamp(t time.Time) string {
 	t = t.In(time.Local)
-	if uiLang == i18n.German {
+	if language() == i18n.German {
 		return fmt.Sprintf("%s, %d. %s %d  %s", germanWeekdays[t.Weekday()], t.Day(), germanMonths[t.Month()-1], t.Year(),
 			t.Format("15:04"))
 	}
