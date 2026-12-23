@@ -899,7 +899,7 @@ func TestRegisterPublishesMetadataAndTheReadOperations(t *testing.T) {
 				descriptor.ID == issueTypesList.ID || descriptor.ID == organizationAdvisoriesList.ID ||
 				slices.Contains(teamToolIDs, descriptor.ID) || slices.Contains(organizationToolIDs, descriptor.ID) ||
 				slices.Contains(billingToolIDs, descriptor.ID) || descriptor.ID == appInstallationsList.ID ||
-				descriptor.ID == auditLogList.ID || slices.Contains(packageToolIDs, descriptor.ID)
+				descriptor.ID == auditLogList.ID || slices.Contains(slices.Concat(packageToolIDs, issueFieldOwnerToolIDs), descriptor.ID)
 			// The searches over the issue index sort by the comment count, which reads no comment.
 			sortsByComments := (descriptor.ID == issuesSearch.ID || descriptor.ID == pullRequestsSearch.ID) &&
 				forbidden == "comments"
