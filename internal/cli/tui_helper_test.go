@@ -23,6 +23,7 @@ const (
 func runAsTUI() int {
 	args := os.Args[1:]
 	if len(args) > 0 && args[0] != "tui" {
+		prepareAsQatlas()
 		return Run(args, os.Stdout, os.Stderr)
 	}
 	version = os.Getenv(tuiVersionEnv)
