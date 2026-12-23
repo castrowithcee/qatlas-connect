@@ -88,6 +88,12 @@ var approvalFields = []string{
 	approval.FieldServiceAccount,
 }
 
+// approvalFieldsOf is approvalFields with every further address of the service of c behind the endpoint.
+func approvalFieldsOf(c approval.Change) []string {
+	at := slices.Index(approvalFields, approval.FieldOrigin) + 1
+	return slices.Insert(slices.Clone(approvalFields), at, approval.AddressFields(c)...)
+}
+
 // approvalDetailRows is the detail screen's text with unchanged entries folded away: see approvalBody.
 func approvalDetailRows(c approval.Change) []string {
 	rows := approvalBody(c, false, func(entry string) string { return entry })
@@ -111,8 +117,8 @@ func approvalBody(c approval.Change, expanded bool, tools func(string) string) [
 		changed[f.Field] = f
 	}
 	current := approvalCurrent(c)
-	rows := make([]approvalRow, 0, len(approvalFields))
-	for _, field := range approvalFields {
+	var rows []approvalRow
+	for _, field := range approvalFieldsOf(c) {
 		f, ok := changed[field]
 		if !ok && approvalFieldHidden(c, field) {
 			continue
@@ -154,7 +160,7 @@ func approvalSide(field, text string, scope *vault.Scope, tools func(string) str
 
 // approvalCurrent is the current value of every field of c's scope as text.
 func approvalCurrent(c approval.Change) map[string]string {
-	return map[string]string{
+	current := map[string]string{
 		approval.FieldCredential:     choiceText(c.After.Credential),
 		approval.FieldProvider:       choiceText(c.After.Provider),
 		approval.FieldOrigin:         choiceText(approval.OriginText(c.After.Origin)),
@@ -169,10 +175,14 @@ func approvalCurrent(c approval.Change) map[string]string {
 		approval.FieldActiveUntil:    approval.ActiveUntilText(c.After.ActiveUntil),
 		approval.FieldServiceAccount: approval.ServiceAccountText(c.After.ServiceAccount),
 	}
+	for _, address := range c.After.Addresses {
+		current[approval.AddressField(address.Purpose)] = approval.AddressText(address.Address)
+	}
+	return current
 }
 
 // approvalFieldHidden reports whether an unchanged field has nothing to say: most connections exclude nothing,
-// only one that impersonates has a service account, and most services trust no extra certificates.
+// only one that impersonates has a service account, and few services trust extra certificates or lack an endpoint.
 func approvalFieldHidden(c approval.Change, field string) bool {
 	switch field {
 	case approval.FieldExclude:
@@ -181,6 +191,8 @@ func approvalFieldHidden(c approval.Change, field string) bool {
 		return c.After.ServiceAccount == ""
 	case approval.FieldCACertificates:
 		return len(c.After.CACertificates) == 0
+	case approval.FieldOrigin:
+		return c.After.Origin == "" && len(c.After.Addresses) > 0
 	}
 	return false
 }
@@ -225,7 +237,7 @@ func certificateRows(c approval.Change, f approval.FieldChange, changed, expande
 // certificateSentence says what approving c means for the extra certificates of its service: for which address
 // they count and who issued them.
 func certificateSentence(c approval.Change) string {
-	address := approval.OriginText(c.After.Origin)
+	address := approval.AddressesText(c.After)
 	issuers := make([]string, len(c.Certificates))
 	for i, cert := range c.Certificates {
 		issuers[i] = cert.Issuer

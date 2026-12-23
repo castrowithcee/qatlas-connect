@@ -37,11 +37,16 @@ type CACertificate struct {
 	SHA256              string
 }
 
-// validateEndpoint checks what reaches and trusts the endpoint of service name: its base URL, generically
-// and by its provider, and its CA certificates.
+// validateEndpoint checks what reaches and trusts the addresses of service name: its base URL, generically
+// and by its provider, its further addresses, and its CA certificates.
 func (c *Config) validateEndpoint(name string, s Service, metadata ProviderMetadata, metaOK bool,
 	report func(Problem)) {
-	if err := validateBaseURL(c.ServiceBaseURL(s)); err != nil {
+	if metadata.NoBaseURL {
+		if s.BaseURL != "" {
+			report(problem(SectionServices, name, "base_url", CodeInvalidBaseURL,
+				"must be absent: the provider uses only the addresses under addresses"))
+		}
+	} else if err := validateBaseURL(c.ServiceBaseURL(s)); err != nil {
 		report(problem(SectionServices, name, "base_url", CodeInvalidBaseURL, "%v", err))
 	} else if metaOK && metadata.ValidateBaseURL != nil {
 		// The generic check above already ensured a well-formed http(s) URL; this second, provider-owned
@@ -50,6 +55,9 @@ func (c *Config) validateEndpoint(name string, s Service, metadata ProviderMetad
 		if err := metadata.ValidateBaseURL(c.ServiceBaseURL(s)); err != nil {
 			report(problem(SectionServices, name, "base_url", CodeInvalidBaseURL, "%v", err).because(err))
 		}
+	}
+	if metaOK {
+		s.validateAddresses(name, metadata, report)
 	}
 	if _, err := ParseCACertificates(s.CACertificates); err != nil {
 		report(problem(SectionServices, name, "ca_certificates", CodeInvalidCACertificates, "%v", err))

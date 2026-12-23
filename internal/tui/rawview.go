@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"maps"
 	"regexp"
 	"strings"
 
@@ -49,6 +50,10 @@ func (m *Model) rawLines(name string) []string {
 	case sectionServices:
 		s := m.cfg.Services[name]
 		s.BaseURL = config.MaskURL(s.BaseURL)
+		s.Addresses = maps.Clone(s.Addresses)
+		for purpose, address := range s.Addresses {
+			s.Addresses[purpose] = config.MaskAddress(address)
+		}
 		options := make(map[string]string, len(s.Options))
 		for k, v := range s.Options {
 			options[k] = maskOption(k, v)

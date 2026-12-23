@@ -1311,7 +1311,7 @@ func writeApprovalChange(out io.Writer, redactor *redact.Redactor, change approv
 	writeCertificateChange(out, redactor, change)
 	if change.New {
 		fmt.Fprintln(out, "  new connection, not yet approved")
-		fmt.Fprintf(out, "  address  %s\n", redactor.Apply(approval.OriginText(change.After.Origin)))
+		fmt.Fprintf(out, "  address  %s\n", redactor.Apply(approval.AddressesText(change.After)))
 		return
 	}
 	for _, field := range change.Fields {
@@ -1516,7 +1516,7 @@ func approvalChangeJSON(redactor *redact.Redactor, change approval.Change,
 		OriginOfChange: approvalOriginJSON(origin), Fields: []approvalFieldDocument{},
 		Certificates: approvalCertificatesJSON(redactor, change)}
 	if change.New {
-		doc.Address = redactor.Apply(approval.OriginText(change.After.Origin))
+		doc.Address = redactor.Apply(approval.AddressesText(change.After))
 	}
 	for _, field := range change.Fields {
 		if field.IsRename {

@@ -5,6 +5,7 @@ import (
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -76,9 +77,10 @@ func TestBindingCarriesTheServiceCertificates(t *testing.T) {
 	if got := ScopeOf(conn).CACertificates; len(digests) != 1 || strings.Join(got, ",") != digests[0] {
 		t.Errorf("scope certificates = %q, want %q", got, digests)
 	}
-	origin, roots := ServiceRoots(ForConnection(context.Background(), conn))
-	if origin != conn.BaseURL || len(roots) != 1 {
-		t.Errorf("ServiceRoots() = %q, %d certificates, want the endpoint and one", origin, len(roots))
+	conn.Addresses = []config.ServiceAddress{{Purpose: "send", URL: "smtps://mail.example.test:465"}}
+	addresses, roots := ServiceRoots(ForConnection(context.Background(), conn))
+	if !slices.Equal(addresses, []string{conn.BaseURL, "smtps://mail.example.test:465"}) || len(roots) != 1 {
+		t.Errorf("ServiceRoots() = %q, %d certificates, want both addresses and one", addresses, len(roots))
 	}
 
 	conn.CACertificates = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"

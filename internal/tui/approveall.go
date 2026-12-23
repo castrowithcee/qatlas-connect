@@ -14,6 +14,7 @@ import (
 const (
 	tApproveAllAddress            textID = "ApproveAllAddress"
 	tApproveAllAddressBefore      textID = "ApproveAllAddressBefore"
+	tApproveAllPurposeBefore      textID = "ApproveAllPurposeBefore"
 	tApproveAllAddressCredentials textID = "ApproveAllAddressCredentials"
 	tApproveAllMoved              textID = "ApproveAllMoved"
 )
@@ -22,9 +23,10 @@ func init() {
 	for id, texts := range map[textID][2]string{
 		tApproveAllAddress: {"new address %s, gets secrets from: %s",
 			"neue Adresse %s, erhält Secrets von: %s"},
-		tApproveAllAddressBefore: {"%s (before: %s)", "%s (vorher: %s)"},
-		tApproveAllAddressCredentials: {"%s (changed credentials in the address)",
-			"%s (geänderte Zugangsdaten in der Adresse)"},
+		tApproveAllAddressBefore: {" (before: %s)", " (vorher: %s)"},
+		tApproveAllPurposeBefore: {" (%s before: %s)", " (%s vorher: %s)"},
+		tApproveAllAddressCredentials: {" (changed credentials in the address)",
+			" (geänderte Zugangsdaten in der Adresse)"},
 		tApproveAllMoved: {"The open approvals changed after the question. Nothing was approved. Check the list and approve again",
 			"Die offenen Freigaben haben sich nach der Frage geändert. Nichts wurde freigegeben. Liste prüfen und erneut freigeben"},
 	} {
@@ -78,13 +80,16 @@ func (m *Model) approveAllAsk() ask {
 func newAddressSentence(address manage.NewAddress) string {
 	names := make([]string, len(address.Connections))
 	for i, connection := range address.Connections {
-		switch {
-		case connection.CredentialsChanged:
-			names[i] = tr(tApproveAllAddressCredentials, connection.Name)
-		case connection.Before != "":
-			names[i] = tr(tApproveAllAddressBefore, connection.Name, connection.Before)
-		default:
-			names[i] = connection.Name
+		names[i] = connection.Name
+		for _, change := range connection.Changes {
+			switch {
+			case change.CredentialsChanged:
+				names[i] += tr(tApproveAllAddressCredentials)
+			case change.Purpose != "":
+				names[i] += tr(tApproveAllPurposeBefore, change.Purpose, change.Before)
+			default:
+				names[i] += tr(tApproveAllAddressBefore, change.Before)
+			}
 		}
 	}
 	return tr(tApproveAllAddress, address.Address, strings.Join(names, ", "))

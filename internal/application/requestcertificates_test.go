@@ -6,12 +6,12 @@ import (
 	"testing"
 )
 
-// A request is a note for a person: it has no way to carry certificates, so an agent cannot trust one, and it
-// changes neither the configuration nor an approval.
+// A request is a note for a person: it has no way to carry certificates or an address, so an agent sets neither,
+// and it changes neither the configuration nor an approval.
 func TestRequestCannotCarryCertificates(t *testing.T) {
 	core, queue, _ := createCore(t)
 	before := core.all.Clone()
-	for _, field := range []string{"ca_certificates", "certificates", "approve"} {
+	for _, field := range []string{"ca_certificates", "certificates", "approve", "addresses", "base_url"} {
 		_, err := invokeRequestOf(core, "", `{"kind":"create-connection","provider":"fake","name":"wiki",`+
 			`"tools":["fake.pages.list"],"`+field+`":"-----BEGIN CERTIFICATE-----"}`)
 		var invalid *InvalidRequestError

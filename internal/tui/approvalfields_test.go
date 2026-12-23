@@ -45,8 +45,8 @@ func TestEveryScopeFieldIsShownWhenItChanges(t *testing.T) {
 				t.Fatalf("Pending() = %+v, %v, want the connection open", report, err)
 			}
 			change := report.Open[0]
-			if len(change.Fields) != 1 || !slices.Contains(approvalFields, change.Fields[0].Field) {
-				t.Errorf("changed fields = %+v, want one that approvalFields shows", change.Fields)
+			if len(change.Fields) != 1 || !slices.Contains(approvalFieldsOf(change), change.Fields[0].Field) {
+				t.Errorf("changed fields = %+v, want one that approvalFieldsOf shows", change.Fields)
 			}
 			if got, want := approval.DirectApprovable(change), slices.Contains(formScopeFields, name); got != want {
 				t.Errorf("DirectApprovable() = %v, want %v", got, want)
@@ -67,6 +67,8 @@ func setOtherScopeValue(t *testing.T, field reflect.Value) {
 		*value = []string{"other"}
 	case *[]vault.ForwardSecret:
 		*value = []vault.ForwardSecret{{Name: "other", Fields: []string{"other"}}}
+	case *[]vault.ServiceAddress:
+		*value = []vault.ServiceAddress{{Purpose: "send", Address: "smtps://a.example.test:465"}}
 	default:
 		t.Fatalf("teach this test to change a %s", field.Type())
 	}

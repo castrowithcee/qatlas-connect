@@ -137,16 +137,17 @@ func TestApproveOnEncryptApprovesNothingForAFailedCheckAlone(t *testing.T) {
 }
 
 func TestCertificateVerdict(t *testing.T) {
+	stored := selfSignedPEM(t, "device")
 	for want, shown := range map[CertificateVerdict]provider.ServerCertificate{
 		CertificatesNotNeeded:   {Finding: provider.CertificateTrusted, TrustedWithout: true},
 		CertificatesOther:       {Finding: provider.CertificateTrusted, Unneeded: true},
-		CertificatesFit:         {Finding: provider.CertificateTrusted},
+		CertificatesFit:         {Finding: provider.CertificateTrusted, Fits: 1},
 		CertificatesNotYetValid: {Finding: provider.CertificateNotYetValid},
 		CertificatesUnusable:    {Finding: provider.CertificateUnusable},
 		CertificatesUnread:      {},
 	} {
-		if got := certificateVerdict(shown); got != want {
-			t.Errorf("certificateVerdict(%+v) = %v, want %v", shown, got, want)
+		if got := certificateVerdicts([]provider.ServerCertificate{shown}, stored)[0]; got != want {
+			t.Errorf("certificateVerdicts(%+v) = %v, want %v", shown, got, want)
 		}
 	}
 }
@@ -160,14 +161,24 @@ func TestAsksForAddress(t *testing.T) {
 			Forward: []vault.ForwardSecret{{Name: "payload", Fields: []string{"token"}}}}},
 	}
 	forward := []vault.ForwardSecret{{Name: "payload", Fields: []string{"token"}}}
+	mail := vault.Scope{Credential: "mail", Addresses: []vault.ServiceAddress{
+		{Purpose: "receive", Address: "imaps://a.example.test:993"}, {Purpose: "send", Address: "smtps://a.example.test:465"}}}
+	approvals["mail"] = vault.Approval{Scope: mail}
+	diverted, starttls := mail, mail
+	diverted.Addresses = []vault.ServiceAddress{mail.Addresses[0], {Purpose: "send", Address: "smtps://b.example.test:465"}}
+	starttls.Addresses = []vault.ServiceAddress{mail.Addresses[0], {Purpose: "send", Address: "smtp+starttls://a.example.test:465"}}
 	for name, tt := range map[string]struct {
 		change approval.Change
 		want   bool
 	}{
-		"new at another address":   {approval.Change{New: true, After: vault.Scope{Credential: "own", Origin: moved}}, true},
-		"new at the same address":  {approval.Change{New: true, After: vault.Scope{Credential: "own", Origin: old}}, false},
-		"never approved anywhere":  {approval.Change{New: true, After: vault.Scope{Credential: "other", Origin: old}}, true},
-		"releases a known payload": {approval.Change{New: true, After: vault.Scope{Credential: "own", Origin: old, Forward: forward}}, false},
+		"new at the same addresses":  {approval.Change{New: true, After: mail}, false},
+		"new with one of them moved": {approval.Change{New: true, After: diverted}, true},
+		"new with other encryption":  {approval.Change{New: true, After: starttls}, true},
+		"changed further address":    {approval.Change{Fields: []approval.FieldChange{{Field: approval.AddressField("send"), Purpose: "send"}}}, true},
+		"new at another address":     {approval.Change{New: true, After: vault.Scope{Credential: "own", Origin: moved}}, true},
+		"new at the same address":    {approval.Change{New: true, After: vault.Scope{Credential: "own", Origin: old}}, false},
+		"never approved anywhere":    {approval.Change{New: true, After: vault.Scope{Credential: "other", Origin: old}}, true},
+		"releases a known payload":   {approval.Change{New: true, After: vault.Scope{Credential: "own", Origin: old, Forward: forward}}, false},
 		"releases another payload": {approval.Change{New: true, After: vault.Scope{Credential: "own", Origin: old,
 			Forward: []vault.ForwardSecret{{Name: "unknown"}}}}, true},
 		"changed address": {approval.Change{Fields: []approval.FieldChange{{Field: approval.FieldOrigin}}}, true},

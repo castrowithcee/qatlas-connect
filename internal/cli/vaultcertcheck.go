@@ -91,23 +91,24 @@ func approveAllSelection(ctx context.Context, out io.Writer, redactor *redact.Re
 		}
 	}
 	held := manage.HeldByCertificates(checks)
-	// One question per address as configured, however many connections send a secret there.
-	var origins []string
+	// One question per service address as configured, all of them together where a service has several, however
+	// many connections send a secret there.
+	var addresses []string
 	asked := map[string][]approval.Change{}
 	for _, change := range open {
 		if !held[change.Connection] && manage.AsksForAddress(approvals, change) {
-			origin := change.After.Origin
-			if _, ok := asked[origin]; !ok {
-				origins = append(origins, origin)
+			key := change.After.AddressKey()
+			if _, ok := asked[key]; !ok {
+				addresses = append(addresses, key)
 			}
-			asked[origin] = append(asked[origin], change)
+			asked[key] = append(asked[key], change)
 		}
 	}
-	for _, origin := range origins {
-		if confirmNewAddress(redactor, origin, asked[origin]) {
+	for _, key := range addresses {
+		if confirmNewAddress(redactor, asked[key]) {
 			continue
 		}
-		for _, change := range asked[origin] {
+		for _, change := range asked[key] {
 			name := redactor.Apply(change.Connection)
 			fmt.Fprintf(out, "%s stays open: %s\n", name, newAddressReason)
 			doc.LeftOpen = append(doc.LeftOpen, leftOpenDocument{Connection: name, Reason: newAddressReason})
@@ -123,24 +124,27 @@ func approveAllSelection(ctx context.Context, out io.Writer, redactor *redact.Re
 	return selected, nil
 }
 
-// confirmNewAddress asks on the terminal about one address, naming it and every connection that would send a
-// secret there, so that the question stands on its own beside the JSON output; anything but yes is no.
-func confirmNewAddress(redactor *redact.Redactor, origin string, changes []approval.Change) bool {
+// confirmNewAddress asks on the terminal about the addresses all of changes share, naming them and every
+// connection that would send a secret there, so that the question stands on its own beside the JSON output;
+// anything but yes is no.
+func confirmNewAddress(redactor *redact.Redactor, changes []approval.Change) bool {
 	names := make([]string, len(changes))
 	for i, change := range changes {
 		names[i] = change.Connection
 		for _, field := range change.Fields {
 			switch {
-			case field.Field != approval.FieldOrigin:
+			case !field.IsAddress():
 			case field.CredentialsChanged:
 				names[i] += " (changed credentials in the address)"
+			case field.Purpose != "":
+				names[i] += " (" + field.Field + " before: " + field.Before + ")"
 			default:
 				names[i] += " (before: " + field.Before + ")"
 			}
 		}
 	}
 	ok, err := readVaultConfirm(fmt.Sprintf("approve the new address %s for %s? [y/N] ",
-		redactor.Apply(approval.OriginText(origin)), redactor.Apply(strings.Join(names, ", "))))
+		redactor.Apply(approval.AddressesText(changes[0].After)), redactor.Apply(strings.Join(names, ", "))))
 	return err == nil && ok
 }
 

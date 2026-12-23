@@ -165,7 +165,7 @@ func ForConnection(ctx context.Context, resolved *config.Resolved) context.Conte
 }
 
 // ScopeOf returns the scope an approval of the connection resolved describes is given for: its name, its
-// credential, its provider, its effective endpoint, its effective permissions, its targets, its exclusions, its tools list,
+// credential, its provider, its effective endpoint and further addresses, its effective permissions, its targets, its exclusions, its tools list,
 // its paths, its local file directories, the forward credentials it releases with their fields, whether it is
 // switched off, its active_until limit, and the digests of its service's CA certificates.
 func ScopeOf(resolved *config.Resolved) vault.Scope {
@@ -193,7 +193,7 @@ func ScopeOf(resolved *config.Resolved) vault.Scope {
 		Paths:   append([]string(nil), resolved.Paths...), FilesRead: append([]string(nil), resolved.Files.Read...),
 		FilesWrite: append([]string(nil), resolved.Files.Write...), Forward: forwardOf(resolved),
 		Disabled: resolved.Disabled, ActiveUntil: resolved.ActiveUntil, ServiceAccount: resolved.ServiceAccount,
-		CACertificates: config.CACertificateDigests(resolved.CACertificates),
+		CACertificates: config.CACertificateDigests(resolved.CACertificates), Addresses: AddressesOf(resolved.Addresses),
 	}
 }
 

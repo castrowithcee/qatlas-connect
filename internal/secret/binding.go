@@ -16,9 +16,8 @@ type scopeKey struct{}
 // binding is what ForConnection binds a request to: the scope the vault checks it against, and what the
 // clients that send the connection's secrets may trust.
 type binding struct {
-	scope  vault.Scope
-	origin string
-	roots  []*x509.Certificate
+	scope vault.Scope
+	roots []*x509.Certificate
 	// identifiers is the roles of the connection's provider that are plain user identifiers.
 	identifiers []string
 	// ownOutside is the connection's own credential when it is not in the vault (see ownOutsideVault).
@@ -30,7 +29,7 @@ type binding struct {
 func bindingOf(resolved *config.Resolved) *binding {
 	// Certificates that do not parse make the connection faulty; none of them is trusted.
 	roots, _ := config.ParseCACertificates(resolved.CACertificates)
-	return &binding{scope: ScopeOf(resolved), origin: resolved.BaseURL, roots: roots, identifiers: resolved.Identifiers,
+	return &binding{scope: ScopeOf(resolved), roots: roots, identifiers: resolved.Identifiers,
 		ownOutside: ownOutsideVault(resolved)}
 }
 
@@ -67,13 +66,29 @@ func Sealed(ctx context.Context) bool {
 	return b != nil && b.sealed.Load()
 }
 
-// ServiceRoots returns the endpoint of the service of the connection ctx is bound to and the CA
-// certificates the service trusts for it besides the operating system's; both are empty for an unbound ctx.
-func ServiceRoots(ctx context.Context) (string, []*x509.Certificate) {
-	if b := bindingFrom(ctx); b != nil {
-		return b.origin, b.roots
+// ServiceRoots returns the addresses of the service of the connection ctx is bound to, its base URL and every
+// further one, and the CA certificates the service trusts for them besides the operating system's; both are
+// empty for an unbound ctx.
+func ServiceRoots(ctx context.Context) (addresses []string, roots []*x509.Certificate) {
+	b := bindingFrom(ctx)
+	if b == nil {
+		return nil, nil
 	}
-	return "", nil
+	for _, address := range b.scope.AllAddresses() {
+		if address.Address != "" {
+			addresses = append(addresses, address.Address)
+		}
+	}
+	return addresses, b.roots
+}
+
+// AddressesOf returns the addresses of a service as a scope holds them.
+func AddressesOf(addresses []config.ServiceAddress) []vault.ServiceAddress {
+	var out []vault.ServiceAddress
+	for _, address := range addresses {
+		out = append(out, vault.ServiceAddress{Purpose: address.Purpose, Address: address.URL})
+	}
+	return out
 }
 
 // FromEncryptedVault marks every value r delivers as a secret of an encrypted vault, for a resolver whose

@@ -181,7 +181,7 @@ func writeCertificateChange(out io.Writer, redactor *redact.Redactor, change app
 	if !change.UnconfirmedCertificates {
 		return
 	}
-	address := redactor.Apply(approval.OriginText(change.After.Origin))
+	address := redactor.Apply(approval.AddressesText(change.After))
 	if len(change.After.CACertificates) == 0 {
 		fmt.Fprintf(out, "  the extra certificates for %s were removed\n", address)
 		return
@@ -208,7 +208,7 @@ func approvalCertificatesJSON(redactor *redact.Redactor, change approval.Change)
 	}
 	var out []approvalCertificateDocument
 	for _, cert := range change.Certificates {
-		out = append(out, approvalCertificateDocument{Address: redactor.Apply(approval.OriginText(change.After.Origin)),
+		out = append(out, approvalCertificateDocument{Address: redactor.Apply(approval.AddressesText(change.After)),
 			Issuer: redactor.Apply(cert.Issuer), NotAfter: cert.NotAfter.UTC().Format("2006-01-02"), SHA256: cert.SHA256})
 	}
 	return out
