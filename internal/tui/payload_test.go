@@ -46,6 +46,9 @@ func newPayloadHarness(t *testing.T, withVault bool) *payloadHarness {
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	if !withVault {
+		m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // the only store of this resolver
+	}
 	return &payloadHarness{m: m, store: store, path: path, secrets: secrets, mem: mem}
 }
 
@@ -396,7 +399,7 @@ func TestPayloadSecretIsNotSavedWithoutTheAdminSession(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pump(t, m, "n", "down", "enter")
 	typeText(t, m, "billing")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageVault)
 	press(t, m, "tab", "tab")
 	typeText(t, m, "username")

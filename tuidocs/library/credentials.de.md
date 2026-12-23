@@ -19,12 +19,12 @@ Ist die Liste leer, sagt sie, dass es noch keine Credentials gibt. {new} beginnt
 
 ## Das Formular
 
-Es hat zwei Abschnitte: Allgemein und Credential.
+Es hat drei Abschnitte: Allgemein, Credential und Erweitert.
 
 - Allgemein: `Name`, `Provider`, `ID` (schreibgeschützt, beim ersten Speichern vergeben).
-- `Secrets`: wo die Werte liegen: `System-Schlüsselbund`, `Tresor` oder `Umgebungsvariablen`.
 - Eine Zeile für jedes Secret, das der Provider verlangt. Die Zeile sagt, ob ein Wert gespeichert ist, nie welcher. Bei Umgebungsvariablen enthält die Zeile den Namen der Variablen.
 - {enter} auf einer solchen Zeile fragt maskiert nach dem Wert. Das geht bei einem gespeicherten Credential. Ein neues sagt, du sollst es zuerst speichern. {delete} auf der Zeile entfernt den gespeicherten Wert.
+- Erweitert, `Secrets`: wo die Werte liegen: `Tresor`, `System-Schlüsselbund` oder `Umgebungsvariablen`. Ein neues Credential beginnt auf der Standard-Ablage, das ist der `Tresor`, bis du sie unter Einstellungen, Standardwerte änderst. Der Abschnitt ist zugeklappt, solange die Zeile auf `Tresor` steht. Ein hier nicht nutzbarer System-Schlüsselbund ist als nicht verfügbar markiert und nicht wählbar. Ist er die Standard-Ablage, ist stattdessen der Tresor gewählt und das Formular sagt es. Ein Credential, das ihn schon nutzt, behält ihn.
 
 {save} speichert den Eintrag. {back} verlässt das Formular und fragt vorher nach, wenn du etwas getippt hast. Hat dein Tresor eine Passphrase, fragen das Speichern und das Ablegen eines Secrets danach.
 

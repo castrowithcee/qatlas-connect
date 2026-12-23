@@ -23,6 +23,7 @@ func storeImportTarget(t *testing.T, keyringErr error) *exportViews {
 	mem.Fail(keyringErr)
 	m, err := buildModel(newTestStore(t, filepath.Join(dir, "config.yaml")), nil, secrets, nil)
 	mustNoError(t, err)
+	saveKeyringDefault(t, m)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.screen = screenList
 	return &exportViews{t: t, m: m}
@@ -47,7 +48,7 @@ func (v *exportViews) writeToNewVault() {
 	if got := cfg.Credentials["reader"].Type; got != config.CredentialTypeVault {
 		v.t.Errorf("the imported credential has type %q, want vault", got)
 	}
-	if cfg.Defaults.SecretStore != "" {
+	if cfg.Defaults.SecretStore != config.CredentialTypeKeyring {
 		v.t.Errorf("the import set the default store to %q", cfg.Defaults.SecretStore)
 	}
 }

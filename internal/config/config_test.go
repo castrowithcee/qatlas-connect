@@ -77,7 +77,7 @@ func TestLoadValidFixture(t *testing.T) {
 }
 
 // Vault joins env and keyring as a supported credential type, and defaults.secret_store, left out of a
-// file, keeps meaning what it always meant: a new credential starts as a keyring credential.
+// file, means the vault: a new credential starts as a vault credential.
 func TestVaultCredentialTypeAndSecretStoreDefault(t *testing.T) {
 	if got := CredentialTypes(); !reflect.DeepEqual(got, []string{"env", "keyring", "vault"}) {
 		t.Errorf("CredentialTypes() = %v, want [env keyring vault]", got)
@@ -87,17 +87,17 @@ func TestVaultCredentialTypeAndSecretStoreDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode() = %v, want nil", err)
 	}
-	if got := cfg.SecretStore(); got != CredentialTypeKeyring {
-		t.Errorf("SecretStore() = %q, want %q for a file that leaves defaults.secret_store out", got, CredentialTypeKeyring)
+	if got := cfg.SecretStore(); got != CredentialTypeVault {
+		t.Errorf("SecretStore() = %q, want %q for a file that leaves defaults.secret_store out", got, CredentialTypeVault)
 	}
 
-	withVault := strings.Replace(minimal, "defaults:\n  connections:", "defaults:\n  secret_store: vault\n  connections:", 1)
-	cfg, err = Decode(strings.NewReader(withVault), testProviders)
+	withKeyring := strings.Replace(minimal, "defaults:\n  connections:", "defaults:\n  secret_store: keyring\n  connections:", 1)
+	cfg, err = Decode(strings.NewReader(withKeyring), testProviders)
 	if err != nil {
 		t.Fatalf("Decode() = %v, want nil", err)
 	}
-	if got := cfg.SecretStore(); got != CredentialTypeVault {
-		t.Errorf("SecretStore() = %q, want %q", got, CredentialTypeVault)
+	if got := cfg.SecretStore(); got != CredentialTypeKeyring {
+		t.Errorf("SecretStore() = %q, want %q", got, CredentialTypeKeyring)
 	}
 
 	withCred := strings.Replace(minimal, "type: env", "type: vault", 1)

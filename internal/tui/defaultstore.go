@@ -31,6 +31,7 @@ func (msg keyringCheckedMsg) apply(m *Model) tea.Cmd {
 	if msg.err != nil {
 		m.keyring = keyringOff
 	}
+	m.dropUnusableKeyring()
 	return nil
 }
 

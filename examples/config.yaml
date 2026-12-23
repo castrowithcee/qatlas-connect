@@ -84,7 +84,7 @@ services:
 # exactly those roles instead of every role every compiled provider knows. A credential without it stays
 # valid and keeps offering all of them.
 credentials:
-  # type: keyring is the recommended type on a workstation. It keeps the secrets in the system keyring,
+  # type: keyring keeps the secrets in the system keyring,
   # the credential store the operating system already provides: Secret Service on Linux (for example
   # GNOME Keyring or KWallet), the macOS Keychain, or the Windows Credential Manager. Nothing has to be
   # set up or exported, and nothing lands in this file. Fill it in `qconnect tui` (s on the role) or with:
@@ -580,12 +580,12 @@ provider_notes:
 # without a default make the call ask for a connection.
 #
 # secret_store names the credential type `qconnect tui` and `qconnect credential set` start a new credential
-# from: keyring, this default, or vault, for a machine without a usable system keyring. Leaving it out
-# means keyring; it is shown here only to name the field, and a person still picks the type themselves.
+# from: vault, the default, or keyring. Leaving it out means vault; it is shown here only to name the
+# field, and a person can still pick another type per credential.
 defaults:
   connections:
     bookstack: wiki
-  secret_store: keyring
+  secret_store: vault
 
 # The idle timeout of the vault process, the admin session timeout and the log retention are not set here.
 # They live in the encrypted vault and are set with `qconnect vault settings` or in `qconnect tui` under

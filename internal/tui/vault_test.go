@@ -22,11 +22,11 @@ func TestStoragePreselectsTheConfiguredDefault(t *testing.T) {
 		want    string
 		wantVia []string
 	}{
-		{"unset defaults to keyring", "", storageKeyring, []string{storageKeyring, storageVault, storageEnv}},
+		{"unset defaults to vault", "", storageVault, []string{storageVault, storageKeyring, storageEnv}},
 		{"explicit keyring", config.CredentialTypeKeyring, storageKeyring,
-			[]string{storageKeyring, storageVault, storageEnv}},
+			[]string{storageVault, storageKeyring, storageEnv}},
 		{"explicit vault", config.CredentialTypeVault, storageVault,
-			[]string{storageKeyring, storageVault, storageEnv}},
+			[]string{storageVault, storageKeyring, storageEnv}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "qconnect")

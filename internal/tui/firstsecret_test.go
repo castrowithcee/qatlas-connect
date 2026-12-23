@@ -101,9 +101,9 @@ func TestGuidedSetupStillApprovesTheNewConnection(t *testing.T) {
 
 	m := openApprovalModel(t, store, dir)
 	walkOptionalSetup(t, m)
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageVault)
-	press(t, m, "tab")
+	focusField(t, m, "token")
 	typeText(t, m, canarySiteToken)
 	press(t, m, "f2", "f2", "f2")
 	pump(t, m, "f2")

@@ -21,12 +21,12 @@ When the list is empty, it says that there are no credentials yet. {new} starts 
 
 ## The form
 
-It has two sections: General and Credential.
+It has three sections: General, Credential and Advanced.
 
 - General: `name`, `provider`, `id` (read-only, given at the first save).
-- `secrets`: where the values are kept: `system keyring`, `vault` or `environment variables`.
 - One row for each secret the provider asks for. The row says whether a value is stored, never what it is. With environment variables the row holds the name of the variable.
 - {enter} on such a row asks for the value, masked. This works on a saved credential. A new one says to save it first. {delete} on the row removes the stored value.
+- Advanced, `secrets`: where the values are kept: `vault`, `system keyring` or `environment variables`. A new credential starts on the default store, which is the `vault` until you change it under Settings, Defaults. The section is closed while the row stands on `vault`. A system keyring that cannot be used here is marked as not available and cannot be chosen. If it is the default store, the vault is chosen instead and the form says so. A credential that already uses it keeps it.
 
 {save} saves the entry. {back} leaves and asks first if you typed something. If your vault has a passphrase, saving and storing a secret ask for it.
 

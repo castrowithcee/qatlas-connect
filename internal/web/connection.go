@@ -325,7 +325,7 @@ type connectionBuildData struct {
 	// Dialog is set only for a provider whose targets can be listed; the page then carries the data the
 	// script's chooser needs and nothing else of it.
 	Dialog         *targetDialogData
-	StorageHint    string
+	Secrets        storageSection
 	ForwardChoices []optionRow
 	ForwardText    string
 	BindingNote    string
@@ -424,15 +424,11 @@ func (s *Server) renderConnectionProvider(w http.ResponseWriter, cfg *config.Con
 // renderConnectionBuild shows the build page: service, credential, scope, and access, all at
 // once, the same way /credentials/new shows a new credential's name, storage, and roles at once once a
 // provider is chosen.
-func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config, f connectionForm, errText string) {
+func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config, f connectionForm, errText string,
+	unusable keyringProbe) {
 	metadata, _ := cfg.ProviderMetadata(f.Provider)
 	services := append(manage.ProviderServices(cfg, f.Provider), newServiceChoice)
 	credentials := append(manage.ProviderCredentials(cfg, f.Provider), newCredentialChoice)
-
-	var roles []roleField
-	for _, role := range cfg.SecretRolesOf(f.Provider) {
-		roles = append(roles, roleFieldOf(cfg, f.Provider, role))
-	}
 
 	permissionNames := make([]string, len(metadata.SupportedEffects))
 	for i, p := range metadata.SupportedEffects {
@@ -455,11 +451,14 @@ func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config
 		tools = append(tools, option)
 	}
 
+	secrets := newStorageSection("credstorage", "Secrets of a new credential are kept in", f.CredStorage,
+		storageHintText, credentialPlaces, unusable)
+	f.CredStorage = secrets.Selected
 	data := connectionBuildData{
 		Provider:    f.Provider,
 		Services:    selectOptions(services, f.Service),
 		Credentials: selectOptions(credentials, f.Credential),
-		Roles:       roles,
+		Roles:       providerRoles(cfg, f.Provider),
 		Form:        f,
 		TargetHint:  targetHintFor(metadata),
 		Excludes:    metadata.Target.Excludes(),
@@ -468,7 +467,7 @@ func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config
 		Effects:     checkedOptions(permissionNames, f.Perms),
 		Tools:       tools,
 		Labels:      targetLabelRows(f),
-		StorageHint: storageHintText,
+		Secrets:     secrets,
 		Error:       errText,
 	}
 	for i := range data.Labels {
@@ -506,8 +505,8 @@ func targetHintFor(metadata config.ProviderMetadata) string {
 
 // storageHintText mirrors internal/tui's own storageHint for the same three choices, in the words this
 // page's own storage row shows.
-const storageHintText = "system keyring keeps the secrets on this machine, with nothing to set up or " +
-	"export; vault keeps them in a file beside the configuration, encrypted to a passphrase; " +
+const storageHintText = "vault keeps the secrets in a file beside the configuration, encrypted to a " +
+	"passphrase; system keyring keeps them on this machine, with nothing to set up or export; " +
 	"environment variables suit CI and containers"
 
 // renderConnectionReview shows the review page: a secretfree summary of cand's newly added connection, and,
@@ -577,9 +576,7 @@ func (s *Server) renderConnectionReview(w http.ResponseWriter, cfg *config.Confi
 
 	var roles []roleField
 	if newCredential && storage != config.CredentialTypeEnv {
-		for _, role := range cfg.SecretRolesOf(f.Provider) {
-			roles = append(roles, roleFieldOf(cfg, f.Provider, role))
-		}
+		roles = providerRoles(cfg, f.Provider)
 	}
 
 	cfgver := ""
@@ -618,7 +615,7 @@ func (s *Server) handleConnectionsNew(w http.ResponseWriter, r *http.Request) {
 	if !q.Has("access") {
 		applyConnectionDefaults(cfg, &f)
 	}
-	s.renderConnectionBuild(w, cfg, f, "")
+	s.renderConnectionBuild(w, cfg, f, "", s.probeKeyring())
 }
 
 // handleConnectionReview builds the candidate the build page's own form described and, when it is valid,
@@ -635,9 +632,14 @@ func (s *Server) handleConnectionReview(w http.ResponseWriter, r *http.Request) 
 	}
 	f := parseConnectionForm(r.URL.Query())
 	normalizeSwitches(&f)
+	unusable := s.probeKeyring()
 	cand, err := buildConnectionCandidate(cfg, f)
 	if err != nil {
-		s.renderConnectionBuild(w, cfg, f, s.redact(err.Error()))
+		s.renderConnectionBuild(w, cfg, f, s.redact(err.Error()), unusable)
+		return
+	}
+	if problem := refusedCandidate(cand, unusable); problem != "" {
+		s.renderConnectionBuild(w, cfg, f, problem, unusable)
 		return
 	}
 	s.renderConnectionReview(w, cfg, cand, f, "")
@@ -658,9 +660,14 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	f := parseConnectionForm(r.PostForm)
+	unusable := s.probeKeyring()
 	cand, err := buildConnectionCandidate(cfg, f)
 	if err != nil {
-		s.renderConnectionBuild(w, cfg, f, s.redact(err.Error()))
+		s.renderConnectionBuild(w, cfg, f, s.redact(err.Error()), unusable)
+		return
+	}
+	if problem := refusedCandidate(cand, unusable); problem != "" {
+		s.renderConnectionBuild(w, cfg, f, problem, unusable)
 		return
 	}
 	failReview := func(errText string) {

@@ -127,7 +127,7 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 	case f.readOnly:
 		out.Kind, out.Value.Text = kittui.FieldReadOnly, f.value()
 		if f.kind == fieldChoice {
-			out.Value.Text = valueText(f.label, f.value())
+			out.Value.Text = m.choiceRowText(f.label, f.value())
 		}
 		if out.Value.Text == "" {
 			// A read-only row without a value says why in its place.
@@ -141,7 +141,7 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 	case f.kind == fieldChoice:
 		out.Kind, out.Value.Choice = kittui.FieldChoice, choiceRef(f.index)
 		for i, c := range f.choices {
-			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(i), Text: m.logText(choiceText(valueText(f.label, c)))})
+			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(i), Text: m.logText(m.choiceRowText(f.label, c))})
 		}
 	case f.kind == fieldProvider:
 		// The provider table stays the editor of the row.
@@ -250,7 +250,7 @@ func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 // counts only by whether something was typed into it, so no secret enters the comparison.
 func (m *Model) kitFormState() string {
 	var b strings.Builder
-	b.WriteString(string(uiLang))
+	b.WriteString(string(uiLang) + strconv.Itoa(int(m.keyring)))
 	for _, f := range m.fields {
 		input, summary := f.text, ""
 		switch f.kind {

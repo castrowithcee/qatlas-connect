@@ -463,8 +463,10 @@ type Model struct {
 	noticeFocus bool
 	// storeFocus is set while the line of the default store above the Defaults list has the focus, keyring is
 	// what is known about the system keyring it offers.
-	storeFocus           bool
-	keyring              keyringState
+	storeFocus bool
+	keyring    keyringState
+	// storeSwapped says the vault took the place of an unusable keyring in the row of a new credential.
+	storeSwapped         bool
 	noticeAt, noticeRows int
 	// detailFocus is set while the detail pane of a list has the focus, detailTab is the tab it shows then.
 	detailFocus bool
@@ -893,7 +895,7 @@ func asNotFound(err error, target **config.NotFoundError) bool {
 // asks the terminal for its colours where the theme mixes from them.
 func (m *Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{m.refreshSources(m.keyringQueries()), m.checkUpdate(), m.checkVaultProcess(), vaultTick(),
-		m.loadOverviewActivity(), terminalColourQuery(m.prefs.Theme)}
+		m.loadOverviewActivity(), terminalColourQuery(m.prefs.Theme), m.checkKeyring()}
 	if m.start != areaOverview {
 		// The chosen area opens like a tab pick: on its first part, with the focus on the tab line.
 		notice := m.status
@@ -1885,6 +1887,9 @@ func (m *Model) choiceChanged(previous string) tea.Cmd {
 		m.profileChosen()
 		return nil
 	}
+	if m.refuseKeyring(previous) {
+		return nil
+	}
 	if m.wizard != nil {
 		m.setupRefresh()
 		return nil
@@ -1994,7 +1999,7 @@ func (m *Model) choiceShown(choice string) string {
 	if m.focus >= 0 && m.focus < len(m.fields) {
 		label = m.fields[m.focus].label
 	}
-	return choiceText(valueText(label, choice))
+	return m.choiceRowText(label, choice)
 }
 
 func (m *Model) providerChosen(previous string) {
@@ -2741,8 +2746,8 @@ func (m *Model) showList() tea.Cmd {
 		return nil
 	}
 	// The list says where each secret resolves from, and that answer comes from the resolver rather than
-	// from anything this editor remembers.
-	return m.refreshSources(m.keyringQueries())
+	// from anything this editor remembers. The forms opened from it need to know about the keyring.
+	return tea.Batch(m.refreshSources(m.keyringQueries()), m.checkKeyring())
 }
 
 // enterPage opens the form of a settings page directly: it has no list to show first, so entering the
@@ -2885,7 +2890,7 @@ func (m *Model) credentialProviderChosen() tea.Cmd {
 			kept = append(kept, f)
 		}
 	}
-	m.fields = append(kept, m.roleFields(cred, m.fieldValue(providerLabel), credType)...)
+	m.fields = m.groupSections(append(kept, m.roleFields(cred, m.fieldValue(providerLabel), credType)...), -1)
 	if m.focus >= len(m.fields) {
 		m.focus = len(m.fields) - 1
 	}
@@ -2982,13 +2987,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			return m.payloadFields(edit, source)
 		}
 		// A new credential starts on defaults.secret_store; an existing one keeps showing where it is now.
-		choice := storageKeyring
-		if m.cfg.SecretStore() == config.CredentialTypeVault {
-			choice = storageVault
-		}
-		if cred.Type != "" {
-			choice = storagePlace(cred)
-		}
+		choice := m.storageChoice(cred, edit)
 		provider := m.credentialProvider(name, cred)
 		fields = append(fields,
 			m.credentialProviderField(cred, provider),
@@ -4529,7 +4528,7 @@ func (m *Model) fieldHintText(f field, full bool) string {
 		return providerHint(f)
 	}
 	if f.kind == fieldChoice && f.label == storageLabel && !full {
-		return storageHint(f.value())
+		return m.storageRowHint(f)
 	}
 	if full && f.kind == fieldToolList && f.label != forwardLabel && len(f.marked()) > 0 {
 		// The ticks are what is saved, so the explanation of the row lists them in full.

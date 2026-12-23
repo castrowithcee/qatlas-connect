@@ -90,9 +90,9 @@ func TestProviderMetadataDrivesMultipleProviderConnections(t *testing.T) {
 	// A credential that names no provider cannot know which roles are its own, so it still offers every
 	// role the registry defines: name, provider, type, and one row per role.
 	credentialFields := m.buildFields("notifier")
-	if len(credentialFields) != 11 || credentialFields[4].label != "api-key" ||
-		credentialFields[5].label != "api-token" || credentialFields[6].label != "app-password" ||
-		credentialFields[7].label != "bot-token" || credentialFields[10].label != "user-id" {
+	if len(credentialFields) != 11 || credentialFields[3].label != "api-key" ||
+		credentialFields[4].label != "api-token" || credentialFields[5].label != "app-password" ||
+		credentialFields[6].label != "bot-token" || credentialFields[9].label != "user-id" {
 		t.Fatalf("credential fields = %+v, want the Lexware, SeaTable, Nextcloud and Telegram roles from "+
 			"the registry", credentialFields)
 	}
@@ -427,7 +427,7 @@ func TestAConnectionSettlesTheProviderOfACredential(t *testing.T) {
 		t.Errorf("the form starts at %q, want the derived provider", got)
 	}
 	if got := labelsOf(fields); !reflect.DeepEqual(got,
-		[]string{"name", providerLabel, "id", storageLabel, "token-id", "token-secret"}) {
+		[]string{"name", providerLabel, "id", "token-id", "token-secret", storageLabel}) {
 		t.Errorf("fields = %v, want only the BookStack roles", got)
 	}
 

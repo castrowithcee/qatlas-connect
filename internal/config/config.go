@@ -335,16 +335,15 @@ func (c Connection) MarshalYAML() (any, error) {
 type Defaults struct {
 	Connections map[string]string `yaml:"connections,omitempty"`
 	// SecretStore is the credential type a new credential is created with unless the person picks another
-	// one: CredentialTypeKeyring or CredentialTypeVault. Left empty, it means CredentialTypeKeyring, so an
-	// existing file without this field keeps the behaviour it already had.
+	// one: CredentialTypeKeyring or CredentialTypeVault. Left empty, it means CredentialTypeVault.
 	SecretStore string `yaml:"secret_store,omitempty"`
 }
 
-// SecretStore returns the effective default credential type, CredentialTypeKeyring when Defaults.SecretStore
+// SecretStore returns the effective default credential type, CredentialTypeVault when Defaults.SecretStore
 // is left empty.
 func (c *Config) SecretStore() string {
 	if c.Defaults.SecretStore == "" {
-		return CredentialTypeKeyring
+		return CredentialTypeVault
 	}
 	return c.Defaults.SecretStore
 }
