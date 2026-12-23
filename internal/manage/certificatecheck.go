@@ -66,69 +66,125 @@ func HeldByCertificates(checks []CertificateCheck) map[string]bool {
 	return held
 }
 
+// certificateSubject is one service whose extra certificates CheckCertificates judges. Services of a provider
+// that agree in all of it count as one; first is the position of the first check of its addresses.
+type certificateSubject struct {
+	providerID, certificates string
+	addresses                []vault.ServiceAddress
+	first                    int
+}
+
 // CheckCertificates asks, for every connection of open that would trust extra certificates nobody confirmed,
-// the server behind its address for its certificate and judges the stored ones against it. It reads and sends
-// no secret and no request, and goes through no proxy (see provider.ReadServerCertificate). The addresses are
-// asked at once, within one time limit. It judges cfg as given, which open was found in: whatever approves
-// afterwards must approve that same cfg.
+// the servers behind all addresses of its service for their certificates and judges the stored ones against
+// them, with one check per address. It reads and sends no secret and no request, and goes through no proxy (see
+// provider.ReadServerCertificate). The addresses are asked at once, within one time limit. It judges cfg as
+// given, which open was found in: whatever approves afterwards must approve that same cfg.
 func CheckCertificates(ctx context.Context, cfg *config.Config, open []approval.Change) []CertificateCheck {
-	type target struct{ providerID, origin, certificates string }
-	var targets []target
+	subjects, checks := certificateSubjects(cfg, open)
+	ctx, cancel := context.WithTimeout(ctx, certificateCheckTimeout)
+	defer cancel()
+	shown := make([]provider.ServerCertificate, len(checks))
+	var wait sync.WaitGroup
+	for _, subject := range subjects {
+		metadata, _ := cfg.ProviderMetadata(subject.providerID)
+		for i, address := range subject.addresses {
+			wait.Go(func() {
+				shown[subject.first+i] = provider.ReadServerCertificate(ctx, provider.ServerCertificateRequest{
+					BaseURL: address.Address, ProviderURL: metadata.DefaultBaseURL, Trusted: subject.certificates})
+			})
+		}
+	}
+	wait.Wait()
+	for _, subject := range subjects {
+		last := subject.first + len(subject.addresses)
+		for i, verdict := range certificateVerdicts(shown[subject.first:last], subject.certificates) {
+			if check := &checks[subject.first+i]; check.Verdict != CertificatesPlainHTTP {
+				check.Verdict = verdict
+			}
+		}
+	}
+	return checks
+}
+
+// certificateSubjects collects what CheckCertificates judges, with a check without a verdict for every address.
+func certificateSubjects(cfg *config.Config, open []approval.Change) ([]certificateSubject, []CertificateCheck) {
+	var subjects []certificateSubject
 	var checks []CertificateCheck
-	index := map[target]int{}
+	index := map[[3]string]int{}
 	for _, change := range open {
 		if !change.UnconfirmedCertificates || len(change.After.CACertificates) == 0 {
 			continue
 		}
 		service := cfg.Services[cfg.Connections[change.Connection].Service]
-		key := target{service.Provider, cfg.ServiceBaseURL(service), service.CACertificates}
-		i, ok := index[key]
+		trust := trustOf(cfg, service)
+		key := [3]string{service.Provider, trust.AddressKey(), service.CACertificates}
+		at, ok := index[key]
 		if !ok {
-			i = len(checks)
-			index[key] = i
-			targets = append(targets, key)
-			check := CertificateCheck{}
-			if u, err := url.Parse(key.origin); err == nil {
-				check.Address = approval.Printable(u.Host)
-				if u.Scheme == "http" {
-					check.Verdict = CertificatesPlainHTTP
+			at = len(subjects)
+			index[key] = at
+			subject := certificateSubject{providerID: service.Provider, certificates: service.CACertificates,
+				first: len(checks)}
+			for _, address := range trust.AllAddresses() {
+				// A provider without a base URL leaves the first one empty; without any address the check stays, unread.
+				if address.Address != "" || len(trust.Addresses) == 0 {
+					subject.addresses = append(subject.addresses, address)
+					checks = append(checks, checkOf(address.Address))
 				}
 			}
-			checks = append(checks, check)
+			subjects = append(subjects, subject)
 		}
-		checks[i].Connections = append(checks[i].Connections, change.Connection)
+		for i := range subjects[at].addresses {
+			check := &checks[subjects[at].first+i]
+			check.Connections = append(check.Connections, change.Connection)
+		}
 	}
-
-	ctx, cancel := context.WithTimeout(ctx, certificateCheckTimeout)
-	defer cancel()
-	var wait sync.WaitGroup
-	for i, t := range targets {
+	for i := range checks {
 		slices.Sort(checks[i].Connections)
-		if checks[i].Verdict == CertificatesPlainHTTP {
-			continue
-		}
-		metadata, _ := cfg.ProviderMetadata(t.providerID)
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
-			checks[i].Verdict = certificateVerdict(provider.ReadServerCertificate(ctx, provider.ServerCertificateRequest{
-				BaseURL: t.origin, ProviderURL: metadata.DefaultBaseURL, Trusted: t.certificates}))
-		}()
 	}
-	wait.Wait()
-	return checks
+	return subjects, checks
 }
 
-// certificateVerdict is the verdict on what a server showed, judged against the stored certificates.
-func certificateVerdict(shown provider.ServerCertificate) CertificateVerdict {
-	switch shown.Finding {
-	case provider.CertificateTrusted:
-		switch {
-		case shown.TrustedWithout:
-			return CertificatesNotNeeded
-		case shown.Unneeded:
-			return CertificatesOther
+// checkOf is the check of address before its server was asked.
+func checkOf(address string) CertificateCheck {
+	check := CertificateCheck{}
+	if u, err := url.Parse(address); err == nil {
+		check.Address = approval.Printable(u.Host)
+		if u.Scheme == "http" {
+			check.Verdict = CertificatesPlainHTTP
 		}
+	}
+	return check
+}
+
+// certificateVerdicts are the verdicts on what the servers at all addresses of one service showed, judged
+// against its stored certificates. The certificates count for every address, so each of them must be the one a
+// server of the service needs; a server that needs none does no harm beside one that does.
+func certificateVerdicts(shown []provider.ServerCertificate, stored string) []CertificateVerdict {
+	certificates, _ := config.ParseCACertificates(stored)
+	var fits uint16
+	trusted := CertificatesNotNeeded
+	for _, s := range shown {
+		if s.Finding == provider.CertificateTrusted && !s.TrustedWithout {
+			fits |= s.Fits
+			trusted = CertificatesFit
+		}
+	}
+	if trusted == CertificatesFit && fits != uint16(1<<len(certificates)-1) {
+		trusted = CertificatesOther
+	}
+	verdicts := make([]CertificateVerdict, len(shown))
+	for i, s := range shown {
+		if verdicts[i] = certificateVerdict(s.Finding); verdicts[i] == CertificatesFit {
+			verdicts[i] = trusted
+		}
+	}
+	return verdicts
+}
+
+// certificateVerdict is the verdict on one server alone, CertificatesFit for one that is trusted.
+func certificateVerdict(finding provider.CertificateFinding) CertificateVerdict {
+	switch finding {
+	case provider.CertificateTrusted:
 		return CertificatesFit
 	case provider.CertificateUnknown:
 		return CertificatesOther
@@ -147,11 +203,11 @@ func certificateVerdict(shown provider.ServerCertificate) CertificateVerdict {
 }
 
 // AsksForAddress reports whether approving change, with the approvals the vault holds, would send a secret to
-// an address a person has to confirm: the address of the connection changed, or one of the credentials it
-// reads or releases holds no approval for that address. Not knowing a credential at all asks too: a rename by
-// hand, or approvals that are gone, must not move a secret without a question.
+// an address a person has to confirm: an address of the connection changed, or one of the credentials it
+// reads or releases holds no approval for one of them, for the same purpose. Not knowing a credential at all asks
+// too: a rename by hand, or approvals that are gone, must not move a secret without a question.
 func AsksForAddress(approvals map[string]vault.Approval, change approval.Change) bool {
-	if slices.ContainsFunc(change.Fields, func(f approval.FieldChange) bool { return f.Field == approval.FieldOrigin }) {
+	if slices.ContainsFunc(change.Fields, approval.FieldChange.IsAddress) {
 		return true
 	}
 	credentials := []string{change.After.Credential}
@@ -159,15 +215,17 @@ func AsksForAddress(approvals map[string]vault.Approval, change approval.Change)
 		credentials = append(credentials, forward.Name)
 	}
 	for _, credential := range credentials {
-		approvedThere := false
-		for _, approved := range approvals {
-			if approved.Scope.Origin == change.After.Origin && (approved.Scope.Credential == credential ||
-				slices.ContainsFunc(approved.Scope.Forward,
-					func(f vault.ForwardSecret) bool { return f.Name == credential })) {
-				approvedThere = true
+		approved := map[vault.ServiceAddress]bool{}
+		for _, held := range approvals {
+			if held.Scope.Credential == credential || slices.ContainsFunc(held.Scope.Forward,
+				func(f vault.ForwardSecret) bool { return f.Name == credential }) {
+				for _, address := range held.Scope.AllAddresses() {
+					approved[address] = true
+				}
 			}
 		}
-		if !approvedThere {
+		if slices.ContainsFunc(change.After.AllAddresses(),
+			func(address vault.ServiceAddress) bool { return !approved[address] }) {
 			return true
 		}
 	}

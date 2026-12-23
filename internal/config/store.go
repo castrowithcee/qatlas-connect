@@ -42,6 +42,7 @@ func (c *Config) Clone() *Config {
 	for name, s := range c.Services {
 		copied := s
 		copied.Options = cloneStrings(s.Options)
+		copied.Addresses = cloneStrings(s.Addresses)
 		out.Services[name] = copied
 	}
 	for name, cred := range c.Credentials {

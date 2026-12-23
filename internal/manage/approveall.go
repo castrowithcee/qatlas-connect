@@ -20,22 +20,21 @@ type OpenApprovals struct {
 	Addresses []NewAddress
 }
 
-// NewAddress is one address a person has to confirm (see AsksForAddress) with the connections that would send
-// a secret there.
+// NewAddress is one service address a person has to confirm (see AsksForAddress), all of them together where a
+// service has several, with the connections that would send a secret there.
 type NewAddress struct {
-	// Address is the address as a person reads it, masked and printable.
+	// Address is what approval.AddressesText says, masked and printable.
 	Address     string
 	Connections []NewAddressConnection
-	// origin is the address as configured. It keeps two apart that only look the same once masked.
-	origin string
+	// key is the addresses as configured. It keeps two apart that only look the same once masked.
+	key string
 }
 
-// NewAddressConnection is one connection of a NewAddress. Before is the address it was approved for, empty where
-// there is none; CredentialsChanged says that only masked parts of the address differ from it.
+// NewAddressConnection is one connection of a NewAddress. Changes are the addresses that differ from what it was
+// approved for, none where it had no approval.
 type NewAddressConnection struct {
-	Name               string
-	Before             string
-	CredentialsChanged bool
+	Name    string
+	Changes []approval.FieldChange
 }
 
 // ReadOpenApprovals reads what is open in cfg against the approvals v holds.
@@ -59,15 +58,15 @@ func newAddresses(approvals map[string]vault.Approval, open []approval.Change) [
 		}
 		connection := NewAddressConnection{Name: change.Connection}
 		for _, field := range change.Fields {
-			if field.Field == approval.FieldOrigin {
-				connection.Before, connection.CredentialsChanged = field.Before, field.CredentialsChanged
+			if field.IsAddress() {
+				connection.Changes = append(connection.Changes, field)
 			}
 		}
-		origin := change.After.Origin
-		i := slices.IndexFunc(out, func(a NewAddress) bool { return a.origin == origin })
+		key := change.After.AddressKey()
+		i := slices.IndexFunc(out, func(a NewAddress) bool { return a.key == key })
 		if i < 0 {
 			i = len(out)
-			out = append(out, NewAddress{Address: approval.OriginText(origin), origin: origin})
+			out = append(out, NewAddress{Address: approval.AddressesText(change.After), key: key})
 		}
 		out[i].Connections = append(out[i].Connections, connection)
 	}

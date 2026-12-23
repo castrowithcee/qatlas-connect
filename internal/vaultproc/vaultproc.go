@@ -33,7 +33,9 @@ import (
 // connection's scope carry the digests of its service's CA certificates; an older process would drop them
 // and match an approval given without them. Version 13 lets a token approval carry the tools a connection
 // offers only when its tools list names them; an older process would drop them and approve such a tool.
-const Version = 13
+// Version 14 lets a scope carry the addresses of its service besides the endpoint; an older process would drop
+// them and match an approval, or cover a change with a token, without them.
+const Version = 14
 
 // DefaultIdleTimeout is how long the process holds the vault without a get before it locks itself, where
 // settings.age names no idle time.
