@@ -44,7 +44,7 @@ accepted for a property is Google's decision.
 Shortening a retention period deletes the data older than the new period permanently, and Qatlas cannot tell
 before the call whether a value shortens it without an extra, non-atomic read. For that reason the whole tool is
 in no profile: a connection offers `google.analytics.data-retention.update` only when its `tools` list names it,
-whatever its effects are. The tool is an `update` with confirmation required, and each call needs the confirmation
+whatever its effects are. The tool has the effect `delete` with confirmation required, and each call needs the confirmation
 of a person, whose summary states that a shorter period permanently deletes older data. The tool is one request
 without a retry. After a timeout, a `5xx` answer, or an answer that cannot be read, the outcome is unknown: the
 error says so, and the settings are read before they are changed again. A refusal, a `403`, a `404`, and a `429`

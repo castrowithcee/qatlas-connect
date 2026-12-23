@@ -13,7 +13,7 @@ import (
 )
 
 var removeCoverArgument = capability.Argument{
-	Name: "remove_cover", Description: "true removes the cover image; false changes nothing"}
+	Name: "remove_cover", Description: "true deletes the cover image; false changes nothing"}
 
 const coverFileNote = "Allowed file types are png, jpg, jpeg, gif, and webp, at most 50 MiB, streamed from disk from " +
 	"a directory the connection releases for reading. Not idempotent"
