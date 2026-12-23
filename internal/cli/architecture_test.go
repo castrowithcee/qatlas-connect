@@ -18,6 +18,8 @@ package cli
 //     (internal/manage). Types and constants of those packages stay free.
 //  5. Code under internal/ and cmd/ does not import the bubbles library or a package below it, except in the
 //     files listed with their reason.
+//  6. Code under internal/provider starts no goroutine and imports neither the vault nor the vault process. The
+//     core recovers a panic only in the goroutine that runs the handler, so one in another ends the program.
 
 import (
 	"fmt"
@@ -45,6 +47,7 @@ const (
 	ruleProviderDeps  = 3
 	ruleStoreHandles  = 4
 	ruleBubbles       = 5
+	ruleIsolation     = 6
 
 	bubblesModule = "charm.land/bubbles/v2"
 
@@ -132,6 +135,7 @@ const (
 	hintCore     = "move the logic into the core (internal/manage for management flows) and let the surface call it"
 	hintStore    = "route the store access through the management core (internal/manage)"
 	hintBubbles  = "build the control from the kit's terminal components instead of the bubbles library"
+	hintIsolated = "run the work in the goroutine of the handler, and reach secrets only through internal/secret"
 	hintProvider = "keep provider specifics in internal/provider and let core and surfaces read them from the registry"
 )
 
@@ -141,6 +145,7 @@ const (
 	debtOutput   = "existing debt: provider code uses the shared output package instead of the provider contract"
 	keepInput    = "the input line of the target list stays on the library's text input, which the kit does not replace"
 	keepViewport = "scrolling of long texts stays on the library's viewport, which the kit does not replace"
+	closesConn   = "the library knows no context: the function only closes the connection when the context ends"
 	debtName     = "existing debt: help or error text names a provider instead of reading it from the registry"
 	releaseHost  = "permanent: the text names GitHub as the release host, not as a provider"
 )
@@ -185,6 +190,10 @@ var architectureExceptions = []archException{
 	{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/key", keepInput},
 	{ruleBubbles, "internal/tui/targetinput.go", bubblesModule + "/textinput", keepInput},
 	{ruleBubbles, "internal/tui/textscroll.go", bubblesModule + "/viewport", keepViewport},
+	// Rule 6: provider isolation.
+	{ruleIsolation, "internal/provider/imapsmtp/imapsmtp.go", "context.AfterFunc", closesConn},
+	{ruleIsolation, "internal/provider/imapsmtp/smtp.go", "context.AfterFunc", closesConn},
+	{ruleIsolation, "internal/provider/transport.go", "context.AfterFunc", closesConn},
 	// Rule 2: provider names in string literals.
 	{ruleProviderNames, "internal/cli/tui.go", "GitHub", debtName},
 	{ruleProviderNames, "internal/cli/tui.go", "SeaTable", debtName},
@@ -243,7 +252,11 @@ func TestArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, problem := range architectureProblems(append(findings, bubbles...), architectureExceptions) {
+	isolation, err := isolationFindings(os.DirFS(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range architectureProblems(slices.Concat(findings, bubbles, isolation), architectureExceptions) {
 		t.Error(problem)
 	}
 }
@@ -313,6 +326,8 @@ func describeFinding(f archFinding) string {
 		return fmt.Sprintf("rule 4 (surface store handles): uses %s; %s", f.Item, hintStore)
 	case ruleBubbles:
 		return fmt.Sprintf("rule 5 (bubbles library): imports %s; %s", f.Item, hintBubbles)
+	case ruleIsolation:
+		return fmt.Sprintf("rule 6 (provider isolation): uses %s; %s", f.Item, hintIsolated)
 	default:
 		return fmt.Sprintf("rule 3 (provider dependencies): imports %s; %s", f.Item, hintProvider)
 	}
@@ -771,7 +786,7 @@ func TestArchitectureChecksDetectViolations(t *testing.T) {
 		t.Errorf("vault and secret use: findings = %v, err = %v, want %v", got, err, wantBoth)
 	}
 
-	for rule := ruleSurfaceAccess; rule <= ruleBubbles; rule++ {
+	for rule := ruleSurfaceAccess; rule <= ruleIsolation; rule++ {
 		stale := []archException{{rule, "internal/x.go", "item", "reason"}}
 		problems := architectureProblems(nil, stale)
 		if len(problems) != 1 || !strings.Contains(problems[0], "stale") {

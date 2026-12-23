@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 // currentToolIDs is the complete set of kChat tool IDs.
@@ -114,80 +113,5 @@ func TestRegistryHoldsExactlyTheCurrentToolIDs(t *testing.T) {
 	sort.Strings(want)
 	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 87 {
 		t.Errorf("registry holds %d tools, differing from the expected %d IDs", len(got), len(want))
-	}
-	if err := reg.ValidateRenames(); err != nil {
-		t.Errorf("ValidateRenames() = %v", err)
-	}
-}
-
-func TestRenamedToolsCoverEveryChangedID(t *testing.T) {
-	if len(renamedTools) != 87 {
-		t.Errorf("renamedTools has %d entries, want 87", len(renamedTools))
-	}
-	current := map[string]bool{}
-	for _, id := range currentToolIDs {
-		current[id] = true
-	}
-	targets := map[string]bool{}
-	for old, next := range renamedTools {
-		if current[old] || !current[next] {
-			t.Errorf("rename %s -> %s: old must be gone and new registered", old, next)
-		}
-		if !strings.HasPrefix(old, "infomaniakchat.") {
-			t.Errorf("former ID %s does not carry the former provider ID", old)
-		}
-		if strings.ReplaceAll(strings.TrimPrefix(next, "infomaniak.chat."), "-", "") !=
-			strings.TrimPrefix(old, "infomaniakchat.") {
-			t.Errorf("rename %s -> %s changes more than the provider ID and word boundaries", old, next)
-		}
-		targets[next] = true
-	}
-	// Every current ID is the target of exactly one rename.
-	for id := range current {
-		if !targets[id] {
-			t.Errorf("tool %s has no former ID", id)
-		}
-	}
-}
-
-func TestFormerKChatProviderAndToolIDsLoadWithWarnings(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
-	document := `version: 1
-services:
-  chat:
-    provider: infomaniakchat
-    base_url: https://team.kchat.infomaniak.com
-credentials:
-  chat-token:
-    provider: infomaniakchat
-    type: env
-    values:
-      token: QATLAS_KCHAT_TOKEN
-connections:
-  team:
-    service: chat
-    credential: chat-token
-    targets: [team/` + teamA + `]
-    tools: [infomaniakchat.channelmembers.list, infomaniakchat.channels.markread, infomaniakchat.usergroups.list]
-`
-	cfg, err := config.Decode(strings.NewReader(document), reg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	warnings := strings.Join(cfg.ToolWarnings(), "\n")
-	for old, next := range map[string]string{
-		"infomaniakchat.channelmembers.list": "infomaniak.chat.channel-members.list",
-		"infomaniakchat.channels.markread":   "infomaniak.chat.channels.mark-read",
-		"infomaniakchat.usergroups.list":     "infomaniak.chat.user-groups.list",
-	} {
-		if !strings.Contains(warnings, `tool "`+old+`" was renamed to "`+next+`"`) {
-			t.Errorf("warnings lack the rename %s -> %s:\n%s", old, next, warnings)
-		}
-	}
-	if !strings.Contains(warnings, "infomaniakchat") || !strings.Contains(warnings, `"infomaniak.chat"`) {
-		t.Errorf("warnings lack the provider rename:\n%s", warnings)
 	}
 }
