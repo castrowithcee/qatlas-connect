@@ -30,7 +30,6 @@ const (
 	exportSelect exportStep = iota
 	exportMode
 	exportPassphrase
-	exportPlainConfirm
 	exportTarget
 	exportPreview
 	exportResult
@@ -43,7 +42,6 @@ type exportKind int
 const (
 	exportWithout exportKind = iota
 	exportEncrypted
-	exportUnencrypted
 )
 
 const (
@@ -246,15 +244,6 @@ func (m *Model) updateExport(key tea.KeyPressMsg) tea.Cmd {
 		return m.updateExportSelect(key)
 	case exportMode:
 		return m.updateExportMode(key)
-	case exportPlainConfirm:
-		switch {
-		case keyIs(key, actYes):
-			m.clearMessages()
-			m.askExportTarget()
-		case keyIs(key, actNo):
-			m.clearMessages()
-			e.step = exportMode
-		}
 	case exportPassphrase, exportTarget:
 		// Only F2 of the leave question reaches a one-line step here; its dialog takes every key itself.
 		if keyIs(key, actEnter) {
@@ -349,20 +338,15 @@ func (m *Model) exportBack() tea.Cmd {
 	case exportPassphrase:
 		e.first, e.passphrase, e.confirming = "", "", false
 		m.enterExportMode()
-	case exportPlainConfirm:
-		m.enterExportMode()
 	case exportPreview, exportTarget:
 		if e.step == exportPreview && !e.copy {
 			m.askExportTarget()
 			return nil
 		}
 		e.target = strings.TrimSpace(e.target)
-		switch e.kind {
-		case exportEncrypted:
+		if e.kind == exportEncrypted {
 			m.askExportPassphrase()
-		case exportUnencrypted:
-			e.step = exportPlainConfirm
-		default:
+		} else {
 			m.enterExportMode()
 		}
 	case exportResult:
@@ -511,12 +495,8 @@ func (m *Model) runExport() tea.Cmd {
 			return exportDoneMsg{res: res, err: err, path: path}
 		}
 		opts := manage.SecretExport{
-			VaultPassphrase: func(string) (string, error) { return "", errors.New(tr(tExportVaultLock)) },
-		}
-		if kind == exportUnencrypted {
-			opts.Unencrypted = true
-		} else {
-			opts.ExportPassphrase = func(string) (string, error) { return passphrase, nil }
+			VaultPassphrase:  func(string) (string, error) { return "", errors.New(tr(tExportVaultLock)) },
+			ExportPassphrase: func(string) (string, error) { return passphrase, nil },
 		}
 		if toCopy {
 			return copiedExport(svc, sel, &opts)
@@ -569,10 +549,8 @@ func (m *Model) exportLines(res *manage.ExportResult, preview bool) []string {
 	switch {
 	case e.kind == exportWithout:
 		lines = append(lines, tr(tExLineSecretsNone))
-	case preview && e.kind == exportEncrypted:
-		lines = append(lines, tr(tExLineSecretsEncPreview))
 	case preview:
-		lines = append(lines, tr(tExLineWarnPlain))
+		lines = append(lines, tr(tExLineSecretsEncPreview))
 	case res.Encrypted:
 		lines = append(lines, tr(tExLineSecretsEnc))
 	}
@@ -608,9 +586,6 @@ func (m *Model) exportLines(res *manage.ExportResult, preview bool) []string {
 	}
 	if len(res.SecretsMissing) > 0 {
 		lines = append(lines, tr(tExLineMissing, names(res.SecretsMissing)))
-	}
-	for _, w := range res.Warnings {
-		lines = append(lines, tr(tExLineWarning, apply(w)))
 	}
 	return lines
 }
@@ -649,11 +624,6 @@ func (m *Model) exportView() string {
 			note = p.hint(e.secretsReason)
 		}
 		return m.workList(e.mode, head, p.blank()+note+p.bottom()+m.keyHint(keysExportMode)+m.notes())
-	case exportPlainConfirm:
-		p := m.dialogPanelOf()
-		return p.top(tr(tExportPlainTitle), "") + p.blank() +
-			p.text(styles.warning, warnMark+" "+tr(tExportPlainWarn)) + p.bottom() +
-			m.keyHint(keysExportPlain) + m.notes()
 	}
 	title, question := tr(tExportPreviewTitle), tr(tTransferPreviewQuestion)
 	if e.step == exportResult {
@@ -678,8 +648,6 @@ func (m *Model) exportKeys() string {
 		return keysExportSelect
 	case e.step == exportMode:
 		return keysExportMode
-	case e.step == exportPlainConfirm:
-		return keysExportPlain
 	case e.writing:
 		return tr(tWorkWritingWait)
 	case e.step == exportResult:
@@ -774,10 +742,6 @@ func (m *Model) exportLeaveAsk() ask {
 		if m.export.copy {
 			save = "{save} copy"
 		}
-	}
-	if m.export != nil && m.export.step == exportPlainConfirm {
-		// F2 does not answer the plain text question; only y does.
-		save = ""
 	}
 	title, discard, why := tr(tExportLeaveTitle), "{discard} discard", tr(tExportLeaveWhy)
 	if m.leaveQuit {
