@@ -151,7 +151,7 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 		LocalPath string `json:"local_path"`
 	}
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	file, err := readVoucherFile(ctx, op, resolved, input.LocalPath)
 	if err != nil {
@@ -184,10 +184,10 @@ func invokeVouchersAttach(ctx context.Context, resolved *config.Resolved, secret
 		LocalPath string `json:"local_path"`
 	}
 	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
+		return nil, argumentError("the validated arguments could not be read")
 	}
 	if !validUUID(input.ID) {
-		return nil, providerError(op, "the voucher identifier must be a UUID")
+		return nil, argumentError("the voucher identifier must be a UUID")
 	}
 	file, err := readVoucherFile(ctx, op, resolved, input.LocalPath)
 	if err != nil {
@@ -218,7 +218,7 @@ func invokeVouchersAttach(ctx context.Context, resolved *config.Resolved, secret
 func readVoucherFile(ctx context.Context, op string, resolved *config.Resolved, path string) (*multipartFile, error) {
 	contentType, ok := voucherFileTypes[strings.ToLower(filepath.Ext(path))]
 	if !ok {
-		return nil, providerError(op, "the file must be a pdf, jpg, jpeg, png or xml file")
+		return nil, argumentError("the file must be a pdf, jpg, jpeg, png or xml file")
 	}
 	upload, err := localfile.OpenForUpload(ctx, resolved, path)
 	if err != nil {
@@ -226,7 +226,7 @@ func readVoucherFile(ctx context.Context, op string, resolved *config.Resolved, 
 	}
 	defer upload.Close()
 	if upload.Size == 0 || upload.Size > maxVoucherFileBytes {
-		return nil, providerError(op, "the file must not be empty or larger than 5 MB")
+		return nil, argumentError("the file must not be empty or larger than 5 MB")
 	}
 	data, err := io.ReadAll(upload)
 	if err != nil {
