@@ -163,7 +163,8 @@ func reviewMaintenanceConfig(base string) *config.Config {
 		Effects: all, Tools: []string{pullRequestReviewsDismiss.ID, pullRequestReviewCommentsDelete.ID,
 			pullRequestReviewsDeletePending.ID, pullRequestReviewsUpdate.ID, pullRequestReviewCommentsUpdate.ID}}
 	cfg.Connections["ex"] = config.Connection{Service: "gh", Credential: "gh-reader", Effects: all,
-		Exclude: []string{repoTarget}}
+		Exclude: []string{repoTarget},
+		Tools:   []string{pullRequestReviewsDeletePending.ID, pullRequestReviewCommentsUpdate.ID}}
 	return cfg
 }
 
@@ -208,7 +209,7 @@ func TestReviewMaintenanceSucceeds(t *testing.T) {
 	}
 
 	before = len(m.f.recorded())
-	got, err = invoke(t, core, pullRequestReviewsDeletePending.ID, "repo", `{"number":42,"review_id":81}`, true)
+	got, err = invoke(t, core, pullRequestReviewsDeletePending.ID, "repo-listed", `{"number":42,"review_id":81}`, true)
 	if err != nil || !strings.Contains(string(got), `"deleted":true`) || !strings.Contains(string(got), `"review_id":81`) {
 		t.Fatalf("delete-pending = %s, %v", got, err)
 	}
@@ -260,7 +261,7 @@ func TestReviewMaintenanceRefusesForeignObjectsWithoutAChange(t *testing.T) {
 			`{"number":42,"review_id":999,"message":"x"}`, provider.ClassNotFound},
 		{"update of a review of another pull request", pullRequestReviewsUpdate.ID, "repo",
 			`{"number":42,"review_id":82,"body":"x"}`, provider.ClassNotFound},
-		{"delete-pending of a review of another pull request", pullRequestReviewsDeletePending.ID, "repo",
+		{"delete-pending of a review of another pull request", pullRequestReviewsDeletePending.ID, "repo-listed",
 			`{"number":42,"review_id":82}`, provider.ClassNotFound},
 		{"line comment update of another pull request", pullRequestReviewCommentsUpdate.ID, "repo",
 			`{"comment_id":91,"number":42,"body":"x"}`, provider.ClassNotFound},
@@ -294,7 +295,7 @@ func TestReviewMaintenanceRefusesForeignObjectsWithoutAChange(t *testing.T) {
 
 	// A review that is not pending is not deleted, whatever its state.
 	before = len(m.f.recorded())
-	if _, err := invoke(t, core, pullRequestReviewsDeletePending.ID, "repo", `{"number":42,"review_id":80}`, true); !isInvalidRequest(err) ||
+	if _, err := invoke(t, core, pullRequestReviewsDeletePending.ID, "repo-listed", `{"number":42,"review_id":80}`, true); !isInvalidRequest(err) ||
 		!strings.Contains(err.Error(), "not pending") {
 		t.Errorf("delete-pending of a submitted review = %v, want an invalid request naming it", err)
 	}
@@ -369,7 +370,7 @@ func TestReviewMaintenanceIsCheckedBeforeSecretAccess(t *testing.T) {
 		{"update with a blank body", pullRequestReviewsUpdate.ID, "repo", `{"number":42,"review_id":81,"body":" "}`},
 		{"update with a zero review_id", pullRequestReviewsUpdate.ID, "repo", `{"number":42,"review_id":0,"body":"x"}`},
 		{"update without number", pullRequestReviewsUpdate.ID, "repo", `{"review_id":81,"body":"x"}`},
-		{"delete-pending without number", pullRequestReviewsDeletePending.ID, "repo", `{"review_id":81}`},
+		{"delete-pending without number", pullRequestReviewsDeletePending.ID, "repo-listed", `{"review_id":81}`},
 		{"line comment update with a blank body", pullRequestReviewCommentsUpdate.ID, "repo", `{"comment_id":90,"body":""}`},
 		{"line comment update with a zero number", pullRequestReviewCommentsUpdate.ID, "repo", `{"comment_id":90,"number":0,"body":"x"}`},
 		{"line comment delete without comment_id", pullRequestReviewCommentsDelete.ID, "repo-listed", `{}`},
@@ -389,8 +390,8 @@ func TestReviewMaintenanceIsCheckedBeforeSecretAccess(t *testing.T) {
 	}
 }
 
-// Dismissing a review and deleting a line comment are offered only where a connection's tools list names
-// them; the other three tools are offered by effect alone.
+// Dismissing a review and deleting a pending review or a line comment are offered only where a connection's tools
+// list names them; the two text updates are offered by effect alone.
 func TestReviewMaintenanceListedOnlyToolsNeedAToolsEntry(t *testing.T) {
 	m, base := serveReviewMaintenance(t)
 	core := newReviewMaintenanceCore(t, base, nil)
@@ -398,6 +399,7 @@ func TestReviewMaintenanceListedOnlyToolsNeedAToolsEntry(t *testing.T) {
 	for _, tt := range []struct{ id, arguments string }{
 		{pullRequestReviewsDismiss.ID, `{"number":42,"review_id":80,"message":"x"}`},
 		{pullRequestReviewCommentsDelete.ID, `{"comment_id":90}`},
+		{pullRequestReviewsDeletePending.ID, `{"number":42,"review_id":81}`},
 	} {
 		if _, err := invoke(t, core, tt.id, "repo", tt.arguments, true); !errors.As(err, &unsupported) {
 			t.Errorf("%s without a tools entry = %v, want unsupported-capability", tt.id, err)
@@ -406,19 +408,16 @@ func TestReviewMaintenanceListedOnlyToolsNeedAToolsEntry(t *testing.T) {
 	if len(m.f.recorded()) != 0 {
 		t.Error("an unoffered tool reached GitHub")
 	}
-	for _, descriptor := range []capability.Descriptor{pullRequestReviewsDismiss, pullRequestReviewCommentsDelete} {
+	for _, descriptor := range []capability.Descriptor{pullRequestReviewsDismiss, pullRequestReviewCommentsDelete,
+		pullRequestReviewsDeletePending} {
 		if !descriptor.RequiresToolAllowList {
 			t.Errorf("%s is not listed-only", descriptor.ID)
 		}
 	}
-	for _, descriptor := range []capability.Descriptor{pullRequestReviewsUpdate, pullRequestReviewsDeletePending,
-		pullRequestReviewCommentsUpdate} {
+	for _, descriptor := range []capability.Descriptor{pullRequestReviewsUpdate, pullRequestReviewCommentsUpdate} {
 		if descriptor.RequiresToolAllowList {
 			t.Errorf("%s is listed-only", descriptor.ID)
 		}
-	}
-	if _, err := invoke(t, core, pullRequestReviewsDeletePending.ID, "repo", `{"number":42,"review_id":81}`, true); err != nil {
-		t.Errorf("delete-pending on a connection with the effect delete = %v", err)
 	}
 }
 

@@ -276,7 +276,7 @@ func TestTeamMutationsReadTheTeamOnceThenChangeOnce(t *testing.T) {
 func TestTeamUpdateAndCreateBodies(t *testing.T) {
 	for _, p := range products {
 		e := newTeamEnvironment(t, p, teamServer(nil))
-		result, err := e.invoke(t, teamsUpdate, "org", `{"id":7,"name":"devs","units_map":{"repo.code":"read"},`+
+		result, err := e.invoke(t, teamsUpdate, via(teamsUpdate, "org"), `{"id":7,"name":"devs","units_map":{"repo.code":"read"},`+
 			`"units":["repo.issues"],"can_create_org_repo":false}`)
 		if err != nil || result["id"] != float64(7) {
 			t.Fatalf("%s update: %v, %v", p.id, result, err)
@@ -287,7 +287,7 @@ func TestTeamUpdateAndCreateBodies(t *testing.T) {
 			t.Errorf("%s update body = %v", p.id, body)
 		}
 		*e.calls = nil
-		created, err := e.invoke(t, teamsCreate, "org", `{"organization":"acme","name":"developers",`+
+		created, err := e.invoke(t, teamsCreate, via(teamsCreate, "org"), `{"organization":"acme","name":"developers",`+
 			`"permission":"write","units":["repo.code"]}`)
 		if err != nil || created["id"] != float64(11) || len(*e.calls) != 1 || (*e.calls)[0].path != "/api/v1/orgs/acme/teams" {
 			t.Fatalf("%s create: %v, %v, %v", p.id, created, err, methods(e))
@@ -307,11 +307,11 @@ func TestTeamUpdateAndCreateBodies(t *testing.T) {
 			`{"organization":"acme","name":"x","description":"a\u0000b","units":[]}`, // control character
 		} {
 			n := len(*e.calls)
-			if _, err := e.invoke(t, teamsCreate, "org", bad); !isInvalidRequest(err) || len(*e.calls) != n {
+			if _, err := e.invoke(t, teamsCreate, via(teamsCreate, "org"), bad); !isInvalidRequest(err) || len(*e.calls) != n {
 				t.Errorf("%s create %s: %v", p.id, bad, err)
 			}
 		}
-		if _, err := e.invoke(t, teamsUpdate, "org", `{"id":7}`); !isInvalidRequest(err) {
+		if _, err := e.invoke(t, teamsUpdate, via(teamsUpdate, "org"), `{"id":7}`); !isInvalidRequest(err) {
 			t.Errorf("%s: update without a setting: %v", p.id, err)
 		}
 	}
@@ -319,7 +319,7 @@ func TestTeamUpdateAndCreateBodies(t *testing.T) {
 
 func TestTeamVisibilityIsGiteaOnly(t *testing.T) {
 	g := newTeamEnvironment(t, gitea, teamServer(nil))
-	if _, err := g.invoke(t, teamsUpdate, "org", `{"id":7,"visibility":"limited"}`); err != nil ||
+	if _, err := g.invoke(t, teamsUpdate, via(teamsUpdate, "org"), `{"id":7,"visibility":"limited"}`); err != nil ||
 		bodyOf(t, (*g.calls)[1])["visibility"] != "limited" {
 		t.Errorf("gitea visibility: %v, %v", err, methods(g))
 	}

@@ -83,7 +83,7 @@ func TestRequestCreateConnectionStoresAndLogsAndChangesNothing(t *testing.T) {
 	if strings.Contains(string(data), "cleans pages") == false {
 		t.Errorf("the reason is missing from the queue:\n%s", data)
 	}
-	open, err := core.OpenToolRequests()
+	open, err := openRequests(core)
 	if err != nil || len(open) != 1 || open[0].Kind != "create-connection" || open[0].Connection != "wiki" ||
 		open[0].ConnectionID != "" || strings.Join(open[0].Targets, ",") != "spaces/ENG" || open[0].Reason != "The task cleans pages" {
 		t.Fatalf("open = %+v, %v", open, err)
@@ -96,7 +96,7 @@ func TestRequestCreateConnectionStoresAndLogsAndChangesNothing(t *testing.T) {
 	if entries := logEntries(t, dir); len(entries) != 3 || entries[2].Tool != "fake.pages.get" {
 		t.Fatalf("log = %+v", entries)
 	}
-	if open, _ := core.OpenToolRequests(); len(open) != 1 || len(open[0].Tools) != 3 {
+	if open, _ := openRequests(core); len(open) != 1 || len(open[0].Tools) != 3 {
 		t.Fatalf("open = %+v", open)
 	}
 }
@@ -196,7 +196,7 @@ func TestRequestCreateConnectionRefusesASecretAndNeverLogsTheReason(t *testing.T
 		`"reason":"line one\u001b[31m\nline two"}`); err != nil {
 		t.Fatal(err)
 	}
-	open, _ := core.OpenToolRequests()
+	open, _ := openRequests(core)
 	if len(open) != 1 || strings.ContainsAny(open[0].Reason, "\x1b\n") || open[0].Reason == "" {
 		t.Fatalf("reason = %q, want it neutralized", open[0].Reason)
 	}

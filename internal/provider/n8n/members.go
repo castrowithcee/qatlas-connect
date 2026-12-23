@@ -96,9 +96,11 @@ var membersList = capability.Descriptor{
 var membersAdd = capability.Descriptor{
 	ID: Provider + ".project-members.add", Version: 1, Title: "Add an n8n project member",
 	Description: "Give one existing n8n user a role in one project of the bound instance. It creates and " +
-		"invites no user; a repeated call is sent again. Only projects inside the project allow-list",
+		"invites no user; a repeated call is sent again. Only projects inside the project allow-list" +
+		". Offered only where a connection's tools list names it",
 	Tags: []string{"n8n", "projects", "members", "add", "automation"},
 	Risk: memberChangeRisk(capability.EffectUpdate, capability.IdempotencyNonIdempotent), Provider: Provider,
+	RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"project_id":` + targetIDSchema + `,` +
 		`"user_id":` + targetIDSchema + `,"role":` + memberRoleSchema + `},` +
 		`"required":["project_id","user_id","role"],"additionalProperties":false}`),
@@ -116,10 +118,12 @@ var membersAdd = capability.Descriptor{
 var membersSetRole = capability.Descriptor{
 	ID: Provider + ".project-members.set-role", Version: 1, Title: "Change an n8n project member's role",
 	Description: "Set the role of one existing member of one project of the bound instance. Only projects " +
-		"inside the project allow-list",
+		"inside the project allow-list" +
+		". Offered only where a connection's tools list names it",
 	Tags: []string{"n8n", "projects", "members", "role", "automation"},
 	Risk: memberChangeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent), Provider: Provider,
-	InputSchema: membersAdd.InputSchema,
+	RequiresToolAllowList: true,
+	InputSchema:           membersAdd.InputSchema,
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"project_id":{"type":"string"},` +
 		`"user_id":{"type":"string"},"role":{"type":"string"},"updated":{"type":"boolean"}},` +
 		`"required":["project_id","user_id","role","updated"],"additionalProperties":false}`),
