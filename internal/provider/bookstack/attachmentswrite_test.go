@@ -160,7 +160,7 @@ func writeCall(t *testing.T, op, url, args, readDir string, targets ...string) (
 	if readDir != "" {
 		resolved.Files = config.Files{Read: []string{readDir}}
 	}
-	return lookup(t, op)(context.Background(), resolved, resolver(nil), nil, json.RawMessage(args))
+	return lookup(t, op)(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(args))
 }
 
 func localFile(t *testing.T, content string) (dir, path string) {
@@ -281,7 +281,7 @@ func TestAttachmentLinkIsCheckedLocallyBeforeSecretsAndIO(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			args := jsonArgs(t, map[string]any{"page_id": 1, "name": "x", "link": link})
-			_, err := lookup(t, attachmentsLink.ID)(context.Background(), boundResolved(server.URL), resolver(nil), nil, json.RawMessage(args))
+			_, err := lookup(t, attachmentsLink.ID)(withFiles(context.Background()), boundResolved(server.URL), resolver(nil), nil, json.RawMessage(args))
 			if !isInvalidRequest(err) || strings.Contains(err.Error(), "user") && strings.Contains(err.Error(), "pass") {
 				t.Fatalf("err = %v, want an invalid-request", err)
 			}
@@ -299,7 +299,7 @@ func TestAttachmentLinkIsCheckedLocallyBeforeSecretsAndIO(t *testing.T) {
 		"long name":  `{"page_id":1,"name":"` + strings.Repeat("é", 256) + `","link":"https://example.com"}`,
 		"bad page":   `{"page_id":0,"name":"x","link":"https://example.com"}`,
 	} {
-		if _, err := lookup(t, attachmentsLink.ID)(context.Background(), boundResolved(server.URL), resolver(nil), nil, json.RawMessage(args)); !isInvalidRequest(err) {
+		if _, err := lookup(t, attachmentsLink.ID)(withFiles(context.Background()), boundResolved(server.URL), resolver(nil), nil, json.RawMessage(args)); !isInvalidRequest(err) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
@@ -378,7 +378,7 @@ func TestAttachmentsUploadUsesALongTimeoutAndAFiftyMiBLimit(t *testing.T) {
 		{attachmentsUpload.ID, jsonArgs(t, map[string]any{"page_id": 1, "name": "n", "local_path": big})},
 		{attachmentsReplace.ID, jsonArgs(t, map[string]any{"id": 3, "local_path": big})},
 	} {
-		_, err := lookup(t, tt.op)(context.Background(), resolved, resolver(nil), nil, json.RawMessage(tt.args))
+		_, err := lookup(t, tt.op)(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(tt.args))
 		if !isInvalidRequest(err) || !strings.Contains(err.Error(), "50 MiB") {
 			t.Errorf("%s: err = %v", tt.op, err)
 		}
@@ -403,7 +403,7 @@ func TestAttachmentUploadPathIsRefusedBeforeSecretsAndIO(t *testing.T) {
 		{attachmentsUpload.ID, `{"page_id":1,"name":"n"}`},
 	} {
 		// No directory is released for reading.
-		_, err := lookup(t, tt.op)(context.Background(), boundResolved(server.URL), resolver(nil), nil, json.RawMessage(tt.args))
+		_, err := lookup(t, tt.op)(withFiles(context.Background()), boundResolved(server.URL), resolver(nil), nil, json.RawMessage(tt.args))
 		if err == nil || strings.Contains(err.Error(), "token") {
 			t.Errorf("%s: err = %v", tt.op, err)
 		}
@@ -517,7 +517,7 @@ func TestAttachmentsUpdateRefusesInvalidInputLocally(t *testing.T) {
 		"empty name": `{"id":3,"name":""}`,
 		"bad page":   `{"id":3,"page_id":0}`,
 	} {
-		_, err := lookup(t, attachmentsUpdate.ID)(context.Background(), boundResolved(server.URL, "book/7"), resolver(nil), nil, json.RawMessage(args))
+		_, err := lookup(t, attachmentsUpdate.ID)(withFiles(context.Background()), boundResolved(server.URL, "book/7"), resolver(nil), nil, json.RawMessage(args))
 		if !isInvalidRequest(err) {
 			t.Errorf("%s: err = %v", name, err)
 		}

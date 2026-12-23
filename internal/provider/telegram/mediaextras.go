@@ -163,7 +163,7 @@ func prepareMedia(ctx context.Context, resolved *config.Resolved, op, binding st
 	var total int64
 	for _, p := range prepared {
 		if p.local != nil {
-			total += p.local.Size
+			total += p.local.FileSize()
 		}
 	}
 	for i, f := range files {
@@ -185,14 +185,14 @@ func prepareMedia(ctx context.Context, resolved *config.Resolved, op, binding st
 
 // readThumbnail reads a thumbnail Telegram will use; it silently ignores any other.
 func readThumbnail(ctx context.Context, resolved *config.Resolved, path string) ([]byte, error) {
-	upload, err := localfile.OpenForUpload(ctx, resolved, path)
+	upload, err := localfile.OpenUpload(ctx, resolved, path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = upload.Close() }()
 	refused := refuse("a thumbnail must be a JPEG under 200 kB, at most 320 pixels wide and high")
-	ext := strings.ToLower(filepath.Ext(upload.Name))
-	if (ext != ".jpg" && ext != ".jpeg") || upload.Size >= maxThumbnailBytes {
+	ext := strings.ToLower(filepath.Ext(upload.FileName()))
+	if (ext != ".jpg" && ext != ".jpeg") || upload.FileSize() >= maxThumbnailBytes {
 		return nil, refused
 	}
 	data, err := io.ReadAll(upload)

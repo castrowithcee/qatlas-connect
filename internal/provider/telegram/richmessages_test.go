@@ -17,7 +17,7 @@ func (e *mediaEnv) runRich(arguments any) (any, error) {
 	raw, _ := json.Marshal(arguments)
 	httpClient := newHTTPClient()
 	httpClient.Transport = e.transport()
-	return invokeRichMessagesSendWith(capability.WithConfirmed(context.Background()), e.resolved, e.secrets, e.red,
+	return invokeRichMessagesSendWith(capability.WithConfirmed(withFiles(context.Background())), e.resolved, e.secrets, e.red,
 		raw, httpClient)
 }
 

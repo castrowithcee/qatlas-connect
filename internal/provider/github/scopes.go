@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"crypto/sha256"
 	"net/http"
 	"strings"
 	"sync"
@@ -30,11 +31,16 @@ var impliedScopes = map[string][]string{
 }
 
 // grantedScopes holds per token the scopes GitHub last reported in X-OAuth-Scopes, so a process asks for them
-// at most once and every later answer keeps them current.
+// at most once and every later answer keeps them current. The key is a checksum: the map outlives every call
+// and must not keep a token in memory.
 var grantedScopes = struct {
 	sync.Mutex
-	byAuth map[string]map[string]bool
-}{byAuth: map[string]map[string]bool{}}
+	byAuth map[authSum]map[string]bool
+}{byAuth: map[authSum]map[string]bool{}}
+
+type authSum [sha256.Size]byte
+
+func sumAuth(auth string) authSum { return sha256.Sum256([]byte(auth)) }
 
 func parseScopes(header string) map[string]bool {
 	granted := map[string]bool{}
@@ -62,14 +68,14 @@ func (c *Client) observeScopes(header http.Header) {
 	}
 	granted := parseScopes(strings.Join(values, ","))
 	grantedScopes.Lock()
-	grantedScopes.byAuth[c.auth] = granted
+	grantedScopes.byAuth[sumAuth(c.auth)] = granted
 	grantedScopes.Unlock()
 }
 
 func (c *Client) knownScopes() (map[string]bool, bool) {
 	grantedScopes.Lock()
 	defer grantedScopes.Unlock()
-	granted, ok := grantedScopes.byAuth[c.auth]
+	granted, ok := grantedScopes.byAuth[sumAuth(c.auth)]
 	return granted, ok
 }
 
@@ -87,7 +93,7 @@ func (c *Client) scoped(ctx context.Context, op, document string) string {
 		if granted, ok = c.knownScopes(); !ok {
 			granted = map[string]bool{}
 			grantedScopes.Lock()
-			grantedScopes.byAuth[c.auth] = granted
+			grantedScopes.byAuth[sumAuth(c.auth)] = granted
 			grantedScopes.Unlock()
 		}
 	}

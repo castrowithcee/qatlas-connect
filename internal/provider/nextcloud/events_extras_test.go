@@ -53,8 +53,7 @@ func TestEventExtrasAreRefusedBeforeAnyRequest(t *testing.T) {
 			eventExtrasBase + `,"alarms":[{"trigger":"-PT15M","action":"EMAIL"}]}`,
 		},
 		eventsUpdate.ID: {
-			update + `,"categories":["a"]}`, update + `,"url":"https://example.com/a"}`,
-			update + `,"transp":"OPAQUE"}`, update + `,"class":"PUBLIC"}`, update + `,"alarms":[{"trigger":"-PT15M"}]}`,
+			update + `,"url":"ftp://example.com/a"}`, update + `,"transp":"BUSY"}`, update + `,"class":null}`,
 		},
 	} {
 		for _, arg := range args {
