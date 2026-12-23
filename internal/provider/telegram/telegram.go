@@ -226,7 +226,6 @@ func Register(reg *capability.Registry) error {
 		},
 		// Only groups with a registered tool are declared: the registry rejects an empty group.
 		Groups:         toolGroups,
-		RenamedTools:   renamedTools,
 		Description:    "Cloud-based instant messaging service",
 		DefaultEffects: []config.Effect{config.EffectCreate},
 		SecretRoles: []config.SecretRole{{
