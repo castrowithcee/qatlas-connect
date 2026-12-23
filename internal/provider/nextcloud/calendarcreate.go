@@ -50,25 +50,25 @@ type calendarCreateOptions struct {
 // properties validates the options and returns their elements for the MKCALENDAR body, "" without any.
 // Every text is escaped. The Nextcloud namespace is declared on its elements, so a body without them stays
 // as it is.
-func (o calendarCreateOptions) properties(op string) (string, error) {
+func (o calendarCreateOptions) properties() (string, error) {
 	var b strings.Builder
 	if o.Description != "" {
 		text, ok := dav.ValidText(strings.TrimSpace(o.Description), dav.MaxDescriptionLength, true)
 		if !ok || text == "" {
-			return "", providerError(op, "description must be plain text of at most 1024 bytes")
+			return "", invalidChoice("description must be plain text of at most 1024 bytes")
 		}
 		b.WriteString(`<c:calendar-description>` + xmlText(text) + `</c:calendar-description>`)
 	}
 	if o.Timezone != "" {
 		document, ok := dav.TimezoneDocument(eventProductID, o.Timezone)
 		if !ok {
-			return "", providerError(op, "timezone must be an IANA time zone name such as Europe/Zurich")
+			return "", invalidChoice("timezone must be an IANA time zone name such as Europe/Zurich")
 		}
 		b.WriteString(`<c:calendar-timezone>` + xmlText(document) + `</c:calendar-timezone>`)
 	}
 	if o.Order != nil {
 		if *o.Order < 0 || *o.Order > maxCalendarOrder {
-			return "", providerError(op, "order must be 0 to 2147483647")
+			return "", invalidChoice("order must be 0 to 2147483647")
 		}
 		b.WriteString(`<a:calendar-order>` + strconv.FormatInt(*o.Order, 10) + `</a:calendar-order>`)
 	}
@@ -77,15 +77,15 @@ func (o calendarCreateOptions) properties(op string) (string, error) {
 	case "opaque", "transparent":
 		b.WriteString(`<c:schedule-calendar-transp><c:` + o.Transparency + `/></c:schedule-calendar-transp>`)
 	default:
-		return "", providerError(op, "transparency must be opaque or transparent")
+		return "", invalidChoice("transparency must be opaque or transparent")
 	}
-	if err := o.writeAlarms(op, &b); err != nil {
+	if err := o.writeAlarms(&b); err != nil {
 		return "", err
 	}
 	return b.String(), nil
 }
 
-func (o calendarCreateOptions) writeAlarms(op string, b *strings.Builder) error {
+func (o calendarCreateOptions) writeAlarms(b *strings.Builder) error {
 	write := func(name, value string) {
 		b.WriteString(`<nc:` + name + ` xmlns:nc="http://nextcloud.com/ns">` + value + `</nc:` + name + `>`)
 	}
@@ -97,7 +97,7 @@ func (o calendarCreateOptions) writeAlarms(op string, b *strings.Builder) error 
 			continue
 		}
 		if *alarm.offset < -maxAlarmOffset || *alarm.offset > maxAlarmOffset {
-			return providerError(op, "a default alarm is at most 31622400 seconds before or after the start")
+			return invalidChoice("a default alarm is at most 31622400 seconds before or after the start")
 		}
 		write(alarm.name, strconv.FormatInt(*alarm.offset, 10))
 	}

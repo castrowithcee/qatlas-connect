@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/application"
 )
 
 const calendarCreateTool = "nextcloud.calendar.calendars.create"
@@ -48,7 +50,7 @@ func TestCalendarsCreateRefusesBadOptionsBeforeAnyRequest(t *testing.T) {
 		`"timezone":"Europe/Nowhere"`, `"timezone":"<tz>"`, `"order":-1`, `"order":1.5`, `"transparency":"free"`,
 		`"default_alarm_timed":31622401`, `"default_alarm_all_day":-31622401`, `"disable_alarm_notifications":"true"`,
 	} {
-		if _, err := manage(t, []string{"calendar"}, calendarCreateTool, `{"name":"X",`+option+`}`, true); err == nil {
+		if _, err := manage(t, []string{"calendar"}, calendarCreateTool, `{"name":"X",`+option+`}`, true); !errors.As(err, new(*application.InvalidRequestError)) {
 			t.Errorf("%s: accepted", option)
 		}
 	}

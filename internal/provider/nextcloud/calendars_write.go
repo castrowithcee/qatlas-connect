@@ -242,7 +242,7 @@ func invokeCalendarsCreate(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	options, err := input.properties(op)
+	options, err := input.properties()
 	if err != nil {
 		return nil, err
 	}

@@ -206,7 +206,7 @@ func invokeAddressbooksCreate(ctx context.Context, resolved *config.Resolved, se
 	description := ""
 	if input.Description != "" {
 		if description, err = checkAddressbookDescription(op, input.Description); err != nil {
-			return nil, err
+			return nil, invalidChoice("description must be plain text of at most 1024 bytes")
 		}
 	}
 	id, err := dav.RandomID()
