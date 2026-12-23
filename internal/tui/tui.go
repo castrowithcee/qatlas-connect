@@ -763,6 +763,8 @@ type Model struct {
 	drawn, verified bool
 	// tooSmall is set while the workspace is replaced by the size notice, which has nothing to click.
 	tooSmall bool
+	// tailCut tells that the notes and warnings below the form are cut to one line, see formTail.
+	tailCut bool
 	// oneFooterRow keeps the footer to one line, see renderFrame.
 	oneFooterRow bool
 	// selection is the text the mouse drags over in the parts of the kit; every key ends it.
@@ -3748,7 +3750,7 @@ func (m *Model) renderFrame() string {
 	m.syncChoice()
 	m.oneFooterRow = false
 	view := m.drawFrame()
-	if m.tooSmall {
+	if m.tooSmall || m.tailCut && m.screen == screenForm {
 		m.oneFooterRow = true
 		view = m.drawFrame()
 	}
@@ -3840,8 +3842,8 @@ func (m *Model) editorView() string {
 		if m.editing != "" {
 			what = tr(tFormEdit, noun)
 		} else if m.copyFrom != "" {
-			what = tr(tFormNewFrom, noun, m.copyFrom)
-			if m.termWidth < narrowWidth {
+			what = ansi.Truncate(tr(tFormNewFrom, noun, m.copyFrom), m.usable(0), "…")
+			if m.termWidth < narrowWidth && m.height-3 >= formMinRows {
 				what = tr(tFormNewNfrom, noun, m.copyFrom)
 			}
 		} else if m.section.isPage() {
@@ -3851,7 +3853,7 @@ func (m *Model) editorView() string {
 			b.WriteString(m.setupHeading(false))
 		} else {
 			b.WriteString(m.formTitle(what) + "\n")
-			if m.height > kittui.FooterMinWorkspace {
+			if m.height-3 >= formMinRows {
 				b.WriteString("\n") // the smallest terminal gives the gap up, not a row
 			}
 		}
