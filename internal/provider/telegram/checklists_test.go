@@ -87,7 +87,7 @@ func TestChecklistToolsRejectBeforeSecretAccess(t *testing.T) {
 	withList("empty title", list("", one))
 	withList("long text", list("x", []map[string]any{{"id": 1, "text": strings.Repeat("ä", 101)}}))
 	withList("empty text", list("x", []map[string]any{{"id": 1, "text": ""}}))
-	withList("unknown checklist field", map[string]any{"title": "x", "tasks": one, "parse_mode": "HTML"})
+	withList("unknown checklist field", map[string]any{"title": "x", "tasks": one, "title_entities": []int{}})
 	withList("unknown task field", list("x", []map[string]any{{"id": 1, "text": "a", "text_entities": []int{}}}))
 	withList("checklist string", "x")
 	withArgs("no business target", []string{"-100", "bot"}, nil)
