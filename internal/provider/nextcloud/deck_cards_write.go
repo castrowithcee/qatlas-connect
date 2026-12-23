@@ -1,15 +1,11 @@
 package nextcloud
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
-	"time"
-	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -154,123 +150,6 @@ var deckCardsDelete = capability.Descriptor{
 	Examples: []capability.Example{{Description: "Use IDs from deck.stacks.list", Arguments: json.RawMessage(`{"board_id":"7","stack_id":"3","card_id":"21"}`)}},
 	// Reachable only through a tools list, never through a profile.
 	RequiresToolAllowList: true,
-}
-
-type deckCardArguments struct {
-	BoardID       string  `json:"board_id"`
-	StackID       string  `json:"stack_id"`
-	CardID        string  `json:"card_id"`
-	TargetStackID string  `json:"target_stack_id"`
-	LastModified  *int64  `json:"last_modified"`
-	Title         *string `json:"title"`
-	Description   *string `json:"description"`
-	DueDate       *string `json:"duedate"`
-	Order         *int64  `json:"order"`
-	Archived      *bool   `json:"archived"`
-}
-
-// cleanDeckDescription accepts valid text up to 8 KiB with line breaks and tabs as the only control characters.
-func cleanDeckDescription(op string, raw *string) error {
-	if raw == nil {
-		return nil
-	}
-	if len(*raw) > maxTextBytes || !utf8.ValidString(*raw) {
-		return providerError(op, "the description must be valid text of at most 8 KiB")
-	}
-	for _, r := range *raw {
-		if (r < 0x20 && r != '\n' && r != '\r' && r != '\t') || r == 0x7f {
-			return providerError(op, "the description must not contain control characters other than line breaks and tabs")
-		}
-	}
-	return nil
-}
-
-// cleanDeckDue accepts an RFC 3339 time or an empty string, which clears the due time.
-func cleanDeckDue(op string, raw *string) error {
-	if raw == nil || *raw == "" {
-		return nil
-	}
-	if len(*raw) > maxDeckDueDate {
-		return providerError(op, "the due time must be an RFC 3339 time")
-	}
-	if _, err := time.Parse(time.RFC3339, *raw); err != nil {
-		return providerError(op, "the due time must be an RFC 3339 time")
-	}
-	return nil
-}
-
-// readDeckCardArguments decodes strictly and validates every value before any credential access. Each mode
-// accepts exactly its own fields.
-func readDeckCardArguments(op string, raw json.RawMessage, mode string) (deckCardArguments, error) {
-	var input deckCardArguments
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil {
-		return input, providerError(op, "the validated arguments could not be read")
-	}
-	ids := []string{input.BoardID, input.StackID}
-	if mode != modeCreate {
-		ids = append(ids, input.CardID)
-	}
-	if mode == modeMove {
-		ids = append(ids, input.TargetStackID)
-	}
-	for _, id := range ids {
-		if err := checkDeckID(op, id); err != nil {
-			return input, err
-		}
-	}
-	title, err := cleanDeckTitle(op, input.Title)
-	if err != nil {
-		return input, err
-	}
-	input.Title = title
-	if err := cleanDeckDescription(op, input.Description); err != nil {
-		return input, err
-	}
-	if err := cleanDeckDue(op, input.DueDate); err != nil {
-		return input, err
-	}
-	if input.Order != nil && (*input.Order < 0 || *input.Order > maxDeckStackOrder) {
-		return input, providerError(op, "the order must be a whole number from 0 to 10000")
-	}
-	if input.LastModified != nil && *input.LastModified < 0 {
-		return input, providerError(op, "last_modified must be a non-negative number")
-	}
-	fields := map[string]bool{
-		"card_id": input.CardID != "", "target_stack_id": input.TargetStackID != "", "last_modified": input.LastModified != nil,
-		"title": input.Title != nil, "description": input.Description != nil, "duedate": input.DueDate != nil,
-		"order": input.Order != nil, "archived": input.Archived != nil,
-	}
-	allowed := map[string][]string{
-		modeCreate: {"title", "description", "duedate", "order"},
-		modeUpdate: {"card_id", "last_modified", "title", "description", "duedate", "archived"},
-		modeMove:   {"card_id", "target_stack_id", "order"},
-		modeDelete: {"card_id"},
-	}[mode]
-	for name, given := range fields {
-		if given && !slices.Contains(allowed, name) {
-			return input, providerError(op, "the argument "+name+" is not accepted by this tool")
-		}
-	}
-	switch mode {
-	case modeCreate:
-		if input.Title == nil {
-			return input, providerError(op, "a title is required")
-		}
-	case modeUpdate:
-		if input.LastModified == nil {
-			return input, providerError(op, "last_modified is required")
-		}
-		changes := input.Title != nil || input.Description != nil || input.DueDate != nil || input.Archived != nil
-		if !changes {
-			return input, providerError(op, "at least one field to change is required")
-		}
-		if input.Archived != nil && !*input.Archived && (input.Title != nil || input.Description != nil || input.DueDate != nil) {
-			return input, providerError(op, "restoring an archived card takes no other field")
-		}
-	}
-	return input, nil
 }
 
 // deckCardState is the body of a card change. Deck needs title, type, owner, description, and order on every

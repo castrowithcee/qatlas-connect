@@ -17,9 +17,9 @@ import (
 
 // The view tools read the views of a project and create, change, and delete them. A view is addressed by its
 // number in the project, and the fields it shows by their names, resolved against the field model and the
-// views of the project in one query before the one change is sent. GitHub sets the name, the layout, the
-// filter, and the visible fields of a view; its grouping, sorting, and board columns can be read but not set
-// through its API. A new view takes no filter, so a create with a filter sends a second change, and its
+// views of the project in one query before the one change is sent. GitHub changes the name, the layout, the
+// filter, and the visible fields of a view; its grouping, sorting, and board columns are set only when the
+// view is created. A plain create takes no filter, so one with a filter sends a second change, and its
 // answer reports the new view even when that second change failed.
 
 // Bounds of one view change. A project holds at most 50 fields, and GitHub takes a filter of at most 512
@@ -67,7 +67,7 @@ var viewsList = capability.Descriptor{
 	Version: 1,
 	Title:   "List the views of a GitHub project",
 	Description: "Read the views of one GitHub project a connection allows: number, name, layout, " +
-		"filter, the visible fields, and the grouping, board columns, and sorting, which only GitHub itself sets",
+		"filter, the visible fields, and the grouping, board columns, and sorting, which only GitHub changes",
 	Tags:        []string{"github", "projects", "views", "list", "planning"},
 	Risk:        readRisk,
 	Provider:    Provider,

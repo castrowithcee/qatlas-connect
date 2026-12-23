@@ -21,6 +21,12 @@ An excluded calendar is neither listed nor reachable (events, tasks, shares, and
 calendar), and its trash entries are treated like those of an unbound one; see [Exclusions](README.md#exclusions).
 Sharing gives one user or group access to an own calendar, never by link, e-mail, or team; Nextcloud ignores an
 unknown recipient, so check `shares` of `calendar.calendars.list`.
+`calendar.calendars.create` takes all settings in its one MKCALENDAR; `calendar.calendars.update` changes only name
+and colour. `timezone` is turned into a VTIMEZONE that lists the offset changes from 1970 to 2037. Older Nextcloud
+versions ignore settings they do not know without an error: default alarms need Nextcloud 34,
+`disable_alarm_notifications` needs 36. Of these settings `calendar.calendars.list` reports only description and time
+zone.
+
 `calendar.events.list` reports the same fields per event as `calendar.events.get`, with the limits and the `overrides`
 rule of [infomaniak.dav](../infomaniak.dav/README.md#events).
 
