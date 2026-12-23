@@ -34,6 +34,8 @@ because Todoist takes them only as an uploaded file or a link to one.
 
 `todoist.reminders.create` takes `task_id` and exactly one time, relative to the due time of the task or
 absolute. `todoist.reminders.update` changes the time or the urgency; Todoist decides which time fits the
+`todoist.comments.create` also takes `uids_to_notify`, the user IDs to notify about the comment.
+
 reminder's type. Location reminders are not offered: their coordinates and triggers are outside this
 provider's contract. The delivery channel of a reminder is left to the account.
 
