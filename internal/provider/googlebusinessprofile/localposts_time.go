@@ -60,8 +60,12 @@ func localPostScheduledOK(a localPostArguments) error {
 	if a.TopicType == "ALERT" {
 		return invalidArgument("scheduled_time does not apply to a post of type ALERT")
 	}
-	if _, err := time.Parse(time.RFC3339Nano, *a.Scheduled); err != nil || !localPostWhenForm.MatchString(*a.Scheduled) {
-		return invalidArgument("scheduled_time must be a time in RFC 3339 form with Z or an offset, for example " +
+	return localPostTimestampOK("scheduled_time", *a.Scheduled)
+}
+
+func localPostTimestampOK(name, value string) error {
+	if _, err := time.Parse(time.RFC3339Nano, value); err != nil || !localPostWhenForm.MatchString(value) {
+		return invalidArgument(name + " must be a time in RFC 3339 form with Z or an offset, for example " +
 			"2026-12-24T09:00:00Z")
 	}
 	return nil
@@ -79,4 +83,19 @@ func localPostPutWhen(body map[string]any, a localPostArguments) {
 	if a.Scheduled != nil {
 		body["scheduledTime"] = *a.Scheduled
 	}
+}
+
+// localPostEventBody builds the event of a request; checkLocalPost has required all four members of the schedule.
+func localPostEventBody(e *localPostEventArg) map[string]any {
+	date := func(d *localPostDateArg) map[string]int {
+		return map[string]int{"year": d.Year, "month": d.Month, "day": d.Day}
+	}
+	clock := func(v *localPostTimeArg) map[string]int {
+		return map[string]int{"hours": v.Hours, "minutes": v.Minutes, "seconds": v.Seconds, "nanos": v.Nanos}
+	}
+	event := map[string]any{"title": e.Title, "schedule": map[string]any{
+		"startDate": date(e.Schedule.StartDate), "startTime": clock(e.Schedule.StartTime),
+		"endDate": date(e.Schedule.EndDate), "endTime": clock(e.Schedule.EndTime)}}
+	localPostPutRecurrence(event, e.Recurrence)
+	return event
 }
