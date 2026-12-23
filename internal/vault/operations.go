@@ -241,6 +241,7 @@ func (v *Vault) unlock(passphrase string) (merged int, err error) {
 		return 0, mapDocumentErr(err)
 	}
 	v.setAdmin(admin)
+	v.proven.Store(true)
 	v.keepEarlier()
 	if doc, err := v.load(); err == nil && len(doc.Approvals) > 0 {
 		_ = v.changeApprovals(func(*document, map[string]Approval) error { return v.adoptApprovals() })
