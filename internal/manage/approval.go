@@ -21,7 +21,8 @@ const (
 	// connection's own form shows everything that opened it. Other connections the change opened stay open.
 	ApprovalDirectOnly
 	// ApprovalSweepNewlyOpened approves every connection the change newly opened, the direct one included,
-	// judged against the ApprovalSnapshot taken before it. One that was open before stays open.
+	// judged against the ApprovalSnapshot taken before it. One that was open before stays open, and so does one
+	// that was there before and reads the vault for the first time.
 	// Like every policy it leaves a change of extra certificates open (see ApproveConsented).
 	ApprovalSweepNewlyOpened
 )
@@ -31,9 +32,10 @@ const (
 type ApprovalSnapshot struct {
 	report approval.Report
 	ok     bool
-	// noSecret holds the connections of the configuration that read a vault credential the vault had no
-	// entry for yet. They were not open for that reason only, so a stored secret is no sign that anyone saw them.
-	noSecret map[string]bool
+	// unread holds the connections of the configuration that read no secret of the vault: they use a credential
+	// kept elsewhere, or one the vault had no entry for yet. They were not open for that reason only, so that
+	// they read the vault now is no sign that anyone saw them.
+	unread map[string]bool
 }
 
 // Valid reports whether the snapshot has something to compare with. It does not for a missing vault
@@ -53,7 +55,7 @@ func SnapshotApprovals(v *vault.Vault, cfg *config.Config) ApprovalSnapshot {
 		return ApprovalSnapshot{}
 	}
 	if state == vault.StateAbsent {
-		return ApprovalSnapshot{ok: true, noSecret: withoutSecret(cfg, nil)}
+		return ApprovalSnapshot{ok: true, unread: readingNoVault(cfg, nil)}
 	}
 	if state != vault.StateUnlocked {
 		return ApprovalSnapshot{}
@@ -62,21 +64,17 @@ func SnapshotApprovals(v *vault.Vault, cfg *config.Config) ApprovalSnapshot {
 	if err != nil {
 		return ApprovalSnapshot{}
 	}
-	return ApprovalSnapshot{report: report, ok: true, noSecret: withoutSecret(cfg, v)}
+	return ApprovalSnapshot{report: report, ok: true, unread: readingNoVault(cfg, v)}
 }
 
-// withoutSecret returns the connections of cfg that read a vault credential v holds no entry for, all of
-// them for a nil v.
-func withoutSecret(cfg *config.Config, v *vault.Vault) map[string]bool {
+// readingNoVault returns the connections of cfg that read no entry of v, all of them for a nil v.
+func readingNoVault(cfg *config.Config, v *vault.Vault) map[string]bool {
 	out := map[string]bool{}
 	if cfg == nil {
 		return out
 	}
 	for name, connection := range cfg.Connections {
-		if cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault {
-			continue
-		}
-		if v != nil {
+		if v != nil && cfg.Credentials[connection.Credential].Type == config.CredentialTypeVault {
 			if _, ok, err := v.CredentialID(connection.Credential); err == nil && ok {
 				continue
 			}
@@ -98,11 +96,14 @@ type ApprovalResult struct {
 	StayedOpen     string
 	StayReason     string
 	ForwardChanged bool
+	// FirstVaultRead says StayedOpen is open because it reads the vault for the first time through this change:
+	// what else it may do was never up for approval.
+	FirstVaultRead bool
 	// CertificatesOpen lists the connections, the direct one included, that the change opened and that stay
 	// open because nobody agreed to the extra certificates of their service yet.
 	CertificatesOpen []string
-	// SecretStored lists the connections other than the direct one that stay open because the change stored
-	// the first secret of their credential, which nobody saw them with, sorted.
+	// SecretStored lists the connections other than the direct one that stay open because their credential
+	// reads the vault for the first time through the change, which nobody saw them with, sorted.
 	SecretStored []string
 	// CheckErr is set when the open connections could not be determined; nothing was approved then.
 	CheckErr error
@@ -116,8 +117,8 @@ type ApprovalResult struct {
 // is the configuration as saved; before is the snapshot taken before the change (used by
 // ApprovalSweepNewlyOpened only); direct names the connection saved directly by name, "" for none.
 //
-// ApprovalSweepNewlyOpened approves every connection open now that was not open in before, and nothing when
-// before is not Valid. ApprovalDirectOnly approves only the direct connection, only in an unlocked vault, and
+// ApprovalSweepNewlyOpened approves every connection open now that was not open in before, except one that
+// existed then without reading the vault, and nothing when before is not Valid. ApprovalDirectOnly approves only the direct connection, only in an unlocked vault, and
 // unless it is open for a reason the form never showed (see approval.DirectApprovable); it ignores before.
 // Neither approves a direct connection whose release of payload secrets changed. A direct connection that
 // stays open is named in the result with the reason.
@@ -164,7 +165,7 @@ func (r approvalRule) directApproves(c approval.Change) bool {
 		return approval.DirectApprovable(c)
 	}
 	_, wasOpen := OpenChange(r.before.report, r.direct)
-	return !wasOpen
+	return !wasOpen && !r.before.unread[r.direct]
 }
 
 // decide sorts the open change c into res, and reports whether it is to be approved.
@@ -183,10 +184,11 @@ func (r approvalRule) decide(c approval.Change, res *ApprovalResult) bool {
 		// This save is not what opened it, or its form never showed the reason: only an explicit approval may
 		// release it.
 		res.StayedOpen, res.StayReason, res.ForwardChanged = c.Connection, StaysOpenReason(c), releaseChanged(c)
+		res.FirstVaultRead = r.before.unread[c.Connection]
 	} else if _, wasOpen := OpenChange(r.before.report, c.Connection); wasOpen {
 		return false
-	} else if r.before.noSecret[c.Connection] {
-		// A secret stored for a connection that was there before shows nothing of where it will be sent.
+	} else if r.before.unread[c.Connection] {
+		// A secret that now comes from the vault shows nothing of where the connection sends it.
 		res.SecretStored = append(res.SecretStored, c.Connection)
 		return false
 	}
