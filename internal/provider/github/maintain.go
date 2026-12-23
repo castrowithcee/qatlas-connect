@@ -347,11 +347,9 @@ func maintenanceOperations() []capability.Operation {
 		bind(workflowFilesGet, checkFileRead, func(ctx context.Context, c *Client, a *actionsArguments) (any, error) {
 			return c.workflowFile(ctx, a.Path, a.Ref)
 		}),
-		bind(workflowFilesCreate, checkFileChange(false), func(ctx context.Context, c *Client, a *actionsArguments) (any, error) {
-			return c.writeWorkflowFile(ctx, a)
-		}),
+		{Descriptor: workflowFilesCreate, Handler: capability.Handler(invokeWorkflowFileCreate)},
 		bind(workflowFilesUpdate, checkFileChange(true), func(ctx context.Context, c *Client, a *actionsArguments) (any, error) {
-			return c.writeWorkflowFile(ctx, a)
+			return c.writeWorkflowFile(ctx, a, commitPeople{})
 		}),
 		bind(workflowsEnable, checkWorkflowArgument, func(ctx context.Context, c *Client, a *actionsArguments) (any, error) {
 			return c.setWorkflowState(ctx, a.Workflow, true)

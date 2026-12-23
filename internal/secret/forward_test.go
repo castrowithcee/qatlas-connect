@@ -8,6 +8,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -93,7 +94,7 @@ func TestResolveForwarded(t *testing.T) {
 
 	t.Run("an unencrypted vault delivers directly", func(t *testing.T) {
 		red := &redact.Redactor{}
-		v := vault.New(t.TempDir())
+		v := vault.New(vaulttest.Unencrypted(t, t.TempDir()))
 		for field, value := range map[string]string{"user": canaryUser, "pass": canaryPass} {
 			if err := v.Set("shared", field, value, nil); err != nil {
 				t.Fatalf("vault Set() = %v", err)

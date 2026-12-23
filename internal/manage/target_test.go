@@ -15,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -316,6 +317,7 @@ func TestTargetChoiceNeedsAdminProofForEncryptedVault(t *testing.T) {
 
 func TestTargetChoiceNeedsNoProofWithoutEncryptedVault(t *testing.T) {
 	plain := vault.New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()))
 	if err := plain.Set("c", "token", "synthetic", nil); err != nil {
 		t.Fatal(err)
 	}

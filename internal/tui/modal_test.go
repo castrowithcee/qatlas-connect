@@ -197,8 +197,6 @@ func TestQuestionsReadQuestionConsequenceKeys(t *testing.T) {
 		{"remove role", "Remove the stored secret for", "it is removed from", "y remove", over(func(m *Model) {
 			m.confirmRole, m.editing = "key", "reader"
 		})},
-		{"encryption off", "Turn the vault's encryption off?", "warning: every secret it holds", "y turn off",
-			over(func(m *Model) { m.decryptConfirm = true })},
 		{"lock", "Lock the vault now?", "running invokes stop working", "y lock",
 			over(func(m *Model) { m.vaultLockConfirm, m.vaultLockBack = true, screenList })},
 		{"migrate", "Migrate credentials.yaml?", "0 entries would move into the vault", "y migrate",

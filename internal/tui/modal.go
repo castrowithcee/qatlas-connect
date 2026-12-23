@@ -64,7 +64,7 @@ func (m *Model) screenBeneath(s screen) (screen, bool) {
 			return m.settingsTakeoverBack, true
 		case m.vaultLockConfirm:
 			return m.vaultLockBack, true
-		case m.decryptConfirm, m.keepConfirm != nil, m.migratePlanConfirm, m.migrateDeleteConfirm, m.confirmRole != "",
+		case m.keepConfirm != nil, m.migratePlanConfirm, m.migrateDeleteConfirm, m.confirmRole != "",
 			m.pendingProfile != "":
 			return screenForm, true
 		}
