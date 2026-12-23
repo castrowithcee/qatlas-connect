@@ -34,10 +34,9 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 			"for secrets on a workstation: there is nothing to set up, no variable to export, and nothing\n" +
 			"lands in the configuration file.\n\n" +
 			"A credential of type vault keeps its secrets in the vault instead: a directory beside the\n" +
-			"configuration, unencrypted or encrypted to a passphrase, for a machine without a usable system\n" +
-			"keyring. 'qconnect vault status' shows whether it exists, is encrypted, and is unlocked; 'qconnect\n" +
-			"vault encrypt', 'qconnect vault passphrase', and 'qconnect vault decrypt' switch its encryption on,\n" +
-			"change its passphrase, and switch it off again.\n\n" +
+			"configuration, encrypted to a passphrase, for a machine without a usable system keyring. 'qconnect\n" +
+			"vault status' shows whether it exists and is unlocked; 'qconnect vault passphrase' changes its\n" +
+			"passphrase, and 'qconnect vault encrypt' encrypts a vault of an earlier version that has none.\n\n" +
 			"The other sources stay separate. A set variable QCONNECT_<CREDENTIAL>_<ROLE> overrides a stored\n" +
 			"secret, which suits CI and containers. QCONNECT_CREDENTIAL_STORE=none switches the system keyring\n" +
 			"off for a run.\n\n" +
@@ -72,8 +71,8 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 			"be reached, or is switched off, the command fails rather than falling back silently, and says\n" +
 			"what to do on this platform, or points at the vault as the way out on a machine without one.\n\n" +
 			"A vault credential's secret goes into the vault. Storing the very first secret the vault ever\n" +
-			"holds asks, on the terminal, for a passphrase to encrypt it with; leaving that empty keeps the\n" +
-			"vault unencrypted. Every later secret still needs that passphrase to store, asked once by the\n" +
+			"holds asks, on the terminal, for the new passphrase of the vault, typed twice; an empty one is\n" +
+			"refused and nothing is stored. Every later secret still needs that passphrase to store, asked once by the\n" +
 			"admin check every management command runs before it does anything, and goes straight into the\n" +
 			"unlocked vault rather than a pending entry. Where a vault process holds the vault unlocked, it\n" +
 			"is handed the new secret too, only once it proved that it holds the vault's key; should that\n" +
@@ -175,28 +174,14 @@ func credentialService(opts *Options, secrets *secret.Resolver) *manage.Service 
 	return manage.New(nil, secrets, connlog.SurfaceCLI, opts.Redactor).WithVaultProcessSupport(vaultProcessSupported)
 }
 
-// offerVaultPassphrase is the offer 'credential set' makes for a vault's very first secret: a passphrase
-// entered twice becomes the vault's encryption; an empty one, or no terminal to ask on, leaves the vault
-// unencrypted.
+// offerVaultPassphrase asks for the passphrase a new vault is created with, typed twice. Without a terminal
+// to ask on it answers none, which the vault refuses before it writes anything.
 func offerVaultPassphrase(prompt string) (string, error) {
-	passphrase, err := readVaultPassphrase(prompt)
-	if err != nil {
-		if errors.Is(err, vault.ErrNoTerminal) {
-			return "", nil
-		}
-		return "", err
-	}
-	if passphrase == "" {
+	passphrase, err := askNewPassphrase(prompt)
+	if errors.Is(err, vault.ErrNoTerminal) {
 		return "", nil
 	}
-	confirm, err := readVaultPassphrase("confirm the passphrase: ")
-	if err != nil {
-		return "", err
-	}
-	if confirm != passphrase {
-		return "", &UsageError{errors.New("the two passphrases did not match; run the command again")}
-	}
-	return passphrase, nil
+	return passphrase, err
 }
 
 func deleteCredential(c *cobra.Command, opts *Options, reg *capability.Registry, name, role string, gate *cobracli.Gate) error {
