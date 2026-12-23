@@ -105,7 +105,7 @@ func revertFunc(dir string) kitvault.RevertFunc {
 
 // revert sets back in d what changed from base to result wherever d still holds result's version, and reports
 // whether it changed d. What another writer changed since stays as that writer left it, a role or a name
-// alike. The approvals of an earlier release stay as d has them, since only their takeover changes them.
+// alike.
 func (d *document) revert(base, result *document) bool {
 	changed := false
 	now := time.Now().UTC()

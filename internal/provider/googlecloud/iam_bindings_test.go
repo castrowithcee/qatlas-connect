@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
-	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
@@ -37,7 +37,8 @@ func bindingEnvironment(t *testing.T, targets []string, policy string) *environm
 	t.Helper()
 	e := newEnvironment(t, targets)
 	conn := e.cfg.Connections["work"]
-	conn.Effects = []config.Effect{config.EffectRead, config.EffectUpdate}
+	conn.Effects = nil
+	conn.Tools = []string{iamPoliciesGet.ID, iamBindingsAddID, iamBindingsRemoveID, iamBindingsChangeID}
 	e.cfg.Connections["work"] = conn
 	if err := e.cfg.Validate(); err != nil {
 		t.Fatalf("Validate() = %v", err)
@@ -494,10 +495,11 @@ func TestBindingTargetsAndConfirmation(t *testing.T) {
 
 func TestBindingToolsAreConfirmedUpdatesWithASummary(t *testing.T) {
 	e := bindingEnvironment(t, nil, bindingPolicy)
-	for _, id := range []string{iamBindingsAddID, iamBindingsRemoveID, iamBindingsChangeID} {
+	for id, effect := range map[string]capability.Effect{iamBindingsAddID: capability.EffectUpdate,
+		iamBindingsRemoveID: capability.EffectDelete, iamBindingsChangeID: capability.EffectUpdate} {
 		descriptor, _, ok := e.reg.Lookup(id)
-		if !ok || descriptor.Risk.Effect != "update" || descriptor.Risk.Confirmation != "required" ||
-			descriptor.Risk.Idempotency != "idempotent" || !descriptor.Risk.OpenWorld || descriptor.RequiresToolAllowList {
+		if !ok || descriptor.Risk.Effect != effect || descriptor.Risk.Confirmation != "required" ||
+			descriptor.Risk.Idempotency != "idempotent" || !descriptor.Risk.OpenWorld || !descriptor.RequiresToolAllowList {
 			t.Errorf("%s risk = %+v", id, descriptor.Risk)
 		}
 		if strings.Contains(string(descriptor.InputSchema), "policy") || strings.Contains(string(descriptor.InputSchema), "etag") {

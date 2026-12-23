@@ -106,7 +106,7 @@ func (v *Vault) ApproveWithTokenConnections(value string, current []Scope, conne
 	// The token is checked and the changes are decided on the entries as they are on disk under the write lock
 	// and on the approvals and tokens as no other change of them can alter before this one is written, so
 	// nothing another process stored meanwhile is lost or decided on from an older state, a revocation included.
-	err := v.changeApprovals(func(_ *document, approvals map[string]Approval) error {
+	err := v.changeApprovals(func(approvals map[string]Approval) error {
 		token, tokens, err := v.presentedToken(value, now)
 		result.Token = token.Name
 		if err != nil {

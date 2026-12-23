@@ -34,10 +34,6 @@ const keepUnlockedIdle = 100 * 365 * 24 * time.Hour
 // shares the label without one's check value standing in for another's.
 const settingsMACLabel = "qatlas-connect vault settings v1"
 
-// legacySettingsMACLabel is the label settings.age was authenticated with before the rename: accepted for
-// reading until the next major release; never written.
-const legacySettingsMACLabel = "qatlas vault settings v1"
-
 // Defaults of the vault settings, used while settings.age does not exist.
 const (
 	DefaultIdleTimeout   = 12 * time.Hour
@@ -163,17 +159,11 @@ func settingsMACInput(doc settingsDocument) ([]byte, bool) {
 	return nil, false
 }
 
-// settingsMACValid checks the document's check value under the current label and the legacy one. Both are
-// verified in constant time, and both always, so neither outcome leaks through timing. A check value of the
-// key the vault had before it moved to a hybrid key counts until the settings are written anew.
-func settingsMACValid(key *kitvault.Key, doc settingsDocument) bool {
+// settingsMACValid checks the document's check value under label in constant time. One of the key the vault
+// had before it moved to a hybrid key counts until the settings are written anew.
+func settingsMACValid(key *kitvault.Key, doc settingsDocument, label string) bool {
 	input, ok := settingsMACInput(doc)
-	if !ok {
-		return false
-	}
-	current := kitvault.VerifyMACWithOptions(key, settingsMACLabel, input, doc.MAC, kitvault.AllowPreviousKey())
-	legacy := kitvault.VerifyMACWithOptions(key, legacySettingsMACLabel, input, doc.MAC, kitvault.AllowPreviousKey())
-	return current == nil || legacy == nil
+	return ok && kitvault.VerifyMACWithOptions(key, label, input, doc.MAC, kitvault.AllowPreviousKey()) == nil
 }
 
 // ReadSettings returns the settings of the encrypted vault in dir, the vault directory itself as Dir
@@ -184,13 +174,13 @@ func settingsMACValid(key *kitvault.Key, doc settingsDocument) bool {
 // the safe values; a file that cannot be read for another reason does the same. Without a key the safe
 // settings come with ErrNotUnlocked.
 func ReadSettings(dir string, key *kitvault.Key) (Settings, error) {
-	settings, _, err := readSettings(dir, key)
+	settings, _, err := readSettings(dir, key, settingsMACLabel)
 	return settings, err
 }
 
-// readSettings is ReadSettings that also returns the schema of the trusted file it read: 0 for a missing
-// file and for any result that is not trusted.
-func readSettings(dir string, key *kitvault.Key) (Settings, int, error) {
+// readSettings is ReadSettings of a file authenticated under label that also returns the schema of the trusted
+// file it read: 0 for a missing file and for any result that is not trusted.
+func readSettings(dir string, key *kitvault.Key, label string) (Settings, int, error) {
 	if key == nil {
 		return SafeSettings(), 0, ErrNotUnlocked
 	}
@@ -213,7 +203,7 @@ func readSettings(dir string, key *kitvault.Key) (Settings, int, error) {
 	if err != nil {
 		return SafeSettings(), 0, ErrSettingsUntrusted
 	}
-	if !settingsMACValid(key, doc) {
+	if !settingsMACValid(key, doc, label) {
 		return SafeSettings(), 0, ErrSettingsUntrusted
 	}
 	if doc.Schema == 1 {
@@ -242,7 +232,7 @@ func (v *Vault) SettingsCurrent() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, schema, err := readSettings(v.dir, key)
+	_, schema, err := readSettings(v.dir, key, settingsMACLabel)
 	return schema >= settingsSchemaVersion, err
 }
 
@@ -342,7 +332,7 @@ func (v *Vault) changeSettings(change func(current Settings, trusted bool) Setti
 	if settings.KeepUnlocked && !before.KeepUnlocked && v.adminProof() == (kitapproval.Admin{}) {
 		return ErrKeepUnlockedNeedsPassphrase
 	}
-	if err := v.writeSettings(key, settings); err != nil {
+	if err := v.sealSettings(key, documentOf(settings)); err != nil {
 		return err
 	}
 	if settings.KeepUnlocked != before.KeepUnlocked {
@@ -351,9 +341,9 @@ func (v *Vault) changeSettings(change func(current Settings, trusted bool) Setti
 	return nil
 }
 
-// writeSettings writes settings.age; the schema stays the one earlier releases read unless the vault is kept
-// unlocked.
-func (v *Vault) writeSettings(key *kitvault.Key, settings Settings) error {
+// documentOf returns settings as settings.age holds them, without a check value; the schema stays the one
+// earlier releases read unless the vault is kept unlocked.
+func documentOf(settings Settings) settingsDocument {
 	doc := settingsDocument{
 		Schema: settingsSchemaVersion, UpdateHandover: string(settings.Update),
 		IdleTimeoutNS: int64(settings.IdleTimeout), AdminTimeoutNS: int64(settings.AdminTimeout),
@@ -362,6 +352,11 @@ func (v *Vault) writeSettings(key *kitvault.Key, settings Settings) error {
 	if settings.KeepUnlocked {
 		doc.Schema, doc.KeepUnlocked = keepUnlockedSchemaVersion, true
 	}
+	return doc
+}
+
+// sealSettings writes doc to settings.age, authenticated for this vault.
+func (v *Vault) sealSettings(key *kitvault.Key, doc settingsDocument) error {
 	input, _ := settingsMACInput(doc)
 	mac, err := kitvault.MAC(key, settingsMACLabel, input)
 	if err != nil {

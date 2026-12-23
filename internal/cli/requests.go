@@ -319,21 +319,14 @@ func acceptModeError(preview manage.RequestPreview, mode manage.AcceptMode) erro
 	if len(preview.Entries) == 0 {
 		return nil
 	}
-	if preview.Kind == accessrequest.KindRemoveTools {
-		if preview.ByEffects && mode != manage.AcceptSwitchToList {
-			return &UsageError{&application.InvalidRequestError{Message: removeChoiceMessage(preview)}}
-		}
-		if !preview.ByEffects && mode != "" {
-			return &UsageError{&application.InvalidRequestError{Message: fmt.Sprintf("connection %s offers a tools list, "+
-				"so --as does not apply; leave it out", preview.Connection)}}
-		}
-		return nil
-	}
+	remove := preview.Kind == accessrequest.KindRemoveTools
 	switch {
 	case !preview.ByEffects && mode != "":
 		return &UsageError{&application.InvalidRequestError{Message: fmt.Sprintf("connection %s offers a tools list, "+
 			"so --as does not apply; leave it out", preview.Connection)}}
-	case preview.ByEffects && mode == "":
+	case preview.ByEffects && remove && mode != manage.AcceptSwitchToList:
+		return &UsageError{&application.InvalidRequestError{Message: removeChoiceMessage(preview)}}
+	case preview.ByEffects && !remove && mode == "":
 		return &UsageError{&application.InvalidRequestError{Message: acceptChoiceMessage(preview)}}
 	}
 	return nil
