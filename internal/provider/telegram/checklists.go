@@ -20,9 +20,10 @@ const (
 
 	// The id uniqueness is checked locally; the schema cannot express it per property.
 	checklistSchema = `"checklist":{"type":"object","properties":{` +
-		`"title":{"type":"string","minLength":1,"maxLength":255},` +
+		`"title":{"type":"string","minLength":1,"maxLength":255},` + checklistParseModeSchema +
 		`"tasks":{"type":"array","minItems":1,"maxItems":30,"items":{"type":"object","properties":{` +
-		`"id":{"type":"integer","minimum":1},"text":{"type":"string","minLength":1,"maxLength":100}},` +
+		`"id":{"type":"integer","minimum":1},` + checklistParseModeSchema +
+		`"text":{"type":"string","minLength":1,"maxLength":100}},` +
 		`"required":["id","text"],"additionalProperties":false}},` +
 		`"others_can_add_tasks":{"type":"boolean"},"others_can_mark_tasks_as_done":{"type":"boolean"}},` +
 		`"required":["title","tasks"],"additionalProperties":false}`
@@ -33,7 +34,8 @@ var checklistArguments = []capability.Argument{
 	{Name: "business", Description: businessArgument, Required: true},
 	{Name: "chat", Description: "business_chat_ref of the same business connection from telegram.updates.list or telegram.business.get", Required: true},
 	{Name: "checklist", Description: "Checklist with a title of 1 through 255 characters, 1 through 30 tasks of distinct positive id " +
-		"and 1 through 100 characters of text, and the optional booleans others_can_add_tasks and others_can_mark_tasks_as_done", Required: true},
+		"and 1 through 100 characters of text, the optional parse_mode HTML or MarkdownV2 of the title and of each task " +
+		"(markup counts toward the length), and the optional booleans others_can_add_tasks and others_can_mark_tasks_as_done", Required: true},
 }
 
 var checklistOutputSchema = json.RawMessage(`{"type":"object","properties":{"message_id":{"type":"integer"},` +
@@ -99,6 +101,8 @@ var checklistsEdit = capability.Descriptor{
 type checklistTask struct {
 	ID   int64  `json:"id"`
 	Text string `json:"text"`
+
+	ParseMode string `json:"parse_mode,omitempty"`
 }
 
 type checklistInput struct {
@@ -106,6 +110,7 @@ type checklistInput struct {
 	Tasks                    []checklistTask `json:"tasks"`
 	OthersCanAddTasks        bool            `json:"others_can_add_tasks,omitempty"`
 	OthersCanMarkTasksAsDone bool            `json:"others_can_mark_tasks_as_done,omitempty"`
+	ParseMode                string          `json:"parse_mode,omitempty"`
 }
 
 func (l checklistInput) validate(op string) error {
@@ -128,7 +133,7 @@ func (l checklistInput) validate(op string) error {
 			return providerError(op, "each task text must have from 1 through 100 characters")
 		}
 	}
-	return nil
+	return l.checkParseModes()
 }
 
 type checklistArgs struct {
