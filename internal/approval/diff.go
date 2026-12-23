@@ -38,6 +38,7 @@ func diff(approved vault.Approval, now vault.Scope, id string, catalog config.Pr
 		b, a := OriginText(before.Origin), OriginText(after.Origin)
 		fields = append(fields, FieldChange{Field: FieldOrigin, Before: b, After: a, CredentialsChanged: b == a})
 	}
+	fields = append(fields, addressFields(before, after)...)
 	fields = append(fields, listFields(before, after, providerRenamed, catalog)...)
 	add(FieldState, StateText(before.Disabled), StateText(after.Disabled))
 	add(FieldActiveUntil, ActiveUntilText(before.ActiveUntil), ActiveUntilText(after.ActiveUntil))

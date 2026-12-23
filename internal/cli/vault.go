@@ -1311,21 +1311,21 @@ func writeApprovalChange(out io.Writer, redactor *redact.Redactor, change approv
 	writeCertificateChange(out, redactor, change)
 	if change.New {
 		fmt.Fprintln(out, "  new connection, not yet approved")
-		fmt.Fprintf(out, "  address  %s\n", redactor.Apply(approval.OriginText(change.After.Origin)))
+		fmt.Fprintf(out, "  address  %s\n", redactor.Apply(approval.AddressesText(change.After)))
 		return
 	}
 	for _, field := range change.Fields {
 		if field.IsRename {
-			fmt.Fprintf(out, "  %s  renamed %s -> %s\n", field.Field, redactor.Apply(field.Before),
+			fmt.Fprintf(out, "  %s  renamed %s -> %s\n", redactor.Apply(field.Field), redactor.Apply(field.Before),
 				redactor.Apply(field.After))
 			continue
 		}
 		if field.CredentialsChanged {
-			fmt.Fprintf(out, "  %s  credentials changed\n", field.Field)
+			fmt.Fprintf(out, "  %s  credentials changed\n", redactor.Apply(field.Field))
 			continue
 		}
 		if !field.IsListChange() {
-			fmt.Fprintf(out, "  %s  %s -> %s\n", field.Field, redactor.Apply(field.Before), redactor.Apply(field.After))
+			fmt.Fprintf(out, "  %s  %s -> %s\n", redactor.Apply(field.Field), redactor.Apply(field.Before), redactor.Apply(field.After))
 			continue
 		}
 		var counts []string
@@ -1338,7 +1338,7 @@ func writeApprovalChange(out io.Writer, redactor *redact.Redactor, change approv
 		if len(field.Removed) > 0 {
 			counts = append(counts, fmt.Sprintf("%d removed", len(field.Removed)))
 		}
-		fmt.Fprintf(out, "  %s  %s\n", field.Field, strings.Join(counts, ", "))
+		fmt.Fprintf(out, "  %s  %s\n", redactor.Apply(field.Field), strings.Join(counts, ", "))
 		for _, r := range field.Renamed {
 			fmt.Fprintf(out, "    renamed %s -> %s\n", redactor.Apply(r.Old), redactor.Apply(r.New))
 		}
@@ -1516,18 +1516,18 @@ func approvalChangeJSON(redactor *redact.Redactor, change approval.Change,
 		OriginOfChange: approvalOriginJSON(origin), Fields: []approvalFieldDocument{},
 		Certificates: approvalCertificatesJSON(redactor, change)}
 	if change.New {
-		doc.Address = redactor.Apply(approval.OriginText(change.After.Origin))
+		doc.Address = redactor.Apply(approval.AddressesText(change.After))
 	}
 	for _, field := range change.Fields {
 		if field.IsRename {
 			before, after := redactor.Apply(field.Before), redactor.Apply(field.After)
-			doc.Fields = append(doc.Fields, approvalFieldDocument{Field: field.Field, Before: &before, After: &after,
+			doc.Fields = append(doc.Fields, approvalFieldDocument{Field: redactor.Apply(field.Field), Before: &before, After: &after,
 				Renamed: []approvalRenameDocument{{Old: before, New: after}}})
 			continue
 		}
 		if !field.IsListChange() {
 			before, after := redactor.Apply(field.Before), redactor.Apply(field.After)
-			doc.Fields = append(doc.Fields, approvalFieldDocument{Field: field.Field, Before: &before, After: &after,
+			doc.Fields = append(doc.Fields, approvalFieldDocument{Field: redactor.Apply(field.Field), Before: &before, After: &after,
 				CredentialsChanged: field.CredentialsChanged})
 			continue
 		}
@@ -1535,7 +1535,7 @@ func approvalChangeJSON(redactor *redact.Redactor, change approval.Change,
 		for _, r := range field.Renamed {
 			renamed = append(renamed, approvalRenameDocument{Old: redactor.Apply(r.Old), New: redactor.Apply(r.New)})
 		}
-		doc.Fields = append(doc.Fields, approvalFieldDocument{Field: field.Field,
+		doc.Fields = append(doc.Fields, approvalFieldDocument{Field: redactor.Apply(field.Field),
 			Added: redactEach(redactor, field.Added), Removed: redactEach(redactor, field.Removed),
 			Kept: redactEach(redactor, field.Kept), Renamed: renamed})
 	}

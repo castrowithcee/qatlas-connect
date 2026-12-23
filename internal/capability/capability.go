@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -284,7 +285,7 @@ func (r *Registry) RegisterProvider(metadata config.ProviderMetadata, tester Con
 		}
 		groups[group.ID] = true
 	}
-	if err := metadata.Target.ValidateKindParents(); err != nil {
+	if err := errors.Join(metadata.Target.ValidateKindParents(), metadata.ValidateAddresses()); err != nil {
 		return fmt.Errorf("provider %q: %w", metadata.ID, err)
 	}
 	if err := r.checkFormerIDs(metadata); err != nil {
@@ -419,6 +420,10 @@ func cloneMetadata(metadata config.ProviderMetadata) config.ProviderMetadata {
 	}
 	metadata.Profiles = append([]config.ToolProfile(nil), metadata.Profiles...)
 	metadata.Groups = append([]config.ToolGroup(nil), metadata.Groups...)
+	metadata.Addresses = append([]config.AddressMetadata(nil), metadata.Addresses...)
+	for i := range metadata.Addresses {
+		metadata.Addresses[i].Forms = slices.Clone(metadata.Addresses[i].Forms)
+	}
 	for i := range metadata.Profiles {
 		metadata.Profiles[i].Tools = append([]string(nil), metadata.Profiles[i].Tools...)
 	}

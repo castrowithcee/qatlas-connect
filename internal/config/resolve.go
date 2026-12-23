@@ -13,6 +13,8 @@ type Resolved struct {
 	ID       string
 	Provider string
 	BaseURL  string
+	// Addresses are the addresses of the service besides BaseURL (see Address).
+	Addresses []ServiceAddress
 	// CACertificates is the service's CA certificates as PEM text (see ParseCACertificates).
 	CACertificates string
 	Options        map[string]string
@@ -141,6 +143,7 @@ func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 		ID:             conn.ID,
 		Provider:       service.Provider,
 		BaseURL:        c.ServiceBaseURL(service),
+		Addresses:      c.ServiceAddresses(service),
 		CACertificates: service.CACertificates,
 		Options:        service.Options,
 		Target:         conn.Target,

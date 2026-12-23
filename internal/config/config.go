@@ -71,11 +71,14 @@ type Service struct {
 	// ID is the stable, random, never reused identity of the entry within the services; the map key stays
 	// its name. It is no trust anchor: nothing an approval or fingerprint covers depends on it. An entry
 	// without one stays valid and gets one when Qatlas next saves.
-	ID       string            `yaml:"id,omitempty"`
-	Provider string            `yaml:"provider"`
-	BaseURL  string            `yaml:"base_url,omitempty"`
-	Options  map[string]string `yaml:"options,omitempty"`
-	// CACertificates are PEM certificates trusted for the service's endpoint besides the operating system's,
+	ID       string `yaml:"id,omitempty"`
+	Provider string `yaml:"provider"`
+	BaseURL  string `yaml:"base_url,omitempty"`
+	// Addresses are the addresses its provider declares besides the base URL, by purpose (see AddressMetadata),
+	// each written as FORM://HOST:PORT. Only a person sets them; each is part of the approval.
+	Addresses map[string]string `yaml:"addresses,omitempty"`
+	Options   map[string]string `yaml:"options,omitempty"`
+	// CACertificates are PEM certificates trusted for the service's own addresses besides the operating system's,
 	// see ParseCACertificates; they are part of the approval of every connection of the service.
 	CACertificates string `yaml:"ca_certificates,omitempty"`
 }
