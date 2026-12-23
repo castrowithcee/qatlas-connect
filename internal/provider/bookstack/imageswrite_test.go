@@ -219,7 +219,7 @@ func TestImagesUploadRefusesTypeAndNameBeforeSecretsAndIO(t *testing.T) {
 		"long name":  jsonArgs(t, map[string]any{"page_id": 1, "type": "gallery", "name": strings.Repeat("n", 181), "local_path": png}),
 		"no path":    `{"page_id":1,"type":"gallery"}`,
 	} {
-		_, err := lookup(t, imagesUpload.ID)(context.Background(), resolved, resolver(nil), nil, json.RawMessage(args))
+		_, err := lookup(t, imagesUpload.ID)(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(args))
 		if !isInvalidRequest(err) {
 			t.Errorf("%s: err = %v", name, err)
 		}

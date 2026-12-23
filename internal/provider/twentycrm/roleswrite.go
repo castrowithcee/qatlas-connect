@@ -76,6 +76,13 @@ var roleFlagArguments = []capability.Argument{
 	{Name: "assignable_to_api_keys", Description: "Role may be assigned to API keys"},
 }
 
+// roleCreateOnlyArguments are the arguments roles.update does not take.
+var roleCreateOnlyArguments = []capability.Argument{
+	{Name: "icon", Description: "Icon name such as IconLock, matching " + viewIconPattern},
+	{Name: "can_access_all_inbox_channels", Description: "Role may use every inbox channel. Needs Twenty v2.73 or newer; an older " +
+		"instance rejects the call"},
+}
+
 var roleIDArgument = capability.Argument{Name: "id", Required: true,
 	Description: "UUID of the role, as returned by twenty-crm.roles.list"}
 
@@ -88,10 +95,11 @@ var rolesCreate = capability.Descriptor{
 	Risk:     roleWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"label":` + roleLabelSchema + `,` + roleFlagProperties +
-		`},"required":["label"],"additionalProperties":false}`),
+		`,"icon":` + viewIconSchema + `,"can_access_all_inbox_channels":` + roleBoolSchema + `},"required":["label"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(roleResultSchema),
 	Arguments: append([]capability.Argument{{Name: "label", Required: true,
-		Description: "Label, 1 to 100 characters without control characters"}}, roleFlagArguments...),
+		Description: "Label, 1 to 100 characters without control characters"}},
+		append(append([]capability.Argument{}, roleFlagArguments...), roleCreateOnlyArguments...)...),
 	Fields: []capability.Field{{Name: "id", Description: "The created role"}, {Name: "label", Description: "Its label"}},
 	Examples: []capability.Example{{Description: "Create a read-only role",
 		Arguments: json.RawMessage(`{"label":"Reader","can_read_all_object_records":true}`)}},
@@ -145,6 +153,8 @@ type RoleWrite struct {
 	CanBeAssignedToUsers          *bool
 	CanBeAssignedToAgents         *bool
 	CanBeAssignedToAPIKeys        *bool
+	Icon                          *string
+	CanAccessAllInboxChannels     *bool
 }
 
 // roleWriteArgs mirrors the input schema; decoding it strictly rejects unknown arguments.
@@ -161,6 +171,19 @@ type roleWriteArgs struct {
 	AssignableToUsers             *bool   `json:"assignable_to_users"`
 	AssignableToAgents            *bool   `json:"assignable_to_agents"`
 	AssignableToAPIKeys           *bool   `json:"assignable_to_api_keys"`
+	Icon                          *string `json:"icon"`
+	CanAccessAllInboxChannels     *bool   `json:"can_access_all_inbox_channels"`
+}
+
+// checkCreateOnly refuses the arguments only a create takes on an update, and checks the icon.
+func (a *roleWriteArgs) checkCreateOnly(update bool) error {
+	if update && (a.Icon != nil || a.CanAccessAllInboxChannels != nil) {
+		return invalidRequest(errRoleArgs)
+	}
+	if a.Icon != nil && !validViewIcon(a.Icon) {
+		return invalidRequest("icon must be an icon name matching " + viewIconPattern)
+	}
+	return nil
 }
 
 // input is the variable value of the Twenty input type; only given fields are present.
@@ -177,11 +200,15 @@ func (w RoleWrite) input() map[string]any {
 	if w.Description != nil {
 		set("description", *w.Description, true)
 	}
+	if w.Icon != nil {
+		set("icon", *w.Icon, true)
+	}
 	for name, flag := range map[string]*bool{"canUpdateAllSettings": w.CanUpdateAllSettings,
 		"canAccessAllTools": w.CanAccessAllTools, "canReadAllObjectRecords": w.CanReadAllObjectRecords,
 		"canUpdateAllObjectRecords": w.CanUpdateAllObjectRecords, "canSoftDeleteAllObjectRecords": w.CanSoftDeleteAllObjectRecords,
 		"canDestroyAllObjectRecords": w.CanDestroyAllObjectRecords, "canBeAssignedToUsers": w.CanBeAssignedToUsers,
-		"canBeAssignedToAgents": w.CanBeAssignedToAgents, "canBeAssignedToApiKeys": w.CanBeAssignedToAPIKeys} {
+		"canBeAssignedToAgents": w.CanBeAssignedToAgents, "canBeAssignedToApiKeys": w.CanBeAssignedToAPIKeys,
+		"canAccessAllInboxChannels": w.CanAccessAllInboxChannels} {
 		if flag != nil {
 			set(name, *flag, true)
 		}
@@ -208,12 +235,16 @@ func parseRoleArgs(raw json.RawMessage, needID bool) (string, RoleWrite, error) 
 	if args.Description != nil && !validRoleText(*args.Description, roleDescriptionMax) {
 		return "", RoleWrite{}, invalidRequest(errRoleDesc)
 	}
+	if err := args.checkCreateOnly(needID); err != nil {
+		return "", RoleWrite{}, err
+	}
 	return args.ID, RoleWrite{Label: args.Label, Description: args.Description,
 		CanUpdateAllSettings: args.CanUpdateAllSettings, CanAccessAllTools: args.CanAccessAllTools,
 		CanReadAllObjectRecords: args.CanReadAllObjectRecords, CanUpdateAllObjectRecords: args.CanUpdateAllObjectRecords,
 		CanSoftDeleteAllObjectRecords: args.CanSoftDeleteAllObjectRecords,
 		CanDestroyAllObjectRecords:    args.CanDestroyAllObjectRecords, CanBeAssignedToUsers: args.AssignableToUsers,
-		CanBeAssignedToAgents: args.AssignableToAgents, CanBeAssignedToAPIKeys: args.AssignableToAPIKeys}, nil
+		CanBeAssignedToAgents: args.AssignableToAgents, CanBeAssignedToAPIKeys: args.AssignableToAPIKeys,
+		Icon: args.Icon, CanAccessAllInboxChannels: args.CanAccessAllInboxChannels}, nil
 }
 
 // validRoleText accepts 1 to max characters of valid text that is not blank and holds no control character.

@@ -4,9 +4,9 @@
 // holds is this package's: Fields, Entry and their validation.
 //
 // A logger given the log key (see Key and Logger.WithKey) also signs every line it writes, retention-cut
-// markers included, under keyLabel and names that label as mac_key currentMACKey; lines written before
-// under legacyKeyLabel carry no mac_key and stay checkable. A logger without one leaves mac empty, which
-// marks a line unverified: Verify counts such a line but never treats it as a break.
+// markers included, under keyLabel and names that label as mac_key currentMACKey; lines signed before under
+// the former label carry no mac_key and stay in the chain, but are not checkable. A logger without one
+// leaves mac empty, which marks a line unverified: Verify counts such a line but never treats it as a break.
 //
 // A failed Append is reported to the caller, never written silently and never left to abort the invoke it
 // was called for.
@@ -379,8 +379,8 @@ const (
 	OperationMCPDescribe   = "qconnect.describe"
 )
 
-// The navigation names of earlier releases. Entries written under them stay valid and are read as before;
-// new entries never carry them. Transition: dropped with the next major release.
+// The navigation names of earlier releases. The log keeps entries under them, and without these names they
+// would count as invokes of a tool. New entries never carry them.
 const (
 	legacyOperationMCPSearch   = "qatlas.search"
 	legacyOperationMCPDescribe = "qatlas.describe"

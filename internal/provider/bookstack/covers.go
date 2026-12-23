@@ -66,7 +66,7 @@ func decodeCover(raw json.RawMessage, op string) (int64, *string, error) {
 }
 
 // openCreateCover checks and opens the optional cover of a create before any secret; nil without local_path.
-func openCreateCover(ctx context.Context, resolved *config.Resolved, raw json.RawMessage, op string) (*localfile.Upload, error) {
+func openCreateCover(ctx context.Context, resolved *config.Resolved, raw json.RawMessage, op string) (localfile.UploadFile, error) {
 	_, localPath, err := decodeCover(raw, op)
 	if err != nil || localPath == nil {
 		return nil, err

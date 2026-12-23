@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -314,50 +313,10 @@ func TestMCPHandoffKeepsTheSession(t *testing.T) {
 	}
 }
 
-// Transition: the former tool names stay accepted until the next major release. A call under one of them
-// answers and logs exactly as the current name does, except for the byte length of the request.
-func TestMCPFormerToolNamesBehaveLikeTheCurrentOnes(t *testing.T) {
-	arguments := map[string]string{
-		"search":   `{"query":"pages","provider":"fake","connection":"primary"}`,
-		"describe": `{"operation":"fake.pages.get","connection":"primary"}`,
-		"invoke":   `{"operation":"fake.pages.get","connection":"primary","arguments":{}}`,
-	}
-	type outcome struct {
-		response string
-		entries  []string
-	}
-	run := func(name, tool string) outcome {
-		registry, path := mcpLogRegistry(t)
-		byID, stderr := runMCPLines(t, registry, mcpLogOptions(path), []string{mcpLogCall("1", name, arguments[tool])})
-		if stderr != "" {
-			t.Fatalf("%s: stderr = %q", name, stderr)
-		}
-		var got outcome
-		got.response = byID["1"]
-		entries, _ := readMCPLog(t, path)
-		for _, e := range entries {
-			got.entries = append(got.entries, fmt.Sprintf("%s|%s|%s|%s|%s",
-				e.Path, e.Operation, e.Connection, e.Effect, e.Result))
-		}
-		return got
-	}
-	for _, tool := range []string{"search", "describe", "invoke"} {
-		want := run(tool, tool)
-		if len(want.entries) != 1 {
-			t.Fatalf("%s: log entries = %v, want one", tool, want.entries)
-		}
-		for _, name := range []string{"qconnect." + tool, "qatlas." + tool} {
-			if got := run(name, tool); !reflect.DeepEqual(got, want) {
-				t.Errorf("%s = %+v, want the outcome of %s: %+v", name, got, tool, want)
-			}
-		}
-	}
-}
-
-// A name that is neither current nor a former one keeps the error of an unknown tool.
+// A name that is not one of the three tools, the dotted names of earlier versions included, is unknown.
 func TestMCPUnknownToolNamesKeepTheirError(t *testing.T) {
 	registry, path := mcpLogRegistry(t)
-	for _, name := range []string{"qconnect.other", "qatlas.tools", "qconnect.", "qconnect.qconnect.search", "Search", "mcp__qconnect__search"} {
+	for _, name := range []string{"qconnect.search", "qatlas.invoke", "qconnect.describe", "qconnect.other", "qatlas.tools", "qconnect.", "qconnect.qconnect.search", "Search", "mcp__qconnect__search"} {
 		byID, _ := runMCPLines(t, registry, mcpLogOptions(path), []string{mcpLogCall("1", name, `{}`)})
 		want := `"error":{"code":-32602,"message":"Unknown tool: ` + name + `"}`
 		if !strings.Contains(byID["1"], want) {

@@ -137,13 +137,13 @@ func uploadLocal(ctx context.Context, resolved *config.Resolved, secrets *secret
 	if err != nil || len(rel) == 0 {
 		return nil, providerError(op, "a file path below the connection root is required")
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+	upload, err := localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
 	defer upload.Close()
-	chunked := upload.Size > maxPathUploadBytes
-	if chunked && chunkCount(upload.Size) > maxChunks {
+	chunked := upload.FileSize() > maxPathUploadBytes
+	if chunked && chunkCount(upload.FileSize()) > maxChunks {
 		return nil, providerError(op, "the local file needs more chunks than one Nextcloud upload allows")
 	}
 	client, err := Open(ctx, resolved, secrets, red)
@@ -166,7 +166,7 @@ func uploadLocal(ctx context.Context, resolved *config.Resolved, secrets *secret
 		return nil, providerError(op, "the local file changed while it was read")
 	}
 	return map[string]any{key: true, "etag": etag, "path": input.Path, "name": rel[len(rel)-1],
-		"size": upload.Size, "sha256": sum, "method": method}, nil
+		"size": upload.FileSize(), "sha256": sum, "method": method}, nil
 }
 
 func (c *Client) PutFile(ctx context.Context, op, path, encoded string, create bool, match string,
@@ -199,13 +199,13 @@ func (c *Client) PutFile(ctx context.Context, op, path, encoded string, create b
 
 // putStream sends one PUT with the local file as its body. The result of a failed request is never
 // retried.
-func (c *Client) putStream(ctx context.Context, op string, rel []string, upload *localfile.Upload, create bool, match string,
+func (c *Client) putStream(ctx context.Context, op string, rel []string, upload localfile.UploadFile, create bool, match string,
 	times http.Header) (string, error) {
 	if err := uploadGate(create)(c.scope, op, rel); err != nil {
 		return "", err
 	}
 	var body io.Reader = http.NoBody
-	if upload.Size > 0 {
+	if upload.FileSize() > 0 {
 		body = upload
 	}
 	target := c.requestURL(rel)
@@ -217,7 +217,7 @@ func (c *Client) putStream(ctx context.Context, op string, rel []string, upload 
 		return "", providerError(op, "the request could not be built")
 	}
 	maps.Copy(req.Header, times)
-	req.ContentLength = upload.Size
+	req.ContentLength = upload.FileSize()
 	req.Header.Set("Authorization", c.auth)
 	if create {
 		req.Header.Set("If-None-Match", "*")

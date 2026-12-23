@@ -126,7 +126,7 @@ func TestContactsUpdateReplacesBoundToTheETagAndKeepsTheUID(t *testing.T) {
 	}
 	if eventMethods(calls) != "GET PUT" || (*calls)[1].url.Path != contactItemPath || headers.Get("If-Match") != `"e1"` ||
 		headers.Get("If-None-Match") != "" || !strings.Contains((*calls)[1].body, "UID:u-keep") ||
-		!strings.Contains((*calls)[1].body, "FN:Ada Renamed") || strings.Contains((*calls)[1].body, "TEL") {
+		!strings.Contains((*calls)[1].body, "FN:Ada Renamed") || !strings.Contains((*calls)[1].body, "TEL:123") {
 		t.Errorf("calls = %+v, headers = %v", *calls, *headers)
 	}
 }

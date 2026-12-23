@@ -155,7 +155,9 @@ func run(root *cobra.Command, opts *Options, args []string, stdout, stderr io.Wr
 	if opts.Input != nil {
 		root.SetIn(opts.Input)
 	}
-	return opts.program.Execute(args, stdout, stderr)
+	code := opts.program.Execute(args, stdout, stderr)
+	removePlainCopies(root, opts, args, stderr)
+	return code
 }
 
 func newRootCommand(opts *Options, reg *capability.Registry) *cobra.Command {
@@ -223,8 +225,7 @@ func newRootCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 		newProvidersCommand(opts, reg),
 		newConnectionsCommand(opts, reg),
 		newToolsCommand(opts, reg),
-		newDescribeCommand(opts, reg, "describe", false),
-		newDescribeCommand(opts, reg, "tool", true),
+		newDescribeCommand(opts, reg),
 		newInvokeCommand(opts, reg),
 		newRequestCommand(opts, reg),
 		newWaitCommand(opts, reg),
