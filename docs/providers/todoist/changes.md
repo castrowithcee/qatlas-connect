@@ -35,6 +35,9 @@ absolute. `todoist.reminders.update` changes the time or the urgency; Todoist de
 reminder's type. Location reminders are not offered: their coordinates and triggers are outside this
 provider's contract. The delivery channel of a reminder is left to the account.
 
+A project create also takes `icon`, a Todoist icon name, and `order_key`, the position among the sibling
+projects, which Todoist supports for personal projects only.
+
 A section create without `project_id` goes to the connection's only project or project tree. Reordering is a
 tool of its own: `todoist.sections.reorder` and `todoist.labels.reorder` set one `order` position and change
 nothing else.
