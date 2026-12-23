@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-17
+updated: 2026-12-23
 ---
 
 # Set up Google Tag Manager
@@ -119,7 +119,7 @@ connections:
 ```
 
 Leave `target` out to reach everything the credential reaches. Choose the profile `write` in the guided setup to
-change workspaces, tags, triggers, variables, templates, built-in variables, folders, clients, transformations, zones, Google tag configurations, and environments. Choose the profile `user-permissions` to read users and change the rights of existing ones; it is not part of `read` or `write`. Run `qconnect config validate` to check the file; it contacts no provider. Adding a tool later may
+change workspaces, tags, triggers, variables, templates, built-in variables, folders, clients, transformations, zones, Google tag configurations, and environments. Choose the profile `user-permissions` to read users; it is not part of `read` or `write`. To change or remove the rights of existing users, name `google.tag-manager.user-permissions.update` or `.delete` in the `tools` list. Run `qconnect config validate` to check the file; it contacts no provider. Adding a tool later may
 need a new consent, if the tool needs a scope the stored consent lacks.
 
 ## Check the connection
