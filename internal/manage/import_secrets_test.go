@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -148,7 +150,7 @@ func clearSSH(t *testing.T) {
 
 func plainSecretsExport(t *testing.T) string {
 	t.Helper()
-	out, _ := exportWithSecrets(t, secretsWorld(t), SecretExport{Unencrypted: true})
+	out, _ := plainWithSecrets(t, secretsWorld(t), SecretExport{})
 	return out
 }
 
@@ -199,7 +201,7 @@ func TestImportSecretsRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The file's defaults.secret_store is vault, and so is the target's after the import.
-		res, err := dst.svc.ApplyImportWith(plan, ImportOptions{Offer: asking("")})
+		res, err := dst.svc.ApplyImportWith(plan, ImportOptions{Offer: asking(secExportP)})
 		if err != nil {
 			t.Fatalf("ApplyImportWith() = %v", err)
 		}
@@ -215,9 +217,9 @@ func TestImportSecretsRoundTrip(t *testing.T) {
 				t.Errorf("%s has type %s, want vault", credential, got)
 			}
 		}
-		if out := dst.svc.ApproveImport(context.Background(), res, ApprovalDirectOnly); !out.VaultUnencrypted ||
-			len(out.Approved) != 0 {
-			t.Errorf("ApproveImport() = %+v, want the unencrypted vault reported", out)
+		if out := dst.svc.ApproveImport(context.Background(), res, ApprovalDirectOnly); out.VaultUnencrypted ||
+			!slices.Equal(out.Approved, []string{"mail"}) {
+			t.Errorf("ApproveImport() = %+v, want the new connection approved", out)
 		}
 		dst.noValuesOutsideVault(t)
 	})
@@ -240,7 +242,7 @@ func TestImportSecretsRollsBackEverySecret(t *testing.T) {
 				// Values the import overwrites, which a rollback must put back.
 				dst.sec.entries["mail-key.api-key"] = secOldKeyring
 				if st.vault {
-					if err := dst.v.Set("spare-key", "api-key", secOldVault, asking("")); err != nil {
+					if err := vault.New(vaulttest.Unencrypted(t, dst.dir)).Set("spare-key", "api-key", secOldVault, asking("")); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -267,7 +269,7 @@ func TestImportSecretsRollsBackEverySecret(t *testing.T) {
 						other = dst.raw()
 					}
 				}
-				_, err = dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: st.store})
+				_, err = dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: st.store, Offer: asking(secExportP)})
 				if err == nil {
 					t.Fatal("ApplyImportWith() = nil, want the failure")
 				}

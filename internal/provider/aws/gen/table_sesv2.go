@@ -21,7 +21,7 @@ const reasonSESEvent = "an event destination sends the events of a configuration
 // reputation tools set the status and policy of an entity. The multi-region endpoint tools manage global endpoints
 // whose regions are all allowed ones. The job tools start import and export jobs only with a bucket of the bound
 // account. The remaining operations wait for the SES tools that follow.
-var sesv2Table = Table{
+var sesv2Table = withholdNewer(Table{
 	Service: "sesv2", Segment: "ses", Geltung: Regional,
 	Operations: slices.Concat(sesIdentityTools, sesAccountTools, sesConfigurationTools, sesContactTools, sesSendTools, sesDeliverabilityTools, sesDedicatedTools, sesTenantTools, sesMultiRegionTools, sesJobWriteTools),
 	Exclude: []Omission{
@@ -39,5 +39,11 @@ var sesv2Table = Table{
 	Defer: []Omission{
 		{Operation: "PutAccountPricingAttributes", Reason: reasonSESPricing},
 		{Operation: "UpdateConfigurationSet", Reason: reasonSESMessageSecurity},
+		{Operation: "CreateDnsSetupUrl", Reason: deferNewer},
+		{Operation: "GetHealth", Reason: deferNewer},
+		{Operation: "GetRecommendation", Reason: deferNewer},
+		{Operation: "ListRecommendationEvents", Reason: deferNewer},
+		{Operation: "PutAccountDeliveryAttributes", Reason: deferNewer},
+		{Operation: "UpdateRecommendation", Reason: deferNewer},
 	},
-}
+}, newerSES)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
@@ -75,6 +76,7 @@ func vaultExportModel(t *testing.T) (*exportViews, string) {
 		Provider: "bookstack", Type: config.CredentialTypeVault}))
 	mustNoError(t, m.store.Save(m.cfg))
 	syncRevision(t, m)
+	vaulttest.Unencrypted(t, filepath.Dir(m.secrets.Vault().Dir()))
 	mustNoError(t, m.secrets.SetVault("reader", "token-id", testExportCanary, nil))
 	m.startDir = t.TempDir()
 	m.screen = screenList
@@ -110,8 +112,6 @@ func (v *exportViews) advance(step exportStep, kind exportKind, path string) {
 	switch kind {
 	case exportEncrypted:
 		steps = append(steps, exportPassphrase)
-	case exportUnencrypted:
-		steps = append(steps, exportPlainConfirm)
 	}
 	steps = append(steps, exportTarget, exportPreview)
 	for _, s := range steps {
@@ -134,8 +134,6 @@ func (v *exportViews) advance(step exportStep, kind exportKind, path string) {
 			v.pump("enter")
 			v.type_(testExportPass)
 			v.pump("enter")
-		case exportPlainConfirm:
-			v.pump("y")
 		case exportTarget:
 			v.typePath(path)
 			v.pump("enter")
@@ -279,45 +277,18 @@ func TestExportWithSecretsIsEncryptedAndAsksTheExportPassphraseTwice(t *testing.
 	v.assertHidden(testExportCanary, testExportPass, testExportVaultPass, "something else")
 }
 
-func TestExportUnencryptedNeedsItsOwnConfirmationAndWarns(t *testing.T) {
-	v, path := vaultExportModel(t)
-	m := v.m
+func TestExportOffersNoPlainTextSecrets(t *testing.T) {
+	v, _ := vaultExportModel(t)
 	v.startExport(testExportVaultPass)
-	v.pump("up", " ", "enter", "down", "down", "enter")
-	if m.export.step != exportPlainConfirm {
-		t.Fatalf("step = %v fail %q, want the plain text question", m.export.step, m.fail)
+	v.pump("up", " ", "enter")
+	if view := screenOf(v.m); strings.Contains(view, "unencrypted") || strings.Contains(view, "plain text") {
+		t.Fatalf("the mode step offers plain text secrets:\n%s", view)
 	}
-	if view := screenOf(m); !strings.Contains(view, "plain text") || !strings.Contains(view, "warning") {
-		t.Fatalf("the question does not warn:\n%s", view)
+	for _, mode := range exportModes {
+		if mode.kind != exportWithout && mode.kind != exportEncrypted {
+			t.Errorf("mode %v is offered", mode.kind)
+		}
 	}
-	v.pump("enter", "f2", " ")
-	if m.export.step != exportPlainConfirm {
-		t.Fatalf("a key other than y moved to step %v", m.export.step)
-	}
-	v.pump("n")
-	if m.export.step != exportMode {
-		t.Fatalf("n = step %v, want the mode again", m.export.step)
-	}
-	v.pump("enter", "y")
-	v.typePath(path)
-	v.pump("enter")
-	if view := screenOf(m); !strings.Contains(view, "warning   secrets are included in plain text") {
-		t.Errorf("the preview does not warn:\n%s", view)
-	}
-	if _, err := os.Stat(path); err == nil {
-		t.Fatal("the file exists before the write was confirmed")
-	}
-	v.pump("f2")
-	if m.fail != "" || m.export.step != exportResult {
-		t.Fatalf("f2 = fail %q step %v, want the result", m.fail, m.export.step)
-	}
-	if view := screenOf(m); !strings.Contains(view, "warning   the file holds secrets in plain text") {
-		t.Errorf("the result does not warn:\n%s", view)
-	}
-	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), testExportCanary) {
-		t.Fatalf("the plain file does not hold the secret: %v", err)
-	}
-	v.assertHidden(testExportCanary, testExportVaultPass)
 }
 
 func TestEscGoesOneStepBackAndCancelsOnTheFirstWithoutAFile(t *testing.T) {
@@ -327,7 +298,6 @@ func TestEscGoesOneStepBackAndCancelsOnTheFirstWithoutAFile(t *testing.T) {
 		steps []exportStep // what esc shows, from the preview back to the selection
 	}{
 		{"encrypted", exportEncrypted, []exportStep{exportTarget, exportPassphrase, exportMode, exportSelect}},
-		{"unencrypted", exportUnencrypted, []exportStep{exportTarget, exportPlainConfirm, exportMode, exportSelect}},
 		{"without", exportWithout, []exportStep{exportTarget, exportMode, exportSelect}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -462,7 +432,6 @@ func TestExportFooterNamesHelpAndCommandsOnlyWhereTheyWork(t *testing.T) {
 		{"select", exportEncrypted, exportSelect},
 		{"mode", exportEncrypted, exportMode},
 		{"passphrase", exportEncrypted, exportPassphrase},
-		{"plain question", exportUnencrypted, exportPlainConfirm},
 		{"target", exportEncrypted, exportTarget},
 		{"preview", exportEncrypted, exportPreview},
 	} {
@@ -535,9 +504,9 @@ func TestExportWithSecretsNeedsAVaultPassphraseAndTheAdminSession(t *testing.T) 
 		if view := screenOf(m); !strings.Contains(view, "(not possible)") {
 			t.Errorf("the mode step does not mark the rows:\n%s", view)
 		}
-		v.pump("down", "enter")
+		v.pump("down", "down", "enter")
 		if m.export.step != exportMode {
-			t.Fatalf("unencrypted without a passphrase = step %v", m.export.step)
+			t.Fatalf("copying secrets without a passphrase = step %v", m.export.step)
 		}
 		if _, err := os.Stat(path); err == nil {
 			t.Fatal("a file was written")

@@ -23,10 +23,10 @@ The changes of projects themselves are listed under [project lifecycle](projects
 | `github.project-items.unarchive` | restores one archived item |
 | `github.project-items.move` | places one item after another, or first |
 | `github.project-items.delete` | removes one item from the project; an issue or pull request stays, a draft is deleted; listed only |
-| `github.project-drafts.create` | adds one draft issue, then sets fields |
+| `github.project-drafts.create` | adds one draft issue with its assignees, then sets fields |
 | `github.project-drafts.update` | replaces the title, body, or assignees of a draft; left-out fields stay |
 | `github.project-drafts.convert` | turns a draft into an issue of a named repository; the item keeps its identifier, place, and fields |
-| `github.project-issues.create` | opens an issue in a named repository, adds it, then sets fields |
+| `github.project-issues.create` | opens an issue in a named repository, optionally with type, milestone, issue fields, and parent issue, adds it, then sets fields |
 
 Project field values are named, not identified: names are compared without case, and a multi-select list
 replaces the selected options. Title, assignees, labels, and other built-in fields are not set through
@@ -46,7 +46,14 @@ refused, and an issue added again gets a new item, so a repetition never removes
 with `archived: true` without a change, so a repeated archive succeeds like the first.
 
 `github.project-drafts.update` and `github.project-drafts.convert` accept only the item of a draft issue and
-refuse an issue or pull request as `invalid-request`. `assignees` names logins and replaces every assignee; `[]`
+refuse an issue or pull request as `invalid-request`.
+
+`github.project-drafts.create` takes `assignees` as logins and sends them with the create. They are looked up
+before it, so an unknown login is `not-found` and creates nothing. An assignee GitHub's answer does not show leaves
+`complete` false with `error` naming the login; the draft exists, so set assignees with
+`github.project-drafts.update` instead of creating it again.
+
+For `github.project-drafts.update`, `assignees` names logins and replaces every assignee; `[]`
 removes them all, an unknown login is `not-found`, and `body: ""` empties the body. `github.project-drafts.convert`
 creates the issue in `repository`, which the targets must allow beside the project, and answers with its number
 and URL. The item keeps its identifier, place, and field values, so a repeated conversion finds no draft and
@@ -65,6 +72,14 @@ option, or iteration, a value of the wrong type, or an item of another project i
 change. The values are then written in field-name order in serial GraphQL requests of at most 10 aliased
 mutations each. Adding an item and setting its fields are separate requests, because GitHub does not allow
 both in one; `github.project-issues.create` creates the issue, adds it, and sets its fields in three steps.
+
+`github.project-issues.create` takes `type`, `milestone`, `issue_fields`, `parent_number`, and `parent_repository`
+with the form, checks, and proof of [`github.issues.create`](issues.md#changes), in the create request itself. A
+left-out `parent_repository` is the repository of the new issue. `issue_fields` sets the organization's issue
+fields; `fields` sets the fields of the project. The answer carries `applied` and `not_applied`, with the tool that
+sets a missing value on the existing issue. An entry in `not_applied` makes `complete` false, since a requested
+step did not succeed, and `error` says so unless a later step already failed. The issue exists then, so do not
+create it again. The issue `status` of GitHub's create route is not offered, since it is in public preview.
 
 The answer lists every field with its `result`: `updated`, `failed`, `unknown` when the value may have been
 written without a confirmation, or `not_sent` when an earlier failure stopped the request. A failure ends the

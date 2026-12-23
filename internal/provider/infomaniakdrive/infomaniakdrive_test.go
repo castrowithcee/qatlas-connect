@@ -274,15 +274,15 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 		!metadata.Target.HasChildKind("files") || !metadata.Target.ValidTarget("files", "drive/5001/files/30") {
 		t.Fatalf("files kind = %+v", files)
 	}
-	if len(metadata.Tools) != 24 {
-		t.Fatalf("tools = %+v, want 24", metadata.Tools)
+	if len(metadata.Tools) != 25 {
+		t.Fatalf("tools = %+v, want 25", metadata.Tools)
 	}
 	if want := []config.Effect{config.EffectRead}; !reflect.DeepEqual(metadata.DefaultEffects, want) {
 		t.Fatalf("default permissions = %v, want read only", metadata.DefaultEffects)
 	}
 	if len(metadata.Profiles) != 3 || metadata.Profiles[0].ID != "read" || len(metadata.Profiles[0].Tools) != 6 ||
 		metadata.Profiles[1].ID != "write" || len(metadata.Profiles[1].Tools) != 9 ||
-		metadata.Profiles[2].ID != "upload" || len(metadata.Profiles[2].Tools) != 6 {
+		metadata.Profiles[2].ID != "upload" || len(metadata.Profiles[2].Tools) != 7 {
 		t.Fatalf("profiles = %+v", metadata.Profiles)
 	}
 }

@@ -15,8 +15,10 @@ func TestWrongNamesNameTheRightOnesOverCLIAndMCP(t *testing.T) {
 	var reads atomic.Int32
 	const issue = "; valid arguments: number (required), repository:OWNER/REPO"
 	const owner = "give exactly one of repository as OWNER/REPO or organization as orgs/LOGIN, never both or neither"
+	const fieldsOwner = "give exactly one of repository as OWNER/REPO, organization as orgs/LOGIN, or owner as " +
+		"users/LOGIN or orgs/LOGIN"
 	for _, tt := range []struct{ operation, arguments, fields, want string }{
-		{"github.issue-fields.list", `{}`, "", owner},
+		{"github.issue-fields.list", `{}`, "", fieldsOwner},
 		{"github.action-variables.list", `{}`, "", owner},
 		{"github.issues.get", `{"issue_number":42}`, "",
 			`unknown argument "issue_number" (did you mean "number"?)` + issue},

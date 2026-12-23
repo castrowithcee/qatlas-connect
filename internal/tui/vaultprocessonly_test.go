@@ -149,3 +149,74 @@ func TestProcessOnlyKeyHintIsTranslated(t *testing.T) {
 		}
 	}
 }
+
+// While only the vault process holds the vault, the Vault page asks for this window's passphrase instead of
+// advising the lock key, which would lock the vault; a wrong or cancelled passphrase changes nothing.
+func TestVaultPageWithOnlyTheVaultProcessUnlocked(t *testing.T) {
+	store, dir, _ := newTokenFixture(t)
+	m := openApprovalModel(t, store, dir)
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	m.Update(processAnswer(m, vaultproc.Status{}, vaultproc.ErrNotRunning))
+	openSectionByName(t, m, sectionVault)
+	if view := screenOf(m); !strings.Contains(view, "ctrl+l unlocks it") {
+		t.Fatalf("the locked page lacks the unlock hint:\n%s", view)
+	}
+
+	// The process appears while the page is open.
+	m.Update(processAnswer(m, vaultproc.Status{PID: 4100}, nil))
+	view := screenOf(m)
+	for _, want := range []string{"unlocked in the vault process, not in this window", "window passphrase"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the page lacks %q:\n%s", want, view)
+		}
+	}
+	noUnlockAdvice(t, "the Vault page", view)
+	noLockKeyAdvice(t, m.fields)
+
+	focusRole(t, m, "window passphrase")
+	pump(t, m, "enter")
+	typeText(t, m, "not the passphrase")
+	pump(t, m, "enter")
+	if m.screen != screenAdminAuth || m.fail == "" {
+		t.Fatalf("a wrong passphrase: screen %v, fail %q", m.screen, m.fail)
+	}
+	pump(t, m, "esc")
+	if m.screen != screenForm || !m.vaultProcessOnly() || m.settingsShown != nil {
+		t.Fatalf("after a wrong passphrase and esc: screen %v, process only %v", m.screen, m.vaultProcessOnly())
+	}
+
+	focusRole(t, m, "window passphrase")
+	pump(t, m, "enter")
+	unlockWithAdminPassphrase(t, m, tokenPassphrase)
+	if m.screen != screenForm || m.settingsShown == nil || !m.vaultProcessUnlocked {
+		t.Fatalf("after the passphrase: screen %v, settings %v, process %v", m.screen, m.settingsShown, m.vaultProcessUnlocked)
+	}
+	if slices.ContainsFunc(m.fields, func(f field) bool {
+		return f.label == windowKeyLabel || f.label == idleTimeoutLabel && f.readOnly
+	}) {
+		t.Error("the passphrase row is still offered or the settings are still read-only")
+	}
+}
+
+// Locking the vault from this window brings the unlock hint back to the open page.
+func TestVaultPageShowsTheUnlockHintAgainAfterLocking(t *testing.T) {
+	store, dir, _ := newTokenFixture(t)
+	m := openApprovalModel(t, store, dir)
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	m.Update(processAnswer(m, vaultproc.Status{PID: 4100}, nil))
+	openSectionByName(t, m, sectionVault)
+	m.Update(vaultLockedMsg{})
+	if view := screenOf(m); !strings.Contains(view, "ctrl+l unlocks it") || strings.Contains(view, "window passphrase") {
+		t.Fatalf("after locking the vault the page lacks the unlock hint:\n%s", view)
+	}
+}
+
+// noLockKeyAdvice fails when a row names the lock key.
+func noLockKeyAdvice(t *testing.T, fields []field) {
+	t.Helper()
+	for _, f := range fields {
+		if text := f.hint + f.detail; strings.Contains(text, "ctrl+l") || strings.Contains(text, "{lock}") {
+			t.Errorf("row %q advises the lock key: %q", f.label, text)
+		}
+	}
+}

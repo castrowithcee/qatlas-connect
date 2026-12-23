@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-11-11
+updated: 2026-12-23
 ---
 
 # GitHub issues
@@ -69,6 +69,9 @@ proven values in `applied` and every other one in `not_applied` with `result` `n
 (the read failed) and the `tool` that sets it on the existing issue: `github.issues.update`,
 `github.issue-fields.set`, or `github.sub-issues.add`. The issue exists in both cases and the call is not an
 error; it is never repeated, since a repeat opens a second issue.
+
+The `status` argument of the same route is not offered by this tool or `github.project-issues.create`: GitHub has
+issue statuses in public preview, subject to change.
 
 ```json
 {"number":101,"state":"open","url":"https://github.com/octo-org/example/issues/101","repository":"octo-org/example",
@@ -353,19 +356,30 @@ which the REST reference has no counterpart for.
 
 ## Issue fields
 
-`github.issue-fields.list` reads one bounded batch of the organization issue fields of a repository, inherited
-from its organization, or, with `organization` instead of `repository`, directly of an organization. Exactly one
-of `repository` or `organization` is required, never both; a repository call is checked the way every other
-repository tool is, and the organization-wide call the same broad way `github.issue-types.list` checks its own
-owner argument. `github.issue-fields.set` writes one or more field values on one issue of a repository the
-connection allows, each named by the `field_id` (and, for a select field, the option's own `id`)
-`github.issue-fields.list` reports; GitHub applies every value of one call as a single mutation, so it either
-applies as a whole or not at all.
+Issue fields belong to an organization or a user account and apply to every repository of it.
+`github.issue-fields.list` reads one bounded batch of the fields of a repository, or, with `organization` or `owner`
+(`users/LOGIN` or `orgs/LOGIN`) instead, directly of an owner. Exactly one of the three is required; a repository
+call is checked the way every other repository tool is, and the two others the same broad way
+`github.issue-types.list` checks its own owner argument. GitHub answers a token without the organization read
+right with an empty organization list and no error; when a repository of the organization still has fields, the
+tool fails with a permission error instead. `github.issue-fields.set` writes one or more field values on one issue
+of a repository the connection allows, each named by the `field_id` (and, for a select field, the option's own
+`id`) `github.issue-fields.list` reports; GitHub applies every value of one call as a single mutation.
 
 | Tool | Does |
 | --- | --- |
-| `github.issue-fields.list` | lists the issue fields of a repository or an organization |
+| `github.issue-fields.list` | lists the issue fields of a repository, an organization, or a user account |
+| `github.issue-fields.create` | creates a field with its options; offered only where a connection's `tools` list names it |
+| `github.issue-fields.update` | changes name, description, visibility, or options of a field; offered only where a connection's `tools` list names it |
 | `github.issue-fields.set` | sets or clears one or more issue field values |
+
+`create` and `update` need the owner as an owner target (`users/LOGIN` or `orgs/LOGIN`); a repository target is
+not enough, and a connection without targets allows any owner. A user account must be the account behind the token,
+since GitHub's `/user/issue-fields` routes always act on it. `update` reads the owner's fields first, so a field of
+another owner cannot be changed. GitHub replaces the whole option list on a change and treats an option without its
+id as a new one, so `update` takes every existing option by its `id` in `options`, except those
+`remove_option_ids` names, and refuses anything else before the change. Issues lose the value of a removed option.
+The order of `options` is the order of the field.
 
 `github.issue-fields.set` does not send the `confidence`, `rationale`, and `suggest` properties of GitHub's
 `IssueFieldCreateOrUpdateInput`: the official `github/github-mcp-server` (MIT) exposes them only behind its own
@@ -374,10 +388,13 @@ a capability GitHub documents as generally available to every token.
 
 The token rights are listed under [Issues and comments](setup.md#issues-and-comments).
 
+`create` and `update` use the REST routes (<https://docs.github.com/en/rest/users/issue-fields>,
+<https://docs.github.com/en/rest/orgs/issue-fields>), since the GraphQL option input carries no id.
+
 Source: GitHub's public GraphQL reference schema
 (<https://docs.github.com/public/fpt/schema.docs.graphql>, the schema backing
-<https://docs.github.com/en/graphql>): `Repository.issueFields` and `Organization.issueFields` and the
-`setIssueFieldValue` mutation carry no `@preview` marker in this schema, the same stability signal
+<https://docs.github.com/en/graphql>): `Repository.issueFields`, `Organization.issueFields`,
+`User.issueFields`, and the `setIssueFieldValue` mutation carry no `@preview` marker in this schema, the same stability signal
 [Sub-issues](#sub-issues) and [Issue dependencies](#issue-dependencies) were checked by; they are not reachable
 from the rendered pages under <https://docs.github.com/en/graphql/reference>, so this rests on the schema
 alone, not on a rendered reference page.

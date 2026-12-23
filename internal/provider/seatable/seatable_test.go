@@ -1383,7 +1383,7 @@ func TestSingleRowMutationsRefuseLinkColumns(t *testing.T) {
 		values := map[string]json.RawMessage{
 			"Name": json.RawMessage(`"a"`), "Vorgang": json.RawMessage(`["` + otherRowID + `"]`)}
 		errs := []error{
-			c.CreateRowIn(ctx, "Kunden", values), c.UpdateRowIn(ctx, "Kunden", rowID, values),
+			c.CreateRowIn(ctx, "Kunden", values, nil), c.UpdateRowIn(ctx, "Kunden", rowID, values),
 		}
 		for i, err := range errs {
 			if err == nil || !strings.Contains(err.Error(), "use the link tools") {

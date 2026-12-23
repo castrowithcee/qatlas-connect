@@ -73,9 +73,9 @@ func TestTextThatIsCutOffOrForeignIsRefused(t *testing.T) {
 
 func TestTextNeverHoldsPlainSecrets(t *testing.T) {
 	w := secretsWorld(t)
-	for _, opts := range []SecretExport{{Unencrypted: true}, {}, {Unencrypted: true, ExportPassphrase: asking(secExportP)}} {
+	for _, opts := range []SecretExport{{}, {ExportPassphrase: asking("")}} {
 		if text, _, err := w.svc.ExportConfigText(ExportSelection{All: true}, &opts); err == nil || text != "" {
-			t.Errorf("ExportConfigText(%+v) = %d characters, %v, want a refusal", opts.Unencrypted, len(text), err)
+			t.Errorf("ExportConfigText() = %d characters, %v, want a refusal", len(text), err)
 		}
 	}
 }

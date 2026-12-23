@@ -8,19 +8,19 @@ keywords: [Passphrase, festlegen, ändern, bestätigen, verschlüsseln, neue Pas
 
 ## Das erste Secret
 
-`Passphrase für den Tresor festlegen?` kommt, wenn das erste Secret in den Tresor soll.
+`Passphrase für den Tresor festlegen?` kommt, wenn das erste Secret in den Tresor soll. Ohne Passphrase gibt es keinen Tresor.
 
-- Eine Passphrase und {enter}, dann dieselbe noch einmal: Der Tresor wird verschlüsselt.
-- {enter} bei leerer Zeile: Das Secret liegt in einer Datei ohne Verschlüsselung. Wer deine Dateien lesen kann, kann es lesen. Verschlüsseln kannst du später unter Einstellungen im Reiter Tresor.
+- Eine Passphrase und {enter}, dann dieselbe noch einmal: Der Tresor wird verschlüsselt und das Secret gespeichert.
+- {enter} bei leerer Zeile: Die Eingabe wird abgelehnt und nichts wird gespeichert.
 - {back}: Nichts wird gespeichert.
 
-## Später verschlüsseln
+## Einen älteren Tresor verschlüsseln
 
-`Passphrase für den Tresor festlegen` fragt zweimal nach einer neuen Passphrase und verschlüsselt dann alles im Tresor. Die Connections, die jetzt daraus lesen, werden dabei freigegeben, sieh sie also vorher durch. {back} lässt den Tresor unverschlüsselt. Eine frühere Kopie, etwa eine Datensicherung, bleibt lesbar.
+Ein Tresor aus einer früheren Version kann noch ohne Passphrase sein. `Passphrase für den Tresor festlegen` fragt zweimal nach einer neuen Passphrase und verschlüsselt dann alles im Tresor. Die Connections, die jetzt daraus lesen, werden dabei freigegeben, sieh sie also vorher durch. Eine Connection mit einem zusätzlichen Zertifikat wird nur freigegeben, wenn das Gerät in deinem eigenen Netz steht und zu diesem Zertifikat passt. Sonst bleibt sie offen, und die Meldung sagt, warum und was als Nächstes zu tun ist. {back} lässt den Tresor unverschlüsselt. Eine frühere Kopie, etwa eine Datensicherung, bleibt lesbar.
 
 ## Ändern
 
-- `Aktuelle Passphrase des Tresors` prüft zuerst die Passphrase, die jetzt gilt. Dieselbe Frage kommt, bevor die Verschlüsselung ausgeschaltet wird.
+- `Aktuelle Passphrase des Tresors` prüft zuerst die Passphrase, die jetzt gilt.
 - `Neue Passphrase des Tresors` fragt nach der neuen und `Passphrase des Tresors bestätigen` noch einmal nach derselben. Sind beide verschieden, ändert sich nichts und du beginnst wieder mit der ersten.
 - {back} behält in jedem dieser Schritte die alte Passphrase.
 

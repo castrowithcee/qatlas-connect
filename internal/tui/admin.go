@@ -58,6 +58,11 @@ type adminVerifiedMsg struct {
 // it, runs nothing: whatever screen opened it is left exactly as it was, with every unsaved field still
 // there.
 func (m *Model) requireAdmin(action func() tea.Cmd) tea.Cmd {
+	// A rename in flight rewrites entries and secrets that any other change could meet halfway.
+	if m.renaming {
+		m.status = tr(tChangeWait, m.busy)
+		return nil
+	}
 	required, locked, err := manage.AdminRequired(m.secrets.Vault())
 	if err != nil {
 		// Failing open here would let a managing action through without ever having checked whether the
@@ -118,7 +123,7 @@ func (m *Model) answerAdminAuth(act action) tea.Cmd {
 // the event loop: unlocking a locked vault with vault.Vault.Unlock, the same call 'qconnect credential set'
 // makes for requireAdmin's CLI counterpart (see internal/cli/admin.go), or, for one already unlocked in this
 // process, verifying it without any other side effect with vault.Vault.VerifyPassphrase, the same call the
-// vault form's own "change passphrase" and "turn off encryption" already use. Either is the one existing
+// vault form's own "change passphrase" already uses. Either is the one existing
 // check the vault owns; this never repeats or reimplements it.
 func (m *Model) verifyAdminPassphrase(passphrase string, a *adminAuth) tea.Cmd {
 	v := m.secrets.Vault()
@@ -207,7 +212,7 @@ func (m *Model) adminSessionHint() string {
 
 // startAdminSession begins, or renews, this window's admin session once a passphrase just proved it: through
 // requireAdmin, or through any other flow of this editor that already verifies the vault's actual passphrase
-// on its own, such as the vault form's "change passphrase", "turn off encryption", and "migrate
+// on its own, such as the vault form's "change passphrase" and "migrate
 // credentials.yaml" (see handleVaultAction and handleVaultPassphraseVerified in vaultsettings.go): each of
 // those is every bit as much a proof of admin as answering requireAdmin's own dialog, and asking twice in the
 // same breath would only be worse for no more security. With an admin session time of 0 the session keeps no

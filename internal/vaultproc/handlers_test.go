@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"math/bits"
 	"os"
 	"path/filepath"
 	"slices"
@@ -201,6 +202,46 @@ func TestServerSignsTheLogItKeeps(t *testing.T) {
 	_, without := other.serve(t, ServerOptions{})
 	if err := without.Log(ctx, entry); !errors.Is(err, ErrNoLog) {
 		t.Fatalf("Log() to a process without a log = %v, want ErrNoLog", err)
+	}
+}
+
+// Lines beyond one message go in several requests, and every answer stays with its line, also after a line
+// too long to send, which is answered as not matching.
+func TestCheckLogKeepsAnswersWithTheirLinesAcrossRequests(t *testing.T) {
+	tv := newTestVault(t)
+	_, client := tv.serve(t, ServerOptions{KeepLog: true, RetentionDays: 90})
+	ctx := withTimeout(t)
+	if err := client.Log(ctx, invokelog.Fields{Path: "cli", Operation: "bookstack.pages.list", Version: 1,
+		Connection: "wiki", Effect: "read", Result: "success"}); err != nil {
+		t.Fatalf("Log() = %v", err)
+	}
+	files, _ := filepath.Glob(filepath.Join(tv.vault.Dir(), "logs", "*.jsonl"))
+	if len(files) != 1 {
+		t.Fatalf("log files = %v, want one", files)
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := bytes.TrimRight(data, "\n")
+	changed := bytes.Replace(signed, []byte(`"wiki"`), []byte(`"crm"`), 1)
+
+	var lines [][]byte
+	var want []bool
+	for size := 0; size <= 3*maxLogCheckBatch; size += len(signed) {
+		if len(lines) == maxLogCheckBatch/len(signed)/2 {
+			lines, want = append(lines, bytes.Repeat([]byte("x"), maxLogCheckBatch+1)), append(want, false)
+		}
+		// The parity of the index bits never repeats, so answers shifted by any number of lines differ.
+		if bits.OnesCount(uint(len(lines)))%2 == 0 {
+			lines, want = append(lines, signed), append(want, true)
+		} else {
+			lines, want = append(lines, changed), append(want, false)
+		}
+	}
+	valid, err := client.CheckLog(ctx, lines)
+	if err != nil || !slices.Equal(valid, want) {
+		t.Fatalf("CheckLog() of %d lines = %v, %v, want %v", len(lines), valid, err, want)
 	}
 }
 

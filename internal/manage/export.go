@@ -13,6 +13,8 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
+var errNoExportPassphrase = errors.New("an export with secrets needs an export passphrase")
+
 // ExportSelection says which parts of the configuration an export takes. All takes every service,
 // credential and connection and excludes the name lists. Otherwise the named entries are taken together
 // with what they need (see ExportResult.Dependencies). Defaults and ProviderNotes are taken only when asked
@@ -50,10 +52,8 @@ type ExportResult struct {
 	// credential. Neither stops the export.
 	SecretsIncluded []ExportedSecret
 	SecretsMissing  []string
-	// Encrypted tells whether the file is an age file. Warnings are for the person to read after an export
-	// with secrets, such as the one for a file in plain text.
+	// Encrypted tells whether the file is an age file, which every export with secrets is.
 	Encrypted bool
-	Warnings  []string
 }
 
 // ExportedSecret names the roles of one credential whose secrets an export holds.
@@ -66,11 +66,8 @@ type ExportedSecret struct {
 // service API only: no command line or agent surface builds it.
 type SecretExport struct {
 	// ExportPassphrase returns the passphrase the file is encrypted with, which a surface has asked for
-	// twice. It is not the vault passphrase. It must be set unless Unencrypted is.
+	// twice. It is not the vault passphrase. It must be set: secrets never leave in plain text.
 	ExportPassphrase vault.PassphraseFunc
-	// Unencrypted writes the secrets as plain text. It must be asked for expressly and excludes
-	// ExportPassphrase.
-	Unencrypted bool
 	// VaultPassphrase unlocks an encrypted vault whose secrets are read; asked at most once.
 	VaultPassphrase vault.PassphraseFunc
 }
@@ -89,8 +86,7 @@ func (s *Service) ExportConfig(sel ExportSelection, path string) (*ExportResult,
 // credentials into the file, which then has TransferFormatVersionSecrets. It needs a path: there is no
 // preview, since reading the secrets may ask for the vault passphrase. The vault is opened here with
 // opts.VaultPassphrase, never through the vault process. The file is encrypted with the passphrase of
-// opts.ExportPassphrase, or written in plain text if opts.Unencrypted. An empty passphrase and
-// neither-or-both of the two modes are refused before any secret is read.
+// opts.ExportPassphrase. A missing or empty passphrase is refused before any secret is read.
 //
 // A secret that is not stored is named in ExportResult.SecretsMissing and left out. A keyring or vault that
 // cannot be read fails the export instead: that is not an absent secret. No partial file remains.
@@ -98,8 +94,8 @@ func (s *Service) ExportConfigWithSecrets(sel ExportSelection, path string, opts
 	if path == "" {
 		return nil, errors.New("an export with secrets needs a file path")
 	}
-	if opts.Unencrypted == (opts.ExportPassphrase != nil) {
-		return nil, errors.New("an export with secrets is either encrypted with an export passphrase or expressly unencrypted")
+	if opts.ExportPassphrase == nil {
+		return nil, errNoExportPassphrase
 	}
 	return s.export(sel, &opts, toNewFile(path))
 }
@@ -129,7 +125,7 @@ func (s *Service) export(sel ExportSelection, withSecrets *SecretExport, write e
 		f.Defaults = &d
 	}
 	var passphrase string
-	if withSecrets != nil && !withSecrets.Unencrypted {
+	if withSecrets != nil {
 		if passphrase, err = withSecrets.ExportPassphrase(exportPassphrasePrompt); err != nil {
 			return nil, err
 		}
@@ -147,14 +143,10 @@ func (s *Service) export(sel ExportSelection, withSecrets *SecretExport, write e
 		return nil, err
 	}
 	if withSecrets != nil {
-		if passphrase != "" {
-			if data, err = vault.EncryptExport(data, passphrase); err != nil {
-				return nil, err
-			}
-			res.Encrypted = true
-		} else if len(f.Secrets) > 0 {
-			res.Warnings = append(res.Warnings, "the file holds secrets in plain text: delete it after the import")
+		if data, err = vault.EncryptExport(data, passphrase); err != nil {
+			return nil, err
 		}
+		res.Encrypted = true
 	}
 	if err := write(data, res); err != nil {
 		return nil, err

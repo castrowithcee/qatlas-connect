@@ -87,6 +87,11 @@ var (
 // PermissionError reports a vault file or directory that other users can reach.
 type PermissionError = kitvault.PermissionError
 
+// ErrPassphraseRequired reports the first secret of a vault that was given no passphrase. It is an
+// ErrEmptyPassphrase.
+var ErrPassphraseRequired = fmt.Errorf("a new vault needs a passphrase, so nothing was stored; "+
+	"set one with 'qconnect vault encrypt': %w", ErrEmptyPassphrase)
+
 // ErrNotUnlocked reports a vault that was not unlocked in this process.
 var ErrNotUnlocked = errors.New("the vault is not unlocked in this process")
 
