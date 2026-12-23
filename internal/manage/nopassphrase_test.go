@@ -70,7 +70,7 @@ func vaultAccesses(plain string) map[string]func(t *testing.T, w *importWorld) e
 		},
 		"export with secrets": func(t *testing.T, w *importWorld) error {
 			out := filepath.Join(t.TempDir(), "out.yaml")
-			_, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, out, SecretExport{Unencrypted: true, VaultPassphrase: never})
+			_, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, out, SecretExport{ExportPassphrase: asking(secExportP), VaultPassphrase: never})
 			if _, statErr := os.Stat(out); !os.IsNotExist(statErr) {
 				t.Error("an export file was written")
 			}
