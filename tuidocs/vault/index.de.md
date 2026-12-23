@@ -23,7 +23,6 @@ Der **Tresor** ist ein Ordner neben der Konfiguration, der deine **Secrets** ent
 
 - `Verschlüsseln`: setzt eine Passphrase.
 - `Passphrase ändern`: fragt nach der aktuellen und dann nach einer neuen.
-- `Verschlüsselung aus`: legt jedes Secret lesbar ab. Fragt vorher nach.
 - `credentials.yaml migrieren`: holt Secrets aus der lesbaren Datei einer früheren Version. Die Zeile gibt es nur, wenn eine solche Datei da ist. Aus dieser Datei wird kein Secret gelesen. Solange sie Einträge hat, nennt die Übersicht diesen Schritt.
 
 Die Zeilen darunter sind die Einstellungen, erklärt auf der nächsten Seite.

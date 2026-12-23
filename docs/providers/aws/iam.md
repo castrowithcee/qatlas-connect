@@ -49,7 +49,7 @@ before trying again.
 
 | Tool | AWS action | Arguments | Result |
 | --- | --- | --- | --- |
-| `aws.iam.role.create` | `CreateRole` | `role_name`, `assume_role_policy_document` (both required), `path`, `description`, `max_session_duration`, `permissions_boundary`, `tags` | `role`, `truncated` |
+| `aws.iam.role.create` | `CreateRole` | `role_name`, `assume_role_policy_document` (both required), `path`, `description`, `max_session_duration`, `max_signin_session_duration` (3600 to 7776000), `permissions_boundary`, `tags` | `role`, `truncated` |
 | `aws.iam.role.update` | `UpdateRole` | `role_name` (required), `description`, `max_session_duration` | |
 | `aws.iam.role.update-trust-policy` | `UpdateAssumeRolePolicy` | `role_name`, `assume_role_policy_document`, both required | |
 | `aws.iam.role.put-permissions-boundary` | `PutRolePermissionsBoundary` | `role_name`, `permissions_boundary`, both required | |

@@ -11,12 +11,14 @@ const (
 		"(name.amazonaws.com). NotPrincipal, wildcards, other accounts and partitions, unique IDs, STS ARNs, Federated, " +
 		"CanonicalUser, a key given twice, and documents over 2048 characters are refused."
 
-	descRoleName      = "Name of the role in the bound account, 1 to 64 letters, digits, or the characters +=,.@_-"
-	descProfileName   = "Name of the instance profile in the bound account, 1 to 128 letters, digits, or the characters +=,.@_-"
-	descPath          = "Path, 1 to 512 characters, a single slash or starting and ending with one; a single slash when left out"
-	descTrustPolicy   = "Trust policy as JSON text, at most 2048 characters, checked before any request as the description says"
-	descRoleDesc      = "Description of the role, 0 to 1000 characters"
-	descMaxSession    = "Maximum session duration of the role in seconds, 3600 to 43200; one hour when left out on create"
+	descRoleName    = "Name of the role in the bound account, 1 to 64 letters, digits, or the characters +=,.@_-"
+	descProfileName = "Name of the instance profile in the bound account, 1 to 128 letters, digits, or the characters +=,.@_-"
+	descPath        = "Path, 1 to 512 characters, a single slash or starting and ending with one; a single slash when left out"
+	descTrustPolicy = "Trust policy as JSON text, at most 2048 characters, checked before any request as the description says"
+	descRoleDesc    = "Description of the role, 0 to 1000 characters"
+	descMaxSession  = "Maximum session duration of the role in seconds, 3600 to 43200; one hour when left out on create"
+	descMaxSignin   = "Maximum AWS Sign-In session duration in seconds, 3600 to 7776000 (90 days), for OAuth-based sign-ins " +
+		"with the role such as aws login, independent of max_session_duration, which applies when left out"
 	descBoundary      = "ARN of the managed policy that becomes the permissions boundary: an AWS managed policy or a policy of the bound account"
 	descTags          = "Tags, up to 50, each with key (1 to 128 characters) and value (0 to 256 characters)"
 	descTruncatedRole = "True when a string of the result was cut at its limit, such as a long trust policy"
@@ -43,7 +45,7 @@ var iamRoleTools = []Operation{
 		Operation: "CreateRole", Object: "role", Action: "create",
 		Title: "Create an IAM role",
 		Description: "Create an IAM role in the bound account with the given trust policy, and optionally path, " +
-			"description, maximum session duration, permissions boundary, and tags; returns the new role. Needs " +
+			"description, maximum session duration, maximum sign-in session duration, permissions boundary, and tags; returns the new role. Needs " +
 			"iam:CreateRole, and iam:TagRole with tags. Not repeated after an unclear outcome: read the role before " +
 			"trying again. " + iamTrustRule + " " + iamWriteRule,
 		Arguments: map[string]Argument{
@@ -54,13 +56,16 @@ var iamRoleTools = []Operation{
 			"MaxSessionDuration":       {Description: descMaxSession},
 			"PermissionsBoundary":      {Description: descBoundary},
 			"Tags":                     {Description: descTags},
+			"MaxSigninSessionDuration": {Description: descMaxSignin},
 		},
 		Fields:      map[string]Field{"Role": {Description: "The new role; its trust policy is JSON text and untrusted", Required: true}},
 		TargetCheck: "arn-account-or-managed-policy", TargetArgs: []string{"PermissionsBoundary"},
 		PolicyCheck: "trust-policy", PolicyArgs: []string{"AssumeRolePolicyDocument"},
 		Truncated: descTruncatedRole,
 		Examples: []Example{{Description: "Create a role that EC2 instances assume",
-			Arguments: `{"role_name":"web","assume_role_policy_document":"{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ec2.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"}`}},
+			Arguments: `{"role_name":"web","assume_role_policy_document":"{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ec2.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"}`},
+			{Description: "Create a role whose AWS Sign-In sessions may last one day",
+				Arguments: `{"role_name":"dev","assume_role_policy_document":"{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":\"sts:AssumeRole\"}]}","max_signin_session_duration":86400}`}},
 	}, "create", "non-idempotent", "role"),
 	iamWrite(Operation{
 		Operation: "UpdateRole", Object: "role", Action: "update",

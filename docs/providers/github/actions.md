@@ -349,6 +349,9 @@ or .yaml`. No tool deletes or renames a file or writes any other path.
 `github.workflow-files.list` reported. GitHub writes the file only while it still has that blob; otherwise
 nothing is written, and the refusal says so: read the file again and apply the change to its current
 content. `github.workflow-files.create` takes no `sha` and never replaces an existing file.
+It also takes `author` and `committer` as `{name, email, date}`, in the form
+[`github.files.push`](code.md) takes them; without `committer` GitHub uses the token's user, and without
+`author` it uses the committer.
 
 Qatlas does not generate, repair, or interpret workflows; GitHub decides whether a file is a valid workflow.
 `github.workflow-files.get` refuses a file larger than 512 KiB or one that is not text, and returns the content

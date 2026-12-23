@@ -36,6 +36,9 @@ var vpcID = regexp.MustCompile(`^vpc-([0-9a-f]{8}|[0-9a-f]{17})$`)
 func checkRoute53VPC(b binding, _ string, args map[string]any) error {
 	config, _ := args["hosted_zone_config"].(map[string]any)
 	private, _ := config["private_zone"].(bool)
+	if fallback, _ := args["enable_public_dns_fallback"].(bool); fallback && !private {
+		return &provider.InvalidRequestError{Message: "enable_public_dns_fallback belongs to a private zone: set hosted_zone_config.private_zone to true or leave it out"}
+	}
 	vpc, set := args["vpc"].(map[string]any)
 	if !set {
 		if private {
@@ -227,9 +230,40 @@ func validHealthName(name string) bool {
 // cloudWatchAlarmARN is the form of the ARN of a CloudWatch alarm, as a name in an alarm identifier could carry it.
 var cloudWatchAlarmARN = regexp.MustCompile(`^arn:aws:cloudwatch:([a-z0-9-]*):([0-9]*):alarm:.+$`)
 
+// checkRoute53HealthTarget judges what a check probes. A private endpoint check takes a private address and needs a
+// health check source; every other check takes a public address.
+func checkRoute53HealthTarget(config map[string]any) error {
+	private := config["endpoint_type"] == "PRIVATE"
+	if _, set := config["health_check_source_id"]; set != private {
+		return &provider.InvalidRequestError{Message: "health_check_source_id is required with endpoint_type PRIVATE and belongs only to it"}
+	}
+	if private {
+		switch config["type"] {
+		case "CALCULATED", "CLOUDWATCH_METRIC", "RECOVERY_CONTROL":
+			return &provider.InvalidRequestError{Message: "endpoint_type PRIVATE is not supported for CALCULATED, CLOUDWATCH_METRIC, and RECOVERY_CONTROL checks"}
+		}
+	}
+	if name, set := config["fully_qualified_domain_name"].(string); set && !validHealthName(name) {
+		return &provider.InvalidRequestError{Message: "fully_qualified_domain_name must be a domain name that is not localhost nor a non-public IP address: dot separated labels of letters, digits, hyphens, and underscores"}
+	}
+	text, set := config["ip_address"].(string)
+	if !set {
+		return nil
+	}
+	a, err := netip.ParseAddr(text)
+	if private {
+		if err != nil || a.Zone() != "" || !a.Unmap().IsPrivate() {
+			return &provider.InvalidRequestError{Message: "ip_address of a PRIVATE endpoint must be a private IPv4 (RFC 1918) or IPv6 (fc00::/7) address"}
+		}
+	} else if err != nil || !publicAddr(a) {
+		return &provider.InvalidRequestError{Message: "ip_address must be a public IPv4 or IPv6 address: private, loopback, link-local, unspecified, multicast, shared (100.64.0.0/10), documentation, and reserved ranges are refused"}
+	}
+	return nil
+}
+
 // checkRoute53Health judges the target, the alarm, and the routing control of a health check before any request.
 // Create nests them in health_check_config, update takes them at the top level. The target must be a valid name
-// or a public address. The alarm names a region, which the connection must allow; the alarm itself is looked up by
+// or an address its endpoint type allows. The alarm names a region, which the connection must allow; the alarm itself is looked up by
 // Route 53 in the bound account, as the identifier carries no account. A name given as an ARN must carry the
 // bound account and an allowed region. A routing control ARN must carry the bound account.
 func checkRoute53Health(b binding, _ string, args map[string]any) error {
@@ -237,13 +271,8 @@ func checkRoute53Health(b binding, _ string, args map[string]any) error {
 	if nested, ok := args["health_check_config"].(map[string]any); ok {
 		config = nested
 	}
-	if name, set := config["fully_qualified_domain_name"].(string); set && !validHealthName(name) {
-		return &provider.InvalidRequestError{Message: "fully_qualified_domain_name must be a domain name that is not localhost nor a non-public IP address: dot separated labels of letters, digits, hyphens, and underscores"}
-	}
-	if text, set := config["ip_address"].(string); set {
-		if a, err := netip.ParseAddr(text); err != nil || !publicAddr(a) {
-			return &provider.InvalidRequestError{Message: "ip_address must be a public IPv4 or IPv6 address: private, loopback, link-local, unspecified, multicast, shared (100.64.0.0/10), documentation, and reserved ranges are refused"}
-		}
+	if err := checkRoute53HealthTarget(config); err != nil {
+		return err
 	}
 	if alarm, set := config["alarm_identifier"].(map[string]any); set {
 		region, _ := alarm["region"].(string)

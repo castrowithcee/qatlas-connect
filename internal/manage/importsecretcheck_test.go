@@ -10,6 +10,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // storedLists renders the four secret lists of a plan.
@@ -32,6 +33,7 @@ func TestImportPlanNamesStoredSecrets(t *testing.T) {
 	}
 
 	dst.sec.entries["mail-key.api-key"] = secOldKeyring
+	vaulttest.Unencrypted(t, filepath.Dir(dst.v.Dir()))
 	if err := dst.v.Set("spare-key", "api-key", secOldVault, asking("")); err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +68,7 @@ credentials:
 	if got := storedLists(planSpare(t, dst, ImportModeOverwrite)); got != "without[mail-key spare-key] keep[] take[] unchecked[]" {
 		t.Errorf("changed store: %s", got)
 	}
+	vaulttest.Unencrypted(t, filepath.Dir(dst.v.Dir()))
 	if err := dst.v.Set("spare-key", "api-key", secOldVault, asking("")); err != nil {
 		t.Fatal(err)
 	}

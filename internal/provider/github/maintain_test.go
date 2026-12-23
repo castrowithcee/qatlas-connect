@@ -571,7 +571,7 @@ func TestWorkflowFilesAreWrittenOnlyOverTheBlobTheyReplace(t *testing.T) {
 	updated := "name: CI\non: [push, pull_request]\njobs: {}\n# " + fileCanary + " v2\n"
 	sent := len(f.recorded())
 	change, err := c.writeWorkflowFile(ctx, &actionsArguments{Path: file.Path, SHA: file.SHA, Content: updated,
-		Message: messageCanary, Branch: "main"})
+		Message: messageCanary, Branch: "main"}, commitPeople{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -596,7 +596,7 @@ func TestWorkflowFilesAreWrittenOnlyOverTheBlobTheyReplace(t *testing.T) {
 
 	// The same update again names a blob the file no longer has: nothing is written, and the refusal is clear.
 	_, err = c.writeWorkflowFile(ctx, &actionsArguments{Path: file.Path, SHA: file.SHA, Content: "on: push\n",
-		Message: "m"})
+		Message: "m"}, commitPeople{})
 	if classOf(err) != provider.ClassProviderError || !strings.Contains(err.Error(), "no longer has the given blob SHA") ||
 		strings.Contains(err.Error(), "may have been applied") || puts() != 2 {
 		t.Errorf("a stale update = %v after %d PUT requests, want one clear conflict", err, puts())
@@ -605,7 +605,7 @@ func TestWorkflowFilesAreWrittenOnlyOverTheBlobTheyReplace(t *testing.T) {
 		t.Error("a stale update overwrote the file")
 	}
 	// A create never replaces an existing file.
-	_, err = c.writeWorkflowFile(ctx, &actionsArguments{Path: file.Path, Content: "on: push\n", Message: "m"})
+	_, err = c.writeWorkflowFile(ctx, &actionsArguments{Path: file.Path, Content: "on: push\n", Message: "m"}, commitPeople{})
 	if classOf(err) != provider.ClassProviderError || !strings.Contains(err.Error(), "may already exist") || puts() != 3 {
 		t.Errorf("a create over an existing file = %v, want a clear refusal", err)
 	}
@@ -613,7 +613,7 @@ func TestWorkflowFilesAreWrittenOnlyOverTheBlobTheyReplace(t *testing.T) {
 		t.Error("a create overwrote the file")
 	}
 	created, err := c.writeWorkflowFile(ctx, &actionsArguments{Path: ".github/workflows/lint.yaml",
-		Content: "on: push\n", Message: "m"})
+		Content: "on: push\n", Message: "m"}, commitPeople{})
 	if err != nil || created.PreviousSHA != "" || created.SHA != blobOf("on: push\n") || puts() != 4 {
 		t.Errorf("create = %+v, %v", created, err)
 	}
@@ -796,12 +796,12 @@ func TestUnclearMaintenanceChangesAreNeverRepeated(t *testing.T) {
 			calls := []func() error{
 				func() error {
 					_, err := c.writeWorkflowFile(ctx, &actionsArguments{Path: ".github/workflows/new.yml",
-						Content: "on: push\n", Message: "m"})
+						Content: "on: push\n", Message: "m"}, commitPeople{})
 					return err
 				},
 				func() error {
 					_, err := c.writeWorkflowFile(ctx, &actionsArguments{Path: ".github/workflows/ci.yml",
-						SHA: blobOf(ci), Content: "on: push\n", Message: "m"})
+						SHA: blobOf(ci), Content: "on: push\n", Message: "m"}, commitPeople{})
 					return err
 				},
 				func() error { _, err := c.setWorkflowState(ctx, "old.yml", true); return err },
@@ -844,7 +844,7 @@ func TestUnclearMaintenanceChangesAreNeverRepeated(t *testing.T) {
 		want string
 	}{
 		"file write": {func() error {
-			_, err := c.writeWorkflowFile(ctx, &actionsArguments{Path: ".github/workflows/new.yml", Content: "x", Message: "m"})
+			_, err := c.writeWorkflowFile(ctx, &actionsArguments{Path: ".github/workflows/new.yml", Content: "x", Message: "m"}, commitPeople{})
 			return err
 		}, "Workflows: read and write"},
 		"file read": {func() error {

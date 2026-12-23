@@ -23,7 +23,7 @@ func TestVaultMigrateTakesOverWhatIsNeverResolved(t *testing.T) {
 			t.Errorf("allow %t: sources = %q, want every role missing", allow, stdout)
 		}
 
-		withVaultPassphrase(t, func(string) (string, error) { return "", nil })
+		withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
 		withVaultConfirm(t, confirming(true))
 		code, stdout, stderr := runWithInput(t, migrateOptions(t, dir, store), "",
 			"vault", "migrate", "--config", configIn(dir))

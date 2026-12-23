@@ -78,7 +78,7 @@ func postsEnvironment(t *testing.T) (*environment, *postsFake) {
 func postJSON(id, state, summary string) string {
 	return `{"name":"` + v4Location + `/localPosts/` + id + `","languageCode":"en","summary":` + mustJSON(summary) +
 		`,"callToAction":{"actionType":"LEARN_MORE","url":"https://example.invalid/more"},` +
-		`"createTime":"2026-11-01T10:00:00Z","updateTime":"2026-11-02T10:00:00Z","state":"` + state + `",` +
+		`"createTime":"2026-11-01T10:00:00Z","updateTime":"2026-11-02T10:00:00Z","scheduledTime":"2026-12-01T08:00:00Z","state":"` + state + `",` +
 		`"media":[{"name":"` + v4Location + `/media/M1","mediaFormat":"PHOTO","sourceUrl":"https://example.invalid/a.jpg",` +
 		`"googleUrl":"https://lh3.example.invalid/a","thumbnailUrl":"https://lh3.example.invalid/t","createTime":"2026-11-01T10:00:00Z",` +
 		`"dimensions":{"widthPixels":640,"heightPixels":480},"attribution":{"profileName":"Someone"},` +
@@ -165,7 +165,7 @@ func TestLocalPostsGetAnswersEveryDocumentedMemberAndBoundsUntrustedText(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"name", "languageCode", "summary", "callToAction", "createTime", "updateTime", "event",
+	for _, key := range []string{"name", "languageCode", "summary", "callToAction", "createTime", "updateTime", "scheduledTime", "event",
 		"state", "media", "searchUrl", "topicType", "offer"} {
 		if _, ok := out[key]; !ok {
 			t.Errorf("answer lacks %s: %v", key, out)
@@ -321,6 +321,45 @@ func TestLocalPostsCreateAllFourTypesSendOnlyGivenMembers(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLocalPostsCreateSchedulesThePublication(t *testing.T) {
+	const when = "2026-12-24T09:00:00.5+01:00"
+	for name, c := range map[string]struct{ extra, summary, body string }{
+		"at once": {"", v4Location + `; text "Hi"`, `{"summary":"Hi","topicType":"STANDARD"}`},
+		"scheduled": {`,"scheduled_time":"` + when + `"`, v4Location + " on " + when + `; text "Hi"`,
+			`{"scheduledTime":"` + when + `","summary":"Hi","topicType":"STANDARD"}`},
+	} {
+		env, _ := postsEnvironment(t)
+		args := createOf("STANDARD", `,"summary":"Hi"`+c.extra)
+		if summary := env.postConfirmation(t, localPostsCreateID, "w-all", args); !strings.Contains(summary, c.summary) {
+			t.Errorf("%s: summary %q lacks %q", name, summary, c.summary)
+		}
+		if _, err := env.change(t, localPostsCreateID, "w-all", args); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if calls, _ := env.fake.calls(); len(calls) != 1 || calls[0].body != c.body {
+			t.Errorf("%s: requests = %+v, want one with %s", name, calls, c.body)
+		}
+	}
+	env, _ := postsEnvironment(t)
+	for _, when := range []string{"", "2026-12-24", "2026-12-24T09:00:00", "2026-02-30T09:00:00Z", "2026-12-24T09:00:00,5Z",
+		"2026-12-24 09:00:00Z", "tomorrow"} {
+		_, err := env.change(t, localPostsCreateID, "w-all", createOf("STANDARD", `,"summary":"Hi","scheduled_time":"`+when+`"`))
+		if err == nil || !isInvalidRequest(err) {
+			t.Errorf("scheduled_time %q: %v, want invalid-request", when, err)
+		}
+	}
+	for op, args := range map[string]string{
+		localPostsCreateID: createOf("ALERT", `,"alert_type":"COVID_19","scheduled_time":"2026-12-24T09:00:00Z"`),
+		localPostsUpdateID: `{"local_post":"` + postOne + `","topic_type":"STANDARD","update_mask":["summary"],"summary":"x",` +
+			`"scheduled_time":"2026-12-24T09:00:00Z"}`,
+	} {
+		if _, err := env.change(t, op, "w-all", args); err == nil || !isInvalidRequest(err) {
+			t.Errorf("%s %s = %v, want invalid-request", op, args, err)
+		}
+	}
+	env.noRequests(t)
 }
 
 func TestLocalPostConfirmationListsUrlsInTheTexts(t *testing.T) {

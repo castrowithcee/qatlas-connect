@@ -18,6 +18,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -1324,9 +1325,8 @@ defaults:
 	t.Run("the vault carries the run", func(t *testing.T) {
 		// QCONNECT_CREDENTIAL_STORE=none switches off the system keyring; a vault credential never consults
 		// it, unaffected by the check above. What a real 'qconnect credential set' would have written, from a
-		// terminal, is seeded directly through the vault package instead: an unencrypted vault, exactly what
-		// storing the vault's very first secret with an empty passphrase produces.
-		v := vault.New(dir)
+		// terminal, is seeded directly instead, into the unencrypted vault an earlier version could create.
+		v := vault.New(vaulttest.Unencrypted(t, dir))
 		if err := v.Set("vault-reader", "token-id", storedID, nil); err != nil {
 			t.Fatalf("seed token-id: %v", err)
 		}

@@ -18,8 +18,8 @@ for deliverability, metrics, insights, import and export jobs, and identity cert
 
 ## Tools
 
-Reads need no confirmation. Every other tool needs confirmation. The three identity policy tools that write are
-listed-only: a connection offers them only when its tools list names each one exactly, not by effect or prefix. The
+Reads need no confirmation. Every other tool needs confirmation. The three identity policy tools that write,
+`email-identity.delete`, and `contact-list.delete` are listed-only: a connection offers them only when its tools list names each one exactly, not by effect or prefix. The
 send tools have the effect `execute`, which no connection offers by default.
 
 | Tool | AWS operation | Effect | Confirmation |
@@ -32,7 +32,7 @@ send tools have the effect `execute`, which no connection offers by default.
 | `aws.ses.email-identity-policy.update` | `UpdateEmailIdentityPolicy` | update | yes, listed-only |
 | `aws.ses.email-identity-policy.delete` | `DeleteEmailIdentityPolicy` | delete, not repeated | yes, listed-only |
 | `aws.ses.email-identity.create` | `CreateEmailIdentity` | create, not repeated | yes |
-| `aws.ses.email-identity.delete` | `DeleteEmailIdentity` | delete, not repeated | yes |
+| `aws.ses.email-identity.delete` | `DeleteEmailIdentity` | delete, not repeated | yes, listed-only |
 | `aws.ses.email-identity.put-dkim-attributes` | `PutEmailIdentityDkimAttributes` | update | yes |
 | `aws.ses.email-identity.put-dkim-signing-attributes` | `PutEmailIdentityDkimSigningAttributes` | update | yes |
 | `aws.ses.email-identity.put-mail-from-attributes` | `PutEmailIdentityMailFromAttributes` | update | yes |
@@ -96,7 +96,7 @@ is not repeated: read the identity, its policies, or the configuration set first
 | `aws.ses.contact-list.get` | `GetContactList` | read | no |
 | `aws.ses.contact-list.create` | `CreateContactList` | create, not repeated | yes |
 | `aws.ses.contact-list.update` | `UpdateContactList` | update | yes |
-| `aws.ses.contact-list.delete` | `DeleteContactList` | delete, not repeated | yes |
+| `aws.ses.contact-list.delete` | `DeleteContactList` | delete, not repeated | yes, listed-only |
 | `aws.ses.contact.list` | `ListContacts` | read | no |
 | `aws.ses.contact.get` | `GetContact` | read | no |
 | `aws.ses.contact.create` | `CreateContact` | create, not repeated | yes |
@@ -251,7 +251,10 @@ regions to the user before confirming.
   (`arn:aws:ses:<region>:<account>:mailmanager-archive/a-...`) in the bound account and an allowed region. Another
   account, another region, or another resource type is refused.
 - **Tracking domain.** `custom_redirect_domain` of `put-tracking-options`, and `tracking_options.custom_redirect_domain`
-  of `configuration-set.create`, is checked only for the form of a domain name. SES checks that you own it.
+  of `configuration-set.create`, is checked only for the form of a domain name. SES checks that you own it. `create`
+  requires the domain in `tracking_options` unless `message_threading` is given.
+- **Reply rule set.** `tracking_options.message_threading.reply_rule_set_arn` of `configuration-set.create` must be the
+  ARN of a Mail Manager rule set in the bound account and in the region of the call.
 - **Send ARNs.** The identity ARNs of the send tools (`from_email_address_identity_arn`,
   `feedback_forwarding_email_address_identity_arn`) must name an SES identity, and a `template_arn` a template, in the
   bound account and an allowed region. Sending with an identity of another account (sending authorization) is
@@ -346,8 +349,10 @@ copied from the answer:
 
 A configuration set groups sending settings that mail uses when a sender names the set or an identity has it as its
 default. `create` takes every option as a structured argument: `tracking_options`, `delivery_options`,
-`reputation_options`, `sending_options`, `tags`, `suppression_options`, `vdm_options`, `archiving_options`, and
-`message_security_options`. Each option also has its own `put-...` tool. `get` returns the options and the tags. `delete`
+`reputation_options`, `sending_options`, `tags`, `suppression_options`, `vdm_options`, `archiving_options`,
+`message_security_options`, and `contact_list_options`. `contact_list_options`, `tracking_options.message_threading`,
+and `delivery_options.shared_pool_delivery_mode` can only be set with `create`, and `get` does not return them. Each
+other option also has its own `put-...` tool. `get` returns the other options and the tags. `delete`
 removes the set with its event destinations; mail that names it afterwards is rejected. `put-sending-options` with
 `sending_enabled` false pauses sending with the set. `UpdateConfigurationSet` of the SES API is not offered yet.
 
@@ -385,15 +390,17 @@ untrusted data, and a part longer than 131072 characters is cut, which `truncate
 
 A contact list holds contacts and topics. A topic has a `topic_name`, a `display_name`, a `description`, and a
 `default_subscription_status` (`OPT_IN` or `OPT_OUT`) that applies to contacts who state no preference for it.
+`create` also takes `topics[].subscription_management`, which cannot be changed later, and `attributes_schema`, a map of
+attribute name to type (`STRING`, `NUMBER`, `BOOLEAN`, `DATE`).
 `contact-list.update` replaces the topics and the description: the topics given replace all existing ones. Deleting a
 list with `contact-list.delete` deletes all its contacts too.
 
 ## Contacts and privacy
 
 A contact is an email address in one list, with `topic_preferences` (`OPT_IN` or `OPT_OUT` per topic), `unsubscribe_all`,
-and `attributes_data`, JSON text. The email address is limited to 254 characters. `contact.update` replaces preferences, state, and
+and `attributes_data`, JSON text; `create` also takes `default_subscription_status` (`INHERIT` or `OPT_OUT`). The email address is limited to 254 characters. `contact.update` replaces preferences, state, and
 attributes, so what is left out is reset. `contact.list` filters by `filtered_status` and `topic_filter`. Contacts are
-added one by one; importing from a file is not offered.
+added one by one with `contact.create` or from a file in S3 with [`import-job.create`](ses-deliverability.md).
 
 Email addresses and attributes are personal data. They are classified as recipient data (`aws-ses-recipient-data`) in the
 tool risk, are returned to the caller by `list` and `get`, and reach the agent's context. Read contacts

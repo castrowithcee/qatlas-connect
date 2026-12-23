@@ -186,7 +186,11 @@ func (m *Model) handleVaultLocked(msg vaultLockedMsg) tea.Cmd {
 	m.endWindowKey()
 	m.endAdminSession()
 	m.RefreshAdminTimeout()
+	processOnly := m.vaultProcessOnly()
 	m.vaultProcessUnlocked, m.vaultProcessEndsAt, m.vaultKeptByProcess = false, time.Time{}, false
+	if processOnly {
+		m.rebuildVaultRows()
+	}
 	if msg.err != nil {
 		m.fail = tr(tVaultProcessNotLocked, m.redactor.Apply(msg.err.Error()), secret.VaultProcessRemedy(msg.err))
 		return nil

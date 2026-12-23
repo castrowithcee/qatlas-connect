@@ -12,7 +12,7 @@ import (
 // the default an interactive terminal prompt uses.
 const (
 	unlockPrompt = "vault passphrase: "
-	createPrompt = "passphrase to encrypt the vault, or leave empty to store it unencrypted: "
+	createPrompt = "passphrase to encrypt the new vault: "
 )
 
 // Get returns the secret of one credential role. It reports the state the vault was in while answering,
@@ -52,7 +52,8 @@ func roleOf(doc *document, name, role string) (string, bool) {
 }
 
 // Set stores the secret of one credential role, creating the vault when this is its first secret. offer is
-// asked for a passphrase only then; an empty passphrase, or a nil offer, creates the vault unencrypted.
+// asked for a passphrase only then; an empty passphrase, or a nil offer, fails with ErrPassphraseRequired and
+// writes nothing.
 // While the vault is encrypted and locked, Set never needs the passphrase: it writes a pending entry,
 // encrypted to the vault's public recipient, which is merged in on the next unlock.
 func (v *Vault) Set(name, role, value string, offer PassphraseFunc) error {
@@ -79,12 +80,15 @@ func (v *Vault) SetUndoableWithID(name, credentialID, role, value string, offer 
 	}
 	switch state {
 	case StateAbsent:
-		passphrase := ""
-		if offer != nil {
-			passphrase, err = offer(createPrompt)
-			if err != nil {
-				return nil, err
-			}
+		if offer == nil {
+			return nil, ErrPassphraseRequired
+		}
+		passphrase, err := offer(createPrompt)
+		if err != nil {
+			return nil, err
+		}
+		if passphrase == "" {
+			return nil, ErrPassphraseRequired
 		}
 		undo, err := v.create(passphrase, name, credentialID, role, value)
 		if errors.Is(err, kitvault.ErrExists) {
@@ -244,8 +248,8 @@ func (v *Vault) unlock(passphrase string) (merged int, err error) {
 	return int(v.merged.Load()), nil
 }
 
-// create makes the vault's first entry, and with it the vault itself, in one write: unencrypted when
-// passphrase is empty, encrypted to a freshly generated key otherwise. Its undo takes the entry out again
+// create makes the vault's first entry, and with it the vault itself, in one write, encrypted to a freshly
+// generated key. Its undo takes the entry out again
 // where nobody changed it since and leaves the vault. It fails with the kit's ErrExists when another process
 // created the vault in the meantime.
 func (v *Vault) create(passphrase, name, credentialID, role, value string) (func() error, error) {
@@ -256,17 +260,10 @@ func (v *Vault) create(passphrase, name, credentialID, role, value string) (func
 		return nil, err
 	}
 	defer clear(data)
-	var kitUndo func() error
-	if passphrase == "" {
-		kitUndo, err = v.kv.CreateUnencryptedWithUndo(data)
-	} else {
-		kitUndo, err = v.kv.CreateWithUndo(passphrase, data)
-	}
+	kitUndo, err := v.kv.CreateWithUndo(passphrase, data)
 	if err != nil {
 		return nil, mapDocumentErr(err)
 	}
-	if passphrase != "" {
-		v.authorize(passphrase)
-	}
+	v.authorize(passphrase)
 	return func() error { return mapDocumentErr(kitUndo()) }, nil
 }

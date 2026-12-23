@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 type roleCatalog struct{}
@@ -157,6 +159,7 @@ func TestRoleStateVaultVocabulary(t *testing.T) {
 	}
 
 	v := vault.New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("c", "other", "seed-value", nil); err != nil {
 		t.Fatal(err)
 	}
