@@ -30,7 +30,7 @@ const (
 	dataSensitivity  = "telegram-message-content"
 )
 
-var messagesSend = withExtras(messageExtras, capability.Descriptor{
+var messagesSend = withLinkPreview(withExtras(messageExtras, capability.Descriptor{
 	ID:          Provider + ".messages.send",
 	Version:     1,
 	Title:       "Send a Telegram message",
@@ -78,7 +78,7 @@ var messagesSend = withExtras(messageExtras, capability.Descriptor{
 		Description: "Send one plain-text notification to the connection's chat",
 		Arguments:   json.RawMessage(`{"text":"Deployment finished"}`),
 	}},
-})
+}))
 
 var messagesEdit = capability.Descriptor{
 	ID:          Provider + ".messages.edit",
@@ -673,6 +673,8 @@ type SendOptions struct {
 	ProtectContent      bool     `json:"protect_content"`
 	DisableLinkPreview  bool     `json:"disable_link_preview"`
 	InlineKeyboard      keyboard `json:"inline_keyboard"`
+	// Not embedded: the argument is an object of its own.
+	LinkPreview *linkPreview `json:"link_preview_options"`
 	sendExtras
 }
 
@@ -697,6 +699,9 @@ func (o SendOptions) validate() error {
 		return providerError("send message", "the parse mode is not supported")
 	case o.ReplyToMessageID < 0 || o.MessageThreadID < 0:
 		return providerError("send message", "the reply and topic identifiers must be positive")
+	}
+	if err := checkLinkPreview(o.DisableLinkPreview, o.LinkPreview); err != nil {
+		return err
 	}
 	if msg := validateKeyboard(o.InlineKeyboard); msg != "" {
 		return providerError("send message", msg)
@@ -770,10 +775,8 @@ func (c *Client) send(ctx context.Context, businessID string, chatID any, o Send
 		ChatID:               chatID, Text: o.Text, ParseMode: o.ParseMode, MessageThreadID: o.MessageThreadID,
 		DisableNotification: o.DisableNotification, ProtectContent: o.ProtectContent,
 		ReplyMarkup: markupOf(o.InlineKeyboard), wireExtras: extras,
-		ReplyParameters: replyTo(o.ReplyToMessageID, o.replyExtras),
-	}
-	if o.DisableLinkPreview {
-		body.LinkPreviewOptions = &linkPreviewOptions{IsDisabled: true}
+		ReplyParameters:    replyTo(o.ReplyToMessageID, o.replyExtras),
+		LinkPreviewOptions: previewOptions(o.DisableLinkPreview, o.LinkPreview),
 	}
 	raw, err := c.call(ctx, spec{op: "send message", method: "sendMessage", limit: defaultResponseBytes}, body)
 	if err != nil {

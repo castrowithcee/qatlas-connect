@@ -191,7 +191,7 @@ var livePhotosSend = withExtras(mediaExtras, func() capability.Descriptor {
 	})
 }())
 
-var mediaGroupsSend = withExtras(xTopic|xEffect|xQuote, capability.Descriptor{
+var mediaGroupsSend = withAlbumDetails(withExtras(xTopic|xEffect|xQuote, capability.Descriptor{
 	ID:      Provider + ".media-groups.send",
 	Version: 1,
 	Title:   "Send a Telegram album",
@@ -229,7 +229,7 @@ var mediaGroupsSend = withExtras(xTopic|xEffect|xQuote, capability.Descriptor{
 		Description: "Send a photo and a video as one album",
 		Arguments:   json.RawMessage(`{"type":"photo","items":[{"local_path":"~/shots/a.jpg"},{"type":"video","local_path":"~/shots/b.mp4"}]}`),
 	}},
-})
+}))
 
 // mediaOptions are the optional arguments the three tools share.
 type mediaOptions struct {
@@ -271,6 +271,8 @@ type mediaItem struct {
 	// thumbnail and cover are the further files of a medium.
 	thumbnail []byte
 	cover     *mediaItem
+	// details are the members of an album item.
+	details mediaDetails
 }
 
 // preparedSource is a source that passed every check that needs neither the credential nor the network.
@@ -553,10 +555,6 @@ func invokeMediaGroupsSendWith(ctx context.Context, resolved *config.Resolved, s
 	if err != nil {
 		return nil, err
 	}
-	sources := make([]mediaSource, len(arguments.Items))
-	for i, item := range arguments.Items {
-		sources[i] = item.mediaSource
-	}
 	if err := arguments.mediaOptions.validate(op); err != nil {
 		return nil, err
 	}
@@ -572,16 +570,16 @@ func invokeMediaGroupsSendWith(ctx context.Context, resolved *config.Resolved, s
 		arguments.ReplyToMessageID}, arguments.InlineKeyboard); err != nil {
 		return nil, err
 	}
-	prepared, err := prepareSources(ctx, resolved, op, binding, kinds, sources)
+	prepared, err := prepareAlbum(ctx, resolved, op, binding, kinds, arguments.Items)
 	if err != nil {
 		return nil, err
 	}
-	defer closeUploads(prepared)
+	defer closeUploads(prepared.sources)
 	client, err := openSelected(ctx, resolved, secrets, red, chat, binding, httpClient)
 	if err != nil {
 		return nil, err
 	}
-	items, err := client.load(op, prepared)
+	items, err := client.loadAlbum(op, prepared, arguments.Items)
 	if err != nil {
 		return nil, err
 	}
@@ -592,6 +590,8 @@ func invokeMediaGroupsSendWith(ctx context.Context, resolved *config.Resolved, s
 // the two, a document or audio album never mixes.
 type albumItem struct {
 	mediaSource
+	mediaFiles
+	mediaDetails
 	Type string `json:"type"`
 }
 
@@ -668,6 +668,9 @@ type inputMedia struct {
 	Media     string `json:"media"`
 	Caption   string `json:"caption,omitempty"`
 	ParseMode string `json:"parse_mode,omitempty"`
+	mediaDetails
+	Thumbnail string `json:"thumbnail,omitempty"`
+	Cover     string `json:"cover,omitempty"`
 }
 
 func exclusiveKind(kind string) bool { return kind == kindDocument || kind == kindAudio }
@@ -709,7 +712,7 @@ func (c *Client) sendAlbum(ctx context.Context, items []mediaItem, o mediaOption
 		media[i].Media = "attach://" + part
 		files = append(files, filePart{field: part, name: item.name, data: item.data})
 	}
-	raw, err := c.postAlbum(ctx, s, media, files, o)
+	raw, err := c.postAlbum(ctx, s, media, append(files, attachDetails(media, items)...), o)
 	if err != nil {
 		return nil, err
 	}
