@@ -146,14 +146,14 @@ func TestDataSourcesListSendsPageSizeAndShowsEveryDocumentedMemberWithoutThePass
 			t.Errorf("result holds %q: %s", banned, text)
 		}
 	}
-	for _, shown := range []string{"feeds.example.invalid/feed.xml", fixtureFetchUser, "FREQUENCY_WEEKLY", "Europe/Zurich",
+	for _, shown := range []string{"https://***@feeds.example.invalid/***", fixtureFetchUser, "FREQUENCY_WEEKLY", "Europe/Zurich",
 		`"hours":6`, "MONDAY", "FETCH", "feed.xml", "supplementalDataSourceName", "referencingPrimaryDataSources",
 		"localInventoryDataSource", "productReviewDataSource", `"legacyLocal":true`, "SHOPPING_ADS", `"CA"`} {
 		if !strings.Contains(text, shown) {
 			t.Errorf("result misses %q: %s", shown, text)
 		}
 	}
-	if strings.Contains(text, fixtureFetchUser+":") || strings.Contains(text, "@feeds") {
+	if strings.Contains(text, fixtureFetchUser+":") || strings.Contains(text, "/feed.xml\"") {
 		t.Errorf("the fetch address keeps its user info: %s", text)
 	}
 	if out["next_cursor"] == nil || len(out["dataSources"].([]any)) != 5 {

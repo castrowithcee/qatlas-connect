@@ -129,9 +129,24 @@ for example a quotation with optional positions, and the error says so in Qatlas
 optional `payment_conditions` (label, duration, optional discount); all accept `print_layout_id`. Every
 identifier is checked as a UUID before any request.
 
-The unit price of a position follows `tax_type`: with `net` and `vatfree` it is `net_amount`, with `gross` it is
-`gross_amount`, always together with `tax_rate_percentage`. The other amount is refused before any request, and
-the error names the one the tax type needs.
+`tax_type` is `net`, `gross`, `vatfree`, `intraCommunitySupply`, `constructionService13b`, `externalService13b`,
+`thirdPartyCountryService` or `thirdPartyCountryDelivery`; Lexware decides whether the organization and the
+recipient are eligible, and a dunning must repeat the tax conditions of its invoice. The unit price of a position
+follows it: with `gross` it is `gross_amount`, with every other type `net_amount`, always together with
+`tax_rate_percentage`. The other amount is refused before any request, and the error names the one the tax type
+needs.
+
+The quotation tools also take `optional` on a position and alternatives to it in `sub_items`, each with
+`alternative: true` and no `optional` or further `sub_items`; Lexware refuses to follow up such a quotation.
+
+Every sales voucher draft and issue tool takes `language` (`de` or `en`), `tax_sub_type` (`distanceSales` or
+`electronicServices`, only with `net` or `gross`) and `tax_type_note` (only with the other tax types). The tools
+for invoices, quotations, order confirmations and credit notes also take `total_discount_absolute` and
+`total_discount_percentage`. Delivery notes have no total price and Lexware documents no total discount for
+dunnings, so neither takes a discount.
+The invoice tools also take `buyer_reference` (the XRechnung Leitweg-ID, which replaces the contact's; an empty
+string makes a standard invoice; it needs an XRechnung contact as `address.contact_id` and `tax_type` `net`).
+The order confirmation tools also take `delivery_terms`, like the delivery note tools.
 
 Breaking change: `lexware.invoices.create` version 2 no longer accepts `finalize` and rejects it as an unknown
 argument; its result no longer carries `finalized`. A connection that finalized invoices through `create`
@@ -147,6 +162,9 @@ four always need confirmation and take closed, length-bounded fields. An article
 amount (`NET` or `GROSS`) with its tax rate, and Lexware derives the other amount. A contact is a person or a
 company, holds the roles customer and vendor, and carries at most one billing and one shipping address, one
 e-mail address per kind, one phone number per kind and, for a company, one contact person.
+Only a creation can set the XRechnung data of a public authority: `x_rechnung` with your vendor number there and
+the Leitweg-ID (`buyer_reference`), which Lexware accepts only together with the vendor number. An update keeps
+it unchanged.
 An update reads the object, replaces only the given fields, keeps every other member the way Lexware
 returned it, and writes it back with the version it read. If someone else changed it in between, Lexware
 refuses the write and the error reports a conflict; Qatlas never overwrites it and never retries, so read the

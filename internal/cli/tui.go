@@ -41,7 +41,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"The editor opens on the Overview with the focus on the tab line. The Overview shows the number of\n" +
 			"connections, services, credentials, agent tokens, and open approvals (tokens and approvals need an\n" +
 			"unlocked, encrypted vault), the vault state, a newer release, and the next steps, such as open\n" +
-			"approvals or an unencrypted vault; down moves into these lines, up and down select one, and enter\n" +
+			"approvals or a missing vault passphrase; down moves into these lines, up and down select one, and enter\n" +
 			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen. Where text\n" +
 			"is typed, a letter is text. pgup/pgdown and home/end jump in every list, picker, table, and the\n" +
 			"tab line. tab and shift+tab go to the next or previous field (in a form with buttons also to them),\n" +
@@ -99,8 +99,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"keeps its secrets in the system keyring, in the vault, or names environment variables;\n" +
 			"defaults.secret_store decides which of the first two is preselected, and none is called a\n" +
 			"recommendation. Secrets are typed masked and never shown. Storing the vault's very first\n" +
-			"secret offers a passphrase, typed masked and twice; leaving it empty keeps the vault\n" +
-			"unencrypted. Nothing is written before the summary is saved: esc goes back one step, and on the\n" +
+			"secret asks for its new passphrase, typed masked and twice; an empty one is refused.\n" +
+			"Nothing is written before the summary is saved: esc goes back one step, and on the\n" +
 			"first step cancels the setup, asking first once a provider is chosen, and should the\n" +
 			"configuration fail to save, the secrets just stored are removed again.\n\n" +
 			"The sections remain for direct editing. The editor manages services, credentials, connections,\n" +
@@ -136,9 +136,12 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"keeping a session. A wrong passphrase reopens the same prompt with error: wrong passphrase; esc\n" +
 			"cancels only that one action, leaving the form exactly as typed so it can be tried again. No\n" +
 			"other window, and no vault process a Linux or macOS build may hold unlocked outside this run,\n" +
-			"ever shares the session: the passphrase proves it, not merely an unlocked vault. An unencrypted\n" +
-			"vault, or one that does not exist yet, needs none of this and manages exactly as before.\n\n" +
-			"The header above the tab line always shows the vault's state, unlocked, locked, or unencrypted,\n" +
+			"ever shares the session: the passphrase proves it, not merely an unlocked vault. A vault\n" +
+			"that does not exist yet needs none of this.\n\n" +
+			"A vault an earlier version left without a passphrase hands out and takes no secret. The editor\n" +
+			"therefore asks for the new passphrase as soon as it starts, masked and twice, and takes every\n" +
+			"secret over once it is given; esc leaves everything as it is, and storing a secret asks again.\n\n" +
+			"The header above the tab line always shows the vault's state, unlocked, locked, or no passphrase,\n" +
 			"symbol and word together so it reads without colour, plus the admin abbreviation while it is\n" +
 			"encrypted: admin off, admin Nm left, or admin: confirm each change for an admin session timeout of 0s.\n" +
 			"ctrl+l works on the tab line, the lists, the forms, the pickers and tables, the target and path\n" +
@@ -150,13 +153,13 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"to take over the values config.yaml still holds for them (default no) and then removes those\n" +
 			"fields from config.yaml with a backup; on an unlocked, encrypted vault it asks\n" +
 			"Lock the vault now?, and y locks the vault process, forgets the key this window held, and ends the\n" +
-			"admin session. An unencrypted vault has nothing to lock, and ctrl+l says so.\n\n" +
+			"admin session. On a vault without a passphrase ctrl+l asks for the new one.\n\n" +
 			"The system keyring is the credential store the operating system already provides: Secret\n" +
 			"Service on Linux (for example GNOME Keyring or KWallet), the macOS Keychain, or the Windows\n" +
 			"Credential Manager. It needs no setup and no exported variable. The vault is a directory beside\n" +
-			"the configuration, unencrypted or encrypted to a passphrase, for a machine without a usable\n" +
-			"keyring; storing its very first secret, here or with 'qconnect credential set', offers one, typed\n" +
-			"masked and twice, and leaving it empty keeps the vault unencrypted. On a role row, enter opens a\n" +
+			"the configuration, encrypted to a passphrase, for a machine without a usable\n" +
+			"keyring; storing its very first secret, here or with 'qconnect credential set', asks for one, typed\n" +
+			"masked and twice, and an empty one is refused with nothing stored. On a role row, enter opens a\n" +
 			"masked prompt that stores the secret in the place the secrets row names; d removes it after asking. On Linux, macOS, and Windows, storing or removing\n" +
 			"a vault secret here, or through the guided setup's own save, is handed on to a vault process that\n" +
 			"holds the vault unlocked outside this run, exactly the way 'qconnect credential set' and 'qconnect\n" +
@@ -186,18 +189,14 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"belong to this device, and are never exported or imported. Transfer, Update, and Self-test only start the export and import, the\n" +
 			"update, and the selftests that the commands and keys start too, under the same rules.\n\n" +
 			"Vault (Settings) is a settings form, not a list: it shows the vault's state (no vault yet,\n" +
-			"unencrypted, or\n" +
-			"encrypted and locked or unlocked) and the actions that apply to it. Unencrypted offers to turn\n" +
-			"encryption on with a new passphrase, typed masked and twice; encrypted offers to change the\n" +
-			"passphrase (the current one once, then a new one twice) and to turn encryption off (the current\n" +
-			"passphrase, then an explicit confirmation that every secret ends up unencrypted on disk). The\n" +
-			"current passphrase is verified before anything else is asked; a wrong one reopens that very\n" +
-			"prompt with error: wrong passphrase instead of asking for a new passphrase or the confirmation\n" +
-			"for nothing, and nothing is ever asked on this process's own terminal. On Linux, macOS, and Windows,\n" +
-			"changing the passphrase or turning encryption off also locks a vault process that holds the vault\n" +
-			"unlocked with the old identity, the same way 'qconnect vault passphrase' and 'qconnect vault decrypt'\n" +
-			"already do, and says so once the change is done. While a plaintext\n" +
-			"credentials.yaml left over from an earlier version still holds an entry, migrate\n" +
+			"no passphrase, or encrypted and locked or unlocked) and the actions that apply to it. Without a\n" +
+			"passphrase it offers to set one, typed masked and twice; encrypted offers to change the passphrase (the current one once, then a new one twice). The current passphrase is verified before\n" +
+			"anything else is asked; a wrong one reopens that very prompt with error: wrong passphrase instead\n" +
+			"of asking for a new passphrase for nothing, and nothing is ever asked on this process's own\n" +
+			"terminal. On Linux, macOS, and Windows, changing the passphrase also locks a vault process that\n" +
+			"holds the vault unlocked with the old identity, the same way 'qconnect vault passphrase' already\n" +
+			"does, and says so once the change is done. A plaintext credentials.yaml\n" +
+			"of an earlier version resolves no secret; while it holds an entry, the Overview says so and migrate\n" +
 			"credentials.yaml carries every one of them into the vault the way 'qconnect vault migrate' does:\n" +
 			"an overview names every entry by credential and role, never a value, before asking to confirm;\n" +
 			"the result then names what moved and which credentials switched to type vault, and a separate\n" +
@@ -214,14 +213,14 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"whose base_url just changed. Approvals (5, second part of Access) lists every connection still open otherwise, with\n" +
 			"what changed since it was last approved: enter opens its detail to approve it alone, and a\n" +
 			"on the list approves every one currently open, asking to confirm the count first. While the\n" +
-			"vault is unencrypted or locked, the section says so instead of a list.\n\n" +
+			"vault has no passphrase or is locked, the section says so instead of a list.\n\n" +
 			"Tokens (5, first part of Access) lists the agent tokens of an encrypted vault with their model connections and expiry,\n" +
 			"and marks an expired token, or a model that covers nothing now, with ⚠ and words behind its\n" +
 			"name. Every action on a token needs the admin session above: n creates one from a name, one or\n" +
 			"more connections that read a vault credential, ticked in a picker, and an optional expiry\n" +
 			"(YYYY-MM-DD or an RFC 3339 time), like 'qconnect vault token create'; enter opens its detail, where\n" +
 			"s shows its value and hides it again, only there and only while the session lasts; d revokes it\n" +
-			"after asking, y confirms and n or esc keeps it. While the vault is unencrypted or locked, the section says so instead of a list.\n\n" +
+			"after asking, y confirms and n or esc keeps it. While the vault has no passphrase or is locked, the section says so instead of a list.\n\n" +
 			"Activity (4) shows the invocation log, read only, the same log 'qconnect vault logs verify' checks. The\n" +
 			"bar on top holds the mode (Day, Range, or All), for the first two the date or the range of local\n" +
 			"days, and the filters way, MCP client, tool, connection, effect, and result, each all by default\n" +
@@ -446,7 +445,7 @@ func tuiPrefsPath(configPath string) string { return uiprefs.Path(filepath.Dir(c
 // vault-locked wherever it is read or a role's secret removed from it, the same code an agent gets over
 // MCP; a person unlocks it first with 'qconnect vault unlock'. Storing a new secret is unaffected: it always
 // queues as a pending entry the vault's public key can take, whatever state the vault is in, and the
-// editor's own credential form offers a passphrase for a vault it is creating itself without ever asking
+// editor's own credential form asks for the passphrase of a vault it is creating itself without ever asking
 // this terminal either. opts.resolver caches its result, so this is the same instance connectionTester's
 // own opts.resolver() call reads back, and both stay free of the terminal ask.
 func tuiSecrets(opts *Options) (*secret.Resolver, error) {

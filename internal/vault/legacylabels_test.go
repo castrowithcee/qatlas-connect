@@ -229,15 +229,6 @@ func TestLegacyRevokeWritesNewLabel(t *testing.T) {
 	}
 }
 
-// The unencrypted vault carries no label and reads as before.
-func TestLegacyPlainVaultReads(t *testing.T) {
-	v, _ := copyLegacyVault(t, "plain")
-	value, found, state, err := v.Get("gh-a", "token", nil)
-	if err != nil || !found || value != "canary-pt" || state != StateUnencrypted {
-		t.Fatalf("Get() = found %v, state %v, err %v", found, state, err)
-	}
-}
-
 // A value that is valid under neither label is refused, and so is one authenticated with the label of another
 // kind of data.
 func TestSettingsRejectForeignAndTamperedMAC(t *testing.T) {

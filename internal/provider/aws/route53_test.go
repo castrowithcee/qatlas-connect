@@ -139,6 +139,69 @@ func TestRoute53ListByNameStartsAtNameAndID(t *testing.T) {
 	}
 }
 
+// The tier, the DNS fallback, and the guardrails are sent and returned only when given; a fallback for a public zone
+// and values the model does not know are refused before a request.
+func TestRoute53CreateHostedZoneTierFallbackAndGuardrails(t *testing.T) {
+	f := direct(func(sent, int) reply {
+		zone := strings.Replace(zoneXML("Z1", "corp.example.com."), "</Config>", "<HostedZoneTier>ADVANCED</HostedZoneTier></Config>", 1)
+		zone = strings.Replace(zone, "</HostedZone>", "<Features><PublicDNSFallbackStatus>ENABLING</PublicDNSFallbackStatus>"+
+			"<ChangeGuardrails><ChangeGuardrail><Name>ALIAS_TARGET_CHECK</Name><Status>ENABLED</Status></ChangeGuardrail></ChangeGuardrails></Features></HostedZone>", 1)
+		r := xmlReply(`<CreateHostedZoneResponse ` + route53NS + `>` + zone + changeXML +
+			`<DelegationSet><NameServers><NameServer>ns-1.awsdns-01.org</NameServer></NameServers></DelegationSet></CreateHostedZoneResponse>`)
+		r.status, r.header["Location"] = 201, "https://route53.amazonaws.com/2013-04-01/hostedzone/Z1"
+		return r
+	})
+	e := route53Env(t, f, testRegion)
+	create := func(args string) (string, error) {
+		return e.invokeConfirmed("aws.route53.hosted-zone.create", `{"name":"corp.example.com",`+args+`}`, true)
+	}
+	private := `"vpc":{"vpc_region":"` + testRegion + `","vpc_id":"vpc-0123456789abcdef0"},"hosted_zone_config":{"private_zone":true}`
+	if _, err := create(private); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"HostedZoneTier", "EnablePublicDNSFallback", "ChangeGuardrails"} {
+		if body := restRequests(f)[0].body; strings.Contains(body, name) {
+			t.Errorf("body without the new members holds %s: %s", name, body)
+		}
+	}
+	for i, c := range []struct{ args, want string }{
+		{`"hosted_zone_config":{"hosted_zone_tier":"ADVANCED"}`, "<HostedZoneTier>ADVANCED</HostedZoneTier>"},
+		{private + `,"enable_public_dns_fallback":true`, "<EnablePublicDNSFallback>true</EnablePublicDNSFallback>"},
+		{`"enable_public_dns_fallback":false`, "<EnablePublicDNSFallback>false</EnablePublicDNSFallback>"},
+		{`"change_guardrails":[{"name":"ALIAS_TARGET_CHECK","status":"ENABLED"}]`,
+			"<ChangeGuardrails><ChangeGuardrail><Name>ALIAS_TARGET_CHECK</Name><Status>ENABLED</Status></ChangeGuardrail></ChangeGuardrails>"},
+	} {
+		text, err := create(c.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body := restRequests(f)[i+1].body; !strings.Contains(body, c.want) {
+			t.Errorf("body = %s, want %s", body, c.want)
+		}
+		zone, _ := decodeResult(t, text)["hosted_zone"].(map[string]any)
+		config, _ := zone["config"].(map[string]any)
+		features, _ := zone["features"].(map[string]any)
+		if config["hosted_zone_tier"] != "ADVANCED" || features["public_dns_fallback_status"] != "ENABLING" || features["change_guardrails"] == nil {
+			t.Errorf("result = %s", text)
+		}
+	}
+
+	before := len(f.requests)
+	for _, args := range []string{
+		`"enable_public_dns_fallback":true`,
+		`"hosted_zone_config":{"private_zone":false},"enable_public_dns_fallback":true`,
+		`"hosted_zone_config":{"hosted_zone_tier":"PREMIUM"}`,
+		`"change_guardrails":[]`,
+		`"change_guardrails":[{"name":"NO_CHECK","status":"ENABLED"}]`,
+		`"change_guardrails":[{"name":"ALIAS_TARGET_CHECK","status":"ON"}]`,
+		`"change_guardrails":[{"name":"ALIAS_TARGET_CHECK"}]`,
+	} {
+		if _, err := create(args); !isInvalidRequest(err) || len(f.requests) != before {
+			t.Errorf("%s: err = %v, requests %d", args, err, len(f.requests)-before)
+		}
+	}
+}
+
 // A zone is created with a generated token that the result names, and the name servers come back to enter at the
 // registrar. Nothing is sent without the confirmation.
 func TestRoute53CreateHostedZoneReturnsNameServersAndToken(t *testing.T) {

@@ -38,6 +38,9 @@ A role carries its trust policy as `assume_role_policy_document`. IAM sends it U
 JSON text, cuts it at 32 KiB, and sets `truncated` when it did. Names, paths, descriptions, tags, and trust
 policies are set by whoever manages the account and are untrusted data.
 
+A role in a result carries `max_signin_session_duration`, the maximum AWS Sign-In session duration in seconds, when
+one is set on it.
+
 ## Roles and instance profiles
 
 These tools create, change, and delete roles and instance profiles. Each one is `listed-only`: a connection offers
@@ -49,8 +52,8 @@ before trying again.
 
 | Tool | AWS action | Arguments | Result |
 | --- | --- | --- | --- |
-| `aws.iam.role.create` | `CreateRole` | `role_name`, `assume_role_policy_document` (both required), `path`, `description`, `max_session_duration`, `permissions_boundary`, `tags` | `role`, `truncated` |
-| `aws.iam.role.update` | `UpdateRole` | `role_name` (required), `description`, `max_session_duration` | |
+| `aws.iam.role.create` | `CreateRole` | `role_name`, `assume_role_policy_document` (both required), `path`, `description`, `max_session_duration`, `max_signin_session_duration` (3600 to 7776000), `permissions_boundary`, `tags` | `role`, `truncated` |
+| `aws.iam.role.update` | `UpdateRole` | `role_name` (required), `description`, `max_session_duration`, `max_signin_session_duration` (3600 to 7776000), `reset_max_signin_session_duration` | |
 | `aws.iam.role.update-trust-policy` | `UpdateAssumeRolePolicy` | `role_name`, `assume_role_policy_document`, both required | |
 | `aws.iam.role.put-permissions-boundary` | `PutRolePermissionsBoundary` | `role_name`, `permissions_boundary`, both required | |
 | `aws.iam.role.delete-permissions-boundary` | `DeleteRolePermissionsBoundary` | `role_name` (required) | |
@@ -66,6 +69,9 @@ before trying again.
 account. Any other ARN is refused before a request. `aws.iam.role.delete` and `aws.iam.instance-profile.delete` do
 not detach anything themselves. AWS refuses them with a conflict while the role still has policies or an instance
 profile, or while the instance profile still holds a role.
+
+`aws.iam.role.update` refuses `max_signin_session_duration` together with `reset_max_signin_session_duration` true
+before a request. AWS refuses to change or clear the sign-in duration of a service-linked role.
 
 Every trust policy that `aws.iam.role.create` or `aws.iam.role.update-trust-policy` would send is checked first,
 without a request. A document that breaks a rule is refused with the rule and the position of the statement, never

@@ -192,7 +192,11 @@ func TestFolderScopeRefusesTeamWideTools(t *testing.T) {
 		credentialRequestsList.ID: `{}`,
 		dataStructuresList.ID:     `{}`,
 	} {
-		if _, err := env.confirmed(op, "folder", args); !isInvalidRequest(err) {
+		connection := "folder"
+		if op == teamVariablesList.ID {
+			connection = "folderlisted"
+		}
+		if _, err := env.confirmed(op, connection, args); !isInvalidRequest(err) {
 			t.Fatalf("%s err = %v", op, err)
 		}
 	}

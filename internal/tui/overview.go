@@ -394,7 +394,6 @@ func (m *Model) overviewActivityPanels(width, room int) []string {
 	if act.loaded {
 		recentRows = act.recent
 	}
-	hint := func() []string { return []string{styles.hint.Render(tr(tOverviewNoCalls))} }
 	heatTitle := func(weeks int) string {
 		if weeks > 1 {
 			return tr(tOverviewActivityWeeks, weeks)
@@ -407,11 +406,11 @@ func (m *Model) overviewActivityPanels(width, room int) []string {
 		inner := overviewSidePanel - 4
 		heat, weeks := m.heatPanelLines(inner, rows)
 		if heat == nil {
-			heat = hint()
+			heat = m.overviewNote(inner, rows)
 		}
 		recent := m.recentLines(recentRows, width-overviewSidePanel-1-4, rows)
 		if recent == nil {
-			recent = hint()
+			recent = m.overviewNote(width-overviewSidePanel-1-4, rows)
 		}
 		left := panel(tr(tOverviewRecent), recent, width-overviewSidePanel-1-4, rows, panelOpts{})
 		right := panel(heatTitle(weeks), heat, inner, rows, panelOpts{})
@@ -421,10 +420,11 @@ func (m *Model) overviewActivityPanels(width, room int) []string {
 		return lines
 	}
 	if room >= 3 {
-		rows := max(min(len(recentRows), overviewStackedRecent, room-2), 1)
+		note := m.overviewNote(width-4, room-2)
+		rows := max(min(max(len(recentRows), len(note)), overviewStackedRecent, room-2), 1)
 		recent := m.recentLines(recentRows, width-4, rows)
 		if recent == nil {
-			recent = hint()
+			recent = note
 		}
 		lines = append(lines, panel(tr(tOverviewRecent), recent, width-4, rows, panelOpts{})...)
 		room -= rows + 2
@@ -432,7 +432,7 @@ func (m *Model) overviewActivityPanels(width, room int) []string {
 	if room >= 3 {
 		heat, weeks := m.heatPanelLines(width-4, min(room-2, 10))
 		if heat == nil && !act.hasActivity() {
-			heat = hint()
+			heat = m.overviewNote(width-4, room-2)
 		}
 		if heat != nil {
 			lines = append(lines, panel(heatTitle(weeks), heat, width-4, len(heat), panelOpts{})...)

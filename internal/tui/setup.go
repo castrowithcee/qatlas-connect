@@ -74,9 +74,8 @@ type setup struct {
 	// agreed is the yes to the question about the own device the new service is, which is saved with it.
 	agreed manage.CertificateConsent
 	// before is what Pending found just before finishSetupSave ran, captured while m.cfg still held what was
-	// loaded, so setupSaved can tell autoApprove which connections this save newly opened, and, for the new
-	// connection itself, whether it was already open for a reason its own form never showed (see
-	// manage.SnapshotApprovals and approval.DirectApprovable).
+	// loaded, so setupSaved can tell autoApprove which connections this save newly opened (see
+	// manage.SnapshotApprovals).
 	before manage.ApprovalSnapshot
 }
 
@@ -248,7 +247,7 @@ func (m *Model) setupRefresh() {
 		if existing {
 			m.fields[0].hint = tr(tSetupReusesUnchanged, chosen)
 			m.fields[0].detail = tr(tSetupReusesUnchangedAndItsSecrets,
-				chosen, valueText(storageLabel, m.storagePlace(chosen, m.cfg.Credentials[chosen])), valueText("credential", newCredential))
+				chosen, valueText(storageLabel, storagePlace(m.cfg.Credentials[chosen])), valueText("credential", newCredential))
 		}
 	case stepEffects:
 		m.accessModeChosen()
@@ -638,7 +637,7 @@ func (m *Model) summaryRows() []summaryPair {
 	}
 	line := func(label, text string) summaryPair { return summaryPair{labelText(label), text} }
 
-	secrets := valueText(storageLabel, m.storagePlace(plan.credential, cfg.Credentials[plan.credential])) +
+	secrets := valueText(storageLabel, storagePlace(cfg.Credentials[plan.credential])) +
 		tr(tSetupItsSecretsStayWhereThey)
 	roles := strings.Join(plan.roles, ", ")
 	switch {

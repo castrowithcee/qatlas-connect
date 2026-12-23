@@ -47,7 +47,7 @@ var rawDataAnonymize = capability.Descriptor{
 		"credential needs the secret role " + rolePasswordConfirmation + ", which no argument carries. Sent once and " +
 		"never repeated; offered only where a connection's tools list names it",
 	Tags: []string{"matomo", "gdpr", "privacy", "anonymize", "raw-data", "instance", "personal-data"},
-	Risk: eraseRisk(capability.EffectUpdate, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
+	Risk: eraseRisk(capability.EffectDelete, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"idSites":{"type":"array","minItems":1,"maxItems":` +
 		strconv.Itoa(maxAnonymizeSites) + `,"items":{"type":"integer","minimum":1,"maximum":999999999}},` +
 		`"date":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}(,\\d{4}-\\d{2}-\\d{2})?$","maxLength":21},` +

@@ -21,16 +21,12 @@ var testCertPEM = sync.OnceValue(func() string {
 })
 
 // A request is sealed once a secret of an encrypted vault was handed out for it, its own or a forwarded
-// one, and only then: a secret of the environment or of an unencrypted vault leaves it open. The value itself
+// one, and only then: a secret of the environment leaves it open. The value itself
 // says the same, so a client built from it stays sealed without the request.
 func TestSealedFollowsTheEncryptedVault(t *testing.T) {
 	env := func(name string) string { return map[string]string{"WIKI_MARKER_VAR": "marker-env-value"}[name] }
 	envConn := wikiConnection()
 	envConn.Secrets = envCred("WIKI_MARKER_VAR")
-	plain := vault.New(t.TempDir())
-	if err := plain.Set(credName, role, canaryVault, nil); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		name   string
 		r      *Resolver
@@ -38,7 +34,6 @@ func TestSealedFollowsTheEncryptedVault(t *testing.T) {
 		sealed bool
 	}{
 		{"environment", NewWith(env, nil, nil, nil), envConn, false},
-		{"unencrypted vault", NewWith(nil, nil, nil, nil).WithVault(plain, nil), wikiConnection(), false},
 		{"encrypted vault", attended(encryptedWiki(t)), wikiConnection(), true},
 		{"read from an encrypted vault", NewWith(env, nil, nil, nil).FromEncryptedVault(), envConn, true},
 	} {

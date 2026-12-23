@@ -20,14 +20,14 @@ The column CHANGE says what it is about: how many tools and how long the request
 ## Keys
 
 - {enter} opens the entry. That decides nothing yet.
-- {approve.all} approves all connections at once, after a question. Requests are not part of it. Use it only when you know where every change came from.
+- {approve.all} approves all connections at once, after a question. The question names every new address that would get a secret, with its connections and, where the address changed, the one before. Requests are not part of it. Use it only when you know where every change came from.
 - {search} narrows the list.
 
 ## When connections are missing
 
-Approvals exist only with an encrypted vault. The list says why it cannot show them:
+Approvals exist only with a vault that has a passphrase. The list says why it cannot show them:
 
-- The vault is unencrypted: every connection may read it, and nothing has to be approved. Set a passphrase in Settings under Vault if you want this check.
+- There is no vault yet, or it has no passphrase: it hands out no secret, so there is nothing to approve. You set a missing passphrase in Settings under Vault. The connections that read from the vault then are approved with it.
 - The vault is locked, or not yet open in this window: {enter} asks for the passphrase. If a request is marked, {enter} opens that instead.
 
 Requests show in every state of the vault. `No open approvals` means that there is nothing to do.

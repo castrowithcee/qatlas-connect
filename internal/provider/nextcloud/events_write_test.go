@@ -363,7 +363,7 @@ func TestEventWritesRefuseBeforeAnyRequest(t *testing.T) {
 		"prefixed rule":   {"create", strings.Replace(eventCreateArgs, "FREQ=WEEKLY", "RRULE:FREQ=WEEKLY", 1)},
 		"bad start":       {"update", strings.Replace(eventUpdateArgs, "2026-03-11T09:00:00Z", "tomorrow at nine", 1)},
 		"bad attendee":    {"create", with(eventCreateArgs, `"attendees":[{"address":"not an address"}]`)},
-		"free url":        {"create", with(eventCreateArgs, `"url":"https://evil.example.invalid"`)},
+		"free url":        {"create", with(eventCreateArgs, `"url":"ftp://evil.example.invalid"`)},
 		"free header":     {"update", with(eventUpdateArgs, `"headers":{"X":"y"}`)},
 		"fields on del":   {"delete", with(eventDeleteArgs, `"summary":"x"`)},
 	} {

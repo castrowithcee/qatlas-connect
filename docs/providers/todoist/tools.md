@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-28
-updated: 2026-10-28
+updated: 2026-12-22
 ---
 
 # Todoist tools
@@ -31,16 +31,16 @@ The changes:
 
 | Tool | Effect | Repeating it | Changes |
 | --- | --- | --- | --- |
-| `todoist.tasks.create` | `create` | creates a second task | one task in a project, section, or below a parent task |
+| `todoist.tasks.create` | `create` | creates a second task | one task in a project, section, or below a parent task, with optional deadline and position |
 | `todoist.tasks.update` | `update` | same state | content, description, labels, priority, assignee, due date, duration |
 | `todoist.tasks.move` | `update` | same state | the project, section, or parent task of one task and its subtasks |
 | `todoist.tasks.close` | `update` | skips an occurrence of a recurring task | completes one task with its subtasks |
 | `todoist.tasks.reopen` | `update` | same state | makes one completed task active again |
-| `todoist.tasks.delete` | `delete` | same state | deletes one task with its subtasks and comments permanently |
-| `todoist.comments.create` | `create` | adds a second comment | one text comment on one `task_id` or one `project_id` |
+| `todoist.tasks.delete` | `delete`, listed only | same state | deletes one task with its subtasks and comments permanently |
+| `todoist.comments.create` | `create` | adds a second comment | one text comment on one `task_id` or one `project_id`, optionally notifying users |
 | `todoist.comments.update` | `update` | same state | the text of one comment |
-| `todoist.comments.delete` | `delete` | same state | deletes one comment permanently |
-| `todoist.reminders.create` | `create` | adds a second reminder | one time-based reminder of one task |
+| `todoist.comments.delete` | `delete`, listed only | same state | deletes one comment permanently |
+| `todoist.reminders.create` | `create` | adds a second reminder | one time-based reminder of one task, optionally for a collaborator and in a time zone |
 | `todoist.reminders.update` | `update` | same state | the time or urgency of one reminder |
 | `todoist.reminders.delete` | `delete` | same state | deletes one reminder |
 
@@ -48,7 +48,7 @@ The structure changes:
 
 | Tool | Effect | Repeating it | Connection | Changes |
 | --- | --- | --- | --- | --- |
-| `todoist.projects.create` | `create` | creates a second project | `*`, or below a tree | one personal project, optionally below a personal parent |
+| `todoist.projects.create` | `create` | creates a second project | `*`, or below a tree | one personal project, optionally below a personal parent, with icon and position |
 | `todoist.projects.update` | `update` | same state | any | name, description, color, favorite mark, view style |
 | `todoist.projects.archive` | `update` | same state | any | archives one project with all its subprojects |
 | `todoist.projects.unarchive` | `update` | same state | any | restores one archived project alone, as a top-level project |
@@ -67,8 +67,8 @@ Labels belong to the account, not to a project: `todoist.labels.list` lists them
 excludes. Renaming or deleting a label is checked against the exclusions as described under
 [changes](changes.md#exclusions).
 
-"Any" means every binding that reaches the tool, see [Scope](README.md#scope). A tool marked listed only takes more
-than itself with it, so it is offered only by a connection whose `tools` list names it, whatever its
+"Any" means every binding that reaches the tool, see [Scope](README.md#scope). A tool marked listed only deletes
+content for good or takes more than itself with it, so it is offered only by a connection whose `tools` list names it, whatever its
 `effects`; a connection that selects by `effects` never offers it.
 
 Every tool that returns a task returns it with the same fields, whatever the list or change. A comment
@@ -81,8 +81,8 @@ Location reminders are not read.
 
 The terminal editor starts a new connection on the setup profile `read`, every read tool except
 `todoist.filters.list`. `account-read` adds the saved filters for a `*` connection, `tasks` the task,
-comment, and reminder changes except the deletes, and `organize`, for a `*` connection, also the creates,
-updates, reorders, and moves of projects, sections, and labels. No profile selects an archive, an unarchive,
-or a delete: select those tools deliberately. A profile is a visible starting selection, not a role: only
+comment, and reminder changes except the deletes, and `organize`, for a `*` connection, also the creates and
+updates of projects, sections, and labels, the reorders of sections and labels, and the
+move of sections. No profile selects an archive, an unarchive, or a delete: select those tools deliberately. A profile is a visible starting selection, not a role: only
 the ticked `tools` are saved.
 

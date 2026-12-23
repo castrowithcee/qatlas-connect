@@ -5,7 +5,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # Infomaniak kChat messages
@@ -16,6 +16,11 @@ The messages tools of the [Infomaniak kChat provider](README.md). The effects an
 - `pins.list` and `flagged.list` bind `channel_id` like a channel tool. `messages.list`, `.thread`, `pins.list`,
   and `flagged.list` with a `channel_id` drop posts of another channel.
 - A reply confirms, by reading the named `root_id`, that the root post belongs to the same `channel_id`.
+- `messages.send` takes `priority` and `requested_ack` for a thread root only, so both are refused with
+  `root_id`. Whether the plan allows an acknowledgement request is kChat's decision.
+- `props` is stored and shown to other users, within the bounds of a read message. Refused are keys that pose as
+  another sender, change who is notified, claim references kChat sets itself, or carry interactive blocks, and
+  any `actions` or `integration` member, because those make kChat call an address. Other keys pass unchecked.
 - Opening a direct or group channel returns the existing one. Every named user is proven a member of a bound
   team first, the own user is added by Qatlas, and repeated IDs count once. A connection with a channel
   allow-list opens no channel, refused before any secret is read; a channel kChat returns that the connection

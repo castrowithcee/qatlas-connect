@@ -13,10 +13,16 @@ import (
 )
 
 var removeCoverArgument = capability.Argument{
-	Name: "remove_cover", Description: "true removes the cover image; false changes nothing"}
+	Name: "remove_cover", Description: "true deletes the cover image; false changes nothing"}
 
 const coverFileNote = "Allowed file types are png, jpg, jpeg, gif, and webp, at most 50 MiB, streamed from disk from " +
 	"a directory the connection releases for reading. Not idempotent"
+
+// createCoverArgument is optional, so a create tool declares no LocalFiles: that would withhold it from every
+// connection without a directory released for reading. localfile refuses the path itself instead.
+var createCoverArgument = capability.Argument{Name: localfile.LocalPathArgument, Description: "Cover image, sent with " +
+	"the create request: a local png, jpg, jpeg, gif, or webp file of at most 50 MiB, absolute or starting with ~/, " +
+	"inside a directory the connection releases for reading"}
 
 var (
 	booksSetCover = capability.Descriptor{
@@ -57,6 +63,37 @@ func decodeCover(raw json.RawMessage, op string) (int64, *string, error) {
 		return 0, nil, providerError(op, "the validated arguments could not be read")
 	}
 	return in.ID, in.LocalPath, nil
+}
+
+// openCreateCover checks and opens the optional cover of a create before any secret; nil without local_path.
+func openCreateCover(ctx context.Context, resolved *config.Resolved, raw json.RawMessage, op string) (*localfile.Upload, error) {
+	_, localPath, err := decodeCover(raw, op)
+	if err != nil || localPath == nil {
+		return nil, err
+	}
+	if _, err := checkImageFile(localPath, ""); err != nil {
+		return nil, err
+	}
+	return openUpload(ctx, resolved, localPath)
+}
+
+// formFields are the fields books and shelves share as Laravel reads them from a multipart body. An empty
+// list has no form and is left out, which on a create means the same.
+func formFields(name, description, descriptionHTML string, tags *[]tagJSON) [][2]string {
+	fields := [][2]string{{"name", name}}
+	if description != "" {
+		fields = append(fields, [2]string{"description", description})
+	}
+	if descriptionHTML != "" {
+		fields = append(fields, [2]string{"description_html", descriptionHTML})
+	}
+	if tags != nil {
+		for i, tag := range *tags {
+			key := "tags[" + strconv.Itoa(i) + "]"
+			fields = append(fields, [2]string{key + "[name]", tag.Name}, [2]string{key + "[value]", tag.Value})
+		}
+	}
+	return fields
 }
 
 func invokeBooksSetCover(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

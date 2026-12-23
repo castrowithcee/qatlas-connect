@@ -38,6 +38,7 @@ type ContactInput struct {
 	Birthday       string          `json:"birthday"`
 	Note           string          `json:"note"`
 	URLs           []string        `json:"urls"`
+	ContactExtras
 }
 
 // component checks one single-line text member; structured members may not hold the ";" separator.
@@ -83,55 +84,11 @@ func NewContactCard(op string, input ContactInput) (vcard.Card, error) {
 		return nil, provider.Fail(op, "name is required, at most 256 bytes, without control characters or line breaks")
 	}
 	card.SetValue(vcard.FieldFormattedName, name)
-	structured := ContactName{}
-	if input.StructuredName != nil {
-		structured = *input.StructuredName
+	if err := setContactName(op, card, input.StructuredName); err != nil {
+		return nil, err
 	}
-	parts := []*string{&structured.Family, &structured.Given, &structured.Additional, &structured.Prefix, &structured.Suffix}
-	for _, part := range parts {
-		if *part, ok = component(*part, true); !ok {
-			return nil, provider.Fail(op, "structured_name parts must be at most 256 bytes without control characters or semicolons")
-		}
-	}
-	card.SetName(&vcard.Name{FamilyName: structured.Family, GivenName: structured.Given,
-		AdditionalName: structured.Additional, HonorificPrefix: structured.Prefix, HonorificSuffix: structured.Suffix})
-	if len(input.Emails) > MaxContactEntries || len(input.Phones) > MaxContactEntries ||
-		len(input.Addresses) > MaxContactEntries || len(input.URLs) > MaxContactEntries {
-		return nil, provider.Fail(op, "a contact takes at most 20 e-mail addresses, phone numbers, addresses, and URLs each")
-	}
-	for _, entry := range input.Emails {
-		params, typed := typeParams(entry.Type)
-		if !typed || !ValidAddress(entry.Value) {
-			return nil, provider.Fail(op, "each e-mail needs a plain e-mail address and a type from home, work, cell, voice, fax, other")
-		}
-		card.Add(vcard.FieldEmail, &vcard.Field{Value: entry.Value, Params: params})
-	}
-	for _, entry := range input.Phones {
-		params, typed := typeParams(entry.Type)
-		digit := strings.ContainsAny(entry.Value, "0123456789")
-		if !typed || !digit || len(entry.Value) > maxPhoneLen || !phonePattern.MatchString(entry.Value) {
-			return nil, provider.Fail(op, "each phone needs digits with + ( ) . / - and spaces, at most 32 bytes, and a type from home, work, cell, voice, fax, other")
-		}
-		card.Add(vcard.FieldTelephone, &vcard.Field{Value: entry.Value, Params: params})
-	}
-	for _, entry := range input.Addresses {
-		params, typed := typeParams(entry.Type)
-		fields := []*string{&entry.POBox, &entry.Extended, &entry.Street, &entry.Locality, &entry.Region,
-			&entry.PostalCode, &entry.Country}
-		empty := true
-		for _, field := range fields {
-			if *field, ok = component(*field, true); !ok {
-				typed = false
-			}
-			empty = empty && *field == ""
-		}
-		if !typed || empty {
-			return nil, provider.Fail(op, "each address needs a type from home, work, cell, voice, fax, other and at least one part of at most 256 bytes without control characters or semicolons")
-		}
-		address := vcard.Address{PostOfficeBox: entry.POBox, ExtendedAddress: entry.Extended, StreetAddress: entry.Street,
-			Locality: entry.Locality, Region: entry.Region, PostalCode: entry.PostalCode, Country: entry.Country}
-		card.AddAddress(&address)
-		card[vcard.FieldAddress][len(card[vcard.FieldAddress])-1].Params = params
+	if err := addContactValues(op, card, input); err != nil {
+		return nil, err
 	}
 	if input.Organization != "" {
 		org, ok := component(input.Organization, true)
@@ -160,11 +117,8 @@ func NewContactCard(op string, input ContactInput) (vcard.Card, error) {
 		}
 		card.SetValue(vcard.FieldNote, note)
 	}
-	for _, entry := range input.URLs {
-		if !validURL(entry) {
-			return nil, provider.Fail(op, "each URL must be an http or https URL without credentials, at most 256 bytes")
-		}
-		card.Add(vcard.FieldURL, &vcard.Field{Value: entry})
+	if err := addContactExtras(card, input.ContactExtras); err != nil {
+		return nil, err
 	}
 	if _, err := EncodeContact(op, card, "placeholder"); err != nil {
 		return nil, err

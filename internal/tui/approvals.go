@@ -19,19 +19,25 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // approvalsReport is the Approvals section's data: which connections still need approval, right now, in an
 // encrypted and unlocked vault. unavailable names why the section cannot show that list otherwise, in the
 // same words a person reads on the section itself, so a caller shows it instead of an empty list: there is
-// no vault, it is unencrypted (an unencrypted vault binds no connection), it is locked, or only a vault
+// no vault, it has no passphrase (such a vault approves nothing), it is locked, or only a vault
 // process holds it open and this window has no key. Such a vault is never unlocked merely to compute this
 // list, the same way a connection test or a secret row does not unlock it either, and a vault process is
 // never asked to read it for this window; enter on the empty list asks for this window's passphrase through
 // requireAdmin like any other managing action, and updateList's own key hint says so. For a locked vault
 // ctrl+l unlocks it the same way, from here or any other section (see handleVaultLockKey in tui.go).
 func (m *Model) approvalsReport() (report approval.Report, unavailable string) {
+	return m.vaultRead().approvals()
+}
+
+// approvalsRead is a read of approvalsReport that vaultCache keeps.
+type approvalsRead = func() (report approval.Report, unavailable string)
+
+func (m *Model) readApprovals() (report approval.Report, unavailable string) {
 	v := m.secrets.Vault()
 	if v == nil {
 		return approval.Report{}, tr(tNoVaultSentence)
@@ -375,32 +381,6 @@ func (m *Model) approvalRoom(keys string, lines int) int {
 	return max(room, 1)
 }
 
-// approveAllAsk is the Approvals bulk-approval confirmation, with the count of what it would
-// approve and, where there is one, of the stale approvals it would also remove (see approveAll).
-func (m *Model) approveAllAsk() ask {
-	report, _ := m.approvalsReport()
-	q := ask{
-		title:       tAskApproveAll,
-		question:    tr(tApproveAllTitle, len(report.Open)),
-		consequence: tr(tApproveAllConsequence),
-		answers:     yesNo("{yes} approve all", "{no}/{back} cancel"),
-		keep:        actNo,
-	}
-	for _, c := range report.Open {
-		if c.UnconfirmedCertificates {
-			q.details = append(q.details, kittui.DialogLine{Prefix: "* ",
-				Text: m.safeText(c.Connection + ": " + certificateSentence(c))})
-		}
-	}
-	if stale := report.RevocableStale(); len(stale) > 0 {
-		q.details = append(q.details, kittui.DialogLine{Text: tr(tApproveAllStale, len(stale))})
-	}
-	if n := len(report.HandRenames); n > 0 {
-		q.details = append(q.details, kittui.DialogLine{Text: tr(tApproveAllHand, n)})
-	}
-	return q
-}
-
 // approvalActionMsg carries the outcome of approveOne or approveAll back into the event loop: the Approvals
 // list's own actions, run asynchronously like every other write this editor sends to the vault (see
 // runVaultActionField, writeVaultSecret). name is "" for approveAll, the one connection approveOne named;
@@ -412,6 +392,8 @@ type approvalActionMsg struct {
 	staleRemoved int
 	warning      string
 	err          error
+	// changed says that the file no longer holds what was shown, so the connection does not count as approved.
+	changed bool
 }
 
 // approveOne approves exactly the named connection, from the Approvals detail screen. Unlike autoApprove,
@@ -427,56 +409,17 @@ func (m *Model) approveOne(name string) tea.Cmd {
 		m.fail = tr(tVaultNone)
 		return nil
 	}
-	cfg := m.cfg
+	cfg, svc, base := m.cfg, m.svc, m.rev
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tBusyApprovingOne, name)
 	return func() tea.Msg {
+		if changedSince(svc, base) {
+			return approvalActionMsg{name: name, changed: true}
+		}
 		approved, warning, err := approval.Approve(context.Background(), cfg, v, []string{name})
-		return approvalActionMsg{name: name, approved: approved, warning: warning, err: err}
-	}
-}
-
-// approveAll approves every connection the Approvals section currently lists open, and, like
-// 'qconnect vault approve' with no --connection, also removes every stale approval it finds: one left over
-// from a connection that was deleted or renamed outside a delete this editor itself ran, which already
-// revokes it on its own (see revokeApproval). An approval of a rename made by hand stays, so that adopting
-// the rename still finds it (see approval.Report.RevocableStale).
-func (m *Model) approveAll() tea.Cmd {
-	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
-		return nil
-	}
-	v := m.secrets.Vault()
-	if v == nil {
-		m.fail = tr(tVaultNone)
-		return nil
-	}
-	cfg := m.cfg
-	m.vaultBusy = true
-	m.writes++
-	m.busy = tr(tBusyApprovingAll)
-	return func() tea.Msg {
-		report, err := approval.Pending(cfg, v)
-		if err != nil {
-			return approvalActionMsg{err: err}
-		}
-		approved, warning, err := approval.Approve(context.Background(), cfg, v, nil)
-		if err != nil {
-			return approvalActionMsg{err: err}
-		}
-		var removed int
-		if stale := report.RevocableStale(); len(stale) > 0 {
-			var staleWarning string
-			removed, staleWarning, err = approval.Revoke(context.Background(), v, stale)
-			if err != nil {
-				return approvalActionMsg{err: err}
-			}
-			if warning == "" {
-				warning = staleWarning
-			}
-		}
-		return approvalActionMsg{approved: approved, staleRemoved: removed, warning: warning}
+		return approvalActionMsg{name: name, approved: approved, warning: warning, err: err,
+			changed: err == nil && changedSince(svc, base)}
 	}
 }
 
@@ -491,9 +434,17 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	if m.writes == 0 {
 		m.busy = ""
 	}
+	if errors.Is(msg.err, manage.ErrOpenApprovalsMoved) {
+		cmd := m.returnToList("")
+		m.fail = tr(tApproveAllMoved)
+		return cmd
+	}
 	if msg.err != nil {
 		m.fail = m.redactor.Apply(msg.err.Error())
 		return nil
+	}
+	if msg.changed {
+		return m.showForeignChange(msg.name)
 	}
 	// returnToList clears m.status on its way to the list (see showList); it runs first so the outcome set
 	// below survives it, the same order every other save or delete of this editor already uses.
@@ -515,8 +466,8 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	return cmd
 }
 
-// revokeApproval removes the approval of a connection just deleted, in an encrypted vault only; an
-// unencrypted or missing vault binds no connection, so there is nothing to revoke there either, and this
+// revokeApproval removes the approval of a connection just deleted, in an encrypted vault only; one
+// without a passphrase or missing holds no approval, so there is nothing to revoke there either, and this
 // returns nothing to run. A failure to revoke is reported as a warning appended to m.status once the write
 // lands, never m.fail, since the delete that triggered this already succeeded.
 func (m *Model) revokeApproval(name string) tea.Cmd {
@@ -603,13 +554,13 @@ func (m *Model) loadApprovalOrigin(name string) tea.Cmd {
 	}
 }
 
-// handleApprovalOrigin takes the origin of the connection whose detail screen is still open; an answer for
-// another one is dropped.
-func (m *Model) handleApprovalOrigin(msg approvalOriginMsg) {
-	if msg.name != m.approvalDetail || msg.name != m.approvalOriginFor {
-		return
+// apply takes the origin of the connection whose detail screen is still open; an answer for another one is
+// dropped.
+func (msg approvalOriginMsg) apply(m *Model) tea.Cmd {
+	if msg.name == m.approvalDetail && msg.name == m.approvalOriginFor {
+		m.approvalOrigin, m.approvalOriginReady = msg.origin, true
 	}
-	m.approvalOrigin, m.approvalOriginReady = msg.origin, true
+	return nil
 }
 
 // approvalOriginFacts is the "source" row of the detail screen, made safe to print; a change made outside
@@ -652,7 +603,9 @@ func (m *Model) openApprovalLogs(name string) tea.Cmd {
 // renameFindings are the renames the vault shows that the configuration does not: a connection or credential
 // renamed by hand and the rest of a rename that stopped early. Finding them is the core's
 // (manage.RenameFindings), which reads the vault only where that needs no passphrase.
-func (m *Model) renameFindings() []renameFinding {
+func (m *Model) renameFindings() []renameFinding { return m.vaultRead().renames() }
+
+func (m *Model) readRenameFindings() []renameFinding {
 	var out []renameFinding
 	for _, f := range manage.RenameFindings(m.cfg, m.secrets.Vault()) {
 		out = append(out, renameFinding{kind: f.Kind, entry: f.Entry, from: f.From, to: f.To,

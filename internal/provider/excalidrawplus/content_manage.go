@@ -146,7 +146,7 @@ var contentPatch = capability.Descriptor{
 		"has a newer version is not changed and is listed in not_applied. Set is_deleted to delete an element. " +
 		"Other elements and the connected editors are left alone. " + contentNote,
 	Tags:     []string{"excalidrawplus", "scenes", "content", "patch", "whiteboard"},
-	Risk:     manageRisk(capability.EffectUpdate),
+	Risk:     manageRisk(capability.EffectDelete),
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"scene_id":` + idSchema + `,"elements":` +
 		`{"type":"array","minItems":1,"maxItems":` + strconv.Itoa(maxPatchElements) + `,"items":` + elementSchemaOf(true) +

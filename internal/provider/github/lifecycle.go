@@ -43,40 +43,18 @@ var newOwnerArgument = capability.Argument{Name: "owner", Description: "Owner of
 var newOwnerField = capability.Field{Name: "owner", Description: "Owner of the new project, as users/LOGIN " +
 	"or orgs/LOGIN; the one a default chose when the argument was left out"}
 
-var projectsCreate = capability.Descriptor{
-	ID:      Provider + ".projects.create",
-	Version: 1,
-	Title:   "Create a GitHub project",
-	Description: "Create one empty project of a user or an organization a connection names as an " +
-		"owner target; a repeated call creates a second project",
-	Tags:     []string{"github", "projects", "create", "planning"},
-	Risk:     changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"title":` + titleSchema + `},` +
-		`"required":["title"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(createdOutput),
-	Arguments: []capability.Argument{
-		{Name: "title", Description: "Project title, 1 to 256 characters", Required: true},
-	},
-	Fields: []capability.Field{createdField},
-	Examples: []capability.Example{{
-		Description: "Create a project of an organization",
-		Arguments:   json.RawMessage(`{"owner":"orgs/octo-org","title":"Roadmap 2027"}`),
-	}},
-}
-
 var projectsUpdate = capability.Descriptor{
 	ID:      Provider + ".projects.update",
-	Version: 1,
+	Version: 2,
 	Title:   "Update a GitHub project",
-	Description: "Change the title, short description, readme, or visibility of one GitHub project a " +
-		"connection allows, or close or reopen it; settings left out stay unchanged",
+	Description: "Change the title, short description, or readme of one GitHub project a connection " +
+		"allows, make it private, or close or reopen it; settings left out stay unchanged",
 	Tags:     []string{"github", "projects", "update", "close", "reopen", "planning"},
 	Risk:     changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"title":` + titleSchema + `,` +
 		`"short_description":{"type":"string","maxLength":1024},"readme":` + bodySchema + `,` +
-		`"public":{"type":"boolean"},"closed":{"type":"boolean"}},"additionalProperties":false}`),
+		`"public":{"type":"boolean","enum":[false]},"closed":{"type":"boolean"}},"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(updatedOutput),
 	Arguments: []capability.Argument{
 		{Name: "title", Description: "New project title, 1 to 256 characters"},
@@ -84,7 +62,8 @@ var projectsUpdate = capability.Descriptor{
 			"clear it through its API"},
 		{Name: "readme", Description: "New readme in Markdown, 1 to 65536 characters; GitHub cannot clear it " +
 			"through its API"},
-		{Name: "public", Description: "true makes the project public, false private"},
+		{Name: "public", Description: "false makes the project private; true is refused, a project becomes " +
+			"public only on GitHub"},
 		{Name: "closed", Description: "true closes the project, false reopens it"},
 	},
 	Fields: []capability.Field{
@@ -287,35 +266,6 @@ type Linked struct {
 	Linked bool `json:"linked"`
 }
 
-// ProjectChanges are the settings a project update writes; a nil setting stays unchanged.
-type ProjectChanges struct {
-	Title            *string `json:"title"`
-	ShortDescription *string `json:"short_description"`
-	Readme           *string `json:"readme"`
-	Public           *bool   `json:"public"`
-	Closed           *bool   `json:"closed"`
-}
-
-func (p ProjectChanges) check() error {
-	if p.Title == nil && p.ShortDescription == nil && p.Readme == nil && p.Public == nil && p.Closed == nil {
-		return invalidRequest("name at least one of title, short_description, readme, public, or closed to change")
-	}
-	// GitHub ignores an empty short description or readme and answers with success, so an empty value would
-	// report a change that never happened.
-	if (p.ShortDescription != nil && *p.ShortDescription == "") || (p.Readme != nil && *p.Readme == "") {
-		return invalidRequest("short_description and readme need at least 1 character; GitHub ignores an empty " +
-			"value and cannot clear either through its API")
-	}
-	if p.Title != nil {
-		return checkProjectTitle(*p.Title)
-	}
-	return nil
-}
-
-func checkProjectTitle(title string) error {
-	return (IssueContent{Title: &title}).check(true)
-}
-
 // The mutations of the lifecycle. Every identifier and value travels as a variable; an update names only the
 // settings it changes.
 const (
@@ -380,30 +330,6 @@ func (c *Client) ownerID(ctx context.Context, op string, owner target) (string, 
 		return "", notFound(op, subject{in: owner})
 	}
 	return answer.Owner.ID, nil
-}
-
-// createProject creates one empty project of the bound owner.
-func (c *Client) createProject(ctx context.Context, title string) (*Created, error) {
-	const op = "create project"
-	if c.target.kind != kindOwner {
-		return nil, providerError(op, "this client is not bound to an owner")
-	}
-	ownerID, err := c.ownerID(ctx, op, c.target)
-	if err != nil {
-		return nil, err
-	}
-	var answer struct {
-		Create *projectAnswerJSON `json:"create"`
-	}
-	if err := c.mutate(ctx, op, createProjectMutation, map[string]any{"owner": ownerID, "title": title},
-		&answer); err != nil {
-		return nil, err
-	}
-	state, err := stateOf(op, c.target, answer.Create)
-	if err != nil {
-		return nil, err
-	}
-	return &Created{Created: *state}, nil
 }
 
 // copyProject copies the bound project into a new project of owner.
@@ -596,31 +522,6 @@ func refuseNewProject(resolved *config.Resolved, owner target) error {
 		return invalidRequest("owner is not available on this connection; pass another one")
 	}
 	return nil
-}
-
-func invokeProjectsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	var arguments struct {
-		Title string `json:"title"`
-	}
-	if err := json.Unmarshal(raw, &arguments); err != nil {
-		return nil, unreadable("create project")
-	}
-	owner, err := selectOwner(resolved, kindOwner, raw)
-	if err != nil {
-		return nil, err
-	}
-	if err := refuseNewProject(resolved, owner); err != nil {
-		return nil, err
-	}
-	if err := checkProjectTitle(arguments.Title); err != nil {
-		return nil, err
-	}
-	client, err := openAt(ctx, resolved, secrets, red, owner)
-	if err != nil {
-		return nil, err
-	}
-	return owner.locate(client.createProject(ctx, arguments.Title))
 }
 
 func invokeProjectsUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

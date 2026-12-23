@@ -78,8 +78,8 @@ var complianceSetPolicySettings = capability.Descriptor{
 		"GranularPrivacyCompliance); read the settings first with matomo.compliance.get. Names and texts in the " +
 		"answer are translated by Matomo and untrusted." + complianceSetNote +
 		complianceSentOnce,
-	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "update", "instance"},
-	Risk: complianceChangeRisk(capability.EffectUpdate), Provider: Provider,
+	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "delete", "instance"},
+	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + complianceSiteSchema + `,"settingValues":` +
 		`{"type":"object","minProperties":1,"maxProperties":50,"propertyNames":{"pattern":"` + policySettingPattern +
 		`"},"additionalProperties":{"type":"boolean"}}},"required":["policy","settingValues"],"additionalProperties":false}`),
@@ -104,8 +104,8 @@ var complianceEnforce = capability.Descriptor{
 		"cannot be restored through the API. It needs Matomo 5.14.0 and Matomo's granular compliance feature " +
 		"(feature flag GranularPrivacyCompliance); read the policy first with matomo.compliance.get. Names and texts in the answer are translated by " +
 		"Matomo and untrusted." + complianceSetNote + "; offered only where a connection's tools list names it" + complianceSentOnce,
-	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "execute", "instance"},
-	Risk: complianceChangeRisk(capability.EffectExecute), Provider: Provider, RequiresToolAllowList: true,
+	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "delete", "instance"},
+	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + complianceSiteSchema +
 		`},"required":["policy"],"additionalProperties":false}`),
 	OutputSchema: complianceSettingsOutput,
@@ -123,8 +123,8 @@ var complianceSetStatus = capability.Descriptor{
 		"the instance off. Mixing it with matomo.compliance.set-policy-settings gives states that are hard to " +
 		"follow. It needs Matomo 5.9.0. The answer only echoes the value sent; read the result with " +
 		"matomo.compliance.get." + complianceSetNote + complianceSentOnce,
-	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "update", "instance"},
-	Risk: complianceChangeRisk(capability.EffectUpdate), Provider: Provider,
+	Tags: []string{"matomo", "gdpr", "privacy", "compliance", "policy", "delete", "instance"},
+	Risk: complianceChangeRisk(capability.EffectDelete), Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + complianceSiteSchema + `,"enforce":{"type":"boolean"}},` +
 		`"required":["policy","enforce"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"policy":{"type":"string"},"enforce":{"type":"boolean"}},` +

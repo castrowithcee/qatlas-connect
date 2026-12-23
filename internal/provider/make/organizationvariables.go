@@ -52,9 +52,10 @@ var organizationVariablesList = capability.Descriptor{
 		"and is_system; takes no arguments, the organization is always the connection's own. Values may be secret. " +
 		"Without the customVariables license Make reports only system variables, so custom_count 0 can mean " +
 		"that the feature is unavailable. Offered only on an organization connection. Needs the " +
-		"organization-variables:read scope",
+		"organization-variables:read scope. Offered only by a connection whose tools list names it, in no profile",
 	Tags: []string{"make", "organization", "variables", "list", "automation"}, Risk: organizationVariablesReadRisk, Provider: Provider,
-	InputSchema: json.RawMessage(emptyInput),
+	RequiresToolAllowList: true,
+	InputSchema:           json.RawMessage(emptyInput),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"organization_id":{"type":"integer"},` +
 		`"variables":{"type":"array","items":` + variableSchema + `},"count":{"type":"integer"},` +
 		`"custom_count":{"type":"integer"},"system_count":{"type":"integer"},"omitted":{"type":"integer"}},` +

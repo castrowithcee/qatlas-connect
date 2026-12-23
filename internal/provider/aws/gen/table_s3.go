@@ -7,7 +7,7 @@ import "slices"
 const deferS3 = "not curated yet; the S3 service package decides effect, confirmation and bucket target first"
 
 // s3Table curates the s3 model. The bucket and object tools without a local file are tools; every other operation waits for the S3 tools that follow.
-var s3Table = Table{
+var s3Table = withholdNewer(Table{
 	Service: "s3", Segment: "s3", Geltung: Regional,
 	Operations: slices.Concat(s3BucketTools, s3BucketWriteTools, s3ConfigTools, s3ConfigWriteTools, s3ObjectLockTools, s3PolicyTools, s3PolicyWriteTools, s3ObjectTools, s3TransferTools, s3ReportTools, s3TuningTools, s3MultipartTools),
 	// These S3 lists continue at a KeyMarker with a second marker, which the model leaves out of its paging.
@@ -59,5 +59,8 @@ var s3Table = Table{
 		{Operation: "UpdateBucketMetadataJournalTableConfiguration", Reason: deferS3},
 		{Operation: "UpdateObjectEncryption", Reason: deferS3},
 		{Operation: "WriteGetObjectResponse", Reason: deferS3},
+		{Operation: "GetBucketDefaultStorageClass", Reason: deferNewer},
+		{Operation: "GetPart", Reason: deferNewer},
+		{Operation: "PutBucketDefaultStorageClass", Reason: deferNewer},
 	},
-}
+}, newerS3)

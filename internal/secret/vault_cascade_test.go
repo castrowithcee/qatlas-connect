@@ -34,7 +34,7 @@ func approveWiki(t *testing.T, v *vault.Vault) {
 	}
 }
 
-// vaultFixture builds a resolver whose vault is a fresh, unencrypted vault in a temporary directory. ask
+// vaultFixture builds a resolver whose vault is one in a temporary directory that does not exist yet. ask
 // stands in for the terminal: nil means none is attached.
 func vaultFixture(t *testing.T, ask vault.PassphraseFunc) (*Resolver, *vault.Vault, *redact.Redactor) {
 	t.Helper()
@@ -52,7 +52,7 @@ func TestResolveVault(t *testing.T) {
 		derived := DerivedEnvName(credName, role)
 		red := &redact.Redactor{}
 		v := vault.New(t.TempDir())
-		if err := v.Set(credName, role, canaryVault, nil); err != nil {
+		if err := v.Set(credName, role, canaryVault, offeringPassphrase("s3cret")); err != nil {
 			t.Fatalf("vault Set() = %v", err)
 		}
 		env := map[string]string{derived: canaryEnv}
@@ -67,13 +67,13 @@ func TestResolveVault(t *testing.T) {
 		}
 	})
 
-	t.Run("an unencrypted vault delivers without asking for a passphrase", func(t *testing.T) {
+	t.Run("a vault unlocked here delivers without asking for a passphrase", func(t *testing.T) {
 		r, v, red := vaultFixture(t, nil)
-		if err := v.Set(credName, role, canaryVault, nil); err != nil {
+		if err := v.Set(credName, role, canaryVault, offeringPassphrase("s3cret")); err != nil {
 			t.Fatalf("vault Set() = %v", err)
 		}
-
-		got, err := r.Resolve(context.Background(), credName, vaultCred(), role)
+		approveWiki(t, v)
+		got, err := r.Resolve(throughWiki(), credName, vaultCred(), role)
 		if err != nil {
 			t.Fatalf("Resolve() = %v", err)
 		}

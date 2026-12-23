@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -196,6 +197,40 @@ func TestPropertiesListSendsTheFilterAndSetsItForABoundAccount(t *testing.T) {
 		_ = json.Unmarshal([]byte(propertyJSON), &want)
 		if json.Unmarshal([]byte(result), &out) != nil || len(out.Properties) != 1 || out.Properties[0] != want {
 			t.Errorf("result = %s", result)
+		}
+	}
+}
+
+// The filter is only an optimization: a property whose account is not bound, or not named, is left out.
+func TestPropertiesListDropsPropertiesOutsideTheTargets(t *testing.T) {
+	const page = `{"properties":[` +
+		`{"name":"properties/1","parent":"accounts/100","account":"accounts/100"},` +
+		`{"name":"properties/2","parent":"properties/1","account":"accounts/100"},` +
+		`{"name":"properties/3","parent":"accounts/999","account":"accounts/999"},` +
+		`{"name":"properties/4","parent":"properties/3","account":"accounts/999"},` +
+		`{"name":"properties/5"}]}`
+	for _, c := range []struct {
+		connection string
+		want       []string
+	}{
+		{"account", []string{"properties/1", "properties/2"}},
+		{"mixed", []string{"properties/1", "properties/2"}},
+		{"read", []string{"properties/1", "properties/2", "properties/3", "properties/4", "properties/5"}},
+	} {
+		env := newEnv(t, &fakeGoogle{api: always(http.StatusOK, page)})
+		result, err := env.call(propertiesListID, c.connection, `{"filter":"parent:accounts/100"}`)
+		var out struct {
+			Properties []property `json:"properties"`
+		}
+		if err != nil || json.Unmarshal([]byte(result), &out) != nil {
+			t.Fatalf("%s: %s, %v", c.connection, result, err)
+		}
+		var got []string
+		for _, p := range out.Properties {
+			got = append(got, string(p.Name))
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: properties = %v, want %v", c.connection, got, c.want)
 		}
 	}
 }

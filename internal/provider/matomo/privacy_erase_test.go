@@ -128,7 +128,7 @@ func TestEraseToolsAreListedOnlyAndInNoProfile(t *testing.T) {
 		sensitivity string
 	}{
 		"matomo.data-subjects.delete": {capability.EffectDelete, dataSubjectsSensitive},
-		"matomo.raw-data.anonymize":   {capability.EffectUpdate, rawDataSensitive},
+		"matomo.raw-data.anonymize":   {capability.EffectDelete, rawDataSensitive},
 		"matomo.data-purge.run":       {capability.EffectExecute, rawDataSensitive},
 	} {
 		d, _, found := reg.Lookup(id)

@@ -33,18 +33,25 @@ var sesJobWriteTools = []Operation{
 			"(import_destination.suppression_list_destination with the action PUT or DELETE) or into a contact list " +
 			"(import_destination.contact_list_destination with the list name and the action PUT or DELETE). The file is " +
 			"read by SES from import_data_source.s3_url (s3://BUCKET/KEY) and holds addresses of third parties; its content " +
-			"is never returned by this tool. " + sesJobBucketRule + "Returns the job ID; follow the job with " +
+			"is never returned by this tool. With the action PUT, contact_list_destination.email_address_validation can " +
+			"import only addresses that pass validation; it then also needs ses:GetEmailAddressInsights and " +
+			"ses:GetSuppressedDestination. " + sesJobBucketRule + "Returns the job ID; follow the job with " +
 			"aws.ses.import-job.get. Needs ses:CreateImportJob. " + sesJobUnclear + " " + sesWriteRule,
 		Arguments: map[string]Argument{
-			"ImportDestination": {Description: "Where the addresses go: suppression_list_destination with suppression_list_import_action, or contact_list_destination with contact_list_name and contact_list_import_action (PUT or DELETE)"},
-			"ImportDataSource":  {Description: "s3_url of the file as s3://BUCKET/KEY and its data_format (CSV or JSON)"},
+			"ImportDestination": {Description: "Where the addresses go: suppression_list_destination with suppression_list_import_action, or contact_list_destination with " +
+				"contact_list_name and contact_list_import_action (PUT or DELETE), and with PUT optionally " +
+				"email_address_validation: status (ENABLED or DISABLED) and confidence_verdict_threshold (MEDIUM, HIGH, MANAGED)"},
+			"ImportDataSource": {Description: "s3_url of the file as s3://BUCKET/KEY and its data_format (CSV or JSON)"},
 		},
 		Fields:     map[string]Field{"JobId": {Description: "ID of the new job"}},
-		Guards:     []string{"ses-job-url"},
+		Guards:     []string{"ses-job-url", "ses-import-validation"},
 		Readback:   "ses-job-bucket",
 		SampleArgs: `{"import_destination":{"suppression_list_destination":{"suppression_list_import_action":"PUT"}},"import_data_source":{"s3_url":"s3://aaa/a","data_format":"CSV"}}`,
-		Examples:   []Example{{Description: "Import a file of addresses into the suppression list", Arguments: `{"region":"eu-central-1","import_destination":{"suppression_list_destination":{"suppression_list_import_action":"PUT"}},"import_data_source":{"s3_url":"s3://my-bucket/addresses.csv","data_format":"CSV"}}`}},
-	}, "create", "non-idempotent", "import"),
+		Examples: []Example{
+			{Description: "Import a file of addresses into the suppression list", Arguments: `{"region":"eu-central-1","import_destination":{"suppression_list_destination":{"suppression_list_import_action":"PUT"}},"import_data_source":{"s3_url":"s3://my-bucket/addresses.csv","data_format":"CSV"}}`},
+			{Description: "Import validated contacts into a contact list", Arguments: `{"region":"eu-central-1","import_destination":{"contact_list_destination":{"contact_list_name":"newsletter","contact_list_import_action":"PUT","email_address_validation":{"status":"ENABLED","confidence_verdict_threshold":"HIGH"}}},"import_data_source":{"s3_url":"s3://my-bucket/contacts.csv","data_format":"CSV"}}`},
+		},
+	}, "delete", "non-idempotent", "import"),
 	sesJobWrite(Operation{
 		Operation: "CreateExportJob", Object: "export-job", Action: "create",
 		Title: "Start an SES export job",
@@ -95,6 +102,7 @@ func sesJobWrite(op Operation, effect, idempotency string, tags ...string) Opera
 func init() {
 	declareGuards(
 		"ses-job-url",
+		"ses-import-validation",
 	)
 	declareReadbacks(
 		"ses-job-bucket",

@@ -5,7 +5,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Infomaniak kChat channels
@@ -22,7 +22,8 @@ The channels tools of the [Infomaniak kChat provider](README.md). The effects an
 - `channels.update`, `.archive`, `.restore`, `.privacy`, and the `channel-members` tools bind their channel
   with the live check and refuse direct and group channels; `channels.update`, `.archive`, and `.privacy`
   also refuse archived channels, and `.restore` accepts only archived ones. `channel-members.add` proves each
-  user a current member of the channel's own team, not merely of some bound team.
+  user a current member of the channel's own team, not merely of some bound team, and reads a given
+  `post_root_id` to prove it is a thread root of that channel.
 - `channel-members.list` binds its channel like the other member tools. Read state and notification settings
   of other members are returned for reachable channels only, like every member field.
 - `archived-channels.list` takes a bound `team_id`, checked locally, and drops channels of other teams,
@@ -38,7 +39,7 @@ The channels tools of the [Infomaniak kChat provider](README.md). The effects an
 - `categories.update` changes only the `display_name` of a custom category and its reachable `channel_ids`;
   other properties are written back as read, and channels the connection cannot reach stay in the category,
   after the given ones. System categories accept only `channel_ids`; `categories.create` and `.delete` handle
-  only `custom` ones. Category order is not offered.
+  only `custom` ones. `categories.delete` also takes excluded channels out of the deleted category of the own sidebar. Category order is not offered.
 - `channel-notifications.update` sends only the given fields and no direct or group channel.
 - Read state is always the token's own, never an argument, and the marks are idempotent. `channels.unread`
   reads only the bound channel. `channels.mark-read` is kChat's channel view, so it also
