@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -26,6 +27,24 @@ const (
 	vaultPass  = "target-vault-pass"
 )
 
+// decrypted is the plain text of the export at path, as 'age -d' gives it.
+func decrypted(t *testing.T, path string) string {
+	t.Helper()
+	id, err := age.NewScryptIdentity(exportPass)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := age.Decrypt(strings.NewReader(readFile(t, path)), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(plain)
+}
+
 // secretExport writes an export with the secret of wiki-vault through the core, which is the only way to
 // make one, and returns its path. With encrypt the file is an age file at a low work factor.
 func secretExport(t *testing.T, encrypt bool) string {
@@ -40,12 +59,16 @@ func secretExport(t *testing.T, encrypt bool) string {
 	svc := manage.New(config.NewStore(configIn(dir), sharedRegistry()), secrets, connlog.SurfaceCLI, red)
 	file := filepath.Join(t.TempDir(), "secrets.yaml")
 	res, err := svc.ExportConfigWithSecrets(manage.ExportSelection{All: true, Defaults: true}, file,
-		manage.SecretExport{Unencrypted: true})
+		manage.SecretExport{ExportPassphrase: offeringPassphrase(exportPass)})
 	if err != nil || len(res.SecretsIncluded) != 1 {
 		t.Fatalf("ExportConfigWithSecrets() = %+v, %v", res, err)
 	}
+	// The core only writes encrypted files; the plain one a person decrypts it to is made here.
+	plain := decrypted(t, file)
+	if err := os.WriteFile(file, []byte(plain), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if encrypt {
-		plain := readFile(t, file)
 		recipient, err := age.NewScryptRecipient(exportPass)
 		if err != nil {
 			t.Fatal(err)

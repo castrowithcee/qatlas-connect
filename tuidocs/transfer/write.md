@@ -17,7 +17,7 @@ A file that exists is never replaced. Choose another name then. The new file can
 
 ## The preview
 
-It names the file and what goes along. For a service or credential you did not tick yourself, it names the connection that needs it. Secrets are named, never shown. Look for a line `warning`: it tells you when secrets would be readable in the file.
+It names the file and what goes along. For a service or credential you did not tick yourself, it names the connection that needs it. Secrets are named, never shown.
 
 - {save} writes the file, or hands the text to the clipboard.
 - {back} goes a step back. Nothing has been written up to now.

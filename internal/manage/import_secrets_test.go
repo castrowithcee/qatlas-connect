@@ -149,7 +149,7 @@ func clearSSH(t *testing.T) {
 
 func plainSecretsExport(t *testing.T) string {
 	t.Helper()
-	out, _ := exportWithSecrets(t, secretsWorld(t), SecretExport{Unencrypted: true})
+	out, _ := plainWithSecrets(t, secretsWorld(t), SecretExport{})
 	return out
 }
 

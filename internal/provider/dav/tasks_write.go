@@ -25,13 +25,15 @@ type TaskInput struct {
 	Percent     int      `json:"percent"`
 	Categories  []string `json:"categories"`
 	ParentUID   string   `json:"parent_uid"`
+	TaskExtras
 }
 
 // TaskDraft is a validated task, ready to be encoded with a UID.
 type TaskDraft struct {
 	title, description, status, parent, productID string
 	priority, percent                             int
-	due                                           *ical.Prop
+	due, start                                    *ical.Prop
+	location, url                                 string
 	categories                                    []string
 }
 
@@ -61,11 +63,14 @@ func NewTaskDraft(op, productID string, input TaskInput) (*TaskDraft, error) {
 		return nil, err
 	}
 	if input.Due != "" {
-		due, err := dueProp(input.Due)
+		due, err := momentProp(ical.PropDue, input.Due)
 		if err != nil {
 			return nil, provider.Fail(op, "due must be a date YYYY-MM-DD or an RFC 3339 time")
 		}
 		draft.due = due
+	}
+	if err := draft.setExtras(input.TaskExtras); err != nil {
+		return nil, err
 	}
 	if err := draft.setCategories(op, input.Categories); err != nil {
 		return nil, err
@@ -117,15 +122,16 @@ func (draft *TaskDraft) setCategories(op string, categories []string) error {
 	return nil
 }
 
-func dueProp(value string) (*ical.Prop, error) {
+// momentProp reads a date or an RFC 3339 time, the latter stored in UTC.
+func momentProp(name, value string) (*ical.Prop, error) {
 	if day, err := time.Parse(dateLayout, value); err == nil {
-		return dateProp(ical.PropDue, day), nil
+		return dateProp(name, day), nil
 	}
 	moment, err := time.Parse(time.RFC3339, value)
 	if err != nil {
 		return nil, err
 	}
-	return valueProp(ical.PropDue, moment.UTC().Format(icalUTC), ""), nil
+	return valueProp(name, moment.UTC().Format(icalUTC), ""), nil
 }
 
 // Encode renders the draft as one iCalendar object. Text values are escaped by the encoder library, so a
@@ -160,6 +166,7 @@ func (d *TaskDraft) Encode(op, uid string, carry TaskCarry, now time.Time) (stri
 	if d.due != nil {
 		task.Props.Set(d.due)
 	}
+	d.addExtras(task)
 	if len(d.categories) > 0 {
 		prop := ical.NewProp(ical.PropCategories)
 		prop.SetTextList(d.categories)

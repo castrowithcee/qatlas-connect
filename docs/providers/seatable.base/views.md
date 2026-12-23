@@ -36,7 +36,9 @@ names it. The shared rules are in [the README](README.md#shared-boundaries).
 - A view setting that exceeds the size bounds (4096 bytes serialized, 8 levels, or 1000 elements) is left out,
   never shortened, and named in `omitted_fields`.
 - `views.create` makes an empty view; filters, sorts, and hidden columns are set afterwards with
-  `views.update`.
+  `views.update`. `type` and `is_locked` can only be set here, since `views.update` takes neither: a locked view is
+  unlocked in SeaTable. `type: archive` makes a view on the big data storage, which the base needs to have
+  enabled.
 - `views.update` changes only the given parts. Every column is checked against the table metadata, may be
   named by name or key, and is sent as its key; an unknown column is refused before the request. An empty
   update is refused.
