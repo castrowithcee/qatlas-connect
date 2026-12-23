@@ -119,9 +119,9 @@ var usersGet = capability.Descriptor{
 var usersSetRole = capability.Descriptor{
 	ID: Provider + ".users.set-role", Version: 1, Title: "Change an n8n user's instance role",
 	Description: "Set the instance role of one existing user (global:admin, global:member, global:chatUser; " +
-		"never global:owner). " + userInstanceNote,
+		"never global:owner). " + userInstanceNote + ". Offered only where a connection's tools list names it",
 	Tags: []string{"n8n", "users", "role", "automation"},
-	Risk: userChangeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent), Provider: Provider,
+	Risk: userChangeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"user_id":` + targetIDSchema + `,` +
 		`"role":` + userRoleSchema + `},"required":["user_id","role"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"user_id":{"type":"string"},` +
