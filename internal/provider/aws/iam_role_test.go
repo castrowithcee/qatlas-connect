@@ -31,7 +31,7 @@ var iamWriteTools = []struct {
 	{"aws.iam.instance-profile.create", capability.EffectCreate, capability.IdempotencyNonIdempotent, false},
 	{"aws.iam.instance-profile.delete", capability.EffectDelete, capability.IdempotencyNonIdempotent, false},
 	{"aws.iam.instance-profile.add-role", capability.EffectUpdate, capability.IdempotencyNonIdempotent, false},
-	{"aws.iam.instance-profile.remove-role", capability.EffectUpdate, capability.IdempotencyNonIdempotent, true},
+	{"aws.iam.instance-profile.remove-role", capability.EffectDelete, capability.IdempotencyNonIdempotent, true},
 }
 
 // The operations that stay out of the role tools: service-linked roles and the deprecated description update.
