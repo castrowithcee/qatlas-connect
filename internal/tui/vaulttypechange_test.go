@@ -7,6 +7,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // Switching a stored vault credential to the system keyring or to env while the vault still holds a secret
@@ -19,7 +20,7 @@ func TestVaultTypeChangeRefusedWhileASecretIsStored(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "qconnect")
 			path := filepath.Join(dir, "config.yaml")
 			store := newTestStore(t, path)
-			secrets, _ := newVaultResolver(t, dir)
+			secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
 
 			cfg := newTestConfig(t)
 			mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeVault}))

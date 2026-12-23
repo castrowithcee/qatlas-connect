@@ -428,7 +428,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 
 // vaultOfferFromForm reads a masked vault passphrase form's two fields, the same offer 'qconnect credential
 // set' and internal/tui's own guided setup make for the vault's very first secret: a passphrase typed twice
-// becomes the vault's encryption; leaving both empty keeps the vault unencrypted. It is harmless to pass on
+// becomes the vault's encryption; leaving both empty is refused by the vault. It is harmless to pass on
 // every vault write, since vault.Vault.Set only ever consults it when the vault does not exist yet.
 func vaultOfferFromForm(r *http.Request) vault.PassphraseFunc {
 	return func(string) (string, error) {
@@ -516,8 +516,7 @@ const credentialTemplates = `
 <fieldset class="field">
 <legend>Vault passphrase</legend>
 <p class="hint">Only used if this credential's secrets go to the vault and this is the vault's very first secret.
-Leave both empty and it stays unencrypted: its secrets are then readable by anyone who can read that file.
-Type a passphrase, twice, to encrypt it instead.</p>
+The vault needs a passphrase then: type it twice. Without one nothing is stored.</p>
 <div class="field">
 <label for="vault-passphrase">New passphrase</label>
 <input id="vault-passphrase" type="password" name="vault_passphrase" autocomplete="new-password">
@@ -836,7 +835,7 @@ Type a passphrase, twice, to encrypt it instead.</p>
 <fieldset class="field">
 <legend>Vault passphrase</legend>
 <p class="hint">Only used if this credential's secrets go to the vault and this is the vault's very first secret.
-Leave both empty and it stays unencrypted. Type a passphrase, twice, to encrypt it instead.</p>
+The vault needs a passphrase then: type it twice. Without one nothing is stored.</p>
 <div class="field">
 <label for="vault-passphrase">New passphrase</label>
 <input id="vault-passphrase" type="password" name="vault_passphrase" autocomplete="new-password">

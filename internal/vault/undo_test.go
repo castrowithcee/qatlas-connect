@@ -2,7 +2,10 @@ package vault
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func mustGet(t *testing.T, v *Vault, name, role string) (string, bool) {
@@ -16,6 +19,7 @@ func mustGet(t *testing.T, v *Vault, name, role string) (string, bool) {
 
 func TestSetUndoableAbsentRemovesTheRole(t *testing.T) {
 	v := New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	undo, err := v.SetUndoable("c", "r", "value", nil)
 	if err != nil {
 		t.Fatalf("SetUndoable() = %v", err)
@@ -30,6 +34,7 @@ func TestSetUndoableAbsentRemovesTheRole(t *testing.T) {
 
 func TestSetUndoableUnencryptedRestoresOrRemoves(t *testing.T) {
 	v := New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("c", "old", "old-value", nil); err != nil {
 		t.Fatal(err)
 	}

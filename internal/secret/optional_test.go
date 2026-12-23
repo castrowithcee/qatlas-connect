@@ -61,7 +61,7 @@ func TestResolveOptional(t *testing.T) {
 			return NewWith(nil, nil, nil, &redact.Redactor{}), keyringCred()
 		},
 		"vault without an entry": func(t *testing.T) (*Resolver, config.Credential) {
-			r, v, _ := vaultFixture(t, nil)
+			r, v, _ := plainVaultFixture(t, nil)
 			if err := v.Set(credName, "other", canaryVault, nil); err != nil {
 				t.Fatal(err)
 			}
