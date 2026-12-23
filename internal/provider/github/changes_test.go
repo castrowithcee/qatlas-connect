@@ -770,7 +770,7 @@ func TestCreatePlannedIssue(t *testing.T) {
 		fields(t, `{"Status":"Todo","Priority":"P1"}`))
 	if err != nil || !planning.Complete || planning.Issue == nil || planning.Issue.Number != 101 ||
 		planning.Issue.Repository != "octo-org/example" || planning.ItemID != "PVTI_for_I_created" ||
-		results(planning) != "Priority=updated,Status=updated" {
+		results(&planning.Planning) != "Priority=updated,Status=updated" {
 		t.Fatalf("CreatePlannedIssue() = %+v, %v", planning, err)
 	}
 	requests := f.recorded()
@@ -810,7 +810,7 @@ func TestCreatePlannedIssue(t *testing.T) {
 	planning, err = c.CreatePlannedIssue(context.Background(), "octo-org/example", IssueContent{Title: &title},
 		fields(t, `{"Status":"Todo"}`))
 	if err != nil || planning.Complete || planning.Issue == nil || planning.ItemID != "" ||
-		results(planning) != "Status=not_sent" || !strings.Contains(planning.Error, "created but not added") {
+		results(&planning.Planning) != "Status=not_sent" || !strings.Contains(planning.Error, "created but not added") {
 		t.Errorf("CreatePlannedIssue() = %+v, %v; want the created issue with the failed add", planning, err)
 	}
 	if _, mutations, _ := split(f.recorded()[before:]); len(mutations) != 1 {

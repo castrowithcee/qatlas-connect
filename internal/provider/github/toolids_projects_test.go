@@ -14,7 +14,7 @@ func init() {
 		{id: "github.project-fields.delete", allow: true, output: DeletedField{}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyUnknown)},
 		{id: "github.project-fields.list", output: FieldSchema{}, risk: readRisk},
 		{id: "github.project-fields.update", output: ChangedField{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
-		{id: "github.project-issues.create", output: Planning{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
+		{id: "github.project-issues.create", output: PlannedIssue{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
 		{id: "github.project-items.add", output: Planning{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyIdempotent)},
 		{id: "github.project-items.archive", output: Archived{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
 		{id: "github.project-items.delete", allow: true, output: DeletedItem{}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyIdempotent)},
