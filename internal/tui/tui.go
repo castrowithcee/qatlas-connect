@@ -484,6 +484,8 @@ type Model struct {
 	findings *findingsState
 	// rename is the dry run of screenRename while it is open.
 	rename *renameState
+	// renaming is true while the dry run or the write of a rename runs; see renamerun.go.
+	renaming bool
 	// export and imp are the guided export or import of screenTransfer while one is open; never both.
 	export *exportState
 	imp    *importState
@@ -955,6 +957,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handlePlannedVaultMigrate(msg)
 	case vaultMigrateWrittenMsg:
 		return m, m.handleVaultMigrateWritten(msg)
+	case renameAnswer:
+		return m, msg.apply(m)
 	case setupSavedMsg:
 		return m, m.setupSaved(msg)
 	case payloadSavedMsg:
@@ -3121,11 +3125,7 @@ func (m *Model) commitForm() tea.Cmd {
 // askFormRename); otherwise the core owns every rule, including that a name must not be empty.
 func (m *Model) commitConsented(consent *manage.CertificateConsent) tea.Cmd {
 	if to, ok := m.formRename(); ok {
-		cmd := m.askFormRename(to)
-		if m.rename != nil {
-			m.rename.consent = consent
-		}
-		return cmd
+		return m.askFormRename(to, consent)
 	}
 	return m.save(m.entryKey().value(), consent)
 }
