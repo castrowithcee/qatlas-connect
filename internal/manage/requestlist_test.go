@@ -44,6 +44,28 @@ func TestOpenRequestsCleansTheReasonAndOrdersEntries(t *testing.T) {
 	}
 }
 
+// The wished name and the project of a request are cleaned like its reason.
+func TestOpenRequestsRedactsTheWishedNameAndProject(t *testing.T) {
+	w := newDecisionWorld(t, false)
+	const known = "synthetic-known-secret-7d3a"
+	w.svc = New(w.store, newFakeSecrets(), connlog.SurfaceTUI, redactorOf(known)).WithVaultProcessSupport(false).
+		WithRequests(RequestSource{Queue: w.queue, Tools: w.tools, Now: w.svc.requests.Now})
+	_, err := w.queue.Add(accessrequest.Env{Config: w.load(), Tools: w.tools, Now: decisionEpoch}, accessrequest.Input{
+		Kind: accessrequest.KindCreateConnection, Connection: "x-" + known, Provider: "wiki",
+		Tools: []string{"wiki.pages.get"}, Project: "/work/" + known,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.svc.OpenRequests()
+	if err != nil || len(got) != 1 {
+		t.Fatalf("OpenRequests() = %v, %v", got, err)
+	}
+	if r := got[0]; strings.Contains(r.Connection+r.Project, known) {
+		t.Errorf("request = %+v", r)
+	}
+}
+
 func TestOpenRequestsWithoutASourceIsEmpty(t *testing.T) {
 	w := newDecisionWorld(t, false)
 	svc := New(w.store, newFakeSecrets(), connlog.SurfaceTUI, nil)
