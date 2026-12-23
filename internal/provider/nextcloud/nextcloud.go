@@ -287,7 +287,7 @@ func Register(reg *capability.Registry) error {
 				"sessions, create a new app password; it is revocable on its own and is what Nextcloud " +
 				"expects from a WebDAV client, especially with two-factor or external authentication",
 		}},
-		Groups: toolGroups, ServiceLevel: true, RenamedTools: renamedTools,
+		Groups: toolGroups, ServiceLevel: true,
 		Target: config.TargetMetadata{
 			Label:    "targets",
 			Required: true,
