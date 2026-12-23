@@ -31,7 +31,7 @@ func (c *Client) sendLivePhoto(ctx context.Context, video, still mediaItem, o me
 			files = append(files, filePart{field: name, name: item.name, data: item.data})
 		}
 	}
-	fields = append(fields, o.captionFields()...)
+	fields = append(append(fields, o.captionFields()...), o.detailFields()...)
 	client := c
 	if files != nil {
 		client = c.withUploadTimeout()
