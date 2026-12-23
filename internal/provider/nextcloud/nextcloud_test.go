@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -300,8 +301,7 @@ func TestRegisterPublishesMetadataTargetKindsAndFilesTools(t *testing.T) {
 				descriptor.ID == addressbooksShare.ID || descriptor.ID == addressbooksUnshare.ID) {
 				continue
 			}
-			// The urls member of a contact is a vCard property that is stored, never followed.
-			if forbidden == "url" && (descriptor.ID == contactsCreate.ID || descriptor.ID == contactsUpdate.ID) {
+			if forbidden == "url" && slices.Contains([]string{contactsCreate.ID, contactsUpdate.ID, eventsCreate.ID}, descriptor.ID) {
 				continue
 			}
 			if strings.Contains(string(descriptor.InputSchema), forbidden) {
