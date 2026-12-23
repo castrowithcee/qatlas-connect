@@ -231,7 +231,7 @@ func marshalHits(h Hits, common bool) ([]byte, error) {
 			if !field.use {
 				continue
 			}
-			value, err := json.Marshal(field.value)
+			value, err := EncodeJSON(field.value)
 			if err != nil {
 				return nil, err
 			}
@@ -268,13 +268,13 @@ type SearchResponse struct {
 // its fields declare.
 func (r SearchResponse) MarshalJSON() ([]byte, error) {
 	if len(r.Groups) > 0 {
-		return json.Marshal(struct {
+		return EncodeJSON(struct {
 			Connections []string       `json:"connections,omitempty"`
 			Groups      []ToolGroupHit `json:"groups"`
 		}{r.Connections, r.Groups})
 	}
 	type plain SearchResponse
-	return json.Marshal(plain(r))
+	return EncodeJSON(plain(r))
 }
 
 // TOONPayload returns the answer with its entries in the common field set, which TOON prints as a table.
@@ -798,13 +798,13 @@ type ToolsResponse struct {
 // MarshalJSON writes the grouped answer without tools, and every other answer as its fields declare.
 func (r ToolsResponse) MarshalJSON() ([]byte, error) {
 	if len(r.Groups) > 0 {
-		return json.Marshal(struct {
+		return EncodeJSON(struct {
 			Connections []string       `json:"connections,omitempty"`
 			Groups      []ToolGroupHit `json:"groups"`
 		}{r.Connections, r.Groups})
 	}
 	type plain ToolsResponse
-	return json.Marshal(plain(r))
+	return EncodeJSON(plain(r))
 }
 
 // TOONPayload returns the answer with its entries in the common field set, which TOON prints as a table.
@@ -1210,7 +1210,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	}
 	// Only what passed the output schema is compacted: empty values are dropped afterwards, for every
 	// provider alike, so CLI and MCP publish the same result.
-	result, err := json.Marshal(dropEmpty(selectFields(descriptor, request.Fields, request.Full,
+	result, err := EncodeJSON(dropEmpty(selectFields(descriptor, request.Fields, request.Full,
 		dropImplied(descriptor, request.Arguments, normalized))))
 	if err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)

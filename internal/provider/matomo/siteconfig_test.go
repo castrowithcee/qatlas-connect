@@ -19,7 +19,7 @@ func TestTrackingCodeJavascriptSendsEveryDocumentedParameter(t *testing.T) {
 		`"customCampaignKeywordParam":"ck","doNotTrack":true,"disableCookies":true,"trackNoScript":true,`+
 		`"crossDomain":true,"forceMatomoEndpoint":true,"excludedQueryParams":["x","y"],`+
 		`"excludedReferrers":["r.example.test"],"disableCampaignParameters":true}`)
-	if err != nil || !strings.Contains(result, `"code":"\u003cscript\u003evar _paq=[];\u003c/script\u003e"`) {
+	if err != nil || !strings.Contains(result, `"code":"<script>var _paq=[];</script>"`) {
 		t.Fatalf("result = %s, err = %v", result, err)
 	}
 	form := calls[len(calls)-1].form
@@ -42,7 +42,7 @@ func TestTrackingCodeImageDefaultsToTheConnectionAddress(t *testing.T) {
 		"SitesManager.getImageTrackingCode": func(call) *http.Response { return ok(`{"value":"&lt;img&gt;"}`) },
 	}).handler(t))
 	result, err := env.invoke("matomo.tracking-code.get", "open", `{"idSite":1,"kind":"image","actionName":"A","idGoal":2,"revenue":4.5}`)
-	if err != nil || !strings.Contains(result, `"code":"\u0026lt;img\u0026gt;"`) {
+	if err != nil || !strings.Contains(result, `"code":"&lt;img&gt;"`) {
 		t.Fatalf("result = %s, err = %v", result, err)
 	}
 	form := calls[len(calls)-1].form
