@@ -77,15 +77,16 @@ var s3ConfigTools = slices.Concat([]Operation{
 // s3ConfigWriteTools are the lifecycle and CORS writes, replacing and removing the rules of a bucket, and the payer write.
 var s3ConfigWriteTools = []Operation{
 	s3BucketWrite(Operation{
-		Operation: "PutBucketLifecycleConfiguration", Object: "lifecycle", Action: "put", Effect: "update", Idempotency: "idempotent",
-		Title: "Set the lifecycle rules of an S3 bucket",
+		Operation: "PutBucketLifecycleConfiguration", Object: "lifecycle", Action: "put", Effect: "delete", Idempotency: "idempotent",
+		ListedOnly: true,
+		Title:      "Set the lifecycle rules of an S3 bucket",
 		Description: "Replace all lifecycle rules of a bucket with the given ones; rules not given are removed, so repeat what is to " +
 			"stay. A rule with expiration deletes objects after the given days or on the given date, and a rule with " +
 			"noncurrent version expiration deletes noncurrent versions after the given days, each limited to the objects " +
 			"its filter selects (prefix, tag, size). A rule without a filter, or with an empty prefix, covers the whole " +
 			"bucket. The old rule-level prefix is not offered: when writing back a rule that a read showed with a rule-level prefix, set filter.prefix to the same value, or the rule covers the whole bucket. Deleted data cannot be restored unless versioning keeps it. Rules with transitions move objects " +
 			"to other storage classes, which S3 bills. Each rule needs an ID and the status Enabled or Disabled. " +
-			"Needs s3:PutLifecycleConfiguration.",
+			"Offered only by a connection whose tools list names it. Needs s3:PutLifecycleConfiguration.",
 		Arguments: map[string]Argument{
 			"LifecycleConfiguration":             {Description: "rules, each with id, status, filter (prefix, tag with key and value, object_size_greater_than, object_size_less_than, or and with prefix, tags and sizes), expiration (days, date, or expired_object_delete_marker), transitions (days or date, storage_class), noncurrent_version_expiration (noncurrent_days, newer_noncurrent_versions), noncurrent_version_transitions, and abort_incomplete_multipart_upload (days_after_initiation)"},
 			"TransitionDefaultMinimumObjectSize": {Description: "all_storage_classes_128k or varies_by_storage_class: the default minimum object size for transitions"},

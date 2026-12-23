@@ -92,7 +92,7 @@ func (m *Model) adopt(h *handoff) {
 	}
 	m.openVaultUnlockPrompt(screenNav)
 	m.status = ""
-	m.restartNote = tr(tRestartAdoptedUnlock, h.From, h.To)
+	m.vaultUnlock.note = tr(tRestartAdoptedUnlock, h.From, h.To)
 }
 
 // restartAsks reports whether a restart now would lose input: a form or guided setup with unsaved changes,
@@ -126,13 +126,17 @@ func (m *Model) restartTarget() (string, bool) {
 }
 
 // restartAfterUpdate goes on after an installation: it restarts at once, asks first when that would drop
-// input, and does nothing where the editor cannot restart or work is in flight.
+// input, waits for a running selftest, and does nothing where the editor cannot restart or work is in flight.
 func (m *Model) restartAfterUpdate(from, to string) tea.Cmd {
 	path, ok := m.restartTarget()
-	if !ok || m.busy != "" || m.vaultBusy {
+	_, writing := m.quitBlocker()
+	if !ok || writing || m.busy != "" || m.vaultBusy {
 		return nil
 	}
 	m.restartPath, m.restartFrom, m.restartTo = path, from, to
+	if m.restartDue = m.st != nil && !m.st.done; m.restartDue {
+		return nil
+	}
 	if m.restartAsks() {
 		m.restartBack = m.screen
 		m.screen = screenRestart

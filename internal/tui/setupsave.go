@@ -31,13 +31,16 @@ func (m *Model) finishSetupSave() tea.Cmd {
 	if !plan.newCredential || storageType(plan.storage) != config.CredentialTypeVault {
 		return m.saveSetup(nil)
 	}
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(m.finishSetupSave)
+	}
 	if offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault()); err != nil || !offerNeeded {
 		return m.saveSetup(nil)
 	}
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd { return m.saveSetup(offer) },
 		func() tea.Cmd { m.screen = screenSummary; m.status = tr(tCancelled); return nil },
 	)

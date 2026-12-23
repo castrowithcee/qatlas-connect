@@ -308,60 +308,25 @@ var itemsArchive = capability.Descriptor{
 	}},
 }
 
-var draftsCreate = capability.Descriptor{
-	ID:      Provider + ".project-drafts.create",
-	Version: 1,
-	Title:   "Create a GitHub project draft",
-	Description: "Add one draft issue to a GitHub project a connection allows, then set field " +
-		"values; a repeated call adds a second draft",
-	Tags:     []string{"github", "projects", "drafts", "create", "planning"},
-	Risk:     changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"title":` + titleSchema + `,` +
-		`"body":` + bodySchema + `,"fields":` + fieldsSchema + `},"required":["title"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(planningOutput),
-	Arguments: []capability.Argument{
-		{Name: "title", Description: "Draft title, 1 to 256 characters", Required: true},
-		{Name: "body", Description: "Draft body in Markdown, at most 65536 characters"},
-		{Name: "fields", Description: fieldsDescription},
-	},
-	Fields: issuePlanningFields,
-	Examples: []capability.Example{{
-		Description: "Note an idea as a draft",
-		Arguments:   json.RawMessage(`{"title":"Evaluate a cache for reads","fields":{"Status":"Todo"}}`),
-	}},
-}
-
 var projectIssuesCreate = capability.Descriptor{
 	ID:      Provider + ".project-issues.create",
 	Version: 1,
 	Title:   "Create a planned GitHub issue",
-	Description: "Open one issue in a repository a connection allows, add it to a GitHub project it " +
-		"allows, then set field values; a repeated call opens a second issue, and GitHub creates any label the " +
-		"repository does not have yet",
-	Tags:     []string{"github", "projects", "issues", "create", "planning"},
-	Risk:     changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{"repository":` + repoSchema + `,` +
-		issueContentKeys + `,"fields":` + fieldsSchema + `},"required":["title"],` +
-		`"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(planningOutput),
-	Arguments: []capability.Argument{
-		{Name: "title", Description: "Issue title, 1 to 256 characters", Required: true},
-		issueContentArguments[1],
-		{Name: "labels", Description: "Label names to set"},
-		{Name: "assignees", Description: "Assignee logins to set"},
-		{Name: "fields", Description: fieldsDescription},
-		repositoryArgument,
-	},
-	Fields: append([]capability.Field{
-		{Name: "issue", Description: "Number, repository, and URL of the created issue"},
-	}, planningFields...),
+	Description: "Open one issue in a repository a connection allows, optionally with issue type, milestone, " +
+		"issue fields, and parent issue, add it to a GitHub project it allows, then set project field values; a " +
+		"repeated call opens a second issue, and GitHub creates any label the repository does not have yet",
+	Tags:         []string{"github", "projects", "issues", "create", "planning"},
+	Risk:         changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
+	Provider:     Provider,
+	InputSchema:  projectIssueInput,
+	OutputSchema: projectIssueOutput(),
+	Arguments:    projectIssueArguments(),
+	Fields:       projectIssueFields(),
 	Examples: []capability.Example{{
 		Description: "Open a planned issue in the project's Todo column",
 		Arguments: json.RawMessage(`{"repository":"octo-org/example","title":"Crash on start",` +
 			`"body":"Steps to reproduce","fields":{"Status":"Todo","Priority":"P1"}}`),
-	}},
+	}, projectIssueExample},
 }
 
 // unreadable is the answer to arguments the application core validated but this handler cannot decode.
@@ -571,39 +536,9 @@ func invokeItemsArchive(ctx context.Context, resolved *config.Resolved, secrets 
 	return bound.locate(client.ArchiveItem(ctx, arguments.ItemID))
 }
 
-func invokeDraftsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	var arguments struct {
-		Title  string      `json:"title"`
-		Body   *string     `json:"body"`
-		Fields FieldValues `json:"fields"`
-	}
-	if err := json.Unmarshal(raw, &arguments); err != nil {
-		return nil, unreadable("create draft issue")
-	}
-	bound, err := selectTarget(resolved, kindProject, raw)
-	if err != nil {
-		return nil, err
-	}
-	if err := (IssueContent{Title: &arguments.Title, Body: arguments.Body}).check(true); err != nil {
-		return nil, err
-	}
-	if _, err := arguments.Fields.inputs(); err != nil {
-		return nil, err
-	}
-	client, err := openAt(ctx, resolved, secrets, red, bound)
-	if err != nil {
-		return nil, err
-	}
-	return bound.locate(client.CreateDraft(ctx, arguments.Title, arguments.Body, arguments.Fields))
-}
-
 func invokeProjectIssuesCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	var arguments struct {
-		Fields FieldValues `json:"fields"`
-		IssueContent
-	}
+	var arguments plannedIssueArguments
 	if err := json.Unmarshal(raw, &arguments); err != nil {
 		return nil, unreadable("create planned issue")
 	}
@@ -615,7 +550,12 @@ func invokeProjectIssuesCreate(ctx context.Context, resolved *config.Resolved, s
 	if err != nil {
 		return nil, err
 	}
-	if err := arguments.IssueContent.check(true); err != nil {
+	// The parent is held to targets and exclusions too; left out, it is in the new issue's repository.
+	parentRepo, err := selectSecondaryRepository(resolved, repo, arguments.ParentRepository)
+	if err != nil {
+		return nil, err
+	}
+	if err := arguments.check(); err != nil {
 		return nil, err
 	}
 	if _, err := arguments.Fields.inputs(); err != nil {
@@ -625,5 +565,6 @@ func invokeProjectIssuesCreate(ctx context.Context, resolved *config.Resolved, s
 	if err != nil {
 		return nil, err
 	}
-	return bound.locate(repo.locate(client.createPlannedIssue(ctx, repo, arguments.IssueContent, arguments.Fields)))
+	return bound.locate(repo.locate(client.createPlannedIssue(ctx, repo, arguments.issueCreateArguments,
+		parentRepo, arguments.Fields)))
 }

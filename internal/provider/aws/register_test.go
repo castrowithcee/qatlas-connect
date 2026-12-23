@@ -404,8 +404,8 @@ var wantTools = []string{
 	"aws.sts.caller-identity.get",
 }
 
-// contentDeletes are the deletes that remove content or a whole root object for good. They are listed-only; the
-// other deletes of S3, Route 53, and SES remove what can be made again from values a tool reads.
+// contentDeletes are the tools that remove, or can remove, content or a whole root object for good. They are
+// listed-only; the other deletes of S3, Route 53, and SES remove what can be made again from values a tool reads.
 var contentDeletes = map[string]string{
 	"aws.s3.bucket.delete":           `{"bucket":"my-bucket"}`,
 	"aws.s3.object.delete":           `{"bucket":"my-bucket","key":"k"}`,
@@ -413,6 +413,8 @@ var contentDeletes = map[string]string{
 	"aws.route53.hosted-zone.delete": `{"id":"Z1"}`,
 	"aws.ses.email-identity.delete":  `{"email_identity":"example.com"}`,
 	"aws.ses.contact-list.delete":    `{"contact_list_name":"news"}`,
+	"aws.s3.lifecycle.put":           `{"bucket":"my-bucket","lifecycle_configuration":{"rules":[{"id":"a","status":"Enabled"}]}}`,
+	"aws.ses.import-job.create":      importArgs("s3://my-bucket/a.csv"),
 }
 
 // listedOnlyWrite reports whether a write is offered only by a tools list naming it: every IAM write, a policy
@@ -559,8 +561,8 @@ func TestSTSToolsAreTheCredentialFreeActions(t *testing.T) {
 			}
 		}
 	}
-	if len(excludedSTSActions) != 8 {
-		t.Errorf("the model has eight credential actions, the list holds %d", len(excludedSTSActions))
+	if len(excludedSTSActions) != 11 {
+		t.Errorf("the model has eleven credential actions, the list holds %d", len(excludedSTSActions))
 	}
 
 	f := direct(func(r sent, _ int) reply {

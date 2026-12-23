@@ -118,7 +118,7 @@ var sectionStates = [sectionCount][]string{
 // dialogTitles are the title texts of the questions and the dialogs with an input. The test of the sources
 // requires every title of an ask to be in it.
 var dialogTitles = []textID{
-	tAskApproveAll, tAskDecrypt, tAskDelete, tAskKeepUnlocked, tAskLeave, tAskLock, tAskMigrate, tAskMigrateDelete,
+	tAskApproveAll, tAskDelete, tAskKeepUnlocked, tAskLeave, tAskLock, tAskMigrate, tAskMigrateDelete,
 	tAskProfile, tAskRemovePath, tAskRemoveSecret, tAskRemoveTarget, tAskRename, tAskRestart, tAskRestore, tAskRevoke,
 	tAskTakeover, tAskUpdate, tAskVersion, tAdminTitleSave, tAdminTitleUnlock, tConnTestTitle, tExportFileTitle, tExportPassConfirmTitle, tExportPassTitle,
 	tImportFileTitle, tMigratePassphraseTitle, tPathAddDirTitle, tPathAddTitle, tPathEditDirTitle, tPathEditTitle,
@@ -130,7 +130,7 @@ var dialogTitles = []textID{
 var (
 	setupStepNames  = lowered(setupTitles[:])
 	exportStepNames = [exportSteps]string{exportSelect: "select", exportMode: "mode", exportPassphrase: "passphrase",
-		exportPlainConfirm: "plain", exportTarget: "target", exportPreview: "preview", exportResult: "result"}
+		exportTarget: "target", exportPreview: "preview", exportResult: "result"}
 	importStepNames = [importSteps]string{importFile: "file", importPassphrase: "passphrase", importMode: "mode",
 		importPreview: "preview", importResult: "result", importApprove: "approve", importDelete: "delete"}
 )

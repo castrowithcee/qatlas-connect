@@ -14,6 +14,7 @@ const (
 	descSESUnsub     = "True when the contact opted out of every topic of the list"
 	descSESAttrs     = "Attributes of the contact as JSON text, such as a name or a company; untrusted"
 
+	reasonSESAttributes   = "the model marks the attributes sensitive; they are personal data the caller writes and reads, not a credential"
 	reasonSESQuota        = "the documented tag limit of the service, which the model does not state"
 	reasonSESTemplateSize = "the documented template size limit of 500 KB, which the model does not state"
 )
@@ -137,12 +138,15 @@ var sesContactTools = []Operation{
 	}, "contact-list"),
 	sesContactRead(Operation{
 		Operation: "GetContactList", Object: "contact-list", Action: "get",
-		Title:       "Get an SES contact list",
-		Description: "Return one contact list: description, topics with their default subscription status, timestamps, and tags. Names and descriptions are untrusted. Needs ses:GetContactList.",
-		Arguments:   map[string]Argument{"ContactListName": {Description: descSESListName}},
+		Title: "Get an SES contact list",
+		Description: "Return one contact list: description, topics with their default subscription status and subscription " +
+			"management, attribute schema, timestamps, and tags. Names and descriptions are untrusted. Needs ses:GetContactList.",
+		Arguments: map[string]Argument{"ContactListName": {Description: descSESListName}},
 		Fields: map[string]Field{
-			"ContactListName":      {Description: "Name of the list"},
-			"Topics":               {Description: descSESTopics},
+			"ContactListName": {Description: "Name of the list"},
+			"Topics":          {Description: descSESTopics + ", and subscription_management (ENABLED or DISABLED)"},
+			"AttributesSchemaDetails": {Description: "Attribute schema as a map of attribute name to type (STRING, NUMBER, " +
+				"BOOLEAN, DATE) and status (PENDING while SES indexes the contacts, ACTIVE); names are untrusted"},
 			"Description":          {Description: descSESListDesc},
 			"CreatedTimestamp":     {Description: "When the list was created"},
 			"LastUpdatedTimestamp": {Description: "When the list was last changed"},
@@ -153,29 +157,41 @@ var sesContactTools = []Operation{
 	sesContactWrite(Operation{
 		Operation: "CreateContactList", Object: "contact-list", Action: "create",
 		Title: "Create an SES contact list",
-		Description: "Create a contact list with optional topics, description, and tags. Each topic has a default " +
+		Description: "Create a contact list with optional topics, description, attribute schema, and tags. Each topic has a default " +
 			"subscription status for contacts that state no preference. Needs ses:CreateContactList, and ses:TagResource " +
 			"with tags. Not repeated after an unclear outcome: read the list before trying again. " + sesWriteRule,
 		Arguments: map[string]Argument{
 			"ContactListName": {Description: descSESListName},
-			"Topics":          {Description: descSESTopics},
-			"Description":     {Description: descSESListDesc},
-			"Tags":            {Description: descSESTags},
+			"Topics": {Description: descSESTopics + ", and optionally subscription_management (ENABLED when left out, DISABLED " +
+				"for no unsubscribe link and no subscription check); it cannot be changed later"},
+			"Description": {Description: descSESListDesc},
+			"AttributesSchema": {Description: "Attributes of the contacts as a map of name to type (STRING, NUMBER, BOOLEAN, DATE), " +
+				"at most 20; names have no spaces or $, do not start with ses:, are not *, and use . for up to 5 levels"},
+			"Tags": {Description: descSESTags},
 		},
+		Guards:   []string{"ses-attributes-schema"},
 		Limits:   sesTagLimits,
-		Examples: []Example{{Description: "Create a list with one topic", Arguments: `{"contact_list_name":"newsletter","topics":[{"topic_name":"news","display_name":"News","default_subscription_status":"OPT_IN"}]}`}},
+		Examples: []Example{{Description: "Create a list with one topic", Arguments: `{"contact_list_name":"newsletter","topics":[{"topic_name":"news","display_name":"News","default_subscription_status":"OPT_IN"}],"attributes_schema":{"company":"STRING","signup_date":"DATE"}}`}},
 	}, "create", "non-idempotent", "contact-list"),
 	sesContactWrite(Operation{
 		Operation: "UpdateContactList", Object: "contact-list", Action: "update",
 		Title: "Replace the topics of an SES contact list",
-		Description: "Replace the topics and the description of a contact list; the topics given replace all existing ones, " +
-			"so give every topic to keep. Needs ses:UpdateContactList. " + sesWriteRule,
+		Description: "Replace the topics and the description of a contact list, and optionally its attribute schema; the " +
+			"topics given replace all existing ones, so give every topic to keep. Topics or a description left out are " +
+			"removed; the attribute schema is unchanged when left out. SES refuses to remove a topic a configuration set " +
+			"uses. Needs ses:UpdateContactList. " + sesWriteRule,
 		Arguments: map[string]Argument{
 			"ContactListName": {Description: descSESListName},
-			"Topics":          {Description: descSESTopics},
-			"Description":     {Description: descSESListDesc},
+			"Topics": {Description: descSESTopics + ", and optionally subscription_management (ENABLED or DISABLED); an " +
+				"existing topic keeps its value when left out and SES refuses another one, a new topic is ENABLED when left out"},
+			"Description": {Description: descSESListDesc},
+			"AttributesSchema": {Description: "New attribute schema as a map of name to type (STRING, NUMBER, BOOLEAN, DATE), at " +
+				"most 20, with the name rules of create. Unchanged when left out; a map replaces the whole schema, so give every " +
+				"attribute to keep; {} removes the schema. SES refuses a change while an attribute is PENDING"},
 		},
-		Examples: []Example{{Description: "Change the topics", Arguments: `{"contact_list_name":"newsletter","topics":[{"topic_name":"news","display_name":"News","default_subscription_status":"OPT_OUT"}]}`}},
+		Guards: []string{"ses-attributes-schema"},
+		Examples: []Example{{Description: "Change the topics", Arguments: `{"contact_list_name":"newsletter","topics":[{"topic_name":"news","display_name":"News","default_subscription_status":"OPT_OUT"}]}`},
+			{Description: "Replace the attribute schema and keep the topic", Arguments: `{"contact_list_name":"newsletter","topics":[{"topic_name":"news","display_name":"News","default_subscription_status":"OPT_OUT"}],"attributes_schema":{"company":"STRING","signup_date":"DATE"}}`}},
 	}, "update", "idempotent", "contact-list"),
 	sesContactWrite(Operation{
 		Operation: "DeleteContactList", Object: "contact-list", Action: "delete",
@@ -197,7 +213,9 @@ var sesContactTools = []Operation{
 			"ContactListName": {Description: descSESListName},
 			"Filter":          {Description: "Filter: filtered_status (OPT_IN or OPT_OUT) and topic_filter with topic_name and use_default_if_preference_unavailable"},
 		},
-		Fields:      map[string]Field{"Contacts": {Description: "Contacts of this page, each with email_address, topic_preferences, topic_default_preferences, unsubscribe_all, and last_updated_timestamp; personal data"}},
+		Fields: map[string]Field{"Contacts": {Description: "Contacts of this page, each with email_address, topic_preferences, " +
+			"topic_default_preferences, unsubscribe_all, default_subscription_status (INHERIT or OPT_OUT), and " +
+			"last_updated_timestamp; personal data"}},
 		PageSizeMax: 100,
 		Examples:    []Example{{Description: "List the contacts that opted in", Arguments: `{"contact_list_name":"newsletter","filter":{"filtered_status":"OPT_IN"}}`}},
 	}, "contact"),
@@ -206,6 +224,7 @@ var sesContactTools = []Operation{
 		Title: "Get an SES contact",
 		Description: "Return one contact of a list: topic preferences, the default preferences of the topics, unsubscribe " +
 			"state, attributes, and timestamps. The email address and the attributes are personal data and untrusted. Needs ses:GetContact.",
+		Release: []Release{{Member: "AttributesData", Reason: reasonSESAttributes}},
 		Arguments: map[string]Argument{
 			"ContactListName": {Description: descSESListName},
 			"EmailAddress":    {Description: descSESAddress},
@@ -216,9 +235,11 @@ var sesContactTools = []Operation{
 			"TopicPreferences":        {Description: "Preferences the contact set"},
 			"TopicDefaultPreferences": {Description: "Default preferences of the topics that the contact set none for"},
 			"UnsubscribeAll":          {Description: descSESUnsub},
-			"AttributesData":          {Description: descSESAttrs},
+			"AttributesData":          {Description: descSESAttrs, MaxLen: 128 << 10},
 			"CreatedTimestamp":        {Description: "When the contact was created"},
 			"LastUpdatedTimestamp":    {Description: "When the contact was last changed"},
+			"DefaultSubscriptionStatus": {Description: "INHERIT (the default of the topics applies) or OPT_OUT (only explicit " +
+				"opt-ins count)"},
 		},
 		Limits:   sesAddressLimit,
 		Examples: []Example{{Description: "Read a contact", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>"}`}},
@@ -229,27 +250,33 @@ var sesContactTools = []Operation{
 		Description: "Add a contact to a list with optional topic preferences, unsubscribe state, and attributes. The email " +
 			"address is personal data. Needs ses:CreateContact. Not repeated after an unclear outcome: read the contact " +
 			"before trying again. " + sesWriteRule,
+		Release: []Release{{Member: "AttributesData", Reason: reasonSESAttributes}},
 		Arguments: map[string]Argument{
-			"ContactListName":  {Description: descSESListName},
-			"EmailAddress":     {Description: descSESAddress},
-			"TopicPreferences": {Description: descSESTopicPref},
-			"UnsubscribeAll":   {Description: descSESUnsub},
-			"AttributesData":   {Description: descSESAttrs},
+			"ContactListName":           {Description: descSESListName},
+			"EmailAddress":              {Description: descSESAddress},
+			"TopicPreferences":          {Description: descSESTopicPref},
+			"UnsubscribeAll":            {Description: descSESUnsub},
+			"AttributesData":            {Description: descSESAttrs},
+			"DefaultSubscriptionStatus": {Description: "INHERIT (the default of the topics, also when left out) or OPT_OUT"},
 		},
 		Limits:   sesAddressLimit,
-		Examples: []Example{{Description: "Add a contact that opts in to a topic", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>","topic_preferences":[{"topic_name":"news","subscription_status":"OPT_IN"}]}`}},
+		Examples: []Example{{Description: "Add a contact that opts in to a topic", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>","topic_preferences":[{"topic_name":"news","subscription_status":"OPT_IN"}],"default_subscription_status":"OPT_OUT"}`}},
 	}, "create", "non-idempotent", "contact"),
 	sesContactWrite(Operation{
 		Operation: "UpdateContact", Object: "contact", Action: "update",
 		Title: "Update an SES contact",
 		Description: "Replace the topic preferences, unsubscribe state, and attributes of a contact; what is left out is reset, " +
-			"so give everything to keep. Needs ses:UpdateContact. " + sesWriteRule,
+			"so give everything to keep, except default_subscription_status, which is unchanged when left out. Needs " +
+			"ses:UpdateContact. " + sesWriteRule,
+		Release: []Release{{Member: "AttributesData", Reason: reasonSESAttributes}},
 		Arguments: map[string]Argument{
 			"ContactListName":  {Description: descSESListName},
 			"EmailAddress":     {Description: descSESAddress},
 			"TopicPreferences": {Description: descSESTopicPref},
 			"UnsubscribeAll":   {Description: descSESUnsub},
 			"AttributesData":   {Description: descSESAttrs},
+			"DefaultSubscriptionStatus": {Description: "INHERIT (the default of the topics applies) or OPT_OUT (only explicit " +
+				"opt-ins count); unchanged when left out"},
 		},
 		Limits:   sesAddressLimit,
 		Examples: []Example{{Description: "Opt a contact out of everything", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>","unsubscribe_all":true}`}},
@@ -265,4 +292,10 @@ var sesContactTools = []Operation{
 		Limits:   sesAddressLimit,
 		Examples: []Example{{Description: "Remove a contact", Arguments: `{"contact_list_name":"newsletter","email_address":"<email address of the contact>"}`}},
 	}, "delete", "non-idempotent", "contact"),
+}
+
+func init() {
+	declareGuards(
+		"ses-attributes-schema",
+	)
 }

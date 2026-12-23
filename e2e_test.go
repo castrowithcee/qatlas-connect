@@ -74,6 +74,8 @@ type runner struct {
 	env []string
 	// seen collects every byte the binary ever produced, for the canary check at the end.
 	seen *strings.Builder
+	// prompt is what runAtTerminal waits for before it types, "passphrase: " unless set.
+	prompt string
 }
 
 func (c *runner) run(t *testing.T, args ...string) (int, string, string) {
@@ -1219,8 +1221,8 @@ defaults:
 }
 
 // TestCredentialStoreEndToEnd drives the credential cascade through the built binary: a keyring
-// credential that holds nothing in the configuration, the refusal to fall back to a plaintext file
-// without being told to, the named way out, and an environment variable overriding what is stored.
+// credential that holds nothing in the configuration, that a plaintext file of an earlier
+// version is not read, the named way out, and an environment variable overriding what is stored.
 //
 // The machine's own credential store stays untouched: the runs disable it, which is also what a CI job
 // and a container do.
@@ -1263,11 +1265,13 @@ defaults:
 		"HOME=" + dir,
 		"PATH=" + os.Getenv("PATH"),
 		"QCONNECT_CONFIG=" + configPath,
+		"XDG_RUNTIME_DIR=" + shortRuntimeDir(t),
 		secret.StoreSelector + "=none",
 	}
 	c := &runner{bin: bin, env: baseEnv, seen: &seen}
-	vaultSecrets := filepath.Join(dir, vault.DirName, "secrets.json")
+	vaultSecrets := filepath.Join(dir, vault.DirName, "secrets.age")
 	vaultDir := filepath.Join(dir, vault.DirName)
+	offer := func(string) (string, error) { return "canary-store-passphrase-6d10", nil }
 
 	// pipe runs the binary with a secret on standard input, the way the command documents.
 	pipe := func(t *testing.T, in string, args ...string) (int, string, string) {
@@ -1321,16 +1325,15 @@ defaults:
 		}
 	})
 
-	t.Run("the vault carries the run", func(t *testing.T) {
+	t.Run("a vault nobody unlocked hands out nothing", func(t *testing.T) {
 		// QCONNECT_CREDENTIAL_STORE=none switches off the system keyring; a vault credential never consults
 		// it, unaffected by the check above. What a real 'qconnect credential set' would have written, from a
-		// terminal, is seeded directly through the vault package instead: an unencrypted vault, exactly what
-		// storing the vault's very first secret with an empty passphrase produces.
+		// terminal, is seeded directly instead.
 		v := vault.New(dir)
-		if err := v.Set("vault-reader", "token-id", storedID, nil); err != nil {
+		if err := v.Set("vault-reader", "token-id", storedID, offer); err != nil {
 			t.Fatalf("seed token-id: %v", err)
 		}
-		if err := v.Set("vault-reader", "token-secret", storedSecret, nil); err != nil {
+		if err := v.Set("vault-reader", "token-secret", storedSecret, offer); err != nil {
 			t.Fatalf("seed token-secret: %v", err)
 		}
 		info, err := os.Stat(vaultSecrets)
@@ -1343,47 +1346,8 @@ defaults:
 		}
 
 		code, stdout, stderr := c.run(t, "invoke", "bookstack.pages.list")
-
-		if code != 0 {
-			t.Fatalf("exit %d, stderr %q", code, stderr)
-		}
-		if !strings.Contains(stdout, "Vault Runbook") {
-			t.Errorf("stdout = %q, want the page", stdout)
-		}
-
-		// The same secret, handed back by the provider: provider text never reaches the message.
-		_, _, stderr = c.runInput(t, `{"id":`+echoPageID+`}`, "invoke", "bookstack.pages.get")
-		if strings.Contains(stderr, storedID) || strings.Contains(stderr, storedSecret) {
-			t.Errorf("stderr = %q leaks the credential", stderr)
-		}
-	})
-
-	t.Run("a vault file others can read is refused", func(t *testing.T) {
-		if runtime.GOOS == "windows" {
-			t.Skip("file modes do not carry on Windows")
-		}
-		if err := os.Chmod(vaultSecrets, 0o644); err != nil {
-			t.Fatalf("Chmod() = %v", err)
-		}
-		defer func() {
-			if err := os.Chmod(vaultSecrets, 0o600); err != nil {
-				t.Fatalf("Chmod() = %v", err)
-			}
-		}()
-
-		code, stdout, stderr := c.run(t, "invoke", "bookstack.pages.list")
-
-		if code != 2 {
-			t.Errorf("exit %d, want 2 (stderr %q)", code, stderr)
-		}
-		if stdout != "" {
-			t.Errorf("stdout = %q, want empty", stdout)
-		}
-		if !strings.Contains(stderr, "holds vault data but its mode is 0644") {
-			t.Errorf("stderr = %q, want the widened mode reported", stderr)
-		}
-		if !strings.Contains(stderr, "chmod 600 "+vaultSecrets) {
-			t.Errorf("stderr = %q, want the command that fixes it", stderr)
+		if code != 1 || stdout != "" || !strings.HasPrefix(stderr, "qconnect: vault-locked: ") {
+			t.Errorf("exit %d, stdout %q, stderr %q; want vault-locked", code, stdout, stderr)
 		}
 	})
 
@@ -1423,55 +1387,59 @@ defaults:
 		if code != 0 {
 			t.Fatalf("exit %d, stderr %q", code, stderr)
 		}
-		want := "connection|credential|role|source|checked\n" +
-			"wiki|vault-reader|token-id|vault|environment variable (not set)\n" +
-			"wiki|vault-reader|token-secret|vault|environment variable (not set)\n"
-		if stdout != want {
-			t.Errorf("stdout = %q,\nwant %q", stdout, want)
+		for _, role := range []string{"token-id", "token-secret"} {
+			if want := "the vault holding the secret of vault-reader." + role + " is locked"; !strings.Contains(stdout, want) {
+				t.Errorf("stdout = %q, want %q", stdout, want)
+			}
 		}
 	})
 
-	t.Run("an environment variable overrides the stored secret and says so", func(t *testing.T) {
+	t.Run("environment variables override the vault and say so", func(t *testing.T) {
 		shadowed := *c
 		shadowed.env = append(append([]string{}, baseEnv...), "QCONNECT_VAULT_READER_TOKEN_ID="+overrideID)
-
 		code, stdout, stderr := shadowed.run(t, "config", "validate", "--secrets", "--agent", "--fields", "role,source")
-
 		if code != 0 {
 			t.Fatalf("exit %d, stderr %q", code, stderr)
 		}
-		want := "role|source\ntoken-id|environment variable\ntoken-secret|vault\n"
+		want := "role|source\ntoken-id|environment variable\ntoken-secret|missing\n"
 		if stdout != want {
 			t.Errorf("stdout = %q, want %q", stdout, want)
 		}
 
 		// The override really reaches the provider: the mock rejects the wrong token.
+		shadowed.env = append(shadowed.env, "QCONNECT_VAULT_READER_TOKEN_SECRET="+storedSecret)
 		code, _, stderr = shadowed.run(t, "invoke", "bookstack.pages.list")
 		if code != 1 || !strings.HasPrefix(stderr, "qconnect: auth: ") {
 			t.Errorf("exit %d, stderr %q; want an auth failure", code, stderr)
 		}
+		// With the right values the run succeeds beside the locked vault, and the secret, handed back by the
+		// provider, never reaches the message.
+		shadowed.env = append(append([]string{}, baseEnv...), "QCONNECT_VAULT_READER_TOKEN_ID="+storedID,
+			"QCONNECT_VAULT_READER_TOKEN_SECRET="+storedSecret)
+		code, stdout, stderr = shadowed.run(t, "invoke", "bookstack.pages.list")
+		if code != 0 || !strings.Contains(stdout, "Vault Runbook") {
+			t.Errorf("exit %d, stdout %q, stderr %q; want the page", code, stdout, stderr)
+		}
+		_, _, stderr = shadowed.runInput(t, `{"id":`+echoPageID+`}`, "invoke", "bookstack.pages.get")
+		if strings.Contains(stderr, storedID) || strings.Contains(stderr, storedSecret) {
+			t.Errorf("stderr = %q leaks the credential", stderr)
+		}
 	})
 
-	t.Run("deleting the last entry empties the vault", func(t *testing.T) {
+	t.Run("deleting the last entry keeps the vault", func(t *testing.T) {
 		// A real delete needs a terminal this harness does not have; the two entries seeded above are
 		// cleared the same way they were written, directly through the vault package.
 		v := vault.New(dir)
 		for _, role := range []string{"token-id", "token-secret"} {
-			if removed, err := v.Delete("vault-reader", role, nil); err != nil || !removed {
+			if removed, err := v.Delete("vault-reader", role, offer); err != nil || !removed {
 				t.Fatalf("deleting %s: removed %v, err %v", role, removed, err)
 			}
 		}
 		// Unlike the plaintext fallback of an earlier version, an emptied vault stays: it is the
 		// permanent store for a vault credential, not a file created only while one holds something.
-		if _, err := os.Stat(vaultDir); err != nil {
-			t.Errorf("the vault directory is gone: %v", err)
-		}
 		code, stdout, stderr := c.run(t, "vault", "status", "--output", "json")
-		if code != 0 {
-			t.Fatalf("exit %d, stderr %q", code, stderr)
-		}
-		if !strings.Contains(stdout, `"entries":"0"`) {
-			t.Errorf("stdout = %q, want the vault reported empty", stdout)
+		if code != 0 || !strings.Contains(stdout, `"state":"locked"`) {
+			t.Errorf("exit %d, stdout %q, stderr %q; want the locked vault", code, stdout, stderr)
 		}
 	})
 
@@ -1481,7 +1449,7 @@ defaults:
 				t.Errorf("the canary %q reached the output", canary)
 			}
 		}
-		// The vault is the one place a secret may live, and it holds no entry by now anyway.
+		// The vault is the one place a secret may live, encrypted, and it holds no entry by now anyway.
 		for path, data := range filesUnder(t, dir) {
 			for _, canary := range []string{storedID, storedSecret, overrideID} {
 				if strings.Contains(data, canary) {
@@ -1494,7 +1462,7 @@ defaults:
 
 // TestEnvCredentialDoesNotFallThrough nails down that a credential of type env is resolved from the
 // variable it names and from nothing else. The setup is the attack it prevents: the variables are unset,
-// the way a CI run looks that forgot its secret, while a switched-on plaintext fallback beside the
+// the way a CI run looks that forgot its secret, while a leftover plaintext credentials.yaml beside the
 // configuration holds a working token under the same credential name. The run must fail rather than
 // authenticate with the identity that happens to lie next to the configuration.
 func TestEnvCredentialDoesNotFallThrough(t *testing.T) {
@@ -1583,18 +1551,18 @@ defaults:
 		}
 	})
 
-	t.Run("the same file works for a keyring credential", func(t *testing.T) {
+	t.Run("a keyring credential is not served from the file either", func(t *testing.T) {
 		if err := os.WriteFile(configPath, []byte(keyringConfig), 0o600); err != nil {
 			t.Fatalf("writing the configuration: %v", err)
 		}
 
 		code, stdout, stderr := c.run(t, "invoke", "bookstack.pages.list")
 
-		if code != 0 {
-			t.Fatalf("exit %d, stderr %q", code, stderr)
+		if code != 2 {
+			t.Errorf("exit %d, stdout %q, want 2 (stderr %q)", code, stdout, stderr)
 		}
-		if !strings.Contains(stdout, "Fallback Runbook") {
-			t.Errorf("stdout = %q, want the page", stdout)
+		if !strings.Contains(stderr, "qconnect vault migrate") {
+			t.Errorf("stderr = %q, want the migration named", stderr)
 		}
 	})
 

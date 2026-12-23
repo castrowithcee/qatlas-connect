@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # BookStack content
@@ -37,7 +37,7 @@ at most 1900 characters) and `description_html` (at most 2000 characters), `tags
 requires `book_id` and `name`, `chapters.update` requires only `id`. `books.update` and `chapters.update`
 need at least one field to change. A violation of these limits is refused locally as `invalid-request` before
 any secret is read and before any request. A description cannot be emptied through these tools. For deleting
-see [Deleting](#deleting), for cover images see [Cover images](#cover-images).
+see [Deleting](#deleting), for cover images see [Cover images](#cover-images); `books.create` can set one with `local_path`.
 
 - `tags` replaces all existing tags; an empty list removes them. Omit `tags` to keep them.
 - `default_template_id` is the identifier of a template page. On `update`, `null` removes the default
@@ -67,7 +67,8 @@ never be rendered or run.
 
 `bookstack.shelves.create` and `bookstack.shelves.update` take `name` (1 to 255 characters), at most one of
 `description` (at most 1900 characters) and `description_html` (at most 2000 characters), `tags`, and `books`.
-`create` requires `name`, `update` requires `id` and at least one field to change.
+`create` requires `name`, `update` requires `id` and at least one field to change. `create` can set a cover image with
+`local_path`, see [Cover images](#cover-images).
 
 - `tags` replaces all existing tags; an empty list removes them. Omit `tags` to keep them.
 - `books` is an ordered list of at most 500 unique positive book identifiers. On `update` it replaces all books
@@ -86,9 +87,14 @@ from a local file (png, jpg, jpeg, gif, or webp, at most 50 MiB, streamed from d
 connection releases for reading). The file type is checked before any secret is read or any file is opened. The
 request is a multipart `POST` with `_method=PUT` and the file in the field `image`. `books.update` and
 `shelves.update` take `remove_cover: true` to remove the cover (sent as `image: null`); it can be combined with
-the other fields and is a valid change on its own, and `false` sends nothing. On a connection with targets the
-book is proven and the shelf variants are refused (see [Targets](README.md#targets)). All of these require
+the other fields and is a valid change on its own, and `false` sends nothing. Because `remove_cover` deletes the image,
+both tools have the effect `delete` and are offered only by a connection whose `tools` list names them. On a
+connection with targets the book is proven and the shelf variants are refused (see [Targets](README.md#targets)). All of these require
 confirmation, are not part of any profile, send one request without retry, and `set-cover` is not idempotent.
+
+`books.create` and `shelves.create` take an optional `local_path` with the same file rules and set the cover in the
+create request itself, a multipart `POST` with the other arguments as form fields. Only such a call needs a
+directory released for reading; without `local_path` the tools work on any connection that offers them.
 
 ## Tags and instance information
 
@@ -156,7 +162,7 @@ is checked on the client; shelves, hits without a book, and hits outside the tar
 hold fewer hits than `count`.
 
 A hit carries `tags` (at most 50) and previews (`preview_name`, `preview_content`). The previews are untrusted HTML, cut to 2000 characters; never
-render or run them. `total` is the number BookStack reports and is an estimate. On a connection with targets, `book` and `chapter` of a hit carry only `id` unless that book or chapter is bound.
+render or run them. `total` is the number BookStack reports and is an estimate; it may count hits outside the targets and exclusions, except on a connection bound to pages alone. On a connection with targets, `book` and `chapter` of a hit carry only `id` unless that book or chapter is bound.
 
 ## Export
 

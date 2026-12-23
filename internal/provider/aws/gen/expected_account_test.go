@@ -4,6 +4,7 @@ package gen
 
 func init() {
 	expectGuarded(
+		"GetPrimaryEmail",
 		"DisableRegion",
 		"EnableRegion",
 		"GetRegionOptStatus",

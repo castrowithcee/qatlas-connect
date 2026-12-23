@@ -126,6 +126,8 @@ automations) takes `project` as
 the project, not a target. The owner lists `github.projects.list` and `github.repositories.list` and
 `github.projects.create` take `owner` as `users/LOGIN` for a user or `orgs/LOGIN` for an organization;
 `github.projects.copy` takes the source as `project` and the destination as `owner`, and checks both.
+`github.issue-fields.create` and `update` take `owner`, and `github.issue-fields.list` takes it instead of
+`repository`; see [issue fields](issues.md#issue-fields).
 
 `github.app-installations.list` and `github.audit-log.list` take `owner` as `orgs/LOGIN`,
 `github.app-installation-repositories.remove` takes `repository`, and `github.apps.get` is GitHub-wide and

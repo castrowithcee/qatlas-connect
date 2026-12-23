@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # GitHub projects
@@ -43,7 +43,7 @@ The lifecycle tools make and maintain projects themselves, not their items. Ever
 
 | Tool | Does |
 | --- | --- |
-| `github.projects.create` | creates one empty project in `owner` |
+| `github.projects.create` | creates one empty project in `owner`, optionally linked to a repository and a team |
 | `github.projects.update` | changes the settings of a project; left-out settings stay |
 | `github.projects.copy` | copies `project` with its fields and views into a new project of `owner`; its draft issues can be copied as well |
 | `github.projects.link` | links `project` to `repository`; a linked project stays linked once |
@@ -51,6 +51,15 @@ The lifecycle tools make and maintain projects themselves, not their items. Ever
 | `github.project-templates.mark` | marks `project` of an organization as a template |
 | `github.project-templates.unmark` | stops offering `project` as a template |
 | `github.projects.delete` | deletes `project` with its items, fields, and views; listed only |
+
+`github.projects.create` takes `repository` (`OWNER/REPO`) and `team` (the slug of a team of the owning
+organization), with the meaning they have for `github.projects.link` and `github.projects.link-team`. Both links
+travel in the one create. The repository must lie inside the targets; `team` is refused for a `users/LOGIN` owner
+with `invalid-request`. Both checks happen before a secret is read. The nodes are looked up before the create, so
+a repository or team GitHub does not show ends as `not-found` and creates nothing; reading a team needs `read:org`
+on a classic token, or Members: read of the organization on a fine-grained one. A link GitHub's answer does not
+show is listed in `not_applied` with the tool that sets it; the project exists either way. Because a team link
+grants access, `team` needs `github.projects.link-team` in the connection's `tools`, like that tool itself.
 
 `closed` closes or reopens a project. `public` takes only `false`, which makes a project private; `true` is
 refused before a secret is read, because a project becomes public only on GitHub. At least one setting is
@@ -104,7 +113,7 @@ every name against the project's fields in one query before the one change is se
 
 Built-in fields cannot be created or deleted. The `Status` field every project has is built in as well: GitHub neither
 deletes nor renames it, but its options are maintained like those of any single-select field. A field that mirrors an
-organization issue field names it; creating or changing issue fields is not supported.
+organization issue field names it; [issue fields](issues.md#issue-fields) have their own tools.
 
 `github.project-fields.create` refuses a name the project already holds before the change, so a repeated create never
 makes a second field of one name.
@@ -143,6 +152,14 @@ fields and views in one query before the one change is sent.
 `github.project-views.list` answers at most 100 views. Each name list (`fields`, `group_by`, `column_by`, `sort_by`)
 stays, with the same fields as objects with identifiers beside it.
 
+`github.project-views.create` also takes the grouping, the board columns, and the sorting, named as the list reports
+them: `group_by` and `column_by` as a list of one field name, `sort_by` as a list of `field` and `direction` (`asc`
+or `desc`), applied in order, at most 20. `column_by` needs the layout `board`. GitHub does not group by some
+built-in fields, such as `Title` or `Reviewers`, and rejects the create. GitHub takes these settings only through
+its REST route, so a create that names one of them sends that one request, filter and visible fields included, and
+reads the numeric identifiers of the fields (and of the user, for a user's project) beforehand. A requested setting
+the answer does not show leaves `complete` false with `error` naming it.
+
 A roadmap takes no visible fields: GitHub refuses them, so Qatlas refuses `fields` for a roadmap, new or existing,
 before any change. A new board without further settings takes its columns from `Status`; a board changed to another
 layout no longer reports `column_by`.
@@ -151,7 +168,8 @@ layout no longer reports `column_by`.
 filter expression Qatlas takes from a caller, and it reaches GitHub as one value, never as part of a query. GitHub
 judges the syntax and keeps a filter it cannot read as written.
 
-GitHub creates a view without a filter, so `github.project-views.create` with a non-empty `filter` sends two changes:
+Without grouping, columns, or sorting, GitHub creates a view without a filter, so `github.project-views.create` with a
+non-empty `filter` sends two changes:
 the create, and then the filter of the new view. Once the view exists, the answer reports it even when the filter could
 not be set or may not have been, with `complete` false and `error`; set the filter with `github.project-views.update`
 then, instead of creating the view again. A repeated create makes a second view.
@@ -160,9 +178,9 @@ A view number the project lacks is refused before any change and names the proje
 names the project's fields. GitHub keeps the last view of a project, so Qatlas refuses to delete it. A repeated delete
 is refused once the number is gone; its idempotency stays `unknown`, because a delete addresses the view by number.
 
-GitHub's API does not set the grouping, the sorting, the board column field, field widths, the slice, or field sums of a
-view. The list reads the first three as GitHub reports them; widths, slices, and sums are neither read nor set. Change
-them in GitHub itself.
+GitHub's API does not change the grouping, the sorting, or the board column field of an existing view, and does not set
+field widths, the slice, or field sums. The list reads the first three as GitHub reports them; widths, slices, and sums
+are neither read nor set. Change them in GitHub itself.
 
 ## Project status updates
 

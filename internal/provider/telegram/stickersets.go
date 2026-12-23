@@ -74,40 +74,6 @@ var (
 			Arguments: json.RawMessage(`{"user_id":42,"local_path":"~/stickers/hello.webp"}`)}},
 	}
 
-	stickersetsCreate = capability.Descriptor{
-		ID:      Provider + ".sticker-sets.create",
-		Version: 1,
-		Title:   "Create a Telegram sticker set",
-		Description: "Create a sticker set owned by a user, from 1 through 50 uploaded stickers. The name must end in " +
-			"_by_ and the bot's username. Needs the bot target. An unclear outcome is never repeated",
-		Tags:     []string{"telegram", "stickers", "create"},
-		Risk:     stickerSetMutationRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-		Provider: Provider,
-		Group:    groupStickers,
-		InputSchema: json.RawMessage(`{"type":"object","properties":{` + userIDSchema + `,` + stickerSetNameSchema + `,` +
-			`"title":{"type":"string","minLength":1,"maxLength":64},` +
-			`"sticker_type":{"type":"string","enum":["regular","mask","custom_emoji"]},` +
-			`"stickers":{"type":"array","minItems":1,"maxItems":50,"items":` + inputStickerSchema + `}},` +
-			`"required":["user_id","name","title","stickers"],"additionalProperties":false}`),
-		OutputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string"},` +
-			`"created":{"type":"boolean"}},"required":["name","created"],"additionalProperties":false}`),
-		Arguments: []capability.Argument{
-			{Name: "user_id", Required: true, Description: "Telegram user identifier who owns the sticker set"},
-			{Name: "name", Required: true, Description: "Sticker set name of letters, digits, and underscores, ending in " +
-				"_by_ and the bot's username"},
-			{Name: "title", Required: true, Description: "Sticker set title, from 1 through 64 characters"},
-			{Name: "sticker_type", Description: "regular (default), mask, or custom_emoji"},
-			{Name: "stickers", Required: true, Description: "From 1 through 50 stickers, each " + inputStickerHelp},
-		},
-		Fields: []capability.Field{
-			{Name: "name", Description: "Name of the created sticker set"},
-			{Name: "created", Description: "True when Telegram accepted the sticker set"},
-		},
-		Examples: []capability.Example{{Description: "Create a sticker set from an uploaded file",
-			Arguments: json.RawMessage(`{"user_id":42,"name":"animals_by_mybot","title":"Animals","stickers":` +
-				`[{"file_ref":"<file_ref of stickers.upload-file>","format":"static","emoji_list":["🐶"]}]}`)}},
-	}
-
 	stickersetsAddSticker = capability.Descriptor{
 		ID:      Provider + ".sticker-sets.add-sticker",
 		Version: 1,
@@ -362,81 +328,6 @@ func invokeStickersUploadFileWith(ctx context.Context, resolved *config.Resolved
 		FileRef      string `json:"file_ref"`
 		FileUniqueID string `json:"file_unique_id,omitempty"`
 	}{ref, capText(file.FileUniqueID, maxNameRunes)}, nil
-}
-
-func invokeStickersetsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	return invokeStickersetsCreateWith(ctx, resolved, secrets, red, raw, nil)
-}
-
-func invokeStickersetsCreateWith(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage, httpClient *http.Client) (any, error) {
-	const op = "create sticker set"
-	var arguments struct {
-		UserID      int64             `json:"user_id"`
-		Name        string            `json:"name"`
-		Title       string            `json:"title"`
-		StickerType string            `json:"sticker_type"`
-		Stickers    []inputStickerArg `json:"stickers"`
-	}
-	if err := decodeStrict(raw, &arguments); err != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
-	}
-	if err := validUserID(op, arguments.UserID); err != nil {
-		return nil, err
-	}
-	if !validStickerSetName(arguments.Name) {
-		return nil, providerError(op, "the sticker set name must have from 1 through 64 letters, digits, or underscores")
-	}
-	if err := checkStickerSetTitle(op, arguments.Title); err != nil {
-		return nil, err
-	}
-	switch arguments.StickerType {
-	case "", "regular", "mask", "custom_emoji":
-	default:
-		return nil, providerError(op, "sticker_type must be regular, mask, or custom_emoji")
-	}
-	if len(arguments.Stickers) < 1 || len(arguments.Stickers) > maxStickersPerCreate {
-		return nil, providerError(op, "from 1 through 50 stickers are required")
-	}
-	if resolved == nil {
-		return nil, providerError(op, "no connection was selected")
-	}
-	if err := requireBotScope(resolved); err != nil {
-		return nil, err
-	}
-	refs := make([]parsedRef, len(arguments.Stickers))
-	for i, s := range arguments.Stickers {
-		ref, err := checkInputSticker(op, resolved, s)
-		if err != nil {
-			return nil, err
-		}
-		refs[i] = ref
-	}
-	client, err := openWithHTTP(ctx, resolved, secrets, red, httpClient)
-	if err != nil {
-		return nil, err
-	}
-	stickers := make([]inputStickerBody, len(arguments.Stickers))
-	for i, s := range arguments.Stickers {
-		if stickers[i], err = client.inputStickerBody(s, refs[i]); err != nil {
-			return nil, err
-		}
-	}
-	if err := client.ownStickerSet(ctx, op, arguments.Name); err != nil {
-		return nil, err
-	}
-	body := struct {
-		UserID      int64              `json:"user_id"`
-		Name        string             `json:"name"`
-		Title       string             `json:"title"`
-		StickerType string             `json:"sticker_type,omitempty"`
-		Stickers    []inputStickerBody `json:"stickers"`
-	}{arguments.UserID, arguments.Name, arguments.Title, arguments.StickerType, stickers}
-	if err := client.mutateStickerSet(ctx, op, "createNewStickerSet", body); err != nil {
-		return nil, err
-	}
-	return map[string]any{"name": arguments.Name, "created": true}, nil
 }
 
 func invokeStickersetsAddSticker(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,

@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-23
 ---
 
 # Google Business Profile: local posts
@@ -18,7 +18,7 @@ A local post is **public**: it appears on the Google profile of the business and
 of the business. The parameters and answer members come from the reference at
 `developers.google.com/my-business/reference/rest/v4` (the LocalPost resource with its nested types and enums,
 the methods `localPosts.list`, `get`, `create`, `patch`, `delete`, and the MediaItem resource), read on
-2026-11-18; no live call was made.
+2026-11-18 (the recurrence of an event on 2026-12-23); no live call was made.
 
 ## The v4 paths
 
@@ -37,12 +37,17 @@ tools are offered on every target.
 - `local-posts.get`: `local_post` as `accounts/ACCOUNT/locations/LOCATION/localPosts/POST`.
 
 A post carries `name`, `languageCode`, `summary`, `callToAction` (`actionType`, `url`), `createTime`,
-`updateTime`, `scheduledTime`, `event` (`title`, `schedule` with `startDate`, `startTime`, `endDate`, `endTime`), `state`, `media`,
+`updateTime`, `scheduledTime`, `event` (`title`, `schedule` with `startDate`, `startTime`, `endDate`, `endTime`, and for a
+recurring post `recurrenceInfo` and `recurringInstanceTime`), `state`, `media`,
 `searchUrl`, `topicType`, `alertType`, and `offer` (`couponCode`, `redeemOnlineUrl`, `termsConditions`).
 Google may reject a post that violates its policies, and the `state` tells: `LIVE`, `PROCESSING` (not yet in
-Search), `SCHEDULED` (published later), or `REJECTED`. A media item shows `name`, `mediaFormat`, `sourceUrl`, `googleUrl`, `thumbnailUrl`,
+Search), `SCHEDULED` (published later), `RECURRING` (recurring and in Search), or `REJECTED`. A media item shows `name`, `mediaFormat`, `sourceUrl`, `googleUrl`, `thumbnailUrl`,
 `createTime`, `dimensions`, and `description`; its `insights` and `attribution` (name and photo of a
 contributor) are not answered, and its location association does not apply to a post.
+
+`recurrenceInfo` holds `occurrencePattern` (`DAILY`, `WEEKLY`, or `MONTHLY`, derived by Qatlas from the pattern
+Google answers), `seriesEndTime`, `weeklyPattern` (`daysOfWeek`), and `monthlyPattern` (`dayOfMonth` or
+`dayOfWeekOccurrence`). An empty pattern object is left out, as every empty object in a result.
 
 ### Untrusted text
 
@@ -65,14 +70,27 @@ it, with its `name`, `state`, and `searchUrl`.
 | `language_code` | language of the post, such as `en` or `de` |
 | `summary` | the text, plain text |
 | `call_to_action` | `action_type` (`BOOK`, `ORDER`, `SHOP`, `LEARN_MORE`, `SIGN_UP`, `CALL`) and `url`, required unless `CALL` and not allowed with `CALL` |
-| `event` | `title` and `schedule`: `start_date` and `end_date` as `year`, `month`, `day`, `start_time` and `end_time` as `hours`, `minutes`, and optionally `seconds`, `nanos`; all four are required |
+| `event` | `title` and `schedule`: `start_date` and `end_date` as `year`, `month`, `day`, `start_time` and `end_time` as `hours`, `minutes`, and optionally `seconds`, `nanos`; all four are required; optionally `recurrence_info`, see [Recurring posts](#recurring-posts) |
 | `offer` | `coupon_code`, `redeem_online_url`, `terms_conditions`; at least one |
 | `alert_type` | `COVID_19` |
 | `media` | up to 10 items of `source_url` and optionally `media_format` `PHOTO` |
 | `scheduled_time` | when Google publishes the post, in RFC 3339 form with `Z` or an offset, such as `2026-12-24T09:00:00+01:00`; at once when omitted |
 
-`GET_OFFER` is deprecated by Google and not offered. The reference names no recurrence field, so none is
-offered.
+`GET_OFFER` is deprecated by Google and not offered.
+
+### Recurring posts
+
+`event.recurrence_info` of `create` and `update` repeats a post. It holds optionally `series_end_time` (RFC 3339
+with `Z` or an offset) and exactly one pattern:
+
+| Pattern | Members |
+| --- | --- |
+| `daily_pattern` | an empty object |
+| `weekly_pattern` | optionally `days_of_week`, `MONDAY` to `SUNDAY`, each once; without it Google repeats on the weekday of the event start |
+| `monthly_pattern` | exactly one of `day_of_month` (1 to 31) and `day_of_week_occurrence` (`FIRST`, `SECOND`, `THIRD`, `FOURTH`, `LAST`, on the weekday of the event start) |
+
+The confirmation names the pattern and the end of the series, or that it has none. A call without
+`recurrence_info` sends no recurrence.
 
 ### Checks per type
 
@@ -99,7 +117,7 @@ without control, invisible formatting, or separator characters other than line b
 ### Confirmation
 
 The confirmation shows the location, the type, the time of a scheduled post, the whole text, the language, the button and its address, the
-event with its schedule, the offer with code, redemption address, and terms, the alert type, every media
+event with its schedule and recurrence, the offer with code, redemption address, and terms, the alert type, every media
 source, and every URL found inside the texts. The confirmation of a create or an update may hold 6144 characters,
 which fits a text of Google's 1500 characters with every line break and link counted. A post whose confirmation
 does not fit would hide what a person confirms and is refused before anything is sent. Shorten the text or send
@@ -119,7 +137,8 @@ profile `write` and needs confirmation.
 
 The mask must name exactly the fields given with a value: a field in the mask without a value would be cleared
 and a value outside the mask ignored, so both are refused, and no tool clears a field. Only whole top-level
-fields can be named: a named field is replaced as a whole. The same type checks and the same confirmation limit
+fields can be named: a named field is replaced as a whole, so an `event` without `recurrence_info` drops the
+recurrence. The same type checks and the same confirmation limit
 apply, and the confirmation shows the post path, the type, and the new values. The tool reads nothing first and
 shows no previous values.
 
@@ -146,4 +165,6 @@ spaces them by 6 seconds per location, like the other changes. A change whose ou
   second, and an event that ends before it starts.
 - The reference states no limit for `scheduledTime` and does not say what Google does with a time in the past. Qatlas
   checks the form only.
+- The reference states no range for `dayOfMonth` (Qatlas accepts 1 to 31) and no rule how `seriesEndTime`
+  relates to the event; Qatlas checks its form only.
 - `localPosts.reportInsights` is not part of these tools.

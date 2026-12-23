@@ -197,6 +197,7 @@ type nodeJSON struct {
 	MaxTries            json.Number            `json:"maxTries"`
 	WaitBetweenTries    json.Number            `json:"waitBetweenTries"`
 	OnError             string                 `json:"onError"`
+	ExtendsCredential   string                 `json:"extendsCredential"`
 	CustomTelemetryTags *nodeTelemetryTagsJSON `json:"customTelemetryTags"`
 	CreatedAt           string                 `json:"createdAt"`
 	UpdatedAt           string                 `json:"updatedAt"`
@@ -552,6 +553,9 @@ var nodeWriteSchema = `{"type":"object","properties":{` +
 	`"credentials":` + nodeCredentialsSchema + `,` + readOnlyNodeProperties + `},` +
 	`"required":["id","name","type"],"additionalProperties":false}`
 
+// maxExtendsCredentialLength bounds the extends_credential member of a node.
+const maxExtendsCredentialLength = 128
+
 // readOnlyNodeProperties are the node attributes workflows.get reports beyond the core ones. All are written
 // except created_at and updated_at, which n8n marks read-only: those are accepted and never sent.
 var readOnlyNodeProperties = `"notes_in_flow":{"type":"boolean"},` +
@@ -561,6 +565,7 @@ var readOnlyNodeProperties = `"notes_in_flow":{"type":"boolean"},` +
 	`"on_error":{"type":"string","maxLength":` + strconv.Itoa(maxCredentialTextLength) + `},` +
 	`"custom_telemetry_tags":{"type":"object","properties":{"tag":` + telemetryTagsSchema + `},` +
 	`"additionalProperties":false},` +
+	`"extends_credential":{"type":"string","minLength":1,"maxLength":` + strconv.Itoa(maxExtendsCredentialLength) + `},` +
 	`"created_at":{"type":"string","maxLength":64},"updated_at":{"type":"string","maxLength":64}`
 
 // nodeInput is one node argument of workflows.create or workflows.update, in this provider's own snake_case
@@ -579,15 +584,16 @@ type nodeInput struct {
 	// WebhookID is set only by restoreWithheld, never from an argument.
 	WebhookID string `json:"-"`
 	// Execution attributes; wire sends each only when set. Numbers stay json.Number so large values stay exact.
-	Notes            string                 `json:"notes"`
-	NotesInFlow      *bool                  `json:"notes_in_flow"`
-	ExecuteOnce      *bool                  `json:"execute_once"`
-	AlwaysOutputData *bool                  `json:"always_output_data"`
-	RetryOnFail      *bool                  `json:"retry_on_fail"`
-	MaxTries         json.Number            `json:"max_tries"`
-	WaitBetweenTries json.Number            `json:"wait_between_tries"`
-	OnError          string                 `json:"on_error"`
-	TelemetryTags    *nodeTelemetryTagsJSON `json:"custom_telemetry_tags"`
+	Notes             string                 `json:"notes"`
+	NotesInFlow       *bool                  `json:"notes_in_flow"`
+	ExecuteOnce       *bool                  `json:"execute_once"`
+	AlwaysOutputData  *bool                  `json:"always_output_data"`
+	RetryOnFail       *bool                  `json:"retry_on_fail"`
+	MaxTries          json.Number            `json:"max_tries"`
+	WaitBetweenTries  json.Number            `json:"wait_between_tries"`
+	OnError           string                 `json:"on_error"`
+	TelemetryTags     *nodeTelemetryTagsJSON `json:"custom_telemetry_tags"`
+	ExtendsCredential string                 `json:"extends_credential"`
 	// created_at and updated_at are accepted by the schema and not decoded: n8n marks them read-only.
 }
 
@@ -639,6 +645,13 @@ func (n nodeInput) wire() map[string]any {
 		}
 		out["credentials"] = credentials
 	}
+	return n.addExtendsCredential(out)
+}
+
+func (n nodeInput) addExtendsCredential(out map[string]any) map[string]any {
+	if n.ExtendsCredential != "" {
+		out["extendsCredential"] = n.ExtendsCredential
+	}
 	return out
 }
 
@@ -663,7 +676,7 @@ var settingsWriteSchema = `{"type":"object","properties":{` +
 	`"time_saved_mode":{"type":"string","enum":["fixed","dynamic"]},` +
 	`"time_saved_per_execution":{"type":"number"},` +
 	`"redaction_policy":{"type":"string","enum":["none","non-manual","manual-only","all"]},` +
-	`"available_in_mcp":{"type":"boolean"},` +
+	`"redact_caller_executions":{"type":"boolean"},"available_in_mcp":{"type":"boolean"},` +
 	`"binary_mode":{"type":"string","maxLength":` + strconv.Itoa(maxCredentialTextLength) + `},` +
 	`"credential_resolver_id":{"type":"string","maxLength":` + strconv.Itoa(maxCredentialTextLength) + `},` +
 	`"custom_telemetry_tags":` + telemetryTagsSchema + `},"additionalProperties":false}`
@@ -685,6 +698,7 @@ type settingsInput struct {
 	TimeSavedMode            string          `json:"time_saved_mode"`
 	TimeSavedPerExecution    *float64        `json:"time_saved_per_execution"`
 	RedactionPolicy          string          `json:"redaction_policy"`
+	RedactCallerExecutions   *bool           `json:"redact_caller_executions"`
 	AvailableInMCP           *bool           `json:"available_in_mcp"`
 	// TelemetryTags: nil means not set.
 	TelemetryTags []telemetryTagJSON `json:"custom_telemetry_tags"`
@@ -738,6 +752,13 @@ func (s settingsInput) wire() map[string]any {
 	if s.TelemetryTags != nil {
 		out["customTelemetryTags"] = s.TelemetryTags
 	}
+	return s.addCallerRedaction(out)
+}
+
+func (s settingsInput) addCallerRedaction(out map[string]any) map[string]any {
+	if s.RedactCallerExecutions != nil {
+		out["redactCallerExecutions"] = *s.RedactCallerExecutions
+	}
 	return out
 }
 
@@ -772,13 +793,14 @@ func workflowWriteArguments(withheld string) []capability.Argument {
 		{Name: "nodes", Description: "Every node of the workflow, replacing whatever it held before; the id, " +
 			"name, and type n8n itself validates are required, and a credential reference carries only the id " +
 			"and name n8n itself resolves. The execution attributes workflows.get reports for a node (notes, " +
-			"on_error, retry_on_fail, and the like) are written; created_at and updated_at are accepted and " +
-			"not written, so a read node can be sent back unchanged. " + withheld, Required: true},
+			"on_error, retry_on_fail, extends_credential, and the like) are written; created_at and updated_at " +
+			"are accepted and not written, so a read node can be sent back unchanged. " + withheld, Required: true},
 		{Name: "connections", Description: "How the nodes are wired together, keyed by source node name, " +
 			"replacing whatever the workflow held before", Required: true},
 		{Name: "settings", Description: "Execution and behaviour settings of the workflow, replacing whatever " +
-			"it held before; {} keeps n8n's own defaults. A save setting read as DEFAULT is accepted and not " +
-			"written, which leaves n8n's default; binary_mode and credential_resolver_id are accepted and not " +
+			"it held before; {} keeps n8n's own defaults. redact_caller_executions says whether a workflow that " +
+			"calls this one as a sub-workflow has its executions redacted like this one; n8n's default is true. " +
+			"A save setting read as DEFAULT is accepted and not written, which leaves n8n's default; binary_mode and credential_resolver_id are accepted and not " +
 			"written", Required: true},
 	}
 }
@@ -816,113 +838,6 @@ func workflowWriteBody(name string, nodes []nodeInput, connections json.RawMessa
 			maxWorkflowWriteBytes))
 	}
 	return body, nil
-}
-
-var workflowsCreate = capability.Descriptor{
-	ID:      Provider + ".workflows.create",
-	Version: 3,
-	Title:   "Create an n8n workflow",
-	Description: "Create one workflow of the bound n8n instance from its name, nodes, connections, and " +
-		"settings; a repeated call creates a second workflow. There is no tool to start the created workflow: " +
-		"the Public API documents no endpoint for that",
-	Tags:     []string{"n8n", "workflows", "create", "automation"},
-	Risk:     n8nChangeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-	Provider: Provider,
-	InputSchema: json.RawMessage(`{"type":"object","properties":{` + workflowWriteInputProperties + `,` +
-		`"project_id":` + targetIDSchema + `},"required":["name","nodes","connections","settings"],` +
-		`"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(workflowDetailSchema),
-	Arguments: append(workflowWriteArguments("A parameter holding "+withheldPlaceholder+", or a node with "+
-		"parameters_withheld true, is refused: a new workflow has no value to restore"),
-		capability.Argument{Name: "project_id", Description: "Project to create the workflow in; required, " +
-			"and must be inside this connection's project allow-list, when this connection restricts projects, " +
-			"or excludes any; " +
-			"otherwise optional, defaulting to the API key owner's personal project"},
-	),
-	Fields: workflowDetailFields,
-	Examples: []capability.Example{{
-		Description: "Create a minimal manually-triggered workflow",
-		Arguments: json.RawMessage(`{"name":"My workflow","nodes":[{"id":"1","name":"Manual Trigger",` +
-			`"type":"n8n-nodes-base.manualTrigger"}],"connections":{},"settings":{}}`),
-	}},
-}
-
-type workflowsCreateArguments struct {
-	Name        string          `json:"name"`
-	Nodes       []nodeInput     `json:"nodes"`
-	Connections json.RawMessage `json:"connections"`
-	Settings    settingsInput   `json:"settings"`
-	ProjectID   string          `json:"project_id"`
-}
-
-func invokeWorkflowsCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	const op = "create workflow"
-	var input workflowsCreateArguments
-	if err := json.Unmarshal(raw, &input); err != nil {
-		return nil, providerError(op, "the validated arguments could not be read")
-	}
-	bound, err := boundScope(resolved)
-	if err != nil {
-		return nil, err
-	}
-	if len(bound.workflows) > 0 {
-		return nil, invalidRequest("this connection restricts workflows by an allow-list, so it cannot " +
-			"create one: a newly created workflow can never already be on that list")
-	}
-	switch {
-	case len(bound.projects) > 0 && input.ProjectID == "":
-		return nil, invalidRequest("this connection restricts projects, so workflows.create requires " +
-			"project_id naming one of the allowed projects")
-	case input.ProjectID != "":
-		if err := selectProjectTarget(resolved, input.ProjectID); err != nil {
-			return nil, err
-		}
-	}
-	if err := bound.requireProjectID(input.ProjectID); err != nil {
-		return nil, err
-	}
-	if err := refuseWithheldPlaceholders(input.Nodes); err != nil {
-		return nil, err
-	}
-	body, err := workflowWriteBody(input.Name, input.Nodes, input.Connections, input.Settings)
-	if err != nil {
-		return nil, err
-	}
-	if input.ProjectID != "" {
-		body["projectId"] = input.ProjectID
-	}
-	client, err := Open(ctx, resolved, secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	return client.CreateWorkflow(ctx, body)
-}
-
-// CreateWorkflow sends the one changing POST /workflows request, then re-reads the workflow it created to
-// answer with the same scope-checked detail workflows.get would, and to re-apply this connection's project
-// allow-list to where n8n actually placed it, see (*Client).verifyPlacement.
-func (c *Client) CreateWorkflow(ctx context.Context, body map[string]any) (*WorkflowDetail, error) {
-	const op = "create workflow"
-	var created struct {
-		ID string `json:"id"`
-	}
-	if err := c.change(ctx, op, http.MethodPost, "/workflows", nil, body, &created, maxWorkflowWriteBytes); err != nil {
-		return nil, err
-	}
-	if created.ID == "" {
-		return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op,
-			Message: "n8n did not report the ID of the created workflow" + uncertain}
-	}
-	workflow, err := c.fetchWorkflow(ctx, op, created.ID)
-	if err != nil {
-		return nil, err
-	}
-	if err := c.verifyPlacement(op, workflow); err != nil {
-		return nil, err
-	}
-	detail := detailOf(*workflow)
-	return &detail, nil
 }
 
 var workflowsUpdate = capability.Descriptor{

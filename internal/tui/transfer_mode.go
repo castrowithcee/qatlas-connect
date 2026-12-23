@@ -11,8 +11,7 @@ import (
 // The mode step of an export asks whether and how it holds secrets, and whether it goes to a file or to the
 // clipboard.
 
-// exportModes are the answers of the mode step. Plain secrets are never copied: a clipboard may be kept,
-// listed or synchronised.
+// exportModes are the answers of the mode step.
 var exportModes = []struct {
 	kind exportKind
 	copy bool
@@ -20,7 +19,6 @@ var exportModes = []struct {
 }{
 	{exportWithout, false, tExportModeNone},
 	{exportEncrypted, false, tExportModeEncrypted},
-	{exportUnencrypted, false, tExportModePlain},
 	{exportWithout, true, tExportModeCopyNone},
 	{exportEncrypted, true, tExportModeCopyEncrypted},
 }
@@ -86,10 +84,6 @@ func (m *Model) updateExportMode(key tea.KeyPressMsg) tea.Cmd {
 	}
 	// The secrets are read under this window's admin session, which the vault passphrase proves.
 	return m.requireAdmin(func() tea.Cmd {
-		if e.kind == exportUnencrypted {
-			e.step = exportPlainConfirm
-			return nil
-		}
 		m.askExportPassphrase()
 		return nil
 	})

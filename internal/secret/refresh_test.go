@@ -73,37 +73,6 @@ func storedRefresh(t *testing.T, dir string, ask vault.PassphraseFunc) string {
 
 func askRefreshPass(string) (string, error) { return refreshPass, nil }
 
-// An unencrypted vault is written by the run itself, only while it still holds the old value, and each
-// write is logged without a value.
-func TestStoreRefreshTokenInAnUnencryptedVault(t *testing.T) {
-	dir := t.TempDir()
-	if err := vault.New(dir).Set(credName, config.RoleRefreshToken, refreshOld, nil); err != nil {
-		t.Fatal(err)
-	}
-	log := &recordingLog{}
-	red := &redact.Redactor{}
-	r := NewWith(nil, nil, nil, red).WithVault(vault.New(dir), nil)
-	r.LogWrites(log)
-
-	stored, err := r.StoreRefreshToken(throughWiki(), credName, vaultCred(), SourceVault, refreshOld, refreshRotated)
-	if err != nil || stored != refreshRotated {
-		t.Fatalf("StoreRefreshToken() = %q, %v, want the rotated value stored", stored, err)
-	}
-	stored, err = r.StoreRefreshToken(throughWiki(), credName, vaultCred(), SourceVault, refreshOld, refreshOther)
-	if err != nil || stored != refreshRotated {
-		t.Fatalf("StoreRefreshToken() with a stale old value = %q, %v, want the stored value", stored, err)
-	}
-	if got := storedRefresh(t, dir, nil); got != refreshRotated {
-		t.Fatalf("vault holds %q, want the first write to win", got)
-	}
-	if got := log.results(); len(got) != 2 || got[0] != "success" || got[1] != "conflict" {
-		t.Errorf("logged results = %v, want success and conflict", got)
-	}
-	if out := red.Apply(refreshRotated + " " + refreshOther); strings.Contains(out, "synthetic") {
-		t.Errorf("the redactor does not know every value: %q", out)
-	}
-}
-
 // A vault the run unlocked itself is written by the run, only for a connection it approved as it is now.
 func TestStoreRefreshTokenInAVaultUnlockedHere(t *testing.T) {
 	vault.LowerWorkFactorForTests()

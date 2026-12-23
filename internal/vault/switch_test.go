@@ -6,15 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 func TestEncryptUnencryptedVault(t *testing.T) {
 	lowWorkFactor(t)
 	dir := t.TempDir()
 	v := New(dir)
-	if err := v.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
+	vaulttest.Unencrypted(t, dir, vaulttest.Secret{Credential: "wiki-reader", Role: "token-id", Value: "id-1"})
 
 	if err := v.Encrypt("s3cret-phrase"); err != nil {
 		t.Fatalf("Encrypt() error = %v", err)
@@ -141,9 +141,7 @@ func TestChangePassphraseRefusals(t *testing.T) {
 	}
 
 	unencrypted := New(dir)
-	if err := unencrypted.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
+	vaulttest.Unencrypted(t, dir)
 	if err := unencrypted.ChangePassphrase("old", "new"); !errors.Is(err, ErrNotEncrypted) {
 		t.Errorf("ChangePassphrase() of an unencrypted vault = %v, want ErrNotEncrypted", err)
 	}
@@ -155,97 +153,6 @@ func TestChangePassphraseRefusals(t *testing.T) {
 	}
 	if err := encrypted.ChangePassphrase("s3cret-phrase", ""); !errors.Is(err, ErrEmptyPassphrase) {
 		t.Errorf("ChangePassphrase() to an empty passphrase = %v, want ErrEmptyPassphrase", err)
-	}
-}
-
-func TestDecrypt(t *testing.T) {
-	lowWorkFactor(t)
-	dir := t.TempDir()
-	v := New(dir)
-	if err := v.Set("wiki-reader", "token-id", "id-1", offering("s3cret-phrase")); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
-	// Queue a pending entry while locked, the way another process would leave one behind.
-	locked := New(dir)
-	if err := locked.Set("wiki-reader", "token-secret", "secret-1", nil); err != nil {
-		t.Fatalf("locked Set() error = %v", err)
-	}
-
-	toDecrypt := New(dir)
-	if err := toDecrypt.Decrypt("s3cret-phrase"); err != nil {
-		t.Fatalf("Decrypt() error = %v", err)
-	}
-
-	if state, err := toDecrypt.State(); err != nil || state != StateUnencrypted {
-		t.Fatalf("State() after Decrypt() = %v, %v, want unencrypted, nil", state, err)
-	}
-	for _, name := range []string{keyFile, recipientFile, secretsFile} {
-		if _, err := os.Stat(filepath.Join(v.Dir(), name)); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("%s survives Decrypt(): %v", name, err)
-		}
-	}
-	if entries, err := os.ReadDir(filepath.Join(v.Dir(), pendingDir)); err == nil && len(entries) != 0 {
-		t.Errorf("pending entries survive Decrypt(): %v", entries)
-	}
-
-	// The pending entry was merged before the switch, so both roles are there, and no passphrase is
-	// needed to read them any more.
-	fresh := New(dir)
-	for _, want := range []struct{ role, value string }{
-		{"token-id", "id-1"}, {"token-secret", "secret-1"},
-	} {
-		value, found, state, err := fresh.Get("wiki-reader", want.role, nil)
-		if err != nil || !found || value != want.value || state != StateUnencrypted {
-			t.Errorf("Get(%q) = %q, %v, %v, %v, want %q, true, unencrypted, nil",
-				want.role, value, found, state, err, want.value)
-		}
-	}
-}
-
-// A wrong passphrase changes nothing: every encrypted file stays exactly as it was.
-func TestDecryptWrongPassphraseLeavesTheVaultUntouched(t *testing.T) {
-	lowWorkFactor(t)
-	dir := t.TempDir()
-	v := New(dir)
-	if err := v.Set("wiki-reader", "token-id", "id-1", offering("s3cret-phrase")); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
-	before := filesOf(t, v.Dir())
-
-	fresh := New(dir)
-	if err := fresh.Decrypt("wrong-phrase"); !errors.Is(err, ErrWrongPassphrase) {
-		t.Fatalf("Decrypt() with the wrong passphrase = %v, want ErrWrongPassphrase", err)
-	}
-
-	after := filesOf(t, v.Dir())
-	// The empty file of the lock stays.
-	delete(after, approvalsChangeLockFile)
-	if len(before) != len(after) {
-		t.Fatalf("the vault directory changed shape: had %v, has %v", before, after)
-	}
-	for name, data := range before {
-		if !bytes.Equal(data, after[name]) {
-			t.Errorf("%s changed although the passphrase was wrong", name)
-		}
-	}
-	if state, err := New(dir).State(); err != nil || state != StateLocked {
-		t.Fatalf("State() after the refused Decrypt() = %v, %v, want locked, nil", state, err)
-	}
-}
-
-func TestDecryptRefusals(t *testing.T) {
-	dir := t.TempDir()
-	if err := New(dir).Decrypt("anything"); !errors.Is(err, ErrNotEncrypted) {
-		t.Errorf("Decrypt() of an absent vault = %v, want ErrNotEncrypted", err)
-	}
-
-	unencryptedDir := t.TempDir()
-	v := New(unencryptedDir)
-	if err := v.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
-	if err := v.Decrypt("anything"); !errors.Is(err, ErrNotEncrypted) {
-		t.Errorf("Decrypt() of an unencrypted vault = %v, want ErrNotEncrypted", err)
 	}
 }
 
@@ -271,7 +178,7 @@ func filesOf(t *testing.T, dir string) map[string][]byte {
 	return out
 }
 
-// TestEncryptDropsFilesOfAnEarlierKey puts back what a Decrypt that could not remove every file leaves.
+// TestEncryptDropsFilesOfAnEarlierKey puts back what a switch to unencrypted that could not remove every file leaves.
 func TestEncryptDropsFilesOfAnEarlierKey(t *testing.T) {
 	lowWorkFactor(t)
 	v := New(t.TempDir())
@@ -292,7 +199,7 @@ func TestEncryptDropsFilesOfAnEarlierKey(t *testing.T) {
 		}
 		stale[name] = data
 	}
-	if err := v.Decrypt("old-phrase"); err != nil {
+	if err := v.kv.Decrypt("old-phrase"); err != nil {
 		t.Fatal(err)
 	}
 	for name, data := range stale {

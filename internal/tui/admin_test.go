@@ -12,6 +12,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
@@ -263,14 +264,15 @@ func TestAdminSessionIdlesOutAndKeysRenewIt(t *testing.T) {
 	}
 }
 
-// An unencrypted vault has no passphrase and so no admin session at all: every managing action runs exactly
-// as it did before this window ever existed.
+// A vault without a passphrase has no admin session at all: a managing action that needs nothing of the vault
+// runs without asking.
 func TestAdminSessionNoneForUnencryptedVault(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
 	store := newTestStore(t, path)
 	secrets, _ := newVaultResolver(t, dir)
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", nil))
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()),
+		vaulttest.Secret{Credential: "other", Role: "role", Value: "canary-seed"})
 
 	m, err := buildModel(store, nil, secrets, nil)
 	if err != nil {
@@ -577,8 +579,8 @@ func TestAdminTimeoutLockedUntilProofThenStored(t *testing.T) {
 	}
 }
 
-// An untrusted settings.age never gives more than 0; a vault without encryption has the default.
-func TestAdminTimeoutUntrustedAndUnencrypted(t *testing.T) {
+// An untrusted settings.age never gives more than 0; a vault that does not exist yet has the default.
+func TestAdminTimeoutUntrustedAndAbsent(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	m, _ := newEncryptedVaultModel(t, dir, "hunter2", true)
 	setAdminTimeout(t, m, "1h")
@@ -593,6 +595,6 @@ func TestAdminTimeoutUntrustedAndUnencrypted(t *testing.T) {
 	m2, err := buildModel(newTestStore(t, filepath.Join(plain, "config.yaml")), nil, secrets, nil)
 	mustNoError(t, err)
 	if got := m2.adminTimeout(); got != vault.DefaultAdminTimeout {
-		t.Fatalf("admin timeout of an unencrypted vault = %v, want the default", got)
+		t.Fatalf("admin timeout of an absent vault = %v, want the default", got)
 	}
 }

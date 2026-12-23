@@ -12,7 +12,8 @@ type VaultKind string
 const (
 	// VaultNone is no vault: no vault is configured, or its directory does not exist yet.
 	VaultNone VaultKind = "none"
-	// VaultUnencrypted is a vault that holds its document without a passphrase.
+	// VaultUnencrypted is a vault an earlier release left without a passphrase: it hands out and takes no
+	// secret until a person sets one.
 	VaultUnencrypted VaultKind = "unencrypted"
 	// VaultLocked is an encrypted vault that neither this window nor a vault process holds open.
 	VaultLocked VaultKind = "locked"

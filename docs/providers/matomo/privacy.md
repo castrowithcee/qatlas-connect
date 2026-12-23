@@ -22,19 +22,19 @@ rights and plugins are listed in [rights per tool group](setup.md#rights-per-too
 | `matomo.data-subjects.find` | finds the visits of one person on a website by a segment |
 | `matomo.data-subjects.export` | exports the data of found visits in batches of at most 25, capped at 256 KiB |
 | `matomo.data-subjects.delete` | deletes for good the data of found visits (effect `delete`, only via `tools`) |
-| `matomo.raw-data.anonymize` | schedules the anonymization of the logs of listed websites for a date range (targets `instance` and the websites, role `password-confirmation`; effect `update`, only via `tools`) |
-| `matomo.data-purge.run` | runs the configured data purge now (target `instance`, role `password-confirmation`; effect `execute`, only via `tools`) |
+| `matomo.raw-data.anonymize` | schedules the anonymization of the logs of listed websites for a date range (targets `instance` and the websites, role `password-confirmation`; effect `delete`, only via `tools`) |
+| `matomo.data-purge.run` | runs the configured data purge now (target `instance`, role `password-confirmation`; effect `delete`, only via `tools`) |
 | `matomo.privacy-settings.get` | reads the anonymization settings of a website or the instance, or the columns that can be anonymized |
 | `matomo.privacy-settings.set-anonymize-ip` | replaces the global IP anonymization settings (target `instance`, role `password-confirmation` only for `randomizeConfigId`; effect `update`) |
 | `matomo.do-not-track.enable` | enables Do Not Track support (target `instance`; effect `update`) |
 | `matomo.do-not-track.disable` | disables Do Not Track support (target `instance`; effect `update`) |
-| `matomo.privacy-settings.set-delete-logs` | sets whether and after how many days the scheduled purge deletes raw logs (target `instance`, role `password-confirmation`; effect `update`, only via `tools`) |
-| `matomo.privacy-settings.set-delete-reports` | sets whether, after how many periods, and which report kinds are kept when old reports are deleted (target `instance`, role `password-confirmation`; effect `update`, only via `tools`) |
+| `matomo.privacy-settings.set-delete-logs` | sets whether and after how many days the scheduled purge deletes raw logs (target `instance`, role `password-confirmation`; effect `delete`, only via `tools`) |
+| `matomo.privacy-settings.set-delete-reports` | sets whether, after how many periods, and which report kinds are kept when old reports are deleted (target `instance`, role `password-confirmation`; effect `delete`, only via `tools`) |
 | `matomo.privacy-settings.set-report-deletion-schedule` | sets the minimum days between scheduled deletion runs (target `instance`, role `password-confirmation`; effect `update`) |
 | `matomo.compliance.get` | reads the compliance policies and a policy's status or settings (target `instance`) |
-| `matomo.compliance.set-policy-settings` | enforces or releases single settings of a compliance policy (target `instance`, Matomo 5.14.0 and feature flag; effect `update`) |
-| `matomo.compliance.set-status` | switches the older whole-policy switch (target `instance`, Matomo 5.9.0, deprecated in Matomo 6; effect `update`) |
-| `matomo.compliance.enforce` | enforces every toggleable setting of a policy, with final data effects (target `instance`, Matomo 5.14.0 and feature flag; effect `execute`, only via `tools`) |
+| `matomo.compliance.set-policy-settings` | enforces or releases single settings of a compliance policy (target `instance`, Matomo 5.14.0 and feature flag; effect `delete`, only via `tools`) |
+| `matomo.compliance.set-status` | switches the older whole-policy switch (target `instance`, Matomo 5.9.0, deprecated in Matomo 6; effect `delete`, only via `tools`) |
+| `matomo.compliance.enforce` | enforces every toggleable setting of a policy, with final data effects (target `instance`, Matomo 5.14.0 and feature flag; effect `delete`, only via `tools`) |
 
 ## Finding and exporting a person
 
@@ -167,9 +167,10 @@ call before any request. Every other call, and both Do Not Track tools, never se
 
 ## Changing compliance policies
 
-Three tools change the compliance state; all need a confirmation, and a connection that names
-`instance`, also for one website, because a change for a website can rewrite the state of the instance and of every
-other website. They take `policy` and `idSite` or `all_sites` like `matomo.compliance.get`, never ask for a password
+Three tools change the compliance state. All have the effect `delete`, because an enforced policy can make the
+scheduled purge delete raw data, are in no profile, are offered only where a connection's `tools` list names them, and
+need a confirmation and a connection that names `instance`, also for one website, because a change
+for a website can rewrite the state of the instance and of every other website. They take `policy` and `idSite` or `all_sites` like `matomo.compliance.get`, never ask for a password
 (Matomo requires one only for session tokens), and send one request that is not repeated. A policy that Matomo's
 configuration file controls ends as `permission`.
 
@@ -191,8 +192,7 @@ GranularPrivacyCompliance_feature = "enabled"` in the Matomo configuration.
   referrer shortening, user ID and visitor log off, and raw data kept at most 759 days. The data effect is final: data
   anonymized meanwhile stays anonymized, and the scheduled purge then deletes raw data older than 759 days when
   deleting is active and was set longer. Releasing the settings later sets them to explicitly not enforced; the earlier
-  inherited state cannot be restored through the API. The tool is `execute`, in no profile, and offered only where a
-  connection's `tools` list names it.
+  inherited state cannot be restored through the API.
 - **`set-status`.** The older whole-policy switch, deprecated in Matomo 6: while on, every setting without a state of
   its own counts as enforced, and off for a website under an active instance also turns the instance off. Matomo only
   echoes the value sent, so the result is read with `matomo.compliance.get`. Mixing it with `set-policy-settings`

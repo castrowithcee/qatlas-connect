@@ -79,16 +79,13 @@ func (noSecrets) Stored(string, string) secret.Placement {
 }
 
 // What the row of a keyring role says once the resolver has answered. The environment is named as what it
-// is, an override. unencrypted file is shown only for a role that still resolves from a plaintext
-// credentials.yaml left over from an earlier version: this editor offers no way to write one any more, so
-// the state is read only, a nudge towards 'qconnect vault migrate' rather than a place a role can be sent to.
+// is, an override.
 const (
 	stateStored         = manage.StateStored
 	stateStoredVault    = manage.StateStoredVault
 	stateVaultLocked    = manage.StateVaultLocked
 	stateVaultElsewhere = manage.StateVaultElsewhere
 	stateOverride       = manage.StateOverride
-	statePlaintext      = manage.StatePlaintext
 	stateEmpty          = manage.StateEmpty
 	stateLocked         = manage.StateKeyringLocked
 	stateUnreachable    = manage.StateUnreachable
@@ -103,10 +100,9 @@ const (
 const (
 	storageLabel = "secrets"
 
-	placeKeyring   = "system keyring"
-	placeEnv       = "environment variables"
-	placePlaintext = "unencrypted file"
-	placeVault     = "vault"
+	placeKeyring = "system keyring"
+	placeEnv     = "environment variables"
+	placeVault   = "vault"
 
 	// storageKeyring, storageVault, and storageEnv are the choices of the storage row: exactly the place
 	// names above, kept under these names because they are what the row's tests and helpers refer to.
@@ -115,10 +111,17 @@ const (
 	storageEnv     = placeEnv
 )
 
-// storageHint is the one-line hint of the storage row. It names the platform keyring in full, as this
-// platform calls it, so a user recognises it as something the machine already has; it is a function because
-// platform may change in a test.
-func storageHint() string { return tr(tSecretNothingToSetUp, secret.StoreLabel(platform)) }
+// storageHint is the one-line hint of the storage row for the place it stands on. It names the platform
+// keyring in full, as this platform calls it, so a user recognises it as something the machine already has.
+func storageHint(choice string) string {
+	switch choice {
+	case storageEnv:
+		return tr(tSecretStorageEnvHint)
+	case storageVault:
+		return tr(tSecretStorageVaultHint)
+	}
+	return tr(tSecretNothingToSetUp, secret.StoreLabel(platform))
+}
 
 // storageDetail says what each place for new secrets is for.
 func storageDetail() string {
@@ -130,7 +133,7 @@ func storageDetail() string {
 // vault, or environment variables. Every credential offers the same three choices in the same order,
 // whichever it is now, so moving a secret from one place to another is one change to this row.
 func storageField(value string) field {
-	f := choiceField(storageLabel, []string{storageKeyring, storageVault, storageEnv}, value).withHint(storageHint())
+	f := choiceField(storageLabel, []string{storageKeyring, storageVault, storageEnv}, value)
 	f.detail = storageDetail()
 	return f
 }
@@ -146,33 +149,16 @@ func storageType(choice string) string {
 	return config.CredentialTypeKeyring
 }
 
-// storagePlace names where the secrets of a configured credential are kept. A keyring credential counts
-// as kept in the unencrypted file once a role of it resolves from there, by the resolver's last answer; the
-// question is never asked here, because that would block the editor on the store.
-func (m *Model) storagePlace(name string, cred config.Credential) string {
+// storagePlace names where the secrets of a configured credential are kept, and so the choice the storage
+// row stands on.
+func storagePlace(cred config.Credential) string {
 	switch cred.Type {
 	case config.CredentialTypeEnv:
 		return placeEnv
 	case config.CredentialTypeVault:
 		return placeVault
 	}
-	for _, role := range m.credentialRoles(m.credentialProvider(name, cred)) {
-		if m.sources[secret.StoreKey(name, role)] == secret.SourcePlaintext {
-			return placePlaintext
-		}
-	}
 	return placeKeyring
-}
-
-// storageChoice is the choice of the storage row that stands for a place. A role that currently resolves
-// from a leftover plaintext credentials.yaml still shows as system keyring here: that file's entries belong
-// to a keyring credential, and writing a new secret for it goes to the keyring, the only such place the
-// row still offers.
-func storageChoice(place string) string {
-	if place == placePlaintext {
-		return storageKeyring
-	}
-	return place
 }
 
 // platform is the operating system whose keyring the texts name. The names themselves are checked for
@@ -398,21 +384,16 @@ func (m *Model) removeSecret(credential, role string) tea.Cmd {
 // vaultOffer is the state of a masked vault passphrase prompt, in the pattern of the masked secret prompt:
 // one dialog, asking for the entry and, while twice is set, for typing it again to confirm it.
 //
-// It serves every masked passphrase prompt of the vault, not only the offer that follows a vault's very
-// first secret: optional and twice, set independently, cover the offer (empty accepted as "stay
-// unencrypted", a non-empty entry confirmed once more), a mandatory new passphrase for 'encrypt' or
-// 'passphrase' (never empty, always confirmed), and a single ask for a current passphrase for 'passphrase'
-// or 'decrypt' (never empty, taken at once, no confirmation). resume is called once the prompt is answered,
+// It serves every masked passphrase prompt of the vault, not only the one that precedes a vault's very
+// first secret: twice asks for a new passphrase, typed and confirmed, and otherwise the prompt is a single ask
+// for the current one. An empty entry is always refused. resume is called once the prompt is answered,
 // with an offer that hands back exactly the passphrase just taken or confirmed; it is never asked for a
 // prompt of its own, since the masked input already showed one. cancel is called on esc, before anything
 // reaches the vault; both return the command, if any, that continues whatever opened the prompt.
 type vaultOffer struct {
 	first      string
 	confirming bool
-	// optional accepts an empty first entry as "no passphrase" instead of refusing it; only the offer that
-	// follows a vault's very first secret sets it.
-	optional bool
-	// twice asks a non-empty first entry again to confirm it; every prompt but a single ask for an existing
+	// twice asks the first entry again to confirm it; every prompt but a single ask for an existing
 	// passphrase sets it.
 	twice bool
 	// title and hint are the first entry's heading and explanation; the confirmation step always reads the
@@ -426,10 +407,10 @@ type vaultOffer struct {
 // openVaultOffer opens a masked passphrase prompt. It never touches the vault itself: resume decides what
 // happens once it is answered, so the same prompt serves a single role of the credential form, the several
 // roles a guided setup commits at once, and every vault settings action (see vaultsettings.go).
-func (m *Model) openVaultOffer(title textID, hint string, optional, twice bool,
+func (m *Model) openVaultOffer(title textID, hint string, twice bool,
 	resume func(offer vault.PassphraseFunc) tea.Cmd, cancel func() tea.Cmd) {
 	m.dropQuestion()
-	m.vaultOffer = &vaultOffer{optional: optional, twice: twice, title: title, hint: hint,
+	m.vaultOffer = &vaultOffer{twice: twice, title: title, hint: hint,
 		resume: resume, cancel: cancel}
 	m.screen = screenVaultOffer
 	m.clearMessages()
@@ -437,9 +418,9 @@ func (m *Model) openVaultOffer(title textID, hint string, optional, twice bool,
 
 // openVaultOfferFor is openVaultOffer for a caller that may not name the vault package: resume gets the offer
 // as a plain function, which converts to the core's passphrase function where it is handed on.
-func (m *Model) openVaultOfferFor(title textID, hint string, optional, twice bool,
+func (m *Model) openVaultOfferFor(title textID, hint string, twice bool,
 	resume func(offer func(string) (string, error)) tea.Cmd, cancel func() tea.Cmd) {
-	m.openVaultOffer(title, hint, optional, twice,
+	m.openVaultOffer(title, hint, twice,
 		func(offer vault.PassphraseFunc) tea.Cmd { return resume(offer) }, cancel)
 }
 
@@ -459,13 +440,6 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 		m.clearMessages()
 		if !o.confirming {
 			if typed == "" {
-				if o.optional {
-					// Leaving it empty and continuing is the offer declined: the vault stays, or becomes,
-					// unencrypted, the same as 'qconnect credential set' answered the same way on the terminal.
-					resume := o.resume
-					m.vaultOffer = nil
-					return resume(nil)
-				}
 				m.fail = tr(tPassphraseEmpty)
 				return nil
 			}
@@ -491,9 +465,12 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 }
 
 // beginVaultSecret decides whether the role's secret would be the vault's very first: only then is a
-// passphrase offered, see manage.NeedsPassphraseOffer. Deciding needs nothing but the vault's local files,
+// passphrase asked for, see manage.NeedsPassphraseOffer. Deciding needs nothing but the vault's local files,
 // so it happens right here, never inside the command the write itself runs as.
 func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(func() tea.Cmd { return m.beginVaultSecret(credential, role, value) })
+	}
 	offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
 	if errors.Is(err, manage.ErrNoVault) {
 		m.fail = err.Error()
@@ -509,7 +486,7 @@ func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			m.screen = screenForm
 			return m.writeVaultSecret(credential, role, value, offer)
@@ -571,7 +548,7 @@ func (m *Model) removeVaultSecret(credential, role string) tea.Cmd {
 	}
 }
 
-// vaultFirstSecretHint explains the optional passphrase offer before the vault's very first secret.
+// vaultFirstSecretHint explains the passphrase asked for before the vault's very first secret.
 func vaultFirstSecretHint() string { return tr(tVaultFirstSecretHint) }
 
 // vaultOfferAsk is a masked vault passphrase prompt, in the pattern of the masked secret prompt. It has two
@@ -804,7 +781,7 @@ func (m *Model) roleState(credential, role, credType string) string {
 // credential keeps it, and otherwise the state that needs attention.
 func secretState(source string) string {
 	switch source {
-	case stateStored, stateStoredVault, statePlaintext, string(secret.SourceEnv):
+	case stateStored, stateStoredVault, string(secret.SourceEnv):
 		return "✓"
 	case stateEmpty, string(secret.SourceMissing):
 		return tr(tSecretMissing)
@@ -812,6 +789,8 @@ func secretState(source string) string {
 		return tr(tSecretEnvOverride)
 	case stateVaultLocked, stateVaultElsewhere:
 		return tr(tSecretLocked)
+	case manage.StateVaultNoPhrase:
+		return tr(tSecretNoPassphrase)
 	}
 	return source
 }

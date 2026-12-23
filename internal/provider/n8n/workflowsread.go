@@ -44,28 +44,6 @@ type nodeGroupJSON struct {
 	NodeIDs     []string `json:"nodeIds"`
 }
 
-// workflowSettingsJSON mirrors the settings of n8n's workflowPublicDto. The two save flags are a boolean or
-// "DEFAULT", so they are read raw.
-type workflowSettingsJSON struct {
-	SaveExecutionProgress    json.RawMessage    `json:"saveExecutionProgress"`
-	SaveManualExecutions     json.RawMessage    `json:"saveManualExecutions"`
-	SaveDataErrorExecution   string             `json:"saveDataErrorExecution"`
-	SaveDataSuccessExecution string             `json:"saveDataSuccessExecution"`
-	ExecutionTimeout         json.Number        `json:"executionTimeout"`
-	ErrorWorkflow            string             `json:"errorWorkflow"`
-	Timezone                 string             `json:"timezone"`
-	ExecutionOrder           string             `json:"executionOrder"`
-	BinaryMode               string             `json:"binaryMode"`
-	CallerPolicy             string             `json:"callerPolicy"`
-	CallerIDs                string             `json:"callerIds"`
-	TimeSavedMode            string             `json:"timeSavedMode"`
-	TimeSavedPerExecution    json.Number        `json:"timeSavedPerExecution"`
-	RedactionPolicy          string             `json:"redactionPolicy"`
-	AvailableInMCP           *bool              `json:"availableInMCP"`
-	CustomTelemetryTags      []telemetryTagJSON `json:"customTelemetryTags"`
-	CredentialResolverID     string             `json:"credentialResolverId"`
-}
-
 type workflowMetaJSON struct {
 	OnboardingID                string `json:"onboardingId"`
 	TemplateID                  string `json:"templateId"`
@@ -122,6 +100,7 @@ type NodeRead struct {
 	MaxTries            json.Number        `json:"max_tries,omitempty"`
 	WaitBetweenTries    json.Number        `json:"wait_between_tries,omitempty"`
 	OnError             string             `json:"on_error,omitempty"`
+	ExtendsCredential   string             `json:"extends_credential,omitempty"`
 	CustomTelemetryTags *NodeTelemetryTags `json:"custom_telemetry_tags,omitempty"`
 	CreatedAt           string             `json:"created_at,omitempty"`
 	UpdatedAt           string             `json:"updated_at,omitempty"`
@@ -133,27 +112,6 @@ type NodeGroup struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description,omitempty"`
 	NodeIDs     []string `json:"node_ids"`
-}
-
-// WorkflowSettings is the typed settings object of a workflow. Texts are untrusted data.
-type WorkflowSettings struct {
-	SaveExecutionProgress    any                   `json:"save_execution_progress,omitempty"`
-	SaveManualExecutions     any                   `json:"save_manual_executions,omitempty"`
-	SaveDataErrorExecution   string                `json:"save_data_error_execution,omitempty"`
-	SaveDataSuccessExecution string                `json:"save_data_success_execution,omitempty"`
-	ExecutionTimeout         json.Number           `json:"execution_timeout,omitempty"`
-	ErrorWorkflow            string                `json:"error_workflow,omitempty"`
-	Timezone                 string                `json:"timezone,omitempty"`
-	ExecutionOrder           string                `json:"execution_order,omitempty"`
-	BinaryMode               string                `json:"binary_mode,omitempty"`
-	CallerPolicy             string                `json:"caller_policy,omitempty"`
-	CallerIDs                string                `json:"caller_ids,omitempty"`
-	TimeSavedMode            string                `json:"time_saved_mode,omitempty"`
-	TimeSavedPerExecution    json.Number           `json:"time_saved_per_execution,omitempty"`
-	RedactionPolicy          string                `json:"redaction_policy,omitempty"`
-	AvailableInMCP           *bool                 `json:"available_in_mcp,omitempty"`
-	CustomTelemetryTags      []ProjectTelemetryTag `json:"custom_telemetry_tags,omitempty"`
-	CredentialResolverID     string                `json:"credential_resolver_id,omitempty"`
 }
 
 // WorkflowMeta is the metadata object of a workflow. Texts are untrusted data.
@@ -244,7 +202,8 @@ func nodeReadOf(n nodeJSON) NodeRead {
 	out := NodeRead{Node: nodeOf(n), NotesInFlow: n.NotesInFlow, Notes: cappedLongText(n.Notes),
 		ExecuteOnce: n.ExecuteOnce, AlwaysOutputData: n.AlwaysOutputData, RetryOnFail: n.RetryOnFail,
 		MaxTries: n.MaxTries, WaitBetweenTries: n.WaitBetweenTries, OnError: cappedText(n.OnError),
-		CreatedAt: bounded(n.CreatedAt), UpdatedAt: bounded(n.UpdatedAt)}
+		ExtendsCredential: bounded(n.ExtendsCredential),
+		CreatedAt:         bounded(n.CreatedAt), UpdatedAt: bounded(n.UpdatedAt)}
 	if n.CustomTelemetryTags != nil {
 		if tags := telemetryTagsOf(n.CustomTelemetryTags.Tag); len(tags) > 0 {
 			out.CustomTelemetryTags = &NodeTelemetryTags{Tag: tags}
@@ -285,44 +244,6 @@ func nodeGroupsOf(groups []nodeGroupJSON) []NodeGroup {
 			Description: cappedText(g.Description), NodeIDs: ids})
 	}
 	return out
-}
-
-// saveFlagOf keeps a boolean or text setting and drops any other JSON type.
-func saveFlagOf(raw json.RawMessage) any {
-	var value any
-	if len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
-		return nil
-	}
-	switch typed := value.(type) {
-	case bool:
-		return typed
-	case string:
-		if text := cappedText(typed); text != "" {
-			return text
-		}
-	}
-	return nil
-}
-
-func settingsOf(s *workflowSettingsJSON) *WorkflowSettings {
-	if s == nil {
-		return nil
-	}
-	out := WorkflowSettings{SaveExecutionProgress: saveFlagOf(s.SaveExecutionProgress),
-		SaveManualExecutions:     saveFlagOf(s.SaveManualExecutions),
-		SaveDataErrorExecution:   cappedText(s.SaveDataErrorExecution),
-		SaveDataSuccessExecution: cappedText(s.SaveDataSuccessExecution), ExecutionTimeout: s.ExecutionTimeout,
-		ErrorWorkflow: cappedText(s.ErrorWorkflow), Timezone: cappedText(s.Timezone),
-		ExecutionOrder: cappedText(s.ExecutionOrder), BinaryMode: cappedText(s.BinaryMode),
-		CallerPolicy: cappedText(s.CallerPolicy), CallerIDs: cappedLongText(s.CallerIDs),
-		TimeSavedMode: cappedText(s.TimeSavedMode), TimeSavedPerExecution: s.TimeSavedPerExecution,
-		RedactionPolicy: cappedText(s.RedactionPolicy), AvailableInMCP: s.AvailableInMCP,
-		CustomTelemetryTags:  telemetryTagsOf(s.CustomTelemetryTags),
-		CredentialResolverID: cappedText(s.CredentialResolverID)}
-	if reflect.ValueOf(out).IsZero() {
-		return nil
-	}
-	return &out
 }
 
 func metaOf(m *workflowMetaJSON) *WorkflowMeta {
@@ -408,6 +329,7 @@ var readNodeSchema = `{"type":"object","properties":{` + nodeProperties + `,` +
 	`"notes_in_flow":{"type":"boolean"},"notes":{"type":"string"},"execute_once":{"type":"boolean"},` +
 	`"always_output_data":{"type":"boolean"},"retry_on_fail":{"type":"boolean"},` +
 	`"max_tries":{"type":"number"},"wait_between_tries":{"type":"number"},"on_error":{"type":"string"},` +
+	`"extends_credential":{"type":"string"},` +
 	`"custom_telemetry_tags":{"type":"object","properties":{"tag":` + telemetryTagsSchema + `},` +
 	`"required":["tag"],"additionalProperties":false},` +
 	`"created_at":{"type":"string"},"updated_at":{"type":"string"}},` +
@@ -420,18 +342,6 @@ var readTagSchema = `{"type":"object","properties":{"id":{"type":"string"},"name
 var nodeGroupSchema = `{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},` +
 	`"description":{"type":"string"},"node_ids":{"type":"array","items":{"type":"string"}}},` +
 	`"required":["id","name","node_ids"],"additionalProperties":false}`
-
-var saveFlagSchema = `{"anyOf":[{"type":"boolean"},{"type":"string"}]}`
-
-var workflowSettingsSchema = `{"type":"object","properties":{` +
-	`"save_execution_progress":` + saveFlagSchema + `,"save_manual_executions":` + saveFlagSchema + `,` +
-	`"save_data_error_execution":{"type":"string"},"save_data_success_execution":{"type":"string"},` +
-	`"execution_timeout":{"type":"number"},"error_workflow":{"type":"string"},"timezone":{"type":"string"},` +
-	`"execution_order":{"type":"string"},"binary_mode":{"type":"string"},"caller_policy":{"type":"string"},` +
-	`"caller_ids":{"type":"string"},"time_saved_mode":{"type":"string"},` +
-	`"time_saved_per_execution":{"type":"number"},"redaction_policy":{"type":"string"},` +
-	`"available_in_mcp":{"type":"boolean"},"custom_telemetry_tags":` + telemetryTagsSchema + `,` +
-	`"credential_resolver_id":{"type":"string"}},"additionalProperties":false}`
 
 var workflowMetaSchema = `{"type":"object","properties":{"onboarding_id":{"type":"string"},` +
 	`"template_id":{"type":"string"},"instance_id":{"type":"string"},` +
@@ -508,6 +418,8 @@ var workflowReadFields = append(append([]capability.Field{}, workflowDetailField
 	capability.Field{Name: "time_saved_mode", Description: "How time saved per execution is calculated: fixed or dynamic"},
 	capability.Field{Name: "time_saved_per_execution", Description: "Estimated minutes saved per execution"},
 	capability.Field{Name: "redaction_policy", Description: "Execution data redaction: none, non-manual, manual-only, or all"},
+	capability.Field{Name: "redact_caller_executions", Description: "Whether a workflow that calls this one as " +
+		"a sub-workflow has its executions redacted like this one"},
 	capability.Field{Name: "available_in_mcp", Description: "Whether the workflow is reachable over the Model Context Protocol"},
 	capability.Field{Name: "custom_telemetry_tags", Description: "Custom telemetry tags (key, value) of the " +
 		"workflow or, as an object with a tag list, of a node; untrusted data, capped to " +
@@ -548,4 +460,5 @@ var workflowReadFields = append(append([]capability.Field{}, workflowDetailField
 	capability.Field{Name: "wait_between_tries", Description: "Milliseconds to wait between tries"},
 	capability.Field{Name: "on_error", Description: "Error handling of the node, such as stopWorkflow; the " +
 		"deprecated continueOnFail is not reported"},
+	capability.Field{Name: "extends_credential", Description: "Credential type the node extends"},
 )

@@ -302,7 +302,7 @@ func TestSettingsToolsDeclareRiskScopeProfileAndSummary(t *testing.T) {
 	}{
 		dataRetentionGetID:    {scopeReadOnly, readRisk, false, true, true, nil},
 		googleSignalsGetID:    {scopeReadOnly, readRisk, false, true, true, nil},
-		dataRetentionUpdateID: {scopeEdit, writeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent), true, false, false, []string{"event data TWO_MONTHS", "properties/200", "permanently deletes"}},
+		dataRetentionUpdateID: {scopeEdit, writeRisk(capability.EffectDelete, capability.IdempotencyIdempotent), true, false, false, []string{"event data TWO_MONTHS", "properties/200", "permanently deletes"}},
 		googleSignalsUpdateID: {scopeEdit, writeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent), false, true, false, []string{"GOOGLE_SIGNALS_DISABLED", "properties/200"}},
 	}
 	for id, want := range wants {

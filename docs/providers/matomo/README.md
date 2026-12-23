@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-24
-updated: 2026-11-03
+updated: 2026-12-23
 ---
 
 # Matomo
@@ -96,6 +96,8 @@ targets:
 - a segment, annotation, or other object for all websites (`idSite` 0) stays readable; changing it needs a
   connection that reaches every website.
 
+The figures of a [roll-up](roll-ups.md) website include all its source websites, also those outside the targets and exclusions.
+
 Exclusions never change which tools a connection is offered, and the instance tools still need `instance`.
 Instance-wide changes (global settings, `matomo.site-groups.rename`, `matomo.tracking-failures.delete-all`,
 `matomo.data-purge.run`, `matomo.users.delete`, and `matomo.compliance.*` for all websites) also act on excluded
@@ -185,9 +187,9 @@ profile, because they carry personal data of other people and need admin or Supe
 [erasure tool](privacy.md#deleting-visits) `matomo.data-subjects.delete`, `matomo.raw-data.anonymize` (targets
 `instance` and the websites), and `matomo.data-purge.run` (target `instance`) are in no profile either and are
 offered only via `tools`. The
-[compliance setters](privacy.md#changing-compliance-policies) `matomo.compliance.set-policy-settings` and
-`matomo.compliance.set-status` (target `instance`) are in no profile either; `matomo.compliance.enforce` is offered
-only via `tools`. The [privacy setters](privacy.md#changing-privacy-settings)
+[compliance setters](privacy.md#changing-compliance-policies) `matomo.compliance.set-policy-settings`,
+`matomo.compliance.set-status`, and `matomo.compliance.enforce` (target `instance`) are in no profile either and are
+offered only via `tools`. The [privacy setters](privacy.md#changing-privacy-settings)
 `matomo.privacy-settings.set-anonymize-ip`, `matomo.do-not-track.enable`, and `matomo.do-not-track.disable` (target
 `instance`) are in no profile. The [retention setters](privacy.md#setting-retention-periods) are in no profile
 and the two deleting ones are offered only via `tools`.
@@ -228,7 +230,7 @@ of a website, and the annotation deletions are in no profile. The profile `dimen
 `matomo.sites.add` (target `instance`) `matomo.sites.delete`, `matomo.site-groups.rename` (target `instance`), the
 eight `matomo.global-settings.set-*` tools, the [operations tools](instance.md#operations)
 `matomo.archive-settings.set`, `matomo.trusted-hosts.set`, and `matomo.branding.set` (all target `instance`), and
-`matomo.users.logout` (target `instance`) are in no profile; `matomo.trusted-hosts.set` is offered only via `tools`; `matomo.users.delete` (target `instance`), `matomo.access.set`, `matomo.capabilities.add`,
+`matomo.users.logout` (target `instance`) are in no profile; `matomo.trusted-hosts.set` and `matomo.branding.set` are offered only via `tools`; `matomo.users.delete` (target `instance`), `matomo.access.set`, `matomo.capabilities.add`,
 `matomo.capabilities.remove`, and the two `matomo.ldap-users.*` tools (target `instance`) are in no profile either and are offered only via `tools`.
 The [tracking tools](tracking.md) are in no profile and are offered only via
 `tools`, because they write raw data that cannot be undone. The [funnel tools](funnels.md), the [heatmap tools](heatmaps.md), the [form tools](forms.md), the [A/B test tools](ab-tests.md), the [crash tools](crashes.md), the [custom report tools](custom-reports.md) (`matomo.custom-metrics.list`, `.save`, and `.delete` have the target `instance`), the [roll-up tools](roll-ups.md) (target `instance`), the [activity log tools](activity-log.md) (target `instance`), the [channel attribution tools](channel-attribution.md), the [users flow tools](users-flow.md), the [conversion export tools](conversion-exports.md), and the [session recording tools](session-recordings.md) are in no profile; the delete tools of funnels, heatmaps, forms, A/B tests, custom reports, custom metrics, conversion exports, and session recordings and the start tool of A/B tests are offered only via `tools`.

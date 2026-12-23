@@ -85,6 +85,9 @@ func (m *Model) startVaultMigrate() tea.Cmd {
 		return nil
 	}
 
+	if m.vaultUnencrypted() {
+		return m.withVaultPassphrase(m.startVaultMigrate)
+	}
 	if m.vaultState() == vault.StateLocked {
 		return m.startVaultCurrentPassphrase(
 			tMigratePassphraseTitle,
@@ -211,7 +214,7 @@ func (m *Model) beginVaultMigrateWrite() tea.Cmd {
 	m.openVaultOffer(
 		tVaultOfferTitle,
 		vaultFirstSecretHint(),
-		true, true,
+		true,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			m.screen = screenForm
 			return m.runVaultMigrateWrite(offer)

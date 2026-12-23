@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -82,7 +83,18 @@ func StateText(disabled bool) string {
 
 // OriginText is the origin (base URL) of a scope as a person may read it: credentials in it are masked.
 func OriginText(origin string) string {
-	return config.MaskURL(origin)
+	return Printable(config.MaskURL(origin))
+}
+
+// Printable replaces every character of s that is not printable, such as the control and direction characters
+// a percent-encoded host name can decode to, so that an address of the configuration cannot steer a terminal.
+func Printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return '?'
+		}
+		return r
+	}, s)
 }
 
 // FieldChange is one field of a connection's scope that differs from what was approved, each side written as
@@ -207,9 +219,9 @@ type HandRename struct {
 // connection and the name of the credential it was given for.
 type approvalRef struct{ connectionID, credential string }
 
-// HandRenames finds the HandRename of every approval names lists, sorted by approval: the names of an
-// unencrypted vault or of one unlocked in this process (vault.Vault.KnownNames), or what a vault process that
-// holds it unlocked tells. It reads no secret and writes nothing.
+// HandRenames finds the HandRename of every approval names lists, sorted by approval: the names of a vault
+// unlocked in this process (vault.Vault.KnownNames), or what a vault process that holds it unlocked tells. It
+// reads no secret and writes nothing.
 func HandRenames(cfg *config.Config, names vault.Names) []HandRename {
 	refs := make(map[string]approvalRef, len(names.Approvals))
 	for name, id := range names.Approvals {
@@ -461,18 +473,18 @@ func tools(values []string) string {
 }
 
 // DirectApprovable reports whether change - a connection's own open change, found right after some action
-// that saved it directly by name (internal/tui's own Connections section, or a guided setup, terminal or
-// browser, that just created it) - is made entirely of fields that action's own form shows: effects,
-// targets, exclusions, tools, its state, its active-until limit, or a plain rename of its credential, never one "stored
-// anew" (the vault holds a different entry under the same credential name), which a form cannot tell apart
-// from an ordinary rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form hid that
-// either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates). A change no
-// field names (see Change.Unnamed) is never approvable. Anything else - a changed provider, a changed origin (a service's base_url), or a credential replaced under the same
-// name - left it open outside the fields the form shows, so saving unrelated fields must never approve it in
-// passing.
+// that saved it directly by name without comparing with what was open before, such as the setup in the
+// browser - is made entirely of fields that action's own form shows: effects, targets, exclusions, tools,
+// its state, its active-until limit, or a plain rename of its credential, never one "stored anew" (the vault
+// holds a different entry under the same credential name), which a form cannot tell apart from an ordinary
+// rename. A connection that was never approved at all (change.New) counts the same way: nothing in the form
+// hid that either, unless it trusts extra certificates nobody agreed to (see Change.UnconfirmedCertificates).
+// A change no field names (see Change.Unnamed) is never approvable. Anything else - a changed provider, a
+// changed origin (a service's base_url), or a credential replaced under the same name - left it open outside
+// the fields the form shows, so saving unrelated fields must never approve it in passing.
 //
-// This is the one rule every caller that saves a connection directly by name uses to decide whether that
-// save may approve it on its own; nothing else decides that on its own.
+// A caller that knows what was open before the save judges by that instead (see
+// manage.ApprovalSweepNewlyOpened).
 func DirectApprovable(change Change) bool {
 	if change.UnconfirmedCertificates || change.Unnamed() {
 		return false

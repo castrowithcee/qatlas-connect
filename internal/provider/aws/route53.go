@@ -1,6 +1,7 @@
 package aws
 
 import (
+	"context"
 	"encoding/json"
 	"net/netip"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/aws/sigv4"
 )
 
 func init() {
@@ -24,6 +26,7 @@ func init() {
 	registerGuard("route53-policy", checkRoute53Policy)
 	registerGuard("route53-instance", checkRoute53Instance)
 	registerGuard("route53-cidr", checkRoute53CIDR)
+	registerReadback("route53-health-private", route53PrivateTarget)
 }
 
 // vpcID is the form of an EC2 VPC ID: vpc- and 8 or 17 hexadecimal digits.
@@ -36,6 +39,9 @@ var vpcID = regexp.MustCompile(`^vpc-([0-9a-f]{8}|[0-9a-f]{17})$`)
 func checkRoute53VPC(b binding, _ string, args map[string]any) error {
 	config, _ := args["hosted_zone_config"].(map[string]any)
 	private, _ := config["private_zone"].(bool)
+	if fallback, _ := args["enable_public_dns_fallback"].(bool); fallback && !private {
+		return &provider.InvalidRequestError{Message: "enable_public_dns_fallback belongs to a private zone: set hosted_zone_config.private_zone to true or leave it out"}
+	}
 	vpc, set := args["vpc"].(map[string]any)
 	if !set {
 		if private {
@@ -208,6 +214,15 @@ func publicAddr(a netip.Addr) bool {
 	return !slices.ContainsFunc(blocked, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
+// awsLocal is the range of the services AWS runs next to an instance, among them the metadata endpoint. It
+// lies inside fc00::/7 and is never a target.
+var awsLocal = netip.MustParsePrefix("fd00:ec2::/32")
+
+// privateAddr reports whether an address may be the target of a private endpoint check.
+func privateAddr(a netip.Addr) bool {
+	return a.Zone() == "" && a.Unmap().IsPrivate() && !awsLocal.Contains(a)
+}
+
 // validHealthName judges the domain name a health check probes: the form of validDNSName without escapes and
 // wildcards, at most 255 characters, not localhost, and not the text form of an IP address that is not public.
 func validHealthName(name string) bool {
@@ -227,23 +242,85 @@ func validHealthName(name string) bool {
 // cloudWatchAlarmARN is the form of the ARN of a CloudWatch alarm, as a name in an alarm identifier could carry it.
 var cloudWatchAlarmARN = regexp.MustCompile(`^arn:aws:cloudwatch:([a-z0-9-]*):([0-9]*):alarm:.+$`)
 
-// checkRoute53Health judges the target, the alarm, and the routing control of a health check before any request.
-// Create nests them in health_check_config, update takes them at the top level. The target must be a valid name
-// or a public address. The alarm names a region, which the connection must allow; the alarm itself is looked up by
-// Route 53 in the bound account, as the identifier carries no account. A name given as an ARN must carry the
-// bound account and an allowed region. A routing control ARN must carry the bound account.
-func checkRoute53Health(b binding, _ string, args map[string]any) error {
-	config := args
-	if nested, ok := args["health_check_config"].(map[string]any); ok {
-		config = nested
+// checkRoute53HealthTarget judges what a check probes. On create, a private endpoint check takes a private
+// address and needs a health check source, every other check takes a public address. An update does not name the
+// type of the check, so both kinds of address pass here and route53PrivateTarget settles a private one.
+func checkRoute53HealthTarget(config map[string]any, update bool) error {
+	private := config["endpoint_type"] == "PRIVATE"
+	if _, set := config["health_check_source_id"]; !update && set != private {
+		return &provider.InvalidRequestError{Message: "health_check_source_id is required with endpoint_type PRIVATE and belongs only to it"}
+	}
+	if private {
+		switch config["type"] {
+		case "CALCULATED", "CLOUDWATCH_METRIC", "RECOVERY_CONTROL":
+			return &provider.InvalidRequestError{Message: "endpoint_type PRIVATE is not supported for CALCULATED, CLOUDWATCH_METRIC, and RECOVERY_CONTROL checks"}
+		}
 	}
 	if name, set := config["fully_qualified_domain_name"].(string); set && !validHealthName(name) {
 		return &provider.InvalidRequestError{Message: "fully_qualified_domain_name must be a domain name that is not localhost nor a non-public IP address: dot separated labels of letters, digits, hyphens, and underscores"}
 	}
-	if text, set := config["ip_address"].(string); set {
-		if a, err := netip.ParseAddr(text); err != nil || !publicAddr(a) {
-			return &provider.InvalidRequestError{Message: "ip_address must be a public IPv4 or IPv6 address: private, loopback, link-local, unspecified, multicast, shared (100.64.0.0/10), documentation, and reserved ranges are refused"}
+	text, set := config["ip_address"].(string)
+	if !set {
+		return nil
+	}
+	a, err := netip.ParseAddr(text)
+	switch {
+	case private:
+		if err != nil || !privateAddr(a) {
+			return &provider.InvalidRequestError{Message: "ip_address of a PRIVATE endpoint must be a private IPv4 (RFC 1918) or IPv6 (fc00::/7) address"}
 		}
+	case err == nil && (publicAddr(a) || update && privateAddr(a)):
+	default:
+		return &provider.InvalidRequestError{Message: "ip_address must be a public IPv4 or IPv6 address: private, loopback, link-local, unspecified, multicast, shared (100.64.0.0/10), documentation, and reserved ranges are refused"}
+	}
+	return nil
+}
+
+const healthReadTool = "aws.route53.health-check.get"
+
+// route53PrivateTarget lets an update send a private ip_address only after a read of that very check, through the
+// same binding and credentials, shows it as PRIVATE. Every other answer and a failed read refuse the change. An
+// update without a private address reads nothing.
+func route53PrivateTarget(ctx context.Context, c *Client, s toolSpec, creds sigv4.Credentials, region string, args map[string]any) error {
+	text, _ := args["ip_address"].(string)
+	if a, err := netip.ParseAddr(text); err != nil || !privateAddr(a) {
+		return nil
+	}
+	read := slices.IndexFunc(generatedSpecs, func(g toolSpec) bool { return g.descriptor.ID == healthReadTool })
+	if read < 0 {
+		return provider.Fail(s.op, "the tool description is invalid")
+	}
+	id, _ := args["health_check_id"].(string)
+	_, send, err := generatedSpecs[read].encode(map[string]any{"health_check_id": id}, nil, c.binding.account)
+	if err != nil {
+		return err
+	}
+	var out map[string]any
+	if _, failure := send(ctx, c, creds, region, &out); failure != nil {
+		return &provider.Error{Class: failure.Class, Op: s.op, Message: "the health check could not be read " +
+			"(this needs route53:GetHealthCheck), so the change was not sent: " + failure.Message}
+	}
+	check, _ := out["health_check"].(map[string]any)
+	config, _ := check["health_check_config"].(map[string]any)
+	if check["id"] != id || config["endpoint_type"] != "PRIVATE" {
+		return &provider.InvalidRequestError{Message: "ip_address may be private only for a health check that reads as PRIVATE; " +
+			"this one does not, so the change was not sent"}
+	}
+	return nil
+}
+
+// checkRoute53Health judges the target, the alarm, and the routing control of a health check before any request.
+// Create nests them in health_check_config, update takes them at the top level. The target must be a valid name
+// or an address its endpoint type allows. The alarm names a region, which the connection must allow; the alarm itself is looked up by
+// Route 53 in the bound account, as the identifier carries no account. A name given as an ARN must carry the
+// bound account and an allowed region. A routing control ARN must carry the bound account.
+func checkRoute53Health(b binding, _ string, args map[string]any) error {
+	config, update := args, true
+	if nested, ok := args["health_check_config"].(map[string]any); ok {
+		config, update = nested, false
+	}
+	if err := checkRoute53HealthTarget(config, update); err != nil {
+		return err
 	}
 	if alarm, set := config["alarm_identifier"].(map[string]any); set {
 		region, _ := alarm["region"].(string)

@@ -243,11 +243,12 @@ func TestVaultSecretOf500CharactersIsStored(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
 	secrets, _ := newVaultResolver(t, dir)
-	mustNoError(t, secrets.SetVault("other", "role", "seed", nil))
+	mustNoError(t, secrets.SetVault("other", "role", "seed", func(string) (string, error) { return "hunter2", nil }))
 	m, err := buildModel(store, nil, secrets, nil)
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	m.startAdminSession()
 	sizedModel(m, 80, 24)
 	addVaultCredential(t, m, "reader")
 	editEntry(t, m, "reader")

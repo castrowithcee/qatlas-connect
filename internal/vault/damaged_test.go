@@ -2,7 +2,6 @@ package vault
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -63,61 +62,6 @@ func TestUndecryptableDocumentNamesItsCause(t *testing.T) {
 			want := "cannot decrypt " + v.secretsPath() + ": " + c.want
 			if err == nil || err.Error() != want || !errors.Is(err, kitvault.ErrDamaged) {
 				t.Errorf("Unlock() = %v, want %q", err, want)
-			}
-		})
-	}
-}
-
-// A document without a schema, or with a null one, reports schema version 0 as it always did.
-func TestDocumentWithoutSchemaReportsVersionZero(t *testing.T) {
-	for _, content := range []string{`{"entries":{}}`, `{"schema":null}`} {
-		v := New(t.TempDir())
-		if err := os.MkdirAll(v.Dir(), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(v.plainPath(), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		_, _, _, err := v.Get("wiki-reader", "token", nil)
-		want := "cannot read " + v.plainPath() + ": unsupported vault schema version 0, want 1"
-		if err == nil || err.Error() != want || !errors.Is(err, kitvault.ErrUnsupportedSchema) {
-			t.Errorf("Get() of %s = %v, want %q", content, err, want)
-		}
-	}
-}
-
-// Decrypt turns an encrypted vault whose secrets.age is missing into an empty unencrypted one, as it always
-// did, and merges what is pending.
-func TestDecryptWithoutTheDocument(t *testing.T) {
-	for _, pending := range []bool{false, true} {
-		t.Run(fmt.Sprintf("pending=%v", pending), func(t *testing.T) {
-			_, v := damagedVault(t)
-			if pending {
-				if err := New(filepath.Dir(v.Dir())).Set("wiki-reader", "user", "synthetic-user", nil); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := os.Remove(v.secretsPath()); err != nil {
-				t.Fatal(err)
-			}
-			if err := v.Decrypt("synthetic-wrong-passphrase"); !errors.Is(err, ErrWrongPassphrase) {
-				t.Fatalf("Decrypt() with a wrong passphrase = %v", err)
-			}
-			if _, err := os.Stat(v.secretsPath()); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("a wrong passphrase wrote secrets.age: %v", err)
-			}
-			if err := v.Decrypt(damagedPassphrase); err != nil {
-				t.Fatalf("Decrypt() = %v", err)
-			}
-			if state, err := v.State(); err != nil || state != StateUnencrypted {
-				t.Fatalf("State() = %q, %v; want unencrypted", state, err)
-			}
-			if _, found := mustGet(t, v, "wiki-reader", "token"); found {
-				t.Error("the secret of the missing document came back")
-			}
-			got, found := mustGet(t, v, "wiki-reader", "user")
-			if found != pending || pending && got != "synthetic-user" {
-				t.Errorf("the pending entry = %q, %v; want it merged only where it was pending", got, found)
 			}
 		})
 	}

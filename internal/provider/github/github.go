@@ -118,9 +118,9 @@
 // they change nothing. A timeline names issues and commits of other repositories only by identifiers unless the
 // connection's targets allow them, and its texts are cut and untrusted.
 // github.issue-types.list reads the issue types an organization declares; github.issues.update also takes an
-// optional type name, "" removing the issue's current one. github.issue-fields.list reads the organization
-// issue fields of a repository, inherited from its organization, or, with organization instead, directly of
-// an organization; github.issue-fields.set writes one or more of their values on one issue, applied as a
+// optional type name, "" removing the issue's current one. github.issue-fields.list reads the
+// issue fields of a repository, or, with organization or owner instead, directly of an organization or a
+// user account; github.issue-fields.set writes one or more of their values on one issue, applied as a
 // single mutation.
 // github.discussion-categories.list, github.discussions.list, github.discussions.get, and
 // github.discussion-comments.list read the discussion categories, the discussions, one discussion, and the
@@ -896,7 +896,7 @@ func Register(reg *capability.Registry) error {
 				threadSubscriptionsSet.ID, repositorySubscriptionsSet.ID},
 		}, {
 			ID: "gists", Title: "Gists",
-			Description: "not recommended: lists, reads, creates, and changes gists, lists and reads their comments, " +
+			Description: "not recommended: lists, reads, creates, and changes gists, which can remove their files, lists and reads their comments, " +
 				"adds and changes comments, lists their revisions and forks, forks a gist, and stars or unstars " +
 				"one; every change needs its own confirmation, and deleting a gist or a comment stays unticked, " +
 				"since it is offered only where a connection's tools list names it",

@@ -20,9 +20,10 @@ func secretFormOf(t *testing.T, credType string) (*Model, *config.Store, *secret
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
 	secrets, _ := newVaultResolver(t, dir)
-	mustNoError(t, secrets.SetVault("other", "role", "seed", nil))
+	mustNoError(t, secrets.SetVault("other", "role", "seed", func(string) (string, error) { return "hunter2", nil }))
 	m, err := buildModel(store, nil, secrets, nil)
 	mustNoError(t, err)
+	m.startAdminSession()
 	if credType == config.CredentialTypeVault {
 		addVaultCredential(t, m, "reader")
 		mustNoError(t, secrets.SetVault("reader", "token-id", firstValue, nil))

@@ -34,8 +34,8 @@ type CredentialRename struct {
 	Carry                  []ScopeRename
 }
 
-// HasEntry reports whether the vault holds an entry for the credential name. It reads an unencrypted vault and
-// one unlocked in this process; a locked one fails with ErrNotUnlocked.
+// HasEntry reports whether the vault holds an entry for the credential name. It reads a vault unlocked in this
+// process; a locked one fails with ErrNotUnlocked and an unencrypted one with ErrNoPassphrase.
 func (v *Vault) HasEntry(name string) (bool, error) {
 	doc, err := v.readDocument()
 	if err != nil {
@@ -46,8 +46,8 @@ func (v *Vault) HasEntry(name string) (bool, error) {
 }
 
 // EntryCredentialIDs returns the config id each entry of the vault records, by entry name; "" for an entry
-// that records none. It reads an unencrypted vault and one unlocked in this process; a locked one fails with
-// ErrNotUnlocked, and an absent one holds no entry.
+// that records none. It reads a vault unlocked in this process; a locked one fails with ErrNotUnlocked, an
+// unencrypted one with ErrNoPassphrase, and an absent one holds no entry.
 func (v *Vault) EntryCredentialIDs() (map[string]string, error) {
 	doc, err := v.readDocument()
 	if err != nil {
@@ -78,8 +78,8 @@ func (v *Vault) StoredRoles() (map[string]map[string]bool, error) {
 	return out, nil
 }
 
-// readDocument returns the document of an unencrypted vault or one unlocked in this process, for reading; a
-// locked vault fails with ErrNotUnlocked, and an absent one yields an empty document.
+// readDocument returns the document of a vault unlocked in this process, for reading; a locked vault fails
+// with ErrNotUnlocked, an unencrypted one with ErrNoPassphrase, and an absent one yields an empty document.
 func (v *Vault) readDocument() (*document, error) {
 	state, err := v.State()
 	if err != nil {
@@ -106,8 +106,8 @@ type Names struct {
 	ApprovalCredentials map[string]string `json:"approval_credentials,omitempty"`
 }
 
-// KnownNames returns the Names of an unencrypted vault or one unlocked in this process; a locked one fails
-// with ErrNotUnlocked. An unencrypted or absent vault binds no connection and has no approvals.
+// KnownNames returns the Names of a vault unlocked in this process; a locked one fails with ErrNotUnlocked and
+// an unencrypted one with ErrNoPassphrase. An absent vault has none.
 func (v *Vault) KnownNames() (Names, error) {
 	doc, err := v.readDocument()
 	if err != nil {
@@ -150,7 +150,7 @@ func (d *document) resumable(r CredentialRename) bool {
 
 // PendingWrites counts the pending writes of an encrypted vault unlocked in this process by credential name:
 // the writes another process queued while it found the vault locked, which this one merges on its next unlock.
-// A locked vault fails with ErrNotUnlocked; any other has none.
+// A locked vault fails with ErrNotUnlocked and an unencrypted one with ErrNoPassphrase; an absent one has none.
 func (v *Vault) PendingWrites() (map[string]int, error) {
 	state, err := v.State()
 	if err != nil {
@@ -159,6 +159,8 @@ func (v *Vault) PendingWrites() (map[string]int, error) {
 	switch state {
 	case StateLocked:
 		return nil, ErrNotUnlocked
+	case StateUnencrypted:
+		return nil, ErrNoPassphrase
 	case StateUnlocked:
 	default:
 		return map[string]int{}, nil
@@ -180,16 +182,16 @@ func (v *Vault) PendingWrites() (map[string]int, error) {
 	return counts, nil
 }
 
-// RenameCredential applies r to an unencrypted vault or one unlocked in this process. The entry keeps its id
-// and its secrets; nothing is copied. In an encrypted vault the pending writes for r.From are merged into the
-// entry first and removed, and the approval of each connection in r.Carry is replaced by one for its After
-// scope, but only where it is valid for its Before scope: an open approval stays as it is. It keeps the time
-// it was given. It reports the connections whose approvals it carried, sorted.
+// RenameCredential applies r to a vault unlocked in this process. The entry keeps its id and its secrets;
+// nothing is copied. The pending writes for r.From are merged into the entry first and removed, and the
+// approval of each connection in r.Carry is replaced by one for its After scope, but only where it is valid
+// for its Before scope: an open approval stays as it is. It keeps the time it was given. It reports the
+// connections whose approvals it carried, sorted.
 //
-// An entry or a pending write under r.To fails with ErrEntryTaken, a locked vault with ErrNotUnlocked, and
-// nothing is written then. undo takes back this call alone, without a passphrase: the secrets byte for byte
-// while nobody wrote them since, everything else only where this call changed it and nobody changed it since.
-// It is nil when err is not.
+// An entry or a pending write under r.To fails with ErrEntryTaken, a locked vault with ErrNotUnlocked, an
+// unencrypted one with ErrNoPassphrase, and nothing is written then. undo takes back this call alone, without
+// a passphrase: the secrets byte for byte while nobody wrote them since, everything else only where this call
+// changed it and nobody changed it since. It is nil when err is not.
 func (v *Vault) RenameCredential(r CredentialRename) (carried []string, undo func() error, err error) {
 	unchanged := func() error { return nil }
 	state, err := v.State()
@@ -200,20 +202,7 @@ func (v *Vault) RenameCredential(r CredentialRename) (carried []string, undo fun
 	case StateLocked:
 		return nil, nil, ErrNotUnlocked
 	case StateUnencrypted:
-		undo, _, err := v.update(func(doc *document) (bool, error) {
-			if r.Resume && !doc.resumable(r) {
-				return false, ErrEntryTaken
-			}
-			if _, taken := doc.byName(r.To); taken && !r.Resume {
-				return false, ErrEntryTaken
-			}
-			// An unencrypted vault binds no connection, so there is no approval to carry.
-			return !r.Resume && r.Entry && doc.renameEntry(r.From, r.To, r.CredentialID, r.mark()), nil
-		})
-		if err != nil {
-			return nil, nil, err
-		}
-		return nil, undo, nil
+		return nil, nil, ErrNoPassphrase
 	case StateUnlocked:
 		return v.renameUnlocked(r)
 	}
@@ -338,9 +327,9 @@ func (r CredentialRename) mark() string {
 	return ""
 }
 
-// ClearRenameMarker removes the RenamedFrom mark of the entry named name from an unencrypted vault or one
-// unlocked in this process, in one write. It writes nothing where the entry is absent or has no mark; a locked
-// vault fails with ErrNotUnlocked.
+// ClearRenameMarker removes the RenamedFrom mark of the entry named name from a vault unlocked in this
+// process, in one write. It writes nothing where the entry is absent or has no mark; a locked vault fails with
+// ErrNotUnlocked and an unencrypted one with ErrNoPassphrase.
 func (v *Vault) ClearRenameMarker(name string) error {
 	state, err := v.State()
 	if err != nil {

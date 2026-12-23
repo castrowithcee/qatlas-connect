@@ -13,7 +13,9 @@ import (
 )
 
 const operationsConnections = `
-  op-full: {service: matomo, credential: token, effects: [read, update, execute], targets: [site/2, instance]}
+  op-full: {service: matomo, credential: token, effects: [read, update, execute, delete], targets: [site/2, instance]}
+  op-branding: {service: matomo, credential: token, tools: [matomo.branding.set], targets: [site/2, instance]}
+  op-branding-site: {service: matomo, credential: token, tools: [matomo.branding.set], targets: [site/2]}
   op-hosts: {service: matomo, credential: token, tools: [matomo.trusted-hosts.set], targets: [instance]}
   op-site: {service: matomo, credential: token, effects: [read, update, execute], targets: [site/2]}
   op-instance: {service: matomo, credential: token, effects: [read, update, execute], targets: [instance]}
@@ -33,7 +35,7 @@ var operationsCases = []struct{ op, connection, method, args, want string }{
 	{trustedHostsOp, "op-hosts", "CoreAdminHome.setTrustedHosts",
 		`{"trustedHosts":["Analytics.example.test","m.example.test:8443","analytics.example.test"]}`,
 		`{"trustedHosts":["analytics.example.test","m.example.test:8443"],"updated":true}`},
-	{brandingOp, "op-full", "CoreAdminHome.setBrandingSettings",
+	{brandingOp, "op-branding", "CoreAdminHome.setBrandingSettings",
 		`{"useCustomLogo":true,"hasCustomLogo":true}`,
 		`{"customLogoPath":"misc/user/logo.png","useCustomLogo":true}`},
 	{archiveOp, "op-full", "CoreAdminHome.archiveReports",
@@ -52,6 +54,17 @@ func operationsAnswers(extra answers) answers {
 			return ok(`{"idarchives":[7,8],"nb_visits":12}`)
 		},
 	}, extra))
+}
+
+// operationsConnection is the connection that offers the tool on every target it needs.
+func operationsConnection(op string) string {
+	switch op {
+	case trustedHostsOp:
+		return "op-hosts"
+	case brandingOp:
+		return "op-branding"
+	}
+	return "op-full"
 }
 
 func newOperationsEnvironment(t *testing.T, calls *[]call, handler func(call) (*http.Response, error)) *environment {
@@ -121,7 +134,7 @@ func TestBrandingAndArchiveAnswerForms(t *testing.T) {
 		"CoreAdminHome.setBrandingSettings": func(call) *http.Response { return ok(`{"useCustomLogo":false}`) },
 		"CoreAdminHome.archiveReports":      func(call) *http.Response { return ok(`[]`) },
 	}).handler(t))
-	if result, err := env.change(brandingOp, "op-full", `{"useCustomLogo":false}`); err != nil ||
+	if result, err := env.change(brandingOp, "op-branding", `{"useCustomLogo":false}`); err != nil ||
 		result != `{"useCustomLogo":false}` {
 		t.Errorf("branding off: %s, %v", result, err)
 	}
@@ -170,11 +183,7 @@ func TestOperationsToolsRefuseBeforeSecretsAndIO(t *testing.T) {
 	}
 	for op, list := range bad {
 		for _, args := range list {
-			connection := "op-full"
-			if op == trustedHostsOp {
-				connection = "op-hosts"
-			}
-			_, err := env.change(op, connection, args)
+			_, err := env.change(op, operationsConnection(op), args)
 			if !isInvalidRequest(err) || strings.Contains(err.Error(), "other.example") || strings.Contains(err.Error(), "last7") {
 				t.Errorf("%s %.80s: err = %v", op, args, err)
 			}
@@ -183,17 +192,19 @@ func TestOperationsToolsRefuseBeforeSecretsAndIO(t *testing.T) {
 	valid := map[string]string{archiveSettingsOp: `{"enableBrowserTriggerArchiving":true,"todayArchiveTimeToLive":600}`,
 		brandingOp: `{"useCustomLogo":false}`, archiveOp: `{"idSite":2,"period":"day","date":"today"}`}
 	for op, args := range valid {
-		for _, connection := range []string{"op-site"} {
-			if _, err := env.change(op, connection, args); err == nil {
-				t.Errorf("%s: accepted on %s without the instance target", op, connection)
-			}
+		connection := "op-site"
+		if op == brandingOp {
+			connection = "op-branding-site"
+		}
+		if _, err := env.change(op, connection, args); err == nil {
+			t.Errorf("%s: accepted on %s without the instance target", op, connection)
 		}
 	}
 	if _, err := env.change(archiveOp, "op-instance", valid[archiveOp]); err == nil {
 		t.Error("reports.archive accepted on a connection without website targets")
 	}
 	for op, args := range valid {
-		if _, err := env.invoke(op, "op-full", args); err == nil || !strings.Contains(err.Error(), "confirm") {
+		if _, err := env.invoke(op, operationsConnection(op), args); err == nil || !strings.Contains(err.Error(), "confirm") {
 			t.Errorf("%s: err = %v, want a confirmation request", op, err)
 		}
 	}
@@ -206,39 +217,34 @@ func TestOperationsToolsRefuseBeforeSecretsAndIO(t *testing.T) {
 	}
 }
 
-func TestTrustedHostsAreOfferedOnlyThroughTheToolsList(t *testing.T) {
+func TestTrustedHostsAndBrandingAreOfferedOnlyThroughTheToolsList(t *testing.T) {
 	var calls []call
 	env := newOperationsEnvironment(t, &calls, operationsAnswers(nil).handler(t))
 	if _, err := env.change(trustedHostsOp, "op-full", `{"trustedHosts":["analytics.example.test"]}`); err == nil {
 		t.Error("trusted hosts offered without a tools entry")
 	}
+	if _, err := env.change(brandingOp, "op-full", `{"useCustomLogo":false}`); err == nil {
+		t.Error("branding offered without a tools entry")
+	}
 	if len(calls) != 0 || *env.reads != 0 {
 		t.Errorf("%d requests, %d secret reads", len(calls), *env.reads)
 	}
+}
+
+func TestOperationsToolsMetadataAndProfiles(t *testing.T) {
 	reg := registry(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
+	effects := map[string]config.Effect{trustedHostsOp: config.EffectUpdate, archiveSettingsOp: config.EffectUpdate,
+		brandingOp: config.EffectDelete, archiveOp: config.EffectExecute}
 	for _, tool := range metadata.Tools {
-		switch tool.ID {
-		case trustedHostsOp:
-			if !tool.RequiresToolAllowList || tool.Effect != config.EffectUpdate {
-				t.Errorf("%s = %+v", tool.ID, tool)
-			}
-		case archiveSettingsOp, brandingOp:
-			if tool.RequiresToolAllowList || tool.Effect != config.EffectUpdate {
-				t.Errorf("%s = %+v", tool.ID, tool)
-			}
-		case archiveOp:
-			if tool.RequiresToolAllowList || tool.Effect != config.EffectExecute {
-				t.Errorf("%s = %+v", tool.ID, tool)
-			}
+		if want, ok := effects[tool.ID]; ok && (tool.Effect != want || tool.RequiresToolAllowList != (tool.ID == trustedHostsOp || tool.ID == brandingOp)) {
+			t.Errorf("%s = %+v", tool.ID, tool)
 		}
 	}
 	for _, profile := range metadata.Profiles {
 		for _, id := range profile.Tools {
-			for _, op := range []string{archiveSettingsOp, trustedHostsOp, brandingOp, archiveOp} {
-				if id == op {
-					t.Errorf("profile %s holds %s", profile.ID, id)
-				}
+			if _, ok := effects[id]; ok {
+				t.Errorf("profile %s holds %s", profile.ID, id)
 			}
 		}
 	}
@@ -249,6 +255,9 @@ func TestTrustedHostsAreOfferedOnlyThroughTheToolsList(t *testing.T) {
 			t.Errorf("%s: found %t, %+v", op, found, d.Risk)
 		}
 	}
+}
+
+func TestOperationsToolsReachTheirTargets(t *testing.T) {
 	if ok, _ := reaches(archiveOp, []string{"site"}); ok {
 		t.Error("reports.archive reaches a connection without instance")
 	}

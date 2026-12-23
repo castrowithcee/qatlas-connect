@@ -153,33 +153,6 @@ func TestRenameCredentialRefusesATakenNameAndALockedVault(t *testing.T) {
 	}
 }
 
-func TestRenameCredentialInAnUnencryptedVault(t *testing.T) {
-	v := New(t.TempDir())
-	if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
-		t.Fatal(err)
-	}
-	before := vaultFiles(t, v)
-	_, undo, err := v.RenameCredential(CredentialRename{From: "wiki-reader", To: "reader", Entry: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if value, found := mustGet(t, v, "reader", "token"); !found || value != "synthetic-token" {
-		t.Error("the entry was not renamed")
-	}
-	if held, _ := v.HasEntry("wiki-reader"); held {
-		t.Error("the old name still holds an entry")
-	}
-	if err := undo(); err != nil {
-		t.Fatal(err)
-	}
-	if got := vaultFiles(t, v); !reflect.DeepEqual(got, before) {
-		t.Error("undo did not put the vault back byte for byte")
-	}
-	if _, _, err := v.RenameCredential(CredentialRename{From: "reader", To: "wiki-reader", Entry: true}); !errors.Is(err, ErrEntryTaken) {
-		t.Errorf("onto a held name = %v, want ErrEntryTaken", err)
-	}
-}
-
 // A rename that stopped after the vault is finished by a second one that finds the entry under the new name:
 // it merges what was queued for the old name since into it and carries what is still valid, but only for the
 // credential the entry records.
@@ -237,23 +210,11 @@ func TestRenameCredentialResumesAStoppedRename(t *testing.T) {
 	}
 }
 
-// KnownNames reads an unencrypted vault without a passphrase, which has entries and no approvals, and an
-// absent vault, which has neither.
-func TestKnownNamesOfAnUnencryptedVault(t *testing.T) {
-	v := New(t.TempDir())
-	names, err := v.KnownNames()
+// An absent vault knows no name.
+func TestKnownNamesOfAnAbsentVault(t *testing.T) {
+	names, err := New(t.TempDir()).KnownNames()
 	if err != nil || len(names.Entries) != 0 || len(names.Approvals) != 0 {
 		t.Fatalf("KnownNames() of an absent vault = %+v, %v", names, err)
-	}
-	if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
-		t.Fatal(err)
-	}
-	if state, _ := v.State(); state != StateUnencrypted {
-		t.Skipf("Set() left the vault %v, not unencrypted", state)
-	}
-	names, err = v.KnownNames()
-	if _, held := names.Entries["wiki-reader"]; err != nil || !held || len(names.Approvals) != 0 {
-		t.Errorf("KnownNames() = %+v, %v, want the entry and no approval", names, err)
 	}
 }
 
@@ -290,13 +251,6 @@ func TestRenameCredentialMarksTheEntryUntilCleared(t *testing.T) {
 	}
 	t.Run("encrypted", func(t *testing.T) {
 		v, _ := renameVault(t)
-		check(t, v)
-	})
-	t.Run("unencrypted", func(t *testing.T) {
-		v := New(t.TempDir())
-		if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
-			t.Fatal(err)
-		}
 		check(t, v)
 	})
 	t.Run("undo and unmarked", func(t *testing.T) {

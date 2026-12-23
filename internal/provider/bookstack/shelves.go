@@ -9,6 +9,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/localfile"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/output"
@@ -96,34 +97,17 @@ var (
 		Examples: []capability.Example{{Description: "Read shelf 3", Arguments: json.RawMessage(`{"id":3}`)}},
 	}
 
-	shelvesCreate = capability.Descriptor{
-		ID: Provider + ".shelves.create", Version: 1, Title: "Create a BookStack shelf",
-		Description: "Create one shelf with an optional description, tags, and an ordered list of books. Shelves span " +
-			"the whole instance, so a connection with targets cannot use this tool",
-		Tags: []string{"knowledge", "shelves", "bookstack", "create"}, Provider: Provider,
-		Risk:         bookWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":255},` + shelfWriteProperties + `},"required":["name"],"additionalProperties":false}`),
-		OutputSchema: json.RawMessage(shelfWriteOutput),
-		Arguments: []capability.Argument{
-			{Name: "name", Description: "Shelf title, 1 to 255 characters", Required: true},
-			{Name: "description", Description: "Plain description, at most 1900 characters; mutually exclusive with description_html"},
-			{Name: "description_html", Description: "Description as HTML, at most 2000 characters; mutually exclusive with description"},
-			{Name: "tags", Description: "At most 50 tags as name and value pairs, each at most 255 characters"},
-			{Name: "books", Description: "Identifiers of the books on the shelf in shelf order: at most 500 unique positive integers"},
-		},
-		Fields: shelfMetadataFields,
-	}
-
 	shelvesUpdate = capability.Descriptor{
 		ID: Provider + ".shelves.update", Version: 1, Title: "Update a BookStack shelf",
 		Description: "Change the name, description, tags, or books of one shelf by identifier. tags replaces all " +
 			"existing tags; books replaces all books on the shelf with the given ordered list, an empty list removes " +
-			"every book from the shelf, and omitting books leaves them unchanged. remove_cover true removes the cover image. Shelves span the whole instance, " +
-			"so a connection with targets cannot use this tool",
+			"every book from the shelf, and omitting books leaves them unchanged. remove_cover true deletes the cover image. Shelves span the whole instance, " +
+			"so a connection with targets cannot use this tool. Offered only where a connection's tools list names it",
 		Tags: []string{"knowledge", "shelves", "bookstack", "update"}, Provider: Provider,
-		Risk:         bookWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"id":{"type":"integer","minimum":1},"name":{"type":"string","minLength":1,"maxLength":255},` + shelfWriteProperties + `,"remove_cover":{"type":"boolean"}},"required":["id"],"additionalProperties":false}`),
-		OutputSchema: json.RawMessage(shelfWriteOutput),
+		RequiresToolAllowList: true,
+		Risk:                  bookWriteRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
+		InputSchema:           json.RawMessage(`{"type":"object","properties":{"id":{"type":"integer","minimum":1},"name":{"type":"string","minLength":1,"maxLength":255},` + shelfWriteProperties + `,"remove_cover":{"type":"boolean"}},"required":["id"],"additionalProperties":false}`),
+		OutputSchema:          json.RawMessage(shelfWriteOutput),
 		Arguments: []capability.Argument{
 			{Name: "id", Description: "Shelf identifier", Required: true},
 			{Name: "name", Description: "New shelf title, 1 to 255 characters"},
@@ -194,6 +178,8 @@ type shelfMutation struct {
 	Books           *[]int64   `json:"books,omitempty"`
 	// Image is the JSON null that removes a cover, set from remove_cover and never taken from arguments.
 	Image json.RawMessage `json:"image,omitempty"`
+	// Cover is the opened file of a create, which turns the request into a multipart one.
+	Cover *localfile.Upload `json:"-"`
 }
 
 func (m shelfMutation) empty() bool {
@@ -299,28 +285,6 @@ func invokeShelvesGet(ctx context.Context, resolved *config.Resolved, secrets *s
 		return nil, err
 	}
 	return client.GetShelf(ctx, in.ID)
-}
-
-func invokeShelvesCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage) (any, error) {
-	_, input, err := decodeShelf(raw, "create shelf")
-	if err != nil {
-		return nil, err
-	}
-	if err := requireInstanceScope(resolved, shelvesInstanceWide); err != nil {
-		return nil, err
-	}
-	if input.Name == "" {
-		return nil, invalidRequest("name is required")
-	}
-	if err := input.validate(); err != nil {
-		return nil, err
-	}
-	client, err := Open(ctx, resolved, secrets, red)
-	if err != nil {
-		return nil, err
-	}
-	return client.CreateShelf(ctx, input)
 }
 
 func invokeShelvesUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -465,7 +429,18 @@ func (c *Client) CreateShelf(ctx context.Context, input shelfMutation) (output.O
 	}
 	input.Books = books
 	var shelf shelfJSON
-	if err := c.mutate(ctx, "create shelf", http.MethodPost, "/api/shelves", input, &shelf, argNames(shelvesCreate)); err != nil {
+	if input.Cover == nil {
+		err = c.mutate(ctx, "create shelf", http.MethodPost, "/api/shelves", input, &shelf, argNames(shelvesCreate))
+	} else {
+		fields := formFields(input.Name, input.Description, input.DescriptionHTML, input.Tags)
+		if input.Books != nil {
+			for i, id := range *input.Books {
+				fields = append(fields, [2]string{"books[" + strconv.Itoa(i) + "]", strconv.FormatInt(id, 10)})
+			}
+		}
+		err = c.sendFile(ctx, "create shelf", "/api/shelves", "image", fields, input.Cover, &shelf, argNames(shelvesCreate))
+	}
+	if err != nil {
 		return output.Object{}, err
 	}
 	return shelfWriteObject(shelf), nil

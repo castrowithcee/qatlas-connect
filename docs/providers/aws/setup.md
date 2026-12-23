@@ -124,7 +124,9 @@ Each [SES tool](ses.md) needs the permission `ses:<Operation>` of its AWS operat
 `ses:GetContact`, `ses:CreateContact`, `ses:UpdateContact`, `ses:DeleteContact`, `ses:SendEmail`, and
 `ses:SendBulkEmail`, each for its own tool. `ses:TagResource`, `ses:UntagResource`, and
 `ses:ListTagsForResource` also serve the tags of configuration sets. Creating an identity, a configuration set, a template,
-or a contact list with tags also needs `ses:TagResource`. No permission for creating, changing, or deleting event destinations is needed: those
+or a contact list with tags also needs `ses:TagResource`. `configuration-set.create` with `contact_list_options` needs
+`ses:CreateConfigurationSet` on the contact list as well, and `import-job.create` with `email_address_validation` also
+needs `ses:GetEmailAddressInsights` and `ses:GetSuppressedDestination`. No permission for creating, changing, or deleting event destinations is needed: those
 actions are not tools. The account tools need `ses:GetAccount`, `ses:PutAccountDetails`,
 `ses:PutAccountSendingAttributes`, `ses:PutAccountSuppressionAttributes`, `ses:PutAccountDedicatedIpWarmupAttributes`,
 and `ses:PutAccountVdmAttributes`. The dedicated IP tools need `ses:GetDedicatedIps`, `ses:GetDedicatedIp`,
@@ -232,7 +234,7 @@ Each [Route 53 tool](route53.md) needs the permission `route53:<Action>` of its 
 | `aws.route53.tag.change` | `route53:ChangeTagsForResource` |
 | `aws.route53.record-set.change` | `route53:ChangeResourceRecordSets` |
 | `aws.route53.health-check.create` | `route53:CreateHealthCheck` |
-| `aws.route53.health-check.update` | `route53:UpdateHealthCheck` |
+| `aws.route53.health-check.update` | `route53:UpdateHealthCheck`, for a private `ip_address` also `route53:GetHealthCheck` |
 | `aws.route53.health-check.delete` | `route53:DeleteHealthCheck` |
 | `aws.route53.traffic-policy.create` | `route53:CreateTrafficPolicy` |
 | `aws.route53.traffic-policy.create-version` | `route53:CreateTrafficPolicyVersion` |

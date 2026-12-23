@@ -23,46 +23,6 @@ func offering(passphrase string) PassphraseFunc {
 	return func(string) (string, error) { return passphrase, nil }
 }
 
-func TestUnencryptedRoundTrip(t *testing.T) {
-	v := New(t.TempDir())
-
-	if state, err := v.State(); err != nil || state != StateAbsent {
-		t.Fatalf("State() = %v, %v, want absent, nil", state, err)
-	}
-
-	if err := v.Set("wiki-reader", "token-id", "synthetic-token", nil); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
-	if state, err := v.State(); err != nil || state != StateUnencrypted {
-		t.Fatalf("State() = %v, %v, want unencrypted, nil", state, err)
-	}
-
-	value, found, state, err := v.Get("wiki-reader", "token-id", nil)
-	if err != nil || !found || value != "synthetic-token" || state != StateUnencrypted {
-		t.Fatalf("Get() = %q, %v, %v, %v", value, found, state, err)
-	}
-
-	if _, found, _, err := v.Get("wiki-reader", "no-such-role", nil); err != nil || found {
-		t.Fatalf("Get() of an unknown role = found %v, err %v, want false, nil", found, err)
-	}
-
-	status, err := v.Status()
-	if err != nil {
-		t.Fatalf("Status() error = %v", err)
-	}
-	if status.Entries != 1 || status.Warning == "" {
-		t.Fatalf("Status() = %+v, want one entry and a warning", status)
-	}
-
-	removed, err := v.Delete("wiki-reader", "token-id", nil)
-	if err != nil || !removed {
-		t.Fatalf("Delete() = %v, %v, want true, nil", removed, err)
-	}
-	if _, found, _, err := v.Get("wiki-reader", "token-id", nil); err != nil || found {
-		t.Fatalf("Get() after Delete() = found %v, err %v, want false, nil", found, err)
-	}
-}
-
 func TestStatusOfAnAbsentAndALockedVault(t *testing.T) {
 	dir := t.TempDir()
 	v := New(dir)
@@ -252,18 +212,19 @@ func TestPermissionRejected(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("file mode is not meaningful on Windows")
 	}
-	dir := t.TempDir()
-	v := New(dir)
-	if err := v.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
+	lowWorkFactor(t)
+	v := New(t.TempDir())
+	if err := v.Set("wiki-reader", "token-id", "id-1", offering("s3cret-phrase")); err != nil {
 		t.Fatalf("Set() error = %v", err)
 	}
+	v = New(filepath.Dir(v.Dir()))
 
-	path := filepath.Join(dir, DirName, plainFile)
+	path := v.secretsPath()
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatalf("Chmod() error = %v", err)
 	}
 
-	_, _, _, err := v.Get("wiki-reader", "token-id", nil)
+	_, _, _, err := v.Get("wiki-reader", "token-id", offering("s3cret-phrase"))
 	var perm *PermissionError
 	if !errors.As(err, &perm) {
 		t.Fatalf("Get() of a widened file error = %v, want *PermissionError", err)
@@ -296,19 +257,24 @@ func TestDirAndFileModes(t *testing.T) {
 // A document of a schema version this build does not know is refused rather than read as if it were
 // current, and never silently rewritten to the current schema by a later write.
 func TestUnsupportedSchemaVersionIsRejected(t *testing.T) {
-	dir := t.TempDir()
-	v := New(dir)
-	if err := v.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
+	lowWorkFactor(t)
+	v := New(t.TempDir())
+	if err := v.Set("wiki-reader", "token-id", "id-1", offering("s3cret-phrase")); err != nil {
 		t.Fatalf("Set() error = %v", err)
 	}
-
-	path := filepath.Join(dir, DirName, plainFile)
-	future := `{"schema":2,"entries":{}}`
-	if err := os.WriteFile(path, []byte(future), 0o600); err != nil {
+	recipient, err := os.ReadFile(filepath.Join(v.Dir(), recipientFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	future, err := encryptToRecipient(`{"schema":2,"entries":{}}`, recipient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(v.secretsPath(), future, 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	_, _, _, err := v.Get("wiki-reader", "token-id", nil)
+	_, _, _, err = v.Get("wiki-reader", "token-id", nil)
 	if err == nil || !strings.Contains(err.Error(), "unsupported vault schema version 2") {
 		t.Fatalf("Get() of a future schema = %v, want an error naming the unsupported version", err)
 	}

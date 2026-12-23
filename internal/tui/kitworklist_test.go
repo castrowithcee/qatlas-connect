@@ -133,7 +133,7 @@ func TestFindingsOpenThePlanOfTheMarkedFindingAndNeverActOnAnAmbiguousOne(t *tes
 	if m.screen != screenFindings || m.rename != nil {
 		t.Fatalf("put back on an ambiguous finding: screen %v rename %v, want no plan", m.screen, m.rename != nil)
 	}
-	press(t, m, "down", "enter")
+	pump(t, m, "down", "enter")
 	if m.screen != screenRename || m.rename == nil || m.rename.old != "reader" {
 		t.Fatalf("enter on the second finding: screen %v rename %+v, want the plan of reader", m.screen, m.rename)
 	}

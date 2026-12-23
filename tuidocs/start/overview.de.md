@@ -11,12 +11,12 @@ Diese Seite erklärt, was die Übersicht zeigt. Ein **Agent** ist ein KI-Program
 - `Connections`, `Services` und `Credentials` zählen deine Einträge, `Tokens` die Schlüssel, mit denen ein Agent Änderungen selbst freigeben darf.
 - `Anfragen` zählt, worum Agents gebeten haben und worüber du noch nicht entschieden hast.
 - `Freigaben` zählt Connections, die keine Secrets bekommen, bis du sie freigibst.
-- `braucht verschlüsselten Tresor`: Das gibt es erst, wenn der Tresor, die geschützte Ablage für deine Secrets, eine Passphrase hat. Ohne sie funktioniert alles andere trotzdem.
+- `braucht verschlüsselten Tresor`: Das gibt es erst, wenn der Tresor, die geschützte Ablage für deine Secrets, eine Passphrase hat. Fehlt sie einem Tresor aus einer früheren Version, gibt er bis dahin auch keine Secrets heraus.
 - `Tresor gesperrt` oder `Passphrase hier nötig`: Die Zahl lässt sich noch nicht lesen. {enter} auf der Kachel öffnet die Liste, dort kannst du die Passphrase eingeben.
 
 ## Nächste Schritte
 
-Das Programm nennt, was fehlt oder wartet: eine erste Connection einrichten, eine testen, über eine Anfrage entscheiden, eine Connection freigeben, eine Passphrase setzen. {enter} öffnet die Stelle. Du darfst jeden Schritt offen lassen.
+Das Programm nennt, was fehlt oder wartet: eine erste Connection einrichten, eine testen, über eine Anfrage entscheiden, eine Connection freigeben, eine Passphrase setzen, eine alte `credentials.yaml` in den Tresor übernehmen. {enter} öffnet die Stelle. Du darfst jeden Schritt offen lassen.
 
 ## Letzte Aktivität
 

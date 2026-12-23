@@ -10,6 +10,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // takeoverFixture is an unlocked encrypted vault with a configuration file beside it that holds the three
@@ -171,9 +172,8 @@ func TestUntrustedSettingsNoTakeover(t *testing.T) {
 func TestUnencryptedAndLockedNoTakeover(t *testing.T) {
 	dir := t.TempDir()
 	plain := vault.New(dir)
-	if err := plain.Set("c", "token", "synthetic", nil); err != nil {
-		t.Fatal(err)
-	}
+	vaulttest.Unencrypted(t, filepath.Dir(plain.Dir()),
+		vaulttest.Secret{Credential: "c", Role: "token", Value: "synthetic"})
 	store := config.NewStore(filepath.Join(dir, "config.yaml"))
 	cfg := store.New()
 	cfg.Vault.IdleTimeout = "2h"

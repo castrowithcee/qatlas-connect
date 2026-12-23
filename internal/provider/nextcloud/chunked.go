@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -61,7 +62,7 @@ func (r *recordReader) Read(p []byte) (int, error) {
 //
 // The remaining gap: the manual documents no condition for the MOVE, so a file created or changed between
 // the final stat and the MOVE is overwritten (create) or replaced regardless of its version (update).
-func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upload *localfile.Upload, create bool, match string) (string, error) {
+func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upload *localfile.Upload, create bool, match string, times http.Header) (string, error) {
 	if err := uploadGate(create)(c.scope, op, rel); err != nil {
 		return "", err
 	}
@@ -80,7 +81,7 @@ func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upl
 		return "", err
 	}
 
-	response, err := c.chunkRequest(ctx, "MKCOL", folder, destination, "", nil, 0)
+	response, err := c.chunkRequest(ctx, "MKCOL", folder, destination, "", nil, 0, nil)
 	if err != nil {
 		return fail(provider.Transport(op, "Nextcloud", err))
 	}
@@ -95,7 +96,7 @@ func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upl
 	for n := int64(1); n <= count; n++ {
 		length := min(chunkSize, upload.Size-(n-1)*chunkSize)
 		source := &recordReader{r: io.LimitReader(upload, length)}
-		response, err := c.chunkRequest(ctx, http.MethodPut, folder+"/"+strconv.FormatInt(n, 10), destination, total, source, length)
+		response, err := c.chunkRequest(ctx, http.MethodPut, folder+"/"+strconv.FormatInt(n, 10), destination, total, source, length, nil)
 		if err != nil {
 			if source.err != nil && ctx.Err() == nil {
 				return fail(providerError(op, "the local file could not be read completely"))
@@ -117,7 +118,7 @@ func (c *Client) uploadChunked(ctx context.Context, op string, rel []string, upl
 		return fail(err)
 	}
 
-	response, err = c.chunkRequest(ctx, "MOVE", folder+"/.file", destination, total, nil, 0)
+	response, err = c.chunkRequest(ctx, "MOVE", folder+"/.file", destination, total, nil, 0, times)
 	if err != nil {
 		return "", withUncertainty(provider.Transport(op, "Nextcloud", err), uncertainStored)
 	}
@@ -141,8 +142,10 @@ func (c *Client) uploadURL(id string) string {
 }
 
 // chunkRequest sends one request of the chunked upload. The Destination is always a path below the Files
-// root, built from checked segments; total, when not empty, is the length of the whole file.
-func (c *Client) chunkRequest(ctx context.Context, method, target, destination, total string, body io.Reader, length int64) (*http.Response, error) {
+// root, built from checked segments; total, when not empty, is the length of the whole file, and extra
+// holds the file times of the assembling MOVE.
+func (c *Client) chunkRequest(ctx context.Context, method, target, destination, total string, body io.Reader, length int64,
+	extra http.Header) (*http.Response, error) {
 	if err := c.guardURLs("upload file", target, destination); err != nil {
 		return nil, err
 	}
@@ -153,6 +156,7 @@ func (c *Client) chunkRequest(ctx context.Context, method, target, destination, 
 	if err != nil {
 		return nil, err
 	}
+	maps.Copy(req.Header, extra)
 	req.ContentLength = length
 	req.Header.Set("Authorization", c.auth)
 	req.Header.Set("Destination", destination)
