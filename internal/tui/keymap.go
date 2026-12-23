@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	tea "charm.land/bubbletea/v2"
 	kit "github.com/castrowithcee/qatlas-kit/tui"
@@ -152,6 +153,9 @@ func newKeymap(table []kit.Action) (*kit.Keymap, error) {
 	return kit.NewKeymap(table, kit.CharsetUnicode)
 }
 
+// keysMu guards the bindings of keymap where a text names a key, which a background command may do.
+var keysMu sync.RWMutex
+
 // keymap is the key table in force. Dispatch and footers read it alone; applyKeys is the only writer.
 var keymap = func() *kit.Keymap {
 	km, err := newKeymap(keyTable)
@@ -165,6 +169,8 @@ var keymap = func() *kit.Keymap {
 // both follow at once. The preferences are checked before they get here; a set the table still refuses
 // leaves the default keys.
 func applyKeys(keys map[action]string) {
+	keysMu.Lock()
+	defer keysMu.Unlock()
 	if err := keymap.Bind(keys); err != nil {
 		_ = keymap.Bind(nil)
 	}
@@ -176,10 +182,16 @@ func keyIs(msg tea.KeyPressMsg, a action) bool { return keymap.Is(msg, a, kit.In
 
 // keyLabel is how a footer names the keys of an action, joined by "/": function keys capitalized,
 // everything else as bound, the second info key last. A run of three or more digits is written as a range.
-func keyLabel(a action) string { return keymap.Label(a) }
+func keyLabel(a action) string {
+	keysMu.RLock()
+	defer keysMu.RUnlock()
+	return keymap.Label(a)
+}
 
 // infoExtraLabel is the second info key, which also acts on text lines, as a footer names it; "" means none.
 func infoExtraLabel() string {
+	keysMu.RLock()
+	defer keysMu.RUnlock()
 	label, _ := keymap.Labels(kit.InputText).KeyLabel(actInfo)
 	return label
 }
