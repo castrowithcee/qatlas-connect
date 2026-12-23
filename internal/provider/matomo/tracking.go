@@ -170,12 +170,12 @@ var trackingRecordPageView = capability.Descriptor{
 	Tags: []string{"matomo", "tracking", "page-view", "create"}, Risk: trackingRisk(), Provider: Provider,
 	RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + idSiteSchema + `,` + trackingContextSchema + `,` +
-		trackingPerformanceSchema + `},"required":["url"],"additionalProperties":false}`),
+		trackingPerformanceSchema + `,` + productViewSchema + `},"required":["url"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(trackingOutputSchema),
-	Arguments:    append(trackingContextArguments(), trackingPerformanceArguments()...),
+	Arguments:    append(append(trackingContextArguments(), trackingPerformanceArguments()...), productViewArgument()),
 	Fields:       trackingResultFields,
 	Examples: []capability.Example{{Description: "Record a page view of website 1",
-		Arguments: json.RawMessage(`{"idSite":1,"url":"https://example.org/pricing","pageTitle":"Pricing"}`)}},
+		Arguments: json.RawMessage(`{"idSite":1,"url":"https://example.org/pricing","pageTitle":"Pricing"}`)}, productViewExample},
 }
 
 var trackingRecordEvent = capability.Descriptor{
@@ -533,35 +533,6 @@ func record(ctx context.Context, resolved *config.Resolved, secrets *secret.Reso
 		return nil, err
 	}
 	return &TrackingSent{IDSite: site, Sent: true, Message: trackingSent}, nil
-}
-
-func pageViewEntry() (any, *trackingContext, func(url.Values) error) {
-	var args struct {
-		trackingContext
-		Performance    map[string]*int `json:"performance"`
-		GenerationTime *int            `json:"generationTime"`
-	}
-	return &args, &args.trackingContext, func(form url.Values) error {
-		timings := map[string]string{"network": "pf_net", "server": "pf_srv", "transfer": "pf_tfr",
-			"domProcessing": "pf_dm1", "domCompletion": "pf_dm2", "onLoad": "pf_onl"}
-		if len(args.Performance) > len(timings) {
-			return invalidArgument("performance names only the six timings")
-		}
-		for name, value := range args.Performance {
-			key, known := timings[name]
-			if !known || value == nil || *value < 0 || *value > maxTrackingMillis {
-				return invalidArgument("performance holds only the six timings, each 0 to 3600000 milliseconds")
-			}
-			form.Set(key, strconv.Itoa(*value))
-		}
-		if args.GenerationTime != nil {
-			if *args.GenerationTime < 0 || *args.GenerationTime > maxTrackingMillis {
-				return invalidArgument("generationTime must be 0 to 3600000 milliseconds")
-			}
-			form.Set("gt_ms", strconv.Itoa(*args.GenerationTime))
-		}
-		return nil
-	}
 }
 
 func invokeTrackingRecordPageView(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
