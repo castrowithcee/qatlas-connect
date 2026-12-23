@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-18
+updated: 2026-12-23
 ---
 
 # Google Analytics
@@ -206,10 +206,9 @@ export are personal data; see
 `read`: Google accepts only the scope `analytics.edit` for it, so its token could change what the account may
 although the tool changes nothing, and its events hold the email addresses of users, see
 [change history](change-history.md#scope-and-profiles). The profile `read-change-history` is `read` plus this tool,
-and a connection offers it only when its `tools` list names it. The profile `access-bindings` is `read` plus
-`google.analytics.access-bindings.update` and `google.analytics.access-bindings.delete`, which need the scope
-`analytics.manage.users`; `google.analytics.access-bindings.batch-delete` is in no profile, see
-[access bindings](access-bindings.md#scopes-and-profiles). Deleting an account or a property is in no profile: a
+and a connection offers it only when its `tools` list names it. `google.analytics.access-bindings.update`, `google.analytics.access-bindings.delete`, and
+`google.analytics.access-bindings.batch-delete`, which need the scope `analytics.manage.users`, are in no profile and
+offered only when a `tools` list names them, see [access bindings](access-bindings.md#scopes-and-profiles). Deleting an account or a property is in no profile: a
 connection offers `google.analytics.accounts.delete` and `google.analytics.properties.delete` only when its
 `tools` list names them. So are deleting a data stream, a measurement protocol secret, or an expanded data set
 and archiving a custom dimension, a custom metric, or an audience: `google.analytics.data-streams.delete`,

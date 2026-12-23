@@ -360,15 +360,6 @@ func Register(reg *capability.Registry) error {
 				"although no tool of this profile changes anything. The events hold the email addresses of users, " +
 				"which are personal data",
 			Tools: append(slices.Clone(readTools), changeHistoryID),
-		}, {
-			ID: accessBindingsProfile, Title: "Read and manage access bindings",
-			Description: "everything of read plus changing the roles of the users of existing access bindings of " +
-				"accounts and properties and removing one binding at a time; no tool adds a user or changes the " +
-				"user of a binding, every change needs its own confirmation, and removing many bindings at once " +
-				"stays unlisted. The changing methods accept only the scope analytics.manage.users, so the token " +
-				"may also grant access in Analytics, although no tool does. The bindings hold the email addresses " +
-				"of users, which are personal data",
-			Tools: append(slices.Clone(readTools), accessBindingsUpdateID, accessBindingsDeleteID),
 		}},
 	}, TestConnection); err != nil {
 		return err

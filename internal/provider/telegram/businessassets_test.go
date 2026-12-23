@@ -12,7 +12,7 @@ import (
 
 func (e *mediaEnv) businessTool(tool string, arguments any) (any, error) {
 	raw, _ := json.Marshal(arguments)
-	ctx := capability.WithConfirmed(context.Background())
+	ctx := capability.WithConfirmed(withFiles(context.Background()))
 	switch tool {
 	case "setphoto":
 		return invokeBusinessSetPhotoWith(ctx, e.resolved, e.secrets, e.red, raw, e.client())

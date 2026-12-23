@@ -77,6 +77,7 @@ bound team after the change is a provider error.
 `make.hooks.delete` sends `confirmed=true` only when `confirm_scenarios_affected` is true. Without it, Make
 refuses the deletion of a hook a scenario uses; Qatlas then answers `deleted: false`,
 `confirmation_required: true`, and up to 20 scenarios (ids, and names bounded and masked, untrusted) taken
-from the refusal body when it lists any and from the hook read, and does not repeat the request. Make
+from the refusal body when it lists any and from the hook read, and does not repeat the request. With a scenario
+allow-list, a scenario outside it is named by its id only. Make
 documents only that an error is returned; its exact shape is not specified, so a refusal is recognized as a
 4xx answer when scenarios are known, and any other failure stays an error.

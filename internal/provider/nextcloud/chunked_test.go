@@ -90,9 +90,9 @@ func chunkedUpload(t *testing.T, server *chunkServer, create bool, path string) 
 	red := &redact.Redactor{}
 	args := `{"path":` + strconv.Quote(path) + `,"local_path":` + strconv.Quote(source)
 	if create {
-		return invokeFilesCreate(context.Background(), localConnection(dir, ""), resolver(red), red, json.RawMessage(args+`}`))
+		return invokeFilesCreate(withFiles(context.Background()), localConnection(dir, ""), resolver(red), red, json.RawMessage(args+`}`))
 	}
-	return invokeFilesUpdate(context.Background(), localConnection(dir, ""), resolver(red), red, json.RawMessage(args+`,"etag":"`+fileETag+`"}`))
+	return invokeFilesUpdate(withFiles(context.Background()), localConnection(dir, ""), resolver(red), red, json.RawMessage(args+`,"etag":"`+fileETag+`"}`))
 }
 
 func TestChunkedCreateFollowsTheProtocol(t *testing.T) {
@@ -181,7 +181,7 @@ func TestChunkedTargetTakenDuringTheUploadIsNotMoved(t *testing.T) {
 		return inner(r)
 	})
 	red := &redact.Redactor{}
-	_, err := invokeFilesCreate(context.Background(), localConnection(dir, ""), resolver(red), red,
+	_, err := invokeFilesCreate(withFiles(context.Background()), localConnection(dir, ""), resolver(red), red,
 		json.RawMessage(`{"path":"big.bin","local_path":`+strconv.Quote(source)+`}`))
 	if err == nil || strings.Contains(server.methods(), "MOVE") || !strings.HasSuffix(server.methods(), "PROPFIND DELETE") {
 		t.Errorf("err = %v, methods = %s", err, server.methods())
@@ -256,7 +256,7 @@ func TestSinglePutUncertainOutcomes(t *testing.T) {
 				return &http.Response{StatusCode: tt.status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(bodyCanary))}, nil
 			})
 			red := &redact.Redactor{}
-			_, err := invokeFilesCreate(context.Background(), localConnection("", ""), resolver(red), red,
+			_, err := invokeFilesCreate(withFiles(context.Background()), localConnection("", ""), resolver(red), red,
 				json.RawMessage(`{"path":"a.txt","content_base64":"aGk="}`))
 			if err == nil || strings.Contains(err.Error(), bodyCanary) || len(*calls) != 1 ||
 				strings.Contains(err.Error(), "stat the file before repeating") != tt.unsure {
@@ -279,7 +279,7 @@ func TestChunkedUploadOutsideTheRootAndOverTheChunkLimitSendNothing(t *testing.T
 	t.Cleanup(func() { chunkSize, maxPathUploadBytes = prevChunk, prevMax })
 	red := &redact.Redactor{}
 	for _, path := range []string{"../x.bin", "/abs.bin", "a/../b.bin"} {
-		_, err := invokeFilesCreate(context.Background(), localConnection(dir, ""), resolver(red), red,
+		_, err := invokeFilesCreate(withFiles(context.Background()), localConnection(dir, ""), resolver(red), red,
 			json.RawMessage(`{"path":`+strconv.Quote(path)+`,"local_path":`+strconv.Quote(source)+`}`))
 		if err == nil {
 			t.Errorf("%s accepted", path)
@@ -289,7 +289,7 @@ func TestChunkedUploadOutsideTheRootAndOverTheChunkLimitSendNothing(t *testing.T
 	if err := os.WriteFile(source, make([]byte, maxChunks+1), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := invokeFilesCreate(context.Background(), localConnection(dir, ""), resolver(red), red,
+	if _, err := invokeFilesCreate(withFiles(context.Background()), localConnection(dir, ""), resolver(red), red,
 		json.RawMessage(`{"path":"a.bin","local_path":`+strconv.Quote(source)+`}`)); err == nil {
 		t.Error("a file needing more than the maximum number of chunks was accepted")
 	}

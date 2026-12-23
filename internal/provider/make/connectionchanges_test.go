@@ -1,6 +1,7 @@
 package makeapi
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -88,9 +89,9 @@ func TestConnectionChangesSendDocumentedRequests(t *testing.T) {
 		{connectionsRename.ID, "open", `{"connection_id":` + id + `,"name":"New"}`, "PATCH", "/connections/" + id,
 			`{"name":"New"}`},
 		{connectionsDelete.ID, "connectiondelete", `{"connection_id":` + id + `}`, "DELETE", "/connections/" + id, ``},
-		{connectionsAccessSet.ID, "open", `{"connection_id":` + id + `,"user_id":8,"role":"admin"}`, "POST",
+		{connectionsAccessSet.ID, "accessset", `{"connection_id":` + id + `,"user_id":8,"role":"admin"}`, "POST",
 			access + "/users", `{"role":"entity:entity-admin","userId":8}`},
-		{connectionsAccessSet.ID, "open", `{"connection_id":` + id + `,"user_id":7,"role":"admin"}`, "PATCH",
+		{connectionsAccessSet.ID, "accessset", `{"connection_id":` + id + `,"user_id":7,"role":"admin"}`, "PATCH",
 			access + "/users/7", `{"role":"entity:entity-admin"}`},
 	}
 	for _, c := range cases {
@@ -114,7 +115,7 @@ func TestConnectionChangesNeedConfirmationAndRefuseForeignTeam(t *testing.T) {
 	for _, c := range []struct{ op, conn, args string }{
 		{connectionsRename.ID, "open", `{"connection_id":` + id + `,"name":"A"}`},
 		{connectionsDelete.ID, "connectiondelete", `{"connection_id":` + id + `}`},
-		{connectionsAccessSet.ID, "open", `{"connection_id":` + id + `,"user_id":7,"role":"member"}`},
+		{connectionsAccessSet.ID, "accessset", `{"connection_id":` + id + `,"user_id":7,"role":"member"}`},
 	} {
 		h := newConnChangeEnv(t, ownTeam)
 		if _, err := h.invoke(c.op, c.conn, c.args); !isConfirmationRequired(err) || len(h.calls) != 0 || *h.reads != 0 {
@@ -148,17 +149,16 @@ func TestConnectionChangesRefuseBadInputBeforeAnyRead(t *testing.T) {
 		{connectionsDelete.ID, `{"connection_id":55,"confirmed":true}`},
 	} {
 		h := newConnChangeEnv(t, ownTeam)
-		conn := "open"
-		if c.op == connectionsDelete.ID {
-			conn = "connectiondelete"
-		}
+		conn := cmp.Or(map[string]string{connectionsDelete.ID: "connectiondelete",
+			connectionsAccessSet.ID: "accessset"}[c.op], "open")
 		if _, err := h.confirmed(c.op, conn, c.args); err == nil || len(h.calls) != 0 || *h.reads != 0 {
 			t.Fatalf("%s %s accepted or sent: err = %v, calls = %d", c.op, c.args, err, len(h.calls))
 		}
 	}
 	h := newConnChangeEnv(t, ownTeam)
 	for _, op := range []string{connectionsRename.ID, connectionsAccessList.ID, connectionsAccessSet.ID} {
-		_, err := h.confirmed(op, "scenario", `{"connection_id":55,"name":"A","user_id":7,"role":"admin"}`)
+		conn := cmp.Or(map[string]string{connectionsAccessSet.ID: "scenarioaccessset"}[op], "scenario")
+		_, err := h.confirmed(op, conn, `{"connection_id":55,"name":"A","user_id":7,"role":"admin"}`)
 		if err == nil || len(h.calls) != 0 || *h.reads != 0 {
 			t.Fatalf("%s on scenario allow-list: err = %v, calls = %d", op, err, len(h.calls))
 		}
@@ -258,11 +258,11 @@ func TestConnectionAccessListReturnsUsersAndGroups(t *testing.T) {
 func TestConnectionAccessSetSkipsWhenRoleAlreadyHeld(t *testing.T) {
 	id := strconv.FormatInt(connectionID, 10)
 	h := newConnChangeEnv(t, ownTeam)
-	result, err := h.confirmed(connectionsAccessSet.ID, "open", `{"connection_id":`+id+`,"user_id":7,"role":"member"}`)
+	result, err := h.confirmed(connectionsAccessSet.ID, "accessset", `{"connection_id":`+id+`,"user_id":7,"role":"member"}`)
 	if err != nil || len(h.changing()) != 0 || !strings.Contains(result, `"changed":false`) {
 		t.Fatalf("result = %s, %v, changing = %+v", result, err, h.changing())
 	}
-	result, _ = h.confirmed(connectionsAccessSet.ID, "open", `{"connection_id":`+id+`,"user_id":8,"role":"admin"}`)
+	result, _ = h.confirmed(connectionsAccessSet.ID, "accessset", `{"connection_id":`+id+`,"user_id":8,"role":"admin"}`)
 	if !strings.Contains(result, `"role":"admin"`) || !strings.Contains(result, `"changed":true`) ||
 		strings.Contains(result, canaryConnSecret) {
 		t.Fatalf("result = %s", result)
@@ -276,7 +276,7 @@ func TestConnectionChangesAreNeverRetriedAndNameTheScope(t *testing.T) {
 		for _, c := range []struct{ op, conn, args, scope string }{
 			{connectionsRename.ID, "open", `{"connection_id":` + id + `,"name":"A"}`, "connections:write"},
 			{connectionsDelete.ID, "connectiondelete", `{"connection_id":` + id + `}`, "connections:write"},
-			{connectionsAccessSet.ID, "open", `{"connection_id":` + id + `,"user_id":8,"role":"admin"}`, "entity manage"},
+			{connectionsAccessSet.ID, "accessset", `{"connection_id":` + id + `,"user_id":8,"role":"admin"}`, "entity manage"},
 		} {
 			var calls []call
 			mutations := 0
@@ -327,7 +327,7 @@ func TestConnectionChangesAreNeverRetriedAndNameTheScope(t *testing.T) {
 			mutations++
 			return failure()
 		})
-		_, err := env.confirmed(connectionsAccessSet.ID, "open", `{"connection_id":`+id+`,"user_id":8,"role":"admin"}`)
+		_, err := env.confirmed(connectionsAccessSet.ID, "accessset", `{"connection_id":`+id+`,"user_id":8,"role":"admin"}`)
 		if err == nil || mutations != 1 || !strings.Contains(err.Error(), "may have taken effect") {
 			t.Fatalf("%s err = %v, mutations = %d", name, err, mutations)
 		}
@@ -370,7 +370,7 @@ func TestConnectionChangeToolsAreDeclaredCompletely(t *testing.T) {
 	}
 	if len(found["connections-manage"]) != 1 || found["connections-manage"][0] != connectionsRename.ID ||
 		len(found["connections-access-read"]) != 1 || found["connections-access-read"][0] != connectionsAccessList.ID ||
-		len(found["connections-access-manage"]) != 1 || found["connections-access-manage"][0] != connectionsAccessSet.ID {
+		found["connections-access-manage"] != nil || !connectionsAccessSet.RequiresToolAllowList {
 		t.Fatalf("profiles = %+v", found)
 	}
 }
@@ -380,7 +380,7 @@ func TestConnectionAccessSetRefusesNonTeamMemberBeforeAnyChange(t *testing.T) {
 	args := `{"connection_id":` + id + `,"user_id":8,"role":"admin"}`
 	h := newConnChangeEnv(t, ownTeam)
 	h.nonMember = true
-	_, err := h.confirmed(connectionsAccessSet.ID, "open", args)
+	_, err := h.confirmed(connectionsAccessSet.ID, "accessset", args)
 	if !isInvalidRequest(err) || len(h.changing()) != 0 || strings.Contains(err.Error(), foreignCanary) {
 		t.Fatalf("err = %v, changing = %+v", err, h.changing())
 	}
@@ -406,7 +406,7 @@ func TestConnectionAccessSetRefusesNonTeamMemberBeforeAnyChange(t *testing.T) {
 			mutations++
 			return jsonResponse(200, `{}`), nil
 		})
-		if _, err := env.confirmed(connectionsAccessSet.ID, "open", args); !isInvalidRequest(err) || mutations != 0 {
+		if _, err := env.confirmed(connectionsAccessSet.ID, "accessset", args); !isInvalidRequest(err) || mutations != 0 {
 			t.Fatalf("%s: err = %v, mutations = %d", name, err, mutations)
 		}
 	}
@@ -418,7 +418,7 @@ func TestConnectionAccessSetRefusesNonTeamMemberBeforeAnyChange(t *testing.T) {
 		}
 		return jsonResponse(200, `{"connection":`+connectionJSONOf(connectionID, ownTeam, "C")+`}`), nil
 	})
-	_, err = env.confirmed(connectionsAccessSet.ID, "open", args)
+	_, err = env.confirmed(connectionsAccessSet.ID, "accessset", args)
 	var perr *provider.Error
 	if !errors.As(err, &perr) || perr.Class != provider.ClassPermission || !strings.Contains(perr.Message, "user:read") {
 		t.Fatalf("err = %v", err)

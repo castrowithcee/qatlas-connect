@@ -229,7 +229,7 @@ func parseInstance(raw string) (string, error) {
 		parsed.Opaque != "" {
 		return "", errors.New(instanceReason)
 	}
-	origin := parsed.Scheme + "://" + parsed.Host + strings.TrimSuffix(parsed.Path, "/")
+	origin := parsed.Scheme + "://" + parsed.Host + strings.TrimSuffix(parsed.EscapedPath(), "/")
 	return origin, nil
 }
 

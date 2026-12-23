@@ -535,10 +535,10 @@ func (c *Client) contentsWriteFailure(ctx context.Context, err error, path, bran
 	}
 	if givenSHA != "" {
 		return invalidRequest("the file no longer has the given blob SHA, so nothing was written; its current " +
-			"SHA is " + current.SHA + "; read it again with github.contents.get and apply the change to its " +
+			"SHA is " + provider.ShownCommit(current.SHA) + "; read it again with github.contents.get and apply the change to its " +
 			"current content")
 	}
-	return invalidRequest("a file already exists at this path with blob SHA " + current.SHA + "; give sha to " +
+	return invalidRequest("a file already exists at this path with blob SHA " + provider.ShownCommit(current.SHA) + "; give sha to " +
 		"replace it, or choose another path to create a new file")
 }
 

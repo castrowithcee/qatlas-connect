@@ -209,7 +209,7 @@ func TestContactsUpdateKeepsUIDAndSendsOneIfMatchPut(t *testing.T) {
 		t.Fatalf("puts = %+v", puts)
 	}
 	card := decodeVCard(t, puts[0].body)
-	if card.Value(vcard.FieldUID) != "stored-1" || strings.Contains(puts[0].body, "old@example.org") ||
+	if card.Value(vcard.FieldUID) != "stored-1" || !strings.Contains(puts[0].body, "old@example.org") ||
 		card.Value(vcard.FieldTelephone) != "200" {
 		t.Errorf("card = %s", puts[0].body)
 	}

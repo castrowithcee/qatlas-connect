@@ -115,6 +115,7 @@ func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	if locked {
 		s.key.Unlocked()
 	}
+	s.removePlainCopies()
 	// An unlock moves the vault to a post-quantum key; a vault process with the earlier key is replaced.
 	if locked && s.svc != nil {
 		if notice := s.svc.FollowKeyMove(context.Background()); notice != "" {

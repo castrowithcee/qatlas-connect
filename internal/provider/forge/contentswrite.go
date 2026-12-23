@@ -194,12 +194,12 @@ func (s fileSource) encode(ctx context.Context, resolved *config.Resolved, field
 		*budget -= int64(len(text))
 		return base64.StdEncoding.EncodeToString([]byte(text)), true, nil
 	}
-	upload, err := localfile.OpenForUpload(ctx, resolved, *s.LocalPath)
+	upload, err := localfile.OpenUpload(ctx, resolved, *s.LocalPath)
 	if err != nil {
 		return "", false, err
 	}
 	defer upload.Close()
-	if upload.Size > *budget {
+	if upload.FileSize() > *budget {
 		return "", false, invalidArgument("the content of the call is larger than the limit of " +
 			strconv.FormatInt(maxWriteBytes, 10) + " bytes")
 	}
