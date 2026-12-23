@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-23
-updated: 2026-10-26
+updated: 2026-12-23
 ---
 
 # Nextcloud Deck
@@ -32,6 +32,7 @@ Every change needs `confirm` and sends one request after at most two reads. `dec
 `deck` target. The rights a change needs are under [Deck](setup.md#deck).
 `deck.cards.update` refuses a card changed since its `last_modified`; an archived card can only be
 restored. Cards take only the board's labels and user members; `deck.acl.*` shares with users and groups only and
-refuses team and owner entries. Comments work on active cards only; update and delete reach only own comments among
+refuses team and owner entries. `startdate` and `color` of `deck.cards.create` need Deck 1.18 (Nextcloud 34) or later; an older Deck ignores both
+without an error, so the answer names them in `not_applied`. Comments work on active cards only; update and delete reach only own comments among
 the newest 100. Deck deletes boards, cards, and attachments softly, with no Qatlas restore; a deleted stack takes its
 cards. Every `delete` and `deck.acl` tool needs a tools list.

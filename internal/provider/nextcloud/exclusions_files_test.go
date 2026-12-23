@@ -370,12 +370,12 @@ func TestChunkedUploadIsGatedBeforeAnyRequest(t *testing.T) {
 	refuse(t)
 	c, _ := client(t)
 	c.scope = mustScope(t, excludingConnection("Team/Private"))
-	if _, err := c.uploadChunked(context.Background(), "create file", []string{"Team", "Private", "a.bin"}, nil, true, ""); err == nil {
+	if _, err := c.uploadChunked(context.Background(), "create file", []string{"Team", "Private", "a.bin"}, nil, true, "", nil); err == nil {
 		t.Fatal("accepted")
 	} else if perr := providerFailure(t, err); perr.Message != statusError("x", http.StatusConflict).(*provider.Error).Message {
 		t.Errorf("err = %+v", perr)
 	}
-	if _, err := c.uploadChunked(context.Background(), "update file", []string{"Team", "Private", "a.bin"}, nil, false, "e"); err == nil {
+	if _, err := c.uploadChunked(context.Background(), "update file", []string{"Team", "Private", "a.bin"}, nil, false, "e", nil); err == nil {
 		t.Fatal("accepted")
 	} else {
 		wantMissing(t, err)
@@ -414,7 +414,7 @@ func TestRequestsBelowAnExclusionAreNeverSent(t *testing.T) {
 	if _, _, err := c.readInlineDAV(ctx, "op", hidden, "too large"); err == nil {
 		t.Error("get sent")
 	}
-	if _, err := c.putStream(ctx, "op", []string{"Team", "Private", "a.txt"}, nil, true, ""); err == nil {
+	if _, err := c.putStream(ctx, "op", []string{"Team", "Private", "a.txt"}, nil, true, "", nil); err == nil {
 		t.Error("put sent")
 	}
 }

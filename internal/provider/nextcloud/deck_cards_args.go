@@ -19,6 +19,8 @@ type deckCardArguments struct {
 	Title         *string `json:"title"`
 	Description   *string `json:"description"`
 	DueDate       *string `json:"duedate"`
+	StartDate     *string `json:"startdate"`
+	Color         *string `json:"color"`
 	Order         *int64  `json:"order"`
 	Archived      *bool   `json:"archived"`
 }
@@ -106,6 +108,12 @@ func checkDeckCardValues(op, mode string, input *deckCardArguments) error {
 	if err := cleanDeckDue(op, input.DueDate); err != nil {
 		return err
 	}
+	if input.StartDate != nil && !validDeckTime(*input.StartDate) {
+		return invalidChoice("the start time must be an RFC 3339 time")
+	}
+	if input.Color != nil && !validTagColor(*input.Color) {
+		return invalidChoice("the color must be six hex digits without #")
+	}
 	if input.Order != nil && (*input.Order < 0 || *input.Order > maxDeckStackOrder) {
 		return providerError(op, "the order must be a whole number from 0 to 10000")
 	}
@@ -120,10 +128,11 @@ func checkDeckCardFields(op, mode string, input deckCardArguments) error {
 	fields := map[string]bool{
 		"card_id": input.CardID != "", "target_stack_id": input.TargetStackID != "", "last_modified": input.LastModified != nil,
 		"title": input.Title != nil, "description": input.Description != nil, "duedate": input.DueDate != nil,
+		"startdate": input.StartDate != nil, "color": input.Color != nil,
 		"order": input.Order != nil, "archived": input.Archived != nil,
 	}
 	allowed := map[string][]string{
-		modeCreate: {"title", "description", "duedate", "order"},
+		modeCreate: {"title", "description", "duedate", "startdate", "color", "order"},
 		modeUpdate: {"card_id", "last_modified", "title", "description", "duedate", "archived"},
 		modeMove:   {"card_id", "target_stack_id", "order"},
 		modeDelete: {"card_id"},

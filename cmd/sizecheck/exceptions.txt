@@ -623,7 +623,6 @@ internal/provider/dav/multistatus.go:(Server).ParseMultiStatus 164 127
 internal/provider/dav/original.go:parseError 53 21
 internal/provider/dav/tasks.go:ParseTask 58 16
 internal/provider/dav/tasks_write.go:(Server).ExistingTaskOf 60 28
-internal/provider/dav/tasks_write.go:NewTaskDraft 53 24
 internal/provider/excalidrawplus/browse.go:browseList 60 22
 internal/provider/excalidrawplus/browse_test.go:TestBrowseLevels 22 18
 internal/provider/excalidrawplus/content_manage.go 601
@@ -2914,7 +2913,6 @@ internal/provider/nextcloud/multistatus.go:parseMultiStatusBounded 123 61
 internal/provider/nextcloud/nextcloud.go 1943
 internal/provider/nextcloud/nextcloud.go:(*Client).ListFiles 55 16
 internal/provider/nextcloud/nextcloud.go:Register 220 3
-internal/provider/nextcloud/nextcloud.go:invokeUpload 65 18
 internal/provider/nextcloud/nextcloud.go:open 64 13
 internal/provider/nextcloud/nextcloud_test.go 1256
 internal/provider/nextcloud/nextcloud_test.go:TestConnectionTestChecksTheRootWithoutWriting 78 11
@@ -3417,7 +3415,6 @@ internal/tui/provider_metadata_test.go:TestProviderMetadataDrivesMultipleProvide
 internal/tui/providers_test.go:TestEveryProviderRowOpensTheSameTable 61 19
 internal/tui/providers_test.go:TestGuidedSetupChoosesItsProviderInTheTable 53 21
 internal/tui/providers_test.go:TestTheProviderTableTakesOnlyTheMarkedProvider 78 22
-internal/tui/rename.go:(*Model).runRename 62 14
 internal/tui/rename_test.go:TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer 35 17
 internal/tui/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 54 19
 internal/tui/renamefind_test.go:TestUnfinishedCredentialRenameIsFinishedOrPutBack 65 15
