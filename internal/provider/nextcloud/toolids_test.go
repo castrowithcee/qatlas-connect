@@ -1,0 +1,184 @@
+package nextcloud
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/capability"
+)
+
+func toolRegistry(t *testing.T) *capability.Registry {
+	t.Helper()
+	reg := capability.NewRegistry()
+	if err := Register(reg); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func TestToolIDsHaveServiceLevel(t *testing.T) {
+	reg := toolRegistry(t)
+	all := reg.All()
+	if len(all) != len(wantToolIDs) {
+		t.Fatalf("tools = %d, want %d", len(all), len(wantToolIDs))
+	}
+	for i, d := range all {
+		if d.ID != wantToolIDs[i] {
+			t.Errorf("tool %d = %s, want %s", i, d.ID, wantToolIDs[i])
+		}
+	}
+	for _, d := range all {
+		segments := strings.Split(d.ID, ".")
+		if len(segments) != 4 || segments[1] != d.Group {
+			t.Errorf("%s: want four segments with the group %q as the second", d.ID, d.Group)
+		}
+	}
+}
+
+// wantToolIDs are the registered tool IDs in registry order (sorted).
+var wantToolIDs = []string{
+	"nextcloud.account.account.get",
+	"nextcloud.account.activity.list",
+	"nextcloud.account.notifications.dismiss",
+	"nextcloud.account.notifications.dismiss-all",
+	"nextcloud.account.notifications.list",
+	"nextcloud.account.search.providers",
+	"nextcloud.account.search.query",
+	"nextcloud.account.status.clear",
+	"nextcloud.account.status.get",
+	"nextcloud.account.status.set",
+	"nextcloud.admin.groups.list",
+	"nextcloud.admin.groups.members",
+	"nextcloud.admin.users.get",
+	"nextcloud.admin.users.list",
+	"nextcloud.calendar.calendars.create",
+	"nextcloud.calendar.calendars.delete",
+	"nextcloud.calendar.calendars.list",
+	"nextcloud.calendar.calendars.share",
+	"nextcloud.calendar.calendars.unshare",
+	"nextcloud.calendar.calendars.update",
+	"nextcloud.calendar.events.create",
+	"nextcloud.calendar.events.delete",
+	"nextcloud.calendar.events.get",
+	"nextcloud.calendar.events.list",
+	"nextcloud.calendar.events.update",
+	"nextcloud.calendar.tasks.create",
+	"nextcloud.calendar.tasks.delete",
+	"nextcloud.calendar.tasks.get",
+	"nextcloud.calendar.tasks.list",
+	"nextcloud.calendar.tasks.update",
+	"nextcloud.calendar.trash.delete",
+	"nextcloud.calendar.trash.list",
+	"nextcloud.calendar.trash.restore",
+	"nextcloud.contacts.address-books.create",
+	"nextcloud.contacts.address-books.delete",
+	"nextcloud.contacts.address-books.list",
+	"nextcloud.contacts.address-books.share",
+	"nextcloud.contacts.address-books.unshare",
+	"nextcloud.contacts.address-books.update",
+	"nextcloud.contacts.contacts.create",
+	"nextcloud.contacts.contacts.delete",
+	"nextcloud.contacts.contacts.get",
+	"nextcloud.contacts.contacts.list",
+	"nextcloud.contacts.contacts.update",
+	"nextcloud.deck.acl.add",
+	"nextcloud.deck.acl.remove",
+	"nextcloud.deck.acl.update",
+	"nextcloud.deck.attachments.delete",
+	"nextcloud.deck.attachments.get",
+	"nextcloud.deck.attachments.list",
+	"nextcloud.deck.attachments.upload",
+	"nextcloud.deck.boards.create",
+	"nextcloud.deck.boards.delete",
+	"nextcloud.deck.boards.get",
+	"nextcloud.deck.boards.list",
+	"nextcloud.deck.boards.update",
+	"nextcloud.deck.cards.assignees",
+	"nextcloud.deck.cards.create",
+	"nextcloud.deck.cards.delete",
+	"nextcloud.deck.cards.get",
+	"nextcloud.deck.cards.labels",
+	"nextcloud.deck.cards.move",
+	"nextcloud.deck.cards.update",
+	"nextcloud.deck.comments.create",
+	"nextcloud.deck.comments.delete",
+	"nextcloud.deck.comments.list",
+	"nextcloud.deck.comments.update",
+	"nextcloud.deck.labels.create",
+	"nextcloud.deck.labels.delete",
+	"nextcloud.deck.labels.update",
+	"nextcloud.deck.stacks.create",
+	"nextcloud.deck.stacks.delete",
+	"nextcloud.deck.stacks.list",
+	"nextcloud.deck.stacks.update",
+	"nextcloud.files.comments.create",
+	"nextcloud.files.comments.delete",
+	"nextcloud.files.comments.list",
+	"nextcloud.files.comments.update",
+	"nextcloud.files.favorites.list",
+	"nextcloud.files.file-tags.add",
+	"nextcloud.files.file-tags.list",
+	"nextcloud.files.file-tags.remove",
+	"nextcloud.files.files.copy",
+	"nextcloud.files.files.create",
+	"nextcloud.files.files.delete",
+	"nextcloud.files.files.favorite",
+	"nextcloud.files.files.get",
+	"nextcloud.files.files.list",
+	"nextcloud.files.files.move",
+	"nextcloud.files.files.search",
+	"nextcloud.files.files.stat",
+	"nextcloud.files.files.update",
+	"nextcloud.files.folders.create",
+	"nextcloud.files.folders.delete",
+	"nextcloud.files.system-tags.create",
+	"nextcloud.files.system-tags.delete",
+	"nextcloud.files.system-tags.list",
+	"nextcloud.files.system-tags.update",
+	"nextcloud.files.trash.delete",
+	"nextcloud.files.trash.list",
+	"nextcloud.files.trash.restore",
+	"nextcloud.files.versions.get",
+	"nextcloud.files.versions.list",
+	"nextcloud.files.versions.restore",
+	"nextcloud.notes.attachments.get",
+	"nextcloud.notes.attachments.upload",
+	"nextcloud.notes.notes.create",
+	"nextcloud.notes.notes.delete",
+	"nextcloud.notes.notes.get",
+	"nextcloud.notes.notes.list",
+	"nextcloud.notes.notes.update",
+	"nextcloud.notes.settings.get",
+	"nextcloud.shares.incoming-shares.accept",
+	"nextcloud.shares.incoming-shares.decline",
+	"nextcloud.shares.incoming-shares.pending",
+	"nextcloud.shares.remote-shares.get",
+	"nextcloud.shares.remote-shares.list",
+	"nextcloud.shares.remote-shares.remove",
+	"nextcloud.shares.sharees.search",
+	"nextcloud.shares.shares.create",
+	"nextcloud.shares.shares.delete",
+	"nextcloud.shares.shares.get",
+	"nextcloud.shares.shares.list",
+	"nextcloud.shares.shares.update",
+	"nextcloud.talk.files.share",
+	"nextcloud.talk.messages.delete",
+	"nextcloud.talk.messages.edit",
+	"nextcloud.talk.messages.list",
+	"nextcloud.talk.messages.send",
+	"nextcloud.talk.participants.add",
+	"nextcloud.talk.participants.list",
+	"nextcloud.talk.participants.moderator",
+	"nextcloud.talk.participants.remove",
+	"nextcloud.talk.polls.close",
+	"nextcloud.talk.polls.create",
+	"nextcloud.talk.polls.get",
+	"nextcloud.talk.polls.vote",
+	"nextcloud.talk.reactions.set",
+	"nextcloud.talk.rooms.create",
+	"nextcloud.talk.rooms.delete",
+	"nextcloud.talk.rooms.get",
+	"nextcloud.talk.rooms.list",
+	"nextcloud.talk.rooms.mark-read",
+	"nextcloud.talk.rooms.update",
+}
