@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-23
 ---
 
 # Google Business Profile: location admins
@@ -26,7 +26,8 @@ pending. These are personal data of other people, and the tool is part of the pr
 ## google.business-profile.location-admins.update
 
 `PATCH https://mybusinessaccountmanagement.googleapis.com/v1/locations/{location}/admins/{admin}?updateMask=role`.
-Changes the role of an existing admin of a location. It needs confirmation and is part of the profile `write`.
+Changes the role of an existing admin of a location. It needs confirmation and is listed-only: a connection offers it
+only when its `tools` list names it. No profile holds it.
 
 Arguments, refusals, roles, and the confirmation are those of
 [`account-admins.update`](account-admins.md), with the path form

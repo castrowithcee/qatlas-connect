@@ -65,7 +65,7 @@ func TestLinkToolsAreRegisteredAsDescribed(t *testing.T) {
 	reg := registryOf(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
 	for id, effect := range map[string]capability.Effect{customerManagerLinksListID: capability.EffectRead,
-		customerClientLinksListID: capability.EffectRead, customerManagerLinksUpdateID: capability.EffectUpdate,
+		customerClientLinksListID: capability.EffectRead, customerManagerLinksUpdateID: capability.EffectDelete,
 		customerClientLinksUpdateID: capability.EffectUpdate} {
 		d, _, ok := reg.Lookup(id)
 		if !ok || d.Version != 1 || d.Risk.Effect != effect || !d.Risk.OpenWorld || len(d.OutputSchema) == 0 {

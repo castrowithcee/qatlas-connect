@@ -164,9 +164,10 @@ var locationAdminsList = capability.Descriptor{
 var accountAdminsUpdate = capability.Descriptor{
 	ID: accountAdminsUpdateID, Version: 1, Title: "Change the role of a Business Profile account admin",
 	Description: "Change the role of an existing admin of a Google Business Profile account. " + adminChangeNote +
-		"A connection bound to a location does not offer this tool. " + untrustedNote,
+		"A connection bound to a location does not offer this tool. " + untrustedNote +
+		" Offered only where a connection's tools list names it",
 	Tags: []string{"google", "business-profile", "account-admins", "update"}, Risk: adminChangeRisk(),
-	Provider: Provider,
+	Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: inputSchema([]string{"admin", "previous_admin", "previous_role", "role"},
 		"admin", `{"type":"string","maxLength":120,"pattern":"`+accountAdminPattern+`","x-form":"`+formAccountAdmin+`"}`,
 		"previous_admin", adminTextSchema, "previous_role", previousRoleSchema, "role", targetRoleSchema,
@@ -184,9 +185,10 @@ var accountAdminsUpdate = capability.Descriptor{
 var locationAdminsUpdate = capability.Descriptor{
 	ID: locationAdminsUpdateID, Version: 1, Title: "Change the role of a Business Profile location admin",
 	Description: "Change the role of an existing admin of a Google Business Profile location. " + adminChangeNote +
-		"On a connection bound to an account the location is first proved to belong to it. " + untrustedNote,
+		"On a connection bound to an account the location is first proved to belong to it. " + untrustedNote +
+		" Offered only where a connection's tools list names it",
 	Tags: []string{"google", "business-profile", "location-admins", "update"}, Risk: adminChangeRisk(),
-	Provider: Provider,
+	Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: inputSchema([]string{"admin", "previous_admin", "previous_role", "role"},
 		"admin", `{"type":"string","maxLength":120,"pattern":"`+locationAdminPattern+`","x-form":"`+formLocationAdmin+`"}`,
 		"previous_admin", adminTextSchema, "previous_role", previousRoleSchema, "role", targetRoleSchema,

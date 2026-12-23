@@ -225,7 +225,7 @@ func TestRegisterPublishesMetadataScopesAndConsent(t *testing.T) {
 		firebaseLinksListID, bigQueryLinksListID, bigQueryLinksGetID, adsenseLinksListID, adsenseLinksGetID,
 		searchAdsLinksListID, searchAdsLinksGetID, attributionGetID, rollupLinksListID, rollupLinksGetID,
 		accessBindingsListID, accessBindingsGetID, accessBindingsBatchGetID}
-	if len(metadata.Profiles) != 4 || metadata.Profiles[0].ID != "read" || !metadata.Profiles[0].Recommended ||
+	if len(metadata.Profiles) != 3 || metadata.Profiles[0].ID != "read" || !metadata.Profiles[0].Recommended ||
 		!reflect.DeepEqual(metadata.Profiles[0].Tools, reads) || metadata.Profiles[1].ID != "write" ||
 		metadata.Profiles[1].Recommended ||
 		!reflect.DeepEqual(metadata.Profiles[1].Tools,
@@ -245,10 +245,7 @@ func TestRegisterPublishesMetadataScopesAndConsent(t *testing.T) {
 		metadata.Profiles[2].ID != "read-change-history" || metadata.Profiles[2].Recommended ||
 		!reflect.DeepEqual(metadata.Profiles[2].Tools, append(slices.Clone(reads), changeHistoryID)) ||
 		!strings.Contains(metadata.Profiles[2].Description, "analytics.edit") ||
-		!strings.Contains(metadata.Profiles[2].Description, "personal data") ||
-		metadata.Profiles[3].ID != accessBindingsProfile || metadata.Profiles[3].Recommended ||
-		!reflect.DeepEqual(metadata.Profiles[3].Tools, append(slices.Clone(reads), accessBindingsUpdateID,
-			accessBindingsDeleteID)) {
+		!strings.Contains(metadata.Profiles[2].Description, "personal data") {
 		t.Errorf("profiles = %+v", metadata.Profiles)
 	}
 	oauth, ok := reg.OAuth(Provider)

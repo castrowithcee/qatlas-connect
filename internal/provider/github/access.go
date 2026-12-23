@@ -140,7 +140,7 @@ var teamsUnlink = capability.Descriptor{
 		"team of that organization, with the read access it granted. Offered only by a connection whose tools " +
 		"list names it",
 	Tags:                  []string{"github", "projects", "teams", "access", "unlink"},
-	Risk:                  changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
+	Risk:                  changeRisk(capability.EffectDelete, capability.IdempotencyIdempotent),
 	Provider:              Provider,
 	RequiresToolAllowList: true,
 	InputSchema:           json.RawMessage(teamInput),

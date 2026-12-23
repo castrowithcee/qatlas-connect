@@ -383,14 +383,6 @@ func (s *Server) mux() http.Handler {
 	return s.withSecurityHeaders(s.withLocalBoundary(s.withVaultRule(s.belowRunPath(mux))))
 }
 
-// withVaultRule applies the vault key rules before any request is served.
-func (s *Server) withVaultRule(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.enforceVaultRule(r.Context())
-		next.ServeHTTP(w, r)
-	})
-}
-
 // withSession is the baseline every read-only credential page needs: this run's one coupled browser
 // session, and nothing beyond it. It never parses a body and never checks an Origin or a CSRF value, unlike
 // withSessionGuard, because a GET carries no form and has no effect to protect. It also renews the admin
@@ -523,30 +515,6 @@ func (s *Server) validSession(cookie string) bool {
 	return subtle.ConstantTimeCompare([]byte(cookie), []byte(s.session)) == 1
 }
 
-// pageData is what the overview template renders: the secretfree Overview, together with this run's
-// current admin status and, only while an approval still needs proving, the CSRF value its own masked form
-// carries as a hidden field. adminError is never anything but a fixed, generic string: it never carries a
-// vault's own error text, so nothing about why a passphrase failed ever reaches the page.
-type pageData struct {
-	Overview
-	AdminActive        bool
-	AdminUnprotected   bool
-	VaultNoPassphrase  bool
-	VaultMissing       bool
-	VaultKept          bool
-	AdminRemainingText string
-	AdminError         string
-	CSRF               string
-	// CredentialsUsable reports whether this run was given a configuration store and a resolver at all, so
-	// the overview page can hide the credential links rather than send a browser to a route that can only
-	// ever refuse.
-	CredentialsUsable bool
-	// LoadError says why the configuration could not be read; the page then shows no entries at all.
-	LoadError string
-	// Findings are the renames the vault shows that the configuration does not (see renamefind.go).
-	Findings []findingView
-}
-
 // credentialRows returns the Credentials section of the overview.
 func (s *Server) credentialRows(cfg *config.Config) []CredentialRow {
 	rows := make([]CredentialRow, 0, len(cfg.Credentials))
@@ -618,6 +586,7 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		VaultKept:          manage.VaultKept(context.Background(), s.vault),
 		AdminRemainingText: remaining,
 		AdminError:         adminError,
+		Notice:             s.takeNotice(),
 		CSRF:               csrf,
 		CredentialsUsable:  s.svc != nil && s.secrets != nil,
 		LoadError:          loadError,

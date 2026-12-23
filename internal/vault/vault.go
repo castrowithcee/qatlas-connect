@@ -123,6 +123,8 @@ type Vault struct {
 	earlier map[string]Approval
 	// seen is secrets.age as load last found it, nil until the first load after an unlock; see reload.
 	seen os.FileInfo
+	// proven is set where a person set or gave the passphrase; see TakePassphraseProof.
+	proven atomic.Bool
 }
 
 // New returns the vault below dir, the directory holding config.yaml. The vault does not have to exist.

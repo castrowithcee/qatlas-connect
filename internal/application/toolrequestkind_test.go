@@ -44,13 +44,13 @@ func TestRequestToolsToRemoveStoresLogsAndNeverLogsTheReason(t *testing.T) {
 	if err != nil || added.Kind != "add-tools" || added.ID == response.ID {
 		t.Fatalf("add = %+v, %v", added, err)
 	}
-	open, err := core.OpenToolRequests()
+	open, err := openRequests(core)
 	if err != nil || len(open) != 2 {
 		t.Fatalf("open = %+v, %v (queue %s)", open, err, queue.Path())
 	}
 	kinds := map[string]string{}
 	for _, r := range open {
-		kinds[r.Kind] = strings.Join(r.Tools, ",")
+		kinds[string(r.Kind)] = strings.Join(r.Tools, ",")
 	}
 	if kinds["remove-tools"] != "fake.pages.get" || kinds["add-tools"] != "fake.pages.delete" {
 		t.Fatalf("kinds = %v", kinds)
@@ -118,7 +118,7 @@ func TestRequestToRemoveReasonIsCleaned(t *testing.T) {
 	if _, err := core.RequestTools(ToolRequest{Kind: "remove-tools", Tools: []string{"fake.pages.get"}, Reason: reason}); err != nil {
 		t.Fatal(err)
 	}
-	open, err := core.OpenToolRequests()
+	open, err := openRequests(core)
 	if err != nil || len(open) != 1 {
 		t.Fatalf("open = %+v, %v", open, err)
 	}
@@ -136,7 +136,7 @@ func TestRequestToRemoveDropIsLoggedWithItsKind(t *testing.T) {
 	conn := core.all.Connections["only"]
 	conn.Tools = []string{"fake.pages.list"}
 	core.all.Connections["only"] = conn
-	if open, err := core.OpenToolRequests(); err != nil || len(open) != 0 {
+	if open, err := openRequests(core); err != nil || len(open) != 0 {
 		t.Fatalf("open = %+v, %v", open, err)
 	}
 	entries := logEntries(t, dir)

@@ -214,6 +214,18 @@ func changeRisk(effect capability.Effect, idempotency capability.Idempotency, se
 		OpenWorld: true, DataSensitivity: sensitivity}
 }
 
+// grantsAccess offers a change that gives access only where a connection's tools list names it.
+func grantsAccess(t *tool) *tool {
+	describe := t.describe
+	t.describe = func(p *product) capability.Descriptor {
+		d := describe(p)
+		d.RequiresToolAllowList = true
+		d.Description += " Offered only where a connection's tools list names it"
+		return d
+	}
+	return t
+}
+
 // revokesAccess makes a change that takes access away a delete that only a connection's tools list offers.
 func revokesAccess(t *tool) *tool {
 	describe := t.describe

@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-11
-updated: 2026-11-12
+updated: 2026-12-23
 ---
 
 # Amazon Route 53
@@ -65,7 +65,7 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 | `aws.route53.hosted-zone.delete` | `DeleteHostedZone` | delete, not repeated | yes, listed-only |
 | `aws.route53.hosted-zone.associate-vpc` | `AssociateVPCWithHostedZone` | update, not repeated | yes |
 | `aws.route53.hosted-zone.disassociate-vpc` | `DisassociateVPCFromHostedZone` | update, not repeated | yes |
-| `aws.route53.vpc-association-authorization.delete` | `DeleteVPCAssociationAuthorization` | delete, not repeated | yes |
+| `aws.route53.vpc-association-authorization.delete` | `DeleteVPCAssociationAuthorization` | delete, not repeated | yes, listed-only |
 | `aws.route53.tag.change` | `ChangeTagsForResource` | update | yes |
 | `aws.route53.record-set.change` | `ChangeResourceRecordSets` | delete, not repeated | yes |
 | `aws.route53.health-check.create` | `CreateHealthCheck` | create, not repeated | yes |

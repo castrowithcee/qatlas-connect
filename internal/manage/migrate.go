@@ -41,6 +41,8 @@ type Migration struct {
 	Retargeted      []string
 	OutdatedTargets []string
 	Warning         string
+	// Copies is what deleting the vault copies of earlier changes did.
+	Copies CopyCleanup
 }
 
 // MigrationError reports a migration that did not happen. Without Backup nothing was changed: the file, the
@@ -162,7 +164,11 @@ func (s *Service) migrate(cfg *config.Config, rev config.Revision) (*Migration, 
 			return err
 		}
 		m.Backup, m.VaultCopies = backup, vaultCopies
-		return s.readBack(cfg)
+		if err := s.readBack(cfg); err != nil {
+			return err
+		}
+		m.Copies = s.removeOlderCopies(vaultCopies)
+		return nil
 	})
 	return m, err
 }
