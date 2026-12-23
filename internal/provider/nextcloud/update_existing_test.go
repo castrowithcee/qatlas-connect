@@ -41,7 +41,7 @@ func TestUpdateRefusesUnusableETagsBeforeSecretsAndRequests(t *testing.T) {
 				red := &redact.Redactor{}
 				secrets := secret.NewWith(func(string) string { reads++; return "x" }, nil, nil, red)
 				args := `{"path":"new.txt","etag":` + strconv.Quote(etag) + `,` + content + `}`
-				_, err := invokeFilesUpdate(context.Background(), localConnection(dir, ""), secrets, red, json.RawMessage(args))
+				_, err := invokeFilesUpdate(withFiles(context.Background()), localConnection(dir, ""), secrets, red, json.RawMessage(args))
 				if classOf(err) != provider.ClassProviderError {
 					t.Fatalf("class = %q, error %v", classOf(err), err)
 				}
@@ -99,10 +99,10 @@ func TestWriteConditionFollowsTheTool(t *testing.T) {
 	args := func(etag string) json.RawMessage {
 		return json.RawMessage(`{"path":"note.txt","content_base64":"aGk="` + etag + `}`)
 	}
-	if _, err := invokeFilesCreate(context.Background(), localConnection("", ""), resolver(red), red, args("")); err != nil {
+	if _, err := invokeFilesCreate(withFiles(context.Background()), localConnection("", ""), resolver(red), red, args("")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := invokeFilesUpdate(context.Background(), localConnection("", ""), resolver(red), red, args(`,"etag":"v1"`)); err != nil {
+	if _, err := invokeFilesUpdate(withFiles(context.Background()), localConnection("", ""), resolver(red), red, args(`,"etag":"v1"`)); err != nil {
 		t.Fatal(err)
 	}
 	if len(puts) != 2 || puts[0] != "|*" || puts[1] != `"v1"|` {

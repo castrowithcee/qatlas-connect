@@ -39,6 +39,8 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 //     TrustedKey, serving ToConfig where it is set.
 //   - exit: end at once, as a vault process that ends before it reports.
 //   - fail: report Line as the reason a vault process did not start.
+//   - environ: fix the environment as a vault process does and print it as JSON.
+//   - names: report the sorted names of the variables it was started with as the reason it did not start.
 type helperSpec struct {
 	Mode       string `json:"mode"`
 	VaultDir   string `json:"vault_dir,omitempty"`
@@ -53,6 +55,7 @@ type helperSpec struct {
 
 func TestMain(m *testing.M) {
 	vault.LowerWorkFactorForTests()
+	KeepEnvironmentForTests(helperEnv)
 	if raw := os.Getenv(helperEnv); raw != "" {
 		var spec helperSpec
 		if json.Unmarshal([]byte(raw), &spec) != nil {
@@ -111,6 +114,8 @@ func runHelper(spec helperSpec) int {
 		}
 		child.Fail(spec.Line)
 		return 1
+	case "environ", "names":
+		return runEnvironmentHelper(spec)
 	}
 	return 2
 }

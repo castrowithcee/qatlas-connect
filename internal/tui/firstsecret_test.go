@@ -84,6 +84,35 @@ func TestFirstSecretLeavesAnExistingConnectionOpen(t *testing.T) {
 	}
 }
 
+// Switching a connection to a vault credential in its own form does not approve what was added to it outside
+// while nothing asked for an approval: it stays open and the status line points to the approvals.
+func TestSwitchingAConnectionToTheVaultLeavesItOpen(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "qconnect")
+	store, cfg, _ := newApprovalFixture(t, dir, firstSecretPassphrase)
+	mustNoError(t, cfg.SetCredential("vars", config.Credential{Provider: "bookstack", Type: config.CredentialTypeEnv,
+		Values: map[string]string{"token-id": "WIKI_ID", "token-secret": "WIKI_SECRET"}}))
+	mustNoError(t, cfg.SetConnection("personal", config.Connection{Service: "wiki", Credential: "vars",
+		Effects: []config.Effect{config.EffectRead, config.EffectDelete}}))
+	mustNoError(t, store.Save(cfg))
+
+	m := openApprovalModel(t, store, dir)
+	openEntryForm(t, m, sectionConnections, "personal")
+	focusField(t, m, "credential")
+	selectChoice(t, m, "reader")
+	press(t, m, "f2")
+	unlockWithAdminPassphrase(t, m, firstSecretPassphrase)
+
+	if m.fail != "" || m.cfg.Connections["personal"].Credential != "reader" {
+		t.Fatalf("the switch was not saved: %q", m.fail)
+	}
+	if want := tr(tApprovalFirstVaultRead, "personal", sectionApprovals.ref()); !strings.Contains(m.status, want) {
+		t.Errorf("status = %q, want it to contain %q", m.status, want)
+	}
+	if isApproved(t, dir, firstSecretPassphrase, m.cfg, "personal") {
+		t.Error("switching the connection to the vault approved it unseen")
+	}
+}
+
 // The guided setup, which creates service, credential, secret and connection in one go, still approves
 // the new connection.
 func TestGuidedSetupStillApprovesTheNewConnection(t *testing.T) {

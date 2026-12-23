@@ -205,7 +205,7 @@ func invokeVersionsGet(ctx context.Context, resolved *config.Resolved, secrets *
 		return client.GetVersion(ctx, input.Path, rel, input.VersionID)
 	}
 	// As in files.files.get, the local target is prepared before the credential is resolved.
-	download, err := localfile.CreateForDownload(ctx, resolved, *input.LocalPath)
+	download, err := localfile.CreateDownload(ctx, resolved, *input.LocalPath)
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +336,7 @@ func (c *Client) GetVersion(ctx context.Context, path string, rel []string, vers
 }
 
 // DownloadVersion streams one version into the prepared local file.
-func (c *Client) DownloadVersion(ctx context.Context, path string, rel []string, versionID string, download *localfile.Download, done *bool) (*VersionDownload, error) {
+func (c *Client) DownloadVersion(ctx context.Context, path string, rel []string, versionID string, download localfile.DownloadFile, done *bool) (*VersionDownload, error) {
 	const op = "get version"
 	entry, err := c.versionFile(ctx, op, rel)
 	if err != nil {
