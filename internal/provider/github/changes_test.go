@@ -824,7 +824,7 @@ func TestDraftsAndArchive(t *testing.T) {
 	c := planningClient(t, base, projectTarget)
 
 	body := "details"
-	planning, err := c.CreateDraft(context.Background(), "An idea", &body, nil)
+	planning, err := c.CreateDraft(context.Background(), "An idea", &body, nil, nil)
 	if err != nil || !planning.Complete || planning.ItemID != "PVTI_draft" || len(planning.Fields) != 0 {
 		t.Fatalf("CreateDraft() = %+v, %v", planning, err)
 	}

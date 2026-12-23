@@ -136,7 +136,7 @@ assignment; `repo` is the scope of the issue and pull request routes it changes.
 | Change projects, fields, views, status updates, items, drafts, links | `project` | Projects: read and write (organization projects only) |
 | Convert a draft to an issue | `project`, plus `repo` for write access to the issues of the repository | Projects: read and write, plus Issues: read and write on the repository |
 | Link or unlink a repository | `project`, plus a token that can see the repository | Projects: read and write, plus access to the repository |
-| List teams of a project, resolve teams or members, change collaborators | `read:org`, plus `project` to change | Members: read, plus Projects: read and write to change |
+| List teams of a project, resolve teams or members (also for `github.projects.create` with `team`), change collaborators | `read:org`, plus `project` to change | Members: read, plus Projects: read and write to change |
 
 - A **project owned by a user** needs a classic token. A fine-grained token cannot read it; GitHub refuses with
   `permission`.

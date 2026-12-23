@@ -23,7 +23,7 @@ The changes of projects themselves are listed under [project lifecycle](projects
 | `github.project-items.unarchive` | restores one archived item |
 | `github.project-items.move` | places one item after another, or first |
 | `github.project-items.delete` | removes one item from the project; an issue or pull request stays, a draft is deleted; listed only |
-| `github.project-drafts.create` | adds one draft issue, then sets fields |
+| `github.project-drafts.create` | adds one draft issue with its assignees, then sets fields |
 | `github.project-drafts.update` | replaces the title, body, or assignees of a draft; left-out fields stay |
 | `github.project-drafts.convert` | turns a draft into an issue of a named repository; the item keeps its identifier, place, and fields |
 | `github.project-issues.create` | opens an issue in a named repository, optionally with type, milestone, issue fields, and parent issue, adds it, then sets fields |
@@ -46,7 +46,14 @@ refused, and an issue added again gets a new item, so a repetition never removes
 with `archived: true` without a change, so a repeated archive succeeds like the first.
 
 `github.project-drafts.update` and `github.project-drafts.convert` accept only the item of a draft issue and
-refuse an issue or pull request as `invalid-request`. `assignees` names logins and replaces every assignee; `[]`
+refuse an issue or pull request as `invalid-request`.
+
+`github.project-drafts.create` takes `assignees` as logins and sends them with the create. They are looked up
+before it, so an unknown login is `not-found` and creates nothing. An assignee GitHub's answer does not show leaves
+`complete` false with `error` naming the login; the draft exists, so set assignees with
+`github.project-drafts.update` instead of creating it again.
+
+For `github.project-drafts.update`, `assignees` names logins and replaces every assignee; `[]`
 removes them all, an unknown login is `not-found`, and `body: ""` empties the body. `github.project-drafts.convert`
 creates the issue in `repository`, which the targets must allow beside the project, and answers with its number
 and URL. The item keeps its identifier, place, and field values, so a repeated conversion finds no draft and
