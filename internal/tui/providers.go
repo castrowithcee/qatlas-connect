@@ -42,7 +42,7 @@ func (m *Model) providerName(id string) string {
 
 // providerNameOf is the name of a provider in the language of the editor.
 func providerNameOf(metadata config.ProviderMetadata) string {
-	return metadata.NameIn(uiLang == i18n.German)
+	return metadata.NameIn(language() == i18n.German)
 }
 
 // providerSearch holds both names of a provider, so a search finds it in either language.
