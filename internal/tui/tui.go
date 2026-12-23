@@ -4511,15 +4511,7 @@ func (m *Model) fieldDetail(f field) string {
 func (m *Model) fieldHintText(f field, full bool) string {
 	if f.kind == fieldSecret {
 		if m.editing == "" {
-			parts := m.roleDescription(m.formProvider(), f.label, full)
-			if f.roleLead && (full || len(parts) == 0) {
-				lead := tr(tFormSaveTheCredentialWithF2)
-				if full {
-					lead = tr(tFormSaveThisCredentialWithF2)
-				}
-				parts = append(parts, lead)
-			}
-			return strings.Join(parts, "; ")
+			return m.newSecretRowHint(f, full)
 		}
 		return m.secretRowHint(m.editing, f.label, f.roleLead, full)
 	}
@@ -4530,11 +4522,27 @@ func (m *Model) fieldHintText(f field, full bool) string {
 	if f.kind == fieldProvider && !full {
 		return providerHint(f)
 	}
+	if f.kind == fieldChoice && f.label == storageLabel && !full {
+		return storageHint(f.value())
+	}
 	if full && f.kind == fieldToolList && f.label != forwardLabel && len(f.marked()) > 0 {
 		// The ticks are what is saved, so the explanation of the row lists them in full.
 		return text + tr(tFormTicked, strings.Join(f.marked(), ", "))
 	}
 	return text
+}
+
+// newSecretRowHint is the hint of a secret row of a credential that is not saved yet.
+func (m *Model) newSecretRowHint(f field, full bool) string {
+	parts := m.roleDescription(m.formProvider(), f.label, full)
+	if f.roleLead && (full || len(parts) == 0) {
+		lead := tr(tFormSaveTheCredentialWithF2)
+		if full {
+			lead = tr(tFormSaveThisCredentialWithF2)
+		}
+		parts = append(parts, lead)
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (m *Model) fieldWarning(f field) string {
