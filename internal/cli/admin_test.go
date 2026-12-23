@@ -20,6 +20,12 @@ import (
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
+// agentTokenOfEnvironment reads no agent.env file of this machine: the search would take over one of an
+// earlier version.
+func agentTokenOfEnvironment() (string, string, error) {
+	return vault.FindAgentToken("", "", os.Getenv)
+}
+
 // TestMain runs every test of this package as if a person ran it from an interactive terminal: almost
 // every test here exercises something other than the admin check itself, and a real terminal is not
 // something 'go test' can be relied on to have, in a developer's shell or in CI alike. The handful of tests
@@ -38,6 +44,7 @@ func TestMain(m *testing.M) {
 	vaultproctest.RunIfHelper()
 	vaultproc.KeepEnvironmentForTests(cliTestPrefix)
 	speakOldVaultVersion()
+	lookupAgentToken = agentTokenOfEnvironment
 	trustTestServers()
 	if os.Getenv(runAsQatlasEnv) == "1" {
 		guardTestBinary()
