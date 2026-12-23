@@ -76,7 +76,7 @@ func TestPeopleToolsAreOnlyInTheirOwnNotRecommendedProfile(t *testing.T) {
 			for _, tool := range profile.Tools {
 				has = has || tool == id
 			}
-			if want := profile.ID == "people" && id != usersRemove.ID; has != want {
+			if want := profile.ID == "people" && id != usersRemove.ID && id != usersUpdate.ID; has != want {
 				t.Errorf("profile %s: %s present = %t", profile.ID, id, has)
 			}
 		}

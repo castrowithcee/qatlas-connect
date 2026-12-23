@@ -60,7 +60,7 @@ func newVaultTokenCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 			"token works in any number of projects: an agent presents it to 'qconnect vault approve' through\n" +
 			"QCONNECT_AGENT_TOKEN, or else a line QCONNECT_AGENT_TOKEN=<token> in the nearest\n" +
 			".qatlas/local/connect/agent.env of its working directory or a directory above it, or else\n" +
-			"in ~/.qatlas/local/connect/agent.env. qconnect only reads these files; a person writes them.\n\n" +
+			"in ~/.qatlas/local/connect/agent.env. A person writes them, or an earlier version's is copied.\n\n" +
 			"A token guards against an agent's mistakes and self-help, such as another customer's connection,\n" +
 			"another credential, or more rights, not against an agent that sets out to get around it: an agent\n" +
 			"can read every token file it finds.",

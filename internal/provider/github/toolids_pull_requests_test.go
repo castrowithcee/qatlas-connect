@@ -37,7 +37,7 @@ func init() {
 		{id: "github.pull-request-reviewers.request", output: PullRequest{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
 		{id: "github.pull-request-reviews.approve", allow: true, output: Review{}, risk: guardedRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent, dataSensitivity)},
 		{id: "github.pull-request-reviews.create", output: Review{}, risk: changeRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent)},
-		{id: "github.pull-request-reviews.delete-pending", output: map[string]any{"deleted": true, "number": 0, "review_id": int64(0)}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyUnknown)},
+		{id: "github.pull-request-reviews.delete-pending", allow: true, output: map[string]any{"deleted": true, "number": 0, "review_id": int64(0)}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyUnknown)},
 		{id: "github.pull-request-reviews.dismiss", allow: true, output: Review{}, risk: guardedRisk(capability.EffectUpdate, capability.IdempotencyIdempotent, reviewSensitivity)},
 		{id: "github.pull-request-reviews.list", output: ReviewList{}, risk: readRisk},
 		{id: "github.pull-request-reviews.update", output: Review{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},

@@ -185,10 +185,10 @@
 // github.comments.delete removes one permanently; both refuse a comment of another repository and a pull
 // request conversation comment the same way the issue tools refuse a pull request number.
 // github.pull-request-reviews.update replaces the text of one review and github.pull-request-review-comments.update
-// the body of one line comment; github.pull-request-reviews.delete-pending deletes one pending review. Each
-// reads its review or line comment below the chosen repository first, and a review of another pull request or
-// a line comment of another repository is refused before anything changes. Only on a connection whose tools
-// list names it, github.pull-request-reviews.dismiss dismisses an approval or a request for changes and
+// the body of one line comment. Each reads its review or line comment below the chosen repository first, and a
+// review of another pull request or a line comment of another repository is refused before anything changes. Only
+// on a connection whose tools list names it, github.pull-request-reviews.delete-pending deletes one pending
+// review, github.pull-request-reviews.dismiss dismisses an approval or a request for changes, and
 // github.pull-request-review-comments.delete removes a line comment permanently.
 // github.comments.hide hides one issue comment, pull request review, or pull request line comment with a
 // reason, and github.comments.unhide shows it again; both read the object below the chosen repository first
@@ -753,7 +753,7 @@ func Register(reg *capability.Registry) error {
 		}, {
 			ID: "actions-admin", Title: "Actions administrator",
 			Description: "high risk: reads and changes whether Actions run in a repository, which " +
-				"actions they may use, the default rights of its GITHUB_TOKEN, and its merge and branch settings, and " +
+				"actions they may use, and its merge and branch settings, and reads the default GITHUB_TOKEN rights and " +
 				"reads its finer Actions settings (selected actions, fork pull request approval, retention, access, " +
 				"OIDC subject claim), the self-hosted runners with their labels, and the runner groups and the GitHub-hosted " +
 				"runners of an organization; a connection offers these tools only while its tools list names them, and " +
