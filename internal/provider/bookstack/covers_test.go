@@ -166,7 +166,7 @@ func TestCoverBindingAndGateRefuseBeforeSecretsAndIO(t *testing.T) {
 	} {
 		resolved := boundResolved(server.URL, call.targets...)
 		resolved.Files = config.Files{Read: []string{dir, filepath.Dir(txt)}}
-		_, err := lookup(t, call.op)(context.Background(), resolved, resolver(nil), nil, json.RawMessage(call.args))
+		_, err := lookup(t, call.op)(withFiles(context.Background()), resolved, resolver(nil), nil, json.RawMessage(call.args))
 		if !isInvalidRequest(err) || strings.Contains(err.Error(), "9") {
 			t.Errorf("%s: err = %v", name, err)
 		}
@@ -262,7 +262,7 @@ func TestCreateCoverRefusesBeforeSecretsAndIO(t *testing.T) {
 		} {
 			resolved := boundResolved(server.URL)
 			resolved.Files = config.Files{Read: call.read}
-			_, err := lookup(t, op)(context.Background(), resolved, resolver(nil), nil,
+			_, err := lookup(t, op)(withFiles(context.Background()), resolved, resolver(nil), nil,
 				json.RawMessage(jsonArgs(t, map[string]any{"name": "N", "local_path": call.path})))
 			var pathErr *localfile.PathError
 			if !isInvalidRequest(err) && !errors.As(err, &pathErr) || !strings.Contains(err.Error(), call.want) {

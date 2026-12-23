@@ -307,7 +307,7 @@ func invokeContentDownload(ctx context.Context, resolved *config.Resolved, secre
 	}
 	// The target is prepared before the credential is resolved, so a path outside the release, or a file that
 	// would be replaced without confirmation, is refused without secret access or provider I/O.
-	download, err := localfile.CreateForDownload(ctx, resolved, *in.LocalPath)
+	download, err := localfile.CreateDownload(ctx, resolved, *in.LocalPath)
 	if err != nil {
 		return nil, err
 	}

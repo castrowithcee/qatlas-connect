@@ -35,7 +35,7 @@ func callTool(h handlerFunc, r *config.Resolved, args string) (result any, touch
 		touched = true
 		return map[string]string{aliceUserEnv: aliceUser, aliceTokenEnv: aliceToken}[name]
 	}, nil, nil, red)
-	result, err = h(capability.WithConfirmed(context.Background()), r, res, red, json.RawMessage(args))
+	result, err = h(capability.WithConfirmed(withFiles(context.Background())), r, res, red, json.RawMessage(args))
 	return
 }
 
@@ -396,7 +396,7 @@ func TestRequestsBelowAnExclusionAreNeverSent(t *testing.T) {
 	refuse(t)
 	c, _ := client(t)
 	c.scope = mustScope(t, excludingConnection("Team/Private"))
-	ctx := context.Background()
+	ctx := withFiles(context.Background())
 	hidden := mainInstance + aliceRoot + "/Team/Private/a.txt"
 
 	if _, err := c.propfindAt(ctx, "op", hidden, propfindBody, depthSelf, false, 1); err == nil {

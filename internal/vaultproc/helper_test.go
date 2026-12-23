@@ -75,13 +75,7 @@ func runHelper(spec helperSpec) int {
 	case "successor":
 		return runSuccessorHelper(spec)
 	case "rename":
-		fmt.Println("renaming")
-		if err := runRenameHelper(spec); err != nil {
-			fmt.Println(err)
-			return 1
-		}
-		fmt.Println("renamed")
-		return 0
+		return runRenameHelper(spec)
 	case "exit":
 		// Taking the handover first keeps the starter's write from failing, so the start fails because the
 		// process ended and not because it did not take the vault.
@@ -362,7 +356,17 @@ func scopeOf(name, credential string) vault.Scope {
 }
 
 // runRenameHelper renames the credential of spec.Line to another name and back, as a process of its own.
-func runRenameHelper(spec helperSpec) error {
+func runRenameHelper(spec helperSpec) int {
+	fmt.Println("renaming")
+	if err := renameBackAndForth(spec); err != nil {
+		fmt.Println(err)
+		return 1
+	}
+	fmt.Println("renamed")
+	return 0
+}
+
+func renameBackAndForth(spec helperSpec) error {
 	v := vault.New(filepath.Dir(spec.ConfigPath))
 	if _, err := v.Unlock(testPassphrase); err != nil {
 		return err

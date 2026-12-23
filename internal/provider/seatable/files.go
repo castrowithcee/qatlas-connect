@@ -209,7 +209,7 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 	const op = "upload file"
 	var (
 		source  io.Reader
-		upload  *localfile.Upload
+		upload  localfile.UploadFile
 		name    string
 		size    int64
 		content []byte
@@ -225,11 +225,11 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 			if input.Name != nil {
 				return providerError(op, "name is only used with "+localfile.ContentArgument)
 			}
-			upload, err = localfile.OpenForUpload(ctx, resolved, *input.LocalPath)
+			upload, err = localfile.OpenUpload(ctx, resolved, *input.LocalPath)
 			if err != nil {
 				return err
 			}
-			name, size, source = upload.Name, upload.Size, upload
+			name, size, source = upload.FileName(), upload.FileSize(), upload
 			return nil
 		}
 		if input.Name == nil {
@@ -281,13 +281,13 @@ func invokeFilesUpload(ctx context.Context, resolved *config.Resolved, secrets *
 func invokeFilesGet(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	const op = "get file"
-	var download *localfile.Download
+	var download localfile.DownloadFile
 	client, input, err := openForFile(ctx, op, resolved, secrets, red, raw, func(input FileInput) error {
 		if input.LocalPath == nil {
 			return nil
 		}
 		var err error
-		download, err = localfile.CreateForDownload(ctx, resolved, *input.LocalPath)
+		download, err = localfile.CreateDownload(ctx, resolved, *input.LocalPath)
 		return err
 	})
 	if err != nil {
@@ -512,7 +512,7 @@ func (c *Client) postUpload(ctx context.Context, op string, link *url.URL, paren
 
 // DownloadFile reads the selected entry of a file cell. With a download it streams into it, otherwise it
 // returns the content inline up to 4 MiB.
-func (c *Client) DownloadFile(ctx context.Context, input FileInput, download *localfile.Download) (*FileResult, error) {
+func (c *Client) DownloadFile(ctx context.Context, input FileInput, download localfile.DownloadFile) (*FileResult, error) {
 	const op = "get file"
 	asset, err := c.selectAsset(ctx, op, input, false)
 	if err != nil {

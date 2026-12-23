@@ -3204,10 +3204,7 @@ internal/provider/twentycrm/metadata.go 820
 internal/provider/twentycrm/metadata_test.go:TestMetadataBothFormatsNormalizeIdentically 54 20
 internal/provider/twentycrm/metadata_test.go:TestMetadataEveryDocumentedMemberArrivesExactly 76 12
 internal/provider/twentycrm/metadata_test.go:TestMetadataListPaginationUsesTheBoundUUIDCursor 41 17
-internal/provider/twentycrm/metadatawrite.go 649
-internal/provider/twentycrm/metadatawrite.go:newMetaFieldCreate 41 24
 internal/provider/twentycrm/metadatawrite.go:newMetaFieldUpdate 28 19
-internal/provider/twentycrm/metadatawrite.go:newMetaObjectCreate 16 17
 internal/provider/twentycrm/metadatawrite.go:newMetaObjectUpdate 24 20
 internal/provider/twentycrm/metadatawrite_test.go:TestMetaFieldsCreateSendsOneFixedRequest 37 20
 internal/provider/twentycrm/metadatawrite_test.go:TestMetaFieldsUpdateReachesStandardAndSystemFields 47 18

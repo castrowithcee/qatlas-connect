@@ -8,7 +8,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Calendar and contacts (other provider)
@@ -172,17 +172,27 @@ One PUT with `If-None-Match: *` stores the object, so no existing object is repl
 and the `etag` when the server reports one. A task with `parent_uid` is stored only if one query finds exactly one
 task of the same calendar with that UID. Without it, one check refuses a calendar that does not support tasks.
 
-**Replace.** `update` takes `id` and the `etag` as the read tools report it, and replaces the whole object from the
-fields. Qatlas first reads the object with one GET, refuses a changed etag, an object of another kind, and content it
-cannot write, then sends one PUT with `If-Match`. UID is kept, and `SEQUENCE` of an event or task is raised.
-What a replacement loses:
+**Replace.** `update` takes `id` and the `etag` as the read tools report it. Qatlas first reads the object with one
+GET, refuses a changed etag, an object of another kind, and content it cannot keep, then sends one PUT with `If-Match`.
+UID is kept, and `SEQUENCE` of an event or task is raised.
 
-- Event: alarms and every other property Qatlas does not model. An event with overrides of single occurrences
-  (`RECURRENCE-ID`) or other components is refused instead.
-- Task: a task with recurrence, alarms, attachments, subtasks, or extension properties is refused. Its parent
-  relation is kept; `parent_uid` is accepted only on create.
-- Contact: a card with a photo, a group kind, or another property Qatlas does not model is refused. Only `VERSION`,
-  `UID`, `FN`, `N`, `EMAIL`, `TEL`, `ADR`, `ORG`, `TITLE`, `BDAY`, `NOTE`, `URL`, `PRODID`, and `REV` count as modeled.
+The required fields (`summary` and `start`, `title`, or `name`) are written. Every optional field the call omits stays
+as stored, with its parameters; kept `attendees` keep their participation status. An empty value removes a field:
+`""` for text, dates, `status`, and `rrule`, `[]` for lists, `{}` for `organizer` and `structured_name`, and `0` for
+`priority` and `percent`. Named `attendees` are written anew with `PARTSTAT=NEEDS-ACTION`.
+
+- Event: alarms and every other stored property are kept. An omitted `all_day` or `timezone` is taken from the stored
+  start, an omitted `end` is kept, and `end` `""` with `all_day` means one day. A change is refused if what is kept no
+  longer fits: the stored end, the `UNTIL` of the stored `rrule`, or excluded or added dates (`EXDATE`, `RDATE`). So is
+  an event with overrides of single occurrences (`RECURRENCE-ID`) or other components.
+- Task: a task with recurrence, alarms, attachments, or extension properties is refused. Stored `DTSTART`, `LOCATION`,
+  and `URL` are kept, as is the parent relation; `parent_uid` is accepted only on create. A named `status` also sets or
+  removes the completion time and a percent of 100; `percent` of a completed task needs `status` too; a named `due` must
+  fit the stored start.
+- Contact: the stored lines of omitted fields are copied unchanged, `NICKNAME` and `CATEGORIES` among them. A card with
+  a photo, a group kind, another property Qatlas does not model, or a kept quoted-printable value is refused. Only
+  `VERSION`, `UID`, `FN`, `N`, `EMAIL`, `TEL`, `ADR`, `ORG`, `TITLE`, `BDAY`, `NOTE`, `URL`, `PRODID`, `REV`,
+  `NICKNAME`, and `CATEGORIES` count as modeled.
 
 **Delete.** A calendar holds events and tasks together, so `delete` first reads the object with one GET. It sends one
 DELETE with `If-Match` only if the object is of the kind of the tool (an event tool never deletes a task, and the

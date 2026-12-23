@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,21 +117,21 @@ var eventsCreate = capability.Descriptor{
 
 var eventsUpdate = capability.Descriptor{
 	ID: Provider + ".calendar.events.update", Version: 1, Title: "Replace a Nextcloud calendar event",
-	Description: "Replace one confirmed event of a bound, writable calendar completely by structured fields, bound " +
-		"to its etag. One read-only pre-check reads the event and refuses a read-only calendar, a changed etag, " +
-		"and an event that holds overrides of single occurrences or other components; then one PUT with the etag " +
-		"follows. The UID is kept and SEQUENCE raised; everything Qatlas Connect does not model, such as alarms, is lost. " +
-		"With attendees the change reaches outside: Nextcloud sends them updates by e-mail. The request is never " +
-		"repeated after an unclear result",
+	Description: "Change one confirmed event of a bound, writable calendar by structured fields, bound to its etag. " +
+		"Every optional argument the call omits keeps the stored value; an empty value removes it. " +
+		"One read-only pre-check reads the event and refuses a read-only calendar, a changed etag, and an event that " +
+		"holds overrides of single occurrences or other components; then one PUT with the etag follows. The UID is " +
+		"kept and SEQUENCE raised. With attendees the change reaches outside: Nextcloud sends them updates by e-mail. " +
+		"The request is never repeated after an unclear result",
 	Tags: []string{"nextcloud", "calendar", "event", "update"}, Provider: Provider,
 	Risk: eventWriteRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + eventIDArgSchema + `,` +
-		eventETagArgSchema + `,` + eventFieldSchemas +
+		eventETagArgSchema + `,` + dav.UpdateSchema(eventFieldSchemas+`,`+dav.EventCreateExtraSchemas) +
 		`},"required":["calendar","id","etag","summary","start"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + eventWriteOutProps + `,"uid":{"type":"string"},` +
 		`"etag":{"type":"string"},"updated":{"type":"boolean"}},"required":["calendar","id","uid","updated"],` +
 		`"additionalProperties":false}`),
-	Arguments: append([]capability.Argument{calendarArgument, eventIDArgument, eventETagArgument}, eventFieldArguments...),
+	Arguments: slices.Concat([]capability.Argument{calendarArgument, eventIDArgument, eventETagArgument}, dav.UpdateArguments(slices.Concat(eventFieldArguments, dav.EventCreateExtraArguments))),
 	Fields: []capability.Field{
 		{Name: "id", Description: "Event id"},
 		{Name: "uid", Description: "iCalendar UID of the event, kept"},
@@ -260,7 +261,7 @@ func invokeEventsUpdate(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	draft, err := dav.NewEventDraft(op, eventProductID, input.EventInput)
+	update, err := dav.NewEventUpdate(op, eventProductID, input.EventInput, dav.Named(raw))
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +273,7 @@ func invokeEventsUpdate(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	body, err := draft.Encode(op, current.UID, current.Sequence+1, time.Now())
+	body, err := update.Replace(current, time.Now())
 	if err != nil {
 		return nil, err
 	}

@@ -33,7 +33,7 @@ const (
 	maxCursorLength        = (maxInnerCursorLength + cursorFingerprintBytes) * 4 / 3
 )
 
-var errCursorMismatch = "cursor does not belong to these type, order_by, order, order_for and right arguments or is no " +
+var errCursorMismatch = "cursor does not belong to this tool, drive, folder, filter and sort arguments or is no " +
 	"longer valid; read the first page again without a cursor"
 
 // listFilter is the structured type, sort and share-right selection of one list call.
@@ -123,9 +123,15 @@ func (f listFilter) apply(query url.Values) {
 	}
 }
 
-// fingerprint identifies the filters a cursor was issued for. Sets are order independent; order_by keeps its
+// listOrigin is the list a cursor belongs to: the tool, its drive and, for files.list, the resolved folder.
+type listOrigin struct {
+	tool              string
+	driveID, folderID int64
+}
+
+// fingerprint identifies the list and the filters a cursor was issued for. Sets are order independent; order_by keeps its
 // order because the order is its priority. limit and with are not part of it.
-func (f listFilter) fingerprint() []byte {
+func (f listFilter) fingerprint(origin listOrigin) []byte {
 	sorted := func(values []string) []string {
 		return slices.Sorted(slices.Values(append([]string{}, values...)))
 	}
@@ -139,29 +145,29 @@ func (f listFilter) fingerprint() []byte {
 	}) {
 		forPairs = append(forPairs, [2]string{key, f.OrderFor[key]})
 	}
-	encoded, _ := json.Marshal([]any{sorted(f.Type), append([]string{}, f.OrderBy...), f.Order, forPairs, sorted(f.Right)})
+	encoded, _ := json.Marshal([]any{origin.tool, origin.driveID, origin.folderID, sorted(f.Type), append([]string{}, f.OrderBy...), f.Order, forPairs, sorted(f.Right)})
 	sum := sha256.Sum256(encoded)
 	return sum[:cursorFingerprintBytes]
 }
 
 // openCursor returns Infomaniak's own cursor from a Qatlas cursor, or an invalid request when the cursor is
-// unreadable, stems from other filters, or predates the binding. An empty cursor stays empty.
-func (f listFilter) openCursor(cursor string) (string, error) {
+// unreadable, stems from another list or other filters, or predates the binding. An empty cursor stays empty.
+func (f listFilter) openCursor(origin listOrigin, cursor string) (string, error) {
 	if cursor == "" {
 		return "", nil
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil || len(raw) <= cursorFingerprintBytes || len(raw) > cursorFingerprintBytes+maxInnerCursorLength ||
-		!bytes.Equal(raw[:cursorFingerprintBytes], f.fingerprint()) {
+		!bytes.Equal(raw[:cursorFingerprintBytes], f.fingerprint(origin)) {
 		return "", invalidRequest(errCursorMismatch)
 	}
 	return string(raw[cursorFingerprintBytes:]), nil
 }
 
-// sealCursor binds Infomaniak's cursor to the filters; an empty cursor stays empty.
-func (f listFilter) sealCursor(cursor string) string {
+// sealCursor binds Infomaniak's cursor to the list and the filters; an empty cursor stays empty.
+func (f listFilter) sealCursor(origin listOrigin, cursor string) string {
 	if cursor == "" {
 		return ""
 	}
-	return base64.RawURLEncoding.EncodeToString(append(f.fingerprint(), cursor...))
+	return base64.RawURLEncoding.EncodeToString(append(f.fingerprint(origin), cursor...))
 }
