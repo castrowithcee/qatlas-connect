@@ -177,8 +177,8 @@ type handoverRig struct {
 }
 
 // handedOver starts a vault process from a copied program and hands it over to the updated program, the way
-// an update does, and returns once the old process ended.
-func handedOver(t *testing.T) handoverRig {
+// an update does, and returns once the old process ended. The old process is started with extraEnv as well.
+func handedOver(t *testing.T, extraEnv ...string) handoverRig {
 	t.Helper()
 	dir := encryptedVaultFixture(t, "")
 	runtimeDir := shortRuntimeDir(t)
@@ -205,7 +205,7 @@ func handedOver(t *testing.T) handoverRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, oldEnded := startVaultServe(t, program, configIn(dir), snap, qatlasEnv)
+	old, oldEnded := startVaultServe(t, program, configIn(dir), snap, append(append([]string{}, qatlasEnv...), extraEnv...))
 
 	before := vaultClientOutput(t, program, clientEnv, "status")
 	if !strings.HasPrefix(before, "pid "+strconv.Itoa(old.Process.Pid)+" ") {
@@ -350,5 +350,25 @@ func TestVaultSuccessorOutlivesItsGuardChecks(t *testing.T) {
 	}
 	if got := vaultClientOutput(t, rig.program, rig.clientEnv, "status"); !strings.HasPrefix(got, "pid "+strconv.Itoa(rig.successor)+" ") {
 		t.Fatalf("status after the guard checks = %q, want the successor %d", got, rig.successor)
+	}
+}
+
+// A successor works with the fixed environment of a vault process, also when a process that keeps what it was
+// started with, as one of an earlier release does, starts it. Its own successor then inherits nothing else.
+func TestVaultSuccessorFixesTheEnvironmentOfAnEarlierProgram(t *testing.T) {
+	environs := t.TempDir()
+	rig := handedOver(t, append(foreignVariables(), environDirEnv+"="+environs, keepEnvironmentEnv+"=1")...)
+
+	entries, err := os.ReadDir(environs)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("%d vault processes wrote their environment, %v, want 2", len(entries), err)
+	}
+	for _, entry := range entries {
+		foreign := foreignIn(t, filepath.Join(environs, entry.Name()))
+		if successor := entry.Name() == strconv.Itoa(rig.successor); successor && len(foreign) != 0 {
+			t.Errorf("the successor kept %v", foreign)
+		} else if !successor && len(foreign) != len(foreignVariables()) {
+			t.Errorf("the earlier process kept only %v, so it hands nothing foreign on", foreign)
+		}
 	}
 }
