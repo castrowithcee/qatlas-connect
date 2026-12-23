@@ -20,7 +20,11 @@ func TestRetentionSettersAreInstanceToolsAndListedOnlyAsDeclared(t *testing.T) {
 	for id, listed := range map[string]bool{"matomo.privacy-settings.set-delete-logs": true,
 		"matomo.privacy-settings.set-delete-reports": true, "matomo.privacy-settings.set-report-deletion-schedule": false} {
 		d, _, found := reg.Lookup(id)
-		if !found || d.Risk.Effect != capability.EffectUpdate || d.RequiresToolAllowList != listed ||
+		effect := capability.EffectUpdate // the schedule changes when a purge runs, not what it deletes
+		if listed {
+			effect = capability.EffectDelete
+		}
+		if !found || d.Risk.Effect != effect || d.RequiresToolAllowList != listed ||
 			d.Risk.Confirmation != capability.ConfirmationRequired {
 			t.Errorf("%s: found %t, %+v", id, found, d)
 		}

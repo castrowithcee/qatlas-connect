@@ -18,6 +18,6 @@ func init() {
 		{id: "github.gists.delete", allow: true, output: GistDeleted{}, risk: guardedRisk(capability.EffectDelete, capability.IdempotencyUnknown, gistSensitivity)},
 		{id: "github.gists.get", output: GistDetail{}, risk: readRisk},
 		{id: "github.gists.list", output: GistList{}, risk: readRisk},
-		{id: "github.gists.update", output: Gist{}, risk: changeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent)},
+		{id: "github.gists.update", output: Gist{}, risk: changeRisk(capability.EffectDelete, capability.IdempotencyIdempotent)},
 	})
 }

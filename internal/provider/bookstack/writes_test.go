@@ -257,7 +257,7 @@ func TestContainerWriteRisk(t *testing.T) {
 	}{
 		{booksCreate, capability.EffectCreate, capability.IdempotencyNonIdempotent},
 		{chaptersCreate, capability.EffectCreate, capability.IdempotencyNonIdempotent},
-		{booksUpdate, capability.EffectUpdate, capability.IdempotencyIdempotent},
+		{booksUpdate, capability.EffectDelete, capability.IdempotencyIdempotent},
 		{chaptersUpdate, capability.EffectUpdate, capability.IdempotencyIdempotent},
 	} {
 		want := capability.Risk{Effect: tt.effect, Idempotency: tt.idempotency, Confirmation: capability.ConfirmationRequired,

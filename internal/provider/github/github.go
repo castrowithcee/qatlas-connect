@@ -896,7 +896,7 @@ func Register(reg *capability.Registry) error {
 				threadSubscriptionsSet.ID, repositorySubscriptionsSet.ID},
 		}, {
 			ID: "gists", Title: "Gists",
-			Description: "not recommended: lists, reads, creates, and changes gists, lists and reads their comments, " +
+			Description: "not recommended: lists, reads, creates, and changes gists, which can remove their files, lists and reads their comments, " +
 				"adds and changes comments, lists their revisions and forks, forks a gist, and stars or unstars " +
 				"one; every change needs its own confirmation, and deleting a gist or a comment stays unticked, " +
 				"since it is offered only where a connection's tools list names it",

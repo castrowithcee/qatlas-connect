@@ -18,6 +18,8 @@ signs the request, so one of another account cannot be reached.
 
 Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writes and `hosted-zone.delete` are listed-only: a connection offers them only when its tools list names each tool exactly; no effect and no prefix such as `aws.route53.*` offers them.
 
+`record-set.change` and `cidr-collection.change` can delete, so they have the effect delete: the update effect does not offer them. To offer one without the delete effect, name it in the tools list.
+
 | Tool | AWS operation | Effect | Confirmation |
 | --- | --- | --- | --- |
 | `aws.route53.hosted-zone.list` | `ListHostedZones` | read | no |
@@ -65,7 +67,7 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 | `aws.route53.hosted-zone.disassociate-vpc` | `DisassociateVPCFromHostedZone` | update, not repeated | yes |
 | `aws.route53.vpc-association-authorization.delete` | `DeleteVPCAssociationAuthorization` | delete, not repeated | yes |
 | `aws.route53.tag.change` | `ChangeTagsForResource` | update | yes |
-| `aws.route53.record-set.change` | `ChangeResourceRecordSets` | update, not repeated | yes |
+| `aws.route53.record-set.change` | `ChangeResourceRecordSets` | delete, not repeated | yes |
 | `aws.route53.health-check.create` | `CreateHealthCheck` | create, not repeated | yes |
 | `aws.route53.health-check.update` | `UpdateHealthCheck` | update, not repeated | yes |
 | `aws.route53.health-check.delete` | `DeleteHealthCheck` | delete, not repeated | yes |
@@ -79,7 +81,7 @@ Reads need no confirmation. Every other tool needs confirmation. The DNSSEC writ
 | `aws.route53.delegation-set.create` | `CreateReusableDelegationSet` | create, not repeated | yes |
 | `aws.route53.delegation-set.delete` | `DeleteReusableDelegationSet` | delete, not repeated | yes |
 | `aws.route53.cidr-collection.create` | `CreateCidrCollection` | create, not repeated | yes |
-| `aws.route53.cidr-collection.change` | `ChangeCidrCollection` | update, not repeated | yes |
+| `aws.route53.cidr-collection.change` | `ChangeCidrCollection` | delete, not repeated | yes |
 | `aws.route53.cidr-collection.delete` | `DeleteCidrCollection` | delete, not repeated | yes |
 | `aws.route53.dnssec.enable` | `EnableHostedZoneDNSSEC` | update | yes, listed-only |
 | `aws.route53.dnssec.disable` | `DisableHostedZoneDNSSEC` | update | yes, listed-only |

@@ -407,7 +407,7 @@ func Register(reg *capability.Registry) error {
 			ID: "manage", Title: "Create, rename, move, and delete scenes and patch scene content",
 			Description: "reads what the read profile reads, creates a scene in an allowed collection, " +
 				"renames or moves a scene of an allowed collection into an allowed collection, patches the " +
-				"elements of a scene by element version, and deletes a scene; every change needs its own " +
+				"elements of a scene by element version, which can delete elements, and deletes a scene; every change needs its own " +
 				"confirmation, and the scene deletion is offered only to a connection whose tools list names " +
 				"it. Deleting a scene moves it to the trash of Excalidraw+ and breaks its shared links and " +
 				"embeds; Qatlas Connect cannot restore it. Replacing a scene's content and deleting a " +

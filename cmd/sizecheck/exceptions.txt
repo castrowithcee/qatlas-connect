@@ -3468,7 +3468,6 @@ internal/tui/tui.go:(*Model).confirmAsk 51 18
 internal/tui/tui.go:(*Model).editorView 81 30
 internal/tui/tui.go:(*Model).fieldWarning 31 16
 internal/tui/tui.go:(*Model).formScreenKeys 58 26
-internal/tui/tui.go:(*Model).interrupt 38 17
 internal/tui/tui.go:(*Model).leaveScreen 129 38
 internal/tui/tui.go:(*Model).leaveSubject 38 16
 internal/tui/tui.go:(*Model).listFrame 66 19

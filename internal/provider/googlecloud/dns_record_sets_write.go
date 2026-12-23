@@ -37,7 +37,7 @@ var changesCreate = capability.Descriptor{
 		"replacing a record deletes the old set and adds the new one in one change. At least one record set is " +
 		"needed. The result is the change with its id and its status, pending or done." + dnsWriteNote,
 	Tags: append(append([]string{}, dnsTags...), "changes", "write"), Provider: Provider,
-	Risk: dnsWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
+	Risk: dnsWriteRisk(capability.EffectDelete, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + serviceProjectProp + `,` + dnsZoneProp + `,` +
 		`"additions":{"type":"array","minItems":1,"maxItems":100,"items":` + dnsRecordInput + `},` +
 		`"deletions":{"type":"array","minItems":1,"maxItems":100,"items":` + dnsRecordInput + `},` + dnsOperationProp +
