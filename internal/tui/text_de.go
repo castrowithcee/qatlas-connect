@@ -997,7 +997,7 @@ var textDE = map[textID]string{
 	tRenderNoToolIsOffered:                                         ": kein Tool wird angeboten",
 	tRenderOf:                                                      "%d von %d",
 	tRenderOfTicked:                                                "%d von %d angehakt",
-	tSecretNothingToSetUp:                                          "%s: nichts einzurichten",
+	tSecretStorageKeyringHint:                                      "System-Schlüsselbund: %s",
 	tSecretStorageVaultHint:                                        "Tresor: verschlüsselte Datei neben der Konfiguration",
 	tSecretStorageEnvHint:                                          "Umgebungsvariablen: qconnect speichert nur ihre Namen",
 	tSecretSystemKeyringKeepsTheSecrets:                            "System-Schlüsselbund hält die Secrets in %s dieses Geräts, ohne etwas einzurichten oder zu exportieren; Tresor hält sie in einer Datei neben der Konfiguration, verschlüsselt mit einer Passphrase; Umgebungsvariablen passen zu CI und Containern",
