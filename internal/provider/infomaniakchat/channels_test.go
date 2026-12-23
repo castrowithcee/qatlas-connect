@@ -72,6 +72,27 @@ func TestChannelsListRefusesForeignTeamAndPaginatesTheBoundTeam(t *testing.T) {
 	}
 }
 
+// page*limit would overflow for the last page numbers and wrap around to the first page.
+func TestChannelsListBeyondTheEndIsEmpty(t *testing.T) {
+	for _, number := range []string{"2", "288230376151711745", "9223372036854775807"} {
+		var calls []call
+		env := newEnvironment(t, &calls, func(*http.Request) (*http.Response, error) {
+			return jsonResponse(200, "["+channelJSONOf(chanA, teamA, "Channel A")+"]"), nil
+		})
+		result, err := env.invoke(channelsList.ID, "team", `{"team_id":"`+teamA+`","limit":64,"page":`+number+`}`)
+		if err != nil {
+			t.Fatalf("page %s: %v", number, err)
+		}
+		var page ChannelsPage
+		if err := json.Unmarshal([]byte(result), &page); err != nil {
+			t.Fatalf("result = %s, %v", result, err)
+		}
+		if page.Total != 1 || page.Pages != 1 || len(page.Channels) != 0 {
+			t.Errorf("page %s = %+v, want an empty page of one channel", number, page)
+		}
+	}
+}
+
 func channelWith(id, team, kind, extra string) string {
 	return `{"id":"` + id + `","team_id":"` + team + `","type":"` + kind + `","display_name":"Chan","name":"chan-name",` +
 		`"purpose":"p","header":"h","create_at":1735689600000,"delete_at":0` + extra + `}`
