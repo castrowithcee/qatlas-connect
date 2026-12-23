@@ -42,7 +42,11 @@ func repositoryCreateFake(t *testing.T, extra string) (*fakeGitHub, string) {
 
 func repositoryCreateCore(t *testing.T, base string, reads *int) *application.Core {
 	red := &redact.Redactor{}
-	return application.New(registry(t), repositoriesConfig(base), resolver(red, reads), red)
+	cfg := repositoriesConfig(base)
+	grants := cfg.Connections["org"]
+	grants.Tools = []string{repositoriesCreate.ID, teamRepositoriesSet.ID, customPropertiesSet.ID}
+	cfg.Connections["org-grants"] = grants
+	return application.New(registry(t), cfg, resolver(red, reads), red)
 }
 
 func TestRepositoriesCreateSendsEverySetting(t *testing.T) {
@@ -59,7 +63,7 @@ func TestRepositoriesCreateSendsEverySetting(t *testing.T) {
 	for _, tt := range []struct{ connection, arguments, want string }{
 		{"open", `{"name":"x","has_discussions":true,` + common + `}`,
 			`{"name":"x","private":true,"has_discussions":true,` + common + `}`},
-		{"org", `{"name":"x","team":"design","properties":[{"property_name":"team","value":"atlas"},` +
+		{"org-grants", `{"name":"x","team":"design","properties":[{"property_name":"team","value":"atlas"},` +
 			`{"property_name":"tags","value":["a","b"]}],` + common + `}`,
 			`{"name":"x","private":true,"team_id":42,"custom_properties":{"team":"atlas","tags":["a","b"]},` + common + `}`},
 		{"open", `{"name":"x"}`, `{"name":"x","private":true}`},
@@ -87,7 +91,9 @@ func TestRepositoriesCreateRefusesBadSettingsBeforeIO(t *testing.T) {
 		{"org", `{"name":"x","has_discussions":true}`},
 		{"open", `{"name":"x","team":"design"}`},
 		{"open", `{"name":"x","properties":[]}`},
-		{"org", `{"name":"x","team":"a/b"}`},
+		{"org", `{"name":"x","team":"design"}`},
+		{"org", `{"name":"x","properties":[{"property_name":"a","value":"1"}]}`},
+		{"org-grants", `{"name":"x","team":"a/b"}`},
 		{"org", `{"name":"x","team_id":42}`},
 		{"org", `{"name":"x","homepage":"a\nb"}`},
 		{"org", `{"name":"x","squash_merge_commit_message":"BLANK"}`},
@@ -95,7 +101,7 @@ func TestRepositoriesCreateRefusesBadSettingsBeforeIO(t *testing.T) {
 		{"org", `{"name":"x","merge_commit_title":"OTHER"}`},
 		{"org", `{"name":"x","hash_algorithm":"md5"}`},
 		{"org", `{"name":"x","allow_merge_commit":false,"allow_squash_merge":false,"allow_rebase_merge":false}`},
-		{"org", `{"name":"x","properties":[{"property_name":"a","value":"1"},{"property_name":"a","value":"2"}]}`},
+		{"org-grants", `{"name":"x","properties":[{"property_name":"a","value":"1"},{"property_name":"a","value":"2"}]}`},
 	} {
 		reads = 0
 		before := len(f.recorded())
@@ -109,7 +115,7 @@ func TestRepositoriesCreateRefusesBadSettingsBeforeIO(t *testing.T) {
 
 	// A team the organization does not hold is found by one read and nothing is created.
 	before := len(f.recorded())
-	_, err := invoke(t, core, repositoriesCreate.ID, "org", `{"name":"x","team":"other"}`, true)
+	_, err := invoke(t, core, repositoriesCreate.ID, "org-grants", `{"name":"x","team":"other"}`, true)
 	if sent := f.recorded()[before:]; !isInvalidRequest(err) || len(sent) != 1 || sent[0].method != http.MethodGet {
 		t.Errorf("an unknown team = %v (requests %+v), want an invalid request after one read", err, sent)
 	}
@@ -120,13 +126,13 @@ func TestRepositoriesCreateNamesSettingsGitHubDidNotApply(t *testing.T) {
 		`"custom_properties":{"a":"1","other":"default"}`)
 	reads := 0
 	core := repositoryCreateCore(t, base, &reads)
-	result, err := invoke(t, core, repositoriesCreate.ID, "org", `{"name":"x","has_wiki":false,"has_issues":false,`+
+	result, err := invoke(t, core, repositoriesCreate.ID, "org-grants", `{"name":"x","has_wiki":false,"has_issues":false,`+
 		`"homepage":"https://example.invalid","license_template":"mit",`+
 		`"properties":[{"property_name":"a","value":"2"}]}`, true)
 	if err != nil || !strings.Contains(string(result), `"not_applied":["has_wiki","homepage","properties"]`) {
 		t.Fatalf("create = %s, %v", result, err)
 	}
-	result, err = invoke(t, core, repositoriesCreate.ID, "org",
+	result, err = invoke(t, core, repositoriesCreate.ID, "org-grants",
 		`{"name":"x","has_issues":false,"properties":[{"property_name":"a","value":"1"}]}`, true)
 	if err != nil || strings.Contains(string(result), "not_applied") {
 		t.Fatalf("an applied create = %s, %v", result, err)

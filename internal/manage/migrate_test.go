@@ -16,6 +16,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // schemaOne is a configuration written before ids, with a keyring, a vault, and an env credential.
@@ -73,6 +74,7 @@ func newMigrateWorld(t *testing.T, state vault.State) migrateWorld {
 	}
 	switch state {
 	case vault.StateUnencrypted:
+		vaulttest.Unencrypted(t, dir)
 		if err := w.v.Set("vault-reader", "key-id", "synthetic-id", nil); err != nil {
 			t.Fatal(err)
 		}
@@ -140,14 +142,22 @@ func backups(t *testing.T, dir string) []string {
 }
 
 // vaultCredentialID reads the credential id the vault entry of vault-reader carries. An encrypted vault is
-// unlocked, which merges what is pending, and decrypted to be read.
+// unlocked, which merges what is pending, to be read.
 func vaultCredentialID(t *testing.T, dir string, encrypted bool) string {
 	t.Helper()
 	v := vault.New(dir)
 	if encrypted {
-		if err := v.Decrypt(migratePassphrase); err != nil {
-			t.Fatalf("Decrypt() = %v", err)
+		if _, err := v.Unlock(migratePassphrase); err != nil {
+			t.Fatalf("Unlock() = %v", err)
 		}
+		if value, found, _, err := v.Get("vault-reader", "key-id", nil); err != nil || !found || value != "synthetic-id" {
+			t.Errorf("the secret changed: %q, %v, %v", value, found, err)
+		}
+		ids, err := v.EntryCredentialIDs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids["vault-reader"]
 	}
 	data, err := os.ReadFile(filepath.Join(v.Dir(), "secrets.json"))
 	if err != nil {
@@ -474,7 +484,7 @@ func TestVaultWritesRecordTheCredentialID(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 	store := config.NewStore(path, setupCatalog{})
-	v := vault.New(dir)
+	v := vault.New(vaulttest.Unencrypted(t, dir))
 	secrets := &vaultSecrets{fakeSecrets: *newFakeSecrets(), v: v}
 	svc := New(store, secrets, connlog.SurfaceCLI, nil).WithVaultProcessSupport(false)
 

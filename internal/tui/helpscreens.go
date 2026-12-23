@@ -118,7 +118,7 @@ var sectionStates = [sectionCount][]string{
 // dialogTitles are the title texts of the questions and the dialogs with an input. The test of the sources
 // requires every title of an ask to be in it.
 var dialogTitles = []textID{
-	tAskApproveAll, tAskDecrypt, tAskDelete, tAskKeepUnlocked, tAskLeave, tAskLock, tAskMigrate, tAskMigrateDelete,
+	tAskApproveAll, tAskDelete, tAskKeepUnlocked, tAskLeave, tAskLock, tAskMigrate, tAskMigrateDelete,
 	tAskProfile, tAskRemovePath, tAskRemoveSecret, tAskRemoveTarget, tAskRename, tAskRestart, tAskRestore, tAskRevoke,
 	tAskTakeover, tAskUpdate, tAskVersion, tAdminTitleSave, tAdminTitleUnlock, tConnTestTitle, tExportFileTitle, tExportPassConfirmTitle, tExportPassTitle,
 	tImportFileTitle, tMigratePassphraseTitle, tPathAddDirTitle, tPathAddTitle, tPathEditDirTitle, tPathEditTitle,

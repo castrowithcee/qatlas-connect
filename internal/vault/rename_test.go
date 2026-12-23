@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // vaultFiles reads the vault's own files and its pending writes, so a test can prove an undo byte for byte.
@@ -155,6 +157,7 @@ func TestRenameCredentialRefusesATakenNameAndALockedVault(t *testing.T) {
 
 func TestRenameCredentialInAnUnencryptedVault(t *testing.T) {
 	v := New(t.TempDir())
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -245,6 +248,7 @@ func TestKnownNamesOfAnUnencryptedVault(t *testing.T) {
 	if err != nil || len(names.Entries) != 0 || len(names.Approvals) != 0 {
 		t.Fatalf("KnownNames() of an absent vault = %+v, %v", names, err)
 	}
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +297,7 @@ func TestRenameCredentialMarksTheEntryUntilCleared(t *testing.T) {
 		check(t, v)
 	})
 	t.Run("unencrypted", func(t *testing.T) {
-		v := New(t.TempDir())
+		v := New(vaulttest.Unencrypted(t, t.TempDir()))
 		if err := v.Set("wiki-reader", "token", "synthetic-token", nil); err != nil {
 			t.Fatal(err)
 		}

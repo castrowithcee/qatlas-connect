@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // lowWorkFactor keeps every encrypted-vault test fast: scrypt at the real work factor would make the whole
@@ -30,6 +32,7 @@ func TestUnencryptedRoundTrip(t *testing.T) {
 		t.Fatalf("State() = %v, %v, want absent, nil", state, err)
 	}
 
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-reader", "token-id", "synthetic-token", nil); err != nil {
 		t.Fatalf("Set() error = %v", err)
 	}
@@ -254,6 +257,7 @@ func TestPermissionRejected(t *testing.T) {
 	}
 	dir := t.TempDir()
 	v := New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
 		t.Fatalf("Set() error = %v", err)
 	}
@@ -298,6 +302,7 @@ func TestDirAndFileModes(t *testing.T) {
 func TestUnsupportedSchemaVersionIsRejected(t *testing.T) {
 	dir := t.TempDir()
 	v := New(dir)
+	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
 	if err := v.Set("wiki-reader", "token-id", "id-1", nil); err != nil {
 		t.Fatalf("Set() error = %v", err)
 	}

@@ -237,7 +237,7 @@ func (s *Service) snapshotFor(cfg *config.Config, policy ApprovalPolicy) Approva
 var ErrNoVault = errors.New("no vault is configured for this run")
 
 // NeedsPassphraseOffer reports whether a vault secret stored now would be the vault's very first: only
-// then is a passphrase offered, exactly as vault.Vault.Set defines it. It needs nothing but the vault's
+// then is a passphrase asked for, exactly as vault.Vault.Set defines it. It needs nothing but the vault's
 // local files. A nil vault answers false with ErrNoVault, an unreadable state false with that error.
 func NeedsPassphraseOffer(v *vault.Vault) (bool, error) {
 	if v == nil {
