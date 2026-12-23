@@ -226,9 +226,8 @@ var (
 func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
 		ID: Provider, Name: "BookStack", DefaultEffects: []config.Effect{config.EffectRead},
-		Description:  "Self-hosted documentation platform for team knowledge",
-		Groups:       toolGroups,
-		RenamedTools: renamedTools,
+		Description: "Self-hosted documentation platform for team knowledge",
+		Groups:      toolGroups,
 		SecretRoles: []config.SecretRole{
 			{Name: roleTokenID, Description: "BookStack token ID: the value labeled Token ID when you create an API token; it is not a name you choose"},
 			{Name: roleTokenSecret, Description: "BookStack token secret: the value labeled Token Secret when you create the same API token"},

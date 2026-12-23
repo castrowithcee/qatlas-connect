@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
 
 // currentToolIDs is the complete set of Telegram tool IDs.
@@ -161,72 +160,5 @@ func TestRegistryHoldsExactlyTheCurrentToolIDs(t *testing.T) {
 	sort.Strings(want)
 	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 134 {
 		t.Errorf("registry holds %d tools, differing from the expected %d IDs", len(got), len(want))
-	}
-	if err := reg.ValidateRenames(); err != nil {
-		t.Errorf("ValidateRenames() = %v", err)
-	}
-}
-
-func TestRenamedToolsCoverEveryChangedID(t *testing.T) {
-	if len(renamedTools) != 73 {
-		t.Errorf("renamedTools has %d entries, want 73", len(renamedTools))
-	}
-	current := map[string]bool{}
-	for _, id := range currentToolIDs {
-		current[id] = true
-	}
-	targets := map[string]bool{}
-	for old, next := range renamedTools {
-		targets[next] = true
-		if current[old] || !current[next] {
-			t.Errorf("rename %s -> %s: old must be gone and new registered", old, next)
-		}
-		if strings.ReplaceAll(next, "-", "") != old {
-			t.Errorf("rename %s -> %s changes more than word boundaries", old, next)
-		}
-	}
-	for id := range current {
-		if strings.Contains(id, "-") && !targets[id] {
-			t.Errorf("hyphenated tool %s has no former ID", id)
-		}
-	}
-}
-
-func TestFormerTelegramToolIDsLoadWithWarnings(t *testing.T) {
-	reg := capability.NewRegistry()
-	if err := Register(reg); err != nil {
-		t.Fatal(err)
-	}
-	document := `version: 1
-services:
-  tg:
-    provider: telegram
-    base_url: https://api.telegram.org
-credentials:
-  tg-bot:
-    provider: telegram
-    type: env
-    values:
-      bot-token: QATLAS_TG_TOKEN
-connections:
-  alerts:
-    service: tg
-    credential: tg-bot
-    target: "-1001111111111"
-    tools: [telegram.messages.editreplymarkup, telegram.stickersets.create, telegram.chats.setphoto]
-`
-	cfg, err := config.Decode(strings.NewReader(document), reg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	warnings := strings.Join(cfg.ToolWarnings(), "\n")
-	for old, next := range map[string]string{
-		"telegram.messages.editreplymarkup": "telegram.messages.edit-reply-markup",
-		"telegram.stickersets.create":       "telegram.sticker-sets.create",
-		"telegram.chats.setphoto":           "telegram.chats.set-photo",
-	} {
-		if !strings.Contains(warnings, `tool "`+old+`" was renamed to "`+next+`"`) {
-			t.Errorf("warnings lack the rename %s -> %s:\n%s", old, next, warnings)
-		}
 	}
 }

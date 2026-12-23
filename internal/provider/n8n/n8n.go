@@ -434,7 +434,6 @@ func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
 		ID: Provider, Name: "n8n", DefaultEffects: []config.Effect{config.EffectRead},
 		RemovedTools: []string{"n8n.users.invite"},
-		RenamedTools: renamedTools,
 		Description: "Workflow automation platform, self-hosted or n8n Cloud, read and confirmed changes " +
 			"of workflows, executions, and projects through its Public API",
 		SecretRoles: []config.SecretRole{{
