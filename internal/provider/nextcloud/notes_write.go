@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -33,6 +34,7 @@ const (
 	noteContentArgSchema  = `"content":{"type":"string","maxLength":4194304}`
 	noteCategoryArgSchema = `"category":` + categorySchema
 	noteFavoriteArgSchema = `"favorite":{"type":"boolean"}`
+	noteModifiedArgSchema = `"modified_at":{"type":"string","maxLength":40,"x-form":"RFC 3339 time after 1970-01-01"}`
 	noteETagArgSchema     = `"etag":{"type":"string","minLength":1,"maxLength":1024}`
 	noteWriteNoteSchema   = `"id":{"type":"string"},"title":{"type":"string"},"category":{"type":"string"},` +
 		`"favorite":{"type":"boolean"},"readonly":{"type":"boolean"},"modified_at":{"type":"string"},"etag":{"type":"string"},` +
@@ -75,11 +77,12 @@ var notesCreate = capability.Descriptor{
 	Tags: []string{"nextcloud", "notes", "note", "create"}, Provider: Provider,
 	Risk: notesWriteRisk(capability.EffectCreate, capability.IdempotencyNonIdempotent),
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + noteTitleArgSchema + `,` + noteContentArgSchema + `,` +
-		noteCategoryArgSchema + `,` + noteFavoriteArgSchema + `},"required":["title"],"additionalProperties":false}`),
+		noteCategoryArgSchema + `,` + noteFavoriteArgSchema + `,` + noteModifiedArgSchema + `},"required":["title"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` + noteWriteNoteSchema + `,"created":{"type":"boolean"}},` +
 		`"required":["id","title","category","favorite","readonly","created"],"additionalProperties":false}`),
 	Arguments: []capability.Argument{{Name: "title", Required: true, Description: noteTitleArgument.Description},
-		noteContentArgument, noteCategoryArgument, noteFavoriteArgument},
+		noteContentArgument, noteCategoryArgument, noteFavoriteArgument,
+		{Name: "modified_at", Description: "Last change time of the new note as RFC 3339, kept to the second; default now"}},
 	Fields: append(append([]capability.Field{}, noteWriteFields...),
 		capability.Field{Name: "created", Description: "True when Nextcloud stored the note"}),
 	Examples: []capability.Example{{Description: "Create a note",
@@ -148,6 +151,8 @@ type noteWriteArguments struct {
 	Content  *string `json:"content"`
 	Category *string `json:"category"`
 	Favorite *bool   `json:"favorite"`
+	// ModifiedAt is accepted by create only; the schema of every other tool refuses it.
+	ModifiedAt *string `json:"modified_at"`
 }
 
 // noteChange is the fixed body of a write; only given fields are sent.
@@ -156,6 +161,20 @@ type noteChange struct {
 	Content  *string `json:"content,omitempty"`
 	Category *string `json:"category,omitempty"`
 	Favorite *bool   `json:"favorite,omitempty"`
+	Modified *int64  `json:"modified,omitempty"`
+}
+
+// noteModified turns the given time into the Unix seconds of the Notes API, which ignores 0 on creation.
+func noteModified(op string, raw *string) (*int64, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	parsed, err := time.Parse(time.RFC3339, *raw)
+	if err != nil || parsed.Unix() < 1 {
+		return nil, providerError(op, "modified_at must be an RFC 3339 time after 1970-01-01")
+	}
+	seconds := parsed.Unix()
+	return &seconds, nil
 }
 
 func noteReadOnly(op string) error {
@@ -204,6 +223,10 @@ func invokeNotesCreate(ctx context.Context, resolved *config.Resolved, secrets *
 	if err := checkNoteFields(op, resolved, sel, input); err != nil {
 		return nil, err
 	}
+	modified, err := noteModified(op, input.ModifiedAt)
+	if err != nil {
+		return nil, err
+	}
 	if input.Category == nil && !sel.coversCategory("") {
 		return nil, categoryRefused(op)
 	}
@@ -215,7 +238,8 @@ func invokeNotesCreate(ctx context.Context, resolved *config.Resolved, secrets *
 		return nil, err
 	}
 	stored, err := client.noteSend(ctx, op, http.MethodPost, "",
-		noteChange{Title: input.Title, Content: input.Content, Category: input.Category, Favorite: input.Favorite})
+		noteChange{Title: input.Title, Content: input.Content, Category: input.Category, Favorite: input.Favorite,
+			Modified: modified})
 	if err != nil {
 		return nil, err
 	}
