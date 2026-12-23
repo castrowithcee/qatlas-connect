@@ -2840,7 +2840,6 @@ internal/provider/n8n/withheld.go:restoreParameters 72 24
 internal/provider/n8n/workflows.go 1123
 internal/provider/n8n/workflows.go:(settingsInput).wire 49 18
 internal/provider/n8n/workflows_test.go:TestWorkflowsListPaginatesAndDefensivelyFiltersByScope 49 16
-internal/provider/n8n/workflowsread.go 551
 internal/provider/nextcloud/activity.go 508
 internal/provider/nextcloud/activity.go:(*Client).ListActivity 81 26
 internal/provider/nextcloud/activity.go:(activityQuery).valid 30 28
