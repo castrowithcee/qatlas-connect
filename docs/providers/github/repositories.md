@@ -157,6 +157,30 @@ exactly one; otherwise the repository is created under the token's own account. 
 account it actually landed under. A name already taken under the destination account answers
 `invalid-request` with a clear message instead of a second attempt, since GitHub refuses it with HTTP 422.
 
+The same request can set `homepage`, `has_issues`, `has_projects`, `has_wiki`, `has_downloads`, `is_template`,
+`gitignore_template`, `license_template`, `allow_squash_merge`, `allow_merge_commit`, `allow_rebase_merge`,
+`allow_auto_merge`, `delete_branch_on_merge`, `squash_merge_commit_title` and `_message`, `merge_commit_title`
+and `_message`, and `hash_algorithm` (`sha1` or `sha256`, permanent; SHA-256 repositories are a preview of
+GitHub). A setting left out keeps GitHub's default. Three more depend on the owner:
+
+| Argument | Only under | Does |
+| --- | --- | --- |
+| `has_discussions` | the token's own account | enables discussions |
+| `team` | an organization | grants the team with this slug access |
+| `properties` | an organization | sets custom property values, in the form of [`github.custom-properties.set`](#custom-properties) |
+
+`team` is read once before the create (`GET /orgs/{org}/teams/{slug}`), so only a team of that organization
+gets access; an unknown one is refused and nothing is created. Targets and exclusions name no teams, so the
+organization is their bound.
+
+Refused with `invalid-request` before a secret is read: an argument of the other owner kind, a commit message
+setting without its title, and all three merge methods switched off. GitHub may refuse other title and message
+combinations, and settings the organization forbids. A `.gitignore` or license template creates an initial
+commit even without `auto_init`. `delete_branch_on_merge: true` needs an organization owner there.
+`not_applied` in the answer names requested settings GitHub reports with another value: the repository exists,
+so set them afterwards. Settings the answer does not report (the templates, `team`, `hash_algorithm`) are not
+compared.
+
 `github.repositories.fork` forks a repository a connection allows into the token's own account or, with
 `organization` (as `orgs/LOGIN`, the same restriction and target check as `owner` above), into an organization
 the connection names as an owner target. `organization` has no default, unlike create, since a fork always

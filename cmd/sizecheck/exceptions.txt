@@ -414,7 +414,6 @@ internal/provider/aws/restxml/error_test.go:TestErrorInSuccessStatus 53 16
 internal/provider/aws/restxml/error_test.go:TestS3ErrorAnswers 77 18
 internal/provider/aws/restxml/parse.go:(*decoder).structure 48 17
 internal/provider/aws/restxml/parse.go:parse 57 26
-internal/provider/aws/route53.go:checkRoute53Health 32 18
 internal/provider/aws/route53_delegation_test.go:TestRoute53CIDRCollectionLifecycle 53 21
 internal/provider/aws/route53_delegation_test.go:TestRoute53DelegationSetCreateReturnsNameServersAndToken 35 16
 internal/provider/aws/route53_dnssec_test.go:TestRoute53DNSSECToolsAreListedOnlyWrites 35 21
@@ -2018,7 +2017,6 @@ internal/provider/googlemaps/weather_test.go:TestWeatherCurrentSendsQueryAndShap
 internal/provider/googlemaps/weather_test.go:TestWeatherDaysSendsDaysAndShapesResult 24 16
 internal/provider/googlemaps/weather_test.go:TestWeatherHoursPagesThroughTheCursor 62 25
 internal/provider/googlemaps/weather_test.go:TestWeatherToolsRiskAndDescriptions 50 19
-internal/provider/googlemeasurementprotocol/events.go:buildBody 101 44
 internal/provider/googlemeasurementprotocol/googlemeasurementprotocol_test.go:TestSendOneEventSendsTheDocumentedRequest 34 19
 internal/provider/googlemerchant/accounts_write_test.go:TestAccountWriteDescriptorsCarryRiskAndToolListRequirement 47 20
 internal/provider/googlemerchant/accounts_write_test.go:TestUpdateSendsOnlyThePassedMembersAndTheirMask 30 17

@@ -12,6 +12,8 @@ const (
 		"The tool refuses a target IP address that is not public (private, loopback, link-local, unspecified, multicast, shared " +
 		"address space 100.64.0.0/10, documentation, and other reserved ranges, IPv4 and IPv6) and a name that is not a valid domain name; " +
 		"it cannot tell whose endpoint a public name or address is."
+	r53HealthPrivate = " With endpoint_type PRIVATE an ip_address must instead be a private address (RFC 1918 or fc00::/7), " +
+		"health_check_source_id is required, and the type cannot be CALCULATED, CLOUDWATCH_METRIC, or RECOVERY_CONTROL."
 	r53HealthAlarm = " An alarm_identifier names a CloudWatch alarm by region and name; the region must be one the connection allows, " +
 		"and Route 53 looks the alarm up in the bound account."
 )
@@ -87,16 +89,18 @@ var route53HealthTools = []Operation{
 		Operation: "CreateHealthCheck", Object: "health-check", Action: "create", Effect: "create", Idempotency: "non-idempotent",
 		Title: "Create a Route 53 health check",
 		Description: "Create a health check from health_check_config: an endpoint check (HTTP, HTTPS, HTTP_STR_MATCH, HTTPS_STR_MATCH, TCP) " +
-			"of a public ip_address or fully_qualified_domain_name, a CALCULATED check over child_health_checks, or a CLOUDWATCH_METRIC check " +
+			"of a public ip_address or fully_qualified_domain_name (or of a private endpoint with endpoint_type PRIVATE), a CALCULATED check over child_health_checks, or a CLOUDWATCH_METRIC check " +
 			"over an alarm. Needs route53:CreateHealthCheck. A health check with this call's token and another configuration answers " +
 			"HealthCheckAlreadyExists, and the same token with the same configuration returns the existing check; the account's quota " +
-			"answers TooManyHealthChecks. The call token is generated and returned as client_token." + r53HealthTarget + r53HealthAlarm +
+			"answers TooManyHealthChecks. The call token is generated and returned as client_token." + r53HealthTarget + r53HealthPrivate + r53HealthAlarm +
 			r53HealthCost,
 		Arguments: map[string]Argument{
-			"HealthCheckConfig": {Description: "The configuration: " + r53HealthConfig + ". type is required"},
+			"HealthCheckConfig": {Description: "The configuration: " + r53HealthConfig + ", endpoint_type (PUBLIC, the default, or PRIVATE " +
+				"for an endpoint in a VPC, which cannot change later), and health_check_source_id (required with PRIVATE and only " +
+				"allowed with it: the ID of the health check source that sends the requests). type is required"},
 		},
 		Fields: map[string]Field{
-			"HealthCheck": {Description: "The new health check: " + r53HealthRecord},
+			"HealthCheck": {Description: "The new health check: " + r53HealthRecord + ", and for a private endpoint endpoint_type and health_check_source_id"},
 			"Location":    {Description: "Path of the new health check, as Route 53 reports it"},
 		},
 		Limits:      []InputLimit{{Member: "HealthCheckConfig.ChildHealthChecks", MaxItems: 256, Reason: "the model's own maximum, restated as a protective cap"}},
@@ -106,6 +110,7 @@ var route53HealthTools = []Operation{
 		Examples: []Example{
 			{Description: "Check an HTTPS endpoint", Arguments: `{"health_check_config":{"type":"HTTPS","fully_qualified_domain_name":"www.example.com","port":443,"resource_path":"/health","request_interval":30,"failure_threshold":3}}`},
 			{Description: "Check a TCP port of a public address", Arguments: `{"health_check_config":{"type":"TCP","ip_address":"198.51.101.7","port":25}}`},
+			{Description: "Check a private endpoint in a VPC", Arguments: `{"health_check_config":{"type":"TCP","ip_address":"10.0.1.25","port":5432,"endpoint_type":"PRIVATE","health_check_source_id":"example-source-id"}}`},
 			{Description: "Follow a CloudWatch alarm", Arguments: `{"health_check_config":{"type":"CLOUDWATCH_METRIC","alarm_identifier":{"region":"eu-central-1","name":"orders-errors"},"insufficient_data_health_status":"LastKnownStatus"}}`},
 		},
 	}, "health-check"),
