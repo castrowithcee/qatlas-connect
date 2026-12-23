@@ -748,7 +748,7 @@ func TestLivePhotoRejectsSourcesAndSizesBeforeSecretsAndIO(t *testing.T) {
 		"still outside":     {"local_path": video, "photo_local_path": filepath.Join(outside, "s.jpg"), "chat": mediaChat},
 		"long caption":      {"local_path": video, "photo_local_path": still, "caption": strings.Repeat("x", 1025), "chat": mediaChat},
 		"parse mode":        {"local_path": video, "photo_local_path": still, "parse_mode": "Markdown", "chat": mediaChat},
-		"unknown argument":  {"local_path": video, "photo_local_path": still, "has_spoiler": true, "chat": mediaChat},
+		"unknown argument":  {"local_path": video, "photo_local_path": still, "duration": 3, "chat": mediaChat},
 	}
 	for name, arguments := range cases {
 		_, err := e.run(t, kindLivePhoto, arguments)
