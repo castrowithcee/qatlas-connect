@@ -18,8 +18,8 @@ const (
 // Get returns the secret of one credential role. It reports the state the vault was in while answering,
 // which becomes StateUnlocked once a locked vault was opened to answer it. ask is asked for the passphrase
 // only when the vault is encrypted and locked; a nil ask, or one that returns ErrNoTerminal, leaves the
-// vault locked and reports that error. found is false when the vault holds nothing for the pair, which is
-// not itself an error.
+// vault locked and reports that error. An unencrypted vault fails with ErrNoPassphrase. found is false when
+// the vault holds nothing for the pair, which is not itself an error.
 func (v *Vault) Get(name, role string, ask PassphraseFunc) (value string, found bool, state State, err error) {
 	state, err = v.State()
 	if err != nil {
@@ -55,7 +55,8 @@ func roleOf(doc *document, name, role string) (string, bool) {
 // asked for a passphrase only then; an empty passphrase, or a nil offer, fails with ErrPassphraseRequired and
 // writes nothing.
 // While the vault is encrypted and locked, Set never needs the passphrase: it writes a pending entry,
-// encrypted to the vault's public recipient, which is merged in on the next unlock.
+// encrypted to the vault's public recipient, which is merged in on the next unlock. An unencrypted vault
+// fails with ErrNoPassphrase and takes nothing, whatever offer says.
 func (v *Vault) Set(name, role, value string, offer PassphraseFunc) error {
 	_, err := v.SetUndoable(name, role, value, offer)
 	return err
@@ -119,9 +120,10 @@ func (v *Vault) SetUndoableWithID(name, credentialID, role, value string, offer 
 // RecordCredentialIDs records ids, the config id of each credential by name, in the vault entry of that name
 // where the entry has none yet. It creates no entry and changes no secret. An encrypted, locked vault takes
 // each id as a pending write instead, which needs no passphrase and is merged on the next unlock; an absent
-// vault is left alone. It reports how many ids it recorded or queued, and undo, which takes back this call
-// alone without a passphrase: byte for byte while nobody wrote the vault since, otherwise only what this call
-// changed and nobody changed since, or the pending entries it queued removed. undo is nil when err is not.
+// vault is left alone, and an unencrypted one fails with ErrNoPassphrase. It reports how many ids it recorded
+// or queued, and undo, which takes back this call alone without a passphrase: byte for byte while nobody
+// wrote the vault since, otherwise only what this call changed and nobody changed since, or the pending
+// entries it queued removed. undo is nil when err is not.
 func (v *Vault) RecordCredentialIDs(ids map[string]string) (recorded int, undo func() error, err error) {
 	unchanged := func() error { return nil }
 	state, err := v.State()
@@ -175,7 +177,7 @@ func (v *Vault) RecordCredentialIDs(ids map[string]string) (recorded int, undo f
 
 // Delete removes one credential role from the vault and reports whether it was there. Deleting from an
 // encrypted, locked vault needs the passphrase the same way Get does, because the entry to remove is inside
-// secrets.age.
+// secrets.age. An unencrypted vault fails with ErrNoPassphrase.
 func (v *Vault) Delete(name, role string, ask PassphraseFunc) (bool, error) {
 	state, err := v.State()
 	if err != nil {

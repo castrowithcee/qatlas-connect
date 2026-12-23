@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-12-23
 ---
 
 # Interactions
@@ -12,7 +12,9 @@ updated: 2026-10-22
 ## Polls, reactions, and chat actions
 
 `telegram.polls.send` (`create`) sends one poll or quiz as plain text, without entities, media, or paid or
-business parameters; Telegram's limits are checked before the credential is read. `telegram.polls.stop`
+business parameters; Telegram's limits are checked before the credential is read. `allow_adding_options` needs a
+regular poll with `is_anonymous` false. `members_only` and `country_codes` are for channels, so a private chat and
+a topic are refused. `telegram.polls.stop`
 (`update`) closes a poll of the bot for good, requires a `tools` list, and reports only `stopped`, never counts
 or voters. `telegram.reactions.set` (`update`) sets at most one reaction of the bot from Telegram's fixed emoji
 list or a `custom_emoji_id`; an empty list removes it, and paid reactions are not offered.

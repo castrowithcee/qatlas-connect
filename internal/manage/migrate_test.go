@@ -3,7 +3,6 @@ package manage
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"maps"
 	"os"
@@ -16,7 +15,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // schemaOne is a configuration written before ids, with a keyring, a vault, and an env credential.
@@ -73,11 +71,6 @@ func newMigrateWorld(t *testing.T, state vault.State) migrateWorld {
 		t.Fatal(err)
 	}
 	switch state {
-	case vault.StateUnencrypted:
-		vaulttest.Unencrypted(t, dir)
-		if err := w.v.Set("vault-reader", "key-id", "synthetic-id", nil); err != nil {
-			t.Fatal(err)
-		}
 	case vault.StateLocked, vault.StateUnlocked:
 		offer := func(string) (string, error) { return migratePassphrase, nil }
 		if err := w.v.Set("vault-reader", "key-id", "synthetic-id", offer); err != nil {
@@ -143,42 +136,20 @@ func backups(t *testing.T, dir string) []string {
 
 // vaultCredentialID reads the credential id the vault entry of vault-reader carries. An encrypted vault is
 // unlocked, which merges what is pending, to be read.
-func vaultCredentialID(t *testing.T, dir string, encrypted bool) string {
+func vaultCredentialID(t *testing.T, dir string) string {
 	t.Helper()
 	v := vault.New(dir)
-	if encrypted {
-		if _, err := v.Unlock(migratePassphrase); err != nil {
-			t.Fatalf("Unlock() = %v", err)
-		}
-		if value, found, _, err := v.Get("vault-reader", "key-id", nil); err != nil || !found || value != "synthetic-id" {
-			t.Errorf("the secret changed: %q, %v, %v", value, found, err)
-		}
-		ids, err := v.EntryCredentialIDs()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return ids["vault-reader"]
+	if _, err := v.Unlock(migratePassphrase); err != nil {
+		t.Fatalf("Unlock() = %v", err)
 	}
-	data, err := os.ReadFile(filepath.Join(v.Dir(), "secrets.json"))
+	if value, found, _, err := v.Get("vault-reader", "key-id", nil); err != nil || !found || value != "synthetic-id" {
+		t.Errorf("the secret changed: %q, %v, %v", value, found, err)
+	}
+	ids, err := v.EntryCredentialIDs()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var doc struct {
-		Entries map[string]vault.Entry `json:"entries"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range doc.Entries {
-		if e.Name == "vault-reader" {
-			if e.Roles["key-id"] != "synthetic-id" {
-				t.Errorf("the secret changed: %+v", e)
-			}
-			return e.CredentialID
-		}
-	}
-	t.Fatal("the vault lost vault-reader")
-	return ""
+	return ids["vault-reader"]
 }
 
 func logEntries(t *testing.T, dir string) []string {
@@ -200,7 +171,7 @@ func logEntries(t *testing.T, dir string) []string {
 }
 
 func TestMigrateSchemaInEveryVaultState(t *testing.T) {
-	for _, state := range []vault.State{vault.StateAbsent, vault.StateUnencrypted, vault.StateLocked, vault.StateUnlocked} {
+	for _, state := range []vault.State{vault.StateAbsent, vault.StateLocked, vault.StateUnlocked} {
 		t.Run(string(state), func(t *testing.T) {
 			w := newMigrateWorld(t, state)
 			vaultBefore := files(t, w.v.Dir())
@@ -252,7 +223,7 @@ func TestMigrateSchemaInEveryVaultState(t *testing.T) {
 
 			switch state {
 			case vault.StateAbsent:
-				if _, err := os.Stat(filepath.Join(w.v.Dir(), "secrets.json")); !os.IsNotExist(err) {
+				if _, err := os.Stat(filepath.Join(w.v.Dir(), "secrets.age")); !os.IsNotExist(err) {
 					t.Errorf("a vault was created: %v", err)
 				}
 				if m.VaultIDs != 0 || len(m.VaultCopies) != 0 {
@@ -289,7 +260,7 @@ func TestMigrateSchemaInEveryVaultState(t *testing.T) {
 			}
 
 			if state != vault.StateAbsent {
-				if got := vaultCredentialID(t, w.dir, state != vault.StateUnencrypted); got != cfg.Credentials["vault-reader"].ID {
+				if got := vaultCredentialID(t, w.dir); got != cfg.Credentials["vault-reader"].ID {
 					t.Errorf("vault entry credential id = %q, want %q", got, cfg.Credentials["vault-reader"].ID)
 				}
 			}
@@ -299,7 +270,7 @@ func TestMigrateSchemaInEveryVaultState(t *testing.T) {
 
 // A second start finds the file current and changes nothing, not even the backups.
 func TestMigrateSchemaRunsOnce(t *testing.T) {
-	w := newMigrateWorld(t, vault.StateUnencrypted)
+	w := newMigrateWorld(t, vault.StateUnlocked)
 	if _, err := w.service().MigrateSchema(); err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +294,7 @@ func TestMigrateSchemaRunsOnce(t *testing.T) {
 
 // A file that does not load is left byte for byte, without a backup, with a message that says so.
 func TestMigrateSchemaLeavesAnInvalidFile(t *testing.T) {
-	w := newMigrateWorld(t, vault.StateUnencrypted)
+	w := newMigrateWorld(t, vault.StateUnlocked)
 	invalid := strings.Replace(schemaOne, "credential: env-reader", "credential: nobody", 1)
 	if err := os.WriteFile(w.path, []byte(invalid), 0o600); err != nil {
 		t.Fatal(err)
@@ -343,7 +314,7 @@ func TestMigrateSchemaLeavesAnInvalidFile(t *testing.T) {
 	if names := backups(t, w.dir); len(names) != 0 {
 		t.Errorf("backups = %v, want none", names)
 	}
-	if after := files(t, w.v.Dir()); len(after) != len(vaultBefore) || after["secrets.json"] != vaultBefore["secrets.json"] {
+	if after := files(t, w.v.Dir()); len(after) != len(vaultBefore) || after["secrets.age"] != vaultBefore["secrets.age"] {
 		t.Error("the vault changed")
 	}
 }
@@ -351,7 +322,7 @@ func TestMigrateSchemaLeavesAnInvalidFile(t *testing.T) {
 // A failure after the vault took the ids and before the file is written puts the vault back, leaves the file
 // as it was, and keeps no backup.
 func TestMigrateSchemaFailureBeforeTheSaveChangesNothing(t *testing.T) {
-	for _, state := range []vault.State{vault.StateUnencrypted, vault.StateLocked, vault.StateUnlocked} {
+	for _, state := range []vault.State{vault.StateLocked, vault.StateUnlocked} {
 		t.Run(string(state), func(t *testing.T) {
 			w := newMigrateWorld(t, state)
 			before := files(t, w.dir)
@@ -375,7 +346,7 @@ func TestMigrateSchemaFailureBeforeTheSaveChangesNothing(t *testing.T) {
 				}
 			}
 			if state != vault.StateLocked {
-				if got := vaultCredentialID(t, w.dir, state != vault.StateUnencrypted); got != "" {
+				if got := vaultCredentialID(t, w.dir); got != "" {
 					t.Errorf("the vault kept the credential id %q", got)
 				}
 			}
@@ -393,7 +364,7 @@ func keys(m map[string]string) []string {
 
 // Starts that race each migrate with a store of their own, and the file is migrated exactly once.
 func TestConcurrentStartsMigrateOnce(t *testing.T) {
-	w := newMigrateWorld(t, vault.StateUnencrypted)
+	w := newMigrateWorld(t, vault.StateUnlocked)
 	const starts = 6
 	results := make(chan *Migration, starts)
 	errs := make(chan error, starts)
@@ -443,8 +414,8 @@ func TestConcurrentStartsMigrateOnce(t *testing.T) {
 // The way back is to copy the backups in place: the file is then the schema-1 file byte for byte, and the
 // vault reads as it did, the additive credential id aside.
 func TestMigrationBackupsRestoreTheSchemaOneFile(t *testing.T) {
-	w := newMigrateWorld(t, vault.StateUnencrypted)
-	plainBefore, _ := os.ReadFile(filepath.Join(w.v.Dir(), "secrets.json"))
+	w := newMigrateWorld(t, vault.StateUnlocked)
+	plainBefore, _ := os.ReadFile(filepath.Join(w.v.Dir(), "secrets.age"))
 	m, err := w.service().MigrateSchema()
 	if err != nil {
 		t.Fatal(err)
@@ -473,7 +444,7 @@ func TestMigrationBackupsRestoreTheSchemaOneFile(t *testing.T) {
 	if err != nil || cfg.Version != 1 || cfg.Credentials["vault-reader"].ID != "" {
 		t.Fatalf("Load() = %+v, %v, want the schema-1 file", cfg, err)
 	}
-	if plain, _ := os.ReadFile(filepath.Join(w.v.Dir(), "secrets.json")); !bytes.Equal(plain, plainBefore) {
+	if plain, _ := os.ReadFile(filepath.Join(w.v.Dir(), "secrets.age")); !bytes.Equal(plain, plainBefore) {
 		t.Error("the vault copy does not restore the vault")
 	}
 }
@@ -484,22 +455,22 @@ func TestVaultWritesRecordTheCredentialID(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 	store := config.NewStore(path, setupCatalog{})
-	v := vault.New(vaulttest.Unencrypted(t, dir))
+	v := vault.New(dir)
 	secrets := &vaultSecrets{fakeSecrets: *newFakeSecrets(), v: v}
 	svc := New(store, secrets, connlog.SurfaceCLI, nil).WithVaultProcessSupport(false)
 
 	cfg := store.New()
 	cfg.Credentials["vault-reader"] = config.Credential{Type: config.CredentialTypeVault}
 	if _, err := svc.CommitSecrets(cfg, config.RevisionAbsent, "vault-reader", true, []string{"key-id"},
-		map[string]string{"key-id": "synthetic-id"}, nil); err != nil {
+		map[string]string{"key-id": "synthetic-id"}, func(string) (string, error) { return migratePassphrase, nil }); err != nil {
 		t.Fatalf("CommitSecrets() = %v", err)
 	}
 	saved, err := store.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id := saved.Credentials["vault-reader"].ID; id == "" || vaultCredentialID(t, dir, false) != id {
-		t.Fatalf("vault entry id %q, config id %q", vaultCredentialID(t, dir, false), id)
+	if id := saved.Credentials["vault-reader"].ID; id == "" || vaultCredentialID(t, dir) != id {
+		t.Fatalf("vault entry id %q, config id %q", vaultCredentialID(t, dir), id)
 	}
 
 	// An entry written before ids, then given a secret through the core, takes the id it lacked.
@@ -511,8 +482,7 @@ func TestVaultWritesRecordTheCredentialID(t *testing.T) {
 		Role: "key-secret", Value: "y"}); err != nil {
 		t.Fatalf("SetSecret() = %v", err)
 	}
-	data, _ := os.ReadFile(filepath.Join(v.Dir(), "secrets.json"))
-	if !strings.Contains(string(data), `"credential_id": "0123456789abcdef0123456789abcdef"`) {
-		t.Errorf("the older entry lacks its id:\n%s", data)
+	if ids, err := v.EntryCredentialIDs(); err != nil || ids["older"] != "0123456789abcdef0123456789abcdef" {
+		t.Errorf("EntryCredentialIDs() = %v, %v, want the id of the older entry", ids, err)
 	}
 }

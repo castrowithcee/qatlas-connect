@@ -11,7 +11,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // failingStore is a credential store that answers every read with err.
@@ -23,9 +22,13 @@ func (s failingStore) Delete(string) error                         { return s.er
 
 func TestMissingForwardFieldNamesNoVariable(t *testing.T) {
 	set := func(string) string { return "from-env-value" }
+	resolved := releasingConnection("wiki", "user", "pass")
+	bound := ForConnection(context.Background(), resolved)
 	v := vault.New(t.TempDir())
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("shared", "other", "x", nil); err != nil {
+	if err := v.Set(credName, role, canaryVault, offeringPassphrase("s3cret")); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Approve([]vault.Scope{ScopeOf(resolved)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -41,7 +44,7 @@ func TestMissingForwardFieldNamesNoVariable(t *testing.T) {
 			NewWith(set, failingStore{ErrLocked}, nil, nil)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := tc.resolver.ResolveForwarded(context.Background(), ForwardRef{Name: "shared", Cred: forwardCred(tc.storage)})
+			_, err := tc.resolver.ResolveForwarded(bound, ForwardRef{Name: "shared", Cred: forwardCred(tc.storage)})
 			if !errors.As(err, new(*MissingSecretError)) || !strings.HasSuffix(err.Error(), tc.want) {
 				t.Fatalf("ResolveForwarded() = %v, want it to end with %q", err, tc.want)
 			}
@@ -56,15 +59,15 @@ func TestForwardFieldNamesWhyTheVaultCannotBeRead(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the mode does not govern access on Windows")
 	}
-	v := vault.New(t.TempDir())
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("shared", "user", "stored-value", nil); err != nil {
+	dir := t.TempDir()
+	v := vault.New(dir)
+	if err := v.Set("shared", "user", "stored-value", offeringPassphrase("s3cret")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(filepath.Join(v.Dir(), "secrets.json"), 0o644); err != nil {
+	if err := os.Chmod(filepath.Join(v.Dir(), "secrets.age"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := NewWith(nil, nil, nil, nil).WithVault(v, nil).ResolveForwarded(context.Background(),
+	_, err := NewWith(nil, nil, nil, nil).WithVault(vault.New(dir), offeringPassphrase("s3cret")).ResolveForwarded(context.Background(),
 		ForwardRef{Name: "shared", Cred: forwardCred(config.CredentialTypeVault)})
 	var open *vault.PermissionError
 	if !errors.As(err, &open) || !strings.Contains(err.Error(), open.Error()) {

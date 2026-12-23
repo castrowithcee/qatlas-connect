@@ -33,7 +33,7 @@ func vaultCases(t *testing.T) []struct {
 		warning bool
 	}{
 		{"no vault", none, nil, false},
-		{"unencrypted", unencryptedVaultModel(t), []string{"vault unencrypted"}, true},
+		{"unencrypted", unencryptedVaultModel(t), []string{"vault: no passphrase"}, true},
 		{"locked", locked, []string{"vault locked"}, true},
 		{"unlocked", unlocked, []string{"vault unlocked", "admin"}, false},
 	}

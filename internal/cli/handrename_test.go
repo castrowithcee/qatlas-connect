@@ -2,13 +2,11 @@ package cli
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 // handRenameConnection renames connection wiki to wiki-main in the configuration of dir by hand: the key
@@ -252,28 +250,38 @@ func validateNotes(t *testing.T, dir string, args ...string) (int, string, strin
 	return runWithInput(t, &Options{}, "", append([]string{"config", "validate", "--config", configIn(dir)}, args...)...)
 }
 
-func TestConfigValidateNotesHandRenamesOfAnUnencryptedVault(t *testing.T) {
+func TestConfigValidateNotesHandRenamesOfAVaultUnlockedHere(t *testing.T) {
 	dir := twoConnectionVaultFixture(t)
 	if err := config.NewStore(configIn(dir), sharedRegistry()).Save(loadConfig(t, dir)); err != nil {
 		t.Fatal(err)
 	}
-	v := vault.New(dir)
-	vaulttest.Unencrypted(t, filepath.Dir(v.Dir()))
-	if err := v.Set("wiki-vault", "token-id", canaryVault, nil); err != nil {
-		t.Fatal(err)
-	}
+	v := seedEncryptedVault(t, dir, "wiki-vault", "token-id", canaryVault, "s3cret-phrase")
 	handRenameCredential(t, dir, v)
+	validate := func(args ...string) (int, string, string) {
+		opts := testOptionsIn(t, dir, nil)
+		opts.Secrets = opts.Secrets.WithVault(v, nil)
+		return runWithInput(t, opts, "", append([]string{"config", "validate", "--config", configIn(dir)}, args...)...)
+	}
 
-	code, stdout, stderr := validateNotes(t, dir)
+	code, stdout, stderr := validate()
 	if code != exitOK || !strings.HasPrefix(stdout, "configuration is valid: ") ||
 		!strings.Contains(stderr, "qconnect: note: credential wiki-vault was renamed to wiki-cred by hand") ||
 		!strings.Contains(stderr, "'qconnect config rename credential wiki-vault wiki-cred --adopt'") {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
-	code, stdout, _ = validateNotes(t, dir, "--output", "json")
+	code, stdout, _ = validate("--output", "json")
 	if code != exitOK || !strings.Contains(stdout, `"hand_renames"`) || !strings.Contains(stdout, "wiki-cred") ||
 		strings.Contains(stdout, canaryVault) {
 		t.Errorf("json: exit %d, stdout %q", code, stdout)
+	}
+}
+
+func TestConfigValidateSaysAVaultWithoutAPassphraseWasNotChecked(t *testing.T) {
+	dir, _ := vaultWithoutPassphrase(t)
+	code, stdout, stderr := validateNotes(t, dir)
+	if code != exitOK || !strings.HasPrefix(stdout, "configuration is valid: ") ||
+		!strings.Contains(stderr, "was not checked for renames made by hand: it has no passphrase yet") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }
 

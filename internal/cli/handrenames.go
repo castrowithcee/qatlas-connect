@@ -44,10 +44,10 @@ func handRenameText(opts *Options, r manage.HandRename) string {
 		"the old name: '%s' moves it after the configuration", r.Kind, doc.Old, doc.New, what, doc.Command)
 }
 
-// readableVaultNames reads the names of the vault without asking for a passphrase or starting anything: an
-// unencrypted vault directly, an encrypted one only through a vault process that holds it unlocked. present
-// is false where there is no vault to check. checked is false where there is one that could not be read this
-// way, because it is locked, no vault process holds it, or the process cannot tell its names.
+// readableVaultNames reads the names of the vault without asking for a passphrase or starting anything: only
+// through a vault process that holds it unlocked. present is false where there is no vault to check. checked is
+// false where there is one that could not be read this way, because it has no passphrase, it is locked, no
+// vault process holds it, or the process cannot tell its names.
 func readableVaultNames(ctx context.Context, opts *Options) (names vault.Names, present, checked bool) {
 	v, err := vaultOf(opts)
 	if err != nil {
@@ -60,7 +60,9 @@ func readableVaultNames(ctx context.Context, opts *Options) (names vault.Names, 
 	switch state {
 	case vault.StateAbsent:
 		return names, false, false
-	case vault.StateUnencrypted, vault.StateUnlocked:
+	case vault.StateUnencrypted:
+		return names, true, false
+	case vault.StateUnlocked:
 		names, err = v.KnownNames()
 		return names, true, err == nil
 	}

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"filippo.io/age"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/spf13/pflag"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -54,11 +53,9 @@ func secretExport(t *testing.T, encrypt bool) string {
 	if err := os.WriteFile(configIn(dir), []byte(transferConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := vault.New(vaulttest.Unencrypted(t, dir)).Set("wiki-vault", "access-token", canaryVault, nil); err != nil {
-		t.Fatal(err)
-	}
+	v := seedEncryptedVault(t, dir, "wiki-vault", "access-token", canaryVault, "source-vault-pass")
 	red := &redact.Redactor{}
-	secrets := secret.NewWith(os.Getenv, secret.NewMemoryStore(), secret.NewFile(filepath.Join(dir, secret.FileName)), red).WithVault(vault.New(dir), nil)
+	secrets := secret.NewWith(os.Getenv, secret.NewMemoryStore(), secret.NewFile(filepath.Join(dir, secret.FileName)), red).WithVault(v, nil)
 	svc := manage.New(config.NewStore(configIn(dir), sharedRegistry()), secrets, connlog.SurfaceCLI, red)
 	file := filepath.Join(t.TempDir(), "secrets.yaml")
 	res, err := svc.ExportConfigWithSecrets(manage.ExportSelection{All: true, Defaults: true}, file,

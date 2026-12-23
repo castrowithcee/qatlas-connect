@@ -67,24 +67,6 @@ func TestUndecryptableDocumentNamesItsCause(t *testing.T) {
 	}
 }
 
-// A document without a schema, or with a null one, reports schema version 0 as it always did.
-func TestDocumentWithoutSchemaReportsVersionZero(t *testing.T) {
-	for _, content := range []string{`{"entries":{}}`, `{"schema":null}`} {
-		v := New(t.TempDir())
-		if err := os.MkdirAll(v.Dir(), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(v.plainPath(), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		_, _, _, err := v.Get("wiki-reader", "token", nil)
-		want := "cannot read " + v.plainPath() + ": unsupported vault schema version 0, want 1"
-		if err == nil || err.Error() != want || !errors.Is(err, kitvault.ErrUnsupportedSchema) {
-			t.Errorf("Get() of %s = %v, want %q", content, err, want)
-		}
-	}
-}
-
 // Without the recipient file the settings are still read with the vault key, and their check value decides
 // whether they are trusted.
 func TestReadSettingsWithoutTheRecipient(t *testing.T) {

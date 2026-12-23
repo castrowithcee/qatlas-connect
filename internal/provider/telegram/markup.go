@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -44,10 +45,6 @@ func markupOf(k keyboard) *replyMarkup {
 type replyParameters struct {
 	MessageID int64 `json:"message_id"`
 	replyExtras
-}
-
-type linkPreviewOptions struct {
-	IsDisabled bool `json:"is_disabled"`
 }
 
 const keyboardSchema = `{"type":"array","maxItems":8,"items":{"type":"array","minItems":1,"maxItems":8,` +
@@ -91,7 +88,10 @@ func validateKeyboard(k keyboard) string {
 	return ""
 }
 
-func validButtonURL(raw string) bool {
+func validButtonURL(raw string) bool { return validLink(raw, "https", "tg") }
+
+// validLink admits a plain link with a host, no user information and one of the schemes.
+func validLink(raw string, schemes ...string) bool {
 	if len(raw) > maxButtonURL || !utf8.ValidString(raw) {
 		return false
 	}
@@ -104,7 +104,7 @@ func validButtonURL(raw string) bool {
 	if err != nil || u.Host == "" || u.User != nil {
 		return false
 	}
-	return u.Scheme == "https" || u.Scheme == "tg"
+	return slices.Contains(schemes, u.Scheme)
 }
 
 // decodeStrict rejects unknown fields so a button cannot carry another button kind.

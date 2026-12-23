@@ -10,7 +10,7 @@ Ein **Secret** ist das Passwort oder der Schlüssel, mit dem sich ein Credential
 
 Tippe den Wert oder füge ihn ein. Die Zeile zeigt nur Punkte, und einen gespeicherten Wert zeigt das Programm nie wieder. Die Frage nennt das Credential und den Ort: den System-Schlüsselbund, also den Passwortspeicher deines Computers, oder den Tresor.
 
-- {enter} speichert ihn sofort, ohne weiteres {save}. Ein früherer Wert wird ersetzt und lässt sich nicht zurückholen. Bei einem verschlüsselten Tresor wird vorher vielleicht die Passphrase gefragt. Beim allerersten Secret im Tresor kommt das Angebot, eine festzulegen.
+- {enter} speichert ihn sofort, ohne weiteres {save}. Ein früherer Wert wird ersetzt und lässt sich nicht zurückholen. Bei einem verschlüsselten Tresor wird vorher vielleicht die Passphrase gefragt. Hat der Tresor noch keine Passphrase, legst du sie vorher fest. Ohne sie wird nichts gespeichert.
 - {back} speichert nichts. Ein früherer Wert bleibt.
 
 Eine leere Zeile wird abgelehnt. Brich ab, wenn du nicht sicher bist, dass der Wert zur gezeigten Zeile gehört: Ein falscher fällt erst auf, wenn der Service die Anmeldung ablehnt. Teste danach eine Connection, die ihn nutzt.

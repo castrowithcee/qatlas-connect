@@ -25,7 +25,7 @@ import (
 // approvalsReport is the Approvals section's data: which connections still need approval, right now, in an
 // encrypted and unlocked vault. unavailable names why the section cannot show that list otherwise, in the
 // same words a person reads on the section itself, so a caller shows it instead of an empty list: there is
-// no vault, it is unencrypted (an unencrypted vault binds no connection), it is locked, or only a vault
+// no vault, it has no passphrase (such a vault approves nothing), it is locked, or only a vault
 // process holds it open and this window has no key. Such a vault is never unlocked merely to compute this
 // list, the same way a connection test or a secret row does not unlock it either, and a vault process is
 // never asked to read it for this window; enter on the empty list asks for this window's passphrase through
@@ -535,8 +535,8 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	return cmd
 }
 
-// revokeApproval removes the approval of a connection just deleted, in an encrypted vault only; an
-// unencrypted or missing vault binds no connection, so there is nothing to revoke there either, and this
+// revokeApproval removes the approval of a connection just deleted, in an encrypted vault only; one
+// without a passphrase or missing holds no approval, so there is nothing to revoke there either, and this
 // returns nothing to run. A failure to revoke is reported as a warning appended to m.status once the write
 // lands, never m.fail, since the delete that triggered this already succeeded.
 func (m *Model) revokeApproval(name string) tea.Cmd {

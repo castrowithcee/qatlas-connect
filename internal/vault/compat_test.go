@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
@@ -359,18 +360,19 @@ func TestCompatRenameWithPendingWrites(t *testing.T) {
 	}
 }
 
-// The plain vault of either release reads as it is and still turns into an encrypted one.
+// The plain vault of either release hands out nothing until it has a passphrase and keeps every secret then.
 func TestCompatPlainVault(t *testing.T) {
 	for _, release := range compatReleases {
 		t.Run(release, func(t *testing.T) {
 			v, _ := copyCompat(t, release, "plain", false)
-			value, found, state, err := v.Get("gh-p", "token", nil)
-			if err != nil || !found || value != "v-plain" || state != StateUnencrypted {
-				t.Fatalf("Get() = found %v, state %v, err %v", found, state, err)
+			if value, found, state, err := v.Get("gh-p", "token", nil); !errors.Is(err, ErrNoPassphrase) || found ||
+				value != "" || state != StateUnencrypted {
+				t.Fatalf("Get() = found %v, state %v, err %v, want ErrNoPassphrase", found, state, err)
 			}
 			if err := v.Encrypt("new-phrase"); err != nil {
 				t.Fatalf("Encrypt() = %v", err)
 			}
+			mustValue(t, v, "gh-p", "token", "v-plain")
 			mustValue(t, v, "gh-p", "user", "u-plain")
 		})
 	}
@@ -408,47 +410,38 @@ func TestCompatDamagedDocumentKeepsSettings(t *testing.T) {
 	}
 }
 
-// An empty secrets.json is an empty document; a damaged or unknown one keeps its message and tells its kind.
-func TestPlainDocumentErrors(t *testing.T) {
-	v := New(t.TempDir())
-	if err := os.MkdirAll(v.Dir(), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	path := v.plainPath()
-	write := func(content string) {
-		t.Helper()
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+// Encrypting takes an empty secrets.json for an empty document. A damaged or unknown one keeps its message, tells
+// its kind and stays where it is.
+func TestEncryptOfPlainDocuments(t *testing.T) {
+	lowWorkFactor(t)
+	for _, c := range []struct {
+		content, want string
+		kind          error
+	}{
+		{"", "", nil},
+		{"not json", "not a valid vault document", kitvault.ErrDamaged},
+		{`{"schema":2}`, "unsupported vault schema version 2, want 1", kitvault.ErrUnsupportedSchema},
+		{`{"entries":{}}`, "unsupported vault schema version 0, want 1", kitvault.ErrUnsupportedSchema},
+		{`{"schema":null}`, "unsupported vault schema version 0, want 1", kitvault.ErrUnsupportedSchema},
+		{`{"schema":1,"entries":[]}`, "not a valid vault document", kitvault.ErrDamaged},
+	} {
+		v := New(vaulttest.Unencrypted(t, t.TempDir()))
+		if err := os.WriteFile(v.plainPath(), []byte(c.content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-	}
-
-	write("")
-	if _, found, state, err := v.Get("x", "token", nil); err != nil || found || state != StateUnencrypted {
-		t.Fatalf("Get() of an empty secrets.json = found %v, state %v, err %v", found, state, err)
-	}
-	if st, err := v.Status(); err != nil || st.Entries != 0 {
-		t.Fatalf("Status() of an empty secrets.json = %+v, %v", st, err)
-	}
-	if err := v.Set("x", "token", "y", nil); err != nil {
-		t.Fatalf("Set() on an empty secrets.json = %v", err)
-	}
-	mustValue(t, v, "x", "token", "y")
-
-	write("not json")
-	_, _, _, err := v.Get("x", "token", nil)
-	if err == nil || err.Error() != "cannot read "+path+": not a valid vault document" || !errors.Is(err, kitvault.ErrDamaged) {
-		t.Errorf("Get() of a damaged secrets.json = %v", err)
-	}
-	write(`{"schema":2}`)
-	_, _, _, err = v.Get("x", "token", nil)
-	if err == nil || err.Error() != "cannot read "+path+": unsupported vault schema version 2, want 1" ||
-		!errors.Is(err, kitvault.ErrUnsupportedSchema) {
-		t.Errorf("Get() of an unknown schema = %v", err)
-	}
-	write(`{"schema":1,"entries":[]}`)
-	_, _, _, err = v.Get("x", "token", nil)
-	if err == nil || err.Error() != "cannot read "+path+": not a valid vault document" || !errors.Is(err, kitvault.ErrDamaged) {
-		t.Errorf("Get() of a malformed document = %v", err)
+		err := v.Encrypt("phrase")
+		if c.kind == nil {
+			if st, stErr := v.Status(); err != nil || stErr != nil || st.Entries != 0 || st.State != StateUnlocked {
+				t.Errorf("%q: Encrypt() = %v, status %+v, %v", c.content, err, st, stErr)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), plainFile+": "+c.want) || !errors.Is(err, c.kind) {
+			t.Errorf("%q: Encrypt() = %v, want %q", c.content, err, c.want)
+		}
+		if data, err := os.ReadFile(v.plainPath()); err != nil || string(data) != c.content {
+			t.Errorf("%q: secrets.json after a failed Encrypt() = %q, %v", c.content, data, err)
+		}
 	}
 }
 
