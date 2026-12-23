@@ -13,7 +13,7 @@ Here you decide what an **agent**, an AI program that works for you, may do with
 
 ## What an agent can do without you
 
-It can use the connections that are set up and approved. It can ask for more, and it can edit the configuration file if it has access to your files. While the vault, the protected store for your secrets, is encrypted, a changed connection that reads from it gets no secret until you or a token approve it. With an unencrypted vault, or with secrets in the system keyring or in environment variables, there is no such check.
+It can use the connections that are set up and approved. It can ask for more, and it can edit the configuration file if it has access to your files. A changed connection that reads from the vault, the protected store for your secrets, gets no secret until you or a token approve it. With secrets in the system keyring or in environment variables, there is no such check.
 
 ## Where to start
 

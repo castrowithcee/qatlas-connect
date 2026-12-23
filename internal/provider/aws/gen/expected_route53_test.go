@@ -20,4 +20,5 @@ func init() {
 		"TestDNSAnswer",
 		"UpdateHealthCheck",
 	)
+	expectReadback("UpdateHealthCheck")
 }

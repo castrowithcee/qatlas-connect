@@ -72,7 +72,7 @@ func withTargetArgument(d capability.Descriptor) capability.Descriptor {
 	case accountsMe.ID, starsList.ID, repositoriesSearch.ID, codeSearch.ID, issuesSearch.ID,
 		pullRequestsSearch.ID, commitsSearch.ID, usersSearch.ID, organizationsSearch.ID, repositoriesCreate.ID,
 		rulesetsList.ID, rulesetsGet.ID, rulesetsCreate.ID, rulesetsUpdate.ID, rulesetsDelete.ID,
-		customPropertiesGet.ID, customPropertiesSet.ID, issueFieldsList.ID, issueTypesList.ID,
+		customPropertiesGet.ID, customPropertiesSet.ID, issueFieldsList.ID, issueFieldsCreate.ID, issueFieldsUpdate.ID, issueTypesList.ID,
 		actionVariablesList.ID, actionVariablesGet.ID, actionVariablesCreate.ID, actionVariablesUpdate.ID,
 		actionVariablesDelete.ID, actionSecretsList.ID, actionSecretsGet.ID, actionSecretRepositoriesList.ID,
 		actionSecretsDelete.ID, actionSecretsSet.ID, dependabotSecretsList.ID, dependabotSecretsGet.ID,

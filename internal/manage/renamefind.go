@@ -30,14 +30,13 @@ var (
 )
 
 // RenameFindings lists every RenameFinding of cfg in v, sorted by kind and name. It reads the vault only
-// where that needs no passphrase, an unencrypted one or one unlocked in this process, and finds nothing
-// otherwise.
+// where that needs no passphrase, one unlocked in this process, and finds nothing otherwise.
 func RenameFindings(cfg *config.Config, v *vault.Vault) []RenameFinding {
 	if cfg == nil || v == nil {
 		return nil
 	}
 	state, err := v.State()
-	if err != nil || (state != vault.StateUnencrypted && state != vault.StateUnlocked) {
+	if err != nil || state != vault.StateUnlocked {
 		return nil
 	}
 	names, err := v.KnownNames()
@@ -48,12 +47,10 @@ func RenameFindings(cfg *config.Config, v *vault.Vault) []RenameFinding {
 	for _, r := range HandRenames(cfg, names) {
 		out = append(out, RenameFinding{Kind: r.Kind, Entry: r.New, From: r.Old, To: r.New, Ambiguous: r.Ambiguous})
 	}
-	if state == vault.StateUnlocked {
-		if report, err := approval.Pending(cfg, v); err == nil {
-			for _, l := range report.Leftovers {
-				out = append(out, RenameFinding{Kind: RenameConnection, Entry: l.Connection,
-					From: l.Connection, To: l.Approval, Leftover: true})
-			}
+	if report, err := approval.Pending(cfg, v); err == nil {
+		for _, l := range report.Leftovers {
+			out = append(out, RenameFinding{Kind: RenameConnection, Entry: l.Connection,
+				From: l.Connection, To: l.Approval, Leftover: true})
 		}
 	}
 	if left, err := CredentialLeftovers(cfg, v); err == nil {

@@ -522,6 +522,7 @@ type pageData struct {
 	Overview
 	AdminActive        bool
 	AdminUnprotected   bool
+	VaultNoPassphrase  bool
 	VaultKept          bool
 	AdminRemainingText string
 	AdminError         string
@@ -602,6 +603,7 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		Overview:           overview,
 		AdminActive:        active,
 		AdminUnprotected:   unprotected,
+		VaultNoPassphrase:  manage.VaultStateOf(s.vault, manage.VaultProcess{}).Kind == manage.VaultUnencrypted,
 		VaultKept:          manage.VaultKept(context.Background(), s.vault),
 		AdminRemainingText: remaining,
 		AdminError:         adminError,

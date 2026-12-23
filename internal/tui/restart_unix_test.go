@@ -256,3 +256,23 @@ func TestAnUpdateWithANoticeDoesNotRestart(t *testing.T) {
 		t.Errorf("status = %q, want the restart hint", m.status)
 	}
 }
+
+func TestTheRestartAfterAnUpdateWaitsForASelftest(t *testing.T) {
+	m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
+	m.updater = newerRelease()
+	r := withRestart(t, m, true)
+	m.st, m.screen = &selftestState{cancel: func() {}}, screenSelftest
+	deliver(m, finishUpdate(m))
+	if r.command != nil || m.screen != screenSelftest {
+		t.Fatalf("the editor restarted during the selftest: screen %v", m.screen)
+	}
+	m.Update(selftestMsg{done: true})
+	// The result would be lost, so the restart asks first.
+	if m.screen != screenRestart {
+		t.Fatalf("the restart did not follow the selftest: screen %v", m.screen)
+	}
+	press(t, m, "y")
+	if r.command == nil {
+		t.Fatal("y did not restart")
+	}
+}

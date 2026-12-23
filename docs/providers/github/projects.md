@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-28
+updated: 2026-12-23
 ---
 
 # GitHub projects
@@ -113,7 +113,7 @@ every name against the project's fields in one query before the one change is se
 
 Built-in fields cannot be created or deleted. The `Status` field every project has is built in as well: GitHub neither
 deletes nor renames it, but its options are maintained like those of any single-select field. A field that mirrors an
-organization issue field names it; creating or changing issue fields is not supported.
+organization issue field names it; [issue fields](issues.md#issue-fields) have their own tools.
 
 `github.project-fields.create` refuses a name the project already holds before the change, so a repeated create never
 makes a second field of one name.

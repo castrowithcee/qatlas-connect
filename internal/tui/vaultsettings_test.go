@@ -99,8 +99,8 @@ func TestVaultSectionShowsStateAndActions(t *testing.T) {
 	t.Run("unencrypted", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "qconnect")
 		store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-		secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
-		mustNoError(t, secrets.SetVault("reader", "token-id", "canary-unencrypted-88a1", nil))
+		secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir,
+			vaulttest.Secret{Credential: "reader", Role: "token-id", Value: "canary-unencrypted-88a1"}))
 
 		m, err := buildModel(store, nil, secrets, nil)
 		if err != nil {
@@ -108,7 +108,7 @@ func TestVaultSectionShowsStateAndActions(t *testing.T) {
 		}
 		openVaultSection(t, m)
 		view := screenOf(m)
-		if !strings.Contains(view, "unencrypted") {
+		if !strings.Contains(view, "no passphrase") {
 			t.Errorf("unencrypted state not shown:\n%s", view)
 		}
 		if len(m.fields) < 2 || m.fields[1].action != vaultActionEncrypt {
@@ -161,8 +161,8 @@ func TestVaultEncryptTurnsEncryptionOn(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir))
-	mustNoError(t, secrets.SetVault("reader", "token-id", "canary-encrypt-3f9a", nil))
+	secrets, _ := newVaultResolver(t, vaulttest.Unencrypted(t, dir,
+		vaulttest.Secret{Credential: "reader", Role: "token-id", Value: "canary-encrypt-3f9a"}))
 	cfg := newTestConfig(t)
 	mustNoError(t, cfg.SetService("wiki", config.Service{Provider: "bookstack", BaseURL: "https://wiki.example.test"}))
 	mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeVault}))
@@ -573,8 +573,8 @@ func TestVaultActionIsAsyncAndNotDoubleTriggered(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
 	secrets, _ := newVaultResolver(t, dir)
-	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
-	mustNoError(t, secrets.SetVault("reader", "token-id", "canary-async-5e6f", nil))
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()),
+		vaulttest.Secret{Credential: "reader", Role: "token-id", Value: "canary-async-5e6f"})
 
 	m, err := buildModel(store, nil, secrets, nil)
 	if err != nil {
@@ -666,8 +666,8 @@ func TestVaultSectionUpdateBehaviourNotChangeable(t *testing.T) {
 
 	unencrypted := filepath.Join(t.TempDir(), "qconnect")
 	secrets, _ := newVaultResolver(t, unencrypted)
-	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()))
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return "", nil }))
+	vaulttest.Unencrypted(t, filepath.Dir(secrets.Vault().Dir()),
+		vaulttest.Secret{Credential: "other", Role: "role", Value: "canary-seed"})
 	plain, err := buildModel(newTestStore(t, filepath.Join(unencrypted, "config.yaml")), nil, secrets, nil)
 	mustNoError(t, err)
 

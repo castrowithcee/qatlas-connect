@@ -65,7 +65,7 @@ func (m *Model) vaultMarks() []headerMark {
 	switch vs.Kind {
 	case manage.VaultUnreadable:
 		// Neither locked nor unlocked describes a vault whose state cannot even be read; this is closer to
-		// the unencrypted warning than to either of the other two, and keeps the line naming what is wrong
+		// the missing passphrase than to either of the other two, and keeps the line naming what is wrong
 		// instead of silently showing nothing.
 		return []headerMark{{statusFail, tr(tVaultError, m.redactor.Apply(vs.Err.Error())), true, tr(tVaultErrorShort)}}
 	case manage.VaultUnencrypted:
@@ -179,7 +179,7 @@ func (m *Model) adminHeaderText() string {
 }
 
 // vaultLockKeyHint is the 'ctrl+l' group of the key line on the tab line and the lists, only for an
-// encrypted vault, since an absent or unencrypted one has nothing to lock or unlock (handleVaultLockKey says
+// encrypted vault, since an absent one or one without a passphrase has nothing to lock or unlock (handleVaultLockKey says
 // so itself if it is pressed anyway).
 func (m *Model) vaultLockKeyHint() string {
 	switch vs := m.vaultPlace(); {
@@ -208,7 +208,7 @@ func (m *Model) vaultLockKeyAllowed() bool {
 // gated first behind vaultBusy, since vault work already in flight must not be raced by a second attempt,
 // exactly like every other vault action of this editor, it then opens the dialog the displayed state calls
 // for (see vaultPlace, which the header itself also follows, so the two never contradict each
-// other), or says there is nothing to do for one that is absent or unencrypted.
+// other), or says there is nothing to do for one that is absent.
 func (m *Model) handleVaultLockKey() tea.Cmd {
 	if m.vaultBusy {
 		m.status = tr(tVaultWriteBusy)
@@ -222,6 +222,8 @@ func (m *Model) handleVaultLockKey() tea.Cmd {
 		m.openVaultLockConfirm(m.screen)
 	case vs.Kind == manage.VaultLocked:
 		m.openVaultUnlockPrompt(m.screen)
+	case vs.Kind == manage.VaultUnencrypted:
+		m.askVaultPassphrase(m.screen, nil)
 	case m.secrets.Vault() == nil:
 		m.status = tr(tVaultNone)
 	default:
@@ -448,7 +450,7 @@ func (m *Model) lockUnavailable() string {
 	switch {
 	case vs.Kind == manage.VaultUnreadable:
 		return tr(tLockStateUnknown)
-	case vs.Unlocked():
+	case vs.Unlocked(), vs.Kind == manage.VaultUnencrypted:
 		return ""
 	case vs.Kind == manage.VaultLocked:
 		return tr(tLockAlready)

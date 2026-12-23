@@ -13,7 +13,6 @@ import (
 
 	"filippo.io/age"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
 
 const (
@@ -26,17 +25,17 @@ const (
 
 func asking(p string) vault.PassphraseFunc { return func(string) (string, error) { return p, nil } }
 
-// secretsWorld is a source installation with a keyring secret and unencrypted vault secrets.
+// secretsWorld is a source installation with a keyring secret and vault secrets, whose vault is unlocked here.
 func secretsWorld(t *testing.T) *transferWorld {
 	t.Helper()
 	w := newTransferWorld(t, transferSource)
 	w.secrets.entries["mail-key.api-key"] = secKeyring
-	v := vault.New(vaulttest.Unencrypted(t, w.dir))
+	v := vault.New(w.dir)
 	w.secrets.vault = v
-	if err := v.Set("spare-key", "api-key", secVault, asking("")); err != nil {
+	if err := v.Set("spare-key", "api-key", secVault, asking(secVaultPP)); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("payload", "user", secForward, asking("")); err != nil {
+	if err := v.Set("payload", "user", secForward, nil); err != nil {
 		t.Fatal(err)
 	}
 	return w

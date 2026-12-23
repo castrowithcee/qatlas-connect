@@ -146,6 +146,7 @@ for invoices, quotations, order confirmations and credit notes also take `total_
 dunnings, so neither takes a discount.
 The invoice tools also take `buyer_reference` (the XRechnung Leitweg-ID, which replaces the contact's; an empty
 string makes a standard invoice; it needs an XRechnung contact as `address.contact_id` and `tax_type` `net`).
+The order confirmation tools also take `delivery_terms`, like the delivery note tools.
 
 Breaking change: `lexware.invoices.create` version 2 no longer accepts `finalize` and rejects it as an unknown
 argument; its result no longer carries `finalized`. A connection that finalized invoices through `create`

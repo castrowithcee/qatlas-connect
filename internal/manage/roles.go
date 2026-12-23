@@ -63,10 +63,10 @@ const (
 	StateStored         = "in system keyring"
 	StateStoredVault    = "in the vault"
 	StateVaultLocked    = "vault locked"
+	StateVaultNoPhrase  = "vault without passphrase"
 	StateVaultElsewhere = "locked in this window, unlocked in the vault process"
 	StateNoVault        = "no vault is configured for this run"
 	StateOverride       = "environment variable, overrides keyring"
-	StatePlaintext      = "unencrypted file"
 	StateEmpty          = "not stored yet"
 	StateKeyringLocked  = "keyring locked"
 	StateUnreachable    = "keyring unreachable"
@@ -91,7 +91,7 @@ type RoleStateInput struct {
 
 // RoleState reports where one secret role currently sits, never what it holds. It never asks for a
 // passphrase: an encrypted, locked vault answers StateVaultLocked, since its entry cannot be read without
-// one. A failure reading the vault is returned as its own text, which the caller redacts as it does any
+// one, and a vault without a passphrase answers StateVaultNoPhrase. A failure reading the vault is returned as its own text, which the caller redacts as it does any
 // error text.
 func RoleState(in RoleStateInput) string {
 	if in.Type == config.CredentialTypeVault {
@@ -102,8 +102,6 @@ func RoleState(in RoleStateInput) string {
 		return StateStored
 	case secret.SourceEnv:
 		return StateOverride
-	case secret.SourcePlaintext:
-		return StatePlaintext
 	}
 	switch secret.StoreStage(in.Checked) {
 	case secret.StoreEmpty:
@@ -140,6 +138,8 @@ func VaultRolesOf(v *vault.Vault, process VaultProcess) VaultRoles {
 		return VaultRoles{everywhere: vs.Err.Error()}
 	case VaultNone:
 		return VaultRoles{everywhere: StateEmpty}
+	case VaultUnencrypted:
+		return VaultRoles{everywhere: StateVaultNoPhrase}
 	case VaultLocked:
 		return VaultRoles{everywhere: StateVaultLocked}
 	case VaultProcessOnly:

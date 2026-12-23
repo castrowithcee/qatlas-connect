@@ -38,34 +38,19 @@ func withholdNewer(t Table, added map[string]newer) Table {
 }
 
 var newerIAM = map[string]newer{
-	"ListRoles":                      {out: []string{"Roles.MaxSigninSessionDuration"}},
-	"GetRole":                        {out: []string{"Role.MaxSigninSessionDuration"}},
-	"ListInstanceProfiles":           {out: []string{"InstanceProfiles.Roles.MaxSigninSessionDuration"}},
-	"GetInstanceProfile":             {out: []string{"InstanceProfile.Roles.MaxSigninSessionDuration"}},
-	"ListInstanceProfilesForRole":    {out: []string{"InstanceProfiles.Roles.MaxSigninSessionDuration"}},
-	"GetLoginProfile":                {out: []string{"LoginProfile.MaxSigninSessionDuration"}},
-	"CreateInstanceProfile":          {out: []string{"InstanceProfile.Roles.MaxSigninSessionDuration"}},
-	"GetAccountAuthorizationDetails": {out: []string{"RoleDetailList.InstanceProfileList.Roles.MaxSigninSessionDuration"}},
-	"UpdateRole":                     {in: []string{"MaxSigninSessionDuration", "ResetMaxSigninSessionDuration"}},
-	"ListOpenIDConnectProviders":     {out: []string{"OpenIDConnectProviderList.IsTrustedIdentityPropagationEnabled"}},
-	"GetOpenIDConnectProvider":       {out: []string{"ContextProvider", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
-	"ListSAMLProviders":              {out: []string{"SAMLProviderList.IsTrustedIdentityPropagationEnabled"}},
-	"GetSAMLProvider":                {out: []string{"ContextProvider", "SAMLKeyHashes", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
+	"GetLoginProfile":            {out: []string{"LoginProfile.MaxSigninSessionDuration"}},
+	"ListOpenIDConnectProviders": {out: []string{"OpenIDConnectProviderList.IsTrustedIdentityPropagationEnabled"}},
+	"GetOpenIDConnectProvider":   {out: []string{"ContextProvider", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
+	"ListSAMLProviders":          {out: []string{"SAMLProviderList.IsTrustedIdentityPropagationEnabled"}},
+	"GetSAMLProvider":            {out: []string{"ContextProvider", "SAMLKeyHashes", "IdentityCenterInstanceArn", "IdentityStoreArn"}},
 }
 
 var newerSES = map[string]newer{
-	"GetAccount":                         {out: []string{"VdmAttributes.GuardianAttributes.ActionMode", "DeliveryAttributes"}},
-	"PutAccountVdmAttributes":            {in: []string{"VdmAttributes.GuardianAttributes.ActionMode"}},
-	"GetConfigurationSet":                {out: []string{"TrackingOptions.MessageThreading", "DeliveryOptions.SharedPoolDeliveryMode", "ContactListOptions"}},
-	"PutConfigurationSetDeliveryOptions": {in: []string{"SharedPoolDeliveryMode"}},
-	"GetContactList":                     {out: []string{"Topics.SubscriptionManagement", "AttributesSchemaDetails"}},
-	"UpdateContactList":                  {in: []string{"Topics.SubscriptionManagement", "AttributesSchema"}},
-	"ListContacts":                       {in: []string{"Filter.AttributeFilter", "AttributesToGet"}, out: []string{"Contacts.AttributesData", "Contacts.ContactExpiryTime", "Contacts.DefaultSubscriptionStatus"}},
-	"GetContact":                         {out: []string{"ContactExpiryTime", "DefaultSubscriptionStatus"}},
-	"UpdateContact":                      {in: []string{"DefaultSubscriptionStatus"}},
-	"ListRecommendations":                {out: []string{"Recommendations.RecommendationId", "Recommendations.Title", "Recommendations.Vital"}},
-	"GetImportJob":                       {out: []string{"ImportDestination.ContactListDestination.EmailAddressValidation"}},
-	"ListImportJobs":                     {out: []string{"ImportJobs.ImportDestination.ContactListDestination.EmailAddressValidation"}},
+	"GetAccount":              {out: []string{"VdmAttributes.GuardianAttributes.ActionMode", "DeliveryAttributes"}},
+	"PutAccountVdmAttributes": {in: []string{"VdmAttributes.GuardianAttributes.ActionMode"}},
+	"ListContacts":            {in: []string{"Filter.AttributeFilter", "AttributesToGet"}, out: []string{"Contacts.AttributesData", "Contacts.ContactExpiryTime"}},
+	"GetContact":              {out: []string{"ContactExpiryTime"}},
+	"ListRecommendations":     {out: []string{"Recommendations.RecommendationId", "Recommendations.Title", "Recommendations.Vital"}},
 }
 
 var newerS3 = map[string]newer{
@@ -79,10 +64,6 @@ var newerS3 = map[string]newer{
 }
 
 var newerRoute53 = map[string]newer{
-	"ListHostedZones":                   {out: []string{"HostedZones.Config.HostedZoneTier", "HostedZones.Features.PublicDNSFallbackStatus", "HostedZones.Features.ChangeHistory", "HostedZones.Features.ChangeGuardrails"}},
-	"ListHostedZonesByName":             {out: []string{"HostedZones.Config.HostedZoneTier", "HostedZones.Features.PublicDNSFallbackStatus", "HostedZones.Features.ChangeHistory", "HostedZones.Features.ChangeGuardrails"}},
-	"GetHostedZone":                     {out: []string{"HostedZone.Config.HostedZoneTier", "HostedZone.Features.PublicDNSFallbackStatus", "HostedZone.Features.ChangeHistory", "HostedZone.Features.ChangeGuardrails"}},
-	"UpdateHostedZoneComment":           {out: []string{"HostedZone.Config.HostedZoneTier", "HostedZone.Features.PublicDNSFallbackStatus", "HostedZone.Features.ChangeHistory", "HostedZone.Features.ChangeGuardrails"}},
 	"CreateHostedZone":                  {enums: map[string][]string{"VPC.VPCRegion": {"sa-west-1"}}},
 	"AssociateVPCWithHostedZone":        {enums: map[string][]string{"VPC.VPCRegion": {"sa-west-1"}}},
 	"DisassociateVPCFromHostedZone":     {enums: map[string][]string{"VPC.VPCRegion": {"sa-west-1"}}},
@@ -94,8 +75,6 @@ var newerRoute53 = map[string]newer{
 	"GetAccountLimit":                   {enums: map[string][]string{"Type": {"MAX_HEALTH_CHECK_SOURCES_BY_OWNER"}}},
 	"ListResourceRecordSets":            {out: []string{"ResourceRecordSets.AZAffinity"}},
 	"ChangeResourceRecordSets":          {in: []string{"ChangeBatch.Changes.ResourceRecordSet.AZAffinity"}, enums: map[string][]string{"ChangeBatch.Changes.ResourceRecordSet.Region": {"sa-west-1"}}},
-	"ListHealthChecks":                  {out: []string{"HealthChecks.HealthCheckConfig.EndpointType", "HealthChecks.HealthCheckConfig.HealthCheckSourceId"}},
-	"GetHealthCheck":                    {out: []string{"HealthCheck.HealthCheckConfig.EndpointType", "HealthCheck.HealthCheckConfig.HealthCheckSourceId"}},
 	"CreateHealthCheck":                 {enums: map[string][]string{"HealthCheckConfig.AlarmIdentifier.Region": {"sa-west-1"}}},
-	"UpdateHealthCheck":                 {in: []string{"HealthCheckSourceId"}, out: []string{"HealthCheck.HealthCheckConfig.EndpointType", "HealthCheck.HealthCheckConfig.HealthCheckSourceId"}, enums: map[string][]string{"AlarmIdentifier.Region": {"sa-west-1"}}},
+	"UpdateHealthCheck":                 {enums: map[string][]string{"AlarmIdentifier.Region": {"sa-west-1"}}},
 }

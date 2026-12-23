@@ -14,6 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
@@ -185,5 +186,62 @@ func TestAFormKeepsItsInputThroughALockElsewhere(t *testing.T) {
 	loaded, err := newTestStore(t, filepath.Join(dir, "config.yaml")).Load()
 	if err != nil || loaded.Services["wiki-primary"].BaseURL != url {
 		t.Fatalf("saved services = %+v, %v, want wiki-primary", loaded.Services, err)
+	}
+}
+
+// tokenDetailWithProcess is an unlocked window with a vault process, on the detail screen of one agent token
+// with its value still masked. It returns that value.
+func tokenDetailWithProcess(t *testing.T, passphrase string) (*Model, string, string) {
+	t.Helper()
+	m, dir := unlockedWindowWithProcess(t, passphrase)
+	v := m.secrets.Vault()
+	mustNoError(t, v.Set("reader", "role", "canary-role", nil))
+	m.cfg.Credentials["reader"] = config.Credential{Type: config.CredentialTypeVault}
+	m.cfg.Connections["model"] = config.Connection{Credential: "reader"}
+	token, err := v.CreateToken("agent", []string{"model"}, nil)
+	mustNoError(t, err)
+	openSectionByName(t, m, sectionTokens)
+	pump(t, m, "enter")
+	if view := screenOf(m); m.tokenDetail != "agent" || strings.Contains(view, token.Value) {
+		t.Fatalf("token detail before the reveal:\n%s", view)
+	}
+	return m, dir, token.Value
+}
+
+// A token value on the screen is gone after the tick that notices a lock elsewhere.
+func TestALockOutsideTheWindowTakesAShownTokenOffTheScreen(t *testing.T) {
+	m, dir, value := tokenDetailWithProcess(t, "hunter2")
+	pump(t, m, "V")
+	if view := screenOf(m); !strings.Contains(view, value) {
+		t.Fatalf("V did not show the value:\n%s", view)
+	}
+
+	lockFromOutside(t, dir)
+	deliver(m, vaultTick())
+	keyForgotten(t, m)
+	if view := m.render(); strings.Contains(view, value) {
+		t.Errorf("the token value is still on the screen after the lock:\n%s", view)
+	}
+}
+
+// An admin dialog open through a lock elsewhere grants nothing: the action it gates has not run, and
+// cancelling it leaves the token masked.
+func TestALockOutsideTheWindowGrantsNothingToAnOpenAdminDialog(t *testing.T) {
+	m, dir, value := tokenDetailWithProcess(t, "hunter2")
+	m.endAdminSession()
+	pump(t, m, "V")
+	if m.screen != screenAdminAuth || m.adminAuth == nil {
+		t.Fatalf("V without a session = screen %v, want the admin dialog", m.screen)
+	}
+
+	lockFromOutside(t, dir)
+	deliver(m, vaultTick())
+	keyForgotten(t, m)
+	if view := m.render(); m.tokenReveal || strings.Contains(view, value) {
+		t.Errorf("the lock ran the gated reveal:\n%s", view)
+	}
+	pump(t, m, "esc")
+	if view := m.render(); m.tokenReveal || strings.Contains(view, value) {
+		t.Errorf("cancelling after the lock shows the value:\n%s", view)
 	}
 }

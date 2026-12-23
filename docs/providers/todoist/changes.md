@@ -21,6 +21,8 @@ an update never moves or completes a task, and a close never reopens one.
 project must be the one of the section or parent. Without any of them the task goes to the connection's only
 target, to the Inbox on a `*` connection without exclusions, and is refused on any other connection
 with several targets.
+It also takes `deadline_date` (YYYY-MM-DD, separate from the due date) and `order`, the position in the project
+or section.
 `todoist.tasks.update` changes only the values it names, and removes a due date, a duration, or the assignee
 only through its own `clear_due`, `clear_duration`, or `unassign`. Qatlas interprets no natural language
 itself: `due_string` is passed to Todoist unchanged.
@@ -32,10 +34,15 @@ because Todoist takes them only as an uploaded file or a link to one.
 
 `todoist.reminders.create` takes `task_id` and exactly one time, relative to the due time of the task or
 absolute. `todoist.reminders.update` changes the time or the urgency; Todoist decides which time fits the
+`todoist.comments.create` also takes `uids_to_notify`, the user IDs to notify about the comment.
+
 reminder's type. Location reminders are not offered: their coordinates and triggers are outside this
 provider's contract. The delivery channel of a reminder is left to the account.
 A create also takes `notify_uid`, the collaborator who receives the reminder, and, with `due_string` or
 `due_datetime`, the `timezone` of that time.
+
+A project create also takes `icon`, a Todoist icon name, and `order_key`, the position among the sibling
+projects, which Todoist supports for personal projects only.
 
 A section create without `project_id` goes to the connection's only project or project tree. Reordering is a
 tool of its own: `todoist.sections.reorder` and `todoist.labels.reorder` set one `order` position and change

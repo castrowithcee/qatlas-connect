@@ -3,8 +3,6 @@ package vault
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
@@ -14,7 +12,8 @@ var ErrAlreadyEncrypted = errors.New("the vault is already encrypted")
 
 // Encrypt turns an absent or unencrypted vault into an encrypted one: it generates a fresh key pair, wraps
 // the private key with passphrase, and encrypts whatever document already exists, or an empty one for a
-// vault that did not exist yet. The plaintext document is removed only once the encrypted one is complete.
+// vault that did not exist yet. The plaintext document is removed only once the encrypted one is complete. Files
+// of an earlier key beside it are kept in a directory of their own; see EarlierVaults.
 // Called on a vault that is already encrypted, it changes nothing and reports ErrAlreadyEncrypted; 'qconnect
 // vault passphrase' is the way to change the passphrase of one.
 func (v *Vault) Encrypt(passphrase string) error {
@@ -46,23 +45,16 @@ func (v *Vault) Encrypt(passphrase string) error {
 	return nil
 }
 
-// encryptPlain encrypts the unencrypted vault. An approvals.age, tokens.age or settings.age beside its
-// plaintext document is what an interrupted switch to unencrypted of an earlier release left behind; it is
-// sealed to a key that is gone and would stand in the way of every new approval, agent token or setting.
+// encryptPlain encrypts the unencrypted vault, after moving what is left of an earlier encrypted one aside; see
+// setAside.
 func (v *Vault) encryptPlain(passphrase string) error {
 	unlock, err := v.lockApprovals()
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	if state, err := v.State(); err != nil {
+	if err := v.setAside(); err != nil {
 		return err
-	} else if state == StateUnencrypted {
-		for _, name := range []string{approvalsFile, tokensFile, settingsFile} {
-			if err := os.Remove(filepath.Join(v.dir, name)); err != nil && !isNotExist(err) {
-				return err
-			}
-		}
 	}
 	return mapDocumentErr(v.kv.Encrypt(passphrase))
 }
