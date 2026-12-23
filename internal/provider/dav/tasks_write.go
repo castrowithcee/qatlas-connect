@@ -57,22 +57,8 @@ func NewTaskDraft(op, productID string, input TaskInput) (*TaskDraft, error) {
 	if draft.description, ok = ValidText(input.Description, MaxTaskDescription, true); !ok {
 		return nil, provider.Fail(op, "description must be at most 4096 bytes without control characters")
 	}
-	switch status := strings.ToUpper(input.Status); status {
-	case "":
-		draft.status = "NEEDS-ACTION"
-	case "NEEDS-ACTION", "IN-PROCESS", "COMPLETED", "CANCELLED":
-		draft.status = status
-	default:
-		return nil, provider.Fail(op, "status must be NEEDS-ACTION, IN-PROCESS, COMPLETED, or CANCELLED")
-	}
-	if draft.priority < 0 || draft.priority > 9 {
-		return nil, provider.Fail(op, "priority must be between 0 and 9")
-	}
-	if draft.percent < 0 || draft.percent > 100 || draft.status == "COMPLETED" && draft.percent != 0 && draft.percent != 100 {
-		return nil, provider.Fail(op, "percent must be between 0 and 100, and 100 for a completed task")
-	}
-	if draft.status == "COMPLETED" {
-		draft.percent = 100
+	if err := draft.setState(op, input.Status); err != nil {
+		return nil, err
 	}
 	if input.Due != "" {
 		due, err := dueProp(input.Due)
@@ -81,15 +67,8 @@ func NewTaskDraft(op, productID string, input TaskInput) (*TaskDraft, error) {
 		}
 		draft.due = due
 	}
-	if len(input.Categories) > maxTaskCategories {
-		return nil, provider.Fail(op, "a task takes at most 20 categories")
-	}
-	for _, entry := range input.Categories {
-		name, ok := ValidText(strings.TrimSpace(entry), maxCategoryLength, false)
-		if !ok || name == "" {
-			return nil, provider.Fail(op, "a category must be 1 to 64 bytes without control characters")
-		}
-		draft.categories = append(draft.categories, name)
+	if err := draft.setCategories(op, input.Categories); err != nil {
+		return nil, err
 	}
 	if input.ParentUID != "" {
 		if draft.parent, ok = ValidText(input.ParentUID, maxEventTextLength, false); !ok || strings.TrimSpace(draft.parent) == "" {
@@ -100,6 +79,42 @@ func NewTaskDraft(op, productID string, input TaskInput) (*TaskDraft, error) {
 		return nil, err
 	}
 	return draft, nil
+}
+
+// setState validates the status and keeps priority and percent consistent with it.
+func (draft *TaskDraft) setState(op, input string) error {
+	switch status := strings.ToUpper(input); status {
+	case "":
+		draft.status = "NEEDS-ACTION"
+	case "NEEDS-ACTION", "IN-PROCESS", "COMPLETED", "CANCELLED":
+		draft.status = status
+	default:
+		return provider.Fail(op, "status must be NEEDS-ACTION, IN-PROCESS, COMPLETED, or CANCELLED")
+	}
+	if draft.priority < 0 || draft.priority > 9 {
+		return provider.Fail(op, "priority must be between 0 and 9")
+	}
+	if draft.percent < 0 || draft.percent > 100 || draft.status == "COMPLETED" && draft.percent != 0 && draft.percent != 100 {
+		return provider.Fail(op, "percent must be between 0 and 100, and 100 for a completed task")
+	}
+	if draft.status == "COMPLETED" {
+		draft.percent = 100
+	}
+	return nil
+}
+
+func (draft *TaskDraft) setCategories(op string, categories []string) error {
+	if len(categories) > maxTaskCategories {
+		return provider.Fail(op, "a task takes at most 20 categories")
+	}
+	for _, entry := range categories {
+		name, ok := ValidText(strings.TrimSpace(entry), maxCategoryLength, false)
+		if !ok || name == "" {
+			return provider.Fail(op, "a category must be 1 to 64 bytes without control characters")
+		}
+		draft.categories = append(draft.categories, name)
+	}
+	return nil
 }
 
 func dueProp(value string) (*ical.Prop, error) {
