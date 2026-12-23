@@ -765,7 +765,7 @@ const (
 	tRenderNoToolIsOffered                   textID = "RenderNoToolIsOffered"
 	tRenderOf                                textID = "RenderOf"
 	tRenderOfTicked                          textID = "RenderOfTicked"
-	tSecretNothingToSetUp                    textID = "SecretNothingToSetUp"
+	tSecretStorageKeyringHint                textID = "SecretStorageKeyringHint"
 	tSecretStorageVaultHint                  textID = "SecretStorageVaultHint"
 	tSecretStorageEnvHint                    textID = "SecretStorageEnvHint"
 	tSecretSystemKeyringKeepsTheSecrets      textID = "SecretSystemKeyringKeepsTheSecrets"

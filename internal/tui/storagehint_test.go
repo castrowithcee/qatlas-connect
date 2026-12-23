@@ -34,7 +34,7 @@ func TestStorageHintFollowsTheChoice(t *testing.T) {
 		}, []string{storageVault, storageKeyring}},
 	}
 	for name, form := range forms {
-		t.Run(name, func(t *testing.T) {
+		eachPlatform(t, name, func(t *testing.T) {
 			eachLanguage(t, func(t *testing.T) {
 				m, _, _, _, _ := newStoreModel(t)
 				m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
@@ -46,6 +46,19 @@ func TestStorageHintFollowsTheChoice(t *testing.T) {
 					assertStorageHint(t, m, choice)
 				}
 			})
+		})
+	}
+}
+
+// eachPlatform runs body once per supported system, whose keyrings have names of different length.
+func eachPlatform(t *testing.T, name string, body func(t *testing.T)) {
+	t.Helper()
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		t.Run(name+"/"+goos, func(t *testing.T) {
+			old := platform
+			platform = goos
+			t.Cleanup(func() { platform = old })
+			body(t)
 		})
 	}
 }
