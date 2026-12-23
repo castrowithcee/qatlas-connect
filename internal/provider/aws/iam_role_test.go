@@ -259,6 +259,44 @@ func TestIAMCreateRole(t *testing.T) {
 	}
 }
 
+// The sign-in session duration is sent and returned only when given; a value out of range is refused before a
+// request.
+func TestIAMCreateRoleSigninSessionDuration(t *testing.T) {
+	f := direct(func(sent, int) reply {
+		return iamAnswer("CreateRole", `<Role>`+iamRoleXML(`%7B%7D`)+`<MaxSigninSessionDuration>86400</MaxSigninSessionDuration></Role>`)
+	})
+	e := iamWriteEnv(t, f, "aws.iam.role.create")
+	args := strings.TrimSuffix(trustArgs(ec2Trust), "}")
+
+	if _, err := e.invokeConfirmed("aws.iam.role.create", args+`}`, true); err != nil {
+		t.Fatal(err)
+	}
+	form := f.requests[len(f.requests)-1].form
+	if form.Has("MaxSigninSessionDuration") || len(form) != 4 {
+		t.Errorf("form without the duration = %v", form)
+	}
+
+	text, err := e.invokeConfirmed("aws.iam.role.create", args+`,"max_signin_session_duration":86400}`, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form = f.requests[len(f.requests)-1].form
+	if form.Get("MaxSigninSessionDuration") != "86400" || len(form) != 5 {
+		t.Errorf("form = %v", form)
+	}
+	if role, _ := decodeResult(t, text)["role"].(map[string]any); role["max_signin_session_duration"] != float64(86400) {
+		t.Errorf("result role = %v", role)
+	}
+
+	before := len(f.requests)
+	for _, bad := range []string{"3599", "7776001", "3600.5", `"3600"`} {
+		_, err := e.invokeConfirmed("aws.iam.role.create", args+`,"max_signin_session_duration":`+bad+`}`, true)
+		if !isInvalidRequest(err) || len(f.requests) != before {
+			t.Errorf("%s: %v after %d requests", bad, err, len(f.requests)-before)
+		}
+	}
+}
+
 // UpdateAssumeRolePolicy passes a malformed document AWS refuses as an invalid request of AWS; DeleteRole keeps
 // the conflict of a role that still has attachments.
 func TestIAMRoleWriteErrors(t *testing.T) {
