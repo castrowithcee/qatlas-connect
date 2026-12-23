@@ -210,8 +210,8 @@ var dataPurgeRun = capability.Descriptor{
 		"instance; Matomo refuses it when its administrators disabled purge settings. Matomo asks for a password " +
 		"confirmation: the credential needs the secret role " + rolePasswordConfirmation + ", which no argument " +
 		"carries. Sent once and never repeated; offered only where a connection's tools list names it",
-	Tags: []string{"matomo", "gdpr", "privacy", "purge", "retention", "instance"},
-	Risk: eraseRisk(capability.EffectExecute, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
+	Tags: []string{"matomo", "gdpr", "privacy", "purge", "retention", "delete", "instance"},
+	Risk: eraseRisk(capability.EffectDelete, rawDataSensitive), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema:  json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"executed":{"type":"boolean"}},"required":["executed"],"additionalProperties":false}`),
 	Fields:       []capability.Field{{Name: "executed", Description: "True once Matomo ran the purge"}},

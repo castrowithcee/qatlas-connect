@@ -151,7 +151,8 @@ immediate and final). The rules per object are on the page of its tool group. Ea
 without retry; after a timeout or a 5xx answer the result is reported as uncertain.
 
 Every delete tool (pages, books, chapters, shelves, comments, attachments, images) requires a tool allow list and is part of no profile. A connection offers one only when its `tools`
-list names it; a connection that selects by `effects` does not offer them.
+list names it; a connection that selects by `effects` does not offer them. The same holds for `books.update` and
+`shelves.update`, because they can delete a cover image, see [Cover images](content.md#cover-images).
 On a connection with targets, deleting the object a target names is allowed where the binding reaches it (a
 chapter needs a book or shelf target), but the target then points at nothing.
 
