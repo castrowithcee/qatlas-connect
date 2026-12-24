@@ -103,6 +103,21 @@ func (s *CallSecrets) Get(ctx context.Context, credential, role string, scope va
 	return result.Value, result.Found, err
 }
 
+// Approved returns vault.ErrApprovalRequired unless the vault approved the connection scope describes as it is now.
+func (s *CallSecrets) Approved(ctx context.Context, scope vault.Scope) error {
+	return s.section(ctx, scope, func(held *kitvaultproc.Held) error {
+		d, err := s.process.current(held)
+		if err != nil {
+			return err
+		}
+		defer d.wipe()
+		if !d.Bindings.Allows(scope, scope.Credential) {
+			return &kitvaultproc.Error{Code: codeApproval}
+		}
+		return nil
+	})
+}
+
 // StoreRefreshToken is Client.StoreRefreshToken within the process.
 func (s *CallSecrets) StoreRefreshToken(ctx context.Context, credential string, scope vault.Scope, old,
 	rotated string) (string, error) {

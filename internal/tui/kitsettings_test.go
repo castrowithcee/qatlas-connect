@@ -34,7 +34,8 @@ func TestRebindingAKeyWritesTheSameFileForEveryVersion(t *testing.T) {
 			mustNoError(t, os.WriteFile(path, []byte(tc.file), 0o600))
 			m.prefs, _ = kitprefs.LoadWarnings(path, PrefsSchema())
 		} else {
-			mustNoError(t, m.savePrefs(m.prefs))
+			_, err := m.savePrefs(m.prefs, m.prefs)
+			mustNoError(t, err)
 		}
 		applyKeys(m.prefs.Keys)
 		setLanguage(kitprefs.LanguageEnglish)

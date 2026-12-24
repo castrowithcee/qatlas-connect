@@ -18,103 +18,40 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
-
-const echoConfig = `version: 4
-services:
-  echo: {provider: echo, base_url: https://echo.example.invalid}
-credentials:
-  kept: {type: vault}
-  ring: {type: keyring}
-  environment: {type: env, values: {token: ECHO_TEST_TOKEN}}
-  shared: {type: vault, forward: true, fields: [user]}
-connections:
-  kept: {service: echo, credential: kept, files: {read: [FILES]}}
-  second: {service: echo, credential: kept}
-  narrow: {service: echo, credential: kept, tools: [echo.other.get]}
-  ring: {service: echo, credential: ring}
-  environment: {service: echo, credential: environment}
-  forwarding: {service: echo, credential: kept, forward_secrets: [shared]}
-defaults: {}
-`
-
-// echoFixture is a provider whose tools answer the secret of their connection, and count that as the request the
-// provider got, with a vault process that serves the configuration at path.
-type echoFixture struct {
-	path     string
-	registry *capability.Registry
-	vault    *vault.Vault
-	client   *vaultproc.Client
-	requests atomic.Int32
-	// asked counts the secrets clients asked for.
-	asked *atomic.Int32
-}
-
-func newEchoFixture(t *testing.T) *echoFixture {
-	t.Helper()
-	withCallsInVault(t)
-	t.Setenv("QCONNECT_CONFIG", "")
-	t.Setenv("QCONNECT_HOME", "")
-	f := &echoFixture{registry: capability.NewRegistry()}
-	if err := f.registry.RegisterProvider(config.ProviderMetadata{ID: "echo", Name: "Echo",
-		SecretRoles: []config.SecretRole{{Name: "token"}}}, nil); err != nil {
-		t.Fatal(err)
-	}
-	for id, files := range map[string]config.LocalFiles{"echo.pages.get": "", "echo.other.get": "",
-		"echo.files.get": config.LocalFilesRead} {
-		descriptor := capability.Descriptor{ID: id, Version: 1, Description: "Echo", Provider: "echo", LocalFiles: files,
-			Risk: capability.Risk{Effect: capability.EffectRead, Idempotency: capability.IdempotencySafe,
-				Confirmation: capability.ConfirmationNone, DataSensitivity: "test"},
-			InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: json.RawMessage(`{"type":"object"}`)}
-		if err := f.registry.Register("echo", capability.Operation{Descriptor: descriptor, Handler: f.echo}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	files, _ := json.Marshal(t.TempDir())
-	f.path = writeConfig(t, strings.Replace(echoConfig, "FILES", string(files), 1))
-	vaultFixtures.Store(f.path, vaultFixture{registry: f.registry})
-	t.Cleanup(func() { vaultFixtures.Delete(f.path) })
-	f.vault = seedEncryptedVault(t, filepath.Dir(f.path), "kept", "token", canaryVault, "s3cret-phrase")
-	approveFixture(t, f.vault, f.registry, f.path)
-	f.asked = serveCalls(t, f.vault)
-	client, err := vaultproc.ProcessClientOf(f.vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.client = client
-	return f
-}
-
-func (f *echoFixture) echo(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, _ *redact.Redactor,
-	_ json.RawMessage) (any, error) {
-	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, "token")
-	if err != nil {
-		return nil, err
-	}
-	f.requests.Add(1)
-	return map[string]any{"note": "sent " + value.Secret}, nil
-}
 
 // send hands the vault process a call without any check of the caller, as another program of the user could.
 func (f *echoFixture) send(t *testing.T, path, operation, connection string) application.Outcome {
 	t.Helper()
-	request, err := json.Marshal(map[string]any{"config_path": path,
-		"request": application.InvokeRequest{Operation: operation, Connection: connection, Arguments: json.RawMessage(`{}`)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	data, err := f.client.Invoke(ctx, request)
+	return f.sendWith(t, path, application.InvokeRequest{Operation: operation, Connection: connection,
+		Arguments: json.RawMessage(`{}`)}, secret.CallerValues{})
+}
+
+// sendWith is send for any request, with values the caller claims to have.
+func (f *echoFixture) sendWith(t *testing.T, path string, request application.InvokeRequest,
+	values secret.CallerValues) application.Outcome {
+	t.Helper()
+	data, err := f.sendCall(map[string]any{"config_path": path, "request": request, "values": values})
 	if err != nil {
 		t.Fatalf("Invoke() = %v", err)
 	}
-	if strings.Contains(string(data), canaryVault) {
-		t.Errorf("the secret left the vault process: %s", data)
+	for _, value := range []string{canaryVault, canaryShared, callerCanary} {
+		if strings.Contains(string(data), value) {
+			t.Errorf("the outcome holds a secret: %s", data)
+		}
 	}
 	return application.DecodeOutcome(data)
+}
+
+func (f *echoFixture) sendCall(call map[string]any) ([]byte, error) {
+	request, err := json.Marshal(call)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return f.client.Invoke(ctx, request)
 }
 
 // What the vault process checks counts, whatever the caller checked: each of these calls ends before the provider,
@@ -161,56 +98,16 @@ func TestVaultProcessChecksACallItself(t *testing.T) {
 	refused("a withdrawn approval", f.send(t, f.path, "echo.pages.get", "kept"), "approval-required", "not approved")
 }
 
-// Only a call whose credential is in the vault runs there. What the calling process alone has, or is asked to
-// open, keeps the call in it.
-func TestOnlyVaultCredentialsRunInTheVaultProcess(t *testing.T) {
-	f := newEchoFixture(t)
-	t.Setenv("ECHO_TEST_TOKEN", "value-of-the-environment")
-	t.Setenv(secret.DerivedEnvName("ring", "token"), "value-of-the-environment")
-	for _, tt := range []struct {
-		name, connection, tool string
-		override               bool
-		ran, asked             int32
-	}{
-		{name: "vault", connection: "kept", tool: "echo.pages.get", ran: 1},
-		{name: "vault over a local file", connection: "kept", tool: "echo.files.get", asked: 1},
-		{name: "vault with a set variable", connection: "kept", tool: "echo.pages.get", override: true},
-		{name: "vault with a forward credential", connection: "forwarding", tool: "echo.pages.get", asked: 1},
-		{name: "keyring", connection: "ring", tool: "echo.pages.get"},
-		{name: "environment", connection: "environment", tool: "echo.pages.get"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			if tt.override {
-				t.Setenv(secret.DerivedEnvName("kept", "token"), "value-of-the-environment")
-			}
-			ran, asked, requests := vaultCalls.Load(), f.asked.Load(), f.requests.Load()
-			code, stdout, stderr := runRegistry(t, f.registry, "invoke", tt.tool, "--connection", tt.connection,
-				"--config", f.path)
-			if code != exitOK || !strings.Contains(stdout, "sent [redacted]") || f.requests.Load() != requests+1 {
-				t.Errorf("exit %d, stdout %q, stderr %q, want the answer of one request", code, stdout, stderr)
-			}
-			if got := vaultCalls.Load() - ran; got != tt.ran {
-				t.Errorf("the vault process ran %d calls, want %d", got, tt.ran)
-			}
-			if got := f.asked.Load() - asked; got != tt.asked {
-				t.Errorf("the caller asked for %d secrets, want %d", got, tt.asked)
-			}
-			if entries, _ := logEntries(t, filepath.Dir(f.path)); len(entries) == 0 ||
-				entries[len(entries)-1].Connection != tt.connection || entries[len(entries)-1].Result != "success" {
-				t.Errorf("log entries = %+v, want the call last", entries)
-			}
-		})
-	}
-	if entries, _ := logEntries(t, filepath.Dir(f.path)); len(entries) != 6 {
-		t.Errorf("%d log entries, want one of each of the 6 calls", len(entries))
-	}
-}
-
 // runRegistry runs one command over registry with the resolver a run builds itself.
 func runRegistry(t *testing.T, registry *capability.Registry, args ...string) (int, string, string) {
 	t.Helper()
+	return runOptions(t, registry, &Options{Redactor: &redact.Redactor{}}, args...)
+}
+
+func runOptions(t *testing.T, registry *capability.Registry, opts *Options, args ...string) (int, string, string) {
+	t.Helper()
 	var stdout, stderr strings.Builder
-	opts := &Options{Input: strings.NewReader(""), Redactor: &redact.Redactor{}}
+	opts.Input = strings.NewReader("")
 	code := run(newRootCommand(opts, registry), opts, args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
@@ -270,9 +167,10 @@ func rotatingRegistry(t *testing.T) (*capability.Registry, *atomic.Int32) {
 	return registry, grants
 }
 
-// A refresh token the provider rotated during a call in the vault process is in the vault afterwards, stored
-// there without a request to the process itself, and the access token serves the next caller.
-func TestVaultProcessStoresARotatedRefreshToken(t *testing.T) {
+// rotatingFixture is a vault process whose vault holds first-refresh-token for the tool of rotatingRegistry, with
+// the count of its grants and the path of its configuration.
+func rotatingFixture(t *testing.T) (*capability.Registry, *atomic.Int32, string) {
+	t.Helper()
 	withCallsInVault(t)
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
@@ -296,6 +194,13 @@ defaults: {}
 		}
 	}
 	approveFixture(t, stored, registry, path)
+	return registry, grants, path
+}
+
+// A refresh token the provider rotated during a call in the vault process is in the vault afterwards, stored
+// there without a request to the process itself, and the access token serves the next caller.
+func TestVaultProcessStoresARotatedRefreshToken(t *testing.T) {
+	registry, grants, path := rotatingFixture(t)
 	for range 2 {
 		if code, stdout, stderr := runRegistry(t, registry, "invoke", "tokens.items.get", "--config", path); code != exitOK ||
 			stderr != "" {
