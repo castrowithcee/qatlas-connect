@@ -1,0 +1,11 @@
+{
+  "package": ".",
+  "versionVariable": "github.com/castrowithcee/qatlas-connect/internal/cli.version",
+  "targets": ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64"],
+  "manpageCommand": ["go", "run", "./cmd/gen-man", "-version", "{version}", "-output", "{dir}"],
+  "files": [{"source": "LICENSE", "path": "share/doc/qconnect/LICENSE"}],
+  "installer": {
+    "displayName": "Qatlas Connect",
+    "nextStep": "Next: run `qconnect` (press g to connect a provider) or `qconnect web`."
+  }
+}
