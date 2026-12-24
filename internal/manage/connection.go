@@ -26,11 +26,7 @@ func ProviderServices(cfg *config.Config, provider string) []string {
 func ProviderCredentials(cfg *config.Config, provider string) []string {
 	var names []string
 	for name, cred := range cfg.Credentials {
-		if cred.Forward {
-			continue
-		}
-		switch CredentialProvider(cfg, name, cred) {
-		case provider, "":
+		if credentialServes(cfg, name, cred, provider) {
 			names = append(names, name)
 		}
 	}

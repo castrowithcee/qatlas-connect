@@ -42,11 +42,10 @@ func LockClient(ctx context.Context, client *Client) (locked bool, err error) {
 	return true, nil
 }
 
-// EndReplaced ends the vault process that answered replaced (replaced is that error, from Status or any
-// other call) for longer than a handover takes, one whose handover did not finish, and waits until it is
-// gone. It returns the id of the process ended, 0 where it ended none. The caller has asked no secret of
-// it; the next unlock asks for the passphrase again.
-func EndReplaced(ctx context.Context, client *Client, replaced error) (pid int, err error) {
+// EndReplaced ends the vault process that answered ErrReplaced for longer than a handover takes, one whose
+// handover did not finish, and waits until it is gone. It returns the id of the process ended, 0 where it
+// ended none. The caller has asked no secret of it; the next unlock asks for the passphrase again.
+func EndReplaced(ctx context.Context, client *Client) (pid int, err error) {
 	pid, err = client.lock(ctx)
 	if err != nil && !errors.Is(err, ErrNotRunning) {
 		return 0, err

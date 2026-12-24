@@ -298,27 +298,11 @@ func readSecret(c *cobra.Command) (string, error) {
 	return value, nil
 }
 
-func fallbackPath(secrets *secret.Resolver) string {
-	if f := secrets.Plaintext(); f != nil {
-		return f.Path()
-	}
-	return secret.FileName
-}
-
 func exactlyTwoArgs(_ *cobra.Command, args []string) error {
 	if len(args) != 2 {
 		return newSyntaxError(fmt.Errorf("expected a credential name and a secret role, got %d arguments", len(args)))
 	}
 	return nil
-}
-
-func contains(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
 }
 
 // confirmDelete asks a destructive question once the admin check has passed. A terminal that vanishes
