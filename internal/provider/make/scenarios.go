@@ -80,7 +80,7 @@ var scenariosList = capability.Descriptor{
 	Title:   "List Make scenarios",
 	Description: "List the scenarios of the connection's bound team, restricted to its scenario allow-list " +
 		"when it has one; page by page with a numeric offset",
-	Tags:        []string{"make", "scenarios", "list", "automation"},
+	Tags: []string{"make", "scenarios", "list", "automation"}, DescribedFields: scenariosListDescribed,
 	Risk:        makeReadRisk,
 	Provider:    Provider,
 	InputSchema: json.RawMessage(scenarioListInput),
