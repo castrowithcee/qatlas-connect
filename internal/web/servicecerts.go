@@ -31,7 +31,7 @@ func (s *Server) handleServiceCerts(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
 		return
 	}
-	s.renderServiceCerts(w, r.PathValue("name"), s.takeNotice(), "")
+	s.renderServiceCerts(w, r.PathValue("name"), s.takeNotice(r), "")
 }
 
 // renderServiceCerts draws the page of service name with the notice and error given.
@@ -93,8 +93,8 @@ func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request) {
 		s.renderServiceCerts(w, name, "", s.saveFailure(err))
 		return
 	}
-	s.setNotice(withWarning(serviceCertsNotice(saved), saved.Warning))
-	s.redirect(w, r, "/services/"+url.PathEscape(name)+"/certificates")
+	s.redirectWithNotice(w, r, "/services/"+url.PathEscape(name)+"/certificates",
+		withWarning(serviceCertsNotice(saved), saved.Warning))
 }
 
 // serviceCertsNotice says what a saved certificate change means for the approvals of the service's connections.

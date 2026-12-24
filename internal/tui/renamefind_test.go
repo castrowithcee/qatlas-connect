@@ -182,8 +182,8 @@ func TestHandRenamedConnectionIsNoticedAndAdopted(t *testing.T) {
 	}
 
 	press(t, m, "esc")
-	if m.screen != screenFindings || m.rename != nil || !strings.Contains(m.status, "nothing was adopted") {
-		t.Fatalf("esc = screen %v status %q, want the findings again", m.screen, m.status)
+	if m.screen != screenFindings || m.rename != nil || !strings.Contains(m.said(), "nothing was adopted") {
+		t.Fatalf("esc = screen %v status %q, want the findings again", m.screen, m.said())
 	}
 	approvals := s.approvals(t)
 	if _, ok := approvals["personal"]; !ok || approvals["main"].ConnectionID != "" {
@@ -194,8 +194,8 @@ func TestHandRenamedConnectionIsNoticedAndAdopted(t *testing.T) {
 	if m.fail != "" || m.screen != screenList {
 		t.Fatalf("confirming = screen %v fail %q", m.screen, m.fail)
 	}
-	if !strings.Contains(m.status, "Adopted the rename of connection personal to main") {
-		t.Errorf("status = %q", m.status)
+	if !strings.Contains(m.said(), "Adopted the rename of connection personal to main") {
+		t.Errorf("status = %q", m.said())
 	}
 	approvals = s.approvals(t)
 	if _, ok := approvals["personal"]; ok {
@@ -224,8 +224,8 @@ func TestApproveAllKeepsTheApprovalOfAHandRename(t *testing.T) {
 		t.Errorf("the confirmation does not tell what stays:\n%s", view)
 	}
 	pump(t, m, "y")
-	if m.fail != "" || strings.Contains(m.status, "stale") {
-		t.Fatalf("approving all: fail %q status %q", m.fail, m.status)
+	if m.fail != "" || strings.Contains(m.said(), "stale") {
+		t.Fatalf("approving all: fail %q status %q", m.fail, m.said())
 	}
 	if _, ok := s.approvals(t)["personal"]; !ok {
 		t.Error("approving all removed the approval of the hand rename")
@@ -257,8 +257,8 @@ func TestUnfinishedConnectionRenameIsNoticedAndFinished(t *testing.T) {
 		t.Error("a connection's rename is offered to be put back")
 	}
 	press(t, m, "B")
-	if m.screen != screenFindings || m.rename != nil || m.status == "" {
-		t.Fatalf("b = screen %v status %q, want a refusal on the findings", m.screen, m.status)
+	if m.screen != screenFindings || m.rename != nil || m.said() == "" {
+		t.Fatalf("b = screen %v status %q, want a refusal on the findings", m.screen, m.said())
 	}
 
 	pump(t, m, "enter")
@@ -366,8 +366,8 @@ func TestUnfinishedCredentialRenameIsFinishedOrPutBack(t *testing.T) {
 		if _, ok := mustLoad(t, s.store).Credentials["reader"]; !ok {
 			t.Error("the configuration changed")
 		}
-		if !strings.Contains(m.status, "Put credential reader back") {
-			t.Errorf("status = %q", m.status)
+		if !strings.Contains(m.said(), "Put credential reader back") {
+			t.Errorf("status = %q", m.said())
 		}
 	})
 }
@@ -440,15 +440,15 @@ func TestFindingsWithNothingFoundOrLocked(t *testing.T) {
 		t.Error("down reaches a hint line that is not there")
 	}
 	runRenamesCommand(t, m)
-	if m.screen != screenList || !strings.Contains(m.status, "No renames found") {
-		t.Errorf("the renames command with nothing found = screen %v status %q", m.screen, m.status)
+	if m.screen != screenList || !strings.Contains(m.said(), "No renames found") {
+		t.Errorf("the renames command with nothing found = screen %v status %q", m.screen, m.said())
 	}
 
 	locked := openApprovalModel(t, s.store, s.dir)
 	openSectionByName(t, locked, sectionConnections)
 	runRenamesCommand(t, locked)
-	if locked.screen != screenList || !strings.Contains(locked.status, "locked") {
-		t.Errorf("f with a locked vault = screen %v status %q", locked.screen, locked.status)
+	if locked.screen != screenList || !strings.Contains(locked.said(), "locked") {
+		t.Errorf("f with a locked vault = screen %v status %q", locked.screen, locked.said())
 	}
 }
 

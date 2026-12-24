@@ -278,7 +278,7 @@ func TestNewAsksEmptyOrFromExistingWithSearch(t *testing.T) {
 		t.Fatalf("n: screen %v, want the question", m.screen)
 	}
 	view := screenOf(m)
-	for _, want := range []string{"New connection", "> empty", "from existing connection…", "↑ up  ↓ down",
+	for _, want := range []string{"New connection", "> empty", "from existing connection…",
 		"enter choose", "esc cancel"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the question does not show %q:\n%s", want, view)

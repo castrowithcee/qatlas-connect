@@ -183,7 +183,7 @@ func TestRequestsShowForEveryStateOfTheVault(t *testing.T) {
 				t.Errorf("note about the connection approvals shown = %v, want %v:\n%s", got, tt.note != "", view)
 			}
 			// The list's enter opens the request; it is not the unlock key of the empty list.
-			if tt.state == "locked" && (!strings.Contains(view, "enter choose") || strings.Contains(view, "enter unlock")) {
+			if tt.state == "locked" && (!strings.Contains(view, "enter open") || strings.Contains(view, "enter unlock")) {
 				t.Errorf("a locked vault does not take enter away from the request:\n%s", view)
 			}
 		})
@@ -251,8 +251,8 @@ func TestRequestDetailShowsGroupsTicksAndReason(t *testing.T) {
 	}
 	press(t, w.m, "a")
 	press(t, w.m, "y")
-	if len(w.openRequests()) != 1 || !strings.Contains(w.m.status, "Tick at least one tool") {
-		t.Errorf("deciding with nothing ticked: status %q", w.m.status)
+	if len(w.openRequests()) != 1 || !strings.Contains(w.m.said(), "Tick at least one tool") {
+		t.Errorf("deciding with nothing ticked: status %q", w.m.said())
 	}
 }
 
@@ -272,9 +272,9 @@ func TestRequestAcceptTickedToolsOfAListedConnection(t *testing.T) {
 	if len(open) != 1 || !slices.Equal(open[0].Tools, []string{"wiki.pages.update"}) {
 		t.Errorf("open requests = %+v, want only wiki.pages.update", open)
 	}
-	if w.m.screen != screenList || !strings.Contains(w.m.status, "Accepted 2 tool(s) for listed") ||
-		!strings.Contains(w.m.status, "1 tool(s) stay open") {
-		t.Errorf("screen %v, status %q", w.m.screen, w.m.status)
+	if w.m.screen != screenList || !strings.Contains(w.m.said(), "Accepted 2 tool(s) for listed") ||
+		!strings.Contains(w.m.said(), "1 tool(s) stay open") {
+		t.Errorf("screen %v, status %q", w.m.screen, w.m.said())
 	}
 }
 
@@ -287,8 +287,8 @@ func TestRequestDeclineAndBlock(t *testing.T) {
 	if got := w.config().Connections["listed"]; !slices.Equal(got.Tools, before.Tools) || len(got.BlockedTools) != 0 {
 		t.Errorf("declining changed the connection: %+v", got)
 	}
-	if len(w.openRequests()) != 0 || !strings.Contains(w.m.status, "Declined 1 tool(s) for listed") {
-		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.status)
+	if len(w.openRequests()) != 0 || !strings.Contains(w.m.said(), "Declined 1 tool(s) for listed") {
+		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.said())
 	}
 
 	w.ask("listed", "", "wiki.pages.delete")
@@ -298,8 +298,8 @@ func TestRequestDeclineAndBlock(t *testing.T) {
 	if !slices.Equal(got.BlockedTools, []string{"wiki.pages.delete"}) || !slices.Equal(got.Tools, before.Tools) {
 		t.Errorf("blocking: %+v", got)
 	}
-	if len(w.openRequests()) != 0 || !strings.Contains(w.m.status, "Blocked 1 tool(s) for listed") {
-		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.status)
+	if len(w.openRequests()) != 0 || !strings.Contains(w.m.said(), "Blocked 1 tool(s) for listed") {
+		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.said())
 	}
 }
 
@@ -310,7 +310,7 @@ func TestRequestAcceptOnAConnectionByEffectAsksHow(t *testing.T) {
 	w.onRequest()
 	press(t, w.m, "y")
 	if w.m.requestChoice == nil {
-		t.Fatalf("no choice opened, status %q fail %q", w.m.status, w.m.fail)
+		t.Fatalf("no choice opened, status %q fail %q", w.m.said(), w.m.fail)
 	}
 	view := flatText(w.m.render())
 	for _, want := range []string{"Add the effects", "Switch to a tools list", "create: 1 tools now", "delete: 1 tools now",
@@ -396,8 +396,8 @@ func TestRequestDecisionNeedsTheAdminSessionAndApproves(t *testing.T) {
 	if w.m.fail != "" {
 		t.Fatalf("fail = %q", w.m.fail)
 	}
-	if !strings.Contains(w.m.status, "Accepted 1 tool(s) for vaulted") || !strings.Contains(w.m.status, "connection approved") {
-		t.Errorf("status = %q", w.m.status)
+	if !strings.Contains(w.m.said(), "Accepted 1 tool(s) for vaulted") || !strings.Contains(w.m.said(), "connection approved") {
+		t.Errorf("status = %q", w.m.said())
 	}
 	if !isApproved(t, w.dir, requestPassphrase, w.config(), "vaulted") {
 		t.Error("accepting did not approve the connection")

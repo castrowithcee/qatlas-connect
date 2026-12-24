@@ -300,7 +300,7 @@ func (m *Model) updateRequestDetail(key tea.KeyPressMsg) tea.Cmd {
 func (m *Model) selectionOf(r manage.OpenRequest) (manage.RequestSelection, bool) {
 	ticked := m.tickedEntries(r)
 	if len(ticked) == 0 {
-		m.status = tr(tRequestNoneTicked)
+		m.say(tr(tRequestNoneTicked))
 		return manage.RequestSelection{}, false
 	}
 	return manage.RequestSelection{Request: r.ID, Tools: ticked}, true
@@ -363,7 +363,7 @@ type requestDecisionMsg struct {
 func (m *Model) decideRequest(in manage.RequestDecision) tea.Cmd {
 	return m.requireAdmin(func() tea.Cmd {
 		if m.vaultBusy {
-			m.status = tr(tVaultWriteBusy)
+			m.say(tr(tVaultWriteBusy))
 			return nil
 		}
 		// requireAdmin has just proven the passphrase; with an admin session time of 0 no session holds it.
@@ -436,7 +436,10 @@ func (m *Model) handleRequestDecision(msg requestDecisionMsg) tea.Cmd {
 	for _, w := range res.Warnings {
 		status += tr(tNoteWarning, m.redactor.Apply(w))
 	}
-	m.status = status
+	m.done(status)
+	if len(res.Warnings) > 0 || res.Approval.State == manage.ApprovalStaysOpen {
+		m.addWarned("")
+	}
 	return cmd
 }
 

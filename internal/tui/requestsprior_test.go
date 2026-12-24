@@ -95,8 +95,8 @@ func TestRequestAcceptApprovesOnlyAConnectionThatWasNotOpen(t *testing.T) {
 					typeText(t, w.m, requestPassphrase)
 					pump(t, w.m, "enter")
 				}
-				if w.m.fail != "" || !strings.Contains(w.m.status, s.status) {
-					t.Errorf("fail %q, status %q, want %q", w.m.fail, w.m.status, s.status)
+				if w.m.fail != "" || !strings.Contains(w.m.said(), s.status) {
+					t.Errorf("fail %q, status %q, want %q", w.m.fail, w.m.said(), s.status)
 				}
 				if s.name == "locked" {
 					return

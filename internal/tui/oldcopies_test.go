@@ -23,7 +23,7 @@ func TestUnlockDeletesPlainCopies(t *testing.T) {
 	if _, err := os.Stat(copied); !os.IsNotExist(err) {
 		t.Errorf("the copy: %v, want it gone", err)
 	}
-	if !strings.Contains(m.status, "old copies of the vault deleted from backups/: 1") {
-		t.Errorf("status = %q", m.status)
+	if !strings.Contains(m.said(), "old copies of the vault deleted from backups/: 1") {
+		t.Errorf("status = %q", m.said())
 	}
 }

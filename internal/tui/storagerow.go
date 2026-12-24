@@ -51,7 +51,7 @@ func (m *Model) dropUnusableKeyring() {
 		}
 	}
 	if !changed {
-		m.pristine = m.formState()
+		m.keepPristine()
 	}
 }
 
@@ -79,41 +79,8 @@ func (m *Model) refuseKeyring(previous string) bool {
 }
 
 // takeRowKey takes a key of the focused row that the kit form must not see.
-func (m *Model) takeRowKey(key tea.KeyPressMsg) (tea.Cmd, bool) {
-	if m.isPayloadForm() && m.payloadKey(key) {
-		return nil, true
-	}
-	return m.stepStorage(key)
-}
-
-// stepStorage takes left and right on the storage row past an unusable keyring.
-func (m *Model) stepStorage(key tea.KeyPressMsg) (tea.Cmd, bool) {
-	by := 1
-	if keyIs(key, actLeft) {
-		by = -1
-	} else if !keyIs(key, actRight) {
-		return nil, false
-	}
-	if m.focus < 0 || m.focus >= len(m.fields) {
-		return nil, false
-	}
-	f := m.fields[m.focus]
-	if f.label != storageLabel || f.readOnly || !m.keyringBlocked() {
-		return nil, false
-	}
-	n := len(f.choices)
-	next := (f.index + by + n) % n
-	if f.choices[next] == storageKeyring {
-		next = (next + by + n) % n
-	}
-	m.clearMessages()
-	if next == f.index {
-		m.fail = tr(tDefaultStoreKeyringOff)
-		return nil, true
-	}
-	cmd := m.choose(f.choices[next])
-	m.syncKitForm()
-	return cmd, true
+func (m *Model) takeRowKey(key tea.KeyPressMsg) bool {
+	return m.isPayloadForm() && m.payloadKey(key)
 }
 
 // choiceRowText is how one value of a choice row reads, with an unusable keyring marked.

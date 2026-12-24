@@ -57,7 +57,7 @@ func (m *Model) answerConfirmQuestion(act action) tea.Cmd {
 	}
 	m.keepConfirm, m.screen = nil, screenForm
 	if act != actYes {
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 		return nil
 	}
 	return m.writeVaultSettings(*next)

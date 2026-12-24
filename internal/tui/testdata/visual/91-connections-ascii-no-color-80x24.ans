@@ -1,4 +1,4 @@
-[1mQatlas Connect[m                                       [1mo[m vault unlocked  [2madmin off[m
+[1mQatlas Connect[m  [2m1.2.3[m                                [1mo[m vault unlocked  [2madmin off[m
   [2m Overview [m [2m Library [m [1;7m[Connections][m [2m Activity [m [2m Access [m [2m Settings [m             
 [2m--------------------------------------------------------------------------------[m
 [1mConnections (7)[m                                                              [2m1/7[m
@@ -6,19 +6,19 @@
 #=[1m[m=============================================================================#
 #    Group: Provider v      State: All v      Sort: Name v   [4m[3m/ search~[m[4m        [m #
 #       [1mNAME            STATE   SERVICE  EFFECTS             DESCRIPTION[m       #
-#       [2m----------------------------------------------------------------------[m #
-#   [2mv[m # [1mbookstack[m[2m (1)[m                                                          #
-# [1;7m>[m[1;7m     wiki-main       [1mactive[m[1;7m  wiki     [2mread,create,update[m[1;7m  Team wiki, read ~[m #
-#   [2mv[m # [1mgithub[m[2m (1)[m                                                             #
-#       code-planning   [1mactive[m  code     [2mread[m                Planning reposit~ #
-#   [2mv[m # [1mnextcloud[m[2m (1)[m                                                          #
-#       cloud-files     [1mactive[m  cloud    [2mread,create,update[m  Shared project f~ #
-#   [2mv[m # [1mseatable.base[m[2m (1)[m                                                      #
-#       tables-ops      [1mactive[m  tables   [2mread[m                Operations tables #
-#   [2mv[m # [1mtelegram[m[2m (1)[m                                                           #
-#       alerts-bot      [1mactive[m  alerts   [2mread,create,update[m  Notification cha~ #
-#   [2mv[m # [1mtodoist[m[2m (1)[m                                                            #
-#       tasks-personal  [1mactive[m  tasks    [2mread,create,update[m  Personal task li~ #
-#   [2mv[m # [1mtwenty-crm[m[2m (1)[m                                                         #
+#       [2m---------------------------------------------------------------------[m  #
+#   [2mv[m # [1mbookstack[m[2m (1)[m                                                        # #
+# [1;7m>[m[1;7m     wiki-main       [1mactive[m[1;7m  wiki     [2mread,create,update[m[1;7m  Team wiki, read~[m# #
+#   [2mv[m # [1mgithub[m[2m (1)[m                                                           # #
+#       code-planning   [1mactive[m  code     [2mread[m                Planning reposi~# #
+#   [2mv[m # [1mnextcloud[m[2m (1)[m                                                        # #
+#       cloud-files     [1mactive[m  cloud    [2mread,create,update[m  Shared project ~# #
+#   [2mv[m # [1mseatable.base[m[2m (1)[m                                                    # #
+#       tables-ops      [1mactive[m  tables   [2mread[m                Operations tabl~# #
+#   [2mv[m # [1mtelegram[m[2m (1)[m                                                         # #
+#       alerts-bot      [1mactive[m  alerts   [2mread,create,update[m  Notification ch~[2m|[m #
+#   [2mv[m # [1mtodoist[m[2m (1)[m                                                          [2m|[m #
 #==============================================================================#
-[1menter[m [2mchoose[m  [1mesc[m [2mback[m  [1mn[m [2mnew[m  [1md[m [2mdelete[m  [1mctrl+l[m [2mlock vault[m  [1m?[m [2mhelp[m  [1mk[m [2mactions[m   
+[2m--------------------------------------------------------------------------------[m
+[7m  [m[1;7menter[m[7m open  [m [7m  [m[1;7m/[m[7m search  [m [7m  [m[1;7mesc[m[7m back  [m [7m  [m[1;7mn[m[7m new  [m [7m  [m[1;7md[m[7m delete  [m [7m  [m[1;7m1-6[m[7m areas  [m   
+[7m  [m[1;7mctrl+l[m[7m lock vault  [m [7m  [m[1;7m:[m[7m cmds  [m [7m  [m[1;7m?[m[7m help  [m [7m  [m[1;7mq[m[7m quit  [m [7m  [m[1;7mk[m[7m actions  [m            

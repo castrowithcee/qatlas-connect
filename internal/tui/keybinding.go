@@ -94,7 +94,7 @@ func (m *Model) keyCapture() bool {
 func (m *Model) keyCaptureStarted() {
 	f := m.fields[m.focus]
 	m.clearMessages()
-	m.status = tr(tKeyPressStatus, trOr(textID("keyaction."+f.action), strings.TrimSuffix(f.label, " key")))
+	m.say(tr(tKeyPressStatus, trOr(textID("keyaction."+f.action), strings.TrimSuffix(f.label, " key"))))
 }
 
 // endKeyCapture ends a capture without binding a key: the kit form is built anew from the rows.
@@ -129,7 +129,7 @@ func (m *Model) captureKey(key tea.KeyPressMsg) tea.Cmd {
 		_ = m.kf.form.SetValue(kit.FieldID(f.label), kit.FormValue{Text: keyRowValue(*f)})
 	}()
 	if keymap.Is(key, actBack, kit.InputKeyCapture) {
-		m.status = tr(tKeyKept)
+		m.say(tr(tKeyKept))
 		return nil
 	}
 	// The other rows of the form are what the key must not collide with, so a rebinding in several steps

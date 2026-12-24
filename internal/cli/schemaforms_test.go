@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -28,6 +29,19 @@ func TestRegisteredSchemasUseAnyOfInsteadOfTypeListsAndOneOf(t *testing.T) {
 			}
 			for _, violation := range schemaFormViolations("$", schema) {
 				t.Errorf("%s: %s schema %s", descriptor.ID, kind, violation)
+			}
+		}
+	}
+}
+
+// A schema is text an agent reads, and an HTML escape in it costs six characters for one.
+func TestRegisteredSchemasHoldNoHTMLEscapes(t *testing.T) {
+	for _, descriptor := range sharedRegistry().All() {
+		for kind, raw := range map[string]json.RawMessage{"input": descriptor.InputSchema, "output": descriptor.OutputSchema} {
+			for _, escape := range []string{`\u0026`, `\u003c`, `\u003e`} {
+				if strings.Contains(strings.ToLower(string(raw)), escape) {
+					t.Errorf("%s: %s schema holds the HTML escape %s", descriptor.ID, kind, escape)
+				}
 			}
 		}
 	}
