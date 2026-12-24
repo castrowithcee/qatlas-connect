@@ -155,6 +155,7 @@ var (
 // answer that does not match takes nothing.
 type Consent struct {
 	svc         *Service
+	proof       AdminProof
 	cfg         *config.Config
 	credential  string
 	entry       config.Credential
@@ -288,7 +289,7 @@ func (s *Service) startConsent(ctx context.Context, proof AdminProof, credential
 		timeout = ConsentTimeout
 	}
 	c := &Consent{
-		svc: s, cfg: cfg, credential: credential, entry: entry, oauth: oauth, secrets: secrets,
+		svc: s, proof: proof, cfg: cfg, credential: credential, entry: entry, oauth: oauth, secrets: secrets,
 		scopes: scopes, connections: connections, state: state, verifier: verifier,
 		deadline: time.Now().Add(timeout), answers: make(chan consentAnswer, 1),
 	}
@@ -482,7 +483,7 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 	}
 	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes),
 		Replaced: c.replaces(ctx, token.Refresh)}
-	_, err = c.svc.SetSecret(ctx, c.cfg, SecretWrite{
+	_, err = c.svc.SetSecret(ctx, c.proof, c.cfg, SecretWrite{
 		Name: c.credential, Entry: c.entry, Role: config.RoleRefreshToken, Value: token.Refresh,
 		Approval: ApprovalNone,
 	})
@@ -576,7 +577,7 @@ func (s *Service) RevokeConsent(ctx context.Context, proof AdminProof, credentia
 	} else if !found {
 		return out, &ConsentError{Reason: ConsentMissing, Credential: credential}
 	}
-	removed, err := s.DeleteSecret(ctx, cfg, SecretWrite{
+	removed, err := s.DeleteSecret(ctx, proof, cfg, SecretWrite{
 		Name: credential, Entry: entry, Role: config.RoleRefreshToken, Approval: ApprovalNone,
 	})
 	if removed.Revocation != nil {

@@ -127,8 +127,11 @@ type SecretOutcome struct {
 // credential's value. A keyring secret a similarly named credential may share is not overwritten (see
 // keepSharedKey). After a vault change connections are approved by w.Approval. A refused target or value is
 // returned as the typed errors above; a store failure is returned as the store reported it.
-func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
+func (s *Service) SetSecret(ctx context.Context, proof AdminProof, cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
 	var out SecretOutcome
+	if err := demandProof(s.vault(), proof); err != nil {
+		return out, err
+	}
 	if err := checkEntry(cfg, w.Name, w.Entry, w.Role); err != nil {
 		return out, err
 	}
@@ -150,7 +153,7 @@ func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWri
 	if _, err := s.secrets.SetVaultUndoable(w.Name, cfg.Credentials[w.Name].ID, w.Role, w.Value, w.Offer); err != nil {
 		return out, err
 	}
-	out.Approval = ApproveAfterChange(s.vault(), before, cfg, "", w.Approval)
+	out.Approval = ApproveAfterChange(proof, s.vault(), before, cfg, "", w.Approval)
 	return out, nil
 }
 
@@ -163,8 +166,11 @@ func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWri
 // provider and then removed, whether the provider confirmed the revocation or not; Revocation says which,
 // and each connection of the credential gets an entry in the connection log. A refresh token that cannot be
 // read is not removed. A keyring secret a similarly named credential may share is kept (see keepSharedKey).
-func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
+func (s *Service) DeleteSecret(ctx context.Context, proof AdminProof, cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
 	var out SecretOutcome
+	if err := demandProof(s.vault(), proof); err != nil {
+		return out, err
+	}
 	if err := checkEntry(cfg, w.Name, w.Entry, w.Role); err != nil {
 		return out, err
 	}
@@ -183,7 +189,7 @@ func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w Secret
 		}
 		out.Revocation = revocation
 	}
-	err := s.deleteSecret(cfg, w, &out)
+	err := s.deleteSecret(proof, cfg, w, &out)
 	switch {
 	case err != nil && out.Revocation != nil && out.Revocation.Confirmed:
 		return out, fmt.Errorf("the provider confirmed the revocation of the consent, but the refresh token "+
@@ -202,7 +208,7 @@ func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w Secret
 }
 
 // deleteSecret is the removal of DeleteSecret once its checks passed.
-func (s *Service) deleteSecret(cfg *config.Config, w SecretWrite, out *SecretOutcome) error {
+func (s *Service) deleteSecret(proof AdminProof, cfg *config.Config, w SecretWrite, out *SecretOutcome) error {
 	if w.Entry.Type != config.CredentialTypeVault {
 		cleared, err := s.secrets.Delete(w.Name, w.Role)
 		out.Cleared = cleared
@@ -212,7 +218,7 @@ func (s *Service) deleteSecret(cfg *config.Config, w SecretWrite, out *SecretOut
 	if err := s.secrets.DeleteVault(w.Name, w.Role); err != nil {
 		return err
 	}
-	out.Approval = ApproveAfterChange(s.vault(), before, cfg, "", w.Approval)
+	out.Approval = ApproveAfterChange(proof, s.vault(), before, cfg, "", w.Approval)
 	return nil
 }
 
@@ -395,8 +401,11 @@ type CreatedCredential struct {
 // turns out to be locked leaves neither a stray secret nor a stray entry; an env credential writes names
 // only, never a value. cfg is not changed. Input is refused with the errors IsInputError names, the
 // configuration with its own, and a file that changed since rev with a *config.ConflictError.
-func (s *Service) CreateCredential(cfg *config.Config, rev config.Revision, n NewCredential) (CreatedCredential, error) {
+func (s *Service) CreateCredential(proof AdminProof, cfg *config.Config, rev config.Revision, n NewCredential) (CreatedCredential, error) {
 	var res CreatedCredential
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	if !slices.Contains(cfg.Providers(), n.Provider) {
 		return res, ErrNoProvider
 	}
@@ -451,18 +460,18 @@ func (s *Service) CreateCredential(cfg *config.Config, rev config.Revision, n Ne
 
 	res.Config = candidate
 	if n.Type == config.CredentialTypeEnv {
-		warning, err := s.SaveConfig(cfg, candidate, rev)
+		warning, err := s.SaveConfig(proof, cfg, candidate, rev)
 		if err != nil {
 			return CreatedCredential{}, err
 		}
 		res.Warning = warning
 		return res, nil
 	}
-	err := s.CommitSecrets(candidate, rev, n.Name, n.Type == config.CredentialTypeVault, roles,
+	err := s.CommitSecrets(proof, candidate, rev, n.Name, n.Type == config.CredentialTypeVault, roles,
 		typedSecrets(n.Secrets), n.Offer)
 	if err != nil {
 		return CreatedCredential{}, err
 	}
-	res.Warning = s.RecordConnections(cfg, candidate)
+	res.Warning = s.recordConnections(cfg, candidate)
 	return res, nil
 }

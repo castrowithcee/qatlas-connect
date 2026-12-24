@@ -14,7 +14,7 @@ import (
 // the rest of a rename that stopped early) are found by the core (manage.RenameFindings). The overview and
 // the page of the entry name them and link to the action the core offers for each: adopt a hand rename,
 // finish an unfinished one, or put a credential's back. An action is the same two requests as any rename: a
-// GET that shows the dry run and a POST behind withAdminGuard that confirms it. An ambiguous finding is only
+// GET that shows the dry run and a POST behind withAdminProof that confirms it. An ambiguous finding is only
 // reported; no link and no route acts on it.
 
 const (
@@ -180,7 +180,7 @@ func (s *Server) handleFindingPlan(w http.ResponseWriter, r *http.Request) {
 
 // handleFindingRun plans the action again in the admin session and carries it out only if the finding, the
 // configuration and the plan are those the confirming form was shown against.
-func (s *Server) handleFindingRun(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleFindingRun(w http.ResponseWriter, r *http.Request, grant adminGrant) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -219,7 +219,7 @@ func (s *Server) handleFindingRun(w http.ResponseWriter, r *http.Request) {
 		s.renderRename(w, data)
 		return
 	}
-	res, err := s.svc.Rename(r.Context(), plan)
+	res, err := s.svc.Rename(r.Context(), grant.proof, plan)
 	if err != nil {
 		data = s.findingData(f, mode)
 		data.Error = s.saveFailure(err)

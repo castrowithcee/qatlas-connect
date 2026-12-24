@@ -189,7 +189,7 @@ func (s *Server) renderNewCredential(w http.ResponseWriter, cfg *config.Config, 
 // to be locked or missing after some roles were written leaves neither a stray secret nor a stray
 // credential. An env credential only ever writes variable names, never a value, straight into the
 // configuration.
-func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request, grant adminGrant) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -237,7 +237,7 @@ func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	created, err := s.svc.CreateCredential(cfg, rev, n)
+	created, err := s.svc.CreateCredential(grant.proof, cfg, rev, n)
 	if err != nil {
 		fail(s.createFailure(err))
 		return
@@ -371,7 +371,7 @@ func (s *Server) roleState(credential string, cred config.Credential, role strin
 // named in it. A vault write follows the exact path 'qconnect credential set' already takes for a vault
 // credential (secrets.SetVault); it never sweeps any connection approval, the same restraint the CLI already
 // keeps, so replacing a secret here never grants an approval nobody gave.
-func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request, grant adminGrant) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -415,7 +415,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 	s.registerSecret(value)
 
 	// Replacing a vault secret here approves no connection: nobody gave an approval for it.
-	_, err = s.svc.SetSecret(context.Background(), cfg, manage.SecretWrite{
+	_, err = s.svc.SetSecret(context.Background(), grant.proof, cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: vaultOfferFromForm(r),
 		Approval: manage.ApprovalNone,
 	})

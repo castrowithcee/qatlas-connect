@@ -75,7 +75,7 @@ services:
 			if got := plan.EntryAddresses(entry(plan, ImportServices, "mail")); got != tc.shown {
 				t.Errorf("shown = %q, want %q", got, tc.shown)
 			}
-			if _, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeKeyring}); err != nil {
+			if _, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeKeyring}); err != nil {
 				t.Fatal(err)
 			}
 			if got := dst.load().Services["mail"].Addresses; !maps.Equal(got, tc.want) {
@@ -88,7 +88,7 @@ services:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := src.svc.Rename(context.Background(), rename); err != nil {
+	if _, err := src.svc.Rename(context.Background(), grantedProof(t), rename); err != nil {
 		t.Fatal(err)
 	}
 	if got := src.load().Services["post"].Addresses; !maps.Equal(got, want) {

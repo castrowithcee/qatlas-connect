@@ -147,7 +147,11 @@ type ServerTrusted struct {
 // cfg, loaded at rev, in place of any the service holds, but for those a person agreed to and another address of it may need. A service that no
 // longer is what the question was about, and a file that changed since rev, are refused with config.ErrConflict
 // and nothing is written. The server is not asked again.
-func (s *Service) TrustServer(cfg *config.Config, rev config.Revision, check ServerCheck) (ServerTrusted, error) {
+func (s *Service) TrustServer(proof AdminProof, cfg *config.Config, rev config.Revision,
+	check ServerCheck) (ServerTrusted, error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return ServerTrusted{}, err
+	}
 	service, ok := cfg.Services[check.service]
 	if check.Finding != provider.CertificateUnknown || check.unsaved || !ok ||
 		!sameTrust(trustOf(cfg, service), check.trust) {
@@ -157,11 +161,11 @@ func (s *Service) TrustServer(cfg *config.Config, rev config.Revision, check Ser
 	v := s.vault()
 	res := ServerTrusted{Before: SnapshotApprovals(v, cfg)}
 	var err error
-	if res.ServiceCertsSaved, err = s.SetServiceCertificates(cfg, rev, check.service, check.pem); err != nil {
+	if res.ServiceCertsSaved, err = s.SetServiceCertificates(proof, cfg, rev, check.service, check.pem); err != nil {
 		return ServerTrusted{}, err
 	}
 	res.Consent = CertificateConsentFor(v, cfg, res.Config, check.service)
-	s.Agree(res.Consent)
+	s.agree(res.Consent)
 	return res, nil
 }
 

@@ -107,7 +107,7 @@ func TestApproveAfterChangePolicyMatrix(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w, before, after := scenario(t)
-			res := ApproveAfterChange(w.v, before, after, tt.direct, tt.policy)
+			res := ApproveAfterChange(grantedProof(t), w.v, before, after, tt.direct, tt.policy)
 			if res.CheckErr != nil || res.ApproveErr != nil || res.StayedOpen != tt.wantStayed {
 				t.Fatalf("ApproveAfterChange() = %+v, want a clean outcome", res)
 			}
@@ -135,7 +135,7 @@ func TestApproveAfterChangeKeepsHiddenReasonsOpen(t *testing.T) {
 		after := moved.Clone()
 		widen(after, "b")
 
-		res := ApproveAfterChange(w.v, before, after, "a", policy)
+		res := ApproveAfterChange(grantedProof(t), w.v, before, after, "a", policy)
 		if res.StayedOpen != "a" || res.ForwardChanged || !strings.Contains(res.StayReason, approval.FieldOrigin) {
 			t.Errorf("policy %v: result = %+v, want a staying open for its origin", policy, res)
 		}
@@ -166,7 +166,7 @@ func TestApproveAfterChangeNeedsASnapshotToSweep(t *testing.T) {
 	w := newApprovalWorld(t)
 	after := w.base.Clone()
 	widen(after, "b")
-	res := ApproveAfterChange(w.v, ApprovalSnapshot{}, after, "b", ApprovalSweepNewlyOpened)
+	res := ApproveAfterChange(grantedProof(t), w.v, ApprovalSnapshot{}, after, "b", ApprovalSweepNewlyOpened)
 	if len(res.Approved) != 0 || res.CheckErr != nil || res.ApproveErr != nil {
 		t.Errorf("ApproveAfterChange() = %+v, want nothing", res)
 	}
@@ -176,7 +176,7 @@ func TestApproveAfterChangeNeedsASnapshotToSweep(t *testing.T) {
 	if snap := SnapshotApprovals(vault.New(t.TempDir()), after); !snap.Valid() {
 		t.Error("SnapshotApprovals(absent vault) is not valid, want a starting point of nothing open")
 	}
-	if res := ApproveAfterChange(nil, ApprovalSnapshot{}, after, "b", ApprovalDirectOnly); len(res.Approved) != 0 {
+	if res := ApproveAfterChange(grantedProof(t), nil, ApprovalSnapshot{}, after, "b", ApprovalDirectOnly); len(res.Approved) != 0 {
 		t.Errorf("ApproveAfterChange(nil vault) = %+v, want nothing", res)
 	}
 }
@@ -186,18 +186,18 @@ func TestApproveOnEncrypt(t *testing.T) {
 	cfg := w.base.Clone()
 	widen(cfg, "a")
 	widen(cfg, "c")
-	res := ApproveOnEncrypt(context.Background(), w.v, func() (*config.Config, error) { return cfg, nil })
+	res := ApproveOnEncrypt(context.Background(), grantedProof(t), w.v, func() (*config.Config, error) { return cfg, nil })
 	if res.ConfigErr != nil || res.ApproveErr != nil || !reflect.DeepEqual(res.Approved, []string{"a", "c"}) {
 		t.Errorf("ApproveOnEncrypt() = %+v, want a and c approved", res)
 	}
 
 	broken := errors.New("cannot parse")
-	res = ApproveOnEncrypt(context.Background(), w.v, func() (*config.Config, error) { return nil, broken })
+	res = ApproveOnEncrypt(context.Background(), grantedProof(t), w.v, func() (*config.Config, error) { return nil, broken })
 	if !errors.Is(res.ConfigErr, broken) || len(res.Approved) != 0 {
 		t.Errorf("ApproveOnEncrypt() = %+v, want the config error reported and nothing approved", res)
 	}
 
-	res = ApproveOnEncrypt(context.Background(), w.v, func() (*config.Config, error) {
+	res = ApproveOnEncrypt(context.Background(), grantedProof(t), w.v, func() (*config.Config, error) {
 		return nil, &config.NotFoundError{Path: filepath.Join(os.TempDir(), "missing")}
 	})
 	if res.ConfigErr != nil || len(res.Approved) != 0 {
@@ -224,7 +224,7 @@ func TestApproveAfterChangeApprovesTheStateOfTheSavedConnection(t *testing.T) {
 		t.Fatalf("open after a file edit = %v, want a (approval-required)", got)
 	}
 	before := SnapshotApprovals(w.v, off)
-	res := ApproveAfterChange(w.v, before, on, "a", ApprovalDirectOnly)
+	res := ApproveAfterChange(grantedProof(t), w.v, before, on, "a", ApprovalDirectOnly)
 	if res.StayedOpen != "" || !reflect.DeepEqual(res.Approved, []string{"a"}) {
 		t.Fatalf("ApproveAfterChange() = %+v, want a approved", res)
 	}
@@ -252,7 +252,7 @@ func TestApproveAfterChangeApprovesTheLimitOfTheSavedConnection(t *testing.T) {
 		t.Fatalf("open after a file edit = %v, want a (approval-required)", got)
 	}
 	before := SnapshotApprovals(w.v, short)
-	res := ApproveAfterChange(w.v, before, long, "a", ApprovalDirectOnly)
+	res := ApproveAfterChange(grantedProof(t), w.v, before, long, "a", ApprovalDirectOnly)
 	if res.StayedOpen != "" || !reflect.DeepEqual(res.Approved, []string{"a"}) {
 		t.Fatalf("ApproveAfterChange() = %+v, want a approved", res)
 	}
@@ -285,7 +285,7 @@ func TestSavingApprovesOnlyWhatTheSaveOpened(t *testing.T) {
 			if got := w.open(t, after); !reflect.DeepEqual(got, []string{"a"}) {
 				t.Fatalf("%s: open = %v, want a", name, got)
 			}
-			res := ApproveAfterChange(w.v, SnapshotApprovals(w.v, before), after, "a", ApprovalSweepNewlyOpened)
+			res := ApproveAfterChange(grantedProof(t), w.v, SnapshotApprovals(w.v, before), after, "a", ApprovalSweepNewlyOpened)
 			if stayed := res.StayedOpen == "a"; stayed != outside || slicesContain(res.Approved, "a") == outside {
 				t.Errorf("%s, outside %v: %+v", name, outside, res)
 			}

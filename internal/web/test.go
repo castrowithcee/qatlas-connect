@@ -19,7 +19,7 @@ const connectionTestTimeout = 30 * time.Second
 // path internal/tui's own Connections section runs it: cfg.Resolve, the run's own resolver, and
 // Registry.TestConnection, all inside the Tester this package never builds itself (see
 // internal/cli/web.go's own connectionTester). It writes nothing, so it needs only withSessionGuard, not
-// withAdminGuard: an encrypted vault's admin approval protects what a mutation may do, not a read-only
+// withAdminProof: an encrypted vault's admin approval protects what a mutation may do, not a read-only
 // probe of a connection already saved. No retry is automatic; a person presses the button again for that.
 func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {

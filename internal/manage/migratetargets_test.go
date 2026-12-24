@@ -327,7 +327,7 @@ func TestSavingNewTargetsLiftsTheMarkAndNeedsApproval(t *testing.T) {
 	if err := chosen.SetConnection("mixed", conn); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.SaveConfig(cfg, chosen, rev); err != nil {
+	if _, err := svc.SaveConfig(grantedProof(t), cfg, chosen, rev); err != nil {
 		t.Fatalf("SaveConfig() = %v", err)
 	}
 	loaded, err := config.Load(w.path, shelfCatalog{})

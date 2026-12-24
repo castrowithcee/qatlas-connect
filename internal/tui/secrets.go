@@ -186,6 +186,8 @@ type sourcesMsg struct {
 // placedMsg carries the answer to "what is stored where" back into the event loop. It travels on its own
 // message and its own counter, so an ordinary display refresh cannot take the answer a waiting save needs.
 type placedMsg struct {
+	// proof is that of the save that waits.
+	proof      manage.AdminProof
 	id         int
 	credential string
 	places     map[string]secret.Placement
@@ -314,11 +316,11 @@ func (m *Model) answerSecret(act action) tea.Cmd {
 		m.screen = screenForm
 		// Storing a secret is a managing action: requireAdmin gates it behind this window's admin
 		// session first.
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
-				return m.beginVaultSecret(m.editing, m.secretRole, value)
+				return m.beginVaultSecret(proof, m.editing, m.secretRole, value)
 			}
-			return m.storeSecret(m.editing, m.secretRole, value)
+			return m.storeSecret(proof, m.editing, m.secretRole, value)
 		})
 	}
 	return nil
@@ -344,14 +346,14 @@ func (m *Model) vaultApproval() manage.ApprovalPolicy {
 
 // storeSecret hands one secret to the resolver. The write may reach the platform store, so it runs as a
 // command and the editor stays usable while it does.
-func (m *Model) storeSecret(credential, role, value string) tea.Cmd {
+func (m *Model) storeSecret(proof manage.AdminProof, credential, role, value string) tea.Cmd {
 	where := tr(tSecretSystemKeyring)
 	m.writes++
 	m.busy = tr(tSecretStoringTheSecretForIn, credential, role, where)
 
 	svc, cfg, entry := m.svc, m.cfg, m.secretEntry()
 	return func() tea.Msg {
-		_, err := setSecretOf(svc, cfg, manage.SecretWrite{
+		_, err := setSecretOf(svc, proof, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Value: value,
 		})
 		return writtenMsg{
@@ -363,14 +365,14 @@ func (m *Model) storeSecret(credential, role, value string) tea.Cmd {
 }
 
 // removeSecret clears one stored secret from every place the resolver keeps one.
-func (m *Model) removeSecret(credential, role string) tea.Cmd {
+func (m *Model) removeSecret(proof manage.AdminProof, credential, role string) tea.Cmd {
 	m.writes++
 	m.busy = tr(tSecretRemovingTheStoredSecretFor, credential, role)
 
 	svc, cfg, entry := m.svc, m.cfg, m.secretEntry()
 	return func() tea.Msg {
 		msg := writtenMsg{credential: credential, role: role}
-		out, err := deleteSecretOf(svc, cfg, manage.SecretWrite{
+		out, err := deleteSecretOf(svc, proof, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role,
 		})
 		msg.err, msg.revocation = err, revocationNote(out.Revocation, err)
@@ -467,9 +469,9 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 // beginVaultSecret decides whether the role's secret would be the vault's very first: only then is a
 // passphrase asked for, see manage.NeedsPassphraseOffer. Deciding needs nothing but the vault's local files,
 // so it happens right here, never inside the command the write itself runs as.
-func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
+func (m *Model) beginVaultSecret(proof manage.AdminProof, credential, role, value string) tea.Cmd {
 	if m.vaultUnencrypted() {
-		return m.withVaultPassphrase(func() tea.Cmd { return m.beginVaultSecret(credential, role, value) })
+		return m.withVaultPassphrase(func() tea.Cmd { return m.beginVaultSecret(proof, credential, role, value) })
 	}
 	offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
 	if errors.Is(err, manage.ErrNoVault) {
@@ -481,7 +483,7 @@ func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 		return nil
 	}
 	if !offerNeeded {
-		return m.writeVaultSecret(credential, role, value, nil)
+		return m.writeVaultSecret(proof, credential, role, value, nil)
 	}
 	m.openVaultOffer(
 		tVaultOfferTitle,
@@ -489,7 +491,7 @@ func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 		true,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			m.screen = screenForm
-			return m.writeVaultSecret(credential, role, value, offer)
+			return m.writeVaultSecret(proof, credential, role, value, offer)
 		},
 		func() tea.Cmd {
 			m.screen = screenForm
@@ -504,14 +506,14 @@ func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 // that turns on encryption for the vault's first secret never runs on the event loop; vaultBusy blocks a
 // second vault write or offer from starting before this one is done. The write approves what it newly
 // opens (see vaultApproval).
-func (m *Model) writeVaultSecret(credential, role, value string, offer vault.PassphraseFunc) tea.Cmd {
+func (m *Model) writeVaultSecret(proof manage.AdminProof, credential, role, value string, offer vault.PassphraseFunc) tea.Cmd {
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tSecretStoringTheSecretForIn2, credential, role)
 
 	svc, cfg, entry, policy := m.svc, m.cfg, m.secretEntry(), m.vaultApproval()
 	return func() tea.Msg {
-		out, err := setSecretOf(svc, cfg, manage.SecretWrite{
+		out, err := setSecretOf(svc, proof, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Value: value, Offer: offer, Approval: policy,
 		})
 		msg := writtenMsg{credential: credential, role: role, vault: true, err: err}
@@ -524,14 +526,14 @@ func (m *Model) writeVaultSecret(credential, role, value string, offer vault.Pas
 }
 
 // removeVaultSecret clears one stored secret from the vault.
-func (m *Model) removeVaultSecret(credential, role string) tea.Cmd {
+func (m *Model) removeVaultSecret(proof manage.AdminProof, credential, role string) tea.Cmd {
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tSecretRemovingTheStoredSecretFor2, credential, role)
 
 	svc, cfg, entry, policy := m.svc, m.cfg, m.secretEntry(), m.vaultApproval()
 	return func() tea.Msg {
-		out, err := deleteSecretOf(svc, cfg, manage.SecretWrite{
+		out, err := deleteSecretOf(svc, proof, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Approval: policy,
 		})
 		msg := writtenMsg{credential: credential, role: role, vault: true, err: err,
@@ -652,7 +654,7 @@ func vaultTypeChangeDestination(credType string) string {
 // The answer travels on its own message and its own counter, because a save that waits must not lose its
 // answer to an ordinary display refresh: an enter that neither saves nor complains is the worst outcome of
 // all.
-func (m *Model) guardTypeChange() tea.Cmd {
+func (m *Model) guardTypeChange(proof manage.AdminProof) tea.Cmd {
 	if m.section != sectionCredentials || m.editing == "" {
 		return nil
 	}
@@ -669,7 +671,7 @@ func (m *Model) guardTypeChange() tea.Cmd {
 
 	secrets, credential, roles := m.secrets, m.editing, m.cfg.SecretRoles()
 	return func() tea.Msg {
-		return placedMsg{id: id, credential: credential, places: manage.PlacementsOf(secrets, credential, roles)}
+		return placedMsg{proof: proof, id: id, credential: credential, places: manage.PlacementsOf(secrets, credential, roles)}
 	}
 }
 
@@ -690,7 +692,7 @@ func (m *Model) handlePlaced(msg placedMsg) tea.Cmd {
 	held, unsure, causes := report.Held, report.Unsure, report.Causes
 
 	if report.Settled() {
-		return m.commitForm()
+		return m.commitForm(msg.proof)
 	}
 
 	// Both halves are said at once when both apply. Reporting only what was found would send the user to

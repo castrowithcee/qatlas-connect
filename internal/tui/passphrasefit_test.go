@@ -27,7 +27,7 @@ func TestPassphraseDialogsFitMinimumSize(t *testing.T) {
 		"encrypt":        func(m *Model) { m.startVaultEncrypt() },
 		"new passphrase": func(m *Model) { m.startVaultNewPassphrase("old") },
 		"current": func(m *Model) {
-			m.startVaultCurrentPassphrase(tVaultCurrentTitle, "typed masked", func(string) tea.Cmd { return nil })
+			m.startVaultCurrentPassphrase(tVaultCurrentTitle, "typed masked", func(manage.AdminProof, string) tea.Cmd { return nil })
 		},
 		"admin":           func(m *Model) { m.openAdminPrompt(false, m.screen, noop) },
 		"admin locked":    func(m *Model) { m.openAdminPrompt(true, m.screen, noop) },

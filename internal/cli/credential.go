@@ -115,7 +115,8 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 }
 
 func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, name, role string) error {
-	if _, err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	cfg, cred, err := storableCredential(opts, reg, name, role)
@@ -134,7 +135,7 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 	// The value is registered before anything can fail, so no later message can carry it.
 	opts.Redactor.Add(value)
 
-	_, err = credentialService(opts, secrets).SetSecret(contextOrBackground(c.Context()), cfg, manage.SecretWrite{
+	_, err = credentialService(opts, secrets).SetSecret(contextOrBackground(c.Context()), proof, cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: offerVaultPassphrase,
 		Approval: manage.ApprovalNone,
 	})
@@ -181,7 +182,8 @@ func offerVaultPassphrase(prompt string) (string, error) {
 }
 
 func deleteCredential(c *cobra.Command, opts *Options, reg *capability.Registry, name, role string, gate *cobracli.Gate) error {
-	if _, err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	cfg, cred, err := storableCredential(opts, reg, name, role)
@@ -203,20 +205,20 @@ func deleteCredential(c *cobra.Command, opts *Options, reg *capability.Registry,
 				return nil
 			}
 		}
-		return removeSecret(c, opts, reg, name, role, cfg, cred)
+		return removeSecret(c, opts, reg, proof, name, role, cfg, cred)
 	})
 }
 
 // removeSecret removes one secret through the core, which revokes the refresh token of a credential that
 // holds a consent before it removes it.
-func removeSecret(c *cobra.Command, opts *Options, reg *capability.Registry, name, role string, cfg *config.Config,
-	cred config.Credential) error {
+func removeSecret(c *cobra.Command, opts *Options, reg *capability.Registry, proof manage.AdminProof, name, role string,
+	cfg *config.Config, cred config.Credential) error {
 	svc, secrets, err := consentService(opts, reg)
 	if err != nil {
 		return err
 	}
 
-	out, err := svc.DeleteSecret(contextOrBackground(c.Context()), cfg, manage.SecretWrite{
+	out, err := svc.DeleteSecret(contextOrBackground(c.Context()), proof, cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Approval: manage.ApprovalNone,
 	})
 	if err != nil {

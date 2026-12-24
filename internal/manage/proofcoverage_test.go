@@ -11,7 +11,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultmigrate"
 	"github.com/castrowithcee/qatlas-kit/output"
 )
 
@@ -21,6 +20,7 @@ import (
 var proofReads = []string{
 	"CanBrowseTargets", "CheckRollback", "CheckServer", "CheckServerAddress", "ForwardBinding", "ForwardOpen", "Load",
 	"NewConfig", "Path", "PlanAdopt", "PlanFinding", "PlanImport", "PlanImportFile", "PlanRename", "PlanRevertRename",
+	"PreviewExport",
 	"PreviewRequestDecision", "Revision", "RevisionOf",
 	"WithConsentSource", "WithRequests", "WithSecrets", "WithServerLookup", "WithTargetSource", "WithVaultProcessSupport",
 }
@@ -38,18 +38,10 @@ var proofExceptions = map[string]string{
 // proofPending still write without a check of their own. The list only shrinks: a method that takes a proof
 // leaves it and gets a probe.
 var proofPending = []string{
-	"ApplyImport", "ApplyImportWith", "ApproveImport", "ApproveSaved", "CommitSecrets", "CreateCredential",
-	"DeleteCredential", "DeleteSecret", "ExportConfig", "ExportConfigText", "ExportConfigWithSecrets", "Rename",
-	"SaveConfig", "SaveConnectionSetup", "SaveForwardRelease", "SavePayload", "SetSecret", "SetServiceCertificates",
-	"SetVaultSettings", "TrustServer",
 	// Whether these need a proof or are exceptions is still open.
-	"Agree", "OpenRequests", "OpenWithMachineKey", "RecordConnections", "RemovePlainCopies",
-}
-
-// proofPendingFuncs is proofPending for the functions outside Service.
-var proofPendingFuncs = map[string]any{
-	"OpenApprovals.Approve": OpenApprovals.Approve,
-	"vaultmigrate.Write":    vaultmigrate.Write,
+	"OpenRequests", "OpenWithMachineKey",
+	// It runs after every command and request and checks the vault's own proof of the passphrase instead.
+	"RemovePlainCopies",
 }
 
 // proofProbe calls one method, with arguments it carries out, over an encrypted vault unlocked in this process.
@@ -196,11 +188,6 @@ func TestEveryManagingMethodDemandsAnAdminProof(t *testing.T) {
 			t.Errorf("Service.%s stands in more than one list", name)
 		case takes && !probed:
 			t.Errorf("Service.%s takes a proof: remove it from its list and add a probe", name)
-		}
-	}
-	for name, fn := range proofPendingFuncs {
-		if takesProof(reflect.TypeOf(fn)) {
-			t.Errorf("%s takes a proof: remove it from proofPendingFuncs and add a probe", name)
 		}
 	}
 	for name, probe := range proofProbes {

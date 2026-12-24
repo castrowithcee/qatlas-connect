@@ -461,7 +461,7 @@ func TestVaultWritesRecordTheCredentialID(t *testing.T) {
 
 	cfg := store.New()
 	cfg.Credentials["vault-reader"] = config.Credential{Type: config.CredentialTypeVault}
-	if err := svc.CommitSecrets(cfg, config.RevisionAbsent, "vault-reader", true, []string{"key-id"},
+	if err := svc.CommitSecrets(grantedProof(t), cfg, config.RevisionAbsent, "vault-reader", true, []string{"key-id"},
 		map[string]string{"key-id": "synthetic-id"}, func(string) (string, error) { return migratePassphrase, nil }); err != nil {
 		t.Fatalf("CommitSecrets() = %v", err)
 	}
@@ -478,7 +478,7 @@ func TestVaultWritesRecordTheCredentialID(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved.Credentials["older"] = config.Credential{Type: config.CredentialTypeVault, ID: "0123456789abcdef0123456789abcdef"}
-	if _, err := svc.SetSecret(context.Background(), saved, SecretWrite{Name: "older", Entry: saved.Credentials["older"],
+	if _, err := svc.SetSecret(context.Background(), grantedProof(t), saved, SecretWrite{Name: "older", Entry: saved.Credentials["older"],
 		Role: "key-secret", Value: "y"}); err != nil {
 		t.Fatalf("SetSecret() = %v", err)
 	}
