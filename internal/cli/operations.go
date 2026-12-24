@@ -218,6 +218,7 @@ func loadCore(opts *Options, registry *capability.Registry, withSecrets bool) (*
 		}
 	}
 	core := application.New(registry, cfg, secrets, opts.Redactor)
+	core.SetClock(opts.clock)
 	core.SetAbandonGrace(interruptGrace)
 	core.SetProjects(workingProjects())
 	if withSecrets && invokeInVaultProcess {

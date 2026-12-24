@@ -39,8 +39,8 @@ func (d *decisionState) planRemove() removePlan {
 	}
 	sort.Strings(plan.removed)
 
-	own := d.ownTools()
-	keepsToday := func(tool config.ToolMetadata) bool { return d.offers(d.cfg, tool) && !removed[tool.ID] }
+	own, permanent := d.ownTools(), d.permanent()
+	keepsToday := func(tool config.ToolMetadata) bool { return d.offers(permanent, tool) && !removed[tool.ID] }
 	if list := d.cfg.Connections[d.name].Tools; list != nil {
 		plan.cfg = d.withConnection(func(c *config.Connection) {
 			next := []string{}

@@ -358,11 +358,11 @@ func TestAConnectionThatOffersNoToolIsNamed(t *testing.T) {
 		"closed": {Service: "wiki", Credential: "reader", Tools: []string{}},
 		"open":   {Service: "wiki", Credential: "reader", Description: "team wiki"},
 	})
-	warning := m.cfg.IdleWarning("closed")
+	warning := m.cfg.IdleWarning("closed", m.timeNow())
 	if warning != `connection "closed" offers no tool: its tools list is empty ('tools: []'), so no agent can use it` {
 		t.Fatalf("IdleWarning(closed) = %q", warning)
 	}
-	if got := m.cfg.IdleWarning("open"); got != "" {
+	if got := m.cfg.IdleWarning("open", m.timeNow()); got != "" {
 		t.Fatalf("IdleWarning(open) = %q, want none for a connection that offers tools", got)
 	}
 

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -52,6 +54,8 @@ type windowFixture struct {
 	server   *vaultproc.Server
 	// answer is what the tester does with the secret it read; nil succeeds.
 	answer func(ctx context.Context, value string) (provider.Class, error)
+	// running are the temporary tools the last tester or target read was given.
+	running []string
 	// tested counts the testers and target reads that got their secret, asked the secrets clients asked the
 	// vault process for, and requests all operations clients sent it, tool calls and tests aside.
 	tested, asked, requests atomic.Int32
@@ -93,6 +97,7 @@ func (f *windowFixture) register(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
+		f.running = resolved.RunningTools
 		f.tested.Add(1)
 		return value.Secret, nil
 	}
@@ -360,6 +365,44 @@ func TestTheConnectionTestCarriesItsFailureAndNeedsApproval(t *testing.T) {
 	var approval *secret.ApprovalRequiredError
 	if _, err := test(context.Background(), "kept"); !errors.As(err, &approval) || f.tested.Load() != 0 {
 		t.Errorf("test of a changed connection = %v, provider asked %d times", err, f.tested.Load())
+	}
+}
+
+// The test in the vault process knows the temporary tools that run, as the one in the window does.
+func TestTheVaultProcessTestsWithTheRunningTools(t *testing.T) {
+	f := newWindowFixture(t, false)
+	schema := json.RawMessage(`{"type":"object"}`)
+	for _, id := range []string{"echo.pages.get", "echo.pages.list"} {
+		descriptor := capability.Descriptor{ID: id, Version: 1, Description: "Echo", Provider: "echo",
+			Risk: capability.Risk{Effect: capability.EffectRead, Idempotency: capability.IdempotencySafe,
+				Confirmation: capability.ConfirmationNone, DataSensitivity: "test"}, InputSchema: schema, OutputSchema: schema}
+		if err := f.registry.Register("echo", capability.Operation{Descriptor: descriptor,
+			Handler: (&echoFixture{}).echo}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg, err := f.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := cfg.Connections["kept"]
+	conn.Tools = []string{}
+	conn.TemporaryTools = []config.TemporaryTool{{Tool: "echo.pages.get", Until: "2000-01-01"},
+		{Tool: "echo.pages.list", Until: config.FormatActiveUntil(time.Now().Add(time.Hour))}}
+	cfg.Connections["kept"] = conn
+	if err := f.store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	v := vault.New(filepath.Dir(f.path))
+	if _, err := v.Unlock(windowPhrase); err != nil {
+		t.Fatal(err)
+	}
+	approveFixture(t, v, f.registry, f.path)
+	before := vaultCalls.Load()
+	class, err := connectionTester(f.store, f.opts, f.registry)(context.Background(), "kept")
+	if class != provider.ClassOK || err != nil || vaultCalls.Load() == before ||
+		!slices.Equal(f.running, []string{"echo.pages.list"}) {
+		t.Errorf("test = %q, %v with the running tools %v, want the one that runs, in the process", class, err, f.running)
 	}
 }
 
