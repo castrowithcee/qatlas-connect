@@ -636,9 +636,9 @@ type ImportApproval struct {
 // ImportOpen is one connection an import left open.
 type ImportOpen struct {
 	Connection string
-	// Reason is the short reason it is open (see StaysOpenReason). Imported is false for a connection of the
+	// Reason is why it is open (see StaysOpenReason). Imported is false for a connection of the
 	// target that only uses what the import replaced; ApproveImport never approves such a one.
-	Reason   string
+	Reason   OpenReason
 	Imported bool
 	// ForwardChanged says it is open for a changed release of payload secrets, which only an explicit
 	// approval releases.
