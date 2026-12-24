@@ -89,6 +89,7 @@ func (w *wheelNotches) run(t *testing.T) {
 	t.Helper()
 	for _, n := range w.notches {
 		pressed, wheeled := n.build(t), n.build(t)
+		holdClock(pressed, wheeled)
 		press(t, pressed, n.keys...)
 		wheelEvent(t, wheeled, n.x, n.y, tea.MouseWheelDown)
 		if want, got := clickState(pressed), clickState(wheeled); want != got {

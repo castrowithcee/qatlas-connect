@@ -1693,12 +1693,16 @@ func assertAreaTabsAreTargets(t *testing.T, m *Model, line string) {
 }
 
 // holdClock gives the models one shared clock unless a model has its own, so a minute or day change between
-// their renders cannot show in the header of the Overview.
+// their renders cannot show in the header of the Overview. A toast that already stands starts anew by it: the
+// models are built one after the other, so its bar would differ.
 func holdClock(models ...*Model) {
 	at := time.Now()
 	for _, m := range models {
 		if m.now == nil {
 			m.now = func() time.Time { return at }
+			if m.toast.Text != "" {
+				m.toast.Shown = at
+			}
 		}
 	}
 }
@@ -1721,6 +1725,23 @@ func TestHeldClockKeepsOverviewHeaderAlikeAcrossMidnight(t *testing.T) {
 	holdClock(a, b)
 	if clickState(a) != clickState(b) {
 		t.Fatal("models with a held clock draw different headers")
+	}
+}
+
+func TestHeldClockKeepsToastsAlike(t *testing.T) {
+	saved := func(age time.Duration) *Model {
+		m := sizedModel(groupModel(t), 140, 40)
+		m.done("Saved")
+		m.toast.Shown = m.toast.Shown.Add(-age)
+		return m
+	}
+	a, b := saved(0), saved(kittui.ToastDuration/2)
+	if clickState(a) == clickState(b) {
+		t.Fatal("toasts of different age look the same, so the test shows nothing")
+	}
+	holdClock(a, b)
+	if clickState(a) != clickState(b) {
+		t.Fatal("models with a held clock draw their toasts differently")
 	}
 }
 
