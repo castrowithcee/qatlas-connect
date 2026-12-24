@@ -139,8 +139,7 @@ func TestClientTellsRefusalsAsBefore(t *testing.T) {
 			[]error{ErrHandover}},
 		"handover-too-large": {answer("handover-too-large"), ErrHandover.Error() + ": it could not verify the release",
 			[]error{ErrHandover}},
-		"handover-busy": {answer("handover-busy"), ErrHandover.Error() + ": no successor took the vault over",
-			[]error{ErrHandover}},
+		"handover-busy": {answer("handover-busy"), ErrHandoverBusy.Error(), []error{ErrHandoverBusy}},
 		"handover-bad-request": {answer("handover-bad-request"), errInvalidRequest.Error(),
 			[]error{errInvalidRequest, kitvaultproc.ErrBadRequest}},
 	} {
