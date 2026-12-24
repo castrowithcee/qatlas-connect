@@ -29,10 +29,11 @@ func (g SizeGroup) Counted() int { return g.Calls - g.NoCounter }
 func EstimateTokens(n int64) int64 { return n * 2 / 7 }
 
 // IsInvoke reports whether e records an invoke, as opposed to a retention cut, a connection change, an
-// approval, or an mcp baseline or navigation exchange.
+// approval, or an mcp baseline or navigation exchange. An invoke that failed before it named a known tool
+// has no operation.
 func IsInvoke(e Entry) bool {
 	_, reserved := mcpOperations[e.Operation]
-	return e.Kind == "" && e.Operation != "" && !managementOperations[e.Operation] && !IsTargetOperation(e.Operation) && !reserved
+	return e.Kind == "" && !managementOperations[e.Operation] && !IsTargetOperation(e.Operation) && !reserved
 }
 
 // Area is the part of an MCP session's context cost an entry belongs to.
@@ -135,14 +136,10 @@ func SummarizeSessions(entries []Entry) []SessionSummary {
 }
 
 // areaOf returns the area of an mcp entry: baseline or navigation by its reserved operation, invoke for any
-// other invoke on the mcp path. A call that failed before its tool was known has no operation and still is
-// an invoke of its session.
+// other invoke on the mcp path.
 func areaOf(e Entry) (Area, bool) {
 	if area, ok := mcpOperations[e.Operation]; ok {
 		return area, e.Kind == "" && e.Path == "mcp"
-	}
-	if e.Operation == "" {
-		return AreaInvoke, e.Kind == "" && e.Path == "mcp" && e.Session != ""
 	}
 	return AreaInvoke, e.Path == "mcp" && IsInvoke(e)
 }

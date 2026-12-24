@@ -186,7 +186,7 @@ func (m *Model) logStatItems() []kit.ListItem {
 	num := func(n int64) string { return strconv.FormatInt(n, 10) }
 	items := make([]kit.ListItem, 0, len(groups))
 	for i, g := range groups {
-		cells := []string{strconv.Itoa(g.Calls), m.logText(g.Operation), orDash(m.logText(g.Connection)),
+		cells := []string{strconv.Itoa(g.Calls), orDash(m.logText(g.Operation)), orDash(m.logText(g.Connection)),
 			num(invokelog.EstimateTokens(g.Bytes)), num(invokelog.EstimateTokens(g.Max)),
 			num(invokelog.EstimateTokens(g.P50)), num(invokelog.EstimateTokens(g.P95)), num(g.Bytes),
 			strconv.Itoa(g.NoCounter)}
