@@ -249,7 +249,7 @@ func futureExpiryText(at *time.Time, now time.Time) string {
 // newToken is n on the Tokens list: it opens the form of a new agent token in an admin session only, like
 // every other action on a token (adr-0002).
 func (m *Model) newToken() tea.Cmd {
-	return m.requireAdmin(func() tea.Cmd { return m.openForm("") })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.openForm("") })
 }
 
 // parseTokenExpiry reads the expires row through the shared expiry rule, which 'qconnect vault token create
@@ -391,7 +391,7 @@ func (m *Model) updateTokenScreens(key tea.KeyPressMsg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		m.clearMessages()
-		return m.requireAdmin(func() tea.Cmd {
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 			m.tokenReveal = true
 			return nil
 		}), true

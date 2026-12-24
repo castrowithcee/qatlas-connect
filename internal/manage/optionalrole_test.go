@@ -201,7 +201,7 @@ func TestDraftSecretsSkipAnUnsetOptionalRole(t *testing.T) {
 			}
 		}
 		v := vault.New(dir)
-		if err := VerifyAdmin(v, secVaultPP); err != nil {
+		if _, err := VerifyAdmin(v, secVaultPP); err != nil {
 			t.Fatal(err)
 		}
 		f.secrets.vault = v

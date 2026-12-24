@@ -47,12 +47,14 @@ type deviceRound struct {
 	connection string
 	// draft is read anew for every read, since the guided setup keeps each yes in its draft.
 	draft     func() *manage.ConnectionDraft
-	retry     func() tea.Cmd
+	retry     func(manage.AdminProof) tea.Cmd
 	cancelled func()
 	// started is set by the first read, which also says whether the service trusted a certificate then.
 	started, trusted bool
 	// accepted and declined count the answers given so far.
 	accepted, declined int
+	// proof is the one of the last yes.
+	proof manage.AdminProof
 }
 
 // addressPurposes are the addresses of a service of provider, the base URL as "", and their names.
@@ -118,8 +120,9 @@ func (m *Model) askDevices(round *deviceRound, found serverFindings) bool {
 	for _, f := range open[1:] {
 		rest = append(rest, f.check.Purpose)
 	}
-	asked := m.askDevice(open[0], func() tea.Cmd {
+	asked := m.askDevice(open[0], func(proof manage.AdminProof) tea.Cmd {
 		round.accepted++
+		round.proof = proof
 		return m.nextDevice(round, rest)
 	}, func() tea.Cmd {
 		round.declined++
@@ -148,7 +151,7 @@ func (m *Model) nextDevice(round *deviceRound, rest []string) tea.Cmd {
 // a declined one again.
 func (m *Model) endDevices(round *deviceRound) tea.Cmd {
 	if round.declined == 0 {
-		return round.retry()
+		return round.retry(round.proof)
 	}
 	said := tDeviceCancelled
 	if round.accepted > 0 {

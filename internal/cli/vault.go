@@ -1031,7 +1031,7 @@ func askNewPassphrase(prompt string) (string, error) {
 }
 
 func runVaultEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry) error {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)
@@ -1108,7 +1108,7 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 		// Without a terminal nobody can type the passphrase; an agent token may approve instead.
 		return runVaultApproveWithToken(c, opts, reg, names)
 	}
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)
@@ -1606,7 +1606,7 @@ func printNote(c *cobra.Command, note string) {
 // overwritten by the plaintext file's copy of it: see vaultmigrate.Plan for how an already-held role is
 // told apart from one still missing, and what a locked vault does to that check.
 func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) error {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	path, err := config.Path(opts.Config)

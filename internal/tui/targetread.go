@@ -79,12 +79,12 @@ func (m *Model) pickFailed(lv *pickLevel, msg pickLoadedMsg) tea.Cmd {
 			lv.err = note
 		}
 	}
-	again := func() tea.Cmd {
+	again := func(proof manage.AdminProof) tea.Cmd {
 		if m.targetPick != p || !slices.Contains(p.levels, lv) {
 			return nil
 		}
 		m.agreeDraft(p)
-		return m.pickRead(lv, msg.cursor, freshProof(), true)
+		return m.pickRead(lv, msg.cursor, proof, true)
 	}
 	failed := func() {
 		if p.url != "" {

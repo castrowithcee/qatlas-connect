@@ -1404,7 +1404,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 			// like any other here, gated behind requireAdmin, whose "Unlock vault to continue" dialog
 			// unlocks it and starts the admin session together. The action itself writes nothing: it only
 			// rebuilds the list, now that Pending can read it.
-			return m.requireAdmin(func() tea.Cmd { return m.returnToList("") })
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.returnToList("") })
 		}
 		// On a group row enter folds; on an entry the list names it.
 		open, _ := m.list.Act(actEnter)
@@ -1868,19 +1868,19 @@ func (m *Model) saveAndLeave() tea.Cmd {
 		return m.saveGeneral(true)
 	}
 	if m.section == sectionVault {
-		return m.requireAdmin(m.saveVault)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveVault() })
 	}
 	if m.section == sectionTokens {
 		// A created token opens its own detail screen (see handleTokenAction); a refused one keeps the form.
-		return m.requireAdmin(m.createToken)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.createToken() })
 	}
 	if m.isPayloadForm() {
 		// The payload secret returns to the list itself once its commit succeeded.
-		return m.requireAdmin(m.savePayload)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.savePayload() })
 	}
 	// requireAdmin gates the whole save, guards included: a locked vault must be unlocked before
 	// guardVaultTypeChange can even check what it already holds (see requireAdmin's own comment).
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
@@ -2484,7 +2484,7 @@ func (m *Model) updateConfirm(key tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case keyIs(key, actYes):
 			m.approvalDetail, m.screen = "", screenList
-			return m.requireAdmin(func() tea.Cmd { return m.approveOne(name) })
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.approveOne(name) })
 		case keyIs(key, actNo) || keyIs(key, actBack):
 			m.approvalDetail, m.screen = "", screenList
 			m.say(tr(tCancelled))
@@ -2544,7 +2544,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		if yes {
 			m.tokenDetail, m.tokenReveal = "", false
 			m.screen = screenList
-			return m.requireAdmin(func() tea.Cmd { return m.revokeToken(name) })
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.revokeToken(name) })
 		}
 		// The question returns to where it was asked: the detail screen, or the list.
 		if m.tokenDetail == "" {
@@ -2577,7 +2577,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	// Deleting an entry, or a stored secret, is a managing action: requireAdmin gates the actual removal
 	// behind this window's admin session, run only once the confirmation itself is given.
 	if role != "" {
-		return m.requireAdmin(func() tea.Cmd {
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
 				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
 			}
@@ -2729,7 +2729,7 @@ func (m *Model) failTest(done testDoneMsg) {
 // testRound asks about the addresses of the tested connection and tests it again.
 func (m *Model) testRound() *deviceRound {
 	name := m.testName
-	return &deviceRound{connection: name, retry: func() tea.Cmd { return m.testConnection(name) }, cancelled: func() {}}
+	return &deviceRound{connection: name, retry: func(manage.AdminProof) tea.Cmd { return m.testConnection(name) }, cancelled: func() {}}
 }
 
 // stopTest abandons a running test. Its result is ignored when it arrives.
@@ -3137,16 +3137,16 @@ func (m *Model) submit() tea.Cmd {
 	if m.section == sectionVault {
 		// The vault form has no name field, and its action rows already ran on their own enter, never
 		// deferred to here; F2 saves only the two timeouts (see vaultsettings.go).
-		return m.requireAdmin(m.saveVault)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveVault() })
 	}
 	if m.section == sectionTokens {
 		// A token is written to the vault, not to the configuration.
-		return m.requireAdmin(m.createToken)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.createToken() })
 	}
 	if m.isPayloadForm() {
-		return m.requireAdmin(m.savePayload)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.savePayload() })
 	}
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
@@ -3351,7 +3351,7 @@ func (m *Model) deleteSelected() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.delete(name) })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.delete(name) })
 }
 
 func (m *Model) delete(name string) tea.Cmd {
