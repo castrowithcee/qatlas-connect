@@ -1253,15 +1253,20 @@ func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeR
 }
 
 // InvokeLogWarning is the warning line for the error of an invocation log Append, or "" where it succeeded.
-// An *invokelog.UnsignedError means the entry was written without a check value.
+// An *invokelog.UnsignedError means the entry was written without a check value, an *invokelog.RetentionError
+// that it was written and an expired day file is left.
 func InvokeLogWarning(err error) string {
 	var unsigned *invokelog.UnsignedError
+	var retention *invokelog.RetentionError
 	switch {
 	case err == nil:
 		return ""
 	case errors.As(err, &unsigned):
 		return fmt.Sprintf("qconnect: warning: the invocation log entry was written without a check value: %v",
 			unsigned.Err)
+	case errors.As(err, &retention):
+		return fmt.Sprintf("qconnect: warning: the invocation log entry was written, but expired log files could "+
+			"not be removed: %v", retention.Err)
 	}
 	return fmt.Sprintf("qconnect: warning: could not write the invocation log: %v", err)
 }

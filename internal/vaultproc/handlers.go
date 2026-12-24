@@ -79,6 +79,10 @@ type (
 	logRequest struct {
 		Entry *logEntry `json:"entry"`
 	}
+	// logResult says of a written entry that an expired day file is left.
+	logResult struct {
+		ExpiredLeft bool `json:"expired_left,omitempty"`
+	}
 	logCheckRequest struct {
 		Lines [][]byte `json:"lines"`
 	}
@@ -298,10 +302,11 @@ func (p *process) appendLog(_ context.Context, _ *kitvaultproc.Held, body json.R
 	if fields.Validate() != nil {
 		return nil, errBadBody
 	}
-	if p.log.Append(fields) != nil {
+	err := p.log.Append(fields)
+	if err != nil && invokelog.Flaw(err) == nil {
 		return nil, &kitvaultproc.Error{Code: codeLogFailed}
 	}
-	return nil, nil
+	return logResult{ExpiredLeft: err != nil}, nil
 }
 
 // checkLog compares the check values of stored log lines; it writes nothing.
@@ -487,5 +492,9 @@ func (p *process) onLock(_ *kitvaultproc.Held, event kitvaultproc.LockEvent) err
 
 // logDecision appends one entry the process decided on and reports whether it was written.
 func (p *process) logDecision(fields invokelog.Fields) bool {
-	return p.log != nil && fields.Validate() == nil && p.log.Append(fields) == nil
+	if p.log == nil || fields.Validate() != nil {
+		return false
+	}
+	err := p.log.Append(fields)
+	return err == nil || invokelog.Flaw(err) != nil
 }

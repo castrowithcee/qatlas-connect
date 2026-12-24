@@ -11,7 +11,7 @@ import (
 )
 
 // The rows of the Logs are the kit's List: the columns, the search, the marked row, the position and the click
-// targets. An entry stands for one row of the loaded log by its index, never by a value of the log, and holds
+// targets. An entry stands for one row of the loaded log by its id, never by a value of the log, and holds
 // the cells and the search text logRowOf made safe to print.
 
 // logListColumns are the columns of the log table. The status leads and is never cut; the tool is the free
@@ -85,7 +85,9 @@ func (lv *logView) syncList() {
 func (lv *logView) fill() {
 	lv.fills++
 	items := make([]kit.ListItem, 0, len(lv.rows))
+	lv.rowAt = make(map[string]int, len(lv.rows))
 	for i, row := range lv.rows {
+		lv.rowAt[row.id] = i
 		keep := true
 		for k, want := range lv.filters {
 			if want != "" && row.values[k] != want {
@@ -94,7 +96,7 @@ func (lv *logView) fill() {
 			}
 		}
 		if keep {
-			items = append(items, kit.ListItem{ID: kit.ItemID(strconv.Itoa(i)), Cells: row.cells,
+			items = append(items, kit.ListItem{ID: kit.ItemID(row.id), Cells: row.cells,
 				SearchText: row.values[logFilterEffect] + " " + row.status.label()})
 		}
 	}
@@ -118,16 +120,6 @@ func (lv *logView) shownRows() []*logRow {
 
 // shownCount is how many rows the filters and the search keep.
 func (lv *logView) shownCount() int { return len(lv.list.Shown()) }
-
-// markedRow is the index in lv.rows of the marked row.
-func (lv *logView) markedRow() (int, bool) {
-	id, ok := lv.list.Selected()
-	if !ok {
-		return 0, false
-	}
-	i, err := strconv.Atoi(string(id))
-	return i, err == nil && i >= 0 && i < len(lv.rows)
-}
 
 // logStatColumns are the columns of the summary s shows. The count leads and is never cut; the sizes are
 // token estimates (invokelog.EstimateTokens), and the bytes and the missing counters go in a narrow terminal.
@@ -244,7 +236,8 @@ func (m *Model) logSessionItems() []kit.ListItem {
 // no entry is open.
 func (m *Model) logDetailTextView() *kit.TextView {
 	lv := m.logs
-	if lv.detail < 0 || lv.detail >= len(lv.rows) {
+	row := lv.row(lv.detail)
+	if row == nil {
 		return nil
 	}
 	if lv.text != nil && lv.textLang == uiLang {
@@ -258,12 +251,11 @@ func (m *Model) logDetailTextView() *kit.TextView {
 	if err != nil {
 		panic("the detail of the Logs is invalid: " + err.Error())
 	}
-	row := lv.rows[lv.detail]
 	spans := make([][]kit.TextSpan, 2)
-	for _, f := range m.logDetailFields(row) {
+	for _, f := range m.logDetailFields(*row) {
 		spans = append(spans, []kit.TextSpan{{Start: 0, End: len(f.label) + 1, Role: kit.TextRoleKey}})
 	}
-	tv.SetText(m.logDetailText(row), spans)
+	tv.SetText(m.logDetailText(*row), spans)
 	lv.text, lv.textLang = tv, uiLang
 	return tv
 }
