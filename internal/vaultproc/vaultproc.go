@@ -6,14 +6,15 @@
 // are the kit's (qatlas-kit vaultproc and localipc). This package holds what is Connect's own: the names of
 // the channel (Endpoint), the proof label, the document the process holds (the secrets and the bindings that
 // say which connection may read which credential), the operations on it (get, check, log,
-// logcheck, approve-token, names, update and store-refresh), what the process reads from settings.age with
-// its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
+// logcheck, approve-token, names, update and store-refresh, and invoke where the program gives it an Execute),
+// what the process reads from settings.age with its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
 // it still takes a vault over from or ends.
 //
 // Before every operation that needs a secret or an approval the process looks whether the files of the vault
 // changed and reads them again where they did (see follow), so the vault on disk alone says what it serves.
 //
-// A secret leaves the process only for a connection the vault approved (see vault.Bindings). While it runs,
+// A secret leaves the process only for a connection the vault approved (see vault.Bindings). A tool call that runs
+// in the process gets the secrets of its one connection under the same check (see CallSecrets). While it runs,
 // the process is the one writer of the invocation log that signs its entries, with the log key it derives
 // from the vault's key, which never leaves it; see invokelog. No error or answer other than a successful get
 // or store-refresh carries a secret value.
@@ -57,10 +58,6 @@ const DefaultRequestTimeout = kitvaultproc.DefaultRequestTimeout
 // HandoverTimeout bounds each phase of a handover.
 const HandoverTimeout = kitvaultproc.HandoverTimeout
 
-// maxHandoverFile is the largest release archive the process reads and program it hashes in a handover,
-// stricter than the kit's limit.
-const maxHandoverFile = 128 << 20
-
 // The errors of a client. The kit's errors are told as these, with the texts Connect always had, and still
 // match the kit's (see translate).
 var (
@@ -85,6 +82,9 @@ var (
 	// ErrHandover reports a handover that did not happen; the vault process locked itself. It wraps the
 	// reason, which never carries a secret or a path.
 	ErrHandover = errors.New("the vault process did not hand the vault over and locked itself")
+	// ErrHandoverBusy reports a handover refused because another one is under way, which goes on; the vault
+	// process did not lock itself.
+	ErrHandoverBusy = errors.New("another update is already handing the vault over")
 	// ErrNoRecipient reports a client without a vault recipient: the vault is not encrypted.
 	ErrNoRecipient = errors.New("the vault has no recipient to check the vault process with; it is not encrypted")
 

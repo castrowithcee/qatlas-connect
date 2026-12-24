@@ -8,6 +8,7 @@ import (
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
@@ -26,8 +27,10 @@ type deviceQuestion struct {
 	since time.Time
 	// details shows the certificate itself.
 	details bool
-	// yes goes on after the certificate was saved; no runs after any other answer.
-	yes, no func() tea.Cmd
+	// yes goes on after the certificate was saved, with the proof it was saved under; no runs after any other
+	// answer.
+	yes func(manage.AdminProof) tea.Cmd
+	no  func() tea.Cmd
 }
 
 // deviceSettle is how long the question takes no yes after it opened. It opens on its own when the server has
@@ -36,7 +39,8 @@ var deviceSettle = 700 * time.Millisecond
 
 // askDevice opens the question where check needs one, and reports whether it did. While the person types, the
 // letters are no answer, so it stays closed and the note about the server stands instead.
-func (m *Model) askDevice(f serverFinding, yes, no func() tea.Cmd) bool {
+func (m *Model) askDevice(f serverFinding, yes func(manage.AdminProof) tea.Cmd,
+	no func() tea.Cmd) bool {
 	if f.check.Finding != provider.CertificateUnknown || m.typing() || m.commandLine() != nil {
 		return false
 	}
@@ -95,7 +99,7 @@ func (m *Model) answerDevice(act action) tea.Cmd {
 	}
 	m.device = nil
 	if act == actYes {
-		return m.requireAdmin(func() tea.Cmd { return m.trustDevice(d) })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.trustDevice(proof, d) })
 	}
 	m.say(tr(tDeviceCancelled))
 	return d.no()
@@ -103,13 +107,13 @@ func (m *Model) answerDevice(act action) tea.Cmd {
 
 // trustDevice saves the shown certificate, approves the connections open only for it and repeats what failed.
 // For a service the guided setup has not saved yet, the setup keeps the answer until it saves.
-func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
+func (m *Model) trustDevice(proof manage.AdminProof, d *deviceQuestion) tea.Cmd {
 	if d.check.Unsaved() {
 		if m.wizard != nil {
 			m.wizard.agreed = d.check.Consent()
 			m.svc.Agree(m.wizard.agreed)
 		}
-		return d.yes()
+		return d.yes(proof)
 	}
 	saved, err := m.svc.TrustServer(m.cfg, m.rev, d.check)
 	if err != nil {
@@ -136,7 +140,7 @@ func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
 			return nil
 		}
 		toast, warning := m.toast, m.warning
-		cmd := d.yes()
+		cmd := d.yes(proof)
 		m.toast, m.warning = toast, warning
 		return cmd
 	}

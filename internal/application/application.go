@@ -57,6 +57,7 @@ type Core struct {
 	invokeClient *invokelog.ClientInfo
 	requests     *accessrequest.Queue
 	late         lateWrites
+	delegation   delegation
 
 	// clock supplies the time a connection's active_until is judged at; time.Now unless a test replaces it.
 	clock func() time.Time
@@ -1196,10 +1197,12 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	value, err := c.callHandler(secret.WithoutPassphrasePrompt(handlerCtx), handler, resolved, request.Arguments)
-	if err != nil {
-		return InvokeResponse{}, mapLocalFileError(descriptor, err)
-	}
+	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request)
+}
+
+// respond makes the response of a call from what its handler returned.
+func (c *Core) respond(descriptor capability.Descriptor, resolved *config.Resolved, request InvokeRequest,
+	value any) (InvokeResponse, error) {
 	normalized, err := normalize(value)
 	if err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)
@@ -1253,15 +1256,20 @@ func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeR
 }
 
 // InvokeLogWarning is the warning line for the error of an invocation log Append, or "" where it succeeded.
-// An *invokelog.UnsignedError means the entry was written without a check value.
+// An *invokelog.UnsignedError means the entry was written without a check value, an *invokelog.RetentionError
+// that it was written and an expired day file is left.
 func InvokeLogWarning(err error) string {
 	var unsigned *invokelog.UnsignedError
+	var retention *invokelog.RetentionError
 	switch {
 	case err == nil:
 		return ""
 	case errors.As(err, &unsigned):
 		return fmt.Sprintf("qconnect: warning: the invocation log entry was written without a check value: %v",
 			unsigned.Err)
+	case errors.As(err, &retention):
+		return fmt.Sprintf("qconnect: warning: the invocation log entry was written, but expired log files could "+
+			"not be removed: %v", retention.Err)
 	}
 	return fmt.Sprintf("qconnect: warning: could not write the invocation log: %v", err)
 }
@@ -1339,8 +1347,12 @@ func newRequestID() (string, error) {
 	return hex.EncodeToString(value[:]), nil
 }
 
-// writeOutcome completes event with how the call ended and writes it.
+// writeOutcome completes event with how the call ended and writes it, unless the vault process, which ran the
+// call, already did.
 func (c *Core) writeOutcome(event auditEvent, err *error) {
+	if c.delegation.told {
+		return
+	}
 	event.Result, event.Time = auditResult(*err), time.Now().UTC()
 	c.writeAudit(event)
 }

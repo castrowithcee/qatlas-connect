@@ -242,7 +242,7 @@ func TestProcessOfAFormerVaultKeepsItsSettingsAndTokens(t *testing.T) {
 	if _, err := vault.ReadSettings(tv.vault.Dir(), tv.key); !errors.Is(err, vault.ErrSettingsUntrusted) {
 		t.Fatalf("ReadSettings() before = %v, want ErrSettingsUntrusted", err)
 	}
-	cfg, err := processConfig(tv.vault.Dir(), tv.key, nil, filepath.Join(tv.dir, "config.yaml"), nil)
+	cfg, err := processConfig(tv.vault.Dir(), tv.key, ServeOptions{ConfigPath: filepath.Join(tv.dir, "config.yaml")})
 	if err != nil {
 		t.Fatal(err)
 	}

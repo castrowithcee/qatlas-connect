@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
@@ -92,6 +93,8 @@ type setupPlan struct {
 // setupSavedMsg carries the outcome of the final save back into the event loop. warning is that of the
 // connection log, "" when it was written.
 type setupSavedMsg struct {
+	// proof is the one the save ran with; it covers closing the request behind the setup too.
+	proof   manage.AdminProof
 	cfg     *config.Config
 	name    string
 	err     error
@@ -506,6 +509,13 @@ func (m *Model) setupHeading(withLead bool) string {
 		title, lead = tr(tSetupSetUpAConnectionSaved), tr(tSetupSavedLead)
 	}
 	heading := m.wrapped(styles.title, title) + "\n"
+	if !withLead && m.height-3 < formMinRows {
+		// The smallest terminal gives the gap and what is set up for the rows of the form.
+		if _, step, ok := strings.Cut(title, " · "); ok && strings.Count(heading, "\n") > 1 {
+			title = step
+		}
+		return styles.title.Render(ansi.Truncate(title, m.usable(0), "…")) + "\n"
+	}
 	if withLead {
 		heading += m.wrapped(styles.hint, lead) + "\n"
 	} else if strings.Count(heading, "\n") > 1 {

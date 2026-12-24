@@ -64,6 +64,7 @@ func priorWorld(t *testing.T) (dir string, opts *Options, v *vault.Vault) {
 	red := &redact.Redactor{}
 	opts = &Options{Redactor: red, Secrets: secret.NewWith(os.Getenv, secret.NewMemoryStore(),
 		secret.NewFile(dir+"/"+secret.FileName), red).WithVault(v, kitvault.ReadPassphrase)}
+	withVaultPassphrase(t, func(string) (string, error) { return priorPassphrase, nil })
 	return dir, opts, v
 }
 

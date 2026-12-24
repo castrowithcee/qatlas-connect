@@ -81,7 +81,7 @@ func TestInterruptedChangeIsLoggedOnce(t *testing.T) {
 			feed, release := &interruptFeed{}, make(chan struct{})
 			registry, path := mcpSendRegistryWith(t, stuckProvider(feed, ignoresContext, release))
 			opts := &Options{Config: path, Input: strings.NewReader(""), Redactor: &redact.Redactor{},
-				Secrets: secret.NewWith(nil, nil, nil, nil), interrupt: feed.context}
+				Secrets: callSecrets(path, nil), interrupt: feed.context}
 			var stdout, stderr bytes.Buffer
 			start := time.Now()
 			code := run(newRootCommand(opts, registry), opts, []string{"invoke", "fake.messages.send", "--connection",
@@ -111,7 +111,7 @@ func TestInterruptEndsReadingStdin(t *testing.T) {
 	feed := &interruptFeed{}
 	registry, path := mcpSendRegistry(t)
 	opts := &Options{Config: path, Input: blockingReader(t), Redactor: &redact.Redactor{},
-		Secrets: secret.NewWith(nil, nil, nil, nil), interrupt: feed.context}
+		Secrets: callSecrets(path, nil), interrupt: feed.context}
 	time.AfterFunc(50*time.Millisecond, feed.fire)
 	var stdout, stderr bytes.Buffer
 	start := time.Now()
@@ -142,7 +142,7 @@ func TestInterruptedWaitExitsWithItsOwnCode(t *testing.T) {
 	registry := waitRegistryWith(t, stuckProvider(feed, true, release))
 	cfg := writeConfig(t, validConfig)
 	opts := &Options{Input: strings.NewReader(""), Redactor: &redact.Redactor{},
-		Secrets: secret.NewWith(nil, nil, nil, nil), interrupt: feed.context}
+		Secrets: callSecrets(cfg, nil), interrupt: feed.context}
 	var stdout, stderr bytes.Buffer
 	code := run(newRootCommand(opts, registry), opts, []string{"wait", "bookstack.pages.wait", "--config", cfg},
 		&stdout, &stderr)
@@ -173,7 +173,7 @@ func TestInterruptedMCPServerLogsItsRunningCalls(t *testing.T) {
 		return map[string]any{"ok": true}, nil
 	})
 	var stdout, stderr bytes.Buffer
-	opts := &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil)}
+	opts := &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil)}
 	server := newMCPServer(opts, registry, &stdout, &stderr)
 	input, writer := newBlockedInput(t, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{`+mcpTestMeta+
 		`,"name":"invoke","arguments":{"operation":"fake.messages.send","connection":"target","arguments":{"text":"hi"},"confirm":true}}}`+"\n")
@@ -195,7 +195,7 @@ func TestInterruptedMCPServerLogsItsRunningCalls(t *testing.T) {
 func TestInterruptEndsAnIdleMCPServer(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	registry, path := mcpSendRegistry(t)
-	opts := &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil)}
+	opts := &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil)}
 	server := newMCPServer(opts, registry, &bytes.Buffer{}, &bytes.Buffer{})
 	input, writer := newBlockedInput(t, "")
 	defer writer.Close()

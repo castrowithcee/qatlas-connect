@@ -99,8 +99,8 @@ func newAddressSentence(address manage.NewAddress) string {
 // renamed outside a delete this editor itself ran, which already revokes it on its own (see revokeApproval).
 // An approval of a rename made by hand stays, so that adopting the rename still finds it (see
 // approval.Report.RevocableStale). Where the file or the vault no longer matches shown, it approves nothing.
-func (m *Model) approveAll(shown manage.OpenApprovals) func() tea.Cmd {
-	return func() tea.Cmd {
+func (m *Model) approveAll(shown manage.OpenApprovals) func(manage.AdminProof) tea.Cmd {
+	return func(manage.AdminProof) tea.Cmd {
 		if m.vaultBusy {
 			m.say(tr(tVaultWriteBusy))
 			return nil

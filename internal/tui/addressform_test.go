@@ -13,6 +13,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
 	"github.com/castrowithcee/qatlas-kit/i18n"
@@ -241,7 +242,7 @@ func mailDeviceWorld(t *testing.T, d mailDevices) certWorld {
 		}
 		return provider.ClassTLS, nil
 	}
-	m.requireAdmin(func() tea.Cmd { return nil })
+	m.requireAdmin(func(manage.AdminProof) tea.Cmd { return nil })
 	unlockWithAdminPassphrase(t, m, certTrustPassphrase)
 	openSectionByName(t, m, sectionConnections)
 	return certWorld{m: m, store: store, dir: dir}
