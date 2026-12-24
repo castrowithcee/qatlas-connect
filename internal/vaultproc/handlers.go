@@ -241,6 +241,7 @@ func (p *process) config(l limits) kitvaultproc.Config {
 	if p.execute != nil {
 		cfg.LongGroups, cfg.LongOperations = p.callOperations()
 		handlers[opCall] = p.tellCall
+		cfg.LongOperations[opTest] = p.testOperation()
 	}
 	return cfg
 }
