@@ -51,6 +51,11 @@ func (m *Model) conflicted(err error) bool {
 	if !errors.Is(err, config.ErrConflict) {
 		return false
 	}
+	// A picker left open would read with the reloaded state, whose addresses the person has not seen. The
+	// form names them, so it goes back there.
+	if m.targetPick != nil {
+		m.keepTargets()
+	}
 	name := filepath.Base(m.svc.Path())
 	if rerr := m.reloadConfig(); rerr != nil {
 		m.rev = staleRevision

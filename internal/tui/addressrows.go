@@ -319,7 +319,8 @@ func draftAddresses(page []field) map[string]string {
 
 // secretGoesTo is the line of the connection form and of the guided setup that names every address the chosen
 // service sends the secret to, "" where there is none. Saving may approve the connection and the target choice
-// reads the secret, so it is made from the loaded configuration each time it is drawn.
+// reads the secret, so it is made from the loaded configuration each time it is drawn. A short terminal drops
+// the words around the addresses, so that the form keeps its rows.
 func (m *Model) secretGoesTo() string {
 	name := ""
 	switch {
@@ -335,5 +336,8 @@ func (m *Model) secretGoesTo() string {
 		return ""
 	}
 	service.BaseURL = m.cfg.ServiceBaseURL(service)
+	if m.height < noticeMinHeight {
+		return tr(tAddressSecretShort, m.serviceWhere(m.cfg, service))
+	}
 	return tr(tAddressSecretGoes, name, m.serviceWhere(m.cfg, service))
 }

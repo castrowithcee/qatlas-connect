@@ -54,6 +54,10 @@ func (m *Model) kitFormWarnings() string {
 	if len(lines) == 0 {
 		return ""
 	}
+	if m.height < noticeMinHeight {
+		// Short terminals keep the lines without the free ones around them, which the form needs.
+		return strings.Join(lines, "\n")
+	}
 	return "\n" + strings.Join(lines, "\n") + "\n"
 }
 

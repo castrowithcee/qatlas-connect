@@ -14,6 +14,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
 	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
@@ -76,13 +77,13 @@ func TestServiceFormEntersAddressesInParts(t *testing.T) {
 	enterAddress(t, m, "receive", addrHost, "a.example.test")
 	enterAddress(t, m, "send", addrHost, "b.example.test")
 	focusField(t, m, addressField(t, m, "receive", addrForm).label)
-	press(t, m, "right")
+	selectChoice(t, m, "imap+starttls")
 	if got := addressField(t, m, "receive", addrPort).text; got != "143" {
 		t.Errorf("port after STARTTLS = %q, want 143", got)
 	}
 	enterAddress(t, m, "send", addrPort, "2465")
 	focusField(t, m, addressField(t, m, "send", addrForm).label)
-	press(t, m, "right")
+	selectChoice(t, m, "smtp+starttls")
 	if got := addressField(t, m, "send", addrPort).text; got != "2465" {
 		t.Errorf("a changed port became %q", got)
 	}
@@ -304,8 +305,10 @@ func TestGuidedSetupWithAddresses(t *testing.T) {
 	press(t, m, "f2")
 	press(t, m, "tab")
 	typeText(t, m, "reader")
-	press(t, m, "tab", "tab")
+	focusField(t, m, "token")
 	typeText(t, m, canaryID)
+	focusField(t, m, storageLabel)
+	selectChoice(t, m, storageKeyring)
 	press(t, m, "f2", "f2", "f2")
 	if m.wizard.step != stepSummary {
 		t.Fatalf("step %d, fail %q, want the summary", m.wizard.step, m.fail)
@@ -374,11 +377,7 @@ func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 	useLanguage(t, i18n.English)
 	openEntryForm(t, w.m, sectionConnections, "work")
 	focusField(t, w.m, serviceLabel)
-	for range w.m.fields[w.m.focus].choices {
-		if w.m.fieldValue(serviceLabel) != "other" {
-			press(t, w.m, "right")
-		}
-	}
+	selectChoice(t, w.m, "other")
 	if where := w.m.secretGoesTo(); !strings.Contains(where, "c.example.test:993") || !strings.Contains(where, long) {
 		t.Errorf("line = %q, want the whole addresses of the chosen service", where)
 	}
@@ -445,5 +444,29 @@ func TestASavedConnectionIsApprovedForItsAddresses(t *testing.T) {
 	mustNoError(t, cfg.SetService("mail", service))
 	if isApproved(t, w.dir, certTrustPassphrase, cfg, "second") {
 		t.Error("the approval also counts for another address")
+	}
+}
+
+// On a short terminal every row of a form stays usable and the address the secret goes to stays on screen.
+func TestShortFormsKeepNamingTheAddressOnEveryRow(t *testing.T) {
+	fixtures, err := filepath.Abs(visualDir)
+	mustNoError(t, err)
+	for _, form := range formScreens {
+		if form.name != "connection" && form.name != "setup step" {
+			continue
+		}
+		for _, width := range []int{40, 59} {
+			visualSetup(t, true)
+			m := visualModel(t, fixtures, width, minimumHeight, uiprefs.ThemeQatlasDark)
+			form.open(t, m)
+			m.Update(tea.WindowSizeMsg{Width: width, Height: minimumHeight})
+			for range len(m.fields) + 2 {
+				view := ansi.Strip(m.render())
+				if strings.Contains(view, "Resize terminal") || !strings.Contains(view, "wiki.example.invalid") {
+					t.Errorf("%s %d at %q:\n%s", form.name, width, m.fields[m.focus].label, view)
+				}
+				press(t, m, "down")
+			}
+		}
 	}
 }
