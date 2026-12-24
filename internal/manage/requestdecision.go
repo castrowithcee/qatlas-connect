@@ -500,8 +500,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	if s.surface != connlog.SurfaceTUI && s.surface != connlog.SurfaceCLI {
 		return RequestDecisionResult{}, decisionError(RequestCodeUnavailable, "requests are decided in the terminal or the TUI")
 	}
-	required, _, err := AdminRequired(s.vault())
-	if err != nil || required && !proof.granted {
+	if demandProof(s.vault(), proof) != nil {
 		return RequestDecisionResult{}, decisionError(RequestCodeAdminRequired, "deciding a request needs the vault passphrase first")
 	}
 	d, err := s.openDecision(in.RequestSelection)

@@ -30,9 +30,8 @@ type Release struct {
 	Assets     map[string][]byte
 }
 
-// Server is a local stand-in for the release API of the repository. It answers under RepositoryPath, as
-// the current updater asks, and under the root, as the updaters of the releases before the rename were
-// built to ask in their tests: the release list in pages of per_page releases (all on page 1 without
+// Server is a local stand-in for the release API of the repository. It answers under RepositoryPath with
+// the release list in pages of per_page releases (all on page 1 without
 // per_page), /releases/latest (the first stable release), each release by tag, and each asset under
 // RepositoryPath/releases/assets/<id>.
 type Server struct {
@@ -155,17 +154,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 // Archive returns the archive of version for goos and goarch with program as the program and a manual
-// page (except on Windows), under the names of the version's layout, plus the extra files.
+// page (except on Windows), plus the extra files.
 func Archive(t testing.TB, version, goos, goarch string, program []byte, extra ...releasetest.File) (string, []byte) {
 	t.Helper()
-	layout, err := release.LayoutOf(version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := layout.ArchiveName(version, goos, goarch)
-	files := []releasetest.File{{Name: layout.ProgramFile(goos), Body: program}}
+	name := release.ArchiveName(version, goos, goarch)
+	files := []releasetest.File{{Name: release.ProgramFile(goos), Body: program}}
 	if goos != "windows" {
-		files = append(files, releasetest.File{Name: layout.ManpageFile(), Body: []byte(".TH " + strings.ToUpper(layout.Program) + " 1\n")})
+		files = append(files, releasetest.File{Name: release.ManpageFile, Body: []byte(".TH QCONNECT 1\n")})
 	}
 	return name, releasetest.Archive(t, name, append(files, extra...)...)
 }
@@ -173,23 +168,8 @@ func Archive(t testing.TB, version, goos, goarch string, program []byte, extra .
 // Signature names a signature set: the namespace and the release file of the signature.
 type Signature struct{ Namespace, Asset string }
 
-var (
-	// Current is the signature of a release after release.LastLegacyVersion.
-	Current = Signature{release.Namespace, release.SignatureAsset}
-	// Former is the signature of a release up to release.LastLegacyVersion, which a later release carries
-	// as well for the updaters of those releases.
-	Former = Signature{release.LegacyNamespace, release.LegacySignatureAsset}
-)
-
-// SignatureOf is the signature set the version is verified with.
-func SignatureOf(t testing.TB, version string) Signature {
-	t.Helper()
-	layout, err := release.LayoutOf(version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return Signature{layout.Namespace, layout.SignatureAsset}
-}
+// Current is the signature a release is verified with.
+var Current = Signature{release.Namespace, release.SignatureAsset}
 
 // Signed returns a release of tag with the archives, checksums.txt over them, and a signature over it by
 // signer in each set; no set leaves it unsigned.
@@ -203,10 +183,9 @@ func Signed(t testing.TB, signer ssh.Signer, tag string, archives map[string][]b
 	return Release{Tag: tag, Prerelease: strings.Contains(tag, "-"), Assets: assets}
 }
 
-// Program returns a release of tag for goos and goarch that carries program, signed by signer with the
-// signature set of its version.
+// Program returns a release of tag for goos and goarch that carries program, signed by signer.
 func Program(t testing.TB, signer ssh.Signer, tag, goos, goarch string, program []byte) Release {
 	t.Helper()
 	name, archive := Archive(t, tag, goos, goarch, program)
-	return Signed(t, signer, tag, map[string][]byte{name: archive}, SignatureOf(t, tag))
+	return Signed(t, signer, tag, map[string][]byte{name: archive}, Current)
 }

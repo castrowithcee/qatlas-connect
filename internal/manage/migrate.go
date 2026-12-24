@@ -300,13 +300,11 @@ func (s *Service) logMigration(cfg *config.Config) string {
 	if err == nil {
 		err = connlog.NewRecorder(s.surface, s.store.Path(), s.vault(), s.processOK).Writer.Append(fields)
 	}
-	var unsigned *invokelog.UnsignedError
-	switch {
-	case err == nil:
+	if err == nil {
 		return ""
-	case errors.As(err, &unsigned):
-		return s.redact("warning: the migration was logged, but unsigned: " + err.Error())
-	default:
-		return s.redact("warning: the migration could not be logged: " + err.Error())
 	}
+	if flaw := invokelog.Flaw(err); flaw != nil {
+		return s.redact("warning: the migration was logged, but " + flaw.Error())
+	}
+	return s.redact("warning: the migration could not be logged: " + err.Error())
 }

@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -18,7 +17,7 @@ func TestForwardChangeIsAnOpenChange(t *testing.T) {
 	if err := v.Set("shared", "user", "synthetic-user", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -46,7 +45,7 @@ func TestForwardChangeIsAnOpenChange(t *testing.T) {
 		}
 	}
 
-	if _, _, err := Approve(context.Background(), cfg, v, []string{"wiki-read"}); err != nil {
+	if _, err := Approve(cfg, v, []string{"wiki-read"}); err != nil {
 		t.Fatal(err)
 	}
 	if report, _ := Pending(cfg, v); len(report.Open) != 0 {

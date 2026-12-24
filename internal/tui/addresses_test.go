@@ -12,22 +12,37 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
-// mailCatalog adds a provider with an address to receive and one to send to the providers of the tests.
-type mailCatalog struct{ config.ProviderCatalog }
+// mailCatalog adds a provider with an address to receive and one to send to the providers of the tests; only
+// leaves it as the only provider.
+type mailCatalog struct {
+	config.ProviderCatalog
+	only bool
+}
 
 func (c mailCatalog) ProviderMetadata(id string) (config.ProviderMetadata, bool) {
 	if id != "testmail" {
 		return c.ProviderCatalog.ProviderMetadata(id)
 	}
-	address := func(purpose string, form config.AddressForm) config.AddressMetadata {
-		return config.AddressMetadata{Purpose: purpose, Forms: []config.AddressFormMetadata{{Form: form}}}
+	address := func(purpose, label, labelDE string, forms ...config.AddressForm) config.AddressMetadata {
+		a := config.AddressMetadata{Purpose: purpose, Label: label, LabelDE: labelDE,
+			Help: "the server your provider names", HelpDE: "der Server, den dein Anbieter nennt"}
+		for _, form := range forms {
+			a.Forms = append(a.Forms, config.AddressFormMetadata{Form: form})
+		}
+		return a
 	}
-	return config.ProviderMetadata{ID: "testmail", Name: "Test mail", NoBaseURL: true, Addresses: []config.AddressMetadata{
-		address("receive", config.AddressIMAPS), address("send", config.AddressSMTPS)}}, true
+	return config.ProviderMetadata{ID: "testmail", Name: "Test mail", NoBaseURL: true,
+		DefaultEffects: []config.Effect{config.EffectRead}, SupportedEffects: []config.Effect{config.EffectRead},
+		SecretRoles: []config.SecretRole{{Name: "token"}}, Addresses: []config.AddressMetadata{
+			address("receive", "Server to receive", "Server zum Empfangen", config.AddressIMAPS, config.AddressIMAPStartTLS),
+			address("send", "Server to send", "Server zum Senden", config.AddressSMTPS, config.AddressSMTPStartTLS)}}, true
 }
 
 func (c mailCatalog) ProviderMetadataAll() []config.ProviderMetadata {
 	mail, _ := c.ProviderMetadata("testmail")
+	if c.only {
+		return []config.ProviderMetadata{mail}
+	}
 	return append(c.ProviderCatalog.ProviderMetadataAll(), mail)
 }
 
@@ -62,11 +77,10 @@ func TestApprovalDetailShowsEveryAddress(t *testing.T) {
 	}
 }
 
-// The service form has no row for the addresses yet, so saving it keeps them, unless the provider changes; the
-// raw view shows them.
+// Saving the service form unchanged keeps the addresses, with the port written out; the raw view shows them.
 func TestServiceFormKeepsTheAddresses(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	store := config.NewStore(path, mailCatalog{testCatalog(t)})
+	store := config.NewStore(path, mailCatalog{ProviderCatalog: testCatalog(t)})
 	cfg := store.New()
 	addresses := map[string]string{"receive": "imaps://a.example.test", "send": "smtps://a.example.test"}
 	cfg.Services["mail"] = config.Service{Provider: "testmail", Addresses: addresses}
@@ -78,7 +92,8 @@ func TestServiceFormKeepsTheAddresses(t *testing.T) {
 
 	saved := m.cfg.Clone()
 	mustNoError(t, m.apply(saved, "mail"))
-	if !maps.Equal(saved.Services["mail"].Addresses, addresses) || saved.Validate() != nil {
+	want := map[string]string{"receive": "imaps://a.example.test:993", "send": "smtps://a.example.test:465"}
+	if !maps.Equal(saved.Services["mail"].Addresses, want) || saved.Validate() != nil {
 		t.Errorf("saved service = %+v, %v, want its addresses kept", saved.Services["mail"], saved.Validate())
 	}
 	if raw := m.rawLines("mail"); !slices.ContainsFunc(raw, func(l string) bool { return strings.Contains(l, "smtps://a.example.test") }) {

@@ -24,7 +24,8 @@ Die Liste sagt dann, dass es noch keine Services gibt. {new} wählt einen Provid
 - `Name`: ein frei gewählter Kurzname ohne Leerzeichen. Connections verweisen darüber auf den Service.
 - `Provider`: die Art des Systems. Bei einem neuen Service öffnet {enter} die Tabelle der Provider.
 - `ID`: schreibgeschützt. Sie wird beim ersten Speichern vergeben und bleibt, wenn du den Eintrag umbenennst.
-- `Basis-URL`: die Hauptadresse, mit http oder https und ohne /api, etwa `https://nas.local`.
+- `Basis-URL`: die Hauptadresse, mit http oder https und ohne /api, etwa `https://nas.local`. Ein Provider ohne sie zeigt die Zeile nicht.
+- Manche Provider haben Serveradressen statt oder neben der `Basis-URL`, etwa eine zum Empfangen und eine zum Senden. Jede hat eine Zeile für den Servernamen, `Port` und, wo es eine Wahl gibt, `Verschlüsselung`. Trage Name und Port so ein, wie dein Anbieter sie nennt, nie eine ganze Adresse mit `://`. Der Port beginnt mit dem zur Verschlüsselung üblichen und folgt ihr, solange du ihn nicht änderst. Eine freiwillige Adresse darf leer bleiben. Ein anderer Provider verwirft, was du hier eingetragen hast.
 - `Provider-Notiz`: eine optionale Zeile dazu, wofür der Provider hier steht, etwa `Familien-Cloud`. Agents sehen sie, sie darf also kein Secret und keine persönlichen Daten enthalten.
 - `Zertifikate`: zusätzliche Zertifikate, die nur für diese Adresse gelten, für ein Gerät zu Hause, das sein eigenes ausgestellt hat. {enter} öffnet den Dialog, siehe die Seite zu den Zertifikaten eines Service.
 

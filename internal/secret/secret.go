@@ -67,6 +67,8 @@ type Value struct {
 	Checked []string
 	// Sealed is set for a secret read from an encrypted vault; see Sealed for the request it was read for.
 	Sealed bool
+	// FromCaller is set in the vault process for a value the caller sent with its call; see TakeValues.
+	FromCaller bool
 }
 
 // MissingSecretError reports that a credential does not yield a secret for a role. It is a usage problem.
@@ -264,8 +266,7 @@ func EndVaultProcess(err error) string {
 		if errors.As(err, &peer) {
 			return fmt.Sprintf("end it with 'taskkill /F /PID %d'", peer.PID)
 		}
-		// Until the next major release the program may also run as qatlas.exe.
-		return "find it with 'tasklist /FI \"IMAGENAME eq qconnect.exe\"' or 'tasklist /FI \"IMAGENAME eq qatlas.exe\"' " +
+		return "find it with 'tasklist /FI \"IMAGENAME eq qconnect.exe\"' " +
 			"and end it with 'taskkill /F /PID <pid>'"
 	}
 	if errors.As(err, &peer) {
@@ -429,7 +430,7 @@ type Resolver struct {
 	plaintext *File
 	vault     *vault.Vault
 	// passphrase asks for the vault's passphrase interactively; see WithVault. It is never consulted while
-	// Unattended.
+	// Unattended, nor for a tool call (see WithoutPassphrasePrompt).
 	passphrase vault.PassphraseFunc
 	// process is whether an encrypted vault locked here is read from its vault process; New switches it on
 	// where the platform runs one.
@@ -441,6 +442,8 @@ type Resolver struct {
 	lockDir string
 	// configPath is the configuration whose locked vault opens with its machine key; see OpenWithMachineKey.
 	configPath string
+	// held answers for the vault of a tool call that runs in the vault process; see ForCall.
+	held *vaultproc.CallSecrets
 
 	mu         sync.Mutex
 	unattended bool
@@ -493,6 +496,12 @@ func (r *Resolver) WithVault(v *vault.Vault, ask vault.PassphraseFunc) *Resolver
 	return r
 }
 
+// WithStore makes r read and write store in place of the system credential store. It returns r.
+func (r *Resolver) WithStore(store Store) *Resolver {
+	r.store = store
+	return r
+}
+
 // OpenWithMachineKey lets a read find the vault open where no vault process holds it, as the vault's own
 // settings allow: the vault of the configuration at configPath, the one of r, then opens with its machine key
 // and starts its vault process (see vaultproc.OpenWithMachineKey). It returns r.
@@ -524,7 +533,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 		// configured at all. The message names the stage, never the text behind the key.
 		checked = append(checked, stage(SourceEnv, "not named"))
 	case value != "":
-		return r.deliver(ctx, role, value, SourceEnv, false, checked), nil
+		return r.fromVariable(ctx, credential, role, value, checked)
 	default:
 		checked = append(checked, stage(SourceEnv, "not set"))
 	}
@@ -707,6 +716,9 @@ func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, fi
 		}
 		return value, nil
 	case config.CredentialTypeKeyring:
+		if err := r.allowFromCaller(ctx, ref.Name, field); err != nil {
+			return "", err
+		}
 		value, state := r.fromStore(ctx, StoreKey(ref.Name, field))
 		if state != StoreHolds || value == "" {
 			if state == StoreHolds {
@@ -753,13 +765,23 @@ func (r *Resolver) storeAnswered() {
 	r.failed = StoreNotAsked
 }
 
+// askFor returns the question a read for ctx may put to the person, nil where it may put none.
+func (r *Resolver) askFor(ctx context.Context) vault.PassphraseFunc {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.unattended || ctx.Value(toolCallKey{}) != nil {
+		return nil
+	}
+	return r.passphrase
+}
+
 // errNoVault is what fromVault reports for a resolver built without WithVault.
 var errNoVault = errors.New("no vault is configured for this resolver")
 
 // fromVault asks the vault for one credential role. A vault locked in this process is asked of its vault
-// process first; only where none runs is it unlocked interactively. A resolver built without WithVault
-// reports the vault unavailable rather than reaching into a nil pointer, which is every test that never sets
-// up a vault.
+// process first; only where none runs, and ctx is no tool call, is it unlocked interactively. A resolver
+// built without WithVault reports the vault unavailable rather than reaching into a nil pointer, which is
+// every test that never sets up a vault.
 //
 // The vault hands a secret only to the connection ctx is bound to (see ForConnection), and only when it
 // approved that connection as it is now; the vault process and a vault unlocked here make the same check, and
@@ -771,7 +793,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 	}
 	scope, bound := scopeFrom(ctx)
 	refused := func() error { return r.refusalForward(scope.Connection, credential, ownOutsideFrom(ctx)) }
-	if client := r.processClient(); client != nil {
+	if client := r.processVault(); client != nil {
 		if !bound || !scope.Releases(credential, role) {
 			return "", false, false, refused()
 		}
@@ -789,14 +811,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 			return "", false, false, &VaultProcessError{Credential: credential, Role: role, Err: err}
 		}
 	}
-	ask := r.passphrase
-	r.mu.Lock()
-	unattended := r.unattended
-	r.mu.Unlock()
-	if unattended {
-		ask = nil
-	}
-	value, found, state, err := r.vault.Get(credential, role, ask)
+	value, found, state, err := r.vault.Get(credential, role, r.askFor(ctx))
 	if err != nil {
 		return "", false, false, closedVault(credential, role, err)
 	}

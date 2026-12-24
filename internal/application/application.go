@@ -57,6 +57,7 @@ type Core struct {
 	invokeClient *invokelog.ClientInfo
 	requests     *accessrequest.Queue
 	late         lateWrites
+	delegation   delegation
 
 	// clock supplies the time a connection's active_until is judged at; time.Now unless a test replaces it.
 	clock func() time.Time
@@ -1182,7 +1183,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	}
 	// The secrets of the handler are resolved for the selected connection alone: an encrypted vault hands
 	// them out only when it approved that connection as it is configured now.
-	handlerCtx := secret.ForConnection(withLocalFiles(ctx), resolved)
+	handlerCtx := c.secrets.ForConnection(withLocalFiles(ctx), resolved)
 	handlerCtx = secret.WithWarnings(handlerCtx, func(line string) {
 		c.lateAuditText("qconnect: warning: " + line)
 	})
@@ -1196,10 +1197,12 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	value, err := c.callHandler(handlerCtx, handler, resolved, request.Arguments)
-	if err != nil {
-		return InvokeResponse{}, mapLocalFileError(descriptor, err)
-	}
+	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request, secretRefs)
+}
+
+// respond makes the response of a call from what its handler returned.
+func (c *Core) respond(descriptor capability.Descriptor, resolved *config.Resolved, request InvokeRequest,
+	value any) (InvokeResponse, error) {
 	normalized, err := normalize(value)
 	if err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)
@@ -1253,15 +1256,20 @@ func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeR
 }
 
 // InvokeLogWarning is the warning line for the error of an invocation log Append, or "" where it succeeded.
-// An *invokelog.UnsignedError means the entry was written without a check value.
+// An *invokelog.UnsignedError means the entry was written without a check value, an *invokelog.RetentionError
+// that it was written and an expired day file is left.
 func InvokeLogWarning(err error) string {
 	var unsigned *invokelog.UnsignedError
+	var retention *invokelog.RetentionError
 	switch {
 	case err == nil:
 		return ""
 	case errors.As(err, &unsigned):
 		return fmt.Sprintf("qconnect: warning: the invocation log entry was written without a check value: %v",
 			unsigned.Err)
+	case errors.As(err, &retention):
+		return fmt.Sprintf("qconnect: warning: the invocation log entry was written, but expired log files could "+
+			"not be removed: %v", retention.Err)
 	}
 	return fmt.Sprintf("qconnect: warning: could not write the invocation log: %v", err)
 }
@@ -1339,8 +1347,12 @@ func newRequestID() (string, error) {
 	return hex.EncodeToString(value[:]), nil
 }
 
-// writeOutcome completes event with how the call ended and writes it.
+// writeOutcome completes event with how the call ended and writes it, unless the vault process, which ran the
+// call, already did.
 func (c *Core) writeOutcome(event auditEvent, err *error) {
+	if c.delegation.told {
+		return
+	}
 	event.Result, event.Time = auditResult(*err), time.Now().UTC()
 	c.writeAudit(event)
 }
@@ -1492,32 +1504,10 @@ func (c *Core) unknownConnection(selector string) error {
 }
 
 func (c *Core) connection(name string) (*config.Resolved, error) {
-	connection, ok := c.config.Connections[name]
-	if !ok {
+	if _, ok := c.config.Connections[name]; !ok {
 		return nil, c.unknownConnection(name)
 	}
-	service := c.config.Services[connection.Service]
-	resolved := &config.Resolved{
-		Name: name, ID: connection.ID, Provider: service.Provider, BaseURL: c.config.ServiceBaseURL(service), Options: service.Options,
-		Addresses: c.config.ServiceAddresses(service),
-		Target:    connection.Target, Targets: append([]string(nil), connection.Targets...),
-		Exclude: connection.ExcludeValues(),
-		Service: connection.Service, Credential: connection.Credential, CACertificates: service.CACertificates,
-		Secrets:        c.config.Credentials[connection.Credential],
-		Effects:        c.config.ConnectionEffects(name),
-		Tools:          connection.ToolsList(),
-		Paths:          append([]string(nil), connection.Paths...),
-		Files:          connection.Files.Clone(),
-		ForwardSecrets: append([]string(nil), connection.ForwardSecrets...),
-		Forward:        c.config.ForwardCredentials(connection),
-		TokenScopes:    c.config.TokenScopes(name),
-		Disabled:       connection.Disabled,
-		ActiveUntil:    connection.ActiveUntilCanonical(),
-		ServiceAccount: connection.ServiceAccount, Identifiers: c.config.IdentifierRoles(service.Provider),
-		SecretRoles: c.config.ProviderSecretRoles(service.Provider),
-	}
-	resolved.HoldOutdatedTargets(connection)
-	return resolved, nil
+	return c.config.ResolveForApproval(name, "")
 }
 
 // connectionRefs is the described form of connectionNames: the same routes in the same order, each with

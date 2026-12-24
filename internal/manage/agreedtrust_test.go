@@ -47,7 +47,7 @@ func TestAYesApprovesTheNextConnection(t *testing.T) {
 			after := trusting(w.base, "a", tt.address, tt.certs)
 			after.Connections["fresh"] = config.Connection{Service: "s-a", Credential: "c-b",
 				Effects: []config.Effect{config.EffectRead}}
-			res := svc.ApproveSaved(context.Background(), w.v, SnapshotApprovals(w.v, w.base), after, tt.direct)
+			res := svc.ApproveSaved(w.v, SnapshotApprovals(w.v, w.base), after, tt.direct)
 			if !reflect.DeepEqual(res.Approved, tt.want) {
 				t.Errorf("approved %v, want %v", res.Approved, tt.want)
 			}
@@ -132,7 +132,7 @@ func TestAYesEndsWithTheApprovalItLedTo(t *testing.T) {
 		return cfg
 	}
 	save := func(name string) []string {
-		return svc.ApproveSaved(context.Background(), w.v, SnapshotApprovals(w.v, base), with(name), name).Approved
+		return svc.ApproveSaved(w.v, SnapshotApprovals(w.v, base), with(name), name).Approved
 	}
 	svc.Agree(yesTo(here, certs))
 	if got := save("first"); !reflect.DeepEqual(got, []string{"first"}) {

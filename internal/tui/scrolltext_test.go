@@ -46,9 +46,9 @@ func TestLogDetailScrollsALongResult(t *testing.T) {
 	open := func(op string) {
 		m.screen = screenLogs
 		m.logs.setFocus(logFocusRows, false)
-		for i, row := range m.logs.rows {
+		for _, row := range m.logs.rows {
 			if row.line.Entry.Operation == op {
-				m.logs.detail = i
+				m.logs.detail = row.id
 			}
 		}
 		m.logs.text = nil
@@ -120,7 +120,7 @@ func TestLogDetailSearchWrapAndEsc(t *testing.T) {
 		t.Errorf("w and # did not switch wrapping (%v) and numbers (%v)", m.logs.text.Wrapping(), m.logs.text.LineNumbers())
 	}
 	got, ok := pressCopy(m)
-	if !ok || got != m.logDetailText(m.logs.rows[m.logs.detail]) {
+	if !ok || got != m.logDetailText(*m.logs.row(m.logs.detail)) {
 		t.Errorf("c copied %q, want the text of the detail", got)
 	}
 	press(t, m, "esc", "esc")

@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
@@ -17,16 +18,19 @@ import (
 
 // deviceQuestion is the open question.
 type deviceQuestion struct {
-	check manage.ServerCheck
+	serverFinding
+	// trusted says that the service trusted a certificate before this round asked its first question.
+	trusted bool
 	// screen is where it was asked; anywhere else nothing it does goes on.
 	screen screen
 	// since is when it opened (see deviceSettle).
 	since time.Time
 	// details shows the certificate itself.
 	details bool
-	// retry repeats what failed, after a yes; cancelled runs after any other answer.
-	retry     func() tea.Cmd
-	cancelled func()
+	// yes goes on after the certificate was saved, with the proof it was saved under; no runs after any other
+	// answer.
+	yes func(manage.AdminProof) tea.Cmd
+	no  func() tea.Cmd
 }
 
 // deviceSettle is how long the question takes no yes after it opened. It opens on its own when the server has
@@ -35,28 +39,50 @@ var deviceSettle = 700 * time.Millisecond
 
 // askDevice opens the question where check needs one, and reports whether it did. While the person types, the
 // letters are no answer, so it stays closed and the note about the server stands instead.
-func (m *Model) askDevice(check manage.ServerCheck, retry func() tea.Cmd, cancelled func()) bool {
-	if check.Finding != provider.CertificateUnknown || m.typing() || m.commandLine() != nil {
+func (m *Model) askDevice(f serverFinding, yes func(manage.AdminProof) tea.Cmd,
+	no func() tea.Cmd) bool {
+	if f.check.Finding != provider.CertificateUnknown || m.typing() || m.commandLine() != nil {
 		return false
 	}
-	m.device = &deviceQuestion{check: check, since: time.Now(), screen: m.screen, retry: retry, cancelled: cancelled}
+	m.device = &deviceQuestion{serverFinding: f, since: time.Now(), screen: m.screen, yes: yes, no: no}
 	return true
 }
 
 func (m *Model) deviceAsk() ask {
 	d := m.device
-	address := m.logText(d.check.Address)
+	address := m.deviceAddress(d.serverFinding)
 	q := ask{title: tDeviceTitle, question: tr(tDeviceQuestion), consequence: tr(tDeviceExplained, address),
 		keep: actNo, answers: append(yesNo("{yes} yes, my device", "{no}/{back} cancel"),
 			kittui.Answer{Action: actInfo, Label: hintLabelID("{info} details")})}
-	if d.check.Changed {
+	switch {
+	case d.check.Changed:
 		q.question = tr(tDeviceChangedQuestion, address)
 		q.consequence = tr(tDeviceChangedExplained, address)
+	case d.trusted:
+		// The old certificate stays for another address, so nothing is replaced, yet this one is not it.
+		q.consequence = tr(tDeviceAnotherCertificate, address)
+	}
+	certs := []config.CACertificate{d.check.Certificate}
+	if consent := d.check.Consent(); consent.Address != d.check.Address {
+		// A service trusts its certificates at all of its addresses, so the question names them all.
+		if d.check.Changed {
+			q.consequence = tr(tDeviceChangedOneAddress, address)
+		}
+		q.details = append(q.details, kittui.DialogLine{Text: tr(tDeviceAllAddresses, m.safeText(consent.Address))})
+		certs = consent.Certificates
 	}
 	if d.details {
-		cert := d.check.Certificate
-		q.details = []kittui.DialogLine{{Text: tr(tCertTrustIssuer, m.logText(cert.Issuer), certsDay(cert))},
-			{Text: "SHA-256 " + cert.SHA256}}
+		for _, cert := range certs {
+			if len(certs) > 1 {
+				mark := tDeviceCertKept
+				if cert.SHA256 == d.check.Certificate.SHA256 {
+					mark = tDeviceCertNew
+				}
+				q.details = append(q.details, kittui.DialogLine{Text: tr(mark)})
+			}
+			q.details = append(q.details, kittui.DialogLine{Text: tr(tCertTrustIssuer, m.logText(cert.Issuer), certsDay(cert))},
+				kittui.DialogLine{Text: "SHA-256 " + cert.SHA256})
+		}
 	}
 	return q
 }
@@ -73,22 +99,21 @@ func (m *Model) answerDevice(act action) tea.Cmd {
 	}
 	m.device = nil
 	if act == actYes {
-		return m.requireAdmin(func() tea.Cmd { return m.trustDevice(d) })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.trustDevice(proof, d) })
 	}
 	m.say(tr(tDeviceCancelled))
-	d.cancelled()
-	return nil
+	return d.no()
 }
 
 // trustDevice saves the shown certificate, approves the connections open only for it and repeats what failed.
 // For a service the guided setup has not saved yet, the setup keeps the answer until it saves.
-func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
+func (m *Model) trustDevice(proof manage.AdminProof, d *deviceQuestion) tea.Cmd {
 	if d.check.Unsaved() {
 		if m.wizard != nil {
 			m.wizard.agreed = d.check.Consent()
 			m.svc.Agree(m.wizard.agreed)
 		}
-		return d.retry()
+		return d.yes(proof)
 	}
 	saved, err := m.svc.TrustServer(m.cfg, m.rev, d.check)
 	if err != nil {
@@ -99,15 +124,23 @@ func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
 		}
 		return nil
 	}
+	before := m.rev
 	m.adoptSaved(saved.Config)
-	m.done(tr(tDeviceSaved, m.logText(d.check.Address)))
+	// The target list and its picker follow this editor's own write, never a change not shown.
+	if m.listShown == before {
+		m.listShown = m.rev
+	}
+	if p := m.targetPick; p != nil && p.shown == before {
+		p.shown = m.rev
+	}
+	m.done(tr(tDeviceSaved, m.deviceAddress(d.serverFinding)))
 	m.addWarning(saved.Warning)
 	next := func() tea.Cmd {
 		if m.screen != d.screen {
 			return nil
 		}
 		toast, warning := m.toast, m.warning
-		cmd := d.retry()
+		cmd := d.yes(proof)
 		m.toast, m.warning = toast, warning
 		return cmd
 	}
@@ -124,8 +157,9 @@ func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
 
 // serverNote says why a secure connection failed and what to do next, "" where nothing is known about the
 // server at all.
-func (m *Model) serverNote(check manage.ServerCheck) string {
-	address, cert := m.logText(check.Address), check.Certificate
+func (m *Model) serverNote(f serverFinding) string {
+	check := f.check
+	address, cert := m.deviceAddress(f), check.Certificate
 	day := func(t time.Time) string { return t.Local().Format("2006-01-02") }
 	switch check.Finding {
 	case provider.CertificateNotOwnDevice:

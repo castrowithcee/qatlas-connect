@@ -8,16 +8,15 @@ import (
 	"testing"
 )
 
-const legacyRefToken = "123456:legacy-fixture-token"
+const refTestToken = "123456:legacy-fixture-token"
 
-// A reference issued before the key label was renamed still checks out; a new one is signed with the new key
-// and a tag under neither key is refused.
-func TestLegacyReferenceStaysResolvable(t *testing.T) {
+// A reference signed under the former key label is refused, and so is any other that the current key did
+// not sign.
+func TestOnlyTheCurrentKeySignsAReference(t *testing.T) {
 	raw, err := os.ReadFile("testdata/legacy-ref.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacy := strings.TrimSpace(string(raw))
 	data := func(ref string) parsedRef {
 		t.Helper()
 		p, ok := splitRefForTest(ref)
@@ -26,39 +25,26 @@ func TestLegacyReferenceStaysResolvable(t *testing.T) {
 		}
 		return p
 	}
-	c := &Client{token: legacyRefToken}
-
-	id, err := c.checkRef(data(legacy))
-	if err != nil || id != "canary-file-id" {
-		t.Fatalf("checkRef(legacy) = %q, %v", id, err)
-	}
-
-	fresh := signRef(legacyRefToken, refFile, "-1001", "canary-file-id")
-	if fresh == legacy {
-		t.Fatal("a new reference is signed with the legacy key")
-	}
+	c := &Client{token: refTestToken}
+	fresh := signRef(refTestToken, refFile, "-1001", "canary-file-id")
 	if id, err := c.checkRef(data(fresh)); err != nil || id != "canary-file-id" {
 		t.Fatalf("checkRef(new) = %q, %v", id, err)
 	}
-	// Only the new key signs: the new reference does not verify under the legacy key.
-	p := data(fresh)
-	if string(refTagWith(legacyRefToken, legacyRefKeyLabel, p.signed)) == string(p.tag) {
-		t.Fatal("a new reference carries a legacy tag")
-	}
 
-	// Another token, a tampered id and a foreign label are all refused.
-	if _, err := (&Client{token: "999:other"}).checkRef(data(legacy)); err == nil {
-		t.Error("legacy reference accepted for a foreign token")
+	former := data(strings.TrimSpace(string(raw)))
+	if string(former.signed) != string(data(fresh).signed) {
+		t.Fatal("the stored reference names something else than the new one")
 	}
-	forged := data(legacy)
+	if _, err := c.checkRef(former); err == nil {
+		t.Error("reference signed under the former label accepted")
+	}
+	if _, err := (&Client{token: "999:other"}).checkRef(data(fresh)); err == nil {
+		t.Error("reference accepted for a foreign token")
+	}
+	forged := data(fresh)
 	forged.signed = refSigned(refFile, "-1001", "other-id")
 	if _, err := c.checkRef(forged); err == nil {
-		t.Error("tampered legacy reference accepted")
-	}
-	foreign := data(fresh)
-	foreign.tag = refTagWith(legacyRefToken, "qatlas-connect vault settings v1", foreign.signed)
-	if _, err := c.checkRef(foreign); err == nil {
-		t.Error("reference with a foreign label accepted")
+		t.Error("tampered reference accepted")
 	}
 }
 

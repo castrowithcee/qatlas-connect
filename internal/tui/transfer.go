@@ -97,7 +97,7 @@ func (m *Model) askExport() tea.Cmd {
 		m.say(tr(tExportWait, work))
 		return nil
 	}
-	return m.requireAdmin(func() tea.Cmd { m.openExport(); return nil })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { m.openExport(); return nil })
 }
 
 func (m *Model) openExport() {
@@ -253,7 +253,7 @@ func (m *Model) updateExport(key tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case keyIs(key, actSave):
 			m.clearMessages()
-			return m.requireAdmin(m.runExport)
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.runExport() })
 		default:
 			e.scroll(key, m.height)
 		}

@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -71,14 +70,14 @@ func (m *Model) answerCertTrust(act action) tea.Cmd {
 		return nil
 	}
 	// The question may have stood longer than the admin session.
-	return m.requireAdmin(func() tea.Cmd { return m.commitConsented(&consent) })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.commitConsented(&consent) })
 }
 
 // approveConsented is autoApprove after a save the person agreed to certificates for.
 func (m *Model) approveConsented(before manage.ApprovalSnapshot, consent manage.CertificateConsent) tea.Cmd {
 	v, cfg := m.secrets.Vault(), m.cfg
 	return m.sweep(before, func() manage.ApprovalResult {
-		return manage.ApproveConsented(context.Background(), v, before, cfg, consent)
+		return manage.ApproveConsented(v, before, cfg, consent)
 	})
 }
 

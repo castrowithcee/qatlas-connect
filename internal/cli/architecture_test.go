@@ -116,6 +116,7 @@ var providerAllowed = map[string]bool{
 	"internal/capability":         true,
 	"internal/config":             true,
 	"internal/localfile":          true,
+	"internal/mailtest":           true, // local servers, imported by tests only
 	"internal/secret":             true,
 }
 
@@ -159,7 +160,6 @@ var architectureExceptions = []archException{
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/secret", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vaultmigrate", debtSurface},
-	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vaultproc", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/payload.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/restart.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/secrets.go", "internal/secret", debtSurface},
@@ -174,7 +174,6 @@ var architectureExceptions = []archException{
 	{ruleSurfaceAccess, "internal/tui/vaultheader.go", "internal/vaultproc", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultpassphrase.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultprocess.go", "internal/secret", debtSurface},
-	{ruleSurfaceAccess, "internal/tui/vaultprocess.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultprocess.go", "internal/vaultproc", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultsettings.go", "internal/vault", debtSurface},
 	// Rule 1: surface access, internal/web.

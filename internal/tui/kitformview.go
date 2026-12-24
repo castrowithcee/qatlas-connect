@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -21,37 +22,82 @@ func (m *Model) formArea(tail string) string {
 	return m.kitFormView(tail)
 }
 
-// formTail is what the form screen shows below its rows: the note of a copy, the question of a payload field
-// and the key hint.
+// formMinRows is the room the rows of a form need with the save bar below them.
+const formMinRows = 8
+
+// formTail is what the form screen shows below its rows: the note of a copy, the question of a payload field,
+// where the secret of a connection goes, the warnings and the key hint. Where the note and the warnings would
+// leave the rows less than formMinRows, one line of them stays, and the explanation of a row then holds them
+// whole, see rowDetail. Where the secret goes is never cut.
 func (m *Model) formTail() string {
-	var b strings.Builder
-	if m.copyFrom != "" && m.editing == "" && m.wizard == nil {
-		b.WriteString("\n" + m.wrapped(styles.hint, m.copyNote()) + "\n")
-	}
+	copied, warnings := m.formCopyNote(), m.kitFormWarnings()
+	ask := ""
 	if m.payloadRemoveAsk {
-		b.WriteString("\n" + m.wrapped(styles.warning, tr(tFormRemoveTheField, m.shownLabel(m.fields[m.focus].label))) + "\n")
+		ask = "\n" + m.wrapped(styles.warning, tr(tFormRemoveTheField, m.shownLabel(m.fields[m.focus].label))) + "\n"
 	}
-	b.WriteString(m.kitFormWarnings())
-	b.WriteString(m.keyHint(m.formScreenKeys()))
-	return b.String()
+	var kept, lines []string
+	if where := m.secretGoesTo(); where != "" && m.kitFormUsed() {
+		kept = append(kept, m.wrapped(styles.hint, where))
+	}
+	lines = slices.Clone(kept)
+	for _, w := range warnings {
+		lines = append(lines, m.wrapped(styles.warning, w.text))
+	}
+	var b strings.Builder
+	if copied != "" {
+		b.WriteString("\n" + m.wrapped(styles.hint, copied) + "\n")
+	}
+	b.WriteString(ask)
+	switch below := strings.Join(lines, "\n"); {
+	case below == "":
+	case m.height < noticeMinHeight:
+		// Short terminals keep the lines without the free ones around them, which the form needs.
+		b.WriteString(below)
+	default:
+		b.WriteString("\n" + below + "\n")
+	}
+	above := m.formTop - m.workspaceTop()
+	m.formTight = m.height-above-strings.Count(b.String()+m.notes(), "\n")-1 < formMinRows
+	m.tailCut = m.formTight && (copied != "" || len(warnings) > 0)
+	if !m.tailCut {
+		return b.String() + m.keyHint(m.formScreenKeys())
+	}
+	style, text := styles.hint, copied
+	if len(warnings) > 0 {
+		at := max(slices.IndexFunc(warnings, func(w formWarning) bool { return w.row == m.focus }), 0)
+		style, text = styles.warning, warnings[at].text
+	}
+	kept = append(kept, style.Render(ansi.Truncate(text, m.usable(0), "…")))
+	return ask + strings.Join(kept, "\n") + m.keyHint(m.formScreenKeys())
+}
+
+// formCopyNote is the note of a copy that the open form shows below its rows, empty for every other form.
+func (m *Model) formCopyNote() string {
+	if m.copyFrom == "" || m.editing != "" || m.wizard != nil {
+		return ""
+	}
+	return m.copyNote()
+}
+
+// formWarning is the warning of a row, named by its label.
+type formWarning struct {
+	row  int
+	text string
 }
 
 // kitFormWarnings are the warnings of the rows of a kit form, which stand whether or not their row is focused;
-// the kit form has no place for them, so they stand below it, named by row.
-func (m *Model) kitFormWarnings() string {
+// the kit form has no place for them, so they stand below it.
+func (m *Model) kitFormWarnings() []formWarning {
 	if !m.kitFormUsed() {
-		return ""
+		return nil
 	}
-	var lines []string
-	for _, f := range m.fields {
+	var out []formWarning
+	for i, f := range m.fields {
 		if warning := m.rowWarning(f); warning != "" && !f.hidden {
-			lines = append(lines, m.wrapped(styles.warning, m.shownLabel(f.label)+": "+warningLine(m.logText(warning))))
+			out = append(out, formWarning{i, m.shownLabel(f.label) + ": " + warningLine(m.logText(warning))})
 		}
 	}
-	if len(lines) == 0 {
-		return ""
-	}
-	return "\n" + strings.Join(lines, "\n") + "\n"
+	return out
 }
 
 // kitFormView draws the kit form in the room the workspace leaves between the title and tail with the notes,

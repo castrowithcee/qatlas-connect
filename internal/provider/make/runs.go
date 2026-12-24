@@ -74,7 +74,7 @@ var runsList = capability.Descriptor{
 	Title:   "List Make scenario runs",
 	Description: "List the run history (Make's own \"logs\") of one scenario of the bound team; page by " +
 		"page with a numeric offset. The scenario's team membership is confirmed live before any run is listed",
-	Tags:     []string{"make", "runs", "list", "automation"},
+	Tags: []string{"make", "runs", "list", "automation"}, DescribedFields: runsListDescribed,
 	Risk:     makeReadRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"scenario_id":` + idSchema + `,` +

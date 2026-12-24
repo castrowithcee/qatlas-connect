@@ -109,6 +109,14 @@ func (c *Config) ForwardCredentials(conn Connection) map[string]Credential {
 	return forward
 }
 
+// ServiceFields returns the part of a Resolved that comes from the service alone.
+func (c *Config) ServiceFields(service Service) Resolved {
+	return Resolved{
+		Provider: service.Provider, BaseURL: c.ServiceBaseURL(service), Addresses: c.ServiceAddresses(service),
+		CACertificates: service.CACertificates, Options: service.Options,
+	}
+}
+
 // Resolve returns the connection to use for a domain. An explicitly requested name wins; otherwise the
 // domain default decides. Resolution is purely local and never contacts a provider. A faulty connection is a
 // *FaultyConnectionError, so no caller reaches a provider or a secret with it.
@@ -120,8 +128,8 @@ func (c *Config) Resolve(name, domain string) (*Resolved, error) {
 	return resolved, err
 }
 
-// ResolveForApproval is Resolve for a caller that only compares or stores what an approval covers: it also
-// returns a faulty connection, which must never be used to reach a provider or a secret.
+// ResolveForApproval is Resolve for a caller that judges the connection itself, such as one that compares what
+// an approval covers: it also returns a faulty connection, which must never reach a provider or a secret.
 func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 	if name == "" {
 		name = c.Defaults.Connections[domain]
@@ -138,33 +146,19 @@ func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 	service := c.Services[conn.Service]
 	cred := c.Credentials[conn.Credential]
 
-	resolved := &Resolved{
-		Name:           name,
-		ID:             conn.ID,
-		Provider:       service.Provider,
-		BaseURL:        c.ServiceBaseURL(service),
-		Addresses:      c.ServiceAddresses(service),
-		CACertificates: service.CACertificates,
-		Options:        service.Options,
-		Target:         conn.Target,
-		Targets:        append([]string(nil), conn.Targets...),
-		Exclude:        conn.ExcludeValues(),
-		Service:        conn.Service,
-		Credential:     conn.Credential,
-		Secrets:        cred,
-		Effects:        c.ConnectionEffects(name),
-		Tools:          conn.ToolsList(),
-		Paths:          append([]string(nil), conn.Paths...),
-		Files:          conn.Files.Clone(),
-		ForwardSecrets: append([]string(nil), conn.ForwardSecrets...),
-		Forward:        c.ForwardCredentials(conn),
-		TokenScopes:    c.TokenScopes(name),
-		Disabled:       conn.Disabled,
-		ActiveUntil:    conn.ActiveUntilCanonical(),
-		ServiceAccount: conn.ServiceAccount,
-		Identifiers:    c.IdentifierRoles(service.Provider),
-		SecretRoles:    c.ProviderSecretRoles(service.Provider),
-	}
+	resolved := c.ServiceFields(service)
+	resolved.Name, resolved.ID = name, conn.ID
+	resolved.Target, resolved.Targets = conn.Target, append([]string(nil), conn.Targets...)
+	resolved.Exclude = conn.ExcludeValues()
+	resolved.Service, resolved.Credential, resolved.Secrets = conn.Service, conn.Credential, cred
+	resolved.Effects, resolved.Tools = c.ConnectionEffects(name), conn.ToolsList()
+	resolved.Paths, resolved.Files = append([]string(nil), conn.Paths...), conn.Files.Clone()
+	resolved.ForwardSecrets = append([]string(nil), conn.ForwardSecrets...)
+	resolved.Forward, resolved.TokenScopes = c.ForwardCredentials(conn), c.TokenScopes(name)
+	resolved.Disabled, resolved.ActiveUntil = conn.Disabled, conn.ActiveUntilCanonical()
+	resolved.ServiceAccount = conn.ServiceAccount
+	resolved.Identifiers = c.IdentifierRoles(service.Provider)
+	resolved.SecretRoles = c.ProviderSecretRoles(service.Provider)
 	resolved.HoldOutdatedTargets(conn)
-	return resolved, nil
+	return &resolved, nil
 }

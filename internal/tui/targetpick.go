@@ -48,8 +48,8 @@ type pickLoadedMsg struct {
 	retried bool
 	page    config.TargetPage
 	err     error
-	// server is what stands behind a failed secure connection, nil for any other outcome.
-	server *manage.ServerCheck
+	// servers is what stands behind a failed secure connection, nil for any other outcome.
+	servers serverFindings
 }
 
 // pickSearchMsg is the pause after the last key of a search text of a level.
@@ -97,6 +97,8 @@ type targetPick struct {
 	// form or the setup is still building.
 	connection string
 	draft      *manage.ConnectionDraft
+	// shown is the revision of the form the target list was opened from; a draft is read only for it.
+	shown config.Revision
 	// url, when set, is the web address the entries were resolved from: the picker then shows that one
 	// answer and has no levels, pages or search of the provider.
 	url       string
@@ -194,7 +196,7 @@ func (m *Model) startPick(kind string) tea.Cmd {
 			ki = i
 		}
 	}
-	p := &targetPick{connection: connection, draft: draft, marks: map[string]config.TargetEntry{}}
+	p := &targetPick{connection: connection, draft: draft, shown: m.listShown, marks: map[string]config.TargetEntry{}}
 	p.levels = []*pickLevel{m.newPickLevel(p, roots, ki, "", "")}
 	m.targetPick = p
 	m.clearMessages()
@@ -210,16 +212,7 @@ func (m *Model) closePick() {
 			}
 		}
 	}
-	m.targetPick, m.device = nil, nil
-}
-
-// freshProof is the proof for the one action that follows right after the person proved the admin passphrase,
-// such as the read that repeats a refused one. It is made from a single use that is spent at once, so it covers nothing else.
-func freshProof() manage.AdminProof {
-	session := manage.NewAdminSession(true, nil)
-	session.Grant(0)
-	proof, _ := session.Authorize(0)
-	return proof
+	m.targetPick, m.device, m.round = nil, nil, nil
 }
 
 // pickLoad reads the page after cursor of a level, or its first page for an empty cursor. Starting a read
@@ -238,7 +231,7 @@ func (m *Model) startResolve(rawURL string) (tea.Cmd, bool) {
 	if !ok {
 		return nil, false
 	}
-	p := &targetPick{connection: connection, draft: draft, url: rawURL, marks: map[string]config.TargetEntry{}}
+	p := &targetPick{connection: connection, draft: draft, shown: m.listShown, url: rawURL, marks: map[string]config.TargetEntry{}}
 	p.levels = []*pickLevel{m.newPickLevel(p, []string{"URL"}, 0, "", "")}
 	m.targetPick = p
 	m.clearMessages()

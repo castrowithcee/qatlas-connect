@@ -216,10 +216,6 @@ func (m *Model) updateDone(msg updateDoneMsg) tea.Cmd {
 		if restored != "" {
 			m.warning += " " + restored
 		}
-		if msg.result.Notice != "" {
-			// The notice is part of the hint, which a restart would replace before anyone read it.
-			return nil
-		}
 		return m.restartAfterUpdate(msg.result.Current, msg.result.Latest)
 	default:
 		// Nothing newer was there by the time of the installation.

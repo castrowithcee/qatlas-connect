@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -411,7 +412,8 @@ func (m *Model) groupFacts(name string) []detailFact {
 func (m *Model) connectionsOf(name string) []string {
 	var users []string
 	for conn, c := range m.cfg.Connections {
-		if (m.section == sectionServices && c.Service == name) || (m.section == sectionCredentials && c.Credential == name) {
+		if (m.section == sectionServices && c.Service == name) || (m.section == sectionCredentials &&
+			(c.Credential == name || slices.Contains(c.ForwardSecrets, name))) {
 			users = append(users, conn)
 		}
 	}
@@ -432,12 +434,11 @@ func (m *Model) detailFacts(name string, tab detailTab) []detailFact {
 	switch m.section {
 	case sectionServices:
 		svc := m.cfg.Services[name]
+		facts = append(facts, m.whereFacts(svc)...)
 		if tab == tabOverview {
-			add("Base URL", config.MaskURL(svc.BaseURL))
 			add("Connections", fmt.Sprint(len(m.connectionsOf(name))))
 			break
 		}
-		add("Base URL", config.MaskURL(svc.BaseURL))
 		keys := make([]string, 0, len(svc.Options))
 		for k := range svc.Options {
 			keys = append(keys, k)
@@ -469,7 +470,7 @@ func (m *Model) detailFacts(name string, tab detailTab) []detailFact {
 		cells := m.cells(name)
 		if tab == tabOverview {
 			add("Service", conn.Service)
-			add("Base URL", config.MaskURL(m.cfg.Services[conn.Service].BaseURL))
+			facts = append(facts, m.whereFacts(m.cfg.Services[conn.Service])...)
 			add("Credential", conn.Credential)
 			add("State", cells[1])
 			if name == m.testName {

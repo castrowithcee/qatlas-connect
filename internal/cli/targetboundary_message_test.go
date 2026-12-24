@@ -50,6 +50,19 @@ var boundaryMail = &boundaryProvider{single: true, cases: []boundaryCase{
 
 var boundaryMailComposers = []string{"infomaniak.mail.drafts.create", "infomaniak.mail.messages.send"}
 
+// boundaryOtherMail is boundaryMail for the provider whose servers the service names.
+var boundaryOtherMail = &boundaryProvider{single: true,
+	addresses: map[string]string{"receive": "imaps://imap.boundary.example.com:993",
+		"send": "smtps://smtp.boundary.example.com:465"},
+	cases: []boundaryCase{
+		{name: "folder", targets: []string{"mailbox/boundary@example.com", "folder/Boundary"},
+			control: []string{"mailbox/boundary@example.com"}, skip: boundaryOtherComposers},
+		{name: "sender", targets: []string{"mailbox/boundary@example.com", "sender/other@example.com"},
+			control: []string{"mailbox/boundary@example.com"}, only: boundaryOtherComposers},
+	}}
+
+var boundaryOtherComposers = []string{"mail.drafts.create", "mail.messages.send"}
+
 const boundaryBotToken = "990009:synthetic_bot_value_for_tests"
 
 var telegramBoundaryControl = []string{"42", "bot", "business/outsideconnection"}

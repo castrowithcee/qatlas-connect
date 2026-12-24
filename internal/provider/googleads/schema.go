@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
 // Builders of the JSON schemas of this package. Output values that Google enumerates stay plain strings, so a
@@ -29,7 +30,7 @@ var (
 
 // encoded is a schema as a descriptor holds it. The schemas are static, so a failure is a programming error.
 func encoded(value schema) json.RawMessage {
-	out, err := json.Marshal(value)
+	out, err := provider.EncodeJSON(value)
 	if err != nil {
 		panic("googleads: a schema cannot be encoded: " + err.Error())
 	}

@@ -41,7 +41,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
 
-// serve replaces the package transport for one test. Production keeps Go's default transport.
+// serve replaces the package transport for one test. Production keeps the provider core's.
 func serve(t *testing.T, handler func(*http.Request) (*http.Response, error)) {
 	t.Helper()
 	previous := transport

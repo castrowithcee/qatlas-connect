@@ -124,8 +124,8 @@ func kindNames(target config.TargetMetadata) []string {
 	return names
 }
 
-// browseConnection is a connection of the provider with every secret role set, its default address, its
-// wildcard and a target of every kind a TopNeeds names.
+// browseConnection is a connection of the provider with every secret role set, its default or sample addresses,
+// its wildcard, and a target of every kind a TopNeeds names.
 func browseConnection(metadata config.ProviderMetadata) *config.Resolved {
 	values := map[string]string{}
 	for _, role := range metadata.SecretRoles {
@@ -134,6 +134,10 @@ func browseConnection(metadata config.ProviderMetadata) *config.Resolved {
 	resolved := &config.Resolved{Name: "conformance", Provider: metadata.ID, Service: "conformance",
 		Credential: "conformance", BaseURL: metadata.DefaultBaseURL,
 		Secrets: config.Credential{Type: config.CredentialTypeEnv, Values: values}}
+	for _, address := range metadata.Addresses {
+		resolved.Addresses = append(resolved.Addresses, config.ServiceAddress{Purpose: address.Purpose,
+			URL: string(address.Forms[0].Form) + "://conformance.example.invalid"})
+	}
 	if metadata.Target.Wildcard != "" {
 		resolved.Targets = []string{metadata.Target.Wildcard}
 	}

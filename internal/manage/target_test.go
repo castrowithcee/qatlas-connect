@@ -304,7 +304,7 @@ func TestTargetChoiceNeedsAdminProofForEncryptedVault(t *testing.T) {
 		if _, ok := session.Authorize(0); ok {
 			t.Fatal("an inactive session granted proof")
 		}
-		session.Grant(time.Minute)
+		session.Grant(grantedProof(t), time.Minute)
 		proof, ok := session.Authorize(time.Minute)
 		if !ok {
 			t.Fatal("an active session refused proof")

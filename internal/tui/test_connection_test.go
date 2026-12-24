@@ -257,7 +257,8 @@ func TestConnectionTestExplainsALockedVaultInEditorTerms(t *testing.T) {
 
 	runTest(t, m)
 
-	words := strings.Join(strings.Fields(screenOf(m)), " ")
+	// The message wraps inside a box, whose border would split a phrase.
+	words := strings.Join(strings.Fields(strings.ReplaceAll(screenOf(m), "│", " ")), " ")
 	for _, want := range []string{"Connection test could not run", "locked", "qconnect vault unlock"} {
 		if !strings.Contains(words, want) {
 			t.Errorf("locked-vault result does not contain %q:\n%s", want, screenOf(m))

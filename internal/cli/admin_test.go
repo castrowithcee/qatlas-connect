@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -43,6 +45,7 @@ func TestMain(m *testing.M) {
 	vault.LowerWorkFactorForTests()
 	vaultproctest.RunIfHelper()
 	vaultproc.KeepEnvironmentForTests(cliTestPrefix)
+	applyVaultVariables()
 	lookupAgentToken = agentTokenOfEnvironment
 	trustTestServers()
 	if os.Getenv(runAsQatlasEnv) == "1" {
@@ -110,10 +113,17 @@ const (
 	// keepEnvironmentEnv makes a vault process that is no successor keep the environment it was started
 	// with, as one of an earlier release does.
 	keepEnvironmentEnv = "QATLAS_CLI_TEST_KEEP_ENVIRONMENT"
+	// gateEnv names a Unix socket at which a vault process stops before and after its preparation, until the
+	// test that listens there lets it go on.
+	gateEnv = "QATLAS_CLI_TEST_GATE"
+	// invokeInVaultEnv set to 1 switches invokeInVaultProcess on in the helper processes, vault processes included.
+	invokeInVaultEnv = "QATLAS_CLI_TEST_INVOKE_IN_VAULT"
 )
 
 // prepareAsQatlas does what the program does before Run.
 func prepareAsQatlas() {
+	stopAtGate("started")
+	defer stopAtGate("prepared")
 	if os.Getenv(keepEnvironmentEnv) != "1" || slices.Contains(os.Args, vaultproc.SuccessorFlag) {
 		if err := PrepareVaultServe(os.Args[1:]); err != nil {
 			panic(err)
@@ -126,8 +136,37 @@ func prepareAsQatlas() {
 	}
 }
 
+// applyVaultVariables applies invokeInVaultEnv and oldVaultVersionEnv.
+func applyVaultVariables() {
+	invokeInVaultProcess = os.Getenv(invokeInVaultEnv) == "1"
+	if version, err := strconv.Atoi(os.Getenv(oldVaultVersionEnv)); err == nil {
+		vaultproc.SpeakVersionForTests(version)
+	}
+}
+
+// stopAtGate tells the test at gateEnv, if any, the place this process reached and its process id, and waits
+// for the answer.
+func stopAtGate(place string) {
+	path := os.Getenv(gateEnv)
+	if path == "" || !slices.Contains(os.Args, "serve") {
+		return
+	}
+	conn, err := net.Dial("unix", path)
+	if err != nil {
+		panic(err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(time.Minute))
+	fmt.Fprintln(conn, place, os.Getpid())
+	_, _ = conn.Read(make([]byte, 1))
+}
+
 // runAsQatlasEnv makes the test binary run as qconnect, the way a vault process it starts runs.
 const runAsQatlasEnv = "QATLAS_CLI_TEST_RUN_AS_QATLAS"
+
+// oldVaultVersionEnv makes this binary speak the vault process protocol of an earlier release. Its name
+// lacks cliTestPrefix on purpose: a vault process drops it, so a successor it starts speaks the current one.
+const oldVaultVersionEnv = "QATLAS_OLD_RELEASE_VAULT_VERSION"
 
 // withInteractive overrides checkInteractive for the duration of a test.
 func withInteractive(t *testing.T, ok bool) {

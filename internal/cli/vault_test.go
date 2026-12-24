@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,7 +74,7 @@ func approveConnections(t *testing.T, dir string, v *vault.Vault) {
 	if err != nil {
 		t.Fatalf("config.Load() = %v", err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("approval.Approve() = %v", err)
 	}
 }
@@ -281,6 +280,16 @@ func TestVaultUnlockWithInjectedPassphraseMergesPending(t *testing.T) {
 	}
 }
 
+// unlockedVault is the vault in dir as a process that unlocked it holds it: a call never asks.
+func unlockedVault(t *testing.T, dir, passphrase string) *vault.Vault {
+	t.Helper()
+	v := vault.New(dir)
+	if _, err := v.Unlock(passphrase); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
 func offeringPassphrase(passphrase string) vault.PassphraseFunc {
 	return func(string) (string, error) { return passphrase, nil }
 }
@@ -339,7 +348,7 @@ func TestInvokeThroughAChangedConnectionNeedsApproval(t *testing.T) {
 		{[]string{"--agent"}, "the change to this connection is not approved; an agent cannot approve it, ask the user"},
 	} {
 		secrets := secret.NewWith(func(string) string { return "" }, nil, nil, &redact.Redactor{}).
-			WithVault(vault.New(dir), offeringPassphrase("s3cret-phrase"))
+			WithVault(unlockedVault(t, dir, "s3cret-phrase"), nil)
 		args := append([]string{"invoke", "bookstack.pages.list", "--config", configIn(dir)}, tt.args...)
 		code, stdout, stderr := runWithInput(t, &Options{Secrets: secrets}, "", args...)
 		if code != exitUsage || stdout != "" ||

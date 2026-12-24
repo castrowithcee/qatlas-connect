@@ -138,9 +138,7 @@ func newConsentFixture(t *testing.T) *consentFixture {
 	}
 	f.svc = New(store, f.secrets, connlog.SurfaceCLI, f.red).WithVaultProcessSupport(false).
 		WithConsentSource(func(id string) (provider.OAuth, bool) { return oauth, id == "sample" })
-	session := NewAdminSession(true, nil)
-	session.Grant(0)
-	f.proof, _ = session.Authorize(0)
+	f.proof = grantedProof(t)
 	return f
 }
 
@@ -365,6 +363,24 @@ func TestConsentPastedAddress(t *testing.T) {
 	}
 	if f.secrets.entries["cred."+config.RoleRefreshToken] != consentRefresh {
 		t.Error("the pasted consent stored no refresh token")
+	}
+}
+
+// Only a consent that takes the place of another refresh token reports it.
+func TestConsentReportsAReplacedToken(t *testing.T) {
+	for stored, want := range map[string]bool{"": false, "syn-earlier-refresh": true, consentRefresh: false} {
+		f := newConsentFixture(t)
+		if stored != "" {
+			f.secrets.entries["cred."+config.RoleRefreshToken] = stored
+		}
+		c := f.start(t)
+		if err := c.Paste(c.redirect + "?state=" + c.state + "&code=" + consentCode); err != nil {
+			t.Fatal(err)
+		}
+		out, err := c.Wait(context.Background())
+		if err != nil || out.Replaced != want {
+			t.Errorf("stored %q: Wait() = %+v, %v, want replaced = %v", stored, out, err, want)
+		}
 	}
 }
 

@@ -22,7 +22,6 @@ e2e_toolrequest_tui_linux_test.go:TestToolRequestDecidedInTheTUI 161 24
 e2e_update_former_linux_test.go:runDialog 63 15
 e2e_update_handover_linux_test.go:updateHandoverCase 261 71
 e2e_update_rollback_linux_test.go:TestUpdateToAnOlderVersionRestoresABackupItReads 121 25
-e2e_vault_earlier_linux_test.go:earlierVaultProcessCase 110 29
 e2e_vault_lock_tui_linux_test.go:TestVaultLockElsewhereLocksTheTUI 179 30
 e2e_vault_process_test.go:TestVaultProcessEndToEnd 325 96
 internal/accessrequest/create.go:CheckCreate 79 23
@@ -64,7 +63,6 @@ internal/application/toolrequestkind_test.go:TestRequestToolsToRemoveStoresLogsA
 internal/approval/approval.go 778
 internal/approval/approval.go:handRenames 58 21
 internal/approval/approval_test.go:TestDiffListsAddedRemovedKept 43 16
-internal/approval/approval_test.go:TestPendingAndApproveAll 31 16
 internal/approval/forward_test.go:TestForwardChangeIsAnOpenChange 65 19
 internal/approval/origin.go:originOf 31 18
 internal/capability/capability.go 1127
@@ -189,7 +187,6 @@ internal/cli/vault_test.go:TestVaultApproveShowsTheOriginOfAChange 61 17
 internal/cli/vault_test.go:TestVaultMigrateCLI 59 20
 internal/cli/vaultclient_test.go:runVaultClient 62 14
 internal/cli/vaulthandover_unix_test.go:TestVaultProcessHandsOverToTheUpdatedProgram 75 25
-internal/cli/vaulthandover_unix_test.go:handedOver 81 16
 internal/cli/vaultproc_process_test.go:TestVaultUnlockStartsAVaultProcess 84 39
 internal/cli/vaultsettings.go:runVaultSettings 81 26
 internal/cli/vaultsettings_test.go:TestVaultSettingsCommand 58 27
@@ -251,7 +248,6 @@ internal/manage/handrename_test.go:TestAdoptAVaultCredentialRenamedByHand 59 25
 internal/manage/handrename_test.go:TestAdoptNeverApprovesAConnection 51 18
 internal/manage/import.go 732
 internal/manage/import.go:(*Service).ApplyImportWith 115 31
-internal/manage/import.go:(*Service).ApproveImport 51 16
 internal/manage/import.go:(*Service).PlanImportFile 216 56
 internal/manage/import_secrets_test.go:TestImportSecretsOverwriteWithdrawsApprovals 114 35
 internal/manage/import_secrets_test.go:TestImportSecretsRollsBackEverySecret 73 18
@@ -265,7 +261,6 @@ internal/manage/optionalrole_test.go:TestDraftSecretsSkipAnUnsetOptionalRole 58 
 internal/manage/rename.go:(*Service).Rename 91 25
 internal/manage/rename.go:(*Service).planVault 52 17
 internal/manage/rename_test.go:TestRenameConnectionCarriesItsApprovalAndLogsOneRename 82 39
-internal/manage/renamecredential.go 545
 internal/manage/renamecredential.go:(*Service).planApprovals 96 29
 internal/manage/renamecredential.go:(*Service).planKeyring 51 18
 internal/manage/renamecredential.go:(*Service).renameCredential 86 27
@@ -280,7 +275,6 @@ internal/manage/requestdecision.go:(*decisionState).planAccept 59 19
 internal/manage/requestdecision_test.go:TestPreviewNamesTheConsequenceOfBothWays 31 18
 internal/manage/requestdecisionremove.go:(*decisionState).planRemove 71 21
 internal/manage/settingstakeover_test.go:TestTakeoverYes 32 22
-internal/manage/target.go:(*Service).chooseTargets 54 17
 internal/manage/target_draft_test.go:TestDraftTargetsReadTheVaultWithAdminProofAndApproveNothing 65 23
 internal/manage/target_test.go:TestTargetReadsOfAMarkedConnectionGetNoStoredTargets 49 18
 internal/manage/transfer_test.go:TestImportOverwriteReplacesAndKeepsTargetIDs 32 16
@@ -2345,7 +2339,6 @@ internal/provider/infomaniakmail/envelope_test.go:TestEnvelopeAndAttachmentField
 internal/provider/infomaniakmail/envelope_test.go:TestEveryOutputMemberIsInSchemaAndFields 75 26
 internal/provider/infomaniakmail/exclude_test.go:TestExcludeSenderIsLeftOutAndNotFound 53 18
 internal/provider/infomaniakmail/exclude_test.go:TestExcludeSpecialFoldersRefuseTheirTools 64 15
-internal/provider/infomaniakmail/infomaniakmail.go:Register 89 3
 internal/provider/infomaniakmail/infomaniakmail_test.go:TestRegisterPublishesMetadataAndTools 65 43
 internal/provider/infomaniakmail/messages_test.go:TestMessagesListReturnsOnlyEnvelopeData 23 19
 internal/provider/infomaniakmail/migrate.go:migrateTargets 42 21
@@ -3171,7 +3164,6 @@ internal/provider/todoist/tools.go:Register 116 4
 internal/provider/todoist/tools.go:prepareCompletedList 62 14
 internal/provider/todoist/tools.go:prepareTasksList 54 19
 internal/provider/todoist/tools.go:taskSelection 33 16
-internal/provider/tokensource.go:OpenTokenSource 72 16
 internal/provider/twentycrm/activitytargets.go 532
 internal/provider/twentycrm/activitytargets.go:(*Client).ListActivityTargets 66 18
 internal/provider/twentycrm/activitytargets.go:invokeActivityTargetsList 34 16
@@ -3281,7 +3273,6 @@ internal/secret/secret_test.go:TestStoreDeadline 89 16
 internal/secret/secret_test.go:TestStoredAsksThePlacesNotTheCascade 123 32
 internal/secret/vault_cascade_test.go:TestResolveVault 119 20
 internal/secret/vaultproc_remedy_test.go:TestVaultProcessRemedyAfterAnUpdate 63 11
-internal/secret/vaultproc_unix_test.go:TestVaultProcessNeedsApproval 52 17
 internal/selftest/selftest_test.go:TestSmokeProfileMeasuresEverything 50 22
 internal/selftest/storage.go:runStorage 96 21
 internal/selftest/worker.go:RunLockWaitRound 112 28
@@ -3502,11 +3493,7 @@ internal/vault/tokens_test.go:TestTokenLifecycle 64 27
 internal/vault/vault_test.go:TestPendingMerge 55 17
 internal/vault/write.go:(*document).revert 81 30
 internal/vaultproc/errors.go:translateIn 54 18
-internal/vaultproc/handlers.go 586
-internal/vaultproc/handlers.go:(*process).storeRefresh 51 17
-internal/vaultproc/handlers_test.go:TestServerHandsSecretsOnlyToApprovedConnections 69 24
 internal/vaultproc/handlers_test.go:TestServerSignsTheLogItKeeps 45 17
-internal/vaultproc/successor_unix_test.go:TestSuccessorForAnotherVaultDirectoryNeedsAnEarlierProcess 79 19
 internal/vaultproc/successor_unix_test.go:TestSuccessorTakesTheVaultOverFromAnEarlierFormat 68 22
 internal/web/connection.go 925
 internal/web/connection.go:(*Server).renderConnectionBuild 64 13
@@ -3516,7 +3503,6 @@ internal/web/connection_test.go:TestGuidedConnectionCreatesNewServiceAndCredenti
 internal/web/consent_test.go:TestWebConsentStoresWhatTheTerminalStores 40 16
 internal/web/credential.go 917
 internal/web/payload.go:(*Server).savePayload 164 42
-internal/web/payload_test.go:TestChangedForwardListOfApprovedConnectionStaysOpen 56 16
 internal/web/payload_test.go:TestConnectionOffersOnlyPayloadCredentialsAndSavesTheList 61 14
 internal/web/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 56 17
 internal/web/server.go 653

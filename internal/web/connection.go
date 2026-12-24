@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -46,6 +45,7 @@ type connectionForm struct {
 	Provider                          string
 	Service, SvcName, SvcBaseURL      string
 	Credential, CredName, CredStorage string
+	Addresses                         map[string]addressValues // of a new service, by purpose
 	EnvNames                          map[string]string
 	ConnName, Targets, Description    string
 	// Exclude is the comma-separated list of exclusions, beside Targets.
@@ -99,6 +99,7 @@ func parseConnectionForm(v url.Values) connectionForm {
 		Service:     v.Get("service"),
 		SvcName:     v.Get("svcname"),
 		SvcBaseURL:  v.Get("svcbaseurl"),
+		Addresses:   parseAddressFields(v),
 		Credential:  v.Get("credential"),
 		CredName:    v.Get("credname"),
 		CredStorage: v.Get("credstorage"),
@@ -136,6 +137,7 @@ func connectionDraft(cfg *config.Config, f connectionForm) manage.ConnectionDraf
 	}
 	if d.NewService {
 		d.Service = strings.TrimSpace(f.SvcName)
+		d.Addresses = draftAddresses(cfg, f)
 	}
 	if d.NewCredential {
 		d.Credential = strings.TrimSpace(f.CredName)
@@ -180,7 +182,13 @@ func connectionDraft(cfg *config.Config, f connectionForm) manage.ConnectionDraf
 
 // buildConnectionCandidate is the core's candidate for the whole form.
 func buildConnectionCandidate(cfg *config.Config, f connectionForm) (manage.ConnectionCandidate, error) {
-	return manage.BuildConnectionCandidate(cfg, connectionDraft(cfg, f), manage.StageRights)
+	d := connectionDraft(cfg, f)
+	if d.NewService {
+		if _, err := composeFormAddresses(cfg, f); err != nil {
+			return manage.ConnectionCandidate{}, err
+		}
+	}
+	return manage.BuildConnectionCandidate(cfg, d, manage.StageRights)
 }
 
 // splitTargetInput reads the build page's single, comma-separated targets field into the target/targets
@@ -309,6 +317,7 @@ type connectionProviderData struct {
 type connectionBuildData struct {
 	Provider    string
 	Services    []optionRow
+	Service     serviceFields
 	Credentials []optionRow
 	Roles       []roleField
 	Form        connectionForm
@@ -424,7 +433,7 @@ func (s *Server) renderConnectionProvider(w http.ResponseWriter, cfg *config.Con
 // renderConnectionBuild shows the build page: service, credential, scope, and access, all at
 // once, the same way /credentials/new shows a new credential's name, storage, and roles at once once a
 // provider is chosen.
-func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config, f connectionForm, errText string,
+func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config, f connectionForm, rev config.Revision, errText string,
 	unusable keyringProbe) {
 	metadata, _ := cfg.ProviderMetadata(f.Provider)
 	services := append(manage.ProviderServices(cfg, f.Provider), newServiceChoice)
@@ -455,8 +464,8 @@ func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config
 		storageHintText, credentialPlaces, unusable)
 	f.CredStorage = secrets.Selected
 	data := connectionBuildData{
-		Provider:    f.Provider,
-		Services:    selectOptions(services, f.Service),
+		Provider: f.Provider,
+		Services: selectOptions(services, f.Service), Service: serviceFieldsOf(cfg, f),
 		Credentials: selectOptions(credentials, f.Credential),
 		Roles:       providerRoles(cfg, f.Provider),
 		Form:        f,
@@ -475,7 +484,7 @@ func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config
 		row.CanSwitch = row.Excluded || canExclude(metadata.Target, row.Target)
 	}
 	if s.svc != nil && s.svc.CanBrowseTargets(f.Provider) {
-		data.Dialog = newTargetDialogData(metadata.Target, splitTargetInput(f.Targets), s.csrfValue())
+		data.Dialog = newTargetDialogData(metadata.Target, splitTargetInput(f.Targets), s.csrfValue(), rev)
 	}
 	if choices := manage.ForwardChoices(cfg); len(choices) > 0 {
 		data.ForwardChoices = checkedOptions(choices, f.Forward)
@@ -514,7 +523,7 @@ const storageHintText = "vault keeps the secrets in a file beside the configurat
 // everything (see handleCreateConnection). It is reached only from a successfully built candidate, so
 // nothing here ever has to explain why a choice was refused; that already happened on the build page.
 func (s *Server) renderConnectionReview(w http.ResponseWriter, cfg *config.Config, built manage.ConnectionCandidate,
-	f connectionForm, errText string) {
+	f connectionForm, rev config.Revision, errText string) {
 	cand, newCredential := built.Config, built.NewCredential
 	conn := cand.Connections[built.Name]
 	metadata, _ := cfg.ProviderMetadata(f.Provider)
@@ -555,7 +564,7 @@ func (s *Server) renderConnectionReview(w http.ResponseWriter, cfg *config.Confi
 
 	summary := []summaryRow{
 		{"provider", metadata.Name},
-		{"service", config.MaskURL(cand.Services[conn.Service].BaseURL) + " (" + serviceState + ")"},
+		{"service", strings.Join(ServiceWhere(cand, cand.Services[conn.Service]), ", ") + " (" + serviceState + ")"},
 		{"credential", conn.Credential + " (" + credentialState + ") · " + storage},
 		{"connection", f.ConnName},
 		{"targets", targets},
@@ -579,14 +588,9 @@ func (s *Server) renderConnectionReview(w http.ResponseWriter, cfg *config.Confi
 		roles = providerRoles(cfg, f.Provider)
 	}
 
-	cfgver := ""
-	if fp, err := s.configFingerprint(); err == nil {
-		cfgver = fp
-	}
-
 	data := connectionReviewData{
 		Summary: summary, NewCredential: newCredential, CredentialName: conn.Credential, Storage: storage,
-		Roles: roles, CfgVer: cfgver, CSRF: s.csrfValue(), Form: f, Labels: targetLabelRows(f), BindingNote: bindingNote, Error: errText,
+		Roles: roles, CfgVer: string(rev), CSRF: s.csrfValue(), Form: f, Labels: targetLabelRows(f), BindingNote: bindingNote, Error: errText,
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.credTmpl.ExecuteTemplate(w, "connection-review", data); err != nil {
@@ -599,7 +603,7 @@ func (s *Server) handleConnectionsNew(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
 		return
 	}
-	cfg, err := s.loadConfig()
+	cfg, rev, err := s.svc.Load()
 	if err != nil {
 		http.Error(w, s.redact(err.Error()), http.StatusInternalServerError)
 		return
@@ -615,7 +619,7 @@ func (s *Server) handleConnectionsNew(w http.ResponseWriter, r *http.Request) {
 	if !q.Has("access") {
 		applyConnectionDefaults(cfg, &f)
 	}
-	s.renderConnectionBuild(w, cfg, f, "", s.probeKeyring())
+	s.renderConnectionBuild(w, cfg, f, rev, "", s.probeKeyring())
 }
 
 // handleConnectionReview builds the candidate the build page's own form described and, when it is valid,
@@ -625,7 +629,7 @@ func (s *Server) handleConnectionReview(w http.ResponseWriter, r *http.Request) 
 	if !s.credentialsReady(w) {
 		return
 	}
-	cfg, err := s.loadConfig()
+	cfg, rev, err := s.svc.Load()
 	if err != nil {
 		http.Error(w, s.redact(err.Error()), http.StatusInternalServerError)
 		return
@@ -635,14 +639,14 @@ func (s *Server) handleConnectionReview(w http.ResponseWriter, r *http.Request) 
 	unusable := s.probeKeyring()
 	cand, err := buildConnectionCandidate(cfg, f)
 	if err != nil {
-		s.renderConnectionBuild(w, cfg, f, s.redact(err.Error()), unusable)
+		s.renderConnectionBuild(w, cfg, f, rev, s.redact(err.Error()), unusable)
 		return
 	}
 	if problem := refusedCandidate(cand, unusable); problem != "" {
-		s.renderConnectionBuild(w, cfg, f, problem, unusable)
+		s.renderConnectionBuild(w, cfg, f, rev, problem, unusable)
 		return
 	}
-	s.renderConnectionReview(w, cfg, cand, f, "")
+	s.renderConnectionReview(w, cfg, cand, f, rev, "")
 }
 
 // handleCreateConnection is the guided connection setup's one and only write: it rebuilds and revalidates
@@ -663,15 +667,15 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 	unusable := s.probeKeyring()
 	cand, err := buildConnectionCandidate(cfg, f)
 	if err != nil {
-		s.renderConnectionBuild(w, cfg, f, s.redact(err.Error()), unusable)
+		s.renderConnectionBuild(w, cfg, f, rev, s.redact(err.Error()), unusable)
 		return
 	}
 	if problem := refusedCandidate(cand, unusable); problem != "" {
-		s.renderConnectionBuild(w, cfg, f, problem, unusable)
+		s.renderConnectionBuild(w, cfg, f, rev, problem, unusable)
 		return
 	}
 	failReview := func(errText string) {
-		s.renderConnectionReview(w, cfg, cand, f, errText)
+		s.renderConnectionReview(w, cfg, cand, f, rev, errText)
 	}
 
 	if string(rev) != r.PostFormValue("cfgver") {
@@ -704,20 +708,7 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 	}
 
 	notice := withWarning(s.approvalNotice(cand.Config, connName), res.Logged)
-	s.redirectWithNotice(w, r, "/connections/"+url.PathEscape(connName)+"?created=1",
-		createdNotice(notice, s.redact(res.Warning)))
-}
-
-// createdNotice puts the warning of a saved setup, if any, ahead of the notice. The warning already starts
-// with its own "warning: " (see manage.Service.SyncVaultProcess).
-func createdNotice(notice, warning string) string {
-	switch {
-	case warning == "":
-		return notice
-	case notice == "":
-		return warning
-	}
-	return warning + "; " + notice
+	s.redirectWithNotice(w, r, "/connections/"+url.PathEscape(connName)+"?created=1", notice)
 }
 
 // approvalNotice approves, in an encrypted and unlocked vault only, the one connection connName of cand - the
@@ -735,8 +726,9 @@ func createdNotice(notice, warning string) string {
 // "" means there is nothing to say: no vault, a missing one or one without a passphrase (which approves
 // nothing), or a connection whose credential is not a vault credential in the first place.
 func (s *Server) approvalNotice(cand *config.Config, connName string) string {
-	res := manage.ApproveAfterChange(context.Background(), s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
+	res := manage.ApproveAfterChange(s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
 		connName, manage.ApprovalDirectOnly)
+
 	switch {
 	case res.CheckErr != nil:
 		return "approval failed: " + s.redact(res.CheckErr.Error())
@@ -745,8 +737,6 @@ func (s *Server) approvalNotice(cand *config.Config, connName string) string {
 			res.StayReason)
 	case res.ApproveErr != nil:
 		return "approval failed: " + s.redact(res.ApproveErr.Error())
-	case res.Warning != "":
-		return "approval failed: " + s.redact(res.Warning)
 	case len(res.Approved) > 0:
 		return "approved"
 	}
@@ -759,6 +749,7 @@ func (s *Server) approvalNotice(cand *config.Config, connName string) string {
 type connectionResultData struct {
 	Name, Provider, Service, Credential, Description, Targets, Effects, Tools string
 	Exclude                                                                   string
+	Addresses                                                                 []string
 	Files                                                                     string
 	Notice, Error                                                             string
 	CSRF                                                                      string
@@ -835,8 +826,9 @@ func (s *Server) renderConnectionResult(w http.ResponseWriter, cfg *config.Confi
 	data := connectionResultData{
 		Name: name, Provider: provider, Service: conn.Service, Credential: conn.Credential,
 		Description: conn.Description, Targets: targets, Exclude: exclude,
-		Files:   approval.FilesText(conn.Files.Read, conn.Files.Write),
-		Effects: config.FormatEffects(cfg.ConnectionEffects(name)), Tools: tools,
+		Addresses: ServiceWhere(cfg, cfg.Services[conn.Service]),
+		Files:     approval.FilesText(conn.Files.Read, conn.Files.Write),
+		Effects:   config.FormatEffects(cfg.ConnectionEffects(name)), Tools: tools,
 		Notice: s.redact(faultNotice(cfg, name, notice)), CSRF: s.csrfValue(), TesterAvailable: s.tester != nil, TestResult: testResult,
 		Findings: s.findingViews(cfg, manage.RenameConnection, name),
 	}

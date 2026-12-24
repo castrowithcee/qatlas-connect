@@ -31,8 +31,10 @@ type ServerCheck struct {
 	Address string
 	// Certificate is what the server shows, zero where none was read.
 	Certificate config.CACertificate
-	// Changed says that the service already trusts certificates, which the shown one would replace, but for those a
-	// person agreed to and another of its addresses may need.
+	// Trusts says that the service already trusts certificates.
+	Trusts bool
+	// Changed says that a yes to the question replaces one of them. Without a question, only a service with one
+	// address says so, since another may be the one they are for.
 	Changed bool
 	// For provider.CertificateTrusted only, as provider.ServerCertificate has them.
 	TrustedWithout, Unneeded bool
@@ -93,7 +95,8 @@ func (s *Service) CheckServerAddress(ctx context.Context, connection string, dra
 	if u, err := url.Parse(addresses[at].Address); err == nil {
 		check.Address = u.Host
 	}
-	check.Changed = len(check.trust.CACertificates) > 0
+	check.Trusts = len(check.trust.CACertificates) > 0
+	check.Changed = check.Trusts && len(addresses) == 1
 	metadata, _ := cfg.ProviderMetadata(service.Provider)
 	request := provider.ServerCertificateRequest{BaseURL: addresses[at].Address,
 		ProviderURL: metadata.DefaultBaseURL, Trusted: service.CACertificates, Lookup: s.lookup}
@@ -101,6 +104,9 @@ func (s *Service) CheckServerAddress(ctx context.Context, connection string, dra
 	check.Finding, check.pem = shown.Finding, shown.PEM
 	if shown.Finding == provider.CertificateUnknown {
 		check.pem = s.neededElsewhere(ctx, check.trust, at, request) + shown.PEM
+		kept := config.CACertificateDigests(check.pem)
+		check.Changed = slices.ContainsFunc(check.trust.CACertificates,
+			func(digest string) bool { return !slices.Contains(kept, digest) })
 	}
 	check.TrustedWithout, check.Unneeded = shown.TrustedWithout, shown.Unneeded
 	if described, err := config.DescribeCACertificates(shown.PEM); err == nil && len(described) == 1 {

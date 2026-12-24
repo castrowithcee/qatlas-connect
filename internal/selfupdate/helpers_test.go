@@ -161,39 +161,24 @@ func dirNames(t *testing.T, dir string) []string {
 	return names
 }
 
-// layoutOf is the layout of version.
-func layoutOf(t testing.TB, version string) release.Layout {
-	t.Helper()
-	layout, err := release.LayoutOf(version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return layout
-}
-
 // programFiles are the program and, except on Windows, whose releases have none, the manual page of a
-// release of version, under its layout's names.
-func programFiles(t testing.TB, version, program, manpage string) map[string]string {
-	t.Helper()
-	layout := layoutOf(t, version)
-	files := map[string]string{layout.ProgramFile(runtime.GOOS): program}
+// release, under the names of an archive.
+func programFiles(program, manpage string) map[string]string {
+	files := map[string]string{release.ProgramFile(runtime.GOOS): program}
 	if runtime.GOOS != "windows" {
-		files[layout.ManpageFile()] = manpage
+		files[release.ManpageFile] = manpage
 	}
 	return files
 }
 
 // archiveName is the archive name of version for this platform and testArch.
-func archiveName(t testing.TB, version string) string {
-	t.Helper()
-	return layoutOf(t, version).ArchiveName(version, runtime.GOOS, testArch)
-}
+func archiveName(version string) string { return release.ArchiveName(version, runtime.GOOS, testArch) }
 
 // archiveWith returns the archive name of version for this platform and testArch, and an archive of the
 // files, by path.
 func archiveWith(t testing.TB, version string, files map[string]string) (string, []byte) {
 	t.Helper()
-	name := archiveName(t, version)
+	name := archiveName(version)
 	var entries []releasetest.File
 	for _, path := range slices.Sorted(maps.Keys(files)) {
 		entries = append(entries, releasetest.File{Name: path, Body: []byte(files[path])})
@@ -201,12 +186,12 @@ func archiveWith(t testing.TB, version string, files map[string]string) (string,
 	return name, releasetest.Archive(t, name, entries...)
 }
 
-// published is the release tag with an archive of files, signed by signer in sets, or with the signature
-// of its version when no set is named.
+// published is the release tag with an archive of files, signed by signer in sets, or with the current
+// signature when no set is named.
 func published(t testing.TB, signer ssh.Signer, tag string, files map[string]string, sets ...selfupdatetest.Signature) selfupdatetest.Release {
 	t.Helper()
 	if sets == nil {
-		sets = []selfupdatetest.Signature{selfupdatetest.SignatureOf(t, tag)}
+		sets = []selfupdatetest.Signature{selfupdatetest.Current}
 	}
 	name, archive := archiveWith(t, tag, files)
 	return selfupdatetest.Signed(t, signer, tag, map[string][]byte{name: archive}, sets...)
@@ -215,25 +200,25 @@ func published(t testing.TB, signer ssh.Signer, tag string, files map[string]str
 // programRelease is published with the program and manual page newBinary and "new-manpage".
 func programRelease(t testing.TB, signer ssh.Signer, tag string) selfupdatetest.Release {
 	t.Helper()
-	return published(t, signer, tag, programFiles(t, tag, newBinary, "new-manpage"))
+	return published(t, signer, tag, programFiles(newBinary, "new-manpage"))
 }
 
 // listed is a release of tag with every file a list or a choice looks for, the archive, checksums.txt and
-// the signature of its version, by name only: their bodies are no release, so nothing of it can be
+// the signature, by name only: their bodies are no release, so nothing of it can be
 // downloaded and verified.
 func listed(t testing.TB, tag string) selfupdatetest.Release {
 	t.Helper()
 	return selfupdatetest.Release{Tag: tag, Prerelease: strings.Contains(tag, "-"), Assets: map[string][]byte{
-		archiveName(t, tag): []byte("archive"), "checksums.txt": []byte("checksums"),
-		selfupdatetest.SignatureOf(t, tag).Asset: []byte("signature"),
+		archiveName(tag): []byte("archive"), "checksums.txt": []byte("checksums"),
+		selfupdatetest.Current.Asset: []byte("signature"),
 	}}
 }
 
-// unsigned is rel without the signature of its version.
+// unsigned is rel without its signature.
 func unsigned(t testing.TB, rel selfupdatetest.Release) selfupdatetest.Release {
 	t.Helper()
 	rel.Assets = maps.Clone(rel.Assets)
-	delete(rel.Assets, selfupdatetest.SignatureOf(t, rel.Tag).Asset)
+	delete(rel.Assets, selfupdatetest.Current.Asset)
 	return rel
 }
 

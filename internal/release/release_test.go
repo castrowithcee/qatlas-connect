@@ -19,39 +19,26 @@ import (
 
 const checksumsText = "0000000000000000000000000000000000000000000000000000000000000001  qconnect_v3.0.0_linux_amd64.tar.gz\n"
 
-// The version decides the names and the signature: up to LastLegacyVersion the former ones, after it the
-// current ones, a prerelease of the next version included.
-func TestLayoutOfFollowsTheVersion(t *testing.T) {
-	for version, legacy := range map[string]bool{
-		"v0.30.0": true, "v2.1.0": true, LastLegacyVersion: true, "v2.2.0-rc.1": true,
-		"v2.2.1-0": false, "v2.2.1": false, "v2.3.0-rc.1": false, "v2.3.0": false, "v3.0.0": false,
+// Releases up to LastLegacyVersion, prereleases of it included, are refused; the next one is not.
+func TestBeforeRename(t *testing.T) {
+	for version, want := range map[string]bool{
+		"v0.30.0": true, "v2.1.0": true, "v2.2.0-rc.1": true, LastLegacyVersion: true,
+		"v2.2.1-0": false, "v2.2.1": false, "v2.3.0-rc.1": false, "v3.11.0": false,
 	} {
-		layout, err := LayoutOf(version)
+		v, err := ParseVersion(version)
 		if err != nil {
-			t.Fatalf("LayoutOf(%s): %v", version, err)
+			t.Fatalf("ParseVersion(%s): %v", version, err)
 		}
-		want := Layout{Program: "qconnect", SignatureAsset: SignatureAsset, Namespace: Namespace}
-		if legacy {
-			want = Layout{Legacy: true, Program: "qatlas", SignatureAsset: LegacySignatureAsset, Namespace: LegacyNamespace}
-		}
-		if layout != want {
-			t.Errorf("LayoutOf(%s) = %+v, want %+v", version, layout, want)
+		if got := BeforeRename(v); got != want {
+			t.Errorf("BeforeRename(%s) = %v, want %v", version, got, want)
 		}
 	}
-	if _, err := LayoutOf("2.3.0"); err == nil {
-		t.Error("LayoutOf accepted a version without v")
-	}
-	current, _ := LayoutOf("v2.3.0")
-	former, _ := LayoutOf("v2.1.0")
 	for _, tt := range []struct{ got, want string }{
-		{current.ArchiveName("v2.3.0", "linux", "amd64"), "qconnect_v2.3.0_linux_amd64.tar.gz"},
-		{current.ArchiveName("v2.3.0", "windows", "arm64"), "qconnect_v2.3.0_windows_arm64.zip"},
-		{former.ArchiveName("v2.1.0", "darwin", "arm64"), "qatlas_v2.1.0_darwin_arm64.tar.gz"},
-		{current.ProgramFile("linux"), "bin/qconnect"},
-		{current.ProgramFile("windows"), "bin/qconnect.exe"},
-		{former.ProgramFile("windows"), "bin/qatlas.exe"},
-		{current.ManpageFile(), "share/man/man1/qconnect.1"},
-		{former.ManpageFile(), "share/man/man1/qatlas.1"},
+		{ArchiveName("v2.3.0", "linux", "amd64"), "qconnect_v2.3.0_linux_amd64.tar.gz"},
+		{ArchiveName("v2.3.0", "windows", "arm64"), "qconnect_v2.3.0_windows_arm64.zip"},
+		{ProgramFile("linux"), "bin/qconnect"},
+		{ProgramFile("windows"), "bin/qconnect.exe"},
+		{ManpageFile, "share/man/man1/qconnect.1"},
 	} {
 		if tt.got != tt.want {
 			t.Errorf("got %q, want %q", tt.got, tt.want)
@@ -59,47 +46,34 @@ func TestLayoutOfFollowsTheVersion(t *testing.T) {
 	}
 }
 
-// An archive name only stands for a release in the exact form of its version's layout: a current version
-// under the former name, or the reverse, is no release archive.
+// An archive name only stands for a release in its exact form, under the current name and for a version
+// after LastLegacyVersion.
 func TestParseArchiveName(t *testing.T) {
-	for _, name := range []string{"qconnect_v2.3.0_linux_amd64.tar.gz", "qatlas_v2.1.0_windows_amd64.zip"} {
-		layout, version, _, err := ParseArchiveName(name)
-		if err != nil || layout.ArchiveName(version, map[bool]string{true: "windows", false: "linux"}[strings.HasSuffix(name, ".zip")], "amd64") != name {
-			t.Errorf("ParseArchiveName(%s) = %+v, %s, %v", name, layout, version, err)
-		}
+	version, goos, err := ParseArchiveName("qconnect_v2.3.0_windows_amd64.zip")
+	if err != nil || version != "v2.3.0" || goos != "windows" {
+		t.Errorf("ParseArchiveName() = %s, %s, %v", version, goos, err)
 	}
 	for _, name := range []string{
-		"qatlas_v2.3.0_linux_amd64.tar.gz", "qconnect_v2.1.0_linux_amd64.tar.gz", "qconnect_v2.3.0_linux_amd64.zip",
-		"qconnect_v2.3.0_windows_amd64.tar.gz", "qconnect_2.3.0_linux_amd64.tar.gz", "qconnect_v2.3.0.tar.gz", "x",
+		"qatlas_v2.3.0_linux_amd64.tar.gz", "qatlas_v2.1.0_linux_amd64.tar.gz", "qconnect_v2.1.0_linux_amd64.tar.gz",
+		"qconnect_v2.3.0_linux_amd64.zip", "qconnect_v2.3.0_windows_amd64.tar.gz", "qconnect_2.3.0_linux_amd64.tar.gz",
+		"qconnect_v2.3.0.tar.gz", "x",
 	} {
-		if _, _, _, err := ParseArchiveName(name); err == nil {
+		if _, _, err := ParseArchiveName(name); err == nil {
 			t.Errorf("ParseArchiveName(%s) = nil error", name)
 		}
 	}
 }
 
-// VerifyRelease takes the namespace from the version in the archive name: a release after the rename is not
-// installed on the former signature, however valid, and a release before it is on that one only.
-func TestVerifyReleaseBindsTheNamespaceToTheVersion(t *testing.T) {
+// VerifyRelease accepts a signature under Namespace only, not one under the former namespace, however
+// validly the trusted key made it.
+func TestVerifyReleaseNeedsTheNamespace(t *testing.T) {
 	signer := releasetest.NewSigner(t)
 	keys := []ssh.PublicKey{signer.PublicKey()}
 	data := []byte(checksumsText)
-	current := releasetest.Sign(t, signer, Namespace, "sha512", data)
-	former := releasetest.Sign(t, signer, LegacyNamespace, "sha512", data)
-	for _, tt := range []struct {
-		archive string
-		sig     []byte
-		ok      bool
-	}{
-		{"qconnect_v3.0.0_linux_amd64.tar.gz", current, true},
-		{"qconnect_v3.0.0_linux_amd64.tar.gz", former, false},
-		{"qatlas_v2.1.0_linux_amd64.tar.gz", former, true},
-		{"qatlas_v2.1.0_linux_amd64.tar.gz", current, false},
-		{"qatlas_v3.0.0_linux_amd64.tar.gz", former, false},
-	} {
-		err := VerifyRelease(data, tt.sig, tt.archive, keys)
-		if (err == nil) != tt.ok {
-			t.Errorf("VerifyRelease(%s) = %v, want ok %v", tt.archive, err, tt.ok)
+	for namespace, ok := range map[string]bool{Namespace: true, "qatlas-release": false, "file": false} {
+		sig := releasetest.Sign(t, signer, namespace, "sha512", data)
+		if err := VerifyRelease(data, sig, "qconnect_v3.0.0_linux_amd64.tar.gz", keys); (err == nil) != ok {
+			t.Errorf("VerifyRelease() under %s = %v, want ok %v", namespace, err, ok)
 		}
 	}
 }
@@ -149,7 +123,6 @@ func TestProgramSHA256(t *testing.T) {
 	}
 	for name, archive := range map[string][]byte{
 		"qconnect_v3.0.0_linux_amd64.tar.gz": tarball("qconnect"), "qconnect_v3.0.0_windows_amd64.zip": zipped("qconnect"),
-		"qatlas_v2.1.0_linux_amd64.tar.gz": tarball("qatlas"), "qatlas_v2.1.0_windows_amd64.zip": zipped("qatlas"),
 	} {
 		if got, err := ProgramSHA256(name, archive); err != nil || got != want {
 			t.Errorf("%s: %q, %v", name, got, err)
@@ -160,14 +133,13 @@ func TestProgramSHA256(t *testing.T) {
 		"qconnect_v3.0.0_linux_amd64.tar.gz": zipped("qconnect"),
 		// The program has to be under the name of the archive's version.
 		"qconnect_v3.0.0_linux_amd64.tar.gz ": tarball("qconnect"),
-		"qatlas_v2.1.0_linux_amd64.tar.gz":    tarball("qconnect"),
 	} {
 		if _, err := ProgramSHA256(name, archive); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
 	if _, err := ProgramSHA256("qconnect_v3.0.0_linux_amd64.tar.gz", tarball("qatlas")); err == nil {
-		t.Error("a current archive with the program under the former name accepted")
+		t.Error("an archive with the program under the former name accepted")
 	}
 }
 

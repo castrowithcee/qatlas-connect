@@ -1,15 +1,11 @@
 //go:build linux || darwin
 
-// This editor hands every vault write, removal, and rekey on to a vault process that holds the vault
-// unlocked outside this run, exactly the way the CLI already does (see manage.Service.SyncVaultProcess
-// and LockVaultProcess); these tests exercise that against a real vaultproc.Server,
-// the way internal/cli/vaultsync_unix_test.go already does for the CLI, so the process seam behind
-// vaultproc.SyncChange and vaultproc.LockProcess is proven, not just its callers' plumbing.
+// A vault process that holds the vault unlocked outside this run reads what this editor writes, and a rekey
+// locks it (see manage.Service.LockVaultProcess). These tests exercise that against a real vaultproc.Server.
 package tui
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +15,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -57,47 +52,24 @@ func serveVaultProcess(t *testing.T, dir, passphrase string) (*vaultproc.Server,
 	return server, client
 }
 
-// serveRefusingVaultProcess serves the vault at dir as serveVaultProcess does, but as a vault process whose
-// program an update replaced, which refuses every client.
-func serveRefusingVaultProcess(t *testing.T, dir string) {
-	t.Helper()
-	runtimeDir, err := os.MkdirTemp("", "qv")
-	if err != nil {
-		t.Fatalf("MkdirTemp() = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(runtimeDir) })
-	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
-	vaultproctest.Refuse(t, vault.New(dir).Dir())
-}
-
-// probeScope approves a probe connection for credential in the running vault process, with the entry id the
-// vault on disk keeps for it, so the test can read back what the process holds. A credential stored while the
-// process runs is bound to no connection until the vault's approvals are handed over.
-func probeScope(t *testing.T, client *vaultproc.Client, dir, passphrase, credential string) vault.Scope {
+// probeScope approves a probe connection for credential in the vault on disk, so the test can read back what the
+// running vault process holds.
+func probeScope(t *testing.T, dir, passphrase, credential string) vault.Scope {
 	t.Helper()
 	v := vault.New(dir)
 	if _, err := v.Unlock(passphrase); err != nil {
 		t.Fatalf("Unlock() = %v", err)
 	}
-	id, ok, err := v.CredentialID(credential)
-	if err != nil || !ok {
-		t.Fatalf("CredentialID(%q) = %v, %v", credential, ok, err)
-	}
-	bindings, err := v.Bindings()
-	if err != nil {
-		t.Fatalf("Bindings() = %v", err)
-	}
 	scope := vault.Scope{Connection: "probe", Credential: credential}
-	bindings.Approvals[scope.Connection] = vault.Fingerprint(scope, id)
-	if err := client.Bind(context.Background(), bindings); err != nil {
-		t.Fatalf("Bind() = %v", err)
+	if err := v.Approve([]vault.Scope{scope}); err != nil {
+		t.Fatalf("Approve() = %v", err)
 	}
 	return scope
 }
 
-// s on a vault credential's role hands what it just stored on to a running vault process, and x hands over
-// the removal too, the same way 'qconnect credential set' and 'qconnect credential delete' already do.
-func TestVaultRoleWriteAndRemoveSyncTheVaultProcess(t *testing.T) {
+// A running vault process serves what s on a vault credential's role stored, and no longer serves what x
+// removed.
+func TestVaultRoleWriteAndRemoveReachTheVaultProcess(t *testing.T) {
 	const passphrase, canary = "hunter2", "canary-vault-role-sync-7c2e"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
@@ -131,7 +103,7 @@ func TestVaultRoleWriteAndRemoveSyncTheVaultProcess(t *testing.T) {
 		t.Fatalf("storing in the vault reported %q", m.fail)
 	}
 	ctx := context.Background()
-	probe := probeScope(t, client, dir, passphrase, "reader")
+	probe := probeScope(t, dir, passphrase, "reader")
 	if got, found, err := client.Get(ctx, "reader", "token-id", probe); err != nil || !found || got != canary {
 		t.Fatalf("process Get() after s = %q, %v, %v, want the value just stored", got, found, err)
 	}
@@ -149,8 +121,7 @@ func TestVaultRoleWriteAndRemoveSyncTheVaultProcess(t *testing.T) {
 	}
 }
 
-// Without a running vault process, storing or removing a vault secret needs nothing said: the platform
-// keeps working exactly as it did before this editor started telling a process about its writes.
+// Without a running vault process, storing or removing a vault secret needs nothing said.
 func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
@@ -166,7 +137,7 @@ func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
-	m.startAdminSession()
+	startAdmin(t, m)
 	openSectionByName(t, m, sectionCredentials)
 	pump(t, m, "enter")
 	focusRole(t, m, "token-id")
@@ -182,89 +153,8 @@ func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	}
 }
 
-// A vault process that refuses this program, the way one does once an update replaced it, keeps what it
-// held, and the editor says so as a warning next to the write's own success, never on a terminal and never
-// naming the secret.
-func TestVaultRoleWriteWarnsWhenTheVaultProcessRefuses(t *testing.T) {
-	const passphrase = "hunter2"
-	dir := filepath.Join(t.TempDir(), "qconnect")
-	path := filepath.Join(dir, "config.yaml")
-	store := newTestStore(t, path)
-	secrets, _ := newVaultResolver(t, dir)
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return passphrase, nil }))
-	serveRefusingVaultProcess(t, dir)
-
-	cfg := newTestConfig(t)
-	mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeVault}))
-	mustNoError(t, store.Save(cfg))
-
-	m, err := buildModel(store, nil, secrets, nil)
-	if err != nil {
-		t.Fatalf("New() = %v", err)
-	}
-	openSectionByName(t, m, sectionCredentials)
-	pump(t, m, "enter")
-	focusRole(t, m, "token-id")
-
-	const canary = "canary-refused-3d4e"
-	press(t, m, "enter")
-	typeText(t, m, canary)
-	pump(t, m, "enter")
-	if m.screen != screenAdminAuth {
-		t.Fatalf("the encrypted vault did not ask for the admin passphrase: screen %v", m.screen)
-	}
-	typeText(t, m, passphrase)
-	pump(t, m, "enter")
-	if m.fail != "" {
-		t.Fatalf("storing in the vault reported %q, want the write itself to still succeed", m.fail)
-	}
-	if !strings.Contains(m.said(), "warning: the vault holds the change") {
-		t.Errorf("status = %q, want a warning naming the process", m.said())
-	}
-	if strings.Contains(m.said(), canary) {
-		t.Errorf("status = %q, the stored secret must never appear in it", m.said())
-	}
-}
-
-// The warning of a refusing vault process is redacted before it reaches the status line.
-func TestVaultProcessWarningIsRedactedInTheStatusLine(t *testing.T) {
-	const passphrase = "hunter2"
-	dir := filepath.Join(t.TempDir(), "qconnect")
-	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, dir)
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return passphrase, nil }))
-	serveRefusingVaultProcess(t, dir)
-
-	cfg := newTestConfig(t)
-	mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeVault}))
-	mustNoError(t, store.Save(cfg))
-
-	const marked = "the vault holds the change"
-	red := &redact.Redactor{}
-	red.Add(marked)
-	m, err := buildModel(store, nil, secrets, red)
-	if err != nil {
-		t.Fatalf("New() = %v", err)
-	}
-	openSectionByName(t, m, sectionCredentials)
-	pump(t, m, "enter")
-	focusRole(t, m, "token-id")
-	press(t, m, "enter")
-	typeText(t, m, "canary-redacted-5f6a")
-	pump(t, m, "enter")
-	typeText(t, m, passphrase)
-	pump(t, m, "enter")
-	if m.fail != "" {
-		t.Fatalf("storing in the vault reported %q", m.fail)
-	}
-	if strings.Contains(m.said(), marked) || !strings.Contains(m.said(), redact.Marker) {
-		t.Errorf("status = %q, want the vault process warning redacted", m.said())
-	}
-}
-
-// The guided setup's own save hands a new vault credential's secrets on to a running vault process too,
-// through SaveConnectionSetup, the same manage.Service.SyncVaultProcess the role rows use.
-func TestSaveSetupSyncsNewVaultSecretsToARunningProcess(t *testing.T) {
+// A running vault process hands out what the guided setup's own save stored for a new vault credential.
+func TestSaveSetupReachesARunningProcess(t *testing.T) {
 	const passphrase = "hunter2"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	path := filepath.Join(dir, "config.yaml")
@@ -281,16 +171,13 @@ func TestSaveSetupSyncsNewVaultSecretsToARunningProcess(t *testing.T) {
 		Roles: []string{"token-id", "token-secret"},
 	}
 	secretValues := map[string]string{"token-id": "canary-setup-id-1a2b", "token-secret": "canary-setup-secret-3c4d"}
-	res, err := testService(store, secrets, nil).SaveConnectionSetup(cfg, built, config.RevisionAbsent, secretValues, nil)
+	_, err := testService(store, secrets, nil).SaveConnectionSetup(cfg, built, config.RevisionAbsent, secretValues, nil)
 	if err != nil {
 		t.Fatalf("SaveConnectionSetup() = %v", err)
 	}
-	if res.Warning != "" {
-		t.Fatalf("SaveConnectionSetup() warning = %q, want none with the process reachable", res.Warning)
-	}
 
 	ctx := context.Background()
-	probe := probeScope(t, client, dir, passphrase, "reader")
+	probe := probeScope(t, dir, passphrase, "reader")
 	for role, want := range secretValues {
 		if got, found, err := client.Get(ctx, "reader", role, probe); err != nil || !found || got != want {
 			t.Errorf("process Get(%q) = %q, %v, %v, want %q", role, got, found, err, want)
@@ -534,35 +421,9 @@ func TestCtrlLLocksARealVaultProcessWhenOnlyTheProcessHoldsItUnlocked(t *testing
 	}
 }
 
-// earlierRecorder replaces endEarlierFn and startVaultProcessFn (the latter wrapping the real in-process
-// server of withStartableVaultProcess) and records the order they are called in.
-type earlierRecorder struct {
-	events []string
-	pids   []int
-	err    error
-}
-
-func recordEarlier(t *testing.T, pids []int, err error) *earlierRecorder {
-	t.Helper()
-	r := &earlierRecorder{pids: pids, err: err}
-	originalEnd, originalStart := endEarlierFn, startVaultProcessFn
-	t.Cleanup(func() { endEarlierFn, startVaultProcessFn = originalEnd, originalStart })
-	endEarlierFn = func(context.Context, *manage.Service, *vault.Vault) ([]int, error) {
-		r.events = append(r.events, "end-earlier")
-		return r.pids, r.err
-	}
-	start := startVaultProcessFn
-	startVaultProcessFn = func(ctx context.Context, path string, snap vault.Snapshot,
-		client *vaultproc.Client) (vaultproc.Status, error) {
-		r.events = append(r.events, "start")
-		return start(ctx, path, snap, client)
-	}
-	return r
-}
-
-// earlierLockedModel is a model over an encrypted vault that is locked in its own process, with a runtime
+// processLockedModel is a model over an encrypted vault that is locked in its own process, with a runtime
 // directory of its own.
-func earlierLockedModel(t *testing.T, passphrase string, red *redact.Redactor) (*Model, string) {
+func processLockedModel(t *testing.T, passphrase string, red *redact.Redactor) (*Model, string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
@@ -590,62 +451,7 @@ func unlockWithCtrlL(t *testing.T, m *Model, passphrase string) {
 	pump(t, m, "enter")
 }
 
-// a: unlocking ends a vault process of the earlier release before the new one starts, names its pid, and
-// leaves exactly the new one serving.
-func TestCtrlLUnlockEndsAnEarlierProcessBeforeStarting(t *testing.T) {
-	const passphrase = "hunter2"
-	m, _ := earlierLockedModel(t, passphrase, nil)
-	withStartableVaultProcess(t)
-	r := recordEarlier(t, []int{4242}, nil)
-
-	unlockWithCtrlL(t, m, passphrase)
-	if m.fail != "" {
-		t.Fatalf("unlocking reported %q", m.fail)
-	}
-	if got := strings.Join(r.events, ","); got != "end-earlier,start" {
-		t.Errorf("calls = %q, want the earlier process ended before the new one starts", got)
-	}
-	if !strings.Contains(m.said(), "4242") {
-		t.Errorf("status = %q, want the earlier process' pid", m.said())
-	}
-	client, err := vaultproc.ProcessClientOf(m.secrets.Vault())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := client.Status(context.Background()); err != nil {
-		t.Errorf("the new vault process does not answer: %v", err)
-	}
-}
-
-// b: a failed end of the earlier process starts no vault process, reports the redacted warning, and leaves
-// the vault unlocked in this process.
-func TestCtrlLUnlockStartsNothingWhenEndingTheEarlierProcessFails(t *testing.T) {
-	const passphrase, marked = "hunter2", "canary-earlier-failure-3b9d"
-	red := &redact.Redactor{}
-	red.Add(marked)
-	m, _ := earlierLockedModel(t, passphrase, red)
-	withStartableVaultProcess(t)
-	r := recordEarlier(t, nil, errors.New("cannot end "+marked))
-
-	unlockWithCtrlL(t, m, passphrase)
-	if got := strings.Join(r.events, ","); got != "end-earlier" {
-		t.Errorf("calls = %q, want no vault process started", got)
-	}
-	if strings.Contains(m.said(), marked) || !strings.Contains(m.said(), redact.Marker) ||
-		!strings.Contains(m.said(), "could not be started") {
-		t.Errorf("status = %q, want the redacted warning", m.said())
-	}
-	if state, err := m.secrets.Vault().State(); err != nil || state != vault.StateUnlocked {
-		t.Errorf("State() = %v, %v, want unlocked in this process", state, err)
-	}
-	client, _ := vaultproc.ProcessClientOf(m.secrets.Vault())
-	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
-		t.Errorf("Status() = %v, want no vault process", err)
-	}
-}
-
-// c: a vault process of this release that already answers is left alone: no earlier process is ended and
-// none is started.
+// A vault process of this release that already answers is left alone: none is started.
 func TestCtrlLUnlockLeavesAnAnsweringProcessAlone(t *testing.T) {
 	const passphrase = "hunter2"
 	dir := filepath.Join(t.TempDir(), "qconnect")
@@ -659,42 +465,17 @@ func TestCtrlLUnlockLeavesAnAnsweringProcessAlone(t *testing.T) {
 		t.Fatalf("New() = %v", err)
 	}
 	withStartableVaultProcess(t)
-	r := recordEarlier(t, []int{4242}, nil)
+	started := 0
+	start := startVaultProcessFn
+	t.Cleanup(func() { startVaultProcessFn = start })
+	startVaultProcessFn = func(ctx context.Context, path string, snap vault.Snapshot,
+		client *vaultproc.Client) (vaultproc.Status, error) {
+		started++
+		return start(ctx, path, snap, client)
+	}
 
 	unlockWithCtrlL(t, m, passphrase)
-	if len(r.events) != 0 {
-		t.Errorf("calls = %v, want none while a vault process answers", r.events)
-	}
-}
-
-// d: locking ends an earlier process even though no vault process of this release ran.
-func TestCtrlLLockEndsAnEarlierProcessWithoutOwnProcess(t *testing.T) {
-	const passphrase = "hunter2"
-	dir := filepath.Join(t.TempDir(), "qconnect")
-	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
-	secrets, _ := newVaultResolver(t, dir)
-	mustNoError(t, secrets.SetVault("other", "role", "canary-seed", func(string) (string, error) { return passphrase, nil }))
-	runtimeDir, err := os.MkdirTemp("", "qv")
-	if err != nil {
-		t.Fatalf("MkdirTemp() = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(runtimeDir) })
-	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
-	r := recordEarlier(t, []int{4242}, nil)
-	m, err := buildModel(store, nil, secrets, nil)
-	if err != nil {
-		t.Fatalf("New() = %v", err)
-	}
-	openSectionByName(t, m, sectionServices)
-	pump(t, m, "ctrl+l")
-	pump(t, m, "y")
-	if m.fail != "" {
-		t.Fatalf("locking reported %q", m.fail)
-	}
-	if got := strings.Join(r.events, ","); got != "end-earlier" {
-		t.Errorf("calls = %q, want the earlier process ended", got)
-	}
-	if !strings.Contains(m.said(), "4242") {
-		t.Errorf("status = %q, want the earlier process' pid", m.said())
+	if started != 0 {
+		t.Errorf("started %d vault processes beside an answering one", started)
 	}
 }

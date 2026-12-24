@@ -70,10 +70,11 @@ func TestVaultEncryptMakesALeftOverVaultUsable(t *testing.T) {
 	server := newTrustServer(t)
 	dir, document := vaultWithoutPassphrase(t)
 	trustConfig(t, dir, trustService{name: "wiki", url: server.URL, certs: server.certPEM()})
-	// A fresh vault value stands in for the next process, whose vault the resolver then unlocks.
+	// A fresh vault value stands in for the next process, unlocked once the vault has a passphrase.
 	fresh := func() *secret.Resolver {
-		return secret.NewWith(func(string) string { return "" }, nil, nil, &redact.Redactor{}).
-			WithVault(vault.New(dir), offeringPassphrase(trustPhrase))
+		v := vault.New(dir)
+		_, _ = v.Unlock(trustPhrase) // fails while there is no passphrase, which the call then reports
+		return secret.NewWith(func(string) string { return "" }, nil, nil, &redact.Redactor{}).WithVault(v, nil)
 	}
 
 	code, stdout, stderr := invokeTrusted(t, dir, fresh(), "wiki")

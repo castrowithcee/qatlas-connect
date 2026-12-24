@@ -197,7 +197,7 @@ func TestVaultProcessNeedsApproval(t *testing.T) {
 		t.Errorf("Resolve() without a connection = %v, want *ApprovalRequiredError", err)
 	}
 
-	// Approving the changed connection and handing the bindings over lets it through at once.
+	// Approving the changed connection lets it through at once.
 	changed := wikiConnection()
 	changed.Effects = append(changed.Effects, config.EffectCreate)
 	v := vault.New(dir)
@@ -206,13 +206,6 @@ func TestVaultProcessNeedsApproval(t *testing.T) {
 	}
 	if err := v.Approve([]vault.Scope{ScopeOf(changed)}); err != nil {
 		t.Fatalf("Approve() = %v", err)
-	}
-	bindings, err := v.Bindings()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := r.processClient().Bind(ctx, bindings); err != nil {
-		t.Fatalf("Bind() = %v", err)
 	}
 	if got, err := r.Resolve(ForConnection(ctx, changed), credName, vaultCred(), role); err != nil || got.Secret != canaryVault {
 		t.Fatalf("Resolve() after the approval = %+v, %v", got, err)

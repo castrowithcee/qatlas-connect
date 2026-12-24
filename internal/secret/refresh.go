@@ -106,7 +106,7 @@ func (r *Resolver) replaceInVault(ctx context.Context, scope vault.Scope, creden
 	if r.vault == nil {
 		return "", errNoVault
 	}
-	if client := r.processClient(); client != nil {
+	if client := r.processVault(); client != nil {
 		stored, err := client.StoreRefreshToken(ctx, credential, scope, old, rotated)
 		switch {
 		case err == nil:

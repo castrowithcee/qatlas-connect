@@ -6,11 +6,10 @@
 //
 // Every function here reads or writes the approvals of a vault unlocked in this process and never asks for
 // a passphrase: making sure the person at hand may approve at all, and unlocking the vault for it, is up to
-// the caller. Every change is handed to a running vault process, the way every other vault change is.
+// the caller.
 package approval
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -22,7 +21,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // The fields of a scope, as a FieldChange names them.
@@ -513,20 +511,18 @@ func DirectApprovable(change Change) bool {
 var ErrUnknownConnection = errors.New("the connection does not read a secret stored in the vault")
 
 // Approve approves the named connections of cfg as they are configured now, or every open one when names is
-// empty, in the vault unlocked in this process, and hands the new approvals to a running vault process. It
-// returns the names it approved, sorted, and a warning for a vault process that could not take them, "" when
-// there is none to tell. A name that does not read a vault credential the vault holds an entry for fails
-// with ErrUnknownConnection, before anything is written.
-func Approve(ctx context.Context, cfg *config.Config, v *vault.Vault, names []string) (approved []string,
-	warning string, err error) {
+// empty, in the vault unlocked in this process. It returns the names it approved, sorted. A name that does not
+// read a vault credential the vault holds an entry for fails with ErrUnknownConnection, before anything is
+// written.
+func Approve(cfg *config.Config, v *vault.Vault, names []string) (approved []string, err error) {
 	current, err := candidates(cfg, v)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if len(names) == 0 {
 		report, err := Pending(cfg, v)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		for _, change := range report.Open {
 			names = append(names, change.Connection)
@@ -537,7 +533,7 @@ func Approve(ctx context.Context, cfg *config.Config, v *vault.Vault, names []st
 	for _, name := range names {
 		c, ok := current[name]
 		if !ok {
-			return nil, "", fmt.Errorf("connection %s: %w", name, ErrUnknownConnection)
+			return nil, fmt.Errorf("connection %s: %w", name, ErrUnknownConnection)
 		}
 		if seen[name] {
 			continue
@@ -547,46 +543,19 @@ func Approve(ctx context.Context, cfg *config.Config, v *vault.Vault, names []st
 		approved = append(approved, name)
 	}
 	if len(scopes) == 0 {
-		return nil, "", nil
+		return nil, nil
 	}
 	if err := v.ApproveConnections(scopes, ConnectionIDs(cfg)); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	sort.Strings(approved)
-	return approved, Sync(ctx, v), nil
+	return approved, nil
 }
 
 // Revoke removes the approvals of the named connections, most often the stale ones Pending reports, from the
-// vault unlocked in this process, and hands the change to a running vault process. It returns how many it
-// removed and a warning as Approve does.
-func Revoke(ctx context.Context, v *vault.Vault, names []string) (removed int, warning string, err error) {
-	removed, err = v.Revoke(names)
-	if err != nil || removed == 0 {
-		return removed, "", err
-	}
-	return removed, Sync(ctx, v), nil
-}
-
-// Sync hands the approvals of the vault unlocked in this process to the vault process that holds it
-// unlocked, so it checks every later access against them. A platform without a vault process, or none
-// running, needs nothing said and returns "". Any other failure returns a warning that names the way out and
-// never a secret: the vault itself already holds the change.
-func Sync(ctx context.Context, v *vault.Vault) string {
-	if !vaultproc.Supported || v == nil {
-		return ""
-	}
-	bindings, err := v.Bindings()
-	if err != nil {
-		return ""
-	}
-	err = vaultproc.SyncChange(ctx, v, func(ctx context.Context, client *vaultproc.Client) error {
-		return client.Bind(ctx, bindings)
-	})
-	if err == nil {
-		return ""
-	}
-	return fmt.Sprintf("the vault holds the approvals, but the vault process that holds it unlocked could not "+
-		"take them and still checks with the approvals it held before: %s; %s", err, secret.VaultProcessRemedy(err))
+// vault unlocked in this process. It returns how many it removed.
+func Revoke(v *vault.Vault, names []string) (removed int, err error) {
+	return v.Revoke(names)
 }
 
 func sortedKeys[V any](m map[string]V) []string {
@@ -678,13 +647,8 @@ func LapsedModelsCheck(cfg *config.Config, v *vault.Vault) (func(token vault.Tok
 		for _, name := range token.Models {
 			connection, ok := cfgConnection(cfg, name)
 			approved, isApproved := approvals[name]
-			if !ok || cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault || !isApproved {
-				lapsed = append(lapsed, name)
-				continue
-			}
-			id, held := ids[approved.Scope.Credential]
-			if !held || id != approved.CredentialID || approved.Scope.Disabled || approved.Scope.PastLimit(now) ||
-				connection.Off(now) {
+			configured := ok && cfg.Credentials[connection.Credential].Type == config.CredentialTypeVault
+			if vault.ModelLapsed(approved, isApproved, configured, connection.Off(now), ids, now) {
 				lapsed = append(lapsed, name)
 			}
 		}

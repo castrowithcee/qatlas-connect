@@ -490,8 +490,8 @@ func isAPIRoot(raw string) bool {
 	return trimmed == "" || trimmed == apiRoot
 }
 
-// transport carries every Todoist request. A nil value is Go's default transport; the package's own tests
-// replace it with a local test server.
+// transport carries every Todoist request. A nil value is the provider core's transport; the package's
+// own tests replace it with a local test server.
 var transport http.RoundTripper
 
 // TestConnection performs the smallest authenticated read of the configured scope: each configured
