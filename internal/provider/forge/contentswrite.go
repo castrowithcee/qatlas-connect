@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/mail"
 	"slices"
@@ -203,7 +202,7 @@ func (s fileSource) encode(ctx context.Context, resolved *config.Resolved, field
 		return "", false, invalidArgument("the content of the call is larger than the limit of " +
 			strconv.FormatInt(maxWriteBytes, 10) + " bytes")
 	}
-	data, err := io.ReadAll(upload)
+	data, err := provider.ReadUpload(ctx, upload)
 	if err != nil {
 		return "", false, err
 	}

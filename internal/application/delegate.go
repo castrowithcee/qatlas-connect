@@ -9,6 +9,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
@@ -86,10 +87,24 @@ func (c *Core) dispatch(ctx context.Context, handler capability.Handler, descrip
 		// A change that a lock cut off stays canceled, since it may have been applied.
 		err = secret.LockedFor(resolved)
 	}
+	if err != nil && ctx.Err() != context.Canceled && membudget.From(ctx).Expired() {
+		err = withoutMemory(descriptor)
+	}
 	if err != nil {
 		return InvokeResponse{}, mapLocalFileError(descriptor, err)
 	}
-	return c.respond(descriptor, resolved, request, value)
+	var response InvokeResponse
+	membudget.Alone(ctx, func() { response, err = c.respond(descriptor, resolved, request, value) })
+	return response, err
+}
+
+// withoutMemory is the error of a call that could not read an answer in time because others held the memory.
+func withoutMemory(descriptor capability.Descriptor) error {
+	message := "the answer could not be read in time, because other calls held the memory of the vault process"
+	if descriptor.Risk.Effect != capability.EffectRead {
+		message += "; the change may have been applied, read the current state before repeating it"
+	}
+	return &provider.Error{Class: provider.ClassTimeout, Op: descriptor.ID, Message: message}
 }
 
 // delegate hands the call to the vault process in place of its handler and answers what the core there did.
@@ -186,7 +201,9 @@ func ServeInvoke(ctx context.Context, sent *vaultproc.Call, redactor *redact.Red
 		if kept.entry == nil {
 			executed.Entry.Duration = time.Since(start)
 		}
-		executed.Outcome = Outcome{Response: response, Err: err, Audit: audit.Bytes()}.Encode(redactor)
+		membudget.Alone(ctx, func() {
+			executed.Outcome = Outcome{Response: response, Err: err, Audit: audit.Bytes()}.Encode(redactor)
+		})
 	}
 	defer func() {
 		// The core ends its own panics; an error it returned may still panic when its text is read.
@@ -199,6 +216,8 @@ func ServeInvoke(ctx context.Context, sent *vaultproc.Call, redactor *redact.Red
 		answer(InvokeResponse{}, errUnreadableCall)
 		return executed
 	}
+	clear(sent.Request)
+	sent.Request = nil // call holds a copy of the arguments
 	core, err := open(call.ConfigPath, call.Request.Operation, call.Wait)
 	if err != nil {
 		answer(InvokeResponse{}, err)

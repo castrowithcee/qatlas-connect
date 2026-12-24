@@ -12,6 +12,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -55,7 +56,7 @@ type Executed struct {
 type Call struct {
 	// VaultDir is the vault directory the process serves.
 	VaultDir string
-	// Request is what the client sent, untrusted and valid only until Execute returns.
+	// Request is what the client sent, untrusted and valid only until Execute returns, which may drop it earlier.
 	Request []byte
 	// Waits is set for a call that has the time of 'qconnect wait'.
 	Waits   bool
@@ -75,9 +76,13 @@ func (c *Call) Serves(vaultDir string) bool {
 // callOperations are the long operations that run tool calls, and the groups that bound them.
 func (p *process) callOperations() (map[string]kitvaultproc.LongGroup, map[string]kitvaultproc.LongOperation) {
 	run := func(group string, waits bool) kitvaultproc.LongOperation {
-		return kitvaultproc.LongOperation{Group: group, MaxRequest: maxCallRequest,
-			Handler: func(ctx context.Context, session *kitvaultproc.LongSession, request []byte) error {
-				return p.runCall(ctx, session, &Call{VaultDir: p.vaultDir, Request: request, Waits: waits,
+		return kitvaultproc.LongOperation{Group: group,
+			Handler: func(ctx context.Context, session *kitvaultproc.LongSession, announced []byte) error {
+				size, ok := readSize(announced)
+				if !ok {
+					return errBadBody
+				}
+				return p.runCall(ctx, session, size, &Call{VaultDir: p.vaultDir, Waits: waits,
 					Secrets: &CallSecrets{process: p, session: session}})
 			}}
 	}
@@ -89,10 +94,11 @@ func (p *process) callOperations() (map[string]kitvaultproc.LongGroup, map[strin
 		}
 }
 
-// runCall runs one tool call and writes its log entry. It sends the id the client names the call by (see tellCall)
-// and the outcome, one line each, and answers how the entry was written, with the code of callEnd. That code
-// arrives even where the process locks, unless a line was cut off then.
-func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession, call *Call) error {
+// runCall runs one tool call, whose request has size bytes, and writes its log entry. It sends the id the client
+// names the call by (see tellCall), asks for the request (see takeRequest), sends the outcome, one line each, and
+// answers how the entry was written, with the code of callEnd. That code arrives even where the process locks,
+// unless a line was cut off then. For a call that never began it is codeCallNotRun, and the client writes the entry.
+func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession, size int64, call *Call) error {
 	running, callCtx, stop := p.startCall(ctx, session)
 	defer stop()
 	cut := false
@@ -103,8 +109,20 @@ func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession
 		}
 	}
 	send([]byte(running.id))
-	executed := p.execute(callCtx, call)
+	var share *membudget.Share
+	var err error
+	call.Request, share, err = p.takeRequest(callCtx, session, size, func() { send([]byte(codeAdmitted)) })
+	if err != nil {
+		return callEnd(locking(ctx, session), codeCallNotRun)
+	}
+	defer share.Release()
+	executed := p.execute(membudget.With(callCtx, share), call)
+	clear(call.Request)
 	send(executed.Outcome)
+	executed.Outcome = nil
+	if executed.Ended == nil {
+		share.Release()
+	}
 	if cut && locking(ctx, session) {
 		// The client may not get the code, and one that gets nothing writes the entry itself.
 		return callEnd(true, codeLogFailed)

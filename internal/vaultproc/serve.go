@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -107,6 +108,9 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 		*localipc.Endpoint, error) {
 		cfg, err := processConfig(vault.New(filepath.Dir(opts.ConfigPath)).Dir(), key, opts)
 		return cfg, nil, err
+	}
+	if opts.Execute != nil {
+		debug.SetMemoryLimit(softMemory)
 	}
 	err := kitvaultproc.Run(ctx, run)
 	if errors.Is(err, kitvaultproc.ErrNotStarted) {

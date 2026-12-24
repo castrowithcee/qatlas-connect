@@ -13,7 +13,8 @@ import (
 )
 
 var (
-	// ErrBusy reports a tool call the vault process did not run because no slot became free for it.
+	// ErrBusy reports a tool call the vault process did not run because no slot or no memory became
+	// free for it.
 	ErrBusy = errors.New("the vault process already runs as many calls as it may, so this one did not run; " +
 		"try again in a moment")
 	// ErrOutcomeUnknown reports a tool call that began, or may have begun, and whose outcome did not arrive. Such
@@ -64,6 +65,10 @@ func (c *Client) Invoke(ctx context.Context, call Invocation) (*Answer, error) {
 	switch {
 	case err == nil:
 		return answer, nil
+	case errors.Is(ctx.Err(), context.Canceled):
+		return answer, ctx.Err()
+	case answer == nil && (errors.Is(err, errNoTurn) || errors.Is(ctx.Err(), context.DeadlineExceeded)):
+		return nil, errNoTurn
 	case ctx.Err() != nil:
 		return answer, ctx.Err()
 	case answer != nil:
@@ -76,6 +81,9 @@ func (c *Client) Invoke(ctx context.Context, call Invocation) (*Answer, error) {
 }
 
 func (c *Client) invokeOnce(ctx context.Context, call Invocation) (*Answer, error) {
+	if len(call.Request) > maxCallRequest {
+		return nil, &notRunError{kitvaultproc.ErrTooLarge}
+	}
 	a := &Answer{client: c}
 	if end, ok := ctx.Deadline(); ok {
 		a.conn, a.hangUp = context.WithDeadline(context.WithoutCancel(ctx), end.Add(deliveryTime))
@@ -90,7 +98,7 @@ func (c *Client) invokeOnce(ctx context.Context, call Invocation) (*Answer, erro
 		op = opWait
 	}
 	var err error
-	if a.call, err = c.kit().CallLong(a.conn, op, call.Request); err != nil {
+	if a.call, err = c.kit().CallLong(a.conn, op, announce(len(call.Request))); err != nil {
 		if errors.Is(err, kitvaultproc.ErrNotBegun) {
 			a.hangUp()
 			return nil, err
@@ -98,21 +106,27 @@ func (c *Client) invokeOnce(ctx context.Context, call Invocation) (*Answer, erro
 		return a, a.lost(err)
 	}
 	a.lines = bufio.NewReaderSize(a.call, 64<<10)
-	if a.id, err = a.lines.ReadString('\n'); err != nil {
-		return a, a.lost(err)
+	if a.id, err = a.lines.ReadString('\n'); err == nil {
+		a.id = strings.TrimSpace(a.id)
+		close(begun)
+		err = a.sendRequest(call.Request)
 	}
-	a.id = strings.TrimSpace(a.id)
-	close(begun)
-	outcome, err := a.lines.ReadBytes('\n')
 	if err != nil {
-		return a, a.lost(err)
+		a.end()
+		awaitEnd(ctx)
+		return nil, &notRunError{notRunCause(err)}
 	}
-	a.Outcome = outcome
-	// A call its time limit ended may answer before the timer of ctx ran, and the caller asks ctx why it ended.
-	if end, ok := ctx.Deadline(); ok && !time.Now().Before(end) {
-		<-ctx.Done()
+	outcome, err := a.lines.ReadBytes('\n')
+	awaitEnd(ctx)
+	switch {
+	case err == nil:
+		a.Outcome = outcome
+		return a, nil
+	case notRun(err):
+		a.end()
+		return nil, &notRunError{notRunCause(err)}
 	}
-	return a, nil
+	return a, a.lost(err)
 }
 
 // giveUp ends the call once ctx ended. The process ends a call at its time limit itself.
