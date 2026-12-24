@@ -849,7 +849,7 @@ type Model struct {
 	// prefs are the device-local preferences and savePrefs stores them; the latter is nil when they cannot be
 	// saved.
 	prefs     kitprefs.Prefs
-	savePrefs func(kitprefs.Prefs) error
+	savePrefs func(base, next kitprefs.Prefs) (kitprefs.Prefs, error)
 	// start is the area the editor opens on; the Overview is where it already is.
 	start area
 }
@@ -4781,8 +4781,9 @@ type Options struct {
 	Prefs kitprefs.Prefs
 	// PrefsWarnings are problems found while loading Prefs; the editor shows the first one at start.
 	PrefsWarnings []kitprefs.Warning
-	// SavePrefs stores changed preferences. It may be nil, in which case they cannot be saved.
-	SavePrefs func(kitprefs.Prefs) error
+	// SavePrefs stores what differs between base and next and returns the preferences the file then holds, as
+	// uiprefs.Save does. It may be nil, in which case they cannot be saved.
+	SavePrefs func(base, next kitprefs.Prefs) (kitprefs.Prefs, error)
 	In, Out   *os.File
 }
 
