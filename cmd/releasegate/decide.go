@@ -11,6 +11,9 @@ import (
 const (
 	releaseRef = "refs/heads/main"
 	finalCheck = ".github/workflows/final-check.yml"
+	// finalCheckJob is the job of finalCheck that carries its verdict. The run's own conclusion also counts
+	// the job that reports it, which says nothing about the commit.
+	finalCheckJob = "final-check"
 )
 
 // versionPattern is the SemVer tag pattern of scripts/release.sh.
@@ -20,14 +23,21 @@ var shaPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // workflowRun is the part of a workflow run the decision needs.
 type workflowRun struct {
+	ID         int64  `json:"id"`
 	HeadSHA    string `json:"head_sha"`
 	HeadBranch string `json:"head_branch"`
 	Path       string `json:"path"`
 	RunNumber  int64  `json:"run_number"`
 	CreatedAt  string `json:"created_at"`
 	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
 	HTMLURL    string `json:"html_url"`
+}
+
+// workflowJob is the part of a job of a run the decision needs.
+type workflowJob struct {
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	Conclusion string `json:"conclusion"`
 }
 
 // Reasons of a refusal. The workflow names a failing step after each, because the step names of a job can be
@@ -63,6 +73,7 @@ type lookups struct {
 	tagExists func() (bool, error)
 	onMain    func() (bool, error)
 	runs      func() ([]workflowRun, error)
+	jobs      func(run int64) ([]workflowJob, error)
 }
 
 // decide returns nil when version may be tagged on sha, else a *refusal. The lookups run only after the cheap
@@ -95,7 +106,7 @@ func decide(version, ref, sha string, look lookups) error {
 	if err != nil {
 		return refuse(reasonUnreadable, "cannot read the final check runs of %s: %w", sha, err)
 	}
-	return judge(sha, list)
+	return judge(sha, list, look.jobs)
 }
 
 // isFinalCheck reports whether a run's workflow path is the final check; the API may append "@<ref>".
@@ -105,8 +116,9 @@ func isFinalCheck(path string) bool {
 }
 
 // judge looks only at the newest final check run on main for sha, so an old green run does not outvote a
-// newer failed one. Runs of other workflows, other branches and other commits never count.
-func judge(sha string, runs []workflowRun) error {
+// newer failed one, and there only at the job final-check. Runs of other workflows, other branches and other
+// commits never count.
+func judge(sha string, runs []workflowRun, jobs func(run int64) ([]workflowJob, error)) error {
 	var onMain []workflowRun
 	for _, r := range runs {
 		if r.HeadSHA == sha && r.HeadBranch == "main" && isFinalCheck(r.Path) {
@@ -122,11 +134,21 @@ func judge(sha string, runs []workflowRun) error {
 		}
 		return strings.Compare(a.CreatedAt, b.CreatedAt)
 	})
+	list, err := jobs(newest.ID)
+	if err != nil {
+		return refuse(reasonUnreadable, "cannot read the jobs of the newest final check on main for %s: %w", sha, err)
+	}
+	at := slices.IndexFunc(list, func(j workflowJob) bool { return j.Name == finalCheckJob })
 	switch {
-	case newest.Status != "completed":
+	case at < 0 && newest.Status != "completed":
 		return refuse(reasonRunning, "the newest final check on main for %s is still %s: %s", sha, newest.Status, newest.HTMLURL)
-	case newest.Conclusion != "success":
-		return refuse(reasonFailed, "the newest final check on main for %s ended with %s: %s", sha, newest.Conclusion, newest.HTMLURL)
+	case at < 0:
+		return refuse(reasonFailed, "the newest final check on main for %s has no job %s: %s", sha, finalCheckJob, newest.HTMLURL)
+	case list[at].Status != "completed":
+		return refuse(reasonRunning, "the job %s of the newest final check on main for %s is still %s: %s",
+			finalCheckJob, sha, list[at].Status, newest.HTMLURL)
+	case list[at].Conclusion != "success":
+		return refuse(reasonFailed, "the newest final check on main for %s ended with %s: %s", sha, list[at].Conclusion, newest.HTMLURL)
 	}
 	return nil
 }

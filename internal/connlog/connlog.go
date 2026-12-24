@@ -73,8 +73,8 @@ func (w SigningWriter) Append(f invokelog.Fields) error {
 			ctx, cancel := context.WithTimeout(context.Background(), vaultproc.DefaultRequestTimeout)
 			err = client.Log(ctx, f)
 			cancel()
-			if err == nil {
-				return nil
+			if err == nil || invokelog.Flaw(err) != nil {
+				return err
 			}
 			if !errors.Is(err, vaultproc.ErrNotRunning) {
 				processErr = err
@@ -88,13 +88,20 @@ func (w SigningWriter) Append(f invokelog.Fields) error {
 			return logger.WithKey(key).Append(f)
 		}
 	}
-	if err := logger.Append(f); err != nil {
+	return appendUnsigned(logger, f, processErr)
+}
+
+// appendUnsigned writes f without a check value; processErr is why the vault process did not take it, nil
+// where there was none to ask.
+func appendUnsigned(logger *invokelog.Logger, f invokelog.Fields, processErr error) error {
+	err := logger.Append(f)
+	if processErr == nil || err != nil && invokelog.Flaw(err) == nil {
 		return err
 	}
-	if processErr != nil {
-		return &invokelog.UnsignedError{Err: processErr}
+	if err != nil {
+		processErr = fmt.Errorf("%w; %w", processErr, err)
 	}
-	return nil
+	return &invokelog.UnsignedError{Err: processErr}
 }
 
 // Recorder logs the connection changes one surface makes. A nil Recorder logs nothing.
@@ -127,7 +134,7 @@ func (r *Recorder) Record(before, after *config.Config) error {
 	if r == nil || r.Writer == nil {
 		return nil
 	}
-	var invalid, failed, unsigned error
+	var invalid, failed, flaw error
 	for _, change := range Changes(before, after) {
 		fields := invokelog.Fields{
 			Path: r.Surface, Operation: operationOf(change.Kind), Connection: change.Name,
@@ -137,14 +144,12 @@ func (r *Recorder) Record(before, after *config.Config) error {
 			invalid = errors.New("a connection name could not be logged: " + err.Error())
 			continue
 		}
-		err := r.Writer.Append(fields)
-		var unsignedErr *invokelog.UnsignedError
-		switch {
-		case err == nil:
-		case errors.As(err, &unsignedErr):
-			unsigned = err
-		default:
-			failed = err
+		if err := r.Writer.Append(fields); err != nil {
+			if found := invokelog.Flaw(err); found != nil {
+				flaw = found
+			} else {
+				failed = err
+			}
 		}
 	}
 	switch {
@@ -152,8 +157,8 @@ func (r *Recorder) Record(before, after *config.Config) error {
 		return fmt.Errorf("the change was saved, but the log entry could not be written: %w", failed)
 	case invalid != nil:
 		return fmt.Errorf("the change was saved, but %w", invalid)
-	case unsigned != nil:
-		return fmt.Errorf("the change was saved and logged, but unsigned: %w", unsigned)
+	case flaw != nil:
+		return fmt.Errorf("the change was saved and logged, but %w", flaw)
 	}
 	return nil
 }
@@ -173,11 +178,10 @@ func (r *Recorder) RecordRename(old, name, id string) error {
 		return errors.New("the rename was saved, but it could not be logged: " + err.Error())
 	}
 	err := r.Writer.Append(fields)
-	var unsigned *invokelog.UnsignedError
-	switch {
-	case errors.As(err, &unsigned):
-		return fmt.Errorf("the rename was saved and logged, but unsigned: %w", err)
-	case err != nil:
+	if flaw := invokelog.Flaw(err); flaw != nil {
+		return fmt.Errorf("the rename was saved and logged, but %w", flaw)
+	}
+	if err != nil {
 		return fmt.Errorf("the rename was saved, but the log entry could not be written: %w", err)
 	}
 	return nil
@@ -260,11 +264,10 @@ func (r *Recorder) RecordTargetChoice(operation, connection, connectionID, resul
 		return errors.New("the target choice could not be logged: " + err.Error())
 	}
 	err := r.Writer.Append(fields)
-	var unsigned *invokelog.UnsignedError
-	switch {
-	case errors.As(err, &unsigned):
-		return fmt.Errorf("the target choice was logged, but unsigned: %w", err)
-	case err != nil:
+	if flaw := invokelog.Flaw(err); flaw != nil {
+		return fmt.Errorf("the target choice was logged, but %w", flaw)
+	}
+	if err != nil {
 		return fmt.Errorf("the target choice could not be logged: %w", err)
 	}
 	return nil
@@ -290,11 +293,10 @@ func (r *Recorder) RecordConsent(operation, connection, connectionID, result str
 		return errors.New("the consent was changed, but it could not be logged: " + err.Error())
 	}
 	err := r.Writer.Append(fields)
-	var unsigned *invokelog.UnsignedError
-	switch {
-	case errors.As(err, &unsigned):
-		return fmt.Errorf("the consent change was logged, but unsigned: %w", err)
-	case err != nil:
+	if flaw := invokelog.Flaw(err); flaw != nil {
+		return fmt.Errorf("the consent change was logged, but %w", flaw)
+	}
+	if err != nil {
 		return fmt.Errorf("the consent was changed, but the log entry could not be written: %w", err)
 	}
 	return nil
@@ -308,7 +310,7 @@ func (r *Recorder) RecordRequest(operation, connection, connectionID string, too
 	if r == nil || r.Writer == nil {
 		return nil
 	}
-	var invalid, failed, unsigned error
+	var invalid, failed, flaw error
 	for _, tool := range tools {
 		fields := invokelog.Fields{
 			Path: r.Surface, Operation: operation, Connection: connection, ConnectionID: connectionID,
@@ -318,13 +320,12 @@ func (r *Recorder) RecordRequest(operation, connection, connectionID string, too
 			invalid = errors.New("a tool request event could not be logged: " + err.Error())
 			continue
 		}
-		err := r.Writer.Append(fields)
-		var unsignedErr *invokelog.UnsignedError
-		switch {
-		case errors.As(err, &unsignedErr):
-			unsigned = err
-		case err != nil:
-			failed = err
+		if err := r.Writer.Append(fields); err != nil {
+			if found := invokelog.Flaw(err); found != nil {
+				flaw = found
+			} else {
+				failed = err
+			}
 		}
 	}
 	switch {
@@ -332,8 +333,8 @@ func (r *Recorder) RecordRequest(operation, connection, connectionID string, too
 		return fmt.Errorf("the tool request event could not be written: %w", failed)
 	case invalid != nil:
 		return invalid
-	case unsigned != nil:
-		return fmt.Errorf("the tool request event was logged, but unsigned: %w", unsigned)
+	case flaw != nil:
+		return fmt.Errorf("the tool request event was logged, but %w", flaw)
 	}
 	return nil
 }

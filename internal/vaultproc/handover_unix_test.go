@@ -11,7 +11,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +23,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/release"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/release/releasetest"
+	kitvaultproc "github.com/castrowithcee/qatlas-kit/vaultproc"
 )
 
 // writeRelease writes a release whose archive holds program as bin/qconnect, signed by signer.
@@ -49,6 +52,66 @@ func writeRelease(t *testing.T, program []byte, signer ssh.Signer) ReleaseFiles 
 		}
 	}
 	return files
+}
+
+// programLimit is the size in bytes at which the workflow file fails the build of a release program.
+func programLimit(t *testing.T, workflow string) int {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", workflow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`(?m)^ +LIMIT_MIB: ([0-9]+)$`).FindSubmatch(data)
+	if found == nil {
+		t.Fatalf("%s has no LIMIT_MIB", workflow)
+	}
+	mib, err := strconv.Atoi(string(found[1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mib << 20
+}
+
+// The process takes a file as large as the CI lets a release program grow, so an update never locks the vault
+// because of a program's size. One limit applies to the archive and the program; the archive here is empty
+// space of that size, which gets past the limit and then fails to verify.
+func TestHandoverLimitIsNotBelowTheProgramLimitOfTheCI(t *testing.T) {
+	size := max(programLimit(t, "ci.yml"), programLimit(t, "final-check.yml"))
+	trusted := releasetest.NewSigner(t)
+	tv := newTestVault(t)
+	_, client := tv.serve(t, ServerOptions{TrustedKeys: []ssh.PublicKey{trusted.PublicKey()},
+		ConfigPath: filepath.Join(tv.dir, "config.yaml")})
+	files := writeRelease(t, []byte("synthetic program"), trusted)
+	if err := os.Truncate(files.Archive, int64(size)); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := client.PrepareHandover(withTimeout(t), files)
+	var refused *kitvaultproc.HandoverError
+	if !errors.As(err, &refused) || refused.Reason != kitvaultproc.HandoverNotVerified {
+		t.Fatalf("PrepareHandover() with an archive of %d bytes = %v (%+v), want one read and not verified", size, err, refused)
+	}
+}
+
+// A second handover is refused while the first one is under way, as ErrHandoverBusy and never as
+// ErrHandover, which says that the process locked itself: it goes on serving.
+func TestASecondHandoverIsBusyAndLocksNothing(t *testing.T) {
+	trusted := releasetest.NewSigner(t)
+	tv := newTestVault(t)
+	_, client := tv.serve(t, ServerOptions{TrustedKeys: []ssh.PublicKey{trusted.PublicKey()},
+		ConfigPath: filepath.Join(tv.dir, "config.yaml")})
+	ctx := withTimeout(t)
+	files := writeRelease(t, []byte("synthetic program"), trusted)
+	_, first, err := client.PrepareHandover(ctx, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	if _, second, err := client.PrepareHandover(ctx, files); second != nil || !errors.Is(err, ErrHandoverBusy) || errors.Is(err, ErrHandover) {
+		t.Fatalf("the second PrepareHandover() = %v, %v, want ErrHandoverBusy alone", second, err)
+	}
+	if _, err := client.Status(ctx); err != nil {
+		t.Fatalf("Status() after the refused handover = %v, want an unlocked process", err)
+	}
 }
 
 // A handover the process refuses over a real request, a release that does not verify at the prepare or a
