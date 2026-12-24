@@ -63,7 +63,7 @@ func (f *echoFixture) startWithin(t *testing.T, service *heldService, operation 
 	}
 	for limit := 500 * time.Millisecond; limit < 30*time.Second; limit *= 3 {
 		awaitLocked(context.Background(), f.client)
-		server, _ := serveCallsWith(t, f.vault, opts(limit))
+		server := serveCallsWith(t, f.vault, opts(limit))
 		ended := f.start(t, &Options{Redactor: &redact.Redactor{}}, commandOf(operation, f.path)...)
 		select {
 		case <-service.reached:

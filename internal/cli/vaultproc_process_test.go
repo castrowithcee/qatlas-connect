@@ -186,8 +186,8 @@ func TestVaultUnlockStartsAVaultProcess(t *testing.T) {
 	if err != nil || status.PID == os.Getpid() || time.Until(status.LocksAt) < 11*time.Hour {
 		t.Fatalf("Status() = %+v, %v, want another process locking itself in 12h", status, err)
 	}
-	if value, found, err := client.Get(ctx, "wiki-vault", "token-secret", connectionScope(t, dir, "wiki")); err != nil || !found || value != "second-"+canaryVault {
-		t.Fatalf("Get() of the merged entry = %q, %v, %v", value, found, err)
+	if found, err := client.Holds(ctx, "wiki-vault", "token-secret", connectionScope(t, dir, "wiki")); err != nil || !found {
+		t.Fatalf("Holds() of the merged entry = %v, %v", found, err)
 	}
 	if args := processArguments(t, status.PID); strings.Contains(args, canaryVault) || strings.Contains(args, "s3cret") {
 		t.Fatalf("the vault process carries a secret in its arguments")

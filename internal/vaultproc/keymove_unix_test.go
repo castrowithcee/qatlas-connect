@@ -175,7 +175,7 @@ func unlockMoving(t *testing.T, tv *testVault) *vault.Vault {
 // After an update with a handover from a vault process with kit v0.33.0, the successor holds the X25519 key.
 // It serves what the vault on disk holds, which is no approval yet. The next unlock moves the vault to a
 // post-quantum key; the successor no longer proves the vault's key, is reached through the earlier recipient and
-// locked, and the process started then holds the new key: its status, a get and its lock succeed.
+// locked, and the process started then holds the new key: its status, a call and its lock succeed.
 func TestUnlockAfterAKit033HandoverReplacesTheProcess(t *testing.T) {
 	tv, pid := handedOverFromKit033(t)
 	ctx := withTimeout(t)
@@ -203,7 +203,7 @@ func TestUnlockAfterAKit033HandoverReplacesTheProcess(t *testing.T) {
 	wantServedWithTheNewKey(t, tv, v)
 }
 
-// wantServedWithTheNewKey starts a vault process with what v, moved, holds and fails unless its status, a get
+// wantServedWithTheNewKey starts a vault process with what v, moved, holds and fails unless its status, a call
 // and its lock succeed, and EndEarlierKey leaves it alone.
 func wantServedWithTheNewKey(t *testing.T, tv *testVault, v *vault.Vault) {
 	t.Helper()
@@ -216,7 +216,7 @@ func wantServedWithTheNewKey(t *testing.T, tv *testVault, v *vault.Vault) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err := NewServer(v.Dir(), snap, ServerOptions{})
+	server, err := NewServer(v.Dir(), snap, ServerOptions{Execute: handOut})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,8 +227,8 @@ func wantServedWithTheNewKey(t *testing.T, tv *testVault, v *vault.Vault) {
 	if ended, err := EndEarlierKey(ctx, v); err != nil || ended != 0 {
 		t.Fatalf("EndEarlierKey() with a process of the new key = %d, %v, want it left alone", ended, err)
 	}
-	if value, found, err := client.Get(ctx, "gh-a", "token", tv.scope); err != nil || !found || value != earlierSecret {
-		t.Fatalf("Get() from the new process = found %v, %v", found, err)
+	if value, found, err := usedSecret(t, client, "gh-a", "token", tv.scope); err != nil || !found || value != earlierSecret {
+		t.Fatalf("the secret of the new process = found %v, %v", found, err)
 	}
 	if err := client.Lock(ctx); err != nil {
 		t.Fatalf("Lock() = %v", err)

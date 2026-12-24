@@ -66,7 +66,7 @@ func (c *Client) TestConnection(ctx context.Context, request []byte) ([]byte, er
 		return nil, ErrUpdatedBeforeCall
 	case errors.As(err, &code):
 		if locked, _ := readCallEnd(code.Code); locked {
-			return nil, ErrNotRunning
+			return nil, ErrLockedBeforeCall
 		}
 		return nil, errNoTurn
 	case errors.Is(err, kitvaultproc.ErrBusy):

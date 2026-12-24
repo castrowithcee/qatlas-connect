@@ -1,23 +1,23 @@
 // Package vaultproc is Connect's vault process: an unlocked vault held in a process of its own, so later
-// invocations of qconnect, the CLI and the MCP broker alike, read secrets without asking for the passphrase
+// invocations of qconnect, the CLI and the MCP broker alike, use its secrets without asking for the passphrase
 // again.
 //
 // The process, its channel, the check of both ends, the challenge, the locks and the handover to a successor
 // are the kit's (qatlas-kit vaultproc and localipc). This package holds what is Connect's own: the names of
 // the channel (Endpoint), the proof label, the document the process holds (the secrets and the bindings that
-// say which connection may read which credential), the operations on it (get, check, log, logcheck,
-// approve-token, names, update and store-refresh, and where the program gives it an Execute those that run tool
-// calls), what the process reads from settings.age with its own key, the events it writes to the invocation log,
+// say which connection may read which credential), the operations on it (holds, check, log, logcheck,
+// approve-token, names and update, and those that run tool calls and connection tests, with an Execute the program
+// gives it), what the process reads from settings.age with its own key, the events it writes to the invocation log,
 // and the formats and channels of earlier releases it still takes a vault over from or ends.
 //
 // Before every operation that needs a secret or an approval the process looks whether the files of the vault
 // changed and reads them again where they did (see follow), so the vault on disk alone says what it serves.
 //
-// A secret leaves the process only for a connection the vault approved (see vault.Bindings). A tool call that runs
-// in the process gets the secrets of its one connection under the same check (see CallSecrets). While it runs,
-// the process is the one writer of the invocation log that signs its entries, with the log key it derives
-// from the vault's key, which never leaves it; see invokelog. No error or answer other than a successful get
-// or store-refresh carries a secret value.
+// A secret leaves the process only on the way to its provider. The tool call that sends it runs in the process and gets
+// the secrets of its one connection, which the vault must have approved (see vault.Bindings and CallSecrets). While it
+// holds the vault, the process is the one writer of the invocation log that signs its entries, with the log key it derives
+// from the vault's key, which never leaves it; see invokelog. No error or answer carries a secret value; only a
+// successor is handed the vault as a whole, and a refresh token that rotated after that.
 package vaultproc
 
 import (
@@ -50,7 +50,7 @@ var spokenVersion = Version
 // SpeakVersionForTests makes this program speak version, as one of an earlier release does.
 func SpeakVersionForTests(version int) { spokenVersion = version }
 
-// DefaultIdleTimeout is how long the process holds the vault without a get before it locks itself, where
+// DefaultIdleTimeout is how long the process holds the vault without a use of its secrets before it locks itself, where
 // settings.age names no idle time.
 const DefaultIdleTimeout = 12 * time.Hour
 

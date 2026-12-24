@@ -37,7 +37,7 @@ func refreshProcess(t *testing.T) (string, func()) {
 		t.Fatal(err)
 	}
 	s, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{KeepLog: true, RetentionDays: 90,
-		Tokens: true})
+		Tokens: true, Execute: runCallBody(dir)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,18 +47,13 @@ func refreshProcess(t *testing.T) (string, func()) {
 	return dir, lock
 }
 
-// processResolver is an unattended resolver over the vault in dir that asks its vault process and never a
-// passphrase.
-func processResolver(t *testing.T, dir string) *Resolver {
+// storedInProcess stores a rotated refresh token in a call through resolved, as the vault process runs it.
+func storedInProcess(t *testing.T, dir string, resolved *config.Resolved, old, rotated string) (stored string, err error) {
 	t.Helper()
-	ask := func(string) (string, error) {
-		t.Errorf("the passphrase was asked for")
-		return "", vault.ErrNoTerminal
-	}
-	r := NewWith(nil, nil, nil, &redact.Redactor{}).WithVault(vault.New(dir), ask)
-	r.process = true
-	r.Unattended()
-	return r
+	inVaultProcess(t, dir, func(ctx context.Context, r *Resolver) {
+		stored, err = r.StoreRefreshToken(r.ForConnection(ctx, resolved), credName, vaultCred(), SourceVault, old, rotated)
+	})
+	return stored, err
 }
 
 func processLog(t *testing.T, dir string) string {
@@ -75,38 +70,37 @@ func processLog(t *testing.T, dir string) string {
 	return text.String()
 }
 
-// The vault process writes the rotated refresh token for the approved connection and the resolver reads it
-// back from it; a connection the vault has not approved as it is now is refused, and once the process is
-// locked the write fails with the error of a locked vault. The process logs each write without a value.
-func TestStoreRefreshTokenThroughTheVaultProcess(t *testing.T) {
+// A call in the vault process writes the rotated refresh token for the approved connection, and the next one reads it; a
+// connection the vault has not approved as it is now is refused. Outside the process the write fails with the error of a
+// locked vault, whether a process holds the vault or not. The process logs each write without a value.
+func TestStoreRefreshTokenInTheVaultProcess(t *testing.T) {
 	dir, lock := refreshProcess(t)
-	r := processResolver(t, dir)
-	ctx := throughWiki()
-
-	stored, err := r.StoreRefreshToken(ctx, credName, vaultCred(), SourceVault, refreshOld, refreshRotated)
+	stored, err := storedInProcess(t, dir, wikiConnection(), refreshOld, refreshRotated)
 	if err != nil || stored != refreshRotated {
 		t.Fatalf("StoreRefreshToken() = %q, %v, want the rotated value stored", stored, err)
 	}
-	got, err := r.Resolve(ctx, credName, vaultCred(), config.RoleRefreshToken)
+	got, _, err := resolvedInProcess(t, dir, wikiConnection(), config.RoleRefreshToken)
 	if err != nil || got.Secret != refreshRotated {
 		t.Fatalf("Resolve() after the write = %q, %v, want the rotated value", got.Secret, err)
 	}
 
 	changed := wikiConnection()
 	changed.Effects = []config.Effect{config.EffectRead, config.EffectDelete}
-	_, err = r.StoreRefreshToken(ForConnection(context.Background(), changed), credName, vaultCred(), SourceVault,
-		refreshRotated, refreshOther)
+	_, err = storedInProcess(t, dir, changed, refreshRotated, refreshOther)
 	var approval *ApprovalRequiredError
 	if !errors.As(err, &approval) {
 		t.Fatalf("StoreRefreshToken() for a changed connection = %v, want *ApprovalRequiredError", err)
 	}
 	noValueIn(t, "the refusal", err.Error())
 
-	lock()
-	_, err = r.StoreRefreshToken(ctx, credName, vaultCred(), SourceVault, refreshRotated, refreshOther)
-	var locked *VaultLockedError
-	if !errors.As(err, &locked) {
-		t.Fatalf("StoreRefreshToken() after the lock = %v, want *VaultLockedError", err)
+	r := NewWith(nil, nil, nil, &redact.Redactor{}).WithVault(vault.New(dir), nil)
+	r.process = true
+	for _, when := range []string{"beside the process", "after the lock"} {
+		_, err = r.StoreRefreshToken(throughWiki(), credName, vaultCred(), SourceVault, refreshRotated, refreshOther)
+		if !errors.As(err, new(*VaultLockedError)) {
+			t.Fatalf("StoreRefreshToken() %s = %v, want *VaultLockedError", when, err)
+		}
+		lock()
 	}
 	if value := storedRefresh(t, dir, askRefreshPass); value != refreshRotated {
 		t.Fatalf("vault holds %q, want the one write that was allowed", value)
@@ -121,9 +115,9 @@ func TestStoreRefreshTokenThroughTheVaultProcess(t *testing.T) {
 	noValueIn(t, "the log", log)
 }
 
-// Two runs that redeemed the same refresh token store their rotations at the same time through the vault
-// process: one wins, and the other one gets the winner's value, so neither loses a token.
-func TestStoreRefreshTokenParallelRunsThroughTheVaultProcess(t *testing.T) {
+// Calls that redeemed the same refresh token store their rotations at the same time in the vault process: one wins,
+// and every other one gets the winner's value, so none loses a token.
+func TestStoreRefreshTokenParallelCallsInTheVaultProcess(t *testing.T) {
 	dir, _ := refreshProcess(t)
 	const runs = 4
 	stored := make([]string, runs)
@@ -133,9 +127,7 @@ func TestStoreRefreshTokenParallelRunsThroughTheVaultProcess(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			r := processResolver(t, dir)
-			stored[i], errs[i] = r.StoreRefreshToken(throughWiki(), credName, vaultCred(), SourceVault, refreshOld,
-				fmt.Sprintf("synthetic-refresh-run-%d", i))
+			stored[i], errs[i] = storedInProcess(t, dir, wikiConnection(), refreshOld, fmt.Sprintf("synthetic-refresh-run-%d", i))
 		}(i)
 	}
 	wg.Wait()
@@ -148,7 +140,7 @@ func TestStoreRefreshTokenParallelRunsThroughTheVaultProcess(t *testing.T) {
 			t.Errorf("run %d = %q, %v, want the winner's value %q", i, stored[i], errs[i], winner)
 		}
 	}
-	if n := strings.Count(processLog(t, dir), `"result":"success"`); n != 1 {
+	if n := strings.Count(processLog(t, dir), `"effect":"update","result":"success"`); n != 1 {
 		t.Errorf("successful writes logged = %d, want 1", n)
 	}
 }

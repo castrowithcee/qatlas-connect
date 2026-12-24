@@ -159,21 +159,13 @@ func (f *windowFixture) serve(t *testing.T, v *vault.Vault) {
 		t.Fatal(err)
 	}
 	f.server, err = vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{KeepLog: true, RetentionDays: 90,
-		Execute: executeInvokes(loadVaultFixture), OnRequest: func(op string) {
+		Execute: executeInvokes(loadVaultFixture, nil), OnRequest: func(string) {
 			f.requests.Add(1)
-			if op == "get" {
-				f.asked.Add(1)
-			}
-		}})
+		}, OnSent: wantNoSecretSent(t, snap)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = f.server.Close()
-		if n := f.asked.Load(); n != 0 {
-			t.Errorf("clients asked the vault process for %d secrets, want none to leave it", n)
-		}
-	})
+	t.Cleanup(func() { _ = f.server.Close() })
 }
 
 // tester is the connection test of the editor.
@@ -251,6 +243,11 @@ func TestTheTUITestsAConnectionInTheVaultProcess(t *testing.T) {
 	if view := drawn(m); f.tested.Load() != 1 || vaultCalls.Load() != before+1 ||
 		!strings.Contains(view, "Echo accepted the connection") {
 		t.Errorf("tested %d times, view: %s", f.tested.Load(), view)
+	}
+	// The window logs the test, the process that ran it does not log it again.
+	if _, lines := logEntries(t, filepath.Dir(f.opts.Config)); len(lines) != 1 ||
+		!strings.Contains(string(lines[0]), `"path":"tui","operation":"config.connection.test"`) {
+		t.Errorf("log = %s, want one entry for the test", lines)
 	}
 }
 
@@ -499,7 +496,7 @@ func TestTargetChoiceWithoutAPassphraseAsksNoProcess(t *testing.T) {
 		err.Error() != vault.ErrNoPassphrase.Error() {
 		t.Errorf("choice = %v", err)
 	}
-	if f.tested.Load() != 0 || f.asked.Load() != 0 {
-		t.Errorf("provider read %d secrets, process asked for %d", f.tested.Load(), f.asked.Load())
+	if f.tested.Load() != 0 {
+		t.Errorf("the provider read %d secrets", f.tested.Load())
 	}
 }

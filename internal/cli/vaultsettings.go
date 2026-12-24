@@ -24,12 +24,12 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "settings",
 		Short: "Show or set the vault's idle timeout, maximum unlock time, admin session timeout, and log retention",
-		Long: "The idle timeout is how long a vault process that holds the vault unlocked does so without a read\n" +
+		Long: "The idle timeout is how long a vault process that holds the vault unlocked does so without a call\n" +
 			"before it locks itself (12h unless set). The admin session timeout is how long a proven passphrase\n" +
 			"keeps authorising managing actions without activity (10m unless set); 0s asks for the passphrase on\n" +
 			"every managing action. The log retention is how many days of the invocation log are kept (90\n" +
 			"unless set); an older day is removed on the next invoke. The maximum unlock time is how long the\n" +
-			"vault stays unlocked at most, counted from the unlock and independent of reads; it is off unless\n" +
+			"vault stays unlocked at most, counted from the unlock and independent of calls; it is off unless\n" +
 			"set, and 0s turns it off. Durations are Go durations such as 12h or 30m.\n\n" +
 			"Without a flag the command shows the five values; with --idle-timeout, --max-unlock,\n" +
 			"--admin-timeout, --retention-days, or --keep-unlocked it sets exactly those and keeps the others, including the\n" +

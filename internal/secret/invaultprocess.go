@@ -12,13 +12,6 @@ import (
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
-// processVault is a vault process as the cascade asks it: a client of one, or for a tool call that runs in the
-// vault process itself the part of it that serves the call.
-type processVault interface {
-	Get(ctx context.Context, credential, role string, scope vault.Scope) (string, bool, error)
-	StoreRefreshToken(ctx context.Context, credential string, scope vault.Scope, old, rotated string) (string, error)
-}
-
 // ForCall returns the resolver of one tool call that runs in the vault process of the vault below dir. It reads
 // neither the environment nor the system credential store, holds no key, and delivers through held the values
 // of the first connection it is bound to alone, and those its caller sent (see TakeValues).
@@ -28,21 +21,48 @@ func ForCall(dir string, held *vaultproc.CallSecrets, red *redact.Redactor) *Res
 	return r
 }
 
-// processVault returns what answers for the vault while it is locked in this process, or nil for nothing.
-func (r *Resolver) processVault() processVault {
+// fromProcess is fromVault for a vault a vault process holds; asked is false where none does. A resolver in that process
+// (see ForCall) gets the secret. Any other one learns only whether there is one, which suffices with presence and is a
+// *VaultLockedError without: this process has no secret of a vault it does not hold unlocked itself.
+func (r *Resolver) fromProcess(ctx context.Context, credential, role string, presence bool) (value string, found,
+	asked bool, err error) {
+	client := r.processClient()
+	if r.held == nil && client == nil {
+		return "", false, false, nil
+	}
+	scope, bound := scopeFrom(ctx)
+	outside := ownOutsideFrom(ctx)
+	if !bound || !scope.Releases(credential, role) {
+		return "", false, true, r.refusalForward(scope.Connection, credential, outside)
+	}
 	if r.held != nil {
-		return r.held
+		value, found, err = r.held.Get(ctx, credential, role, scope)
+	} else {
+		// The client sends nothing, not even the credential name, before the process proved that it holds this
+		// vault's key. Every call is a connection of its own, so a process started or locked after this resolver was
+		// built is found as it is now.
+		found, err = client.Holds(ctx, credential, role, scope)
 	}
-	if client := r.processClient(); client != nil {
-		return client
+	switch {
+	case errors.Is(err, vaultproc.ErrNotRunning):
+		return "", false, false, nil
+	case errors.Is(err, vault.ErrApprovalRequired):
+		return "", false, true, r.refusalForward(scope.Connection, credential, outside)
+	case err != nil:
+		return "", false, true, &VaultProcessError{Credential: credential, Role: role, Err: err}
+	case r.held != nil, presence, !found:
+		return value, found, true, nil
+	case outside != "" && outside != credential:
+		// Its own credential left the vault without its entry there, so the approval given before still fits.
+		return "", false, true, r.refusalForward(scope.Connection, credential, outside)
 	}
-	return nil
+	return "", false, true, &VaultLockedError{Credential: credential, Role: role}
 }
 
 // RunsInVaultProcess reports whether a tool call of the connection resolved describes, which names the forward
-// credentials refs, runs in the vault process instead of this one: its credential is of type vault, a vault
-// process can hold that vault, and the call needs a secret of it. Variables that deliver every role of the
-// credential keep it here, unless it forwards a secret of the vault.
+// credentials refs, runs in the vault process instead of this one: its credential is of type vault, this process
+// does not hold that vault unlocked but a vault process can, and the call needs a secret of it. Variables that
+// deliver every role of the credential keep it here, unless it forwards a secret of the vault.
 func (r *Resolver) RunsInVaultProcess(resolved *config.Resolved, refs []string) bool {
 	if r == nil || resolved.Secrets.Type != config.CredentialTypeVault {
 		return false
@@ -143,6 +163,15 @@ func LockedFor(resolved *config.Resolved) *VaultLockedError {
 	return locked
 }
 
+// notHeldError is the VaultLockedError of a call that found no vault process to run it.
+type notHeldError struct{ *VaultLockedError }
+
+func (e *notHeldError) Unwrap() error { return e.VaultLockedError }
+
+// NotHeld reports whether err says that no vault process held the vault when a call was to run there. A process that
+// locked while the call waited is none: whoever locks the vault ends the calls that wait for it.
+func NotHeld(err error) bool { return errors.As(err, new(*notHeldError)) }
+
 // InvokeInVaultProcess runs call, a tool call of the connection resolved describes, in the vault process; see
 // vaultproc.Client.Invoke for what an Answer means. A vault process that cannot be reached is told like one that
 // cannot deliver the secret.
@@ -150,14 +179,16 @@ func (r *Resolver) InvokeInVaultProcess(ctx context.Context, resolved *config.Re
 	call vaultproc.Invocation) (*vaultproc.Answer, error) {
 	client := r.processClient()
 	if client == nil {
-		return nil, LockedFor(resolved)
+		return nil, &notHeldError{LockedFor(resolved)}
 	}
 	answer, err := client.Invoke(ctx, call)
 	switch {
 	case err == nil, answer != nil, errors.Is(err, vaultproc.ErrBusy), errors.Is(err, vaultproc.ErrUpdatedBeforeCall):
 		return answer, err
-	case errors.Is(err, vaultproc.ErrNotRunning):
+	case errors.Is(err, vaultproc.ErrLockedBeforeCall):
 		return nil, LockedFor(resolved)
+	case errors.Is(err, vaultproc.ErrNotRunning):
+		return nil, &notHeldError{LockedFor(resolved)}
 	}
 	locked := LockedFor(resolved)
 	return nil, &VaultProcessError{Credential: locked.Credential, Role: locked.Role, Err: err}

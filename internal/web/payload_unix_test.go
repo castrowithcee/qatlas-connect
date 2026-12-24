@@ -11,6 +11,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 )
 
 // serveVaultProcess starts a vault process serving the encrypted vault at dir, unlocked with passphrase, the
@@ -37,7 +38,7 @@ func serveVaultProcess(t *testing.T, dir, passphrase string) (*vaultproc.Server,
 	if err != nil {
 		t.Fatalf("ProcessClientOf() = %v", err)
 	}
-	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
+	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{Execute: vaultproctest.HandOut})
 	if err != nil {
 		t.Fatalf("NewServer() = %v", err)
 	}
@@ -79,8 +80,8 @@ func TestPayloadFieldRemovedInTheWebIsForgottenByTheVaultProcess(t *testing.T) {
 	ctx := context.Background()
 	probe := probeScope(t, dir, syntheticPassphrase, "shared")
 	for field, want := range map[string]string{"user": payloadValueUser, "pass": payloadValuePass} {
-		if got, found, err := client.Get(ctx, "shared", field, probe); err != nil || !found || got != want {
-			t.Fatalf("process Get(%s) after create = found %v, err %v, want the stored value", field, found, err)
+		if got, found, err := vaultproctest.Secret(ctx, client, "shared", field, probe); err != nil || !found || got != want {
+			t.Fatalf("process secret %s after create = found %v, err %v, want the stored value", field, found, err)
 		}
 	}
 
@@ -94,10 +95,10 @@ func TestPayloadFieldRemovedInTheWebIsForgottenByTheVaultProcess(t *testing.T) {
 	}
 	// Removing a field changes the credential's entry, so the probe is approved again for what is on disk now.
 	probe = probeScope(t, dir, syntheticPassphrase, "shared")
-	if _, found, err := client.Get(ctx, "shared", "pass", probe); err != nil || found {
-		t.Fatalf("process Get(pass) after removal = found %v, err %v, want it forgotten", found, err)
+	if _, found, err := vaultproctest.Secret(ctx, client, "shared", "pass", probe); err != nil || found {
+		t.Fatalf("process secret pass after removal = found %v, err %v, want it forgotten", found, err)
 	}
-	if got, found, err := client.Get(ctx, "shared", "user", probe); err != nil || !found || got != payloadValueUser {
-		t.Fatalf("process Get(user) after removal = found %v, err %v, want it kept", found, err)
+	if got, found, err := vaultproctest.Secret(ctx, client, "shared", "user", probe); err != nil || !found || got != payloadValueUser {
+		t.Fatalf("process secret user after removal = found %v, err %v, want it kept", found, err)
 	}
 }

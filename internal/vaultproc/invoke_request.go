@@ -98,7 +98,7 @@ func notRunCause(err error) error {
 		return err
 	}
 	if locked, _ := readCallEnd(code.Code); locked {
-		return ErrNotRunning
+		return ErrLockedBeforeCall
 	}
 	if endedByUpdate(err) {
 		return ErrUpdatedBeforeCall

@@ -61,6 +61,9 @@ type Config struct {
 	providers     ProviderCatalog       `yaml:"-"`
 	renamings     []Renaming            `yaml:"-"`
 	faults        faults                `yaml:"-"`
+	// home is what "~" stands for in the paths and files of the connections; empty for the home directory of this
+	// process. See LoadFor.
+	home string `yaml:"-"`
 }
 
 // Service is a technical API endpoint of one provider. BaseURL may be left out for a provider that declares
@@ -464,18 +467,27 @@ func Load(path string, providers ...ProviderCatalog) (*Config, error) {
 	return NewStore(path, providers...).Load()
 }
 
-// Decode reads a configuration from r. Unknown keys and duplicate keys are errors.
-func Decode(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
-	return decode(r, providers...)
+// LoadFor is Load for a caller in another process, whose home directory home the paths and files of the connections
+// mean by "~"; an empty one stands for that of this process. What an approval covers holds the entries as written.
+func LoadFor(path, home string, providers ...ProviderCatalog) (*Config, error) {
+	s := NewStore(path, providers...)
+	s.home = home
+	return s.Load()
 }
 
-// decode is Decode. A configuration whose only problems are faults of single entries loads: a fault locks the
-// connections it concerns (see AdmitFaults), and Validate still reports it.
-func decode(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
+// Decode reads a configuration from r. Unknown keys and duplicate keys are errors.
+func Decode(r io.Reader, providers ...ProviderCatalog) (*Config, error) {
+	return decode(r, "", providers...)
+}
+
+// decode is Decode with the home directory of LoadFor. A configuration whose only problems are faults of single
+// entries loads: a fault locks the connections it concerns (see AdmitFaults), and Validate still reports it.
+func decode(r io.Reader, home string, providers ...ProviderCatalog) (*Config, error) {
 	cfg, err := decodeRaw(r, providers...)
 	if err != nil {
 		return nil, err
 	}
+	cfg.home = home
 	cfg.foldLegacyEffects()
 	if err := cfg.applyRenames(); err != nil {
 		return nil, err
@@ -806,7 +818,7 @@ func (c *Config) Validate() error {
 				validateServiceAccount(name, conn.ServiceAccount, metadata.Token != nil, report)
 			}
 		}
-		validateFiles(name, conn.Files, c.localFilesOf(conn, providers), report)
+		validateFiles(name, conn.Files, c.home, c.localFilesOf(conn, providers), report)
 	}
 
 	for _, provider := range sortedKeys(c.ProviderNotes) {

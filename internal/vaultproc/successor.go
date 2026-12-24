@@ -407,14 +407,14 @@ func (s *CallSecrets) tellRotated(ctx context.Context, req storeRefreshRequest) 
 	return err
 }
 
-// takeRotated stores a refresh token of the predecessor under the checks of a client's request.
+// takeRotated stores a refresh token of the predecessor under the checks of a call in this process.
 func (p *process) takeRotated(held *kitvaultproc.Held, data []byte) error {
 	var req storeRefreshRequest
 	if json.Unmarshal(data, &req) != nil {
 		return errBadBody
 	}
-	result, err := p.refreshed(held, req)
-	if err == nil && result.Value != req.Value {
+	stored, err := p.refreshed(held, req)
+	if err == nil && stored != req.Value {
 		return &kitvaultproc.Error{Code: codeRefreshConflict}
 	}
 	return err

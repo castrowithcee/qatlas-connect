@@ -52,7 +52,7 @@ func TestCallsInTheVaultProcess(t *testing.T) {
 func TestProviderConformanceInTheVaultProcess(t *testing.T) {
 	withCallsInVault(t)
 	conformanceVault = t.TempDir()
-	wantNoSecretAsked(t, serveCalls(t, seedEncryptedVault(t, conformanceVault, "unused", "token-id", canaryVault, "s3cret-phrase")))
+	serveCalls(t, seedEncryptedVault(t, conformanceVault, "unused", "token-id", canaryVault, "s3cret-phrase"))
 	want := int32(len(sharedRegistry().All()))
 	before := vaultCalls.Load()
 

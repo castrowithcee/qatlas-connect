@@ -53,6 +53,14 @@ func CheckPath(entry string) error {
 	return nil
 }
 
+// expand is projectpath.Expand with the home directory of LoadFor.
+func expand(entry, home string) (string, error) {
+	if home == "" || !projectpath.IsHomeRelative(entry) {
+		return projectpath.Expand(entry)
+	}
+	return filepath.Join(home, entry[1:]), nil
+}
+
 // SamePath reports whether two entries name the same directory in the sense of the rule that lists a
 // directory only once.
 func SamePath(a, b string) bool {
@@ -98,7 +106,7 @@ func (c *Config) ConnectionApplies(name string, projects []string) bool {
 		return true
 	}
 	for _, entry := range conn.Paths {
-		dir, err := projectpath.Expand(entry)
+		dir, err := expand(entry, c.home)
 		if err != nil {
 			continue
 		}

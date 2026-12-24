@@ -53,7 +53,7 @@ type Settings struct {
 	// RetentionDays is how many days of log history are kept. Zero means never truncate and occurs only in
 	// SafeSettings: it is never a valid value to store and never means "use the default".
 	RetentionDays int
-	// MaxUnlock is the longest the vault stays unlocked, counted from the unlock and independent of reads.
+	// MaxUnlock is the longest the vault stays unlocked, counted from the unlock and independent of calls.
 	// Zero means off, the default and the safe value; no limit is invented.
 	MaxUnlock time.Duration
 	// KeepUnlocked lets the vault open with its machine key where no vault process holds it, so it stays

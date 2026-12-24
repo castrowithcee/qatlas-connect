@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/release/releasetest"
 )
 
@@ -29,6 +31,8 @@ type callUpdateRig struct {
 	program string
 	content []byte
 	env     []string
+	// earlier are the variables that make the program before the update one of an earlier release.
+	earlier []string
 	old     int
 	// last is the command run last.
 	last *exec.Cmd
@@ -36,18 +40,18 @@ type callUpdateRig struct {
 	oldEnded <-chan struct{}
 }
 
-func newCallUpdateRig(t *testing.T, prepare func(v *vault.Vault, snap *vault.Snapshot)) *callUpdateRig {
+func newCallUpdateRig(t *testing.T, prepare func(v *vault.Vault, snap *vault.Snapshot), earlier ...string) *callUpdateRig {
 	t.Helper()
 	service := newUpdateService(t)
-	r := newCallUpdateRigOf(t, service.config(), prepare)
+	r := newCallUpdateRigOf(t, service.config(), prepare, earlier...)
 	r.service = service
 	return r
 }
 
 // newCallUpdateRigOf is newCallUpdateRig with the configuration content and no service.
-func newCallUpdateRigOf(t *testing.T, content string, prepare func(v *vault.Vault, snap *vault.Snapshot)) *callUpdateRig {
+func newCallUpdateRigOf(t *testing.T, content string, prepare func(v *vault.Vault, snap *vault.Snapshot), earlier ...string) *callUpdateRig {
 	t.Helper()
-	r := &callUpdateRig{}
+	r := &callUpdateRig{earlier: earlier}
 	runtimeDir := shortRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	r.path = writeConfig(t, content)
@@ -72,10 +76,10 @@ func newCallUpdateRigOf(t *testing.T, content string, prepare func(v *vault.Vaul
 	files, _ := json.Marshal(testRelease(t, r.content, signer))
 	r.env = append([]string{"XDG_RUNTIME_DIR=" + runtimeDir, "HOME=" + t.TempDir(), "PATH=" + os.Getenv("PATH"),
 		"DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(runtimeDir, "none"),
-		runAsQatlasEnv + "=1", invokeInVaultEnv + "=1", heldToolsEnv + "=1", pidRegistry(t),
+		runAsQatlasEnv + "=1", heldToolsEnv + "=1", pidRegistry(t),
 		testReleaseKeyEnv + "=" + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))),
 		vaultClientEnv + "_DIR=" + filepath.Dir(r.path), vaultClientEnv + "_RELEASE=" + string(files)}, guardEnv()...)
-	old, ended := startVaultServe(t, r.program, r.path, snap, r.env)
+	old, ended := startVaultServe(t, r.program, r.path, snap, slices.Concat(r.env, r.earlier))
 	r.old, r.oldEnded = old.Process.Pid, ended
 	return r
 }
@@ -89,7 +93,7 @@ func (r *callUpdateRig) update(t *testing.T) int {
 // updateFrom is update where the process previous serves the vault.
 func (r *callUpdateRig) updateFrom(t *testing.T, previous int) int {
 	t.Helper()
-	env := slices.DeleteFunc(slices.Clone(r.env), func(entry string) bool {
+	env := slices.DeleteFunc(slices.Concat(r.env, r.earlier), func(entry string) bool {
 		return strings.HasPrefix(entry, runAsQatlasEnv+"=")
 	})
 	return updateProgram(t, r.program, r.content, env, previous)
@@ -196,6 +200,19 @@ func TestUpdateKeepsRunningCalls(t *testing.T) {
 	}
 	wantCounts(t, r.results(t, 6), map[string]int{"vault.handover success": 1, heldRead + " success": 4,
 		heldChange + " success": 1})
+}
+
+// After the update from an earlier release, whose vault process runs no calls, they run without the user doing anything.
+// Until then a call of the new program says what is in its way.
+func TestCallsRunAfterTheUpdateFromAnEarlierRelease(t *testing.T) {
+	r := newCallUpdateRig(t, nil, oldVaultVersionEnv+"="+strconv.Itoa(vaultproc.Version-1))
+	if ran := awaitCommand(t, r.call(t, heldRead)); ran.code != exitRuntime || !strings.Contains(ran.stderr, "another protocol version") {
+		t.Errorf("%+v, want the earlier process named", ran)
+	}
+	r.update(t)
+	r.awaitOldEnd(t)
+	r.service.pass("/held")
+	wantPass(t, awaitCommand(t, r.call(t, heldRead)))
 }
 
 // A wait ends with an update and says to start it again.

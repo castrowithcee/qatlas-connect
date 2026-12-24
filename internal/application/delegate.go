@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -38,6 +41,7 @@ type delegation struct {
 // what the caller asked for and never what its connection may do or where it leads.
 type delegatedCall struct {
 	ConfigPath string        `json:"config_path"`
+	Home       string        `json:"home,omitempty"` // see callerHome
 	Projects   []string      `json:"projects,omitempty"`
 	Request    InvokeRequest `json:"request"`
 	// Values are the secrets only the caller has, and Proxy is what its environment names.
@@ -48,8 +52,30 @@ type delegatedCall struct {
 	Origin logOrigin               `json:"origin"`
 }
 
-// maxProxy bounds the proxy addresses of a call, which the kept transports hold on to.
-const maxProxy = 8 << 10
+const (
+	// maxProxy bounds the proxy addresses of a call, which the kept transports hold on to.
+	maxProxy = 8 << 10
+	// maxHome is the longest path a system opens.
+	maxHome = 32 << 10
+)
+
+// callerHome is what "~" stands for in the configuration in this process, which may have been told another home
+// directory than the system knows and the vault process uses. It only decides which connections apply to a project and
+// what a files entry may name. The vault process reads or writes nothing below it.
+func callerHome() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	if home, err = filepath.Abs(home); err != nil {
+		return ""
+	}
+	return home
+}
+
+func validHome(home string) bool {
+	return home == "" || filepath.IsAbs(home) && len(home) <= maxHome && !strings.ContainsRune(home, 0)
+}
 
 var (
 	errForeignCall    = errors.New("the vault process runs only calls through a connection whose credential is in the vault")
@@ -72,7 +98,11 @@ func (c *Core) dispatch(ctx context.Context, handler capability.Handler, descrip
 	resolved *config.Resolved, request InvokeRequest, refs []string) (InvokeResponse, error) {
 	c.delegation.told, c.delegation.answer = false, nil
 	if c.delegates(resolved, refs) {
-		return c.delegate(ctx, descriptor, resolved, request, refs)
+		response, err := c.delegate(ctx, descriptor, resolved, request, refs)
+		if c.delegation.answer != nil || !secret.NotHeld(err) {
+			return response, err
+		}
+		// The call did not run. Here it ends the same way once it needs a secret, and some calls need none.
 	}
 	if c.delegation.serving {
 		if resolved.Secrets.Type != config.CredentialTypeVault {
@@ -127,7 +157,7 @@ func withoutMemory(descriptor capability.Descriptor) error {
 func (c *Core) delegate(ctx context.Context, descriptor capability.Descriptor, resolved *config.Resolved,
 	request InvokeRequest, refs []string) (InvokeResponse, error) {
 	request.Version, request.Connection = descriptor.Version, resolved.Name
-	call := delegatedCall{ConfigPath: c.delegation.configPath, Projects: c.projects, Request: request,
+	call := delegatedCall{ConfigPath: c.delegation.configPath, Home: callerHome(), Projects: c.projects, Request: request,
 		Proxy: *httpproxy.FromEnvironment(), Origin: c.logOrigin()}
 	wait, waits := capability.WaitFrom(ctx)
 	if waits {
@@ -211,10 +241,10 @@ func (c *Core) redactAgain(result json.RawMessage) (json.RawMessage, error) {
 }
 
 // ServeInvoke runs, in the vault process, the call a caller handed over. open builds the core for the configuration
-// the call names, or refuses the call; wait is set for a call of 'qconnect wait'. redactor is the one of that core
-// and replaces the secrets of the call in everything the outcome holds.
+// the call names, with the home directory of its caller, or refuses the call; wait is set for a call of 'qconnect
+// wait'. redactor is the one of that core and replaces the secrets of the call in everything the outcome holds.
 func ServeInvoke(ctx context.Context, sent *vaultproc.Call, redactor *redact.Redactor,
-	open func(configPath, operation string, wait *capability.WaitOptions) (*Core, error)) (executed vaultproc.Executed) {
+	open func(configPath, home, operation string, wait *capability.WaitOptions) (*Core, error)) (executed vaultproc.Executed) {
 	start := time.Now()
 	var audit bytes.Buffer
 	var descriptor capability.Descriptor
@@ -235,14 +265,14 @@ func ServeInvoke(ctx context.Context, sent *vaultproc.Call, redactor *redact.Red
 			answer(InvokeResponse{}, NewPanicError(descriptor))
 		}
 	}()
-	if !decodeStrict(sent.Request, &call) || call.Request.Operation == OperationRequest ||
+	if !decodeStrict(sent.Request, &call) || !validHome(call.Home) || call.Request.Operation == OperationRequest ||
 		len(call.Proxy.HTTPProxy)+len(call.Proxy.HTTPSProxy) > maxProxy || (call.Wait != nil) != sent.Waits {
 		answer(InvokeResponse{}, errUnreadableCall)
 		return executed
 	}
 	clear(sent.Request)
 	sent.Request = nil // call holds a copy of the arguments
-	core, err := open(call.ConfigPath, call.Request.Operation, call.Wait)
+	core, err := open(call.ConfigPath, call.Home, call.Request.Operation, call.Wait)
 	if err != nil {
 		answer(InvokeResponse{}, err)
 		return executed

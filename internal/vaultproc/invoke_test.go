@@ -82,8 +82,8 @@ func TestCallSecretsServeOneConnection(t *testing.T) {
 			t.Errorf("%s: %v, want ErrApprovalRequired", name, err)
 		}
 	}
-	if _, _, err := client.Get(withTimeout(t), "wiki", "token", other); err != nil {
-		t.Errorf("Get() of the other connection by itself = %v, want it approved", err)
+	if _, err := client.Holds(withTimeout(t), "wiki", "token", other); err != nil {
+		t.Errorf("Holds() of the other connection by itself = %v, want it approved", err)
 	}
 }
 
@@ -252,8 +252,10 @@ func TestAnAbandonedHandlerKeepsOnlyItsSlot(t *testing.T) {
 
 func TestInvokeNeedsAProcessThatExecutes(t *testing.T) {
 	tv := newTestVault(t)
-	_, client := tv.serve(t, ServerOptions{})
-	_, err := invokeWith(withTimeout(t), client, nil)
+	server, err := NewServer(tv.vault.Dir(), tv.snap, ServerOptions{})
+	done(t, err)
+	t.Cleanup(func() { _ = server.Close() })
+	_, err = invokeWith(withTimeout(t), tv.client(t), nil)
 	if !errors.Is(err, kitvaultproc.ErrUnknownOperation) || errors.Is(err, ErrOutcomeUnknown) {
 		t.Errorf("Invoke() = %v, want an unknown operation", err)
 	}

@@ -221,7 +221,7 @@ func loadCore(opts *Options, registry *capability.Registry, withSecrets bool) (*
 	core.SetClock(opts.clock)
 	core.SetAbandonGrace(interruptGrace)
 	core.SetProjects(workingProjects())
-	if withSecrets && invokeInVaultProcess {
+	if withSecrets {
 		abs, err := filepath.Abs(path)
 		if err != nil {
 			return nil, nil, "", err

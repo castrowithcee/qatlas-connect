@@ -199,7 +199,7 @@ func handedOver(t *testing.T, extraEnv ...string) handoverRig {
 	qatlasEnv := append(append([]string{}, base...), runAsQatlasEnv+"=1", pidRegistry(t),
 		testReleaseKeyEnv+"="+strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))))
 	clientEnv := append(append([]string{}, base...), vaultClientEnv+"_DIR="+dir,
-		vaultClientEnv+"_SCOPE="+string(scope), vaultClientEnv+`_GET=["wiki-vault","token-id"]`,
+		vaultClientEnv+"_SCOPE="+string(scope), vaultClientEnv+`_HOLDS=["wiki-vault","token-id"]`,
 		vaultClientEnv+"_RELEASE="+string(filesJSON))
 
 	var earlier []string
@@ -283,13 +283,13 @@ func updateProgram(t *testing.T, program string, content []byte, env []string, p
 	return successor
 }
 
-// wantEarlierRefused fails unless a client of this release gets no secret from the running process, one of an
+// wantEarlierRefused fails unless a client of this release gets no answer from the running process, one of an
 // earlier release.
 func wantEarlierRefused(t *testing.T, program string, clientEnv []string) {
 	t.Helper()
-	got := vaultClientOutput(t, program, clientEnv, "get")
-	if !strings.Contains(got, "another protocol version") || strings.Contains(got, canaryVault) {
-		t.Fatalf("get from the earlier process = %q, want the protocol version refused", got)
+	got := vaultClientOutput(t, program, clientEnv, "holds")
+	if !strings.Contains(got, "another protocol version") {
+		t.Fatalf("holds from the earlier process = %q, want the protocol version refused", got)
 	}
 }
 
@@ -308,8 +308,8 @@ func TestVaultProcessHandsOverToTheUpdatedProgram(t *testing.T) {
 	if want := "pid " + strconv.Itoa(successor) + " " + strings.SplitN(before, " ", 3)[2]; after != want {
 		t.Fatalf("status after the handover = %q, want %q", after, want)
 	}
-	if got := vaultClientOutput(t, program, clientEnv, "get"); got != "value "+canaryVault {
-		t.Fatalf("get from the successor = %q", got)
+	if got := vaultClientOutput(t, program, clientEnv, "holds"); got != "holds true" {
+		t.Fatalf("holds from the successor = %q", got)
 	}
 	socket, err := vaultproc.SocketPath(v.Dir())
 	if err != nil {
@@ -378,8 +378,8 @@ func TestVaultProcessHandsOverToTheUpdatedProgram(t *testing.T) {
 // gone.
 func TestVaultProcessOfAnEarlierVersionHandsOverOnUpdate(t *testing.T) {
 	rig := handedOver(t, oldVaultVersionEnv+"="+strconv.Itoa(vaultproc.Version-1))
-	if got := vaultClientOutput(t, rig.program, rig.clientEnv, "get"); got != "value "+canaryVault {
-		t.Fatalf("get from the successor = %q", got)
+	if got := vaultClientOutput(t, rig.program, rig.clientEnv, "holds"); got != "holds true" {
+		t.Fatalf("holds from the successor = %q", got)
 	}
 	if got := vaultClientOutput(t, rig.program, rig.clientEnv, "status"); !strings.HasPrefix(got,
 		"pid "+strconv.Itoa(rig.successor)+" ") {

@@ -15,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 )
 
 // processWorld is an import world with an unlocked vault and a vault process that serves it, started before
@@ -66,7 +67,7 @@ func (w *processWorld) serve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{Tokens: true})
+	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{Tokens: true, Execute: vaultproctest.HandOut})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,22 +86,22 @@ func (w processWorld) scope(t *testing.T, connection string) vault.Scope {
 	return secret.ScopeOf(resolved)
 }
 
-// want fails unless the process hands out value through connection, "" for no stored secret.
+// want fails unless the process uses value for connection, "" for no stored secret.
 func (w processWorld) want(t *testing.T, connection, value string) {
 	t.Helper()
 	scope := w.scope(t, connection)
-	got, found, err := w.client.Get(context.Background(), scope.Credential, "api-key", scope)
+	got, found, err := vaultproctest.Secret(context.Background(), w.client, scope.Credential, "api-key", scope)
 	if err != nil || found != (value != "") || got != value {
-		t.Fatalf("Get() through %s = %q, %v, %v, want %q", connection, got, found, err, value)
+		t.Fatalf("the secret through %s = %q, %v, %v, want %q", connection, got, found, err, value)
 	}
 }
 
 func (w processWorld) wantUnapproved(t *testing.T, connection string) {
 	t.Helper()
 	scope := w.scope(t, connection)
-	got, _, err := w.client.Get(context.Background(), scope.Credential, "api-key", scope)
+	got, _, err := vaultproctest.Secret(context.Background(), w.client, scope.Credential, "api-key", scope)
 	if !errors.Is(err, vault.ErrApprovalRequired) || got != "" {
-		t.Fatalf("Get() through %s = %q, %v, want ErrApprovalRequired", connection, got, err)
+		t.Fatalf("the secret through %s = %q, %v, want ErrApprovalRequired", connection, got, err)
 	}
 }
 

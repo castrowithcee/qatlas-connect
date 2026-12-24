@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -185,7 +188,7 @@ func olderRelease(archiveName, running string) (bool, error) {
 
 // ServerOptions configure a Server.
 type ServerOptions struct {
-	// IdleTimeout is how long the server holds the vault without a get; zero means DefaultIdleTimeout.
+	// IdleTimeout is how long the server holds the vault without a use of its secrets; zero means DefaultIdleTimeout.
 	IdleTimeout time.Duration
 	// MaxUnlock is the longest the server holds the vault; zero means no limit.
 	MaxUnlock time.Duration
@@ -204,12 +207,55 @@ type ServerOptions struct {
 	Execute Execute
 	// OnRequest is told the name of each of Connect's operations but a tool call before it is answered.
 	OnRequest func(op string)
+	// OnSent is told everything the server sends, a piece of a connection at a time. It must not keep the piece.
+	OnSent func(piece []byte)
+}
+
+// toldListener tells sent what its connections send.
+type toldListener struct {
+	net.Listener
+	sent func(piece []byte)
+
+	mu    sync.Mutex
+	conns []net.Conn
+}
+
+func (l *toldListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.conns = append(l.conns, conn)
+	return toldConn{conn, l.sent}, nil
+}
+
+// end closes every connection, as the end of a process does. The kit leaves that of a lock open for it, since it
+// cannot tell from a toldConn that the client is in the server's own process.
+func (l *toldListener) end() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, conn := range l.conns {
+		_ = conn.Close()
+	}
+}
+
+type toldConn struct {
+	net.Conn
+	sent func(piece []byte)
+}
+
+func (c toldConn) Write(piece []byte) (int, error) {
+	c.sent(piece)
+	return c.Conn.Write(piece)
 }
 
 // Server is a vault process served from the calling process, with the configuration a vault process has,
 // for a test that reaches it through a Client.
 type Server struct {
 	kit  *kitvaultproc.Server
+	cfg  kitvaultproc.Config
 	l    net.Listener
 	done chan struct{}
 	err  error
@@ -259,9 +305,15 @@ func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Serve
 		_ = server.Close()
 		return nil, err
 	}
-	s := &Server{kit: server, l: l, done: make(chan struct{})}
+	ended := func() {}
+	if opts.OnSent != nil {
+		told := &toldListener{Listener: l, sent: opts.OnSent}
+		l, ended = told, told.end
+	}
+	s := &Server{kit: server, cfg: cfg, l: l, done: make(chan struct{})}
 	go func() {
 		s.err = server.Serve(l)
+		ended()
 		close(s.done)
 	}()
 	return s, nil
@@ -272,6 +324,12 @@ func (s *Server) Close() error {
 	_ = s.kit.Close()
 	<-s.done
 	return s.err
+}
+
+// Operations are the names of everything a client can ask the server for, the kit's own operations included.
+func (s *Server) Operations() []string {
+	return slices.Concat(slices.Collect(maps.Keys(s.cfg.Handlers)), slices.Collect(maps.Keys(s.cfg.LongOperations)),
+		[]string{kitvaultproc.OpStatus, kitvaultproc.OpLock, kitvaultproc.OpHandover})
 }
 
 // Done is closed once the server locked.

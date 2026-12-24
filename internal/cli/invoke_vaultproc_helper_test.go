@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -22,6 +24,9 @@ import (
 // callsInVault is set while a test runs with its tool calls in a vault process: the fixtures then keep their
 // credentials in an encrypted vault (see vaulted and callSecrets).
 var callsInVault bool
+
+// noValue stands in the vault of vaulted for a variable that is not set.
+const noValue = "unused"
 
 // vaultCalls counts the calls the vault processes of vaulted ran.
 var vaultCalls atomic.Int32
@@ -31,7 +36,7 @@ func withCallsInVault(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", shortRuntimeDir(t))
 	t.Setenv(secret.StoreSelector, secret.StoreNone)
-	for _, set := range []*bool{&callsInVault, &invokeInVaultProcess, &vaultProcessSupported} {
+	for _, set := range []*bool{&callsInVault, &vaultProcessSupported} {
 		original := *set
 		*set = true
 		t.Cleanup(func() { *set = original })
@@ -68,7 +73,7 @@ type vaultFixture struct {
 var vaultFixtures sync.Map
 
 // loadVaultFixture stands in for the configuration a vault process loads for a call.
-func loadVaultFixture(path string) (*capability.Registry, *config.Config, error) {
+func loadVaultFixture(path, home string) (*capability.Registry, *config.Config, error) {
 	vaultCalls.Add(1)
 	value, ok := vaultFixtures.Load(path)
 	if !ok {
@@ -78,13 +83,13 @@ func loadVaultFixture(path string) (*capability.Registry, *config.Config, error)
 	if fixture.cfg != nil {
 		return fixture.registry, fixture.cfg, nil
 	}
-	cfg, err := config.Load(path, fixture.registry)
+	cfg, err := config.LoadFor(path, home, fixture.registry)
 	return fixture.registry, cfg, err
 }
 
 // vaulted leaves a fixture as it is unless callsInVault is set. Then the credentials of the configuration at path
 // move to an encrypted vault, with the values of the variables an env credential names, and a vault process serves
-// it that runs calls with registry; a client that asks it for a secret fails the test. A second call for the same path only replaces the registry.
+// it that runs calls with registry. A second call for the same path only replaces the registry.
 func vaulted(t *testing.T, registry *capability.Registry, path string) string {
 	t.Helper()
 	if !callsInVault {
@@ -102,7 +107,7 @@ func vaulted(t *testing.T, registry *capability.Registry, path string) string {
 	v := seedEncryptedVault(t, filepath.Dir(path), "unused", "token-id", canaryVault, "s3cret-phrase")
 	for name, credential := range cfg.Credentials {
 		for role, variable := range credential.Values {
-			if err := v.Set(name, role, cmp.Or(os.Getenv(variable), "unused"), nil); err != nil {
+			if err := v.Set(name, role, cmp.Or(os.Getenv(variable), noValue), nil); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -113,7 +118,7 @@ func vaulted(t *testing.T, registry *capability.Registry, path string) string {
 		t.Fatal(err)
 	}
 	approveFixture(t, v, registry, path)
-	wantNoSecretAsked(t, serveCalls(t, v))
+	serveCalls(t, v)
 	return path
 }
 
@@ -129,42 +134,59 @@ func approveFixture(t *testing.T, v *vault.Vault, registry *capability.Registry,
 	}
 }
 
-// serveCalls serves the unlocked vault v from this process, running the calls of vaultFixtures. It counts the
-// secrets clients ask for.
-func serveCalls(t *testing.T, v *vault.Vault) *atomic.Int32 {
+// serveCalls serves the unlocked vault v from this process, running the calls of vaultFixtures.
+func serveCalls(t *testing.T, v *vault.Vault) {
 	t.Helper()
-	_, asked := serveCallsWith(t, v, vaultproc.ServerOptions{})
-	return asked
+	serveCallsWith(t, v, vaultproc.ServerOptions{})
 }
 
 // serveCallsWith is serveCalls with the times of opts.
-func serveCallsWith(t *testing.T, v *vault.Vault, opts vaultproc.ServerOptions) (*vaultproc.Server, *atomic.Int32) {
+func serveCallsWith(t *testing.T, v *vault.Vault, opts vaultproc.ServerOptions) *vaultproc.Server {
 	t.Helper()
 	snap, err := v.Snapshot()
 	if err != nil {
 		t.Fatalf("Snapshot() = %v", err)
 	}
-	asked := &atomic.Int32{}
-	opts.KeepLog, opts.RetentionDays, opts.Execute = true, 90, executeInvokes(loadVaultFixture)
-	opts.OnRequest = func(op string) {
-		if op == "get" {
-			asked.Add(1)
-		}
-	}
+	opts.KeepLog, opts.RetentionDays, opts.Execute = true, 90, executeInvokes(loadVaultFixture, nil)
+	opts.OnSent = wantNoSecretSent(t, snap)
 	server, err := vaultproc.NewServer(v.Dir(), snap, opts)
 	if err != nil {
 		t.Fatalf("NewServer() = %v", err)
 	}
 	t.Cleanup(func() { _ = server.Close() })
-	return server, asked
+	return server
 }
 
-// wantNoSecretAsked fails the test at its end when a client asked the vault process for a secret.
-func wantNoSecretAsked(t *testing.T, asked *atomic.Int32) {
+// issuedToken is the access token of rotatingRegistry.
+const issuedToken = "issued-access-token"
+
+// wantNoSecretSent returns a ServerOptions.OnSent that fails the test at its end when the vault process sent a secret
+// of snap or a token of rotatingRegistry, or when a client asked it for an operation it does not have.
+func wantNoSecretSent(t *testing.T, snap vault.Snapshot) func(piece []byte) {
 	t.Helper()
+	values := []string{issuedToken, "first-refresh-token", "second-refresh-token"}
+	for _, roles := range snap.Secrets {
+		for _, value := range roles {
+			if value != noValue {
+				values = append(values, value)
+			}
+		}
+	}
+	var leaked, unknown atomic.Bool
 	t.Cleanup(func() {
-		if n := asked.Load(); n != 0 {
-			t.Errorf("clients asked the vault process for %d secrets, want none to leave it", n)
+		if leaked.Load() {
+			t.Error("the vault process sent a secret")
+		}
+		if unknown.Load() {
+			t.Error("a client asked the vault process for an operation it does not have")
 		}
 	})
+	return func(piece []byte) {
+		if vaulttest.Leaked(piece, values...) != "" {
+			leaked.Store(true)
+		}
+		if bytes.Contains(piece, []byte(`"error":"unknown-operation"`)) {
+			unknown.Store(true)
+		}
+	}
 }

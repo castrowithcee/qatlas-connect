@@ -4,14 +4,17 @@ package secret
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -74,7 +77,7 @@ func startProcess(t *testing.T, dir string, key *kitvault.Key) *vaultproc.Server
 	if key != nil {
 		snap.Identity = key.Text()
 	}
-	s, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
+	s, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{Execute: runCallBody(dir)})
 	if err != nil {
 		t.Fatalf("NewServer() = %v", err)
 	}
@@ -82,9 +85,68 @@ func startProcess(t *testing.T, dir string, key *kitvault.Key) *vaultproc.Server
 	return s
 }
 
-// The vault process delivers what a locked vault holds, to a resolver built before it started and one that
-// never asks for a passphrase; once it locks, the vault is locked again.
-func TestResolveFromTheVaultProcess(t *testing.T) {
+// callBodies holds by request what the calls of inVaultProcess do.
+var callBodies sync.Map
+
+// runCallBody is the Execute of the vault processes of these tests, for the vault below dir.
+func runCallBody(dir string) vaultproc.Execute {
+	return func(ctx context.Context, call *vaultproc.Call) vaultproc.Executed {
+		if body, ok := callBodies.Load(string(call.Request)); ok {
+			body.(func(context.Context, *Resolver))(ctx, ForCall(dir, call.Secrets, &redact.Redactor{}))
+		}
+		return vaultproc.Executed{Outcome: []byte("done"), Entry: invokelog.Fields{Path: "cli", Operation: "wiki.pages.get",
+			Effect: "read", Result: "success"}}
+	}
+}
+
+// inVaultProcess runs body as a tool call in the vault process of the vault below dir, with the resolver it has there.
+func inVaultProcess(t *testing.T, dir string, body func(ctx context.Context, r *Resolver)) {
+	t.Helper()
+	client, err := vaultproc.ProcessClientOf(vault.New(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := rand.Text()
+	callBodies.Store(id, body)
+	defer callBodies.Delete(id)
+	answer, err := client.Invoke(t.Context(), vaultproc.Invocation{Request: []byte(id)})
+	if err != nil {
+		t.Fatalf("Invoke() = %v", err)
+	}
+	_ = answer.Logged(nil)
+}
+
+// resolvedInProcess is what a call through resolved finds for role of credName in the vault process.
+func resolvedInProcess(t *testing.T, dir string, resolved *config.Resolved, role string) (value Value, sealed bool, err error) {
+	t.Helper()
+	inVaultProcess(t, dir, func(ctx context.Context, r *Resolver) {
+		ctx = r.ForConnection(ctx, resolved)
+		value, err = r.Resolve(ctx, credName, vaultCred(), role)
+		sealed = Sealed(ctx)
+	})
+	return value, sealed, err
+}
+
+// wantTold fails unless r learns that the vault holds role, and unless one it does not hold is missing, in the vault
+// process and for r outside it.
+func wantTold(t *testing.T, r *Resolver, dir string) {
+	t.Helper()
+	if source, _ := r.StatusContext(throughWiki(), credName, vaultCred(), role); source != SourceVault {
+		t.Errorf("StatusContext() = %s, want the vault", source)
+	}
+	_, outside := r.Resolve(throughWiki(), credName, vaultCred(), "other")
+	_, _, inside := resolvedInProcess(t, dir, wikiConnection(), "other")
+	for where, err := range map[string]error{"outside": outside, "inside": inside} {
+		if !errors.As(err, new(*MissingSecretError)) {
+			t.Errorf("Resolve() %s the process of a role it does not hold = %v, want *MissingSecretError", where, err)
+		}
+	}
+}
+
+// The vault process uses what a locked vault holds in the calls it runs. A resolver outside, one built before the process
+// started and one that never asks for a passphrase alike, learns that the secret is there and never gets it; once the
+// process locks, the vault is locked again.
+func TestResolveWithTheVaultProcess(t *testing.T) {
 	for _, unattended := range []bool{true, false} {
 		r, dir := processFixture(t)
 		if unattended {
@@ -104,19 +166,17 @@ func TestResolveFromTheVaultProcess(t *testing.T) {
 		}
 
 		s := startProcess(t, dir, nil)
-		if Sealed(ctx) {
-			t.Fatal("sealed before the vault process delivered")
+		got, sealed, err := resolvedInProcess(t, dir, wikiConnection(), role)
+		if err != nil || got.Source != SourceVault || got.Secret != canaryVault || !sealed || !got.Sealed {
+			t.Fatalf("Resolve() in the vault process = %+v, %v, want the vault to deliver it sealed", got, err)
 		}
-		got, err := r.Resolve(ctx, credName, vaultCred(), role)
-		if err != nil || got.Source != SourceVault || got.Secret != canaryVault || !Sealed(ctx) || !got.Sealed {
-			t.Fatalf("Resolve() from the vault process = %+v, %v, want the vault to deliver it sealed", got, err)
+		if got, err := r.Resolve(ctx, credName, vaultCred(), role); !errors.As(err, &locked) || got.Secret != "" {
+			t.Fatalf("Resolve() outside the vault process = %+v, %v, want *VaultLockedError", got, err)
 		}
 		if err := r.Usable(ctx, wikiConnection()); err != nil {
 			t.Errorf("Usable() with a vault process = %v", err)
 		}
-		if _, err := r.Resolve(ctx, credName, vaultCred(), "other"); !errors.As(err, new(*MissingSecretError)) {
-			t.Errorf("Resolve() of a role the process does not hold = %v, want *MissingSecretError", err)
-		}
+		wantTold(t, r, dir)
 		if state, _ := r.vault.State(); state != vault.StateLocked {
 			t.Errorf("the resolver's vault is %s, want it still locked in this process", state)
 		}
@@ -167,15 +227,37 @@ func TestResolveFromTheVaultProcessEndsWithTheRequest(t *testing.T) {
 	}
 }
 
-// The vault process hands a secret only to the connection the vault approved, as approved, the same way a
-// vault unlocked in this process does; bindings handed over later take effect at once.
+// A window that locks itself between its check and its read gets no secret from the vault process that still runs.
+func TestAWindowThatLockedItselfFindsTheVaultLocked(t *testing.T) {
+	_, dir := processFixture(t)
+	startProcess(t, dir, nil)
+	v := vault.New(dir)
+	if _, err := v.Unlock(processPassphrase); err != nil {
+		t.Fatal(err)
+	}
+	r := NewWith(func(string) string { return "" }, nil, nil, &redact.Redactor{}).WithVault(v, nil)
+	r.process = true
+	if r.RunsInVaultProcess(wikiConnection(), nil) {
+		t.Error("a window that holds the vault has the vault process run its tests")
+	}
+	if got, err := r.Resolve(throughWiki(), credName, vaultCred(), role); err != nil || got.Secret != canaryVault {
+		t.Fatalf("Resolve() = %+v, %v", got, err)
+	}
+	v.Forget()
+	if got, err := r.Resolve(throughWiki(), credName, vaultCred(), role); !errors.As(err, new(*VaultLockedError)) || got.Secret != "" {
+		t.Errorf("Resolve() after the lock = %+v, %v, want *VaultLockedError", got, err)
+	}
+}
+
+// The vault process uses a secret only for the connection the vault approved, as approved, the same way a vault unlocked
+// in this process does, and tells nobody else that it is there; an approval given later takes effect at once.
 func TestVaultProcessNeedsApproval(t *testing.T) {
 	r, dir := processFixture(t)
 	r.Unattended()
 	startProcess(t, dir, nil)
 	ctx := context.Background()
 
-	if got, err := r.Resolve(throughWiki(), credName, vaultCred(), role); err != nil || got.Secret != canaryVault {
+	if got, _, err := resolvedInProcess(t, dir, wikiConnection(), role); err != nil || got.Secret != canaryVault {
 		t.Fatalf("Resolve() through the approved connection = %+v, %v", got, err)
 	}
 	if err := r.Usable(ctx, wikiConnection()); err != nil {
@@ -184,10 +266,13 @@ func TestVaultProcessNeedsApproval(t *testing.T) {
 	for name, change := range scopeChanges() {
 		changed := wikiConnection()
 		change(changed)
-		_, err := r.Resolve(ForConnection(ctx, changed), credName, vaultCred(), role)
+		_, outside := r.Resolve(ForConnection(ctx, changed), credName, vaultCred(), role)
+		_, _, inside := resolvedInProcess(t, dir, changed, role)
 		var approval *ApprovalRequiredError
-		if !errors.As(err, &approval) || approval.Connection != "wiki" || strings.Contains(err.Error(), canaryVault) {
-			t.Errorf("Resolve() with a changed %s = %v, want *ApprovalRequiredError without the secret", name, err)
+		for where, err := range map[string]error{"outside": outside, "inside": inside} {
+			if !errors.As(err, &approval) || approval.Connection != "wiki" || strings.Contains(err.Error(), canaryVault) {
+				t.Errorf("Resolve() %s the process with a changed %s = %v, want *ApprovalRequiredError without the secret", where, name, err)
+			}
 		}
 		if err := r.Usable(ctx, changed); !errors.As(err, &approval) {
 			t.Errorf("Usable() with a changed %s = %v, want *ApprovalRequiredError", name, err)
@@ -196,8 +281,12 @@ func TestVaultProcessNeedsApproval(t *testing.T) {
 	if _, err := r.Resolve(ctx, credName, vaultCred(), role); !errors.As(err, new(*ApprovalRequiredError)) {
 		t.Errorf("Resolve() without a connection = %v, want *ApprovalRequiredError", err)
 	}
+}
 
-	// Approving the changed connection lets it through at once.
+// An approval given while the vault process runs lets the changed connection through at once, and ends the one before.
+func TestVaultProcessFollowsAnApproval(t *testing.T) {
+	_, dir := processFixture(t)
+	startProcess(t, dir, nil)
 	changed := wikiConnection()
 	changed.Effects = append(changed.Effects, config.EffectCreate)
 	v := vault.New(dir)
@@ -207,10 +296,10 @@ func TestVaultProcessNeedsApproval(t *testing.T) {
 	if err := v.Approve([]vault.Scope{ScopeOf(changed)}); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
-	if got, err := r.Resolve(ForConnection(ctx, changed), credName, vaultCred(), role); err != nil || got.Secret != canaryVault {
+	if got, _, err := resolvedInProcess(t, dir, changed, role); err != nil || got.Secret != canaryVault {
 		t.Fatalf("Resolve() after the approval = %+v, %v", got, err)
 	}
-	if _, err := r.Resolve(throughWiki(), credName, vaultCred(), role); !errors.As(err, new(*ApprovalRequiredError)) {
+	if _, _, err := resolvedInProcess(t, dir, wikiConnection(), role); !errors.As(err, new(*ApprovalRequiredError)) {
 		t.Errorf("Resolve() through the scope approved before = %v, want *ApprovalRequiredError", err)
 	}
 }

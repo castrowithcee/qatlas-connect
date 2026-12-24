@@ -60,10 +60,9 @@ type whereCase struct {
 	name, connection, tool string
 	// args follow the command, and variables are the roles a variable sets for the credential kept.
 	args, variables []string
-	// ran, asked and read count the calls in the vault process, the secrets clients asked it for, and the reads of
-	// the system credential store.
-	ran, asked, read int32
-	sent             string
+	// ran and read count the calls in the vault process and the reads of the system credential store.
+	ran, read int32
+	sent      string
 }
 
 // The vault process runs exactly the calls that need a secret of the vault. What only the caller has goes with
@@ -107,7 +106,7 @@ func (f *echoFixture) checkWhere(t *testing.T, tt whereCase) {
 		t.Setenv(secret.DerivedEnvName("kept", role), role+"-"+callerCanary)
 	}
 	store := lentStore(t)
-	ran, asked, requests := vaultCalls.Load(), f.asked.Load(), f.requests.Load()
+	ran, requests := vaultCalls.Load(), f.requests.Load()
 	code, stdout, stderr := f.run(t, store, append([]string{"invoke", tt.tool, "--connection", tt.connection}, tt.args...)...)
 	want := strings.TrimSpace("sent " + strings.Repeat("[redacted] ", strings.Count(tt.sent, " ")+1))
 	if code != exitOK || !strings.Contains(stdout, `"`+want+`"`) || f.requests.Load() != requests+1 {
@@ -116,8 +115,8 @@ func (f *echoFixture) checkWhere(t *testing.T, tt whereCase) {
 	if sent := f.sent.Load(); sent != tt.sent {
 		t.Errorf("the provider got %q, want %q", sent, tt.sent)
 	}
-	if got := [3]int32{vaultCalls.Load() - ran, f.asked.Load() - asked, store.reads.Load()}; got != [3]int32{tt.ran, tt.asked, tt.read} {
-		t.Errorf("calls in the vault process, secrets asked for and keyring reads = %v, want %v", got, [3]int32{tt.ran, tt.asked, tt.read})
+	if got := [2]int32{vaultCalls.Load() - ran, store.reads.Load()}; got != [2]int32{tt.ran, tt.read} {
+		t.Errorf("calls in the vault process and keyring reads = %v, want %v", got, [2]int32{tt.ran, tt.read})
 	}
 	if entries, _ := logEntries(t, filepath.Dir(f.path)); len(entries) == 0 ||
 		entries[len(entries)-1].Connection != tt.connection || entries[len(entries)-1].Result != "success" {
