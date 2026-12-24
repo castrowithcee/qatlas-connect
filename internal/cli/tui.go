@@ -161,9 +161,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"keyring; storing its very first secret, here or with 'qconnect credential set', asks for one, typed\n" +
 			"masked and twice, and an empty one is refused with nothing stored. On a role row, enter opens a\n" +
 			"masked prompt that stores the secret in the place the secrets row names; d removes it after asking. On Linux, macOS, and Windows, storing or removing\n" +
-			"a vault secret here, or through the guided setup's own save, is handed on to a vault process that\n" +
-			"holds the vault unlocked outside this run, exactly the way 'qconnect credential set' and 'qconnect\n" +
-			"credential delete' already do; elsewhere, or when no such process runs, there is nothing to tell.\n" +
+			"a vault secret here, or through the guided setup's own save, holds at once for a vault process that\n" +
+			"holds the vault unlocked outside this run, which reads the vault itself.\n" +
 			"A keyring role says in system keyring,\n" +
 			"not stored yet, keyring locked, keyring unreachable, or keyring switched off\n" +
 			"(QCONNECT_CREDENTIAL_STORE=none), and for each blocked case what to do next on this platform; a\n" +

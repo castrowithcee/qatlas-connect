@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"strings"
@@ -59,7 +58,7 @@ func priorWorld(t *testing.T) (dir string, opts *Options, v *vault.Vault) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	red := &redact.Redactor{}

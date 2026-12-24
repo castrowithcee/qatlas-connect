@@ -109,8 +109,6 @@ type ApprovalResult struct {
 	CheckErr error
 	// ApproveErr is set when approving failed; nothing was approved then. Neither error carries a secret.
 	ApproveErr error
-	// Warning is a hint from handing the approvals to a running vault process, "" when there is none.
-	Warning string
 }
 
 // ApproveAfterChange approves connections in v after a change that already succeeded, by policy. candidate
@@ -126,9 +124,9 @@ type ApprovalResult struct {
 // No policy approves a change no field names (see approval.Change.Unnamed), nor a connection for extra
 // certificates nobody agreed to (see approval.Change.UnconfirmedCertificates): that needs the answer to a
 // question, see ApproveConsented.
-func ApproveAfterChange(ctx context.Context, v *vault.Vault, before ApprovalSnapshot,
+func ApproveAfterChange(v *vault.Vault, before ApprovalSnapshot,
 	candidate *config.Config, direct string, policy ApprovalPolicy) ApprovalResult {
-	return approveAfterChange(ctx, v, candidate, approvalRule{before: before, direct: direct, policy: policy})
+	return approveAfterChange(v, candidate, approvalRule{before: before, direct: direct, policy: policy})
 }
 
 // approvalRule decides which open connections a change approves.
@@ -199,7 +197,7 @@ func (r approvalRule) decide(c approval.Change, res *ApprovalResult) bool {
 	return !isDirect && !c.Unnamed()
 }
 
-func approveAfterChange(ctx context.Context, v *vault.Vault, candidate *config.Config,
+func approveAfterChange(v *vault.Vault, candidate *config.Config,
 	rule approvalRule) ApprovalResult {
 	var res ApprovalResult
 	if !rule.applies(v) {
@@ -219,12 +217,12 @@ func approveAfterChange(ctx context.Context, v *vault.Vault, candidate *config.C
 	if len(names) == 0 {
 		return res
 	}
-	approved, warning, err := approval.Approve(ctx, candidate, v, names)
+	approved, err := approval.Approve(candidate, v, names)
 	if err != nil {
 		res.ApproveErr = err
 		return res
 	}
-	res.Approved, res.Warning = approved, warning
+	res.Approved = approved
 	return res
 }
 
@@ -281,8 +279,6 @@ type EncryptApproval struct {
 	ConfigErr error
 	// ApproveErr is set when approving failed; nothing was approved then.
 	ApproveErr error
-	// Warning is a hint from handing the approvals to a running vault process, "" when there is none.
-	Warning string
 	// Certificates is what CheckCertificates found; the connections of a check that did not pass stay open.
 	Certificates []CertificateCheck
 }
@@ -327,11 +323,11 @@ func ApproveOnEncrypt(ctx context.Context, v *vault.Vault, load func() (*config.
 	if len(names) == 0 {
 		return res
 	}
-	approved, warning, err := approval.Approve(ctx, cfg, v, names)
+	approved, err := approval.Approve(cfg, v, names)
 	if err != nil {
 		res.ApproveErr = err
 		return res
 	}
-	res.Approved, res.Warning = approved, warning
+	res.Approved = approved
 	return res
 }

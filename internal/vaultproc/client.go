@@ -76,7 +76,7 @@ func (c *Client) tellIn(ctx context.Context, err error, commit bool) error {
 }
 
 func (c *Client) kit() *kitvaultproc.Client {
-	return &kitvaultproc.Client{Endpoint: c.Endpoint, Recipient: c.Recipient, Version: Version,
+	return &kitvaultproc.Client{Endpoint: c.Endpoint, Recipient: c.Recipient, Version: spokenVersion,
 		ProofLabel: proofLabel, Timeout: c.Timeout}
 }
 
@@ -149,19 +149,6 @@ func (c *Client) CheckCredential(ctx context.Context, scope vault.Scope, credent
 	return c.call(ctx, opCheck, secretRequest{Credential: credential, Scope: &scope}, nil)
 }
 
-// Bind tells the running process that the approvals in the vault changed. The process takes them from the
-// vault on disk, never from bindings. Bindings too large for one request fail with a
-// *TooManyConnectionsError.
-func (c *Client) Bind(ctx context.Context, bindings vault.Bindings) error {
-	return c.callSized(ctx, opBind, bindRequest{Bindings: &bindings}, nil, len(bindings.Approvals))
-}
-
-// Set tells the running process that the vault stored the secret of one credential role. The process takes
-// the secret from the vault on disk, never value; it does not write the vault.
-func (c *Client) Set(ctx context.Context, credential, role, value string) error {
-	return c.call(ctx, opSet, secretRequest{Credential: credential, Role: role, Value: value}, nil)
-}
-
 // StoreRefreshToken replaces the refresh token of credential, the one the connection scope describes reads,
 // with rotated, in the vault on disk and in the process, as long as it still holds old. It returns the
 // refresh token stored afterwards: rotated, or the value an earlier writer stored instead, "" for none.
@@ -194,12 +181,6 @@ var ErrRoleRefused = errors.New("the vault process writes no role but the refres
 
 // errInvalidRequest reports a request the vault process could not read.
 var errInvalidRequest = errors.New("the vault process could not read the request")
-
-// Delete tells the running process that the vault removed the secret of one credential role. A pair the
-// vault does not hold is not an error.
-func (c *Client) Delete(ctx context.Context, credential, role string) error {
-	return c.call(ctx, opDelete, secretRequest{Credential: credential, Role: role}, nil)
-}
 
 // Lock asks the vault process to overwrite its secrets and end. ErrNotRunning means there was none.
 //

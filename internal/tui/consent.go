@@ -53,7 +53,6 @@ func (m *Model) handleCredentialDeleted(msg credentialDeletedMsg) tea.Cmd {
 	cmd := m.returnToList("")
 	m.done(tr(tFormDeleted, msg.name))
 	m.addWarning(note)
-	m.addWarning(msg.out.ProcessWarning)
 	m.addWarning(msg.out.Warning)
 	return tea.Batch(cmd, m.autoApprove(msg.before, ""))
 }

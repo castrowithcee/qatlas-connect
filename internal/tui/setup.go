@@ -89,9 +89,8 @@ type setupPlan struct {
 	secrets                         map[string]string
 }
 
-// setupSavedMsg carries the outcome of the final save back into the event loop. warning is set only when a
-// new vault credential's secrets could not be handed on to a vault process that holds the vault unlocked
-// outside this run (see manage.Service.SaveConnectionSetup); "" the rest of the time.
+// setupSavedMsg carries the outcome of the final save back into the event loop. warning is that of the
+// connection log, "" when it was written.
 type setupSavedMsg struct {
 	cfg     *config.Config
 	name    string

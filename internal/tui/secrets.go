@@ -195,17 +195,13 @@ type placedMsg struct {
 // generation: every write has its own effect, so every outcome has to reach the user, even when a later
 // write finished first. vault marks an outcome that came from the vault, the only kind that clears
 // vaultBusy: a keyring outcome that happened to land while a vault write of another credential is still in
-// flight must not release a guard that is not its own. procWarning is set only for a vault outcome, when
-// the change could not reach a vault process that holds the vault unlocked outside this run (see
-// manage.Service.SyncVaultProcess); "" the rest of the time, including every keyring outcome, which
-// this editor never tells such a process about.
+// flight must not release a guard that is not its own.
 type writtenMsg struct {
-	credential  string
-	role        string
-	done        string
-	err         error
-	vault       bool
-	procWarning string
+	credential string
+	role       string
+	done       string
+	err        error
+	vault      bool
 	// revocation is the core's note on revoking the consent before its refresh token was removed, "" for
 	// any other write.
 	revocation string
@@ -515,15 +511,13 @@ func (m *Model) writeVaultSecret(credential, role, value string, offer vault.Pas
 
 	svc, cfg, entry, policy := m.svc, m.cfg, m.secretEntry(), m.vaultApproval()
 	return func() tea.Msg {
-		// The vault already holds the change when the process hand-over warns; a vault process that holds
-		// it unlocked outside this run is told too, the same way 'qconnect credential set' already does.
 		out, err := setSecretOf(svc, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Value: value, Offer: offer, Approval: policy,
 		})
 		msg := writtenMsg{credential: credential, role: role, vault: true, err: err}
 		if err == nil {
 			msg.done = tr(tSecretStoredInTheVault, credential, role)
-			msg.procWarning, msg.approval = out.ProcessWarning, out.Approval
+			msg.approval = out.Approval
 		}
 		return msg
 	}
@@ -537,8 +531,6 @@ func (m *Model) removeVaultSecret(credential, role string) tea.Cmd {
 
 	svc, cfg, entry, policy := m.svc, m.cfg, m.secretEntry(), m.vaultApproval()
 	return func() tea.Msg {
-		// The vault process that holds the vault unlocked outside this run is told too, the same way
-		// 'qconnect credential delete' already does.
 		out, err := deleteSecretOf(svc, cfg, manage.SecretWrite{
 			Name: credential, Entry: entry, Role: role, Approval: policy,
 		})
@@ -546,7 +538,7 @@ func (m *Model) removeVaultSecret(credential, role string) tea.Cmd {
 			revocation: revocationNote(out.Revocation, err)}
 		if err == nil {
 			msg.done = tr(tSecretRemovedFromTheVault, credential, role)
-			msg.procWarning, msg.approval = out.ProcessWarning, out.Approval
+			msg.approval = out.Approval
 		}
 		return msg
 	}

@@ -114,10 +114,8 @@ func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name
 	if outcome.Replaced {
 		fmt.Fprintf(stderr, "qconnect: note: %s\n", manage.ReplacedConsentNote)
 	}
-	for _, warning := range []string{outcome.ProcessWarning, outcome.LogWarning} {
-		if warning := withQatlasPrefix(warning); warning != "" {
-			fmt.Fprintln(stderr, warning)
-		}
+	if warning := withQatlasPrefix(outcome.LogWarning); warning != "" {
+		fmt.Fprintln(stderr, warning)
 	}
 	for _, role := range []string{config.RoleClientID, config.RoleClientSecret, config.RoleRefreshToken} {
 		if env := secret.DerivedEnvName(name, role); secrets.Lookup(env) {
@@ -184,9 +182,6 @@ func revokeAndReport(c *cobra.Command, opts *Options, reg *capability.Registry, 
 	}
 	out, err := svc.RevokeConsent(contextOrBackground(c.Context()), adminProof(), name)
 	stderr := c.ErrOrStderr()
-	if warning := withQatlasPrefix(out.ProcessWarning); warning != "" {
-		fmt.Fprintln(stderr, warning)
-	}
 	var consentErr *manage.ConsentError
 	switch {
 	case errors.As(err, &consentErr) && consentErr.Reason == manage.ConsentMissing:
