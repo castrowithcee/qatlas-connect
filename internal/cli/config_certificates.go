@@ -22,7 +22,7 @@ func newConfigCertificatesCommand(opts *Options, reg *capability.Registry) *cobr
 		Use:   "certificates",
 		Short: "Show, set, or remove the CA certificates a service is trusted with",
 		Long: "A service can carry CA certificates, PEM text of type CERTIFICATE, that its address is trusted with\n" +
-			"besides the operating system's. A connection that reads a secret from the encrypted vault trusts\n" +
+			"besides the operating system's. A connection with a credential in the encrypted vault trusts\n" +
 			"nothing else: the certificates of SSL_CERT_FILE and SSL_CERT_DIR do not count for it. The\n" +
 			"certificates are part of the approval of every connection of the service, so setting, changing, or\n" +
 			"removing them leaves those connections open until 'qconnect vault approve' approves them.\n\n" +
