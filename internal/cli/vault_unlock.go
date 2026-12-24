@@ -27,8 +27,7 @@ type unlockProcess struct {
 // process that holds the vault already leaves nothing to ask, unless the vault still has the X25519 key every
 // unlock moves to a post-quantum key: that process is replaced once the unlock moved it (see
 // endEarlierKeyProcess), as is one that cannot prove the vault's key because it still holds the key from
-// before the move. A process whose program was replaced and one of the release before qatlas-connect are
-// ended first.
+// before the move. A process whose program was replaced is ended first.
 func vaultProcessBeforeUnlock(c *cobra.Command, opts *Options, v *vault.Vault) (unlockProcess, error) {
 	ctx := contextOrBackground(c.Context())
 	client, err := vaultProcessClient(v)
@@ -57,16 +56,6 @@ func vaultProcessBeforeUnlock(c *cobra.Command, opts *Options, v *vault.Vault) (
 				"replaced since it started\n", pid)
 		}
 	case !errors.Is(err, vaultproc.ErrNotRunning) && !errors.Is(err, vaultproc.ErrUnproven):
-		return before, err
-	}
-	// This release cannot ask a vault process of the earlier one; ended, it no longer holds the vault beside
-	// the process started here.
-	ended, err := manage.EndEarlier(ctx, v)
-	for _, pid := range ended {
-		fmt.Fprintf(c.ErrOrStderr(), "qconnect: ended the vault process of the release before qatlas-connect "+
-			"(pid %d), which held the vault unlocked\n", pid)
-	}
-	if err != nil {
 		return before, err
 	}
 	before.configPath, err = absConfigPath(opts)

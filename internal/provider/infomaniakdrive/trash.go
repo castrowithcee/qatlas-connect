@@ -21,7 +21,7 @@ var trashListDescriptor = capability.Descriptor{
 	Title:   "List the Infomaniak kDrive trash",
 	Description: "List the top-level entries of the trash of one drive this connection may reach, one page at a " +
 		"time with an opaque cursor; never reads file content and never opens a trashed folder",
-	Tags:     []string{"infomaniak", "kdrive", "trash", "list"},
+	Tags: []string{"infomaniak", "kdrive", "trash", "list"}, DescribedFields: trashListDescribed,
 	Risk:     filesReadRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"drive_id":` + idSchema + `,` +

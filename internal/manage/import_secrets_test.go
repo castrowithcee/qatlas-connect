@@ -413,7 +413,7 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 	if err := dst.v.Set("spare-key", "api-key", secOldKeyring, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(ctx, dst.load(), dst.v, nil); err != nil {
+	if _, err := approval.Approve(dst.load(), dst.v, nil); err != nil {
 		t.Fatal(err)
 	}
 	approvedBefore, _ := dst.v.Approvals()
@@ -434,7 +434,7 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 	t.Run("a failed commit keeps the approvals", func(t *testing.T) {
 		failedImportKeepsApprovals(t, dst, plan(), approvedBefore)
 	})
-	if _, _, err := approval.Approve(ctx, dst.load(), dst.v, []string{"spare"}); err != nil {
+	if _, err := approval.Approve(dst.load(), dst.v, []string{"spare"}); err != nil {
 		t.Fatal(err)
 	}
 

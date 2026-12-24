@@ -1,6 +1,6 @@
 // Package imapsmtp implements access to one mailbox over IMAP and SMTP for every provider that offers one. It
-// holds the connection, the login, the checks of the connection's scope, and the handlers of the tools; a
-// provider declares the tools and describes its servers and its name in a Service.
+// holds the connection, the login, the checks of the connection's scope, the tools with their texts and schemas,
+// and their handlers; a provider describes its name in a Variant and its servers in a Service.
 //
 // Every connection uses TLS with certificate and host name verification, from its start or by a mandatory
 // STARTTLS as the Server says; no credential leaves before. The servers come from the Service alone, never
@@ -13,6 +13,10 @@
 // names the folder that is allowed. Whether a name is a subfolder depends on the server's hierarchy
 // delimiter, so a name that only begins with a target's name is decided after login. The sender list is applied
 // locally to the parsed From address of every message; an IMAP SEARCH on its own is never trusted for it.
+//
+// A Service with NamedFolders also admits trash/PATH, drafts/PATH, and sent/PATH, which name the folder of a task.
+// A named folder goes before the mark of the server, is proven to exist and be selectable before a change, and
+// widens nothing.
 //
 // A connection may also exclude folders, in the same two forms, and sender addresses (sender/ADDRESS), and an
 // exclusion always wins: folder/PATH as target with folder/PATH/* as exclusion reaches exactly that folder. An
@@ -124,6 +128,10 @@ type Service struct {
 	SMTP Server
 	// Login is the login name on both servers; empty means the mailbox address of the connection.
 	Login string
+	// LoginRole, when set, is the role of the credential that holds the login name, read for every call.
+	LoginRole string
+	// NamedFolders admits the targets trash/PATH, drafts/PATH, and sent/PATH, which name the folder of a task.
+	NamedFolders bool
 	// Limiters holds the request budget of every mailbox login.
 	Limiters *ratelimit.Registry
 
@@ -133,11 +141,13 @@ type Service struct {
 }
 
 // withArticle returns the name with its indefinite article.
-func (s *Service) withArticle() string {
-	if s.Name != "" && strings.ContainsRune("AEIOU", rune(s.Name[0])) {
-		return "an " + s.Name
+func (s *Service) withArticle() string { return withArticle(s.Name) }
+
+func withArticle(name string) string {
+	if name != "" && strings.ContainsRune("AEIOUaeiou", rune(name[0])) {
+		return "an " + name
 	}
-	return "a " + s.Name
+	return "a " + name
 }
 
 func (s *Service) login(mailbox string) string {
@@ -180,6 +190,7 @@ func (c *Client) imapClient(ctx context.Context, op string, conn net.Conn) (*ima
 	}
 	var refused *imap.Error
 	if errors.As(err, &refused) && refused.Type != imap.StatusResponseTypeBye {
+		c.fault = FaultEncryption
 		return nil, &provider.Error{Class: provider.ClassProviderError, Op: op, Original: imapOriginal(refused),
 			Message: c.service.Name + " did not offer STARTTLS, so no credential was sent"}
 	}
@@ -190,6 +201,8 @@ func (c *Client) imapClient(ctx context.Context, op string, conn net.Conn) (*ima
 type Client struct {
 	service  *Service
 	scope    scope
+	login    string // from Service.LoginRole; empty otherwise
+	fault    Fault  // of the last probe, where the error class cannot say it
 	password string
 	trust    provider.Trust
 	limiter  *ratelimit.Limiter
@@ -211,6 +224,10 @@ func (s *Service) newClient(ctx context.Context, bound scope, resolved *config.R
 	if secrets == nil {
 		return nil, provider.Fail(op, "no credential resolver was configured")
 	}
+	login, err := s.resolveLogin(ctx, resolved, secrets)
+	if err != nil {
+		return nil, err
+	}
 	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, RolePassword)
 	if err != nil {
 		return nil, err
@@ -221,10 +238,9 @@ func (s *Service) newClient(ctx context.Context, bound scope, resolved *config.R
 	if red != nil {
 		red.Add(value.Secret)
 	}
-	return &Client{
-		service: s, scope: bound, password: value.Secret, trust: provider.TrustOf(value),
-		limiter: s.Limiters.For(bound.mailbox + "\x00" + value.Secret),
-	}, nil
+	client := &Client{service: s, scope: bound, login: login, password: value.Secret, trust: provider.TrustOf(value)}
+	client.limiter = s.Limiters.For(client.loginName() + "\x00" + value.Secret)
+	return client, nil
 }
 
 // validPassword keeps an obviously unusable value out of the LOGIN command. The real check is the server's.
@@ -314,6 +330,7 @@ func (c *Client) connectWithin(ctx context.Context, op string, timeout time.Dura
 	conn, err := c.service.dialIMAP(ctx, c.trust)
 	if err != nil {
 		cancel()
+		c.dialFault(err)
 		return nil, provider.Transport(op, c.service.Name, provider.TLSError(ctx, c.trust, err))
 	}
 	if deadline, ok := ctx.Deadline(); ok {
@@ -333,7 +350,7 @@ func (c *Client) connectWithin(ctx context.Context, op string, timeout time.Dura
 		_ = client.Close()
 		cancel()
 	}
-	if err := client.Login(c.service.login(c.scope.mailbox), c.password).Wait(); err != nil {
+	if err := client.Login(c.loginName(), c.password).Wait(); err != nil {
 		closer()
 		return nil, c.service.loginFailure(op, err)
 	}
@@ -351,7 +368,7 @@ func (s *Service) loginFailure(op string, err error) error {
 				Original: imapOriginal(imapErr)}
 		}
 		return &provider.Error{Class: provider.ClassAuth, Op: op,
-			Message: s.Name + " rejected the mailbox address or password", Original: imapOriginal(imapErr)}
+			Message: s.rejectedLogin(), Original: imapOriginal(imapErr)}
 	}
 	return provider.Transport(op, s.Name, err)
 }
@@ -379,7 +396,7 @@ func (s *Service) failure(op string, err error) error {
 	case imapErr.Code == imap.ResponseCodeNoPerm, imapErr.Code == imap.ResponseCodeAuthorizationFailed:
 		e.Class, e.Message = provider.ClassPermission, "this mailbox may not perform this operation"
 	case imapErr.Code == imap.ResponseCodeAuthenticationFailed, imapErr.Code == imap.ResponseCodeExpired:
-		e.Class, e.Message = provider.ClassAuth, s.Name+" rejected the mailbox address or password"
+		e.Class, e.Message = provider.ClassAuth, s.rejectedLogin()
 	case imapErr.Code == imap.ResponseCodeUnavailable:
 		e.Class, e.Message = provider.ClassUnreachable, s.Name+" is unavailable"
 	}

@@ -158,7 +158,7 @@ connections:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if approved, _, err := approval.Approve(t.Context(), cfg, v, nil); err != nil || len(approved) != 1 {
+	if approved, err := approval.Approve(cfg, v, nil); err != nil || len(approved) != 1 {
 		t.Fatalf("approving: %v, %v", approved, err)
 	}
 	src, err := manage.NewRequestSource(configPath, reg)

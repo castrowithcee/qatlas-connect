@@ -1,9 +1,11 @@
-//go:build (linux || darwin) && !legacy_vault_names
+//go:build linux || darwin
 
 package vaultproc
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,40 +19,36 @@ import (
 	kitvaultproc "github.com/castrowithcee/qatlas-kit/vaultproc"
 )
 
-// A process that proves with another label, as one of another application or of the release before
-// qatlas-connect does, is refused with its process id and is sent no request, the credential name included.
+// A process that proves with another label, as one of another application does, is refused with its process
+// id and is sent no request, the credential name included.
 func TestClientRefusesAWrongProofLabel(t *testing.T) {
-	for name, label := range map[string]string{"the earlier release": legacyProofLabel, "another label": "x"} {
-		t.Run(name, func(t *testing.T) {
-			tv := newTestVault(t)
-			asked := false
-			cfg := kitvaultproc.Config{Endpoint: endpointOf(t, tv.vault.Dir()), Version: Version, ProofLabel: label,
-				IdleTimeout: time.Hour, Handlers: map[string]kitvaultproc.HandlerFunc{
-					opGet: func(context.Context, *kitvaultproc.Held, json.RawMessage) (any, error) {
-						asked = true
-						return nil, nil
-					}}}
-			server, err := kitvaultproc.NewServer(cfg, kitvaultproc.State{Identity: tv.key}, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			l, err := cfg.Endpoint.ListenWith(localipc.ListenOptions{Refused: server.Refused})
-			if err != nil {
-				t.Fatal(err)
-			}
-			done := make(chan struct{})
-			go func() { _ = server.Serve(l); close(done) }()
-			t.Cleanup(func() { _ = server.Close(); <-done })
+	tv := newTestVault(t)
+	asked := false
+	cfg := kitvaultproc.Config{Endpoint: endpointOf(t, tv.vault.Dir()), Version: Version, ProofLabel: "x",
+		IdleTimeout: time.Hour, Handlers: map[string]kitvaultproc.HandlerFunc{
+			opGet: func(context.Context, *kitvaultproc.Held, json.RawMessage) (any, error) {
+				asked = true
+				return nil, nil
+			}}}
+	server, err := kitvaultproc.NewServer(cfg, kitvaultproc.State{Identity: tv.key}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := cfg.Endpoint.ListenWith(localipc.ListenOptions{Refused: server.Refused})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { _ = server.Serve(l); close(done) }()
+	t.Cleanup(func() { _ = server.Close(); <-done })
 
-			_, _, err = tv.client(t).Get(withTimeout(t), "wiki", "token", tv.scope)
-			var peer *PeerError
-			if !errors.Is(err, ErrRefused) || !errors.As(err, &peer) || peer.PID != os.Getpid() {
-				t.Fatalf("Get() = %v, want a refusal naming process %d", err, os.Getpid())
-			}
-			if asked {
-				t.Fatal("the process was asked although it did not prove the vault key")
-			}
-		})
+	_, _, err = tv.client(t).Get(withTimeout(t), "wiki", "token", tv.scope)
+	var peer *PeerError
+	if !errors.Is(err, ErrRefused) || !errors.As(err, &peer) || peer.PID != os.Getpid() {
+		t.Fatalf("Get() = %v, want a refusal naming process %d", err, os.Getpid())
+	}
+	if asked {
+		t.Fatal("the process was asked although it did not prove the vault key")
 	}
 }
 
@@ -192,8 +190,8 @@ func TestStartProcessTellsAFailedStartAsBefore(t *testing.T) {
 // A process of the previous protocol version and a client of this one refuse each other, in both
 // directions, with ErrVersion.
 func TestProtocolVersionMismatchIsReported(t *testing.T) {
-	if Version != 14 {
-		t.Fatalf("Version = %d, want 14", Version)
+	if Version != 15 {
+		t.Fatalf("Version = %d, want 15", Version)
 	}
 	tv := newTestVault(t)
 	ctx := withTimeout(t)
@@ -211,6 +209,11 @@ func TestProtocolVersionMismatchIsReported(t *testing.T) {
 	go func() { _ = previous.Serve(l); close(done) }()
 	if _, err := tv.client(t).Status(ctx); !errors.Is(err, ErrVersion) {
 		t.Errorf("Status() of a process of version %d = %v, want ErrVersion", Version-1, err)
+	}
+	// Such a process does not read the vault itself, so it is asked for nothing at all.
+	if value, found, err := tv.client(t).Get(ctx, "wiki", "token", tv.scope); !errors.Is(err, ErrVersion) ||
+		found || value != "" {
+		t.Errorf("Get() from a process of version %d = %q, %v, %v, want ErrVersion", Version-1, value, found, err)
 	}
 	_ = previous.Close()
 	<-done
@@ -246,5 +249,17 @@ func TestRuntimeDirectoryOthersMayReadButNotWrite(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", writable)
 	if path, err := SocketPath(tv.vault.Dir()); !errors.Is(err, ErrRefused) {
 		t.Fatalf("SocketPath() below a runtime directory others may write = %q, %v, want ErrRefused", path, err)
+	}
+}
+
+// Where no runtime directory exists, as on macOS without XDG_RUNTIME_DIR, the socket is in run beside the
+// vault, where a running process of an installed release is looked for.
+func TestFallbackSocketBesideTheVault(t *testing.T) {
+	vaultDir := filepath.Join(shortTempDir(t), "vault")
+	sum := sha256.Sum256([]byte(vaultDir))
+	want := filepath.Join(filepath.Dir(vaultDir), "run", "vault-"+hex.EncodeToString(sum[:8])+".sock")
+	e := endpointOf(t, vaultDir)
+	if got := filepath.Join(e.FallbackDir, e.FallbackDirName, e.SocketBase+".sock"); got != want {
+		t.Fatalf("the fallback socket is %s, want %s", got, want)
 	}
 }

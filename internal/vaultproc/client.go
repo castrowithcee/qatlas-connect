@@ -76,7 +76,7 @@ func (c *Client) tellIn(ctx context.Context, err error, commit bool) error {
 }
 
 func (c *Client) kit() *kitvaultproc.Client {
-	return &kitvaultproc.Client{Endpoint: c.Endpoint, Recipient: c.Recipient, Version: Version,
+	return &kitvaultproc.Client{Endpoint: c.Endpoint, Recipient: c.Recipient, Version: spokenVersion,
 		ProofLabel: proofLabel, Timeout: c.Timeout}
 }
 
@@ -149,18 +149,6 @@ func (c *Client) CheckCredential(ctx context.Context, scope vault.Scope, credent
 	return c.call(ctx, opCheck, secretRequest{Credential: credential, Scope: &scope}, nil)
 }
 
-// Bind replaces the bindings the running process checks every get with. It does not write the vault. Bindings
-// too large for one request fail with a *TooManyConnectionsError, and the process keeps those it has.
-func (c *Client) Bind(ctx context.Context, bindings vault.Bindings) error {
-	return c.callSized(ctx, opBind, bindRequest{Bindings: &bindings}, nil, len(bindings.Approvals))
-}
-
-// Set stores or replaces the secret of one credential role in the running process. It does not write the
-// vault.
-func (c *Client) Set(ctx context.Context, credential, role, value string) error {
-	return c.call(ctx, opSet, secretRequest{Credential: credential, Role: role, Value: value}, nil)
-}
-
 // StoreRefreshToken replaces the refresh token of credential, the one the connection scope describes reads,
 // with rotated, in the vault on disk and in the process, as long as it still holds old. It returns the
 // refresh token stored afterwards: rotated, or the value an earlier writer stored instead, "" for none.
@@ -193,12 +181,6 @@ var ErrRoleRefused = errors.New("the vault process writes no role but the refres
 
 // errInvalidRequest reports a request the vault process could not read.
 var errInvalidRequest = errors.New("the vault process could not read the request")
-
-// Delete removes the secret of one credential role from the running process. Removing a pair it does not
-// hold is not an error.
-func (c *Client) Delete(ctx context.Context, credential, role string) error {
-	return c.call(ctx, opDelete, secretRequest{Credential: credential, Role: role}, nil)
-}
 
 // Lock asks the vault process to overwrite its secrets and end. ErrNotRunning means there was none.
 //
@@ -401,7 +383,7 @@ func answerError(err error) error {
 	if !errors.As(err, &app) {
 		return err
 	}
-	told := appError(app.Code)
+	told := appErrors[app.Code]
 	if told == nil {
 		return err
 	}
@@ -412,35 +394,21 @@ func answerError(err error) error {
 	return told
 }
 
-// appError is the error of one of Connect's answer codes, nil for another.
-func appError(code string) error {
-	switch code {
-	case codeApproval:
-		return vault.ErrApprovalRequired
-	case codeNoLog:
-		return ErrNoLog
-	case codeLogFailed:
-		return errors.New("the vault process could not write the invocation log")
-	case codeNoNames:
-		return ErrNoNames
-	case codeNamesFailed:
-		return errors.New("the vault process could not read the names of the vault")
-	case codeNoTokens:
-		return ErrNoTokens
-	case codeTokenUnknown:
-		return vault.ErrTokenUnknown
-	case codeTokenExpired:
-		return vault.ErrTokenExpired
-	case codeTokensTampered:
-		return vault.ErrTokensTampered
-	case codeTokenFailed:
-		return errors.New("the vault process could not approve with the agent token")
-	case codeBadRequest:
-		return errInvalidRequest
-	case codeRoleRefused:
-		return ErrRoleRefused
-	case codeStoreFailed:
-		return errors.New("the vault process could not store the refresh token")
-	}
-	return nil
+// appErrors are the errors of Connect's answer codes.
+var appErrors = map[string]error{
+	codeApproval:          vault.ErrApprovalRequired,
+	codeNoLog:             ErrNoLog,
+	codeLogFailed:         errors.New("the vault process could not write the invocation log"),
+	codeNoNames:           ErrNoNames,
+	codeNamesFailed:       errors.New("the vault process could not read the names of the vault"),
+	codeNoTokens:          ErrNoTokens,
+	codeTokenUnknown:      vault.ErrTokenUnknown,
+	codeTokenExpired:      vault.ErrTokenExpired,
+	codeTokensTampered:    vault.ErrTokensTampered,
+	codeTokenFailed:       errors.New("the vault process could not approve with the agent token"),
+	codeBadRequest:        errInvalidRequest,
+	codeRoleRefused:       ErrRoleRefused,
+	codeStoreFailed:       errors.New("the vault process could not store the refresh token"),
+	codeUnreadable:        ErrUnreadable,
+	codeApprovalsTampered: vault.ErrApprovalsTampered,
 }

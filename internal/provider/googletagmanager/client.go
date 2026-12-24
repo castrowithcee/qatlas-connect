@@ -41,8 +41,8 @@ const minInterval = 4 * time.Second
 // maxHold bounds how long a rate-limit answer may delay the next request of this process.
 const maxHold = time.Minute
 
-// Test seams: transport carries every request, including those of the token grants, nil being Go's default
-// transport; tokenCache nil is the cache of the process.
+// Test seams: transport carries every request, including those of the token grants, nil being the
+// provider core's transport; tokenCache nil is the cache of the process.
 var (
 	transport  http.RoundTripper
 	tokenCache *provider.TokenCache

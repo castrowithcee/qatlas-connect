@@ -255,6 +255,21 @@ func TestWebConsentStoresWhatTheTerminalStores(t *testing.T) {
 	f.assertNoSecretInResponses(t)
 }
 
+func TestWebConsentNotesAReplacedToken(t *testing.T) {
+	f := newWebConsentFixture(t, nil, defaultTestAdminTimeout)
+	for _, replaced := range []bool{false, true} {
+		if replaced {
+			if err := f.mem.Set(secret.StoreKey("cred", config.RoleRefreshToken), "syn-earlier-refresh"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rec := f.back(t, http.MethodGet, f.s.addr, answer(f.start(t)))
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), manage.ReplacedConsentNote) != replaced {
+			t.Errorf("replaced = %v: result = %d:\n%s", replaced, rec.Code, rec.Body.String())
+		}
+	}
+}
+
 func TestWebConsentStartNeedsTheAdminApproval(t *testing.T) {
 	f := newWebConsentFixture(t, nil, defaultTestAdminTimeout)
 	// A fresh encrypted vault whose passphrase this session never proved.

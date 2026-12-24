@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -51,7 +50,7 @@ func newCertWorld(t *testing.T, certs string) certWorld {
 	service.CACertificates = certs
 	mustNoError(t, cfg.SetService("wiki", service))
 	mustNoError(t, store.Save(cfg))
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	return certWorld{m: openApprovalModel(t, store, dir), store: store, dir: dir}

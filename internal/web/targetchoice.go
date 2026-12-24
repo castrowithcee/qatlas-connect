@@ -86,6 +86,8 @@ func writeTargetError(w http.ResponseWriter, err error) {
 		status = http.StatusBadRequest
 	case "admin-required":
 		status = http.StatusForbidden
+	case "configuration-changed":
+		status = http.StatusConflict
 	}
 	writeTargetJSON(w, status, targetErrorResponse{Error: targetErrorBody{Code: choice.Code, Message: choice.Error()}})
 }
@@ -105,7 +107,12 @@ func (s *Server) targetDraft(r *http.Request) (manage.ConnectionDraft, config.Ta
 	}
 	f := parseConnectionForm(r.PostForm)
 	metadata, _ := cfg.ProviderMetadata(f.Provider)
-	return connectionDraft(cfg, f), metadata.Target, nil
+	draft := connectionDraft(cfg, f)
+	draft.Shown = config.Revision(r.PostFormValue("cfgver"))
+	if draft.Shown == "" {
+		return manage.ConnectionDraft{}, config.TargetMetadata{}, errors.New("the request names no configuration")
+	}
+	return draft, metadata.Target, nil
 }
 
 func targetEntries(entries []config.TargetEntry, metadata config.TargetMetadata) []targetEntryJSON {
@@ -159,13 +166,14 @@ func (s *Server) handleTargetResolve(w http.ResponseWriter, r *http.Request, pro
 // submits by GET).
 type targetDialogData struct {
 	CSRF, ListURL, ResolveURL, Script, Noun string
+	Version                                 config.Revision // of the configuration the page shows
 	Levels                                  string
 	Multiple                                bool
 }
 
 // newTargetDialogData offers the levels of config.TargetMetadata.ListedKinds for the targets the page is built
 // with, as a JSON object from a parent kind ("" for the top level) to the kinds listed below its entries.
-func newTargetDialogData(t config.TargetMetadata, targets []string, csrf string) *targetDialogData {
+func newTargetDialogData(t config.TargetMetadata, targets []string, csrf string, rev config.Revision) *targetDialogData {
 	levels := map[string][]string{"": append([]string{}, t.ListedKinds("", targets)...)}
 	for _, k := range t.Kinds {
 		if kinds := t.ListedKinds(k.Name, targets); len(kinds) > 0 {
@@ -174,7 +182,7 @@ func newTargetDialogData(t config.TargetMetadata, targets []string, csrf string)
 	}
 	b, _ := json.Marshal(levels)
 	return &targetDialogData{
-		CSRF: csrf, ListURL: targetListPath, ResolveURL: targetResolvePath,
+		CSRF: csrf, Version: rev, ListURL: targetListPath, ResolveURL: targetResolvePath,
 		Script: scriptPrefix + "target-dialog.js", Noun: t.Label, Levels: string(b), Multiple: t.Multiple,
 	}
 }

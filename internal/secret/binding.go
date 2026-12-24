@@ -10,6 +10,14 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
+type toolCallKey struct{}
+
+// WithoutPassphrasePrompt marks ctx as a tool call. Reading a secret for it never asks for the vault's
+// passphrase, also at a terminal: the calling process is not guarded against other programs of the user.
+func WithoutPassphrasePrompt(ctx context.Context) context.Context {
+	return context.WithValue(ctx, toolCallKey{}, true)
+}
+
 // scopeKey marks the connection a request resolves its secrets for.
 type scopeKey struct{}
 

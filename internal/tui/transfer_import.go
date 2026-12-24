@@ -424,7 +424,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 			line += ")"
 		}
 		lines = append(lines, line)
-		lines = append(lines, m.importEntryNotes(e)...)
+		lines = append(lines, append(m.importAddressLines(plan, e), m.importEntryNotes(e)...)...)
 	}
 	if len(plan.CredentialsWithoutSecret) > 0 {
 		lines = append(lines, tr(tImLineWithoutSecret, names(plan.CredentialsWithoutSecret)))
@@ -583,9 +583,6 @@ func (m *Model) importResultLines(plan *manage.ImportPlan, res manage.ImportResu
 func (m *Model) importApprovalLines(res manage.ImportResult, report manage.ImportApproval, asked bool) []string {
 	apply := m.redactor.Apply
 	var lines []string
-	for _, w := range report.Warnings {
-		lines = append(lines, tr(tExLineWarning, apply(w)))
-	}
 	if report.Err != nil {
 		lines = append(lines, tr(tImLineCheckFailed, apply(report.Err.Error())))
 	}

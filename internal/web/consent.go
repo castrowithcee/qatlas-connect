@@ -166,14 +166,15 @@ func (s *Server) handleConsentReturn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Notice = "Stored the consent of " + pending.credential + " for " + strings.Join(out.Connections, ", ") + "."
+	if out.Replaced {
+		data.Notice += " Note: " + manage.ReplacedConsentNote + "."
+	}
 	if len(out.MissingScopes) > 0 {
 		data.Warnings = append(data.Warnings, "The provider did not grant the scope "+
 			strings.Join(out.MissingScopes, ", ")+"; the tools that need it end with scope-missing until a consent grants it.")
 	}
-	for _, warning := range []string{out.ProcessWarning, out.LogWarning} {
-		if warning != "" {
-			data.Warnings = append(data.Warnings, warning)
-		}
+	if out.LogWarning != "" {
+		data.Warnings = append(data.Warnings, out.LogWarning)
 	}
 	s.renderConsentResult(w, http.StatusOK, data)
 }
@@ -219,14 +220,11 @@ func (s *Server) handleRevokeConsent(w http.ResponseWriter, r *http.Request, gra
 		if out.Note != "" {
 			text += "; " + out.Note
 		}
-		s.credentialFailure(w, name, withWarning(text, out.ProcessWarning))
+		s.credentialFailure(w, name, text)
 		return
 	}
 	notice := "Removed the refresh token; " + out.Note + "."
-	for _, warning := range []string{out.ProcessWarning, out.LogWarning} {
-		notice = withWarning(notice, warning)
-	}
-	s.redirectWithNotice(w, r, "/credentials/"+url.PathEscape(name), notice)
+	s.redirectWithNotice(w, r, "/credentials/"+url.PathEscape(name), withWarning(notice, out.LogWarning))
 }
 
 // credentialFailure shows the page of credential name with errText, or 404 for a credential that is gone.

@@ -12,6 +12,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-kit/release/releasetest"
 
+	"github.com/castrowithcee/qatlas-connect/internal/release"
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate/selfupdatetest"
 )
 
@@ -55,7 +56,7 @@ func assertManAlias(t *testing.T, dir string) {
 func updateWith(t *testing.T, executable string, files map[string]string) {
 	t.Helper()
 	signer := releasetest.NewSigner(t)
-	files[layoutOf(t, "v3.1.0").ProgramFile(runtime.GOOS)] = newBinary
+	files[release.ProgramFile(runtime.GOOS)] = newBinary
 	server := selfupdatetest.NewServer(t, published(t, signer, "v3.1.0", files))
 	if result, err := clientFor(server, signer, "v3.0.0", executable).Update(context.Background()); err != nil || !result.Updated {
 		t.Fatalf("Update() = %+v, %v", result, err)
@@ -63,7 +64,7 @@ func updateWith(t *testing.T, executable string, files map[string]string) {
 }
 
 // An update installs every qconnect*.1 of the archive, replaces older ones, removes a subpage the archive
-// lacks, and leaves every other file, the alias qatlas.1 included, as it is.
+// lacks, and leaves every other file, a link qatlas.1 of an earlier release included, as it is.
 func TestUpdateInstallsAllManpagesAndDropsGoneOnes(t *testing.T) {
 	prefix, executable := installedPrefix(t)
 	manDir := filepath.Join(prefix, "share", "man", "man1")
@@ -162,42 +163,4 @@ func TestUpdateSurvivesAnUninstallableSubpage(t *testing.T) {
 	assertFile(t, filepath.Join(manDir, "qconnect.1"), "new-main")
 	assertFile(t, filepath.Join(manDir, "qconnect-b.1"), "new-b")
 	assertFile(t, filepath.Join(manDir, "qconnect-gone.1"), "old")
-}
-
-// The way back to a release before the rename removes qconnect.1 and every qconnect-*.1, regular files
-// only, and nothing else.
-func TestDropCurrentNameRemovesAllQconnectPages(t *testing.T) {
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "bin", "qconnect")
-	writeFiles(t, dir, map[string]string{
-		"bin/qconnect":           "program",
-		"man/qconnect.1":         "main",
-		"man/qconnect-a.1":       "a",
-		"man/qconnect-b-c.1":     "b",
-		"man/qatlas.1":           "former",
-		"man/qatlas-a.1":         "former sub",
-		"man/other.1":            "foreign",
-		"man/qconnect-notes.txt": "foreign",
-	})
-	if err := os.Symlink("elsewhere", filepath.Join(dir, "man", "qconnect-link.1")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(dir, "man", "qconnect-dir.1"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	dropCurrentName("linux", bin, filepath.Join(dir, "man"))
-	assertMissing(t, bin)
-	for _, gone := range []string{"qconnect.1", "qconnect-a.1", "qconnect-b-c.1"} {
-		assertMissing(t, filepath.Join(dir, "man", gone))
-	}
-	for _, kept := range []string{"qatlas.1", "qatlas-a.1", "other.1", "qconnect-notes.txt"} {
-		if _, err := os.Lstat(filepath.Join(dir, "man", kept)); err != nil {
-			t.Errorf("%s was removed: %v", kept, err)
-		}
-	}
-	for _, kept := range []string{"qconnect-link.1", "qconnect-dir.1"} {
-		if _, err := os.Lstat(filepath.Join(dir, "man", kept)); err != nil {
-			t.Errorf("%s, no regular file, was removed: %v", kept, err)
-		}
-	}
 }

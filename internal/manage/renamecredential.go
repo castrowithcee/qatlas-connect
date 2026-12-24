@@ -14,7 +14,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // CredentialPlan is what renaming a credential changes besides the configuration.
@@ -382,12 +381,6 @@ func (s *Service) renameCredential(ctx context.Context, plan *RenamePlan, v *vau
 				"the mark of the rename from %s: %v; it is harmless", plan.New, plan.Old, err)))
 		}
 	}
-	// A vault process still holds what it held before a run that stopped, so a resumed one is handed over too.
-	if vaultWritten || plan.resumeEntry {
-		if warning := s.syncRenamedEntry(ctx, v, plan.cfg, cred, plan.Old, plan.New); warning != "" {
-			res.Warnings = append(res.Warnings, warning)
-		}
-	}
 	if len(plan.resumed) > 0 {
 		res.Carried = append(res.Carried, plan.resumed...)
 		sort.Strings(res.Carried)
@@ -396,34 +389,6 @@ func (s *Service) renameCredential(ctx context.Context, plan *RenamePlan, v *vau
 		res.Warnings = append(res.Warnings, warning)
 	}
 	return res, nil
-}
-
-// syncRenamedEntry hands the entry of cred, renamed from one name to another in the vault, and the approvals
-// to a vault process that holds the vault unlocked, and returns its warning. The entry's secrets are handed
-// only for a vault credential; for any other the approvals alone are.
-func (s *Service) syncRenamedEntry(ctx context.Context, v *vault.Vault, cfg *config.Config, cred config.Credential,
-	from, to string) string {
-	return s.SyncVaultProcess(ctx, func(ctx context.Context, client *vaultproc.Client) error {
-		if cred.Type != config.CredentialTypeVault {
-			return nil
-		}
-		for _, role := range vaultRoles(cfg, cred) {
-			value, found, _, err := v.Get(to, role, nil)
-			if err != nil {
-				return err
-			}
-			if !found {
-				continue
-			}
-			if err := client.Set(ctx, to, role, value); err != nil {
-				return err
-			}
-			if err := client.Delete(ctx, from, role); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
 }
 
 // moveKeyring writes every role of roles the system keyring holds under the old name of plan under the new

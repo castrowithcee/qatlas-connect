@@ -574,8 +574,8 @@ func originOf(raw string) (string, error) {
 	return parsed.Scheme + "://" + parsed.Host, nil
 }
 
-// transport carries every Twenty request. A nil value is Go's default transport; the package's own tests
-// replace it with recorded responses.
+// transport carries every Twenty request. A nil value is the provider core's transport; the package's
+// own tests replace it with recorded responses.
 var transport http.RoundTripper
 
 // TestConnection verifies that the workspace behind one connection can serve this provider at all: its

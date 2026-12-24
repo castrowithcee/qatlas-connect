@@ -132,8 +132,8 @@ func TestSetSecretKeyring(t *testing.T) {
 	if f.secrets.entries["reader.token-id"] != canary {
 		t.Errorf("entries = %v, want the secret stored", f.secrets.entries)
 	}
-	if out.ProcessWarning != "" || len(out.Approval.Approved) != 0 {
-		t.Errorf("outcome = %+v, want nothing to hand on or approve for a keyring secret", out)
+	if len(out.Approval.Approved) != 0 {
+		t.Errorf("outcome = %+v, want nothing to approve for a keyring secret", out)
 	}
 }
 
@@ -484,7 +484,7 @@ func TestSecretWriteApprovalPolicies(t *testing.T) {
 		if err := v.Set("c-other", "token-id", "synthetic-old", offer); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+		if _, err := approval.Approve(cfg, v, nil); err != nil {
 			t.Fatal(err)
 		}
 		secrets := &vaultSecrets{fakeSecrets: *newFakeSecrets(), v: v}

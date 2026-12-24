@@ -30,12 +30,41 @@ func bookTargetSource(entries []config.TargetEntry, listErr error) manage.Target
 }
 
 // draftForm is a draft of a new service and a new env credential, which has no unsaved secret.
-func draftForm() url.Values {
+func draftForm(s *Server) url.Values {
+	rev, _ := s.svc.Revision()
 	return url.Values{
+		"cfgver":   {string(rev)},
 		"provider": {"book"}, "service": {newServiceChoice}, "svcname": {"books"},
 		"credential": {newCredentialChoice}, "credname": {"cred"}, "credstorage": {"env"},
 		"envname_token-id": {"BOOK_ID"}, "envname_token-secret": {"BOOK_SECRET"},
 		"kind": {"shelf"},
+	}
+}
+
+// The list reads the secret for the address the page shows, so a configuration that changed since is refused.
+func TestTargetListRefusesAChangedConfiguration(t *testing.T) {
+	s, _, _, _ := newConnectionTestServer(t, nil)
+	read := false
+	s.svc = s.svc.WithTargetSource(manage.TargetSource{
+		Browses: func(string) bool { return true },
+		List: func(context.Context, *config.Resolved, *secret.Resolver, config.TargetListRequest) (config.TargetPage, error) {
+			read = true
+			return config.TargetPage{}, nil
+		},
+		ResolveURL: func(context.Context, *config.Resolved, *secret.Resolver, string, string) ([]config.TargetEntry, error) {
+			read = true
+			return nil, nil
+		},
+	})
+	cookie, csrf := coupleAndApprove(t, s, nil)
+	for version, want := range map[string]int{"another": http.StatusConflict, "": http.StatusBadRequest} {
+		form := draftForm(s)
+		form.Set("cfgver", version)
+		for _, path := range []string{targetListPath, targetResolvePath} {
+			if rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form); rec.Code != want || read {
+				t.Errorf("%s with version %q = %d, read %v, want %d", path, version, rec.Code, read, want)
+			}
+		}
 	}
 }
 
@@ -47,7 +76,7 @@ func TestTargetListJSON(t *testing.T) {
 	}, nil))
 	cookie, csrf := coupleAndApprove(t, s, nil)
 
-	rec := s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, draftForm())
+	rec := s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, draftForm(s))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
 	}
@@ -75,7 +104,7 @@ func TestTargetResolveJSON(t *testing.T) {
 	s.svc = s.svc.WithTargetSource(bookTargetSource([]config.TargetEntry{{Target: "shelf/a", Name: "A", Kind: "shelf"}}, nil))
 	cookie, csrf := coupleAndApprove(t, s, nil)
 
-	form := draftForm()
+	form := draftForm(s)
 	form.Set("url", "https://books.example.test/shelves/a")
 	rec := s.postForm(t, targetResolvePath, s.addr, cookie, "http://"+s.addr, csrf, form)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"shelf/a"`) {
@@ -93,12 +122,12 @@ func TestTargetEndpointsRefuseWithoutGuards(t *testing.T) {
 	origin := "http://" + s.addr
 	for _, path := range []string{targetListPath, targetResolvePath} {
 		for name, rec := range map[string]*httptest.ResponseRecorder{
-			"no session":   s.postForm(t, path, s.addr, nil, origin, csrf, draftForm()),
-			"wrong origin": s.postForm(t, path, s.addr, cookie, "http://evil.example", csrf, draftForm()),
-			"no origin":    s.postForm(t, path, s.addr, cookie, "", csrf, draftForm()),
-			"no csrf":      s.postForm(t, path, s.addr, cookie, origin, "", draftForm()),
-			"wrong csrf":   s.postForm(t, path, s.addr, cookie, origin, "nope", draftForm()),
-			"wrong host":   s.postForm(t, path, "evil.example:80", cookie, origin, csrf, draftForm()),
+			"no session":   s.postForm(t, path, s.addr, nil, origin, csrf, draftForm(s)),
+			"wrong origin": s.postForm(t, path, s.addr, cookie, "http://evil.example", csrf, draftForm(s)),
+			"no origin":    s.postForm(t, path, s.addr, cookie, "", csrf, draftForm(s)),
+			"no csrf":      s.postForm(t, path, s.addr, cookie, origin, "", draftForm(s)),
+			"wrong csrf":   s.postForm(t, path, s.addr, cookie, origin, "nope", draftForm(s)),
+			"wrong host":   s.postForm(t, path, "evil.example:80", cookie, origin, csrf, draftForm(s)),
 		} {
 			if rec.Code != http.StatusForbidden {
 				t.Fatalf("%s %s: status = %d, want 403", path, name, rec.Code)
@@ -117,7 +146,7 @@ func TestTargetEndpointNeedsAdminApproval(t *testing.T) {
 	cookie, csrf := coupleAndApprove(t, s, nil) // coupled, but not approved
 	origin := "http://" + s.addr
 
-	rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm())
+	rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm(s))
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"admin-required"`) ||
 		strings.Contains(rec.Body.String(), `"entries"`) {
 		t.Fatalf("unapproved: status = %d, body: %s", rec.Code, rec.Body.String())
@@ -125,7 +154,7 @@ func TestTargetEndpointNeedsAdminApproval(t *testing.T) {
 	if err := s.VerifyAndGrantAdmin(syntheticPassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm()); rec.Code != http.StatusOK {
+	if rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm(s)); rec.Code != http.StatusOK {
 		t.Fatalf("approved: status = %d, body: %s", rec.Code, rec.Body.String())
 	}
 }
@@ -139,10 +168,10 @@ func TestTargetReadSpendsOneShotApproval(t *testing.T) {
 	cookie, csrf := coupleAndApprove(t, s, v)
 	origin := "http://" + s.addr
 
-	if rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm()); rec.Code != http.StatusOK {
+	if rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm(s)); rec.Code != http.StatusOK {
 		t.Fatalf("first read status = %d, body: %s", rec.Code, rec.Body.String())
 	}
-	if rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm()); rec.Code != http.StatusForbidden {
+	if rec := s.postForm(t, targetListPath, s.addr, cookie, origin, csrf, draftForm(s)); rec.Code != http.StatusForbidden {
 		t.Fatalf("second read status = %d, want 403", rec.Code)
 	}
 }
@@ -152,7 +181,7 @@ func TestTargetUnsavedSecretIsCodeAndText(t *testing.T) {
 	s.svc = s.svc.WithTargetSource(bookTargetSource(nil, nil))
 	cookie, csrf := coupleAndApprove(t, s, nil)
 
-	form := draftForm()
+	form := draftForm(s)
 	form.Set("credstorage", "keyring")
 	rec := s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, form)
 	var got targetErrorResponse
@@ -169,7 +198,7 @@ func TestTargetProviderErrorTextIsFixed(t *testing.T) {
 	s, _, _, _ := newConnectionTestServer(t, nil)
 	s.svc = s.svc.WithTargetSource(bookTargetSource(nil, context.DeadlineExceeded))
 	cookie, csrf := coupleAndApprove(t, s, nil)
-	rec := s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, draftForm())
+	rec := s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, draftForm(s))
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), `"timeout"`) {
 		t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
 	}

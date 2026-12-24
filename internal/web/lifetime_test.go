@@ -32,14 +32,21 @@ func (h heldStore) Set(key, value string) error {
 	return h.MemoryStore.Set(key, value)
 }
 
-func newHeldServer(t *testing.T) (*Server, *config.Store, heldStore) {
+// newHeldServer returns a server over a heldStore, and what is closed once its one request was handled: closing
+// the server does not end a handler, which still writes below the directory of the test.
+func newHeldServer(t *testing.T) (*Server, *config.Store, heldStore, <-chan struct{}) {
 	t.Helper()
 	s, store, mem, _ := newCredentialTestServer(t, nil)
 	held := heldStore{mem, make(chan struct{}, 1), make(chan struct{})}
 	red := &redact.Redactor{}
 	s.secrets = secret.NewWith(func(string) string { return "" }, held, nil, red)
 	s.svc = manage.New(store, s.secrets, connlog.SurfaceWeb, red)
-	return s, store, held
+	next, handled := s.http.Handler, make(chan struct{})
+	s.http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(handled)
+		next.ServeHTTP(w, r)
+	})
+	return s, store, held, handled
 }
 
 // postCredential sends the form of a new keyring credential over a real connection.
@@ -72,7 +79,7 @@ func TestStoppingWaitsForASaveInFlight(t *testing.T) {
 			old := saveWait
 			saveWait = tt.wait
 			t.Cleanup(func() { saveWait = old })
-			s, store, held := newHeldServer(t)
+			s, store, held, handled := newHeldServer(t)
 			cookie, csrf := coupleAndApprove(t, s, nil)
 			page := s.request(t, http.MethodGet, "/credentials/new?provider=wiki", s.addr, cookie, nil).Body.String()
 			cfgver := extractHiddenValue(t, page, "cfgver")
@@ -95,6 +102,7 @@ func TestStoppingWaitsForASaveInFlight(t *testing.T) {
 			if tt.held {
 				<-done
 				close(held.release)
+				<-handled
 				<-status
 				return
 			}
