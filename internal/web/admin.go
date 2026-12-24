@@ -171,6 +171,7 @@ func (s *Server) withSessionGuard(next http.HandlerFunc) http.HandlerFunc {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		liftReadDeadline(w)
 		if !s.validCSRF(r.PostFormValue("csrf")) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return

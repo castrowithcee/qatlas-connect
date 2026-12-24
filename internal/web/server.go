@@ -140,6 +140,8 @@ type Server struct {
 	// two concurrent writes from the same session can never interleave.
 	writeMu sync.Mutex
 
+	closing sync.Once
+
 	// checkMu makes a request wait for a check of the vault key already in flight instead of passing it.
 	// It is taken before writeMu, never while holding it.
 	checkMu sync.Mutex
@@ -215,7 +217,8 @@ func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 		_ = listener.Close()
 		return nil, err
 	}
-	s.http = &http.Server{Handler: s.mux()}
+	s.http = &http.Server{Handler: withoutReadDeadline(s.mux()), ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout: readTimeout, IdleTimeout: idleTimeout}
 	return s, nil
 }
 
@@ -274,7 +277,8 @@ func (s *Server) Coupled() <-chan struct{} { return s.coupled }
 func (s *Server) Addr() string { return s.addr }
 
 // Run serves requests until ctx is cancelled, then closes the listener and discards the session and
-// token, so nothing of this run answers again. It never terminates the process and never takes over a
+// token, so nothing of this run answers again, and returns once a save in flight ended (see finishSave).
+// It never terminates the process and never takes over a
 // port another process already holds: New already bound the actual port before Run is called.
 func (s *Server) Run(ctx context.Context) error {
 	errCh := make(chan error, 1)
@@ -296,8 +300,11 @@ func (s *Server) Run(ctx context.Context) error {
 // close shuts the listener down and discards every credential of this run, so a request arriving after
 // Close is never coupled and never sees the overview again. It also discards this run's admin approval,
 // whatever it was: stopping the process is exactly what "stopping the process discards the approval" means.
-func (s *Server) close() {
-	_ = s.http.Close()
+// The connections stay open until a save in flight ended.
+func (s *Server) close() { s.closing.Do(s.stop) }
+
+func (s *Server) stop() {
+	_ = s.listener.Close()
 	s.mu.Lock()
 	s.tokenUsed = true
 	s.sessionSet = false
@@ -311,6 +318,8 @@ func (s *Server) close() {
 	if consent != nil {
 		consent.consent.Close()
 	}
+	s.finishSave()
+	_ = s.http.Close()
 }
 
 // setNotice stores text as the coupled session's own one-time hint, replacing whatever it held before.
