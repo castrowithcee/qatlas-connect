@@ -40,6 +40,10 @@
 // refused instead of falling back to COPY and a folder-wide EXPUNGE. A change whose outcome is unknown (timeout, dropped connection, unreadable answer) is
 // never repeated; the error says it may have been applied.
 //
+// A Variant with ManageFolders also creates, renames, and deletes folders and copies a message, each with one
+// request. A rename or delete reads the whole folder tree first and refuses INBOX, the trash, drafts, and Sent
+// folders, their parents, and any folder above one the connection may not change.
+//
 // A draft is built from typed fields only (recipients as plain addresses, subject, text, and attachments from a
 // released local file or inline base64) with the standard library's MIME packages: From is the connection's
 // mailbox, Date and Message-ID are generated, every header value is free of control characters, and no
