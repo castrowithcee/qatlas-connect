@@ -118,6 +118,8 @@ const (
 	gateEnv = "QATLAS_CLI_TEST_GATE"
 	// invokeInVaultEnv set to 1 switches invokeInVaultProcess on in the helper processes, vault processes included.
 	invokeInVaultEnv = "QATLAS_CLI_TEST_INVOKE_IN_VAULT"
+	// heldToolsEnv set to 1 gives the helper processes the held tools in place of every other one.
+	heldToolsEnv = "QATLAS_CLI_TEST_HELD_TOOLS"
 )
 
 // prepareAsQatlas does what the program does before Run.
@@ -136,8 +138,11 @@ func prepareAsQatlas() {
 	}
 }
 
-// applyVaultVariables applies invokeInVaultEnv and oldVaultVersionEnv.
+// applyVaultVariables applies invokeInVaultEnv, heldToolsEnv and oldVaultVersionEnv.
 func applyVaultVariables() {
+	if os.Getenv(heldToolsEnv) == "1" {
+		registryForRun = heldRegistry
+	}
 	invokeInVaultProcess = os.Getenv(invokeInVaultEnv) == "1"
 	if version, err := strconv.Atoi(os.Getenv(oldVaultVersionEnv)); err == nil {
 		vaultproc.SpeakVersionForTests(version)
