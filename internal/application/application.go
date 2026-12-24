@@ -1492,32 +1492,10 @@ func (c *Core) unknownConnection(selector string) error {
 }
 
 func (c *Core) connection(name string) (*config.Resolved, error) {
-	connection, ok := c.config.Connections[name]
-	if !ok {
+	if _, ok := c.config.Connections[name]; !ok {
 		return nil, c.unknownConnection(name)
 	}
-	service := c.config.Services[connection.Service]
-	resolved := &config.Resolved{
-		Name: name, ID: connection.ID, Provider: service.Provider, BaseURL: c.config.ServiceBaseURL(service), Options: service.Options,
-		Addresses: c.config.ServiceAddresses(service),
-		Target:    connection.Target, Targets: append([]string(nil), connection.Targets...),
-		Exclude: connection.ExcludeValues(),
-		Service: connection.Service, Credential: connection.Credential, CACertificates: service.CACertificates,
-		Secrets:        c.config.Credentials[connection.Credential],
-		Effects:        c.config.ConnectionEffects(name),
-		Tools:          connection.ToolsList(),
-		Paths:          append([]string(nil), connection.Paths...),
-		Files:          connection.Files.Clone(),
-		ForwardSecrets: append([]string(nil), connection.ForwardSecrets...),
-		Forward:        c.config.ForwardCredentials(connection),
-		TokenScopes:    c.config.TokenScopes(name),
-		Disabled:       connection.Disabled,
-		ActiveUntil:    connection.ActiveUntilCanonical(),
-		ServiceAccount: connection.ServiceAccount, Identifiers: c.config.IdentifierRoles(service.Provider),
-		SecretRoles: c.config.ProviderSecretRoles(service.Provider),
-	}
-	resolved.HoldOutdatedTargets(connection)
-	return resolved, nil
+	return c.config.ResolveForApproval(name, "")
 }
 
 // connectionRefs is the described form of connectionNames: the same routes in the same order, each with
