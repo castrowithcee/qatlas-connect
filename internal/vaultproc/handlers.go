@@ -423,6 +423,8 @@ func handoverResult(result kitvaultproc.HandoverResult, verified bool) (string, 
 		return "release-unverified", true
 	case kitvaultproc.HandoverNotVerified:
 		return "release-unverified", true
+	case kitvaultproc.HandoverOlder:
+		return "release-older", true
 	case kitvaultproc.HandoverProgramUnchanged:
 		return "program-unchanged", true
 	case kitvaultproc.HandoverProgramMismatch:
