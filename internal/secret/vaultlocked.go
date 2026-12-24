@@ -7,11 +7,12 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
-// VaultLockedError reports that a vault is encrypted and locked, no vault process holds it unlocked, and no
-// terminal was attached to ask for its passphrase, or that the vault has no passphrase yet. It is its own
-// type, kept apart from MissingSecretError, so it keeps the runtime exit code the process already leaves for a
-// locked credential store, rather than the usage exit code a missing secret gets: a locked vault is not a
-// configuration problem, and a person who unlocks it and retries needs no configuration change.
+// VaultLockedError reports that a vault is encrypted and locked, no vault process holds it unlocked, and its
+// passphrase was not asked for, because this is a tool call or no terminal is attached, or that the vault
+// has no passphrase yet. It is its own type, kept apart from MissingSecretError, so it keeps the runtime exit
+// code the process already leaves for a locked credential store, rather than the usage exit code a missing
+// secret gets: a locked vault is not a configuration problem, and a person who unlocks it and retries needs
+// no configuration change.
 //
 // Credential and Role name the secret an access was resolving when the vault turned out to be locked; both
 // are empty when the locked vault itself, rather than one secret in it, was the target, for example
@@ -37,8 +38,7 @@ func (e *VaultLockedError) Error() string {
 	case e.Credential == "":
 		return "the vault is locked, and no terminal is attached to ask for its passphrase" + lockedKeptNote
 	}
-	return fmt.Sprintf("the vault holding the secret of %s.%s is locked, and no terminal is attached to ask "+
-		"for its passphrase%s", e.Credential, e.Role, lockedKeptNote)
+	return fmt.Sprintf("the vault holding the secret of %s.%s is locked%s", e.Credential, e.Role, lockedKeptNote)
 }
 
 func (e *VaultLockedError) Unwrap() error {
