@@ -37,6 +37,7 @@ var proofExceptions = map[string]string{
 	"LockVaultProcess":        "locking only takes access away",
 	"OpenWithMachineKey": "no person is there to give a proof: the vault's own setting opens it, for its process, and " +
 		"the unlock only stores the rotated tokens that waited for it",
+	"HandOverNewVault":         "it only hands over the vault this process unlocked itself, and writes nothing",
 	"FollowKeyMove":            "it replaces a vault process that holds the vault's earlier key",
 	"ReplaceEarlierKeyProcess": "it replaces a vault process that holds the vault's earlier key",
 	"TestConnection":           "it reads the provider and writes only the entry of the test into the log",

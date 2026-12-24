@@ -90,6 +90,19 @@ func (m *Model) startVaultProcess() tea.Cmd {
 	}
 }
 
+// handOverVault starts this window's hold on the key it just unlocked or made and hands the vault to a vault
+// process; the vault counts as busy until handleVaultProcessStarted.
+func (m *Model) handOverVault() tea.Cmd {
+	m.vaultProcessUnlocked, m.vaultProcessEndsAt, m.vaultKeptByProcess = false, time.Time{}, false
+	m.beginWindowKey()
+	cmd := m.startVaultProcess()
+	m.vaultBusy = cmd != nil
+	if cmd == nil {
+		m.busy = ""
+	}
+	return cmd
+}
+
 // handleVaultProcessStarted reports a failed hand-off as a warning, never blocking anything the unlock
 // itself already finished: the vault stays unlocked in this process either way. The process it handed to is
 // the first one this window has seen since its unlock; an answer asked during the hand-off is dropped.

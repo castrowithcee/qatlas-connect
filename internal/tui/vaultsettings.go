@@ -401,8 +401,12 @@ func (m *Model) handleVaultAction(msg vaultActionMsg) tea.Cmd {
 		m.startAdminSession(msg.proof)
 	}
 
+	var handOver tea.Cmd
+	if msg.err == nil && msg.action == vaultActionCreate {
+		handOver = m.handOverVault()
+	}
 	if msg.err == nil && msg.next != nil {
-		return msg.next()
+		return tea.Batch(handOver, msg.next())
 	}
 	if m.section != sectionVault || m.screen != screenForm {
 		return nil

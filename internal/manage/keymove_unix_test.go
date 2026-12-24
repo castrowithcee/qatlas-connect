@@ -4,6 +4,7 @@ package manage
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -64,6 +65,56 @@ func TestFollowKeyMoveReplacesTheProcessOfTheEarlierKey(t *testing.T) {
 	}
 	if notice := f.svc.FollowKeyMove(context.Background()); notice != "" {
 		t.Fatalf("FollowKeyMove() with a process of the new key = %q, want nothing done", notice)
+	}
+}
+
+// The vault of a first setup is handed to a vault process, and a failed start is
+// a warning with the way out.
+func TestHandOverNewVaultStartsAProcess(t *testing.T) {
+	runtimeDir, err := os.MkdirTemp("/tmp", "qm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(runtimeDir) })
+	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
+
+	f := newFixture(t)
+	v := vault.New(filepath.Dir(f.path))
+	if _, err := CreateVault(v, "synthetic-passphrase"); err != nil {
+		t.Fatal(err)
+	}
+	f.secrets.vault = v
+	f.svc = New(f.store, f.secrets, connlog.SurfaceWeb, f.red).WithVaultProcessSupport(true)
+	original := startVaultProcess
+	t.Cleanup(func() { startVaultProcess = original })
+
+	startVaultProcess = func(context.Context, string, vault.Snapshot, *vaultproc.Client) (vaultproc.Status, error) {
+		return vaultproc.Status{}, errors.New("no process today")
+	}
+	if got := f.svc.HandOverNewVault(context.Background()); !strings.HasPrefix(got, "warning: ") ||
+		!strings.Contains(got, "no process today") || !strings.Contains(got, "qconnect vault unlock") {
+		t.Fatalf("HandOverNewVault() without a process = %q", got)
+	}
+
+	startedFor := ""
+	startVaultProcess = func(ctx context.Context, configPath string, snap vault.Snapshot,
+		client *vaultproc.Client) (vaultproc.Status, error) {
+		startedFor = configPath
+		serveSnapshotOf(t, v.Dir(), snap)
+		return client.Status(ctx)
+	}
+	if got := f.svc.HandOverNewVault(context.Background()); got != "" || startedFor != f.svc.Path() {
+		t.Fatalf("HandOverNewVault() = %q, started for %q", got, startedFor)
+	}
+	client, err := vaultproc.ProcessClientOf(vault.New(filepath.Dir(f.path)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Status(context.Background()); err != nil {
+		t.Fatalf("Status() = %v, want the vault open for calls", err)
+	}
+	if got := f.svc.WithVaultProcessSupport(false).HandOverNewVault(context.Background()); got != "" {
+		t.Fatalf("HandOverNewVault() without vault processes = %q", got)
 	}
 }
 
