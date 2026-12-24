@@ -45,7 +45,8 @@ func TestServiceCertificatesPageSetsShowsAndRemoves(t *testing.T) {
 		t.Fatalf("GET status = %d, body: %s", page.Code, page.Body.String())
 	}
 	form := url.Values{"cfgver": {extractHiddenValue(t, page.Body.String(), "cfgver")}, "pem": {certs}}
-	if rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form); rec.Code != http.StatusSeeOther {
+	rec := s.postForm(t, path, s.addr, cookie, "http://"+s.addr, csrf, form)
+	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("set status = %d, body: %s", rec.Code, rec.Body.String())
 	}
 	cfg, _ = store.Load()
@@ -59,7 +60,7 @@ func TestServiceCertificatesPageSetsShowsAndRemoves(t *testing.T) {
 	if len(report.Open) != 1 || !approvalChangeHasField(report.Open[0], approval.FieldCACertificates) {
 		t.Fatalf("open = %+v, want shelf-conn waiting for the certificates", report.Open)
 	}
-	page = s.request(t, http.MethodGet, path, s.addr, cookie, nil)
+	page = s.request(t, http.MethodGet, rec.Header().Get("Location"), s.addr, cookie, nil)
 	body := page.Body.String()
 	if !strings.Contains(body, "O=Acme Co") || !strings.Contains(body, "wait for approval: shelf-conn") {
 		t.Errorf("page lacks the certificate or the open connection:\n%s", body)
