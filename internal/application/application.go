@@ -57,6 +57,7 @@ type Core struct {
 	invokeClient *invokelog.ClientInfo
 	requests     *accessrequest.Queue
 	late         lateWrites
+	delegation   delegation
 
 	// clock supplies the time a connection's active_until is judged at; time.Now unless a test replaces it.
 	clock func() time.Time
@@ -1196,10 +1197,12 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	value, err := c.callHandler(secret.WithoutPassphrasePrompt(handlerCtx), handler, resolved, request.Arguments)
-	if err != nil {
-		return InvokeResponse{}, mapLocalFileError(descriptor, err)
-	}
+	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request)
+}
+
+// respond makes the response of a call from what its handler returned.
+func (c *Core) respond(descriptor capability.Descriptor, resolved *config.Resolved, request InvokeRequest,
+	value any) (InvokeResponse, error) {
 	normalized, err := normalize(value)
 	if err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)
@@ -1344,8 +1347,12 @@ func newRequestID() (string, error) {
 	return hex.EncodeToString(value[:]), nil
 }
 
-// writeOutcome completes event with how the call ended and writes it.
+// writeOutcome completes event with how the call ended and writes it, unless the vault process, which ran the
+// call, already did.
 func (c *Core) writeOutcome(event auditEvent, err *error) {
+	if c.delegation.told {
+		return
+	}
 	event.Result, event.Time = auditResult(*err), time.Now().UTC()
 	c.writeAudit(event)
 }
