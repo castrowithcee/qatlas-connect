@@ -26,7 +26,7 @@ var proofReads = []string{
 	"NewConfig", "OpenRequests", "Path", "PlanAdopt", "PlanFinding", "PlanImport", "PlanImportFile", "PlanRename", "PlanRevertRename",
 	"PreviewExport",
 	"PreviewRequestDecision", "Revision", "RevisionOf",
-	"WithConsentSource", "WithRequests", "WithSecrets", "WithServerLookup", "WithTargetSource", "WithVaultProcessSupport",
+	"WithConnectionCheck", "WithConsentSource", "WithRequests", "WithSecrets", "WithServerLookup", "WithTargetSource", "WithVaultProcessSupport",
 }
 
 // proofExceptions write without a proof, each for its reason.
@@ -39,6 +39,7 @@ var proofExceptions = map[string]string{
 		"the unlock only stores the rotated tokens that waited for it",
 	"FollowKeyMove":            "it replaces a vault process that holds the vault's earlier key",
 	"ReplaceEarlierKeyProcess": "it replaces a vault process that holds the vault's earlier key",
+	"TestConnection":           "it reads the provider and writes only the entry of the test into the log",
 }
 
 // proofByVault carry their proof with the vault: they write only once it says that a person set or gave its

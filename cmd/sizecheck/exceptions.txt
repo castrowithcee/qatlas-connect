@@ -217,7 +217,6 @@ internal/config/store_test.go:TestCRUD 87 15
 internal/config/store_test.go:TestFailedSaveLeavesTargetIntact 72 8
 internal/connlog/connlog_test.go:TestRecordRequestWritesOneEntryPerTool 47 16
 internal/invokelog/activity.go:DailyActivity 67 29
-internal/invokelog/invokelog.go 642
 internal/invokelog/invokelog.go:(Fields).Validate 112 77
 internal/invokelog/invokelog_test.go:TestSizeCountersAreAdditive 39 17
 internal/invokelog/invokelog_test.go:TestValidateToolRequestEvents 69 16

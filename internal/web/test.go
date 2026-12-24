@@ -16,9 +16,8 @@ import (
 const connectionTestTimeout = 30 * time.Second
 
 // handleTestConnection runs this run's injected Tester (see New) for one saved connection, over the same
-// path internal/tui's own Connections section runs it: cfg.Resolve, the run's own resolver, and
-// Registry.TestConnection, all inside the Tester this package never builds itself (see
-// internal/cli/web.go's own connectionTester). It writes nothing, so it needs only withSessionGuard, not
+// path internal/tui's own Connections section runs it (manage.Service.TestConnection), which this package
+// gets as its Tester. It changes nothing but the invocation log, so it needs only withSessionGuard, not
 // withAdminProof: an encrypted vault's admin approval protects what a mutation may do, not a read-only
 // probe of a connection already saved. No retry is automatic; a person presses the button again for that.
 func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
@@ -43,12 +42,16 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), connectionTestTimeout)
 	defer cancel()
-	class, err := s.tester(ctx, name)
+	class, warning, err := s.tester(ctx, name)
 	providerName := "the provider"
 	if metadata, found := cfg.ProviderMetadata(cfg.Services[conn.Service].Provider); found {
 		providerName = metadata.Name
 	}
-	s.renderConnectionResult(w, cfg, name, conn, "", testResultText(class, err, providerName, s.redact))
+	result := testResultText(class, err, providerName, s.redact)
+	if warning != "" {
+		result += " (" + warning + ")"
+	}
+	s.renderConnectionResult(w, cfg, name, conn, "", result)
 }
 
 // testResultText turns a Tester's own outcome into the one line the result page shows, redacted exactly

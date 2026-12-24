@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -415,6 +414,7 @@ func runTUI(opts *Options, reg *capability.Registry, buildVersion string) error 
 	}
 	svc := manage.New(store, secrets, connlog.SurfaceTUI, opts.Redactor).
 		WithTargetSource(targetSource(opts, reg)).
+		WithConnectionCheck(connectionCheck(opts, reg)).
 		WithConsentSource(reg.OAuth).
 		WithRequests(requests)
 	// Device-local preferences live beside the configuration and are not part of it. A missing or
@@ -427,7 +427,7 @@ func runTUI(opts *Options, reg *capability.Registry, buildVersion string) error 
 		locking.svc = svc
 	}
 	return classifyUserError(tui.Run(tui.Options{
-		Service: svc, Store: store, Tester: connectionTester(store, opts, reg), Secrets: secrets,
+		Service: svc, Store: store, Tester: editorTester(svc), Secrets: secrets,
 		Redactor: opts.Redactor, Version: buildVersion, Updater: updater, Restart: tuiRestart(restartArgs(opts)),
 		SelfTest: tuiSelfTest(buildVersion), Prefs: prefs, PrefsWarnings: prefsWarnings,
 		SavePrefs: func(base, next kitprefs.Prefs) (kitprefs.Prefs, error) {
@@ -449,7 +449,7 @@ func tuiPrefsPath(configPath string) string { return kitprefs.Path(filepath.Dir(
 // MCP; a person unlocks it first with 'qconnect vault unlock'. Storing a new secret is unaffected: it always
 // queues as a pending entry the vault's public key can take, whatever state the vault is in, and the
 // editor's own credential form asks for the passphrase of a vault it is creating itself without ever asking
-// this terminal either. opts.resolver caches its result, so this is the same instance connectionTester's
+// this terminal either. opts.resolver caches its result, so this is the same instance connectionCheck's
 // own opts.resolver() call reads back, and both stay free of the terminal ask.
 func tuiSecrets(opts *Options) (*secret.Resolver, error) {
 	secrets, err := opts.resolver()
@@ -462,20 +462,10 @@ func tuiSecrets(opts *Options) (*secret.Resolver, error) {
 	return secrets, nil
 }
 
-// connectionTester binds the editor, or the browser's own result page (see internal/cli/web.go, which
-// converts this same func value to web.Tester), to the shared core function. Neither the editor nor
-// internal/web knows any provider; only this func value, built in this package, does.
-func connectionTester(store *config.Store, opts *Options, reg *capability.Registry) tui.Tester {
-	return func(ctx context.Context, connection string) (provider.Class, error) {
-		cfg, err := store.Load()
-		if err != nil {
-			return "", err
-		}
-		resolved, err := cfg.Resolve(connection, "")
-		if err != nil {
-			return "", err
-		}
-		cfg.ApplyRunningTools(resolved, time.Now())
+// connectionCheck binds the management core's connection test to the registry, with this run's own
+// resolver. Neither the editor nor internal/web knows any provider.
+func connectionCheck(opts *Options, reg *capability.Registry) manage.ConnectionCheck {
+	return func(ctx context.Context, resolved *config.Resolved) (provider.Class, error) {
 		secrets, err := opts.resolver()
 		if err != nil {
 			return "", err
@@ -491,8 +481,16 @@ func connectionTester(store *config.Store, opts *Options, reg *capability.Regist
 	}
 }
 
+// editorTester is the editor's view of the test. Like a target choice there, it shows no log warning.
+func editorTester(svc *manage.Service) tui.Tester {
+	return func(ctx context.Context, connection string) (provider.Class, error) {
+		class, _, err := svc.TestConnection(ctx, connection)
+		return class, err
+	}
+}
+
 // targetSource binds the management core's target choice to the registry's target browsers, the way
-// connectionTester binds the test. Surfaces reach it only through the manage.Service it is attached to. A
+// connectionCheck binds the test. Surfaces reach it only through the manage.Service it is attached to. A
 // resolver the core hands over is the only one the read uses; without one it is this run's own.
 func targetSource(opts *Options, reg *capability.Registry) manage.TargetSource {
 	return manage.TargetSource{

@@ -64,11 +64,11 @@ func TestConnectionResultOffersTestButtonOnlyWithATester(t *testing.T) {
 // TestConnectionTestButtonSucceeds proves a successful test, run through the injected Tester over the
 // session-guarded route, shows a plain success line.
 func TestConnectionTestButtonSucceeds(t *testing.T) {
-	tester := Tester(func(_ context.Context, connection string) (provider.Class, error) {
+	tester := Tester(func(_ context.Context, connection string) (provider.Class, string, error) {
 		if connection != "book-conn" {
 			t.Fatalf("tester called with connection = %q, want book-conn", connection)
 		}
-		return provider.ClassOK, nil
+		return provider.ClassOK, "", nil
 	})
 	s, store, _, _ := newConnectionTestServer(t, nil, tester)
 	seedBookConnection(t, store, "book-conn")
@@ -98,11 +98,11 @@ func TestConnectionTestButtonRedactsError(t *testing.T) {
 	red := &redact.Redactor{}
 	resolver := secret.NewWith(func(string) string { return "" }, secret.NewMemoryStore(), nil, red)
 
-	tester := Tester(func(context.Context, string) (provider.Class, error) {
+	tester := Tester(func(context.Context, string) (provider.Class, string, error) {
 		// Stands in for a resolver that read a real secret before the provider rejected it: the redactor
 		// already knows the value by the time the error carrying it reaches this run.
 		red.Add(testerCanarySecret)
-		return "", fmt.Errorf("auth failed with token %s", testerCanarySecret)
+		return "", "", fmt.Errorf("auth failed with token %s", testerCanarySecret)
 	})
 	s, err := New(fixedOverview(testOverview()), nil, manage.New(store, resolver, connlog.SurfaceWeb, red), resolver, red, tester)
 	if err != nil {
@@ -129,7 +129,7 @@ func TestConnectionTestButtonRedactsError(t *testing.T) {
 // mutating route without a coupled session or without the session's own CSRF value, even though it writes
 // nothing itself.
 func TestConnectionTestButtonRequiresSessionAndCSRF(t *testing.T) {
-	tester := Tester(func(context.Context, string) (provider.Class, error) { return provider.ClassOK, nil })
+	tester := Tester(func(context.Context, string) (provider.Class, string, error) { return provider.ClassOK, "", nil })
 	s, store, _, _ := newConnectionTestServer(t, nil, tester)
 	seedBookConnection(t, store, "book-conn")
 
@@ -154,5 +154,57 @@ func TestTestResultTextUsesTheSharedExplanation(t *testing.T) {
 		if got := testResultText(class, nil, "Wiki", func(s string) string { return s }); got != want {
 			t.Errorf("class %q: got %q, want %q", class, got, want)
 		}
+	}
+}
+
+// Each test the button runs leaves one entry, and a log that cannot be written is told beside the result.
+func TestConnectionTestButtonLogsEachTest(t *testing.T) {
+	s, store, _, path := newConnectionTestServer(t, nil)
+	seedBookConnection(t, store, "book-conn")
+	class := provider.ClassOK
+	s.tester = s.svc.WithConnectionCheck(func(context.Context, *config.Resolved) (provider.Class, error) {
+		return class, nil
+	}).TestConnection
+	cookie, csrf := coupleAndApprove(t, s, nil)
+	test := func() string {
+		return s.postForm(t, "/connections/book-conn/test", s.addr, cookie, "http://"+s.addr, csrf, url.Values{}).Body.String()
+	}
+	test()
+	class = provider.ClassAuth
+	test()
+
+	dir := filepath.Join(filepath.Dir(path), "vault", "logs")
+	var logs strings.Builder
+	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		logs.Write(data)
+	}
+	text := logs.String()
+	for _, want := range []string{`"path":"web","operation":"config.connection.test","connection":"book-conn"`,
+		`"result":"success"`, `"result":"auth"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("log lacks %s:\n%s", want, text)
+		}
+	}
+	if got := strings.Count(text, "config.connection.test"); got != 2 {
+		t.Errorf("entries = %d, want 2", got)
+	}
+
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	class = provider.ClassOK
+	if body := test(); !strings.Contains(body, "Test succeeded") || !strings.Contains(body, "could not be logged") {
+		t.Errorf("an unwritable log must keep the result and say so:\n%s", body)
 	}
 }
