@@ -25,6 +25,8 @@ type Variant struct {
 	Submission string
 	// NamedFolders says the connection may name the trash, drafts, and sent folders (Service.NamedFolders).
 	NamedFolders bool
+	// ManageFolders adds the folder changes and messages.copy, and message counts to folders.list.
+	ManageFolders bool
 }
 
 // Tools are the descriptors of one Variant.
@@ -33,17 +35,25 @@ type Tools struct {
 	MessagesFlag, MessagesMove, MessagesDelete, MessagesExpunge capability.Descriptor
 	DraftsCreate, DraftsUpdate, DraftsDelete                    capability.Descriptor
 	MessagesSend, DraftsSend                                    capability.Descriptor
+	// Only with Variant.ManageFolders; else zero.
+	FoldersCreate, FoldersRename, FoldersDelete, MessagesCopy capability.Descriptor
 }
 
 // Tools builds the descriptors.
 func (v Variant) Tools() Tools {
-	return Tools{
+	tools := Tools{
 		FoldersList: v.foldersList(), MessagesList: v.messagesList(), MessagesGet: v.messagesGet(),
 		AttachmentsGet: v.attachmentsGet(), MessagesFlag: v.messagesFlag(), MessagesMove: v.messagesMove(),
 		MessagesDelete: v.messagesDelete(), MessagesExpunge: v.messagesExpunge(),
 		DraftsCreate: v.draftsCreate(), DraftsUpdate: v.draftsUpdate(), DraftsDelete: v.draftsDelete(),
 		MessagesSend: v.messagesSend(), DraftsSend: v.draftsSend(),
 	}
+	if v.ManageFolders {
+		tools.FoldersList = v.countedFoldersList()
+		tools.FoldersCreate, tools.FoldersRename = v.foldersCreate(), v.foldersRename()
+		tools.FoldersDelete, tools.MessagesCopy = v.foldersDelete(), v.messagesCopy()
+	}
+	return tools
 }
 
 // folderOfTask opens the phrase that says which folder is meant for kind; the server's mark follows it.
@@ -89,7 +99,7 @@ func (t Tools) Operations(serviceFor ServiceFunc) []capability.Operation {
 			return invoke(service, ctx, resolved, secrets, red, args)
 		}}
 	}
-	return []capability.Operation{
+	operations := []capability.Operation{
 		op(t.FoldersList, (*Service).InvokeFoldersList),
 		op(t.MessagesList, (*Service).InvokeMessagesList),
 		op(t.MessagesGet, (*Service).InvokeMessagesGet),
@@ -104,12 +114,29 @@ func (t Tools) Operations(serviceFor ServiceFunc) []capability.Operation {
 		op(t.MessagesSend, (*Service).InvokeMessagesSend),
 		op(t.DraftsSend, (*Service).InvokeDraftsSend),
 	}
+	if t.FoldersCreate.ID == "" {
+		return operations
+	}
+	operations[0] = op(t.FoldersList, (*Service).InvokeFoldersListCounted)
+	remove := op(t.FoldersDelete, (*Service).InvokeFoldersDelete)
+	remove.ConfirmationSummary = folderDeleteSummary
+	return append(operations, remove,
+		op(t.FoldersCreate, (*Service).InvokeFoldersCreate),
+		op(t.FoldersRename, (*Service).InvokeFoldersRename),
+		op(t.MessagesCopy, (*Service).InvokeMessagesCopy))
 }
 
 // Profiles are the tool profiles of a mail provider.
 func (t Tools) Profiles() []config.ToolProfile {
 	reading := func(more ...string) []string {
 		return append([]string{t.FoldersList.ID, t.MessagesList.ID, t.MessagesGet.ID, t.AttachmentsGet.ID}, more...)
+	}
+	organise := reading(t.MessagesFlag.ID, t.MessagesMove.ID, t.MessagesDelete.ID)
+	folders := ""
+	if t.FoldersCreate.ID != "" {
+		organise = append(organise, t.FoldersCreate.ID, t.FoldersRename.ID, t.MessagesCopy.ID)
+		folders = "; also creates and renames folders and copies a confirmed message; never deletes a folder, " +
+			"which only a tools list naming folders.delete allows"
 	}
 	return []config.ToolProfile{{
 		ID: "read", Title: "Read folders, messages, and attachments", Recommended: true,
@@ -121,8 +148,8 @@ func (t Tools) Profiles() []config.ToolProfile {
 		ID: "organise", Title: "Read and organise messages",
 		Description: "also sets or clears Seen and Flagged, moves a confirmed message to another folder " +
 			"of the connection, and moves a confirmed message to the trash folder; never removes a " +
-			"message for good, which only a tools list naming messages.expunge allows",
-		Tools: reading(t.MessagesFlag.ID, t.MessagesMove.ID, t.MessagesDelete.ID),
+			"message for good, which only a tools list naming messages.expunge allows" + folders,
+		Tools: organise,
 	}, {
 		ID: "draft", Title: "Read messages and write drafts",
 		Description: "reads like the read profile and also creates a draft with attachments from a released " +
