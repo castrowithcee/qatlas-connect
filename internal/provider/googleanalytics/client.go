@@ -43,8 +43,8 @@ const userAgent = "qatlas-connect"
 // limiters holds the spacing of every credential this process has used.
 var limiters = ratelimit.NewRegistry(minInterval)
 
-// transport carries every request, to the API and to Google's token endpoints. A nil value is Go's default
-// transport; the package's own tests replace it.
+// transport carries every request, to the API and to Google's token endpoints. A nil value is the
+// provider core's transport; the package's own tests replace it.
 var transport http.RoundTripper
 
 // tokens caches the access tokens; nil is the cache of the process. The package's own tests replace it.

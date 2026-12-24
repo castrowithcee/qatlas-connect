@@ -864,8 +864,8 @@ func (c *Client) requestURL(rel []string) string {
 	return c.origin + path
 }
 
-// transport carries every Nextcloud request. A nil value is Go's default transport; the package's own
-// tests replace it with recorded responses.
+// transport carries every Nextcloud request. A nil value is the provider core's transport; the package's
+// own tests replace it with recorded responses.
 var transport http.RoundTripper
 
 // TestConnection performs the smallest safe authenticated read: one PROPFIND of depth 0 on the fixed root

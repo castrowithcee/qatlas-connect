@@ -858,8 +858,8 @@ func isGateway(raw string) bool {
 	return strings.TrimRight(strings.TrimSpace(raw), "/") == gateway
 }
 
-// transport carries every Lexware request. A nil value is Go's default transport; the package's own tests
-// replace it with recorded responses.
+// transport carries every Lexware request. A nil value is the provider core's transport; the package's
+// own tests replace it with recorded responses.
 var transport http.RoundTripper
 
 // TestConnection performs the smallest authenticated read of the confirmed workflow and reports the

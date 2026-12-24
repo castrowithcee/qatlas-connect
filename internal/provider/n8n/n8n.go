@@ -233,8 +233,8 @@ func parseInstance(raw string) (string, error) {
 	return origin, nil
 }
 
-// transport carries every n8n request. A nil value is Go's default transport; the package's own tests
-// replace it with a local fake.
+// transport carries every n8n request. A nil value is the provider core's transport; the package's own
+// tests replace it with a local fake.
 var transport http.RoundTripper
 
 // get sends one bounded GET below the Public API root and decodes its body into out. maxBytes bounds how
