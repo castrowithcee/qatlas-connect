@@ -97,6 +97,18 @@ func Scenarios() []Scenario {
 	return out
 }
 
+// RemoveError reports the scratch directory a run could not remove.
+type RemoveError struct {
+	Dir string
+	Err error
+}
+
+func (e *RemoveError) Error() string {
+	return fmt.Sprintf("cannot remove the scratch directory %s: %v", e.Dir, e.Err)
+}
+
+func (e *RemoveError) Unwrap() error { return e.Err }
+
 // Run measures one scenario in a fresh scratch directory, which it removes before it returns, also after
 // an error or when ctx ends. Worker processes it started are ended and waited for before the removal.
 func Run(ctx context.Context, opts Options) (report *Report, err error) {
@@ -128,7 +140,7 @@ func Run(ctx context.Context, opts Options) (report *Report, err error) {
 		// On Windows a process that just ended may hold a file for a moment, so a sharing violation is retried.
 		rmErr := fileretry.Do(func() error { return os.RemoveAll(dir) }, fileretry.Options{Transient: fileretry.Transient})
 		if rmErr != nil {
-			err = errors.Join(err, fmt.Errorf("cannot remove the scratch directory %s: %w", dir, rmErr))
+			err = errors.Join(err, &RemoveError{Dir: dir, Err: rmErr})
 		}
 	}()
 
