@@ -6,13 +6,11 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 )
 
-// expectedTool is one tool the registry must hold. born marks a tool that was registered with a hyphen from
-// the start and so has no former ID; allow marks a tool offered only where a connection's tools list names
-// it; output is a value of the Go type the handler returns (a generic map carries a literal with the members
-// the handler sets); risk is the contract the tool publishes.
+// expectedTool is one tool the registry must hold. allow marks a tool offered only where a connection's tools
+// list names it; output is a value of the Go type the handler returns (a generic map carries a literal with
+// the members the handler sets); risk is the contract the tool publishes.
 type expectedTool struct {
 	id     string
-	born   bool
 	allow  bool
 	output any
 	risk   capability.Risk

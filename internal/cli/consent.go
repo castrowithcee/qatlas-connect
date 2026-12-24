@@ -115,7 +115,7 @@ func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name
 		fmt.Fprintln(stderr, warning)
 	}
 	for _, role := range []string{config.RoleClientID, config.RoleClientSecret, config.RoleRefreshToken} {
-		if env := secret.DerivedEnvName(name, role); secrets.LookupDerived(env) {
+		if env := secret.DerivedEnvName(name, role); secrets.Lookup(env) {
 			fmt.Fprintf(stderr, "qconnect: warning: %s is set and overrides what the credential stores for %s.%s\n",
 				env, name, role)
 		}
@@ -192,7 +192,7 @@ func revokeAndReport(c *cobra.Command, opts *Options, reg *capability.Registry, 
 		fmt.Fprintf(stderr, "qconnect: warning: %s=%s, so the credential store was not touched and may still hold "+
 			"the secret for %s.%s\n", secret.StoreSelector, secret.StoreNone, name, config.RoleRefreshToken)
 	}
-	if env := secret.DerivedEnvName(name, config.RoleRefreshToken); secrets.LookupDerived(env) {
+	if env := secret.DerivedEnvName(name, config.RoleRefreshToken); secrets.Lookup(env) {
 		fmt.Fprintf(stderr, "qconnect: warning: %s is still set and keeps delivering the secret for %s.%s\n",
 			env, name, config.RoleRefreshToken)
 	}

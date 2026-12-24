@@ -50,7 +50,6 @@ type Core struct {
 	config   *config.Config
 	secrets  *secret.Resolver
 	redactor *redact.Redactor
-	policy   Policy
 	audit    io.Writer
 
 	invokeLog    invokelog.Writer
@@ -75,10 +74,6 @@ func (c *Core) now() time.Time {
 
 // SetClock replaces the clock the core judges a connection's active_until by; nil restores the system clock.
 func (c *Core) SetClock(clock func() time.Time) { c.clock = clock }
-
-// Policy may reject a fully validated request after connection selection and before confirmation,
-// credential resolution, or provider I/O. A nil policy allows the request.
-type Policy func(context.Context, InvokeRequest, capability.Descriptor, *config.Resolved) error
 
 // New returns an application core over one validated configuration. Until SetProjects names the projects
 // of the call, it runs in no project: every connection bound to paths is left out, and every connection
@@ -123,9 +118,6 @@ func (c *Core) scope() {
 		c.config = c.all.ForProjects(c.projects)
 	}
 }
-
-// SetPolicy installs the policy used by subsequent invocations.
-func (c *Core) SetPolicy(policy Policy) { c.policy = policy }
 
 // SetAudit sends request-bound mutation audit events to writer. The CLI supplies a request-local buffer
 // that it flushes in stream-contract order; tests can use the same seam. Read operations and requests
@@ -906,7 +898,7 @@ func (c *Core) catalog(request SearchRequest, after string, limit int) ([]capabi
 		score      int
 	}
 	var matches []match
-	for _, descriptor := range c.registry.All() {
+	for _, descriptor := range c.registry.SharedDescriptors() {
 		if request.Provider != "" && descriptor.Provider != request.Provider {
 			continue
 		}
@@ -950,7 +942,7 @@ func (c *Core) catalog(request SearchRequest, after string, limit int) ([]capabi
 		if limit > 0 && len(descriptors) == limit {
 			break
 		}
-		descriptors = append(descriptors, m.descriptor)
+		descriptors = append(descriptors, m.descriptor.Copy())
 	}
 	return descriptors, nil
 }
@@ -971,7 +963,7 @@ const (
 // tools of the provider or route it names, without a list of synonyms, and a tool whose title lacks the
 // word but whose description has it still matches, below the tools that carry it in the title or ID.
 func (c *Core) relevance(request SearchRequest, descriptor capability.Descriptor, terms []string) (int, bool) {
-	metadata, _ := c.registry.ProviderMetadata(descriptor.Provider)
+	metadata, _ := c.registry.SharedProviderMetadata(descriptor.Provider)
 	name := strings.ToLower(descriptor.ID + " " + descriptor.Title)
 	purpose := strings.ToLower(strings.Join(append([]string{descriptor.Description}, descriptor.Tags...), " "))
 	place := []string{metadata.Description, c.config.ProviderNotes[descriptor.Provider]}
@@ -1115,7 +1107,7 @@ type InvokeResponse struct {
 	Result     json.RawMessage `json:"result"`
 }
 
-// Invoke validates arguments before route selection, then applies policy and confirmation before
+// Invoke validates arguments before route selection, then applies confirmation before
 // dispatch. Provider output is normalized and validated before it can reach the caller.
 //
 // Every call, whatever it does or returns, appends one entry to the invocation log installed with
@@ -1132,6 +1124,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	var descriptor capability.Descriptor
 	var resolved *config.Resolved
 	defer func() { c.logInvoke(request, reqBytes, response, descriptor, resolved, start, err) }()
+	defer endPanic(&descriptor, &response, &err)
 	c.scope()
 
 	descriptor, rawHandler, err := c.operation(request.Operation, request.Version)
@@ -1157,11 +1150,6 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 		// The log and the response name the connection, whichever selector the caller used.
 		request.Connection = resolved.Name
 	}
-	if c.policy != nil {
-		if err := c.policy(ctx, request, descriptor, resolved); err != nil {
-			return InvokeResponse{}, &PolicyDeniedError{Operation: descriptor.ID}
-		}
-	}
 	// Secret references are checked for existence and release only, before the confirmation gate and without
 	// reading any store: the handler resolves them after the confirmation.
 	secretRefs, err := c.checkSecretRefs(descriptor, resolved, request.Arguments)
@@ -1186,13 +1174,11 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 		}
 	}
 	if descriptor.Risk.Confirmation == capability.ConfirmationRequired {
-		defer func() {
-			c.writeAudit(auditEvent{
-				RequestID: requestID, Operation: descriptor.ID, Connection: resolved.Name,
-				Confirmed: request.Confirmed, Result: auditResult(err), Time: time.Now().UTC(),
-				SecretRefs: secretRefs,
-			})
-		}()
+		defer c.writeOutcome(auditEvent{
+			RequestID: requestID, Operation: descriptor.ID, Connection: resolved.Name,
+			Confirmed: request.Confirmed, SecretRefs: secretRefs,
+		}, &err)
+		defer endPanic(&descriptor, &response, &err)
 	}
 	// The secrets of the handler are resolved for the selected connection alone: an encrypted vault hands
 	// them out only when it approved that connection as it is configured now.
@@ -1351,6 +1337,12 @@ func newRequestID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(value[:]), nil
+}
+
+// writeOutcome completes event with how the call ended and writes it.
+func (c *Core) writeOutcome(event auditEvent, err *error) {
+	event.Result, event.Time = auditResult(*err), time.Now().UTC()
+	c.writeAudit(event)
 }
 
 func (c *Core) writeAudit(event auditEvent) {

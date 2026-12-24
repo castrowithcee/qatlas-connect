@@ -1,6 +1,5 @@
 # Allowed violations with their ceilings, a subset of baseline.txt. Remove an entry once it no longer
 # exceeds a limit. Entries are never added or raised.
-e2e_envvar_test.go:TestLegacyEnvironmentNamesEndToEnd 95 18
 e2e_invokelog_process_test.go:TestSignedInvokeLogEndToEnd 274 86
 e2e_invokelog_test.go:TestInvokeLogEndToEnd 165 37
 e2e_mcp_restart_linux_test.go:TestMCPServerRestartsAfterAnUpdate 219 42
@@ -108,7 +107,6 @@ internal/cli/github_test.go:TestGitHubRepositoryNeverComesFromTheWorkingDirector
 internal/cli/github_test.go:TestGitHubToolsAreDiscoverable 227 42
 internal/cli/handrename_test.go:TestConfigRenameAdoptConnection 42 17
 internal/cli/helptopics_test.go:TestHelpTopicsNameWhatExists 94 30
-internal/cli/homemigrate_test.go:TestHomeMigrationKeepsVaultApprovalsTokensAndLog 66 20
 internal/cli/invokelog_test.go:TestInvokeLogSignsWithAVaultUnlockedHere 58 30
 internal/cli/invokelog_test.go:TestLogsVerifyCountsOnlyInvocationsAsUnverified 44 20
 internal/cli/invokelog_unix_test.go:TestInvokeLogFallsBackOnAnOldVaultProcess 48 26
@@ -139,7 +137,6 @@ internal/cli/operations_test.go:TestConfirmedProviderFailureKeepsCodeFirstAndAud
 internal/cli/operations_test.go:TestDefaultConnectionRefusalStopsBeforeSecretsAndAudit 70 9
 internal/cli/paths_test.go:TestBoundConnectionsFollowTheWorkingDirectory 109 36
 internal/cli/providerdetail_test.go:TestMCPErrorKeepsQatlasMessageAndSeparatesProviderAnswer 36 16
-internal/cli/registry.go:defaultRegistry 111 36
 internal/cli/registry_test.go:TestDefaultRegistry 127 8
 internal/cli/rename.go:newConfigRenameCommand 87 4
 internal/cli/rename.go:runRename 109 30
@@ -210,9 +207,7 @@ internal/config/config.go:validateTargets 73 25
 internal/config/config_test.go:TestADecodeErrorNeverQuotesTheFile 64 6
 internal/config/config_test.go:TestConnectionDescriptionIsOneShortNormalizedLine 69 12
 internal/config/config_test.go:TestDecodeRejects 151 8
-internal/config/config_test.go:TestPathPriority 78 15
 internal/config/config_test.go:TestResolve 63 16
-internal/config/home_test.go:TestMigrateHomeCopiesTheLegacyDirectory 46 16
 internal/config/migratetargets_test.go:TestARefusedConnectionStaysMarkedAndLoads 50 20
 internal/config/problems_test.go:TestProblemsAreStructured 311 22
 internal/config/provider.go 692
@@ -1879,7 +1874,6 @@ internal/provider/googlecloud/dns_write_test.go:TestDNSWritesNeedConfirmationAnd
 internal/provider/googlecloud/errors.go:googleError 72 21
 internal/provider/googlecloud/googlecloud.go 541
 internal/provider/googlecloud/googlecloud.go:Register 424 4
-internal/provider/googlecloud/googlecloud_test.go 1004
 internal/provider/googlecloud/googlecloud_test.go:TestConnectionTest 114 33
 internal/provider/googlecloud/googlecloud_test.go:TestOperationsGet 80 24
 internal/provider/googlecloud/googlecloud_test.go:TestProjectsGetProvesMembershipAlongTheParentChain 90 19
@@ -3491,8 +3485,6 @@ internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17
 internal/vault/concurrent_test.go:TestManagementWritesAndRotationsInParallel 100 23
 internal/vault/concurrent_test.go:TestUndoKeepsATokenRotatedSince 101 21
-internal/vault/legacylabels_test.go:TestLegacyVaultReadsWithoutAction 36 20
-internal/vault/legacylabels_test.go:TestLegacyVaultRewritesUnderNewLabels 56 19
 internal/vault/pending_test.go:TestRecordCredentialIDsInEveryState 111 34
 internal/vault/rename_test.go:TestRenameCredentialMarksTheEntryUntilCleared 68 18
 internal/vault/rename_test.go:TestRenameCredentialRenamesTheEntryAndCarriesValidApprovals 65 22

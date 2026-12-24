@@ -23,9 +23,9 @@ func countReads(t *testing.T) *atomic.Int64 {
 	original := readContents
 	t.Cleanup(func() { readContents = original })
 	var reads atomic.Int64
-	readContents = func(dir string, key *kitvault.Key, earlier map[string]string) (vault.Contents, vault.FilesState, error) {
+	readContents = func(dir string, key *kitvault.Key) (vault.Contents, vault.FilesState, error) {
 		reads.Add(1)
-		return original(dir, key, earlier)
+		return original(dir, key)
 	}
 	return &reads
 }

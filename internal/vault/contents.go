@@ -18,8 +18,6 @@ type Contents struct {
 	Secrets  map[string]map[string]string
 	Bindings Bindings
 	Names    Names
-	// ApprovalsFile reports that approvals.age exists, which then alone says what is approved.
-	ApprovalsFile bool
 }
 
 // FilesState identifies the bytes of every file ReadContents reads. It is taken from the files as they are,
@@ -90,11 +88,7 @@ func hashFile(h hash.Hash, dir, name string) error {
 //
 // The state it returns was taken before the files were read: a write in between makes the files differ from
 // it, never pass for it.
-//
-// earlier holds the fingerprints the process holds since its vault was unlocked, by connection. They count
-// only until approvals.age exists, and only where the document still holds the same approval, which an earlier
-// release left there and the unlock could not take over (see keepEarlier).
-func ReadContents(dir string, key *kitvault.Key, earlier map[string]string) (Contents, FilesState, error) {
+func ReadContents(dir string, key *kitvault.Key) (Contents, FilesState, error) {
 	v, err := OpenWithKey(dir, key)
 	if err != nil {
 		return Contents{}, FilesState{}, err
@@ -117,22 +111,9 @@ func ReadContents(dir string, key *kitvault.Key, earlier map[string]string) (Con
 	}); err != nil {
 		return Contents{}, FilesState{}, err
 	}
-	exists, err := v.hasApprovalsFile()
+	approvals, err := v.storedApprovals()
 	if err != nil {
 		return Contents{}, FilesState{}, err
 	}
-	approvals, err := v.approvalsWith(doc)
-	if err != nil {
-		return Contents{}, FilesState{}, err
-	}
-	contents := Contents{Secrets: doc.secrets(), Bindings: doc.bindings(approvals), Names: doc.names(approvals),
-		ApprovalsFile: exists}
-	if !exists {
-		for name, approval := range doc.Approvals {
-			if approval.Fingerprint != "" && earlier[name] == approval.Fingerprint {
-				contents.Bindings.Approvals[name] = approval.Fingerprint
-			}
-		}
-	}
-	return contents, state, nil
+	return Contents{Secrets: doc.secrets(), Bindings: doc.bindings(approvals), Names: doc.names(approvals)}, state, nil
 }

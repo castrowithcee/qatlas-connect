@@ -13,11 +13,11 @@ services:
     base_url: https://files.example.invalid
   tables:
     id: 000000000000000000000000a11ce004
-    provider: seatable
+    provider: seatable.base
     base_url: https://tables.example.invalid
   crm:
     id: 000000000000000000000000a11ce005
-    provider: twentycrm
+    provider: twenty-crm
     base_url: https://crm.example.invalid
   tasks:
     id: 000000000000000000000000a11ce006
@@ -40,11 +40,11 @@ credentials:
     type: vault
   tables-token:
     id: 000000000000000000000000a11ce00b
-    provider: seatable
+    provider: seatable.base
     type: vault
   crm-key:
     id: 000000000000000000000000a11ce00c
-    provider: twentycrm
+    provider: twenty-crm
     type: vault
   tasks-token:
     id: 000000000000000000000000a11ce00d

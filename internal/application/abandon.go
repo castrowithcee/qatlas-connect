@@ -58,9 +58,19 @@ type handled struct {
 	err   error
 }
 
+// run recovers here and not only in Invoke, because callHandler may start it in a goroutine of its own.
 func (c *Core) run(ctx context.Context, handler capability.Handler, resolved *config.Resolved,
-	arguments json.RawMessage) handled {
+	arguments json.RawMessage) (got handled) {
+	defer func() {
+		if recover() != nil {
+			got = handled{err: provider.ErrPanicked}
+		}
+	}()
+	ctx, bodyPanicked := provider.WatchBodies(ctx)
 	value, err := handler(ctx, resolved, c.secrets, c.redactor, arguments)
+	if bodyPanicked() {
+		return handled{err: provider.ErrPanicked}
+	}
 	return handled{value, err}
 }
 

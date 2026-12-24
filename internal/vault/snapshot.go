@@ -42,7 +42,7 @@ func (v *Vault) Snapshot() (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	approvals, err := v.approvalsWith(doc)
+	approvals, err := v.storedApprovals()
 	if err != nil {
 		return Snapshot{}, err
 	}

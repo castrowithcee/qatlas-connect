@@ -239,7 +239,7 @@ func TestMigrationOfAFileWithBothFieldNamesLeavesItUnchanged(t *testing.T) {
 // The fingerprint of a connection whose effective effects do not change is byte for byte the one it had
 // before the migration, so its approval stays valid. The reference was computed from the schema-2 reading.
 func TestMigrationKeepsTheFingerprintOfUnchangedEffects(t *testing.T) {
-	const reference = "ebb79e0615045748c89deb00e83ccfb0fe0b38ca93e4ab90b80019c9d91b2533"
+	const reference = "ad5b921918b68f828759a4f1918e3c4e7b764af950996cb01706562784d257b8"
 	w := newSchemaTwoWorld(t, false)
 	if _, err := w.service().MigrateSchema(); err != nil {
 		t.Fatal(err)
@@ -252,7 +252,6 @@ func TestMigrationKeepsTheFingerprintOfUnchangedEffects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// reference was computed under the legacy label, which FingerprintMatches still accepts.
 	if scope := secret.ScopeOf(resolved); !vault.FingerprintMatches(reference, scope, "id-1") {
 		t.Errorf("Fingerprint() = %s, does not match %s", vault.Fingerprint(scope, "id-1"), reference)
 	}

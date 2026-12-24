@@ -58,9 +58,6 @@ type Service struct {
 	consentTimeout time.Duration
 	// agreed is shared by every copy of the service (see Agree).
 	agreed *agreedTrust
-	// explicitConfig is the --config value, empty where the configuration is resolved from the default
-	// location; it decides which vault directories EndEarlierProcesses covers.
-	explicitConfig string
 }
 
 // New returns the service for surface (one of the connlog.Surface constants). secrets may be nil for a
