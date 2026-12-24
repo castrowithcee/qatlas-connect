@@ -45,7 +45,7 @@ func (c *Client) installationOf() (installation, error) {
 		return installation{}, fmt.Errorf("inspect installed executable: %w", err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-		return installation{}, &UnsupportedInstallationError{Reason: "the running executable must be a regular file, not a symlink"}
+		return installation{}, &UnsupportedInstallationError{Reason: "the running executable must be a regular file, not a symlink; start " + currentName + " itself instead of a link to it"}
 	}
 	name := currentName
 	if runtime.GOOS == "windows" {
