@@ -19,7 +19,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
-	"github.com/castrowithcee/qatlas-kit/redact"
 	"github.com/castrowithcee/qatlas-kit/release/releasetest"
 )
 
@@ -69,8 +68,8 @@ func serveRefusingVaultProcess(t *testing.T, dir string) {
 	vaultproctest.Refuse(t, vault.New(dir).Dir())
 }
 
-// 'credential set' and 'credential delete' hand what they wrote to the vault process that holds the
-// vault unlocked, so it answers with what the vault holds.
+// A vault process that holds the vault unlocked answers with what 'credential set' and 'credential delete'
+// wrote.
 func TestCredentialChangesReachTheVaultProcess(t *testing.T) {
 	dir := encryptedVaultFixture(t, "")
 	_, client := serveVaultInProcess(t, dir)
@@ -96,10 +95,10 @@ func TestCredentialChangesReachTheVaultProcess(t *testing.T) {
 	}
 }
 
-// 'vault approve' hands what it approved to the vault process that holds the vault unlocked, at once: a
+// The vault process that holds the vault unlocked takes what 'vault approve' approved at once: a
 // connection changed by hand after the process started is refused until 'vault approve' releases it, and
 // the running process itself checks the change right afterwards, without being restarted.
-func TestVaultApproveSyncsARunningVaultProcess(t *testing.T) {
+func TestVaultApproveReachesARunningVaultProcess(t *testing.T) {
 	dir := encryptedVaultFixture(t, "")
 	_, client := serveVaultInProcess(t, dir)
 	ctx := context.Background()
@@ -125,42 +124,6 @@ func TestVaultApproveSyncsARunningVaultProcess(t *testing.T) {
 
 	if err := client.Check(ctx, changed); err != nil {
 		t.Errorf("Check() after approve = %v, want the running vault process to check with the new approval", err)
-	}
-}
-
-// A vault process that refuses the update keeps what it held, and the command says so without taking back
-// what it stored.
-func TestCredentialSetWarnsWhenTheVaultProcessRefuses(t *testing.T) {
-	dir := encryptedVaultFixture(t, "")
-	serveRefusingVaultProcess(t, dir)
-	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
-
-	code, _, stderr := runWithInput(t, &Options{}, "changed-"+canaryVault+"\n",
-		"credential", "set", "wiki-vault", "token-id", "--config", configIn(dir))
-	if code != exitOK || !strings.Contains(stderr, "qconnect: warning: the vault holds the change") ||
-		!strings.Contains(stderr, "kill "+strconv.Itoa(os.Getpid())) || strings.Contains(stderr, canaryVault) {
-		t.Fatalf("set: exit code = %d, stderr = %q, want a warning naming the process", code, stderr)
-	}
-	got, found, _, err := vault.New(dir).Get("wiki-vault", "token-id", offeringPassphrase("s3cret-phrase"))
-	if err != nil || !found || got != "changed-"+canaryVault {
-		t.Fatalf("the vault holds %q, %v, %v, want the stored secret kept", got, found, err)
-	}
-}
-
-// The warning of a refused vault process goes through the redaction like every other message of the
-// command: a registered value inside it never reaches standard error, and the prefix stays.
-func TestCredentialSetRedactsTheVaultProcessWarning(t *testing.T) {
-	dir := encryptedVaultFixture(t, "")
-	serveRefusingVaultProcess(t, dir)
-	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
-
-	opts := &Options{Redactor: &redact.Redactor{}}
-	opts.Redactor.Add("could not take it and still answers")
-	code, _, stderr := runWithInput(t, opts, "changed-"+canaryVault+"\n",
-		"credential", "set", "wiki-vault", "token-id", "--config", configIn(dir))
-	if code != exitOK || !strings.HasPrefix(stderr, "qconnect: warning: the vault holds the change") ||
-		strings.Contains(stderr, "could not take it and still answers") || !strings.Contains(stderr, redact.Marker) {
-		t.Fatalf("set: exit code = %d, stderr = %q, want the warning redacted", code, stderr)
 	}
 }
 

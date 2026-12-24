@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,7 +13,7 @@ func TestSavingFromTheLeaveQuestionApprovesTheConnection(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, passphrase)
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 	m := openApprovalModel(t, store, dir)

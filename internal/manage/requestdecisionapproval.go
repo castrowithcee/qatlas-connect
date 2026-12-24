@@ -73,10 +73,7 @@ func (s *Service) approveAccepted(ctx context.Context, saved *config.Config, nam
 		result.Approval = RequestApproval{State: ApprovalStaysOpen, Detail: "the vault is not unlocked here"}
 		return
 	}
-	res := ApproveAfterChange(ctx, s.vault(), ApprovalSnapshot{}, saved, name, ApprovalDirectOnly)
-	if res.Warning != "" {
-		result.Warnings = append(result.Warnings, s.redact(res.Warning))
-	}
+	res := ApproveAfterChange(s.vault(), ApprovalSnapshot{}, saved, name, ApprovalDirectOnly)
 	if slices.Contains(res.Approved, name) {
 		result.Approval = RequestApproval{State: ApprovalGranted}
 		return

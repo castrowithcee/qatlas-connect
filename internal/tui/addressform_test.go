@@ -227,7 +227,7 @@ func mailDeviceWorld(t *testing.T, d mailDevices) certWorld {
 	secrets, _ := newVaultResolver(t, dir)
 	mustNoError(t, secrets.SetVault("reader", "token", "synthetic-token",
 		func(string) (string, error) { return certTrustPassphrase, nil }))
-	_, _, err := approval.Approve(context.Background(), cfg, secrets.Vault(), nil)
+	_, err := approval.Approve(cfg, secrets.Vault(), nil)
 	mustNoError(t, err)
 	m := openApprovalModel(t, store, dir)
 	m.tester = func(context.Context, string) (provider.Class, error) {

@@ -57,7 +57,7 @@ func mailWorld(t *testing.T) (approvalWorld, *Service) {
 	if err := v.Set("key", "token", "synthetic-key", func(string) (string, error) { return approvalPassphrase, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(t.Context(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	return approvalWorld{v: v, base: cfg}, New(store, nil, connlog.SurfaceTUI, nil)
@@ -92,7 +92,7 @@ func TestNoSaveApprovesAnAddressChangedBefore(t *testing.T) {
 		widened := moved.Clone()
 		widen(widened, "work")
 		for _, policy := range []ApprovalPolicy{ApprovalSweepNewlyOpened, ApprovalDirectOnly} {
-			res := ApproveAfterChange(t.Context(), w.v, SnapshotApprovals(w.v, moved), widened, "work", policy)
+			res := ApproveAfterChange(w.v, SnapshotApprovals(w.v, moved), widened, "work", policy)
 			if len(res.Approved) != 0 || !strings.Contains(res.StayReason, "address ") {
 				t.Errorf("%s: ApproveAfterChange(%v) = %+v, want it open for the address", name, policy, res)
 			}
@@ -144,7 +144,7 @@ func TestAConsentCoversTheAddressesItNames(t *testing.T) {
 		t.Fatalf("consent = %+v, want both addresses named", consent)
 	}
 	elsewhere := at(w.base, receiveAt, "smtps://b.example.test:465", certs)
-	if res := ApproveConsented(t.Context(), w.v, SnapshotApprovals(w.v, w.base), elsewhere, consent); len(res.Approved) != 0 {
+	if res := ApproveConsented(w.v, SnapshotApprovals(w.v, w.base), elsewhere, consent); len(res.Approved) != 0 {
 		t.Errorf("approved %v at an address the question did not name", res.Approved)
 	}
 	alone := consent
@@ -153,7 +153,7 @@ func TestAConsentCoversTheAddressesItNames(t *testing.T) {
 	if !svc.agreed.holds(serviceTrust(trusted, "mail")) || svc.agreed.holds(serviceTrust(elsewhere, "mail")) {
 		t.Error("the yes of this process does not count for exactly the addresses it was given for")
 	}
-	if res := ApproveConsented(t.Context(), w.v, SnapshotApprovals(w.v, w.base), trusted, consent); !slices.Equal(res.Approved, []string{"work"}) {
+	if res := ApproveConsented(w.v, SnapshotApprovals(w.v, w.base), trusted, consent); !slices.Equal(res.Approved, []string{"work"}) {
 		t.Errorf("approved %v, want the connection the yes was given for", res.Approved)
 	}
 	draft := ConnectionDraft{Provider: "testmail", Consent: consent, Addresses: map[string]string{"receive": receiveAt, "send": sendAt}}
@@ -223,7 +223,7 @@ func TestAYesKeepsOnlyCertificatesAPersonAgreedTo(t *testing.T) {
 			svc := ForVault(plain.store, w.v, connlog.SurfaceTUI, nil)
 			// The server to send at is not in the own network, so it is never judged.
 			receive, send := mailDevice(t, device, config.AddressIMAPS), "smtps://203.0.113.7:465"
-			if _, _, err := approval.Approve(t.Context(), at(w.base, receive, send, tt.approved), w.v, []string{"work"}); err != nil {
+			if _, err := approval.Approve(at(w.base, receive, send, tt.approved), w.v, []string{"work"}); err != nil {
 				t.Fatal(err)
 			}
 			if err := svc.store.Save(at(w.base, receive, send, tt.stored)); err != nil {

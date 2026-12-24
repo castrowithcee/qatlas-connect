@@ -19,12 +19,6 @@ import (
 // Entry is one (credential, role, value) triple decided to move into the vault.
 type Entry struct{ Name, Role, Value string }
 
-// Sync hands the entries Write just stored on to whatever else needs to know, most often a vault process
-// that holds the vault unlocked outside this run. Reaching one is platform specific, and for the CLI already
-// has a test seam of its own, so Write leaves it entirely to the caller; nil means nothing else needs
-// telling.
-type Sync func(plan []Entry)
-
 // KeyringStore is what Plan needs to resolve a switched credential's roles the way the keyring-then-plaintext
 // cascade always did: the system keyring first, the plaintext file otherwise. *secret.Resolver satisfies it
 // already; the TUI's own Secrets interface adds it too, so its editor can plan a migration without a
@@ -141,16 +135,12 @@ func sortedRoles(m map[string]string) []string {
 }
 
 // Write stores every entry of plan in the vault, offering a passphrase only for its very first secret (see
-// vault.Vault.Set), with the id cfg gives its credential, and calls sync, if not nil, once every entry is
-// written, so a caller can hand the same plan on to a vault process, or anything else that needs telling.
-func Write(v *vault.Vault, cfg *config.Config, plan []Entry, offer vault.PassphraseFunc, sync Sync) error {
+// vault.Vault.Set), with the id cfg gives its credential.
+func Write(v *vault.Vault, cfg *config.Config, plan []Entry, offer vault.PassphraseFunc) error {
 	for _, p := range plan {
 		if _, err := v.SetUndoableWithID(p.Name, cfg.Credentials[p.Name].ID, p.Role, p.Value, offer); err != nil {
 			return err
 		}
-	}
-	if sync != nil {
-		sync(plan)
 	}
 	return nil
 }

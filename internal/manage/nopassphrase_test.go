@@ -80,6 +80,7 @@ func vaultAccesses(plain string) map[string]func(t *testing.T, w *importWorld) e
 			cfg := w.load()
 			_, err := w.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "spare-key",
 				Entry: cfg.Credentials["spare-key"], Role: "api-key", Value: writtenValue, Offer: never})
+
 			return err
 		},
 		"delete secret": func(t *testing.T, w *importWorld) error {
@@ -94,7 +95,7 @@ func vaultAccesses(plain string) map[string]func(t *testing.T, w *importWorld) e
 				t.Fatal(err)
 			}
 			const role = "api-key"
-			_, err = w.svc.CommitSecrets(cfg, rev, "spare-key", true, []string{role}, map[string]string{role: writtenValue}, never)
+			err = w.svc.CommitSecrets(cfg, rev, "spare-key", true, []string{role}, map[string]string{role: writtenValue}, never)
 			return err
 		},
 		"plan a credential rename": func(t *testing.T, w *importWorld) error {

@@ -125,7 +125,7 @@ func deviceWorld(t *testing.T, address, certs string) certWorld {
 	service.BaseURL, service.CACertificates = address, certs
 	mustNoError(t, cfg.SetService("wiki", service))
 	mustNoError(t, store.Save(cfg))
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	m := openApprovalModel(t, store, dir)

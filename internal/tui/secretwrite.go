@@ -91,7 +91,6 @@ func (m *Model) handleWritten(msg writtenMsg) tea.Cmd {
 		}
 	} else if m.fail == "" {
 		m.done(msg.done)
-		m.addWarning(msg.procWarning)
 		m.addWarning(msg.revocation)
 		// Storing or removing a vault secret can change the credential entry a connection's fingerprint
 		// is checked against (see vault.Fingerprint), which can open it; the write approved whatever it

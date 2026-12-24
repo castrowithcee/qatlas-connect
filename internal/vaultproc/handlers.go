@@ -16,11 +16,8 @@ import (
 
 // Connect's operations, beside the kit's status, lock and handover.
 const (
-	opGet    = "get"
-	opSet    = "set"
-	opDelete = "delete"
-	opCheck  = "check"
-	opBind   = "bind"
+	opGet   = "get"
+	opCheck = "check"
 	// opLog appends one invocation log entry, signed by the process; opLogCheck checks the check values of
 	// stored log lines. Neither answers with the log key or the vault's key.
 	opLog      = "log"
@@ -65,7 +62,6 @@ type (
 	secretRequest struct {
 		Credential string       `json:"credential,omitempty"`
 		Role       string       `json:"role,omitempty"`
-		Value      string       `json:"value,omitempty"`
 		Scope      *vault.Scope `json:"scope,omitempty"`
 	}
 	// storeRefreshRequest is a store-refresh: Old is the value it replaces, and Value its replacement.
@@ -79,9 +75,6 @@ type (
 	getResult struct {
 		Found bool   `json:"found,omitempty"`
 		Value string `json:"value,omitempty"`
-	}
-	bindRequest struct {
-		Bindings *vault.Bindings `json:"bindings"`
 	}
 	logRequest struct {
 		Entry *logEntry `json:"entry"`
@@ -210,12 +203,12 @@ type limits struct {
 // config returns the kit configuration of the process, its handlers and hooks.
 func (p *process) config(l limits) kitvaultproc.Config {
 	handlers := map[string]kitvaultproc.HandlerFunc{
-		opGet: p.get, opSet: p.changed, opDelete: p.changed, opCheck: p.check, opBind: p.bind,
+		opGet: p.get, opCheck: p.check,
 		opLog: p.appendLog, opLogCheck: p.checkLog, opApproveToken: p.approveToken, opNames: p.names,
 		opStoreRefresh: p.storeRefresh, opUpdate: p.updateSetting,
 	}
 	return kitvaultproc.Config{
-		Endpoint: l.endpoint, Version: Version, ProofLabel: proofLabel, IdleTimeout: l.idleTimeout,
+		Endpoint: l.endpoint, Version: spokenVersion, ProofLabel: proofLabel, IdleTimeout: l.idleTimeout,
 		MaxUnlock: l.maxUnlock, Handlers: handlers, OnHandover: p.onHandover, OnLock: p.onLock,
 		// A replaced program locks the process at the next refused client, as before the kit, not on the
 		// kit's own watch.
@@ -288,25 +281,6 @@ func (p *process) check(_ context.Context, held *kitvaultproc.Held, body json.Ra
 		return nil, &kitvaultproc.Error{Code: codeApproval}
 	}
 	return getResult{Found: true}, nil
-}
-
-// changed answers set and delete, and bind the bindings: they tell the process that the vault changed. What
-// they carry is only checked for its form and never held, since the vault on disk alone says what the process
-// serves.
-func (p *process) changed(_ context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	var req secretRequest
-	if json.Unmarshal(body, &req) != nil || req.Credential == "" || req.Role == "" {
-		return nil, errBadBody
-	}
-	return nil, p.follow(held)
-}
-
-func (p *process) bind(_ context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	var req bindRequest
-	if json.Unmarshal(body, &req) != nil || req.Bindings == nil {
-		return nil, errBadBody
-	}
-	return nil, p.follow(held)
 }
 
 // appendLog validates one entry and appends it, signed, to the invocation log the process keeps.

@@ -5,13 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // PayloadFieldProblem asks the configuration core whether name is a valid field name of a payload credential,
@@ -52,8 +50,7 @@ type PayloadSave struct {
 
 // PayloadSaved is the outcome of SavePayload.
 type PayloadSaved struct {
-	// Warning chains, in order and joined by "; ", the redacted warnings of the vault process hand-over, the
-	// connection log and the vault process taking the removals; "" for none.
+	// Warning is the redacted warning of the connection log, "" for none.
 	Warning string
 	// Leftover names the removed fields whose stored value could not be removed again.
 	Leftover []string
@@ -66,9 +63,9 @@ func LeftoverNote(credential, field string) string {
 }
 
 // SavePayload commits the values and the configuration entry together (see CommitSecrets), logs the changed
-// connections, and then removes the stored value of every field the edit dropped, handing a vault removal on
-// to a vault process that holds the vault unlocked. An error from the commit means nothing was changed. The
-// removals run only after a successful commit; one that fails is reported in Leftover, not as an error.
+// connections, and then removes the stored value of every field the edit dropped. An error from the commit means
+// nothing was changed. The removals run only after a successful commit; one that fails is reported in Leftover,
+// not as an error.
 func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 	var res PayloadSaved
 	cred := p.Candidate.Credentials[p.Name]
@@ -84,11 +81,11 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 	if err := newNameClash(p.Previous, p.Candidate); err != nil {
 		return res, err
 	}
-	warning, err := s.CommitSecrets(p.Candidate, p.Base, p.Name, toVault, p.Roles, p.Values, p.Offer)
+	err := s.CommitSecrets(p.Candidate, p.Base, p.Name, toVault, p.Roles, p.Values, p.Offer)
 	if err != nil {
 		return res, err
 	}
-	warnings := []string{warning, s.RecordConnections(p.Previous, p.Candidate)}
+	res.Warning = s.RecordConnections(p.Previous, p.Candidate)
 	for _, field := range removed {
 		var rmErr error
 		if toVault {
@@ -98,26 +95,9 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 		}
 		if rmErr != nil && !errors.Is(rmErr, secret.ErrNoEntry) {
 			res.Leftover = append(res.Leftover, field)
-			continue
-		}
-		if toVault {
-			warnings = append(warnings, s.SyncVaultProcess(context.Background(),
-				func(ctx context.Context, c *vaultproc.Client) error { return c.Delete(ctx, p.Name, field) }))
 		}
 	}
-	res.Warning = chainWarnings(warnings...)
 	return res, nil
-}
-
-// chainWarnings joins the non-empty warnings with "; ".
-func chainWarnings(warnings ...string) string {
-	var kept []string
-	for _, w := range warnings {
-		if w != "" {
-			kept = append(kept, w)
-		}
-	}
-	return strings.Join(kept, "; ")
 }
 
 // ForwardChoices are the payload credentials a connection may release, in name order.

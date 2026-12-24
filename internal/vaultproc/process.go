@@ -8,42 +8,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
-// SyncChange hands a change already written to the vault on to the vault process client of v, once one is
-// reached: change runs against it, get, set, or delete, whatever the caller just did to the vault itself.
-// It is the shared core the CLI's own syncVaultProcess and the TUI's equivalent both run, so 'qatlas
-// credential set', 'qconnect credential delete', 'qconnect vault migrate', and the TUI's own role rows, guided
-// setup, and migrate action all reach a running process the very same way.
-//
-// The process takes the change from the vault on disk, never from what change sends (see follow).
-//
-// It reports nil wherever there is nothing to tell: v is nil, its vault has no vault process because it is
-// not encrypted, or none is currently running to take the change at all. Any other failure is returned for
-// the caller to turn into its own warning, together with secret.VaultProcessRemedy(err), since the vault
-// itself already holds the change either way. The caller still checks first whether this platform runs a
-// vault process at all (see Supported and the CLI's own vaultProcessSupported test seam), since
-// that is a policy this package leaves entirely to its callers.
-func SyncChange(ctx context.Context, v *vault.Vault, change func(context.Context, *Client) error) error {
-	if v == nil {
-		return nil
-	}
-	client, err := ProcessClientOf(v)
-	if errors.Is(err, vault.ErrNotEncrypted) {
-		return nil
-	}
-	if err == nil {
-		err = change(ctx, client)
-	}
-	if err == nil {
-		if bindings, bindErr := v.Bindings(); bindErr == nil {
-			err = client.Bind(ctx, bindings)
-		}
-	}
-	if err == nil || errors.Is(err, ErrNotRunning) {
-		return nil
-	}
-	return err
-}
-
 // LockProcess locks the vault process client of v, waiting a moment for its socket to close once it
 // answers, so the very next read already finds the vault locked. It is the shared core the CLI's own
 // lockVaultProcess and the TUI's equivalent both run ahead of a change after which a still-running process

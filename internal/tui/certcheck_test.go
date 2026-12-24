@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"crypto/x509"
 	"path/filepath"
 	"strings"
@@ -74,7 +73,7 @@ func TestConnectionTestOfAnOpenConnectionAsksAboutTheDevice(t *testing.T) {
 	if _, err := v.Unlock(certTrustPassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Revoke(context.Background(), v, []string{"personal"}); err != nil {
+	if _, err := approval.Revoke(v, []string{"personal"}); err != nil {
 		t.Fatal(err)
 	}
 	pump(t, w.m, "t")
@@ -100,7 +99,7 @@ func TestConnectionTestOfAnOpenConnectionNamesTheCertificateProblem(t *testing.T
 	if _, err := v.Unlock(certTrustPassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Revoke(context.Background(), v, []string{"personal"}); err != nil {
+	if _, err := approval.Revoke(v, []string{"personal"}); err != nil {
 		t.Fatal(err)
 	}
 	pump(t, w.m, "t")
@@ -140,7 +139,7 @@ func TestConnectionTestOfAnOpenConnectionWithACertificateBeside(t *testing.T) {
 	if _, err := v.Unlock(certTrustPassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Revoke(context.Background(), v, []string{"personal"}); err != nil {
+	if _, err := approval.Revoke(v, []string{"personal"}); err != nil {
 		t.Fatal(err)
 	}
 	pump(t, w.m, "t")
