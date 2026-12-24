@@ -72,6 +72,9 @@ const (
 // ConnectionDraft is what a surface collected for a new connection. Names are taken as given: the surface
 // trims what its input needs trimmed.
 type ConnectionDraft struct {
+	// Shown is the revision of the configuration the person was shown the draft from. A target choice reads no
+	// secret where the file no longer has it, since the secret would go to an address nobody saw. Empty checks nothing.
+	Shown    config.Revision
 	Provider string
 
 	// NewService adds the service Service with BaseURL and Addresses (by purpose, see
