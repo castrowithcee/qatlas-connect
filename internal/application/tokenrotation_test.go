@@ -43,7 +43,11 @@ func TestTokenRotationInALockedVaultEndsBeforeTheCall(t *testing.T) {
 	if err := setup.Approve([]vault.Scope{secret.ScopeOf(resolved)}); err != nil {
 		t.Fatal(err)
 	}
-	core.secrets = secret.NewWith(nil, nil, nil, core.redactor).WithVault(vault.New(dir), ask)
+	unlocked := vault.New(dir)
+	if _, err := unlocked.Unlock("synthetic-passphrase-rotation"); err != nil {
+		t.Fatal(err)
+	}
+	core.secrets = secret.NewWith(nil, nil, nil, core.redactor).WithVault(unlocked, ask)
 	transport.refresh = tokenSampleRotated
 	transport.onGrant = func() { core.secrets.Vault().Forget() }
 

@@ -114,7 +114,7 @@ const serviceCertsTemplates = `
 {{define "service-certs"}}
 {{template "layout-top" (page "Certificates" "")}}
 <h1>Certificates of {{.Name}}</h1>
-<p>Extra CA certificates trusted for the address of this service, besides the operating system's. A connection that reads a secret from the encrypted vault trusts nothing else. Setting, changing or removing them needs a new approval of the service's connections.</p>
+<p>Extra CA certificates trusted for the address of this service, besides the operating system's. A connection with a credential in the encrypted vault trusts nothing else. Setting, changing or removing them needs a new approval of the service's connections.</p>
 <p>For a device of your own you need no certificate text: test its connection in <code>qconnect tui</code>, which reads the certificate and asks whether the device is yours.</p>
 {{if .Notice}}<p class="notice notice-ok" role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
