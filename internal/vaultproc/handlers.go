@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -184,6 +185,8 @@ type process struct {
 	verified bool
 	// execute runs a tool call; nil where the process runs none.
 	execute Execute
+	// memory bounds what the tool calls hold together.
+	memory *membudget.Budget
 	// calls holds the *runningCall of each tool call by its id.
 	calls sync.Map
 }
@@ -201,7 +204,8 @@ type processOptions struct {
 
 // newProcess derives the process's own state from key.
 func newProcess(key *kitvault.Key, opts processOptions) *process {
-	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update, execute: opts.execute}
+	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update, execute: opts.execute,
+		memory: membudget.New(callMemory, largestAnswer)}
 	// A key the log key cannot be derived from leaves the process without one; it then refuses log and
 	// logcheck, and a client writes the entry itself.
 	if logKey, err := invokelog.DeriveKey(key); err == nil {

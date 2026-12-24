@@ -54,6 +54,8 @@ func endedCall(sig, ctx context.Context, limit time.Duration, err error, registr
 		return nil
 	case sig.Err() != nil:
 		return endedEarly(err, interruptedEnding, registry, operation)
+	case errors.Is(err, vaultproc.ErrBusy) && errors.Is(err, context.DeadlineExceeded):
+		return &deadlineError{err: err} // the call never began, so nothing needs reading before another try
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return pastDeadline(err, limit, registry, operation)
 	case errors.Is(err, vaultproc.ErrOutcomeUnknown):

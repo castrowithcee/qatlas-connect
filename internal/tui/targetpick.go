@@ -658,7 +658,7 @@ func (m *Model) pickFrame() (string, string) {
 		level = tr(tPickTheAddressYouTypedMatched)
 	}
 	head := panel.top(title, "") + panel.text(styles.hint, level) + panel.blank()
-	return head, panel.closing() + m.keyHint(m.pickKeys()) + m.notes()
+	return head, panel.closing() + m.notes()
 }
 
 // pickKeys is the key text of the target picker, for the level it stands on; while a search is typed, the

@@ -62,7 +62,7 @@ func TestCallProxyKeepsOffTheDefaultTransport(t *testing.T) {
 func TestKeptTransportsAreBounded(t *testing.T) {
 	target := &url.URL{Scheme: "https", Host: "wiki.example.invalid"}
 	take := func(proxy *url.URL) *http.Transport {
-		rt, err := trustedTransport(false, target, nil, proxy)
+		rt, err := trustedTransport(false, false, target, nil, proxy)
 		if err != nil {
 			t.Fatal(err)
 		}

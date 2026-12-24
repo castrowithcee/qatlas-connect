@@ -55,9 +55,6 @@ func (m *Model) listWidth() int {
 	return m.usable(0)
 }
 
-// listFit is fit within listWidth.
-func (m *Model) listFit(prefix string) (string, int) { return m.fitIn(m.listWidth(), prefix) }
-
 // detailFocused reports whether the pane has the focus: the rows are the screen's focus, no filter is typed
 // and no bar field is open.
 func (m *Model) detailFocused() bool {

@@ -26,9 +26,9 @@ func (m *Model) formArea(tail string) string {
 const formMinRows = 8
 
 // formTail is what the form screen shows below its rows: the note of a copy, the question of a payload field,
-// where the secret of a connection goes, the warnings and the key hint. Where the note and the warnings would
-// leave the rows less than formMinRows, one line of them stays, and the explanation of a row then holds them
-// whole, see rowDetail. Where the secret goes is never cut.
+// where the secret of a connection goes, and the warnings. Where the note and the warnings would leave the rows
+// less than formMinRows, one line of them stays, and the explanation of a row then holds them whole, see
+// rowDetail. Where the secret goes is never cut.
 func (m *Model) formTail() string {
 	copied, warnings := m.formCopyNote(), m.kitFormWarnings()
 	ask := ""
@@ -60,7 +60,7 @@ func (m *Model) formTail() string {
 	m.formTight = m.height-above-strings.Count(b.String()+m.notes(), "\n")-1 < formMinRows
 	m.tailCut = m.formTight && (copied != "" || len(warnings) > 0)
 	if !m.tailCut {
-		return b.String() + m.keyHint(m.formScreenKeys())
+		return b.String()
 	}
 	style, text := styles.hint, copied
 	if len(warnings) > 0 {
@@ -68,7 +68,7 @@ func (m *Model) formTail() string {
 		style, text = styles.warning, warnings[at].text
 	}
 	kept = append(kept, style.Render(ansi.Truncate(text, m.usable(0), "…")))
-	return ask + strings.Join(kept, "\n") + m.keyHint(m.formScreenKeys())
+	return ask + strings.Join(kept, "\n")
 }
 
 // formCopyNote is the note of a copy that the open form shows below its rows, empty for every other form.

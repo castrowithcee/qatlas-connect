@@ -207,8 +207,8 @@ func readThumbnail(ctx context.Context, resolved *config.Resolved, path string) 
 }
 
 // loadMedia is load for prepared media: each item carries its thumbnail and cover.
-func (c *Client) loadMedia(op string, p *preparedFiles) ([]mediaItem, error) {
-	all, err := c.load(op, p.sources)
+func (c *Client) loadMedia(ctx context.Context, op string, p *preparedFiles) ([]mediaItem, error) {
+	all, err := c.load(ctx, op, p.sources)
 	if err != nil {
 		return nil, err
 	}

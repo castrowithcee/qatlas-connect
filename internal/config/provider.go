@@ -674,7 +674,7 @@ func (emptyProviderCatalog) ProviderMetadataAll() []ProviderMetadata { return ni
 // registered under that ID itself is not a rename.
 func CurrentProviderID(catalog ProviderCatalog, former string) (string, bool) {
 	for _, metadata := range catalog.ProviderMetadataAll() {
-		if metadata.ID != former && contains(metadata.FormerIDs, former) {
+		if metadata.ID != former && slices.Contains(metadata.FormerIDs, former) {
 			return metadata.ID, true
 		}
 	}

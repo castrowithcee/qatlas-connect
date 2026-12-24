@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -95,7 +96,7 @@ func (c Connection) concernedBy(name string, p Problem) bool {
 	case SectionServices:
 		return p.Name == c.Service
 	case SectionCredentials:
-		return p.Name == c.Credential || contains(c.ForwardSecrets, p.Name)
+		return p.Name == c.Credential || slices.Contains(c.ForwardSecrets, p.Name)
 	}
 	return false
 }

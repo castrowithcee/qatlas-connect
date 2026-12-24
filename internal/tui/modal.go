@@ -119,14 +119,13 @@ func (m *Model) renderAs(s screen, width int, render func()) {
 }
 
 // question is the shape of a question a detail screen asks in its own text: the question itself, one sentence
-// on what follows from it, the detail lines the answer needs, and the key line as the last line. The questions
-// that stand over a screen are the kit's dialogs; see kitdialog.go.
+// on what follows from it, and the detail lines the answer needs. The questions that stand over a screen are
+// the kit's dialogs; see kitdialog.go.
 type question struct {
 	title       string
 	consequence string
-	// details are finished lines (they may span several rows) between the consequence and the keys.
+	// details are finished lines (they may span several rows) below the consequence.
 	details []string
-	keys    string
 }
 
 func (m *Model) questionText(q question) string {
@@ -136,6 +135,5 @@ func (m *Model) questionText(q question) string {
 	for _, d := range q.details {
 		b.WriteString(strings.TrimRight(d, "\n") + "\n")
 	}
-	b.WriteString(m.keyHint(q.keys))
 	return b.String()
 }

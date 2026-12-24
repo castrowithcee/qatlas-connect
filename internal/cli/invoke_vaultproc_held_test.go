@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -30,6 +31,10 @@ const (
 )
 
 func registerHeldTools(registry *capability.Registry) error {
+	return registerHeldToolsWith(registry, askHeld)
+}
+
+func registerHeldToolsWith(registry *capability.Registry, handler capability.Handler) error {
 	for id, effect := range map[string]capability.Effect{heldRead: capability.EffectRead,
 		heldChange: capability.EffectUpdate, heldWait: capability.EffectRead} {
 		descriptor := capability.Descriptor{ID: id, Version: 1, Description: "Echo", Provider: "echo", Waits: id == heldWait,
@@ -39,7 +44,7 @@ func registerHeldTools(registry *capability.Registry) error {
 		if effect != capability.EffectRead {
 			descriptor.Risk.Idempotency, descriptor.Risk.Confirmation = capability.IdempotencyIdempotent, capability.ConfirmationRequired
 		}
-		if err := registry.Register("echo", capability.Operation{Descriptor: descriptor, Handler: askHeld}); err != nil {
+		if err := registry.Register("echo", capability.Operation{Descriptor: descriptor, Handler: handler}); err != nil {
 			return err
 		}
 	}
@@ -67,12 +72,12 @@ func askHeld(ctx context.Context, resolved *config.Resolved, secrets *secret.Res
 	return map[string]any{"result": "pass"}, nil
 }
 
-// heldRegistry holds the held tools alone, for a process of its own.
+// heldRegistry holds the held tools and the load tool alone, for a process of its own.
 func heldRegistry() *capability.Registry {
 	registry := capability.NewRegistry()
 	err := registry.RegisterProvider(echoProvider, nil)
 	if err == nil {
-		err = registerHeldTools(registry)
+		err = errors.Join(registerHeldTools(registry), registerLoadTool(registry))
 	}
 	if err != nil {
 		panic(err)

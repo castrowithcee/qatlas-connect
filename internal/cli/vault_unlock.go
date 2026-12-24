@@ -47,7 +47,7 @@ func vaultProcessBeforeUnlock(c *cobra.Command, opts *Options, v *vault.Vault) (
 	case errors.Is(err, vaultproc.ErrReplaced):
 		// Its program was replaced and no successor took over, so it cannot be asked to lock; ending it is
 		// what 'vault lock' does.
-		pid, endErr := vaultproc.EndReplaced(ctx, client, err)
+		pid, endErr := vaultproc.EndReplaced(ctx, client)
 		if endErr != nil {
 			return before, endErr
 		}
