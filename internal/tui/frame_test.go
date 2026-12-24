@@ -161,7 +161,7 @@ func TestHeaderNamesEveryStateAndTheHeightFollows(t *testing.T) {
 			do   func()
 			want string
 		}{
-			{"admin session starts", unlocked.startAdminSession, "admin 10m left"},
+			{"admin session starts", func() { startAdmin(t, unlocked) }, "admin 10m left"},
 			{"admin session ends", unlocked.endAdminSession, "admin off"},
 			{"admin asks every time", func() {
 				unlocked.adminTimeoutValue, unlocked.adminTimeoutRead = 0, true

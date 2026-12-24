@@ -23,7 +23,7 @@ func secretFormOf(t *testing.T, credType string) (*Model, *config.Store, *secret
 	mustNoError(t, secrets.SetVault("other", "role", "seed", func(string) (string, error) { return "hunter2", nil }))
 	m, err := buildModel(store, nil, secrets, nil)
 	mustNoError(t, err)
-	m.startAdminSession()
+	startAdmin(t, m)
 	if credType == config.CredentialTypeVault {
 		addVaultCredential(t, m, "reader")
 		mustNoError(t, secrets.SetVault("reader", "token-id", firstValue, nil))

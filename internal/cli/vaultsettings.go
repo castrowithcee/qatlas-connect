@@ -70,7 +70,7 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 	if err := probe.Validate(); setting && err != nil {
 		return &UsageError{err}
 	}
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)

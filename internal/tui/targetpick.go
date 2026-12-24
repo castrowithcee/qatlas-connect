@@ -215,15 +215,6 @@ func (m *Model) closePick() {
 	m.targetPick, m.device, m.round = nil, nil, nil
 }
 
-// freshProof is the proof for the one action that follows right after the person proved the admin passphrase,
-// such as the read that repeats a refused one. It is made from a single use that is spent at once, so it covers nothing else.
-func freshProof() manage.AdminProof {
-	session := manage.NewAdminSession(true, nil)
-	session.Grant(0)
-	proof, _ := session.Authorize(0)
-	return proof
-}
-
 // pickLoad reads the page after cursor of a level, or its first page for an empty cursor. Starting a read
 // abandons the one in flight.
 func (m *Model) pickLoad(lv *pickLevel, cursor string) tea.Cmd {

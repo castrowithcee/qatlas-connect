@@ -132,7 +132,7 @@ func newVaultTokenCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 
 // tokenVault runs the admin check and returns the vault it unlocked, refusing one without a passphrase.
 func tokenVault(opts *Options) (*vault.Vault, error) {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return nil, err
 	}
 	v, err := vaultOf(opts)
