@@ -189,6 +189,8 @@ type process struct {
 	memory *membudget.Budget
 	// calls holds the *runningCall of each tool call by its id.
 	calls sync.Map
+	// succession is what the tool calls need where an update hands the vault over; see successor.go.
+	succession *succession
 }
 
 // processOptions say what a process does besides holding the secrets.
@@ -205,7 +207,7 @@ type processOptions struct {
 // newProcess derives the process's own state from key.
 func newProcess(key *kitvault.Key, opts processOptions) *process {
 	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update, execute: opts.execute,
-		memory: membudget.New(callMemory, largestAnswer)}
+		memory: membudget.New(callMemory, largestAnswer), succession: newSuccession()}
 	// A key the log key cannot be derived from leaves the process without one; it then refuses log and
 	// logcheck, and a client writes the entry itself.
 	if logKey, err := invokelog.DeriveKey(key); err == nil {
@@ -234,6 +236,7 @@ func (p *process) config(l limits) kitvaultproc.Config {
 	cfg := kitvaultproc.Config{
 		Endpoint: l.endpoint, Version: spokenVersion, ProofLabel: proofLabel, IdleTimeout: l.idleTimeout,
 		MaxUnlock: l.maxUnlock, Handlers: handlers, OnHandover: p.onHandover, OnLock: p.onLock,
+		Busy: p.succession.busy, OnPredecessorData: p.takeRotated,
 		// A replaced program locks the process at the next refused client, as before the kit, not on the
 		// kit's own watch.
 		ReplacedProgram: kitvaultproc.ReplacedLocksOnClient,
@@ -392,7 +395,13 @@ func (p *process) names(_ context.Context, held *kitvaultproc.Held, _ json.RawMe
 func (p *process) handsOver(key *kitvault.Key) bool {
 	p.verified = true
 	behaviour, _ := vault.ReadUpdateBehaviour(p.vaultDir, key)
-	return behaviour == vault.UpdateHandover
+	if behaviour != vault.UpdateHandover {
+		return false
+	}
+	if p.execute != nil {
+		p.succession.keep(p.vaultDir, key)
+	}
+	return true
 }
 
 // onHandover records the outcome of a handover in the invocation log, as Connect logged it before the kit.
@@ -401,6 +410,9 @@ func (p *process) onHandover(_ *kitvaultproc.Held, result kitvaultproc.HandoverR
 	p.verified = false
 	if logged, ok := handoverResult(result, verified); ok {
 		p.logDecision(invokelog.Fields{Path: "cli", Operation: invokelog.OperationHandover, Result: logged})
+	}
+	if result.HandedOver {
+		p.succession.handedOver()
 	}
 	return nil
 }
@@ -444,6 +456,7 @@ func (p *process) onLock(_ *kitvaultproc.Held, event kitvaultproc.LockEvent) err
 	if event.Reason == kitvaultproc.LockProgramReplaced && event.Trigger == kitvaultproc.TriggerRefusedClient {
 		p.logDecision(invokelog.Fields{Path: "cli", Operation: invokelog.OperationLock, Result: "program-replaced"})
 	}
+	p.succession.forget()
 	p.logMu.Lock()
 	defer p.logMu.Unlock()
 	p.logKey.Clear()

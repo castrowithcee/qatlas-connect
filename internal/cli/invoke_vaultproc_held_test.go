@@ -72,12 +72,12 @@ func askHeld(ctx context.Context, resolved *config.Resolved, secrets *secret.Res
 	return map[string]any{"result": "pass"}, nil
 }
 
-// heldRegistry holds the held tools and the load tool alone, for a process of its own.
+// heldRegistry holds the held tools, the load tool and the rotating tools alone, for a process of its own.
 func heldRegistry() *capability.Registry {
 	registry := capability.NewRegistry()
 	err := registry.RegisterProvider(echoProvider, nil)
 	if err == nil {
-		err = errors.Join(registerHeldTools(registry), registerLoadTool(registry))
+		err = errors.Join(registerHeldTools(registry), registerLoadTool(registry), registerRotatingTools(registry))
 	}
 	if err != nil {
 		panic(err)

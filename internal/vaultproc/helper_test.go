@@ -37,6 +37,8 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 //     say "listening", answer every connection with Line, and on SIGTERM say "locked" and end.
 //   - successor: run 'qconnect vault serve --successor' for ConfigPath (see Serve), trusting the release key
 //     TrustedKey.
+//   - late: have an update replace this program between the start of two calls and their requests (see
+//     runLateHelper).
 //   - rename: say "renaming", rename the credential Line of the vault beside ConfigPath back and forth (see
 //     runRenameHelper) and say "renamed".
 //   - exit: end at once, as a vault process that ends before it reports.
@@ -49,6 +51,7 @@ type helperSpec struct {
 	Line       string `json:"line,omitempty"`
 	ConfigPath string `json:"config_path,omitempty"`
 	TrustedKey string `json:"trusted_key,omitempty"`
+	Release    string `json:"release,omitempty"`
 }
 
 func TestMain(m *testing.M) {
@@ -95,6 +98,8 @@ func runHelper(spec helperSpec) int {
 		select {}
 	case "successor":
 		return runSuccessorHelper(spec)
+	case "late":
+		return runLateHelper(spec)
 	case "rename":
 		return runRenameHelper(spec)
 	case "exit":

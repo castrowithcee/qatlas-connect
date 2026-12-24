@@ -93,6 +93,10 @@ func ServeTest(ctx context.Context, sent *vaultproc.Call, redactor *redact.Redac
 		err = secrets.TakeValues(resolved, nil, call.Values)
 	}
 	if err == nil {
+		secrets.ForConnection(ctx, resolved) // binds the call, whose secrets it takes then
+		err = secrets.TakeSecrets(resolved)
+	}
+	if err == nil {
 		err = secrets.RequireApproval(ctx, resolved)
 	}
 	if err != nil {

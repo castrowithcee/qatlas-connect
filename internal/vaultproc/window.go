@@ -22,16 +22,22 @@ func (p *process) testOperation() kitvaultproc.LongOperation {
 			if !ok {
 				return errBadBody
 			}
+			secrets := &CallSecrets{process: p, session: session}
+			p.succession.enter(secrets)
+			defer p.succession.leave(secrets)
 			request, share, err := p.takeRequest(ctx, session, size, func() {
 				_, _ = io.WriteString(session, codeAdmitted+"\n")
 			})
 			if err != nil {
-				return callEnd(locking(ctx, session), codeCallNotRun)
+				return endOfCall(ctx, ctx, session, codeCallNotRun)
 			}
 			defer share.Release()
 			executed := p.execute(membudget.With(ctx, share), &Call{VaultDir: p.vaultDir, Test: true, Request: request,
-				Secrets: &CallSecrets{process: p, session: session}})
+				Secrets: secrets})
 			clear(request)
+			if secrets.refused {
+				return callEndUpdated(codeCallNotRun)
+			}
 			if locking(ctx, session) {
 				return callEnd(true, "")
 			}
@@ -56,6 +62,8 @@ func (c *Client) TestConnection(ctx context.Context, request []byte) ([]byte, er
 		return answer, nil
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
+	case endedByUpdate(err):
+		return nil, ErrUpdatedBeforeCall
 	case errors.As(err, &code):
 		if locked, _ := readCallEnd(code.Code); locked {
 			return nil, ErrNotRunning

@@ -20,6 +20,9 @@ type document struct {
 
 // wipe overwrites the values the document holds.
 func (d *document) wipe() {
+	if d == nil {
+		return
+	}
 	for _, roles := range d.Secrets {
 		for _, value := range roles {
 			clear(value)

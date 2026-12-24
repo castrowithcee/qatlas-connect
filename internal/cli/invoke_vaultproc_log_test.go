@@ -173,14 +173,15 @@ func TestAFalseOriginStaysOutOfTheEntry(t *testing.T) {
 // A call that found no slot did not run: its caller writes the entry.
 func TestARefusedCallIsLoggedByItsCaller(t *testing.T) {
 	f, service := newHeldFixture(t)
-	refused, others := make(chan struct{}), make(chan struct{}, 1024)
+	// A slow system starts another call before the first refusal arrives, so more than one may be refused.
+	refused, others := make(chan struct{}, 1024), make(chan struct{}, 1024)
 	started := 0
 	for full := false; !full; {
 		started++
 		go func() {
 			answer, err := f.sendHeld(t, heldRead, map[string]any{"path": "cli"})
 			if errors.Is(err, vaultproc.ErrBusy) {
-				close(refused)
+				refused <- struct{}{}
 			} else if answer != nil {
 				_ = answer.Logged(nil)
 			}
@@ -201,7 +202,8 @@ func TestARefusedCallIsLoggedByItsCaller(t *testing.T) {
 	for range started {
 		<-others
 	}
-	entriesAfter(t, f.vault, started, 0)
+	ran := started - 1 - len(refused) // the loop took one refusal
+	entriesAfter(t, f.vault, ran+1, 0)
 }
 
 // The process finds an expired log file it cannot remove only after the caller has the result; the warning still
