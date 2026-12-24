@@ -911,8 +911,6 @@ func (m *Model) logsFrame() (string, string) {
 		return lines
 	}
 
-	keys := m.keyHint(m.logKeys())
-
 	// Every part ends its line itself, so the rows stand right above the foot; a compact frame leaves out
 	// the panel, the rules, the idle search line, the position, and the note, which the detail repeats.
 	build := func(compact bool) (string, string) {
@@ -953,9 +951,9 @@ func (m *Model) logsFrame() (string, string) {
 		}
 		lines = append(lines, body(room, framed, compact)...)
 		if compact {
-			return strings.Join(lines, "\n") + "\n", strings.TrimPrefix(keys, "\n") + m.notes()
+			return strings.Join(lines, "\n") + "\n", m.notes()
 		}
-		foot := keys
+		foot := ""
 		if shown > 0 && focused && !lv.heat {
 			if lv.stats {
 				lv.position = m.summaryList().Position()

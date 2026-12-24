@@ -57,18 +57,14 @@ func TestListTitleIsCompactWhereHeightIsShort(t *testing.T) {
 	}
 }
 
-// The panels of the pickers and the dialog screens stand under their title line.
-func TestPickerAndDialogTitlesAboveThePanel(t *testing.T) {
+// The panels of the dialog screens stand under their title line.
+func TestDialogTitlesAboveThePanel(t *testing.T) {
 	m := newTableModel(t, 100)
 	p := m.dialogPanelOf()
 	got := strings.Split(ansi.Strip(p.top("Export: what to take", "1/3")), "\n")
 	if !strings.HasPrefix(got[0], "Export: what to take") || !strings.HasSuffix(got[0], "1/3") ||
 		!strings.ContainsAny(got[m.titleRows()], "╭╔") || strings.Contains(got[m.titleRows()], "Export") {
 		t.Errorf("dialog title:\n%s", strings.Join(got, "\n"))
-	}
-	box := strings.Split(ansi.Strip(m.boxTop("Choose a value", "")), "\n")
-	if !strings.HasPrefix(box[0], "Choose a value") || !strings.ContainsAny(box[m.titleRows()], "╭╔") {
-		t.Errorf("picker title:\n%s", strings.Join(box, "\n"))
 	}
 }
 

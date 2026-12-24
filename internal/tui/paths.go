@@ -269,7 +269,7 @@ func (m *Model) pathsView() string {
 		title += tr(tPathOf, name)
 	}
 	header := p.top(title, m.pathList.list.Position()) + p.text(styles.hint, hint) + p.blank()
-	footer := p.bottom() + m.keyHint(m.pathKeys()) + m.notes()
+	footer := p.bottom() + m.notes()
 	height := m.height - strings.Count(header, "\n") - strings.Count(footer, "\n") - 1
 	view, targets := m.pathList.list.View(styles.Styles, p.room, max(height, 0))
 	lines := strings.Split(view, "\n")

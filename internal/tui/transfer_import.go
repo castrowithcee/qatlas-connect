@@ -720,7 +720,7 @@ func (m *Model) importView() string {
 			b.WriteString(p.tableRow(i == e.modeCursor, truncateCells(tr(row.text), p.cells())) + "\n")
 		}
 		b.WriteString(p.blank() + p.hint(tr(tImportModeNote)) + p.bottom())
-		return b.String() + m.importKeys(keysImportMode) + m.notes()
+		return b.String() + m.notes()
 	}
 	question, lines := "", e.lines
 	switch e.step {
@@ -732,7 +732,7 @@ func (m *Model) importView() string {
 	case importDelete:
 		question = tr(tImportDeleteQuestion, m.redactor.Apply(e.path))
 	}
-	return m.linesView(tr(tImportWrittenTitle), question, m.importKeyText(), lines, &e.view, true)
+	return m.linesView(tr(tImportWrittenTitle), question, lines, &e.view, true)
 }
 
 // importKeyText is the key text of the step the import is at.
@@ -771,14 +771,6 @@ func (m *Model) importKeyText() string {
 	return keysTransferPreview
 }
 
-// importDialogKeys is the key line of a dialog, or the wait while the import works.
-func (m *Model) importDialogKeys(keys string) string {
-	if m.imp != nil && m.imp.working != "" {
-		return workingWait(m.imp.working)
-	}
-	return keys
-}
-
 // openReasonText words the reason the core gives for an open connection (manage.StaysOpenReason, in English)
 // the way the Approvals section words it.
 func openReasonText(reason string) string {
@@ -810,11 +802,6 @@ func storeText(store string) string {
 		return tr(tStoreKeyring)
 	}
 	return store
-}
-
-// importKeys is the footer of a step that has no lines to scroll.
-func (m *Model) importKeys(keys string) string {
-	return m.keyHint(m.importDialogKeys(keys))
 }
 
 // importLeaveAsk is the leave question over an unfinished import.
