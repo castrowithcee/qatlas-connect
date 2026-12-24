@@ -15,6 +15,10 @@ import (
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
+// legacyFingerprintLabel is the fingerprint label of the releases before the rename. Tests compute with it
+// what those releases stored, so the canonical form of a scope is held to the bytes they hashed.
+const legacyFingerprintLabel = "qatlas connection approval v1\x00"
+
 // testKey returns the private key of the vault unlocked in this process.
 func testKey(t *testing.T, v *Vault) *kitvault.Key {
 	t.Helper()
@@ -39,19 +43,6 @@ func readSealed(t *testing.T, v *Vault, name string) []byte {
 func writeSealed(t *testing.T, v *Vault, name string, plain []byte) {
 	t.Helper()
 	if err := v.kv.WriteSealed(name, plain); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// writeSecretsDoc replaces the document of the vault unlocked in this process with doc as it is, without
-// re-labelling any approval.
-func writeSecretsDoc(t *testing.T, v *Vault, doc *document) {
-	t.Helper()
-	data, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := v.kv.Write(data); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -101,18 +92,13 @@ func (v *Vault) pendingFiles() ([]string, error) {
 	return names, nil
 }
 
-// loadPlainDocument reads secrets.json without its approvals.
+// loadPlainDocument reads secrets.json.
 func loadPlainDocument(path string) (*document, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	doc, err := decodeDocument(path, data)
-	if err != nil {
-		return nil, err
-	}
-	doc.Approvals = nil
-	return doc, nil
+	return decodeDocument(path, data)
 }
 
 // encryptToRecipient encrypts plaintext to the public recipient alone, as anyone who can write the vault

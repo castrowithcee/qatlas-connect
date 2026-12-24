@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -104,7 +105,18 @@ func newEnvModel(t *testing.T, env map[string]string) (*Model, *config.Store, st
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	// This resolver has no vault, so the system keyring is the default store here.
+	model.cfg.Defaults.SecretStore = config.CredentialTypeKeyring
 	return model, store, path
+}
+
+// saveKeyringDefault writes the system keyring as the default store to the file, for what reads it from there.
+func saveKeyringDefault(t *testing.T, m *Model) {
+	t.Helper()
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring
+	mustNoError(t, m.store.Save(m.cfg))
+	syncRevision(t, m)
+	m.configExists = true
 }
 
 // newResolver builds a resolver over a credential store that lives in this process only, a plaintext
@@ -137,8 +149,7 @@ func addVaultCredential(t *testing.T, m *Model, name string) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, name)
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageVault)
 	pump(t, m, "f2")
 	if m.fail != "" {
@@ -274,11 +285,16 @@ func addCredential(t *testing.T, m *Model, name string, envNames ...string) {
 	typeText(t, m, name)
 	// A credential may name its provider; these helpers leave that choice empty, which is what an entry
 	// written before the field looks like, and then every compiled role is offered.
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
-	for _, env := range envNames {
-		press(t, m, "tab")
+	var roles []string
+	for _, f := range m.fields {
+		if f.kind == fieldEnvName {
+			roles = append(roles, f.label)
+		}
+	}
+	for i, env := range envNames {
+		focusField(t, m, roles[i])
 		typeText(t, m, env)
 	}
 	press(t, m, "f2")
@@ -291,8 +307,7 @@ func addKeyringCredential(t *testing.T, m *Model, name string) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, name)
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
 	pump(t, m, "f2")
 	if m.fail != "" {
@@ -323,13 +338,11 @@ func selectChoice(t *testing.T, m *Model, want string) {
 		chooseProvider(t, m, want)
 		return
 	}
-	for i := 0; i < len(f.choices)+1; i++ {
-		if f.value() == want {
-			return
-		}
-		press(t, m, "right")
+	at := slices.Index(f.choices, want)
+	if at < 0 {
+		t.Fatalf("choice %q is not among %v", want, f.choices)
 	}
-	t.Fatalf("choice %q not reachable in %v", want, f.choices)
+	takeChoice(t, m, at)
 }
 
 // selectAccess sets the access row of the open connection form to the given mode.
@@ -466,9 +479,6 @@ func TestNarrowNavigation(t *testing.T) {
 			m, _, _ := newModel(t)
 			m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
 			m.screen, m.section, m.navZone = screenNav, sectionOverview, optionBar(false)
-			if width >= narrowWidth-1 && !strings.Contains(m.render(), "←/→ move") {
-				t.Errorf("footer does not name left/right:\n%s", m.render())
-			}
 			press(t, m, "left")
 			if m.section != sectionGeneral || m.screen != screenNav {
 				t.Fatalf("left at the Overview = section %v screen %v, want Settings (wrapped back)", m.section, m.screen)
@@ -539,9 +549,14 @@ func TestNarrowListFocus(t *testing.T) {
 				t.Errorf("footer does not name tab:\n%s", m.render())
 			}
 
+			// The Defaults section has the line of the default store above its rows.
+			press(t, m, "up")
+			if !m.storeFocused() {
+				t.Fatalf("up at the first entry = screen %v, want the store line", m.screen)
+			}
 			press(t, m, "up")
 			if m.screen != screenNav {
-				t.Fatalf("up at the first entry = screen %v, want the tab line", m.screen)
+				t.Fatalf("up on the store line = screen %v, want the tab line", m.screen)
 			}
 
 			m.screen = screenList
@@ -562,14 +577,14 @@ func TestNarrowListFocus(t *testing.T) {
 				}
 			}
 
-			press(t, m, "up", "up", "up")
+			press(t, m, "up", "up", "up", "up")
 			if m.screen != screenNav {
 				t.Errorf("up to the first entry and past it = screen %v, want the tab line", m.screen)
 			}
 
 			m.screen = screenList
 			setNames(m)
-			press(t, m, "up")
+			press(t, m, "up", "up")
 			if m.screen != screenNav {
 				t.Errorf("up in an empty list = screen %v, want the tab line", m.screen)
 			}
@@ -783,9 +798,9 @@ func TestRebuildWithoutADashboard(t *testing.T) {
 	typeText(t, m, "go credentials")
 	step("enter", "n", "enter")
 	typeText(t, m, "reader")
-	step("tab", "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
-	step("tab")
+	focusField(t, m, "token-id")
 	typeText(t, m, "WIKI_ID")
 	step("tab")
 	typeText(t, m, "WIKI_SECRET")
@@ -875,8 +890,8 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if _, err := os.Stat(path); err == nil {
 			t.Error("discarding wrote the file")
 		}
-		if !strings.Contains(m.status, "discarded") {
-			t.Errorf("status = %q, want it to say the changes were discarded", m.status)
+		if !strings.Contains(m.said(), "discarded") {
+			t.Errorf("status = %q, want it to say the changes were discarded", m.said())
 		}
 	})
 
@@ -887,8 +902,8 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if m.fail != "" || m.screen != screenList || m.section != sectionServices {
 			t.Fatalf("save = screen %v section %v error %q", m.screen, m.section, m.fail)
 		}
-		if _, ok := m.cfg.Services["wiki"]; !ok || !strings.Contains(m.status, "Saved wiki") {
-			t.Errorf("the service was not saved: status %q", m.status)
+		if _, ok := m.cfg.Services["wiki"]; !ok || !strings.Contains(m.said(), "Saved wiki") {
+			t.Errorf("the service was not saved: status %q", m.said())
 		}
 	})
 
@@ -1217,8 +1232,8 @@ func TestCancelWritesNothing(t *testing.T) {
 	if _, ok := m.cfg.Services["discarded"]; ok {
 		t.Error("the cancelled entry reached the model")
 	}
-	if m.status != "Changes discarded; nothing was written" {
-		t.Errorf("status = %q", m.status)
+	if m.said() != "Changes discarded; nothing was written" {
+		t.Errorf("status = %q", m.said())
 	}
 }
 
@@ -1325,8 +1340,8 @@ func TestDeleteNeedsConfirmation(t *testing.T) {
 		if _, ok := saved.Services["wiki"]; ok {
 			t.Error("the entry survived the confirmation")
 		}
-		if !strings.HasPrefix(m.status, "Deleted") {
-			t.Errorf("status = %q", m.status)
+		if !strings.HasPrefix(m.said(), "Deleted") {
+			t.Errorf("status = %q", m.said())
 		}
 	})
 }
@@ -1507,10 +1522,9 @@ func TestFieldHintsSayWhatAFieldExpects(t *testing.T) {
 	if view := screenOf(m); !strings.Contains(view, "a key you choose, without spaces") {
 		t.Errorf("the name field has no hint:\n%s", view)
 	}
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
-	if words := explained(m); !strings.Contains(words, "system keyring keeps the secrets in "+secret.StoreLabel(platform)) {
+	if words := explained(m); !strings.Contains(words, "system keyring keeps them in "+secret.StoreLabel(platform)) {
 		t.Errorf("the form does not say what the secrets row decides: %s", words)
 	}
 
@@ -1922,13 +1936,12 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, "wiki-reader")
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	press(t, m, "tab")
+	focusField(t, m, "token-id")
 
 	before := strings.Join(strings.Fields(screenOf(m)), " ")
-	if !strings.Contains(before, "F2 save credential first") {
+	if !strings.Contains(before, "save the credential first") {
 		t.Errorf("new credential does not explain the first save:\n%s", before)
 	}
 	detail := strings.Join(strings.Fields(m.fieldDetail(m.fields[m.focus])), " ")
@@ -1946,7 +1959,7 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 	}
 	view := strings.Join(strings.Fields(screenOf(m)), " ")
 	for _, want := range []string{"Credential saved", "enter on a role", "system keyring"} {
-		if !strings.Contains(view, want) {
+		if !strings.Contains(view+m.said(), want) {
 			t.Errorf("continued credential form does not contain %q:\n%s", want, view)
 		}
 	}
@@ -1965,7 +1978,7 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 // so a test can look at the shape of the form (a row is its label and its value, a hint is indented under
 // it) rather than at the cells that fill it out.
 func formLines(m *Model) []string {
-	lines := strings.Split(roundFrame(screenOf(m)), "\n")
+	lines := strings.Split(unbarred(roundFrame(screenOf(m))), "\n")
 	list := 0
 	full := m.width
 	if m.paneShown() {
@@ -1996,7 +2009,7 @@ func formLines(m *Model) []string {
 			// A framed field: its label, then its value without the frame and the arrow.
 			l = l[:i] + strings.TrimRight(strings.TrimSuffix(strings.TrimRight(l[i+len("│ "):len(l)-len("│")], " "), "▾"), " ")
 		}
-		out = append(out, strings.TrimRight(l, " "))
+		out = append(out, strings.TrimRight(withoutMark(m, l), " "))
 	}
 	return out
 }
@@ -2146,8 +2159,7 @@ func TestAHintBelongsToTheFieldAboveIt(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: width})
 		openSectionByName(t, m, sectionCredentials)
 		pressNew(t, m)
-		press(t, m, "tab")
-		press(t, m, "tab")
+		focusField(t, m, storageLabel)
 		selectChoice(t, m, storageEnv)
 
 		for _, f := range m.fields {
@@ -2198,8 +2210,7 @@ func TestNoHintStandsTwice(t *testing.T) {
 
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
 	assertNoRepeatedHint(t, m, "the env credential form")
 
@@ -2371,10 +2382,10 @@ func TestNamingTheProviderKeepsTheRestOfTheCredential(t *testing.T) {
 
 	addKeyringCredential(t, m, "bookstack-personal")
 	// The name of an existing entry is read-only and the provider row is passed over, so the form opens on
-	// the secrets row.
+	// the first secret row; the secrets row stands under Advanced.
 	editEntry(t, m, "bookstack-personal")
-	if got := m.fields[m.focus].label; got != storageLabel {
-		t.Fatalf("the form opened on %q, want the secrets row", got)
+	if got := m.fields[m.focus]; got.kind != fieldSecret {
+		t.Fatalf("the form opened on %q, want a secret row", got.label)
 	}
 	focusField(t, m, providerLabel)
 	selectChoice(t, m, "bookstack")

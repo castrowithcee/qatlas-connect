@@ -131,7 +131,7 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 		reload: refreshReloader(secrets, resolved), read: values.RefreshToken,
 		key: tokenKey{
 			provider: resolved.Provider, credential: resolved.Credential, credentialID: resolved.Secrets.ID,
-			clientID: values.ClientID, serviceAccountKey: values.ServiceAccountKey,
+			clientSum: secretSum(values.ClientID), accountKeySum: secretSum(values.ServiceAccountKey),
 			procedure: procedure, scopes: strings.Join(scopes, " "), serviceAccount: resolved.ServiceAccount,
 		},
 		request: TokenRequest{Procedure: procedure, Secrets: values, Scopes: scopes,

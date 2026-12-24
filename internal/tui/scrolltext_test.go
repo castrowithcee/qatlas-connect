@@ -2,10 +2,13 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
@@ -19,9 +22,18 @@ func longText(n int) string {
 	return strings.Join(words, " ")
 }
 
+// hasPosition reports a view longer than its room: by its line of the position or by the scroll bar of the kit.
 func hasPosition(view string) bool {
-	return strings.Contains(view, "lines ") && strings.Contains(view, " of ")
+	return strings.Contains(view, "lines ") && strings.Contains(view, " of ") || strings.Contains(ansi.Strip(view), "▐")
 }
+
+// modalScrolls reports whether the modal drawn last has a scroll bar.
+func modalScrolls(m *Model) bool {
+	return slices.ContainsFunc(m.modalTargets, func(t kittui.Target) bool { return t.Item == scrollBarItem })
+}
+
+// unbarred is view without the scroll bars of the kit, for a text that wraps beside one.
+func unbarred(view string) string { return strings.NewReplacer("▐", " ", "▕", " ").Replace(view) }
 
 // The detail screen of a log entry scrolls a result longer than the screen instead of cutting it.
 func TestLogDetailScrollsALongResult(t *testing.T) {
@@ -177,7 +189,7 @@ func TestDetailPaneScrollsLongTabs(t *testing.T) {
 		t.Fatalf("a long raw tab does not offer to scroll:\n%s", view)
 	}
 	press(t, m, "end")
-	if view = screenOf(m); !strings.Contains(view, "octo/repo59") {
+	if view = screenOf(m); !strings.Contains(view, "- tracker.issues.create") {
 		t.Fatalf("end does not reach the last line of the raw tab:\n%s", view)
 	}
 	press(t, m, "home")
@@ -233,18 +245,18 @@ func TestDetailRawScrollKeepsSecretsMasked(t *testing.T) {
 	}
 }
 
-// The info overlay scrolls an explanation longer than itself, with the position and the keys named only then.
+// The info overlay scrolls an explanation longer than itself, with a scroll bar only then.
 func TestInfoOverlayScrolls(t *testing.T) {
 	m := connectionForm(t, 100)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 	m.openExplanation(infoSubject{title: "Long", long: "short text"})
-	if view := m.render(); hasPosition(view) || strings.Contains(view, "scroll") {
-		t.Fatalf("a short explanation shows a position:\n%s", view)
+	if view := m.render(); modalScrolls(m) || strings.Contains(view, "scroll") {
+		t.Fatalf("a short explanation shows a scroll bar:\n%s", view)
 	}
 	m.closeModal()
 	m.openExplanation(infoSubject{title: "Long", long: longText(300)})
 	view := m.render()
-	if !hasPosition(view) || !strings.Contains(view, "↑/↓ scroll") || strings.Contains(view, "word299") {
+	if !modalScrolls(m) || strings.Contains(view, "word299") {
 		t.Fatalf("a long explanation does not offer to scroll:\n%s", view)
 	}
 	press(t, m, "end")

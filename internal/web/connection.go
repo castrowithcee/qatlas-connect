@@ -335,7 +335,7 @@ type connectionBuildData struct {
 	// Dialog is set only for a provider whose targets can be listed; the page then carries the data the
 	// script's chooser needs and nothing else of it.
 	Dialog         *targetDialogData
-	StorageHint    string
+	Secrets        storageSection
 	ForwardChoices []optionRow
 	ForwardText    string
 	BindingNote    string
@@ -434,15 +434,11 @@ func (s *Server) renderConnectionProvider(w http.ResponseWriter, cfg *config.Con
 // renderConnectionBuild shows the build page: service, credential, scope, and access, all at
 // once, the same way /credentials/new shows a new credential's name, storage, and roles at once once a
 // provider is chosen.
-func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config, f connectionForm, rev config.Revision, errText string) {
+func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config, f connectionForm, rev config.Revision, errText string,
+	unusable keyringProbe) {
 	metadata, _ := cfg.ProviderMetadata(f.Provider)
 	services := append(manage.ProviderServices(cfg, f.Provider), newServiceChoice)
 	credentials := append(manage.ProviderCredentials(cfg, f.Provider), newCredentialChoice)
-
-	var roles []roleField
-	for _, role := range cfg.SecretRolesOf(f.Provider) {
-		roles = append(roles, roleFieldOf(cfg, f.Provider, role))
-	}
 
 	permissionNames := make([]string, len(metadata.SupportedEffects))
 	for i, p := range metadata.SupportedEffects {
@@ -465,11 +461,14 @@ func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config
 		tools = append(tools, option)
 	}
 
+	secrets := newStorageSection("credstorage", "Secrets of a new credential are kept in", f.CredStorage,
+		storageHintText, credentialPlaces, unusable)
+	f.CredStorage = secrets.Selected
 	data := connectionBuildData{
 		Provider: f.Provider,
 		Services: selectOptions(services, f.Service), Service: serviceFieldsOf(cfg, f),
 		Credentials: selectOptions(credentials, f.Credential),
-		Roles:       roles,
+		Roles:       providerRoles(cfg, f.Provider),
 		Form:        f,
 		TargetHint:  targetHintFor(metadata),
 		Excludes:    metadata.Target.Excludes(),
@@ -478,7 +477,7 @@ func (s *Server) renderConnectionBuild(w http.ResponseWriter, cfg *config.Config
 		Effects:     checkedOptions(permissionNames, f.Perms),
 		Tools:       tools,
 		Labels:      targetLabelRows(f),
-		StorageHint: storageHintText,
+		Secrets:     secrets,
 		Error:       errText,
 	}
 	for i := range data.Labels {
@@ -516,8 +515,8 @@ func targetHintFor(metadata config.ProviderMetadata) string {
 
 // storageHintText mirrors internal/tui's own storageHint for the same three choices, in the words this
 // page's own storage row shows.
-const storageHintText = "system keyring keeps the secrets on this machine, with nothing to set up or " +
-	"export; vault keeps them in a file beside the configuration, encrypted to a passphrase; " +
+const storageHintText = "vault keeps the secrets in a file beside the configuration, encrypted to a " +
+	"passphrase; system keyring keeps them on this machine, with nothing to set up or export; " +
 	"environment variables suit CI and containers"
 
 // renderConnectionReview shows the review page: a secretfree summary of cand's newly added connection, and,
@@ -587,9 +586,7 @@ func (s *Server) renderConnectionReview(w http.ResponseWriter, cfg *config.Confi
 
 	var roles []roleField
 	if newCredential && storage != config.CredentialTypeEnv {
-		for _, role := range cfg.SecretRolesOf(f.Provider) {
-			roles = append(roles, roleFieldOf(cfg, f.Provider, role))
-		}
+		roles = providerRoles(cfg, f.Provider)
 	}
 
 	data := connectionReviewData{
@@ -623,7 +620,7 @@ func (s *Server) handleConnectionsNew(w http.ResponseWriter, r *http.Request) {
 	if !q.Has("access") {
 		applyConnectionDefaults(cfg, &f)
 	}
-	s.renderConnectionBuild(w, cfg, f, rev, "")
+	s.renderConnectionBuild(w, cfg, f, rev, "", s.probeKeyring())
 }
 
 // handleConnectionReview builds the candidate the build page's own form described and, when it is valid,
@@ -640,9 +637,14 @@ func (s *Server) handleConnectionReview(w http.ResponseWriter, r *http.Request) 
 	}
 	f := parseConnectionForm(r.URL.Query())
 	normalizeSwitches(&f)
+	unusable := s.probeKeyring()
 	cand, err := buildConnectionCandidate(cfg, f)
 	if err != nil {
-		s.renderConnectionBuild(w, cfg, f, rev, s.redact(err.Error()))
+		s.renderConnectionBuild(w, cfg, f, rev, s.redact(err.Error()), unusable)
+		return
+	}
+	if problem := refusedCandidate(cand, unusable); problem != "" {
+		s.renderConnectionBuild(w, cfg, f, rev, problem, unusable)
 		return
 	}
 	s.renderConnectionReview(w, cfg, cand, f, rev, "")
@@ -663,9 +665,14 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	f := parseConnectionForm(r.PostForm)
+	unusable := s.probeKeyring()
 	cand, err := buildConnectionCandidate(cfg, f)
 	if err != nil {
-		s.renderConnectionBuild(w, cfg, f, rev, s.redact(err.Error()))
+		s.renderConnectionBuild(w, cfg, f, rev, s.redact(err.Error()), unusable)
+		return
+	}
+	if problem := refusedCandidate(cand, unusable); problem != "" {
+		s.renderConnectionBuild(w, cfg, f, rev, problem, unusable)
 		return
 	}
 	failReview := func(errText string) {
@@ -702,8 +709,8 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 	}
 
 	notice := withWarning(s.approvalNotice(cand.Config, connName), res.Logged)
-	s.setNotice(createdNotice(notice, s.redact(res.Warning)))
-	s.redirect(w, r, "/connections/"+url.PathEscape(connName)+"?created=1")
+	s.redirectWithNotice(w, r, "/connections/"+url.PathEscape(connName)+"?created=1",
+		createdNotice(notice, s.redact(res.Warning)))
 }
 
 // createdNotice puts the warning of a saved setup, if any, ahead of the notice. The warning already starts
@@ -777,7 +784,7 @@ type connectionResultData struct {
 // plain lookup for any other connection by name, secretfree, from a freshly loaded configuration the same
 // way handleCredentialForm already does. The creation notice comes from the "created=1" flag the guided
 // setup's own redirect carries; the approval notice, and any vault-process warning alongside it, comes from
-// this run's own one-time hint (see approvalNotice, setNotice, takeNotice) and is consumed here, never
+// a one-time hint (see approvalNotice, redirectWithNotice, takeNotice) and is consumed here, never
 // carried in the URL.
 func (s *Server) handleConnectionResult(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
@@ -801,7 +808,7 @@ func (s *Server) handleConnectionResult(w http.ResponseWriter, r *http.Request) 
 	if r.URL.Query().Get("forward") == "1" {
 		notice = "Released payload credentials saved."
 	}
-	if extra := s.takeNotice(); extra != "" {
+	if extra := s.takeNotice(r); extra != "" {
 		if notice != "" {
 			notice += " "
 		}

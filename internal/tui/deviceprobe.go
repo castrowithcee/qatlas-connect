@@ -141,10 +141,11 @@ func (m *Model) endDevices(round *deviceRound) tea.Cmd {
 	if round.declined == 0 {
 		return round.retry()
 	}
-	m.status = tr(tDeviceCancelled)
+	said := tDeviceCancelled
 	if round.accepted > 0 {
-		m.status = tr(tAddressPartDeclined)
+		said = tAddressPartDeclined
 	}
+	m.say(tr(said))
 	round.cancelled()
 	return nil
 }
@@ -160,11 +161,11 @@ func (msg deviceProbedMsg) apply(m *Model) tea.Cmd {
 	if m.screen != msg.screen || m.device != nil || m.testing {
 		return nil
 	}
-	status := m.status
+	toast, warning := m.toast, m.warning
 	if m.askDevices(msg.round, msg.found) {
 		return nil
 	}
-	m.status = status
+	m.toast, m.warning = toast, warning
 	return m.endDevices(msg.round)
 }
 

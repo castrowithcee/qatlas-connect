@@ -39,6 +39,8 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 //     TrustedKey, serving ToConfig where it is set.
 //   - exit: end at once, as a vault process that ends before it reports.
 //   - fail: report Line as the reason a vault process did not start.
+//   - environ: fix the environment as a vault process does and print it as JSON.
+//   - names: report the sorted names of the variables it was started with as the reason it did not start.
 type helperSpec struct {
 	Mode       string `json:"mode"`
 	VaultDir   string `json:"vault_dir,omitempty"`
@@ -53,6 +55,7 @@ type helperSpec struct {
 
 func TestMain(m *testing.M) {
 	vault.LowerWorkFactorForTests()
+	KeepEnvironmentForTests(helperEnv)
 	if raw := os.Getenv(helperEnv); raw != "" {
 		var spec helperSpec
 		if json.Unmarshal([]byte(raw), &spec) != nil {
@@ -98,21 +101,30 @@ func runHelper(spec helperSpec) int {
 	case "successor":
 		return runSuccessorHelper(spec)
 	case "exit":
-		// Taking the handover first keeps the starter's write from failing, so the start fails because the
-		// process ended and not because it did not take the vault.
-		if child, ok := background.Inherit(); ok {
-			_, _ = child.ReadHandover(64 << 20)
-		}
+		_, _ = takeHandover()
 		return 0
 	case "fail":
-		child, ok := background.Inherit()
+		child, ok := takeHandover()
 		if !ok {
 			return 2
 		}
 		child.Fail(spec.Line)
 		return 1
+	case "environ", "names":
+		return runEnvironmentHelper(spec)
 	}
 	return 2
+}
+
+// takeHandover is background.Inherit for a helper that ends early. Taking the handover first keeps the
+// starter's write from failing, so the start fails for the helper's reason and not because it did not take the
+// vault.
+func takeHandover() (*background.Child, bool) {
+	child, ok := background.Inherit()
+	if ok {
+		_, _ = child.ReadHandover(64 << 20)
+	}
+	return child, ok
 }
 
 // answerEvery answers every connection l accepts with line, after the client's first line.

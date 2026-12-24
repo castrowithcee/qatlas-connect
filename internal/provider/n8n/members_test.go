@@ -161,8 +161,7 @@ func TestMemberRemoveIsOnlyOfferedByAToolsListAndProfilesAreSeparate(t *testing.
 		}
 		got[profile.ID] = profile.Tools
 	}
-	if strings.Join(got["members-read"], ",") != membersList.ID ||
-		strings.Join(got["members-manage"], ",") != strings.Join([]string{membersList.ID, membersAdd.ID, membersSetRole.ID}, ",") {
+	if strings.Join(got["members-read"], ",") != membersList.ID || got["members-manage"] != nil {
 		t.Fatalf("profiles = %v", got)
 	}
 	var calls []call

@@ -262,6 +262,10 @@ input[type="checkbox"]:focus-visible { outline: 3px solid var(--color-focus); ou
 
 .hint { margin: var(--space-1) 0 var(--space-2); color: var(--color-text-muted); }
 
+.advanced { margin: 0 0 var(--space-4); }
+.advanced summary { cursor: pointer; font-weight: 600; margin: 0 0 var(--space-2); }
+.advanced summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
 .step { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-weight: 600; }
 
 .field-row { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }

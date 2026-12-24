@@ -143,8 +143,7 @@ defaults:
 		}
 	}
 
-	waitFor("Overview")
-	waitFor("open tool requests (1)")
+	leaveFirstStart(waitFor, send)
 	// Access, then the Approvals part: the digit of the area, the way back to the tab line, one tab right,
 	// down into the list.
 	send("5")
@@ -182,4 +181,11 @@ defaults:
 	if data, err := os.ReadFile(configPath); err != nil || !strings.Contains(string(data), tool) {
 		t.Fatalf("config = %q, %v", data, err)
 	}
+}
+
+// leaveFirstStart leaves the introduction an editor without a vault starts with, for the Overview.
+func leaveFirstStart(waitFor, send func(string)) {
+	waitFor("set up the vault")
+	send("\x1b")
+	waitFor("no vault set up")
 }

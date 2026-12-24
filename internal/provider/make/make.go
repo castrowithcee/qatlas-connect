@@ -656,7 +656,6 @@ func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
 		ID: Provider, Name: "Make", DefaultEffects: []config.Effect{config.EffectRead},
 		RemovedTools: []string{"make.hooks.create", "make.organization.invite"},
-		RenamedTools: renamedTools,
 		Description: "Visual automation platform, scenarios and their run history read, created, changed, " +
 			"started, stopped, and run through its zone-scoped REST API",
 		ValidateBaseURL: func(raw string) error {
@@ -804,13 +803,6 @@ func Register(reg *capability.Registry) error {
 				"changes nothing, and needs the connections:read scope; Make must have locked " +
 				"connections enabled for the organization",
 			Tools: []string{connectionsAccessList.ID},
-		}, {
-			ID: "connections-access-manage", Title: "Set roles on the access lists of the bound team's connections",
-			Description: "gives one team user a role on a locked connection's access list; a separate profile " +
-				"because it grants rights, first reads that the user belongs to the team, needs its own " +
-				"confirmation, is never retried, and needs the connections:read, connections:write, and " +
-				"user:read scopes",
-			Tools: []string{connectionsAccessSet.ID},
 		}, {
 			ID: "credentialrequests-read", Title: "Read the bound team's credential requests",
 			Description: "lists and reads the credential requests of the bound team by allow-listed metadata, " +

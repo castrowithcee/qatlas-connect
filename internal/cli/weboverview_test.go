@@ -42,6 +42,7 @@ func TestWebOverviewFollowsTheConfiguration(t *testing.T) {
 	}
 	get(couplingURL)
 	overview, _, _ := strings.Cut(couplingURL, "?")
+	get(overview) // without a vault the first view leads to the vault page
 
 	counts := regexp.MustCompile(`<tr><td>bookstack</td>.*<td>(\d+)</td><td>(\d+)</td></tr>`)
 	if page := get(overview); strings.Contains(page, "second-wiki") || counts.FindStringSubmatch(page) == nil {
@@ -67,7 +68,7 @@ func TestWebOverviewFollowsTheConfiguration(t *testing.T) {
 	}
 	page = get(overview)
 	if !strings.Contains(page, "The configuration could not be loaded") || strings.Contains(page, "second-wiki") ||
-		!strings.Contains(page, "This vault holds no passphrase") {
+		!strings.Contains(page, "There is no vault yet") {
 		t.Errorf("overview of an unreadable configuration: %s", page)
 	}
 }

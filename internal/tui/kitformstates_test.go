@@ -102,7 +102,14 @@ func kitRefusal(m *Model) string {
 // tolerantFocus tabs to the visible row label, true when it got there.
 func (s *formScene) tolerantFocus(label string) bool {
 	for i, f := range s.m.fields {
-		if f.label == label && !f.hidden && !s.m.skipped(i) {
+		if f.label == label && !f.hidden {
+			// A row of a closed section is reached the way a person reaches it: by jumping to the section.
+			for range sectionRank {
+				if !s.m.skipped(i) {
+					break
+				}
+				s.press("pgdown")
+			}
 			for range 2*len(s.m.fields) + 4 {
 				if s.m.fields[s.m.focus].label == label {
 					return true
@@ -152,7 +159,7 @@ func (s *formScene) walkRow(r field) {
 		}
 	default:
 		for range len(r.choices) {
-			s.press("right")
+			s.press("enter", "down", "enter")
 		}
 	}
 }
@@ -593,7 +600,7 @@ func (s *formScene) setupPages(provider string) {
 		s.walkRows()
 		s.walkTabs()
 		if step == stepCredential && s.tolerantFocus(storageLabel) {
-			s.press("right", "right", "right")
+			s.press("enter", "down", "enter", "enter", "down", "enter")
 		}
 	}
 }

@@ -46,12 +46,15 @@ func newPayloadHarness(t *testing.T, withVault bool) *payloadHarness {
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	if !withVault {
+		m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // the only store of this resolver
+	}
 	return &payloadHarness{m: m, store: store, path: path, secrets: secrets, mem: mem}
 }
 
 // see records everything the screen and the messages show at this point.
 func (h *payloadHarness) see() {
-	h.views = append(h.views, h.m.render(), h.m.status, h.m.fail)
+	h.views = append(h.views, h.m.render(), h.m.said(), h.m.fail)
 }
 
 func (h *payloadHarness) press(t *testing.T, keys ...string) {
@@ -146,8 +149,8 @@ func TestPayloadSecretWithTwoFieldsIsStored(t *testing.T) {
 			if h.m.fail != "" {
 				t.Fatalf("saving reported %q", h.m.fail)
 			}
-			if h.m.screen != screenList || !strings.Contains(h.m.status, "Saved payload secret billing") {
-				t.Fatalf("screen %v status %q, want the list after saving", h.m.screen, h.m.status)
+			if h.m.screen != screenList || !strings.Contains(h.m.said(), "Saved payload secret billing") {
+				t.Fatalf("screen %v status %q, want the list after saving", h.m.screen, h.m.said())
 			}
 
 			loaded, err := loadTestConfig(t, h.path)
@@ -396,7 +399,7 @@ func TestPayloadSecretIsNotSavedWithoutTheAdminSession(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pump(t, m, "n", "down", "enter")
 	typeText(t, m, "billing")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageVault)
 	press(t, m, "tab", "tab")
 	typeText(t, m, "username")
@@ -579,8 +582,8 @@ func TestSavingAConnectionNeverApprovesAChangedRelease(t *testing.T) {
 	if isApproved(t, dir, passphrase, m.cfg, "personal") {
 		t.Error("saving the connection approved a changed forward_secrets in passing")
 	}
-	if !strings.Contains(m.status, "forward_secrets") || !strings.Contains(m.status, "Approvals") {
-		t.Errorf("status = %q, want it to say the release stays open in Approvals", m.status)
+	if !strings.Contains(m.said(), "forward_secrets") || !strings.Contains(m.said(), "Approvals") {
+		t.Errorf("status = %q, want it to say the release stays open in Approvals", m.said())
 	}
 }
 
@@ -615,10 +618,10 @@ func TestSavingAPayloadSecretLeavesItsConnectionsOpen(t *testing.T) {
 	if isApproved(t, dir, passphrase, m.cfg, "personal") {
 		t.Error("adding a field approved the connection that releases the payload secret")
 	}
-	if !strings.Contains(m.status, "personal") || !strings.Contains(m.status, "Approvals") {
-		t.Errorf("status = %q, want it to name the connection waiting in Approvals", m.status)
+	if !strings.Contains(m.said(), "personal") || !strings.Contains(m.said(), "Approvals") {
+		t.Errorf("status = %q, want it to name the connection waiting in Approvals", m.said())
 	}
-	if strings.Contains(m.render()+m.status, canaryPayload) {
+	if strings.Contains(m.render()+m.said(), canaryPayload) {
 		t.Error("the value appeared on screen")
 	}
 }

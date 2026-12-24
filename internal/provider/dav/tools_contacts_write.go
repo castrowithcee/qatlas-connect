@@ -79,16 +79,12 @@ func (t Tools) ContactsUpdate(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	uid, err := client.Server.StoredContactUID(op, data)
+	uid, body, err := client.Server.ReplaceContact(op, data, card, Named(raw))
 	if err != nil {
 		return nil, err
 	}
 	if served := header.Get("ETag"); served != "" && client.Server.ETagOf(served) != etag {
 		return nil, errPrecondition(op, contactKind.noun)
-	}
-	body, err := EncodeContact(op, card, uid)
-	if err != nil {
-		return nil, err
 	}
 	out, err := client.mutate(ctx, op, contactKind, methodPut, path, etag, body)
 	if err != nil {

@@ -61,16 +61,16 @@ func (m *mediaLoader) load(local, content *string, path string) ([]byte, error) 
 	}
 	var data []byte
 	if kind == localfile.SourceLocalPath {
-		up, err := localfile.OpenForUpload(m.ctx, m.resolved, *local)
+		up, err := localfile.OpenUpload(m.ctx, m.resolved, *local)
 		if err != nil {
 			return nil, err
 		}
 		defer up.Close()
-		if up.Size == 0 || up.Size > maxMediaBytes {
+		if up.FileSize() == 0 || up.FileSize() > maxMediaBytes {
 			return nil, badRequest(path + "the file must have 1 byte to 5120 KiB")
 		}
 		data, err = io.ReadAll(up)
-		if err != nil || int64(len(data)) != up.Size {
+		if err != nil || int64(len(data)) != up.FileSize() {
 			return nil, badRequest(path + "the local file could not be read completely or changed while it was read")
 		}
 	} else {
@@ -384,7 +384,7 @@ var assetsCreate = capability.Descriptor{
 			"content_base64. A reference to another asset, such as background_image_asset, must be an asset of " +
 			"customer_id, customers/ID/assets/N"},
 		validateOnlyArgument, responseContentTypeArgument},
-	Fields: assetFields,
+	Fields: assetFields, DescribedFields: []string{"asset"},
 	Examples: []capability.Example{
 		{Description: "Validate a sitelink without creating it", Arguments: json.RawMessage(`{"customer_id":"1234567890",` +
 			`"assets":[{"final_urls":["https://www.example.com/pricing"],"sitelink_asset":{"link_text":"Pricing",` +
@@ -410,7 +410,7 @@ var assetsUpdate = capability.Descriptor{
 		{Name: "assets", Required: true, Description: assetAssetsDescription + "Each entry has resource_name, " +
 			"customers/ID/assets/N of an asset of customer_id, and the members to change"},
 		validateOnlyArgument, responseContentTypeArgument},
-	Fields: assetFields,
+	Fields: assetFields, DescribedFields: []string{"asset"},
 	Examples: []capability.Example{
 		{Description: "Change the text of a sitelink", Arguments: json.RawMessage(`{"customer_id":"1234567890",` +
 			`"assets":[{"resource_name":"customers/1234567890/assets/111","sitelink_asset":{"link_text":"Plans"}}]}`)}},

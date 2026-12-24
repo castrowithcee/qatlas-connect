@@ -212,6 +212,18 @@ func TestConfigImportSecretsKeepsFileOnNoAndYes(t *testing.T) {
 	}
 }
 
+func TestConfigImportSecretsWarnsOfPlainTextBesideJSON(t *testing.T) {
+	withInteractive(t, true)
+	file := secretExport(t, false)
+	d := &dialog{t: t}
+	d.install()
+	code, stdout, stderr := importInto(t, transferTarget(t), secret.NewMemoryStore(), file,
+		"--output", "json", "--yes", "--confirm")
+	if code != exitOK || !strings.Contains(stderr, "holds secrets in plain text") || !json.Valid([]byte(stdout)) {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
 func TestConfigImportSecretsEncryptedFileIntoKeyring(t *testing.T) {
 	withInteractive(t, true)
 	file := secretExport(t, true)
@@ -220,7 +232,8 @@ func TestConfigImportSecretsEncryptedFileIntoKeyring(t *testing.T) {
 	target := transferTarget(t)
 	store := secret.NewMemoryStore()
 
-	code, stdout, stderr := importInto(t, target, store, file, "--confirm", "--output", "json")
+	code, stdout, stderr := importInto(t, target, store, file, "--confirm", "--output", "json",
+		"--secret-store", "keyring")
 	if code != exitOK {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}

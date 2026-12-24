@@ -4,10 +4,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
+	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-kit/i18n"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 // askCreate files a request to create a connection as an agent would.
@@ -134,16 +137,16 @@ func TestRequestCreateAcceptOpensTheSetupPrefilledAndSavingClosesIt(t *testing.T
 		}
 		conn, ok := w.config().Connections[saved]
 		if !ok {
-			t.Fatalf("connection %q was not saved: fail %q status %q", saved, w.m.fail, w.m.status)
+			t.Fatalf("connection %q was not saved: fail %q status %q", saved, w.m.fail, w.m.said())
 		}
 		if !slices.Equal(conn.Tools, []string{"wiki.admin.reset", "wiki.pages.get"}) {
 			t.Errorf("saved tools = %v", conn.Tools)
 		}
 		if len(w.openRequests()) != 0 {
-			t.Errorf("saving did not close the request: status %q", w.m.status)
+			t.Errorf("saving did not close the request: status %q", w.m.said())
 		}
-		if !strings.Contains(w.m.status, "request accepted and closed") {
-			t.Errorf("status = %q", w.m.status)
+		if !strings.Contains(w.m.said(), "request accepted and closed") {
+			t.Errorf("status = %q", w.m.said())
 		}
 	}
 }
@@ -176,8 +179,8 @@ func TestRequestCreateDeclineClosesTheRequest(t *testing.T) {
 	w.askCreate("wiki-admin", "", "wiki.pages.get", "wiki.spaces.get")
 	w.onRequest()
 	pump(t, w.m, "x")
-	if len(w.openRequests()) != 0 || !strings.Contains(w.m.status, "Declined 2 tool(s) for wiki-admin") {
-		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.status)
+	if len(w.openRequests()) != 0 || !strings.Contains(w.m.said(), "Declined 2 tool(s) for wiki-admin") {
+		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.said())
 	}
 	if _, ok := w.config().Connections["wiki-admin"]; ok {
 		t.Error("declining created a connection")
@@ -194,5 +197,23 @@ func TestSetupFromARequestFillsTheTargets(t *testing.T) {
 	row := targetRowOf(w.m.fields)
 	if row == nil || !slices.Equal(row.entries, []string{"space-a", "space-b"}) {
 		t.Errorf("target row = %+v", row)
+	}
+}
+
+// The list and the detail show the request as the core cleaned it.
+func TestRequestScreensShowNoRegisteredSecretInTheWishedName(t *testing.T) {
+	w := newRequestWorld(t, "none")
+	const known = "synthetic-known-secret-7d3a"
+	w.askCreate("x-"+known, "needs it", "wiki.pages.get")
+	redactor := &redact.Redactor{}
+	redactor.Add(known)
+	secrets, _ := newResolver(t, w.dir, nil)
+	w.m.svc = manage.New(w.store, secrets, connlog.SurfaceTUI, redactor).WithVaultProcessSupport(false).
+		WithRequests(manage.RequestSource{Queue: w.queue, Tools: w.tools, Now: func() time.Time { return requestEpoch }})
+	w.open()
+	list := flatText(w.m.render())
+	pump(t, w.m, "enter")
+	if detail := flatText(w.m.render()); w.m.requestDetail == "" || strings.Contains(list+detail, known) {
+		t.Errorf("list:\n%s\ndetail:\n%s", list, detail)
 	}
 }

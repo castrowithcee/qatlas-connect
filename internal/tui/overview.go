@@ -21,11 +21,11 @@ import (
 // overviewItem is one selectable item of the Overview: a count or a next step, and the section it opens. A
 // count also carries its label and value for the card; a value that is a word (the vault cannot say) is dim.
 type overviewItem struct {
-	text   string
-	target section
-	label  string
-	value  string
-	dim    bool
+	text            string
+	target          section
+	label           string
+	value           string
+	dim, firstVault bool // firstVault opens the setup of the missing vault, not the target
 }
 
 // overviewHit is the cells of the Overview that select one item: the rectangle [x0, x1) by [y0, y1) of the
@@ -107,7 +107,7 @@ func (m *Model) unavailableWord() string {
 
 // overviewSteps are the next steps as selectable lines.
 func (m *Model) overviewSteps() []overviewItem {
-	var items []overviewItem
+	items := m.firstVaultSteps()
 	for _, s := range m.nextSteps() {
 		items = append(items, overviewItem{text: s.text, target: s.target})
 	}
@@ -290,11 +290,11 @@ func (m *Model) heatPanelLines(inner, rows int) (lines []string, weeks int) {
 // up the parts in this order: the subtitle, the cards (they become text lines), the vault line, the steps, the
 // heatmap, and the recent calls; the counts and the steps stay selectable throughout.
 func (m *Model) overviewLines() (lines []string, items []overviewItem, foot string) {
-	foot = m.keyHint(m.overviewKeys()) + m.notes()
+	foot = m.overviewFoot()
 	tiles := m.overviewTiles()
 	steps := m.overviewSteps()
 	width := m.usable(0)
-	room := m.height - (strings.Count(foot, "\n") + 1)
+	room := m.height - strings.Count(foot, "\n")
 
 	var hits []overviewHit
 	selected := func(i int) bool { return m.screen == screenList && i == m.overviewCursor }
@@ -340,9 +340,8 @@ func (m *Model) overviewLines() (lines []string, items []overviewItem, foot stri
 		shown = min(len(steps), room-1)
 		room -= shown + 1
 	}
-	// The header already shows the vault state; only a missing vault is told here, since the header is
-	// silent about it. The state lines start with the running version, which is shown even without a
-	// known update, and the config path.
+	// The header already shows the version and the vault state; only a missing vault is told here, since the
+	// header is silent about it.
 	state := []string{styles.hint.Render(m.overviewStateLine(width))}
 	vaultNone := m.vaultHeaderText() == ""
 	if banner := m.updateBanner(m.usable(0)); banner != "" {
@@ -451,8 +450,16 @@ func (m *Model) overviewView() string {
 	}
 	m.hitOverview()
 	top := m.workspaceTop()
-	m.addZone(0, top, m.usable(0), top+m.height-(strings.Count(foot, "\n")+1), m.zoneRows)
-	return strings.Join(lines, "\n") + "\n" + foot
+	m.addZone(0, top, m.usable(0), top+m.height-strings.Count(foot, "\n"), m.zoneRows)
+	return strings.Join(lines, "\n") + foot
+}
+
+// overviewFoot is what stands below the lines of the Overview, on lines of its own.
+func (m *Model) overviewFoot() string {
+	if foot := m.keyHint(m.overviewKeys()) + m.notes(); foot != "" {
+		return "\n" + foot
+	}
+	return ""
 }
 
 // overviewKeys is the key line of the Overview, with the focus on the tab line or on the lines.
@@ -497,7 +504,7 @@ func (m *Model) updateOverview(key tea.KeyPressMsg) tea.Cmd {
 		m.overviewCursor = len(items) - 1
 	case keyIs(key, actEnter):
 		if m.overviewCursor >= 0 && m.overviewCursor < len(items) {
-			return m.openSection(items[m.overviewCursor].target)
+			return m.openOverviewItem(items[m.overviewCursor])
 		}
 	}
 	return nil
@@ -517,31 +524,15 @@ func (m *Model) setupUpdateKey(key tea.KeyPressMsg) bool {
 	return true
 }
 
-// overviewVersionLine is the dimmed state line naming the running version.
-func (m *Model) overviewVersionLine() string {
-	return "qconnect " + m.runningVersion()
-}
-
-// overviewPathRoom is the least room the config path gets beside the version; with less it is left out.
-const overviewPathRoom = 8
-
-// overviewStateLine is the version line followed by the config path, cut at its start to the room left, with
-// the note that the file is still to be created when that fits too.
+// overviewStateLine is the config path, cut at its start to the room, with the note that the file is still to be
+// created when that fits too.
 func (m *Model) overviewStateLine(width int) string {
-	line := m.overviewVersionLine()
 	suffix := ""
 	if !m.configExists {
 		suffix = tr(tHeaderCreated)
 	}
-	room := width - lipgloss.Width(line) - lipgloss.Width(stateGap)
-	if room < overviewPathRoom {
-		return line
-	}
-	return line + stateGap + fitPath(m.configPath(), suffix, room)
+	return fitPath(m.configPath(), suffix, width)
 }
-
-// stateGap is the gap between the version and the config path.
-const stateGap = "  "
 
 // fitPath is the plain path text for room cells: with the note that the file is still to be created if
 // that fits, else the path alone, else the end of the path.

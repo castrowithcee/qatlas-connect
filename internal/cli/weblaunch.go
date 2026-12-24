@@ -50,6 +50,14 @@ func launchBrowser(ctx context.Context, server *web.Server, open func(string) er
 	return remove, nil
 }
 
+// stopContext returns a context the first of stopSignals ends. A second interrupt then ends the program at once,
+// also while a save is still waited for. A second hang-up does not: a closing terminal can send two.
+func stopContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := signal.NotifyContext(parent, stopSignals()...)
+	context.AfterFunc(ctx, func() { signal.Reset(os.Interrupt, syscall.SIGTERM) })
+	return ctx, cancel
+}
+
 // stopSignals returns what ends a run. A closed terminal is among them, so that it still removes the launch
 // file, unless the run was started to survive one.
 func stopSignals() []os.Signal {

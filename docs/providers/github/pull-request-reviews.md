@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-05
-updated: 2026-11-11
+updated: 2026-12-23
 ---
 
 # GitHub pull request reviews
@@ -28,8 +28,8 @@ section that neither approve, dismiss, nor delete are offered by the not-recomme
 `pull-request-reviews`; approving is in no profile, offered only while a connection's `tools` list names
 `github.pull-request-reviews.approve`, because an approval given on the connection's behalf is the one outcome
 no other review tool can reach. `github.pull-request-reviews.dismiss` and
-`github.pull-request-review-comments.delete` are listed only as well, and
-`github.pull-request-reviews.delete-pending`, a delete, is in no profile.
+`github.pull-request-review-comments.delete`, and
+`github.pull-request-reviews.delete-pending` are listed only as well and in no profile.
 
 | Tool | Does |
 | --- | --- |
@@ -40,7 +40,7 @@ no other review tool can reach. `github.pull-request-reviews.dismiss` and
 | `github.pull-request-reviews.approve` | approves, with an optional body and line comments; offered only where a connection's `tools` list names it |
 | `github.pull-request-reviews.update` | replaces the text of a pending review or of a review the token's user wrote |
 | `github.pull-request-reviews.dismiss` | dismisses an approval or a request for changes, with a required message; offered only where a connection's `tools` list names it |
-| `github.pull-request-reviews.delete-pending` | deletes a pending review that was not submitted yet |
+| `github.pull-request-reviews.delete-pending` | deletes a pending review that was not submitted yet; listed only |
 | `github.pull-request-review-comments.list` | lists the line comments of a pull request, across every review |
 | `github.pull-request-review-comments.reply` | writes exactly one reply in the thread of one line comment |
 | `github.pull-request-review-comments.update` | replaces the body of a line comment |

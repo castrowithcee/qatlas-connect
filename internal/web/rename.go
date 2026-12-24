@@ -171,8 +171,8 @@ func (s *Server) handleRenameConfirm(w http.ResponseWriter, r *http.Request, kin
 		s.renderRename(w, data)
 		return
 	}
-	s.setNotice(s.renameNotice(fmt.Sprintf("Renamed %s %s to %s.", kind, old, name), res))
-	s.redirect(w, r, renamePath(kind, name))
+	s.redirectWithNotice(w, r, renamePath(kind, name),
+		s.renameNotice(fmt.Sprintf("Renamed %s %s to %s.", kind, old, name), res))
 }
 
 const errRenamePlanChanged = "what the rename touches changed since this page was opened; open the rename again to see it"
@@ -182,6 +182,9 @@ func (s *Server) renameNotice(lead string, res manage.RenameResult) string {
 	parts := []string{lead}
 	if len(res.VaultCopies) > 0 {
 		parts = append(parts, "The vault files are backed up as "+strings.Join(res.VaultCopies, ", ")+".")
+	}
+	if res.DeletedCopies > 0 {
+		parts = append(parts, deletedCopiesText(res.DeletedCopies))
 	}
 	if len(res.Carried) > 0 {
 		parts = append(parts, "Approvals carried over: "+strings.Join(res.Carried, ", ")+".")

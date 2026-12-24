@@ -185,10 +185,10 @@
 // github.comments.delete removes one permanently; both refuse a comment of another repository and a pull
 // request conversation comment the same way the issue tools refuse a pull request number.
 // github.pull-request-reviews.update replaces the text of one review and github.pull-request-review-comments.update
-// the body of one line comment; github.pull-request-reviews.delete-pending deletes one pending review. Each
-// reads its review or line comment below the chosen repository first, and a review of another pull request or
-// a line comment of another repository is refused before anything changes. Only on a connection whose tools
-// list names it, github.pull-request-reviews.dismiss dismisses an approval or a request for changes and
+// the body of one line comment. Each reads its review or line comment below the chosen repository first, and a
+// review of another pull request or a line comment of another repository is refused before anything changes. Only
+// on a connection whose tools list names it, github.pull-request-reviews.delete-pending deletes one pending
+// review, github.pull-request-reviews.dismiss dismisses an approval or a request for changes, and
 // github.pull-request-review-comments.delete removes a line comment permanently.
 // github.comments.hide hides one issue comment, pull request review, or pull request line comment with a
 // reason, and github.comments.unhide shows it again; both read the object below the chosen repository first
@@ -334,7 +334,7 @@ var itemsList = capability.Descriptor{
 	Description: "List one bounded, server-side filtered batch of compact items of " +
 		"a GitHub project a connection allows, its issues, pull requests, and draft issues, each with its " +
 		"content and field values; without a status filter only items whose status is not Done are listed",
-	Tags:     []string{"github", "projects", "items", "list", "planning"},
+	Tags: []string{"github", "projects", "items", "list", "planning"}, DescribedFields: itemsListDescribed,
 	Risk:     readRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
@@ -434,7 +434,7 @@ var issuesList = capability.Descriptor{
 	Description: "List one bounded batch of issues of a repository a connection allows, newest created " +
 		"first unless ordered otherwise, with the members of GitHub's issue, a shortened body, the counts of " +
 		"its comments and other lists, and no pull requests",
-	Tags:     []string{"github", "issues", "list"},
+	Tags: []string{"github", "issues", "list"}, DescribedFields: issuesListDescribed,
 	Risk:     readRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
@@ -539,7 +539,6 @@ func Register(reg *capability.Registry) error {
 		Description:    "Code hosting and software collaboration platform",
 		DefaultEffects: []config.Effect{config.EffectRead},
 		Groups:         toolGroups,
-		RenamedTools:   renamedTools,
 		SecretRoles: []config.SecretRole{{
 			Name: roleToken,
 			Description: "GitHub personal access token: classic with read:project plus repo or public_repo, or " +
@@ -754,7 +753,7 @@ func Register(reg *capability.Registry) error {
 		}, {
 			ID: "actions-admin", Title: "Actions administrator",
 			Description: "high risk: reads and changes whether Actions run in a repository, which " +
-				"actions they may use, the default rights of its GITHUB_TOKEN, and its merge and branch settings, and " +
+				"actions they may use, and its merge and branch settings, and reads the default GITHUB_TOKEN rights and " +
 				"reads its finer Actions settings (selected actions, fork pull request approval, retention, access, " +
 				"OIDC subject claim), the self-hosted runners with their labels, and the runner groups and the GitHub-hosted " +
 				"runners of an organization; a connection offers these tools only while its tools list names them, and " +

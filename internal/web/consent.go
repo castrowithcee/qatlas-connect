@@ -166,6 +166,9 @@ func (s *Server) handleConsentReturn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Notice = "Stored the consent of " + pending.credential + " for " + strings.Join(out.Connections, ", ") + "."
+	if out.Replaced {
+		data.Notice += " Note: " + manage.ReplacedConsentNote + "."
+	}
 	if len(out.MissingScopes) > 0 {
 		data.Warnings = append(data.Warnings, "The provider did not grant the scope "+
 			strings.Join(out.MissingScopes, ", ")+"; the tools that need it end with scope-missing until a consent grants it.")
@@ -226,8 +229,7 @@ func (s *Server) handleRevokeConsent(w http.ResponseWriter, r *http.Request, gra
 	for _, warning := range []string{out.ProcessWarning, out.LogWarning} {
 		notice = withWarning(notice, warning)
 	}
-	s.setNotice(notice)
-	s.redirect(w, r, "/credentials/"+url.PathEscape(name))
+	s.redirectWithNotice(w, r, "/credentials/"+url.PathEscape(name), notice)
 }
 
 // credentialFailure shows the page of credential name with errText, or 404 for a credential that is gone.

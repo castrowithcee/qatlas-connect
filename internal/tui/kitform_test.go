@@ -18,6 +18,9 @@ const (
 	formFieldItem   = "\x00F"
 	formTickItem    = "\x00T"
 	formOptionItem  = "\x00O"
+	scrollBarItem   = "\x00scroll"
+	formPanelItem   = "\x00L"
+	barPanelItem    = "\x00p"
 	formSectionItem = "\x00S"
 	formButtonItem  = "\x00B"
 )
@@ -47,7 +50,7 @@ func withChoiceRow(t *testing.T, m *Model, detail string) *Model {
 	mode := choiceField("mode", []string{"read", "write", "admin"}, "read").
 		withHint("how far the service may reach on behalf of the connections that use it").withDetail(detail)
 	m.fields = append(m.fields, mode.inSection(secService))
-	m.pristine = m.formState()
+	m.keepPristine()
 	m.render()
 	if m.kf == nil {
 		t.Fatal("the form with a choice row does not run on the kit form")
@@ -100,6 +103,41 @@ func formTarget(t *testing.T, m *Model, item string) kittui.Target {
 	return kittui.Target{}
 }
 
+// formButton is the target of the button of the kit form, or of its save bar, that stands for act.
+func formButton(t *testing.T, m *Model, act action) kittui.Target {
+	t.Helper()
+	m.render()
+	for _, target := range m.listTargets {
+		if target.Action == act && strings.HasPrefix(target.Item, formButtonItem) {
+			return target
+		}
+	}
+	t.Fatalf("the kit form has no button for %q:\n%s", act, ansi.Strip(m.render()))
+	return kittui.Target{}
+}
+
+// withoutScrollBars are the targets that stand for a key; a scroll bar is dragged.
+func withoutScrollBars(targets []kittui.Target) []kittui.Target {
+	return slices.DeleteFunc(slices.Clone(targets), func(t kittui.Target) bool { return t.Item == scrollBarItem })
+}
+
+// uncovered are the targets whose middle the open list or calendar of a kit form leaves in sight, without the free
+// cells of that list; its own targets stand all.
+func uncovered(targets []kittui.Target) []kittui.Target {
+	panel := slices.IndexFunc(targets, func(t kittui.Target) bool { return t.Item == formPanelItem })
+	if panel < 0 {
+		return targets
+	}
+	r, out := targets[panel].Rect, slices.Clone(targets[panel+1:])
+	for _, t := range targets[:panel] {
+		x, y := t.Rect.X+(t.Rect.Width-1)/2, t.Rect.Y+(t.Rect.Height-1)/2
+		if x < r.X || x >= r.X+r.Width || y < r.Y || y >= r.Y+r.Height {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // clickTarget clicks the middle of a target.
 func clickTarget(t *testing.T, m *Model, target kittui.Target) {
 	t.Helper()
@@ -107,7 +145,7 @@ func clickTarget(t *testing.T, m *Model, target kittui.Target) {
 }
 
 // tabsTo are the tab presses from the focus of the kit form to the row label: tab stops on the rows that take
-// input and then on the save and the back button.
+// input and then on the save and the back button of the save bar, where it stands.
 func tabsTo(t *testing.T, m *Model, label string) []string {
 	t.Helper()
 	var stops []string
@@ -116,7 +154,12 @@ func tabsTo(t *testing.T, m *Model, label string) []string {
 			stops = append(stops, f.label)
 		}
 	}
-	n := len(stops) + 2
+	n := len(stops)
+	for _, target := range m.listTargets {
+		if strings.HasPrefix(target.Item, formButtonItem) {
+			n++
+		}
+	}
 	at := slices.Index(stops, m.fields[m.focus].label)
 	if act, ok := m.kf.form.FocusedButton(); ok {
 		at = len(stops)
@@ -128,25 +171,12 @@ func tabsTo(t *testing.T, m *Model, label string) []string {
 }
 
 // rowTargetKeys are the keys that do what a click on the row label of the kit form does.
-func rowTargetKeys(t *testing.T, m *Model, label string, open bool) []string {
+func rowTargetKeys(t *testing.T, m *Model, label string) []string {
 	t.Helper()
-	var keys []string
-	if open {
-		// An open list takes the keys; back closes it first, and on its own row that is the click.
-		if keys = []string{firstKey(t, actBack)}; label == m.fields[m.focus].label {
-			return keys
-		}
-	}
-	again := label == m.fields[m.focus].label && !m.formButtonFocused()
-	keys = append(keys, tabsTo(t, m, label)...)
+	keys := tabsTo(t, m, label)
 	switch m.visibleField(label).kind {
 	case fieldChoice, fieldProvider, fieldToolList, fieldTargets, fieldPaths, fieldSecret, fieldVaultAction, fieldCerts:
 		keys = append(keys, firstKey(t, actEnter))
-	case fieldKey:
-		// A key row takes a key from the second click on, as enter does.
-		if again {
-			keys = append(keys, firstKey(t, actEnter))
-		}
 	}
 	return keys
 }
@@ -155,39 +185,40 @@ func rowTargetKeys(t *testing.T, m *Model, label string, open bool) []string {
 func formTargetKeys(t *testing.T, m *Model, target kittui.Target) []string {
 	t.Helper()
 	item := target.Item
-	open := m.kf.form.Open()
 	switch {
+	case m.valuesOpen() && !strings.HasPrefix(item, formOptionItem):
+		// Beside the open list a click only closes it.
+		return []string{firstKey(t, actBack)}
 	case strings.HasPrefix(item, formButtonItem):
 		return []string{firstKey(t, target.Action)}
 	case strings.HasPrefix(item, formOptionItem):
 		id, choice, _ := strings.Cut(strings.TrimPrefix(item, formOptionItem), "\x00")
-		at, _ := strconv.Atoi(choice)
+		at := choiceAt(m.visibleField(id).choices, kittui.ChoiceID(choice))
 		from := m.visibleField(id).index
 		keys := slices.Repeat([]string{firstKey(t, actDown)}, max(at-from, 0))
 		keys = append(keys, slices.Repeat([]string{firstKey(t, actUp)}, max(from-at, 0))...)
 		return append(keys, firstKey(t, actEnter))
 	case strings.HasPrefix(item, formSectionItem):
-		// A section is entered on its first row; an open list takes the keys, so back closes it first.
-		var keys []string
-		if open {
-			keys = []string{firstKey(t, actBack)}
-		}
+		// A section is entered on its first row.
 		section := strings.TrimPrefix(item, formSectionItem)
+		if m.sectionClosed(section) {
+			// Tab steps over a closed section, so it is entered by jumping there.
+			at := func(name string) int {
+				return slices.IndexFunc(m.formSections(), func(e sectionEntry) bool { return e.name == name })
+			}
+			return slices.Repeat([]string{firstKey(t, actPageDown)}, at(section)-at(m.currentSection()))
+		}
 		for _, f := range m.fields {
 			if f.section == section && !f.readOnly && !f.hidden {
-				if open && f.label == m.fields[m.focus].label {
-					// The section starts on the row whose list is open: the focus stays there and the list closes.
-					return keys
-				}
-				return append(keys, tabsTo(t, m, f.label)...)
+				return tabsTo(t, m, f.label)
 			}
 		}
 	case strings.HasPrefix(item, formFieldItem):
-		return rowTargetKeys(t, m, strings.TrimPrefix(item, formFieldItem), open)
+		return rowTargetKeys(t, m, strings.TrimPrefix(item, formFieldItem))
 	case strings.HasPrefix(item, formTickItem):
 		// A tick box is ticked on its row with the cursor moved from the first value, where a new form has it.
 		id, choice, _ := strings.Cut(strings.TrimPrefix(item, formTickItem), "\x00")
-		at, _ := strconv.Atoi(choice)
+		at := choiceAt(m.visibleField(id).choices, kittui.ChoiceID(choice))
 		keys := append(tabsTo(t, m, id), slices.Repeat([]string{firstKey(t, actRight)}, at)...)
 		return append(keys, firstKey(t, actSpace))
 	}
@@ -202,12 +233,12 @@ func assertFormTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 	if base.kf == nil || base.screen != screenForm || base.modalShown() {
 		return
 	}
-	for _, target := range base.listTargets {
+	for _, target := range uncovered(base.listTargets) {
 		if target.Zone == kittui.ZoneDetail {
 			// A notch over the explanation pane scrolls it and leaves the form as it is.
 			wheels.add("kit form pane", build, target.Rect.X+target.Rect.Width/2, target.Rect.Y+target.Rect.Height/2)
 		}
-		if target.Zone != kittui.ZoneForm {
+		if target.Zone != kittui.ZoneForm || target.Item == scrollBarItem {
 			continue
 		}
 		x, y := target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y+(target.Rect.Height-1)/2
@@ -218,7 +249,11 @@ func assertFormTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 		assertClickActsAsKey(t, build, x, y, formTargetKeys(t, base, target)...)
 	}
 	if x, y, ok := infoMarkCell(base); ok {
-		assertClickActsAsKey(t, build, x, y, firstKey(t, actInfo))
+		key := firstKey(t, actInfo)
+		if base.valuesOpen() {
+			key = firstKey(t, actBack)
+		}
+		assertClickActsAsKey(t, build, x, y, key)
 	}
 }
 
@@ -259,7 +294,7 @@ func TestKitFormScreensDrawEveryKindOfTarget(t *testing.T) {
 func TestTheServiceFormDrawsItsRowsAndButtons(t *testing.T) {
 	m := kitServiceForm(t, 140, 40)
 	plain := ansi.Strip(m.render())
-	for _, want := range []string{"> " + labelText("name"), "╭", "[ F2 save ]", "[ esc back ]"} {
+	for _, want := range []string{"> " + labelText("name"), "╭", " F2 save ", " esc discard "} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("the service form lacks %q:\n%s", want, plain)
 		}
@@ -296,8 +331,8 @@ func TestKitFormKeysCycleWithTabAndStopWithTheArrows(t *testing.T) {
 	}
 }
 
-// A choice row opens its values below itself with enter or a click, left and right step through them in a
-// circle, and / opens nothing. A second click closes the list, a click on a value takes it.
+// A choice row opens its values below itself with enter or a click, left, right and / do nothing. A second
+// click closes the list, a click on a value takes it.
 func TestKitFormChoiceRowOpensItsValuesBelowIt(t *testing.T) {
 	m := withChoiceRow(t, kitServiceForm(t, 100, 40), "")
 	focusField(t, m, "mode")
@@ -305,13 +340,9 @@ func TestKitFormChoiceRowOpensItsValuesBelowIt(t *testing.T) {
 	if m.kf.form.Open() || m.screen != screenForm {
 		t.Fatalf("/ opened the values or left the form: screen %v", m.screen)
 	}
-	press(t, m, "right")
-	if got := m.fieldValue("mode"); got != "write" {
-		t.Errorf("right = %q, want write", got)
-	}
-	press(t, m, "left", "left")
-	if got := m.fieldValue("mode"); got != "admin" {
-		t.Errorf("left twice from write = %q, want admin in a circle", got)
+	press(t, m, "right", "right", "left")
+	if got := m.fieldValue("mode"); got != "read" || m.kf.form.Changed() {
+		t.Errorf("left and right changed the value to %q", got)
 	}
 	press(t, m, "enter")
 	if !m.kf.form.Open() || !strings.Contains(ansi.Strip(m.render()), "read") {
@@ -330,7 +361,7 @@ func TestKitFormChoiceRowOpensItsValuesBelowIt(t *testing.T) {
 		t.Fatal("a second click on the row did not close its values")
 	}
 	clickTarget(t, m, formTarget(t, m, formFieldItem+"mode"))
-	clickTarget(t, m, formTarget(t, m, formOptionItem+"mode\x00"+"1"))
+	clickTarget(t, m, formTarget(t, m, formOptionItem+"mode\x00"+strconv.Quote("write")))
 	if got := m.fieldValue("mode"); got != "write" || m.kf.form.Open() {
 		t.Errorf("a click on a value: mode %q, open %v, want write taken", got, m.kf.form.Open())
 	}
@@ -348,20 +379,20 @@ func TestKitFormProviderRowClicksAsEnter(t *testing.T) {
 // The buttons act as their keys: back leaves an unchanged form and asks on a changed one, save saves.
 func TestKitFormButtonsSaveAndLeave(t *testing.T) {
 	m := kitServiceForm(t, 140, 40)
-	clickTarget(t, m, formTarget(t, m, formButtonItem+"1"))
+	clickTarget(t, m, formButton(t, m, actBack))
 	if m.screen == screenForm {
 		t.Fatal("back on an unchanged form stayed on the form")
 	}
 	m, path := pasteServiceForm(t)
 	sizedModel(m, 140, 40)
-	clickTarget(t, m, formTarget(t, m, formButtonItem+"1"))
+	clickTarget(t, m, formButton(t, m, actBack))
 	if m.screen != screenLeave {
 		t.Fatalf("back on a changed form = screen %v, want the leave question", m.screen)
 	}
 	press(t, m, "esc")
-	clickTarget(t, m, formTarget(t, m, formButtonItem+"0"))
-	if m.fail != "" || !strings.HasPrefix(m.status, "Saved") {
-		t.Fatalf("save: fail %q status %q", m.fail, m.status)
+	clickTarget(t, m, formButton(t, m, actSave))
+	if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
+		t.Fatalf("save: fail %q status %q", m.fail, m.said())
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("save wrote no configuration: %v", err)
@@ -373,7 +404,7 @@ func TestKitFormButtonsSaveAndLeave(t *testing.T) {
 func TestKitFormHintWrapsAndMarksOnlyAMoreBehindIt(t *testing.T) {
 	m := withChoiceRow(t, kitServiceForm(t, 60, 30), "the long explanation of the mode")
 	focusField(t, m, "mode")
-	plain := strings.Join(strings.Fields(ansi.Strip(m.render())), " ")
+	plain := strings.Join(strings.Fields(unbarred(ansi.Strip(m.render()))), " ")
 	if !strings.Contains(plain, "how far the service may reach on behalf of the connections that use it (i)") {
 		t.Errorf("the hint is cut or lacks the mark:\n%s", ansi.Strip(m.render()))
 	}

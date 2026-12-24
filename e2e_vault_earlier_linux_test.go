@@ -19,8 +19,7 @@ import (
 // unlocked, without a handover: a program built with the tag legacy_vault_names stands in for that release
 // and unlocks the vault first. This release's status names the process, with its pid and how to end it; its
 // lock ends it, after which nothing is reported; and its unlock ends such a process before it starts its
-// own. It runs once with the configuration named in QCONNECT_CONFIG, and once at the earlier release's
-// default location, which this release migrates from.
+// own.
 func TestEarlierVaultProcessIsEnded(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the acceptance run builds the binary twice")
@@ -33,30 +32,21 @@ func TestEarlierVaultProcessIsEnded(t *testing.T) {
 	if err := build.Run(); err != nil {
 		t.Fatalf("building the earlier binary: %v", err)
 	}
-	for name, atDefault := range map[string]bool{"explicit configuration": false, "default location": true} {
-		t.Run(name, func(t *testing.T) { earlierVaultProcessCase(t, current, earlier, atDefault) })
-	}
+	earlierVaultProcessCase(t, current, earlier)
 }
 
-func earlierVaultProcessCase(t *testing.T, current, earlier string, atDefault bool) {
+func earlierVaultProcessCase(t *testing.T, current, earlier string) {
 	const (
 		storedSecret = "canary-earlier-secret-4be1d9"
 		passphrase   = "canary-passphrase-earlier-0c7a35"
 	)
 	home := t.TempDir()
-	configDir := home
-	if atDefault {
-		configDir = filepath.Join(home, ".qatlas", "cli")
-	}
-	if err := os.MkdirAll(configDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	configPath := filepath.Join(configDir, "config.yaml")
+	configPath := filepath.Join(home, "config.yaml")
 	if err := os.WriteFile(configPath, []byte("version: 4\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	offer := func(string) (string, error) { return passphrase, nil }
-	if err := vault.New(configDir).Set("vault-reader", "token", storedSecret, offer); err != nil {
+	if err := vault.New(home).Set("vault-reader", "token", storedSecret, offer); err != nil {
 		t.Fatalf("seeding the vault: %v", err)
 	}
 
@@ -67,9 +57,7 @@ func earlierVaultProcessCase(t *testing.T, current, earlier string, atDefault bo
 		"PATH=" + os.Getenv("PATH"),
 		"XDG_RUNTIME_DIR=" + runtimeDir,
 		secret.StoreSelector + "=none",
-	}
-	if !atDefault {
-		env = append(env, "QCONNECT_CONFIG="+configPath)
+		"QCONNECT_CONFIG=" + configPath,
 	}
 	now := &runner{bin: current, seen: &seen, env: env}
 	before := &runner{bin: earlier, seen: &seen, env: env}

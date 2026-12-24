@@ -448,6 +448,13 @@ func descriptorViolations(d capability.Descriptor) []string {
 
 var operationSegment = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
+// retiredIDPrefixes are the provider prefixes under which some removed tools are still declared: a saved tools
+// list keeps such an entry as written.
+var retiredIDPrefixes = map[string][]string{
+	"excalidraw-plus":  {"excalidrawplus"},
+	"infomaniak.drive": {"infomaniakdrive"},
+}
+
 // providerViolations checks the configuration contract of one provider against its registered operations:
 // a provider offers at least one operation, its supported permissions are exactly the effects of those
 // operations, its tool list is exactly those operations, its default permissions are supported ones, and a
@@ -497,7 +504,7 @@ func providerViolations(metadata config.ProviderMetadata, descriptors []capabili
 	removed := map[string]bool{}
 	for _, id := range metadata.RemovedTools {
 		owned := strings.HasPrefix(id, metadata.ID+".")
-		for _, former := range metadata.FormerIDs {
+		for _, former := range append(slices.Clone(metadata.FormerIDs), retiredIDPrefixes[metadata.ID]...) {
 			owned = owned || strings.HasPrefix(id, former+".")
 		}
 		if !owned || removed[id] {

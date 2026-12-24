@@ -17,7 +17,7 @@ func tickForm(t *testing.T, width int) *Model {
 	m := kitServiceForm(t, width, 40)
 	m.fields = append(m.fields, field{label: vorbilderLabel, kind: fieldToolList,
 		choices: []string{"default", "read", "create"}, selected: map[string]bool{}})
-	m.pristine = m.formState()
+	m.keepPristine()
 	focusField(t, m, vorbilderLabel)
 	return m
 }

@@ -49,8 +49,8 @@ func TestCopyNameOfMarkedRow(t *testing.T) {
 	if !ok || got != "tracker-issues" {
 		t.Fatalf("c copied %q (%v), want the name of the marked connection", got, ok)
 	}
-	if !strings.Contains(m.status, "terminal") {
-		t.Errorf("status = %q, want the hand-over to the terminal", m.status)
+	if !strings.Contains(m.said(), "terminal") {
+		t.Errorf("status = %q, want the hand-over to the terminal", m.said())
 	}
 	if !strings.Contains(withFooter(m, screenOf(m)), "c copy") {
 		t.Errorf("the footer does not name c:\n%s", withFooter(m, screenOf(m)))
@@ -69,12 +69,12 @@ func TestCopyStatusIsAHandOverInBothLanguages(t *testing.T) {
 		if _, ok := pressCopy(m); !ok {
 			t.Fatalf("%s: c handed nothing over", lang)
 		}
-		if !strings.Contains(m.status, want) {
-			t.Errorf("%s: status = %q, want %q", lang, m.status, want)
+		if !strings.Contains(m.said(), want) {
+			t.Errorf("%s: status = %q, want %q", lang, m.said(), want)
 		}
-		low := strings.ToLower(m.status)
+		low := strings.ToLower(m.said())
 		if strings.Contains(low, "copied") || strings.Contains(low, "kopiert") {
-			t.Errorf("%s: status %q claims the text was copied", lang, m.status)
+			t.Errorf("%s: status %q claims the text was copied", lang, m.said())
 		}
 		if foot := withFooter(m, screenOf(m)); !strings.Contains(foot, map[string]string{kitprefs.LanguageEnglish: "c copy", kitprefs.LanguageGerman: "c kopieren"}[lang]) {
 			t.Errorf("%s: the footer does not name c:\n%s", lang, foot)

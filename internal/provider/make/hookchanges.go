@@ -269,8 +269,8 @@ func invokeHooksDelete(ctx context.Context, resolved *config.Resolved, secrets *
 }
 
 // refusedScenarios collects the scenarios of a refused deletion: those Make's refusal body lists, if any,
-// plus the one the hook read reports, without any excluded scenario. Names are masked and bounded; the list is
-// capped.
+// plus the one the hook read reports, without any excluded scenario. Names are masked and bounded, and left out
+// for a scenario outside the allow-list; the list is capped.
 func (c *Client) refusedScenarios(ctx context.Context, op string, hook hookJSON) ([]AffectedScenario, error) {
 	type scenarioRef struct {
 		ID   int64  `json:"id"`
@@ -302,7 +302,11 @@ func (c *Client) refusedScenarios(ctx context.Context, op string, hook hookJSON)
 		if excluded {
 			continue
 		}
-		name := maskSecrets(ref.Name, parts)
+		var name string
+		// A folder target reaches no hook (see allowsHook), so the scenario targets are the whole allow-list here.
+		if !c.scope.restricted() || c.scope.listsScenario(ref.ID) {
+			name = maskSecrets(ref.Name, parts)
+		}
 		if len(name) > maxAffectedNameLength {
 			name = name[:maxAffectedNameLength]
 		}

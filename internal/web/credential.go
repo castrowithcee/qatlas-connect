@@ -36,15 +36,14 @@ func roleFieldOf(cfg *config.Config, provider, role string) roleField {
 // submission is something that was typed and is not a secret; Storage carries the choice back too, but never
 // a role's own value.
 type newCredentialData struct {
-	Providers      []string
-	Selected       string
-	Roles          []roleField
-	DefaultStorage string
-	Storage        string
-	Name           string
-	CfgVer         string
-	CSRF           string
-	Error          string
+	Providers []string
+	Selected  string
+	Roles     []roleField
+	Secrets   storageSection
+	Name      string
+	CfgVer    string
+	CSRF      string
+	Error     string
 }
 
 // roleRow is one row of an existing credential's role table: where it stands, never what it holds.
@@ -64,7 +63,7 @@ type roleRow struct {
 type credentialData struct {
 	Name     string
 	Provider string
-	Type     string
+	KeptIn   string
 	Roles    []roleRow
 	CfgVer   string
 	CSRF     string
@@ -156,18 +155,20 @@ func (s *Server) handleNewCredentialForm(w http.ResponseWriter, r *http.Request)
 	if !contains(cfg.Providers(), selected) {
 		selected = ""
 	}
-	s.renderNewCredential(w, cfg, selected, "", cfg.SecretStore(), "")
+	s.renderNewCredential(w, cfg, selected, "", cfg.SecretStore(), "", s.probeKeyring())
 }
 
 // renderNewCredential builds and renders the new-credential page. name and storage are what a failed
 // submission had already typed, so it does not have to be typed again; a secret value never is, since this
 // function is never handed one.
-func (s *Server) renderNewCredential(w http.ResponseWriter, cfg *config.Config, selected, name, storage, errText string) {
+func (s *Server) renderNewCredential(w http.ResponseWriter, cfg *config.Config, selected, name, storage, errText string,
+	unusable keyringProbe) {
 	data := newCredentialData{
-		Providers: cfg.Providers(), Selected: selected, Name: name, Storage: storage,
-		DefaultStorage: cfg.SecretStore(), CSRF: s.csrfValue(), Error: errText,
+		Providers: cfg.Providers(), Selected: selected, Name: name, CSRF: s.csrfValue(), Error: errText,
 	}
 	if selected != "" {
+		data.Secrets = newStorageSection("storage", "Secrets are kept in", storage, storageHintText,
+			credentialPlaces, unusable)
 		for _, role := range cfg.SecretRolesOf(selected) {
 			data.Roles = append(data.Roles, roleFieldOf(cfg, selected, role))
 		}
@@ -200,7 +201,8 @@ func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, s.redact(err.Error()), http.StatusInternalServerError)
 		return
 	}
-	fail := func(errText string) { s.renderNewCredential(w, cfg, provider, name, storage, errText) }
+	unusable := s.probeKeyring()
+	fail := func(errText string) { s.renderNewCredential(w, cfg, provider, name, storage, errText, unusable) }
 
 	if !contains(cfg.Providers(), provider) {
 		fail("choose a provider first")
@@ -208,6 +210,10 @@ func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request) 
 	}
 	if string(rev) != r.PostFormValue("cfgver") {
 		fail(errConfigChanged)
+		return
+	}
+	if problem := refusedKeyring(storage, unusable); problem != "" {
+		fail(problem)
 		return
 	}
 	n := manage.NewCredential{Name: name, Provider: provider, Type: storage, Offer: vaultOfferFromForm(r)}
@@ -296,7 +302,7 @@ func (s *Server) handleCredentialForm(w http.ResponseWriter, r *http.Request) {
 		}
 		notice += warning
 	}
-	if extra := s.takeNotice(); extra != "" {
+	if extra := s.takeNotice(r); extra != "" {
 		if notice != "" {
 			notice += " "
 		}
@@ -309,7 +315,7 @@ func (s *Server) handleCredentialForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) renderCredential(w http.ResponseWriter, cfg *config.Config, name string, cred config.Credential,
 	notice, errText string) {
 	data := credentialData{
-		Name: name, Provider: cred.Provider, Type: cred.Type, CSRF: s.csrfValue(), Notice: notice, Error: errText,
+		Name: name, Provider: cred.Provider, KeptIn: keptIn(cred.Type, s.probeKeyring()), CSRF: s.csrfValue(), Notice: notice, Error: errText,
 		Findings: s.findingViews(cfg, manage.RenameCredential, name),
 	}
 	consent := manage.HoldsConsent(cfg, name)
@@ -490,12 +496,7 @@ const credentialTemplates = `
 <input id="cred-name" type="text" name="name" value="{{.Name}}" autocomplete="off">
 </div>
 
-<fieldset class="field">
-<legend>Secrets are kept in</legend>
-<div class="choice"><input id="storage-keyring" type="radio" name="storage" value="keyring"{{if eq .Storage "keyring"}} checked{{end}}> <label for="storage-keyring">the system keyring</label></div>
-<div class="choice"><input id="storage-vault" type="radio" name="storage" value="vault"{{if eq .Storage "vault"}} checked{{end}}> <label for="storage-vault">the vault</label></div>
-<div class="choice"><input id="storage-env" type="radio" name="storage" value="env"{{if eq .Storage "env"}} checked{{end}}> <label for="storage-env">environment variables</label></div>
-</fieldset>
+{{template "storage" .Secrets}}
 
 {{range .Roles}}
 <fieldset class="field">
@@ -537,7 +538,8 @@ The vault needs a passphrase then: type it twice. Without one nothing is stored.
 {{define "detail"}}
 {{template "layout-top" (page .Name "credentials")}}
 <h1>{{.Name}}</h1>
-<p>Provider: {{.Provider}} · Type: {{.Type}}</p>
+<p>Provider: {{.Provider}}</p>
+{{template "stored" .KeptIn}}
 {{if .Notice}}<p class="notice notice-ok" role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
 {{template "findings" .Findings}}
@@ -659,13 +661,7 @@ The vault needs a passphrase then: type it twice. Without one nothing is stored.
 <label for="credname">New credential name</label>
 <input id="credname" type="text" name="credname" value="{{.Form.CredName}}" autocomplete="off">
 </div>
-<fieldset class="field">
-<legend>Secrets of a new credential are kept in</legend>
-<div class="choice"><input id="credstorage-keyring" type="radio" name="credstorage" value="keyring"{{if eq .Form.CredStorage "keyring"}} checked{{end}}> <label for="credstorage-keyring">the system keyring</label></div>
-<div class="choice"><input id="credstorage-vault" type="radio" name="credstorage" value="vault"{{if eq .Form.CredStorage "vault"}} checked{{end}}> <label for="credstorage-vault">the vault</label></div>
-<div class="choice"><input id="credstorage-env" type="radio" name="credstorage" value="env"{{if eq .Form.CredStorage "env"}} checked{{end}}> <label for="credstorage-env">environment variables</label></div>
-<p class="hint">{{.StorageHint}}</p>
-</fieldset>
+{{template "storage" .Secrets}}
 {{$form := .Form}}
 {{range .Roles}}
 <div class="field">

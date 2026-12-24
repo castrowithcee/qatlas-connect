@@ -43,7 +43,8 @@ func serveArgs(configPath string, successor bool) []string {
 
 // StartProcess starts 'qconnect vault serve' for the configuration at configPath as the vault process of the
 // unlocked vault snap describes, through the kit (kitvaultproc.Start): this same program, detached, handed
-// the vault's key and secrets through an inherited pipe only. It returns once client reaches the process.
+// the vault's key and secrets through an inherited pipe only, with the fixed environment of a vault process.
+// It returns once client reaches the process.
 func StartProcess(ctx context.Context, configPath string, snap vault.Snapshot, client *Client) (Status, error) {
 	if !Supported {
 		return Status{}, ErrUnsupported
@@ -62,8 +63,8 @@ func StartProcess(ctx context.Context, configPath string, snap vault.Snapshot, c
 	if err := client.check(); err != nil {
 		return Status{}, err
 	}
-	st, err := kitvaultproc.Start(ctx, client.kit(), background.Command{Args: serveArgs(configPath, false)},
-		kitvault.Snapshot{Identity: key, Document: doc}, background.Options{Timeout: StartTimeout})
+	st, err := kitvaultproc.Start(ctx, client.kit(), background.Command{Args: serveArgs(configPath, false),
+		Env: processEnvironment()}, kitvault.Snapshot{Identity: key, Document: doc}, background.Options{Timeout: StartTimeout})
 	if err != nil {
 		return Status{}, translateStart(ctx, err)
 	}
@@ -141,14 +142,18 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 }
 
 // processConfig is the kit configuration of the vault process of the vault in vaultDir, from settings.age
-// read with key. An untrusted settings.age gives the defaults: the default idle time, no maximum, no log
-// truncation, and lock on an update.
+// read with key, after a file under the former label was taken over (see vault.Vault.Relabel). An untrusted
+// settings.age gives the defaults: the default idle time, no maximum, no log truncation, and lock on an update.
 func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, configPath string,
 	clock func() time.Time) (
 	kitvaultproc.Config, error) {
 	endpoint, err := Endpoint(vaultDir)
 	if err != nil {
 		return kitvaultproc.Config{}, err
+	}
+	// A successor and a process opened with the machine key get the key without an unlock that relabels.
+	if v, err := vault.OpenWithKey(vaultDir, key); err == nil {
+		_ = v.Relabel()
 	}
 	idle, maxUnlock, retention := processSettings(vaultDir, key)
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: true, retentionDays: retention, tokens: true,

@@ -25,6 +25,7 @@ type vaultCache struct {
 	noneKept  func() bool
 	renames   func() []renameFinding
 	legacy    func() bool
+	missing   func() bool
 	forwards  map[string]manage.ForwardBinding
 }
 
@@ -60,6 +61,7 @@ func (m *Model) vaultRead() *vaultCache {
 		noneKept:  sync.OnceValue(m.readApprovalsMissing),
 		renames:   sync.OnceValue(m.readRenameFindings),
 		legacy:    sync.OnceValue(m.readLegacyPending),
+		missing:   sync.OnceValue(func() bool { return manage.VaultMissing(m.secrets.Vault()) }),
 		forwards:  map[string]manage.ForwardBinding{},
 	}
 	if !m.vaultChanging {

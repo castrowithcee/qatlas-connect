@@ -87,6 +87,7 @@ var screenHelps = [screenCount]string{
 	screenSelftest:    helpBySection,
 	screenCerts:       helpByQuestion,
 	screenCertTrust:   helpByQuestion,
+	screenFirstVault:  helpByQuestion,
 }
 
 // The states a section can be in, which look or act differently.
@@ -123,7 +124,7 @@ var dialogTitles = []textID{
 	tAskTakeover, tAskUpdate, tAskVersion, tAdminTitleSave, tAdminTitleUnlock, tConnTestTitle, tExportFileTitle, tExportPassConfirmTitle, tExportPassTitle,
 	tImportFileTitle, tMigratePassphraseTitle, tPathAddDirTitle, tPathAddTitle, tPathEditDirTitle, tPathEditTitle,
 	tSecretTitle, tUnlockTitle, tVaultConfirmTitle, tVaultCurrentTitle, tVaultEncryptingTitle, tVaultNewTitle,
-	tVaultOfferTitle, tFormCertsTitle, tCertTrustTitle, tDeviceTitle,
+	tVaultOfferTitle, tFormCertsTitle, tCertTrustTitle, tDeviceTitle, tFirstVaultTitle, tFirstPassphraseTitle,
 }
 
 // The names of the steps of the guided setup, the export and the import, in step order.

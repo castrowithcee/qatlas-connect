@@ -13,7 +13,7 @@ import (
 // The preview of an import that brings secrets has a row for the store they go to. The choice holds for this
 // import alone and never changes the default store of the configuration.
 
-const keysImportPreviewStore = "{save} write · {back} back · {left}/{right} secret store · {up}/{down} scroll · {command} cmds · {help} help"
+const keysImportPreviewStore = "{save} write · {back} back · {space} secret store · {up}/{down} scroll · {command} cmds · {help} help"
 
 // showImportPreview shows the plan of the chosen mode, with the store its secrets go to by default. A keyring
 // that cannot be used here is not preselected: the vault takes its place.
@@ -49,14 +49,14 @@ func (m *Model) setImportStore(store string) {
 	e.lines = m.importPlanLines(e.plan, store, overSSH)
 }
 
-// updateImportPreview handles a key on the preview: F2 writes, left and right change the store.
+// updateImportPreview handles a key on the preview: F2 writes, space changes the store.
 func (m *Model) updateImportPreview(key tea.KeyPressMsg) tea.Cmd {
 	e := m.imp
 	switch {
 	case keyIs(key, actSave):
 		m.clearMessages()
 		return m.requireAdmin(m.beginImportWrite)
-	case e.hasSecrets && (keyIs(key, actLeft) || keyIs(key, actRight)):
+	case e.hasSecrets && keyIs(key, actSpace):
 		m.switchImportStore()
 	default:
 		e.view.scroll(key, halfPage(m.height))

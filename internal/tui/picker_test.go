@@ -47,7 +47,7 @@ func openTickRow(t *testing.T, m *Model, typed bool, names ...string) {
 	pressNew(t, m)
 	m.fields = append(m.fields, field{label: vorbilderLabel, kind: fieldToolList, choices: names,
 		selected: map[string]bool{}})
-	m.pristine = m.formState()
+	m.keepPristine()
 	if typed {
 		typeText(t, m, "docs")
 	}
@@ -177,29 +177,28 @@ func TestThePickerCancelsCompletelyAndTicksOnlyAShownValue(t *testing.T) {
 	}
 }
 
-// A small row keeps its direct way: left/right changes it in place, no dialog opens, and the key line names
-// it next to enter. A provider row is the exception: it is always chosen in its table.
-func TestASmallChoiceKeepsLeftAndRight(t *testing.T) {
+// A small row opens its values in place, no dialog opens, and the key line names enter. A provider row is the exception: it is always chosen in its table.
+func TestASmallChoiceOpensInPlace(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	focusField(t, m, storageLabel)
 	before := m.credentialType()
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if m.screen != screenForm {
-		t.Fatalf("right opened screen %v, want the form", m.screen)
+		t.Fatalf("the values opened screen %v, want the form", m.screen)
 	}
 	after := m.credentialType()
 	if after == before {
-		t.Fatalf("right left the type at %q", after)
+		t.Fatalf("the next value left the type at %q", after)
 	}
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	if got := m.credentialType(); got != before {
-		t.Errorf("left moved to %q, want back to %q", got, before)
+		t.Errorf("the value before moved to %q, want back to %q", got, before)
 	}
-	if view := screenOf(m); !strings.Contains(flatText(view), "enter choose") || !strings.Contains(view, "←/→ switch") {
-		t.Errorf("the key line does not name both ways:\n%s", view)
+	if view := screenOf(m); !strings.Contains(flatText(view), "enter choose") || strings.Contains(view, "←/→") {
+		t.Errorf("the key line does not name its key:\n%s", view)
 	}
 }
 

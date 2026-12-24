@@ -19,7 +19,8 @@ import (
 // vault, and an encrypted one with entries, two approvals, settings, an agent token and three pending writes
 // another process queued while it found the vault locked. v2.2.0 still wrote under the labels from before the
 // rename, the others under the current ones. Every one has an X25519 key, which the first unlock moves to a
-// hybrid key. approvalstore keeps its approvals in approvals.age, the releases in the document.
+// hybrid key. approvalstore keeps its approvals in approvals.age, the releases in the document, which nothing
+// reads any more.
 var compatReleases = []string{"v2.2.0", "v3.3.0", "v3.10.0", "approvalstore"}
 
 // documentApprovalReleases are the compatReleases that keep their approvals in the document.
@@ -88,9 +89,20 @@ func mustValue(t *testing.T, v *Vault, name, role, want string) {
 	}
 }
 
-// wantTakenOver fails unless the unlock that turned the files before into after moved the vault to a hybrid
-// key, kept every file and took the approvals over, under the current label.
-func wantTakenOver(t *testing.T, v *Vault, before, after map[string][]byte) {
+// approveCompat gives the approvals of the fixture again where release kept them in the document.
+func approveCompat(t *testing.T, v *Vault, meta compatMeta, release string) {
+	t.Helper()
+	if !slices.Contains(documentApprovalReleases, release) {
+		return
+	}
+	if err := v.ApproveConnections(meta.Scopes, map[string]string{"conn-a": "cid-conn-a"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantMoved fails unless the unlock that turned the files before into after moved the vault to a hybrid key
+// and kept every file.
+func wantMoved(t *testing.T, before, after map[string][]byte) {
 	t.Helper()
 	for name := range before {
 		if _, ok := after[name]; !ok {
@@ -102,18 +114,6 @@ func wantTakenOver(t *testing.T, v *Vault, before, after map[string][]byte) {
 	}
 	if _, ok := after[bridgeFile]; ok {
 		t.Error("the bridge file is left after an unlock with the passphrase")
-	}
-	if doc := heldDocument(t, v); len(doc.Approvals) != 0 {
-		t.Errorf("secrets.age still holds approvals: %v", doc.Approvals)
-	}
-	approvals, err := v.Approvals()
-	if err != nil || len(approvals) != 2 {
-		t.Fatalf("Approvals() = %v, %v", approvals, err)
-	}
-	for name, a := range approvals {
-		if a.Fingerprint != Fingerprint(a.Scope, a.CredentialID) {
-			t.Errorf("the approval of %s is not under the current label", name)
-		}
 	}
 }
 
@@ -169,9 +169,9 @@ func wantCompatSettingsAndToken(t *testing.T, v *Vault, meta compatMeta) {
 	}
 }
 
-// A vault of every release unlocks, moves to a hybrid key and reads as it was (see wantCompatContent). The
-// unlock takes the approvals over into approvals.age, a read writes nothing, and the next unlock of the moved
-// vault reads the same and writes nothing either.
+// A vault of every release unlocks, moves to a hybrid key and reads as it was (see wantCompatContent), once
+// approvals its document held are given again. A read writes nothing, and the next unlock of the moved vault
+// reads the same and writes nothing either.
 func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 	for _, release := range compatReleases {
 		t.Run(release, func(t *testing.T) {
@@ -180,10 +180,11 @@ func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 			if merged, err := v.Unlock(meta.Passphrase); err != nil || merged != 0 {
 				t.Fatalf("Unlock() = %d, %v", merged, err)
 			}
-			adopted := filesOf(t, v.Dir())
-			wantTakenOver(t, v, before, adopted)
+			wantMoved(t, before, filesOf(t, v.Dir()))
+			approveCompat(t, v, meta, release)
+			settled := filesOf(t, v.Dir())
 			wantCompatContent(t, v, meta)
-			if !sameFiles(adopted, filesOf(t, v.Dir())) {
+			if !sameFiles(settled, filesOf(t, v.Dir())) {
 				t.Error("reading the vault changed its files")
 			}
 
@@ -192,16 +193,16 @@ func TestCompatEncryptedReadsAsItIs(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantCompatContent(t, again, meta)
-			if !sameFiles(adopted, filesOf(t, v.Dir())) {
+			if !sameFiles(settled, filesOf(t, v.Dir())) {
 				t.Error("unlocking the moved vault again changed its files")
 			}
 		})
 	}
 }
 
-// Unlocking merges the pending writes of either release, and the write that merges them re-labels a legacy
-// approval, which then holds in a fresh process too. A changed scope or a forged fingerprint stays unapproved.
-func TestCompatPendingMergeAndRelabel(t *testing.T) {
+// Unlocking merges the pending writes of either release. An approval holds in a fresh process too, and a
+// changed scope stays unapproved.
+func TestCompatPendingMerge(t *testing.T) {
 	for _, release := range compatReleases {
 		t.Run(release, func(t *testing.T) {
 			v, meta := copyCompat(t, release, "encrypted", true)
@@ -209,6 +210,7 @@ func TestCompatPendingMergeAndRelabel(t *testing.T) {
 				t.Fatalf("Unlock() = %d, %v, want the 3 pending writes merged", merged, err)
 			}
 			mustValue(t, v, "gh-a", "token", "v-a2")
+			approveCompat(t, v, meta, release)
 			mustValue(t, v, "new-c", "token", "v-c")
 			mustValue(t, v, "fw-b", "key", "k-b")
 			if ids, _ := v.EntryCredentialIDs(); ids["fw-b"] != "cid-b" || ids["gh-a"] != "cid-a" {
@@ -218,11 +220,6 @@ func TestCompatPendingMergeAndRelabel(t *testing.T) {
 				t.Errorf("pending after Unlock() = %v, want none", names)
 			}
 
-			scopeA := meta.Scopes[0]
-			approvals, _ := v.Approvals()
-			if approvals["conn-a"].Fingerprint != Fingerprint(scopeA, approvals["conn-a"].CredentialID) {
-				t.Error("the merging write did not re-label the approval")
-			}
 			again := New(filepath.Dir(v.Dir()))
 			if _, err := again.Unlock(meta.Passphrase); err != nil {
 				t.Fatal(err)
@@ -232,7 +229,7 @@ func TestCompatPendingMergeAndRelabel(t *testing.T) {
 					t.Errorf("CheckApproval(%s) in a fresh process = %v", scope.Connection, err)
 				}
 			}
-			changed := scopeA
+			changed := meta.Scopes[0]
 			changed.Targets = []string{"o/other"}
 			if err := again.CheckApproval(changed); !errors.Is(err, ErrApprovalRequired) {
 				t.Errorf("CheckApproval() of a changed scope = %v, want ErrApprovalRequired", err)
@@ -241,48 +238,6 @@ func TestCompatPendingMergeAndRelabel(t *testing.T) {
 				t.Errorf("Settings() = %+v, %v", s, err)
 			}
 		})
-	}
-}
-
-// An approval whose fingerprint was made under a foreign label, or altered, is refused, and neither a write nor
-// the takeover turns it into one that holds.
-func TestCompatForgedApprovalStaysRefused(t *testing.T) {
-	for _, release := range documentApprovalReleases {
-		for name, forge := range map[string]func(Approval) string{
-			"foreign label": func(a Approval) string {
-				return fingerprintWith("qatlas-connect agent tokens v1\x00", a.Scope, a.CredentialID)
-			},
-			"altered": func(a Approval) string {
-				b := []byte(a.Fingerprint)
-				b[0] ^= 1
-				return string(b)
-			},
-		} {
-			t.Run(release+" "+name, func(t *testing.T) {
-				v, meta := openCompat(t, release)
-				doc := heldDocument(t, v)
-				approval := doc.Approvals["conn-a"]
-				approval.Fingerprint = forge(approval)
-				doc.Approvals["conn-a"] = approval
-				writeSecretsDoc(t, v, doc)
-				refused := func(v *Vault, when string) {
-					t.Helper()
-					if err := v.CheckApproval(meta.Scopes[0]); !errors.Is(err, ErrApprovalRequired) {
-						t.Errorf("CheckApproval() %s = %v, want ErrApprovalRequired", when, err)
-					}
-				}
-				refused(v, "as forged")
-				if err := v.Set("other", "token", "x", nil); err != nil {
-					t.Fatal(err)
-				}
-				refused(v, "after a write")
-				person := New(filepath.Dir(v.Dir()))
-				if _, err := person.Unlock(meta.Passphrase); err != nil {
-					t.Fatal(err)
-				}
-				refused(person, "after the takeover")
-			})
-		}
 	}
 }
 
@@ -296,7 +251,7 @@ func TestCompatRenameWithPendingWrites(t *testing.T) {
 			if _, err := v.Unlock(meta.Passphrase); err != nil {
 				t.Fatal(err)
 			}
-			// The pending writes arrive after this process unlocked.
+			approveCompat(t, v, meta, release) // the pending writes arrive after this process unlocked
 			copyPrivate(t, filepath.Join("testdata", "compat", release, "encrypted", pendingDir), v.pendingPath())
 			before := filesOf(t, v.Dir())
 			pendingBefore := filesOf(t, v.pendingPath())

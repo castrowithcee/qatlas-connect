@@ -305,7 +305,7 @@ func rowMutationDescriptor(action string, effect capability.Effect, idempotency 
 	return capability.Descriptor{ID: Provider + ".rows." + action, Version: 1,
 		Title:       strings.ToUpper(action[:1]) + action[1:] + " a SeaTable row",
 		Description: strings.ToUpper(action[:1]) + action[1:] + " one row in a table allowed by an explicit SeaTable connection",
-		Tags:        []string{"seatable", "base", "rows", action, "table"}, Provider: Provider,
+		Tags:        []string{"seatable", "base", "rows", action, "table"}, Provider: Provider, RequiresToolAllowList: action == "delete",
 		Risk:        capability.Risk{Effect: effect, Idempotency: idempotency, Confirmation: capability.ConfirmationRequired, OpenWorld: true, DataSensitivity: dataSensitivity},
 		InputSchema: json.RawMessage(input), OutputSchema: json.RawMessage(output),
 		Arguments: arguments}
@@ -315,7 +315,7 @@ func rowMutationDescriptor(action string, effect capability.Effect, idempotency 
 // operations.
 func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
-		ID: Provider, Name: "SeaTable", FormerIDs: []string{"seatable"}, RenamedTools: renamedTools, DefaultBaseURL: cloudOrigin,
+		ID: Provider, Name: "SeaTable", DefaultBaseURL: cloudOrigin,
 		Description:    "Spreadsheet-like no-code database platform",
 		DefaultEffects: []config.Effect{config.EffectRead},
 		SecretRoles: []config.SecretRole{{

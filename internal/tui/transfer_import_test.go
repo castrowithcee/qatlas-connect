@@ -68,6 +68,7 @@ func decryptExport(t *testing.T, path string) {
 func plainImportTarget(t *testing.T) *exportViews {
 	t.Helper()
 	m, _, _ := newModel(t)
+	saveKeyringDefault(t, m)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.screen = screenList
 	return &exportViews{t: t, m: m}
@@ -233,8 +234,8 @@ func TestImportCreateWritesOnlyAfterThePreview(t *testing.T) {
 		t.Error("the editor's own state was not reloaded")
 	}
 	v.pump("enter")
-	if m.screen != screenList || m.imp != nil || !strings.Contains(m.status, "Imported: created 3") {
-		t.Fatalf("enter on the result = screen %v status %q, want the list", m.screen, m.status)
+	if m.screen != screenList || m.imp != nil || !strings.Contains(m.said(), "Imported: created 3") {
+		t.Fatalf("enter on the result = screen %v status %q, want the list", m.screen, m.said())
 	}
 }
 
@@ -513,8 +514,8 @@ func TestImportEscGoesOneStepBackAndCancelsWithoutEffect(t *testing.T) {
 			v.pump("esc")
 			v.wantImportStep(importFile)
 			v.pump("esc", "d")
-			if m.screen != screenList || m.imp != nil || !strings.Contains(m.status, "nothing was imported") {
-				t.Fatalf("d = screen %v status %q, want the list", m.screen, m.status)
+			if m.screen != screenList || m.imp != nil || !strings.Contains(m.said(), "nothing was imported") {
+				t.Fatalf("d = screen %v status %q, want the list", m.screen, m.said())
 			}
 			if importedConnection(t, m, "docs") {
 				t.Fatal("the cancelled import changed the configuration")
@@ -527,8 +528,8 @@ func TestImportEscOnAnEmptyFileQuestionCancelsAtOnce(t *testing.T) {
 	v := plainImportTarget(t)
 	v.startImport("")
 	v.pump("esc")
-	if v.m.screen != screenList || v.m.imp != nil || !strings.Contains(v.m.status, "nothing was imported") {
-		t.Fatalf("esc = screen %v status %q, want the list", v.m.screen, v.m.status)
+	if v.m.screen != screenList || v.m.imp != nil || !strings.Contains(v.m.said(), "nothing was imported") {
+		t.Fatalf("esc = screen %v status %q, want the list", v.m.screen, v.m.said())
 	}
 }
 
@@ -549,8 +550,8 @@ func TestImportLeaveQuestionF2GoesOnAndCtrlCHoldsWhileWriting(t *testing.T) {
 	v.wantImportStep(importPreview)
 	m.imp.working = "writing"
 	_, cmd := m.Update(keyMsg("ctrl+c"))
-	if cmd != nil || m.screen != screenTransfer || !strings.Contains(m.status, "Wait until the import is written") {
-		t.Fatalf("ctrl+c while writing = screen %v status %q, want it held", m.screen, m.status)
+	if cmd != nil || m.screen != screenTransfer || !strings.Contains(m.said(), "Wait until the import is written") {
+		t.Fatalf("ctrl+c while writing = screen %v status %q, want it held", m.screen, m.said())
 	}
 	m.imp.working = "reading"
 	_, cmd = m.Update(keyMsg("ctrl+c"))

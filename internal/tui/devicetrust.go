@@ -84,7 +84,7 @@ func (m *Model) answerDevice(act action) tea.Cmd {
 	if act == actYes {
 		return m.requireAdmin(func() tea.Cmd { return m.trustDevice(d) })
 	}
-	m.status = tr(tDeviceCancelled)
+	m.say(tr(tDeviceCancelled))
 	return d.no()
 }
 
@@ -108,15 +108,15 @@ func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
 		return nil
 	}
 	m.adoptSaved(saved.Config)
-	m.status = tr(tDeviceSaved, m.deviceAddress(d.serverFinding))
+	m.done(tr(tDeviceSaved, m.deviceAddress(d.serverFinding)))
 	m.addWarning(saved.Warning)
 	next := func() tea.Cmd {
 		if m.screen != d.screen {
 			return nil
 		}
-		status := m.status
+		toast, warning := m.toast, m.warning
 		cmd := d.yes()
-		m.status = status
+		m.toast, m.warning = toast, warning
 		return cmd
 	}
 	sweep := m.approveConsented(saved.Before, saved.Consent)

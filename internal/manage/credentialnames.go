@@ -1,28 +1,38 @@
 package manage
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 )
 
-// EnvNameTakenError refuses a new credential name from which, for some role, the same environment variable
-// is derived as from the name of another credential: set, it would override the stored secrets of both.
-type EnvNameTakenError struct{ Name, Other, Variable string }
+// EnvNameTakenError refuses a credential name, or a role new to it, from which the same environment variable
+// is derived as from another credential: set, it would override the stored secrets of both.
+type EnvNameTakenError struct {
+	Name, Other, Variable string
+	// Existing reports that the name was there before and only its role is new.
+	Existing bool
+}
 
 func (e *EnvNameTakenError) Error() string {
+	if e.Existing {
+		return fmt.Sprintf("with this change the credentials %q and %q would both map to the environment "+
+			"variable %s; rename one of them first", e.Name, e.Other, e.Variable)
+	}
 	return fmt.Sprintf("the credential name %q is too close to %q: both map to the environment variable %s; "+
 		"choose another name", e.Name, e.Other, e.Variable)
 }
 
-// envNameClash compares the credential name, holding cred, with every other credential of cfg. The type is
-// not looked at, since it can change while the name stays.
-func envNameClash(cfg *config.Config, name string, cred config.Credential) error {
+// envNameClash compares roles of the credential name with every other credential of cfg. The type is not
+// looked at, since it can change while the name stays.
+func envNameClash(cfg *config.Config, name string, roles []string) *EnvNameTakenError {
 	own := map[string]bool{}
-	for _, role := range credentialRoles(cfg, cred) {
+	for _, role := range roles {
 		own[secret.DerivedEnvName(name, role)] = true
 	}
 	for _, other := range sortedNames(cfg.Credentials) {
@@ -38,14 +48,19 @@ func envNameClash(cfg *config.Config, name string, cred config.Credential) error
 	return nil
 }
 
-// newNameClash checks the names after has and before has not; names that exist already stay usable.
+// newNameClash checks the names and the roles of a name that after has and before has not; what exists
+// already stays usable.
 func newNameClash(before, after *config.Config) error {
 	for _, name := range sortedNames(after.Credentials) {
-		if _, known := before.Credentials[name]; known {
-			continue
+		roles := slices.Clone(credentialRoles(after, after.Credentials[name]))
+		prior, known := before.Credentials[name]
+		if known {
+			had := credentialRoles(before, prior)
+			roles = slices.DeleteFunc(roles, func(role string) bool { return slices.Contains(had, role) })
 		}
-		if err := envNameClash(after, name, after.Credentials[name]); err != nil {
-			return err
+		if clash := envNameClash(after, name, roles); clash != nil {
+			clash.Existing = known
+			return clash
 		}
 	}
 	return nil
@@ -53,8 +68,8 @@ func newNameClash(before, after *config.Config) error {
 
 // addCredential is cfg.SetCredential for a new entry.
 func addCredential(cfg *config.Config, name string, cred config.Credential) error {
-	if err := envNameClash(cfg, name, cred); err != nil {
-		return err
+	if clash := envNameClash(cfg, name, credentialRoles(cfg, cred)); clash != nil {
+		return clash
 	}
 	return cfg.SetCredential(name, cred)
 }
@@ -86,6 +101,34 @@ func spelledAlike(cfg *config.Config, name string) bool {
 		}
 	}
 	return false
+}
+
+// keepSharedKey refuses to change the keyring key of name and role while the keyring answers the same for a
+// credential whose name differs only in upper and lower case: both may then read this one key. change is what
+// did not happen, "removed" or "saved".
+func (s *Service) keepSharedKey(ctx context.Context, cfg *config.Config, name, role, change string) error {
+	for _, other := range sortedNames(cfg.Credentials) {
+		if other == name || !strings.EqualFold(other, name) ||
+			cfg.Credentials[other].Type != config.CredentialTypeKeyring {
+			continue
+		}
+		mine, held := s.secrets.StoreValue(ctx, name, role)
+		switch held {
+		case secret.StoreHolds:
+		case secret.StoreEmpty, secret.StoreOff:
+			return nil
+		default:
+			return fmt.Errorf("nothing was %s: the system keyring could not say whether %q and %q share the "+
+				"%s (%s); try again or rename one of them first: %w", change, name, other, role, held, secret.ErrUnavailable)
+		}
+		theirs, state := s.secrets.StoreValue(ctx, other, role)
+		if state == secret.StoreEmpty || state == secret.StoreHolds && theirs != mine {
+			continue
+		}
+		return fmt.Errorf("nothing was %s: the system keyring may keep one %s for both %q and %q, whose "+
+			"names differ only in upper and lower case; rename one of them first", change, role, name, other)
+	}
+	return nil
 }
 
 // removeOldKeys removes the keys a committed rename left under the old name, unless a credential's name

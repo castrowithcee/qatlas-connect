@@ -12,7 +12,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 )
 
-// SetRequestQueue installs the file of open tool requests that RequestTools and OpenToolRequests use. The
+// SetRequestQueue installs the file of open tool requests that RequestTools uses. The
 // CLI and the MCP broker pass it beside the invocation log. Without one, requests are not available.
 func (c *Core) SetRequestQueue(queue *accessrequest.Queue) { c.requests = queue }
 
@@ -47,34 +47,6 @@ type ToolRequestResponse struct {
 	ExpiresAt  time.Time `json:"expires_at"`
 	// Message tells the requester what to do next; only a request to create a connection has one.
 	Message string `json:"message,omitempty"`
-}
-
-// OpenToolRequest is one open request as a person reads it. Reason and Project are untrusted display text,
-// cleaned and shortened.
-type OpenToolRequest struct {
-	ID           string `json:"id"`
-	Kind         string `json:"kind"`
-	Connection   string `json:"connection"`
-	ConnectionID string `json:"connection_id"`
-	Provider     string `json:"provider"`
-	// Targets are those of a request to create a connection, for which Connection is the wished name and
-	// ConnectionID is empty.
-	Targets []string `json:"targets,omitempty"`
-	Tools   []string `json:"tools"`
-	// Entries is Tools again, each with the group the provider sorts it into (empty for a provider without
-	// groups), so a surface shows the requested tools grouped like the tool picker.
-	Entries     []OpenToolEntry `json:"entries"`
-	Reason      string          `json:"reason,omitempty"`
-	Project     string          `json:"project,omitempty"`
-	RequestedAt time.Time       `json:"requested_at"`
-	ExpiresAt   time.Time       `json:"expires_at"`
-}
-
-// OpenToolEntry is one tool or prefix of an open request with its group.
-type OpenToolEntry struct {
-	Tool       string `json:"tool"`
-	Group      string `json:"group,omitempty"`
-	GroupTitle string `json:"group_title,omitempty"`
 }
 
 func (c *Core) requestEnv() accessrequest.Env {
@@ -162,45 +134,6 @@ func (c *Core) addRequest(env accessrequest.Env, in accessrequest.Input) (access
 	return outcome.Request, nil
 }
 
-// OpenToolRequests returns every open request of every connection, newest first, for a person to decide.
-// Unlike a request it is not limited to the current project. It first removes the expired and obsolete
-// requests and logs that.
-func (c *Core) OpenToolRequests() ([]OpenToolRequest, error) {
-	if c.requests == nil {
-		return nil, errors.New("tool requests are not available here")
-	}
-	requests, events, err := c.requests.Open(c.requestEnv())
-	c.logRequestEvents(events)
-	if err != nil {
-		return nil, err
-	}
-	open := make([]OpenToolRequest, len(requests))
-	for i, r := range requests {
-		metadata, _ := c.all.ProviderMetadata(r.Provider)
-		entries := make([]OpenToolEntry, len(r.Tools))
-		for j, tool := range r.Tools {
-			entries[j] = OpenToolEntry{Tool: tool}
-			if group, ok := config.GroupOfEntry(metadata, tool); ok {
-				entries[j].Group, entries[j].GroupTitle = group.ID, group.Title
-			}
-		}
-		connection, targets := r.Connection, r.Targets
-		if r.Kind == accessrequest.KindCreateConnection {
-			// The requested name and targets come from a file an agent may have written.
-			connection, targets = c.cleanShown(connection), make([]string, len(r.Targets))
-			for j, target := range r.Targets {
-				targets[j] = c.cleanShown(target)
-			}
-		}
-		open[i] = OpenToolRequest{
-			ID: r.ID, Kind: string(r.Kind), Connection: connection, ConnectionID: r.ConnectionID, Provider: r.Provider,
-			Targets: targets, Tools: r.Tools, Entries: entries, Reason: c.cleanReason(r.Reason), Project: boundSummary(neutralize(r.Project), 0),
-			RequestedAt: r.RequestedAt, ExpiresAt: r.ExpiresAt,
-		}
-	}
-	return open, nil
-}
-
 // cleanReason is the confirmation summary's path for untrusted text: secrets redacted before the cut,
 // control characters escaped, bounded.
 func (c *Core) cleanReason(reason string) string {
@@ -208,14 +141,6 @@ func (c *Core) cleanReason(reason string) string {
 		reason = c.redactor.Apply(reason)
 	}
 	return boundSummary(neutralize(reason), accessrequest.MaxReasonRunes)
-}
-
-// cleanShown is cleanReason for a short value, bounded by the default of a summary.
-func (c *Core) cleanShown(text string) string {
-	if c.redactor != nil {
-		text = c.redactor.Apply(text)
-	}
-	return boundSummary(neutralize(text), 0)
 }
 
 // requestCapability is a tool ID for the diagnostic that names the request: the entry itself, or the first
@@ -301,34 +226,6 @@ func shortTool(entry string) string {
 	return entry
 }
 
-var requestOperations = map[accessrequest.EventKind]string{
-	accessrequest.EventCreate: invokelog.OperationRequestCreate,
-	accessrequest.EventExpire: invokelog.OperationRequestExpire,
-	accessrequest.EventDrop:   invokelog.OperationRequestDrop,
-
-	accessrequest.EventRemoveCreate: invokelog.OperationRequestRemoveCreate,
-	accessrequest.EventRemoveExpire: invokelog.OperationRequestRemoveExpire,
-	accessrequest.EventRemoveDrop:   invokelog.OperationRequestRemoveDrop,
-
-	accessrequest.EventCreateConnectionCreate: invokelog.OperationRequestConnectionCreate,
-	accessrequest.EventCreateConnectionExpire: invokelog.OperationRequestConnectionExpire,
-	accessrequest.EventCreateConnectionDrop:   invokelog.OperationRequestConnectionDrop,
-}
-
-var requestEffects = map[accessrequest.EventKind]string{
-	accessrequest.EventCreate: "create",
-	accessrequest.EventExpire: "delete",
-	accessrequest.EventDrop:   "delete",
-
-	accessrequest.EventRemoveCreate: "create",
-	accessrequest.EventRemoveExpire: "delete",
-	accessrequest.EventRemoveDrop:   "delete",
-
-	accessrequest.EventCreateConnectionCreate: "create",
-	accessrequest.EventCreateConnectionExpire: "delete",
-	accessrequest.EventCreateConnectionDrop:   "delete",
-}
-
 // logRequestEvents appends one entry per tool event, with the connection and the tool and nothing the
 // requester wrote. A failed append is a warning like that of an invoke.
 func (c *Core) logRequestEvents(events []accessrequest.Event) {
@@ -336,10 +233,11 @@ func (c *Core) logRequestEvents(events []accessrequest.Event) {
 		return
 	}
 	for _, event := range events {
+		operation := event.Kind.LogOperation()
 		fields := invokelog.Fields{
-			Path: c.invokePath, Client: c.invokeClient, Operation: requestOperations[event.Kind],
+			Path: c.invokePath, Client: c.invokeClient, Operation: operation,
 			Connection: event.Connection, ConnectionID: event.ConnectionID, Tool: event.Tool,
-			Effect: requestEffects[event.Kind], Result: "success",
+			Effect: invokelog.RequestEffect(operation), Result: "success",
 		}
 		if warning := InvokeLogWarning(c.invokeLog.Append(fields)); warning != "" {
 			c.writeAuditText(warning)

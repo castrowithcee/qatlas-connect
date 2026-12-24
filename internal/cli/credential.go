@@ -30,11 +30,11 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 		Short: "Manage the secrets of a keyring or vault credential",
 		Long: "A credential of type keyring keeps its secrets in the system keyring, the credential store\n" +
 			"the operating system already provides: Secret Service on Linux (for example GNOME Keyring or\n" +
-			"KWallet), the macOS Keychain, or the Windows Credential Manager. It is the recommended place\n" +
-			"for secrets on a workstation: there is nothing to set up, no variable to export, and nothing\n" +
-			"lands in the configuration file.\n\n" +
+			"KWallet), the macOS Keychain, or the Windows Credential Manager. There is nothing to set up, no\n" +
+			"variable to export, and nothing lands in the configuration file.\n\n" +
 			"A credential of type vault keeps its secrets in the vault instead: a directory beside the\n" +
-			"configuration, encrypted to a passphrase, for a machine without a usable system keyring. 'qconnect\n" +
+			"configuration, encrypted to a passphrase. A new credential starts on the vault unless\n" +
+			"defaults.secret_store is keyring. 'qconnect\n" +
 			"vault status' shows whether it exists and is unlocked; 'qconnect vault passphrase' changes its\n" +
 			"passphrase, and 'qconnect vault encrypt' encrypts a vault of an earlier version that has none.\n\n" +
 			"The other sources stay separate. A set variable QCONNECT_<CREDENTIAL>_<ROLE> overrides a stored\n" +
@@ -67,6 +67,7 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 			"shell history:\n\n" +
 			"    printf %s \"$TOKEN\" | qconnect credential set wiki-reader token-id\n" +
 			"    qconnect credential set wiki-reader token-id < token.txt\n\n" +
+			"defaults.secret_store, vault unless set, only decides which type a new credential starts from.\n\n" +
 			"A keyring credential's secret goes into the system keyring. When the keyring is locked, cannot\n" +
 			"be reached, or is switched off, the command fails rather than falling back silently, and says\n" +
 			"what to do on this platform, or points at the vault as the way out on a machine without one.\n\n" +
@@ -160,7 +161,7 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 
 	// Overriding is allowed, so a shadowing variable must be named the moment it starts shadowing. A forward
 	// credential reads no variable, so nothing shadows it.
-	if env := secret.DerivedEnvName(name, role); !cred.Forward && secrets.LookupDerived(env) {
+	if env := secret.DerivedEnvName(name, role); !cred.Forward && secrets.Lookup(env) {
 		fmt.Fprintf(c.ErrOrStderr(),
 			"qconnect: warning: %s is set and overrides what was just stored for %s.%s\n", env, name, role)
 	}
@@ -249,7 +250,7 @@ func removeSecret(c *cobra.Command, opts *Options, reg *capability.Registry, nam
 			"qconnect: warning: %s=%s, so the credential store was not touched and may still hold the "+
 				"secret for %s.%s\n", secret.StoreSelector, secret.StoreNone, name, role)
 	}
-	if env := secret.DerivedEnvName(name, role); secrets.LookupDerived(env) {
+	if env := secret.DerivedEnvName(name, role); secrets.Lookup(env) {
 		fmt.Fprintf(c.ErrOrStderr(),
 			"qconnect: warning: %s is still set and keeps delivering the secret for %s.%s\n", env, name, role)
 	}

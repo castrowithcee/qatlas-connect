@@ -55,8 +55,8 @@ search hit) is proven against the targets before anything is read, changed, or r
 or comment is proven through its page, a move through its source and its target. A refusal is an
 `invalid-request` that names neither the object nor a target. Filters sent to BookStack only narrow a list:
 BookStack silently ignores a filter it does not know, so every row and hit is checked on the client against its
-own book, chapter, and page, and `limit` and `offset` count the remaining rows. A filtered listing sends at most
-200 requests; a server that delivers more fails the call as `invalid-provider-response`. A page included in the
+own book, chapter, and page, and `limit` and `offset` count the remaining rows. How many
+requests a listing sends is bounded, see [Limits](#limits). A page included in the
 `html` of a page or in an export (see [Pages](content.md#pages), [Export](content.md#export)) is proven with one
 read per call, which also supplies its content for the next level; a page the targets exclude by its identifier
 alone, as with only `page/` targets, is not read. The reads that prove an exclusion come on top (see
@@ -142,6 +142,10 @@ With a sort other than `id`, a listing that needs more than one request can skip
 Reading accepts a response of up to 16 MiB (an inline export 8 MiB, a download 512 MiB; an attachment answer 96 MiB of content, an attachment download 72 MiB, an image download 64 MiB); a larger one fails as `invalid-provider-response`. Writing
 accepts at most 1 MiB of page content (`html` or `markdown`) and an attachment or image upload of at most 50 MiB. Redirects are never followed: a 3xx answer is a
 `provider-error`.
+
+A listing sends at most 200 requests of up to 500 rows each, with or without a filter. One that needs more fails as
+`invalid-provider-response`. Read an unfiltered listing in parts with `limit` and `offset`, and narrow a filtered
+one or a tag list, because these start from the first row on every call.
 
 ## Deleting
 

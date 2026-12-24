@@ -21,12 +21,11 @@ func TestEnvironmentDeletionIsListedOnlyAndInNoProfile(t *testing.T) {
 			t.Errorf("profile %s holds the listed-only %s", profile.ID, environmentsDeleteID)
 		}
 	}
-	// Workspace objects stay revertible until a version is published, and a removed user is added again by
-	// the account, so these deletions keep their profile.
+	// Workspace objects stay revertible until a version is published, so these deletions keep their profile.
 	kept := map[string]string{tagsDeleteID: "write", triggersDeleteID: "write", variablesDeleteID: "write",
 		templatesDeleteID: "write", foldersDeleteID: "write", clientsDeleteID: "write",
 		transformationsDeleteID: "write", zonesDeleteID: "write", gtagConfigsDeleteID: "write",
-		builtInVariablesDeleteID: "write", userPermissionsDeleteID: userPermissionsProfile}
+		builtInVariablesDeleteID: "write"}
 	for id, home := range kept {
 		d, _, found := reg.Lookup(id)
 		if !found || d.RequiresToolAllowList {

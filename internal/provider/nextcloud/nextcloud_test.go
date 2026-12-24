@@ -301,7 +301,7 @@ func TestRegisterPublishesMetadataTargetKindsAndFilesTools(t *testing.T) {
 				descriptor.ID == addressbooksShare.ID || descriptor.ID == addressbooksUnshare.ID) {
 				continue
 			}
-			if forbidden == "url" && slices.Contains([]string{contactsCreate.ID, contactsUpdate.ID, eventsCreate.ID, tasksCreate.ID}, descriptor.ID) {
+			if forbidden == "url" && slices.Contains([]string{contactsCreate.ID, contactsUpdate.ID, eventsCreate.ID, eventsUpdate.ID, tasksCreate.ID, tasksUpdate.ID}, descriptor.ID) {
 				continue
 			}
 			if strings.Contains(string(descriptor.InputSchema), forbidden) {

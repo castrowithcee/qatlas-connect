@@ -17,7 +17,7 @@ This page explains what the Overview shows. An **agent** is an AI program that w
 
 ## Next steps
 
-The program names what is missing or waiting: set up a first connection, test one, decide a request, approve a connection, set a passphrase, move an old `credentials.yaml` into the vault. {enter} opens the place. You may leave every step open.
+The program names what is missing or waiting: set up the vault, set up a first connection, test one, decide a request, approve a connection, set a passphrase, move an old `credentials.yaml` into the vault. {enter} opens the place. You may leave every step open.
 
 ## Recent activity
 
@@ -27,8 +27,8 @@ Where there is room, a grid beside it shows one cell for each day. The darker, t
 
 ## Nothing there yet
 
-On a fresh installation the tiles say 0, the vault is `none configured`, and no calls are logged. That is no error. {setup} leads you step by step to a first connection.
+On a fresh installation the tiles say 0, the vault is `none configured`, and no calls are logged. That is no error. The first next step, `set up the vault`, chooses the passphrase. {setup} leads you step by step to a first connection.
 
-If there is a newer version of the program, the header says `Update available`. {update} asks about installing it.
+If there is a newer version of the program, the header shows `Update` with the running and the newer version. {update} asks about installing it.
 
 More on this: `qconnect help start`.

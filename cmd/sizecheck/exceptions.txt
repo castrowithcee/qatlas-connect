@@ -1,9 +1,7 @@
 # Allowed violations with their ceilings, a subset of baseline.txt. Remove an entry once it no longer
 # exceeds a limit. Entries are never added or raised.
-e2e_envvar_test.go:TestLegacyEnvironmentNamesEndToEnd 95 18
 e2e_invokelog_process_test.go:TestSignedInvokeLogEndToEnd 274 86
 e2e_invokelog_test.go:TestInvokeLogEndToEnd 165 37
-e2e_legacyname_test.go:TestFormerProgramNameWorksAndNotesOnStderrOnly 52 19
 e2e_mcp_restart_linux_test.go:TestMCPServerRestartsAfterAnUpdate 219 42
 e2e_mcp_update_hint_linux_test.go:TestMCPServerThatCannotRestartAsksForAReconnect 224 42
 e2e_requests_test.go:TestRequestsEndToEnd 255 64
@@ -21,8 +19,6 @@ e2e_toolrequest_test.go:TestConnectionCreateRequestEndToEnd 60 22
 e2e_toolrequest_test.go:TestToolRemovalRequestEndToEnd 52 21
 e2e_toolrequest_test.go:TestToolRequestEndToEnd 102 29
 e2e_toolrequest_tui_linux_test.go:TestToolRequestDecidedInTheTUI 161 24
-e2e_update_former_linux_test.go:TestUpdateFromTheFormerReleaseAndRollBack 183 42
-e2e_update_former_linux_test.go:TestUpdateInTheFormerFormGetsTheCurrentName 119 28
 e2e_update_former_linux_test.go:runDialog 63 15
 e2e_update_handover_linux_test.go:updateHandoverCase 261 71
 e2e_update_rollback_linux_test.go:TestUpdateToAnOlderVersionRestoresABackupItReads 121 25
@@ -112,7 +108,6 @@ internal/cli/github_test.go:TestGitHubRepositoryNeverComesFromTheWorkingDirector
 internal/cli/github_test.go:TestGitHubToolsAreDiscoverable 227 42
 internal/cli/handrename_test.go:TestConfigRenameAdoptConnection 42 17
 internal/cli/helptopics_test.go:TestHelpTopicsNameWhatExists 94 30
-internal/cli/homemigrate_test.go:TestHomeMigrationKeepsVaultApprovalsTokensAndLog 66 20
 internal/cli/invokelog_test.go:TestInvokeLogSignsWithAVaultUnlockedHere 58 30
 internal/cli/invokelog_test.go:TestLogsVerifyCountsOnlyInvocationsAsUnverified 44 20
 internal/cli/invokelog_unix_test.go:TestInvokeLogFallsBackOnAnOldVaultProcess 48 26
@@ -143,7 +138,6 @@ internal/cli/operations_test.go:TestConfirmedProviderFailureKeepsCodeFirstAndAud
 internal/cli/operations_test.go:TestDefaultConnectionRefusalStopsBeforeSecretsAndAudit 70 9
 internal/cli/paths_test.go:TestBoundConnectionsFollowTheWorkingDirectory 109 36
 internal/cli/providerdetail_test.go:TestMCPErrorKeepsQatlasMessageAndSeparatesProviderAnswer 36 16
-internal/cli/registry.go:defaultRegistry 111 36
 internal/cli/registry_test.go:TestDefaultRegistry 127 8
 internal/cli/rename.go:newConfigRenameCommand 87 4
 internal/cli/rename.go:runRename 109 30
@@ -215,9 +209,7 @@ internal/config/config.go:validateTargets 73 25
 internal/config/config_test.go:TestADecodeErrorNeverQuotesTheFile 64 6
 internal/config/config_test.go:TestConnectionDescriptionIsOneShortNormalizedLine 69 12
 internal/config/config_test.go:TestDecodeRejects 151 8
-internal/config/config_test.go:TestPathPriority 78 15
 internal/config/config_test.go:TestResolve 63 16
-internal/config/home_test.go:TestMigrateHomeCopiesTheLegacyDirectory 46 16
 internal/config/migratetargets_test.go:TestARefusedConnectionStaysMarkedAndLoads 50 20
 internal/config/problems_test.go:TestProblemsAreStructured 311 22
 internal/config/provider.go 692
@@ -1885,7 +1877,6 @@ internal/provider/googlecloud/dns_write_test.go:TestDNSWritesNeedConfirmationAnd
 internal/provider/googlecloud/errors.go:googleError 72 21
 internal/provider/googlecloud/googlecloud.go 541
 internal/provider/googlecloud/googlecloud.go:Register 424 4
-internal/provider/googlecloud/googlecloud_test.go 1004
 internal/provider/googlecloud/googlecloud_test.go:TestConnectionTest 114 33
 internal/provider/googlecloud/googlecloud_test.go:TestOperationsGet 80 24
 internal/provider/googlecloud/googlecloud_test.go:TestProjectsGetProvesMembershipAlongTheParentChain 90 19
@@ -3207,10 +3198,7 @@ internal/provider/twentycrm/metadata.go 820
 internal/provider/twentycrm/metadata_test.go:TestMetadataBothFormatsNormalizeIdentically 54 20
 internal/provider/twentycrm/metadata_test.go:TestMetadataEveryDocumentedMemberArrivesExactly 76 12
 internal/provider/twentycrm/metadata_test.go:TestMetadataListPaginationUsesTheBoundUUIDCursor 41 17
-internal/provider/twentycrm/metadatawrite.go 649
-internal/provider/twentycrm/metadatawrite.go:newMetaFieldCreate 41 24
 internal/provider/twentycrm/metadatawrite.go:newMetaFieldUpdate 28 19
-internal/provider/twentycrm/metadatawrite.go:newMetaObjectCreate 16 17
 internal/provider/twentycrm/metadatawrite.go:newMetaObjectUpdate 24 20
 internal/provider/twentycrm/metadatawrite_test.go:TestMetaFieldsCreateSendsOneFixedRequest 37 20
 internal/provider/twentycrm/metadatawrite_test.go:TestMetaFieldsUpdateReachesStandardAndSystemFields 47 18
@@ -3229,9 +3217,7 @@ internal/provider/twentycrm/pagelayouts.go 584
 internal/provider/twentycrm/pagelayouts.go:projectWidget 82 14
 internal/provider/twentycrm/pagelayouts_test.go:TestPageLayoutsGetReducesTabsAndWidgets 37 31
 internal/provider/twentycrm/pagelayouts_test.go:TestPageLayoutsListAsksForDashboardsOnlyAndShowsLiveOnes 26 20
-internal/provider/twentycrm/pagelayoutwidgets.go 715
 internal/provider/twentycrm/pagelayoutwidgets.go:(*Client).readDashboardTab 47 16
-internal/provider/twentycrm/pagelayoutwidgets.go:invokePageLayoutWidgetsCreate 59 22
 internal/provider/twentycrm/pagelayoutwidgets.go:parseWidgetAnswer 21 18
 internal/provider/twentycrm/pagelayoutwidgets_test.go:TestPageLayoutWidgetsCreateRefusesWithoutAWritingRequest 69 10
 internal/provider/twentycrm/pagelayoutwidgets_test.go:serveWidgets 70 8
@@ -3274,8 +3260,6 @@ internal/provider/twentycrm/viewsorts.go:(*Client).CreateViewSort 51 16
 internal/provider/twentycrm/viewsorts.go:parseSort 18 17
 internal/provider/twentycrm/viewsorts_test.go:TestViewSortsCreateSendsOneCheckedBodyAndNamesTheSort 35 17
 internal/provider/twentycrm/viewswrite.go:(*Client).UpdateView 40 16
-internal/provider/twentycrm/viewswrite.go:newViewCreate 45 23
-internal/provider/twentycrm/viewswrite.go:newViewUpdate 21 16
 internal/provider/twentycrm/workflowcontrol_test.go:TestActivateDecidesOnTriggerAndStepTypes 37 16
 internal/provider/twentycrm/workflows.go 733
 internal/provider/twentycrm/workflows.go:(*Client).ListWorkflowRuns 64 20
@@ -3371,7 +3355,6 @@ internal/tui/modal.go:(*Model).screenBeneath 67 32
 internal/tui/modal_test.go:TestQuestionsReadQuestionConsequenceKeys 112 17
 internal/tui/mouse.go 805
 internal/tui/mouse.go:(*Model).backShown 36 28
-internal/tui/mouse.go:(*Model).updateMouse 68 22
 internal/tui/mouse.go:(*Model).wheel 60 28
 internal/tui/mouse_input_test.go:runPaused 65 17
 internal/tui/mouse_tabclick_test.go:TestClicksBesideTheCommandLineCloseItAndRunNothing 67 17
@@ -3463,7 +3446,6 @@ internal/tui/tui.go:(*Model).cells 89 28
 internal/tui/tui.go:(*Model).confirmAsk 51 18
 internal/tui/tui.go:(*Model).editorView 81 30
 internal/tui/tui.go:(*Model).fieldWarning 31 16
-internal/tui/tui.go:(*Model).formScreenKeys 58 26
 internal/tui/tui.go:(*Model).leaveScreen 129 38
 internal/tui/tui.go:(*Model).leaveSubject 38 16
 internal/tui/tui.go:(*Model).listFrame 66 19
@@ -3499,15 +3481,12 @@ internal/tui/versions_test.go:TestChoosingAPrereleaseAsksWithTheDirectionAndInst
 internal/tui/visual_test.go:(*sgrState).apply 55 26
 internal/tui/visual_test.go:TestVisualSnapshots 72 18
 internal/tui/visual_test.go:visualShots 202 1
-internal/vault/agentenv.go:readAgentEnv 45 17
 internal/vault/approval_test.go:TestApproveCheckAndRevoke 62 21
 internal/vault/approval_test.go:TestCarryApproval 56 18
 internal/vault/compat_test.go:TestCompatRenameWithPendingWrites 70 23
 internal/vault/concurrent_test.go:TestEveryWriteKeepsATokenRotatedMeanwhile 129 17
 internal/vault/concurrent_test.go:TestManagementWritesAndRotationsInParallel 100 23
 internal/vault/concurrent_test.go:TestUndoKeepsATokenRotatedSince 101 21
-internal/vault/legacylabels_test.go:TestLegacyVaultReadsWithoutAction 36 20
-internal/vault/legacylabels_test.go:TestLegacyVaultRewritesUnderNewLabels 56 19
 internal/vault/pending_test.go:TestRecordCredentialIDsInEveryState 111 34
 internal/vault/rename_test.go:TestRenameCredentialMarksTheEntryUntilCleared 68 18
 internal/vault/rename_test.go:TestRenameCredentialRenamesTheEntryAndCarriesValidApprovals 65 22

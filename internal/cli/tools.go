@@ -222,14 +222,12 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 }
 
 // newDescribeCommand describes exactly one tool. The tool ID is the only argument: there is no second verb
-// below it, because the tool itself is the leaf of the public taxonomy. The former name "tool" stays a
-// hidden alias, so existing scripts keep working while help and documentation name the verb only.
-func newDescribeCommand(opts *Options, registry *capability.Registry, use string, hidden bool) *cobra.Command {
+// below it, because the tool itself is the leaf of the public taxonomy.
+func newDescribeCommand(opts *Options, registry *capability.Registry) *cobra.Command {
 	var full bool
 	cmd := &cobra.Command{
-		Use:    use + " <tool-id>",
-		Hidden: hidden,
-		Short:  "Describe one tool contract",
+		Use:   "describe <tool-id>",
+		Short: "Describe one tool contract",
 		Long: "Describe prints the compact contract of one tool: its ID, version, title, description, risk\n" +
 			"metadata, its arguments and result fields as tables, secret-free examples, and the\n" +
 			"connections that can run it, each with its invoke value and description. It is answered from\n" +
@@ -238,7 +236,9 @@ func newDescribeCommand(opts *Options, registry *capability.Registry, use string
 			"and description. The form lists the allowed values separated by |, or names the written form.\n" +
 			"The limits name a range such as 1..100, with len, items, keys, or each. A member of an object\n" +
 			"argument has a row of its own, such as address.city, and inside a list line_items[].name. The\n" +
-			"field table names the result fields the same way.\n\n" +
+			"field table names the result fields the same way. For some tools that return a list it explains\n" +
+			"only the entry fields usually selected: selectable_fields names every one, untrusted_fields and\n" +
+			"truncatable_fields mark the others, and --full describes all.\n\n" +
 			"--full prints the complete descriptor instead, with the provider, the tags, and the input and\n" +
 			"output schema as JSON Schema. With --connection a connection that does not offer the tool is\n" +
 			"refused with unsupported-capability.\n\n" +
@@ -296,7 +296,7 @@ func newInvokeCommand(opts *Options, registry *capability.Registry) *cobra.Comma
 			"--fields keeps only the named members in each entry of the tool's result list, comma separated\n" +
 			"or repeated, or of the result itself where it has no list. The selectable names are the\n" +
 			"selectable_fields of 'qconnect describe'; an unknown name is invalid-request. --full returns\n" +
-			"the whole result instead of the fields describe lists.\n\n" +
+			"the whole result instead of the default fields of a tool.\n\n" +
 			"Every invoke ends within 60 seconds. The result is written to stdout as JSON, the only format\n" +
 			"invoke writes. Diagnostics and the audit event of a confirmed mutation go to stderr.\n\n" +
 			"An interrupt (Ctrl+C, SIGTERM) cancels the call, writes its log entry and audit event, and ends\n" +
@@ -418,7 +418,7 @@ type tablePayload interface{ TOONPayload() any }
 // formats name an entry before they describe it.
 func emitDocument(c *cobra.Command, format output.Format, payload any) error {
 	if format == output.FormatJSON {
-		encoded, err := json.Marshal(payload)
+		encoded, err := application.EncodeJSON(payload)
 		if err != nil {
 			return fmt.Errorf("encode discovery document: %w", err)
 		}
@@ -428,7 +428,7 @@ func emitDocument(c *cobra.Command, format output.Format, payload any) error {
 	if table, ok := payload.(tablePayload); ok {
 		payload = table.TOONPayload()
 	}
-	encoded, err := json.Marshal(payload)
+	encoded, err := application.EncodeJSON(payload)
 	if err != nil {
 		return fmt.Errorf("encode discovery document: %w", err)
 	}

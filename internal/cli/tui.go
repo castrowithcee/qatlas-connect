@@ -13,7 +13,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -40,13 +39,13 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"editor asks for a larger terminal and keeps everything as it was until it gets one.\n\n" +
 			"The editor opens on the Overview with the focus on the tab line. The Overview shows the number of\n" +
 			"connections, services, credentials, agent tokens, and open approvals (tokens and approvals need an\n" +
-			"unlocked, encrypted vault), the vault state, a newer release, and the next steps, such as open\n" +
+			"unlocked, encrypted vault), the vault state, and the next steps, such as open\n" +
 			"approvals or a missing vault passphrase; down moves into these lines, up and down select one, and enter\n" +
 			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen. Where text\n" +
 			"is typed, a letter is text. pgup/pgdown and home/end jump in every list, picker, table, and the\n" +
 			"tab line. tab and shift+tab go to the next or previous field (in a form with buttons also to them),\n" +
 			"or between the option bar and the list; in a path being typed, tab takes the suggested directory.\n" +
-			"space ticks in a multiple choice and does nothing else. Under a focused field stands its hint; i opens its longer\n" +
+			"space ticks in a multiple choice and opens the values of a choice. Under a focused field stands its hint; i opens its longer\n" +
 			"explanation, with the explanation of the term it belongs to (service, credential, connection,\n" +
 			"target, effect, profile, approval, token, vault), over the screen, and esc closes it. i works on\n" +
 			"every screen that takes no typed text; on a search line it is text, and only an extra info key set\n" +
@@ -96,9 +95,10 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"only what the chosen provider defines, and offers the configured services and credentials of that\n" +
 			"provider first, so they are reused instead of duplicated; the same checks as every other save\n" +
 			"refuse a step before the next one opens, and a refused step keeps its input. A new credential\n" +
-			"keeps its secrets in the system keyring, in the vault, or names environment variables;\n" +
-			"defaults.secret_store decides which of the first two is preselected, and none is called a\n" +
-			"recommendation. Secrets are typed masked and never shown. Storing the vault's very first\n" +
+			"keeps its secrets in the vault, in the system keyring, or names environment variables; the\n" +
+			"choice is under Advanced, preselected from defaults.secret_store (vault unless set, changed in\n" +
+			"Settings > Defaults), and a system keyring that cannot be used here cannot be chosen.\n" +
+			"Secrets are typed masked and never shown. Storing the vault's very first\n" +
 			"secret asks for its new passphrase, typed masked and twice; an empty one is refused.\n" +
 			"Nothing is written before the summary is saved: esc goes back one step, and on the\n" +
 			"first step cancels the setup, asking first once a provider is chosen, and should the\n" +
@@ -109,12 +109,12 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"a role. The state row of a connection form switches it between active and disabled; a disabled\n" +
 			"connection keeps its whole selection but serves nothing until it is active again, and can still be\n" +
 			"tested. The active for row, shown while the state is active, limits how long it stays active: from\n" +
-			"then on it refuses like a disabled one; the list shows the time that remains, or expired. The secrets row of a credential offers the same places as the guided setup, in the same\n" +
-			"order and words: system keyring, vault, and environment variables, whichever is now chosen; none\n" +
-			"is a recommendation.\n\n" +
+			"then on it refuses like a disabled one; the list shows the time that remains, or expired. The secrets row of a credential, under Advanced, offers the same\n" +
+			"places as the guided setup, in the same order and words: vault, system keyring, and environment\n" +
+			"variables, whichever is now chosen.\n\n" +
 			"A payload secret is a credential with freely named fields whose values a tool may pass on to a\n" +
 			"third party by reference. In 2 Credentials, s opens the form of a new one (and enter edits an\n" +
-			"existing one): a name, where its values are kept (system keyring or vault, never environment\n" +
+			"existing one): a name, where its values are kept (vault or system keyring, never environment\n" +
 			"variables), an optional description that discovery publishes, and one masked row per field. Type\n" +
 			"a field name in the new field row and press enter to add its row; F8 removes the focused\n" +
 			"field after asking, and a removed field's stored value is deleted when you save. Each value is typed masked,\n" +
@@ -177,8 +177,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"emoji or symbol beside each area name; nerdfont, a Nerd Font icon there that needs the font; or\n" +
 			"none), and language (english, deutsch, or system, which\n" +
 			"follows the device; it applies at once and covers the editor's own texts only), and mouse (on by\n" +
-			"default, or off; it applies at once: a click does what its key does, the wheel scrolls, a drag over\n" +
-			"the help, an explanation, a dialog, or a list copies its text, and elsewhere, with it on, text is\n" +
+			"default, or off; it applies at once: a click marks a row or does what its key does, a double click\n" +
+			"opens the row, the wheel scrolls, a drag over the help, an explanation, a dialog, or a list copies its text, and elsewhere, with it on, text is\n" +
 			"selected with Shift held, in macOS Terminal with fn, in iTerm2 with Option, in VS Code on macOS with\n" +
 			"Option-click). They are chosen from lists and saved with F2, with\n" +
 			"no admin session. General also binds the keys of save, help, command line, lock, and info (info may\n" +
@@ -273,7 +273,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"picker that filters as you type, ignoring case; up/down, pgup/pgdown and home/end move, and esc\n" +
 			"leaves the row unchanged. On a row that holds one value, such as service, credential, secrets,\n" +
 			"profile, access, or the connection of a default, the picker marks the current value and enter\n" +
-			"takes the selected one; left/right also step through the values in place. On a row that holds\n" +
+			"takes the selected one; left/right change no value. On a row that holds\n" +
 			"several values, the effects and the tool list, space ticks the selected value, enter keeps\n" +
 			"the ticks, and esc drops them. default in the effects stands for the provider's own set, so\n" +
 			"ticking it drops the explicit effects and ticking one of those drops default.\n" +
@@ -354,8 +354,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"all pages, and esc, ?, or F9 closes the help and returns to the screen it was opened from. Every\n" +
 			"page ends with the line that points to the action overview, which lists the keys of the screen.\n\n" +
 			"At start the editor asks GitHub in the background, for at most five seconds, whether a newer\n" +
-			"stable release exists, and names it in the top line, for example Update available v0.4.0 →\n" +
-			"v0.5.0 · U update. U on the tab line or in a list asks first and then installs it the way\n" +
+			"stable release exists, and names it in the top line, for example Update v0.4.0 →\n" +
+			"v0.5.0. U on the tab line or in a list asks first and then installs it the way\n" +
 			"'qconnect update' does. On Linux and macOS the editor then restarts itself: it locks a vault process\n" +
 			"first, runs the new program at the same path with the same arguments, and says qconnect updated\n" +
 			"from one version to the other. If the vault was unlocked before, the new editor opens the\n" +
@@ -414,7 +414,6 @@ func runTUI(opts *Options, reg *capability.Registry, buildVersion string) error 
 	svc := manage.New(store, secrets, connlog.SurfaceTUI, opts.Redactor).
 		WithTargetSource(targetSource(opts, reg)).
 		WithConsentSource(reg.OAuth).
-		WithExplicitConfig(opts.Config).
 		WithRequests(requests)
 	// Device-local preferences live beside the configuration and are not part of it. A missing or
 	// damaged file never stops the editor; it opens with the defaults and says why.
@@ -527,7 +526,7 @@ func tuiSelfTest(buildVersion string) tui.SelfTest {
 // dev build, which has no release to compare with, and when QCONNECT_NO_UPDATE_CHECK is set. Its installation
 // hands a running vault process over or locks it around the replacement, the way 'qconnect update' does.
 func tuiUpdater(opts *Options, buildVersion string) tui.Updater {
-	if buildVersion == "" || buildVersion == "dev" || envvar.Get(noUpdateCheck) != "" {
+	if buildVersion == "" || buildVersion == "dev" || os.Getenv(noUpdateCheck) != "" {
 		return nil
 	}
 	client := opts.Updater

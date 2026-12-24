@@ -148,7 +148,7 @@ func TestOverlayTargetsClickAsTheirKeys(t *testing.T) {
 				base.render()
 				lines := frameLines(base)
 				marked := -1
-				for _, tg := range base.menuTargets {
+				for _, tg := range withoutScrollBars(base.menuTargets) {
 					if tg.Item != "" && strings.HasPrefix(ansi.Cut(lines[tg.Rect.Y], tg.Rect.X, tg.Rect.X+tg.Rect.Width), ">") {
 						marked = tg.Rect.Y
 					}
@@ -157,7 +157,7 @@ func TestOverlayTargetsClickAsTheirKeys(t *testing.T) {
 					t.Fatalf("%s %v %s: no marked row:\n%s", form, size, name, strings.Join(lines, "\n"))
 				}
 				rows, keyTargets := 0, 0
-				for _, tg := range base.menuTargets {
+				for _, tg := range withoutScrollBars(base.menuTargets) {
 					var keys []string
 					switch {
 					case tg.Item != "":
@@ -194,7 +194,7 @@ func TestGeneralNavigationRowAppliesOnSave(t *testing.T) {
 	m, path := lockedVaultModel(t)
 	openSectionByName(t, m, sectionGeneral)
 	focusField(t, m, navLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	pump(t, m, "f2")
 	got, _ := kitprefs.Load(path, PrefsSchema())
 	if m.prefs.Navigation != kitprefs.NavigationPathLine || got.Navigation != kitprefs.NavigationPathLine {

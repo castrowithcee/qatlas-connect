@@ -33,6 +33,8 @@ func newStoreModel(t *testing.T) (*Model, *config.Store, string, *secret.Resolve
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
+	// Its tests are about the system keyring, so it is the default store here.
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring
 	return m, store, path, secrets, mem
 }
 
@@ -296,8 +298,8 @@ func TestVaultCredentialKeepsItsTypeOnAnUnchangedSave(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("storing in the vault reported %q", m.fail)
 	}
-	if !strings.HasPrefix(m.status, "Stored") || !strings.Contains(m.status, "vault") {
-		t.Errorf("status = %q, want the vault write confirmed", m.status)
+	if !strings.HasPrefix(m.said(), "Stored") || !strings.Contains(m.said(), "vault") {
+		t.Errorf("status = %q, want the vault write confirmed", m.said())
 	}
 	if got, found, _, err := secrets.Vault().Get("reader", "token-id", nil); err != nil || !found || got != canary {
 		t.Errorf("Get() = %q, %v, %v, want the value just stored", got, found, err)
@@ -418,23 +420,6 @@ func TestTypeChangeIsRefusedWhileASecretIsStored(t *testing.T) {
 	}
 }
 
-func focusField(t *testing.T, m *Model, label string) {
-	t.Helper()
-	for pass := 0; pass < 2; pass++ {
-		for i := 0; i <= len(m.fields); i++ {
-			if m.fields[m.focus].label == label {
-				return
-			}
-			press(t, m, "tab")
-		}
-		// A row of a closed section is reached the way a person reaches it: by jumping to the section.
-		for range sectionRank {
-			press(t, m, "pgdown")
-		}
-	}
-	t.Fatalf("the form has no field %q", label)
-}
-
 // The typed value is masked, and it exists in no rendered screen and in no field of the model.
 func TestTypedSecretIsMaskedAndLeavesTheModel(t *testing.T) {
 	const canary = "canary-masked-1f4b7c"
@@ -465,7 +450,7 @@ func TestTypedSecretIsMaskedAndLeavesTheModel(t *testing.T) {
 			t.Errorf("a form field holds the typed secret: %q", f.text)
 		}
 	}
-	for _, s := range []string{m.status, m.fail, m.busy, m.probing, screenOf(m)} {
+	for _, s := range []string{m.said(), m.fail, m.busy, m.probing, screenOf(m)} {
 		if strings.Contains(s, canary) {
 			t.Errorf("the editor kept the typed secret: %q", s)
 		}
@@ -504,13 +489,12 @@ func TestNamedWayOutWithoutAStore(t *testing.T) {
 	const canary = "canary-plaintext-2c9a"
 
 	m, _, _, _, mem := newStoreModel(t)
-	mem.Fail(secret.ErrUnavailable)
-
 	addKeyringCredential(t, m, "reader")
+	mem.Fail(secret.ErrUnavailable)
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", canary)
 
-	for _, want := range []string{"cannot be reached", "retry s"} {
+	for _, want := range []string{"cannot be reached", "retry " + keyLabel(actEnter)} {
 		if !strings.Contains(m.fail, want) {
 			t.Fatalf("error = %q, want it to contain %q", m.fail, want)
 		}
@@ -708,8 +692,7 @@ func TestSlowStoreDoesNotBlockTheEditor(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, "reader")
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
 	press(t, m, "f2")
 	if m.fail != "" {
@@ -753,8 +736,8 @@ func TestSlowStoreDoesNotBlockTheEditor(t *testing.T) {
 	if m.fail != "" {
 		t.Errorf("the finished write reported %q", m.fail)
 	}
-	if !strings.HasPrefix(m.status, "Stored") {
-		t.Errorf("status = %q, want the confirmation of the write", m.status)
+	if !strings.HasPrefix(m.said(), "Stored") {
+		t.Errorf("status = %q, want the confirmation of the write", m.said())
 	}
 }
 
@@ -772,8 +755,7 @@ func TestSlowStatusQueryDoesNotBlockTheEditor(t *testing.T) {
 	openSectionByName(t, m, sectionCredentials)
 	pressNew(t, m)
 	typeText(t, m, "reader")
-	press(t, m, "tab")
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
 	press(t, m, "f2")
 
@@ -813,9 +795,8 @@ func TestSlowStatusQueryDoesNotBlockTheEditor(t *testing.T) {
 // used to be cut off at the right edge of the terminal.
 func TestLongMessagesStayReadable(t *testing.T) {
 	m, _, _, _, mem := newStoreModel(t)
-	mem.Fail(secret.ErrUnavailable)
-
 	addKeyringCredential(t, m, "reader")
+	mem.Fail(secret.ErrUnavailable)
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", "canary-wrapped-9e21")
 	if len(m.fail) <= 100 {
@@ -857,12 +838,15 @@ func TestLongMessagesStayReadable(t *testing.T) {
 func TestWithoutAResolver(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
+	// The keyring cannot be chosen without a resolver, so the credential that uses it is in the file already.
+	cfg := newTestConfig(t)
+	mustNoError(t, cfg.SetCredential("reader", config.Credential{Type: config.CredentialTypeKeyring}))
+	mustNoError(t, store.Save(cfg))
 	m, err := buildModel(store, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
 
-	addKeyringCredential(t, m, "reader")
 	editEntry(t, m, "reader")
 	setSecret(t, m, "token-id", "canary-no-resolver")
 
@@ -1101,15 +1085,15 @@ func TestEveryWriteOutcomeReachesTheUser(t *testing.T) {
 	// The successful one comes back first, the failing one second.
 	close(scripted.gate["token-secret"])
 	deliver(succeeding)
-	if !strings.HasPrefix(m.status, "Stored") {
-		t.Errorf("status = %q, want the confirmation of the finished write", m.status)
+	if !strings.HasPrefix(m.said(), "Stored") {
+		t.Errorf("status = %q, want the confirmation of the finished write", m.said())
 	}
 
 	close(scripted.gate["token-id"])
 	deliver(failing)
 
 	if m.fail == "" {
-		t.Fatalf("the failed write was swallowed, the editor shows %q", m.status)
+		t.Fatalf("the failed write was swallowed, the editor shows %q", m.said())
 	}
 	if !strings.Contains(m.fail, secret.DerivedEnvName("reader", "token-id")) {
 		t.Errorf("error = %q, want it to be about token-id", m.fail)
@@ -1367,7 +1351,7 @@ func TestVaultWriteApprovalNoteJoinsAFailureOnScreen(t *testing.T) {
 	if m.fail != want {
 		t.Errorf("fail = %q, want %q", m.fail, want)
 	}
-	if m.status != "" {
-		t.Errorf("status = %q, want the failure to stay the only message", m.status)
+	if m.said() != "" {
+		t.Errorf("status = %q, want the failure to stay the only message", m.said())
 	}
 }

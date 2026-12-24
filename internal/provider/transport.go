@@ -25,7 +25,8 @@ import (
 // request carries; the zero value is a secret outside the encrypted vault.
 //
 // A request bound to its connection (see secret.ForConnection) also carries it: whether a secret of an
-// encrypted vault was handed out for it, and the CA certificates of its service. Either sealing counts.
+// encrypted vault was handed out for it, whether the connection's credential lies in one, and the CA
+// certificates of its service. Any sealing counts.
 type Trust struct {
 	// Sealed marks a secret of an encrypted vault: the client trusts no certificate the environment names.
 	Sealed bool
@@ -67,6 +68,7 @@ func roundTripper(rt http.RoundTripper, trust Trust) http.RoundTripper {
 type trustTransport struct{ sealed bool }
 
 func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = guardBody(req)
 	sealed, roots := trustFor(req.Context(), Trust{Sealed: t.sealed}, req.URL)
 	if !sealed && len(roots) == 0 {
 		return http.DefaultTransport.RoundTrip(req)
@@ -89,7 +91,9 @@ func trustFor(ctx context.Context, trust Trust, u *url.URL) (bool, []*x509.Certi
 	if !slices.ContainsFunc(addresses, func(address string) bool { return sameEndpoint(u, address) }) {
 		roots = nil
 	}
-	return trust.Sealed || secret.Sealed(ctx), roots
+	// Plain http verifies no certificate, so a connection without a secret keeps the environment's proxy.
+	sealed := trust.Sealed || secret.Sealed(ctx) || u.Scheme != "http" && secret.VaultConnection(ctx)
+	return sealed, roots
 }
 
 // TLSConfig returns the configuration of a TLS connection outside HTTP to addr, host and port, verified for
@@ -159,7 +163,7 @@ func (c *boundedConn) Read(p []byte) (int, error) {
 // TLSError marks err, a failure of a connection configured by TLSConfig for ctx and trust, so Transport
 // names the way out of a certificate the connection did not trust from the environment.
 func TLSError(ctx context.Context, trust Trust, err error) error {
-	return markIgnored(trust.Sealed || secret.Sealed(ctx), err)
+	return markIgnored(trust.Sealed || secret.Sealed(ctx) || secret.VaultConnection(ctx), err)
 }
 
 // markIgnored wraps a certificate failure of a sealed connection while SSL_CERT_FILE or SSL_CERT_DIR is set.
@@ -296,10 +300,10 @@ func (e *envRootsIgnored) Error() string { return e.err.Error() }
 func (e *envRootsIgnored) Unwrap() error { return e.err }
 
 // envRootsHint names the ways to trust a certificate for a secret of an encrypted vault.
-const envRootsHint = "; a secret from the encrypted vault trusts no certificate from SSL_CERT_FILE or " +
-	"SSL_CERT_DIR: for your own device, test the connection in 'qconnect tui' and confirm the question, else " +
-	"add the certificate to the service (ca_certificates) and approve its connections, or install it in the " +
-	"operating system"
+const envRootsHint = "; a connection with a credential in the encrypted vault trusts no certificate " +
+	"from SSL_CERT_FILE or SSL_CERT_DIR: for your own device, test the connection in 'qconnect tui' and " +
+	"confirm the question, else add the certificate to the service (ca_certificates) and approve its " +
+	"connections, or install it in the operating system"
 
 // RedirectRefused reports a redirect a provider deliberately did not follow. Message is safe to publish:
 // it names neither the location nor a credential. Return it from an http.Client CheckRedirect; Transport

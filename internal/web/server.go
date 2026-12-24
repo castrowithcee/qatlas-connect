@@ -116,11 +116,13 @@ type Server struct {
 	sessionSet bool
 	session    string
 	csrf       string
-	// pendingNotice is a short-lived, one-time hint for this run's one coupled session: a route that just
-	// mutated something (see handleCreateConnection) sets it instead of carrying its message in a redirect's
-	// own URL, and the next page that shows it consumes it, so it never sits in the address bar, browser
-	// history, or a referrer. It never outlives the session it was set for (see close and redeem).
+	// notices are the one-time hints on their way to the page a save leads to (see notice.go).
+	notices []waitingNotice
+	// pendingNotice is a one-time hint about this run that no save of a tab caused, such as an approval given in
+	// the terminal. The next page that shows hints takes it.
 	pendingNotice string
+	// offerFirstVault is set at coupling and spent by the first view (see firstvault.go).
+	offerFirstVault bool
 	// consent is the one consent this run waits for, started by the coupled session (see consent.go).
 	consent *pendingConsent
 
@@ -137,6 +139,8 @@ type Server struct {
 	// writeMu serializes every mutation this run's coupled session may make to config, keyring, or vault, so
 	// two concurrent writes from the same session can never interleave.
 	writeMu sync.Mutex
+
+	closing sync.Once
 
 	// checkMu makes a request wait for a check of the vault key already in flight instead of passing it.
 	// It is taken before writeMu, never while holding it.
@@ -213,7 +217,8 @@ func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 		_ = listener.Close()
 		return nil, err
 	}
-	s.http = &http.Server{Handler: s.mux()}
+	s.http = &http.Server{Handler: withoutReadDeadline(s.mux()), ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout: readTimeout, IdleTimeout: idleTimeout}
 	return s, nil
 }
 
@@ -226,8 +231,8 @@ func (s *Server) parseTemplates() error {
 		return err
 	}
 	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
-		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + addressTemplates +
-			findingTemplates + consentTemplates)
+		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + storageTemplates + addressTemplates +
+			findingTemplates + consentTemplates + firstVaultTemplates)
 	return err
 }
 
@@ -272,7 +277,8 @@ func (s *Server) Coupled() <-chan struct{} { return s.coupled }
 func (s *Server) Addr() string { return s.addr }
 
 // Run serves requests until ctx is cancelled, then closes the listener and discards the session and
-// token, so nothing of this run answers again. It never terminates the process and never takes over a
+// token, so nothing of this run answers again, and returns once a save in flight ended (see finishSave).
+// It never terminates the process and never takes over a
 // port another process already holds: New already bound the actual port before Run is called.
 func (s *Server) Run(ctx context.Context) error {
 	errCh := make(chan error, 1)
@@ -294,38 +300,26 @@ func (s *Server) Run(ctx context.Context) error {
 // close shuts the listener down and discards every credential of this run, so a request arriving after
 // Close is never coupled and never sees the overview again. It also discards this run's admin approval,
 // whatever it was: stopping the process is exactly what "stopping the process discards the approval" means.
-func (s *Server) close() {
-	_ = s.http.Close()
+// The connections stay open until a save in flight ended.
+func (s *Server) close() { s.closing.Do(s.stop) }
+
+func (s *Server) stop() {
+	_ = s.listener.Close()
 	s.mu.Lock()
 	s.tokenUsed = true
 	s.sessionSet = false
 	s.session = ""
 	s.csrf = ""
 	s.admin.End()
-	s.pendingNotice = ""
+	s.notices, s.pendingNotice = nil, ""
 	consent := s.consent
 	s.consent = nil
 	s.mu.Unlock()
 	if consent != nil {
 		consent.consent.Close()
 	}
-}
-
-// setNotice stores text as the coupled session's own one-time hint, replacing whatever it held before.
-func (s *Server) setNotice(text string) {
-	s.mu.Lock()
-	s.pendingNotice = text
-	s.mu.Unlock()
-}
-
-// takeNotice returns the coupled session's one-time hint and clears it, so the next page that asks finds
-// nothing left to show a second time.
-func (s *Server) takeNotice() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	notice := s.pendingNotice
-	s.pendingNotice = ""
-	return notice
+	s.finishSave()
+	_ = s.http.Close()
 }
 
 const sessionCookieName = "qatlas_web_session"
@@ -355,6 +349,8 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("POST "+targetListPath, s.withTargetGuard(s.handleTargetList))
 	mux.HandleFunc("POST "+targetResolvePath, s.withTargetGuard(s.handleTargetResolve))
 	mux.HandleFunc("POST /admin", s.withSessionGuard(s.handleAdminAuth))
+	mux.HandleFunc("GET "+firstVaultPath, s.withSession(s.handleFirstVaultForm))
+	mux.HandleFunc("POST "+firstVaultPath, s.withSessionGuard(s.handleCreateFirstVault))
 	mux.HandleFunc("GET /credentials/new", s.withSession(s.handleNewCredentialForm))
 	mux.HandleFunc("POST /credentials/new", s.withAdminGuard(s.handleCreateCredential))
 	mux.HandleFunc("GET /credentials/new/payload", s.withSession(s.handleNewPayloadForm))
@@ -377,14 +373,6 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("POST "+findingRunPath, s.withAdminGuard(s.handleFindingRun))
 	mux.HandleFunc("POST /connections/{name}/test", s.withSessionGuard(s.handleTestConnection))
 	return s.withSecurityHeaders(s.withLocalBoundary(s.withVaultRule(s.belowRunPath(mux))))
-}
-
-// withVaultRule applies the vault key rules before any request is served.
-func (s *Server) withVaultRule(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.enforceVaultRule(r.Context())
-		next.ServeHTTP(w, r)
-	})
 }
 
 // withSession is the baseline every read-only credential page needs: this run's one coupled browser
@@ -448,7 +436,11 @@ func (s *Server) withLocalBoundary(next http.Handler) http.Handler {
 func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && s.validSession(cookie.Value) {
 		s.touchAdminIfActive()
-		s.renderOverview(w, "")
+		if s.takeFirstVaultOffer() && manage.VaultMissing(s.vault) {
+			s.redirect(w, r, firstVaultPath)
+			return
+		}
+		s.renderOverview(w, r, "")
 		return
 	}
 	if token := r.URL.Query().Get("token"); token != "" {
@@ -493,6 +485,7 @@ func (s *Server) redeem(token string) (session string, ok bool) {
 		return "", false
 	}
 	s.tokenUsed = true
+	s.offerFirstVault = true
 	close(s.coupled)
 	s.session = newSession
 	s.sessionSet = true
@@ -512,29 +505,6 @@ func (s *Server) validSession(cookie string) bool {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(cookie), []byte(s.session)) == 1
-}
-
-// pageData is what the overview template renders: the secretfree Overview, together with this run's
-// current admin status and, only while an approval still needs proving, the CSRF value its own masked form
-// carries as a hidden field. adminError is never anything but a fixed, generic string: it never carries a
-// vault's own error text, so nothing about why a passphrase failed ever reaches the page.
-type pageData struct {
-	Overview
-	AdminActive        bool
-	AdminUnprotected   bool
-	VaultNoPassphrase  bool
-	VaultKept          bool
-	AdminRemainingText string
-	AdminError         string
-	CSRF               string
-	// CredentialsUsable reports whether this run was given a configuration store and a resolver at all, so
-	// the overview page can hide the credential links rather than send a browser to a route that can only
-	// ever refuse.
-	CredentialsUsable bool
-	// LoadError says why the configuration could not be read; the page then shows no entries at all.
-	LoadError string
-	// Findings are the renames the vault shows that the configuration does not (see renamefind.go).
-	Findings []findingView
 }
 
 // credentialRows returns the Credentials section of the overview.
@@ -578,7 +548,7 @@ func sortedNames[V any](m map[string]V) []string {
 // remaining time, not active with the masked passphrase form, or unprotected because this run's vault holds
 // no passphrase to prove at all. adminError, when not empty, is the one generic line a failed passphrase
 // attempt on the browser form is shown.
-func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
+func (s *Server) renderOverview(w http.ResponseWriter, r *http.Request, adminError string) {
 	s.mu.Lock()
 	required, stateErr := s.adminRequiredLocked()
 	unprotected := stateErr == nil && !required
@@ -602,11 +572,13 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		Findings:           findings,
 		Overview:           overview,
 		AdminActive:        active,
+		VaultMissing:       manage.VaultMissing(s.vault),
 		AdminUnprotected:   unprotected,
 		VaultNoPassphrase:  manage.VaultStateOf(s.vault, manage.VaultProcess{}).Kind == manage.VaultUnencrypted,
 		VaultKept:          manage.VaultKept(context.Background(), s.vault),
 		AdminRemainingText: remaining,
 		AdminError:         adminError,
+		Notice:             s.takeNotice(r),
 		CSRF:               csrf,
 		CredentialsUsable:  s.svc != nil && s.secrets != nil,
 		LoadError:          loadError,

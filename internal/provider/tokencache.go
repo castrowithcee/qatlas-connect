@@ -2,6 +2,8 @@ package provider
 
 import (
 	"context"
+	"crypto/sha256"
+	"errors"
 	"sync"
 	"time"
 
@@ -27,13 +29,16 @@ func NewTokenCache(now func() time.Time) *TokenCache {
 var processTokens = NewTokenCache(time.Now)
 
 // tokenKey is the form of a connection a token belongs to. The client ID and the key bind it to the
-// credential's content as well, so a credential given another client or key never reuses a token.
+// credential's content as well, so a credential given another client or key never reuses a token. They are
+// checksums, because the cache outlives every call and must not keep these secrets in memory.
 type tokenKey struct {
 	provider, credential, credentialID string
-	clientID, serviceAccountKey        string
+	clientSum, accountKeySum           [sha256.Size]byte
 	procedure                          config.TokenProcedure
 	scopes, serviceAccount             string
 }
+
+func secretSum(value string) [sha256.Size]byte { return sha256.Sum256([]byte(value)) }
 
 type tokenEntry struct {
 	token Token
@@ -48,7 +53,8 @@ type tokenFlight struct {
 	done  chan struct{}
 	token Token
 	err   error
-	// ended is set when the call that ran the grant ended first, so its error is no answer for the others.
+	// ended is set when the call that ran the grant ended or panicked first, so its error is no answer for the
+	// others.
 	ended bool
 }
 
@@ -70,7 +76,10 @@ func (c *TokenCache) get(ctx context.Context, key tokenKey, basis, stale string,
 			case <-ctx.Done():
 				return Token{}, ctx.Err()
 			}
-			if flight.ended && ctx.Err() == nil {
+			if flight.ended {
+				if err := ctx.Err(); err != nil {
+					return Token{}, err
+				}
 				continue
 			}
 			return flight.token, flight.err
@@ -83,20 +92,28 @@ func (c *TokenCache) get(ctx context.Context, key tokenKey, basis, stale string,
 		flight := &tokenFlight{done: make(chan struct{})}
 		entry.flight = flight
 		c.mu.Unlock()
+		return c.land(ctx, key, basis, entry, flight, fetch)
+	}
+}
 
-		token, err := c.renew(ctx, key, fetch)
-
+// land runs the grant of flight and hands its outcome to entry and to the calls that wait, also when fetch
+// panics: otherwise every later call of the credential would wait for it until its own deadline.
+func (c *TokenCache) land(ctx context.Context, key tokenKey, basis string, entry *tokenEntry, flight *tokenFlight,
+	fetch func(context.Context) (Token, error)) (token Token, err error) {
+	err = ErrPanicked // what stays when fetch panics
+	defer func() {
 		c.mu.Lock()
+		defer c.mu.Unlock()
 		entry.flight = nil
 		entry.token, entry.basis = Token{}, ""
 		if err == nil && !token.Expiry.IsZero() {
 			entry.token, entry.basis = token, basis
 		}
-		flight.token, flight.err, flight.ended = token, err, err != nil && ctx.Err() != nil
-		c.mu.Unlock()
+		flight.token, flight.err = token, err
+		flight.ended = err != nil && (ctx.Err() != nil || errors.Is(err, ErrPanicked) || bodyMark(ctx).Load())
 		close(flight.done)
-		return token, err
-	}
+	}()
+	return c.renew(ctx, key, fetch)
 }
 
 // renew runs fetch while it holds the renewal slot of the credential of key. Waiting ends with ctx of the
@@ -105,7 +122,7 @@ func (c *TokenCache) renew(ctx context.Context, key tokenKey,
 	fetch func(context.Context) (Token, error)) (Token, error) {
 	id := key.credentialID
 	if id == "" {
-		id = key.provider + "\x00" + key.credential + "\x00" + key.clientID
+		id = key.provider + "\x00" + key.credential + "\x00" + string(key.clientSum[:])
 	}
 	c.mu.Lock()
 	slot := c.slots[id]

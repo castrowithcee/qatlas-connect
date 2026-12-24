@@ -154,6 +154,15 @@ func TestKeptUnlockedVaultOpensForCLIAndMCP(t *testing.T) {
 	noMachineKeyBelow(t, dir, path, key)
 }
 
+// At a terminal too, a call opens a kept vault with its machine key, without a question.
+func TestKeptUnlockedVaultOpensForACallAtATerminal(t *testing.T) {
+	dir, _, _ := keptVaultFixture(t)
+	code, stdout, stderr := runWithInput(t, &Options{}, `{"id":1}`, "invoke", "bookstack.pages.get", "--config", configIn(dir))
+	if code != exitOK || !strings.Contains(stdout, "Alpha|Beta") {
+		t.Fatalf("invoke: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
 // 'vault lock' takes the machine key away: every later call, each in a process of its own, finds the vault
 // locked until the passphrase is given, which makes a new machine key.
 func TestVaultLockKeepsAKeptVaultLocked(t *testing.T) {

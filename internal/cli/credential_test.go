@@ -44,7 +44,7 @@ connections:
     credential: vault-reader
 defaults:
   connections:
-    knowledge: wiki
+    bookstack: wiki
 `
 
 // testOptionsIn returns options whose credential resolver reads the process environment, an in-process
@@ -223,16 +223,16 @@ func TestCredentialCommandsExplainALockedKeyring(t *testing.T) {
 	}
 }
 
-// The help of the credential commands presents the system keyring as the recommended place and keeps the
-// environment and the plaintext file apart from it.
-func TestCredentialHelpRecommendsTheSystemKeyring(t *testing.T) {
+// The help of the credential commands names the vault as where a new credential starts and keeps the system
+// keyring and the environment apart from it.
+func TestCredentialHelpNamesTheDefaultStore(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"credential", "--help"}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("exit %d (stderr %q)", code, stderr.String())
 	}
 	words := strings.Join(strings.Fields(stdout.String()), " ")
 	for _, want := range []string{
-		"system keyring", "recommended", "Secret Service on Linux", "macOS Keychain",
+		"system keyring", "A new credential starts on the vault", "Secret Service on Linux", "macOS Keychain",
 		"Windows Credential Manager", "QCONNECT_<CREDENTIAL>_<ROLE> overrides", "type vault",
 		secret.StoreSelector + "=" + secret.StoreNone,
 	} {

@@ -99,7 +99,7 @@ func TestSettingsPageLeaveStillAsksAfterChange(t *testing.T) {
 	previewPage(t, m, sectionGeneral)
 	m.navZone = optionBar(true)
 	pump(t, m, "enter")
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	pump(t, m, "esc")
 	if m.screen != screenLeave {
 		t.Fatalf("esc on a changed form = screen %v, want the leave question", m.screen)

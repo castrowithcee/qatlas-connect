@@ -133,11 +133,11 @@ func storageDetail() string {
 		secret.StoreLabel(platform))
 }
 
-// storageField is the row that chooses where the secrets of a credential are kept: the system keyring, the
-// vault, or environment variables. Every credential offers the same three choices in the same order,
+// storageField is the row that chooses where the secrets of a credential are kept: the vault, the system
+// keyring, or environment variables. Every credential offers the same three choices in the same order,
 // whichever it is now, so moving a secret from one place to another is one change to this row.
 func storageField(value string) field {
-	f := choiceField(storageLabel, []string{storageKeyring, storageVault, storageEnv}, value)
+	f := choiceField(storageLabel, []string{storageVault, storageKeyring, storageEnv}, value)
 	f.detail = storageDetail()
 	return f
 }
@@ -305,7 +305,7 @@ func (m *Model) answerSecret(act action) tea.Cmd {
 	switch act {
 	case actBack:
 		m.screen = screenForm
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 	case actEnter:
 		// The value leaves the model in the same event that submitted it: from here on it exists only
 		// inside the closure requireAdmin may hold onto briefly, and then the command that hands it to the
@@ -497,7 +497,7 @@ func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 		},
 		func() tea.Cmd {
 			m.screen = screenForm
-			m.status = tr(tCancelled)
+			m.say(tr(tCancelled))
 			return nil
 		},
 	)
@@ -592,7 +592,7 @@ func (m *Model) explain(err error, credential, role string) string {
 
 	state := secret.StoreStateOf(err)
 	text := secret.StoreAdvice(state, platform)
-	retry := "s"
+	retry := keyLabel(actEnter)
 	var remaining *secret.RemainingError
 	if errors.As(err, &remaining) {
 		// A delete that could not clear the keyring says first what may still be stored.
@@ -870,7 +870,7 @@ func (m *Model) secretRowKey(role string, key tea.KeyPressMsg) tea.Cmd {
 	if m.credentialType() == config.CredentialTypeVault && m.vaultBusy {
 		// A second vault write, or a second passphrase offer, must not start before the one already in
 		// flight is done: either could still be deciding whether this is the vault's very first secret.
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 

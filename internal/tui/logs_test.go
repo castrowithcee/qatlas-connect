@@ -112,7 +112,7 @@ func (f *logFixture) model(unlocked bool, day string) *Model {
 	m, err := buildModel(store, nil, secrets.WithVault(v, nil), nil)
 	mustNoError(f.t, err)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-	m.logs.day = day
+	m.logs.day, m.logs.pickedDay = day, true
 	m.screen = screenNav
 	pump(f.t, m, "4")
 	if m.screen != screenLogs || m.section != sectionLogs || !m.logs.loaded {
@@ -425,7 +425,7 @@ func TestLogsNeverPrintControlCharactersOrSecrets(t *testing.T) {
 	mustNoError(t, err)
 	m.redactor.Add("canary-secret-value-77")
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	m.logs.day = f.localToday()
+	m.logs.day, m.logs.pickedDay = f.localToday(), true
 	pump(t, m, "4")
 	press(t, m, "enter")
 	for _, view := range []string{m.logDetailView(), func() string { m.screen = screenLogs; return m.render() }()} {

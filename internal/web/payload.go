@@ -25,8 +25,8 @@ import (
 const payloadNewRows = 4
 
 const (
-	payloadStorageText = "system keyring keeps the values in the keyring of this machine, vault keeps them in a " +
-		"file beside the configuration; a payload credential never uses environment variables"
+	payloadStorageText = "vault keeps the values in a file beside the configuration, system keyring keeps them " +
+		"in the keyring of this machine; a payload credential never uses environment variables"
 	payloadDescriptionText = "optional; what these values are for. Discovery publishes it, so it must never carry " +
 		"a secret or personal data"
 	forwardText = "forward_secrets: the payload credentials a tool of this connection may pass on by reference; " +
@@ -53,13 +53,14 @@ type payloadFormData struct {
 	Action          string
 	Name            string
 	Storage         string
+	KeptIn          string
+	Secrets         storageSection
 	Description     string
 	Rows            []payloadRowData
 	NewRows         []payloadNewRowData
 	MinLength       int
 	BindingNote     string
 	ShowPassphrase  bool
-	StorageText     string
 	DescriptionText string
 	CfgVer          string
 	CSRF            string
@@ -105,11 +106,7 @@ func (s *Server) handleNewPayloadForm(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, s.redact(err.Error()), http.StatusInternalServerError)
 		return
 	}
-	storage := config.CredentialTypeKeyring
-	if cfg.SecretStore() == config.CredentialTypeVault {
-		storage = config.CredentialTypeVault
-	}
-	s.renderPayload(w, cfg, payloadFormData{Storage: storage}, "", "")
+	s.renderPayload(w, cfg, payloadFormData{Storage: cfg.SecretStore()}, "", "", s.probeKeyring())
 }
 
 // renderPayloadDetail shows an existing payload credential from the shared credential route.
@@ -125,10 +122,10 @@ func (s *Server) renderPayloadDetail(w http.ResponseWriter, r *http.Request, cfg
 	if warning := r.URL.Query().Get("warning"); warning != "" {
 		notice += " " + warning
 	}
-	if extra := s.takeNotice(); extra != "" {
+	if extra := s.takeNotice(r); extra != "" {
 		notice += " " + extra
 	}
-	s.renderPayload(w, cfg, payloadStateOf(name, cred), strings.TrimSpace(notice), "")
+	s.renderPayload(w, cfg, payloadStateOf(name, cred), strings.TrimSpace(notice), "", s.probeKeyring())
 }
 
 // payloadStateOf is the form state of a stored payload credential.
@@ -142,7 +139,8 @@ func payloadStateOf(name string, cred config.Credential) payloadFormData {
 
 // renderPayload completes data with everything the page derives from the configuration and renders it.
 // data never holds a value.
-func (s *Server) renderPayload(w http.ResponseWriter, cfg *config.Config, data payloadFormData, notice, errText string) {
+func (s *Server) renderPayload(w http.ResponseWriter, cfg *config.Config, data payloadFormData, notice, errText string,
+	unusable keyringProbe) {
 	data.Action = "/credentials/new/payload"
 	if data.Edit {
 		data.Action = "/credentials/" + url.PathEscape(data.Name) + "/payload"
@@ -158,7 +156,12 @@ func (s *Server) renderPayload(w http.ResponseWriter, cfg *config.Config, data p
 	data.MinLength = config.MinForwardValueLength
 	data.BindingNote = s.forwardBindingNote(cfg, "")
 	data.ShowPassphrase = data.Storage == config.CredentialTypeVault || !data.Edit
-	data.StorageText = payloadStorageText
+	if data.Edit {
+		data.KeptIn = keptIn(data.Storage, unusable)
+	} else {
+		data.Secrets = newStorageSection("storage", "Values are kept in", data.Storage, payloadStorageText,
+			payloadPlaces, unusable)
+	}
 	data.DescriptionText = payloadDescriptionText
 	data.CSRF = s.csrfValue()
 	data.Notice, data.Error = notice, errText
@@ -176,6 +179,20 @@ func (s *Server) handleCreatePayload(w http.ResponseWriter, r *http.Request) {
 	s.savePayload(w, r, false)
 }
 func (s *Server) handleSavePayload(w http.ResponseWriter, r *http.Request) { s.savePayload(w, r, true) }
+
+// newPayloadProblem is why a new payload credential cannot be called name and kept in storage, "" when it can.
+func newPayloadProblem(cfg *config.Config, name, storage string, unusable keyringProbe) string {
+	if name == "" {
+		return "a credential name must not be empty"
+	}
+	if _, taken := cfg.Credentials[name]; taken {
+		return fmt.Sprintf("a credential named %q already exists", name)
+	}
+	if storage != config.CredentialTypeKeyring && storage != config.CredentialTypeVault {
+		return "choose where the values are kept: the vault or the system keyring"
+	}
+	return refusedKeyring(storage, unusable)
+}
 
 // savePayload checks the form against a candidate configuration, the core's Validate and the value rule, and
 // then commits the values and the configuration entry together through manage.Service.CommitSecrets. Values the form
@@ -221,7 +238,8 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 		newNames[i] = strings.TrimSpace(r.PostFormValue("newname_" + strconv.Itoa(i)))
 		state.NewRows = append(state.NewRows, payloadNewRowData{Index: i, Name: newNames[i]})
 	}
-	fail := func(errText string) { s.renderPayload(w, cfg, state, "", errText) }
+	unusable := s.probeKeyring()
+	fail := func(errText string) { s.renderPayload(w, cfg, state, "", errText, unusable) }
 
 	// Every typed value is known to the redactor before anything can fail and print it back.
 	values := map[string]string{}
@@ -250,16 +268,8 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 		return
 	}
 	if !edit {
-		if name == "" {
-			fail("a credential name must not be empty")
-			return
-		}
-		if _, taken := cfg.Credentials[name]; taken {
-			fail(fmt.Sprintf("a credential named %q already exists", name))
-			return
-		}
-		if state.Storage != config.CredentialTypeKeyring && state.Storage != config.CredentialTypeVault {
-			fail("choose where the values are kept: the system keyring or the vault")
+		if problem := newPayloadProblem(cfg, name, state.Storage, unusable); problem != "" {
+			fail(problem)
 			return
 		}
 	}
@@ -330,9 +340,6 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 		}
 		warning += manage.LeftoverNote(name, f)
 	}
-	if note := s.forwardOpenNote(candidate, name); note != "" {
-		s.setNotice(note)
-	}
 
 	flag := "?saved=1"
 	if !edit {
@@ -342,7 +349,7 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 	if warning != "" {
 		target += "&warning=" + url.QueryEscape(s.redact(warning))
 	}
-	s.redirect(w, r, target)
+	s.redirectWithNotice(w, r, target, s.forwardOpenNote(candidate, name))
 }
 
 // handleSetForward saves the forward_secrets list of an existing connection. It writes the configuration only
@@ -378,8 +385,8 @@ func (s *Server) handleSetForward(w http.ResponseWriter, r *http.Request) {
 		fail(s.saveFailure(err))
 		return
 	}
-	s.setNotice(withWarning(s.forwardChangeNotice(saved, name), saved.Warning))
-	s.redirect(w, r, "/connections/"+url.PathEscape(name)+"?forward=1")
+	s.redirectWithNotice(w, r, "/connections/"+url.PathEscape(name)+"?forward=1",
+		withWarning(s.forwardChangeNotice(saved, name), saved.Warning))
 }
 
 // forwardChangeNotice says what a saved release list of one connection means for its approval.
@@ -411,18 +418,13 @@ const payloadTemplates = `
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="cfgver" value="{{.CfgVer}}">
 {{if .Edit}}
-<p>Type: {{.Storage}}</p>
+{{template "stored" .KeptIn}}
 {{else}}
 <div class="field">
 <label for="pay-name">Name</label>
 <input id="pay-name" type="text" name="name" value="{{.Name}}" autocomplete="off">
 </div>
-<fieldset class="field">
-<legend>Values are kept in</legend>
-<div class="choice"><input id="storage-keyring" type="radio" name="storage" value="keyring"{{if ne .Storage "vault"}} checked{{end}}> <label for="storage-keyring">the system keyring</label></div>
-<div class="choice"><input id="storage-vault" type="radio" name="storage" value="vault"{{if eq .Storage "vault"}} checked{{end}}> <label for="storage-vault">the vault</label></div>
-<p class="hint">{{.StorageText}}</p>
-</fieldset>
+{{template "storage" .Secrets}}
 {{end}}
 <div class="field">
 <label for="pay-description">Description</label>

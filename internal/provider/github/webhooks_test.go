@@ -231,7 +231,7 @@ func TestWebhooksReadAtBothLevelsWithoutCredentials(t *testing.T) {
 	_, _, base := serveWebhooks(t)
 	core := webhooksCore(t, base, nil)
 	hook := []string{`"id":12`, `"type":"Repository"`, `"name":"web"`, `"active":true`, `"events":["push","pull_request"]`,
-		`"content_type":"json"`, `"insecure_ssl":"0"`, `"url":"https://hooks.example.com/services/***/***/***?token=***\u0026***"`,
+		`"content_type":"json"`, `"insecure_ssl":"0"`, `"url":"https://hooks.example.com/services/***/***/***?token=***&***"`,
 		`"url_masked":true`, `"updated_at":"2026-11-01T10:00:00Z"`, `"created_at":"2026-10-01T10:00:00Z"`,
 		`"last_response":{"code":200,"message":"OK","status":"active"}`, `"deliveries_url":"https://api.example.com/`,
 		`"test_url"`, `"ping_url"`}
@@ -252,7 +252,7 @@ func TestWebhooksReadAtBothLevelsWithoutCredentials(t *testing.T) {
 		{webhookDeliveriesList.ID, "repo-listed", `{"repository":"octo-org/example","hook_id":12}`,
 			append([]string{`"hook_id":12`, `"has_more":false`, `"id":4096`}, delivery...)},
 		{webhookDeliveriesGet.ID, "repo-listed", `{"repository":"octo-org/example","hook_id":12,"delivery_id":4100}`,
-			append([]string{`"hook_id":12`, `"url":"https://hooks.example.com/services/***/***/***?token=***\u0026***"`,
+			append([]string{`"hook_id":12`, `"url":"https://hooks.example.com/services/***/***/***?token=***&***"`,
 				`"url_masked":true`, `"X-GitHub-Event":"push"`, `"Content-Type":"application/json"`,
 				`"headers_omitted":2`, `"headers_omitted":1`, `"payload_truncated":true`, `"payload":"ok"`,
 				`{\"filler\":\"xxxx`}, delivery...)},

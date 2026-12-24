@@ -134,7 +134,7 @@ func TestServiceFormRefusesAddresses(t *testing.T) {
 		press(t, m, "f2")
 		row := addressField(t, m, "receive", c.part)
 		problems := strings.Join(m.fieldProblems(row), " ")
-		if !strings.Contains(problems, c.want) || strings.Contains(problems+m.fail+m.status, marker) ||
+		if !strings.Contains(problems, c.want) || strings.Contains(problems+m.fail+m.said(), marker) ||
 			m.fields[m.focus].label != row.label {
 			t.Errorf("%s %q: problems %q, fail %q, want %q at the row", c.part, c.value, problems, m.fail, c.want)
 		}
@@ -283,7 +283,7 @@ func TestOwnDeviceDeclinedForOneAddress(t *testing.T) {
 	mustNoError(t, err)
 	trusted := cfg.Services["mail"].CACertificates
 	if w.m.device != nil || strings.Contains(trusted, d.receive.pem()) || !strings.Contains(trusted, d.send.pem()) {
-		t.Errorf("question %v, certificates %d, status %q", w.m.device, strings.Count(trusted, "BEGIN"), w.m.status)
+		t.Errorf("question %v, certificates %d, status %q", w.m.device, strings.Count(trusted, "BEGIN"), w.m.said())
 	}
 }
 
@@ -437,7 +437,7 @@ func TestASavedConnectionIsApprovedForItsAddresses(t *testing.T) {
 	cfg, err := w.store.Load()
 	mustNoError(t, err)
 	if !isApproved(t, w.dir, certTrustPassphrase, cfg, "second") {
-		t.Fatalf("not approved: fail %q, status %q", w.m.fail, w.m.status)
+		t.Fatalf("not approved: fail %q, status %q", w.m.fail, w.m.said())
 	}
 	service := cfg.Services["mail"]
 	service.Addresses = maps.Clone(service.Addresses)

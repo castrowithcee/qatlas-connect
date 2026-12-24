@@ -93,7 +93,7 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 		var rmErr error
 		if toVault {
 			rmErr = s.secrets.DeleteVault(p.Name, field)
-		} else {
+		} else if rmErr = s.keepSharedKey(context.Background(), p.Candidate, p.Name, field, "removed"); rmErr == nil {
 			_, rmErr = s.secrets.Delete(p.Name, field)
 		}
 		if rmErr != nil && !errors.Is(rmErr, secret.ErrNoEntry) {

@@ -20,8 +20,6 @@ import (
 	"unicode/utf8"
 
 	yaml "go.yaml.in/yaml/v3"
-
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 )
 
 // Schema versions this build reads. Version 2 adds the stable id of a service, a credential and a
@@ -335,16 +333,15 @@ func (c Connection) MarshalYAML() (any, error) {
 type Defaults struct {
 	Connections map[string]string `yaml:"connections,omitempty"`
 	// SecretStore is the credential type a new credential is created with unless the person picks another
-	// one: CredentialTypeKeyring or CredentialTypeVault. Left empty, it means CredentialTypeKeyring, so an
-	// existing file without this field keeps the behaviour it already had.
+	// one: CredentialTypeKeyring or CredentialTypeVault. Left empty, it means CredentialTypeVault.
 	SecretStore string `yaml:"secret_store,omitempty"`
 }
 
-// SecretStore returns the effective default credential type, CredentialTypeKeyring when Defaults.SecretStore
+// SecretStore returns the effective default credential type, CredentialTypeVault when Defaults.SecretStore
 // is left empty.
 func (c *Config) SecretStore() string {
 	if c.Defaults.SecretStore == "" {
-		return CredentialTypeKeyring
+		return CredentialTypeVault
 	}
 	return c.Defaults.SecretStore
 }
@@ -439,15 +436,15 @@ func (e *InvalidError) Unwrap() error { return e.Err }
 
 // Path returns the configuration file to use. An explicit path wins, then the file named by
 // QCONNECT_CONFIG, then config.yaml inside the directory named by QCONNECT_HOME, then
-// ~/.qatlas/connect/config.yaml, or ~/.qatlas/cli/config.yaml while only that directory exists.
+// ~/.qatlas/connect/config.yaml.
 func Path(explicit string) (string, error) {
 	if explicit != "" {
 		return explicit, nil
 	}
-	if p := envvar.Get("QCONNECT_CONFIG"); p != "" {
+	if p := os.Getenv("QCONNECT_CONFIG"); p != "" {
 		return p, nil
 	}
-	if dir := envvar.Get("QCONNECT_HOME"); dir != "" {
+	if dir := os.Getenv("QCONNECT_HOME"); dir != "" {
 		return filepath.Join(dir, "config.yaml"), nil
 	}
 	home, err := os.UserHomeDir()
@@ -1414,15 +1411,14 @@ func (c *Config) ConnectionEffects(name string) []Effect {
 		return nil
 	}
 	if conn.Tools != nil {
-		metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
+		metadata := c.sharedMetadata(c.Services[conn.Service].Provider)
 		return EffectsOfTools(metadata, conn.Tools)
 	}
 	if conn.Effects != nil {
 		return append(make([]Effect, 0, len(conn.Effects)), conn.Effects...)
 	}
 	service := c.Services[conn.Service]
-	metadata, _ := c.ProviderMetadata(service.Provider)
-	return defaultEffectsOf(metadata)
+	return defaultEffectsOf(c.sharedMetadata(service.Provider))
 }
 
 // EffectsOfTools returns the effects of the tools of metadata that tools selects, by exact ID or by prefix,
@@ -1590,7 +1586,7 @@ func (c *Config) selectionRefusal(conn Connection, name string, tool ToolMetadat
 // the connection's targets do not reach it. The selection itself stays as configured, so the tool is offered
 // again once the targets reach it.
 func (c *Config) reachRefusal(conn Connection, tool ToolMetadata) Refusal {
-	metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
+	metadata := c.sharedMetadata(c.Services[conn.Service].Provider)
 	if reached, _ := metadata.Target.Reach(tool.ID, conn.TargetValues()); !reached {
 		return RefusalOutsideTargets
 	}
@@ -1829,25 +1825,4 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-// ToolWarnings names every former provider or tool ID that loading read as its current name, then every
-// tools entry that a provider has removed, one line per entry, removed ones sorted by connection. Such an
-// entry stays valid, so an older file keeps working.
-func (c *Config) ToolWarnings() []string {
-	var warnings []string
-	for _, renaming := range c.renamings {
-		warnings = append(warnings, renaming.warning())
-	}
-	for _, name := range sortedKeys(c.Connections) {
-		conn := c.Connections[name]
-		metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
-		for _, tool := range conn.Tools {
-			if contains(metadata.RemovedTools, tool) {
-				warnings = append(warnings, fmt.Sprintf("connections.%s.tools: tool %q was removed from qconnect "+
-					"and is ignored", name, tool))
-			}
-		}
-	}
-	return warnings
 }

@@ -62,10 +62,10 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"connection changes that reach no further than one of the token's model connections; see\n" +
 			"'qconnect vault token'.\n\n" +
 			"An encrypted vault also needs its passphrase to answer a read outside such a command, unless a\n" +
-			"vault process holds it unlocked, and asks for it on the terminal, never as a command line\n" +
-			"argument, an environment variable, or a file. Without a terminal to ask on, such as an agent\n" +
-			"talking to qconnect over MCP, such an access fails with the code vault-locked, and 'qconnect\n" +
-			"connections' marks the connections it affects; a person runs 'qconnect vault unlock' to open it, or\n" +
+			"vault process holds it unlocked. A tool call, by 'qconnect invoke', 'qconnect wait', or over MCP,\n" +
+			"never asks for it and fails with the code vault-locked; elsewhere it is asked for on the terminal,\n" +
+			"never as a command line argument, an environment variable, or a file. 'qconnect connections'\n" +
+			"marks the affected connections; a person runs 'qconnect vault unlock' to open it, or\n" +
 			"presses ctrl+l in 'qconnect tui', which unlocks it the same way. An encrypted vault hands a\n" +
 			"secret only to a connection it approved as it is configured now; any other access fails with\n" +
 			"the code approval-required, which only a person resolves: 'vault approve' lists every open\n" +
@@ -695,7 +695,7 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 	}
 	process := vaultProcessOf(c.Context(), v, status.State, &status.Warning)
 	if process.State != "" && process.State != "unsupported" {
-		noteEarlier(opts, v, &status.Warning)
+		noteEarlier(v, &status.Warning)
 	}
 	return emit(c, opts, statusFor(opts.Format, vaultStatusObject(status, process)))
 }
@@ -747,19 +747,17 @@ func vaultProcessOf(ctx context.Context, v *vault.Vault, state vault.State, warn
 	return vaultProcessState{State: "unknown"}
 }
 
-// noteEarlier adds to warning every vault process of the release before qatlas-connect that holds v
+// noteEarlier adds to warning a vault process of the release before qatlas-connect that holds v
 // unlocked, which this release cannot ask, with its pid and how to end it, and anything at such a process's
 // socket that cannot be identified.
-func noteEarlier(opts *Options, v *vault.Vault, warning *string) {
-	for _, f := range manage.FindEarlierProcesses(opts.Config, v) {
-		pid := f.PID
-		switch {
-		case f.Err != nil:
-			addWarning(warning, f.Err.Error())
-		case pid > 0:
-			addWarning(warning, fmt.Sprintf("a vault process of the release before qatlas-connect (pid %d) still "+
-				"holds the vault unlocked, and this release cannot reach it; 'qconnect vault lock' ends it", pid))
-		}
+func noteEarlier(v *vault.Vault, warning *string) {
+	pid, err := vaultproc.FindEarlier(v.Dir())
+	switch {
+	case err != nil:
+		addWarning(warning, err.Error())
+	case pid > 0:
+		addWarning(warning, fmt.Sprintf("a vault process of the release before qatlas-connect (pid %d) still "+
+			"holds the vault unlocked, and this release cannot reach it; 'qconnect vault lock' ends it", pid))
 	}
 }
 
@@ -933,7 +931,7 @@ func runVaultLock(c *cobra.Command, opts *Options) error {
 	}
 	// Locking only takes access away, so a vault process of the earlier release is ended whatever became of
 	// this release's own.
-	ended, endErr := manage.EndEarlier(ctx, opts.Config, v)
+	ended, endErr := manage.EndEarlier(ctx, v)
 	for _, pid := range ended {
 		fmt.Fprintf(out, "the vault is locked: ended the vault process of the release before qatlas-connect "+
 			"(pid %d)\n", pid)

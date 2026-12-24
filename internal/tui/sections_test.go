@@ -67,6 +67,9 @@ func (m *Model) sectionsWidth() int {
 	for i, e := range entries {
 		inner = max(inner, 2+lipgloss.Width(fmt.Sprintf("%d %s", i+1, e.text())))
 	}
+	if !m.formCreates() {
+		inner += 2 // the mark of a changed section
+	}
 	return inner + 4
 }
 
@@ -236,7 +239,7 @@ func TestNarrowFormsHaveHeadingsInsteadOfTheList(t *testing.T) {
 			m := advancedFormModel(t, size.w, size.h)
 			view := screenOf(m)
 			assertViewFits(t, view, size.w, size.h)
-			lines := strings.Split(view, "\n")
+			lines := strings.Split(unbarred(view), "\n")
 			headings := map[string]bool{}
 			for _, line := range lines {
 				headings[strings.TrimRight(line, " ")] = true
@@ -296,7 +299,7 @@ func TestTheGuidedSetupUsesTheSections(t *testing.T) {
 		m.wizard = &setup{provider: "bookstack"}
 		want := map[int]string{
 			stepService:    "Service",
-			stepCredential: "Credential",
+			stepCredential: "Credential,Advanced",
 			stepScope:      "General,Targets",
 			stepEffects:    "Tools,Access",
 		}

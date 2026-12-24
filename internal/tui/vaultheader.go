@@ -148,7 +148,8 @@ func (m *Model) vaultKeyTick() tea.Cmd {
 
 // forgetWindowKey takes this window's own key away after a lock it did not ask for: the same steps as its
 // own lock (see beginVaultLock and handleVaultLocked) without asking the vault process anything. Open forms
-// and dialogs stay as they are; saving asks for the passphrase again through requireAdmin.
+// and dialogs stay as they are; saving asks for the passphrase again through requireAdmin. Nobody may be looking
+// when it happens, so status stays.
 func (m *Model) forgetWindowKey(status string) tea.Cmd {
 	if v := m.secrets.Vault(); v != nil {
 		v.Forget()
@@ -157,7 +158,7 @@ func (m *Model) forgetWindowKey(status string) tea.Cmd {
 	m.endAdminSession()
 	m.RefreshAdminTimeout()
 	m.refreshLogRetention()
-	m.status = status
+	m.warn(status)
 	return tea.Batch(m.reloadShownLogs(), m.loadOverviewActivity())
 }
 
@@ -211,7 +212,7 @@ func (m *Model) vaultLockKeyAllowed() bool {
 // other), or says there is nothing to do for one that is absent.
 func (m *Model) handleVaultLockKey() tea.Cmd {
 	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 	vs := m.vaultPlace()
@@ -225,9 +226,9 @@ func (m *Model) handleVaultLockKey() tea.Cmd {
 	case vs.Kind == manage.VaultUnencrypted:
 		m.askVaultPassphrase(m.screen, nil)
 	case m.secrets.Vault() == nil:
-		m.status = tr(tVaultNone)
+		m.say(tr(tVaultNone))
 	default:
-		m.status = tr(tVaultNothingToLock)
+		m.say(tr(tVaultNothingToLock))
 	}
 	return nil
 }
@@ -258,7 +259,7 @@ func (m *Model) answerVaultUnlock(act action) tea.Cmd {
 	case actBack:
 		m.vaultUnlock = nil
 		m.screen = u.back
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 	case actEnter:
 		if m.vaultBusy {
 			// The scrypt work of an earlier attempt on this very dialog is still running.
@@ -350,7 +351,7 @@ func (m *Model) handleVaultUnlocked(msg vaultUnlockedMsg) tea.Cmd {
 	m.vaultUnlock = nil
 	m.screen = msg.back
 	m.startAdminSession()
-	m.status = tr(tVaultNowUnlocked)
+	m.done(tr(tVaultNowUnlocked))
 	m.beginSettingsTakeover()
 	if m.section == sectionVault && (m.screen == screenForm || m.pagePreview()) && m.formState() == m.pristine {
 		// The update behaviour row can only be read now; rebuilding drops nothing, the form is unedited.

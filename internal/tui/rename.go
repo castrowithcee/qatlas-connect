@@ -49,7 +49,7 @@ func (m *Model) openRename() tea.Cmd {
 	}
 	if work := m.updateBlocker(); work != "" {
 		m.clearMessages()
-		m.status = tr(tRenameWait, work)
+		m.say(tr(tRenameWait, work))
 		return nil
 	}
 	cmd := m.editSelected()
@@ -81,7 +81,7 @@ func (m *Model) formRename() (string, bool) {
 func (m *Model) askFormRename(to string, consent *manage.CertificateConsent) tea.Cmd {
 	m.clearMessages()
 	if work := m.updateBlocker(); work != "" {
-		m.status = tr(tRenameWait, work)
+		m.say(tr(tRenameWait, work))
 		return nil
 	}
 	if !m.isPayloadForm() {
@@ -151,7 +151,7 @@ func (m *Model) cancelRename() {
 		// The form comes back with the typed values.
 		m.screen = screenForm
 	}
-	m.status = status
+	m.say(status)
 }
 
 // answerRename answers the dry run: y carries it out in this window's admin session, n and esc cancel it.
@@ -163,7 +163,7 @@ func (m *Model) answerRename(act action) tea.Cmd {
 	return nil
 }
 
-// renameResult is the status line after a rename: what was done and what the person has to know about.
+// renameResult is what is said after a rename: what was done and what the person has to know about.
 func (m *Model) renameResult(plan *manage.RenamePlan, res manage.RenameResult) string {
 	apply := m.redactor.Apply
 	parts := []string{tr(tRenamed, kindText(plan.Kind), apply(plan.Old), apply(plan.New))}
@@ -177,6 +177,9 @@ func (m *Model) renameResult(plan *manage.RenamePlan, res manage.RenameResult) s
 	}
 	if len(res.VaultCopies) > 0 {
 		parts = append(parts, tr(tRenameVaultFiles, strings.Join(res.VaultCopies, ", ")))
+	}
+	if res.DeletedCopies > 0 {
+		parts = append(parts, tr(tOldCopiesDeleted, res.DeletedCopies))
 	}
 	if len(res.Carried) > 0 {
 		parts = append(parts, tr(carried, apply(strings.Join(res.Carried, ", "))))

@@ -63,8 +63,8 @@ func TestFirstSecretLeavesAnExistingConnectionOpen(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("storing the secret reported %q", m.fail)
 	}
-	if want := tr(tApprovalSecretOpen, 1, sectionApprovals.ref()); !strings.Contains(m.status, want) {
-		t.Errorf("status = %q, want it to contain %q", m.status, want)
+	if want := tr(tApprovalSecretOpen, 1, sectionApprovals.ref()); !strings.Contains(m.said(), want) {
+		t.Errorf("status = %q, want it to contain %q", m.said(), want)
 	}
 	if isApproved(t, dir, firstSecretPassphrase, m.cfg, "foreign") {
 		t.Fatal("the first secret approved a connection that was already configured")
@@ -81,6 +81,35 @@ func TestFirstSecretLeavesAnExistingConnectionOpen(t *testing.T) {
 		"reader", resolved.Secrets, "token-id")
 	if !errors.As(err, &refused) {
 		t.Errorf("Resolve() = %v, want approval-required", err)
+	}
+}
+
+// Switching a connection to a vault credential in its own form does not approve what was added to it outside
+// while nothing asked for an approval: it stays open and the status line points to the approvals.
+func TestSwitchingAConnectionToTheVaultLeavesItOpen(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "qconnect")
+	store, cfg, _ := newApprovalFixture(t, dir, firstSecretPassphrase)
+	mustNoError(t, cfg.SetCredential("vars", config.Credential{Provider: "bookstack", Type: config.CredentialTypeEnv,
+		Values: map[string]string{"token-id": "WIKI_ID", "token-secret": "WIKI_SECRET"}}))
+	mustNoError(t, cfg.SetConnection("personal", config.Connection{Service: "wiki", Credential: "vars",
+		Effects: []config.Effect{config.EffectRead, config.EffectDelete}}))
+	mustNoError(t, store.Save(cfg))
+
+	m := openApprovalModel(t, store, dir)
+	openEntryForm(t, m, sectionConnections, "personal")
+	focusField(t, m, "credential")
+	selectChoice(t, m, "reader")
+	press(t, m, "f2")
+	unlockWithAdminPassphrase(t, m, firstSecretPassphrase)
+
+	if m.fail != "" || m.cfg.Connections["personal"].Credential != "reader" {
+		t.Fatalf("the switch was not saved: %q", m.fail)
+	}
+	if want := tr(tApprovalFirstVaultRead, "personal", sectionApprovals.ref()); !strings.Contains(m.said(), want) {
+		t.Errorf("status = %q, want it to contain %q", m.said(), want)
+	}
+	if isApproved(t, dir, firstSecretPassphrase, m.cfg, "personal") {
+		t.Error("switching the connection to the vault approved it unseen")
 	}
 }
 
@@ -101,9 +130,9 @@ func TestGuidedSetupStillApprovesTheNewConnection(t *testing.T) {
 
 	m := openApprovalModel(t, store, dir)
 	walkOptionalSetup(t, m)
-	press(t, m, "tab")
+	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageVault)
-	press(t, m, "tab")
+	focusField(t, m, "token")
 	typeText(t, m, canarySiteToken)
 	press(t, m, "f2", "f2", "f2")
 	pump(t, m, "f2")
@@ -114,7 +143,7 @@ func TestGuidedSetupStillApprovesTheNewConnection(t *testing.T) {
 	saved, err := store.Load()
 	mustNoError(t, err)
 	if !isApproved(t, dir, firstSecretPassphrase, saved, "site") {
-		t.Errorf("the connection of the guided setup is not approved, status %q", m.status)
+		t.Errorf("the connection of the guided setup is not approved, status %q", m.said())
 	}
 }
 

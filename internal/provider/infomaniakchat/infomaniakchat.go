@@ -536,11 +536,10 @@ func TestConnection(ctx context.Context, resolved *config.Resolved, secrets *sec
 // Register adds Infomaniak kChat metadata, its read-only connection test, and its operations.
 func Register(reg *capability.Registry) error {
 	if err := reg.RegisterProvider(config.ProviderMetadata{
-		ID: Provider, Name: "Infomaniak kChat", FormerIDs: []string{"infomaniakchat"},
+		ID: Provider, Name: "Infomaniak kChat",
 		Description:    "Infomaniak kChat for bound teams: messages, threads, search, files, reactions, pins, users, own status and profile, channels, team roles, webhooks, slash commands, and instance-wide administration",
 		DefaultEffects: []config.Effect{config.EffectRead},
 		Groups:         toolGroups,
-		RenamedTools:   renamedTools,
 		ValidateBaseURL: func(raw string) error {
 			_, err := parseInstance(raw)
 			return err
@@ -764,13 +763,10 @@ func windowOf[T any](items []T, page, limit int) (window []T, pages, total int) 
 	if pages == 0 {
 		pages = 1
 	}
-	start := (page - 1) * limit
-	if start < 0 || start >= total {
+	// Compared before the multiplication, which overflows for a huge page number.
+	if page < 1 || page > pages || total == 0 {
 		return []T{}, pages, total
 	}
-	end := start + limit
-	if end > total {
-		end = total
-	}
-	return items[start:end], pages, total
+	start := (page - 1) * limit
+	return items[start:min(start+limit, total)], pages, total
 }

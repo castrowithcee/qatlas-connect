@@ -46,8 +46,9 @@ func TestUnlockAsksSettingsTakeoverYes(t *testing.T) {
 	if err != nil || cfg.Vault.IdleTimeout != "" || cfg.Logs.RetentionDays != 0 {
 		t.Errorf("config = %+v, %v, want the fields removed", cfg, err)
 	}
-	if !strings.Contains(m.status, "backups") {
-		t.Errorf("status = %q, want the backup path", m.status)
+	// Beside the warning that no vault process runs, which stays.
+	if !strings.Contains(m.toast.Text, "backups") {
+		t.Errorf("toast = %q, want the backup path", m.toast.Text)
 	}
 }
 
@@ -70,8 +71,8 @@ func TestUnlockAsksSettingsTakeoverNo(t *testing.T) {
 			if err != nil || cfg.Vault.IdleTimeout != "" || cfg.Vault.AdminTimeout != "" || cfg.Logs.RetentionDays != 0 {
 				t.Errorf("config = %+v, %v, want the fields removed", cfg, err)
 			}
-			if !strings.Contains(m.status, "backups") {
-				t.Errorf("status = %q, want the backup path", m.status)
+			if !strings.Contains(m.toast.Text, "backups") {
+				t.Errorf("toast = %q, want the backup path", m.toast.Text)
 			}
 		})
 	}

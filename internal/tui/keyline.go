@@ -56,6 +56,9 @@ func (m *Model) screenKeyText() string {
 	if m.menuReachable() {
 		text = strings.Replace(text, " · {command}", " · {menu} menu · {command}", 1)
 	}
+	if m.updateReachable() {
+		text = strings.Replace(text, " · {command}", " · {update} update · {command}", 1)
+	}
 	return m.withCopyKeyShown(m.withInfoKey(text))
 }
 
@@ -96,7 +99,7 @@ func (m *Model) workspaceKeys() string {
 		case sectionOverview:
 			return m.overviewKeys()
 		}
-		return m.listKeys()
+		return m.listOrStoreKeys()
 	case screenLogs:
 		return m.logsKeys()
 	case screenLogDetail:
@@ -213,7 +216,7 @@ func hintLabelID(group string) textID { return textID("hint." + group) }
 
 // keyHints is a key text as the kit's hints. The groups keep their order: a group of several keys becomes
 // one hint per key, which Keymap.Hints folds into one group again by their shared label. The help group
-// stays at every width and a group at the right end is navigation. A screen
+// stays at every width; navigation stands in the action overview and the help alone, which the kit sees to. A screen
 // that reads text names only keys it acts on before the text, so its hints name them while it types; the
 // help, command and info keys follow their own reach.
 func (m *Model) keyHints(text string) []kit.Hint {
@@ -293,7 +296,7 @@ const (
 	footerOthers   = 10
 	footerInfo     = 700
 	footerCopy     = 710  // goes before the info key does
-	footerNavigate = 1000 // navigation stands right and goes first
+	footerNavigate = 1000 // navigation, which no line shows
 )
 
 // footerGroupRank is the rank of a group. Order of the rules is the order of importance.
@@ -312,7 +315,7 @@ func footerGroupRank(group string, index int) (rank int, right bool) {
 		return footerQuit, false
 	case slices.Contains(strings.Split(key, "/"), keyLabel(actEnter)) || key == keyLabel(actYes) || key == keyLabel(actNo) || key == keyLabel(actFilter) || key == keyLabel(actDelete) || isSectionRange(key):
 		return footerPrimary, false
-	case key == keyLabel(actLock):
+	case slices.Contains([]string{keyLabel(actLock), keyLabel(actUpdate)}, key):
 		return footerLock, false
 	case key == keyLabel(actCommand):
 		return footerCommand, false

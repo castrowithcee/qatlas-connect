@@ -7,8 +7,8 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
-// ContactExtras are the optional members of a contact that only a create tool offers. A provider offers them
-// by adding ContactCreateExtraSchemas and ContactCreateExtraArguments to its descriptor.
+// ContactExtras are the optional members of a contact. A provider offers them by adding
+// ContactCreateExtraSchemas and the create or update arguments to its descriptor.
 type ContactExtras struct {
 	Nicknames  []string `json:"nicknames"`
 	Categories []string `json:"categories"`

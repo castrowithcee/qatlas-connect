@@ -10,6 +10,12 @@ A default says which **connection** a tool uses when nobody names one. A connect
 
 You find Defaults under Settings, as a tab of its own.
 
+## The default store for secrets
+
+The line above the list says where the secrets of a new credential go: into the `vault`, the protected store for your secrets, or into the `system keyring` of this computer. The one in brackets applies. It needs no connection. Without a choice it is the `vault`.
+
+From the first row, or from the empty list, {up} reaches the line. {enter} or a click switches. Where the system keyring cannot be used, the line says so and it cannot be chosen. A saved choice stays as it is until you change it. Credentials you already have keep their store.
+
 ## The list
 
 Each row pairs a `PROVIDER OR TOOL` with a `CONNECTION`.

@@ -120,9 +120,11 @@ func (m *Model) takeLogBar(changed []kit.FilterField) tea.Cmd {
 		if f.ID == logBarMode {
 			for mode := logModeDay; mode < logModeCount; mode++ {
 				if logModeChoice(mode) == f.Selected {
-					lv.mode = mode
+					lv.mode, lv.pickedMode = mode, true
 				}
 			}
+			// The range shown on choosing the mode is a choice too.
+			lv.pickedRange = lv.pickedRange || lv.mode == logModeRange
 			cmd = m.loadLogs()
 			continue
 		}
@@ -210,6 +212,8 @@ func (p *logBarModal) Click(r kit.MouseResult) (action, bool) {
 }
 
 func (p *logBarModal) Wheel(int) {}
+
+func (p *logBarModal) Unfolded() bool { return p.m.logBar().Unfolded() }
 
 func (p *logBarModal) Overlay(s kit.Styles, screen string, width, height int, room kit.Rect) (string, []kit.Target, bool) {
 	return p.m.logBar().ModalOverlay(s, screen, width, height, room)

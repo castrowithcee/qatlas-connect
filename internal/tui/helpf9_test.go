@@ -71,7 +71,7 @@ func TestF9OpensTheHelpOverAMaskedDialogAndKeepsItsInput(t *testing.T) {
 	if m.question == nil || m.question.Value() != maskedProbe || m.modal != m.question {
 		t.Fatalf("the entry is gone after the help: question %v", m.question)
 	}
-	if dump := fmt.Sprintf("%v %v %v %v", m.fail, m.status, m.busy, m.pathValue); strings.Contains(dump, maskedProbe) {
+	if dump := fmt.Sprintf("%v %v %v %v", m.fail, m.said(), m.busy, m.pathValue); strings.Contains(dump, maskedProbe) {
 		t.Errorf("a message holds the masked entry: %s", dump)
 	}
 	press(t, m, "?")

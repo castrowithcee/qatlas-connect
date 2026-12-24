@@ -126,11 +126,11 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			"A file can bring secrets. The command then asks for the export passphrase if the file is\n" +
 			"encrypted (a wrong one stops it before anything changes) and lists per credential the roles it\n" +
 			"brings, never a value, whether the file was encrypted, and where the secrets go: the system keyring\n" +
-			"or the vault, as defaults.secret_store of the result says, or as --secret-store keyring|vault\n" +
-			"chooses for this import only. A secret is written together with the configuration or not at\n" +
-			"all; if anything fails, what was written is put back. A file with secrets that is not encrypted\n" +
-			"is a warning, and after a successful import the command offers to delete that file. Deleting it\n" +
-			"is never done by --yes. A vault that gets its first secret here asks for a passphrase as\n" +
+			"or the vault, as defaults.secret_store of the result says (vault unless set), or as\n" +
+			"--secret-store keyring|vault chooses for this import only. A secret is written together with\n" +
+			"the configuration or not at all; if anything fails, what was written is put back. A file with\n" +
+			"secrets that is not encrypted is a warning, and after a successful import the command offers to\n" +
+			"delete that file. Deleting it is never done by --yes. A vault that gets its first secret here asks for a passphrase as\n" +
 			"'qconnect credential set' does; where the vault is encrypted, approvals that covered a replaced\n" +
 			"secret are withdrawn. This command has no export with secrets.\n\n" +
 			"After the write the command lists the connections it created or replaced and, where the vault is\n" +
@@ -231,7 +231,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 	f.StringVar(&modeText, "mode", string(manage.ImportModeCreate),
 		"what to do with a name this installation already has: create (stop), merge (keep it), overwrite (replace it)")
 	f.StringVar(&storeText, "secret-store", "",
-		"where secrets from the file go for this import: keyring or vault (default: defaults.secret_store)")
+		"where secrets from the file go for this import: keyring or vault (default: defaults.secret_store, vault unless set)")
 	f.BoolVar(&dryRun, "dry-run", false, "list what the import would do and change nothing")
 	gate = opts.program.AddGate(cmd, cobracli.Gates{Question: true, Change: true})
 	return cmd
@@ -366,12 +366,16 @@ func vaultIsEncrypted(opts *Options) bool {
 // taken over. Only an explicit answer deletes, never --yes, and only this one path.
 func offerSourceDeletion(c *cobra.Command, opts *Options, path string, yes bool, out io.Writer, doc *importDocument) {
 	shown := opts.Redactor.Apply(path)
-	if yes {
-		fmt.Fprintf(out, "%s holds secrets in plain text and was kept; delete it\n", shown)
-		return
+	confirmed := false
+	if !yes {
+		answer, err := readVaultConfirm(fmt.Sprintf("delete %s, which holds secrets in plain text? [y/N] ", shown))
+		confirmed = err == nil && answer
 	}
-	confirmed, err := readVaultConfirm(fmt.Sprintf("delete %s, which holds secrets in plain text? [y/N] ", shown))
-	if err != nil || !confirmed {
+	if !confirmed {
+		// A structured document discards out, and this warning must still reach a person.
+		if opts.Format != output.FormatTable {
+			out = c.ErrOrStderr()
+		}
 		fmt.Fprintf(out, "%s holds secrets in plain text and was kept; delete it\n", shown)
 		return
 	}

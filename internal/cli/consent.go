@@ -111,13 +111,16 @@ func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name
 		fmt.Fprintf(stderr, "qconnect: warning: the provider did not grant the scope %s; the tools that need it "+
 			"end with scope-missing until a consent grants it\n", strings.Join(outcome.MissingScopes, ", "))
 	}
+	if outcome.Replaced {
+		fmt.Fprintf(stderr, "qconnect: note: %s\n", manage.ReplacedConsentNote)
+	}
 	for _, warning := range []string{outcome.ProcessWarning, outcome.LogWarning} {
 		if warning := withQatlasPrefix(warning); warning != "" {
 			fmt.Fprintln(stderr, warning)
 		}
 	}
 	for _, role := range []string{config.RoleClientID, config.RoleClientSecret, config.RoleRefreshToken} {
-		if env := secret.DerivedEnvName(name, role); secrets.LookupDerived(env) {
+		if env := secret.DerivedEnvName(name, role); secrets.Lookup(env) {
 			fmt.Fprintf(stderr, "qconnect: warning: %s is set and overrides what the credential stores for %s.%s\n",
 				env, name, role)
 		}
@@ -197,7 +200,7 @@ func revokeAndReport(c *cobra.Command, opts *Options, reg *capability.Registry, 
 		fmt.Fprintf(stderr, "qconnect: warning: %s=%s, so the credential store was not touched and may still hold "+
 			"the secret for %s.%s\n", secret.StoreSelector, secret.StoreNone, name, config.RoleRefreshToken)
 	}
-	if env := secret.DerivedEnvName(name, config.RoleRefreshToken); secrets.LookupDerived(env) {
+	if env := secret.DerivedEnvName(name, config.RoleRefreshToken); secrets.Lookup(env) {
 		fmt.Fprintf(stderr, "qconnect: warning: %s is still set and keeps delivering the secret for %s.%s\n",
 			env, name, config.RoleRefreshToken)
 	}

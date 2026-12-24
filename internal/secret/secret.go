@@ -37,7 +37,6 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
@@ -88,13 +87,13 @@ type MissingSecretError struct {
 	Type       string
 	Checked    []string
 	Err        error
-	// absent is whether every stage answered that it holds nothing, as opposed to a stage that could not be
+	// Absent is whether every stage answered that it holds nothing, as opposed to a stage that could not be
 	// asked and may hold the value; only then is an optional role simply not set (see ResolveOptional).
-	absent bool
-	// forward is whether the credential is a forward credential, which no environment variable delivers.
-	forward bool
-	// unmigrated is whether the plaintext file of an earlier version holds the secret.
-	unmigrated bool
+	Absent bool
+	// Forward is whether the credential is a forward credential, which no environment variable delivers.
+	Forward bool
+	// Unmigrated is whether the plaintext file of an earlier version holds the secret.
+	Unmigrated bool
 }
 
 func (e *MissingSecretError) Error() string {
@@ -128,10 +127,10 @@ func (e *MissingSecretError) Unwrap() error { return e.Err }
 // storing the secret again would run into the same keyring. The variable is the way that works in a session
 // without a desktop, such as SSH, where nobody can unlock the keyring.
 func (e *MissingSecretError) remedy() string {
-	if e.forward {
+	if e.Forward {
 		return e.forwardRemedy()
 	}
-	if e.unmigrated {
+	if e.Unmigrated {
 		return "it is still in " + FileName + ", which is no longer read; run 'qconnect vault migrate' to move " +
 			"it into the vault"
 	}
@@ -397,11 +396,14 @@ func EnvName(credential string, cred config.Credential, role string) string {
 	return DerivedEnvName(credential, role)
 }
 
+// envPrefix is the prefix of every user-facing environment variable.
+const envPrefix = "QCONNECT_"
+
 // DerivedEnvName is the deterministic variable name of a credential that does not name one itself:
 // QCONNECT_<CREDENTIAL>_<ROLE>, upper-cased, with every character that is not a letter or a digit replaced
 // by an underscore. The fixed prefix also guarantees a name that cannot start with a digit.
 func DerivedEnvName(credential, role string) string {
-	return envvar.Prefix + envPart(credential) + "_" + envPart(role)
+	return envPrefix + envPart(credential) + "_" + envPart(role)
 }
 
 func envPart(s string) string {
@@ -427,7 +429,7 @@ type Resolver struct {
 	plaintext *File
 	vault     *vault.Vault
 	// passphrase asks for the vault's passphrase interactively; see WithVault. It is never consulted while
-	// Unattended.
+	// Unattended, nor for a tool call (see WithoutPassphrasePrompt).
 	passphrase vault.PassphraseFunc
 	// process is whether an encrypted vault locked here is read from its vault process; New switches it on
 	// where the platform runs one.
@@ -515,13 +517,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	checked := make([]string, 0, 3)
 
 	envName := EnvName(credential, cred, role)
-	var value string
-	if cred.Type == config.CredentialTypeEnv {
-		value = r.env(envName)
-	} else {
-		// A derived name also reads the name of the versions before the rename, until the next major release.
-		value = envvar.GetWith(r.env, envName)
-	}
+	value := r.env(envName)
 	switch {
 	case envName == "":
 		// Only a credential of type env can stay silent about its variable, and then the role is not
@@ -594,7 +590,7 @@ func (r *Resolver) notFound(credential string, cred config.Credential, role stri
 		held, cause = r.plaintext.Holds(credential, role)
 	}
 	err := missing(credential, cred, role, checked, cause)
-	err.unmigrated = held
+	err.Unmigrated = held
 	if settled && !held && cause == nil {
 		absent(err)
 	}
@@ -611,7 +607,7 @@ func (r *Resolver) ResolveOptional(ctx context.Context, credential string, cred 
 	value, err = r.Resolve(ctx, credential, cred, role)
 	var missing *MissingSecretError
 	switch {
-	case errors.As(err, &missing) && missing.absent:
+	case errors.As(err, &missing) && missing.Absent:
 		return Value{}, false, nil
 	case err != nil:
 		return Value{}, false, err
@@ -757,13 +753,23 @@ func (r *Resolver) storeAnswered() {
 	r.failed = StoreNotAsked
 }
 
+// askFor returns the question a read for ctx may put to the person, nil where it may put none.
+func (r *Resolver) askFor(ctx context.Context) vault.PassphraseFunc {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.unattended || ctx.Value(toolCallKey{}) != nil {
+		return nil
+	}
+	return r.passphrase
+}
+
 // errNoVault is what fromVault reports for a resolver built without WithVault.
 var errNoVault = errors.New("no vault is configured for this resolver")
 
 // fromVault asks the vault for one credential role. A vault locked in this process is asked of its vault
-// process first; only where none runs is it unlocked interactively. A resolver built without WithVault
-// reports the vault unavailable rather than reaching into a nil pointer, which is every test that never sets
-// up a vault.
+// process first; only where none runs, and ctx is no tool call, is it unlocked interactively. A resolver
+// built without WithVault reports the vault unavailable rather than reaching into a nil pointer, which is
+// every test that never sets up a vault.
 //
 // The vault hands a secret only to the connection ctx is bound to (see ForConnection), and only when it
 // approved that connection as it is now; the vault process and a vault unlocked here make the same check, and
@@ -793,14 +799,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 			return "", false, false, &VaultProcessError{Credential: credential, Role: role, Err: err}
 		}
 	}
-	ask := r.passphrase
-	r.mu.Lock()
-	unattended := r.unattended
-	r.mu.Unlock()
-	if unattended {
-		ask = nil
-	}
-	value, found, state, err := r.vault.Get(credential, role, ask)
+	value, found, state, err := r.vault.Get(credential, role, r.askFor(ctx))
 	if err != nil {
 		return "", false, false, closedVault(credential, role, err)
 	}
@@ -846,14 +845,14 @@ func (r *Resolver) processClient() *vaultproc.Client {
 }
 
 // Usable reports, without reading a secret or asking for a passphrase, why the connection resolved describes
-// cannot read its vault credential now: a *VaultLockedError while the vault is locked, or has no passphrase and
-// variables do not deliver every role, a *ApprovalRequiredError while the vault has not approved the connection
-// as it is now, or a *VaultProcessError while a running vault process cannot be asked, for it refuses this
-// program, speaks another version or does not answer; calling that locked would send the user to unlock a vault
-// that is unlocked. It is nil for every other connection and where the answer cannot be told; the invoke itself
-// then reports what stands in its way. A running vault process is asked, which ends with ctx at the latest.
+// cannot read its vault credential now: a *VaultLockedError while the vault is locked or has no passphrase, a
+// *ApprovalRequiredError while the vault has not approved the connection as it is now, or a *VaultProcessError
+// while a running vault process cannot be asked, for it refuses this program, speaks another version or does not
+// answer; calling that locked would send the user to unlock a vault that is unlocked. It is nil for every other
+// connection, where variables deliver every role, and where the answer cannot be told; the invoke itself then
+// reports what stands in its way. A running vault process is asked, which ends with ctx at the latest.
 func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error {
-	if r.vault == nil || resolved.Secrets.Type != config.CredentialTypeVault {
+	if r.vault == nil || resolved.Secrets.Type != config.CredentialTypeVault || r.fromVariablesAlone(resolved) {
 		return nil
 	}
 	state, err := r.vault.State()
@@ -864,9 +863,6 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 	refused := func() error { return r.refusal(resolved.Name, resolved.Credential) }
 	switch state {
 	case vault.StateUnencrypted:
-		if r.fromVariablesAlone(resolved) {
-			return nil
-		}
 		return &VaultLockedError{NoPassphrase: true}
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApproval(scope), vault.ErrApprovalRequired) {
@@ -894,7 +890,7 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 // request of it reaches the vault.
 func (r *Resolver) fromVariablesAlone(resolved *config.Resolved) bool {
 	for _, role := range resolved.SecretRoles {
-		if envvar.GetWith(r.env, EnvName(resolved.Credential, resolved.Secrets, role)) == "" {
+		if r.env(EnvName(resolved.Credential, resolved.Secrets, role)) == "" {
 			return false
 		}
 	}
@@ -904,13 +900,13 @@ func (r *Resolver) fromVariablesAlone(resolved *config.Resolved) bool {
 func missing(credential string, cred config.Credential, role string, checked []string, cause error) *MissingSecretError {
 	return &MissingSecretError{
 		Credential: credential, Role: role, Type: cred.Type, Checked: checked, Err: cause,
-		forward: cred.Forward,
+		Forward: cred.Forward,
 	}
 }
 
 // absent marks a missing secret every stage answered for.
 func absent(err *MissingSecretError) error {
-	err.absent = true
+	err.Absent = true
 	return err
 }
 
@@ -934,7 +930,7 @@ func (r *Resolver) OptionalStatusContext(ctx context.Context, credential string,
 	role string) (Source, []string) {
 	value, err := r.Resolve(ctx, credential, cred, role)
 	var missing *MissingSecretError
-	if errors.As(err, &missing) && missing.absent {
+	if errors.As(err, &missing) && missing.Absent {
 		return SourceNotSet, missing.Checked
 	}
 	return statusOf(value, err)
@@ -1176,16 +1172,6 @@ func (r *Resolver) StoreSkipped() bool {
 // Lookup reports whether an environment variable carries a value, without returning it. It answers the one
 // question a user interface has about stage one: does something shadow the store?
 func (r *Resolver) Lookup(name string) bool { return name != "" && r.env(name) != "" }
-
-// LookupDerived is Lookup for a derived name (see DerivedEnvName): it also sees the name of the versions
-// before the rename, without a warning.
-func (r *Resolver) LookupDerived(name string) bool {
-	if r.Lookup(name) {
-		return true
-	}
-	old := envvar.Legacy(name)
-	return old != "" && r.env(old) != ""
-}
 
 // deliver registers the value with the redactor before it leaves the resolver, so everything printed after
 // this point is covered even if a provider echoes the credential back.

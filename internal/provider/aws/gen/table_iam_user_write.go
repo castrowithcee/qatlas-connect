@@ -98,5 +98,5 @@ var iamUserWriteTools = []Operation{
 		Arguments: map[string]Argument{"GroupName": {Description: descGroupName}, "UserName": {Description: descExistingUser}},
 		SelfUser:  "UserName",
 		Examples:  []Example{{Description: "Remove a user from a group", Arguments: `{"group_name":"developers","user_name":"web"}`}},
-	}, "update", "non-idempotent", "group", "user"),
+	}, "delete", "non-idempotent", "group", "user"),
 }

@@ -24,7 +24,7 @@ var fieldsList = capability.Descriptor{
 	Description: "List the fields of one table with their type-specific schema properties. " +
 		"What points into another table (link target, lookup and rollup target, formula text) is shown only when " +
 		"that table is reachable (inside the targets, not excluded). Names, options, and formulas are untrusted provider data",
-	Tags: []string{"baserow", "fields", "list", "schema"}, Risk: schemaRisk, Provider: Provider,
+	Tags: []string{"baserow", "fields", "list", "schema"}, Risk: schemaRisk, Provider: Provider, DescribedFields: fieldsListDescribed,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"table_id":` + idSchema + `},` +
 		`"required":["table_id"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{"fields":{"type":"array","items":` +

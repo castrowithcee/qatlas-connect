@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os/signal"
 	"sort"
 	"strings"
 
@@ -99,7 +98,7 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 				return err
 			}
 
-			ctx, cancel := signal.NotifyContext(c.Context(), stopSignals()...)
+			ctx, cancel := stopContext(c.Context())
 			defer cancel()
 
 			fmt.Fprintf(c.ErrOrStderr(), "qconnect: open %s to couple this browser (valid once, expires soon)\n", server.URL())

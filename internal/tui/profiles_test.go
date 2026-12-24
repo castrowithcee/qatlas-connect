@@ -159,7 +159,7 @@ func TestSwitchingProfilesAsksOnceTheTicksWereChanged(t *testing.T) {
 	toggleTool(t, m, "telegram.messages.send")
 	check(profileCustom, "telegram.messages.edit")
 	focusField(t, m, profileLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if m.screen != screenConfirm {
 		t.Fatalf("a change by hand was replaced without asking: screen %v", m.screen)
 	}
@@ -172,7 +172,8 @@ func TestSwitchingProfilesAsksOnceTheTicksWereChanged(t *testing.T) {
 	}
 	press(t, m, "n")
 	check(profileCustom, "telegram.messages.edit")
-	press(t, m, "right", "y")
+	stepChoice(t, m, 1)
+	press(t, m, "y")
 	if m.screen != screenForm {
 		t.Fatalf("screen = %v after confirming, want the form", m.screen)
 	}
@@ -215,7 +216,7 @@ func TestASavedConnectionIsNotChangedByProfiles(t *testing.T) {
 
 	openConnection(t, m, "all")
 	focusField(t, m, profileLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if m.screen != screenConfirm {
 		t.Fatalf("a profile replaced the ticks of a saved connection without asking: screen %v", m.screen)
 	}
@@ -224,7 +225,8 @@ func TestASavedConnectionIsNotChangedByProfiles(t *testing.T) {
 		t.Fatalf("declining changed the form: tools %q, permissions %q", m.fieldValue(accessLabel),
 			m.fieldValue(effectsLabel))
 	}
-	press(t, m, "right", "y")
+	stepChoice(t, m, 1)
+	press(t, m, "y")
 	pump(t, m, "f2")
 	saved := savedConnection(t, path, reg, "all")
 	if !reflect.DeepEqual(saved.Tools, strings.Split("bookstack.attachments.get, bookstack.attachments.list, bookstack.books.get, bookstack.books.list, bookstack.chapters.get, bookstack.chapters.list, bookstack.comments.get, bookstack.comments.list, bookstack.content.export, bookstack.content.search, bookstack.images.get, bookstack.images.list, bookstack.pages.get, bookstack.pages.list, bookstack.shelves.get, bookstack.shelves.list, bookstack.system.get, bookstack.tags.list, bookstack.tags.values", ", ")) ||
@@ -279,6 +281,7 @@ func TestGuidedSetupStartsOnTheRecommendedProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // no vault in this resolver
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 60})
 	walkSetup(t, m, stepEffects)
 	if m.fieldValue(profileLabel) != "read" || m.fieldValue(accessLabel) != accessTools ||
