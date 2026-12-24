@@ -108,7 +108,8 @@ func (m *Model) leaveFirstVault() tea.Cmd {
 	return nil
 }
 
-// createFirstVault makes the vault as a command and then offers the guided setup, unless the person moved on.
+// createFirstVault makes the vault as a command, hands it to a vault process (see handleVaultAction) and offers
+// the guided setup, unless the person moved on.
 func (m *Model) createFirstVault(passphrase string) tea.Cmd {
 	v := m.secrets.Vault()
 	m.vaultBusy = true

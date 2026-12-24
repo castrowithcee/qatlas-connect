@@ -363,13 +363,7 @@ func (m *Model) handleVaultUnlocked(msg vaultUnlockedMsg) tea.Cmd {
 		m.openVaultForm()
 		m.screen = back
 	}
-	m.vaultProcessUnlocked, m.vaultProcessEndsAt, m.vaultKeptByProcess = false, time.Time{}, false
-	m.beginWindowKey()
-	if cmd := m.startVaultProcess(); cmd != nil {
-		return cmd
-	}
-	m.vaultBusy, m.busy = false, ""
-	return nil
+	return m.handOverVault()
 }
 
 // unlockDeadlineText is the local time of t, with the date only when it is not today.

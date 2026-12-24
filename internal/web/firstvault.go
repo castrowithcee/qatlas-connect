@@ -2,6 +2,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -58,12 +59,21 @@ func (s *Server) handleCreateFirstVault(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// createFirstVault makes the vault and hands it to a vault process. A process that does not start is only a
+// warning of the next page that shows hints.
 func (s *Server) createFirstVault(passphrase string) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	defer s.key.Begin()()
-	_, err := manage.CreateVault(s.vault, passphrase)
-	return err
+	if _, err := manage.CreateVault(s.vault, passphrase); err != nil {
+		return err
+	}
+	if s.svc != nil {
+		if warning := s.svc.HandOverNewVault(context.Background()); warning != "" {
+			s.addRunNotice(warning)
+		}
+	}
+	return nil
 }
 
 func (s *Server) renderFirstVault(w http.ResponseWriter, data firstVaultData) {
