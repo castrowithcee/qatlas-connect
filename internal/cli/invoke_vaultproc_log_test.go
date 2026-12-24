@@ -173,22 +173,23 @@ func TestAFalseOriginStaysOutOfTheEntry(t *testing.T) {
 // A call that found no slot did not run: its caller writes the entry.
 func TestARefusedCallIsLoggedByItsCaller(t *testing.T) {
 	f, service := newHeldFixture(t)
-	refused, others := make(chan struct{}), make(chan struct{}, 1024)
-	started := 0
-	for full := false; !full; {
+	ended := make(chan error, 1024)
+	started, refused := 0, 0
+	for refused == 0 {
 		started++
 		go func() {
 			answer, err := f.sendHeld(t, heldRead, map[string]any{"path": "cli"})
-			if errors.Is(err, vaultproc.ErrBusy) {
-				close(refused)
-			} else if answer != nil {
+			if answer != nil {
 				_ = answer.Logged(nil)
 			}
-			others <- struct{}{}
+			ended <- err
 		}()
 		select {
-		case <-refused:
-			full = true
+		case err := <-ended:
+			if !errors.Is(err, vaultproc.ErrBusy) {
+				t.Fatalf("a call ended before the service answered: %v", err)
+			}
+			refused++
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
@@ -198,10 +199,13 @@ func TestARefusedCallIsLoggedByItsCaller(t *testing.T) {
 	}
 	entriesAfter(t, f.vault, 1, 0)
 	close(service.open)
-	for range started {
-		<-others
+	// Several calls started beside each other can be refused, and none of them has an entry of its own.
+	for range started - refused {
+		if err := <-ended; errors.Is(err, vaultproc.ErrBusy) {
+			refused++
+		}
 	}
-	entriesAfter(t, f.vault, started, 0)
+	entriesAfter(t, f.vault, started-refused+1, 0)
 }
 
 // The process finds an expired log file it cannot remove only after the caller has the result; the warning still
