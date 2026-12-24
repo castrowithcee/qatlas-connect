@@ -100,14 +100,14 @@ func (m *Model) switchDefaultStore() tea.Cmd {
 			return nil
 		}
 	}
-	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveDefaultStore(next) })
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.saveDefaultStore(proof, next) })
 }
 
-func (m *Model) saveDefaultStore(store string) tea.Cmd {
+func (m *Model) saveDefaultStore(proof manage.AdminProof, store string) tea.Cmd {
 	previous, candidate := m.cfg, m.cfg.Clone()
 	candidate.Defaults.SecretStore = store
 	m.problems = problemState{}
-	logged, err := m.svc.SaveConfig(previous, candidate, m.rev)
+	logged, err := m.svc.SaveConfig(proof, previous, candidate, m.rev)
 	if err != nil {
 		if !m.conflicted(err) {
 			m.reportSaveError(err, "", false)

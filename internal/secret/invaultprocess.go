@@ -154,7 +154,7 @@ func (r *Resolver) InvokeInVaultProcess(ctx context.Context, resolved *config.Re
 	}
 	answer, err := client.Invoke(ctx, call)
 	switch {
-	case err == nil, answer != nil, errors.Is(err, vaultproc.ErrBusy):
+	case err == nil, answer != nil, errors.Is(err, vaultproc.ErrBusy), errors.Is(err, vaultproc.ErrUpdatedBeforeCall):
 		return answer, err
 	case errors.Is(err, vaultproc.ErrNotRunning):
 		return nil, LockedFor(resolved)

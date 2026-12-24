@@ -59,7 +59,9 @@ func newWaitCommand(opts *Options, registry *capability.Registry) *cobra.Command
 			"'qconnect invoke'. --timeout (default 45m, at most 2h) is how long the wait may take, not the\n" +
 			"60 seconds of an invoke, and --interval (default 20s, at least 5s) how often the tool checks. A\n" +
 			"wait that reaches --timeout ends with the result timeout. Interrupting the command ends it\n" +
-			"without a result: it cancels the call, still writes its log entry, and exits with 7.\n\n" +
+			"without a result: it cancels the call, still writes its log entry, and exits with 7. An update of\n" +
+			"qconnect may end the wait too, without a result: the command then fails with the code updated, and\n" +
+			"you start it again.\n\n" +
 			"The exit code names how the wait ended:\n\n" +
 			"  0  pass          the awaited condition holds\n" +
 			"  3  fail          the awaited condition failed\n" +

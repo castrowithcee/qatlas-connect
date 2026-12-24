@@ -3,6 +3,7 @@ package manage
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
@@ -32,6 +33,7 @@ func (s *Service) TestConnection(ctx context.Context, connection string) (provid
 	if err != nil {
 		return "", "", err
 	}
+	cfg.ApplyRunningTools(resolved, time.Now())
 	class, err := s.check(ctx, resolved)
 
 	result := string(class)

@@ -307,6 +307,12 @@ func (d *decisionState) offers(cfg *config.Config, tool config.ToolMetadata) boo
 	return refusal == "" || refusal == config.RefusalDisabled
 }
 
+// permanent is the configuration without the connection's temporary tools, for a list of the tools offered today
+// that must not outlive their ends.
+func (d *decisionState) permanent() *config.Config {
+	return d.withConnection(func(c *config.Connection) { c.TemporaryTools = nil })
+}
+
 // gained returns the tools cfg offers that the current configuration does not.
 func (d *decisionState) gained(cfg *config.Config) []config.ToolMetadata {
 	var out []config.ToolMetadata
@@ -408,10 +414,11 @@ func (d *decisionState) planAccept() acceptPlan {
 			}
 		}
 	}
+	permanent := d.permanent()
 	plan.list = d.withConnection(func(c *config.Connection) {
 		var offered []string
 		for _, tool := range d.ownTools() {
-			if d.offers(d.cfg, tool) {
+			if d.offers(permanent, tool) {
 				offered = append(offered, tool.ID)
 			}
 		}
@@ -573,7 +580,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	}
 	prior := s.priorApproval(d, in.Action == RequestAccept)
 	if saved != nil {
-		warning, err := s.SaveConfig(d.cfg, saved, d.rev)
+		warning, err := s.SaveConfig(proof, d.cfg, saved, d.rev)
 		if err != nil {
 			return RequestDecisionResult{}, err
 		}
@@ -601,7 +608,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 
 	result.Approval = RequestApproval{State: ApprovalNotNeeded}
 	if in.Action == RequestAccept && saved != nil {
-		s.approveAccepted(ctx, saved, d.name, prior, &result)
+		s.approveAccepted(ctx, proof, saved, d.name, prior, &result)
 	}
 
 	connID := d.cfg.Connections[d.name].ID

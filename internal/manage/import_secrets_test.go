@@ -169,7 +169,7 @@ func TestImportSecretsRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeKeyring})
+		res, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeKeyring})
 		if err != nil {
 			t.Fatalf("ApplyImportWith() = %v", err)
 		}
@@ -200,7 +200,7 @@ func TestImportSecretsRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The file's defaults.secret_store is vault, and so is the target's after the import.
-		res, err := dst.svc.ApplyImportWith(plan, ImportOptions{Offer: asking(secExportP)})
+		res, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{Offer: asking(secExportP)})
 		if err != nil {
 			t.Fatalf("ApplyImportWith() = %v", err)
 		}
@@ -216,7 +216,7 @@ func TestImportSecretsRoundTrip(t *testing.T) {
 				t.Errorf("%s has type %s, want vault", credential, got)
 			}
 		}
-		if out := dst.svc.ApproveImport(context.Background(), res, ApprovalDirectOnly); out.VaultUnencrypted ||
+		if out := dst.svc.ApproveImport(context.Background(), grantedProof(t), res, ApprovalDirectOnly); out.VaultUnencrypted ||
 			!slices.Equal(out.Approved, []string{"mail"}) {
 			t.Errorf("ApproveImport() = %+v, want the new connection approved", out)
 		}
@@ -268,7 +268,7 @@ func TestImportSecretsRollsBackEverySecret(t *testing.T) {
 						other = dst.raw()
 					}
 				}
-				_, err = dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: st.store, Offer: asking(secExportP)})
+				_, err = dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: st.store, Offer: asking(secExportP)})
 				if err == nil {
 					t.Fatal("ApplyImportWith() = nil, want the failure")
 				}
@@ -307,7 +307,7 @@ func TestImportSecretsRollbackNamesWhatStays(t *testing.T) {
 	}
 	dst.sec.failAt = 3
 	dst.sec.deleteErr["user"] = errors.New("keyring refused")
-	_, err = dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeKeyring})
+	_, err = dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeKeyring})
 	if err == nil || !strings.Contains(err.Error(), "the secrets already stored for payload (user) could not be removed again") ||
 		strings.Contains(err.Error(), "mail-key (") {
 		t.Fatalf("ApplyImportWith() = %v, want payload.user named alone", err)
@@ -329,14 +329,14 @@ func TestImportSecretsStoreOption(t *testing.T) {
 	if store, ssh, err := plan.SecretStoreFor(""); store != config.CredentialTypeVault || ssh || err != nil {
 		t.Errorf("SecretStoreFor(\"\") = %s, %v, %v, want the vault the import sets as default", store, ssh, err)
 	}
-	if _, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: "env"}); err == nil || len(dst.raw()) != 0 {
+	if _, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: "env"}); err == nil || len(dst.raw()) != 0 {
 		t.Errorf("ApplyImportWith(env) = %v, want a refusal that writes nothing", err)
 	}
 	t.Setenv("SSH_TTY", "/dev/pts/9")
 	if _, ssh, _ := plan.SecretStoreFor(config.CredentialTypeVault); ssh {
 		t.Error("the SSH hint is given for the vault")
 	}
-	res, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeKeyring})
+	res, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeKeyring})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := dst.svc.ApplyImportWith(plan(), ImportOptions{SecretStore: config.CredentialTypeVault})
+	res, err := dst.svc.ApplyImportWith(grantedProof(t), plan(), ImportOptions{SecretStore: config.CredentialTypeVault})
 	if err != nil {
 		t.Fatalf("ApplyImportWith() = %v", err)
 	}
@@ -472,15 +472,15 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 		}
 		return strings.Join(names, " ")
 	}
-	none := dst.svc.ApproveImport(ctx, res, ApprovalNone)
+	none := dst.svc.ApproveImport(ctx, grantedProof(t), res, ApprovalNone)
 	if len(none.Approved) != 0 || openNames(none) != "mail:true mail-extra:false" || none.Err != nil {
 		t.Errorf("ApproveImport(none) = %+v", none)
 	}
-	direct := dst.svc.ApproveImport(ctx, res, ApprovalDirectOnly)
+	direct := dst.svc.ApproveImport(ctx, grantedProof(t), res, ApprovalDirectOnly)
 	if fmt.Sprint(direct.Approved) != "[mail]" || openNames(direct) != "mail-extra:false" || direct.Err != nil {
 		t.Errorf("ApproveImport(direct) = %+v", direct)
 	}
-	if len(direct.Open) == 0 || direct.Open[0].Reason == "" {
+	if len(direct.Open) == 0 || direct.Open[0].Reason.Kind == OpenNone {
 		t.Error("the open connection has no reason")
 	}
 	report, err := approval.Pending(saved, dst.v)
@@ -494,14 +494,14 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 		locked := vault.New(dst.dir)
 		dst.sec.v = locked
 		vaultFiles, configBefore := treeOf(t, locked.Dir()), dst.raw()
-		_, err := dst.svc.ApplyImportWith(plan(), ImportOptions{SecretStore: config.CredentialTypeVault})
+		_, err := dst.svc.ApplyImportWith(grantedProof(t), plan(), ImportOptions{SecretStore: config.CredentialTypeVault})
 		if err == nil || !strings.Contains(err.Error(), "locked") {
 			t.Fatalf("ApplyImportWith() = %v, want the locked vault refused", err)
 		}
 		if !reflect.DeepEqual(treeOf(t, locked.Dir()), vaultFiles) || string(dst.raw()) != string(configBefore) {
 			t.Error("a refused import wrote something")
 		}
-		if out := dst.svc.ApproveImport(ctx, res, ApprovalDirectOnly); !out.VaultLocked || len(out.Approved) != 0 {
+		if out := dst.svc.ApproveImport(ctx, grantedProof(t), res, ApprovalDirectOnly); !out.VaultLocked || len(out.Approved) != 0 {
 			t.Errorf("ApproveImport() = %+v, want the locked vault reported", out)
 		}
 	})
@@ -525,7 +525,7 @@ func failedImportKeepsApprovals(t *testing.T, dst *importWorld, plan *ImportPlan
 		cfg.Services["other"] = config.Service{Provider: "mail", BaseURL: "https://other.example.test"}
 		saveWithoutLock(t, dst.path, cfg, setupCatalog{})
 	}
-	if _, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault}); !errors.Is(err, config.ErrConflict) {
+	if _, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault}); !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("ApplyImportWith() = %v, want a conflict", err)
 	}
 	if !reflect.DeepEqual(files(), vaultFiles) {

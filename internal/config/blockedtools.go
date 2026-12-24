@@ -88,15 +88,15 @@ func BlockedEntryReleased(metadata ProviderMetadata, entry string, tools []strin
 }
 
 // SelectionOffers reports whether a connection that selects by tools (non-nil), or else by effects (nil
-// effects stand for the provider's defaults), offers tool by that selection alone. Targets, files and the
-// connection's state are not judged here.
+// effects stand for the provider's defaults), offers tool by that selection alone. Temporary tools, targets,
+// files and the connection's state are not judged here.
 func SelectionOffers(metadata ProviderMetadata, tools []string, effects []Effect, tool ToolMetadata) bool {
 	if tools == nil && effects == nil {
 		effects = defaultEffectsOf(metadata)
 	}
 	// Both directions of local files are released here, so only the selection decides.
 	open := Files{Read: []string{"-"}, Write: []string{"-"}}
-	return listRefusalOf(metadata.ID, tools, effects, open, tool) == ""
+	return listRefusalOf(metadata.ID, tools, effects, nil, open, tool) == ""
 }
 
 // defaultEffectsOf are the effects of a connection that names none.

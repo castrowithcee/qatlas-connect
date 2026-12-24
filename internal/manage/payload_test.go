@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 func TestPayloadFieldProblem(t *testing.T) {
@@ -82,7 +84,7 @@ func (f *payloadFixture) save(t *testing.T, credType string) (PayloadSaved, erro
 		Fields: []string{"user", "token"}}); err != nil {
 		t.Fatal(err)
 	}
-	return f.svc.SavePayload(PayloadSave{
+	return f.svc.SavePayload(grantedProof(t), PayloadSave{
 		Previous: f.prev, Base: f.rev, Candidate: cand, Name: "shared", Editing: "shared",
 		Roles:  []string{"user", "token"},
 		Values: map[string]string{"user": "new-user-2", "token": "new-token-3"},
@@ -113,16 +115,49 @@ func TestSavePayloadStoresValuesAndRemovesDroppedFields(t *testing.T) {
 
 func TestSavePayloadReportsRemovalsThatFailedAndKeepsGoing(t *testing.T) {
 	f := newPayloadFixture(t, config.CredentialTypeKeyring)
-	f.secrets.deleteErr["pass"] = errors.New("keyring locked")
+	f.secrets.deleteErr["pass"] = errors.New("keyring locked over old-pass-1")
+	red := &redact.Redactor{}
+	red.Add("old-pass-1")
+	f.svc.redactor = red
 	saved, err := f.save(t, config.CredentialTypeKeyring)
 	if err != nil {
 		t.Fatalf("SavePayload() = %v, want the removal failure to be no error", err)
 	}
-	if !reflect.DeepEqual(saved.Leftover, []string{"pass"}) {
-		t.Errorf("Leftover = %v, want [pass]", saved.Leftover)
+	if len(saved.Leftover) != 1 || !strings.Contains(saved.Leftover[0], "value of pass could not be removed: keyring locked") ||
+		!strings.Contains(saved.Leftover[0], "add the field again") || strings.Contains(saved.Leftover[0], "old-pass-1") {
+		t.Fatalf("Leftover = %q, want the field, the redacted reason and the way out", saved.Leftover)
 	}
-	if note := LeftoverNote("shared", "pass"); !strings.Contains(note, "'qconnect credential delete shared pass'") {
-		t.Errorf("LeftoverNote() = %q", note)
+
+	// The way the warning names, once the keyring deletes again.
+	delete(f.secrets.deleteErr, "pass")
+	addFieldAndRemoveIt(t, f.svc, "shared", "pass")
+	if value, still := f.secrets.entries["shared.pass"]; still {
+		t.Errorf("the keyring still holds %q", value)
+	}
+}
+
+// addFieldAndRemoveIt takes the way a warning about a value that stayed names.
+func addFieldAndRemoveIt(t *testing.T, svc *Service, name, field string) {
+	t.Helper()
+	for _, add := range []bool{true, false} {
+		prev, rev, err := svc.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		save := PayloadSave{Previous: prev, Base: rev, Candidate: prev.Clone(), Name: name, Editing: name}
+		cred := save.Candidate.Credentials[name]
+		if add {
+			cred.Fields = append(slices.Clone(cred.Fields), field)
+			save.Roles, save.Values = []string{field}, map[string]string{field: "syn-new"}
+		} else {
+			cred.Fields = slices.DeleteFunc(slices.Clone(cred.Fields), func(f string) bool { return f == field })
+		}
+		if err := save.Candidate.SetCredential(name, cred); err != nil {
+			t.Fatal(err)
+		}
+		if saved, err := svc.SavePayload(grantedProof(t), save); err != nil || len(saved.Leftover) != 0 {
+			t.Fatalf("SavePayload(%v) = %+v, %v", cred.Fields, saved, err)
+		}
 	}
 }
 
@@ -159,7 +194,7 @@ func TestSavePayloadOfANewCredentialRemovesNothing(t *testing.T) {
 		Fields: []string{"user"}}); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := f.svc.SavePayload(PayloadSave{Previous: f.prev, Base: f.rev, Candidate: cand, Name: "fresh",
+	saved, err := f.svc.SavePayload(grantedProof(t), PayloadSave{Previous: f.prev, Base: f.rev, Candidate: cand, Name: "fresh",
 		Roles: []string{"user"}, Values: map[string]string{"user": "fresh-user-1"}})
 	if err != nil || len(saved.Leftover) != 0 {
 		t.Fatalf("SavePayload() = %+v, %v", saved, err)
@@ -280,7 +315,7 @@ func newReleaseFixture(t *testing.T) (*Service, *config.Config, config.Revision)
 
 func TestSaveForwardReleaseSavesTheListAndNeverApproves(t *testing.T) {
 	svc, cfg, rev := newReleaseFixture(t)
-	saved, err := svc.SaveForwardRelease(cfg, rev, "a", []string{"shared"})
+	saved, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "a", []string{"shared"})
 	if err != nil {
 		t.Fatalf("SaveForwardRelease() = %v", err)
 	}
@@ -294,10 +329,10 @@ func TestSaveForwardReleaseSavesTheListAndNeverApproves(t *testing.T) {
 	if !reflect.DeepEqual(loaded.Connections["a"].ForwardSecrets, []string{"shared"}) {
 		t.Errorf("release on disk = %v", loaded.Connections["a"].ForwardSecrets)
 	}
-	if saved.Check != ReleaseOpen || !strings.Contains(StaysOpenReason(saved.Change), "changed") {
+	if saved.Check != ReleaseOpen || !strings.Contains(StaysOpenReason(saved.Change).String(), "changed") {
 		t.Errorf("Check = %v, Change = %+v, want the connection open for its changed release", saved.Check, saved.Change)
 	}
-	again, err := svc.SaveForwardRelease(saved.Config, mustRevision(t, svc, saved.Config), "a", nil)
+	again, err := svc.SaveForwardRelease(grantedProof(t), saved.Config, mustRevision(t, svc, saved.Config), "a", nil)
 	if err != nil {
 		t.Fatalf("SaveForwardRelease(nil) = %v", err)
 	}
@@ -318,17 +353,17 @@ func mustRevision(t *testing.T, svc *Service, cfg *config.Config) config.Revisio
 func TestSaveForwardReleaseRefusals(t *testing.T) {
 	svc, cfg, rev := newReleaseFixture(t)
 	var refused *RefusedReleaseError
-	if _, err := svc.SaveForwardRelease(cfg, rev, "a", []string{"missing"}); !errors.As(err, &refused) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "a", []string{"missing"}); !errors.As(err, &refused) {
 		t.Errorf("an unknown credential = %v, want a *RefusedReleaseError", err)
 	}
-	if _, err := svc.SaveForwardRelease(cfg, rev, "a", []string{"c-a"}); !errors.As(err, &refused) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "a", []string{"c-a"}); !errors.As(err, &refused) {
 		t.Errorf("a credential without payload = %v, want a *RefusedReleaseError", err)
 	}
 	var notThere *config.NotThereError
-	if _, err := svc.SaveForwardRelease(cfg, rev, "nope", nil); !errors.As(err, &notThere) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "nope", nil); !errors.As(err, &notThere) {
 		t.Errorf("an unknown connection = %v, want a *config.NotThereError", err)
 	}
-	if _, err := svc.SaveForwardRelease(cfg, config.Revision("stale"), "a", []string{"shared"}); !errors.Is(err, config.ErrConflict) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, config.Revision("stale"), "a", []string{"shared"}); !errors.Is(err, config.ErrConflict) {
 		t.Errorf("a stale revision = %v, want a conflict", err)
 	}
 	loaded, _ := svc.store.Load()

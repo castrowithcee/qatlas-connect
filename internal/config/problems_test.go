@@ -157,6 +157,7 @@ func TestProblemsAreStructured(t *testing.T) {
 			"connections.gh.description", CodeInvalidDescription, "connections.gh.description: is 201 characters", "description", -1},
 		{"active until", func(c *Config) { conn(c, "gh", func(v *Connection) { v.ActiveUntil = "tomorrow" }) },
 			"connections.gh.active_until", CodeInvalidActiveUntil, "connections.gh.active_until: expiry is neither", "active_until", -1},
+		{"temporary end", dropTemporaryEnd, "connections.gh.temporary_tools[1]", CodeInvalidTemporaryEnd, "connections.gh.temporary_tools: the end of entry 1", "temporary_tools", 1},
 		{"label without target", func(c *Config) {
 			conn(c, "seat", func(v *Connection) { v.TargetLabels = map[string]string{"t9": "Projects"} })
 		}, "connections.seat.target_labels", CodeUnknownTargetLabel, "connections.seat.target_labels: a label names a target", "target_labels", -1},
@@ -444,4 +445,11 @@ func TestProblemKeepsProviderErrorAsCause(t *testing.T) {
 	if cause == nil || cause.Error() != "a GitHub target must name a project or a repository" {
 		t.Errorf("cause = %v", cause)
 	}
+}
+
+// dropTemporaryEnd gives the connection gh a temporary tool without an end.
+func dropTemporaryEnd(c *Config) {
+	conn := c.Connections["gh"]
+	conn.TemporaryTools = []TemporaryTool{{Tool: "github.issues.get"}}
+	c.Connections["gh"] = conn
 }

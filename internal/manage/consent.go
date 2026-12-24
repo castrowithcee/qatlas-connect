@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -155,6 +156,7 @@ var (
 // answer that does not match takes nothing.
 type Consent struct {
 	svc         *Service
+	proof       AdminProof
 	cfg         *config.Config
 	credential  string
 	entry       config.Credential
@@ -162,6 +164,8 @@ type Consent struct {
 	secrets     provider.TokenSecrets
 	scopes      []string
 	connections []string
+	// asked is the time scopes was taken at; a temporary tool that ends since does not change them.
+	asked time.Time
 
 	state, verifier      string
 	host, path, redirect string
@@ -265,7 +269,8 @@ func (s *Service) startConsent(ctx context.Context, proof AdminProof, credential
 	case secrets.ClientID == "":
 		return nil, &ConsentError{Reason: ConsentNoClientID, Credential: credential}
 	}
-	connections, scopes, impersonates := consentScopes(cfg, credential, oauth.ImpersonateScope)
+	asked := s.requestNow()
+	connections, scopes, impersonates := consentScopes(cfg, credential, oauth.ImpersonateScope, asked)
 	if impersonates && oauth.ImpersonateScope == "" {
 		return nil, &ConsentError{Reason: ConsentNoImpersonation, Credential: credential}
 	}
@@ -283,13 +288,10 @@ func (s *Service) startConsent(ctx context.Context, proof AdminProof, credential
 	// The state travels in the link and is no secret; the verifier never leaves this process.
 	s.register(verifier)
 
-	timeout := s.consentTimeout
-	if timeout <= 0 {
-		timeout = ConsentTimeout
-	}
+	timeout := cmp.Or(s.consentTimeout, ConsentTimeout)
 	c := &Consent{
-		svc: s, cfg: cfg, credential: credential, entry: entry, oauth: oauth, secrets: secrets,
-		scopes: scopes, connections: connections, state: state, verifier: verifier,
+		svc: s, proof: proof, cfg: cfg, credential: credential, entry: entry, oauth: oauth, secrets: secrets,
+		scopes: scopes, asked: asked, connections: connections, state: state, verifier: verifier,
 		deadline: time.Now().Add(timeout), answers: make(chan consentAnswer, 1),
 	}
 	var listener net.Listener
@@ -482,7 +484,7 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 	}
 	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes),
 		Replaced: c.replaces(ctx, token.Refresh)}
-	_, err = c.svc.SetSecret(ctx, c.cfg, SecretWrite{
+	_, err = c.svc.SetSecret(ctx, c.proof, c.cfg, SecretWrite{
 		Name: c.credential, Entry: c.entry, Role: config.RoleRefreshToken, Value: token.Refresh,
 		Approval: ApprovalNone,
 	})
@@ -500,7 +502,7 @@ func (c *Consent) refresh() error {
 	if err != nil {
 		return err
 	}
-	connections, scopes, _ := consentScopes(cfg, c.credential, c.oauth.ImpersonateScope)
+	connections, scopes, _ := consentScopes(cfg, c.credential, c.oauth.ImpersonateScope, c.asked)
 	entry, ok := cfg.Credentials[c.credential]
 	if !ok || !reflect.DeepEqual(entry, c.entry) || !slices.Equal(scopes, c.scopes) {
 		return c.fail(ConsentChanged)
@@ -576,7 +578,7 @@ func (s *Service) RevokeConsent(ctx context.Context, proof AdminProof, credentia
 	} else if !found {
 		return out, &ConsentError{Reason: ConsentMissing, Credential: credential}
 	}
-	removed, err := s.DeleteSecret(ctx, cfg, SecretWrite{
+	removed, err := s.DeleteSecret(ctx, proof, cfg, SecretWrite{
 		Name: credential, Entry: entry, Role: config.RoleRefreshToken, Approval: ApprovalNone,
 	})
 	if removed.Revocation != nil {
@@ -687,7 +689,8 @@ func (s *Service) storedRole(ctx context.Context, name string, entry config.Cred
 // consentScopes returns the connections that use credential and the union of the scopes their consent needs,
 // each sorted and once, and whether one of them impersonates a service account: such a connection needs
 // impersonateScope alone.
-func consentScopes(cfg *config.Config, credential, impersonateScope string) (connections, scopes []string, impersonates bool) {
+func consentScopes(cfg *config.Config, credential, impersonateScope string, now time.Time) (connections, scopes []string,
+	impersonates bool) {
 	add := func(scope string) {
 		if scope != "" && !slices.Contains(scopes, scope) {
 			scopes = append(scopes, scope)
@@ -703,7 +706,7 @@ func consentScopes(cfg *config.Config, credential, impersonateScope string) (con
 			add(impersonateScope)
 			continue
 		}
-		for _, scope := range cfg.TokenScopes(name) {
+		for _, scope := range cfg.TokenScopes(name, now) {
 			add(scope)
 		}
 	}

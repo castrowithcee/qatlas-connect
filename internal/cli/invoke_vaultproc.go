@@ -25,6 +25,9 @@ var errForeignConfig = errors.New("the configuration does not belong to the vaul
 func executeInvokes(load func(path string) (*capability.Registry, *config.Config, error)) vaultproc.Execute {
 	return func(ctx context.Context, call *vaultproc.Call) vaultproc.Executed {
 		redactor := &redact.Redactor{}
+		if call.Test {
+			return testInVault(ctx, call, redactor, load)
+		}
 		open := func(path, operation string, wait *capability.WaitOptions) (*application.Core, error) {
 			if !filepath.IsAbs(path) || !call.Serves(invokeLogDir(path)) {
 				return nil, errForeignConfig

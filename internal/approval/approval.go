@@ -1,6 +1,6 @@
 // Package approval decides which connections an encrypted vault hands a vault credential's secret to. A
 // connection is approved for its scope as it is configured at that moment (see vault.Scope); any later
-// change of its endpoint, further addresses, provider, effects, targets, tools list, paths, files, forward credentials with
+// change of its endpoint, further addresses, provider, effects, targets, tools list, temporary tools, paths, files, forward credentials with
 // their fields, state, or credential entry leaves it
 // open until a person approves it again. The approvals themselves live inside the encrypted vault.
 //
@@ -37,6 +37,8 @@ const (
 	FieldForward     = "forward"
 	FieldState       = "state"
 	FieldActiveUntil = "active until"
+	// FieldTemporaryTools lists the temporary tools with their ends (see TemporaryItems).
+	FieldTemporaryTools = "temporary tools"
 	// FieldCACertificates lists the SHA-256 digests of the service's extra CA certificates.
 	FieldCACertificates = "certificates"
 	// FieldServiceAccount is the service account a token credential impersonates. No form shows it, so a
@@ -98,7 +100,7 @@ func Printable(s string) string {
 // FieldChange is one field of a connection's scope that differs from what was approved, each side written as
 // a person reads it. It never holds a secret.
 //
-// A list field (effects, targets, tools, paths, files, forward) that stays a list on both sides also
+// A list field (effects, targets, tools, temporary tools, paths, files, forward) that stays a list on both sides also
 // carries what the change means: Added is what is newly asked for, Removed what falls away, and Kept what
 // stays, each sorted. A change between a mode and a list - tools "(every tool of its effects)" and a
 // list, paths "(every project)" and a list, files "(no local files)" and a list - and every single-value
@@ -490,11 +492,17 @@ func DirectApprovable(change Change) bool {
 		return false
 	}
 	if change.New {
-		return true
+		// No form and no import plan shows the temporary tools.
+		return len(change.After.TemporaryTools) == 0
 	}
 	for _, f := range change.Fields {
 		switch f.Field {
 		case FieldEffects, FieldTargets, FieldExclude, FieldTools, FieldState, FieldActiveUntil:
+		case FieldTemporaryTools:
+			// A save drops expired entries by itself; anything more no form shows.
+			if len(f.Added) > 0 {
+				return false
+			}
 		case FieldCredential:
 			if strings.HasSuffix(f.After, " (stored anew)") {
 				return false

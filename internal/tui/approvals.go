@@ -68,14 +68,7 @@ func (m *Model) hasOpenApprovals() bool {
 // approvalSummary is the short reason one connection of the Approvals list needs approval: that it is new,
 // or which fields of its scope changed since it was last approved.
 func approvalSummary(c approval.Change) string {
-	if c.New || c.Unnamed() {
-		return openReasonText(manage.StaysOpenReason(c))
-	}
-	fields := make([]string, len(c.Fields))
-	for i, f := range c.Fields {
-		fields[i] = f.Field
-	}
-	return tr(tApprovalChanged, strings.Join(fields, ", "))
+	return openReasonText(manage.StaysOpenReason(c))
 }
 
 // approvalFields is every field of a connection's scope, in the order approval.Pending itself compares
@@ -83,7 +76,8 @@ func approvalSummary(c approval.Change) string {
 // means.
 var approvalFields = []string{
 	approval.FieldCredential, approval.FieldProvider, approval.FieldOrigin,
-	approval.FieldEffects, approval.FieldTargets, approval.FieldExclude, approval.FieldTools, approval.FieldPaths,
+	approval.FieldEffects, approval.FieldTargets, approval.FieldExclude, approval.FieldTools,
+	approval.FieldTemporaryTools, approval.FieldPaths,
 	approval.FieldFiles, approval.FieldForward, approval.FieldCACertificates, approval.FieldState, approval.FieldActiveUntil,
 	approval.FieldServiceAccount,
 }
@@ -158,6 +152,7 @@ func approvalCurrent(c approval.Change) map[string]string {
 		approval.FieldTargets:        approvalList(c.After.Targets),
 		approval.FieldExclude:        approvalList(c.After.Exclude),
 		approval.FieldTools:          approvalTools(c.After.Tools),
+		approval.FieldTemporaryTools: approval.TemporaryText(c.After.TemporaryTools),
 		approval.FieldPaths:          approval.PathsText(c.After.Paths),
 		approval.FieldFiles:          approval.FilesText(c.After.FilesRead, c.After.FilesWrite),
 		approval.FieldForward:        approval.ForwardText(c.After.Forward),
@@ -171,12 +166,15 @@ func approvalCurrent(c approval.Change) map[string]string {
 	return current
 }
 
-// approvalFieldHidden reports whether an unchanged field has nothing to say: most connections exclude nothing,
+// approvalFieldHidden reports whether an unchanged field has nothing to say: most connections exclude nothing and have
+// no temporary tool,
 // only one that impersonates has a service account, and few services trust extra certificates or lack an endpoint.
 func approvalFieldHidden(c approval.Change, field string) bool {
 	switch field {
 	case approval.FieldExclude:
 		return len(c.After.Exclude) == 0
+	case approval.FieldTemporaryTools:
+		return len(c.After.TemporaryTools) == 0
 	case approval.FieldServiceAccount:
 		return c.After.ServiceAccount == ""
 	case approval.FieldCACertificates:
@@ -397,7 +395,7 @@ type approvalActionMsg struct {
 // approveOne approves exactly the named connection, from the Approvals detail screen. Unlike autoApprove,
 // which follows a save that already succeeded, this is the whole action, so a failure is reported as
 // m.fail, never merely a warning.
-func (m *Model) approveOne(name string) tea.Cmd {
+func (m *Model) approveOne(proof manage.AdminProof, name string) tea.Cmd {
 	if m.vaultBusy {
 		m.say(tr(tVaultWriteBusy))
 		return nil
@@ -415,7 +413,7 @@ func (m *Model) approveOne(name string) tea.Cmd {
 		if changedSince(svc, base) {
 			return approvalActionMsg{name: name, changed: true}
 		}
-		approved, err := approval.Approve(cfg, v, []string{name})
+		approved, err := manage.ApproveConnections(proof, cfg, v, []string{name})
 		return approvalActionMsg{name: name, approved: approved, err: err,
 			changed: err == nil && changedSince(svc, base)}
 	}
@@ -465,7 +463,7 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 // without a passphrase or missing holds no approval, so there is nothing to revoke there either, and this
 // returns nothing to run. A failure to revoke joins what was said as a warning once the write
 // lands, never m.fail, since the delete that triggered this already succeeded.
-func (m *Model) revokeApproval(name string) tea.Cmd {
+func (m *Model) revokeApproval(proof manage.AdminProof, name string) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		return nil
@@ -475,7 +473,7 @@ func (m *Model) revokeApproval(name string) tea.Cmd {
 	m.writes++
 	m.busy = tr(tBusyRemovingApproval, name)
 	return func() tea.Msg {
-		_, err := approval.Revoke(v, []string{name})
+		_, err := manage.RevokeApprovals(proof, v, []string{name})
 		if err != nil {
 			if errors.Is(err, vault.ErrNotEncrypted) || errors.Is(err, vault.ErrNotUnlocked) {
 				return approvalSweepMsg{}

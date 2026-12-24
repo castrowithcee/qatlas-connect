@@ -15,7 +15,7 @@ import (
 
 // Renaming a credential or a connection is two requests over the management core's own operation: a GET
 // that plans the rename and shows every place it touches without changing anything, and a POST behind
-// withAdminGuard that confirms it. The confirming request carries the configuration's fingerprint and a
+// withAdminProof that confirms it. The confirming request carries the configuration's fingerprint and a
 // digest of the plan it was shown; it plans again and refuses, as a conflict, to run anything that is not
 // exactly the plan on the page. The page logic is only presentation: names, references, approvals, the
 // keyring and the vault are all the core's.
@@ -59,12 +59,12 @@ func (s *Server) handleRenameConnectionPlan(w http.ResponseWriter, r *http.Reque
 	s.handleRenamePlan(w, r, manage.RenameConnection)
 }
 
-func (s *Server) handleRenameCredentialConfirm(w http.ResponseWriter, r *http.Request) {
-	s.handleRenameConfirm(w, r, manage.RenameCredential)
+func (s *Server) handleRenameCredentialConfirm(w http.ResponseWriter, r *http.Request, grant adminGrant) {
+	s.handleRenameConfirm(w, r, grant.proof, manage.RenameCredential)
 }
 
-func (s *Server) handleRenameConnectionConfirm(w http.ResponseWriter, r *http.Request) {
-	s.handleRenameConfirm(w, r, manage.RenameConnection)
+func (s *Server) handleRenameConnectionConfirm(w http.ResponseWriter, r *http.Request, grant adminGrant) {
+	s.handleRenameConfirm(w, r, grant.proof, manage.RenameConnection)
 }
 
 // renameKnown reports whether the entry exists, answering 404 when it does not.
@@ -127,7 +127,8 @@ func (s *Server) handleRenamePlan(w http.ResponseWriter, r *http.Request, kind s
 
 // handleRenameConfirm plans the rename again in the admin session and carries it out only if the
 // configuration and the plan are those the confirming form was shown against.
-func (s *Server) handleRenameConfirm(w http.ResponseWriter, r *http.Request, kind string) {
+func (s *Server) handleRenameConfirm(w http.ResponseWriter, r *http.Request, proof manage.AdminProof,
+	kind string) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -160,7 +161,7 @@ func (s *Server) handleRenameConfirm(w http.ResponseWriter, r *http.Request, kin
 		s.renderRename(w, data)
 		return
 	}
-	res, err := s.svc.Rename(r.Context(), plan)
+	res, err := s.svc.Rename(r.Context(), proof, plan)
 	if err != nil {
 		data = renameData{Kind: kind, Old: old, New: name, Back: data.Back, CSRF: data.CSRF}
 		if errors.Is(err, config.ErrConflict) {

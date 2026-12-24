@@ -78,6 +78,8 @@ func listFields(before, after vault.Scope, providerRenamed bool, catalog config.
 	}
 	addList(FieldTools, (before.Tools == nil) != (after.Tools == nil), before.Tools, after.Tools,
 		tools(before.Tools), tools(after.Tools), renamedTools...)
+	addList(FieldTemporaryTools, false, TemporaryItems(before.TemporaryTools), TemporaryItems(after.TemporaryTools),
+		TemporaryText(before.TemporaryTools), TemporaryText(after.TemporaryTools))
 	addList(FieldPaths, (len(before.Paths) == 0) != (len(after.Paths) == 0), before.Paths, after.Paths,
 		PathsText(before.Paths), PathsText(after.Paths))
 	beforeFiles, afterFiles := FileItems(before.FilesRead, before.FilesWrite), FileItems(after.FilesRead, after.FilesWrite)

@@ -18,7 +18,7 @@ const connectionTestTimeout = 30 * time.Second
 // handleTestConnection runs this run's injected Tester (see New) for one saved connection, over the same
 // path internal/tui's own Connections section runs it (manage.Service.TestConnection), which this package
 // gets as its Tester. It changes nothing but the invocation log, so it needs only withSessionGuard, not
-// withAdminGuard: an encrypted vault's admin approval protects what a mutation may do, not a read-only
+// withAdminProof: an encrypted vault's admin approval protects what a mutation may do, not a read-only
 // probe of a connection already saved. No retry is automatic; a person presses the button again for that.
 func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {

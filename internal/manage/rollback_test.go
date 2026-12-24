@@ -28,7 +28,7 @@ func TestCommitSecretsRollbackRestoresOverwrittenValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			// a existed and is overwritten, b did not exist, c fails.
-			err = f.svc.CommitSecrets(cfg, rev, "base", st.toVault, []string{"a", "b", "c"},
+			err = f.svc.CommitSecrets(grantedProof(t), cfg, rev, "base", st.toVault, []string{"a", "b", "c"},
 				map[string]string{"a": "new-a", "b": "new-b", "c": "new-c"}, nil)
 			if err == nil {
 				t.Fatal("CommitSecrets() = nil, want the write error")
@@ -56,7 +56,7 @@ func TestCommitSecretsRollbackOnSaveErrorRestoresAllPreviousValues(t *testing.T)
 			f.secrets.entries["new.b"] = "old-b"
 			cand, rev := f.candidate(t, "new")
 			cand.Credentials["new"] = config.Credential{Type: "no-such-type"}
-			err := f.svc.CommitSecrets(cand, rev, "new", st.toVault, []string{"a", "b", "c"},
+			err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", st.toVault, []string{"a", "b", "c"},
 				map[string]string{"a": "new-a", "b": "new-b", "c": "new-c"}, nil)
 			if err == nil {
 				t.Fatal("CommitSecrets() = nil, want the save error")
@@ -75,7 +75,7 @@ func TestCommitSecretsUnreadablePreviousKeyringValueWritesNothing(t *testing.T) 
 	f.secrets.entries["new.b"] = "old-b"
 	f.secrets.readErr["b"] = errors.New("store is locked")
 	cand, rev := f.candidate(t, "new")
-	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b"},
+	err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", false, []string{"a", "b"},
 		map[string]string{"a": "new-a", "b": "new-b"}, nil)
 	if err == nil {
 		t.Fatal("CommitSecrets() = nil, want an error")
@@ -100,7 +100,7 @@ func TestCommitSecretsNamesSecretsThatCannotBeRestored(t *testing.T) {
 			cand, rev := f.candidate(t, "new")
 			// Only the second write of a, the restore, fails.
 			f.secrets.failRestore = map[string]bool{"a": true}
-			err := f.svc.CommitSecrets(cand, rev, "new", st.toVault, []string{"a", "c"},
+			err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", st.toVault, []string{"a", "c"},
 				map[string]string{"a": "new-a", "c": "new-c"}, nil)
 			if err == nil || !strings.Contains(err.Error(), "the secrets of new (a) could not be put back as they were before") {
 				t.Fatalf("CommitSecrets() = %v, want the unrestored role named", err)
@@ -135,7 +135,7 @@ func TestCommitSecretsLockedVaultNeedsNoPassphraseAndRollsBack(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		f, locked, _ := setup(t)
 		cand, rev := f.candidate(t, "new")
-		if err := f.svc.CommitSecrets(cand, rev, "new", true, []string{"a", "b"},
+		if err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", true, []string{"a", "b"},
 			map[string]string{"a": "new-a", "b": "new-b"}, forbidden); err != nil {
 			t.Fatalf("CommitSecrets() = %v", err)
 		}
@@ -152,7 +152,7 @@ func TestCommitSecretsLockedVaultNeedsNoPassphraseAndRollsBack(t *testing.T) {
 		}
 		cand, rev := f.candidate(t, "new")
 		cand.Credentials["new"] = config.Credential{Type: "no-such-type"}
-		if err := f.svc.CommitSecrets(cand, rev, "new", true, []string{"a", "b"},
+		if err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", true, []string{"a", "b"},
 			map[string]string{"a": "new-a", "b": "new-b"}, forbidden); err == nil {
 			t.Fatal("CommitSecrets() = nil, want the save error")
 		}

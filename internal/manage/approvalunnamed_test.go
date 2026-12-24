@@ -44,11 +44,11 @@ func TestNoPolicyApprovesAnUnnamedChange(t *testing.T) {
 				if openBefore {
 					start = after
 				}
-				res := ApproveAfterChange(w.v, SnapshotApprovals(w.v, start), after, direct, policy)
+				res := ApproveAfterChange(grantedProof(t), w.v, SnapshotApprovals(w.v, start), after, direct, policy)
 				if len(res.Approved) != 0 || !reflect.DeepEqual(w.open(t, after), []string{"a"}) {
 					t.Errorf("policy %v, direct %s, open before %v: %+v, want a left open", policy, direct, openBefore, res)
 				}
-				if direct == "a" && (res.StayedOpen != "a" || !strings.Contains(res.StayReason, "no field names")) {
+				if direct == "a" && (res.StayedOpen != "a" || !strings.Contains(res.StayReason.String(), "no field names")) {
 					t.Errorf("policy %v, open before %v: %+v, want the reason a stays open", policy, openBefore, res)
 				}
 			}

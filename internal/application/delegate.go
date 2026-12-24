@@ -78,15 +78,16 @@ func (c *Core) dispatch(ctx context.Context, handler capability.Handler, descrip
 		if descriptor.LocalFiles != "" || resolved.Secrets.Type != config.CredentialTypeVault {
 			return InvokeResponse{}, errForeignCall
 		}
-		if err := c.secrets.TakeValues(resolved, refs, c.delegation.values); err != nil {
+		err := c.secrets.TakeValues(resolved, refs, c.delegation.values)
+		if err == nil {
+			err = c.secrets.TakeSecrets(resolved)
+		}
+		if err != nil {
 			return InvokeResponse{}, err
 		}
 	}
 	value, err := c.callHandler(ctx, handler, resolved, request.Arguments)
-	if c.delegation.serving && descriptor.Risk.Effect == capability.EffectRead && endedByLock(context.Cause(ctx), err) {
-		// A change that a lock cut off stays canceled, since it may have been applied.
-		err = secret.LockedFor(resolved)
-	}
+	err = c.endedByProcess(ctx, descriptor, resolved, err)
 	if err != nil && ctx.Err() != context.Canceled && membudget.From(ctx).Expired() {
 		err = withoutMemory(descriptor)
 	}
@@ -96,6 +97,21 @@ func (c *Core) dispatch(ctx context.Context, handler capability.Handler, descrip
 	var response InvokeResponse
 	membudget.Alone(ctx, func() { response, err = c.respond(descriptor, resolved, request, value) })
 	return response, err
+}
+
+// endedByProcess is err, or in its place what a vault process means that ended the call itself.
+func (c *Core) endedByProcess(ctx context.Context, descriptor capability.Descriptor, resolved *config.Resolved,
+	err error) error {
+	cause := context.Cause(ctx)
+	switch {
+	case err == nil, !c.delegation.serving:
+	case descriptor.Risk.Effect == capability.EffectRead && endedByLock(cause, err):
+		// A change that a lock cut off stays canceled, since it may have been applied.
+		return secret.LockedFor(resolved)
+	case errors.Is(cause, vaultproc.ErrUpdatedDuringCall):
+		return vaultproc.ErrUpdatedDuringCall // whatever the handler made of the end of its context
+	}
+	return err
 }
 
 // withoutMemory is the error of a call that could not read an answer in time because others held the memory.

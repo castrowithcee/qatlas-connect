@@ -18,7 +18,7 @@ func (m *Model) startVaultChangePassphrase() tea.Cmd {
 	return m.startVaultCurrentPassphrase(
 		tVaultCurrentTitle,
 		tr(tVaultCurrentHintNew),
-		m.startVaultNewPassphrase,
+		func(_ manage.AdminProof, current string) tea.Cmd { return m.startVaultNewPassphrase(current) },
 	)
 }
 
@@ -32,14 +32,14 @@ type vaultPassphraseVerifiedMsg struct {
 	err        error
 	title      textID
 	hint       string
-	next       func(passphrase string) tea.Cmd
+	next       func(manage.AdminProof, string) tea.Cmd
 }
 
 // startVaultCurrentPassphrase asks for the vault's current passphrase and verifies it asynchronously, since
 // that decrypts key.age, before calling next with it. A wrong passphrase reopens this very prompt with the
 // error shown, instead of moving on to ask for a new passphrase that would only be typed for nothing; esc
 // still cancels back to the vault form, unchanged, at any point. It is how 'change passphrase' starts.
-func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func(string) tea.Cmd) tea.Cmd {
+func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func(manage.AdminProof, string) tea.Cmd) tea.Cmd {
 	m.openVaultOffer(title, hint, false,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			current, _ := offer("")
@@ -56,7 +56,7 @@ func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func
 // verifyVaultPassphrase checks current against the vault's key.age, without unlocking or changing anything
 // else (see vault.Vault.VerifyPassphrase), as a command so the scrypt work it does never runs on the event
 // loop; vaultBusy blocks a second vault write, or another such offer, from starting before it is done.
-func (m *Model) verifyVaultPassphrase(current string, title textID, hint string, next func(string) tea.Cmd) tea.Cmd {
+func (m *Model) verifyVaultPassphrase(current string, title textID, hint string, next func(manage.AdminProof, string) tea.Cmd) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		m.fail = tr(tVaultNone)
@@ -95,7 +95,7 @@ func (m *Model) handleVaultPassphraseVerified(msg vaultPassphraseVerifiedMsg) te
 		return nil
 	}
 	m.startAdminSession(msg.proof)
-	return msg.next(msg.passphrase)
+	return msg.next(msg.proof, msg.passphrase)
 }
 
 func (m *Model) startVaultNewPassphrase(current string) tea.Cmd {

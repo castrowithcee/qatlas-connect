@@ -70,7 +70,8 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 	if err := probe.Validate(); setting && err != nil {
 		return &UsageError{err}
 	}
-	if _, err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)
@@ -108,7 +109,7 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 	if current.KeepUnlocked && !shown.KeepUnlocked && !confirmKeepUnlocked(c) {
 		return &UsageError{errKeepUnlockedDeclined}
 	}
-	note, err := vaultService(opts, nil, v).SetVaultSettings(contextOrBackground(c.Context()), v, shown, current,
+	note, err := vaultService(opts, nil, v).SetVaultSettings(contextOrBackground(c.Context()), proof, v, shown, current,
 		"because the vault is no longer kept unlocked",
 		"run 'qconnect vault unlock' to unlock it again with the passphrase")
 	if err != nil {

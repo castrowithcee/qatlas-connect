@@ -100,7 +100,7 @@ func newAddressSentence(address manage.NewAddress) string {
 // An approval of a rename made by hand stays, so that adopting the rename still finds it (see
 // approval.Report.RevocableStale). Where the file or the vault no longer matches shown, it approves nothing.
 func (m *Model) approveAll(shown manage.OpenApprovals) func(manage.AdminProof) tea.Cmd {
-	return func(manage.AdminProof) tea.Cmd {
+	return func(proof manage.AdminProof) tea.Cmd {
 		if m.vaultBusy {
 			m.say(tr(tVaultWriteBusy))
 			return nil
@@ -118,7 +118,7 @@ func (m *Model) approveAll(shown manage.OpenApprovals) func(manage.AdminProof) t
 			if changedSince(svc, base) {
 				return approvalActionMsg{changed: true}
 			}
-			approved, staleRemoved, err := shown.Approve(cfg, v)
+			approved, staleRemoved, err := shown.Approve(proof, cfg, v)
 			return approvalActionMsg{approved: approved, staleRemoved: staleRemoved, err: err,
 				changed: err == nil && changedSince(svc, base)}
 		}

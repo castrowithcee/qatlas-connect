@@ -611,7 +611,7 @@ func TestDeleteSecretRevokesTheRefreshTokenFirst(t *testing.T) {
 		}
 		f.secrets.entries["cred."+config.RoleRefreshToken] = consentRefresh
 		cfg := mustLoad(t, f.svc)
-		out, err := f.svc.DeleteSecret(context.Background(), cfg, SecretWrite{
+		out, err := f.svc.DeleteSecret(context.Background(), grantedProof(t), cfg, SecretWrite{
 			Name: "cred", Entry: cfg.Credentials["cred"], Role: config.RoleRefreshToken,
 		})
 		if err != nil {
@@ -632,7 +632,7 @@ func TestDeleteSecretRevokesTheRefreshTokenFirst(t *testing.T) {
 	// Another role, or a credential whose provider issues no access tokens, is removed without a revocation.
 	f := newConsentFixture(t)
 	cfg := mustLoad(t, f.svc)
-	out, err := f.svc.DeleteSecret(context.Background(), cfg, SecretWrite{
+	out, err := f.svc.DeleteSecret(context.Background(), grantedProof(t), cfg, SecretWrite{
 		Name: "cred", Entry: cfg.Credentials["cred"], Role: config.RoleClientSecret,
 	})
 	if err != nil || out.Revocation != nil || f.endpoints.sent("/revoke") != nil {
@@ -646,7 +646,7 @@ func TestRevocationsFromTheTUIAreLogged(t *testing.T) {
 	f.svc.surface = connlog.SurfaceTUI
 	f.secrets.entries["cred."+config.RoleRefreshToken] = consentRefresh
 	cfg := mustLoad(t, f.svc)
-	out, err := f.svc.DeleteSecret(context.Background(), cfg, SecretWrite{
+	out, err := f.svc.DeleteSecret(context.Background(), grantedProof(t), cfg, SecretWrite{
 		Name: "cred", Entry: cfg.Credentials["cred"], Role: config.RoleRefreshToken,
 	})
 	if err != nil || out.Revocation == nil {
@@ -667,7 +667,7 @@ func TestRevocationsFromTheTUIAreLogged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deleted, err := f.svc.DeleteCredential(context.Background(), cfg, rev, "lonely")
+	deleted, err := f.svc.DeleteCredential(context.Background(), grantedProof(t), cfg, rev, "lonely")
 	if err != nil || deleted.Revocation == nil {
 		t.Fatalf("DeleteCredential() = %+v, %v", deleted, err)
 	}
@@ -691,7 +691,7 @@ func TestDeleteCredentialRevokesFirst(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := f.svc.DeleteCredential(context.Background(), cfg, rev, "lonely")
+		out, err := f.svc.DeleteCredential(context.Background(), grantedProof(t), cfg, rev, "lonely")
 		if err != nil {
 			t.Fatalf("confirmed %v: DeleteCredential() = %v", confirmed, err)
 		}
@@ -709,7 +709,7 @@ func TestDeleteCredentialRevokesFirst(t *testing.T) {
 	f := newConsentFixture(t)
 	f.secrets.entries["cred."+config.RoleRefreshToken] = consentRefresh
 	cfg, rev, _ := f.svc.Load()
-	if _, err := f.svc.DeleteCredential(context.Background(), cfg, rev, "cred"); err == nil {
+	if _, err := f.svc.DeleteCredential(context.Background(), grantedProof(t), cfg, rev, "cred"); err == nil {
 		t.Error("DeleteCredential() of a credential in use succeeded")
 	}
 	if f.endpoints.sent("/revoke") != nil || f.secrets.entries["cred."+config.RoleRefreshToken] != consentRefresh {
@@ -717,7 +717,7 @@ func TestDeleteCredentialRevokesFirst(t *testing.T) {
 	}
 
 	// Without a stored refresh token there is nothing to revoke, and the credential is removed.
-	out, err := f.svc.DeleteCredential(context.Background(), cfg, rev, "lonely")
+	out, err := f.svc.DeleteCredential(context.Background(), grantedProof(t), cfg, rev, "lonely")
 	if err != nil || out.Revocation != nil || f.endpoints.sent("/revoke") != nil {
 		t.Errorf("DeleteCredential() without a consent = %+v, %v, want no revocation", out, err)
 	}
@@ -727,7 +727,7 @@ func TestDeleteCredentialRevokesFirst(t *testing.T) {
 	f.secrets.entries["lonely."+config.RoleRefreshToken] = consentRefresh
 	f.secrets.deleteErr[config.RoleRefreshToken] = errors.New("store refused")
 	cfg, rev, _ = f.svc.Load()
-	if _, err := f.svc.DeleteCredential(context.Background(), cfg, rev, "lonely"); err == nil {
+	if _, err := f.svc.DeleteCredential(context.Background(), grantedProof(t), cfg, rev, "lonely"); err == nil {
 		t.Error("DeleteCredential() with a failing removal succeeded")
 	}
 	if _, ok := mustLoad(t, f.svc).Credentials["lonely"]; !ok {

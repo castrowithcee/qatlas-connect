@@ -53,10 +53,7 @@ func newConfigExportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			return nil
 		},
 		RunE: func(c *cobra.Command, args []string) error {
-			if _, err := requireAdmin(opts); err != nil {
-				return err
-			}
-			svc, err := transferService(opts, reg)
+			proof, svc, err := adminTransfer(opts, reg)
 			if err != nil {
 				return err
 			}
@@ -64,7 +61,7 @@ func newConfigExportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			if dryRun {
 				target = ""
 			}
-			res, err := svc.ExportConfig(sel, target)
+			res, err := svc.ExportConfig(proof, sel, target)
 			if err != nil {
 				return exportError(opts, err, args[0])
 			}
@@ -161,10 +158,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			if err := storeChoice(); err != nil {
 				return err
 			}
-			if _, err := requireAdmin(opts); err != nil {
-				return err
-			}
-			svc, err := transferService(opts, reg)
+			proof, svc, err := adminTransfer(opts, reg)
 			if err != nil {
 				return err
 			}
@@ -223,7 +217,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 						return finishTransfer(c, opts, structured, doc)
 					}
 				}
-				return applyImport(c, opts, svc, plan, doc, storeText, yes, planOut, out, structured, args[0], hasSecrets)
+				return applyImport(c, opts, proof, svc, plan, doc, storeText, yes, planOut, out, structured, args[0], hasSecrets)
 			})
 		},
 	}
@@ -239,10 +233,10 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 
 // applyImport writes the planned import and reports it, once the gate has passed. --yes answered the
 // question of the import only: it neither approves the connections nor deletes the file.
-func applyImport(c *cobra.Command, opts *Options, svc *manage.Service, plan *manage.ImportPlan, doc importDocument,
+func applyImport(c *cobra.Command, opts *Options, proof manage.AdminProof, svc *manage.Service, plan *manage.ImportPlan, doc importDocument,
 	storeText string, yes bool, planOut, out io.Writer, structured bool, source string,
 	hasSecrets bool) error {
-	res, err := svc.ApplyImportWith(plan, manage.ImportOptions{SecretStore: storeText, Offer: offerVaultPassphrase})
+	res, err := svc.ApplyImportWith(proof, plan, manage.ImportOptions{SecretStore: storeText, Offer: offerVaultPassphrase})
 	if err != nil {
 		if errors.Is(err, config.ErrConflict) {
 			return &UsageError{fmt.Errorf("nothing was written: %s; list the import again and repeat it",
@@ -269,7 +263,7 @@ func applyImport(c *cobra.Command, opts *Options, svc *manage.Service, plan *man
 		fmt.Fprintf(out, "set a secret with 'qconnect credential set' before use: %s\n",
 			redactAll(opts.Redactor, plan.CredentialsWithoutSecret))
 	}
-	approveImported(c, opts, svc, res, yes, out, planOut, &doc)
+	approveImported(c, opts, proof, svc, res, yes, out, planOut, &doc)
 	if hasSecrets && !plan.SourceEncrypted {
 		offerSourceDeletion(c, opts, source, yes, out, &doc)
 	}
@@ -293,23 +287,23 @@ func askExportPassphrase(opts *Options) vault.PassphraseFunc {
 
 // approveImported reports the approval state of the imported connections and, where the vault binds them,
 // asks once whether to approve them. A failure here never undoes the import.
-func approveImported(c *cobra.Command, opts *Options, svc *manage.Service, res manage.ImportResult, yes bool,
+func approveImported(c *cobra.Command, opts *Options, proof manage.AdminProof, svc *manage.Service, res manage.ImportResult, yes bool,
 	out, askOut io.Writer, doc *importDocument) {
 	if len(res.Connections) == 0 && len(res.UsedBy) == 0 {
 		return
 	}
 	errOut := c.ErrOrStderr()
-	report := svc.ApproveImport(contextOrBackground(c.Context()), res, manage.ApprovalNone)
+	report := svc.ApproveImport(contextOrBackground(c.Context()), proof, res, manage.ApprovalNone)
 	asked := false
 	if approvable := report.Approvable(); len(approvable) > 0 && !yes {
 		asked = true
 		// The person sees which connections the answer approves before giving it.
 		for _, o := range approvable {
-			fmt.Fprintf(askOut, "to approve: %s, %s\n", opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason))
+			fmt.Fprintf(askOut, "to approve: %s, %s\n", opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason.String()))
 		}
 		confirmed, err := readVaultConfirm("approve the imported connections now? [y/N] ")
 		if err == nil && confirmed {
-			report = svc.ApproveImport(contextOrBackground(c.Context()), res, manage.ApprovalDirectOnly)
+			report = svc.ApproveImport(contextOrBackground(c.Context()), proof, res, manage.ApprovalDirectOnly)
 		}
 	}
 	if report.Err != nil {
@@ -331,12 +325,12 @@ func approveImported(c *cobra.Command, opts *Options, svc *manage.Service, res m
 	}
 	for _, o := range report.Open {
 		doc.Open = append(doc.Open, openDocument{Connection: opts.Redactor.Apply(o.Connection),
-			Reason: opts.Redactor.Apply(o.Reason), Imported: o.Imported})
+			Reason: opts.Redactor.Apply(o.Reason.String()), Imported: o.Imported})
 		who := "imported connection"
 		if !o.Imported {
 			who = "connection of this installation changed by the import"
 		}
-		fmt.Fprintf(out, "open: %s %s, %s\n", who, opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason))
+		fmt.Fprintf(out, "open: %s %s, %s\n", who, opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason.String()))
 	}
 	if len(report.Open) > 0 {
 		hint := "approve with 'qconnect vault approve'"
@@ -392,6 +386,16 @@ func secretCredentials(m map[string][]string) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+// adminTransfer is the admin check of export and import and the service they run on after it.
+func adminTransfer(opts *Options, reg *capability.Registry) (manage.AdminProof, *manage.Service, error) {
+	proof, err := requireAdmin(opts)
+	if err != nil {
+		return proof, nil, err
+	}
+	svc, err := transferService(opts, reg)
+	return proof, svc, err
 }
 
 // transferService is the management service export and import run on. Export reads no secret; import writes

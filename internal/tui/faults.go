@@ -61,7 +61,7 @@ func (m *Model) faultNotes() string {
 func (m *Model) idleNotes() string {
 	var b strings.Builder
 	for _, name := range m.names {
-		if warning := m.cfg.IdleWarning(name); warning != "" {
+		if warning := m.cfg.IdleWarning(name, m.timeNow()); warning != "" {
 			b.WriteString("\n" + m.wrapped(styles.warning, warningLine(warning)))
 		}
 	}

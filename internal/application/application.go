@@ -59,13 +59,13 @@ type Core struct {
 	late         lateWrites
 	delegation   delegation
 
-	// clock supplies the time a connection's active_until is judged at; time.Now unless a test replaces it.
+	// clock supplies the time active_until and temporary tools are judged at; time.Now unless a test replaces it.
 	clock func() time.Time
 	// forwardCheck is what discovery asks about a released forward credential; nil asks secrets.
 	forwardCheck ForwardCheck
 }
 
-// now is the time the connections' active_until limits are judged at.
+// now is the time active_until limits and temporary tools are judged at.
 func (c *Core) now() time.Time {
 	if c.clock == nil {
 		return time.Now()
@@ -73,7 +73,7 @@ func (c *Core) now() time.Time {
 	return c.clock()
 }
 
-// SetClock replaces the clock the core judges a connection's active_until by; nil restores the system clock.
+// SetClock replaces the clock the core judges active_until and temporary tools by; nil restores the system clock.
 func (c *Core) SetClock(clock func() time.Time) { c.clock = clock }
 
 // New returns an application core over one validated configuration. Until SetProjects names the projects
@@ -1509,7 +1509,11 @@ func (c *Core) connection(name string) (*config.Resolved, error) {
 	if _, ok := c.config.Connections[name]; !ok {
 		return nil, c.unknownConnection(name)
 	}
-	return c.config.ResolveForApproval(name, "")
+	resolved, err := c.config.ResolveForApproval(name, "")
+	if err == nil {
+		c.config.ApplyRunningTools(resolved, c.now())
+	}
+	return resolved, err
 }
 
 // connectionRefs is the described form of connectionNames: the same routes in the same order, each with

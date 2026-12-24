@@ -156,6 +156,9 @@ type Connection struct {
 	// access and is no part of the approval scope; a tool that the tools list selects is not blocked (see
 	// ReleaseCoveredBlocks). Missing means nothing is blocked.
 	BlockedTools []string `yaml:"blocked_tools,omitempty"`
+	// TemporaryTools offers single tools until an instant each, in both modes and without changing Effects or
+	// Tools. Missing means none.
+	TemporaryTools []TemporaryTool `yaml:"temporary_tools,omitempty"`
 	// LegacyPermissions only receives the former name of Effects while a file is read; reading folds it into
 	// Effects and leaves it empty, and it is never written.
 	LegacyPermissions []Effect `yaml:"permissions,omitempty"`
@@ -303,6 +306,7 @@ func (c Connection) MarshalYAML() (any, error) {
 		Effects        *[]Effect         `yaml:"effects,omitempty"`
 		Tools          *[]string         `yaml:"tools,omitempty"`
 		BlockedTools   []string          `yaml:"blocked_tools,omitempty"`
+		Temporary      []TemporaryTool   `yaml:"temporary_tools,omitempty"`
 		Paths          []string          `yaml:"paths,omitempty"`
 		Files          Files             `yaml:"files,omitempty"`
 		ForwardSecrets []string          `yaml:"forward_secrets,omitempty"`
@@ -323,7 +327,8 @@ func (c Connection) MarshalYAML() (any, error) {
 		tools = &copy
 	}
 	return wire{ID: c.ID, Service: c.Service, Credential: c.Credential, Target: c.Target, Targets: c.Targets,
-		Exclude: c.Exclude, Outdated: c.TargetsOutdated, Description: c.Description, Effects: effects, Tools: tools, BlockedTools: c.BlockedTools, Paths: c.Paths, Files: c.Files,
+		Exclude: c.Exclude, Outdated: c.TargetsOutdated, Description: c.Description, Effects: effects, Tools: tools,
+		BlockedTools: c.BlockedTools, Temporary: canonicalTemporary(c.TemporaryTools), Paths: c.Paths, Files: c.Files,
 		ForwardSecrets: c.ForwardSecrets, Disabled: c.Disabled, ActiveUntil: activeUntil,
 		TargetLabels: c.TargetLabels, ServiceAccount: c.ServiceAccount}, nil
 }
@@ -786,7 +791,10 @@ func (c *Config) Validate() error {
 				validateTargets(name, conn, service.Provider, metadata, report)
 			}
 			if known && conn.Tools != nil {
-				c.validateTools(name, service.Provider, metadata, report)
+				c.validateTools(name, service.Provider, "tools", conn.Tools, metadata, report)
+			}
+			if known && len(conn.TemporaryTools) > 0 {
+				c.validateTemporaryTools(name, service.Provider, metadata, report)
 			}
 			if known && len(conn.BlockedTools) > 0 {
 				c.validateBlockedTools(name, service.Provider, metadata, report)
@@ -978,14 +986,16 @@ func validateForward(name string, cred Credential, report func(Problem)) {
 	}
 }
 
-// validateTools checks the tools allow-list of one connection against the tools its provider registered.
+// validateTools checks entries, the tools list of one connection or its temporary tools as field names it,
+// against the tools its provider registered.
 // Every entry must be a registered tool of that provider or a valid prefix of it (validateToolPrefix), listed
 // once. A prefix and the exact ID of a tool it covers are different entries, not a duplicate. A file that
 // still carries the former permissions next to the tools keeps its former bound: a tool whose effect they
 // exclude was never offered, so it is refused rather than offered now. An ID the provider lists as removed is skipped, and ToolWarnings
 // names it. Only registered IDs are quoted; an unknown entry is named by its position, because free text in
 // a configuration file is where a pasted secret ends up.
-func (c *Config) validateTools(name, provider string, metadata ProviderMetadata, report func(Problem)) {
+func (c *Config) validateTools(name, provider, field string, entries []string, metadata ProviderMetadata,
+	report func(Problem)) {
 	effects := map[string]Effect{}
 	for _, tool := range metadata.Tools {
 		effects[tool.ID] = tool.Effect
@@ -998,9 +1008,9 @@ func (c *Config) validateTools(name, provider string, metadata ProviderMetadata,
 	}
 	legacy := c.Connections[name].legacyEffects
 	seen := map[string]bool{}
-	for i, tool := range c.Connections[name].Tools {
+	for i, tool := range entries {
 		if IsToolPrefix(tool) {
-			c.validateToolPrefix(name, provider, i, tool, metadata, seen[tool], report)
+			c.validateToolPrefix(name, provider, field, i, tool, metadata, seen[tool], report)
 			seen[tool] = true
 			continue
 		}
@@ -1009,21 +1019,21 @@ func (c *Config) validateTools(name, provider string, metadata ProviderMetadata,
 		case slices.Contains(metadata.RemovedTools, tool):
 			// Ignored, and named by ToolWarnings.
 		case registered && seen[tool]:
-			report(problem(SectionConnections, name, "tools", CodeDuplicateTool,
+			report(problem(SectionConnections, name, field, CodeDuplicateTool,
 				"tool %q is listed more than once", tool).with("tool", tool))
 		case registered && legacy != nil && !slices.Contains(legacy, effect):
-			report(problem(SectionConnections, name, "tools", CodeToolEffectNotPermitted,
+			report(problem(SectionConnections, name, field, CodeToolEffectNotPermitted,
 				"tool %q has effect %s, which the former permissions of the connection do not allow", tool, effect).
 				with("tool", tool).with("effect", string(effect)))
 		case registered:
 		case owners[tool] != "":
-			report(problem(SectionConnections, name, "tools", CodeToolOfOtherProvider,
+			report(problem(SectionConnections, name, field, CodeToolOfOtherProvider,
 				"tool %q belongs to provider %q, not to %q", tool, owners[tool], provider).
 				with("tool", tool).with("owner", owners[tool]).with("provider", provider))
 		default:
-			report(problem(SectionConnections, name, "tools", CodeUnknownToolEntry,
+			report(problem(SectionConnections, name, field, CodeUnknownToolEntry,
 				"entry %d is not a registered tool of provider %q", i+1, provider).
-				refined("tools").at(i+1).with("provider", provider))
+				refined(field).at(i+1).with("provider", provider))
 		}
 		seen[tool] = true
 	}
@@ -1034,21 +1044,21 @@ func (c *Config) validateTools(name, provider string, metadata ProviderMetadata,
 // tool alone would match is as empty as a misspelled one. Like an unknown entry, an entry that is no valid
 // prefix or covers nothing is named by position and never quoted; only a prefix of another provider, which
 // is built from that provider's registered IDs, is.
-func (c *Config) validateToolPrefix(name, provider string, index int, entry string, metadata ProviderMetadata,
-	duplicate bool, report func(Problem)) {
+func (c *Config) validateToolPrefix(name, provider, field string, index int, entry string,
+	metadata ProviderMetadata, duplicate bool, report func(Problem)) {
 	stem, ok := ToolPrefixStem(provider, entry)
 	if !ok {
 		if shape, shaped := toolPrefixShape(entry); shaped {
 			if owner := c.stemOwner(provider, shape); owner != "" {
-				report(problem(SectionConnections, name, "tools", CodeToolOfOtherProvider,
+				report(problem(SectionConnections, name, field, CodeToolOfOtherProvider,
 					"tool prefix %q belongs to provider %q, not to %q", entry, owner, provider).
 					with("tool", entry).with("owner", owner).with("provider", provider))
 				return
 			}
 		}
-		report(problem(SectionConnections, name, "tools", CodeInvalidToolPrefix,
+		report(problem(SectionConnections, name, field, CodeInvalidToolPrefix,
 			"entry %d is not a valid tool prefix of provider %q", index+1, provider).
-			refined("tools").at(index+1).with("provider", provider))
+			refined(field).at(index+1).with("provider", provider))
 		return
 	}
 	covered := 0
@@ -1058,7 +1068,7 @@ func (c *Config) validateToolPrefix(name, provider string, index int, entry stri
 		}
 		covered++
 		if legacy := c.Connections[name].legacyEffects; legacy != nil && !slices.Contains(legacy, tool.Effect) {
-			report(problem(SectionConnections, name, "tools", CodeToolEffectNotPermitted,
+			report(problem(SectionConnections, name, field, CodeToolEffectNotPermitted,
 				"tool prefix %q covers tool %q with effect %s, which the former permissions of the connection do not allow",
 				entry, tool.ID, tool.Effect).with("tool", tool.ID).with("effect", string(tool.Effect)))
 			return
@@ -1066,18 +1076,18 @@ func (c *Config) validateToolPrefix(name, provider string, index int, entry stri
 	}
 	switch {
 	case duplicate:
-		report(problem(SectionConnections, name, "tools", CodeDuplicateTool,
+		report(problem(SectionConnections, name, field, CodeDuplicateTool,
 			"tool prefix %q is listed more than once", entry).with("tool", entry))
 	case covered == 0:
 		if owner := c.stemOwner(provider, stem); owner != "" {
-			report(problem(SectionConnections, name, "tools", CodeToolOfOtherProvider,
+			report(problem(SectionConnections, name, field, CodeToolOfOtherProvider,
 				"tool prefix %q belongs to provider %q, not to %q", entry, owner, provider).
 				with("tool", entry).with("owner", owner).with("provider", provider))
 			return
 		}
-		report(problem(SectionConnections, name, "tools", CodeToolPrefixNoMatch,
+		report(problem(SectionConnections, name, field, CodeToolPrefixNoMatch,
 			"entry %d covers no registered tool of provider %q that a prefix may release", index+1, provider).
-			refined("tools").at(index+1).with("provider", provider))
+			refined(field).at(index+1).with("provider", provider))
 	}
 }
 
@@ -1395,7 +1405,8 @@ func permissionNames() string {
 // effect, it is the effects field, or the provider's default effects when the field is missing so adding a
 // new mutation never grants it silently; an explicitly empty list offers nothing. Selecting tools, the
 // effects are derived from the registered tools it lists, in the order of Effects, and none is stored.
-// Approvals and agent tokens cover exactly these.
+// Approvals and agent tokens cover exactly these. Temporary tools are no part of them, so an effect never
+// changes when one ends.
 func (c *Config) ConnectionEffects(name string) []Effect {
 	conn, ok := c.Connections[name]
 	if !ok {
@@ -1545,13 +1556,14 @@ const (
 // not, why. now is the time the caller reads the clock at; a connection past its active_until refuses like a
 // disabled one, and the package itself never reads the system time. The empty refusal means the connection
 // offers the tool: by effect, the tool's effect is among the connection's effects and it does not require
-// an allow-list; by selected tools, its ID is among them. An unknown connection offers nothing.
+// an allow-list; by selected tools, its ID is among them; in both modes, a temporary tool that runs at now
+// covers it. An unknown connection offers nothing.
 func (c *Config) ConnectionRefusal(name string, tool ToolMetadata, now time.Time) Refusal {
 	conn, ok := c.Connections[name]
 	if !ok {
 		return RefusalNoConnection
 	}
-	if refusal := c.selectionRefusal(conn, name, tool); refusal != "" || !conn.Off(now) {
+	if refusal := c.selectionRefusal(conn, name, tool, now); refusal != "" || !conn.Off(now) {
 		return refusal
 	}
 	return RefusalDisabled
@@ -1559,7 +1571,7 @@ func (c *Config) ConnectionRefusal(name string, tool ToolMetadata, now time.Time
 
 // selectionRefusal is the refusal by the connection's selection alone, ignoring whether it is disabled, so a
 // disabled connection reports connection-disabled only for a tool it would otherwise offer.
-func (c *Config) selectionRefusal(conn Connection, name string, tool ToolMetadata) Refusal {
+func (c *Config) selectionRefusal(conn Connection, name string, tool ToolMetadata, now time.Time) Refusal {
 	// Judged first and without the stored targets and exclusions, which no longer mean what they say.
 	if conn.TargetsOutdated {
 		return RefusalTargetsOutdated
@@ -1567,7 +1579,7 @@ func (c *Config) selectionRefusal(conn Connection, name string, tool ToolMetadat
 	if c.Faulty(name) {
 		return RefusalInvalid
 	}
-	if refusal := c.listRefusal(conn, name, tool); refusal != "" {
+	if refusal := c.listRefusal(conn, name, tool, now); refusal != "" {
 		return refusal
 	}
 	return c.reachRefusal(conn, tool)
@@ -1584,24 +1596,29 @@ func (c *Config) reachRefusal(conn Connection, tool ToolMetadata) Refusal {
 	return ""
 }
 
-// listRefusal is the refusal by effects, tools list, allow-list and local files, before the targets.
-func (c *Config) listRefusal(conn Connection, name string, tool ToolMetadata) Refusal {
+// listRefusal is the refusal by effects, tools list, allow-list, temporary tools and local files, before the
+// targets.
+func (c *Config) listRefusal(conn Connection, name string, tool ToolMetadata, now time.Time) Refusal {
 	var effects []Effect
 	if conn.Tools == nil {
 		effects = c.ConnectionEffects(name)
 	}
-	return listRefusalOf(c.Services[conn.Service].Provider, conn.Tools, effects, conn.Files, tool)
+	return listRefusalOf(c.Services[conn.Service].Provider, conn.Tools, effects, conn.RunningTools(now), conn.Files, tool)
 }
 
-// listRefusalOf is listRefusal for the parts of a connection it reads: effects count only without a tools list.
-func listRefusalOf(provider string, tools []string, effects []Effect, files Files, tool ToolMetadata) Refusal {
-	if tools != nil {
+// listRefusalOf is listRefusal for the parts of a connection it reads: effects count only without a tools list,
+// and running are the temporary tools that still run.
+func listRefusalOf(provider string, tools []string, effects []Effect, running []string, files Files,
+	tool ToolMetadata) Refusal {
+	switch {
+	case ToolListCovers(provider, running, tool):
+	case tools != nil:
 		if !ToolListCovers(provider, tools, tool) {
 			return RefusalToolsList
 		}
-	} else if !slices.Contains(effects, tool.Effect) {
+	case !slices.Contains(effects, tool.Effect):
 		return RefusalEffect
-	} else if tool.RequiresToolAllowList {
+	case tool.RequiresToolAllowList:
 		return RefusalToolAllowList
 	}
 	switch {
@@ -1621,8 +1638,8 @@ func (c *Config) ConnectionAllows(name string, tool ToolMetadata, now time.Time)
 // IdleWarning says why a connection offers no tool at all, or returns "" when it offers at least one. Such
 // a connection is valid and stays configured, but no agent can use it, and discovery counts it among the
 // configured connections of its provider only. The text names the connection and the reason, never a
-// secret, and is the same wherever it is shown.
-func (c *Config) IdleWarning(name string) string {
+// secret, and is the same wherever it is shown. A temporary tool counts while it runs at now.
+func (c *Config) IdleWarning(name string, now time.Time) string {
 	conn, ok := c.Connections[name]
 	if !ok || conn.Disabled || conn.TargetsOutdated || c.Faulty(name) {
 		// A faulty connection and one with outdated targets are reported by Validate. A disabled connection is switched off
@@ -1636,18 +1653,16 @@ func (c *Config) IdleWarning(name string) string {
 		return ""
 	}
 	for _, tool := range metadata.Tools {
-		if c.selectionRefusal(conn, name, tool) == "" {
+		if c.selectionRefusal(conn, name, tool, now) == "" {
 			return ""
 		}
 	}
 	reason := "its effects or tools list allow none of its provider's tools"
-	for _, tool := range metadata.Tools {
-		if c.listRefusal(conn, name, tool) == "" {
-			reason = "its targets reach none of the tools its selection allows"
-			break
-		}
-	}
 	switch {
+	case slices.ContainsFunc(metadata.Tools, func(tool ToolMetadata) bool {
+		return c.listRefusal(conn, name, tool, now) == ""
+	}):
+		reason = "its targets reach none of the tools its selection allows"
 	case conn.Effects != nil && len(conn.Effects) == 0:
 		reason = "its effects are empty ('effects: []')"
 	case conn.Tools != nil && len(conn.Tools) == 0:

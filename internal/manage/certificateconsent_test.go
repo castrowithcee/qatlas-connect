@@ -87,7 +87,7 @@ func TestNoPolicyApprovesUnconfirmedCertificates(t *testing.T) {
 					approveAll(t, w, cfg)
 				}
 				before, after := SnapshotApprovals(w.v, cfg), tt.change(cfg)
-				res := ApproveAfterChange(w.v, before, after, direct, policy)
+				res := ApproveAfterChange(grantedProof(t), w.v, before, after, direct, policy)
 				if len(res.Approved) != 0 || !reflect.DeepEqual(w.open(t, after), []string{"a"}) {
 					t.Errorf("%s, policy %v, direct %q: %+v, want a left open", name, policy, direct, res)
 				}
@@ -112,11 +112,11 @@ func TestNewConnectionNeedsConfirmedCertificates(t *testing.T) {
 		before, after := SnapshotApprovals(w.v, cfg), cfg.Clone()
 		after.Connections["fresh"] = config.Connection{Service: "s-a", Credential: "c-b",
 			Effects: []config.Effect{config.EffectRead}}
-		res := ApproveAfterChange(w.v, before, after, "fresh", ApprovalDirectOnly)
+		res := ApproveAfterChange(grantedProof(t), w.v, before, after, "fresh", ApprovalDirectOnly)
 		if got := len(res.Approved) == 1; got != confirmed {
 			t.Errorf("confirmed %v: %+v", confirmed, res)
 		}
-		if !confirmed && (res.StayedOpen != "fresh" || !strings.Contains(res.StayReason, "certificates")) {
+		if !confirmed && (res.StayedOpen != "fresh" || !strings.Contains(res.StayReason.String(), "certificates")) {
 			t.Errorf("result = %+v, want fresh open for the certificates", res)
 		}
 	}
@@ -130,7 +130,7 @@ func TestOtherChangesKeepCertificatesConfirmed(t *testing.T) {
 		approveAll(t, w, cfg)
 		before, after := SnapshotApprovals(w.v, cfg), cfg.Clone()
 		widen(after, "a")
-		res := ApproveAfterChange(w.v, before, after, "a", policy)
+		res := ApproveAfterChange(grantedProof(t), w.v, before, after, "a", policy)
 		if !reflect.DeepEqual(res.Approved, []string{"a"}) || len(res.CertificatesOpen) != 0 {
 			t.Errorf("policy %v: %+v, want a approved", policy, res)
 		}
@@ -156,7 +156,7 @@ func TestReplacedCertificatesAreNoLongerConfirmed(t *testing.T) {
 	after := back.Clone()
 	after.Connections["fresh"] = config.Connection{Service: "s-a", Credential: "c-b",
 		Effects: []config.Effect{config.EffectRead}}
-	res := ApproveAfterChange(w.v, SnapshotApprovals(w.v, back), after, "fresh", ApprovalSweepNewlyOpened)
+	res := ApproveAfterChange(grantedProof(t), w.v, SnapshotApprovals(w.v, back), after, "fresh", ApprovalSweepNewlyOpened)
 	if len(res.Approved) != 0 {
 		t.Errorf("approved %v for certificates that were replaced", res.Approved)
 	}
@@ -189,16 +189,16 @@ func TestConsentApprovesWhatItShowed(t *testing.T) {
 		"another address":     trusting(saved, "a", "https://other.example.test", certs),
 		"one more":            trusting(saved, "a", "https://moved.example.test", certs+selfSignedPEM(t, "more")),
 	} {
-		if res := ApproveConsented(w.v, before, other, consent); len(res.Approved) != 0 {
+		if res := ApproveConsented(grantedProof(t), w.v, before, other, consent); len(res.Approved) != 0 {
 			t.Errorf("%s: approved %v, want nothing beyond what was shown", what, res.Approved)
 		}
 	}
 	wider := changed.Clone()
 	widen(wider, "a")
-	if res := ApproveConsented(w.v, before, wider, consent); !reflect.DeepEqual(res.Approved, []string{"b"}) {
+	if res := ApproveConsented(grantedProof(t), w.v, before, wider, consent); !reflect.DeepEqual(res.Approved, []string{"b"}) {
 		t.Errorf("approved %v, want only b: a also got a permission", res.Approved)
 	}
-	res := ApproveConsented(w.v, before, changed, consent)
+	res := ApproveConsented(grantedProof(t), w.v, before, changed, consent)
 	if !reflect.DeepEqual(res.Approved, []string{"a"}) || !reflect.DeepEqual(w.open(t, changed), []string{"c"}) {
 		t.Errorf("approved %v, open %v, want a approved and c still open", res.Approved, w.open(t, changed))
 	}
@@ -210,7 +210,7 @@ func TestConsentReplacesUnconfirmedCertificates(t *testing.T) {
 	saved := trusting(w.base, "a", "", selfSignedPEM(t, "unknown"))
 	changed := trusting(w.base, "a", "", selfSignedPEM(t, "device"))
 	consent := CertificateConsentFor(w.v, saved, changed, "s-a")
-	res := ApproveConsented(w.v, SnapshotApprovals(w.v, saved), changed, consent)
+	res := ApproveConsented(grantedProof(t), w.v, SnapshotApprovals(w.v, saved), changed, consent)
 	if !reflect.DeepEqual(res.Approved, []string{"a"}) || len(w.open(t, changed)) != 0 {
 		t.Errorf("approved %v, open %v, want a approved", res.Approved, w.open(t, changed))
 	}

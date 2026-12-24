@@ -133,10 +133,15 @@ func (s *Service) Path() string { return s.store.Path() }
 // SaveConfig writes after only if the file still has revision base (see config.Store.SaveIfUnchanged) and,
 // once saved, logs the connections that differ between before and after. The error is the save's, a
 // *config.ConflictError (errors.Is(err, config.ErrConflict)) when the file changed, and is returned as it
-// is; the warning is the redacted failure of the log, which never undoes the save, and is "" otherwise.
-func (s *Service) SaveConfig(before, after *config.Config, base config.Revision) (warning string, err error) {
+// is; the warning is the redacted failure of the log, which never undoes the save, and is "" otherwise. after
+// loses the expired temporary tools of the connections whose approval the change needs anyway.
+func (s *Service) SaveConfig(proof AdminProof, before, after *config.Config, base config.Revision) (warning string, err error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return "", err
+	}
 	// A tools list that now selects a blocked tool ends its block, so the save does not fail on it.
 	after.ReleaseCoveredBlocks()
+	s.dropExpiredTools(before, after)
 	if err := newNameClash(before, after); err != nil {
 		return "", err
 	}
@@ -144,7 +149,7 @@ func (s *Service) SaveConfig(before, after *config.Config, base config.Revision)
 		return "", err
 	}
 	s.agreed.forget(before, after)
-	return s.RecordConnections(before, after), nil
+	return s.recordConnections(before, after), nil
 }
 
 // CommitSecrets stores the secrets of roles named in values for credential, in the vault when toVault,
@@ -160,8 +165,11 @@ func (s *Service) SaveConfig(before, after *config.Config, base config.Revision)
 // one that a similarly named credential may share (see keepSharedKey). The vault hands out the undo of each
 // write itself, which needs no passphrase. A role missing from values is skipped. offer is asked for a
 // passphrase only when a vault secret here would be the vault's very first.
-func (s *Service) CommitSecrets(cfg *config.Config, base config.Revision, credential string, toVault bool,
+func (s *Service) CommitSecrets(proof AdminProof, cfg *config.Config, base config.Revision, credential string, toVault bool,
 	roles []string, values map[string]string, offer vault.PassphraseFunc) error {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return err
+	}
 	return s.commitSecretSets(cfg, base, []secretSet{{credential: credential, toVault: toVault, roles: roles,
 		values: values}}, offer, nil)
 }
@@ -411,7 +419,15 @@ func (s *Service) lockNote(why, next string, locked bool, err error) string {
 // RecordConnections logs one entry per connection that differs between before and after, once after was
 // saved to the configuration file, and returns the redacted warning to show when that failed ("" otherwise,
 // also when nothing differs). A log failure never undoes the save.
-func (s *Service) RecordConnections(before, after *config.Config) string {
+func (s *Service) RecordConnections(proof AdminProof, before, after *config.Config) (warning string, err error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return "", err
+	}
+	return s.recordConnections(before, after), nil
+}
+
+// recordConnections is RecordConnections after a save the core made itself.
+func (s *Service) recordConnections(before, after *config.Config) string {
 	if len(connlog.Changes(before, after)) == 0 {
 		return ""
 	}
