@@ -59,7 +59,7 @@ func (s *Service) priorApproval(d *decisionState, asked bool) PriorApproval {
 
 // approveAccepted approves the accepted connection in the same step, unless prior says it was open. A
 // failure is no error of the decision: the connection then stays open under Approvals.
-func (s *Service) approveAccepted(ctx context.Context, saved *config.Config, name string, prior PriorApproval,
+func (s *Service) approveAccepted(ctx context.Context, proof AdminProof, saved *config.Config, name string, prior PriorApproval,
 	result *RequestDecisionResult) {
 	if !s.encryptedVaultCredential(saved, name) {
 		return
@@ -73,7 +73,7 @@ func (s *Service) approveAccepted(ctx context.Context, saved *config.Config, nam
 		result.Approval = RequestApproval{State: ApprovalStaysOpen, Detail: "the vault is not unlocked here"}
 		return
 	}
-	res := ApproveAfterChange(s.vault(), ApprovalSnapshot{}, saved, name, ApprovalDirectOnly)
+	res := ApproveAfterChange(proof, s.vault(), ApprovalSnapshot{}, saved, name, ApprovalDirectOnly)
 	if slices.Contains(res.Approved, name) {
 		result.Approval = RequestApproval{State: ApprovalGranted}
 		return

@@ -60,6 +60,7 @@ type Call struct {
 	Request []byte
 	// Waits is set for a call that has the time of 'qconnect wait'.
 	Waits   bool
+	Test    bool // set for a connection test, which runs no tool; see testOperation
 	Secrets *CallSecrets
 }
 

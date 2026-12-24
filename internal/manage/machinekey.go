@@ -44,8 +44,11 @@ func VaultKept(ctx context.Context, v *vault.Vault) bool {
 // in this process (see vault.Vault.ChangeSettings).
 // A vault no longer kept unlocked is locked again: its vault process, started without limits, is locked, and
 // note says so as LockVaultProcess does with why and then, "" when none ran.
-func (s *Service) SetVaultSettings(ctx context.Context, v *vault.Vault, shown, next vault.Settings, why, then string) (
+func (s *Service) SetVaultSettings(ctx context.Context, proof AdminProof, v *vault.Vault, shown, next vault.Settings, why, then string) (
 	note string, err error) {
+	if err := demandProof(v, proof); err != nil {
+		return "", err
+	}
 	if err := v.ChangeSettings(shown, next); err != nil {
 		return "", err
 	}

@@ -241,6 +241,7 @@ func (p *process) config(l limits) kitvaultproc.Config {
 	if p.execute != nil {
 		cfg.LongGroups, cfg.LongOperations = p.callOperations()
 		handlers[opCall] = p.tellCall
+		cfg.LongOperations[opTest] = p.testOperation()
 	}
 	return cfg
 }
@@ -423,6 +424,8 @@ func handoverResult(result kitvaultproc.HandoverResult, verified bool) (string, 
 		return "release-unverified", true
 	case kitvaultproc.HandoverNotVerified:
 		return "release-unverified", true
+	case kitvaultproc.HandoverOlder:
+		return "release-older", true
 	case kitvaultproc.HandoverProgramUnchanged:
 		return "program-unchanged", true
 	case kitvaultproc.HandoverProgramMismatch:

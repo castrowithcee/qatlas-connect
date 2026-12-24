@@ -30,6 +30,8 @@ func trustTestReleaseKey() {
 		panic("the test release key cannot be read: " + err.Error())
 	}
 	releaseKeys = func() []ssh.PublicKey { return []ssh.PublicKey{key} }
+	// A development build takes no handover.
+	version = "v3.0.0"
 }
 
 // vaultClientEnv makes the test binary a client of the vault process of the configuration directory in

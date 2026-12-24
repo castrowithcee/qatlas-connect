@@ -29,7 +29,11 @@ type adminGrant struct {
 	holds func() bool
 }
 
-// withAdminProof is withAdminGuard for a route that calls a core function demanding an AdminProof.
+// withAdminProof wraps a handler that may touch config, keyring, or vault. It runs withSessionGuard first,
+// then serializes the mutation behind writeMu so two concurrent writes from the same coupled session can
+// never interleave, and requires this run's admin approval to be active once it is this one's turn, so a
+// lock of the vault during the write before it counts. Every check fails before next ever runs. Every
+// mutating credential and connection route wraps itself with it.
 func (s *Server) withAdminProof(next func(w http.ResponseWriter, r *http.Request, grant adminGrant)) http.HandlerFunc {
 	return s.withSessionGuard(func(w http.ResponseWriter, r *http.Request) {
 		s.writeMu.Lock()

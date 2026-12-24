@@ -356,7 +356,7 @@ func (m *Model) handleVaultUnlocked(msg vaultUnlockedMsg) tea.Cmd {
 	m.screen = msg.back
 	m.startAdminSession(msg.proof)
 	m.done(tr(tVaultNowUnlocked))
-	m.beginSettingsTakeover()
+	m.beginSettingsTakeover(msg.proof)
 	if m.section == sectionVault && (m.screen == screenForm || m.pagePreview()) && m.formState() == m.pristine {
 		// The update behaviour row can only be read now; rebuilding drops nothing, the form is unedited.
 		back := m.screen

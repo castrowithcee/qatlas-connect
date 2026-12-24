@@ -28,7 +28,7 @@ func TestDeleteCredentialRevokesNothingAfterAForeignChange(t *testing.T) {
 	}
 	f.edit(t, func(c *config.Config) { delete(c.Connections, "envy") })
 
-	out, err := f.svc.DeleteCredential(context.Background(), cfg, rev, "lonely")
+	out, err := f.svc.DeleteCredential(context.Background(), grantedProof(t), cfg, rev, "lonely")
 	if !errors.Is(err, config.ErrConflict) || out.Revocation != nil {
 		t.Errorf("DeleteCredential() = %+v, %v, want a conflict without a revocation", out, err)
 	}

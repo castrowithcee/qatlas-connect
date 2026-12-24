@@ -46,7 +46,7 @@ func wantClash(t *testing.T, err error, other string) {
 func TestANewNameThatSharesAVariableIsRefused(t *testing.T) {
 	for _, kind := range []string{config.CredentialTypeKeyring, config.CredentialTypeEnv} {
 		f := newCredentialFixture(t)
-		_, err := f.svc.CreateCredential(f.cfg, f.rev, f.newCredential("wiki", "Reader", kind))
+		_, err := f.svc.CreateCredential(grantedProof(t), f.cfg, f.rev, f.newCredential("wiki", "Reader", kind))
 		wantClash(t, err, "reader")
 		if !IsInputError(err) || len(f.secrets.entries) != 0 {
 			t.Errorf("%s: input error = %v, keyring = %v", kind, IsInputError(err), f.secrets.entries)
@@ -57,9 +57,9 @@ func TestANewNameThatSharesAVariableIsRefused(t *testing.T) {
 	if err := edited.SetCredential("Reader", config.Credential{Provider: "wiki", Type: config.CredentialTypeKeyring}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.svc.SaveConfig(f.cfg, edited, f.rev)
+	_, err := f.svc.SaveConfig(grantedProof(t), f.cfg, edited, f.rev)
 	wantClash(t, err, "reader")
-	_, err = f.svc.SavePayload(PayloadSave{Previous: f.cfg, Base: f.rev, Candidate: edited, Name: "Reader"})
+	_, err = f.svc.SavePayload(grantedProof(t), PayloadSave{Previous: f.cfg, Base: f.rev, Candidate: edited, Name: "Reader"})
 	wantClash(t, err, "reader")
 	_, err = BuildConnectionCandidate(f.cfg, ConnectionDraft{Provider: "wiki", Service: "site", NewService: true,
 		BaseURL: "https://site.example.test", Credential: "Reader", NewCredential: true,
@@ -99,7 +99,7 @@ func TestARenameInCaseOnlyKeepsTheSecret(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", mode, err)
 		}
-		if _, err := svc.Rename(context.Background(), plan); err != nil {
+		if _, err := svc.Rename(context.Background(), grantedProof(t), plan); err != nil {
 			t.Fatalf("%s: %v", mode, err)
 		}
 		if keys.entries["mail-key.api-key"] != "syn-mail" {
@@ -124,7 +124,7 @@ func TestExistingNamesThatDifferInCaseLoadAndKeepTheirSharedKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := svc.Rename(context.Background(), plan)
+	res, err := svc.Rename(context.Background(), grantedProof(t), plan)
 	if err != nil || len(res.Warnings) != 1 {
 		t.Fatalf("Rename() = %+v, %v", res, err)
 	}
@@ -166,7 +166,7 @@ func TestADeletedSecretIsNeverThatOfACredentialSpelledAlike(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = f.svc.DeleteCredential(context.Background(), cfg, rev, "Lonely")
+		_, err = f.svc.DeleteCredential(context.Background(), grantedProof(t), cfg, rev, "Lonely")
 		if (err != nil) != tt.refused || (f.endpoints.sent("/revoke") == nil) != tt.refused {
 			t.Errorf("%s: DeleteCredential() = %v, revoked = %v", tt.name, err, f.endpoints.sent("/revoke") != nil)
 		}
@@ -207,10 +207,10 @@ func TestASavedSecretNeverReplacesThatOfACredentialSpelledAlike(t *testing.T) {
 			}
 			var err error
 			if way == "SetSecret" {
-				_, err = f.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "Reader",
+				_, err = f.svc.SetSecret(context.Background(), grantedProof(t), cfg, SecretWrite{Name: "Reader",
 					Entry: cfg.Credentials["Reader"], Role: role, Value: "syn-new"})
 			} else {
-				err = f.svc.CommitSecrets(cfg, rev, "Reader", false, []string{role}, map[string]string{role: "syn-new"}, nil)
+				err = f.svc.CommitSecrets(grantedProof(t), cfg, rev, "Reader", false, []string{role}, map[string]string{role: "syn-new"}, nil)
 			}
 			if tt.refused {
 				wantSharedKeyRefusal(t, tt.name+", "+way, err)
@@ -267,7 +267,7 @@ func newTwinFixture(t *testing.T) (*credentialFixture, *config.Config, config.Re
 
 func wantSharedKeyRefusal(t *testing.T, label string, err error) {
 	t.Helper()
-	for _, part := range []string{"nothing was saved", `"Reader"`, `"reader"`, "rename one of them"} {
+	for _, part := range []string{"nothing was saved", `"Reader"`, `"reader"`, `rename "reader" first`} {
 		if err == nil || !strings.Contains(err.Error(), part) {
 			t.Errorf("%s: error = %v, want it to contain %s", label, err, part)
 		}
@@ -281,7 +281,7 @@ func TestAKeyringThatDoesNotAnswerLosesNothing(t *testing.T) {
 	}
 	f.secrets.entries["reader.token-id"] = "syn"
 	f.secrets.readErr["token-id"] = errors.New("locked")
-	if _, err := f.svc.DeleteSecret(context.Background(), f.cfg, f.write("reader", "token-id", "", ApprovalNone)); !errors.Is(err, secret.ErrUnavailable) {
+	if _, err := f.svc.DeleteSecret(context.Background(), grantedProof(t), f.cfg, f.write("reader", "token-id", "", ApprovalNone)); !errors.Is(err, secret.ErrUnavailable) {
 		t.Errorf("DeleteSecret() = %v, want ErrUnavailable", err)
 	}
 	if f.secrets.entries["reader.token-id"] != "syn" {
@@ -313,12 +313,25 @@ func TestARemovedFieldKeepsAKeySharedWithACredentialSpelledAlike(t *testing.T) {
 	if err := edited.SetCredential("Shared", cred); err != nil {
 		t.Fatal(err)
 	}
-	res, err := f.svc.SavePayload(PayloadSave{Previous: cfg, Base: rev, Candidate: edited, Name: "Shared", Editing: "Shared"})
-	if err != nil || len(res.Leftover) != 1 || res.Leftover[0] != "pass" {
+	res, err := f.svc.SavePayload(grantedProof(t), PayloadSave{Previous: cfg, Base: rev, Candidate: edited, Name: "Shared", Editing: "Shared"})
+	if err != nil || len(res.Leftover) != 1 || !strings.Contains(res.Leftover[0], `rename "shared" first`) {
 		t.Errorf("SavePayload() = %+v, %v, want pass left over", res, err)
 	}
 	if f.secrets.entries["shared.pass"] != "syn-pass" {
 		t.Error("the other credential's secret is gone")
+	}
+
+	// The way the warning names.
+	plan, err := f.svc.PlanRename(RenameCredential, "shared", "other", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Rename(t.Context(), grantedProof(t), plan); err != nil {
+		t.Fatal(err)
+	}
+	addFieldAndRemoveIt(t, f.svc, "Shared", "pass")
+	if _, still := f.secrets.entries["shared.pass"]; still || f.secrets.entries["other.pass"] != "syn-pass" {
+		t.Errorf("keyring = %v, want the removed value gone and the renamed credential's kept", f.secrets.entries)
 	}
 }
 
@@ -341,9 +354,9 @@ func TestANewRoleThatSharesAVariableIsRefused(t *testing.T) {
 	if err := switched.SetCredential("Reader", cred); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.svc.SaveConfig(cfg, switched, rev)
+	_, err = f.svc.SaveConfig(grantedProof(t), cfg, switched, rev)
 	wantClash(t, err, "reader")
-	_, err = f.svc.SavePayload(PayloadSave{Previous: cfg, Base: rev, Candidate: switched, Name: "Reader"})
+	_, err = f.svc.SavePayload(grantedProof(t), PayloadSave{Previous: cfg, Base: rev, Candidate: switched, Name: "Reader"})
 	wantClash(t, err, "reader")
 
 	// Roles that clash already stay usable.
@@ -354,7 +367,7 @@ func TestANewRoleThatSharesAVariableIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.SaveConfig(cfg, cfg.Clone(), rev); err != nil {
+	if _, err := f.svc.SaveConfig(grantedProof(t), cfg, cfg.Clone(), rev); err != nil {
 		t.Errorf("saving an unchanged clash: %v", err)
 	}
 }
@@ -385,7 +398,7 @@ func TestImportRefusesNamesThatShareAVariable(t *testing.T) {
 	}
 	for _, mode := range []ImportMode{ImportModeMerge, ImportModeOverwrite} {
 		w := newTransferWorld(t, strings.Replace(twinImport, "format: qatlas-config-export\nformat_version: 1", "version: 4", 1))
-		if _, err := w.svc.ApplyImport(mustPlan(t, w, file, mode)); err != nil {
+		if _, err := w.svc.ApplyImport(grantedProof(t), mustPlan(t, w, file, mode)); err != nil {
 			t.Errorf("%s over the same names: %v", mode, err)
 		}
 	}

@@ -44,7 +44,7 @@ func TestNoPolicyApprovesAnUnnamedChange(t *testing.T) {
 				if openBefore {
 					start = after
 				}
-				res := ApproveAfterChange(w.v, SnapshotApprovals(w.v, start), after, direct, policy)
+				res := ApproveAfterChange(grantedProof(t), w.v, SnapshotApprovals(w.v, start), after, direct, policy)
 				if len(res.Approved) != 0 || !reflect.DeepEqual(w.open(t, after), []string{"a"}) {
 					t.Errorf("policy %v, direct %s, open before %v: %+v, want a left open", policy, direct, openBefore, res)
 				}

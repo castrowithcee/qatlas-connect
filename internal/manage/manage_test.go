@@ -147,7 +147,7 @@ func (f *fixture) credentialsOnDisk(t *testing.T) []string {
 func TestCommitSecretsStoresSecretsAndConfiguration(t *testing.T) {
 	f := newFixture(t)
 	cand, rev := f.candidate(t, "new")
-	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b", "skipped"},
+	err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", false, []string{"a", "b", "skipped"},
 		map[string]string{"a": "value-a", "b": "value-b"}, nil)
 	if err != nil {
 		t.Fatalf("CommitSecrets() = %v", err)
@@ -168,7 +168,7 @@ func TestCommitSecretsConflictWritesNothing(t *testing.T) {
 	if err := f.store.Save(other); err != nil {
 		t.Fatal(err)
 	}
-	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
+	err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
 	if !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("CommitSecrets() = %v, want a conflict", err)
 	}
@@ -187,7 +187,7 @@ func TestCommitSecretsRollsBackOnWriteError(t *testing.T) {
 	f := newFixture(t)
 	f.secrets.setErr["b"] = errors.New("keyring offline")
 	cand, rev := f.candidate(t, "new")
-	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b"},
+	err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", false, []string{"a", "b"},
 		map[string]string{"a": "value-a", "b": "value-b"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "storing the secret for new.b: keyring offline") {
 		t.Fatalf("CommitSecrets() = %v, want the write error", err)
@@ -205,7 +205,7 @@ func TestCommitSecretsRollsBackOnSaveError(t *testing.T) {
 	cand, rev := f.candidate(t, "new")
 	// An entry that does not validate makes the save inside the transaction fail.
 	cand.Credentials["new"] = config.Credential{Type: "no-such-type"}
-	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
+	err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", false, []string{"a"}, map[string]string{"a": "value-a"}, nil)
 	if err == nil {
 		t.Fatal("CommitSecrets() = nil, want the save error")
 	}
@@ -220,7 +220,7 @@ func TestCommitSecretsNamesSecretsThatCannotBeRemoved(t *testing.T) {
 	f.secrets.deleteErr["a"] = errors.New("locked")
 	f.secrets.deleteErr["b"] = secret.ErrNoEntry
 	cand, rev := f.candidate(t, "new")
-	err := f.svc.CommitSecrets(cand, rev, "new", false, []string{"a", "b", "c"},
+	err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", false, []string{"a", "b", "c"},
 		map[string]string{"a": "value-a", "b": "value-b", "c": "value-c"}, nil)
 	if err == nil {
 		t.Fatal("CommitSecrets() = nil, want an error")
@@ -243,7 +243,7 @@ func TestCommitSecretsChecksForwardValuesBeforeWriting(t *testing.T) {
 	}
 	cand := cfg.Clone()
 	cand.Credentials["fwd"] = config.Credential{Type: config.CredentialTypeKeyring, Forward: true, Fields: []string{"user", "pass"}}
-	err = f.svc.CommitSecrets(cand, rev, "fwd", false, []string{"user", "pass"},
+	err = f.svc.CommitSecrets(grantedProof(t), cand, rev, "fwd", false, []string{"user", "pass"},
 		map[string]string{"user": "long-enough-user", "pass": "qzw"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "credential fwd:") || !strings.Contains(err.Error(), `"pass"`) {
 		t.Fatalf("CommitSecrets() = %v, want the forward value refused", err)
@@ -259,7 +259,7 @@ func TestCommitSecretsChecksForwardValuesBeforeWriting(t *testing.T) {
 func TestCommitSecretsVaultWithoutVaultHasNoWarning(t *testing.T) {
 	f := newFixture(t)
 	cand, rev := f.candidate(t, "new")
-	err := f.svc.CommitSecrets(cand, rev, "new", true, []string{"a"}, map[string]string{"a": "value-a"}, nil)
+	err := f.svc.CommitSecrets(grantedProof(t), cand, rev, "new", true, []string{"a"}, map[string]string{"a": "value-a"}, nil)
 	if err != nil {
 		t.Fatalf("CommitSecrets() = %v", err)
 	}
@@ -284,7 +284,7 @@ func TestSaveConfig(t *testing.T) {
 	if err := f.store.Save(other); err != nil {
 		t.Fatal(err)
 	}
-	warning, err := f.svc.SaveConfig(before, after, rev)
+	warning, err := f.svc.SaveConfig(grantedProof(t), before, after, rev)
 	if !errors.Is(err, config.ErrConflict) || warning != "" {
 		t.Fatalf("SaveConfig() = %q, %v, want a conflict and no warning", warning, err)
 	}
@@ -303,7 +303,7 @@ func TestSaveConfig(t *testing.T) {
 	if err := after.SetCredential("second", config.Credential{Type: config.CredentialTypeKeyring}); err != nil {
 		t.Fatal(err)
 	}
-	if warning, err := f.svc.SaveConfig(before, after, rev); err != nil || warning != "" {
+	if warning, err := f.svc.SaveConfig(grantedProof(t), before, after, rev); err != nil || warning != "" {
 		t.Fatalf("SaveConfig() = %q, %v", warning, err)
 	}
 	if got := f.credentialsOnDisk(t); len(got) != 3 {
@@ -321,7 +321,7 @@ func connections(names ...string) *config.Config {
 
 func TestRecordConnectionsWarnsRedactedAndOnlyOnChange(t *testing.T) {
 	f := newFixture(t)
-	if got := f.svc.RecordConnections(connections("a"), connections("a")); got != "" {
+	if got := f.svc.recordConnections(connections("a"), connections("a")); got != "" {
 		t.Errorf("RecordConnections() without a change = %q, want none", got)
 	}
 	// A file where the log directory belongs makes every append fail.
@@ -332,12 +332,12 @@ func TestRecordConnectionsWarnsRedactedAndOnlyOnChange(t *testing.T) {
 	if err := os.WriteFile(logs, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	plain := f.svc.RecordConnections(connections(), connections("a"))
+	plain := f.svc.recordConnections(connections(), connections("a"))
 	if !strings.HasPrefix(plain, "warning: ") || !strings.Contains(plain, "the change was saved") {
 		t.Fatalf("RecordConnections() = %q, want the unredacted warning", plain)
 	}
 	f.red.Add("the change was saved")
-	redacted := f.svc.RecordConnections(connections(), connections("a"))
+	redacted := f.svc.recordConnections(connections(), connections("a"))
 	if strings.Contains(redacted, "the change was saved") || !strings.Contains(redacted, redact.Marker) {
 		t.Errorf("RecordConnections() = %q, want the warning redacted", redacted)
 	}
@@ -353,7 +353,7 @@ func TestNilRedactorLeavesWarningsUnchanged(t *testing.T) {
 	if err := os.WriteFile(logs, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := svc.RecordConnections(connections(), connections("a")); !strings.HasPrefix(got, "warning: ") {
+	if got := svc.recordConnections(connections(), connections("a")); !strings.HasPrefix(got, "warning: ") {
 		t.Errorf("RecordConnections() = %q", got)
 	}
 }
@@ -438,7 +438,7 @@ func TestSaveConfigKeepsStableIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := f.svc.SaveConfig(before, after, rev); err != nil {
+	if _, err := f.svc.SaveConfig(grantedProof(t), before, after, rev); err != nil {
 		t.Fatalf("SaveConfig() = %v", err)
 	}
 

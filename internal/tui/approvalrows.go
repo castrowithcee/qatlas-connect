@@ -80,10 +80,10 @@ type approvalSweepMsg struct {
 // once the write lands, and never carries a secret value.
 //
 // A certificate the person agreed to in this window counts for direct (see manage.Service.Agree).
-func (m *Model) autoApprove(before manage.ApprovalSnapshot, direct string) tea.Cmd {
+func (m *Model) autoApprove(proof manage.AdminProof, before manage.ApprovalSnapshot, direct string) tea.Cmd {
 	svc, v, cfg := m.svc, m.secrets.Vault(), m.cfg
 	return m.sweep(before, func() manage.ApprovalResult {
-		return svc.ApproveSaved(v, before, cfg, direct)
+		return svc.ApproveSaved(proof, v, before, cfg, direct)
 	})
 }
 

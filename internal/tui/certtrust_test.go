@@ -18,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
@@ -300,7 +301,7 @@ func TestCertificatesOfAServiceWithoutConnectionsAreAsked(t *testing.T) {
 		Effects: []config.Effect{config.EffectRead}}))
 	mustNoError(t, w.store.Save(cfg))
 	mustNoError(t, w.m.reloadConfig())
-	deliver(w.m, w.m.autoApprove(before, "first"))
+	deliver(w.m, w.m.autoApprove(managetest.Proof(t), before, "first"))
 	saved, _ := w.saved(t)
 	if saved.Services["nas"].CACertificates != certs || !isApproved(t, w.dir, certTrustPassphrase, saved, "first") {
 		t.Errorf("service %+v, status %q, want the first connection approved", saved.Services["nas"], w.m.said())

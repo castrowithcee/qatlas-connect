@@ -92,7 +92,7 @@ func TestNoSaveApprovesAnAddressChangedBefore(t *testing.T) {
 		widened := moved.Clone()
 		widen(widened, "work")
 		for _, policy := range []ApprovalPolicy{ApprovalSweepNewlyOpened, ApprovalDirectOnly} {
-			res := ApproveAfterChange(w.v, SnapshotApprovals(w.v, moved), widened, "work", policy)
+			res := ApproveAfterChange(grantedProof(t), w.v, SnapshotApprovals(w.v, moved), widened, "work", policy)
 			if len(res.Approved) != 0 || !strings.Contains(res.StayReason.String(), "address ") {
 				t.Errorf("%s: ApproveAfterChange(%v) = %+v, want it open for the address", name, policy, res)
 			}
@@ -121,7 +121,7 @@ func TestCheckCertificatesAtEveryAddress(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w, _ := mailWorld(t)
 			cfg := at(w.base, tt.receive, tt.send, tt.certs)
-			res := ApproveOnEncrypt(t.Context(), w.v, func() (*config.Config, error) { return cfg, nil })
+			res := ApproveOnEncrypt(t.Context(), grantedProof(t), w.v, func() (*config.Config, error) { return cfg, nil })
 			var got []CertificateVerdict
 			for _, check := range res.Certificates {
 				got = append(got, check.Verdict)
@@ -144,16 +144,16 @@ func TestAConsentCoversTheAddressesItNames(t *testing.T) {
 		t.Fatalf("consent = %+v, want both addresses named", consent)
 	}
 	elsewhere := at(w.base, receiveAt, "smtps://b.example.test:465", certs)
-	if res := ApproveConsented(w.v, SnapshotApprovals(w.v, w.base), elsewhere, consent); len(res.Approved) != 0 {
+	if res := ApproveConsented(grantedProof(t), w.v, SnapshotApprovals(w.v, w.base), elsewhere, consent); len(res.Approved) != 0 {
 		t.Errorf("approved %v at an address the question did not name", res.Approved)
 	}
 	alone := consent
 	alone.Connections = nil
-	svc.Agree(alone)
+	svc.Agree(grantedProof(t), alone)
 	if !svc.agreed.holds(serviceTrust(trusted, "mail")) || svc.agreed.holds(serviceTrust(elsewhere, "mail")) {
 		t.Error("the yes of this process does not count for exactly the addresses it was given for")
 	}
-	if res := ApproveConsented(w.v, SnapshotApprovals(w.v, w.base), trusted, consent); !slices.Equal(res.Approved, []string{"work"}) {
+	if res := ApproveConsented(grantedProof(t), w.v, SnapshotApprovals(w.v, w.base), trusted, consent); !slices.Equal(res.Approved, []string{"work"}) {
 		t.Errorf("approved %v, want the connection the yes was given for", res.Approved)
 	}
 	draft := ConnectionDraft{Provider: "testmail", Consent: consent, Addresses: map[string]string{"receive": receiveAt, "send": sendAt}}
@@ -178,7 +178,7 @@ func TestTrustServerAddressByAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg = at(cfg, mailDevice(t, one, config.AddressIMAPS), mailDevice(t, two, config.AddressSMTPS), oldPEM)
-	if _, err := svc.SaveConfig(cfg, cfg, rev); err != nil {
+	if _, err := svc.SaveConfig(grantedProof(t), cfg, cfg, rev); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct{ purpose, want string }{{"receive", onePEM}, {"send", onePEM + twoPEM}} {
@@ -189,7 +189,7 @@ func TestTrustServerAddressByAddress(t *testing.T) {
 		if check.Finding != provider.CertificateUnknown || check.Purpose != step.purpose {
 			t.Fatalf("%s: check = %+v", step.purpose, check)
 		}
-		saved, err := svc.TrustServer(cfg, rev, check)
+		saved, err := svc.TrustServer(grantedProof(t), cfg, rev, check)
 		if err != nil || saved.Config.Services["mail"].CACertificates != step.want {
 			t.Fatalf("%s: TrustServer() = %v, certificates %q", step.purpose, err, saved.Config.Services["mail"].CACertificates)
 		}
@@ -233,7 +233,7 @@ func TestAYesKeepsOnlyCertificatesAPersonAgreedTo(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			saved, err := svc.TrustServer(cfg, rev, svc.CheckServerAddress(t.Context(), "work", nil, "receive"))
+			saved, err := svc.TrustServer(grantedProof(t), cfg, rev, svc.CheckServerAddress(t.Context(), "work", nil, "receive"))
 			if err != nil || saved.Config.Services["mail"].CACertificates != tt.want {
 				t.Fatalf("TrustServer() = %v, certificates %q, want %q", err, saved.Config.Services["mail"].CACertificates, tt.want)
 			}
@@ -245,7 +245,7 @@ func TestAYesKeepsOnlyCertificatesAPersonAgreedTo(t *testing.T) {
 func TestAddressesSurviveExportAndImport(t *testing.T) {
 	_, svc := mailWorld(t)
 	file := filepath.Join(t.TempDir(), "export.yaml")
-	if _, err := svc.ExportConfig(ExportSelection{All: true}, file); err != nil {
+	if _, err := svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, file); err != nil {
 		t.Fatal(err)
 	}
 	store := config.NewStore(filepath.Join(t.TempDir(), "config.yaml"), mailCatalog{})
@@ -254,7 +254,7 @@ func TestAddressesSurviveExportAndImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := target.ApplyImport(plan); err != nil {
+	if _, err := target.ApplyImport(grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := store.Load()

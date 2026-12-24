@@ -174,11 +174,13 @@ func (s *Server) renderPayload(w http.ResponseWriter, cfg *config.Config, data p
 	}
 }
 
-// handleCreatePayload and handleSavePayload are the one write of the payload form, behind withAdminGuard.
-func (s *Server) handleCreatePayload(w http.ResponseWriter, r *http.Request) {
-	s.savePayload(w, r, false)
+// handleCreatePayload and handleSavePayload are the one write of the payload form, behind withAdminProof.
+func (s *Server) handleCreatePayload(w http.ResponseWriter, r *http.Request, grant adminGrant) {
+	s.savePayload(w, r, grant.proof, false)
 }
-func (s *Server) handleSavePayload(w http.ResponseWriter, r *http.Request) { s.savePayload(w, r, true) }
+func (s *Server) handleSavePayload(w http.ResponseWriter, r *http.Request, grant adminGrant) {
+	s.savePayload(w, r, grant.proof, true)
+}
 
 // newPayloadProblem is why a new payload credential cannot be called name and kept in storage, "" when it can.
 func newPayloadProblem(cfg *config.Config, name, storage string, unusable keyringProbe) string {
@@ -197,7 +199,7 @@ func newPayloadProblem(cfg *config.Config, name, storage string, unusable keyrin
 // savePayload checks the form against a candidate configuration, the core's Validate and the value rule, and
 // then commits the values and the configuration entry together through manage.Service.CommitSecrets. Values the form
 // left empty keep what is stored; the stored value of a removed field is deleted after the commit.
-func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) {
+func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, proof manage.AdminProof, edit bool) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -321,7 +323,7 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 	if edit {
 		editing = name
 	}
-	saved, err := s.svc.SavePayload(manage.PayloadSave{
+	saved, err := s.svc.SavePayload(proof, manage.PayloadSave{
 		Previous: cfg, Base: rev, Candidate: candidate, Name: name, Editing: editing,
 		Roles: roles, Values: values, Offer: vaultOfferFromForm(r),
 	})
@@ -334,11 +336,11 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 		return
 	}
 	warning := saved.Warning
-	for _, f := range saved.Leftover {
+	for _, note := range saved.Leftover {
 		if warning != "" {
 			warning += "; "
 		}
-		warning += manage.LeftoverNote(name, f)
+		warning += note
 	}
 
 	flag := "?saved=1"
@@ -355,7 +357,7 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 // handleSetForward saves the forward_secrets list of an existing connection. It writes the configuration only
 // and never approves: a changed release of a connection that was approved stays open until a person approves
 // it with `qconnect vault approve` or in the TUI's Approvals section.
-func (s *Server) handleSetForward(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSetForward(w http.ResponseWriter, r *http.Request, grant adminGrant) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -375,7 +377,7 @@ func (s *Server) handleSetForward(w http.ResponseWriter, r *http.Request) {
 		fail(errConfigChanged)
 		return
 	}
-	saved, err := s.svc.SaveForwardRelease(cfg, rev, name, r.PostForm["forward"])
+	saved, err := s.svc.SaveForwardRelease(grant.proof, cfg, rev, name, r.PostForm["forward"])
 	if err != nil {
 		var refused *manage.RefusedReleaseError
 		if errors.As(err, &refused) {

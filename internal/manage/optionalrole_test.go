@@ -77,7 +77,7 @@ func TestCreateCredentialLeavesAnOptionalRoleEmpty(t *testing.T) {
 	for _, storage := range []string{config.CredentialTypeKeyring, config.CredentialTypeVault} {
 		t.Run(storage, func(t *testing.T) {
 			f := newOptionalFixture(t)
-			_, err := f.svc.CreateCredential(f.cfg, f.rev, NewCredential{Name: "key", Provider: "site", Type: storage,
+			_, err := f.svc.CreateCredential(grantedProof(t), f.cfg, f.rev, NewCredential{Name: "key", Provider: "site", Type: storage,
 				Secrets: map[string]string{"token": secToken, "password": ""}})
 			if err != nil {
 				t.Fatalf("CreateCredential() = %v", err)
@@ -93,7 +93,7 @@ func TestCreateCredentialLeavesAnOptionalRoleEmpty(t *testing.T) {
 
 	t.Run("keyring with the optional role", func(t *testing.T) {
 		f := newOptionalFixture(t)
-		_, err := f.svc.CreateCredential(f.cfg, f.rev, NewCredential{Name: "key", Provider: "site",
+		_, err := f.svc.CreateCredential(grantedProof(t), f.cfg, f.rev, NewCredential{Name: "key", Provider: "site",
 			Type: config.CredentialTypeKeyring, Secrets: map[string]string{"token": secToken, "password": secPassword}})
 		if err != nil || f.secrets.entries["key.password"] != secPassword {
 			t.Fatalf("CreateCredential() = %v, entries %v", err, f.secrets.entries)
@@ -102,7 +102,7 @@ func TestCreateCredentialLeavesAnOptionalRoleEmpty(t *testing.T) {
 
 	t.Run("env", func(t *testing.T) {
 		f := newOptionalFixture(t)
-		_, err := f.svc.CreateCredential(f.cfg, f.rev, NewCredential{Name: "key", Provider: "site",
+		_, err := f.svc.CreateCredential(grantedProof(t), f.cfg, f.rev, NewCredential{Name: "key", Provider: "site",
 			Type: config.CredentialTypeEnv, EnvNames: map[string]string{"token": "SITE_TOKEN", "password": ""}})
 		if err != nil {
 			t.Fatalf("CreateCredential() = %v", err)
@@ -115,7 +115,7 @@ func TestCreateCredentialLeavesAnOptionalRoleEmpty(t *testing.T) {
 	t.Run("a required role is still missing", func(t *testing.T) {
 		f := newOptionalFixture(t)
 		var missing *MissingValueError
-		_, err := f.svc.CreateCredential(f.cfg, f.rev, NewCredential{Name: "key", Provider: "site",
+		_, err := f.svc.CreateCredential(grantedProof(t), f.cfg, f.rev, NewCredential{Name: "key", Provider: "site",
 			Type: config.CredentialTypeKeyring, Secrets: map[string]string{"password": secPassword}})
 		if !errors.As(err, &missing) || missing.Role != "token" || len(f.secrets.entries) != 0 {
 			t.Fatalf("CreateCredential() = %v, entries %v, want token missing and nothing written", err, f.secrets.entries)
@@ -142,7 +142,7 @@ func TestConnectionSetupLeavesAnOptionalRoleEmpty(t *testing.T) {
 		if err := cand.MissingSecret(map[string]string{"password": secPassword}); !errors.As(err, &missing) || missing.Role != "token" {
 			t.Errorf("MissingSecret() = %v, want token missing", err)
 		}
-		if _, err := f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, map[string]string{"token": secToken, "password": ""}, nil); err != nil {
+		if _, err := f.svc.SaveConnectionSetup(grantedProof(t), f.cfg, cand, f.rev, map[string]string{"token": secToken, "password": ""}, nil); err != nil {
 			t.Fatalf("SaveConnectionSetup() = %v", err)
 		}
 		if fmt.Sprint(f.secrets.entries) != fmt.Sprintf("map[key.token:%s]", secToken) || len(f.secrets.sets) != 1 {
@@ -289,7 +289,7 @@ func TestTransferCarriesAnOptionalRole(t *testing.T) {
 	if got := fmt.Sprint(plan.SecretRoles); got != "map[bare:[token] full:[password token]]" {
 		t.Errorf("SecretRoles = %s", got)
 	}
-	if _, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeKeyring}); err != nil {
+	if _, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeKeyring}); err != nil {
 		t.Fatalf("ApplyImportWith() = %v", err)
 	}
 	if dst.secrets.entries["full.password"] != secPassword || dst.secrets.entries["bare.token"] != secToken {

@@ -130,11 +130,11 @@ func TestManagementChangesReachTheRunningVaultProcess(t *testing.T) {
 	w.wantUnapproved(t, "mail")
 	w.approve(t, "mail", "spare")
 
-	if _, err := w.svc.SetSecret(context.Background(), w.load(), w.write("mail-key", "synthetic-changed")); err != nil {
+	if _, err := w.svc.SetSecret(context.Background(), grantedProof(t), w.load(), w.write("mail-key", "synthetic-changed")); err != nil {
 		t.Fatal(err)
 	}
 	w.want(t, "mail", "synthetic-changed")
-	if _, err := w.svc.DeleteSecret(ctx, w.load(), w.write("spare-key", "")); err != nil {
+	if _, err := w.svc.DeleteSecret(ctx, grantedProof(t), w.load(), w.write("spare-key", "")); err != nil {
 		t.Fatal(err)
 	}
 	w.want(t, "spare", "")
@@ -150,7 +150,7 @@ func createInProcess(t *testing.T, w processWorld) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.svc.CreateCredential(cfg, rev, NewCredential{Name: "fresh-key", Provider: "mail",
+	if _, err := w.svc.CreateCredential(grantedProof(t), cfg, rev, NewCredential{Name: "fresh-key", Provider: "mail",
 		Type: config.CredentialTypeVault, Secrets: map[string]string{"api-key": "fresh"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func renameInProcess(t *testing.T, w processWorld) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.svc.Rename(context.Background(), plan); err != nil {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	w.want(t, "mail", "synthetic-changed")
@@ -187,7 +187,7 @@ func importInProcess(t *testing.T, w processWorld) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
+	if _, err := w.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
 		t.Fatal(err)
 	}
 	w.wantUnapproved(t, "mail")
@@ -224,7 +224,7 @@ func TestASecretStoredWhileLockedIsServedAfterTheUnlock(t *testing.T) {
 		t.Fatalf("Lock() = %v", err)
 	}
 	w.use(vault.New(w.dir))
-	if _, err := w.svc.SetSecret(context.Background(), w.load(), w.write("mail-key", "synthetic-queued")); err != nil {
+	if _, err := w.svc.SetSecret(context.Background(), grantedProof(t), w.load(), w.write("mail-key", "synthetic-queued")); err != nil {
 		t.Fatalf("SetSecret() on the locked vault = %v", err)
 	}
 	if state, err := w.v.State(); err != nil || state != vault.StateLocked {

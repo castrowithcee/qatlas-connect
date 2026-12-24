@@ -80,7 +80,7 @@ func TestHandoverLimitIsNotBelowTheProgramLimitOfTheCI(t *testing.T) {
 	trusted := releasetest.NewSigner(t)
 	tv := newTestVault(t)
 	_, client := tv.serve(t, ServerOptions{TrustedKeys: []ssh.PublicKey{trusted.PublicKey()},
-		ConfigPath: filepath.Join(tv.dir, "config.yaml")})
+		ConfigPath: filepath.Join(tv.dir, "config.yaml"), Version: "v9.9.9"})
 	files := writeRelease(t, []byte("synthetic program"), trusted)
 	if err := os.Truncate(files.Archive, int64(size)); err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestASecondHandoverIsBusyAndLocksNothing(t *testing.T) {
 	trusted := releasetest.NewSigner(t)
 	tv := newTestVault(t)
 	_, client := tv.serve(t, ServerOptions{TrustedKeys: []ssh.PublicKey{trusted.PublicKey()},
-		ConfigPath: filepath.Join(tv.dir, "config.yaml")})
+		ConfigPath: filepath.Join(tv.dir, "config.yaml"), Version: "v9.9.9"})
 	ctx := withTimeout(t)
 	files := writeRelease(t, []byte("synthetic program"), trusted)
 	_, first, err := client.PrepareHandover(ctx, files)
@@ -132,7 +132,8 @@ func TestRefusedHandoversAreLoggedAsBefore(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tv := newTestVault(t)
 			server, client := tv.serve(t, ServerOptions{KeepLog: true, RetentionDays: 90,
-				TrustedKeys: []ssh.PublicKey{trusted.PublicKey()}, ConfigPath: filepath.Join(tv.dir, "config.yaml")})
+				TrustedKeys: []ssh.PublicKey{trusted.PublicKey()}, ConfigPath: filepath.Join(tv.dir, "config.yaml"),
+				Version: "v9.9.9"})
 			ctx := withTimeout(t)
 			behaviour, handover, err := client.PrepareHandover(ctx, writeRelease(t, []byte("synthetic program"), tc.signer))
 			if tc.commit {
@@ -151,6 +152,46 @@ func TestRefusedHandoversAreLoggedAsBefore(t *testing.T) {
 			}
 			if got, want := handoverLog(t, tv.vault.Dir()), []string{tc.logged}; !slices.Equal(got, want) {
 				t.Fatalf("the handover entries = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// The vault is handed over only to a release at least as new as the running program; writeRelease's is
+// v9.9.9. A program without a release version hands over to none.
+func TestHandoverOnlyGoesToAReleaseNotOlder(t *testing.T) {
+	trusted := releasetest.NewSigner(t)
+	for running, refusedFor := range map[string]kitvaultproc.HandoverReason{
+		"v9.9.9":       "",
+		"v9.9.8":       "",
+		"v9.9.9-rc.1":  "",
+		"v9.9.10-rc.1": kitvaultproc.HandoverOlder,
+		"v10.0.0":      kitvaultproc.HandoverOlder,
+		"dev":          kitvaultproc.HandoverNotVerified,
+	} {
+		t.Run(running, func(t *testing.T) {
+			tv := newTestVault(t)
+			server, client := tv.serve(t, ServerOptions{TrustedKeys: []ssh.PublicKey{trusted.PublicKey()},
+				ConfigPath: filepath.Join(tv.dir, "config.yaml"), Version: running})
+			_, handover, err := client.PrepareHandover(withTimeout(t),
+				writeRelease(t, []byte("synthetic program"), trusted))
+			if handover != nil {
+				defer handover.Close()
+			}
+			if refusedFor == "" {
+				if err != nil || handover == nil {
+					t.Fatalf("PrepareHandover() = %v, %v, want a handover", handover, err)
+				}
+				return
+			}
+			var refused *kitvaultproc.HandoverError
+			if !errors.As(err, &refused) || refused.Reason != refusedFor || !errors.Is(err, ErrHandover) {
+				t.Fatalf("PrepareHandover() = %v, want ErrHandover for %q", err, refusedFor)
+			}
+			select {
+			case <-server.Done():
+			case <-time.After(5 * time.Second):
+				t.Fatal("the process still serves after the refused handover")
 			}
 		})
 	}

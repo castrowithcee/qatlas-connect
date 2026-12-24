@@ -13,6 +13,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -171,7 +172,7 @@ func TestSaveSetupReachesARunningProcess(t *testing.T) {
 		Roles: []string{"token-id", "token-secret"},
 	}
 	secretValues := map[string]string{"token-id": "canary-setup-id-1a2b", "token-secret": "canary-setup-secret-3c4d"}
-	_, err := testService(store, secrets, nil).SaveConnectionSetup(cfg, built, config.RevisionAbsent, secretValues, nil)
+	_, err := testService(store, secrets, nil).SaveConnectionSetup(managetest.Proof(t), cfg, built, config.RevisionAbsent, secretValues, nil)
 	if err != nil {
 		t.Fatalf("SaveConnectionSetup() = %v", err)
 	}

@@ -51,7 +51,7 @@ var updateSurfaces = map[string]func(t *testing.T, dir string, updater *selfupda
 func handoverServer(t *testing.T, dir string, key ssh.PublicKey) *vaultproc.Client {
 	t.Helper()
 	_, client := serveVaultInProcessWith(t, dir, vaultproc.ServerOptions{TrustedKeys: []ssh.PublicKey{key},
-		ConfigPath: configIn(dir)})
+		ConfigPath: configIn(dir), Version: "v3.0.0"})
 	return client
 }
 

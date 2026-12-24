@@ -33,7 +33,8 @@ func runVaultServe(opts *Options, registry *capability.Registry, successor bool)
 	if vaultHandoverPlatform {
 		keys = releaseKeys()
 	}
-	serve := vaultproc.ServeOptions{ConfigPath: path, Successor: successor, TrustedKeys: keys, Clock: invokeLogClock}
+	serve := vaultproc.ServeOptions{ConfigPath: path, Successor: successor, TrustedKeys: keys, Version: version,
+		Clock: invokeLogClock}
 	if invokeInVaultProcess {
 		serve.Execute = executeInvokes(func(path string) (*capability.Registry, *config.Config, error) {
 			cfg, err := config.Load(path, registry)

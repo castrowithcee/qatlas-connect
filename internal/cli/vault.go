@@ -812,7 +812,7 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 		}
 		return err
 	}
-	merged, err := v.UnlockForVaultProcess(passphrase)
+	proof, merged, err := manage.UnlockForVaultProcess(v, passphrase)
 	if err != nil {
 		if errors.Is(err, vault.ErrWrongPassphrase) {
 			return &UsageError{err}
@@ -822,7 +822,7 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 	if _, err := vault.EffectiveSettings(v); errors.Is(err, vault.ErrSettingsUntrusted) {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", err)
 	}
-	offerSettingsTakeover(c, opts, reg, v)
+	offerSettingsTakeover(c, opts, reg, proof, v)
 	mergedText := fmt.Sprintf("merged %d pending %s", merged, plural(merged, "entry", "entries"))
 	notice := pendingApprovalNotice(opts, reg, v)
 
@@ -1056,10 +1056,11 @@ func runVaultEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry) 
 		return err
 	}
 
-	if err := v.Encrypt(passphrase); err != nil {
+	proof, err := manage.EncryptVault(v, passphrase)
+	if err != nil {
 		return classifyUserError(err)
 	}
-	fmt.Fprintln(c.OutOrStdout(), "the vault is encrypted"+approveOnEncrypt(c, opts, reg, v))
+	fmt.Fprintln(c.OutOrStdout(), "the vault is encrypted"+approveOnEncrypt(c, opts, reg, proof, v))
 	fmt.Fprint(c.OutOrStdout(), earlierVaultsText(v))
 	if vaultProcessSupported {
 		fmt.Fprintln(c.OutOrStdout(), "it is locked now; 'qconnect vault unlock' opens it for later commands and agents")
@@ -1071,8 +1072,9 @@ func runVaultEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry) 
 // passphrase was proven a moment ago, and returns what to add to the outcome. From now on the vault hands a
 // secret only to a connection it approved as it is configured now. A configuration that cannot be read
 // approves nothing; the command says so, and the encryption stands.
-func approveOnEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry, v *vault.Vault) string {
-	res := manage.ApproveOnEncrypt(contextOrBackground(c.Context()), v, func() (*config.Config, error) {
+func approveOnEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry, proof manage.AdminProof,
+	v *vault.Vault) string {
+	res := manage.ApproveOnEncrypt(contextOrBackground(c.Context()), proof, v, func() (*config.Config, error) {
 		path, err := config.Path(opts.Config)
 		if err != nil {
 			return nil, err
@@ -1109,7 +1111,8 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 		// Without a terminal nobody can type the passphrase; an agent token may approve instead.
 		return runVaultApproveWithToken(c, opts, reg, names)
 	}
-	if _, err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)
@@ -1227,7 +1230,7 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 			return classifyUserError(err)
 		}
 	}
-	if err := approveNamed(opts, cfg, v, toApprove, out, &doc); err != nil {
+	if err := approveNamed(opts, proof, cfg, v, toApprove, out, &doc); err != nil {
 		return err
 	}
 	for _, name := range already {
@@ -1236,7 +1239,7 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 	}
 
 	if len(names) == 0 && len(stale) > 0 {
-		removed, err := approval.Revoke(v, stale)
+		removed, err := manage.RevokeApprovals(proof, v, stale)
 		if err != nil {
 			return classifyUserError(err)
 		}
@@ -1607,7 +1610,8 @@ func printNote(c *cobra.Command, note string) {
 // overwritten by the plaintext file's copy of it: see vaultmigrate.Plan for how an already-held role is
 // told apart from one still missing, and what a locked vault does to that check.
 func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) error {
-	if _, err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	path, err := config.Path(opts.Config)
@@ -1659,7 +1663,7 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 			"still be there and is not deleted\n", name)
 	}
 
-	if err := vaultmigrate.Write(v, cfg, plan, offerVaultPassphrase); err != nil {
+	if err := manage.WriteMigration(proof, v, cfg, plan, offerVaultPassphrase); err != nil {
 		return classifyUserError(err)
 	}
 
@@ -1673,11 +1677,16 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 	// up first; a failed backup stops here, before config.yaml is touched.
 	before := cfg.Clone()
 	store := config.NewStore(path, reg)
-	if err := vaultmigrate.SwitchCredentials(store, cfg, baseRev, switched); err != nil {
+	if err := manage.SwitchMigrated(proof, v, store, cfg, baseRev, switched); err != nil {
 		return classifyUserError(err)
 	}
 	// A credential that now lives in the vault can open the approval of the connections that read it.
-	if warning := vaultService(opts, store, v).RecordConnections(before, cfg); warning != "" {
+	warning, err := vaultService(opts, store, v).RecordConnections(proof, before, cfg)
+	if err != nil {
+		// The migration is written; what keeps the log from being written is only a warning.
+		warning = "warning: " + err.Error()
+	}
+	if warning != "" {
 		fmt.Fprintln(c.ErrOrStderr(), withQatlasPrefix(warning))
 	}
 

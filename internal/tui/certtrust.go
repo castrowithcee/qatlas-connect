@@ -70,15 +70,25 @@ func (m *Model) answerCertTrust(act action) tea.Cmd {
 		return nil
 	}
 	// The question may have stood longer than the admin session.
-	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.commitConsented(&consent) })
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.commitConsented(proof, &consent) })
 }
 
 // approveConsented is autoApprove after a save the person agreed to certificates for.
-func (m *Model) approveConsented(before manage.ApprovalSnapshot, consent manage.CertificateConsent) tea.Cmd {
+func (m *Model) approveConsented(proof manage.AdminProof, before manage.ApprovalSnapshot, consent manage.CertificateConsent) tea.Cmd {
 	v, cfg := m.secrets.Vault(), m.cfg
 	return m.sweep(before, func() manage.ApprovalResult {
-		return manage.ApproveConsented(v, before, cfg, consent)
+		return manage.ApproveConsented(proof, v, before, cfg, consent)
 	})
 }
 
 func certsDay(c config.CACertificate) string { return c.NotAfter.UTC().Format("2006-01-02") }
+
+// agreeAndApprove remembers the yes of a saved form and approves what it covers.
+func (m *Model) agreeAndApprove(proof manage.AdminProof, before manage.ApprovalSnapshot,
+	consent manage.CertificateConsent) tea.Cmd {
+	if err := m.svc.Agree(proof, consent); err != nil {
+		m.fail = m.redactor.Apply(err.Error())
+		return nil
+	}
+	return m.approveConsented(proof, before, consent)
+}

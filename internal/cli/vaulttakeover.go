@@ -8,6 +8,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -16,7 +17,8 @@ import (
 // shows the old values on stderr, reads the answer from the terminal, and reports the backup of the
 // configuration file on stderr. Nothing goes to stdout, and nothing is a failure of the unlock: a problem is
 // a warning. Without a terminal to answer on nothing is asked and nothing is changed.
-func offerSettingsTakeover(c *cobra.Command, opts *Options, reg *capability.Registry, v *vault.Vault) {
+func offerSettingsTakeover(c *cobra.Command, opts *Options, reg *capability.Registry,
+	proof manage.AdminProof, v *vault.Vault) {
 	stderr := c.ErrOrStderr()
 	warn := func(text string) {
 		fmt.Fprintf(stderr, "qconnect: warning: %s\n", opts.Redactor.Apply(text))
@@ -51,7 +53,7 @@ func offerSettingsTakeover(c *cobra.Command, opts *Options, reg *capability.Regi
 			return
 		}
 	}
-	res, err := take.Apply(yes)
+	res, err := take.Apply(proof, yes)
 	if err != nil {
 		warn(err.Error())
 		return

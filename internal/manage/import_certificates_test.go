@@ -72,14 +72,14 @@ func TestImportWithCertificatesStaysOpen(t *testing.T) {
 		if err != nil {
 			t.Fatalf("PlanImportFile() = %v", err)
 		}
-		res, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault})
+		res, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault})
 		if err != nil {
 			t.Fatalf("ApplyImportWith() = %v", err)
 		}
 		if got := dst.load().Services["mail-svc"].CACertificates; strings.TrimSpace(got) != strings.TrimSpace(certs) {
 			t.Fatalf("imported certificates = %q, want the file's", got)
 		}
-		out := dst.svc.ApproveImport(ctx, res, ApprovalDirectOnly)
+		out := dst.svc.ApproveImport(ctx, grantedProof(t), res, ApprovalDirectOnly)
 		if len(out.Approved) != 0 || out.Err != nil {
 			t.Fatalf("ApproveImport(direct) = %+v, want nothing approved", out)
 		}
@@ -112,14 +112,14 @@ func TestImportReportsInvalidCertificatesAsAProblem(t *testing.T) {
 	if strings.Contains(fmt.Sprintf("%+v", faults), "QUJDREVGR0g") {
 		t.Errorf("faults = %+v, echo the text", faults)
 	}
-	res, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault})
+	res, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault})
 	if err != nil {
 		t.Fatalf("ApplyImportWith() = %v", err)
 	}
 	if got := res.Locked(); len(got) != 1 || got[0] != "mail" {
 		t.Errorf("Locked() = %v, want mail", got)
 	}
-	if out := dst.svc.ApproveImport(ctx, res, ApprovalDirectOnly); len(out.Approved) != 0 {
+	if out := dst.svc.ApproveImport(ctx, grantedProof(t), res, ApprovalDirectOnly); len(out.Approved) != 0 {
 		t.Errorf("ApproveImport() approved %v, want nothing", out.Approved)
 	}
 }
@@ -131,19 +131,19 @@ func TestExportTakesCertificatesAlong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := src.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
+	if _, err := src.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
 		t.Fatal(err)
 	}
 	certs := src.load().Services["mail-svc"].CACertificates
 	out := filepath.Join(t.TempDir(), "export.yaml")
-	if _, err := src.svc.ExportConfig(ExportSelection{All: true}, out); err != nil {
+	if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, out); err != nil {
 		t.Fatal(err)
 	}
 	dst := newImportWorld(t, "")
 	if plan, err = dst.svc.PlanImportFile(ImportSource{Path: out}, ImportModeOverwrite, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dst.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
+	if _, err := dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault}); err != nil {
 		t.Fatal(err)
 	}
 	if got := dst.load().Services["mail-svc"].CACertificates; certs == "" || got != certs {

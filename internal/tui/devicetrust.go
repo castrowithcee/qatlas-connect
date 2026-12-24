@@ -111,11 +111,14 @@ func (m *Model) trustDevice(proof manage.AdminProof, d *deviceQuestion) tea.Cmd 
 	if d.check.Unsaved() {
 		if m.wizard != nil {
 			m.wizard.agreed = d.check.Consent()
-			m.svc.Agree(m.wizard.agreed)
+			if err := m.svc.Agree(proof, m.wizard.agreed); err != nil {
+				m.fail = m.redactor.Apply(err.Error())
+				return nil
+			}
 		}
 		return d.yes(proof)
 	}
-	saved, err := m.svc.TrustServer(m.cfg, m.rev, d.check)
+	saved, err := m.svc.TrustServer(proof, m.cfg, m.rev, d.check)
 	if err != nil {
 		if !m.conflicted(err) {
 			m.fail = m.redactor.Apply(err.Error())
@@ -144,7 +147,7 @@ func (m *Model) trustDevice(proof manage.AdminProof, d *deviceQuestion) tea.Cmd 
 		m.toast, m.warning = toast, warning
 		return cmd
 	}
-	sweep := m.approveConsented(saved.Before, saved.Consent)
+	sweep := m.approveConsented(proof, saved.Before, saved.Consent)
 	if sweep == nil {
 		return next()
 	}

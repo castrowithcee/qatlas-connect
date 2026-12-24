@@ -33,9 +33,12 @@ type ServiceCertsSaved struct {
 // approved service stay open until a person approves them, since the certificates are part of their approval; a
 // surface that asked the person approves them with ApproveConsented. Text the configuration refuses is a
 // *RefusedCertificatesError; a file that changed since rev is a *config.ConflictError. cfg is not changed.
-func (s *Service) SetServiceCertificates(cfg *config.Config, rev config.Revision, name,
+func (s *Service) SetServiceCertificates(proof AdminProof, cfg *config.Config, rev config.Revision, name,
 	pem string) (ServiceCertsSaved, error) {
 	var res ServiceCertsSaved
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	service, ok := cfg.Services[name]
 	if !ok {
 		return res, &config.NotThereError{Kind: "service", Name: name}
@@ -48,7 +51,7 @@ func (s *Service) SetServiceCertificates(cfg *config.Config, rev config.Revision
 	if err := cand.ValidateChange(); err != nil {
 		return res, &RefusedCertificatesError{Err: err}
 	}
-	logged, err := s.SaveConfig(cfg, cand, rev)
+	logged, err := s.SaveConfig(proof, cfg, cand, rev)
 	if err != nil {
 		return res, err
 	}

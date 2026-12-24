@@ -85,8 +85,11 @@ func (shown OpenApprovals) covers(now OpenApprovals) bool {
 // Approve approves every open connection of shown and removes its revocable stale approvals (see
 // approval.Report.RevocableStale). Where cfg or v no longer match shown, it changes nothing and returns
 // ErrOpenApprovalsMoved.
-func (shown OpenApprovals) Approve(cfg *config.Config, v *vault.Vault) (approved []string,
+func (shown OpenApprovals) Approve(proof AdminProof, cfg *config.Config, v *vault.Vault) (approved []string,
 	staleRemoved int, err error) {
+	if err := demandProof(v, proof); err != nil {
+		return nil, 0, err
+	}
 	now, err := ReadOpenApprovals(cfg, v)
 	if err != nil {
 		return nil, 0, err
