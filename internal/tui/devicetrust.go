@@ -123,8 +123,8 @@ func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
 	before := m.rev
 	m.adoptSaved(saved.Config)
 	// The target list and its picker follow this editor's own write, never a change not shown.
-	if m.targetsShown == before {
-		m.targetsShown = m.rev
+	if m.listShown == before {
+		m.listShown = m.rev
 	}
 	if p := m.targetPick; p != nil && p.shown == before {
 		p.shown = m.rev

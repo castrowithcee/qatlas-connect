@@ -196,7 +196,7 @@ func (m *Model) startPick(kind string) tea.Cmd {
 			ki = i
 		}
 	}
-	p := &targetPick{connection: connection, draft: draft, shown: m.targetsShown, marks: map[string]config.TargetEntry{}}
+	p := &targetPick{connection: connection, draft: draft, shown: m.listShown, marks: map[string]config.TargetEntry{}}
 	p.levels = []*pickLevel{m.newPickLevel(p, roots, ki, "", "")}
 	m.targetPick = p
 	m.clearMessages()
@@ -240,7 +240,7 @@ func (m *Model) startResolve(rawURL string) (tea.Cmd, bool) {
 	if !ok {
 		return nil, false
 	}
-	p := &targetPick{connection: connection, draft: draft, shown: m.targetsShown, url: rawURL, marks: map[string]config.TargetEntry{}}
+	p := &targetPick{connection: connection, draft: draft, shown: m.listShown, url: rawURL, marks: map[string]config.TargetEntry{}}
 	p.levels = []*pickLevel{m.newPickLevel(p, []string{"URL"}, 0, "", "")}
 	m.targetPick = p
 	m.clearMessages()
