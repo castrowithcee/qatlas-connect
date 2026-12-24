@@ -2,9 +2,11 @@ package web
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -366,4 +368,43 @@ func approvalChangeHasField(c approval.Change, field string) bool {
 		}
 	}
 	return false
+}
+
+// Why a release list was not saved stands as the error of the page, never as the outcome of a test.
+func TestRefusedForwardListIsAnErrorNotATestResult(t *testing.T) {
+	w := newTemporaryWorld(t)
+	form := payloadCreateForm(t, w.s, w.cookie, url.Values{"storage": {"vault"}})
+	if rec := w.s.postForm(t, "/credentials/new/payload", w.s.addr, w.cookie, "http://"+w.s.addr, w.csrf, form); rec.Code != http.StatusSeeOther {
+		t.Fatalf("create status = %d, body: %s", rec.Code, rec.Body.String())
+	}
+	current := extractHiddenValue(t, w.page("/connections/shelf-conn"), "cfgver")
+	// A file where the backups belong makes every save fail.
+	backups := filepath.Join(filepath.Dir(w.store.Path()), "backups")
+	if err := os.RemoveAll(backups); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(backups, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct{ cfgver, forward, want string }{
+		"changed configuration": {"stale", "shared", errConfigChanged},
+		"refused release":       {current, "shelf-cred", "shelf-cred"},
+		"failed save":           {current, "shared", "backup"},
+	} {
+		rec := w.s.postForm(t, "/connections/shelf-conn/forward", w.s.addr, w.cookie, "http://"+w.s.addr, w.csrf,
+			url.Values{"cfgver": {tc.cfgver}, "forward": {tc.forward}})
+		page := rec.Body.String()
+		_, after, found := strings.Cut(page, `<p class="notice notice-error" role="alert">`)
+		reason, _, _ := strings.Cut(after, "</p>")
+		if rec.Code != http.StatusOK || !found || !strings.Contains(html.UnescapeString(reason), tc.want) {
+			t.Errorf("%s: status %d, error = %q, want it to name %q", name, rec.Code, reason, tc.want)
+		}
+		_, section, found := strings.Cut(page, `<h2 id="test-heading">`)
+		if !found || strings.Contains(section, `role="status"`) || strings.Contains(html.UnescapeString(section), tc.want) {
+			t.Errorf("%s: the test section shows more than its form:\n%s", name, section)
+		}
+	}
+	if got := w.load().Connections["shelf-conn"].ForwardSecrets; len(got) != 0 {
+		t.Errorf("forward_secrets = %v, want none", got)
+	}
 }
