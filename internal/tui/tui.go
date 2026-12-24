@@ -48,6 +48,8 @@ type testDoneMsg struct {
 	id    int
 	class provider.Class
 	err   string
+	// note is the tester's own explanation of a failed class.
+	note string
 	// servers is what stands behind a failed secure connection, nil for any other outcome.
 	servers serverFindings
 }
@@ -769,6 +771,10 @@ type Model struct {
 	drawn, verified bool
 	// tooSmall is set while the workspace is replaced by the size notice, which has nothing to click.
 	tooSmall bool
+	// formTight tells that the rows of the form have less than formMinRows, see formTail.
+	formTight bool
+	// tailCut tells that the notes and warnings below the form are cut to one line, see formTail.
+	tailCut bool
 	// oneFooterRow keeps the footer to one line, see renderFrame.
 	oneFooterRow bool
 	// selection is the text the mouse drags over in the parts of the kit; every key ends it.
@@ -2614,6 +2620,10 @@ func (m *Model) testConnection(name string) tea.Cmd {
 	return func() tea.Msg {
 		class, err := tester(ctx, name)
 		msg := testDoneMsg{id: id, class: class}
+		var failed *provider.TestFailure
+		if errors.As(err, &failed) {
+			msg.note, err = failed.Text, nil
+		}
 		if err != nil {
 			msg.err = connectionTestError(err)
 			// A connection that waits for approval never reaches its server; where it trusts certificates,
@@ -2670,7 +2680,7 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
-	m.testNote = ""
+	m.testNote = m.redactor.Apply(done.note)
 	if done.err != "" {
 		m.failTest(done)
 		return
@@ -2679,9 +2689,20 @@ func (m *Model) finishTest(done testDoneMsg) {
 		if m.testScreen() && m.askDevices(m.testRound(), done.servers) {
 			return
 		}
-		m.testNote = m.serverNote(done.servers.main())
+		m.testNote = m.withServerNote(m.testNote, done.servers.main())
 	}
 	m.testClass = done.class
+}
+
+// withServerNote adds what was read about a certificate to the tester's own explanation, if it has one.
+func (m *Model) withServerNote(own string, f serverFinding) string {
+	switch {
+	case own == "":
+		return m.serverNote(f)
+	case f.check.Finding == provider.CertificateTrusted, f.check.Finding == provider.CertificateUnread:
+		return own
+	}
+	return own + ". " + m.serverNote(f)
 }
 
 // failTest shows why the test could not run. Where the server of a connection that waits for approval was
@@ -3763,7 +3784,7 @@ func (m *Model) renderFrame() string {
 	m.syncChoice()
 	m.oneFooterRow = false
 	view := m.drawFrame()
-	if m.tooSmall {
+	if m.tooSmall || m.formTight && m.modal == nil && m.screen == screenForm {
 		m.oneFooterRow = true
 		view = m.drawFrame()
 	}
@@ -3855,8 +3876,8 @@ func (m *Model) editorView() string {
 		if m.editing != "" {
 			what = tr(tFormEdit, noun)
 		} else if m.copyFrom != "" {
-			what = tr(tFormNewFrom, noun, m.copyFrom)
-			if m.termWidth < narrowWidth {
+			what = ansi.Truncate(tr(tFormNewFrom, noun, m.copyFrom), m.usable(0), "…")
+			if m.termWidth < narrowWidth && m.height-3 >= formMinRows {
 				what = tr(tFormNewNfrom, noun, m.copyFrom)
 			}
 		} else if m.section.isPage() {
@@ -3868,7 +3889,7 @@ func (m *Model) editorView() string {
 			b.WriteString(m.formTitle(what) + "\n")
 			// The smallest terminal gives the gap up, not a row, and so does a short one for the line that names
 			// who gets the secret.
-			if m.height > kittui.FooterMinWorkspace && (m.height >= noticeMinHeight || m.secretGoesTo() == "") {
+			if m.height-3 >= formMinRows && (m.height >= noticeMinHeight || m.secretGoesTo() == "") {
 				b.WriteString("\n")
 			}
 		}

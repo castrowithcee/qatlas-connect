@@ -11,11 +11,12 @@ import (
 	"github.com/emersion/go-imap/v2/imapserver"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
+	"github.com/castrowithcee/qatlas-connect/internal/mailtest"
 )
 
 func assertNoFolderChange(t *testing.T, e *environment) {
 	t.Helper()
-	for _, line := range strings.Split(e.s.imapWire.String(), "\r\n") {
+	for _, line := range strings.Split(e.s.IMAPWire.String(), "\r\n") {
 		for _, command := range []string{" CREATE ", " RENAME ", " DELETE ", " UID COPY "} {
 			if strings.Contains(line, command) && !strings.HasPrefix(line, "*") && !strings.Contains(line, "CAPABILITY") {
 				t.Errorf("a change was sent: %q", line)
@@ -25,7 +26,7 @@ func assertNoFolderChange(t *testing.T, e *environment) {
 }
 
 func TestFolderChangesAndCopy(t *testing.T) {
-	e := newEnvironment(t, behaviour{}, map[string][]string{"c": nil})
+	e := newEnvironment(t, mailtest.Behaviour{}, map[string][]string{"c": nil})
 	ref := e.add(t, "INBOX")
 	for _, step := range []struct{ tool, arguments, want string }{
 		{"folders.create", `{"folder":"Work"}`, `"folder":"Work"`},
@@ -65,12 +66,12 @@ func TestFolderChangesStayInsideTargets(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			e := newEnvironment(t, behaviour{}, map[string][]string{"c": targets})
+			e := newEnvironment(t, mailtest.Behaviour{}, map[string][]string{"c": targets})
 			connection := e.cfg.Connections["c"]
 			connection.Exclude = []string{"folder/Work/Secret", "folder/Work/B/C"}
 			e.cfg.Connections["c"] = connection
 			for _, name := range []string{"Work", "Work/A", "Work/A/C", "Work/Secret", "Other"} {
-				e.s.folder(t, name)
+				e.s.Folder(t, name)
 			}
 			_, err := e.invoke(c.tool, "c", c.arguments)
 			if err == nil || strings.Contains(err.Error(), "Secret") || strings.Contains(err.Error(), "Other") {
@@ -82,13 +83,13 @@ func TestFolderChangesStayInsideTargets(t *testing.T) {
 }
 
 func TestProtectedFoldersAndSubfolders(t *testing.T) {
-	e := newEnvironment(t, behaviour{}, map[string][]string{"c": {"trash/Keep/Bin", "sent/Out", "drafts/Gone/Draft"}})
+	e := newEnvironment(t, mailtest.Behaviour{}, map[string][]string{"c": {"trash/Keep/Bin", "sent/Out", "drafts/Gone/Draft"}})
 	for name, use := range map[string]imap.MailboxAttr{"Trash": imap.MailboxAttrTrash, "Drafts": imap.MailboxAttrDrafts,
 		"Box/Sent": imap.MailboxAttrSent} {
-		e.s.folder(t, name, use)
+		e.s.Folder(t, name, use)
 	}
 	for _, name := range []string{"Box", "Keep", "Keep/Bin", "Out", "Gone", "Tree", "Tree/Leaf"} {
-		e.s.folder(t, name)
+		e.s.Folder(t, name)
 	}
 	for _, name := range []string{"inbox", "Trash", "Drafts", "Box/Sent", "Box", "Keep", "Keep/Bin", "Out", "Gone"} {
 		for tool, extra := range map[string]string{"folders.delete": `"messages":0`, "folders.rename": `"new_name":"New"`} {
@@ -106,8 +107,8 @@ func TestProtectedFoldersAndSubfolders(t *testing.T) {
 }
 
 func TestFolderDeleteNeedsConfirmationAndTheNumber(t *testing.T) {
-	e := newEnvironment(t, behaviour{}, map[string][]string{"c": nil, "s": {"sender/other@example.test"}})
-	e.s.folder(t, "Old")
+	e := newEnvironment(t, mailtest.Behaviour{}, map[string][]string{"c": nil, "s": {"sender/other@example.test"}})
+	e.s.Folder(t, "Old")
 	e.add(t, "Old")
 	_, err := e.core.Invoke(t.Context(), application.InvokeRequest{Operation: Provider + ".folders.delete",
 		Connection: "c", Arguments: json.RawMessage(`{"folder":"Old","messages":1}`)})
@@ -115,7 +116,7 @@ func TestFolderDeleteNeedsConfirmationAndTheNumber(t *testing.T) {
 	if !errors.As(err, &confirm) || !strings.Contains(confirm.Summary, `1 messages in it: "Old"`) {
 		t.Fatalf("err = %#v", err)
 	}
-	if n := e.s.accepted.Load(); n != 0 || e.reads != 0 {
+	if n := e.s.Accepted.Load(); n != 0 || e.reads != 0 {
 		t.Errorf("unconfirmed: %d connections, %d secret reads", n, e.reads)
 	}
 	for connection, want := range map[string]string{"c": "holds 1 messages", "s": "only an empty folder"} {
@@ -135,13 +136,13 @@ func TestFolderCounts(t *testing.T) {
 		if listStatus {
 			caps[imap.CapListStatus], caps[imap.CapListExtended] = struct{}{}, struct{}{}
 		}
-		e := newEnvironment(t, behaviour{caps: caps}, map[string][]string{"c": nil})
+		e := newEnvironment(t, mailtest.Behaviour{Caps: caps}, map[string][]string{"c": nil})
 		e.add(t, "INBOX")
 		result, err := e.invoke("folders.list", "c", `{}`)
 		if err != nil || !strings.Contains(result, `"messages":1`) {
 			t.Fatalf("%s: %s, %v", name, result, err)
 		}
-		asked := slices.ContainsFunc(strings.Split(e.s.imapWire.String(), "\r\n"), func(line string) bool {
+		asked := slices.ContainsFunc(strings.Split(e.s.IMAPWire.String(), "\r\n"), func(line string) bool {
 			return !strings.HasPrefix(line, "*") && strings.Contains(line, " STATUS INBOX")
 		})
 		if asked == listStatus {
@@ -173,10 +174,10 @@ func TestRefusedAndUnclearChanges(t *testing.T) {
 	for name, drop := range map[string]bool{"refused": false, "unclear": true} {
 		for _, tool := range []string{"folders.create", "folders.rename", "folders.delete", "messages.copy"} {
 			t.Run(name+" "+tool, func(t *testing.T) {
-				e := newEnvironment(t, behaviour{wrap: func(s imapserver.Session, c *imapserver.Conn) imapserver.Session {
+				e := newEnvironment(t, mailtest.Behaviour{Wrap: func(s imapserver.Session, c *imapserver.Conn) imapserver.Session {
 					return faulty{s.(imapserver.SessionIMAP4rev2), c, drop}
 				}}, map[string][]string{"c": nil})
-				e.s.folder(t, "Old")
+				e.s.Folder(t, "Old")
 				arguments := map[string]string{"folders.create": `{"folder":"New"}`,
 					"folders.rename": `{"folder":"Old","new_name":"New"}`,
 					"folders.delete": `{"folder":"Old","messages":0}`,
@@ -187,7 +188,7 @@ func TestRefusedAndUnclearChanges(t *testing.T) {
 				}
 				verb := map[string]string{"folders.create": " CREATE ", "folders.rename": " RENAME ",
 					"folders.delete": " DELETE ", "messages.copy": " UID COPY "}[tool]
-				if n := strings.Count(e.s.imapWire.String(), verb); n != 1 {
+				if n := strings.Count(e.s.IMAPWire.String(), verb); n != 1 {
 					t.Errorf("%d requests, want exactly one", n)
 				}
 			})
