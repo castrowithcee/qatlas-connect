@@ -19,6 +19,10 @@ var (
 	ErrOutcomeUnknown = kitvaultproc.ErrOutcomeUnknown
 )
 
+// beginTime is how long a call whose caller gave up may still begin. The process may run it already while this side
+// does not know yet, and then answers how it ended.
+const beginTime = time.Second
+
 // Invoke runs the tool call request in the vault process and returns its outcome, as Execute there returned it.
 // Where ctx is canceled, the process ends the call and still answers how it ended; the wait for that is short.
 // ErrOutcomeUnknown means that the call may have run; after every other error but one of ctx it did not.
@@ -52,9 +56,16 @@ func (c *Client) invokeOnce(ctx context.Context, request []byte) ([]byte, error)
 		connCtx, stop = context.WithDeadline(connCtx, end.Add(deliveryTime))
 		defer stop()
 	}
-	waiting := context.AfterFunc(ctx, closeConn)
+	begun := make(chan struct{})
+	context.AfterFunc(ctx, func() {
+		select {
+		case <-begun:
+		case <-time.After(beginTime):
+			closeConn()
+		}
+	})
 	call, err := c.kit().CallLong(connCtx, opInvoke, request)
-	waiting()
+	close(begun)
 	if err != nil {
 		return nil, err
 	}
