@@ -479,7 +479,7 @@ func (m *Model) detailFacts(name string, tab detailTab) []detailFact {
 				}
 			}
 			add("Effects", cells[3])
-			add("Tools", cells[4])
+			facts = append(append(facts, detailFact{"Tools", cells[4]}), m.temporaryFacts(conn)...)
 			facts = append(facts, listFacts("Targets", m.targetTexts(conn), 5)...)
 			facts = append(facts, listFacts("Excluded", m.excludeTexts(conn), 5)...)
 			add("Description", conn.Description)
@@ -496,7 +496,7 @@ func (m *Model) detailFacts(name string, tab detailTab) []detailFact {
 		} else {
 			add("Tools", cells[4])
 		}
-		facts = append(facts, listFacts("Read files", conn.Files.Read, 8)...)
+		facts = append(append(facts, m.temporaryFacts(conn)...), listFacts("Read files", conn.Files.Read, 8)...)
 		facts = append(facts, listFacts("Write files", conn.Files.Write, 8)...)
 		facts = append(facts, listFacts("Forwarded", conn.ForwardSecrets, 8)...)
 		facts = append(facts, listFacts("Paths", conn.Paths, 8)...)
@@ -530,7 +530,7 @@ func (m *Model) labelledTexts(conn config.Connection, values []string) []string 
 // detailLabels are the labels of the detail pane.
 var detailLabels = []string{"Group", "Entries", "Provider", "Base URL", "Connections", "Storage", "Secrets", "Service",
 	"Credential", "State", "Effects", "Tools", "Targets", "Description", "Last test", "Options", "Used by", "Type", "Fields",
-	"Read files", "Write files", "Forwarded", "Paths", "Active until", "Excluded"}
+	"Read files", "Write files", "Forwarded", "Paths", "Active until", "Excluded", "Temporary"}
 
 // detailLabelColumn is the width of the label column of the detail pane: 13 cells, or one more than the
 // longest label where a language needs more.

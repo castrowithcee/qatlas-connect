@@ -88,3 +88,23 @@ func TestATemporaryToolIsOfferedOnEveryPathUntilItsEnd(t *testing.T) {
 		}
 	}
 }
+
+// The summary names a temporary tool until its end, and never says that a connection offers none while one runs.
+func TestTheSummaryNamesATemporaryToolUntilItsEnd(t *testing.T) {
+	core, _ := testCore(t, []string{"timed"}, nil, true)
+	conn := core.all.Connections["timed"]
+	conn.Effects, conn.Tools = nil, []string{}
+	conn.TemporaryTools = []config.TemporaryTool{{Tool: "fake.pages.delete", Until: "2030-01-02T12:00:00+02:00"}}
+	core.all.Connections["timed"] = conn
+
+	clockAt(core, limit.Add(-time.Second))
+	got := core.Connections("", nil).Connections[0]
+	if got.Tools != ToolsListed || len(got.TemporaryTools) != 1 ||
+		got.TemporaryTools[0] != (TemporaryToolRef{Tool: "fake.pages.delete", Until: "2030-01-02T10:00:00Z"}) {
+		t.Errorf("before the end: %+v", got)
+	}
+	clockAt(core, limit)
+	if got := core.Connections("", nil).Connections[0]; got.Tools != ToolsNone || got.TemporaryTools != nil {
+		t.Errorf("at the end: %+v", got)
+	}
+}

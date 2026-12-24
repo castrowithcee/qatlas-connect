@@ -24,6 +24,9 @@ func (t TemporaryTool) Running(now time.Time) bool {
 	return err == nil && now.Before(at)
 }
 
+// UntilCanonical is the end like Connection.ActiveUntilCanonical.
+func (t TemporaryTool) UntilCanonical() string { return canonicalExpiry(t.Until) }
+
 // RunningTools returns the entries of TemporaryTools that run at now, as entries of a tools list.
 func (c Connection) RunningTools(now time.Time) []string {
 	var running []string

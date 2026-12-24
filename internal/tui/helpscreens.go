@@ -56,7 +56,7 @@ const (
 // overlayHelps are the parts that stand over a screen and name themselves by one ID, which the screens that
 // are no overlay do not already name in screenHelps.
 var overlayHelps = []string{helpLogFilter, helpLogDate, helpInfo, helpCommand, helpActions, helpChooseTools,
-	helpTargetsAdd, helpTargetsPick, helpTargetsEdit, helpTargetsLabels, helpLeaveQuit}
+	helpChooseTemporary, helpChooseDuration, helpTargetsAdd, helpTargetsPick, helpTargetsEdit, helpTargetsLabels, helpLeaveQuit}
 
 // screenHelps names every screen: by one of the markers above or by an ID of its own. A screen without an entry
 // has no ID, which the tests refuse.
@@ -125,6 +125,7 @@ var dialogTitles = []textID{
 	tImportFileTitle, tMigratePassphraseTitle, tPathAddDirTitle, tPathAddTitle, tPathEditDirTitle, tPathEditTitle,
 	tSecretTitle, tUnlockTitle, tVaultConfirmTitle, tVaultCurrentTitle, tVaultEncryptingTitle, tVaultNewTitle,
 	tVaultOfferTitle, tFormCertsTitle, tCertTrustTitle, tDeviceTitle, tFirstVaultTitle, tFirstPassphraseTitle,
+	tLimitCustomTitle,
 }
 
 // The names of the steps of the guided setup, the export and the import, in step order.
@@ -226,13 +227,16 @@ func (m *Model) modalHelp() []string {
 			}
 			return []string{dialogHelp(q.title)}
 		}
+		if m.valuePick != nil {
+			// The one dialog that is no question of a screen.
+			return []string{dialogHelp(tLimitCustomTitle)}
+		}
+	case *durationModal:
+		return []string{helpChooseDuration}
 	case *choiceModal:
 		return []string{screenHelps[m.screen]}
 	case *listModal:
-		if m.valuePick != nil && m.valuePick.tools != nil {
-			return []string{helpChooseTools, helpChooseValue}
-		}
-		return []string{helpChooseValue}
+		return m.valuePick.helpIDs()
 	case *logBarModal:
 		return []string{helpLogFilter}
 	case *kittui.Form:
@@ -245,6 +249,17 @@ func (m *Model) modalHelp() []string {
 		return []string{helpActions}
 	}
 	return nil
+}
+
+// helpIDs names the picker open over the form.
+func (p *valuePicker) helpIDs() []string {
+	switch {
+	case p == nil || p.tools == nil:
+		return []string{helpChooseValue}
+	case p.tools.inRow:
+		return []string{helpChooseTemporary, helpChooseTools}
+	}
+	return []string{helpChooseTools, helpChooseValue}
 }
 
 // stateHelp is the state of the section that covers its screen: an entry list with or without entries, the

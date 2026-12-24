@@ -101,7 +101,7 @@ var overviewTemplate = strings.TrimSpace(`
 <table>
 <thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Description</th><th scope="col">Effects</th><th scope="col">Tools</th><th scope="col">State</th></tr></thead>
 <tbody>
-{{range .Connections}}<tr><td>{{.Name}}</td><td>{{.Provider}}</td><td>{{.Description}}</td><td>{{.Effects}}</td><td>{{.Tools}}</td><td>{{.State}}{{if .ActiveUntil}} (until {{.ActiveUntil}}){{end}}</td></tr>
+{{range .Connections}}<tr><td>{{if $.CredentialsUsable}}<a href="{{path "/connections/" .Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td>{{.Provider}}</td><td>{{.Description}}</td><td>{{.Effects}}</td><td>{{.Tools}}</td><td>{{.State}}{{if .ActiveUntil}} (until {{.ActiveUntil}}){{end}}</td></tr>
 {{end}}</tbody>
 </table>
 {{if not .Connections}}<p class="empty">No connections yet.</p>{{end}}

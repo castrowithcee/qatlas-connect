@@ -232,7 +232,7 @@ func (s *Server) parseTemplates() error {
 	}
 	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
 		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + storageTemplates + addressTemplates +
-			findingTemplates + consentTemplates + firstVaultTemplates)
+			findingTemplates + consentTemplates + firstVaultTemplates + temporaryTemplates)
 	return err
 }
 
@@ -367,6 +367,7 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("POST /connections/new/review", s.withAdminProof(s.handleCreateConnection))
 	mux.HandleFunc("GET /connections/{name}", s.withSession(s.handleConnectionResult))
 	mux.HandleFunc("POST /connections/{name}/forward", s.withAdminProof(s.handleSetForward))
+	mux.HandleFunc("POST /connections/{name}/temporary", s.withAdminProof(s.handleSetTemporary))
 	mux.HandleFunc("GET /connections/{name}/rename", s.withSession(s.handleRenameConnectionPlan))
 	mux.HandleFunc("POST /connections/{name}/rename", s.withAdminProof(s.handleRenameConnectionConfirm))
 	mux.HandleFunc("GET "+findingPlanPath, s.withSession(s.handleFindingPlan))

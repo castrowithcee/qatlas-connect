@@ -512,6 +512,8 @@ type Model struct {
 	valuePick *valuePicker
 	// pickerShown is the tools the picker of the blocked tools row lists while it is open.
 	pickerShown []string
+	// pickerEdits holds the changes of the temporary row while its picker is open.
+	pickerEdits []string
 	// blockTicks and blockReleased cache, for the open tool picker, the ticked entries and which blocked
 	// entries they release; the next key press clears them.
 	blockTicks    []string
@@ -1953,7 +1955,7 @@ func (m *Model) choiceChanged(previous string) tea.Cmd {
 // openPicker opens the values of the focused choice row over the form: the tools of the tool list and the
 // blocked row in the tool picker, every other row in the value picker.
 func (m *Model) openPicker() {
-	if f := m.fields[m.focus]; f.kind == fieldToolList && (f.label == toolListLabel || f.label == blockedLabel) {
+	if f := m.fields[m.focus]; f.picksTools() {
 		m.openToolPicker()
 		return
 	}
@@ -1966,8 +1968,8 @@ func (m *Model) keepPicker() {
 		return
 	}
 	f := &m.fields[m.focus]
-	if f.label == blockedLabel {
-		m.setBlocked(f, m.blockedFromPicker())
+	if entries, ok := m.pickedEntries(); ok {
+		f.setEntries(entries)
 		return
 	}
 	f.selected = map[string]bool{}
@@ -1983,8 +1985,8 @@ func (m *Model) pickerChanged() bool {
 	if m.pickerMarks == nil {
 		return false
 	}
-	if m.fields[m.focus].label == blockedLabel {
-		return !slices.Equal(m.blockedFromPicker(), m.fields[m.focus].marked())
+	if entries, ok := m.pickedEntries(); ok {
+		return !slices.Equal(entries, m.fields[m.focus].marked())
 	}
 	kept := m.fields[m.focus].selected
 	for choice, marked := range m.pickerMarks {
@@ -2149,9 +2151,11 @@ func (m *Model) connectionProviderChosen() {
 		// Tool IDs carry their provider, so no tick survives a change of provider.
 		list.choices, list.selected = m.toolChoices(provider, nil), map[string]bool{}
 	}
-	if blocked := m.field(blockedLabel); blocked != nil {
-		// Blocked IDs carry their provider as well.
-		m.setBlocked(blocked, nil)
+	for _, label := range []string{blockedLabel, temporaryLabel} {
+		// Their tool IDs carry their provider as well.
+		if row := m.field(label); row != nil {
+			row.setEntries(nil)
+		}
 	}
 	if m.editing == "" {
 		m.applyRecommendedProfile()
@@ -3068,7 +3072,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			field{label: profileLabel, kind: fieldChoice, hidden: true},
 		)
 		fields = append(fields, m.accessFields(provider, conn.Effects, conn.Tools)...)
-		fields = append(fields, m.blockedField(conn.BlockedTools))
+		fields = append(fields, m.blockedField(conn.BlockedTools), temporaryField())
 		if m.wantsForwardRow(conn) {
 			fields = append(fields, m.forwardField(conn.ForwardSecrets))
 		}
@@ -3278,7 +3282,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 		if err != nil {
 			return err
 		}
-		return cfg.SetConnection(name, config.Connection{
+		return m.setConnection(cfg, name, config.Connection{
 			Exclude:        exclude,
 			Service:        m.fieldValue("service"),
 			Credential:     m.fieldValue("credential"),
@@ -3296,8 +3300,6 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 			TargetLabels:   labels,
 			// No row edits the service account, so the form keeps the one of the entry it was started from.
 			ServiceAccount: cfg.Connections[m.sourceEntry(name)].ServiceAccount,
-			// No row shows the temporary tools: an edited entry keeps them, and a copy starts without any.
-			TemporaryTools: cfg.Connections[name].TemporaryTools,
 		})
 	case sectionDefaults:
 		return cfg.SetDefault(name, m.fieldValue("connection"))
@@ -4531,6 +4533,9 @@ func (m *Model) fieldDetail(f field) string {
 	if f.kind == fieldCerts {
 		return strings.TrimSpace(m.fieldHintText(f, true) + " " + certsDetail(f.pem))
 	}
+	if f.label == temporaryLabel {
+		return m.temporaryDetail(f)
+	}
 	return m.fieldHintText(f, true)
 }
 
@@ -4745,8 +4750,8 @@ func (m *Model) cells(name string) []string {
 		if description == "" && m.needsDescription(name) {
 			description = tr(tFormUndescribedMarker)
 		}
-		return []string{name, connectionStateCell(m.connectionStateOf(name)), conn.Service, strings.Join(effects, ","), tools,
-			targets, description}
+		return []string{name, connectionStateCell(m.withTemporaryCount(m.connectionStateOf(name), conn)), conn.Service,
+			strings.Join(effects, ","), tools, targets, description}
 	case sectionDefaults:
 		return []string{name, m.cfg.Defaults.Connections[name]}
 	case sectionApprovals:
