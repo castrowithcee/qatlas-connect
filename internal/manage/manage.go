@@ -50,6 +50,7 @@ type Service struct {
 	redactor  *redact.Redactor
 	processOK bool
 	targets   TargetSource
+	check     ConnectionCheck
 	consent   ConsentSource
 	requests  RequestSource
 	// lookup resolves the host of a server to read its certificate; nil is the system's resolver.

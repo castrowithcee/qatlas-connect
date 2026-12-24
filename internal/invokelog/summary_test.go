@@ -65,6 +65,7 @@ func TestSummarizeIgnoresWhatIsNoInvoke(t *testing.T) {
 		{Operation: OperationConnectionCreate, Connection: "c", Path: "tui"},
 		{Operation: OperationApprove, Connection: "c"},
 		{Operation: OperationApprove},
+		{Path: "tui", Operation: OperationConnectionTest, Connection: "c", Result: "success"},
 		{Operation: OperationLock, Path: "cli", Result: "program-replaced"},
 		{Operation: OperationHandover, Path: "cli", Result: "success"},
 		sized("op", "c", ptr(7)),

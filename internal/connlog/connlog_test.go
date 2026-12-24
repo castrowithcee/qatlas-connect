@@ -11,6 +11,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
 func configWith(names ...string) *config.Config {
@@ -234,5 +235,22 @@ func TestRecordRequestOverMCPNeedsTheSession(t *testing.T) {
 	recorder.Session = session
 	if err := recorder.RecordRequest(invokelog.OperationRequestCreate, "wiki", "", []string{"wiki.pages.get"}); err != nil {
 		t.Fatalf("RecordRequest() = %v", err)
+	}
+}
+
+func TestRecordConnectionTestWritesOneReadEntry(t *testing.T) {
+	dir := t.TempDir()
+	recorder := NewRecorder(SurfaceWeb, filepath.Join(dir, "config.yaml"), nil, false)
+	if err := recorder.RecordConnectionTest("docs", "", "auth"); err != nil {
+		t.Fatalf("RecordConnectionTest() = %v", err)
+	}
+	lines := logLines(t, vault.New(dir).Dir())
+	if len(lines) != 1 || !strings.Contains(lines[0],
+		`"path":"web","operation":"config.connection.test","connection":"docs","effect":"read","result":"auth"`) {
+		t.Errorf("log = %q", lines)
+	}
+	cli := NewRecorder(SurfaceCLI, filepath.Join(dir, "config.yaml"), nil, false)
+	if err := cli.RecordConnectionTest("docs", "", "success"); err == nil {
+		t.Error("the CLI surface has no connection test")
 	}
 }

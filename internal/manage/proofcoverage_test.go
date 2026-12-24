@@ -22,7 +22,7 @@ var proofReads = []string{
 	"CanBrowseTargets", "CheckRollback", "CheckServer", "CheckServerAddress", "ForwardBinding", "ForwardOpen", "Load",
 	"NewConfig", "Path", "PlanAdopt", "PlanFinding", "PlanImport", "PlanImportFile", "PlanRename", "PlanRevertRename",
 	"PreviewRequestDecision", "Revision", "RevisionOf",
-	"WithConsentSource", "WithRequests", "WithSecrets", "WithServerLookup", "WithTargetSource", "WithVaultProcessSupport",
+	"WithConnectionCheck", "WithConsentSource", "WithRequests", "WithSecrets", "WithServerLookup", "WithTargetSource", "WithVaultProcessSupport",
 }
 
 // proofExceptions write without a proof, each for its reason.
@@ -31,6 +31,7 @@ var proofExceptions = map[string]string{
 	"PrepareSettingsTakeover":  "it only offers the values an unlock takes over from the configuration",
 	"Rollback":                 "it goes back to an older program and the configuration that one reads",
 	"LockVaultProcess":         "locking only takes access away",
+	"TestConnection":           "it reads the provider and writes only the entry of the test into the log",
 	"FollowKeyMove":            "it replaces a vault process that holds the vault's earlier key",
 	"ReplaceEarlierKeyProcess": "it replaces a vault process that holds the vault's earlier key",
 }

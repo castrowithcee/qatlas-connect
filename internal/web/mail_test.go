@@ -50,18 +50,11 @@ func mailWebServer(t *testing.T) (*Server, *config.Store) {
 	store := config.NewStore(path, reg)
 	red := &redact.Redactor{}
 	resolver := secret.NewWith(func(string) string { return "" }, secret.NewMemoryStore(), nil, red)
-	tester := Tester(func(ctx context.Context, connection string) (provider.Class, error) {
-		cfg, err := store.Load()
-		if err != nil {
-			return "", err
-		}
-		resolved, err := cfg.Resolve(connection, "")
-		if err != nil {
-			return "", err
-		}
-		return reg.TestConnection(ctx, resolved, resolver, red)
-	})
-	s, err := New(fixedOverview(testOverview()), nil, manage.New(store, resolver, connlog.SurfaceWeb, red), resolver, red, tester)
+	svc := manage.New(store, resolver, connlog.SurfaceWeb, red).
+		WithConnectionCheck(func(ctx context.Context, resolved *config.Resolved) (provider.Class, error) {
+			return reg.TestConnection(ctx, resolved, resolver, red)
+		})
+	s, err := New(fixedOverview(testOverview()), nil, svc, resolver, red, svc.TestConnection)
 	if err != nil {
 		t.Fatal(err)
 	}
