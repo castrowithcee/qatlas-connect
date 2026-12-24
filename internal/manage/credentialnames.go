@@ -106,7 +106,6 @@ func spelledAlike(cfg *config.Config, name string) bool {
 // keepSharedKey refuses to remove the keyring key of name and role while the keyring answers the same for a
 // credential whose name differs only in upper and lower case: both may then read this one key.
 func (s *Service) keepSharedKey(ctx context.Context, cfg *config.Config, name, role string) error {
-	ctx = secret.WithoutAdoption(ctx)
 	for _, other := range sortedNames(cfg.Credentials) {
 		if other == name || !strings.EqualFold(other, name) ||
 			cfg.Credentials[other].Type != config.CredentialTypeKeyring {

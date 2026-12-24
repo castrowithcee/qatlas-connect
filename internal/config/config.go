@@ -1411,15 +1411,14 @@ func (c *Config) ConnectionEffects(name string) []Effect {
 		return nil
 	}
 	if conn.Tools != nil {
-		metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
+		metadata := c.sharedMetadata(c.Services[conn.Service].Provider)
 		return EffectsOfTools(metadata, conn.Tools)
 	}
 	if conn.Effects != nil {
 		return append(make([]Effect, 0, len(conn.Effects)), conn.Effects...)
 	}
 	service := c.Services[conn.Service]
-	metadata, _ := c.ProviderMetadata(service.Provider)
-	return defaultEffectsOf(metadata)
+	return defaultEffectsOf(c.sharedMetadata(service.Provider))
 }
 
 // EffectsOfTools returns the effects of the tools of metadata that tools selects, by exact ID or by prefix,
@@ -1587,7 +1586,7 @@ func (c *Config) selectionRefusal(conn Connection, name string, tool ToolMetadat
 // the connection's targets do not reach it. The selection itself stays as configured, so the tool is offered
 // again once the targets reach it.
 func (c *Config) reachRefusal(conn Connection, tool ToolMetadata) Refusal {
-	metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
+	metadata := c.sharedMetadata(c.Services[conn.Service].Provider)
 	if reached, _ := metadata.Target.Reach(tool.ID, conn.TargetValues()); !reached {
 		return RefusalOutsideTargets
 	}
