@@ -13,6 +13,7 @@ func (m *Model) afterUpdate(moved bool) {
 	if !moved {
 		m.removePlainCopies()
 	}
+	m.leaveGoneLogEntry()
 	m.layoutWorkspace()
 }
 

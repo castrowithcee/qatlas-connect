@@ -150,11 +150,11 @@ func processSettings(vaultDir string, key *kitvault.Key) (idle, maxUnlock time.D
 }
 
 // handover is what the process needs to hand the vault over to a successor: the release keys and namespace
-// of a release after the rename, the program's name, the successor contract's arguments, the update setting,
-// and Connect's stricter limit on the archive and the program.
+// of a release after the rename, the program's name, the successor contract's arguments, and the update
+// setting. The kit's limit on the archive and the program applies, the one the updater has.
 func (p *process) handover(trusted []ssh.PublicKey, configPath string) *kitvaultproc.HandoverConfig {
 	return &kitvaultproc.HandoverConfig{Namespace: release.Namespace, TrustedKeys: trusted, ProgramName: programName,
-		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver, MaxFileSize: maxHandoverFile}
+		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver}
 }
 
 // ServerOptions configure a Server.

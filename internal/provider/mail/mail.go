@@ -38,6 +38,7 @@ var tools = imapsmtp.Variant{
 	FoldersSensitivity:  "mail-folders",
 	MessagesSensitivity: "mail-messages",
 	NamedFolders:        true,
+	ManageFolders:       true,
 	Submission: "The message is submitted over SMTP to the server to send of the service, with TLS from the " +
 		"start or mandatory STARTTLS and a verified certificate; the login is the user name and password of the " +
 		"connection, sent only after TLS.",

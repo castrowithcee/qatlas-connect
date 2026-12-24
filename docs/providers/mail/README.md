@@ -13,8 +13,8 @@ updated: 2026-12-24
 # Mail (other provider)
 
 The provider `mail` connects one mailbox of any provider that offers IMAP and SMTP with a user name and a password or
-app password. In German the editor shows the name "Mail (anderer Anbieter)". It lists folders and messages, reads
-messages and attachments, changes messages, keeps drafts, and sends mail. Every change needs confirmation.
+app password. In German the editor shows the name "Mail (anderer Anbieter)". It lists and manages folders, lists and
+reads messages and attachments, changes messages, keeps drafts, and sends mail. Every change needs confirmation.
 Sign-in through a browser (OAuth) is not supported.
 
 [Set up Mail (other provider)](setup.md) covers the values, rights, and errors.
@@ -80,13 +80,14 @@ The target picker lists the mailbox and its folders; `sender`, `trash`, `drafts`
 
 The tools are those of Infomaniak Mail under the prefix `mail.`: `folders.list`, `messages.list`, `messages.get`,
 `attachments.get`, `messages.flag`, `messages.move`, `messages.delete`, `messages.expunge`, `drafts.create`,
-`drafts.update`, `drafts.delete`, `messages.send`, and `drafts.send`. Their arguments and limits are in the tool
-contract (`qconnect describe`).
+`drafts.update`, `drafts.delete`, `messages.send`, and `drafts.send`. Only `mail` also has `folders.create`,
+`folders.rename`, `folders.delete`, and `messages.copy`, and its `folders.list` names the number of messages of each
+folder. Their arguments and limits are in the tool contract (`qconnect describe`).
 
-The profile `read` is recommended and offers the four reads. `organise` adds flag, move, and move to trash. `draft` adds
-creating and replacing drafts. `messages.expunge`, `drafts.delete`, `messages.send`, and `drafts.send` are in no
-profile; a connection offers them only when its `tools` list names them. Tools that read or write local files need a
-directory released under `files`.
+The profile `read` is recommended and offers the four reads. `organise` adds flag, move, move to trash, copy, and
+creating and renaming folders. `draft` adds creating and replacing drafts. `folders.delete`, `messages.expunge`,
+`drafts.delete`, `messages.send`, and `drafts.send` are in no profile; a connection offers them only when its `tools`
+list names them. Tools that read or write local files need a directory released under `files`.
 
 ## Behaviour
 
@@ -95,6 +96,13 @@ directory released under `files`.
 - A change sends one request after it read the message, and it is never repeated. A message is named by folder, UID, and
   UIDVALIDITY from a listing.
 - Deleting moves the message to the trash folder. `messages.expunge` removes one message for good.
+- Creating and renaming keep every folder inside the targets, including parents the server creates and subfolders
+  that move along. INBOX, the trash, drafts, and Sent folders, and every folder above them cannot be renamed or
+  deleted. These are the folders the server marks with `SPECIAL-USE` and the named ones; a folder that a server does
+  not mark and the connection does not name is not protected.
+- `folders.delete` removes a folder without subfolders and all its messages for good, only when the given number of
+  messages still matches. A message that arrives between that check and the deletion is deleted too. A connection with
+  `sender` targets or exclusions deletes only an empty folder. Message counts include every sender.
 - A draft is built from typed fields only, and `From` is the mailbox target. `drafts.send` sends only a draft in the
   structure these tools write, and leaves it in the drafts folder.
 - Sending has one transfer. An unclear answer after it is reported as maybe sent. A copy goes to the Sent folder.
@@ -111,8 +119,12 @@ There is no fallback. Without a usable Sent folder, nothing is sent.
 
 ## Connection check
 
-The check logs in on the receiving server, then on the sending server, and sends nothing. It stops at the first failure.
-Its result is the error class of that failure: `unreachable`, `timeout`, `tls`, `auth`, or `provider-error`.
+The check logs in on the receiving server and on the sending server and sends nothing. It asks both, also when the
+first fails, and names each failed one, "Server to receive" or "Server to send", with the reason: it cannot be reached,
+its certificate is not accepted, it does not offer the chosen encryption, it does not accept the login, or it refused
+the connection. The result carries one error class: `unreachable`, `timeout`, `tls`, `auth`, or `provider-error`. It is
+that of the first failed server, except that `tls` of either server wins, so that `qconnect tui` can ask about your own
+device.
 
 ## Errors
 

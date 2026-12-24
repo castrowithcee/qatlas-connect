@@ -14,6 +14,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/mailtest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -28,24 +29,16 @@ const (
 type environment struct {
 	core    *application.Core
 	red     *redact.Redactor
-	s       *servers
+	s       *mailtest.Servers
 	secrets *secret.Resolver
 	reads   int
 	cfg     *config.Config
 }
 
-func addressesOf(s *servers, startTLS bool) map[string]string {
-	receive, send := "imaps://", "smtps://"
-	if startTLS {
-		receive, send = "imap+starttls://", "smtp+starttls://"
-	}
-	return map[string]string{purposeReceive: receive + s.imapAddr, purposeSend: send + s.smtpAddr}
-}
-
 // newEnvironment has one connection per name in targets, each with the mailbox target and every tool.
-func newEnvironment(t *testing.T, b behaviour, connections map[string][]string) *environment {
+func newEnvironment(t *testing.T, b mailtest.Behaviour, connections map[string][]string) *environment {
 	t.Helper()
-	s := newServers(t, b)
+	s := mailtest.New(t, b)
 	reg := capability.NewRegistry()
 	if err := Register(reg); err != nil {
 		t.Fatalf("Register() = %v", err)
@@ -54,7 +47,7 @@ func newEnvironment(t *testing.T, b behaviour, connections map[string][]string) 
 	for _, descriptor := range reg.Provider(Provider) {
 		all = append(all, descriptor.ID)
 	}
-	login := b.loginName
+	login := b.LoginName
 	if login == "" {
 		login = "login-name"
 	}
@@ -65,12 +58,12 @@ func newEnvironment(t *testing.T, b behaviour, connections map[string][]string) 
 		case userEnv:
 			return login
 		case passwordEnv:
-			return s.password
+			return s.Password
 		}
 		return ""
 	}, nil, nil, e.red)
 	e.cfg = config.New(reg)
-	e.cfg.Services["post"] = config.Service{Provider: Provider, Addresses: addressesOf(s, b.startTLS), CACertificates: s.pem}
+	e.cfg.Services["post"] = config.Service{Provider: Provider, Addresses: s.Addresses(b.StartTLS), CACertificates: s.PEM}
 	e.cfg.Credentials["account"] = config.Credential{Type: config.CredentialTypeEnv,
 		Values: map[string]string{roleUsername: userEnv, "password": passwordEnv}}
 	files := config.Files{Read: []string{t.TempDir()}}
@@ -93,7 +86,7 @@ func (e *environment) add(t *testing.T, folder string, flags ...imap.Flag) strin
 	t.Helper()
 	raw := "From: " + mailbox + "\r\nTo: a@example.test\r\nSubject: s\r\nMIME-Version: 1.0\r\n" +
 		"Content-Type: text/plain; charset=utf-8\r\n\r\nbody\r\n"
-	data, err := e.s.user.Append(folder, literal{strings.NewReader(raw)}, &imap.AppendOptions{Flags: flags})
+	data, err := e.s.User.Append(folder, literal{strings.NewReader(raw)}, &imap.AppendOptions{Flags: flags})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,8 +105,8 @@ const sendArguments = `{"to":["a@example.test"],"subject":"s","body":"b"}`
 func TestSendsAndReadsOverBothEncryptions(t *testing.T) {
 	for name, startTLS := range map[string]bool{"tls": false, "starttls": true} {
 		t.Run(name, func(t *testing.T) {
-			e := newEnvironment(t, behaviour{startTLS: startTLS}, map[string][]string{"c": nil})
-			e.s.folder(t, "Sent", imap.MailboxAttrSent)
+			e := newEnvironment(t, mailtest.Behaviour{StartTLS: startTLS}, map[string][]string{"c": nil})
+			e.s.Folder(t, "Sent", imap.MailboxAttrSent)
 			listed, err := e.invoke("folders.list", "c", `{}`)
 			if err != nil || !strings.Contains(listed, "INBOX") {
 				t.Fatalf("folders.list = %s, %v", listed, err)
@@ -122,11 +115,11 @@ func TestSendsAndReadsOverBothEncryptions(t *testing.T) {
 			if err != nil || !strings.Contains(sent, `"copy_stored":true`) {
 				t.Fatalf("messages.send = %s, %v", sent, err)
 			}
-			wire := e.s.smtpWire.String()
+			wire := e.s.SMTPWire.String()
 			if !strings.Contains(wire, "MAIL FROM:<"+mailbox+">") || !strings.Contains(wire, "From: "+mailbox) {
 				t.Errorf("sender is not the mailbox target: %q", wire)
 			}
-			if strings.Contains(e.s.raw.String(), e.s.password) {
+			if strings.Contains(e.s.Raw.String(), e.s.Password) {
 				t.Error("the password left in plain text")
 			}
 			if got := e.red.Apply(mailbox + " login-name"); got != mailbox+" login-name" {
@@ -144,7 +137,7 @@ func TestMetadata(t *testing.T) {
 	m, _ := reg.ProviderMetadata(Provider)
 	if m.Name != "Mail (other provider)" || m.NameDE != "Mail (anderer Anbieter)" || !m.NoBaseURL ||
 		len(m.FormerIDs) != 0 || len(m.Addresses) != 2 || len(m.SecretRoles) != 2 || !m.SecretRoles[0].Identifier ||
-		m.SecretRoles[1].Identifier || len(m.Tools) != 13 || len(m.Profiles) != 3 || len(m.Target.Kinds) != 6 {
+		m.SecretRoles[1].Identifier || len(m.Tools) != 17 || len(m.Profiles) != 3 || len(m.Target.Kinds) != 6 {
 		t.Fatalf("metadata = %+v", m)
 	}
 	assertProfiles(t, m.Profiles)
@@ -158,7 +151,7 @@ func TestMetadata(t *testing.T) {
 func assertProfiles(t *testing.T, profiles []config.ToolProfile) {
 	t.Helper()
 	for _, p := range profiles {
-		for _, never := range []string{"messages.expunge", "drafts.delete", "messages.send", "drafts.send"} {
+		for _, never := range []string{"messages.expunge", "drafts.delete", "messages.send", "drafts.send", "folders.delete"} {
 			if slices.Contains(p.Tools, Provider+"."+never) {
 				t.Errorf("profile %s selects %s", p.ID, never)
 			}
@@ -182,14 +175,14 @@ func assertNoServerArguments(t *testing.T, d capability.Descriptor) {
 }
 
 func TestSendRefusesServerAndSenderArguments(t *testing.T) {
-	e := newEnvironment(t, behaviour{}, map[string][]string{"c": nil})
+	e := newEnvironment(t, mailtest.Behaviour{}, map[string][]string{"c": nil})
 	for _, extra := range []string{`"from":"a@example.test"`, `"host":"h.example.test"`, `"port":25`,
 		`"headers":{"X":"y"}`} {
 		if _, err := e.invoke("messages.send", "c", with(sendArguments, extra)); err == nil {
 			t.Errorf("accepted %s", extra)
 		}
 	}
-	if n := e.s.accepted.Load(); n != 0 {
+	if n := e.s.Accepted.Load(); n != 0 {
 		t.Errorf("%d connections for refused arguments", n)
 	}
 }
@@ -209,10 +202,10 @@ func TestMissingCapabilitiesChangeNothing(t *testing.T) {
 		t.Run(c.tool+" without "+c.missing, func(t *testing.T) {
 			caps := imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}, imap.CapUIDPlus: {}, imap.CapSpecialUse: {}}
 			delete(caps, imap.Cap(c.missing))
-			e := newEnvironment(t, behaviour{caps: caps}, map[string][]string{"c": nil})
-			e.s.folder(t, "Trash", imap.MailboxAttrTrash)
-			e.s.folder(t, "Drafts", imap.MailboxAttrDrafts)
-			e.s.folder(t, "Sent", imap.MailboxAttrSent)
+			e := newEnvironment(t, mailtest.Behaviour{Caps: caps}, map[string][]string{"c": nil})
+			e.s.Folder(t, "Trash", imap.MailboxAttrTrash)
+			e.s.Folder(t, "Drafts", imap.MailboxAttrDrafts)
+			e.s.Folder(t, "Sent", imap.MailboxAttrSent)
 			arguments := e.add(t, "INBOX")
 			switch c.tool {
 			case "messages.move":
@@ -233,7 +226,7 @@ func TestMissingCapabilitiesChangeNothing(t *testing.T) {
 
 func assertUnchanged(t *testing.T, e *environment) {
 	t.Helper()
-	wire := e.s.imapWire.String()
+	wire := e.s.IMAPWire.String()
 	for _, command := range []string{" UID MOVE ", " UID STORE ", " APPEND ", "EXPUNGE ", " UID COPY "} {
 		for _, line := range strings.Split(wire, "\r\n") {
 			if strings.Contains(line, command) && !strings.HasPrefix(line, "*") && !strings.Contains(line, "CAPABILITY") {
@@ -241,7 +234,7 @@ func assertUnchanged(t *testing.T, e *environment) {
 			}
 		}
 	}
-	if strings.Contains(e.s.smtpWire.String(), "MAIL FROM") {
+	if strings.Contains(e.s.SMTPWire.String(), "MAIL FROM") {
 		t.Error("a message was submitted")
 	}
 }
@@ -263,20 +256,20 @@ func TestNamedFolders(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			// No SPECIAL-USE, so only the name can find the folder.
-			e := newEnvironment(t, behaviour{caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}}},
+			e := newEnvironment(t, mailtest.Behaviour{Caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}}},
 				map[string][]string{"c": c.targets})
 			connection := e.cfg.Connections["c"]
 			connection.Exclude = c.exclude
 			e.cfg.Connections["c"] = connection
-			e.s.folder(t, "Bin")
-			e.s.folder(t, "Old")
-			e.s.folder(t, "Old/Bin")
+			e.s.Folder(t, "Bin")
+			e.s.Folder(t, "Old")
+			e.s.Folder(t, "Old/Bin")
 			result, err := e.invoke("messages.delete", "c", e.add(t, "INBOX"))
 			if c.ok {
 				if err != nil || !strings.Contains(result, `"destination":"Bin"`) {
 					t.Fatalf("messages.delete = %s, %v", result, err)
 				}
-				if !strings.Contains(e.s.imapWire.String(), " UID MOVE ") {
+				if !strings.Contains(e.s.IMAPWire.String(), " UID MOVE ") {
 					t.Error("the wire does not show the move, so assertUnchanged would not either")
 				}
 				return
@@ -291,13 +284,13 @@ func TestNamedFolders(t *testing.T) {
 
 // A named folder wins over the folder the server marks, for every task.
 func TestNamedFolderGoesBeforeTheMark(t *testing.T) {
-	e := newEnvironment(t, behaviour{}, map[string][]string{"c": {"drafts/Mine", "sent/Out", "trash/Bin"}})
+	e := newEnvironment(t, mailtest.Behaviour{}, map[string][]string{"c": {"drafts/Mine", "sent/Out", "trash/Bin"}})
 	for name, use := range map[string]imap.MailboxAttr{"Trash": imap.MailboxAttrTrash, "Drafts": imap.MailboxAttrDrafts,
 		"Sent": imap.MailboxAttrSent} {
-		e.s.folder(t, name, use)
+		e.s.Folder(t, name, use)
 	}
 	for _, name := range []string{"Mine", "Out", "Bin"} {
-		e.s.folder(t, name)
+		e.s.Folder(t, name)
 	}
 	for _, step := range []struct{ tool, arguments, want string }{
 		{"drafts.create", sendArguments, `"folder":"Mine"`},
@@ -330,7 +323,7 @@ func TestNamedFolderTargetsAreBounded(t *testing.T) {
 
 // The target picker reads the folders of the mailbox with the user name of the credential.
 func TestTargetBrowserListsFolders(t *testing.T) {
-	e := newEnvironment(t, behaviour{}, map[string][]string{"c": nil})
+	e := newEnvironment(t, mailtest.Behaviour{}, map[string][]string{"c": nil})
 	resolved, err := e.cfg.Resolve("c", "")
 	if err != nil {
 		t.Fatal(err)
@@ -353,21 +346,23 @@ func TestAddressesAreCheckedBeforeSecretsAndIO(t *testing.T) {
 	} {
 		reads := 0
 		secrets := secret.NewWith(func(string) string { reads++; return "x" }, nil, nil, &redact.Redactor{})
-		err := Check(context.Background(), &config.Resolved{Addresses: addresses, Targets: []string{"mailbox/" + mailbox}},
-			secrets, nil)
-		if err == nil || reads != 0 || strings.Contains(err.Error(), "example.invalid") {
-			t.Errorf("%s: err = %v, reads = %d", name, err, reads)
+		resolved := &config.Resolved{Addresses: addresses, Targets: []string{"mailbox/" + mailbox}}
+		class, testErr := TestConnection(context.Background(), resolved, secrets, nil)
+		_, err := serviceFor(resolved)
+		if class == provider.ClassOK || testErr != nil || err == nil || reads != 0 ||
+			strings.Contains(err.Error(), "example.invalid") {
+			t.Errorf("%s: class = %q, %v, err = %v, reads = %d", name, class, testErr, err, reads)
 		}
 	}
 }
 
 func TestAnUnusableUserNameEndsBeforeAnyConnection(t *testing.T) {
 	for _, name := range []string{strings.Repeat("a", 257), "a\r\nb"} {
-		e := newEnvironment(t, behaviour{loginName: name}, map[string][]string{"c": nil})
+		e := newEnvironment(t, mailtest.Behaviour{LoginName: name}, map[string][]string{"c": nil})
 		_, err := e.invoke("folders.list", "c", `{}`)
 		var providerErr *provider.Error
-		if !errors.As(err, &providerErr) || providerErr.Class != provider.ClassAuth || e.s.accepted.Load() != 0 {
-			t.Errorf("err = %v, connections = %d", err, e.s.accepted.Load())
+		if !errors.As(err, &providerErr) || providerErr.Class != provider.ClassAuth || e.s.Accepted.Load() != 0 {
+			t.Errorf("err = %v, connections = %d", err, e.s.Accepted.Load())
 		}
 	}
 }

@@ -116,6 +116,7 @@ var providerAllowed = map[string]bool{
 	"internal/capability":         true,
 	"internal/config":             true,
 	"internal/localfile":          true,
+	"internal/mailtest":           true, // local servers, imported by tests only
 	"internal/secret":             true,
 }
 

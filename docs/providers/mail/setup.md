@@ -41,9 +41,16 @@ their accounts, does not work with this provider.
 
 ## Add it to Qatlas
 
-Add the service, the credential, and the connection to the configuration as in [Configuration](README.md#configuration),
-with your own server data. Then store the user name and the password. Each is read from standard input, so it does not
-appear in the shell history:
+1. Run `qconnect tui`.
+2. In the Connections area, press `g` and follow the steps: provider "Mail (other provider)", the service with the
+   server to receive and the server to send (name, port, and encryption of each), a credential, the target
+   `mailbox/ADDRESS` with your mail address, and the access.
+3. When the setup asks for the credential, enter the user name as `username` and the password as `password`.
+4. After saving, press `t` to [check the connection](#check-the-connection).
+
+Without the guided setup, add the service, the credential, and the connection to the configuration as in
+[Configuration](README.md#configuration), with your own server data. Then store the user name and the password. Each
+is read from standard input, so it does not appear in the shell history:
 
 ```sh
 printf %s "$MAIL_USER" | qconnect credential set office-mail username
@@ -62,10 +69,12 @@ The password carries no scopes: it acts with every right of the mailbox.
 | --- | --- |
 | Read folders, messages, attachments | IMAP login, read access to the folder |
 | Flag, move, move to trash, remove for good | IMAP login, permission to change messages in the folder; the server must offer `MOVE` (move, trash) or `UIDPLUS` (remove) |
+| Copy a message | IMAP login, read access to the folder, permission to add to the destination |
+| Create, rename, delete folders | IMAP login, permission to create, rename, or delete folders |
 | Create, replace, remove drafts | IMAP login, permission to add to and change the drafts folder; `UIDPLUS` to replace or remove |
 | Send a message or a draft | SMTP login with the same user name and password, plus the drafts and Sent folders above |
 
-Sending and removing for good are offered only when the connection's `tools` list names them.
+Sending, removing for good, and deleting a folder are offered only when the connection's `tools` list names them.
 
 ## Name the folders
 
@@ -77,10 +86,20 @@ A name does not widen what the connection reaches.
 ## Check the connection
 
 In `qconnect tui`, open Connections, select the connection, and press `t`. `[ok]` means that both servers accepted the
-user name and password; no mail was sent. A failing test shows the class of the first problem. A passing test does not
-show that the folders or the rights on them are fine.
+user name and password; no mail was sent. A failing test names each server that failed, "Server to receive" or
+"Server to send", with the reason. A passing test does not show that the folders or the rights on them are fine.
 
 ## Fixing errors
+
+A failing connection test says which server it is. Check that server's data:
+
+| The test says | What to do |
+| --- | --- |
+| "cannot be reached" | Compare host, port, and encryption with the help of your provider. A firewall can block the port. |
+| "certificate is not accepted" | Use the host name of the provider, not an alias. For your own certificate authority add `ca_certificates`. For your own device, confirm the question in `qconnect tui`. |
+| "does not offer the chosen encryption" | Choose the other encryption and its port. |
+| "does not accept the login" | Check the user name your provider names for mail programs, and whether an app password is needed. |
+| "refused the connection" | Check in the settings of your provider that IMAP and SMTP are switched on. |
 
 Every failed call has a **code** and a **message** from Qatlas. A second part with the server's own answer can follow;
 it is marked untrusted, and the password never appears.

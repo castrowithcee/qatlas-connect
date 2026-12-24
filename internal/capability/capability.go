@@ -164,7 +164,8 @@ type Operation struct {
 }
 
 // ConnectionTester performs a provider's smallest safe authenticated read. It is separate from the
-// operation catalog: configuring and testing a provider does not imply that an agent operation exists.
+// operation catalog: configuring and testing a provider does not imply that an agent operation exists. A
+// *provider.TestFailure as its error is a test that ran and failed; any other error kept it from running.
 type ConnectionTester func(context.Context, *config.Resolved, *secret.Resolver, *redact.Redactor) (provider.Class, error)
 
 // TargetBrowser lets a person choose the targets of a connection by reading them from the provider. It is

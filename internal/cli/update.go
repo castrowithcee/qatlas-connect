@@ -331,7 +331,9 @@ type vaultReplacement struct {
 func (r *vaultReplacement) hooked(base *selfupdate.Client) *selfupdate.Client {
 	c := *base
 	c.BeforeReplace = func(ctx context.Context, release selfupdate.Release) error {
-		r.before(ctx, release)
+		if err := r.before(ctx, release); err != nil {
+			return err
+		}
 		if base.BeforeReplace != nil {
 			return base.BeforeReplace(ctx, release)
 		}
@@ -346,19 +348,24 @@ func (r *vaultReplacement) hooked(base *selfupdate.Client) *selfupdate.Client {
 	return &c
 }
 
+// errUpdateRunning ends an update that meets another one between its preparation and its handover. Going on
+// could put another program in place than the one the vault process verified, which would lock the vault.
+var errUpdateRunning = errors.New("another update is already running, this one changed nothing; the vault stays " +
+	"unlocked")
+
 const unlockAgain = "run 'qconnect vault unlock' to unlock the vault again"
 
 // before prepares the handover, or locks the vault process. The update behaviour lock and a rollback take
 // the machine key away as 'qconnect vault lock' does; a lock only because no handover is possible keeps it,
-// so the next call opens the vault again.
-func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Release) {
+// so the next call opens the vault again. Its only error is errUpdateRunning, which ends the update.
+func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Release) error {
 	r.note, r.handover = "", nil
 	if !vaultProcessSupported {
-		return
+		return nil
 	}
 	v, err := vaultOf(r.opts)
 	if err != nil || v == nil {
-		return
+		return nil
 	}
 	why, keyNote := "before qconnect was replaced", ""
 	if r.lock || release.Rollback {
@@ -376,21 +383,24 @@ func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Releas
 		})
 		switch {
 		case errors.Is(err, vaultproc.ErrNotRunning):
-			return
+			return nil
+		case errors.Is(err, vaultproc.ErrHandoverBusy):
+			return errUpdateRunning
 		case errors.Is(err, vaultproc.ErrHandover):
 			r.note = "qconnect: the vault process did not hand the vault over and locked itself; " + unlockAgain
-			return
+			return nil
 		case err == nil && behaviour == vault.UpdateHandover:
 			r.handover = handover
-			return
+			return nil
 		case err == nil:
 			// The vault process locked itself, as the update behaviour lock says.
 			r.note = joinNotes("qconnect: the vault process was locked as the update behaviour says, before "+
 				"qconnect was replaced; "+unlockAgain, removeMachineKeyAfterLock(ctx, v, client))
-			return
+			return nil
 		}
 	}
 	r.note = joinNotes(lockVaultProcess(ctx, r.opts, v, why, unlockAgain), keyNote)
+	return nil
 }
 
 // after hands the vault over once the program is replaced.

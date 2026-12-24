@@ -869,6 +869,7 @@ var textDE = map[textID]string{
 	tLogLoading:                              "lädt …",
 	tLogAll:                                  "alle",
 	tLogError:                                "Fehler: Das Protokoll ist nicht lesbar: %s",
+	tLogEntryGone:                            "Der Eintrag ist nicht mehr im Protokoll.",
 	tLogReading:                              "Protokoll wird gelesen …",
 	tLogNoMatch:                              "Kein Eintrag passt zu den Filtern und der Suche. {filter} ändert die Filter, {back} löscht die Suche.",
 	tLogSessionsHelp:                         "MCP-Sitzungen der angezeigten Zeilen: die Bytes der JSON-RPC-Nachrichten je Bereich und Tool, Fehlerantworten eingeschlossen. ~Tokens ist eine Schätzung (3,5 Bytes je Token); nur das Modell kennt die echte Zahl, und der System-Prompt und das Denken des Agenten sind darin nicht enthalten.",
