@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -1378,7 +1379,7 @@ func TestMCPGuideFitsAndMatchesTheSchemas(t *testing.T) {
 		}
 	}
 	for _, name := range required {
-		if !contains(documented, name) {
+		if !slices.Contains(documented, name) {
 			t.Errorf("MCP guide does not name the required argument %q", name)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -81,24 +82,15 @@ func checkEntry(cfg *config.Config, name string, cred config.Credential, role st
 		return &NotStorableError{Credential: name, Type: cred.Type}
 	}
 	if cred.Forward {
-		if !contains(cred.Fields, role) {
+		if !slices.Contains(cred.Fields, role) {
 			return &UnknownFieldError{Credential: name, Role: role, Fields: cred.Fields}
 		}
 		return nil
 	}
-	if accepted := AcceptedRoles(cfg, cred); !contains(accepted, role) {
+	if accepted := AcceptedRoles(cfg, cred); !slices.Contains(accepted, role) {
 		return &UnknownRoleError{Credential: name, Role: role, Provider: cred.Provider, Accepted: accepted}
 	}
 	return nil
-}
-
-func contains(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
 }
 
 // SecretWrite describes one secret to store or remove. The surface that holds unsaved form state names the
@@ -415,7 +407,7 @@ type CreatedCredential struct {
 // configuration with its own, and a file that changed since rev with a *config.ConflictError.
 func (s *Service) CreateCredential(cfg *config.Config, rev config.Revision, n NewCredential) (CreatedCredential, error) {
 	var res CreatedCredential
-	if !contains(cfg.Providers(), n.Provider) {
+	if !slices.Contains(cfg.Providers(), n.Provider) {
 		return res, ErrNoProvider
 	}
 	if n.Name == "" {
@@ -437,7 +429,7 @@ func (s *Service) CreateCredential(cfg *config.Config, rev config.Revision, n Ne
 	}
 	var extra []string
 	for role := range given {
-		if !contains(roles, role) {
+		if !slices.Contains(roles, role) {
 			extra = append(extra, role)
 		}
 	}

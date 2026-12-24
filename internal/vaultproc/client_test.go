@@ -71,7 +71,7 @@ func TestLockEndsAProcessThatCannotBeAsked(t *testing.T) {
 			if _, err := client.Status(withTimeout(t)); err == nil {
 				t.Fatal("Status() succeeded")
 			}
-			pid, err := EndReplaced(withTimeout(t), client, nil)
+			pid, err := EndReplaced(withTimeout(t), client)
 			if err != nil || pid != h.pid() {
 				t.Fatalf("EndReplaced() = %d, %v, want the helper %d ended", pid, err, h.pid())
 			}

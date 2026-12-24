@@ -84,7 +84,7 @@ func (m *Model) startVaultProcess() tea.Cmd {
 		} else if errors.Is(err, vaultproc.ErrReplaced) {
 			// Its program was replaced and no successor took over: it is ended, as 'qconnect vault lock'
 			// does, and a new one started with the vault unlocked here.
-			pid, endErr := vaultproc.EndReplaced(context.Background(), client, err)
+			pid, endErr := vaultproc.EndReplaced(context.Background(), client)
 			if endErr != nil {
 				return vaultProcessStartedMsg{err: endErr}
 			}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -61,10 +62,10 @@ func killsUserProcesses(name string) bool {
 	if name == "" {
 		return true
 	}
-	if contains(strings.Fields(settings["KillExcludeUsers"]), name) {
+	if slices.Contains(strings.Fields(settings["KillExcludeUsers"]), name) {
 		return false
 	}
-	if only := strings.Fields(settings["KillOnlyUsers"]); len(only) > 0 && !contains(only, name) {
+	if only := strings.Fields(settings["KillOnlyUsers"]); len(only) > 0 && !slices.Contains(only, name) {
 		return false
 	}
 	return true

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -76,7 +77,7 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 	var removed []string
 	if p.Editing != "" {
 		for _, old := range p.Previous.Credentials[p.Editing].Fields {
-			if !contains(cred.Fields, old) {
+			if !slices.Contains(cred.Fields, old) {
 				removed = append(removed, old)
 			}
 		}
@@ -180,7 +181,7 @@ func (s *Service) ForwardOpen(cfg *config.Config, credential string) []string {
 	}
 	var open []string
 	for _, c := range report.Open {
-		if contains(cfg.Connections[c.Connection].ForwardSecrets, credential) {
+		if slices.Contains(cfg.Connections[c.Connection].ForwardSecrets, credential) {
 			open = append(open, c.Connection)
 		}
 	}
