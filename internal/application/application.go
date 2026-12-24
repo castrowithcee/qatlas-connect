@@ -1197,7 +1197,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request)
+	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request, secretRefs)
 }
 
 // respond makes the response of a call from what its handler returned.

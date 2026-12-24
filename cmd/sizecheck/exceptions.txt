@@ -3164,7 +3164,6 @@ internal/provider/todoist/tools.go:Register 116 4
 internal/provider/todoist/tools.go:prepareCompletedList 62 14
 internal/provider/todoist/tools.go:prepareTasksList 54 19
 internal/provider/todoist/tools.go:taskSelection 33 16
-internal/provider/tokensource.go:OpenTokenSource 72 16
 internal/provider/twentycrm/activitytargets.go 532
 internal/provider/twentycrm/activitytargets.go:(*Client).ListActivityTargets 66 18
 internal/provider/twentycrm/activitytargets.go:invokeActivityTargetsList 34 16

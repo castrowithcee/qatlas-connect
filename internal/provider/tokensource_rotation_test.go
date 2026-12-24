@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/redact"
+	"golang.org/x/net/http/httpproxy"
 )
 
 // rotatingProvider is a token endpoint that accepts each refresh token once: it answers a new one with every
@@ -150,6 +152,48 @@ func TestTokenWaitingCallGetsATokenWhenTheLeadingCallEnds(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("waiting call got no token after the leading call ended")
+	}
+}
+
+// A call that waited for the grant of another one tries itself where that failed behind another proxy, and shares
+// the failure behind its own.
+func TestTokenGrantBehindAnotherProxyFailsForItsCallersAlone(t *testing.T) {
+	broken := httpproxy.Config{HTTPSProxy: "http://broken.example.invalid"}
+	for name, tc := range map[string]struct {
+		proxy  httpproxy.Config
+		grants int
+	}{"another proxy": {httpproxy.Config{}, 2}, "the same proxy": {broken, 1}} {
+		t.Run(name, func(t *testing.T) {
+			h := newSampleHarness()
+			h.server.release, h.server.arrived = make(chan struct{}), make(chan struct{}, 8)
+			h.server.tokenAnswer = func(n int) (int, string) {
+				if n == 1 {
+					return http.StatusBadGateway, "no gateway"
+				}
+				return http.StatusOK, `{"access_token":"synthetic-access-2","token_type":"Bearer","expires_in":600}`
+			}
+			call := func(proxy httpproxy.Config) <-chan error {
+				ended := make(chan error, 1)
+				go func() {
+					ended <- h.callIn(t, provider.WithProxy(context.Background(), proxy), &redact.Redactor{}, "sample.items.get")
+				}()
+				return ended
+			}
+			leader := call(broken)
+			<-h.server.arrived
+			waiter := call(tc.proxy)
+			time.Sleep(50 * time.Millisecond)
+			close(h.server.release)
+			if err := <-leader; err == nil {
+				t.Error("the call behind the broken proxy succeeded")
+			}
+			if err := <-waiter; (err == nil) != (tc.grants == 2) {
+				t.Errorf("the waiting call = %v", err)
+			}
+			if grants, _ := h.server.counts(); grants != tc.grants {
+				t.Errorf("%d grants, want %d", grants, tc.grants)
+			}
+		})
 	}
 }
 
