@@ -105,7 +105,7 @@ func newSelftestScenarioCommand(opts *Options, scenario selftest.Scenario) *cobr
 			})
 			if err != nil {
 				if ctx.Err() != nil {
-					return errors.New("selftest interrupted; the scratch directory is removed")
+					return interruptedError(err)
 				}
 				return err
 			}
@@ -123,6 +123,15 @@ func newSelftestScenarioCommand(opts *Options, scenario selftest.Scenario) *cobr
 	f.BoolVar(&asJSON, "json", false, "write the report as JSON (same as --output json)")
 	_ = f.MarkHidden("json") // kept as an alias of --output json for existing callers
 	return cmd
+}
+
+// interruptedError is what an interrupted run reports: err tells whether its scratch directory is left.
+func interruptedError(err error) error {
+	var left *selftest.RemoveError
+	if errors.As(err, &left) {
+		return fmt.Errorf("selftest interrupted; %w", left)
+	}
+	return errors.New("selftest interrupted; the scratch directory is removed")
 }
 
 // writeSelftestText prints a header line per fact and one table per measurement group.
