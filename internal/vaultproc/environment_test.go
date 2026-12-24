@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/castrowithcee/qatlas-kit/background"
 )
 
 // runEnvironmentHelper is the helper process of the modes environ and names (see helperSpec).
@@ -25,7 +23,7 @@ func runEnvironmentHelper(spec helperSpec) int {
 		_ = json.NewEncoder(os.Stdout).Encode(os.Environ())
 		return 0
 	}
-	child, ok := background.Inherit()
+	child, ok := takeHandover()
 	if !ok {
 		return 2
 	}

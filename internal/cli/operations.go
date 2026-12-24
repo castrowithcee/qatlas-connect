@@ -373,7 +373,11 @@ func writeEnvelope(writer io.Writer, data any) error {
 	envelope := struct {
 		Data any `json:"data"`
 	}{Data: data}
-	if err := json.NewEncoder(writer).Encode(envelope); err != nil {
+	encoded, err := application.EncodeJSON(envelope)
+	if err == nil {
+		_, err = writer.Write(append(encoded, '\n'))
+	}
+	if err != nil {
 		return fmt.Errorf("encode JSON envelope: %w", err)
 	}
 	return nil

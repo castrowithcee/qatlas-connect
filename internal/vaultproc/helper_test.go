@@ -71,20 +71,44 @@ func TestMain(m *testing.M) {
 func runHelper(spec helperSpec) int {
 	switch spec.Mode {
 	case "serve":
-		return runServeHelper(spec)
+		// It ends with the test binary, which holds its standard input.
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			os.Exit(0)
+		}()
+		e, err := Endpoint(spec.VaultDir)
+		if err != nil {
+			fmt.Println(err)
+			return 1
+		}
+		if spec.RuntimeDir != "" {
+			e.RuntimeDirName = spec.RuntimeDir
+		}
+		l, err := e.Listen()
+		if err != nil {
+			fmt.Println(err)
+			return 1
+		}
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, syscall.SIGTERM)
+		go func() {
+			<-signals
+			fmt.Println("locked")
+			_ = l.Close()
+			os.Exit(0)
+		}()
+		fmt.Println("listening")
+		answerEvery(l, spec.Line)
+		select {}
 	case "successor":
 		return runSuccessorHelper(spec)
 	case "rename":
 		return runRenameHelper(spec)
 	case "exit":
-		// Taking the handover first keeps the starter's write from failing, so the start fails because the
-		// process ended and not because it did not take the vault.
-		if child, ok := background.Inherit(); ok {
-			_, _ = child.ReadHandover(64 << 20)
-		}
+		_, _ = takeHandover()
 		return 0
 	case "fail":
-		child, ok := background.Inherit()
+		child, ok := takeHandover()
 		if !ok {
 			return 2
 		}
@@ -96,37 +120,15 @@ func runHelper(spec helperSpec) int {
 	return 2
 }
 
-// runServeHelper answers every connection on the channel of spec with its line, until it is signalled.
-func runServeHelper(spec helperSpec) int {
-	// It ends with the test binary, which holds its standard input.
-	go func() {
-		_, _ = io.Copy(io.Discard, os.Stdin)
-		os.Exit(0)
-	}()
-	e, err := Endpoint(spec.VaultDir)
-	if err != nil {
-		fmt.Println(err)
-		return 1
+// takeHandover is background.Inherit for a helper that ends early. Taking the handover first keeps the
+// starter's write from failing, so the start fails for the helper's reason and not because it did not take the
+// vault.
+func takeHandover() (*background.Child, bool) {
+	child, ok := background.Inherit()
+	if ok {
+		_, _ = child.ReadHandover(64 << 20)
 	}
-	if spec.RuntimeDir != "" {
-		e.RuntimeDirName = spec.RuntimeDir
-	}
-	l, err := e.Listen()
-	if err != nil {
-		fmt.Println(err)
-		return 1
-	}
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGTERM)
-	go func() {
-		<-signals
-		fmt.Println("locked")
-		_ = l.Close()
-		os.Exit(0)
-	}()
-	fmt.Println("listening")
-	answerEvery(l, spec.Line)
-	select {}
+	return child, ok
 }
 
 // answerEvery answers every connection l accepts with line, after the client's first line.
