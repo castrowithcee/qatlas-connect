@@ -94,7 +94,7 @@ type exportDoneMsg struct {
 func (m *Model) askExport() tea.Cmd {
 	if work := m.updateBlocker(); work != "" {
 		m.clearMessages()
-		m.status = tr(tExportWait, work)
+		m.say(tr(tExportWait, work))
 		return nil
 	}
 	return m.requireAdmin(func() tea.Cmd { m.openExport(); return nil })
@@ -203,7 +203,7 @@ func (m *Model) closeExport() {
 // cancelExport ends the export without a file.
 func (m *Model) cancelExport() {
 	m.closeExport()
-	m.status = tr(tExportCancelled)
+	m.say(tr(tExportCancelled))
 }
 
 // secretsUnavailable is why an export with secrets is not possible now, or "".
@@ -262,7 +262,7 @@ func (m *Model) updateExport(key tea.KeyPressMsg) tea.Cmd {
 		case keyIs(key, actEnter):
 			path := e.target
 			m.closeExport()
-			m.status = tr(tExported, m.redactor.Apply(path))
+			m.done(tr(tExported, m.redactor.Apply(path)))
 		default:
 			e.scroll(key, m.height)
 		}

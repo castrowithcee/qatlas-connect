@@ -88,7 +88,7 @@ func (m *Model) startSetupFromRequest(id string, prefill manage.ConnectionPrefil
 	m.wizard = &setup{provider: prefill.Provider, request: id, create: &prefill}
 	m.wizard.pages = [][]field{m.setupPage(stepProvider)}
 	m.setupShow(stepService)
-	m.status = tr(tRequestSetupStarted)
+	m.say(tr(tRequestSetupStarted))
 }
 
 // setupPrefillRequest fills the rows of a step from the request: the name, the targets and the tools list,
@@ -137,11 +137,11 @@ func (m *Model) closeCreated(request, saved string) tea.Cmd {
 func (m *Model) handleRequestClosed(msg requestClosedMsg) {
 	m.refreshRequests()
 	if msg.err != nil {
-		m.status += tr(tNoteWarning, tr(tRequestCreateNotClosed, m.redactor.Apply(msg.err.Error())))
+		m.addWarned(tr(tNoteWarning, tr(tRequestCreateNotClosed, m.redactor.Apply(msg.err.Error()))))
 		return
 	}
-	m.status += tr(tRequestCreateClosed)
+	m.addSaid(tr(tRequestCreateClosed))
 	for _, w := range msg.result.Warnings {
-		m.status += tr(tNoteWarning, m.redactor.Apply(w))
+		m.addWarned(tr(tNoteWarning, m.redactor.Apply(w)))
 	}
 }

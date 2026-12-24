@@ -52,8 +52,8 @@ func (m *Model) workspaceList() *kittui.List {
 	return nil
 }
 
-// clickWorkList is a click on a target of the workspace list: it marks a row or ticks a box, and a click on
-// the marked row is a press of enter, so it meets every check the key meets. In the target picker the click
+// clickWorkList is a click on a target of the workspace list: it marks a row or ticks a box, and a double click
+// on a row is a press of enter, so it meets every check the key meets. In the target picker the click
 // is followed up as the key that marks or ticks is.
 func (m *Model) clickWorkList(list *kittui.List, r kittui.MouseResult) tea.Cmd {
 	if r.Item == "" && r.Action != actSearch {

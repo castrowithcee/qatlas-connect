@@ -148,7 +148,7 @@ func TestVaultOfferSetsAPassphrase(t *testing.T) {
 		t.Fatalf("screen = %v, want back on the form once the offer is answered", m.screen)
 	}
 	rendered.WriteString(screenOf(m))
-	rendered.WriteString(m.status)
+	rendered.WriteString(m.said())
 
 	for _, canary := range []string{secretValue, passphrase} {
 		if strings.Contains(rendered.String(), canary) {

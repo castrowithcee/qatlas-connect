@@ -20,20 +20,33 @@ func (m *Model) kitFrame() *kit.Frame {
 // knows before it draws.
 func (m *Model) frameSpec() kit.FrameSpec {
 	active, tab, mode := m.kitActive()
-	spec := kit.FrameSpec{
+	footerRows := m.prefs.FooterRows
+	if m.oneFooterRow {
+		footerRows = 1
+	}
+	return kit.FrameSpec{
 		Width: max(m.termWidth, 1), Height: max(m.termHeight, 1),
 		Product: tr(tHeaderTitle), ProductShort: tr(tHeaderTitleShort), Icon: m.icon(iconLogo),
-		Status: append(m.kitMarks(), m.bannerMarks()...),
-		Areas:  m.kitAreas(), ActiveArea: active, ActiveTab: tab, ModeTab: mode,
+		Version: m.headerVersion(), Status: append(m.kitMarks(), m.bannerMarks()...),
+		Areas: m.kitAreas(), ActiveArea: active, ActiveTab: tab, ModeTab: mode,
 		Nav: m.navForm(), PathFocusArea: m.pathArea,
 		Focus: m.navFocus(), Input: m.inputFocus(),
 		Footer:   m.keyHints(m.screenKeys),
-		Position: m.screenPos, FooterRows: m.prefs.FooterRows,
+		Position: m.screenPos, FooterRows: footerRows,
 	}
-	if m.backShown() {
-		spec.Back = &kit.Hint{Action: actBack, Label: tHeaderBack}
+}
+
+// headerVersion is the running version beside the product name and the newer release, a click on which acts
+// where u does.
+func (m *Model) headerVersion() kit.HeaderVersion {
+	v := kit.HeaderVersion{Running: m.runningVersion()}
+	if m.updateOffered() {
+		v.Newer = m.release.Latest
 	}
-	return spec
+	if m.updateReachable() {
+		v.Action = actUpdate
+	}
+	return v
 }
 
 // navFocus is the line of the navigation that has the focus, if one has.
@@ -56,14 +69,14 @@ func (m *Model) inputFocus() kit.InputFocus {
 	return kit.InputNavigation
 }
 
-// bannerMarks is the banner of a newer release as a mark of the header, in its forms longest first. It takes
-// its room before the back button, as the warnings of the vault do.
+// bannerMarks is the state of an installation as a mark of the header, in its forms longest first. It takes
+// its room before the normal marks, as the warnings of the vault do.
 func (m *Model) bannerMarks() []kit.StatusMark {
 	banners := m.updateBanners()
 	if len(banners) == 0 {
 		return nil
 	}
-	return []kit.StatusMark{{Kind: kit.StatusOK, Text: banners[0], Short: banners[1:], Rank: kit.MarkBeforeBack, NoGlyph: true}}
+	return []kit.StatusMark{{Kind: kit.StatusOK, Text: banners[0], Short: banners[1:], Rank: kit.MarkBeforeNormal, NoGlyph: true}}
 }
 
 // layoutWorkspace derives the room of the workspace from the terminal and the frame. The footer takes a
@@ -96,8 +109,9 @@ func (m *Model) frame(workspace string) string {
 	spec := m.spec
 	if m.backdrop {
 		// The screen behind the modal keeps the focus it had.
-		spec.Back, spec.Footer, spec.Focus = nil, m.keyHints(""), m.navFocus()
+		spec.Footer, spec.Focus = m.keyHints(""), m.navFocus()
 	}
+	m.shownSpec = spec
 	spec.Workspace = workspace
 	view, targets := m.kitFrame().Render(styles.Styles, spec)
 	if m.tooSmall {
@@ -140,17 +154,6 @@ func (m *Model) clickPlace(id kit.AreaID, tab kit.TabID) tea.Cmd {
 		}
 	}
 	return nil
-}
-
-// clickTab is the click on a tab of the tab line or the sub-tab line, if the event is one. A dialog covers the
-// tabs under it.
-func (m *Model) clickTab(msg tea.MouseMsg) (tea.Cmd, bool) {
-	targets, acts := m.mouseTargets(true)
-	r := kit.NewMouseMap(targets, true).Handle(msg)
-	if !r.Handled || r.Area == "" && r.Item != kit.ItemTabsMore {
-		return nil, false
-	}
-	return m.runTarget(r, acts), true
 }
 
 // pressAction is the press of the first key bound to an action, as a click on the hint of the action makes

@@ -90,8 +90,8 @@ func TestTabClickDoesNothingWhileAsked(t *testing.T) {
 		t.Fatalf("saving did not ask for the passphrase: screen %v", m.screen)
 	}
 	clickOn(t, m, "Settings")
-	if m.screen != screenForm || m.section != sectionServices || m.status != tr(tCancelled) {
-		t.Errorf("a click beside a passphrase prompt: screen %v section %v status %q", m.screen, m.section, m.status)
+	if m.screen != screenForm || m.section != sectionServices || m.said() != tr(tCancelled) {
+		t.Errorf("a click beside a passphrase prompt: screen %v section %v status %q", m.screen, m.section, m.said())
 	}
 
 	m, _ = lockedVaultModel(t)
@@ -109,9 +109,9 @@ func TestTabClickDoesNothingWhileAsked(t *testing.T) {
 	}
 }
 
-// An overlay without a question that is no modal of the kit closes the way esc closes it, and the click goes
-// on.
-func TestTabClickClosesAnOverlayAndActs(t *testing.T) {
+// An overlay without a question that is no modal of the kit closes the way esc closes it, and the click does
+// nothing else.
+func TestTabClickOnlyClosesAnOverlay(t *testing.T) {
 	cases := []struct {
 		name   string
 		open   func(t *testing.T) *Model
@@ -129,8 +129,9 @@ func TestTabClickClosesAnOverlayAndActs(t *testing.T) {
 		if !c.isOpen(m) {
 			t.Fatalf("%s: not open:\n%s", c.name, screenOf(m))
 		}
+		section := m.section
 		clickOn(t, m, "Settings")
-		if c.isOpen(m) || !atSettingsBar(m) {
+		if c.isOpen(m) || m.section != section {
 			t.Errorf("%s: after the click: screen %v section %v", c.name, m.screen, m.section)
 		}
 	}

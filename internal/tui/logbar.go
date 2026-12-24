@@ -213,6 +213,8 @@ func (p *logBarModal) Click(r kit.MouseResult) (action, bool) {
 
 func (p *logBarModal) Wheel(int) {}
 
+func (p *logBarModal) Unfolded() bool { return p.m.logBar().Unfolded() }
+
 func (p *logBarModal) Overlay(s kit.Styles, screen string, width, height int, room kit.Rect) (string, []kit.Target, bool) {
 	return p.m.logBar().ModalOverlay(s, screen, width, height, room)
 }

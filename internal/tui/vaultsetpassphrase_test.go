@@ -117,11 +117,11 @@ func TestStartAsksForTheMissingPassphrase(t *testing.T) {
 	deliver(l.m, l.m.Init())
 	l.wantAsked()
 	l.answer()
-	if l.m.screen != screenNav || !strings.Contains(l.m.status, "wiki") {
-		t.Errorf("screen %v status %q, want the start with the approved connection named", l.m.screen, l.m.status)
+	if l.m.screen != screenNav || !strings.Contains(l.m.said(), "wiki") {
+		t.Errorf("screen %v status %q, want the start with the approved connection named", l.m.screen, l.m.said())
 	}
-	if kept := l.secrets.Vault().EarlierVaults(); len(kept) != 1 || !strings.Contains(l.m.status, kept[0]) {
-		t.Errorf("status %q, want the directory of the earlier vault, one of %v", l.m.status, kept)
+	if kept := l.secrets.Vault().EarlierVaults(); len(kept) != 1 || !strings.Contains(l.m.said(), kept[0]) {
+		t.Errorf("status %q, want the directory of the earlier vault, one of %v", l.m.said(), kept)
 	}
 	l.wantTakenOver(map[string]string{"token-id": leftOverValue})
 	resolved, err := l.m.cfg.Resolve("wiki", "")
@@ -182,7 +182,7 @@ func TestWritingASecretAsksForTheMissingPassphrase(t *testing.T) {
 			if _, found, _, err := l.secrets.Vault().Get("reader", tt.gone, nil); err != nil || found {
 				t.Errorf("%s = found %v, %v, want none", tt.gone, found, err)
 			}
-			if strings.Contains(screenOf(l.m), freshValue) || strings.Contains(l.m.status, leftOverValue) {
+			if strings.Contains(screenOf(l.m), freshValue) || strings.Contains(l.m.said(), leftOverValue) {
 				t.Error("a secret is on the screen")
 			}
 		})
@@ -232,7 +232,7 @@ func TestSavesWithSecretsAskForTheMissingPassphrase(t *testing.T) {
 			}
 			l.answer()
 			if !tt.saved(load()) {
-				t.Errorf("nothing was saved after setting the passphrase: screen %v status %q", l.m.screen, l.m.status)
+				t.Errorf("nothing was saved after setting the passphrase: screen %v status %q", l.m.screen, l.m.said())
 			}
 			if l.plain() != "" {
 				t.Error("secrets.json is still there")

@@ -50,7 +50,7 @@ func TestRequestRemoveDetailShowsKindGroupsAndNoBlock(t *testing.T) {
 	press(t, w.m, "b")
 	if w.m.requestChoice != nil || w.m.requestDetail == "" || len(w.openRequests()) != 1 ||
 		!slices.Equal(w.config().Connections["listed"].BlockedTools, before.BlockedTools) {
-		t.Errorf("b acted on a removal: choice %v status %q", w.m.requestChoice, w.m.status)
+		t.Errorf("b acted on a removal: choice %v status %q", w.m.requestChoice, w.m.said())
 	}
 	// No click target for blocking, one for accepting and declining.
 	w.m.render()
@@ -94,7 +94,7 @@ func TestRequestRemoveAcceptByKeyAndByClick(t *testing.T) {
 			press(t, w.m, "y")
 		}
 		if w.m.requestChoice == nil {
-			t.Fatalf("no confirmation, status %q fail %q", w.m.status, w.m.fail)
+			t.Fatalf("no confirmation, status %q fail %q", w.m.said(), w.m.fail)
 		}
 		view := flatText(w.m.render())
 		for _, want := range []string{"Remove the tools from listed", "Remove the ticked tools", "Offers 2 tools afterwards."} {
@@ -109,8 +109,8 @@ func TestRequestRemoveAcceptByKeyAndByClick(t *testing.T) {
 		if tools := w.config().Connections["listed"].Tools; !slices.Equal(tools, []string{"wiki.pages.get", "wiki.spaces.get"}) {
 			t.Errorf("tools = %v", tools)
 		}
-		if w.m.screen != screenList || !strings.Contains(w.m.status, "Removed 1 tool(s) from listed") {
-			t.Errorf("screen %v, status %q", w.m.screen, w.m.status)
+		if w.m.screen != screenList || !strings.Contains(w.m.said(), "Removed 1 tool(s) from listed") {
+			t.Errorf("screen %v, status %q", w.m.screen, w.m.said())
 		}
 	}
 }
@@ -124,8 +124,8 @@ func TestRequestRemoveDecline(t *testing.T) {
 	if got := w.config().Connections["listed"]; !slices.Equal(got.Tools, []string{"wiki.pages.get", "wiki.pages.update"}) || len(got.BlockedTools) != 0 {
 		t.Errorf("declining changed the connection: %+v", got)
 	}
-	if len(w.openRequests()) != 0 || !strings.Contains(w.m.status, "Declined 1 tool(s) for listed") {
-		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.status)
+	if len(w.openRequests()) != 0 || !strings.Contains(w.m.said(), "Declined 1 tool(s) for listed") {
+		t.Errorf("open %d, status %q", len(w.openRequests()), w.m.said())
 	}
 }
 

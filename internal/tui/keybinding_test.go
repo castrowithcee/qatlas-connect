@@ -104,8 +104,8 @@ func TestSettingsBindsKeysAndFootersFollow(t *testing.T) {
 	}
 	bindKey(t, m, "save key", "f7")
 	pump(t, m, "f2") // the old key saves; the new one applies from then on
-	if !strings.HasPrefix(m.status, "Saved") || m.fail != "" {
-		t.Fatalf("the new save key did not save: status %q fail %q", m.status, m.fail)
+	if !strings.HasPrefix(m.said(), "Saved") || m.fail != "" {
+		t.Fatalf("the new save key did not save: status %q fail %q", m.said(), m.fail)
 	}
 	got, warnings := kitprefs.Load(path, PrefsSchema())
 	if got.Keys[actInfo] != "f3" || got.Keys[actSave] != "f7" || len(got.Keys) != 2 || len(warnings) != 0 {
@@ -114,9 +114,12 @@ func TestSettingsBindsKeysAndFootersFollow(t *testing.T) {
 	if infoExtraLabel() != "F3" || keyLabel(actSave) != "F7" {
 		t.Fatalf("keymap not applied: info extra %q, save %q", infoExtraLabel(), keyLabel(actSave))
 	}
+	focusField(t, m, startLabel)
+	stepChoice(t, m, 1)
 	if view := m.render(); !strings.Contains(view, "F7 save") || strings.Contains(view, "F2 save") {
-		t.Fatalf("the footer does not show the new save key:\n%s", view)
+		t.Fatalf("the save bar does not show the new save key:\n%s", view)
 	}
+	stepChoice(t, m, -1)
 	focusKeyRow(t, m, "save key")
 	press(t, m, "d")
 	if m.fieldValue("save key") != "f2" {

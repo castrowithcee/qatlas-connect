@@ -310,9 +310,9 @@ func TestLongRenamePlanScrollsInsideTheModal(t *testing.T) {
 		strings.Contains(view, "connections.c59.service") {
 		t.Fatalf("the modal does not start at the first line under the question:\n%s", view)
 	}
-	for _, keys := range []string{"y rename", "n/enter/esc cancel", "scroll"} {
+	for _, keys := range []string{"y rename", "n/enter/esc cancel", "▐"} {
 		if !strings.Contains(view, keys) {
-			t.Errorf("the key line lacks %q:\n%s", keys, view)
+			t.Errorf("the question lacks %q:\n%s", keys, view)
 		}
 	}
 	press(t, m, "end")

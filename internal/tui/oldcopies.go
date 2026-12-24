@@ -24,16 +24,9 @@ func (m *Model) removePlainCopies() {
 	}
 	cleanup := m.svc.RemovePlainCopies()
 	if cleanup.Deleted > 0 {
-		m.addStatus(tr(tOldCopiesDeleted, cleanup.Deleted))
+		m.addSaid("; " + tr(tOldCopiesDeleted, cleanup.Deleted))
 	}
 	if cleanup.Warning != "" {
-		m.addStatus(tr(tWarningPrefix, m.redactor.Apply(cleanup.Warning)))
+		m.addWarning(warningLine(m.redactor.Apply(cleanup.Warning)))
 	}
-}
-
-func (m *Model) addStatus(text string) {
-	if m.status != "" {
-		text = m.status + "; " + text
-	}
-	m.status = text
 }
