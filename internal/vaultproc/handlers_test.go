@@ -21,40 +21,80 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// The vault process hands a secret only to a connection the vault approved as it is now, answers what it
-// does not hold as not found, and checks without a value.
-func TestServerHandsSecretsOnlyToApprovedConnections(t *testing.T) {
+// The vault process uses a secret only for a connection the vault approved as it is now, finds nothing where it holds
+// nothing, and checks without a value.
+func TestServerUsesSecretsOnlyForApprovedConnections(t *testing.T) {
 	tv := newTestVault(t)
 	_, client := tv.serve(t, ServerOptions{})
 	ctx := withTimeout(t)
 
-	if value, found, err := client.Get(ctx, "wiki", "token", tv.scope); err != nil || !found || value != testSecret {
-		t.Fatalf("Get() = %q, %v, %v", value, found, err)
+	if value, found, err := usedSecret(t, client, "wiki", "token", tv.scope); err != nil || !found || value != testSecret {
+		t.Fatalf("the secret = %q, %v, %v", value, found, err)
 	}
 	if err := client.Check(ctx, tv.scope); err != nil {
 		t.Fatalf("Check() = %v", err)
 	}
-	if _, found, err := client.Get(ctx, "wiki", "other-role", tv.scope); err != nil || found {
-		t.Fatalf("Get() of a role not held = %v, %v, want not found", found, err)
+	if _, found, err := usedSecret(t, client, "wiki", "other-role", tv.scope); err != nil || found {
+		t.Fatalf("the secret of a role not held = %v, %v, want not found", found, err)
 	}
 	wider := tv.scope
 	wider.Effects = []string{"read", "delete"}
-	if _, _, err := client.Get(ctx, "wiki", "token", wider); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Fatalf("Get() for a changed connection = %v, want ErrApprovalRequired", err)
+	if _, _, err := usedSecret(t, client, "wiki", "token", wider); !errors.Is(err, vault.ErrApprovalRequired) {
+		t.Fatalf("the secret for a changed connection = %v, want ErrApprovalRequired", err)
 	}
 	if err := client.Check(ctx, wider); !errors.Is(err, vault.ErrApprovalRequired) {
 		t.Fatalf("Check() for a changed connection = %v, want ErrApprovalRequired", err)
 	}
 	other := tv.scope
 	other.Credential = "crm"
-	if _, _, err := client.Get(ctx, "wiki", "token", other); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Fatalf("Get() of another credential than the connection reads = %v, want ErrApprovalRequired", err)
+	if _, _, err := usedSecret(t, client, "wiki", "token", other); !errors.Is(err, vault.ErrApprovalRequired) {
+		t.Fatalf("the secret of another credential than the connection reads = %v, want ErrApprovalRequired", err)
 	}
 }
 
-// Only a get restarts the idle period; a lock overwrites what the process holds, and a locked process
+// Whether the process holds a secret it answers without the secret, and to the connections alone that may get it.
+func TestServerTellsWhetherItHoldsASecret(t *testing.T) {
+	tv := newTestVault(t)
+	_, client := tv.serve(t, ServerOptions{})
+	ctx := withTimeout(t)
+	wider, other := tv.scope, tv.scope
+	wider.Effects, other.Credential = []string{"read", "delete"}, "crm"
+	for name, test := range map[string]struct {
+		credential, role string
+		scope            *vault.Scope
+		answer           string
+		err              error
+	}{
+		"held":               {"wiki", "token", &tv.scope, `{"found":true}`, nil},
+		"another role":       {"wiki", "other-role", &tv.scope, `{}`, nil},
+		"no entry":           {"none", "token", &tv.scope, `{}`, nil},
+		"changed connection": {"wiki", "token", &wider, "", vault.ErrApprovalRequired},
+		"another credential": {"wiki", "token", &other, "", vault.ErrApprovalRequired},
+		"no connection":      {"wiki", "token", nil, "", vault.ErrApprovalRequired},
+		"no role":            {"wiki", "", &tv.scope, "", errInvalidRequest},
+	} {
+		var answer json.RawMessage
+		req := secretRequest{Credential: test.credential, Role: test.role, Scope: test.scope}
+		if err := client.call(ctx, opHolds, req, &answer); !errors.Is(err, test.err) || string(answer) != test.answer {
+			t.Errorf("%s: %s, %v, want %s, %v", name, answer, err, test.answer, test.err)
+		}
+		if test.scope == nil || test.role == "" {
+			continue
+		}
+		if _, used, err := usedSecret(t, client, test.credential, test.role, *test.scope); !errors.Is(err, test.err) ||
+			used != (name == "held") {
+			t.Errorf("%s: a call finds a secret = %t, %v, want the same as holds", name, used, err)
+		}
+		if found, err := client.Holds(ctx, test.credential, test.role, *test.scope); found != (name == "held") ||
+			!errors.Is(err, test.err) {
+			t.Errorf("%s: Holds() = %t, %v", name, found, err)
+		}
+	}
+}
+
+// Only a call or a holds restarts the idle period; a lock overwrites what the process holds, and a locked process
 // answers nothing.
-func TestServerTouchesOnGetAndLocks(t *testing.T) {
+func TestServerTouchesOnUseAndLocks(t *testing.T) {
 	tv := newTestVault(t)
 	server, client := tv.serve(t, ServerOptions{IdleTimeout: time.Hour})
 	ctx := withTimeout(t)
@@ -69,11 +109,20 @@ func TestServerTouchesOnGetAndLocks(t *testing.T) {
 	if st, _ := client.Status(ctx); !st.LocksAt.Equal(first.LocksAt) {
 		t.Fatalf("a check moved the lock time from %v to %v", first.LocksAt, st.LocksAt)
 	}
-	if _, _, err := client.Get(ctx, "wiki", "token", tv.scope); err != nil {
-		t.Fatal(err)
-	}
-	if st, _ := client.Status(ctx); !st.LocksAt.After(first.LocksAt) {
-		t.Fatalf("a get left the lock time at %v", st.LocksAt)
+	before := first.LocksAt
+	for name, ask := range map[string]func() error{
+		"call":  func() error { _, _, err := usedSecret(t, client, "wiki", "token", tv.scope); return err },
+		"holds": func() error { _, err := client.Holds(ctx, "wiki", "token", tv.scope); return err },
+	} {
+		time.Sleep(20 * time.Millisecond)
+		if err := ask(); err != nil {
+			t.Fatal(err)
+		}
+		st, _ := client.Status(ctx)
+		if !st.LocksAt.After(before) {
+			t.Fatalf("a %s left the lock time at %v", name, st.LocksAt)
+		}
+		before = st.LocksAt
 	}
 	if first.PID != os.Getpid() || first.Update != "" {
 		t.Errorf("Status() = %+v, want this process and no update setting without a handover", first)
@@ -86,8 +135,11 @@ func TestServerTouchesOnGetAndLocks(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the server still serves after the lock")
 	}
-	if _, _, err := client.Get(ctx, "wiki", "token", tv.scope); !errors.Is(err, ErrNotRunning) {
-		t.Fatalf("Get() after the lock = %v, want ErrNotRunning", err)
+	if _, err := client.Holds(ctx, "wiki", "token", tv.scope); !errors.Is(err, ErrNotRunning) {
+		t.Fatalf("Holds() after the lock = %v, want ErrNotRunning", err)
+	}
+	if _, _, err := usedSecret(t, client, "wiki", "token", tv.scope); !errors.Is(err, ErrNotRunning) {
+		t.Fatalf("a call after the lock = %v, want ErrNotRunning", err)
 	}
 }
 
@@ -400,7 +452,7 @@ func TestServerLogsTheToolOfARequestEntry(t *testing.T) {
 }
 
 // A forward credential reaches only the connection whose approval releases it, and only the fields it names.
-func TestServerHandsForwardCredentialToTheReleasingConnection(t *testing.T) {
+func TestServerUsesAForwardCredentialForTheReleasingConnection(t *testing.T) {
 	tv := newTestVault(t)
 	forward := func() vault.Scope {
 		s := tv.scope
@@ -414,14 +466,14 @@ func TestServerHandsForwardCredentialToTheReleasingConnection(t *testing.T) {
 	_, client := tv.serve(t, ServerOptions{})
 	ctx := withTimeout(t)
 
-	if value, found, err := client.Get(ctx, "shared", "user", forward()); err != nil || !found || value != "synthetic-user" {
-		t.Fatalf("Get() of a released forward credential = %q, %v, %v, want its value", value, found, err)
+	if value, found, err := usedSecret(t, client, "shared", "user", forward()); err != nil || !found || value != "synthetic-user" {
+		t.Fatalf("the secret of a released forward credential = %q, %v, %v, want its value", value, found, err)
 	}
 	if err := client.CheckCredential(ctx, forward(), "shared"); err != nil {
 		t.Errorf("CheckCredential() of a released forward credential = %v", err)
 	}
-	if value, _, err := client.Get(ctx, "shared", "key", forward()); !errors.Is(err, vault.ErrApprovalRequired) || value != "" {
-		t.Errorf("Get() of a field outside the release = %q, %v, want ErrApprovalRequired", value, err)
+	if value, _, err := usedSecret(t, client, "shared", "key", forward()); !errors.Is(err, vault.ErrApprovalRequired) || value != "" {
+		t.Errorf("the secret of a field outside the release = %q, %v, want ErrApprovalRequired", value, err)
 	}
 	other := forward()
 	other.Connection, other.Forward = "wiki2", nil
@@ -432,14 +484,14 @@ func TestServerHandsForwardCredentialToTheReleasingConnection(t *testing.T) {
 	for name, scope := range map[string]vault.Scope{"a connection that does not release it": other,
 		"the approved connection without the release": tv.scope, "a scope that releases more": more,
 		"a changed field list": changed} {
-		if value, _, err := client.Get(ctx, "shared", "user", scope); !errors.Is(err, vault.ErrApprovalRequired) || value != "" {
-			t.Errorf("Get() for %s = %q, %v, want ErrApprovalRequired", name, value, err)
+		if value, _, err := usedSecret(t, client, "shared", "user", scope); !errors.Is(err, vault.ErrApprovalRequired) || value != "" {
+			t.Errorf("the secret for %s = %q, %v, want ErrApprovalRequired", name, value, err)
 		}
 		if err := client.CheckCredential(ctx, scope, "shared"); !errors.Is(err, vault.ErrApprovalRequired) {
 			t.Errorf("CheckCredential() for %s = %v, want ErrApprovalRequired", name, err)
 		}
 	}
-	if value, found, err := client.Get(ctx, "unlisted", "user", forward()); err != nil || found || value != "" {
-		t.Errorf("Get() of a credential not held = %q, %v, %v", value, found, err)
+	if value, found, err := usedSecret(t, client, "unlisted", "user", forward()); err != nil || found || value != "" {
+		t.Errorf("the secret of a credential not held = %q, %v, %v", value, found, err)
 	}
 }

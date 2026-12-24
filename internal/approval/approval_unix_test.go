@@ -12,6 +12,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 )
 
 // serve starts a vault process for v in this test process, with what v holds now, and returns its client.
@@ -26,7 +27,7 @@ func serve(t *testing.T, v *vault.Vault) *vaultproc.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
+	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{Execute: vaultproctest.HandOut})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,8 +68,8 @@ func TestApprovalsReachTheVaultProcess(t *testing.T) {
 	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
-	if value, found, err := client.Get(ctx, "reader", "token", read); err != nil || !found || value != "synthetic-reader" {
-		t.Fatalf("Get() after Approve() = %v, %v", found, err)
+	if value, found, err := vaultproctest.Secret(ctx, client, "reader", "token", read); err != nil || !found || value != "synthetic-reader" {
+		t.Fatalf("the secret after Approve() = %v, %v", found, err)
 	}
 	if _, err := Revoke(v, []string{"wiki-read"}); err != nil {
 		t.Fatal(err)

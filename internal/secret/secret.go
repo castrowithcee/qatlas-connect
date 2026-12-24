@@ -7,12 +7,13 @@
 // The plaintext credentials.yaml of earlier versions is no stage: nothing is resolved from it. A secret that
 // only sits there is named as missing, with 'qconnect vault migrate' as the way out (see File).
 //
-// A credential of type vault is resolved from the vault alone, and never falls through to the store; see
-// WithVault. A vault without a passphrase hands out nothing; see VaultLockedError. A vault that is locked
-// here is read from the vault process that holds it unlocked, where one runs; see VaultProcessError. The
-// order otherwise follows the rule that the more explicit and the more short-lived source wins, the same
-// order gh, the AWS CLI and kubectl use. Because overriding is allowed, every caller is told which stage
-// delivered: otherwise a forgotten environment variable would shadow the credential store silently.
+// A credential of type vault is resolved from the vault alone, and never falls through to the store; see WithVault.
+// A vault without a passphrase hands out nothing; see VaultLockedError. A vault that is locked here hands out
+// nothing either: what needs its secrets runs in the vault process that holds it unlocked, where one runs; see
+// RunsInVaultProcess and ForCall. The order otherwise follows the rule that the more explicit and the more
+// short-lived source wins, the same order gh, the AWS CLI and kubectl use. Because overriding is allowed, every
+// caller is told which stage delivered: otherwise a forgotten environment variable would shadow the credential
+// store silently.
 //
 // The cascade describes how a credential is resolved that does not say where its secrets are. A credential
 // of type env does say it: it names its variable, and that description is exhaustive. Resolution for such a
@@ -220,7 +221,7 @@ func forwardOf(resolved *config.Resolved) []vault.ForwardSecret {
 	return vault.Scope{Forward: forward}.Normalized().Forward
 }
 
-// VaultProcessError reports a vault process that listens for the vault but cannot deliver a secret: it did
+// VaultProcessError reports a vault process that listens for the vault but cannot use a secret for a call: it did
 // not prove that it holds this vault's key, it refused this program, it speaks another protocol version, or
 // it failed to answer. The resolver never falls back to asking for the passphrase then. A process that
 // fails a check is not the vault process this program started, or no longer passes for it, and asking
@@ -442,7 +443,7 @@ type Resolver struct {
 	// passphrase asks for the vault's passphrase interactively; see WithVault. It is never consulted while
 	// Unattended, nor for a tool call (see WithoutPassphrasePrompt).
 	passphrase vault.PassphraseFunc
-	// process is whether an encrypted vault locked here is read from its vault process; New switches it on
+	// process is whether the vault process of an encrypted vault locked here is asked; New switches it on
 	// where the platform runs one.
 	process  bool
 	redactor *redact.Redactor
@@ -533,6 +534,12 @@ func (r *Resolver) Unattended() {
 // entry are passed separately because the entry alone does not know what it is called. The store stage
 // ends with ctx at the latest.
 func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.Credential, role string) (Value, error) {
+	return r.resolve(ctx, credential, cred, role, false)
+}
+
+// resolve is Resolve. With presence it leaves a secret in the vault process that holds it: Value.Secret is then empty.
+func (r *Resolver) resolve(ctx context.Context, credential string, cred config.Credential, role string,
+	presence bool) (Value, error) {
 	checked := make([]string, 0, 3)
 
 	envName := EnvName(credential, cred, role)
@@ -558,27 +565,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	// A vault credential is resolved from the vault alone: it never falls through to the system keyring, the
 	// same way env stops after stage one.
 	if cred.Type == config.CredentialTypeVault {
-		value, found, sealed, err := r.fromVault(ctx, credential, role)
-		var locked *VaultLockedError
-		var process *VaultProcessError
-		var approval *ApprovalRequiredError
-		switch {
-		case errors.As(err, &locked), errors.As(err, &process), errors.As(err, &approval):
-			return Value{}, err
-		case err != nil:
-			checked = append(checked, stage(SourceVault, "unavailable"))
-			if errors.Is(err, errNoVault) {
-				// A resolver built without a vault, such as one whose values stand in for the whole cascade,
-				// has nothing that could hold the value.
-				return Value{}, absent(missing(credential, cred, role, checked, err))
-			}
-			return Value{}, missing(credential, cred, role, checked, err)
-		case found:
-			return r.deliver(ctx, role, value, SourceVault, sealed, checked), nil
-		default:
-			checked = append(checked, stage(SourceVault, "no entry"))
-			return Value{}, r.notFound(credential, cred, role, checked, true)
-		}
+		return r.resolveFromVault(ctx, credential, cred, role, checked, presence)
 	}
 
 	// A machine without a running secret service must not be a dead end, so an unreachable store is one
@@ -597,6 +584,31 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	}
 
 	return Value{}, r.notFound(credential, cred, role, checked, settled)
+}
+
+func (r *Resolver) resolveFromVault(ctx context.Context, credential string, cred config.Credential, role string,
+	checked []string, presence bool) (Value, error) {
+	value, found, sealed, err := r.fromVault(ctx, credential, role, presence)
+	var locked *VaultLockedError
+	var process *VaultProcessError
+	var approval *ApprovalRequiredError
+	switch {
+	case errors.As(err, &locked), errors.As(err, &process), errors.As(err, &approval):
+		return Value{}, err
+	case err != nil:
+		checked = append(checked, stage(SourceVault, "unavailable"))
+		if errors.Is(err, errNoVault) {
+			// A resolver built without a vault, such as one whose values stand in for the whole cascade,
+			// has nothing that could hold the value.
+			return Value{}, absent(missing(credential, cred, role, checked, err))
+		}
+		return Value{}, missing(credential, cred, role, checked, err)
+	case found:
+		return r.deliver(ctx, role, value, SourceVault, sealed, checked), nil
+	default:
+		checked = append(checked, stage(SourceVault, "no entry"))
+		return Value{}, r.notFound(credential, cred, role, checked, true)
+	}
 }
 
 // notFound reports a role no stage delivered. settled says that every stage answered; a secret left in the
@@ -712,7 +724,7 @@ func (r *Resolver) UsableForwarded(ctx context.Context, resolved *config.Resolve
 func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, field string) (string, error) {
 	switch ref.Cred.Type {
 	case config.CredentialTypeVault:
-		value, found, _, err := r.fromVault(ctx, ref.Name, field)
+		value, found, _, err := r.fromVault(ctx, ref.Name, field, false)
 		var locked *VaultLockedError
 		var process *VaultProcessError
 		var approval *ApprovalRequiredError
@@ -789,38 +801,26 @@ func (r *Resolver) askFor(ctx context.Context) vault.PassphraseFunc {
 var errNoVault = errors.New("no vault is configured for this resolver")
 
 // fromVault asks the vault for one credential role. A vault locked in this process is asked of its vault
-// process first; only where none runs, and ctx is no tool call, is it unlocked interactively. A resolver
-// built without WithVault reports the vault unavailable rather than reaching into a nil pointer, which is
-// every test that never sets up a vault.
+// process first (see fromProcess); only where none runs, and ctx is no tool call, is it unlocked interactively. A
+// resolver built without WithVault reports the vault unavailable rather than reaching into a nil pointer, which is
+// every test that never sets up a vault. With presence the secret may be left out, which is then empty.
 //
 // The vault hands a secret only to the connection ctx is bound to (see ForConnection), and only when it
 // approved that connection as it is now; the vault process and a vault unlocked here make the same check, and
 // the third result marks such a secret sealed. A vault nobody can open here, or one without a passphrase, is
 // a *VaultLockedError.
-func (r *Resolver) fromVault(ctx context.Context, credential, role string) (string, bool, bool, error) {
+func (r *Resolver) fromVault(ctx context.Context, credential, role string, presence bool) (string, bool, bool, error) {
 	if r.vault == nil {
 		return "", false, false, errNoVault
 	}
+	if value, found, asked, err := r.fromProcess(ctx, credential, role, presence); asked {
+		if err == nil {
+			markSealed(ctx)
+		}
+		return value, found, err == nil, err
+	}
 	scope, bound := scopeFrom(ctx)
 	refused := func() error { return r.refusalForward(scope.Connection, credential, ownOutsideFrom(ctx)) }
-	if client := r.processVault(); client != nil {
-		if !bound || !scope.Releases(credential, role) {
-			return "", false, false, refused()
-		}
-		// The client sends nothing, not even the credential name, before the process proved that it holds
-		// this vault's key. Every call is a connection of its own, so a process started or locked after
-		// this resolver was built is found as it is now.
-		value, found, err := client.Get(ctx, credential, role, scope)
-		switch {
-		case err == nil:
-			markSealed(ctx)
-			return value, found, true, nil
-		case errors.Is(err, vault.ErrApprovalRequired):
-			return "", false, false, refused()
-		case !errors.Is(err, vaultproc.ErrNotRunning):
-			return "", false, false, &VaultProcessError{Credential: credential, Role: role, Err: err}
-		}
-	}
 	value, found, state, err := r.vault.Get(credential, role, r.askFor(ctx))
 	if err != nil {
 		return "", false, false, closedVault(credential, role, err)
@@ -933,7 +933,7 @@ func absent(err *MissingSecretError) error {
 }
 
 // Status reports which stage would deliver, without handing the value to the caller. A user interface asks
-// here, so it can show the source of a secret it must never see.
+// here, so it can show the source of a secret it must never see. A vault process keeps the value to itself.
 func (r *Resolver) Status(credential string, cred config.Credential, role string) (Source, []string) {
 	return r.StatusContext(context.Background(), credential, cred, role)
 }
@@ -942,7 +942,7 @@ func (r *Resolver) Status(credential string, cred config.Credential, role string
 // is what a vault credential of an encrypted vault needs to be read at all.
 func (r *Resolver) StatusContext(ctx context.Context, credential string, cred config.Credential,
 	role string) (Source, []string) {
-	value, err := r.Resolve(ctx, credential, cred, role)
+	value, err := r.resolve(ctx, credential, cred, role, true)
 	return statusOf(value, err)
 }
 
@@ -950,7 +950,7 @@ func (r *Resolver) StatusContext(ctx context.Context, credential string, cred co
 // not set reports SourceNotSet instead of SourceMissing.
 func (r *Resolver) OptionalStatusContext(ctx context.Context, credential string, cred config.Credential,
 	role string) (Source, []string) {
-	value, err := r.Resolve(ctx, credential, cred, role)
+	value, err := r.resolve(ctx, credential, cred, role, true)
 	var missing *MissingSecretError
 	if errors.As(err, &missing) && missing.Absent {
 		return SourceNotSet, missing.Checked

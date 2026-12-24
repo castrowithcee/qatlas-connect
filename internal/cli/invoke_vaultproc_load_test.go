@@ -133,7 +133,7 @@ type loadProcess struct {
 
 func newLoadProcess(t *testing.T, http2 bool) *loadProcess {
 	t.Helper()
-	for name, value := range map[string]string{"QCONNECT_CONFIG": "", "QCONNECT_HOME": "", invokeInVaultEnv: "1", heldToolsEnv: "1"} {
+	for name, value := range map[string]string{"QCONNECT_CONFIG": "", "QCONNECT_HOME": "", heldToolsEnv: "1"} {
 		t.Setenv(name, value)
 	}
 	service := &heldService{Server: httptest.NewUnstartedServer(http.HandlerFunc(serveLoad))}
@@ -145,8 +145,6 @@ func newLoadProcess(t *testing.T, http2 bool) *loadProcess {
 	v := seedEncryptedVault(t, dir, "kept", "token", canaryVault, "s3cret-phrase")
 	approveFixture(t, v, heldRegistry(), p.path)
 	p.client = withVaultProcess(t, dir)
-	invokeInVaultProcess = true
-	t.Cleanup(func() { invokeInVaultProcess = false })
 	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
 	if code, stdout, stderr := runRegistry(t, heldRegistry(), "vault", "unlock", "--config", p.path); code != exitOK {
 		t.Fatalf("unlock: exit %d, %q, %q", code, stdout, stderr)

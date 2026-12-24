@@ -17,7 +17,9 @@ import (
 
 // Connect's operations, beside the kit's status, lock and handover.
 const (
-	opGet   = "get"
+	// opHolds asks whether the vault holds a secret and opCheck whether a connection may read a credential. Neither
+	// answers with a secret, and no other operation does.
+	opHolds = "holds"
 	opCheck = "check"
 	// opLog appends one invocation log entry, signed by the process; opLogCheck checks the check values of
 	// stored log lines. Neither answers with the log key or the vault's key.
@@ -36,10 +38,6 @@ const (
 	opWait = "invoke-wait"
 	// opCall tells a running tool call something of its client; see tellCall.
 	opCall = "call"
-	// opStoreRefresh replaces the rotated refresh token of the credential a connection reads, in the vault on
-	// disk and in the process, only while it still holds the old value the request names, and only for a
-	// connection the vault approved as it is now. It writes no other role.
-	opStoreRefresh = "store-refresh"
 )
 
 // Connect's answer codes. Fixed words, never built from a request.
@@ -73,7 +71,8 @@ type (
 		Role       string       `json:"role,omitempty"`
 		Scope      *vault.Scope `json:"scope,omitempty"`
 	}
-	// storeRefreshRequest is a store-refresh: Old is the value it replaces, and Value its replacement.
+	// storeRefreshRequest replaces a rotated refresh token: Old is the value it replaces, and Value its replacement.
+	// It goes from a process that handed the vault over to its successor alone.
 	storeRefreshRequest struct {
 		Credential string       `json:"credential,omitempty"`
 		Role       string       `json:"role,omitempty"`
@@ -81,9 +80,8 @@ type (
 		Value      string       `json:"value,omitempty"`
 		Scope      *vault.Scope `json:"scope,omitempty"`
 	}
-	getResult struct {
-		Found bool   `json:"found,omitempty"`
-		Value string `json:"value,omitempty"`
+	heldResult struct {
+		Found bool `json:"found,omitempty"`
 	}
 	logRequest struct {
 		Entry *logEntry `json:"entry"`
@@ -229,9 +227,9 @@ type limits struct {
 // config returns the kit configuration of the process, its handlers and hooks.
 func (p *process) config(l limits) kitvaultproc.Config {
 	handlers := map[string]kitvaultproc.HandlerFunc{
-		opGet: p.get, opCheck: p.check,
+		opHolds: p.holds, opCheck: p.check,
 		opLog: p.appendLog, opLogCheck: p.checkLog, opApproveToken: p.approveToken, opNames: p.names,
-		opStoreRefresh: p.storeRefresh, opUpdate: p.updateSetting,
+		opUpdate: p.updateSetting,
 	}
 	cfg := kitvaultproc.Config{
 		Endpoint: l.endpoint, Version: spokenVersion, ProofLabel: proofLabel, IdleTimeout: l.idleTimeout,
@@ -284,7 +282,7 @@ func (p *process) check(_ context.Context, held *kitvaultproc.Held, body json.Ra
 	if !d.Bindings.Allows(*req.Scope, credential) {
 		return nil, &kitvaultproc.Error{Code: codeApproval}
 	}
-	return getResult{Found: true}, nil
+	return heldResult{Found: true}, nil
 }
 
 // appendLog validates one entry and appends it, signed, to the invocation log the process keeps.

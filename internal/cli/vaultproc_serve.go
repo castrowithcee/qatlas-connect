@@ -34,13 +34,11 @@ func runVaultServe(opts *Options, registry *capability.Registry, successor bool)
 		keys = releaseKeys()
 	}
 	serve := vaultproc.ServeOptions{ConfigPath: path, Successor: successor, TrustedKeys: keys, Version: version,
-		Clock: invokeLogClock}
-	if invokeInVaultProcess {
-		serve.Execute = executeInvokes(func(path string) (*capability.Registry, *config.Config, error) {
-			cfg, err := config.Load(path, registry)
+		Clock: invokeLogClock,
+		Execute: executeInvokes(func(path, home string) (*capability.Registry, *config.Config, error) {
+			cfg, err := config.LoadFor(path, home, registry)
 			return registry, cfg, err
-		})
-	}
+		}, opts.clock)}
 	err = vaultproc.Serve(context.Background(), serve)
 	if errors.Is(err, vaultproc.ErrNotStarted) {
 		return byHand

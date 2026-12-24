@@ -289,9 +289,13 @@ func newTestVault(t *testing.T) *testVault {
 	return &testVault{dir: dir, vault: v, key: key, snap: snap, scope: scope}
 }
 
-// serve serves tv from this test process with opts and returns the server and its client.
+// serve serves tv from this test process with opts and returns the server and its client. Without an Execute of opts
+// its calls are those of handOut.
 func (tv *testVault) serve(t *testing.T, opts ServerOptions) (*Server, *Client) {
 	t.Helper()
+	if opts.Execute == nil {
+		opts.Execute = handOut
+	}
 	server, err := NewServer(tv.vault.Dir(), tv.snap, opts)
 	if err != nil {
 		t.Fatalf("NewServer() = %v", err)

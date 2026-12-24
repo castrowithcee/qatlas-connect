@@ -303,14 +303,17 @@ func (s *CallSecrets) Bind(scope vault.Scope) {
 	}
 }
 
-// Get is Client.Get within the process.
+// Get returns the secret of one credential role for the connection scope describes. found is false when the vault holds
+// nothing for the pair. vault.ErrApprovalRequired means the vault has not approved the connection as scope describes it.
 func (s *CallSecrets) Get(ctx context.Context, credential, role string, scope vault.Scope) (string, bool, error) {
-	var result getResult
-	err := s.reading(ctx, scope, func(d *document) (err error) {
-		result, err = d.secretOf(secretRequest{Credential: credential, Role: role, Scope: &scope})
+	var value string
+	var found bool
+	err := s.reading(ctx, scope, func(d *document) error {
+		held, ok, err := d.secretOf(secretRequest{Credential: credential, Role: role, Scope: &scope})
+		value, found = string(held), ok
 		return err
 	})
-	return result.Value, result.Found, err
+	return value, found, err
 }
 
 // Approved returns vault.ErrApprovalRequired unless the vault approved the connection scope describes as it is now.
@@ -323,20 +326,22 @@ func (s *CallSecrets) Approved(ctx context.Context, scope vault.Scope) error {
 	})
 }
 
-// StoreRefreshToken is Client.StoreRefreshToken within the process.
+// StoreRefreshToken replaces the refresh token of credential, the one the connection scope describes reads, with
+// rotated, in the vault on disk and in the process, as long as it still holds old. It returns the refresh token stored
+// afterwards: rotated, or the value an earlier writer stored instead, "" for none.
 func (s *CallSecrets) StoreRefreshToken(ctx context.Context, credential string, scope vault.Scope, old,
 	rotated string) (string, error) {
-	var result getResult
+	var stored string
 	req := storeRefreshRequest{Credential: credential, Role: config.RoleRefreshToken, Old: old, Value: rotated,
 		Scope: &scope}
 	err := s.section(ctx, scope, func(held *kitvaultproc.Held) (err error) {
-		result, err = s.process.refreshed(held, req)
+		stored, err = s.process.refreshed(held, req)
 		return err
 	}, func() error {
-		result.Value = rotated
+		stored = rotated
 		return s.tellRotated(ctx, req)
 	})
-	return result.Value, err
+	return stored, err
 }
 
 // section runs fn with the held vault for the connection the call is bound to, or later where a successor has the

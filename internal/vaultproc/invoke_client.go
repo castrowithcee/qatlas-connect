@@ -20,6 +20,9 @@ var (
 	// ErrOutcomeUnknown reports a tool call that began, or may have begun, and whose outcome did not arrive. Such
 	// a call is never run again by itself.
 	ErrOutcomeUnknown = kitvaultproc.ErrOutcomeUnknown
+	// ErrLockedBeforeCall reports a tool call that did not run because the vault process locked after it took the
+	// call and before it began. It wraps ErrNotRunning.
+	ErrLockedBeforeCall = fmt.Errorf("%w: the vault was locked before the call ran", ErrNotRunning)
 	// ErrLockedDuringCall reports such a call that ended because the vault process locked. It wraps
 	// ErrOutcomeUnknown.
 	ErrLockedDuringCall = fmt.Errorf("%w: the vault was locked during the call", ErrOutcomeUnknown)

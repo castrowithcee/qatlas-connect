@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-kit/release/releasetest"
 )
@@ -80,6 +81,10 @@ func TestUpdateWithAFailedTransitionStepLocksTheVault(t *testing.T) {
 				}
 				if got := strings.Contains(run.err.Error(), "is installed"); got != tt.installed {
 					t.Errorf("error says installed = %v, want %v: %v", got, tt.installed, run.err)
+				}
+				// The vault process locks itself once it sees the closed connection, after the update returned.
+				for end := time.Now().Add(10 * time.Second); running(client) && time.Now().Before(end); {
+					time.Sleep(5 * time.Millisecond)
 				}
 				if running(client) {
 					t.Error("the vault process still runs although the step did not end with 0")

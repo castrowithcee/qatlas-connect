@@ -73,16 +73,17 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"'vault token' creates, shows, and revokes the agent tokens an agent approves with instead.\n" +
 			"'vault handover' shows or sets whether 'qconnect update' hands an unlocked vault over to the new\n" +
 			"program or locks it; Windows has no handover and always locks. 'vault settings' shows or sets\n" +
-			"the idle timeout, the maximum unlock time (counted from the unlock, independent of reads, off by\n" +
+			"the idle timeout, the maximum unlock time (counted from the unlock, independent of calls, off by\n" +
 			"default), the admin session timeout, and the log retention.\n\n" +
 			"On Linux, macOS, and Windows 'vault unlock' hands the unlocked vault to a vault process that holds\n" +
 			"it open until it is idle for the vault's idle timeout (12h unless 'vault settings' sets another),\n" +
 			"'vault lock' ends it, or the machine restarts; elsewhere unlocking only lasts for the current\n" +
 			"process. On Windows it guards its memory less strictly than on Linux; see 'qconnect vault unlock'.\n" +
 			"ctrl+l in 'qconnect tui' unlocks and locks it the same way. Every later\n" +
-			"command and the MCP broker, one started before included, read their secrets from that process\n" +
-			"without asking for anything. 'credential set', 'credential delete', and 'vault migrate' hand it\n" +
-			"what they changed; 'vault passphrase' and 'qconnect update' lock it first. A\n" +
+			"tool call that needs a secret of the vault, also over an MCP broker started before, runs in that\n" +
+			"process without asking for anything, and the secret leaves it for the provider alone. It takes up\n" +
+			"what 'credential set', 'credential delete', and 'vault migrate' change; 'vault passphrase' locks it\n" +
+			"first, and 'qconnect update' unless it hands the vault over. Locking it ends the calls it runs. A\n" +
 			"process at the vault's socket that fails the check or does not answer is reported with its\n" +
 			"process id and how to end it, never answered by asking for the passphrase instead. No command\n" +
 			"ever shows a stored secret back. A vault an earlier version left without a passphrase hands out\n" +
@@ -122,7 +123,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"entry that was queued in pending while it was locked. On Linux, macOS, and Windows it then starts a\n" +
 			"vault process that holds the unlocked vault in memory, detached from the terminal, so it outlives\n" +
 			"the session that started it; it locks itself after the idle timeout of 'vault settings' without a\n" +
-			"read, on 'qconnect vault lock', or when the machine restarts. A running vault process is reported and nothing\n" +
+			"call, on 'qconnect vault lock', or when the machine restarts. A running vault process is reported and nothing\n" +
 			"is asked, unless the vault still has its X25519 key: the unlock moves it to a post-quantum key and replaces\n" +
 			"that process. Where systemd-logind would end the process at logout or remove its socket, a\n" +
 			"warning names the setting, such as 'loginctl enable-linger'.\n\n" +

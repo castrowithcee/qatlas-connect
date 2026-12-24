@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -13,26 +14,24 @@ import (
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
-// invokeInVaultProcess is whether the vault process runs the tool calls whose credential it holds, so the secret
-// never leaves it. It is off in every build that ships; only a test switches it on, and nothing a user or an
-// agent sets reaches it.
-var invokeInVaultProcess = false
-
 var errForeignConfig = errors.New("the configuration does not belong to the vault this vault process holds")
 
+// loadForCall reads the configuration a call names, for a caller whose home directory is home (see config.LoadFor).
+type loadForCall func(path, home string) (*capability.Registry, *config.Config, error)
+
 // executeInvokes runs tool calls in the vault process, each with a core, a redactor and a resolver of its own.
-// load reads the configuration a call names.
-func executeInvokes(load func(path string) (*capability.Registry, *config.Config, error)) vaultproc.Execute {
+// clock is the one of Options.
+func executeInvokes(load loadForCall, clock func() time.Time) vaultproc.Execute {
 	return func(ctx context.Context, call *vaultproc.Call) vaultproc.Executed {
 		redactor := &redact.Redactor{}
 		if call.Test {
 			return testInVault(ctx, call, redactor, load)
 		}
-		open := func(path, operation string, wait *capability.WaitOptions) (*application.Core, error) {
+		open := func(path, home, operation string, wait *capability.WaitOptions) (*application.Core, error) {
 			if !filepath.IsAbs(path) || !call.Serves(invokeLogDir(path)) {
 				return nil, errForeignConfig
 			}
-			registry, cfg, err := load(path)
+			registry, cfg, err := load(path, home)
 			if err != nil {
 				return nil, err
 			}
@@ -42,6 +41,7 @@ func executeInvokes(load func(path string) (*capability.Registry, *config.Config
 				}
 			}
 			core := application.New(registry, cfg, secret.ForCall(filepath.Dir(path), call.Secrets, redactor), redactor)
+			core.SetClock(clock)
 			// Early enough that the outcome and the log entry are done before the caller, or a lock, gives up.
 			core.SetAbandonGrace(interruptGrace * 2 / 5)
 			return core, nil

@@ -307,10 +307,15 @@ func prepareFiles(t *testing.T, dir string, linked bool) {
 	}
 }
 
-// Tools with local files run in the vault process, and end as they do in the caller: with the same output, codes and
-// files.
+// Tools with local files run in the vault process, and end as they do in a command that unlocked the vault itself: with
+// the same output, codes and files.
 func TestLocalFilesOfCallsInTheVaultProcess(t *testing.T) {
 	f, service, dir := newFileFixture(t)
+	unlocked, err := secret.New(filepath.Dir(f.path), &redact.Redactor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlocked = unlocked.WithVault(f.vault, nil)
 	for name, call := range fileCalls {
 		t.Run(name, func(t *testing.T) {
 			var outputs, left [2]string
@@ -321,25 +326,27 @@ func TestLocalFilesOfCallsInTheVaultProcess(t *testing.T) {
 						call.during(dir)
 					}
 				})
-				invokeInVaultProcess = there
-				ran, asked := vaultCalls.Load(), f.asked.Load()
+				opts := &Options{Redactor: &redact.Redactor{}}
+				if !there {
+					opts.Secrets = unlocked
+				}
+				ran := vaultCalls.Load()
 				args := make([]string, len(call.args))
 				for j, arg := range call.args {
 					args[j] = strings.ReplaceAll(arg, "DIR", dir)
 				}
-				code, stdout, stderr := runRegistry(t, f.registry, fileCommand(f, call.operation, args...)...)
+				code, stdout, stderr := runOptions(t, f.registry, opts, fileCommand(f, call.operation, args...)...)
 				if code != call.code || !strings.Contains(stdout+stderr, call.want) {
 					t.Errorf("in the vault process = %t: exit %d, %q, %q, want exit %d with %q", there, code, stdout, stderr, call.code, call.want)
 				}
-				if inVault := vaultCalls.Load() == ran+1; inVault != there || there && f.asked.Load() != asked {
-					t.Errorf("in the vault process = %t, want %t, and no secret asked for", inVault, there)
+				if inVault := vaultCalls.Load() == ran+1; inVault != there {
+					t.Errorf("in the vault process = %t, want %t", inVault, there)
 				}
 				if strings.Contains(stderr, "local-file-replaced") {
 					stderr = strconv.Itoa(strings.Count(stderr, "\n")) // the event holds a time and an id
 				}
 				outputs[i], left[i] = fmt.Sprint(code, stdout, stderr), listing(t, dir)
 			}
-			invokeInVaultProcess = true
 			if outputs[0] != outputs[1] || left[0] != left[1] {
 				t.Errorf("in the vault process: %s\nleaving %s\nin the caller: %s\nleaving %s", outputs[0], left[0], outputs[1], left[1])
 			}
@@ -517,8 +524,6 @@ func TestALargeDownloadPassesInPieces(t *testing.T) {
 	const size, allowed = 1 << 30, 128
 	service, dir := newFileService(t), t.TempDir()
 	p := newProcessesFor(t, service.heldService, service.releasing(dir))
-	invokeInVaultProcess = true
-	t.Cleanup(func() { invokeInVaultProcess = false })
 	core, err := applicationCoreForInvoke(&Options{Config: p.path, Redactor: &redact.Redactor{}}, heldRegistry(), "cli", nil)
 	if err != nil {
 		t.Fatal(err)

@@ -19,14 +19,16 @@ func (r *Resolver) RequireApproval(ctx context.Context, resolved *config.Resolve
 func (r *Resolver) TestInVaultProcess(ctx context.Context, resolved *config.Resolved, request []byte) ([]byte, error) {
 	client := r.processClient()
 	if client == nil {
-		return nil, LockedFor(resolved)
+		return nil, &notHeldError{LockedFor(resolved)}
 	}
 	answer, err := client.TestConnection(ctx, request)
 	switch {
 	case err == nil, ctx.Err() != nil, errors.Is(err, vaultproc.ErrBusy), errors.Is(err, vaultproc.ErrUpdatedBeforeCall):
 		return answer, err
-	case errors.Is(err, vaultproc.ErrNotRunning):
+	case errors.Is(err, vaultproc.ErrLockedBeforeCall):
 		return nil, LockedFor(resolved)
+	case errors.Is(err, vaultproc.ErrNotRunning):
+		return nil, &notHeldError{LockedFor(resolved)}
 	}
 	locked := LockedFor(resolved)
 	return nil, &VaultProcessError{Credential: locked.Credential, Role: locked.Role, Err: err}

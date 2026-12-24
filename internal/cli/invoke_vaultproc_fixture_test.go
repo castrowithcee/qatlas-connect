@@ -46,8 +46,6 @@ type echoFixture struct {
 	requests atomic.Int32
 	// sent is what the last request carried.
 	sent atomic.Value
-	// asked counts the secrets clients asked for.
-	asked *atomic.Int32
 }
 
 var echoProvider = config.ProviderMetadata{ID: "echo", Name: "Echo",
@@ -68,16 +66,20 @@ func newEchoFixtureOf(t *testing.T, content string) *echoFixture {
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
 	f := &echoFixture{registry: capability.NewRegistry()}
-	if err := f.registry.RegisterProvider(echoProvider, nil); err != nil {
+	if err := f.registry.RegisterProvider(echoProvider, f.test); err != nil {
 		t.Fatal(err)
 	}
-	for id, files := range map[string]config.LocalFiles{"echo.pages.get": "", "echo.other.get": "",
+	for id, files := range map[string]config.LocalFiles{"echo.pages.get": "", "echo.other.get": "", echoWait: "",
 		"echo.files.get": config.LocalFilesRead} {
-		descriptor := capability.Descriptor{ID: id, Version: 1, Description: "Echo", Provider: "echo", LocalFiles: files,
+		descriptor := capability.Descriptor{ID: id, Version: 1, Description: "Echo", Provider: "echo", LocalFiles: files, Waits: id == echoWait,
 			Risk: capability.Risk{Effect: capability.EffectRead, Idempotency: capability.IdempotencySafe,
 				Confirmation: capability.ConfirmationNone, DataSensitivity: "test"},
-			InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: json.RawMessage(`{"type":"object"}`)}
-		if err := f.registry.Register("echo", capability.Operation{Descriptor: descriptor, Handler: f.echo}); err != nil {
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"refuse":{"type":"boolean"}}}`), OutputSchema: json.RawMessage(`{"type":"object"}`)}
+		handler := f.echo
+		if descriptor.Waits {
+			handler = f.wait
+		}
+		if err := f.registry.Register("echo", capability.Operation{Descriptor: descriptor, Handler: handler}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -92,7 +94,7 @@ func newEchoFixtureOf(t *testing.T, content string) *echoFixture {
 		t.Fatal(err)
 	}
 	approveFixture(t, f.vault, f.registry, f.path)
-	f.asked = serveCalls(t, f.vault)
+	serveCalls(t, f.vault)
 	client, err := vaultproc.ProcessClientOf(f.vault)
 	if err != nil {
 		t.Fatal(err)
@@ -106,9 +108,33 @@ func forwardingDescriptor() capability.Descriptor {
 	return capability.Descriptor{ID: "echo.secrets.update", Version: 1, Description: "Echo", Provider: "echo",
 		Risk: capability.Risk{Effect: capability.EffectUpdate, Idempotency: capability.IdempotencyIdempotent,
 			Confirmation: capability.ConfirmationRequired, DataSensitivity: "test"},
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"secret":{"type":"string"}}}`),
+		InputSchema:  json.RawMessage(`{"type":"object","properties":{"secret":{"type":"string"},"refuse":{"type":"boolean"}}}`),
 		OutputSchema: json.RawMessage(`{"type":"object"}`),
 		Arguments:    []capability.Argument{{Name: "secret", Description: "Forward credential", SecretRef: true}}}
+}
+
+// echoWait is a tool for 'qconnect wait'.
+const echoWait = "echo.pages.wait"
+
+// test fails with the secret of the connection in its error.
+func (f *echoFixture) test(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, _ *redact.Redactor) (provider.Class, error) {
+	value, err := secrets.Resolve(ctx, resolved.Credential, resolved.Secrets, "token")
+	if err != nil {
+		return "", err
+	}
+	f.sent.Store(value.Secret)
+	return provider.ClassAuth, &provider.TestFailure{Class: provider.ClassAuth, Text: "the provider refused " + value.Secret}
+}
+
+// wait is echo with the result of a wait.
+func (f *echoFixture) wait(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor,
+	arguments json.RawMessage) (any, error) {
+	answer, err := f.echo(ctx, resolved, secrets, red, arguments)
+	if err != nil {
+		return nil, err
+	}
+	answer.(map[string]any)["result"] = "pass"
+	return answer, nil
 }
 
 // echo sends the values of the connection's credential and of the forward credential the arguments name.

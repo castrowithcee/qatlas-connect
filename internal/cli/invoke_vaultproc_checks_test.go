@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,21 +115,44 @@ func runOptions(t *testing.T, registry *capability.Registry, opts *Options, args
 	return code, stdout.String(), stderr.String()
 }
 
-// Without a vault process a call ends as it does when it runs in the caller.
+// A call or a test that names no home directory a system could have is not run.
+func TestTheHomeOfACallerIsChecked(t *testing.T) {
+	f := newEchoFixture(t)
+	for name, home := range map[string]string{"relative": "home", "with NUL": filepath.Join(t.TempDir(), "a\x00b"),
+		"too long": filepath.Join(t.TempDir(), strings.Repeat("a", 33<<10))} {
+		request := map[string]any{"config_path": f.path, "home": home, "connection": "kept", "values": secret.CallerValues{},
+			"proxy": struct{}{}}
+		data, err := json.Marshal(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, err := f.client.TestConnection(context.Background(), data)
+		if err != nil || !strings.Contains(string(answer), "could not read") {
+			t.Errorf("%s: test = %s, %v, want it unreadable", name, answer, err)
+		}
+		delete(request, "connection")
+		request["request"] = application.InvokeRequest{Operation: "echo.pages.get", Connection: "kept", Arguments: json.RawMessage(`{}`)}
+		data, err = f.sendCall(request)
+		if err != nil || !strings.Contains(string(data), "could not read") {
+			t.Errorf("%s: invoke = %s, %v, want it unreadable", name, data, err)
+		}
+	}
+	if f.requests.Load() != 0 || f.sent.Load() != nil {
+		t.Error("the provider got a request")
+	}
+}
+
+// Without a vault process a call that cannot ask for the passphrase ends with a locked vault.
 func TestCallsWithoutAVaultProcessFindTheVaultLocked(t *testing.T) {
 	f := newEchoFixture(t)
 	if err := f.client.Lock(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	awaitLocked(context.Background(), f.client)
-	outputs := map[bool]string{}
-	for _, there := range []bool{true, false} {
-		invokeInVaultProcess = there
-		code, stdout, stderr := runRegistry(t, f.registry, "invoke", "echo.pages.get", "--connection", "kept", "--config", f.path)
-		outputs[there] = fmt.Sprintf("%d %s %s", code, stdout, stderr)
-	}
-	if outputs[true] != outputs[false] || !strings.Contains(outputs[true], "vault-locked") || f.requests.Load() != 0 {
-		t.Errorf("with the switch: %q, without: %q, want the same vault-locked", outputs[true], outputs[false])
+	before := vaultCalls.Load()
+	code, stdout, stderr := runRegistry(t, f.registry, "invoke", "echo.pages.get", "--connection", "kept", "--config", f.path)
+	if code != exitRuntime || stdout != "" || !strings.Contains(stderr, "vault-locked") || f.requests.Load() != 0 || vaultCalls.Load() != before {
+		t.Errorf("exit %d, %q, %q after %d requests, want vault-locked and none", code, stdout, stderr, f.requests.Load())
 	}
 }
 
@@ -146,7 +168,7 @@ func rotatingRegistry(t *testing.T) (*capability.Registry, *atomic.Int32) {
 			if grants.Add(1); req.Secrets.RefreshToken != "first-refresh-token" {
 				return provider.Token{}, errors.New("another refresh token was redeemed")
 			}
-			return provider.Token{Access: "access-token", Refresh: "second-refresh-token", Expiry: time.Now().Add(time.Hour)}, nil
+			return provider.Token{Access: issuedToken, Refresh: "second-refresh-token", Expiry: time.Now().Add(time.Hour)}, nil
 		}}}
 	registry := capability.NewRegistry()
 	if err := registry.RegisterProvider(config.ProviderMetadata{ID: "tokens", Name: "Tokens",

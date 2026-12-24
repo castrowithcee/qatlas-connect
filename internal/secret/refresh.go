@@ -68,9 +68,9 @@ func (r *Resolver) logWrite(connection, result string) {
 // other one gets what it stored. It returns the refresh token stored afterwards, which later renewals use:
 // rotated, what another writer stored, or "" where none is stored any more. It never removes one.
 //
-// An encrypted vault locked here is written by its vault process, and only for a connection it approved as it
-// is now; without one it is locked, a *VaultLockedError, as is a vault without a passphrase. A vault unlocked
-// in this process and the system credential store are written by this process under a lock across processes.
+// A call that runs in the vault process has it write the vault, and only for a connection the vault approved as it
+// is now. Elsewhere a vault locked in this process is a *VaultLockedError, as is one without a passphrase. A vault
+// unlocked in this process and the system credential store are written by this process under a lock across processes.
 // An environment variable cannot be written: the rotation is a warning (see WithWarnings), and rotated is
 // used on. The plaintext file is not written any more, which ends the call.
 func (r *Resolver) StoreRefreshToken(ctx context.Context, credential string, cred config.Credential,
@@ -106,8 +106,8 @@ func (r *Resolver) replaceInVault(ctx context.Context, scope vault.Scope, creden
 	if r.vault == nil {
 		return "", errNoVault
 	}
-	if client := r.processVault(); client != nil {
-		stored, err := client.StoreRefreshToken(ctx, credential, scope, old, rotated)
+	if r.held != nil {
+		stored, err := r.held.StoreRefreshToken(ctx, credential, scope, old, rotated)
 		switch {
 		case err == nil:
 			r.register(stored)

@@ -470,12 +470,16 @@ func connectionCheck(opts *Options, reg *capability.Registry) manage.ConnectionC
 		if err != nil {
 			return "", err
 		}
-		if invokeInVaultProcess && secrets.RunsInVaultProcess(resolved, nil) {
+		if secrets.RunsInVaultProcess(resolved, nil) {
 			path, err := absConfigPath(opts)
 			if err != nil {
 				return "", err
 			}
-			return application.TestInVaultProcess(ctx, secrets, resolved, path)
+			class, err := application.TestInVaultProcess(ctx, secrets, resolved, path)
+			if !secret.NotHeld(err) {
+				return class, err
+			}
+			// Tested here it ends the same way, unless something is wrong that needs no secret to be found.
 		}
 		return reg.TestConnection(ctx, resolved, secrets, opts.Redactor)
 	}

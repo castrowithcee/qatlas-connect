@@ -30,21 +30,38 @@ func countReads(t *testing.T) *atomic.Int64 {
 	return &reads
 }
 
-// wantValue fails unless the process hands out want for the token of the credential scope reads.
+// wantValue fails unless the process uses want for the token of the credential scope reads, and says that it holds one.
 func wantValue(t *testing.T, client *Client, scope vault.Scope, want string) {
 	t.Helper()
-	value, found, err := client.Get(withTimeout(t), scope.Credential, "token", scope)
+	value, found, err := usedSecret(t, client, scope.Credential, "token", scope)
 	if err != nil || !found || value != want {
-		t.Fatalf("Get() of %s = %q, %v, %v, want %q", scope.Credential, value, found, err, want)
+		t.Fatalf("the secret of %s = %q, %v, %v, want %q", scope.Credential, value, found, err, want)
+	}
+	if found, err := client.Holds(withTimeout(t), scope.Credential, "token", scope); err != nil || !found {
+		t.Fatalf("Holds() of %s = %v, %v", scope.Credential, found, err)
+	}
+}
+
+// wantNone fails unless the process holds nothing for the token of the credential scope reads.
+func wantNone(t *testing.T, client *Client, scope vault.Scope) {
+	t.Helper()
+	if value, found, err := usedSecret(t, client, scope.Credential, "token", scope); err != nil || found || value != "" {
+		t.Fatalf("the secret of %s = %q, %v, %v, want none", scope.Credential, value, found, err)
+	}
+	if found, err := client.Holds(withTimeout(t), scope.Credential, "token", scope); err != nil || found {
+		t.Fatalf("Holds() of %s = %v, %v, want not found", scope.Credential, found, err)
 	}
 }
 
 // wantRefused fails unless the process refuses scope its credential with want.
 func wantRefused(t *testing.T, client *Client, scope vault.Scope, want error) {
 	t.Helper()
-	if value, found, err := client.Get(withTimeout(t), scope.Credential, "token", scope); !errors.Is(err, want) ||
-		found || value != "" {
-		t.Fatalf("Get() of %s = %q, %v, %v, want %v", scope.Credential, value, found, err, want)
+	if value, found, err := usedSecret(t, client, scope.Credential, "token", scope); !errors.Is(err, want) || found ||
+		value != "" {
+		t.Fatalf("the secret of %s = %q, %v, %v, want %v", scope.Credential, value, found, err, want)
+	}
+	if found, err := client.Holds(withTimeout(t), scope.Credential, "token", scope); !errors.Is(err, want) || found {
+		t.Fatalf("Holds() of %s = %v, %v, want %v", scope.Credential, found, err, want)
 	}
 }
 
@@ -69,9 +86,7 @@ func TestProcessFollowsTheVaultOnDisk(t *testing.T) {
 		Entry: true, Carry: []vault.ScopeRename{{Before: crm, After: renamed, ConnectionID: "conn-id"}}})
 	done(t, err)
 	wantValue(t, client, renamed, "synthetic-crm")
-	if _, found, err := client.Get(withTimeout(t), "crm", "token", crm); err != nil || found {
-		t.Fatalf("Get() under the former name = %v, %v, want not found", found, err)
-	}
+	wantNone(t, client, crm)
 
 	_, err = tv.vault.Revoke([]string{"crm"})
 	done(t, err)
@@ -82,9 +97,7 @@ func TestProcessFollowsTheVaultOnDisk(t *testing.T) {
 
 	_, err = tv.vault.Delete("wiki", "token", nil)
 	done(t, err)
-	if _, found, err := client.Get(withTimeout(t), "wiki", "token", tv.scope); err != nil || found {
-		t.Fatalf("Get() after the secret was removed = %v, %v, want not found", found, err)
-	}
+	wantNone(t, client, tv.scope)
 	// Stored again it is another entry, which the approval left behind does not cover.
 	done(t, tv.vault.Set("wiki", "token", testSecret, nil))
 	wantRefused(t, client, tv.scope, vault.ErrApprovalRequired)
@@ -271,7 +284,7 @@ func TestProcessNeverMixesStatesOfTwoWriters(t *testing.T) {
 }
 
 // wantOneState fails unless each approval the process tells is for an entry it tells in the same answer, and it
-// hands out no other secret than the writer's own. It returns the names of the credentials it saw.
+// uses no other secret than the writer's own. It returns the names of the credentials it saw.
 func wantOneState(t *testing.T, client *Client, writers []string) string {
 	t.Helper()
 	names, err := client.Names(withTimeout(t))
@@ -284,9 +297,9 @@ func wantOneState(t *testing.T, client *Client, writers []string) string {
 		}
 		seen += credential + " "
 		// A rename since the names were told leaves nothing under the name asked for.
-		value, found, err := client.Get(withTimeout(t), credential, "token", scopeOf(name, credential))
+		value, found, err := usedSecret(t, client, credential, "token", scopeOf(name, credential))
 		if err != nil || found && value != "synthetic-"+name {
-			t.Fatalf("Get() of %s = %q, %v, %v", credential, value, found, err)
+			t.Fatalf("the secret of %s = %q, %v, %v", credential, value, found, err)
 		}
 	}
 	return seen

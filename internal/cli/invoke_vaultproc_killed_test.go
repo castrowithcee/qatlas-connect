@@ -35,7 +35,6 @@ func newProcessesFor(t *testing.T, service *heldService, content string) *heldPr
 	t.Helper()
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
-	t.Setenv(invokeInVaultEnv, "1")
 	t.Setenv(heldToolsEnv, "1")
 	p := &heldProcesses{service: service}
 	p.path = writeConfig(t, content)
@@ -119,6 +118,35 @@ func TestACallWhoseVaultProcessIsKilledIsLoggedByItsCaller(t *testing.T) {
 				t.Errorf("%d requests, want the call not repeated", n)
 			}
 		})
+	}
+}
+
+// The vault process runs a call for a caller that was told another home directory than the process has, by which a path
+// of the connection is meant. The approval, given with the directory of the process, stays.
+func TestACallMeansTheHomeDirectoryOfItsCaller(t *testing.T) {
+	service := newHeldService(t)
+	close(service.open)
+	p := newProcessesFor(t, service, strings.Replace(service.config(), "effects: [read, update]}",
+		"effects: [read, update], paths: [~/work]}", 1))
+	home := t.TempDir()
+	project := filepath.Join(home, "work", "site")
+	if err := os.MkdirAll(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	program, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for dir, code := range map[string]int{project: exitOK, home: exitUsage} {
+		cmd := exec.Command(program, commandOf(heldRead, p.path)...)
+		cmd.Dir, cmd.Env = dir, append(os.Environ(), "HOME="+home, "USERPROFILE="+home)
+		out, _ := cmd.CombinedOutput()
+		if got := cmd.ProcessState.ExitCode(); got != code || (code != exitOK) != strings.Contains(string(out), "unknown-connection") {
+			t.Errorf("in %s: exit %d, %s, want exit %d", dir, got, out, code)
+		}
+	}
+	if n := service.requests.Load(); n != 1 {
+		t.Errorf("%d requests reached the service, want 1", n)
 	}
 }
 

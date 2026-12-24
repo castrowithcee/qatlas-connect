@@ -95,7 +95,11 @@ func newTemporaryWorld(t *testing.T, selection string) *temporaryWorld {
 	withInteractive(t, true)
 	// The model is another connection: a change of a model itself is never covered.
 	token := createAgentToken(t, w.dir, "kunde-a", "model")
-	serveVaultInProcessWith(t, w.dir, vaultproc.ServerOptions{Tokens: true})
+	serveVaultInProcessWith(t, w.dir, vaultproc.ServerOptions{Tokens: true, Execute: executeInvokes(
+		func(path, home string) (*capability.Registry, *config.Config, error) {
+			cfg, err := config.LoadFor(path, home, w.registry)
+			return w.registry, cfg, err
+		}, func() time.Time { return w.now })})
 	withInteractive(t, false)
 	original := lookupAgentToken
 	lookupAgentToken = func() (string, string, error) { return token, vault.AgentTokenEnv, nil }

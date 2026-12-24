@@ -72,7 +72,7 @@ func serveRefusingVaultProcess(t *testing.T, dir string) {
 // wrote.
 func TestCredentialChangesReachTheVaultProcess(t *testing.T) {
 	dir := encryptedVaultFixture(t, "")
-	_, client := serveVaultInProcess(t, dir)
+	_, client := serveVaultInProcessWith(t, dir, vaultproc.ServerOptions{Execute: vaultproctest.HandOut})
 	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
 	ctx := context.Background()
 
@@ -81,8 +81,8 @@ func TestCredentialChangesReachTheVaultProcess(t *testing.T) {
 	if code != exitOK || stdout != "" || stderr != "" {
 		t.Fatalf("set: exit code = %d, stdout = %q, stderr = %q, want a silent success", code, stdout, stderr)
 	}
-	if value, found, err := client.Get(ctx, "wiki-vault", "token-id", connectionScope(t, dir, "wiki")); err != nil || !found || value != "changed-"+canaryVault {
-		t.Fatalf("Get() after set = %q, %v, %v, want the new secret", value, found, err)
+	if value, found, err := vaultproctest.Secret(ctx, client, "wiki-vault", "token-id", connectionScope(t, dir, "wiki")); err != nil || !found || value != "changed-"+canaryVault {
+		t.Fatalf("the secret after set = %q, %v, %v, want the new secret", value, found, err)
 	}
 
 	code, stdout, stderr = runWithInput(t, &Options{}, "", "credential", "delete", "wiki-vault", "token-id", "--yes", "--confirm",
@@ -90,8 +90,8 @@ func TestCredentialChangesReachTheVaultProcess(t *testing.T) {
 	if code != exitOK || stdout != "" || stderr != "" {
 		t.Fatalf("delete: exit code = %d, stdout = %q, stderr = %q, want a silent success", code, stdout, stderr)
 	}
-	if _, found, err := client.Get(ctx, "wiki-vault", "token-id", connectionScope(t, dir, "wiki")); err != nil || found {
-		t.Fatalf("Get() after delete = %v, %v, want nothing", found, err)
+	if _, found, err := vaultproctest.Secret(ctx, client, "wiki-vault", "token-id", connectionScope(t, dir, "wiki")); err != nil || found {
+		t.Fatalf("the secret after delete = %v, %v, want nothing", found, err)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -45,7 +46,7 @@ func serveVaultProcess(t *testing.T, dir, passphrase string) (*vaultproc.Server,
 	if err != nil {
 		t.Fatalf("ProcessClientOf() = %v", err)
 	}
-	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{})
+	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{Execute: vaultproctest.HandOut})
 	if err != nil {
 		t.Fatalf("NewServer() = %v", err)
 	}
@@ -105,8 +106,8 @@ func TestVaultRoleWriteAndRemoveReachTheVaultProcess(t *testing.T) {
 	}
 	ctx := context.Background()
 	probe := probeScope(t, dir, passphrase, "reader")
-	if got, found, err := client.Get(ctx, "reader", "token-id", probe); err != nil || !found || got != canary {
-		t.Fatalf("process Get() after s = %q, %v, %v, want the value just stored", got, found, err)
+	if got, found, err := vaultproctest.Secret(ctx, client, "reader", "token-id", probe); err != nil || !found || got != canary {
+		t.Fatalf("process secret after s = %q, %v, %v, want the value just stored", got, found, err)
 	}
 
 	press(t, m, "d")
@@ -117,8 +118,8 @@ func TestVaultRoleWriteAndRemoveReachTheVaultProcess(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("removing from the vault reported %q", m.fail)
 	}
-	if _, found, err := client.Get(ctx, "reader", "token-id", probe); err != nil || found {
-		t.Fatalf("process Get() after x = %v, %v, want it removed from the process too", found, err)
+	if _, found, err := vaultproctest.Secret(ctx, client, "reader", "token-id", probe); err != nil || found {
+		t.Fatalf("process secret after x = %v, %v, want it removed from the process too", found, err)
 	}
 }
 
@@ -180,8 +181,8 @@ func TestSaveSetupReachesARunningProcess(t *testing.T) {
 	ctx := context.Background()
 	probe := probeScope(t, dir, passphrase, "reader")
 	for role, want := range secretValues {
-		if got, found, err := client.Get(ctx, "reader", role, probe); err != nil || !found || got != want {
-			t.Errorf("process Get(%q) = %q, %v, %v, want %q", role, got, found, err, want)
+		if got, found, err := vaultproctest.Secret(ctx, client, "reader", role, probe); err != nil || !found || got != want {
+			t.Errorf("process secret %q = %q, %v, %v, want %q", role, got, found, err, want)
 		}
 	}
 }
