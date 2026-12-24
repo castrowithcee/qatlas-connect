@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 func TestPayloadFieldProblem(t *testing.T) {
@@ -114,16 +116,49 @@ func TestSavePayloadStoresValuesAndRemovesDroppedFields(t *testing.T) {
 
 func TestSavePayloadReportsRemovalsThatFailedAndKeepsGoing(t *testing.T) {
 	f := newPayloadFixture(t, config.CredentialTypeKeyring)
-	f.secrets.deleteErr["pass"] = errors.New("keyring locked")
+	f.secrets.deleteErr["pass"] = errors.New("keyring locked over old-pass-1")
+	red := &redact.Redactor{}
+	red.Add("old-pass-1")
+	f.svc.redactor = red
 	saved, err := f.save(t, config.CredentialTypeKeyring)
 	if err != nil {
 		t.Fatalf("SavePayload() = %v, want the removal failure to be no error", err)
 	}
-	if !reflect.DeepEqual(saved.Leftover, []string{"pass"}) {
-		t.Errorf("Leftover = %v, want [pass]", saved.Leftover)
+	if len(saved.Leftover) != 1 || !strings.Contains(saved.Leftover[0], "value of pass could not be removed: keyring locked") ||
+		!strings.Contains(saved.Leftover[0], "add the field again") || strings.Contains(saved.Leftover[0], "old-pass-1") {
+		t.Fatalf("Leftover = %q, want the field, the redacted reason and the way out", saved.Leftover)
 	}
-	if note := LeftoverNote("shared", "pass"); !strings.Contains(note, "'qconnect credential delete shared pass'") {
-		t.Errorf("LeftoverNote() = %q", note)
+
+	// The way the warning names, once the keyring deletes again.
+	delete(f.secrets.deleteErr, "pass")
+	addFieldAndRemoveIt(t, f.svc, "shared", "pass")
+	if value, still := f.secrets.entries["shared.pass"]; still {
+		t.Errorf("the keyring still holds %q", value)
+	}
+}
+
+// addFieldAndRemoveIt takes the way a warning about a value that stayed names.
+func addFieldAndRemoveIt(t *testing.T, svc *Service, name, field string) {
+	t.Helper()
+	for _, add := range []bool{true, false} {
+		prev, rev, err := svc.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		save := PayloadSave{Previous: prev, Base: rev, Candidate: prev.Clone(), Name: name, Editing: name}
+		cred := save.Candidate.Credentials[name]
+		if add {
+			cred.Fields = append(slices.Clone(cred.Fields), field)
+			save.Roles, save.Values = []string{field}, map[string]string{field: "syn-new"}
+		} else {
+			cred.Fields = slices.DeleteFunc(slices.Clone(cred.Fields), func(f string) bool { return f == field })
+		}
+		if err := save.Candidate.SetCredential(name, cred); err != nil {
+			t.Fatal(err)
+		}
+		if saved, err := svc.SavePayload(save); err != nil || len(saved.Leftover) != 0 {
+			t.Fatalf("SavePayload(%v) = %+v, %v", cred.Fields, saved, err)
+		}
 	}
 }
 

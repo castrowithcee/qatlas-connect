@@ -55,14 +55,15 @@ type PayloadSaved struct {
 	// Warning chains, in order and joined by "; ", the redacted warnings of the vault process hand-over, the
 	// connection log and the vault process taking the removals; "" for none.
 	Warning string
-	// Leftover names the removed fields whose stored value could not be removed again.
+	// Leftover holds one redacted warning per removed field whose stored value could not be removed.
 	Leftover []string
 }
 
-// LeftoverNote is the sentence for a removed field of credential whose stored value could not be removed.
-func LeftoverNote(credential, field string) string {
-	return fmt.Sprintf("warning: the stored value of %s could not be removed, remove it with "+
-		"'qconnect credential delete %s %s'", field, credential, field)
+// leftoverNote is the sentence for a removed field whose stored value could not be removed. Only a field of the
+// credential can be deleted, so the way leads through adding it again.
+func leftoverNote(field string, cause error) string {
+	return fmt.Sprintf("warning: the stored value of %s could not be removed: %v; once that is solved, add the "+
+		"field again with a new value, save, and remove the field again", field, cause)
 }
 
 // SavePayload commits the values and the configuration entry together (see CommitSecrets), logs the changed
@@ -97,7 +98,7 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 			_, rmErr = s.secrets.Delete(p.Name, field)
 		}
 		if rmErr != nil && !errors.Is(rmErr, secret.ErrNoEntry) {
-			res.Leftover = append(res.Leftover, field)
+			res.Leftover = append(res.Leftover, s.redact(leftoverNote(field, rmErr)))
 			continue
 		}
 		if toVault {
