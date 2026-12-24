@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/castrowithcee/qatlas-kit/localipc"
 )
 
 // keptVariables are the variables a vault process takes from the one that starts it: those that place its
@@ -65,6 +67,17 @@ func processEnvironment() []string {
 		}
 	}
 	return env
+}
+
+// Prepare is the first step of a vault process, before anything of the program runs: it hardens the process,
+// as the kit does again before it takes the handover, and fixes its environment.
+func Prepare() error {
+	if Supported {
+		if err := localipc.Harden(); err != nil {
+			return err
+		}
+	}
+	return FixEnvironment()
 }
 
 // FixEnvironment reduces the environment of this process to that of a vault process. The process does it
