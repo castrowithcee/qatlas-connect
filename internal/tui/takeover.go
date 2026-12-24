@@ -15,11 +15,11 @@ func (m *Model) beginSettingsTakeover() {
 	}
 	take, notice, err := m.svc.PrepareSettingsTakeover()
 	if err != nil {
-		m.status = tr(tTakeoverWarning, m.redactor.Apply(err.Error()))
+		m.warn(tr(tTakeoverWarning, m.redactor.Apply(err.Error())))
 		return
 	}
 	if notice != "" {
-		m.status = tr(tTakeoverWarning, m.redactor.Apply(notice))
+		m.warn(tr(tTakeoverWarning, m.redactor.Apply(notice)))
 	}
 	if take == nil {
 		return
@@ -40,14 +40,14 @@ func (m *Model) answerSettingsTakeover(yes bool) {
 	res, err := take.Apply(yes)
 	switch {
 	case err != nil:
-		m.status = tr(tTakeoverWarning, m.redactor.Apply(err.Error()))
+		m.warn(tr(tTakeoverWarning, m.redactor.Apply(err.Error())))
 		return
 	case res.Warning != "":
-		m.status = tr(tTakeoverWarning, res.Warning)
+		m.warn(tr(tTakeoverWarning, res.Warning))
 	case yes:
-		m.status = tr(tTakeoverTook, res.Backup)
+		m.done(tr(tTakeoverTook, res.Backup))
 	default:
-		m.status = tr(tTakeoverKept, res.Backup)
+		m.say(tr(tTakeoverKept, res.Backup))
 	}
 	m.RefreshAdminTimeout()
 }

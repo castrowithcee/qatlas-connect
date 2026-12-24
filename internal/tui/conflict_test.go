@@ -90,8 +90,8 @@ func TestSaveConflictKeepsTheOtherChangeAndRepeatSucceeds(t *testing.T) {
 			}
 
 			press(t, m, "f2")
-			if m.fail != "" || !strings.HasPrefix(m.status, "Saved") {
-				t.Fatalf("repeating failed: fail %q status %q", m.fail, m.status)
+			if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
+				t.Fatalf("repeating failed: fail %q status %q", m.fail, m.said())
 			}
 			saved = savedConfig(t, path)
 			for _, name := range []string{"wiki", "theirs", "mine"} {

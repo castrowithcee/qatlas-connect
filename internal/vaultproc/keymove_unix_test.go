@@ -1,4 +1,4 @@
-//go:build (linux || darwin) && !legacy_vault_names
+//go:build linux || darwin
 
 package vaultproc
 

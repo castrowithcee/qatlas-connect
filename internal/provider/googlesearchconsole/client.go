@@ -53,8 +53,8 @@ const maxHold = time.Minute
 const userAgent = "qatlas-connect"
 
 var (
-	// transport carries every request, to the API and to the token endpoints. A nil value is Go's default
-	// transport; the package's own tests replace it.
+	// transport carries every request, to the API and to the token endpoints. A nil value is the
+	// provider core's transport; the package's own tests replace it.
 	transport http.RoundTripper
 	// tokenCache holds the access tokens; nil is the cache of the process. Tests replace it.
 	tokenCache *provider.TokenCache

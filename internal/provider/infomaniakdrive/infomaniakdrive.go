@@ -186,8 +186,8 @@ func isAPIRoot(raw string) bool {
 	return trimmed == "" || trimmed == apiRoot
 }
 
-// transport carries every Infomaniak request, of both HTTP clients below. A nil value is Go's default
-// transport; the package's own tests replace it with a local fake.
+// transport carries every Infomaniak request, of both HTTP clients below. A nil value is the provider
+// core's transport; the package's own tests replace it with a local fake.
 var transport http.RoundTripper
 
 // newDownloadClient is used for the one endpoint Infomaniak documents as possibly answering with a redirect

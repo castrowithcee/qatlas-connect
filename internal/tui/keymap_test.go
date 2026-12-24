@@ -108,11 +108,11 @@ func TestRebindingChangesFooterAndDispatchTogether(t *testing.T) {
 		t.Fatalf("the form footer does not follow the save key:\n%s", view)
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyF2})
-	if m.fail != "" || m.status != "" {
-		t.Fatalf("the old save key still saves: fail %q status %q", m.fail, m.status)
+	if m.fail != "" || m.said() != "" {
+		t.Fatalf("the old save key still saves: fail %q status %q", m.fail, m.said())
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyF7})
-	if m.fail == "" && m.status == "" {
+	if m.fail == "" && m.said() == "" {
 		t.Fatal("the new save key does nothing")
 	}
 }
@@ -503,6 +503,6 @@ func TestFooterButtonsReadKeyNamesFromTheTable(t *testing.T) {
 
 // shortcutIs reports whether the shortcut column of a palette row, the last cell before the frame, is key.
 func shortcutIs(line, key string) bool {
-	fields := strings.Fields(line)
+	fields := strings.Fields(unbarred(line))
 	return len(fields) >= 2 && fields[len(fields)-2] == key
 }

@@ -70,8 +70,8 @@ type call struct {
 	header http.Header
 }
 
-// serve replaces the package transport for one test and records every request. Production keeps Go's
-// default transport.
+// serve replaces the package transport for one test and records every request. Production keeps the
+// provider core's.
 func serve(t *testing.T, handler func(*http.Request) (*http.Response, error)) *[]call {
 	t.Helper()
 	calls := &[]call{}

@@ -111,6 +111,9 @@ func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name
 		fmt.Fprintf(stderr, "qconnect: warning: the provider did not grant the scope %s; the tools that need it "+
 			"end with scope-missing until a consent grants it\n", strings.Join(outcome.MissingScopes, ", "))
 	}
+	if outcome.Replaced {
+		fmt.Fprintf(stderr, "qconnect: note: %s\n", manage.ReplacedConsentNote)
+	}
 	for _, warning := range []string{outcome.ProcessWarning, outcome.LogWarning} {
 		if warning := withQatlasPrefix(warning); warning != "" {
 			fmt.Fprintln(stderr, warning)

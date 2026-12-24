@@ -1136,7 +1136,7 @@ var issueEventsList = capability.Descriptor{
 	Description: "List one bounded batch of the events of one issue or pull request of a repository an " +
 		"explicit connection allows, or, without a number, of every issue and pull request of the repository, " +
 		"oldest first; a commit an event names outside the connection's targets keeps only its SHA and repository",
-	Tags:         []string{"github", "issues", "events", "list"},
+	Tags: []string{"github", "issues", "events", "list"}, DescribedFields: issueEventsDescribed,
 	Risk:         readRisk,
 	Provider:     Provider,
 	InputSchema:  inputSchema(`"number":` + numberSchema + `,` + pagingKeys),
@@ -1160,7 +1160,7 @@ var issueTimelineList = capability.Descriptor{
 		"explicit connection allows, oldest first: comments, reviews, commits, state changes, and references; " +
 		"an issue or commit it names outside the connection's targets is reduced to identifiers, and texts are " +
 		"cut and untrusted",
-	Tags:         []string{"github", "issues", "timeline", "list"},
+	Tags: []string{"github", "issues", "timeline", "list"}, DescribedFields: issueTimelineDescribed,
 	Risk:         readRisk,
 	Provider:     Provider,
 	InputSchema:  inputSchema(`"number":`+numberSchema+`,"exclude":`+timelineExcludeSchema+`,`+pagingKeys, "number"),

@@ -316,8 +316,8 @@ func parseInstance(raw string) (string, error) {
 	return "https://" + host, nil
 }
 
-// transport carries every Make request. A nil value is Go's default transport; the package's own tests
-// replace it with a local fake.
+// transport carries every Make request. A nil value is the provider core's transport; the package's own
+// tests replace it with a local fake.
 var transport http.RoundTripper
 
 // uncertain is appended to a failure of a change request whose request may have reached Make: the change

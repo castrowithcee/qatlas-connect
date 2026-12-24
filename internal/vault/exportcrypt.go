@@ -77,8 +77,9 @@ func EncryptExport(plaintext []byte, passphrase string) ([]byte, error) {
 }
 
 // DecryptExport decrypts what EncryptExport made, also in the text form of ArmorExport. A wrong passphrase is ErrWrongExportPassphrase; more than
-// maxPlain bytes of plaintext is ErrExportTooLarge. The work factor the file asks for is capped by age's own
-// default limit, so a hostile file cannot make the decryption run for long.
+// maxPlain bytes of plaintext is ErrExportTooLarge. The work factor the file asks for is capped only by age's
+// own default limit (log N 22): a hostile file can still make the decryption take many seconds and several
+// GiB of memory.
 func DecryptExport(data []byte, passphrase string, maxPlain int) ([]byte, error) {
 	if passphrase == "" {
 		return nil, ErrEmptyExportPassphrase

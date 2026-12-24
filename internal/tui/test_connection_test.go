@@ -173,8 +173,8 @@ func TestConnectionTestCancel(t *testing.T) {
 	if m.testing {
 		t.Error("the test is still marked as running")
 	}
-	if m.status != "Connection test cancelled" {
-		t.Errorf("status = %q", m.status)
+	if m.said() != "Connection test cancelled" {
+		t.Errorf("status = %q", m.said())
 	}
 	if m.screen != screenList {
 		t.Errorf("screen = %v, want to stay in the editor", m.screen)
@@ -257,7 +257,8 @@ func TestConnectionTestExplainsALockedVaultInEditorTerms(t *testing.T) {
 
 	runTest(t, m)
 
-	words := strings.Join(strings.Fields(screenOf(m)), " ")
+	// The message wraps inside a box, whose border would split a phrase.
+	words := strings.Join(strings.Fields(strings.ReplaceAll(screenOf(m), "│", " ")), " ")
 	for _, want := range []string{"Connection test could not run", "locked", "qconnect vault unlock"} {
 		if !strings.Contains(words, want) {
 			t.Errorf("locked-vault result does not contain %q:\n%s", want, screenOf(m))

@@ -22,7 +22,6 @@ e2e_toolrequest_tui_linux_test.go:TestToolRequestDecidedInTheTUI 161 24
 e2e_update_former_linux_test.go:runDialog 63 15
 e2e_update_handover_linux_test.go:updateHandoverCase 261 71
 e2e_update_rollback_linux_test.go:TestUpdateToAnOlderVersionRestoresABackupItReads 121 25
-e2e_vault_earlier_linux_test.go:earlierVaultProcessCase 110 29
 e2e_vault_lock_tui_linux_test.go:TestVaultLockElsewhereLocksTheTUI 179 30
 e2e_vault_process_test.go:TestVaultProcessEndToEnd 325 96
 internal/accessrequest/create.go:CheckCreate 79 23
@@ -3356,7 +3355,6 @@ internal/tui/modal.go:(*Model).screenBeneath 67 32
 internal/tui/modal_test.go:TestQuestionsReadQuestionConsequenceKeys 112 17
 internal/tui/mouse.go 805
 internal/tui/mouse.go:(*Model).backShown 36 28
-internal/tui/mouse.go:(*Model).updateMouse 68 22
 internal/tui/mouse.go:(*Model).wheel 60 28
 internal/tui/mouse_input_test.go:runPaused 65 17
 internal/tui/mouse_tabclick_test.go:TestClicksBesideTheCommandLineCloseItAndRunNothing 67 17
@@ -3448,7 +3446,6 @@ internal/tui/tui.go:(*Model).cells 89 28
 internal/tui/tui.go:(*Model).confirmAsk 51 18
 internal/tui/tui.go:(*Model).editorView 81 30
 internal/tui/tui.go:(*Model).fieldWarning 31 16
-internal/tui/tui.go:(*Model).formScreenKeys 58 26
 internal/tui/tui.go:(*Model).leaveScreen 129 38
 internal/tui/tui.go:(*Model).leaveSubject 38 16
 internal/tui/tui.go:(*Model).listFrame 66 19
@@ -3506,7 +3503,6 @@ internal/vault/write.go:(*document).revert 81 30
 internal/vaultproc/errors.go:translateIn 54 18
 internal/vaultproc/handlers.go 586
 internal/vaultproc/handlers_test.go:TestServerSignsTheLogItKeeps 45 17
-internal/vaultproc/successor_unix_test.go:TestSuccessorForAnotherVaultDirectoryNeedsAnEarlierProcess 79 19
 internal/vaultproc/successor_unix_test.go:TestSuccessorTakesTheVaultOverFromAnEarlierFormat 68 22
 internal/web/connection.go 925
 internal/web/connection.go:(*Server).renderConnectionBuild 64 13

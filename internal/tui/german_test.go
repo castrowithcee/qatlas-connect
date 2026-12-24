@@ -355,7 +355,7 @@ func TestGermanScreensHoldNoEnglishSentence(t *testing.T) {
 				hide(m)
 			}
 			sizedModel(m, 140, 40)
-			view := strings.Join(strings.Fields(m.render()+"\n"+m.status+"\n"+m.fail), " ")
+			view := strings.Join(strings.Fields(m.render()+"\n"+m.said()+"\n"+m.fail), " ")
 			for _, id := range ids {
 				if loc := sentences[textID(id)].FindString(view); loc != "" {
 					t.Errorf("the German view of %q holds the English text of %q: %q\n%s", screen.name, id, loc, view)

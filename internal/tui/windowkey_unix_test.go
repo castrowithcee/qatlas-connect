@@ -23,7 +23,7 @@ import (
 // vault process, with its admin session running.
 func unlockedWindowWithProcess(t *testing.T, passphrase string) (*Model, string) {
 	t.Helper()
-	m, dir := earlierLockedModel(t, passphrase, nil)
+	m, dir := processLockedModel(t, passphrase, nil)
 	withStartableVaultProcess(t)
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 28})
 	unlockWithCtrlL(t, m, passphrase)
@@ -56,8 +56,8 @@ func keyForgotten(t *testing.T, m *Model) {
 	if m.AdminSessionActive() {
 		t.Error("the admin session is still active")
 	}
-	if m.status != tr(tVaultLockedElsewhere) {
-		t.Errorf("status = %q, want %q", m.status, tr(tVaultLockedElsewhere))
+	if m.said() != tr(tVaultLockedElsewhere) {
+		t.Errorf("status = %q, want %q", m.said(), tr(tVaultLockedElsewhere))
 	}
 }
 
@@ -111,7 +111,7 @@ func TestALockAndANewUnlockElsewhereLeaveTheProcessOnly(t *testing.T) {
 // vault work of the window is in flight; the first tick after it does.
 func TestTheWindowKeepsItsKeyWhileItsOwnVaultWorkRuns(t *testing.T) {
 	const passphrase = "hunter2"
-	m, dir := earlierLockedModel(t, passphrase, nil)
+	m, dir := processLockedModel(t, passphrase, nil)
 	withStartableVaultProcess(t)
 	var stale vaultProcessCheckMsg
 	start := startVaultProcessFn

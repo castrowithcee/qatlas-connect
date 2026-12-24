@@ -131,6 +131,10 @@ type Descriptor struct {
 	// has exactly one list of objects selects within that list instead and declares none.
 	DefaultFields []string  `json:"default_fields,omitempty"`
 	Examples      []Example `json:"examples"`
+	// DescribedFields names the members of the result list entries whose text the compact contract of describe
+	// prints; the others stay selectable by name. Empty prints every one. It is no part of the complete
+	// descriptor.
+	DescribedFields []string `json:"-"`
 }
 
 // Handler is the provider-independent dispatch seam used by the application core. Implementations open
@@ -332,7 +336,7 @@ func (r *Registry) ListTargets(ctx context.Context, resolved *config.Resolved, s
 	if !ok {
 		return config.TargetPage{}, config.ErrTargetBrowseUnsupported
 	}
-	return browser.List(secret.ForConnection(ctx, resolved), resolved, secrets, red, req)
+	return browser.List(secrets.ForConnection(ctx, resolved), resolved, secrets, red, req)
 }
 
 // ResolveTargetURL turns a URL of the connection's service into target entries; see TargetBrowser.
@@ -342,7 +346,7 @@ func (r *Registry) ResolveTargetURL(ctx context.Context, resolved *config.Resolv
 	if !ok {
 		return nil, config.ErrTargetBrowseUnsupported
 	}
-	return browser.ResolveURL(secret.ForConnection(ctx, resolved), resolved, secrets, red, origin, rawURL)
+	return browser.ResolveURL(secrets.ForConnection(ctx, resolved), resolved, secrets, red, origin, rawURL)
 }
 
 // RegisterOAuth adds the fixed endpoints through which a person gives and revokes the consent of a credential
@@ -401,7 +405,7 @@ func (r *Registry) TestConnection(ctx context.Context, resolved *config.Resolved
 	if !ok {
 		return "", fmt.Errorf("connection %q uses provider %q, which cannot be tested yet", resolved.Name, resolved.Provider)
 	}
-	return test(secret.ForConnection(ctx, resolved), resolved, secrets, red)
+	return test(secrets.ForConnection(ctx, resolved), resolved, secrets, red)
 }
 
 func cloneMetadata(metadata config.ProviderMetadata) config.ProviderMetadata {
@@ -796,6 +800,7 @@ func (d Descriptor) clone() Descriptor {
 	if len(out.DefaultFields) == 0 {
 		out.DefaultFields = nil
 	}
+	out.DescribedFields = slices.Clone(d.DescribedFields)
 	if len(d.ImpliedFields) > 0 {
 		out.ImpliedFields = make([]ImpliedField, len(d.ImpliedFields))
 		for i, implied := range d.ImpliedFields {
@@ -884,7 +889,7 @@ func (d Descriptor) validate(provider string, serviceLevel bool) error {
 	if err := d.validateImplied(); err != nil {
 		return err
 	}
-	if err := d.validateDefaultFields(); err != nil {
+	if err := errors.Join(d.validateDefaultFields(), d.validateDescribedFields()); err != nil {
 		return err
 	}
 	for i, example := range d.Examples {
