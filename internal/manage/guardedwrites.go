@@ -1,6 +1,8 @@
 package manage
 
 import (
+	"time"
+
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -8,7 +10,7 @@ import (
 )
 
 // The writes of packages that cannot demand a proof themselves. Surfaces call these, never those packages'
-// own functions, which a test enforces.
+// own functions or methods, which a test enforces.
 
 // ApproveConnections is approval.Approve for exactly the named connections. No name approves nothing.
 func ApproveConnections(proof AdminProof, cfg *config.Config, v *vault.Vault, names []string) ([]string, error) {
@@ -45,4 +47,28 @@ func SwitchMigrated(proof AdminProof, v *vault.Vault, store *config.Store, cfg *
 		return err
 	}
 	return vaultmigrate.SwitchCredentials(store, cfg, base, switched)
+}
+
+// CreateToken is vault.Vault.CreateToken.
+func CreateToken(proof AdminProof, v *vault.Vault, name string, models []string, expires *time.Time) (vault.Token, error) {
+	if err := demandProof(v, proof); err != nil {
+		return vault.Token{}, err
+	}
+	return v.CreateToken(name, models, expires)
+}
+
+// RevokeToken is vault.Vault.RevokeToken.
+func RevokeToken(proof AdminProof, v *vault.Vault, name string) error {
+	if err := demandProof(v, proof); err != nil {
+		return err
+	}
+	return v.RevokeToken(name)
+}
+
+// SetUpdateBehaviour is vault.Vault.SetUpdateBehaviour.
+func SetUpdateBehaviour(proof AdminProof, v *vault.Vault, behaviour vault.UpdateBehaviour) error {
+	if err := demandProof(v, proof); err != nil {
+		return err
+	}
+	return v.SetUpdateBehaviour(behaviour)
 }

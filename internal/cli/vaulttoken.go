@@ -13,6 +13,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
@@ -130,23 +131,26 @@ func newVaultTokenCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 	return cmd
 }
 
-// tokenVault runs the admin check and returns the vault it unlocked, refusing one without a passphrase.
-func tokenVault(opts *Options) (*vault.Vault, error) {
-	if _, err := requireAdmin(opts); err != nil {
-		return nil, err
+// tokenVault runs the admin check and returns the vault it unlocked, with the proof a change of it demands,
+// refusing one without a passphrase.
+func tokenVault(opts *Options) (*vault.Vault, manage.AdminProof, error) {
+	var none manage.AdminProof
+	proof, err := requireAdmin(opts)
+	if err != nil {
+		return nil, none, err
 	}
 	v, err := vaultOf(opts)
 	if err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	state, err := v.State()
 	if err != nil {
-		return nil, classifyUserError(err)
+		return nil, none, classifyUserError(err)
 	}
 	if state != vault.StateUnlocked {
-		return nil, &UsageError{errTokensNeedEncryption}
+		return nil, none, &UsageError{errTokensNeedEncryption}
 	}
-	return v, nil
+	return v, proof, nil
 }
 
 // tokenConfig loads the configuration a token's models are checked against.
@@ -189,7 +193,7 @@ func formatExpiry(token vault.Token) string {
 }
 
 func runVaultTokenList(c *cobra.Command, opts *Options, reg *capability.Registry) error {
-	v, err := tokenVault(opts)
+	v, _, err := tokenVault(opts)
 	if err != nil {
 		return err
 	}
@@ -241,7 +245,7 @@ func runVaultTokenCreate(c *cobra.Command, opts *Options, reg *capability.Regist
 	if err != nil {
 		return err
 	}
-	v, err := tokenVault(opts)
+	v, proof, err := tokenVault(opts)
 	if err != nil {
 		return err
 	}
@@ -259,7 +263,7 @@ func runVaultTokenCreate(c *cobra.Command, opts *Options, reg *capability.Regist
 				"nothing for it", model)}
 		}
 	}
-	token, err := v.CreateToken(name, models, expires)
+	token, err := manage.CreateToken(proof, v, name, models, expires)
 	if errors.Is(err, vault.ErrTokenExists) {
 		return &UsageError{fmt.Errorf("agent token %s exists already; revoke it first or choose another name", name)}
 	}
@@ -289,7 +293,7 @@ func emitToken(c *cobra.Command, opts *Options, cfg *config.Config, v *vault.Vau
 }
 
 func runVaultTokenShow(c *cobra.Command, opts *Options, reg *capability.Registry, name string) error {
-	v, err := tokenVault(opts)
+	v, _, err := tokenVault(opts)
 	if err != nil {
 		return err
 	}
@@ -310,7 +314,7 @@ func runVaultTokenShow(c *cobra.Command, opts *Options, reg *capability.Registry
 }
 
 func runVaultTokenRevoke(c *cobra.Command, opts *Options, name string, gate *cobracli.Gate) error {
-	v, err := tokenVault(opts)
+	v, proof, err := tokenVault(opts)
 	if err != nil {
 		return err
 	}
@@ -328,7 +332,7 @@ func runVaultTokenRevoke(c *cobra.Command, opts *Options, name string, gate *cob
 				return nil
 			}
 		}
-		if err := v.RevokeToken(name); err != nil {
+		if err := manage.RevokeToken(proof, v, name); err != nil {
 			if errors.Is(err, vault.ErrTokenNotFound) {
 				return &UsageError{fmt.Errorf("agent token %s: %w", name, err)}
 			}

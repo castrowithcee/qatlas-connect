@@ -2,6 +2,7 @@ package accessrequest
 
 import (
 	"errors"
+	"maps"
 	"slices"
 )
 
@@ -28,6 +29,11 @@ func (q *Queue) CloseCreated(env Env, id, connection string) (Request, []Event, 
 			return d, ErrNotOpen
 		}
 		closed = d.Requests[at]
+		// Open only hides what lapsed, so it is refused here. The connection just saved does not count as
+		// having taken the requested name.
+		if len(env.without(connection).pruneCreate(closed)) > 0 {
+			return d, ErrNotOpen
+		}
 		conn, ok := env.Config.Connections[connection]
 		switch {
 		case !ok:
@@ -47,4 +53,13 @@ func (q *Queue) CloseCreated(env Env, id, connection string) (Request, []Event, 
 		return Request{}, nil, q.invalid(err)
 	}
 	return closed, events, nil
+}
+
+// without is e with a configuration that does not hold the connection name.
+func (e Env) without(name string) Env {
+	cfg := *e.Config
+	cfg.Connections = maps.Clone(cfg.Connections)
+	delete(cfg.Connections, name)
+	e.Config = &cfg
+	return e
 }

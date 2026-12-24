@@ -281,7 +281,7 @@ requests:
 	if err := os.WriteFile(f.q.Path(), []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.q.Open(f.env); err == nil || !strings.Contains(err.Error(), "unknown kind") {
+	if _, err := f.q.Open(f.env); err == nil || !strings.Contains(err.Error(), "unknown kind") {
 		t.Fatalf("Open = %v, want an unknown kind error", err)
 	}
 }

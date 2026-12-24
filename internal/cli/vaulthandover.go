@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/release"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
@@ -50,7 +51,8 @@ func runVaultHandover(c *cobra.Command, opts *Options, args []string) error {
 			return &UsageError{err}
 		}
 	}
-	if _, err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)
@@ -65,7 +67,7 @@ func runVaultHandover(c *cobra.Command, opts *Options, args []string) error {
 		return &UsageError{errHandoverNeedsEncryption}
 	}
 	if set != "" {
-		if err := v.SetUpdateBehaviour(set); err != nil {
+		if err := manage.SetUpdateBehaviour(proof, v, set); err != nil {
 			return classifyUserError(err)
 		}
 		fmt.Fprintf(c.OutOrStdout(), "update behaviour: %s\n", set)
