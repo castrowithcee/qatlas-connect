@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-11-16
-updated: 2026-11-17
+updated: 2026-12-23
 ---
 
 # Google Tag Manager
@@ -61,9 +61,10 @@ Three profiles are offered:
   deleted tag, trigger, variable, template, folder, client, transformation, or zone and a disabled built-in
   variable stay in the workspace changes until a version is published and can be brought back with their
   `revert` tool. A deleted Google tag configuration has no `revert` tool.
-- `user-permissions` holds the four tools of [user permissions](user-permissions.md): reading the users of an
-  account with their email addresses, changing the rights of an existing user, and removing a user. It is not
-  recommended and is in neither of the other profiles. No tool adds a user.
+- `user-permissions` holds the two reading tools of [user permissions](user-permissions.md): the users of an
+  account with their email addresses and rights. It is not recommended and is in neither of the other profiles.
+  `user-permissions.update` and `user-permissions.delete` are in no profile and offered only by a `tools` list. No
+  tool adds a user.
 
 `containers.delete`, `workspaces.delete`, `versions.delete`, `versions.publish`, `tags.revert`, `triggers.revert`,
 `variables.revert`, `templates.revert`, `folders.revert`, `clients.revert`, `transformations.revert`,

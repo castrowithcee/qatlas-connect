@@ -898,7 +898,7 @@ func (c *Core) catalog(request SearchRequest, after string, limit int) ([]capabi
 		score      int
 	}
 	var matches []match
-	for _, descriptor := range c.registry.All() {
+	for _, descriptor := range c.registry.SharedDescriptors() {
 		if request.Provider != "" && descriptor.Provider != request.Provider {
 			continue
 		}
@@ -942,7 +942,7 @@ func (c *Core) catalog(request SearchRequest, after string, limit int) ([]capabi
 		if limit > 0 && len(descriptors) == limit {
 			break
 		}
-		descriptors = append(descriptors, m.descriptor)
+		descriptors = append(descriptors, m.descriptor.Copy())
 	}
 	return descriptors, nil
 }
@@ -963,7 +963,7 @@ const (
 // tools of the provider or route it names, without a list of synonyms, and a tool whose title lacks the
 // word but whose description has it still matches, below the tools that carry it in the title or ID.
 func (c *Core) relevance(request SearchRequest, descriptor capability.Descriptor, terms []string) (int, bool) {
-	metadata, _ := c.registry.ProviderMetadata(descriptor.Provider)
+	metadata, _ := c.registry.SharedProviderMetadata(descriptor.Provider)
 	name := strings.ToLower(descriptor.ID + " " + descriptor.Title)
 	purpose := strings.ToLower(strings.Join(append([]string{descriptor.Description}, descriptor.Tags...), " "))
 	place := []string{metadata.Description, c.config.ProviderNotes[descriptor.Provider]}
