@@ -112,8 +112,8 @@ func TestSavingAConnectionAddedOutsideKeepsItOpen(t *testing.T) {
 	press(t, m, "f2")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
-	if !strings.Contains(m.status, "outside this form") || !strings.Contains(m.status, "Approvals") {
-		t.Errorf("status = %q, want it to point at Approvals", m.status)
+	if !strings.Contains(m.said(), "outside this form") || !strings.Contains(m.said(), "Approvals") {
+		t.Errorf("status = %q, want it to point at Approvals", m.said())
 	}
 	if isApproved(t, dir, passphrase, m.cfg, "personal") {
 		t.Error("saving the form approved a connection nobody looked at")
@@ -138,8 +138,8 @@ func TestSavingAConnectionApprovesItsOwnChange(t *testing.T) {
 	if len(m.cfg.Connections["personal"].Paths) != 1 {
 		t.Fatalf("the path was not saved: %q", m.fail)
 	}
-	if !strings.Contains(m.status, "approved") || !isApproved(t, dir, passphrase, m.cfg, "personal") {
-		t.Errorf("status = %q, want the connection approved", m.status)
+	if !strings.Contains(m.said(), "approved") || !isApproved(t, dir, passphrase, m.cfg, "personal") {
+		t.Errorf("status = %q, want the connection approved", m.said())
 	}
 }
 
@@ -194,8 +194,8 @@ func TestSavingAConnectionDoesNotApproveAHiddenServiceChange(t *testing.T) {
 	if isApproved(t, dir, passphrase, m.cfg, "personal") {
 		t.Error("saving the connection's own form approved it despite its service having moved outside the form")
 	}
-	if !strings.Contains(m.status, "Approvals") {
-		t.Errorf("status = %q, want it to point at Approvals for the hidden change", m.status)
+	if !strings.Contains(m.said(), "Approvals") {
+		t.Errorf("status = %q, want it to point at Approvals for the hidden change", m.said())
 	}
 }
 
@@ -233,8 +233,8 @@ func TestSavingAConnectionKeepsAnOutsideChangeOpen(t *testing.T) {
 	if isApproved(t, dir, passphrase, m.cfg, "personal") {
 		t.Error("saving the description approved an effect that was added outside")
 	}
-	if !strings.Contains(m.status, "outside this form") || !strings.Contains(m.status, "Approvals") {
-		t.Errorf("status = %q, want it to point at Approvals", m.status)
+	if !strings.Contains(m.said(), "outside this form") || !strings.Contains(m.said(), "Approvals") {
+		t.Errorf("status = %q, want it to point at Approvals", m.said())
 	}
 }
 
@@ -307,8 +307,8 @@ func TestServiceChangeApprovesTheConnectionsItOpens(t *testing.T) {
 	press(t, m, "f2")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
-	if !strings.Contains(m.status, "approved") {
-		t.Errorf("status = %q, want it to mention the approval the base_url change caused", m.status)
+	if !strings.Contains(m.said(), "approved") {
+		t.Errorf("status = %q, want it to mention the approval the base_url change caused", m.said())
 	}
 	if !isApproved(t, dir, passphrase, m.cfg, "personal") {
 		t.Error("the connection the base_url change opened was not approved again")
@@ -398,7 +398,7 @@ func TestBulkApproveRemovesStaleApprovals(t *testing.T) {
 		}
 		press(t, m, no)
 		if m.approveAllConfirm || m.screen != screenList {
-			t.Fatalf("%s after Y = screen %v status %q, want the list untouched", no, m.screen, m.status)
+			t.Fatalf("%s after Y = screen %v status %q, want the list untouched", no, m.screen, m.said())
 		}
 	}
 	press(t, m, "Y")
@@ -412,8 +412,8 @@ func TestBulkApproveRemovesStaleApprovals(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("bulk approval reported %q", m.fail)
 	}
-	if !strings.Contains(m.status, "stale") {
-		t.Errorf("status = %q, want it to mention the stale approval removed", m.status)
+	if !strings.Contains(m.said(), "stale") {
+		t.Errorf("status = %q, want it to mention the stale approval removed", m.said())
 	}
 
 	fresh := vault.New(dir)
@@ -454,8 +454,8 @@ func TestAbsentVaultUnaffectedBySaving(t *testing.T) {
 	press(t, m, "esc")
 
 	addConnection(t, m, "personal", "wiki", "reader")
-	if strings.Contains(m.status, "approved") {
-		t.Errorf("status = %q, an absent vault must never mention an approval", m.status)
+	if strings.Contains(m.said(), "approved") {
+		t.Errorf("status = %q, an absent vault must never mention an approval", m.said())
 	}
 
 	resolved, err := m.cfg.Resolve("personal", "")

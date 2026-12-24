@@ -51,7 +51,7 @@ func (m *Model) handleCredentialDeleted(msg credentialDeletedMsg) tea.Cmd {
 	}
 	m.adoptSaved(msg.out.Config)
 	cmd := m.returnToList("")
-	m.status = tr(tFormDeleted, msg.name)
+	m.done(tr(tFormDeleted, msg.name))
 	m.addWarning(note)
 	m.addWarning(msg.out.ProcessWarning)
 	m.addWarning(msg.out.Warning)

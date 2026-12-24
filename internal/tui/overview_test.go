@@ -36,11 +36,11 @@ func TestEditorStartsOnTheOverview(t *testing.T) {
 	if m.screen != screenNav || m.section != sectionOverview || m.section.area() != areaOverview {
 		t.Fatalf("start = screen %v section %v, want the tab line on the Overview", m.screen, m.section)
 	}
-	m.status = "Something happened"
+	m.say("Something happened")
 	view := m.render()
 	for _, want := range []string{"[Overview]", "Something happened", "Connections", "Next steps"} {
 		if !strings.Contains(view, want) {
-			t.Errorf("the Overview does not show %q:\n%s", want, view)
+			t.Errorf("the header does not show %q:\n%s", want, view)
 		}
 	}
 	if !strings.Contains(view, "─ Vault ") || !strings.Contains(view, "none configured") {
@@ -186,7 +186,7 @@ func TestOverviewNamesOpenApprovalsAndEnterOpensThem(t *testing.T) {
 	view := strings.Join(strings.Fields(m.render()), " ")
 	assertCard(t, m, overviewItem{label: "Approvals", value: "1"})
 	if want := "open Access > Approvals (5)"; !strings.Contains(view, want) {
-		t.Fatalf("the Overview does not show %q:\n%s", want, m.render())
+		t.Fatalf("the header does not show %q:\n%s", want, m.render())
 	}
 	for _, label := range []string{"Approvals", "open Access"} {
 		overviewModel(t, m)
@@ -251,18 +251,18 @@ func TestOverviewFitsEverySize(t *testing.T) {
 	})
 }
 
-// The Overview names the running version with and without an updater; an empty value reads as dev, and the
+// The header names the running version with and without an updater; an empty value reads as dev, and the
 // vault state of the header is not repeated while the framed panel for a missing vault stays.
-func TestOverviewShowsRunningVersion(t *testing.T) {
+func TestTheHeaderShowsTheRunningVersion(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		version string
 		updater Updater
 		want    string
 	}{
-		{"no updater", "1.2.3", nil, "qconnect 1.2.3"},
-		{"updater without an update", "1.2.3", &fakeUpdater{}, "qconnect 1.2.3"},
-		{"empty", "", nil, "qconnect dev"},
+		{"no updater", "1.2.3", nil, "Qatlas Connect  1.2.3 "},
+		{"updater without an update", "1.2.3", &fakeUpdater{}, "Qatlas Connect  1.2.3 "},
+		{"empty", "", nil, "Qatlas Connect  dev "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "qconnect")
@@ -276,7 +276,7 @@ func TestOverviewShowsRunningVersion(t *testing.T) {
 			overviewModel(t, m)
 			view := m.render()
 			if !strings.Contains(view, tc.want) {
-				t.Errorf("the Overview does not show %q:\n%s", tc.want, view)
+				t.Errorf("the header does not show %q:\n%s", tc.want, view)
 			}
 			if !strings.Contains(view, "─ Vault ") || !strings.Contains(view, "none configured") {
 				t.Errorf("the missing-vault panel is gone:\n%s", view)

@@ -59,9 +59,9 @@ func TestImportPreviewChoosesTheStoreOfTheSecrets(t *testing.T) {
 	v.startImport("")
 	v.importTo(importPreview, path, true, 0)
 	v.wantContains("Secrets go to:  vault  [system keyring]", "its secrets go to the keyring")
-	v.pump("right")
+	v.pump("space")
 	v.wantContains("Secrets go to:  [vault]  system keyring", "its secrets go to the vault")
-	v.pump("left")
+	v.pump("space")
 	v.wantContains("[system keyring]")
 	clickOn(t, v.m, "Secrets go to:")
 	v.wantContains("[vault]")
@@ -77,7 +77,7 @@ func TestImportPreviewOffersNoKeyringThatCannotBeUsed(t *testing.T) {
 		v := storeImportTarget(t, secret.ErrUnavailable)
 		v.startImport("")
 		v.importTo(importPreview, path, true, 0)
-		for _, key := range []string{"", "right", "left"} {
+		for _, key := range []string{"", "space"} {
 			if key != "" {
 				v.pump(key)
 				v.wantContains(tr(tImStoreKeyringOff))
@@ -107,8 +107,8 @@ func TestImportOverSSHPointsToTheStoreRow(t *testing.T) {
 	v := storeImportTarget(t, nil)
 	v.startImport("")
 	v.importTo(importPreview, path, true, 0)
-	v.wantContains(tr(tImLineWarnSSH)[len("warning   "):][:60], "←/→ secret store")
-	v.pump("right")
+	v.wantContains(tr(tImLineWarnSSH)[len("warning   "):][:60], "space secret store")
+	v.pump("space")
 	for _, line := range v.m.imp.lines {
 		if line == tr(tImLineWarnSSH) {
 			t.Error("the warning about the keyring stays although the vault is chosen")

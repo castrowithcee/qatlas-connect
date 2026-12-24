@@ -149,8 +149,8 @@ func TestAFailedExecKeepsTheEditorRunning(t *testing.T) {
 	if mode := m.View().MouseMode; mode != tea.MouseModeCellMotion {
 		t.Errorf("after a failed restart the view asks for mouse mode %v", mode)
 	}
-	if m.status != "Updated to v0.5.0. Restart qconnect tui to use it." || m.fail != "restart failed: exec format error" {
-		t.Errorf("status %q, fail %q; want the hint and the failure", m.status, m.fail)
+	if m.said() != "Updated to v0.5.0. Restart qconnect tui to use it." || m.fail != "restart failed: exec format error" {
+		t.Errorf("status %q, fail %q; want the hint and the failure", m.said(), m.fail)
 	}
 }
 
@@ -252,8 +252,8 @@ func TestAnUpdateWithANoticeDoesNotRestart(t *testing.T) {
 	if r.command != nil {
 		t.Error("the editor restarted although the update left a notice")
 	}
-	if m.status != m.restartHint() {
-		t.Errorf("status = %q, want the restart hint", m.status)
+	if m.said() != m.restartHint() {
+		t.Errorf("status = %q, want the restart hint", m.said())
 	}
 }
 

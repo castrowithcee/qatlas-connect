@@ -13,7 +13,7 @@ Sie listet, was der Import tun würde. Geschrieben wird noch nichts.
 - `bringt lokalen Zugriff aus der Datei mit`: Die Connection darf Ordner auf diesem Computer lesen oder beschreiben oder gespeicherte Anmeldungen weitergeben.
 - `ohne`: ein Credential, das hier kein Secret hat, bis du eines eingibst.
 - `Secret` und `Warnung` sagen, welche Secrets die Datei mitbringt, wohin sie gehen und ob sie lesbar darin stehen. Sie gehen in den **System-Schlüsselbund** (`Keyring`), den Passwortspeicher deines Computers, oder in den **Tresor**, die geschützte Ablage dieses Programms.
-- `Secrets gehen in` nennt beide Orte, den gewählten in eckigen Klammern. {left} und {right} ändern ihn nur für diesen Import. Ein Ort mit `nicht verfügbar` ist nicht wählbar.
+- `Secrets gehen in` nennt beide Orte, den gewählten in eckigen Klammern. {space} oder ein Klick ändert ihn nur für diesen Import. Ein Ort mit `nicht verfügbar` ist nicht wählbar.
 
 - {save} schreibt alles auf einmal. Schlägt etwas fehl, bleibt nichts Halbes zurück.
 - {back} geht einen Schritt zurück. Nichts wird geändert.

@@ -209,11 +209,11 @@ func TestCtrlCInTheLeaveQuestionTurnsItIntoQuitting(t *testing.T) {
 // it opens the admin dialog and changes nothing.
 func TestAnswersStillNeedTheAdminSession(t *testing.T) {
 	for _, tc := range []struct {
-		name, button string
-		ask          func(t *testing.T, m *Model)
+		name string
+		ask  func(t *testing.T, m *Model)
 	}{
-		{"delete", "remove ]", func(t *testing.T, m *Model) { press(t, m, "d") }},
-		{"rename", "rename ]", func(t *testing.T, m *Model) {
+		{"remove", func(t *testing.T, m *Model) { press(t, m, "d") }},
+		{"rename", func(t *testing.T, m *Model) {
 			pump(t, m, "r")
 			clearField(t, m)
 			typeText(t, m, "private")
@@ -234,7 +234,7 @@ func TestAnswersStillNeedTheAdminSession(t *testing.T) {
 			m.endAdminSession()
 			m.render()
 			if click {
-				clickOn(t, m, tc.button)
+				clickOn(t, m, "y "+tc.name)
 			} else {
 				pump(t, m, "y")
 			}

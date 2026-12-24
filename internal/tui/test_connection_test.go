@@ -173,8 +173,8 @@ func TestConnectionTestCancel(t *testing.T) {
 	if m.testing {
 		t.Error("the test is still marked as running")
 	}
-	if m.status != "Connection test cancelled" {
-		t.Errorf("status = %q", m.status)
+	if m.said() != "Connection test cancelled" {
+		t.Errorf("status = %q", m.said())
 	}
 	if m.screen != screenList {
 		t.Errorf("screen = %v, want to stay in the editor", m.screen)

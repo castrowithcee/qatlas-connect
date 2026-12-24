@@ -88,7 +88,7 @@ func TestSavingCertificatesAsksAndApproves(t *testing.T) {
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 
 	if w.m.screen != screenCertTrust {
-		t.Fatalf("screen = %v, status %q, want the question", w.m.screen, w.m.status)
+		t.Fatalf("screen = %v, status %q, want the question", w.m.screen, w.m.said())
 	}
 	view := w.m.View().Content
 	for _, want := range []string{"https://wiki.example.invalid", "my-nas", "SHA-256", "personal"} {
@@ -111,7 +111,7 @@ func TestSavingCertificatesAsksAndApproves(t *testing.T) {
 	pump(t, w.m, "y")
 	if cfg, approved = w.saved(t); cfg.Services["wiki"].CACertificates != certs || !approved {
 		t.Errorf("after yes: certificates %q, approved %v, status %q, fail %q", cfg.Services["wiki"].CACertificates,
-			approved, w.m.status, w.m.fail)
+			approved, w.m.said(), w.m.fail)
 	}
 }
 
@@ -171,9 +171,9 @@ func TestRemovingCertificatesStaysOpen(t *testing.T) {
 	press(t, w.m, "d", "f2")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 	cfg, approved := w.saved(t)
-	if cfg.Services["wiki"].CACertificates != "" || approved || !strings.Contains(w.m.status, "Approvals") {
+	if cfg.Services["wiki"].CACertificates != "" || approved || !strings.Contains(w.m.said(), "Approvals") {
 		t.Errorf("certificates %q, approved %v, status %q, want them removed and the connection open",
-			cfg.Services["wiki"].CACertificates, approved, w.m.status)
+			cfg.Services["wiki"].CACertificates, approved, w.m.said())
 	}
 }
 
@@ -198,7 +198,7 @@ func TestRenamingWithCertificatesAsksFirst(t *testing.T) {
 	}
 	pump(t, w.m, "y")
 	if cfg, approved := w.saved(t); cfg.Services["nas"].CACertificates != certs || !approved {
-		t.Errorf("after the rename: %+v, approved %v, status %q", cfg.Services, approved, w.m.status)
+		t.Errorf("after the rename: %+v, approved %v, status %q", cfg.Services, approved, w.m.said())
 	}
 }
 
@@ -304,6 +304,6 @@ func TestCertificatesOfAServiceWithoutConnectionsAreAsked(t *testing.T) {
 	deliver(w.m, w.m.autoApprove(before, "first"))
 	saved, _ := w.saved(t)
 	if saved.Services["nas"].CACertificates != certs || !isApproved(t, w.dir, certTrustPassphrase, saved, "first") {
-		t.Errorf("service %+v, status %q, want the first connection approved", saved.Services["nas"], w.m.status)
+		t.Errorf("service %+v, status %q, want the first connection approved", saved.Services["nas"], w.m.said())
 	}
 }

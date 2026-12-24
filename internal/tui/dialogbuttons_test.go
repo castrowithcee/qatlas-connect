@@ -27,10 +27,10 @@ func openDeleteQuestion(t *testing.T) *Model {
 
 func TestClickOnDeleteConfirmsTheQuestion(t *testing.T) {
 	m := openDeleteQuestion(t)
-	if view := ansi.Strip(m.render()); !strings.Contains(view, "[ remove ]") || !strings.Contains(view, "[ enter keep ]") {
+	if view := ansi.Strip(m.render()); !strings.Contains(view, " y remove ") || !strings.Contains(view, " n/enter/esc keep ") {
 		t.Fatalf("the question shows no buttons:\n%s", view)
 	}
-	clickOn(t, m, "remove ]")
+	clickOn(t, m, "y remove")
 	if _, ok := m.cfg.Connections["docs"]; ok || m.screen == screenConfirm {
 		t.Fatalf("the click on remove left the connection (screen %v)", m.screen)
 	}
@@ -38,9 +38,9 @@ func TestClickOnDeleteConfirmsTheQuestion(t *testing.T) {
 
 func TestClickOnCancelCancelsTheQuestion(t *testing.T) {
 	m := openDeleteQuestion(t)
-	clickOn(t, m, "keep ]")
-	if m.screen != screenList || m.status != tr(tCancelled) {
-		t.Fatalf("screen %v status %q after the click on keep", m.screen, m.status)
+	clickOn(t, m, "esc keep")
+	if m.screen != screenList || m.said() != tr(tCancelled) {
+		t.Fatalf("screen %v status %q after the click on keep", m.screen, m.said())
 	}
 	if _, ok := m.cfg.Connections["docs"]; !ok {
 		t.Fatal("the click on keep deleted the connection")
@@ -54,7 +54,7 @@ func TestOnlyDestructiveQuestionsHaveADangerButton(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	useDarkColours()
 	danger := styles.Button(kittui.ButtonDanger, "remove", false)
-	fill := danger[:strings.Index(danger, "[ remove")]
+	fill := danger[:strings.Index(danger, "m")+1]
 
 	if view := openDeleteQuestion(t).render(); !strings.Contains(view, fill) {
 		t.Errorf("the delete question has no danger button:\n%s", view)
@@ -62,7 +62,7 @@ func TestOnlyDestructiveQuestionsHaveADangerButton(t *testing.T) {
 	m := openDeleteQuestion(t)
 	m.screen, m.vaultLockConfirm, m.vaultLockBack = screenConfirm, true, screenList
 	view := m.render()
-	if !strings.Contains(ansi.Strip(view), "[ lock ]") || strings.Contains(view, fill) {
+	if !strings.Contains(ansi.Strip(view), " lock ") || strings.Contains(view, fill) {
 		t.Errorf("the lock question is missing or has a danger button:\n%s", view)
 	}
 }
@@ -85,10 +85,10 @@ func TestDialogsReadWithoutColour(t *testing.T) {
 			}
 		}
 		plain := ansi.Strip(view)
-		if name == "question" && !strings.Contains(plain, "[ remove ]") {
+		if name == "question" && !strings.Contains(plain, " remove ") {
 			t.Errorf("the question lacks its buttons:\n%s", plain)
 		}
-		if name == "input" && (!strings.Contains(plain, "[ enter store ]") || strings.Contains(plain, "canary-secret")) {
+		if name == "input" && (!strings.Contains(plain, " enter store ") || strings.Contains(plain, "canary-secret")) {
 			t.Errorf("the input dialog lacks its focused button or shows the secret:\n%s", plain)
 		}
 	}
@@ -123,7 +123,7 @@ func TestPassphraseDialogFitsTheSmallestTerminalWithButtonsInModals(t *testing.T
 	sizedModel(m, minimumWidth, minimumHeight)
 	view := m.render()
 	assertViewFits(t, view, minimumWidth, minimumHeight)
-	if strings.Contains(view, "Resize") || strings.Contains(view, "[ Cancel ]") {
+	if strings.Contains(view, "Resize") || strings.Contains(view, " Cancel ") {
 		t.Errorf("the small terminal shows a modal or a resize hint:\n%s", view)
 	}
 	sizedModel(m, minimumWidth, minimumHeight-1)
