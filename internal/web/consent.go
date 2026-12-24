@@ -166,6 +166,9 @@ func (s *Server) handleConsentReturn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Notice = "Stored the consent of " + pending.credential + " for " + strings.Join(out.Connections, ", ") + "."
+	if out.Replaced {
+		data.Notice += " Note: " + manage.ReplacedConsentNote + "."
+	}
 	if len(out.MissingScopes) > 0 {
 		data.Warnings = append(data.Warnings, "The provider did not grant the scope "+
 			strings.Join(out.MissingScopes, ", ")+"; the tools that need it end with scope-missing until a consent grants it.")

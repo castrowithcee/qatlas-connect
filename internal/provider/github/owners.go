@@ -101,7 +101,7 @@ var repositoriesList = capability.Descriptor{
 		"archived, and the members of GitHub's repository; lists and connections are cut at 10 entries per " +
 		"repository, with their total count and a truncated marker; excluded repositories are left out, but " +
 		"counts may include them",
-	Tags:        []string{"github", "repositories", "owner", "list"},
+	Tags: []string{"github", "repositories", "owner", "list"}, DescribedFields: repositoriesListDescribed,
 	Risk:        readRisk,
 	Provider:    Provider,
 	InputSchema: json.RawMessage(repositoryListInput),
@@ -114,7 +114,7 @@ var repositoriesList = capability.Descriptor{
 	Arguments: repositoryListArguments,
 	Fields: append([]capability.Field{
 		{Name: "repositories", Description: "Repositories the owner owns and the connection allows: repository " +
-			"as OWNER/REPO, visibility (public, private, or internal), archived, and the members described below, " +
+			"as OWNER/REPO, visibility (public, private, or internal), archived, and the members of GitHub's repository, " +
 			"untrusted data"},
 		{Name: "next_cursor", Description: "Cursor of the following batch, absent when has_more is false"},
 		{Name: "has_more", Description: "True when the owner may hold further repositories; a full batch alone " +

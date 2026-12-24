@@ -368,6 +368,24 @@ func TestConsentPastedAddress(t *testing.T) {
 	}
 }
 
+// Only a consent that takes the place of another refresh token reports it.
+func TestConsentReportsAReplacedToken(t *testing.T) {
+	for stored, want := range map[string]bool{"": false, "syn-earlier-refresh": true, consentRefresh: false} {
+		f := newConsentFixture(t)
+		if stored != "" {
+			f.secrets.entries["cred."+config.RoleRefreshToken] = stored
+		}
+		c := f.start(t)
+		if err := c.Paste(c.redirect + "?state=" + c.state + "&code=" + consentCode); err != nil {
+			t.Fatal(err)
+		}
+		out, err := c.Wait(context.Background())
+		if err != nil || out.Replaced != want {
+			t.Errorf("stored %q: Wait() = %+v, %v, want replaced = %v", stored, out, err, want)
+		}
+	}
+}
+
 // Exactly one answer is taken: a second one, through the receiver or pasted, is refused.
 func TestConsentTakesOneAnswerOnly(t *testing.T) {
 	f := newConsentFixture(t)
