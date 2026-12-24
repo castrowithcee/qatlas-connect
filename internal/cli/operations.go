@@ -27,13 +27,13 @@ import (
 // waiting for a rate limit, and every provider request. It is a variable only so a test can shorten it.
 var invokeTimeout = 60 * time.Second
 
-// deadlineError reports an invoke that reached its time limit or that a signal cut short. It keeps the
+// deadlineError reports an invoke that reached its time limit or that a signal or a lock cut short. It keeps the
 // error that surfaced then, so the cause stays reachable, and its message names the next step.
 type deadlineError struct {
 	err error
 	// unsure marks a change the provider may have applied, which must not be repeated unread.
 	unsure bool
-	// interrupted marks a call that a signal ended, not its time limit.
+	// interrupted marks a call that something else than its time limit ended.
 	interrupted bool
 }
 

@@ -50,6 +50,9 @@ type echoFixture struct {
 	asked *atomic.Int32
 }
 
+var echoProvider = config.ProviderMetadata{ID: "echo", Name: "Echo",
+	SecretRoles: []config.SecretRole{{Name: "token"}, {Name: "second", Optional: true}}}
+
 // canaryShared is the secret of the forward credential in the vault.
 const canaryShared = "canary-of-the-shared-credential"
 
@@ -65,8 +68,7 @@ func newEchoFixtureOf(t *testing.T, content string) *echoFixture {
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
 	f := &echoFixture{registry: capability.NewRegistry()}
-	if err := f.registry.RegisterProvider(config.ProviderMetadata{ID: "echo", Name: "Echo",
-		SecretRoles: []config.SecretRole{{Name: "token"}, {Name: "second", Optional: true}}}, nil); err != nil {
+	if err := f.registry.RegisterProvider(echoProvider, nil); err != nil {
 		t.Fatal(err)
 	}
 	for id, files := range map[string]config.LocalFiles{"echo.pages.get": "", "echo.other.get": "",

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -25,6 +26,10 @@ type delegation struct {
 	values secret.CallerValues
 	// told is set once the outcome of the vault process brought the audit event of the call.
 	told bool
+	// reqBytes is the size of the arguments as the caller sent them.
+	reqBytes int64
+	// answer is what the vault process answered; its log entry is then not this process's to write.
+	answer *vaultproc.Answer
 }
 
 // delegatedCall is a tool call as a caller hands it to the vault process, which checks all of it again. It says
@@ -36,6 +41,9 @@ type delegatedCall struct {
 	// Values are the secrets only the caller has, and Proxy is what its environment names.
 	Values secret.CallerValues `json:"values"`
 	Proxy  httpproxy.Config    `json:"proxy"`
+	// Wait is set for a call of 'qconnect wait'.
+	Wait   *capability.WaitOptions `json:"wait,omitempty"`
+	Origin logOrigin               `json:"origin"`
 }
 
 // maxProxy bounds the proxy addresses of a call, which the kept transports hold on to.
@@ -52,21 +60,17 @@ var (
 // vault process decides counts. All other calls stay in this process.
 func (c *Core) DelegateInvokes(configPath string) { c.delegation.configPath = configPath }
 
-// delegates reports whether the vault process runs the call. A wait stays here, since the vault process gives a
-// call no more time than an invoke has.
-func (c *Core) delegates(ctx context.Context, descriptor capability.Descriptor, resolved *config.Resolved,
-	refs []string) bool {
-	_, waits := capability.WaitFrom(ctx)
-	return c.delegation.configPath != "" && !waits && descriptor.LocalFiles == "" &&
-		c.secrets.RunsInVaultProcess(resolved, refs)
+// delegates reports whether the vault process runs the call.
+func (c *Core) delegates(descriptor capability.Descriptor, resolved *config.Resolved, refs []string) bool {
+	return c.delegation.configPath != "" && descriptor.LocalFiles == "" && c.secrets.RunsInVaultProcess(resolved, refs)
 }
 
 // dispatch runs a call that passed every check before its handler, in this process or in the vault process. refs
 // are the forward credentials it names.
 func (c *Core) dispatch(ctx context.Context, handler capability.Handler, descriptor capability.Descriptor,
 	resolved *config.Resolved, request InvokeRequest, refs []string) (InvokeResponse, error) {
-	c.delegation.told = false
-	if c.delegates(ctx, descriptor, resolved, refs) {
+	c.delegation.told, c.delegation.answer = false, nil
+	if c.delegates(descriptor, resolved, refs) {
 		return c.delegate(ctx, descriptor, resolved, request, refs)
 	}
 	if c.delegation.serving {
@@ -78,6 +82,10 @@ func (c *Core) dispatch(ctx context.Context, handler capability.Handler, descrip
 		}
 	}
 	value, err := c.callHandler(ctx, handler, resolved, request.Arguments)
+	if c.delegation.serving && descriptor.Risk.Effect == capability.EffectRead && endedByLock(context.Cause(ctx), err) {
+		// A change that a lock cut off stays canceled, since it may have been applied.
+		err = secret.LockedFor(resolved)
+	}
 	if err != nil {
 		return InvokeResponse{}, mapLocalFileError(descriptor, err)
 	}
@@ -89,26 +97,34 @@ func (c *Core) delegate(ctx context.Context, descriptor capability.Descriptor, r
 	request InvokeRequest, refs []string) (InvokeResponse, error) {
 	request.Version, request.Connection = descriptor.Version, resolved.Name
 	call := delegatedCall{ConfigPath: c.delegation.configPath, Projects: c.projects, Request: request,
-		Proxy: *httpproxy.FromEnvironment()}
-	answer, err := c.callHandler(ctx, func(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+		Proxy: *httpproxy.FromEnvironment(), Origin: c.logOrigin()}
+	wait, waits := capability.WaitFrom(ctx)
+	if waits {
+		call.Wait = &wait
+	}
+	values, err := c.callHandler(ctx, func(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 		_ *redact.Redactor, _ json.RawMessage) (any, error) {
-		var err error
-		if call.Values, err = callerValues(ctx, resolved, secrets, refs); err != nil {
-			return nil, err
-		}
-		data, err := marshalAsIs(call)
-		if err != nil {
-			return nil, err
-		}
-		return secrets.InvokeInVaultProcess(ctx, resolved, data)
+		return callerValues(ctx, resolved, secrets, refs)
 	}, resolved, request.Arguments)
+	if err != nil {
+		return InvokeResponse{}, err
+	}
+	call.Values = values.(secret.CallerValues)
+	data, err := marshalAsIs(call)
+	if err != nil {
+		return InvokeResponse{}, err
+	}
+	// Not given up on after the grace of a handler: the vault process gives up on the handler, and the client on it.
+	answer, err := c.secrets.InvokeInVaultProcess(ctx, resolved, vaultproc.Invocation{Request: data, Waits: waits})
+	c.delegation.answer = answer
+	_, err = c.canceled(ctx, handled{err: err})
 	switch {
-	case errors.Is(err, vaultproc.ErrOutcomeUnknown):
-		return InvokeResponse{}, errUnreadableOutcome
+	case errors.Is(err, vaultproc.ErrLockedDuringCall) && descriptor.Risk.Effect == capability.EffectRead:
+		return InvokeResponse{}, secret.LockedFor(resolved)
 	case err != nil:
 		return InvokeResponse{}, err
 	}
-	outcome := DecodeOutcome(answer.([]byte))
+	outcome := DecodeOutcome(answer.Outcome)
 	if len(outcome.Audit) > 0 {
 		c.delegation.told = true
 		if c.audit != nil {
@@ -155,33 +171,49 @@ func (c *Core) redactAgain(result json.RawMessage) (json.RawMessage, error) {
 	return EncodeJSON(redactValue(c.redactor, value))
 }
 
-// ServeInvoke runs, in the vault process, the call a caller handed over as data and returns its encoded outcome.
-// open builds the core for the configuration the call names, or refuses it; redactor is the one of that core and
-// replaces the secrets of the call in everything the outcome holds.
-func ServeInvoke(ctx context.Context, data []byte, redactor *redact.Redactor,
-	open func(configPath string) (*Core, error)) (encoded []byte) {
+// ServeInvoke runs, in the vault process, the call a caller handed over. open builds the core for the configuration
+// the call names, or refuses the call; wait is set for a call of 'qconnect wait'. redactor is the one of that core
+// and replaces the secrets of the call in everything the outcome holds.
+func ServeInvoke(ctx context.Context, sent *vaultproc.Call, redactor *redact.Redactor,
+	open func(configPath, operation string, wait *capability.WaitOptions) (*Core, error)) (executed vaultproc.Executed) {
+	start := time.Now()
 	var audit bytes.Buffer
 	var descriptor capability.Descriptor
+	var call delegatedCall
+	kept := &entryKeeper{}
+	answer := func(response InvokeResponse, err error) {
+		executed.Entry = kept.withOrigin(call, err)
+		if kept.entry == nil {
+			executed.Entry.Duration = time.Since(start)
+		}
+		executed.Outcome = Outcome{Response: response, Err: err, Audit: audit.Bytes()}.Encode(redactor)
+	}
 	defer func() {
 		// The core ends its own panics; an error it returned may still panic when its text is read.
 		if recover() != nil {
-			encoded = Outcome{Err: NewPanicError(descriptor), Audit: audit.Bytes()}.Encode(redactor)
+			answer(InvokeResponse{}, NewPanicError(descriptor))
 		}
 	}()
-	refuse := func(err error) []byte { return Outcome{Err: err}.Encode(redactor) }
-	var call delegatedCall
-	if !decodeStrict(data, &call) || call.Request.Operation == OperationRequest ||
-		len(call.Proxy.HTTPProxy)+len(call.Proxy.HTTPSProxy) > maxProxy {
-		return refuse(errUnreadableCall)
+	if !decodeStrict(sent.Request, &call) || call.Request.Operation == OperationRequest ||
+		len(call.Proxy.HTTPProxy)+len(call.Proxy.HTTPSProxy) > maxProxy || (call.Wait != nil) != sent.Waits {
+		answer(InvokeResponse{}, errUnreadableCall)
+		return executed
 	}
-	core, err := open(call.ConfigPath)
+	core, err := open(call.ConfigPath, call.Request.Operation, call.Wait)
 	if err != nil {
-		return refuse(err)
+		answer(InvokeResponse{}, err)
+		return executed
 	}
 	descriptor, _, _ = core.registry.Lookup(call.Request.Operation)
 	core.delegation = delegation{serving: true, values: call.Values}
 	core.SetProjects(call.Projects)
 	core.SetAudit(&audit)
+	core.SetInvokeLog(kept, "", nil)
+	if call.Wait != nil {
+		ctx = capability.WithWait(ctx, *call.Wait)
+	}
 	response, err := core.Invoke(provider.WithProxy(ctx, call.Proxy), call.Request)
-	return Outcome{Response: response, Err: err, Audit: audit.Bytes()}.Encode(redactor)
+	executed.Ended = core.late.ended
+	answer(response, err)
+	return executed
 }

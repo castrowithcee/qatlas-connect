@@ -19,14 +19,9 @@ func waitOnce(c *cobra.Command, opts *Options, registry *capability.Registry, id
 	if err := checkInvokeFormat(c, opts); err != nil {
 		return err
 	}
-	if flags.timeout <= 0 || flags.timeout > maxWaitTimeout {
-		return &UsageError{fmt.Errorf("--timeout must be longer than zero and at most %s", maxWaitTimeout)}
-	}
-	if flags.interval < minWaitInterval {
-		return &UsageError{fmt.Errorf("--interval must be at least %s", minWaitInterval)}
-	}
-	if descriptor, _, ok := registry.Lookup(id); ok && !descriptor.Waits {
-		return &UsageError{fmt.Errorf("tool %s does not wait; run it with 'qconnect invoke'", id)}
+	options := capability.WaitOptions{Limit: flags.timeout, Interval: flags.interval}
+	if err := checkWait(registry, id, options); err != nil {
+		return err
 	}
 	sig, release := opts.interruptContext(c.Context())
 	defer release()
@@ -46,7 +41,7 @@ func waitOnce(c *cobra.Command, opts *Options, registry *capability.Registry, id
 	}
 	var audit bytes.Buffer
 	core.SetAudit(&audit)
-	response, err := core.Invoke(capability.WithWait(ctx, capability.WaitOptions{Limit: flags.timeout, Interval: flags.interval}),
+	response, err := core.Invoke(capability.WithWait(ctx, options),
 		application.InvokeRequest{Operation: id, Connection: opts.Connection, Arguments: arguments})
 	if err != nil {
 		return opts.failedCall(sig, ctx, limit, err, registry, id, audit.Bytes())
@@ -56,6 +51,20 @@ func waitOnce(c *cobra.Command, opts *Options, registry *capability.Registry, id
 	}
 	writeAudit(c.ErrOrStderr(), audit.Bytes(), opts.Redactor)
 	return waitExit(id, response)
+}
+
+// checkWait refuses a wait with options for the tool id, unless it is a tool that waits.
+func checkWait(registry *capability.Registry, id string, options capability.WaitOptions) error {
+	if options.Limit <= 0 || options.Limit > maxWaitTimeout {
+		return &UsageError{fmt.Errorf("--timeout must be longer than zero and at most %s", maxWaitTimeout)}
+	}
+	if options.Interval < minWaitInterval {
+		return &UsageError{fmt.Errorf("--interval must be at least %s", minWaitInterval)}
+	}
+	if descriptor, _, ok := registry.Lookup(id); ok && !descriptor.Waits {
+		return &UsageError{fmt.Errorf("tool %s does not wait; run it with 'qconnect invoke'", id)}
+	}
+	return nil
 }
 
 // waitExit turns the member result of a wait's answer into the exit code.

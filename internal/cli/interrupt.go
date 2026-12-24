@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/cobracli"
 )
 
@@ -35,8 +36,17 @@ var interruptedEnding = ending{
 	bare: "the call was interrupted", retry: "try again", interrupted: true,
 }
 
-// endedCall explains why an invoke ended early: a signal (sig) or the limit of its context. Any other error,
-// and a nil one, stays as it is.
+// lostEnding is how a call ends whose vault process ended or locked during it.
+func lostEnding(err error) ending {
+	bare := "the vault process ended during the call"
+	if errors.Is(err, vaultproc.ErrLockedDuringCall) {
+		bare = "the vault was locked during the call"
+	}
+	return ending{bare: bare, retry: "try again", interrupted: true}
+}
+
+// endedCall explains why an invoke ended early: a signal (sig), the limit of its context, or the end of the vault
+// process that ran it. Any other error, and a nil one, stays as it is.
 func endedCall(sig, ctx context.Context, limit time.Duration, err error, registry *capability.Registry,
 	operation string) error {
 	switch {
@@ -46,6 +56,8 @@ func endedCall(sig, ctx context.Context, limit time.Duration, err error, registr
 		return endedEarly(err, interruptedEnding, registry, operation)
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return pastDeadline(err, limit, registry, operation)
+	case errors.Is(err, vaultproc.ErrOutcomeUnknown):
+		return endedEarly(err, lostEnding(err), registry, operation)
 	}
 	return err
 }

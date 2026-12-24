@@ -45,7 +45,7 @@ func (f *interruptFeed) fire() {
 func shortenInterruptGrace(t *testing.T, d time.Duration) {
 	t.Helper()
 	previous := interruptGrace
-	interruptGrace = d
+	interruptGrace = callLimit(d)
 	t.Cleanup(func() { interruptGrace = previous })
 }
 
@@ -140,7 +140,7 @@ func TestInterruptedWaitExitsWithItsOwnCode(t *testing.T) {
 	feed, release := &interruptFeed{}, make(chan struct{})
 	defer close(release)
 	registry := waitRegistryWith(t, stuckProvider(feed, true, release))
-	cfg := writeConfig(t, validConfig)
+	cfg := vaulted(t, registry, writeConfig(t, validConfig))
 	opts := &Options{Input: strings.NewReader(""), Redactor: &redact.Redactor{},
 		Secrets: callSecrets(cfg, nil), interrupt: feed.context}
 	var stdout, stderr bytes.Buffer
