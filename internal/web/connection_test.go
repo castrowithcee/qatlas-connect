@@ -89,12 +89,14 @@ func (bookCatalog) ProviderMetadata(id string) (config.ProviderMetadata, bool) {
 		return soloMetadata, true
 	case guardedMetadata.ID:
 		return guardedMetadata, true
+	case relayMetadata.ID:
+		return relayMetadata, true
 	}
 	return config.ProviderMetadata{}, false
 }
 
 func (bookCatalog) ProviderMetadataAll() []config.ProviderMetadata {
-	return []config.ProviderMetadata{bookMetadata, otherMetadata, excluderMetadata, soloMetadata, guardedMetadata}
+	return []config.ProviderMetadata{bookMetadata, otherMetadata, excluderMetadata, soloMetadata, guardedMetadata, relayMetadata}
 }
 
 // newConnectionTestServer returns a server wired for the guided connection routes, over a temporary

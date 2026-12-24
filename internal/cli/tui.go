@@ -209,7 +209,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"Saving a change while the vault is encrypted approves it automatically, without an extra\n" +
 			"step: the connection saved directly, in its own form or by the guided setup, and any other\n" +
 			"connection whose scope changed because of that same save, such as one sharing a service\n" +
-			"whose base_url just changed. Approvals (5, second part of Access) lists every connection still open otherwise, with\n" +
+			"whose address just changed. Approvals (5, second part of Access) lists every connection still open otherwise, with\n" +
 			"what changed since it was last approved: enter opens its detail to approve it alone, and a\n" +
 			"on the list approves every one currently open, asking to confirm the count first. While the\n" +
 			"vault has no passphrase or is locked, the section says so instead of a list.\n\n" +

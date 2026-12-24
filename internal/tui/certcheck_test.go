@@ -123,7 +123,7 @@ func TestConnectionTestNamesACertificateThatHasToGo(t *testing.T) {
 		} {
 			useLanguage(t, lang)
 			m := &Model{testName: "personal", redactor: &redact.Redactor{}}
-			m.failTest(testDoneMsg{err: "approval required", server: &check})
+			m.failTest(testDoneMsg{err: "approval required", servers: serverFindings{{check: check}}})
 			if !strings.Contains(m.fail, want[name]) || !strings.Contains(m.fail, "personal") {
 				t.Errorf("%s %s: fail = %q", lang, name, m.fail)
 			}
