@@ -184,7 +184,10 @@ func TestWebLogFailureIsAWarningAndKeepsTheSave(t *testing.T) {
 	if _, ok := loaded.Connections["book-conn"]; !ok {
 		t.Fatal("the connection was not saved")
 	}
-	if notice := s.takeNotice(); !strings.Contains(notice, "warning: the change was saved") {
+	if len(s.notices) != 1 {
+		t.Fatalf("%d notices wait, want the one of the save", len(s.notices))
+	}
+	if notice := s.notices[0].text; !strings.Contains(notice, "warning: the change was saved") {
 		t.Errorf("notice = %q, want the log warning", notice)
 	} else if strings.Contains(notice, vaultDir) {
 		t.Errorf("notice = %q, want the registered value redacted", notice)

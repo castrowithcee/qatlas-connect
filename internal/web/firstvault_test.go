@@ -85,7 +85,7 @@ func TestCreateFirstVault(t *testing.T) {
 
 	rec := s.postForm(t, firstVaultPath, s.addr, cookie, "http://"+s.addr, csrf,
 		firstVaultForm(syntheticPassphrase, syntheticPassphrase))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != s.path("/connections/new") {
+	if rec.Code != http.StatusSeeOther || savedLocation(rec) != s.path("/connections/new") {
 		t.Fatalf("create = %d %q, want the guided setup: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	if state, err := v.State(); err != nil || state != vault.StateUnlocked {
