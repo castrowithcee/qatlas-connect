@@ -109,15 +109,16 @@ var storeHandles = map[string]map[string]bool{
 
 // Packages a provider may import from the module.
 var providerAllowed = map[string]bool{
-	"internal/provider":           true,
-	"internal/provider/dav":       true,
-	"internal/provider/googleapi": true,
-	"internal/provider/imapsmtp":  true,
-	"internal/capability":         true,
-	"internal/config":             true,
-	"internal/localfile":          true,
-	"internal/mailtest":           true, // local servers, imported by tests only
-	"internal/secret":             true,
+	"internal/provider":                true,
+	"internal/provider/dav":            true,
+	"internal/provider/googleapi":      true,
+	"internal/provider/imapsmtp":       true,
+	"internal/capability":              true,
+	"internal/config":                  true,
+	"internal/localfile":               true,
+	"internal/localfile/localfiletest": true, // imported by tests only
+	"internal/mailtest":                true, // local servers, imported by tests only
+	"internal/secret":                  true,
 }
 
 // Imports outside the module that a provider must not use. The shared output package was debt before the

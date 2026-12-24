@@ -41,7 +41,7 @@ jobs:
           # The packages whose code runs calls at the same time once more, with the race detector.
           - part: race
             race: true
-            packages: ./internal/application ./internal/membudget ./internal/provider ./internal/secret ./internal/vaultproc
+            packages: ./internal/application ./internal/localfile ./internal/membudget ./internal/provider ./internal/secret ./internal/vaultproc
           - part: windows
             os: windows-latest
             packages: ./internal/tui ./scripts ./internal/web ./...

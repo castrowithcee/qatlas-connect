@@ -34,7 +34,14 @@ type Invocation struct {
 	Request []byte
 	// Waits asks for the time of 'qconnect wait' instead of that of an invoke.
 	Waits bool
+	// Files answers what the process asks about the local files of the call; nil ends a call that asks.
+	Files FileAnswerer
 }
+
+// FileAnswerer answers one request about a local file, which the process sent with data, and returns with the answer
+// the data that goes with it, at most MaxFileData and valid until the next request. The answer is one line. ctx ends
+// when the process no longer waits for the answer or the call ended.
+type FileAnswerer func(ctx context.Context, request, data []byte) (answer, answerData []byte)
 
 // Answer is a tool call that ran or may have run. Its log entry is the process's to write; see Logged.
 type Answer struct {
@@ -48,6 +55,8 @@ type Answer struct {
 	call   *kitvaultproc.LongCall
 	lines  *bufio.Reader
 	logged error // what Logged returns where the outcome did not arrive
+	// fileData holds the data of the last request about a local file.
+	fileData []byte
 }
 
 // Invoke runs a tool call in the vault process. Where ctx is canceled, the process ends the call and still answers
@@ -119,7 +128,8 @@ func (c *Client) invokeOnce(ctx context.Context, call Invocation) (*Answer, erro
 		awaitEnd(ctx)
 		return nil, &notRunError{notRunCause(err)}
 	}
-	outcome, err := a.lines.ReadBytes('\n')
+	outcome, err := a.awaitOutcome(ctx, call.Files)
+	a.fileData = nil
 	awaitEnd(ctx)
 	switch {
 	case err == nil:

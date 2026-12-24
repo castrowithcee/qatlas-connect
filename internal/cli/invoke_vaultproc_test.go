@@ -30,6 +30,8 @@ func TestCallsInTheVaultProcess(t *testing.T) {
 		"codes of tool errors":                   TestMCPToolErrorsCarryCodeAndMessage,
 		"diagnosis of transport":                 TestMCPAndCLITransportDiagnosisParity,
 		"audit event over MCP":                   TestMCPConfirmedMutationKeepsAuditOffProtocol,
+		"replaced file":                          TestLocalFileOverwriteConfirmationOverCLI,
+		"replaced file over MCP":                 TestLocalFileOverwriteConfirmationOverMCP,
 		"refused: misspelled names":              TestMisspelledNamesSuggestTheClosestOneOverCLIAndMCP,
 		"arguments of several MiB":               TestInlineContentAtSchemaLimitReachesTheHandlerOverStdinAndMCP,
 		"refused: no confirmation, with summary": TestConfirmationSummaryOnEverySurface,
@@ -51,17 +53,12 @@ func TestProviderConformanceInTheVaultProcess(t *testing.T) {
 	withCallsInVault(t)
 	conformanceVault = t.TempDir()
 	wantNoSecretAsked(t, serveCalls(t, seedEncryptedVault(t, conformanceVault, "unused", "token-id", canaryVault, "s3cret-phrase")))
-	want := int32(0)
-	for _, descriptor := range sharedRegistry().All() {
-		if descriptor.LocalFiles == "" {
-			want++
-		}
-	}
+	want := int32(len(sharedRegistry().All()))
 	before := vaultCalls.Load()
 
 	t.Run("contracts", TestProviderConformance)
 
 	if got := vaultCalls.Load() - before; got < want {
-		t.Errorf("the vault process ran %d calls, want at least one of each of the %d tools it runs", got, want)
+		t.Errorf("the vault process ran %d calls, want at least one of each of the %d tools", got, want)
 	}
 }

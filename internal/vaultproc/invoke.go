@@ -43,7 +43,8 @@ type Execute func(ctx context.Context, call *Call) Executed
 
 // Executed is what a tool call left.
 type Executed struct {
-	// Outcome is what the client gets. Every secret in it is already replaced, and it holds no line feed.
+	// Outcome is what the client gets. Every secret in it is already replaced. It holds no line feed and does not
+	// begin like a request for a local file (fileMark).
 	Outcome []byte
 	// Entry is the log entry of the call. Its Path, Client, Session and ReqBytes are what the caller claims, and
 	// the process leaves out those it does not accept; everything else is what the process found itself.
@@ -62,6 +63,8 @@ type Call struct {
 	Waits   bool
 	Test    bool // set for a connection test, which runs no tool; see testOperation
 	Secrets *CallSecrets
+	// Files reaches the local files of the call, which its client opens.
+	Files *CallFiles
 }
 
 // Serves reports whether the process serves the vault in vaultDir, by the rule that leads a client to its process.
@@ -105,28 +108,25 @@ func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession
 	defer stop()
 	p.succession.enter(call.Secrets)
 	defer p.succession.leave(call.Secrets)
-	cut := false
-	send := func(line []byte) {
-		if ctx.Err() == nil && !cut {
-			_, err := session.Write(append(line, '\n'))
-			cut = err != nil
-		}
-	}
-	send([]byte(running.id))
+	client := &CallFiles{session: session, ctx: ctx, callCtx: callCtx}
+	defer client.close()
+	client.send([]byte(running.id))
 	var share *membudget.Share
 	var err error
-	call.Request, share, err = p.takeRequest(callCtx, session, size, func() { send([]byte(codeAdmitted)) })
+	call.Request, share, err = p.takeRequest(callCtx, session, size, func() { client.send([]byte(codeAdmitted)) })
 	if err != nil {
 		return endOfCall(ctx, callCtx, session, codeCallNotRun)
 	}
 	defer share.Release()
+	call.Files = client
 	executed := p.execute(membudget.With(callCtx, share), call)
 	clear(call.Request)
 	if call.Secrets.refused {
 		return callEndUpdated(codeCallNotRun)
 	}
-	send(executed.Outcome)
+	client.finish(executed.Outcome)
 	executed.Outcome = nil
+	cut := client.wasCut()
 	if executed.Ended == nil {
 		share.Release()
 	}
@@ -142,7 +142,7 @@ func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession
 	locked := locking(ctx, session)
 	if executed.Ended != nil && !locked {
 		// The slot stays taken while the handler runs, but the client need not wait for that.
-		send([]byte(status))
+		client.send([]byte(status))
 		<-executed.Ended
 	}
 	return endOfCall(ctx, callCtx, session, status)
