@@ -116,10 +116,10 @@ type Server struct {
 	sessionSet bool
 	session    string
 	csrf       string
-	// pendingNotice is a short-lived, one-time hint for this run's one coupled session: a route that just
-	// mutated something (see handleCreateConnection) sets it instead of carrying its message in a redirect's
-	// own URL, and the next page that shows it consumes it, so it never sits in the address bar, browser
-	// history, or a referrer. It never outlives the session it was set for (see close and redeem).
+	// notices are the one-time hints on their way to the page a save leads to (see notice.go).
+	notices []waitingNotice
+	// pendingNotice is a one-time hint about this run that no save of a tab caused, such as an approval given in
+	// the terminal. The next page that shows hints takes it.
 	pendingNotice string
 	// offerFirstVault is set at coupling and spent by the first view (see firstvault.go).
 	offerFirstVault bool
@@ -304,30 +304,13 @@ func (s *Server) close() {
 	s.session = ""
 	s.csrf = ""
 	s.admin.End()
-	s.pendingNotice = ""
+	s.notices, s.pendingNotice = nil, ""
 	consent := s.consent
 	s.consent = nil
 	s.mu.Unlock()
 	if consent != nil {
 		consent.consent.Close()
 	}
-}
-
-// setNotice stores text as the coupled session's own one-time hint, replacing whatever it held before.
-func (s *Server) setNotice(text string) {
-	s.mu.Lock()
-	s.pendingNotice = text
-	s.mu.Unlock()
-}
-
-// takeNotice returns the coupled session's one-time hint and clears it, so the next page that asks finds
-// nothing left to show a second time.
-func (s *Server) takeNotice() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	notice := s.pendingNotice
-	s.pendingNotice = ""
-	return notice
 }
 
 const sessionCookieName = "qatlas_web_session"
@@ -448,7 +431,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 			s.redirect(w, r, firstVaultPath)
 			return
 		}
-		s.renderOverview(w, "")
+		s.renderOverview(w, r, "")
 		return
 	}
 	if token := r.URL.Query().Get("token"); token != "" {
@@ -556,7 +539,7 @@ func sortedNames[V any](m map[string]V) []string {
 // remaining time, not active with the masked passphrase form, or unprotected because this run's vault holds
 // no passphrase to prove at all. adminError, when not empty, is the one generic line a failed passphrase
 // attempt on the browser form is shown.
-func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
+func (s *Server) renderOverview(w http.ResponseWriter, r *http.Request, adminError string) {
 	s.mu.Lock()
 	required, stateErr := s.adminRequiredLocked()
 	unprotected := stateErr == nil && !required
@@ -586,7 +569,7 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		VaultKept:          manage.VaultKept(context.Background(), s.vault),
 		AdminRemainingText: remaining,
 		AdminError:         adminError,
-		Notice:             s.takeNotice(),
+		Notice:             s.takeNotice(r),
 		CSRF:               csrf,
 		CredentialsUsable:  s.svc != nil && s.secrets != nil,
 		LoadError:          loadError,

@@ -119,7 +119,7 @@ func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	// An unlock moves the vault to a post-quantum key; a vault process with the earlier key is replaced.
 	if locked && s.svc != nil {
 		if notice := s.svc.FollowKeyMove(context.Background()); notice != "" {
-			s.setNotice(notice)
+			s.addRunNotice(notice)
 		}
 	}
 
@@ -211,8 +211,9 @@ func (s *Server) withAdminGuard(next http.HandlerFunc) http.HandlerFunc {
 func (s *Server) handleAdminAuth(w http.ResponseWriter, r *http.Request) {
 	passphrase := r.PostFormValue("passphrase")
 	if err := s.VerifyAndGrantAdmin(passphrase); err != nil {
-		s.renderOverview(w, "wrong passphrase")
+		s.renderOverview(w, r, "wrong passphrase")
 		return
 	}
-	s.redirect(w, r, "/")
+	// What the unlock had to say belongs to this tab.
+	s.redirectWithNotice(w, r, "/", s.takeNotice(r))
 }
