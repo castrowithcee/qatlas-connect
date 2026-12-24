@@ -19,7 +19,8 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/selftest"
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate"
 	"github.com/castrowithcee/qatlas-connect/internal/tui"
-	"github.com/castrowithcee/qatlas-kit/uiprefs"
+	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
+	kitprefs "github.com/castrowithcee/qatlas-kit/uiprefs"
 )
 
 // noUpdateCheck is the environment variable that keeps the editor from looking for a newer release.
@@ -418,7 +419,7 @@ func runTUI(opts *Options, reg *capability.Registry, buildVersion string) error 
 	// damaged file never stops the editor; it opens with the defaults and says why.
 	prefsPath := tuiPrefsPath(path)
 	prefsSchema := tui.PrefsSchema()
-	prefs, prefsWarnings := uiprefs.LoadWarnings(prefsPath, prefsSchema)
+	prefs, prefsWarnings := kitprefs.LoadWarnings(prefsPath, prefsSchema)
 	updater := tuiUpdater(opts, buildVersion)
 	if locking, ok := updater.(*lockingUpdater); ok {
 		locking.svc = svc
@@ -427,14 +428,16 @@ func runTUI(opts *Options, reg *capability.Registry, buildVersion string) error 
 		Service: svc, Store: store, Tester: connectionTester(store, opts, reg), Secrets: secrets,
 		Redactor: opts.Redactor, Version: buildVersion, Updater: updater, Restart: tuiRestart(restartArgs(opts)),
 		SelfTest: tuiSelfTest(buildVersion), Prefs: prefs, PrefsWarnings: prefsWarnings,
-		SavePrefs: func(p uiprefs.Prefs) error { return uiprefs.Save(prefsPath, p, prefsSchema) },
-		In:        os.Stdin, Out: os.Stdout,
+		SavePrefs: func(base, next kitprefs.Prefs) (kitprefs.Prefs, error) {
+			return uiprefs.Save(prefsPath, base, next, prefsSchema)
+		},
+		In: os.Stdin, Out: os.Stdout,
 	}))
 }
 
 // tuiPrefsPath is the device-local preferences file beside the resolved configuration file, so it follows
 // QCONNECT_HOME and QCONNECT_CONFIG exactly as the configuration does.
-func tuiPrefsPath(configPath string) string { return uiprefs.Path(filepath.Dir(configPath)) }
+func tuiPrefsPath(configPath string) string { return kitprefs.Path(filepath.Dir(configPath)) }
 
 // tuiSecrets returns the resolver 'qconnect tui' reads and writes secrets through. Unlike every other command
 // it never asks a vault passphrase on this process's terminal: bubbletea holds that terminal in raw mode
