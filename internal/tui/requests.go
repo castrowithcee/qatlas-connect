@@ -413,6 +413,7 @@ func (m *Model) handleRequestDecision(msg requestDecisionMsg) tea.Cmd {
 	}
 	m.refreshRequests()
 	m.closeRequest()
+	m.closePick()
 	cmd := m.returnToList("")
 	status := ""
 	switch res.Action {

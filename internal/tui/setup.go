@@ -161,11 +161,12 @@ func (m *Model) setupRows(step int) []field {
 	case stepService:
 		// A configured service comes first, so reusing one is what enter does without further choice.
 		services := append(m.providerServices(provider), newService)
-		return []field{
+		rows := []field{
 			choiceField("service", services, services[0]).withHint(tr(tSetupSetupServiceHint)).withDetail(tr(tSetupSetupServiceDetail)),
 			textField("name", "", false).withHint(tr(tDomainHint)).withDetail(tr(tFormNameDetail)),
 			textField("base url", metadata.DefaultBaseURL, false).withHint(tr(tFormBaseURLHint)).withDetail(tr(tFormBaseURLDetail)),
 		}
+		return append(rows, m.addressFields(provider, nil)...)
 	case stepCredential:
 		credentials := append(m.providerCredentials(provider), newCredential)
 		storage := m.storageChoice(config.Credential{}, "")
@@ -219,11 +220,12 @@ func (m *Model) setupRefresh() {
 		for i := 1; i < len(m.fields); i++ {
 			m.fields[i].hidden = existing
 		}
+		m.syncAddressRows(m.wizard.provider)
 		m.fields[0].hint, m.fields[0].detail = tr(tSetupSetupServiceHint), tr(tSetupSetupServiceDetail)
 		if existing {
 			m.fields[0].hint = tr(tSetupReusesUnchanged, chosen)
 			m.fields[0].detail = tr(tSetupReusesAtUnchangedChooseTo,
-				chosen, config.MaskURL(m.cfg.Services[chosen].BaseURL), valueText("service", newService))
+				chosen, m.serviceWhere(m.cfg, m.cfg.Services[chosen]), valueText("service", newService))
 		}
 	case stepCredential:
 		chosen := m.fieldValue("credential")
@@ -324,6 +326,11 @@ func pageValue(page []field, label string) string {
 // steps.
 func (m *Model) setupCandidate(upto int) (manage.ConnectionCandidate, setupPlan, error) {
 	draft, stage, plan := m.setupDraft(upto)
+	if plan.newService {
+		if _, err := composeAddresses(m.wizard.pages[stepService], plan.service); err != nil {
+			return manage.ConnectionCandidate{}, plan, err
+		}
+	}
 	built, err := manage.BuildConnectionCandidate(m.cfg, draft, stage)
 	if err == nil {
 		err = built.MissingSecret(plan.secrets)
@@ -346,7 +353,7 @@ func (m *Model) setupDraft(upto int) (manage.ConnectionDraft, manage.ConnectionS
 	plan.service = pageValue(page, "service")
 	if plan.service == newService {
 		plan.service, plan.newService = pageValue(page, "name"), true
-		draft.NewService, draft.BaseURL, draft.Consent = true, pageValue(page, "base url"), w.agreed
+		draft.NewService, draft.BaseURL, draft.Addresses, draft.Consent = true, pageValue(page, "base url"), draftAddresses(page), w.agreed
 	}
 	draft.Service = plan.service
 
@@ -665,7 +672,7 @@ func (m *Model) summaryRows() []summaryPair {
 
 	rows := []summaryPair{
 		line("provider", providerNameOf(metadata)),
-		line("service", fmt.Sprintf("%s %s · %s", plan.service, state(plan.newService), config.MaskURL(cfg.Services[plan.service].BaseURL))),
+		line("service", serviceSummary(plan.service, state(plan.newService), cfg.Services[plan.service].BaseURL)),
 		line("credential", fmt.Sprintf("%s %s · %s", plan.credential, state(plan.newCredential), secrets)),
 		line("connection", plan.connection),
 		line(targetsLabel, choiceText(strings.Join(conn.TargetValues(), ", "))),
@@ -675,5 +682,5 @@ func (m *Model) summaryRows() []summaryPair {
 		at := slices.IndexFunc(rows, func(p summaryPair) bool { return p.label == labelText(targetsLabel) }) + 1
 		rows = slices.Insert(rows, at, line("excluded", strings.Join(conn.Exclude, ", ")))
 	}
-	return append(append(rows, access...), m.localAccessRows(conn)...)
+	return append(append(m.withAddressRows(rows, cfg, plan.service), access...), m.localAccessRows(conn)...)
 }

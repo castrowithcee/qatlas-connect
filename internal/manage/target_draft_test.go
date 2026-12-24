@@ -12,6 +12,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
@@ -423,5 +424,33 @@ func TestDraftReadsNoSecretForUnconfirmedCertificates(t *testing.T) {
 		if choiceCode(err) != step.want || (step.want != "") != (f.seen == "") {
 			t.Errorf("%s: err %v, secret read %v, want code %q", step.what, err, f.seen != "", step.want)
 		}
+	}
+}
+
+// A draft shown from another state of the file reads no secret: it would go to an address nobody saw.
+func TestADraftOfAChangedConfigurationReadsNothing(t *testing.T) {
+	w, plain := mailWorld(t)
+	read := false
+	svc := ForVault(plain.store, w.v, connlog.SurfaceTUI, nil).WithTargetSource(TargetSource{
+		List: func(context.Context, *config.Resolved, *secret.Resolver, config.TargetListRequest) (config.TargetPage, error) {
+			read = true
+			return config.TargetPage{}, nil
+		},
+		ResolveURL: func(context.Context, *config.Resolved, *secret.Resolver, string, string) ([]config.TargetEntry, error) {
+			read = true
+			return nil, nil
+		}})
+	_, rev, err := svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plain.store.Save(at(w.base, receiveAt, "smtps://b.example.test:465", "")); err != nil {
+		t.Fatal(err)
+	}
+	draft := ConnectionDraft{Shown: rev, Provider: "testmail", Service: "mail", Credential: "key"}
+	_, _, listErr := svc.ListDraftTargets(t.Context(), AdminProof{granted: true}, draft, config.TargetListRequest{Kind: "x"})
+	_, _, urlErr := svc.ResolveDraftTargetURL(t.Context(), AdminProof{granted: true}, draft, "https://a.example.test/1")
+	if choiceCode(listErr) != "configuration-changed" || choiceCode(urlErr) != "configuration-changed" || read {
+		t.Errorf("list %v, url %v, read %v, want both refused", listErr, urlErr, read)
 	}
 }

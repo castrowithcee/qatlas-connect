@@ -483,6 +483,9 @@ func writeImportPlan(out io.Writer, opts *Options, plan *manage.ImportPlan, stor
 			line += ")"
 		}
 		fmt.Fprintln(out, line)
+		if addresses := plan.EntryAddresses(e); addresses != "" {
+			fmt.Fprintf(out, "           address %s\n", apply(addresses))
+		}
 		writeImportEntryNotes(out, opts, e)
 	}
 	if len(plan.CredentialsWithoutSecret) > 0 {
@@ -574,6 +577,7 @@ type importEntryDocument struct {
 	UsedBy     []string `json:"used_by"`
 	Access     []string `json:"access"`
 	Faults     []string `json:"faults"`
+	Address    string   `json:"address,omitempty"`
 }
 
 type importDocument struct {
@@ -628,7 +632,7 @@ func importDocumentOf(opts *Options, plan *manage.ImportPlan, dryRun bool) impor
 		doc.Entries = append(doc.Entries, importEntryDocument{
 			Section: e.Section, Name: r.Apply(e.Name), Action: e.Action, ID: e.ID, NewID: e.NewID,
 			UsesTarget: redactEach(r, e.UsesTarget), UsedBy: redactEach(r, e.UsedBy), Access: redactEach(r, e.Access),
-			Faults: redactEach(r, faultTexts(e.Faults)),
+			Faults: redactEach(r, faultTexts(e.Faults)), Address: r.Apply(plan.EntryAddresses(e)),
 		})
 	}
 	return doc
