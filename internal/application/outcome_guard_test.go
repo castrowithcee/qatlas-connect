@@ -49,6 +49,7 @@ var notCarried = map[string][]string{
 	},
 	"reaches the caller as a warning in the audit lines": {
 		"internal/invokelog.UnsignedError",
+		"github.com/castrowithcee/qatlas-kit/auditlog.RetentionError",
 	},
 	"Invoke turns it into PanicError": {
 		"internal/provider.ErrPanicked",
