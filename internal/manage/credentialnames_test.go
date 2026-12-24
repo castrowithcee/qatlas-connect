@@ -267,7 +267,7 @@ func newTwinFixture(t *testing.T) (*credentialFixture, *config.Config, config.Re
 
 func wantSharedKeyRefusal(t *testing.T, label string, err error) {
 	t.Helper()
-	for _, part := range []string{"nothing was saved", `"Reader"`, `"reader"`, "rename one of them"} {
+	for _, part := range []string{"nothing was saved", `"Reader"`, `"reader"`, `rename "reader" first`} {
 		if err == nil || !strings.Contains(err.Error(), part) {
 			t.Errorf("%s: error = %v, want it to contain %s", label, err, part)
 		}
@@ -314,11 +314,24 @@ func TestARemovedFieldKeepsAKeySharedWithACredentialSpelledAlike(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := f.svc.SavePayload(PayloadSave{Previous: cfg, Base: rev, Candidate: edited, Name: "Shared", Editing: "Shared"})
-	if err != nil || len(res.Leftover) != 1 || res.Leftover[0] != "pass" {
+	if err != nil || len(res.Leftover) != 1 || !strings.Contains(res.Leftover[0], `rename "shared" first`) {
 		t.Errorf("SavePayload() = %+v, %v, want pass left over", res, err)
 	}
 	if f.secrets.entries["shared.pass"] != "syn-pass" {
 		t.Error("the other credential's secret is gone")
+	}
+
+	// The way the warning names.
+	plan, err := f.svc.PlanRename(RenameCredential, "shared", "other", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Rename(t.Context(), plan); err != nil {
+		t.Fatal(err)
+	}
+	addFieldAndRemoveIt(t, f.svc, "Shared", "pass")
+	if _, still := f.secrets.entries["shared.pass"]; still || f.secrets.entries["other.pass"] != "syn-pass" {
+		t.Errorf("keyring = %v, want the removed value gone and the renamed credential's kept", f.secrets.entries)
 	}
 }
 

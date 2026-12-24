@@ -309,6 +309,7 @@ func TestHandoverOutcomesAreLoggedAsBefore(t *testing.T) {
 		{kitvaultproc.HandoverResult{HandedOver: true}, true, "success"},
 		{kitvaultproc.HandoverResult{Reason: kitvaultproc.HandoverNotVerified}, false, "release-unverified"},
 		{kitvaultproc.HandoverResult{Reason: kitvaultproc.HandoverTooLarge}, false, "release-unverified"},
+		{kitvaultproc.HandoverResult{Reason: kitvaultproc.HandoverOlder}, true, "release-older"},
 		{kitvaultproc.HandoverResult{Reason: kitvaultproc.HandoverTooLarge}, true, "program-mismatch"},
 		{kitvaultproc.HandoverResult{Reason: kitvaultproc.HandoverProgramUnchanged}, true, "program-unchanged"},
 		{kitvaultproc.HandoverResult{Reason: kitvaultproc.HandoverProgramMismatch}, true, "program-mismatch"},

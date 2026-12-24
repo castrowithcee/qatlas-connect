@@ -3,6 +3,7 @@ package invokelog
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func sized(op, conn string, resp *int64) Entry {
@@ -66,7 +67,6 @@ func TestSummarizeIgnoresWhatIsNoInvoke(t *testing.T) {
 		{Operation: OperationApprove},
 		{Operation: OperationLock, Path: "cli", Result: "program-replaced"},
 		{Operation: OperationHandover, Path: "cli", Result: "success"},
-		{},
 		sized("op", "c", ptr(7)),
 	})
 	if len(got) != 1 || got[0].Operation != "op" || got[0].Calls != 1 {
@@ -105,5 +105,27 @@ func TestFormerNavigationNamesAreNoInvokes(t *testing.T) {
 		if area, ok := areaOf(e); !ok || area != AreaNavigation || IsInvoke(e) || !IsReservedOperation(operation) {
 			t.Errorf("%s = area %q, %v, want navigation and no invoke", operation, area, ok)
 		}
+	}
+}
+
+// A call that failed before it named a known tool counts everywhere.
+func TestInvokeWithoutToolNameCounts(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.Local)
+	unnamed := Entry{Time: at, Path: "mcp", Result: "usage", Session: "aaaa"}
+	entries := []Entry{unnamed}
+
+	if !IsInvoke(unnamed) || IsInvoke(Entry{Kind: KindCut}) {
+		t.Error("IsInvoke() is wrong for a call without tool name or a cut")
+	}
+	if got := Summarize(entries); len(got) != 1 || got[0].Operation != "" || got[0].Calls != 1 {
+		t.Errorf("Summarize() = %+v", got)
+	}
+	days := DailyActivity([]DayLines{{Date: "2026-03-01", Lines: []LineResult{
+		{Parsed: true, Entry: unnamed}}}}, "", "")
+	if len(days) != 1 || days[0].Calls != 1 || days[0].Failed() != 1 {
+		t.Errorf("DailyActivity() = %+v", days)
+	}
+	if got := SummarizeSessions(entries); len(got) != 1 || got[0].Areas[0].Area != AreaInvoke || got[0].Areas[0].Calls != 1 {
+		t.Errorf("SummarizeSessions() = %+v", got)
 	}
 }
