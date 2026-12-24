@@ -32,6 +32,10 @@ func (p *process) secretOf(held *kitvaultproc.Held, req secretRequest) (getResul
 		return getResult{}, err
 	}
 	defer d.wipe()
+	return d.secretOf(req)
+}
+
+func (d *document) secretOf(req secretRequest) (getResult, error) {
 	roles, ok := d.Secrets[req.Credential]
 	if !ok {
 		return getResult{}, nil
@@ -99,6 +103,7 @@ func (p *process) refreshed(held *kitvaultproc.Held, req storeRefreshRequest) (g
 	if err != nil {
 		return refuse(codeStoreFailed)
 	}
+	p.succession.replaced(req.Credential, current)
 	fields.Result = "success"
 	if !replaced {
 		fields.Result = "conflict"

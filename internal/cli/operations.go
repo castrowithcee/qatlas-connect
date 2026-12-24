@@ -33,8 +33,8 @@ type deadlineError struct {
 	err error
 	// unsure marks a change the provider may have applied, which must not be repeated unread.
 	unsure bool
-	// interrupted marks a call that something else than its time limit ended.
-	interrupted bool
+	// interrupted marks a call that something else than its time limit ended, updated one that an update did.
+	interrupted, updated bool
 }
 
 func (e *deadlineError) Error() string { return e.err.Error() }
@@ -43,8 +43,8 @@ func (e *deadlineError) Unwrap() error { return e.err }
 // ending names how an invoke ended early: what to say where nothing else is known, and the way on for a
 // tool that only reads.
 type ending struct {
-	bare, retry string
-	interrupted bool
+	bare, retry          string
+	interrupted, updated bool
 }
 
 // pastDeadline turns what an invoke of operation returned after its limit passed into a timeout that says
@@ -66,7 +66,7 @@ func endedEarly(err error, how ending, registry *capability.Registry, operation 
 		failure *provider.Error
 	)
 	if errors.As(err, &missing) {
-		return &deadlineError{err: err, interrupted: how.interrupted}
+		return &deadlineError{err: err, interrupted: how.interrupted, updated: how.updated}
 	}
 	descriptor, _, known := registry.Lookup(operation)
 	unsure := known && descriptor.Risk.Effect != capability.EffectRead
@@ -80,7 +80,7 @@ func endedEarly(err error, how ending, registry *capability.Registry, operation 
 	case !unsure || !strings.Contains(failure.Message, "before repeating it"):
 		err = fmt.Errorf("%w; %s", err, next)
 	}
-	return &deadlineError{err: err, unsure: unsure, interrupted: how.interrupted}
+	return &deadlineError{err: err, unsure: unsure, interrupted: how.interrupted, updated: how.updated}
 }
 
 // seconds writes a limit the way a message names it.
