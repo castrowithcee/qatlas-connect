@@ -74,7 +74,7 @@ func TestKeptUnlockedVaultHasNoMaximumAndProvesNoPerson(t *testing.T) {
 	if ok, err := opened.UnlockWithMachineKey(); !ok || err != nil {
 		t.Fatalf("UnlockWithMachineKey() = %v, %v", ok, err)
 	}
-	if err := VerifyAdmin(opened, "wrong-"+secVaultPP); !errors.Is(err, ErrWrongPassphrase) {
+	if _, err := VerifyAdmin(opened, "wrong-"+secVaultPP); !errors.Is(err, ErrWrongPassphrase) {
 		t.Fatalf("VerifyAdmin(wrong) on a vault opened with its machine key = %v, want ErrWrongPassphrase", err)
 	}
 }
@@ -85,7 +85,7 @@ func TestAdminPassphraseMakesNoMachineKeyAfterALock(t *testing.T) {
 	if err := vault.New(w.dir).RemoveMachineKey(); err != nil {
 		t.Fatal(err)
 	}
-	if err := VerifyAdmin(vault.New(w.dir), secVaultPP); err != nil {
+	if _, err := VerifyAdmin(vault.New(w.dir), secVaultPP); err != nil {
 		t.Fatalf("VerifyAdmin() = %v", err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
 	"github.com/castrowithcee/qatlas-kit/i18n"
@@ -241,7 +242,7 @@ func mailDeviceWorld(t *testing.T, d mailDevices) certWorld {
 		}
 		return provider.ClassTLS, nil
 	}
-	m.requireAdmin(func() tea.Cmd { return nil })
+	m.requireAdmin(func(manage.AdminProof) tea.Cmd { return nil })
 	unlockWithAdminPassphrase(t, m, certTrustPassphrase)
 	openSectionByName(t, m, sectionConnections)
 	return certWorld{m: m, store: store, dir: dir}
@@ -618,5 +619,32 @@ func TestSavingFromATargetListOpenedBeforeAReloadSavesNothing(t *testing.T) {
 	if len(cfg.Connections["lst"].TargetValues()) != 0 || m.screen != screenForm ||
 		!strings.Contains(m.fail, "changed outside this editor") {
 		t.Errorf("targets %v, screen %v, fail %q", cfg.Connections["lst"].TargetValues(), m.screen, m.fail)
+	}
+}
+
+// The path list and the file list are the same screen, reached from the connection form.
+func TestSavingFromAPathListOpenedBeforeAReloadSavesNothing(t *testing.T) {
+	for _, label := range []string{pathsLabel, filesReadLabel} {
+		m, _, _ := filesModel(t, config.LocalFilesSupport{Read: true}, nil)
+		openSectionByName(t, m, sectionConnections)
+		pressNew(t, m)
+		focusField(t, m, "name")
+		clearField(t, m)
+		typeText(t, m, "fresh")
+		focusField(t, m, label)
+		press(t, m, "enter")
+		dir := t.TempDir()
+		addPath(t, m, dir)
+		changeWiki(t, m)
+		mustNoError(t, m.reloadConfig())
+		pump(t, m, "f2")
+		cfg, err := m.store.Load()
+		mustNoError(t, err)
+		if len(cfg.Connections) != 0 || m.screen != screenForm || !strings.Contains(m.fail, "changed outside this editor") {
+			t.Errorf("%s: saved %v, screen %v, fail %q", label, cfg.Connections, m.screen, m.fail)
+		}
+		if got := m.field(label).entries; !slices.Equal(got, []string{dir}) {
+			t.Errorf("%s holds %v, want the entered path", label, got)
+		}
 	}
 }

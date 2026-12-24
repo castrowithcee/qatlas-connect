@@ -450,6 +450,8 @@ type Resolver struct {
 	lockDir string
 	// configPath is the configuration whose locked vault opens with its machine key; see OpenWithMachineKey.
 	configPath string
+	// held answers for the vault of a tool call that runs in the vault process; see ForCall.
+	held *vaultproc.CallSecrets
 
 	mu         sync.Mutex
 	unattended bool
@@ -790,7 +792,7 @@ func (r *Resolver) fromVault(ctx context.Context, credential, role string) (stri
 	}
 	scope, bound := scopeFrom(ctx)
 	refused := func() error { return r.refusalForward(scope.Connection, credential, ownOutsideFrom(ctx)) }
-	if client := r.processClient(); client != nil {
+	if client := r.processVault(); client != nil {
 		if !bound || !scope.Releases(credential, role) {
 			return "", false, false, refused()
 		}

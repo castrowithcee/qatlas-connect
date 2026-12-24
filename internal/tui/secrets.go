@@ -314,7 +314,7 @@ func (m *Model) answerSecret(act action) tea.Cmd {
 		m.screen = screenForm
 		// Storing a secret is a managing action: requireAdmin gates it behind this window's admin
 		// session first.
-		return m.requireAdmin(func() tea.Cmd {
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
 				return m.beginVaultSecret(m.editing, m.secretRole, value)
 			}

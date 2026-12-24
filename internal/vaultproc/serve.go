@@ -2,6 +2,7 @@ package vaultproc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -86,6 +87,8 @@ type ServeOptions struct {
 	TrustedKeys []ssh.PublicKey
 	// Clock is the time the invocation log entries of the process carry; nil means the system clock.
 	Clock func() time.Time
+	// Execute runs a tool call in the process; nil leaves the process without the operation.
+	Execute Execute
 }
 
 // Serve is the vault process, 'qconnect vault serve', through kitvaultproc.Run. The idle time, the maximum
@@ -102,8 +105,7 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 	}
 	run.Configure = func(key *kitvault.Key, _ kitvaultproc.Config, _ *localipc.Endpoint) (kitvaultproc.Config,
 		*localipc.Endpoint, error) {
-		cfg, err := processConfig(vault.New(filepath.Dir(opts.ConfigPath)).Dir(), key, opts.TrustedKeys,
-			opts.ConfigPath, opts.Clock)
+		cfg, err := processConfig(vault.New(filepath.Dir(opts.ConfigPath)).Dir(), key, opts)
 		return cfg, nil, err
 	}
 	err := kitvaultproc.Run(ctx, run)
@@ -116,9 +118,7 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 // processConfig is the kit configuration of the vault process of the vault in vaultDir, from settings.age
 // read with key, after a file under the former label was taken over (see vault.Vault.Relabel). An untrusted
 // settings.age gives the defaults: the default idle time, no maximum, no log truncation, and lock on an update.
-func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, configPath string,
-	clock func() time.Time) (
-	kitvaultproc.Config, error) {
+func processConfig(vaultDir string, key *kitvault.Key, opts ServeOptions) (kitvaultproc.Config, error) {
 	endpoint, err := Endpoint(vaultDir)
 	if err != nil {
 		return kitvaultproc.Config{}, err
@@ -129,10 +129,10 @@ func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, 
 	}
 	idle, maxUnlock, retention := processSettings(vaultDir, key)
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: true, retentionDays: retention, tokens: true,
-		update: trusted != nil, clock: clock})
+		update: opts.TrustedKeys != nil, clock: opts.Clock, execute: opts.Execute})
 	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle, maxUnlock: maxUnlock})
-	if trusted != nil {
-		cfg.Handover = p.handover(trusted, configPath)
+	if opts.TrustedKeys != nil {
+		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath)
 	}
 	return cfg, nil
 }
@@ -170,6 +170,10 @@ type ServerOptions struct {
 	// macOS does; ConfigPath is the configuration a successor is started with.
 	TrustedKeys []ssh.PublicKey
 	ConfigPath  string
+	// Execute runs a tool call in the server, as ServeOptions.Execute does.
+	Execute Execute
+	// OnRequest is told the name of each of Connect's operations but a tool call before it is answered.
+	OnRequest func(op string)
 }
 
 // Server is a vault process served from the calling process, with the configuration a vault process has,
@@ -197,8 +201,16 @@ func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Serve
 		idle = DefaultIdleTimeout
 	}
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: opts.KeepLog, retentionDays: opts.RetentionDays,
-		tokens: opts.Tokens, update: opts.TrustedKeys != nil})
+		tokens: opts.Tokens, update: opts.TrustedKeys != nil, execute: opts.Execute})
 	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle})
+	if opts.OnRequest != nil {
+		for op, handler := range cfg.Handlers {
+			cfg.Handlers[op] = func(ctx context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
+				opts.OnRequest(op)
+				return handler(ctx, held, body)
+			}
+		}
+	}
 	if opts.TrustedKeys != nil {
 		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath)
 	}

@@ -93,6 +93,8 @@ type setupPlan struct {
 // setupSavedMsg carries the outcome of the final save back into the event loop. warning is that of the
 // connection log, "" when it was written.
 type setupSavedMsg struct {
+	// proof is the one the save ran with; it covers closing the request behind the setup too.
+	proof   manage.AdminProof
 	cfg     *config.Config
 	name    string
 	err     error

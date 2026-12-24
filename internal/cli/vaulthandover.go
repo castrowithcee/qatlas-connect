@@ -50,7 +50,7 @@ func runVaultHandover(c *cobra.Command, opts *Options, args []string) error {
 			return &UsageError{err}
 		}
 	}
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)

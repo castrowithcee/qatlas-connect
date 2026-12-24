@@ -238,8 +238,7 @@ func (s *Service) chooseTargets(ctx context.Context, proof AdminProof, subject t
 	if s.targets.List == nil || s.targets.ResolveURL == nil {
 		return "", &TargetChoiceError{Code: "unsupported-capability"}
 	}
-	required, _, err := AdminRequired(s.vault())
-	if err != nil || required && !proof.granted {
+	if demandProof(s.vault(), proof) != nil {
 		return "", &TargetChoiceError{Code: "admin-required"}
 	}
 	cfg, err := s.shownConfig(subject)

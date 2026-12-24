@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultmigrate"
@@ -94,7 +95,7 @@ func (m *Model) startVaultMigrate() tea.Cmd {
 			},
 		)
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.planVaultMigrate(entries, nil) })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.planVaultMigrate(entries, nil) })
 }
 
 // planVaultMigrateMsg carries vaultmigrate.Plan's outcome back into the event loop.

@@ -68,7 +68,7 @@ func (s *Server) adminActiveLocked() bool {
 // grantAdminLocked starts, or renews, this run's admin approval once a passphrase just proved it.
 // An admin session time of 0 grants exactly the next mutation instead of a session, which withAdminGuard
 // spends the moment it lets a mutation through. Callers must hold s.mu.
-func (s *Server) grantAdminLocked() { s.admin.Grant(s.adminTimeout()) }
+func (s *Server) grantAdminLocked(proof manage.AdminProof) { s.admin.Grant(proof, s.adminTimeout()) }
 
 // adminTimeout is the admin session time of this run's vault, read from its authenticated settings at the
 // moment it is needed because the proof that grants an approval may just have unlocked the vault. A locked
@@ -109,7 +109,8 @@ func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	defer s.key.Begin()()
 
 	_, locked, _ := manage.AdminRequired(v)
-	if err := manage.VerifyAdmin(v, passphrase); err != nil {
+	proof, err := manage.VerifyAdmin(v, passphrase)
+	if err != nil {
 		return err
 	}
 	if locked {
@@ -128,7 +129,7 @@ func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	if !s.sessionSet {
 		return errNoCoupledSession
 	}
-	s.grantAdminLocked()
+	s.grantAdminLocked(proof)
 	return nil
 }
 
@@ -187,22 +188,7 @@ func (s *Server) withSessionGuard(next http.HandlerFunc) http.HandlerFunc {
 // fails before next ever runs, whatever this run's admin approval otherwise looks like: nothing here is
 // merely advisory. Every mutating credential and connection route wraps itself with it.
 func (s *Server) withAdminGuard(next http.HandlerFunc) http.HandlerFunc {
-	return s.withSessionGuard(func(w http.ResponseWriter, r *http.Request) {
-		s.writeMu.Lock()
-		defer s.writeMu.Unlock()
-		s.applyVaultRule(r.Context())
-		s.mu.Lock()
-		active := s.adminActiveLocked()
-		if active {
-			s.admin.Consume(s.adminTimeout())
-		}
-		s.mu.Unlock()
-		if !active {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		next(w, r)
-	})
+	return s.withAdminProof(func(w http.ResponseWriter, r *http.Request, _ adminGrant) { next(w, r) })
 }
 
 // handleAdminAuth is the coupled browser's masked passphrase form: it checks the typed passphrase through

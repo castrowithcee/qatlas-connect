@@ -6,14 +6,15 @@
 // are the kit's (qatlas-kit vaultproc and localipc). This package holds what is Connect's own: the names of
 // the channel (Endpoint), the proof label, the document the process holds (the secrets and the bindings that
 // say which connection may read which credential), the operations on it (get, check, log,
-// logcheck, approve-token, names, update and store-refresh), what the process reads from settings.age with
-// its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
+// logcheck, approve-token, names, update and store-refresh, and invoke where the program gives it an Execute),
+// what the process reads from settings.age with its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
 // it still takes a vault over from or ends.
 //
 // Before every operation that needs a secret or an approval the process looks whether the files of the vault
 // changed and reads them again where they did (see follow), so the vault on disk alone says what it serves.
 //
-// A secret leaves the process only for a connection the vault approved (see vault.Bindings). While it runs,
+// A secret leaves the process only for a connection the vault approved (see vault.Bindings). A tool call that runs
+// in the process gets the secrets of its one connection under the same check (see CallSecrets). While it runs,
 // the process is the one writer of the invocation log that signs its entries, with the log key it derives
 // from the vault's key, which never leaves it; see invokelog. No error or answer other than a successful get
 // or store-refresh carries a secret value.

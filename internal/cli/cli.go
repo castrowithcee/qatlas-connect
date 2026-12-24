@@ -16,6 +16,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate"
 	"github.com/castrowithcee/qatlas-kit/cobracli"
@@ -67,6 +68,8 @@ type Options struct {
 	// program is the command tree with the shared conventions; the commands register their gates and
 	// field selections through it, and run executes it.
 	program *cobracli.Program
+	// admin is the proof of the passphrase asked for in this run (see requireAdmin).
+	admin manage.AdminProof
 	// errOut is where the audit event of a failed run goes, after its diagnostic; run sets it.
 	errOut io.Writer
 	// audit is the audit event of the mutation the failed command completed, if any.

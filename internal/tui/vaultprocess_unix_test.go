@@ -137,7 +137,7 @@ func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
-	m.startAdminSession()
+	startAdmin(t, m)
 	openSectionByName(t, m, sectionCredentials)
 	pump(t, m, "enter")
 	focusRole(t, m, "token-id")

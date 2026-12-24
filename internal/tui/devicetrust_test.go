@@ -25,6 +25,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -130,7 +131,7 @@ func deviceWorld(t *testing.T, address, certs string) certWorld {
 	}
 	m := openApprovalModel(t, store, dir)
 	m.tester = deviceTester(store, dir)
-	m.requireAdmin(func() tea.Cmd { return nil })
+	m.requireAdmin(func(manage.AdminProof) tea.Cmd { return nil })
 	unlockWithAdminPassphrase(t, m, certTrustPassphrase)
 	openSectionByName(t, m, sectionConnections)
 	return certWorld{m: m, store: store, dir: dir}

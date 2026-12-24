@@ -219,13 +219,10 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 			if err != nil {
 				return err
 			}
-			if err := requireAdmin(opts); err != nil {
-				return err
-			}
-			res, err := svc.DecideRequest(contextOrBackground(c.Context()), adminProof(),
+			res, err := decideAsAdmin(c, opts, svc,
 				manage.RequestDecision{RequestSelection: selection, Action: action, Mode: mode})
 			if err != nil {
-				return requestFailure(err)
+				return err
 			}
 			doc := newRequestDecisionDocument(res)
 			if err := emitDocument(c, format, doc); err != nil {
@@ -249,6 +246,20 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 			"effect adds the effects, tools switches the connection to a tools list")
 	}
 	return cmd
+}
+
+// decideAsAdmin runs the admin check and then the decision.
+func decideAsAdmin(c *cobra.Command, opts *Options, svc *manage.Service,
+	in manage.RequestDecision) (manage.RequestDecisionResult, error) {
+	proof, err := requireAdmin(opts)
+	if err != nil {
+		return manage.RequestDecisionResult{}, err
+	}
+	res, err := svc.DecideRequest(contextOrBackground(c.Context()), proof, in)
+	if err != nil {
+		return res, requestFailure(err)
+	}
+	return res, nil
 }
 
 // newRequestService is the management core over the requests of the configuration at path.
