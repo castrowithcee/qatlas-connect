@@ -501,6 +501,7 @@ func (o *countingOpener) CreateDownload(context.Context, *config.Resolved, strin
 func (f *countingFile) Write(p []byte) (int, error) {
 	if f.pieces++; f.pieces%200 == 0 {
 		var stats runtime.MemStats
+		runtime.GC() // what is no longer in use says more of the tests before than of this file
 		runtime.ReadMemStats(&stats)
 		f.opener.heap.Store(max(f.opener.heap.Load(), int64(stats.HeapAlloc)))
 	}
