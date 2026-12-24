@@ -1,0 +1,160 @@
+package imapsmtp
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/secret"
+	"github.com/castrowithcee/qatlas-kit/redact"
+)
+
+// Variant holds what differs between the providers of the mail tools.
+type Variant struct {
+	// Provider is the provider ID and the namespace of the tools.
+	Provider string
+	// Mailbox names the mailbox in the titles.
+	Mailbox string
+	// Tags lead the tags of every tool.
+	Tags []string
+	// The data sensitivity classes: folder names, and the third-party content of messages.
+	FoldersSensitivity, MessagesSensitivity string
+	// Submission opens the description of the sending tools: the SMTP server and the login.
+	Submission string
+}
+
+// Tools are the descriptors of one Variant.
+type Tools struct {
+	FoldersList, MessagesList, MessagesGet, AttachmentsGet      capability.Descriptor
+	MessagesFlag, MessagesMove, MessagesDelete, MessagesExpunge capability.Descriptor
+	DraftsCreate, DraftsUpdate, DraftsDelete                    capability.Descriptor
+	MessagesSend, DraftsSend                                    capability.Descriptor
+}
+
+// Tools builds the descriptors.
+func (v Variant) Tools() Tools {
+	return Tools{
+		FoldersList: v.foldersList(), MessagesList: v.messagesList(), MessagesGet: v.messagesGet(),
+		AttachmentsGet: v.attachmentsGet(), MessagesFlag: v.messagesFlag(), MessagesMove: v.messagesMove(),
+		MessagesDelete: v.messagesDelete(), MessagesExpunge: v.messagesExpunge(),
+		DraftsCreate: v.draftsCreate(), DraftsUpdate: v.draftsUpdate(), DraftsDelete: v.draftsDelete(),
+		MessagesSend: v.messagesSend(), DraftsSend: v.draftsSend(),
+	}
+}
+
+func (v Variant) aMailbox() string { return withArticle(v.Mailbox) }
+
+func (v Variant) tags(more ...string) []string { return append(append([]string{}, v.Tags...), more...) }
+
+func mailReadRisk(sensitivity string) capability.Risk {
+	return capability.Risk{
+		Effect: capability.EffectRead, Idempotency: capability.IdempotencySafe,
+		Confirmation: capability.ConfirmationNone, OpenWorld: true, DataSensitivity: sensitivity,
+	}
+}
+
+// mutationRisk is the risk of every mutation: confirmed, and acting on third-party message content.
+func (v Variant) mutationRisk(effect capability.Effect, idempotency capability.Idempotency) capability.Risk {
+	return capability.Risk{Effect: effect, Idempotency: idempotency,
+		Confirmation: capability.ConfirmationRequired, OpenWorld: true, DataSensitivity: v.MessagesSensitivity}
+}
+
+// ServiceFunc yields the Service of one selected connection.
+type ServiceFunc func(resolved *config.Resolved) (*Service, error)
+
+type invoker func(*Service, context.Context, *config.Resolved, *secret.Resolver, *redact.Redactor,
+	json.RawMessage) (any, error)
+
+// Operations joins every descriptor to its handler on the Service of the call's connection.
+func (t Tools) Operations(serviceFor ServiceFunc) []capability.Operation {
+	op := func(descriptor capability.Descriptor, invoke invoker) capability.Operation {
+		return capability.Operation{Descriptor: descriptor, Handler: func(ctx context.Context,
+			resolved *config.Resolved, secrets *secret.Resolver, red *redact.Redactor, args json.RawMessage) (any, error) {
+			service, err := serviceFor(resolved)
+			if err != nil {
+				return nil, err
+			}
+			return invoke(service, ctx, resolved, secrets, red, args)
+		}}
+	}
+	return []capability.Operation{
+		op(t.FoldersList, (*Service).InvokeFoldersList),
+		op(t.MessagesList, (*Service).InvokeMessagesList),
+		op(t.MessagesGet, (*Service).InvokeMessagesGet),
+		op(t.AttachmentsGet, (*Service).InvokeAttachmentsGet),
+		op(t.MessagesFlag, (*Service).InvokeMessagesFlag),
+		op(t.MessagesMove, (*Service).InvokeMessagesMove),
+		op(t.MessagesDelete, (*Service).InvokeMessagesDelete),
+		op(t.MessagesExpunge, (*Service).InvokeMessagesExpunge),
+		op(t.DraftsCreate, (*Service).InvokeDraftsCreate),
+		op(t.DraftsUpdate, (*Service).InvokeDraftsUpdate),
+		op(t.DraftsDelete, (*Service).InvokeDraftsDelete),
+		op(t.MessagesSend, (*Service).InvokeMessagesSend),
+		op(t.DraftsSend, (*Service).InvokeDraftsSend),
+	}
+}
+
+// Profiles are the tool profiles of a mail provider.
+func (t Tools) Profiles() []config.ToolProfile {
+	reading := func(more ...string) []string {
+		return append([]string{t.FoldersList.ID, t.MessagesList.ID, t.MessagesGet.ID, t.AttachmentsGet.ID}, more...)
+	}
+	return []config.ToolProfile{{
+		ID: "read", Title: "Read folders, messages, and attachments", Recommended: true,
+		Description: "lists the folders of the bound mailbox and the envelopes of its messages, reads one " +
+			"message with a bounded text and its attachment list, and reads one attachment inline or into a " +
+			"released local file; changes nothing in the mailbox, not even a Seen flag",
+		Tools: reading(),
+	}, {
+		ID: "organise", Title: "Read and organise messages",
+		Description: "also sets or clears Seen and Flagged, moves a confirmed message to another folder " +
+			"of the connection, and moves a confirmed message to the trash folder; never removes a " +
+			"message for good, which only a tools list naming messages.expunge allows",
+		Tools: reading(t.MessagesFlag.ID, t.MessagesMove.ID, t.MessagesDelete.ID),
+	}, {
+		ID: "draft", Title: "Read messages and write drafts",
+		Description: "reads like the read profile and also creates a draft with attachments from a released " +
+			"local directory and replaces a draft by a new one in the drafts folder; sends nothing and cannot " +
+			"remove a draft, which only a tools list naming drafts.delete allows",
+		Tools: reading(t.DraftsCreate.ID, t.DraftsUpdate.ID),
+	}}
+}
+
+// TargetMetadata describes the targets of a mail connection; service names the provider in refusals.
+func TargetMetadata(service *Service) config.TargetMetadata {
+	return config.TargetMetadata{
+		Label:    "mailbox, folders, and senders",
+		Required: true,
+		Multiple: true,
+		Description: "exactly one mailbox/ADDRESS target, which is also the IMAP login name, plus an optional, " +
+			"repeatable allow-list of folder targets and an optional, repeatable allow-list of " +
+			"sender/ADDRESS targets; without a folder target every folder of the mailbox is reachable, and " +
+			"without a sender target every sender. A folder outside the list is refused; the sender list is " +
+			"applied locally to the parsed From address of every message. Exclusions (folder/PATH, " +
+			"folder/PATH/*, sender/ADDRESS) take folders and senders out again and always win; target " +
+			"folder/PATH with exclusion folder/PATH/* reaches exactly that folder",
+		Kinds: []config.TargetKind{{
+			Name:        "mailbox",
+			Description: "the one mailbox this connection logs in to; required, exactly one",
+			Forms:       []string{"mailbox/ADDRESS"},
+			TopNeeds:    "mailbox",
+		}, {
+			Name:    "folder",
+			Parents: []string{"mailbox"},
+			Description: "folder/PATH is the folder with that exact name and its subfolders, folder/PATH/* " +
+				"only its subfolders; optional, repeatable; no other wildcards; can be excluded in both forms",
+			Forms:        []string{"folder/PATH", "folder/PATH/*"},
+			ExcludeForms: []string{"folder/PATH", "folder/PATH/*"},
+		}, {
+			Name: "sender",
+			Description: "one sender address whose messages are listed; optional, repeatable; compared " +
+				"against the From address of each message, case-insensitively; can be excluded",
+			Forms:        []string{"sender/ADDRESS"},
+			ExcludeForms: []string{"sender/ADDRESS"},
+			Unlisted:     true,
+		}},
+		Validate:    service.ValidateTarget,
+		ValidateSet: func(values []string) error { return service.ValidateTargets(values, nil) },
+	}
+}

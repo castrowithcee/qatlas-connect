@@ -1,6 +1,6 @@
 // Package imapsmtp implements access to one mailbox over IMAP and SMTP for every provider that offers one. It
-// holds the connection, the login, the checks of the connection's scope, and the handlers of the tools; a
-// provider declares the tools and describes its servers and its name in a Service.
+// holds the connection, the login, the checks of the connection's scope, the tools with their texts and schemas,
+// and their handlers; a provider describes its name in a Variant and its servers in a Service.
 //
 // Every connection uses TLS with certificate and host name verification, from its start or by a mandatory
 // STARTTLS as the Server says; no credential leaves before. The servers come from the Service alone, never
@@ -133,11 +133,13 @@ type Service struct {
 }
 
 // withArticle returns the name with its indefinite article.
-func (s *Service) withArticle() string {
-	if s.Name != "" && strings.ContainsRune("AEIOU", rune(s.Name[0])) {
-		return "an " + s.Name
+func (s *Service) withArticle() string { return withArticle(s.Name) }
+
+func withArticle(name string) string {
+	if name != "" && strings.ContainsRune("AEIOUaeiou", rune(name[0])) {
+		return "an " + name
 	}
-	return "a " + s.Name
+	return "a " + name
 }
 
 func (s *Service) login(mailbox string) string {
