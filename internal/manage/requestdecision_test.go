@@ -133,7 +133,7 @@ func (w *decisionWorld) request(conn string, tools ...string) string {
 
 func (w *decisionWorld) open() []accessrequest.Request {
 	w.t.Helper()
-	got, _, err := w.queue.Open(accessrequest.Env{Config: w.load(), Tools: w.tools, Now: decisionEpoch})
+	got, err := w.queue.Open(accessrequest.Env{Config: w.load(), Tools: w.tools, Now: decisionEpoch})
 	if err != nil {
 		w.t.Fatal(err)
 	}

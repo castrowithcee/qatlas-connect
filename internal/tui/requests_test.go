@@ -151,7 +151,7 @@ func (w *requestWorld) config() *config.Config {
 func (w *requestWorld) openRequests() []accessrequest.Request {
 	w.t.Helper()
 	cfg := w.config()
-	open, _, err := w.queue.Open(accessrequest.Env{Config: cfg, Tools: w.tools, Now: requestEpoch})
+	open, err := w.queue.Open(accessrequest.Env{Config: cfg, Tools: w.tools, Now: requestEpoch})
 	mustNoError(w.t, err)
 	return open
 }

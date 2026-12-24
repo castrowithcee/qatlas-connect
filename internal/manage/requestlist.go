@@ -12,7 +12,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 )
 
 // OpenRequest is one open request as a person reads it. Reason, Project, and, for a request to create a
@@ -36,9 +35,9 @@ type OpenRequest struct {
 	ExpiresAt   time.Time
 }
 
-// OpenRequests returns every open request of every connection, newest first. It first removes the expired
-// and obsolete requests and logs that, like opening the queue anywhere else. Without a request source, or
-// without a configuration file, there are none.
+// OpenRequests returns every open request of every connection, newest first. It writes nothing: expired and
+// obsolete requests are only left out, and the next change of the queue removes and logs them. Without a
+// request source, or without a configuration file, there are none.
 func (s *Service) OpenRequests() ([]OpenRequest, error) {
 	if s.requests.Queue == nil {
 		return nil, nil
@@ -52,11 +51,7 @@ func (s *Service) OpenRequests() ([]OpenRequest, error) {
 		return nil, err
 	}
 	env := accessrequest.Env{Config: cfg, Tools: s.requests.Tools, Now: s.requestNow()}
-	requests, events, err := s.requests.Queue.Open(env)
-	if len(events) > 0 {
-		recorder := connlog.NewRecorder(s.surface, s.store.Path(), s.vault(), s.processOK)
-		s.recordRequestEvents(recorder, events)
-	}
+	requests, err := s.requests.Queue.Open(env)
 	if err != nil {
 		return nil, err
 	}

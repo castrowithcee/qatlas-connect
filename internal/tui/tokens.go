@@ -276,7 +276,7 @@ type tokenActionMsg struct {
 // createToken creates the token the form describes, once requireAdmin proved the admin session. What the
 // form can check itself (the name, at least one model that still reads a vault credential, the expiry) is
 // refused on the form with every input kept; the vault write runs as a command, off the event loop.
-func (m *Model) createToken() tea.Cmd {
+func (m *Model) createToken(proof manage.AdminProof) tea.Cmd {
 	if m.vaultBusy {
 		m.say(tr(tVaultWriteBusy))
 		return nil
@@ -317,13 +317,13 @@ func (m *Model) createToken() tea.Cmd {
 	m.busy = tr(tBusyCreatingToken, name)
 	return func() tea.Msg {
 		// The value the vault returns stays here: the detail screen reads it back only when asked to.
-		_, err := v.CreateToken(name, models, expires)
+		_, err := manage.CreateToken(proof, v, name, models, expires)
 		return tokenActionMsg{created: name, err: err}
 	}
 }
 
 // revokeToken revokes the named token, once requireAdmin proved the admin session, as a command.
-func (m *Model) revokeToken(name string) tea.Cmd {
+func (m *Model) revokeToken(proof manage.AdminProof, name string) tea.Cmd {
 	if m.vaultBusy {
 		m.say(tr(tVaultWriteBusy))
 		return nil
@@ -336,7 +336,7 @@ func (m *Model) revokeToken(name string) tea.Cmd {
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tBusyRevokingToken, name)
-	return func() tea.Msg { return tokenActionMsg{revoked: name, err: v.RevokeToken(name)} }
+	return func() tea.Msg { return tokenActionMsg{revoked: name, err: manage.RevokeToken(proof, v, name)} }
 }
 
 // handleTokenAction applies the outcome of createToken or revokeToken. A refused create keeps the form open

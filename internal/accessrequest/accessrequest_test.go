@@ -91,11 +91,23 @@ func (f *fixture) add(t *testing.T, conn string, entries ...string) Outcome {
 
 func (f *fixture) open(t *testing.T) ([]Request, []Event) {
 	t.Helper()
-	r, e, err := f.q.Open(f.env)
+	r, err := f.q.Open(f.env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return r, e
+	// What Open left out is removed and reported by the next change of the queue; do that here.
+	var events []Event
+	if doc, _, err := f.q.store.LoadVersioned(); err == nil {
+		if _, events = f.env.prune(doc); len(events) > 0 {
+			if _, err := f.q.store.Update(func(d document) (document, error) {
+				next, _ := f.env.prune(d)
+				return next, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return r, events
 }
 
 func TestAddByToolsListAndByEffects(t *testing.T) {
@@ -367,7 +379,7 @@ func TestUnreadableFileIsNeverOverwritten(t *testing.T) {
 	if !errors.As(err, &invalid) {
 		t.Fatalf("Add = %v, want *config.InvalidError", err)
 	}
-	if _, _, err := f.q.Open(f.env); !errors.As(err, &invalid) {
+	if _, err := f.q.Open(f.env); !errors.As(err, &invalid) {
 		t.Fatalf("Open = %v, want *config.InvalidError", err)
 	}
 	if data, _ := os.ReadFile(f.q.Path()); string(data) != string(garbage) {
@@ -425,5 +437,25 @@ func TestLookupReadsWithoutWritingAndSettleRemovesTools(t *testing.T) {
 	}
 	if _, err := f.q.Settle(f.env, id, nil, nil); !errors.Is(err, ErrNotOpen) {
 		t.Errorf("Settle(closed) = %v", err)
+	}
+}
+
+func TestOpenHidesWhatExpiredWithoutWriting(t *testing.T) {
+	f := newFixture(t)
+	f.add(t, "listed", "fake.pages.delete")
+	before, err := os.ReadFile(f.q.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.env.Now = epoch.Add(Lifetime)
+	if got, err := f.q.Open(f.env); err != nil || len(got) != 0 {
+		t.Fatalf("Open() = %v, %v, want the expired request hidden", got, err)
+	}
+	if after, _ := os.ReadFile(f.q.Path()); string(after) != string(before) {
+		t.Fatalf("Open() wrote the queue: %q", after)
+	}
+	out := f.add(t, "reader", "fake.pages.delete")
+	if len(out.Events) != 2 || out.Events[0].Kind != EventExpire {
+		t.Fatalf("the next request reports %+v, want the expiry once", out.Events)
 	}
 }
