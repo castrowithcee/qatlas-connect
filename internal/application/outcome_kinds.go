@@ -82,6 +82,7 @@ var sentinels = []sentinel{
 	{"vault.ErrSettingsUntrusted", vault.ErrSettingsUntrusted},
 	{"vault.ErrWrongPassphrase", vault.ErrWrongPassphrase},
 
+	{"vaultproc.ErrBusy", vaultproc.ErrBusy},
 	{"vaultproc.ErrHandover", vaultproc.ErrHandover},
 	{"vaultproc.ErrHandoverBusy", vaultproc.ErrHandoverBusy},
 	{"vaultproc.ErrNoLog", vaultproc.ErrNoLog},
@@ -91,6 +92,7 @@ var sentinels = []sentinel{
 	{"vaultproc.ErrNoTokens", vaultproc.ErrNoTokens},
 	{"vaultproc.ErrNotRunning", vaultproc.ErrNotRunning},
 	{"vaultproc.ErrNotStarted", vaultproc.ErrNotStarted},
+	{"vaultproc.ErrOutcomeUnknown", vaultproc.ErrOutcomeUnknown},
 	{"vaultproc.ErrProgramRefused", vaultproc.ErrProgramRefused},
 	{"vaultproc.ErrRefused", vaultproc.ErrRefused},
 	{"vaultproc.ErrReplaced", vaultproc.ErrReplaced},

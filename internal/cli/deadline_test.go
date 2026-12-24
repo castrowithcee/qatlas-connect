@@ -52,7 +52,9 @@ var changesAtTheLimit = map[string]struct {
 // A change that ran into the limit may have been applied: the CLI and MCP keep what the provider said about
 // it and never suggest repeating it unread.
 func TestChangeAtItsLimitIsNotToBeRepeatedUnread(t *testing.T) {
+	limit := callLimit(50 * time.Millisecond)
 	for name, tt := range changesAtTheLimit {
+		tt.want = strings.Replace(tt.want, "50ms", limit.String(), 1)
 		registry, path := mcpSendRegistryWith(t, func(ctx context.Context, _ *config.Resolved, _ *secret.Resolver,
 			_ *redact.Redactor, _ json.RawMessage) (any, error) {
 			<-ctx.Done()
@@ -60,10 +62,10 @@ func TestChangeAtItsLimitIsNotToBeRepeatedUnread(t *testing.T) {
 		})
 		options := func() *Options {
 			return &Options{Config: path, Input: strings.NewReader(""), Redactor: &redact.Redactor{},
-				Secrets: secret.NewWith(nil, nil, nil, nil)}
+				Secrets: callSecrets(path, nil)}
 		}
 		t.Run(name+"/CLI", func(t *testing.T) {
-			shortenInvokeTimeout(t, 50*time.Millisecond)
+			shortenInvokeTimeout(t, limit)
 			var stdout, stderr bytes.Buffer
 			opts := options()
 			code := run(newRootCommand(opts, registry), opts, []string{"invoke", "fake.messages.send", "--connection",
@@ -78,7 +80,7 @@ func TestChangeAtItsLimitIsNotToBeRepeatedUnread(t *testing.T) {
 		t.Run(name+"/MCP", func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			server := newMCPServer(options(), registry, &stdout, &stderr)
-			server.timeout = 50 * time.Millisecond
+			server.timeout = limit
 			input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{` + mcpTestMeta + `,"name":"invoke","arguments":{"operation":"fake.messages.send","connection":"target","arguments":{"text":"hi"},"confirm":true}}}` + "\n"
 			if err := server.serve(context.Background(), strings.NewReader(input)); err != nil {
 				t.Fatal(err)
@@ -121,7 +123,7 @@ func mcpSendRegistryWith(t *testing.T, handler capability.Handler) (*capability.
 	if err := registry.Register("fake", capability.Operation{Descriptor: descriptor, Handler: handler}); err != nil {
 		t.Fatal(err)
 	}
-	return registry, writeConfig(t, `version: 4
+	return registry, vaulted(t, registry, writeConfig(t, `version: 4
 services:
   fake:
     provider: fake
@@ -134,5 +136,5 @@ connections:
     service: fake
     credential: sender
 defaults: {}
-`)
+`))
 }
