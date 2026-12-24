@@ -1398,8 +1398,8 @@ func openAt(ctx context.Context, resolved *config.Resolved, secrets *secret.Reso
 	return client, nil
 }
 
-// transport carries every GitHub request. A nil value is Go's default transport; the package's own tests
-// replace it with a local test server.
+// transport carries every GitHub request. A nil value is the provider core's transport; the package's
+// own tests replace it with a local test server.
 var transport http.RoundTripper
 
 // TestConnection performs the smallest authenticated read of the first target the connection names exactly:
