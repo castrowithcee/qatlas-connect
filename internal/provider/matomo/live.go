@@ -56,6 +56,7 @@ func (c *Client) enterLive(ctx context.Context, op string) (func(), error) {
 		liveGates.byKey[c.key] = gate
 	}
 	liveGates.mu.Unlock()
+	provider.BeforeWait(ctx)
 	select {
 	case gate.slot <- struct{}{}:
 	case <-ctx.Done():

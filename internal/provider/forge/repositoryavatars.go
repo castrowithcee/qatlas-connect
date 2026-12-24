@@ -105,7 +105,7 @@ func avatarBody(ctx context.Context, resolved *config.Resolved, localPath *strin
 		release()
 		return nil, nil, invalidArgument("the image must be a file of 1 byte to 4 MiB")
 	}
-	content, err := io.ReadAll(io.LimitReader(upload, upload.FileSize()+1))
+	content, err := provider.ReadUpload(ctx, io.LimitReader(upload, upload.FileSize()+1))
 	if err != nil || int64(len(content)) != upload.FileSize() {
 		release()
 		return nil, nil, provider.Fail(op, "the local file could not be read completely")
