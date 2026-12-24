@@ -94,14 +94,10 @@ func runHelper(spec helperSpec) int {
 	case "successor":
 		return runSuccessorHelper(spec)
 	case "exit":
-		// Taking the handover first keeps the starter's write from failing, so the start fails because the
-		// process ended and not because it did not take the vault.
-		if child, ok := background.Inherit(); ok {
-			_, _ = child.ReadHandover(64 << 20)
-		}
+		_, _ = takeHandover()
 		return 0
 	case "fail":
-		child, ok := background.Inherit()
+		child, ok := takeHandover()
 		if !ok {
 			return 2
 		}
@@ -111,6 +107,17 @@ func runHelper(spec helperSpec) int {
 		return runEnvironmentHelper(spec)
 	}
 	return 2
+}
+
+// takeHandover is background.Inherit for a helper that ends early. Taking the handover first keeps the
+// starter's write from failing, so the start fails for the helper's reason and not because it did not take the
+// vault.
+func takeHandover() (*background.Child, bool) {
+	child, ok := background.Inherit()
+	if ok {
+		_, _ = child.ReadHandover(64 << 20)
+	}
+	return child, ok
 }
 
 // answerEvery answers every connection l accepts with line, after the client's first line.
