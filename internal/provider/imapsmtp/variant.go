@@ -3,6 +3,7 @@ package imapsmtp
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -22,6 +23,8 @@ type Variant struct {
 	FoldersSensitivity, MessagesSensitivity string
 	// Submission opens the description of the sending tools: the SMTP server and the login.
 	Submission string
+	// NamedFolders says the connection may name the trash, drafts, and sent folders (Service.NamedFolders).
+	NamedFolders bool
 }
 
 // Tools are the descriptors of one Variant.
@@ -41,6 +44,14 @@ func (v Variant) Tools() Tools {
 		DraftsCreate: v.draftsCreate(), DraftsUpdate: v.draftsUpdate(), DraftsDelete: v.draftsDelete(),
 		MessagesSend: v.messagesSend(), DraftsSend: v.draftsSend(),
 	}
+}
+
+// folderOfTask opens the phrase that says which folder is meant for kind; the server's mark follows it.
+func (v Variant) folderOfTask(kind string) string {
+	if v.NamedFolders {
+		return "the folder the connection names as " + kind + "/PATH, else the one folder the server marks"
+	}
+	return "the one folder the server marks"
 }
 
 func (v Variant) aMailbox() string { return withArticle(v.Mailbox) }
@@ -123,7 +134,7 @@ func (t Tools) Profiles() []config.ToolProfile {
 
 // TargetMetadata describes the targets of a mail connection; service names the provider in refusals.
 func TargetMetadata(service *Service) config.TargetMetadata {
-	return config.TargetMetadata{
+	metadata := config.TargetMetadata{
 		Label:    "mailbox, folders, and senders",
 		Required: true,
 		Multiple: true,
@@ -156,5 +167,28 @@ func TargetMetadata(service *Service) config.TargetMetadata {
 		}},
 		Validate:    service.ValidateTarget,
 		ValidateSet: func(values []string) error { return service.ValidateTargets(values, nil) },
+	}
+	if service.LoginRole != "" {
+		metadata.Description = strings.Replace(metadata.Description, ", which is also the IMAP login name,", ",", 1)
+		metadata.Kinds[0].Description = "the one mailbox address of this connection, used as the sender; required, " +
+			"exactly one"
+	}
+	if service.NamedFolders {
+		addNamedFolderKinds(&metadata)
+	}
+	return metadata
+}
+
+func addNamedFolderKinds(metadata *config.TargetMetadata) {
+	metadata.Description += ". trash/PATH, drafts/PATH, and sent/PATH, each at most once, name the folder of that " +
+		"task where the server does not mark it; they widen nothing, so the folder must be inside the folder targets"
+	for _, kind := range namedKinds {
+		metadata.Kinds = append(metadata.Kinds, config.TargetKind{
+			Name:        kind,
+			Parents:     []string{"mailbox"},
+			Description: "the " + kind + " folder by its exact name, optional, at most once; widens nothing",
+			Forms:       []string{kind + "/PATH"},
+			Unlisted:    true,
+		})
 	}
 }

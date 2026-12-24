@@ -48,7 +48,7 @@ func (v Variant) sendDescription() string {
 		"together); bcc appears in no header. The message has exactly one DATA transfer and is never repeated: a " +
 		"failure before its end means nothing was sent, a refusal after it means the server declined it, and any " +
 		"unclear answer after it is reported as maybe sent. After a successful submission a copy is stored with " +
-		"APPEND and the flag \\Seen in the one folder the server marks \\Sent (SPECIAL-USE), which must be inside " +
+		"APPEND and the flag \\Seen in " + v.folderOfTask("sent") + " \\Sent (SPECIAL-USE), which must be inside " +
 		"the folder targets and is checked before anything is sent; a failed copy is reported, never repeated, and " +
 		"does not undo the sent message. The answer holds metadata only"
 }
@@ -85,8 +85,8 @@ func (v Variant) draftsSend() capability.Descriptor {
 		ID:      v.Provider + ".drafts.send",
 		Version: 1,
 		Title:   "Send " + v.aMailbox() + " draft",
-		Description: "Send one existing draft of the bound mailbox. The draft must be in the drafts folder (the one " +
-			"folder the server marks \\Drafts) and carry the flag \\Draft, otherwise nothing happens. It is never sent " +
+		Description: "Send one existing draft of the bound mailbox. The draft must be in the drafts folder (" +
+			v.folderOfTask("drafts") + " \\Drafts) and carry the flag \\Draft, otherwise nothing happens. It is never sent " +
 			"raw: it is read with BODY.PEEK and checked, and only a draft in the structure drafts.create and " +
 			"messages.send write is accepted: only the headers From, To, Cc, Bcc, Subject, Date, Message-ID, " +
 			"In-Reply-To, References, MIME-Version, Content-Type, and Content-Transfer-Encoding, one plain text part " +
