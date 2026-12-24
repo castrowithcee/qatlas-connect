@@ -135,7 +135,8 @@ type SecretOutcome struct {
 
 // SetSecret stores one secret of an existing credential, in the vault when w.Entry is a vault credential
 // and otherwise the system keyring, after checking the target as CheckSecretTarget does and a forward
-// credential's value. A vault change is handed on to a vault process that holds the vault unlocked, and
+// credential's value. A keyring secret a similarly named credential may share is not overwritten (see
+// keepSharedKey). A vault change is handed on to a vault process that holds the vault unlocked, and
 // connections are approved by w.Approval afterwards. A refused target or value is returned as the typed
 // errors above; a store failure is returned as the store reported it.
 func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWrite) (SecretOutcome, error) {
@@ -152,6 +153,9 @@ func (s *Service) SetSecret(ctx context.Context, cfg *config.Config, w SecretWri
 		return out, errNoSecretStore
 	}
 	if w.Entry.Type != config.CredentialTypeVault {
+		if err := s.keepSharedKey(ctx, cfg, w.Name, w.Role, "saved"); err != nil {
+			return out, err
+		}
 		return out, s.secrets.Set(w.Name, w.Role, w.Value)
 	}
 	before := s.snapshotFor(cfg, w.Approval)
@@ -183,7 +187,7 @@ func (s *Service) DeleteSecret(ctx context.Context, cfg *config.Config, w Secret
 		return out, errNoSecretStore
 	}
 	if w.Entry.Type != config.CredentialTypeVault {
-		if err := s.keepSharedKey(ctx, cfg, w.Name, w.Role); err != nil {
+		if err := s.keepSharedKey(ctx, cfg, w.Name, w.Role, "removed"); err != nil {
 			return out, err
 		}
 	}
