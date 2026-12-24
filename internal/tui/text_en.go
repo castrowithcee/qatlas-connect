@@ -852,6 +852,7 @@ var textEN = map[textID]string{
 	tLogLoading:                              "loading …",
 	tLogAll:                                  "all",
 	tLogError:                                "error: the log cannot be read: %s",
+	tLogEntryGone:                            "The entry is no longer in the log.",
 	tLogReading:                              "Reading the log …",
 	tLogNoMatch:                              "No entry matches the filters and the search. {filter} changes the filters, {back} clears the search.",
 	tLogSessionsHelp:                         "MCP sessions of the rows shown: the bytes of the JSON-RPC messages per area and tool, error responses included. ~tokens is an estimate (3.5 bytes per token); only the model knows the real count, and the agent's system prompt and thinking are not in it.",

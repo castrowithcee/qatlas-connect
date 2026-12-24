@@ -657,6 +657,7 @@ const (
 	tLogLoading                              textID = "LogLoading"
 	tLogAll                                  textID = "LogAll"
 	tLogError                                textID = "LogError"
+	tLogEntryGone                            textID = "LogEntryGone"
 	tLogReading                              textID = "LogReading"
 	tLogNoMatch                              textID = "LogNoMatch"
 	tLogSessionsHelp                         textID = "LogSessionsHelp"
