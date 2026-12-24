@@ -102,6 +102,8 @@ var sentinels = []sentinel{
 	{"vaultproc.ErrUnproven", vaultproc.ErrUnproven},
 	{"vaultproc.ErrUnreadable", vaultproc.ErrUnreadable},
 	{"vaultproc.ErrUnsupported", vaultproc.ErrUnsupported},
+	{"vaultproc.ErrUpdatedBeforeCall", vaultproc.ErrUpdatedBeforeCall},
+	{"vaultproc.ErrUpdatedDuringCall", vaultproc.ErrUpdatedDuringCall},
 	{"vaultproc.ErrVersion", vaultproc.ErrVersion},
 }
 

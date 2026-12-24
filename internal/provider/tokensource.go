@@ -58,7 +58,10 @@ type TokenSource struct {
 	scopes  map[string][]string
 	save    func(ctx context.Context, old, rotated string) (string, error)
 	// reload reads the refresh token the credential stores now.
-	reload     func(ctx context.Context) (string, error)
+	reload func(ctx context.Context) (string, error)
+	// begin and obtained keep a renewal apart from one of another process; see secret.Resolver.BeginRenewal.
+	begin      func(ctx context.Context) (context.Context, func(), error)
+	obtained   func()
 	credential string
 	red        *redact.Redactor
 
@@ -151,6 +154,10 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 	return &TokenSource{
 		cache:  cache,
 		reload: refreshReloader(secrets, resolved), read: values.RefreshToken,
+		begin: func(ctx context.Context) (context.Context, func(), error) {
+			return secrets.BeginRenewal(ctx, resolved.Credential, resolved.Secrets)
+		},
+		obtained: secrets.HasToken,
 		key: tokenKey{
 			provider: resolved.Provider, credential: resolved.Credential, credentialID: resolved.Secrets.ID,
 			clientSum: secretSum(values.ClientID), accountKeySum: secretSum(values.ServiceAccountKey),
@@ -260,6 +267,7 @@ func (s *TokenSource) token(ctx context.Context, stale string) (Token, error) {
 	if err != nil {
 		return Token{}, err
 	}
+	s.obtained()
 	// A cached token may come from a call of another redactor, such as an earlier request of a server.
 	s.register(token.Access)
 	return token, nil
@@ -272,6 +280,12 @@ func (s *TokenSource) token(ctx context.Context, stale string) (Token, error) {
 // run stored is the one every later renewal redeems.
 func (s *TokenSource) fetch(ctx context.Context) (Token, error) {
 	if s.request.Procedure != config.TokenServiceAccount {
+		renewal, end, err := s.begin(ctx)
+		if err != nil {
+			return Token{}, err
+		}
+		defer end()
+		ctx = renewal
 		if err := s.follow(ctx); err != nil {
 			return Token{}, err
 		}
