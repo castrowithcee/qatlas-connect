@@ -26,7 +26,8 @@ The list then says that there are no services yet. {new} chooses a provider and 
 - `name`: a short name you choose, without spaces. Connections refer to the service by it.
 - `provider`: the kind of system. In a new service, {enter} opens the table of providers.
 - `id`: read-only. It is given at the first save and stays when you rename the entry.
-- `base url`: the root address, with http or https and without /api, such as `https://nas.local`.
+- `base url`: the root address, with http or https and without /api, such as `https://nas.local`. A provider without one does not show the row.
+- Some providers have server addresses instead of, or besides, `base url`, such as one to receive and one to send. Each has a row for the server name, `port` and, where there is a choice, `encryption`. Type the name and port as your provider states them, never a whole address with `://`. The port starts with the usual one for the encryption and follows it until you change it. An optional address may stay empty. Choosing another provider drops what you typed here.
 - `provider note`: an optional line on what the provider stands for here, such as `family cloud`. Agents see it, so it must hold no secret and no personal data.
 - `certificates`: extra certificates that count only for this address, for a device at home that made its own. {enter} opens the dialog, see the page on certificates of a service.
 

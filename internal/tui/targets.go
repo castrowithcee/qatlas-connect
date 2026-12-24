@@ -39,40 +39,52 @@ func (m *Model) openTargets() {
 	m.targetInput.Blur()
 	m.labelInput.Blur()
 	m.screen = screenTargets
+	// The form just left is what names where the secret goes; the list does not.
+	m.targetsShown = m.rev
 	m.clearMessages()
+}
+
+// saveTargets is F2 on the target list: it takes what is open, keeps the list and saves the form, unless the
+// file changed since the list was opened, which leads back to the form instead.
+func (m *Model) saveTargets() tea.Cmd {
+	// F2 saves from every state of the list, the way it does from every row of the form. A typed
+	// target is taken first; one the provider refuses stays typed with the reason, and nothing is saved.
+	// The add menu takes its typed line the same way, and the builder its target once it is complete.
+	if m.targetPick != nil {
+		// Marked entries are taken; with none marked the picker only closes, and a selected row is
+		// never taken by F2.
+		if len(m.targetPick.marks) > 0 && !m.pickTake(false) {
+			return nil
+		}
+		m.closePick()
+	}
+	if m.targetAdd != nil && !m.saveAdd() {
+		return nil
+	}
+	if m.targetEdit >= 0 {
+		m.takeTarget()
+		if m.targetEdit >= 0 {
+			return nil
+		}
+	}
+	if m.labelEdit {
+		m.takeLabel()
+	}
+	m.targetAsExclusion = false
+	changed := m.targetsShown != m.rev
+	m.keepTargets()
+	if changed {
+		m.conflicted(&config.ConflictError{Path: m.svc.Path()})
+		return nil
+	}
+	return m.kitFormAct(actSave)
 }
 
 // updateTargets handles the target list screen: the typed target first, then the list itself. Its remove
 // question is a dialog; see targetRemoveAsk.
 func (m *Model) updateTargets(key tea.KeyPressMsg) tea.Cmd {
-	switch {
-	case keyIs(key, actSave):
-		// F2 saves from every state of the list, the way it does from every row of the form. A typed
-		// target is taken first; one the provider refuses stays typed with the reason, and nothing is saved.
-		// The add menu takes its typed line the same way, and the builder its target once it is complete.
-		if m.targetPick != nil {
-			// Marked entries are taken; with none marked the picker only closes, and a selected row is
-			// never taken by F2.
-			if len(m.targetPick.marks) > 0 && !m.pickTake(false) {
-				return nil
-			}
-			m.closePick()
-		}
-		if m.targetAdd != nil && !m.saveAdd() {
-			return nil
-		}
-		if m.targetEdit >= 0 {
-			m.takeTarget()
-			if m.targetEdit >= 0 {
-				return nil
-			}
-		}
-		if m.labelEdit {
-			m.takeLabel()
-		}
-		m.targetAsExclusion = false
-		m.keepTargets()
-		return m.kitFormAct(actSave)
+	if keyIs(key, actSave) {
+		return m.saveTargets()
 	}
 	if m.targetPick != nil {
 		return m.updatePick(key)

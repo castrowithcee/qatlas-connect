@@ -424,7 +424,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 			line += ")"
 		}
 		lines = append(lines, line)
-		lines = append(lines, m.importEntryNotes(e)...)
+		lines = append(lines, append(m.importAddressLines(plan, e), m.importEntryNotes(e)...)...)
 	}
 	if len(plan.CredentialsWithoutSecret) > 0 {
 		lines = append(lines, tr(tImLineWithoutSecret, names(plan.CredentialsWithoutSecret)))
