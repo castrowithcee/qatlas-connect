@@ -163,8 +163,7 @@ func approveWithToken(ids map[string]string, approvals map[string]Approval, toke
 	for _, name := range token.Models {
 		approval, approved := approvals[name]
 		conf, exists := configured[name]
-		if !approved || !exists || ids[approval.Scope.Credential] != approval.CredentialID ||
-			approval.Scope.Disabled || conf.Disabled || approval.Scope.PastLimit(now) || conf.PastLimit(now) {
+		if ModelLapsed(approval, approved, exists, conf.Disabled || conf.PastLimit(now), ids, now) {
 			result.Lapsed = append(result.Lapsed, name)
 			continue
 		}
