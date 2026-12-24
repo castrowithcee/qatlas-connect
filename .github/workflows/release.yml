@@ -4,7 +4,7 @@
 # signs and publishes the tagged commit. A failure after the tag spends the version: the tag stays, and only
 # the failed jobs of the same run can be started again. A dry run verifies and builds, but neither signs nor
 # tags nor publishes; the kit workflow then builds the newest commit of the branch. A release vX.Y.Z goes on
-# the commit of its tested prerelease, given as commit, without new tests.
+# the commit of its tested prerelease, given as commit, without a new final check.
 name: Release
 
 on:
