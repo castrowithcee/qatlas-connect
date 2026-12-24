@@ -17,7 +17,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
-	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
@@ -42,7 +41,6 @@ func TestMain(m *testing.M) {
 	startVaultProcessFn = func(context.Context, string, vault.Snapshot, *vaultproc.Client) (vaultproc.Status, error) {
 		return vaultproc.Status{}, vaultproc.ErrUnsupported
 	}
-	endEarlierFn = func(context.Context, *manage.Service, *vault.Vault) ([]int, error) { return nil, nil }
 	vaultTickInterval = time.Millisecond
 	// The screen tests allocate many short-lived strings while drawing; the default collector rate took about
 	// a seventh of their CPU time.

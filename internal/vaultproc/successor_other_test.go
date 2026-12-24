@@ -1,4 +1,4 @@
-//go:build windows || ((linux || darwin) && legacy_vault_names)
+//go:build windows
 
 package vaultproc
 
