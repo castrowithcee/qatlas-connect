@@ -304,51 +304,6 @@ func (c *Client) moveSelected(conn *session, op string, ref messageRef, destinat
 	return result, nil
 }
 
-// trashFolder finds the one folder the server marks \Trash. A mailbox with none or several, a server
-// without SPECIAL-USE, and a trash folder outside the connection's folder targets are all refused alike; a
-// name is never guessed.
-func (c *Client) trashFolder(conn *session, op string) (string, error) {
-	return c.specialFolder(conn, op, imap.MailboxAttrTrash, "trash")
-}
-
-// draftsFolder finds the one folder the server marks \Drafts, under the same rules as trashFolder.
-func (c *Client) draftsFolder(conn *session, op string) (string, error) {
-	return c.specialFolder(conn, op, imap.MailboxAttrDrafts, "drafts")
-}
-
-// specialFolder finds the one folder the server marks with attr; what names it in the refusal.
-func (c *Client) specialFolder(conn *session, op string, attr imap.MailboxAttr, what string) (string, error) {
-	refusal := invalidRequest("the " + what + " folder of this mailbox cannot be identified as one folder inside the " +
-		"targets of this connection")
-	if !conn.client.Caps().Has(imap.CapSpecialUse) {
-		return "", refusal
-	}
-	listed, err := conn.client.List("", "*", &imap.ListOptions{ReturnSpecialUse: true}).Collect()
-	if err != nil {
-		return "", c.service.failure(op, err)
-	}
-	found := map[string]string{} // name -> the hierarchy delimiter of that LIST answer
-	for _, data := range listed {
-		for _, a := range data.Attrs {
-			if a == attr {
-				found[normalizeFolder(data.Mailbox)] = string(data.Delim)
-			}
-		}
-	}
-	if len(found) != 1 {
-		return "", refusal
-	}
-	for name, delim := range found {
-		if validFolderName(name) && c.scope.allowsFolderDelim(name, delim) {
-			if !conn.delimKnown {
-				conn.delimKnown, conn.delim = true, delim
-			}
-			return name, nil
-		}
-	}
-	return "", refusal
-}
-
 // DeleteMessage moves one message into the trash folder with a single UID MOVE.
 func (c *Client) DeleteMessage(ctx context.Context, ref messageRef) (*MoveResult, error) {
 	const op = "delete message"

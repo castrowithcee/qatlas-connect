@@ -26,6 +26,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider/infomaniakdrive"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/infomaniakmail"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/lexware"
+	"github.com/castrowithcee/qatlas-connect/internal/provider/mail"
 	makeapi "github.com/castrowithcee/qatlas-connect/internal/provider/make"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/matomo"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/n8n"
@@ -59,6 +60,7 @@ func defaultRegistry() *capability.Registry {
 		infomaniakdav.Register,
 		genericdav.Register,
 		infomaniakmail.Register,
+		mail.Register,
 		seatableaccount.Register,
 		baserow.Register,
 		penpot.Register,

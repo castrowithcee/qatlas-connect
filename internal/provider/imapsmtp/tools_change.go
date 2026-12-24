@@ -85,7 +85,7 @@ func (v Variant) messagesDelete() capability.Descriptor {
 		Version: 1,
 		Title:   "Move " + v.aMailbox() + " message to the trash",
 		Description: "Move exactly one confirmed message of the bound mailbox into the trash folder, where it can " +
-			"be restored; nothing is removed for good. The trash folder is the one folder the server marks with " +
+			"be restored; nothing is removed for good. The trash folder is " + v.folderOfTask("trash") + " with " +
 			"the SPECIAL-USE attribute \\Trash, and it must be inside the folder targets of the connection, else " +
 			"the call is refused. Use messages.expunge to remove a message for good",
 		Tags:                  v.tags("messages", "delete", "trash"),

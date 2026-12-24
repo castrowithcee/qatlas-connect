@@ -58,7 +58,7 @@ func (v Variant) draftsCreate() capability.Descriptor {
 			"flag \\Draft. The message is built from the typed arguments only: From is the mailbox of the connection, " +
 			"Date and Message-ID are generated, the text is quoted-printable UTF-8, and attachments come from " +
 			"local_path or content_base64. No header, flag, folder, or raw message comes from an argument, and a " +
-			"control character in any header value is refused. The drafts folder is the one folder the server marks " +
+			"control character in any header value is refused. The drafts folder is " + v.folderOfTask("drafts") + " " +
 			"with the SPECIAL-USE attribute \\Drafts and must be inside the folder targets of the connection. " +
 			"Nothing is sent. The answer holds metadata only",
 		Tags:                  v.tags("drafts", "create", "attachments", "local"),
@@ -112,7 +112,7 @@ func (v Variant) draftsDelete() capability.Descriptor {
 		Version: 1,
 		Title:   "Remove " + v.aMailbox() + " draft for good",
 		Description: "Remove exactly one draft of the bound mailbox permanently; it cannot be restored. The message must " +
-			"be in the drafts folder (the one folder the server marks \\Drafts) and carry the flag \\Draft, otherwise " +
+			"be in the drafts folder (" + v.folderOfTask("drafts") + " \\Drafts) and carry the flag \\Draft, otherwise " +
 			"nothing happens, so no other message can be removed with this tool. It is marked deleted and removed " +
 			"with UID EXPUNGE for its UID only. The server must offer UIDPLUS",
 		Tags:                  v.tags("drafts", "delete", "permanent"),
