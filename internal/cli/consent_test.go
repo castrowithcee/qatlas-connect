@@ -16,6 +16,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
@@ -179,6 +180,29 @@ func assertNoConsentValue(t *testing.T, outputs ...string) {
 			if strings.Contains(out, value) {
 				t.Errorf("output %q carries a value of the consent", out)
 			}
+		}
+	}
+}
+
+// Only a consent that takes the place of a stored one says that the earlier token stays valid.
+func TestCredentialConsentNotesAReplacedToken(t *testing.T) {
+	for _, replaced := range []bool{false, true} {
+		dir := consentFixture(t)
+		store := secret.NewMemoryStore()
+		_ = store.Set(secret.StoreKey("sample-keyring", config.RoleClientID), consentTestClientID)
+		_ = store.Set(secret.StoreKey("sample-keyring", config.RoleClientSecret), consentTestClientCanary)
+		if replaced {
+			_ = store.Set(secret.StoreKey("sample-keyring", config.RoleRefreshToken), "syn-earlier-refresh")
+		}
+		stderr := &syncBuffer{}
+		withPastedAddress(t, func(string) string {
+			q := linkIn(t, stderr.String()).Query()
+			return q.Get("redirect_uri") + "?state=" + q.Get("state") + "&code=" + consentTestCode
+		})
+		code, _ := runConsent(t, testOptionsIn(t, dir, store), consentRegistry(t, &sampleEndpoints{}), stderr,
+			"credential", "consent", "sample-keyring", "--config", configIn(dir))
+		if code != exitOK || strings.Contains(stderr.String(), manage.ReplacedConsentNote) != replaced {
+			t.Errorf("replaced = %v: exit code = %d, stderr = %q", replaced, code, stderr)
 		}
 	}
 }

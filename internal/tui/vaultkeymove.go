@@ -6,15 +6,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// earlierEndedText is the status text for each vault process of the earlier release that was ended.
-func earlierEndedText(pids []int) []string {
-	var parts []string
-	for _, pid := range pids {
-		parts = append(parts, tr(tVaultEarlierEnded, pid))
-	}
-	return parts
-}
-
 // processEndedTexts are the status texts for each vault process ended or locked before the hand-off msg
 // reports.
 func processEndedTexts(msg vaultProcessStartedMsg) []string {
@@ -25,7 +16,7 @@ func processEndedTexts(msg vaultProcessStartedMsg) []string {
 	if msg.rekeyed > 0 {
 		ended = append(ended, tr(tVaultProcessRekeyed, msg.rekeyed))
 	}
-	return append(ended, earlierEndedText(msg.earlier)...)
+	return ended
 }
 
 // followKeyMove replaces, after the admin passphrase unlocked the vault in this window, the vault process that

@@ -171,8 +171,8 @@ func (s *Server) handleRenameConfirm(w http.ResponseWriter, r *http.Request, kin
 		s.renderRename(w, data)
 		return
 	}
-	s.setNotice(s.renameNotice(fmt.Sprintf("Renamed %s %s to %s.", kind, old, name), res))
-	s.redirect(w, r, renamePath(kind, name))
+	s.redirectWithNotice(w, r, renamePath(kind, name),
+		s.renameNotice(fmt.Sprintf("Renamed %s %s to %s.", kind, old, name), res))
 }
 
 const errRenamePlanChanged = "what the rename touches changed since this page was opened; open the rename again to see it"

@@ -62,7 +62,7 @@ const (
 // there is no proactive spacing.
 var limiters = ratelimit.NewRegistry(0)
 
-// transport carries every request. A nil value is Go's default transport; the package's tests replace it.
+// transport carries every request. A nil value is the provider core's transport; the package's tests replace it.
 var transport http.RoundTripper
 
 // Client binds one account to the server of its address and the allow-list of its connection.

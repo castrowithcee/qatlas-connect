@@ -80,7 +80,7 @@ const (
 
 var limiters = ratelimit.NewRegistry(minInterval)
 
-// transport carries every request. A nil value is Go's default transport; the package's tests replace it.
+// transport carries every request. A nil value is the provider core's transport; the package's tests replace it.
 var transport http.RoundTripper
 
 // Client binds one workspace key to its connection's collection scope.

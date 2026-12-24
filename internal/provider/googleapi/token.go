@@ -26,9 +26,9 @@ var OAuth = provider.OAuth{
 	ImpersonateScope: "https://www.googleapis.com/auth/cloud-platform",
 }
 
-// TokenGrants returns the grant of every procedure a Google token credential offers: a person's consent, a
-// service account key, and the impersonation of a service account. rt carries their requests; nil is Go's
-// default transport.
+// TokenGrants returns the grant of every procedure a Google token credential offers: a person's consent,
+// a service account key, and the impersonation of a service account. rt carries their requests; nil is
+// the provider core's transport.
 func TokenGrants(rt http.RoundTripper) map[config.TokenProcedure]provider.TokenGrant {
 	oauth := OAuth
 	oauth.Transport = rt

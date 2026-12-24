@@ -10,6 +10,10 @@
 // its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
 // it still takes a vault over from or ends.
 //
+// Before every operation that needs a secret or an approval the process looks whether the files of the vault
+// changed and reads them again where they did (see follow), so the vault on disk alone says what it serves; set,
+// delete and bind only make it look.
+//
 // A secret leaves the process only for a connection the vault approved (see vault.Bindings). While it runs,
 // the process is the one writer of the invocation log that signs its entries, with the log key it derives
 // from the vault's key, which never leaves it; see invokelog. No error or answer other than a successful get
@@ -84,6 +88,8 @@ var (
 	ErrNoNames = errors.New("the vault process cannot tell the names the vault holds")
 	// ErrNoTokens reports a vault process that does not approve with agent tokens.
 	ErrNoTokens = errors.New("the vault process does not approve with agent tokens")
+	// ErrUnreadable reports a vault on disk the vault process cannot read. It hands out nothing until it can.
+	ErrUnreadable = errors.New("the vault process cannot read the vault as it is on disk, so it hands out no secret")
 	// ErrUnsupported reports a platform the vault process does not run on.
 	ErrUnsupported = fmt.Errorf("the vault process is not supported on this platform: %w", errors.ErrUnsupported)
 )
@@ -108,11 +114,6 @@ type PeerError = localipc.PeerError
 // long for a socket moves to $TMPDIR/qatlas-connect. Its name is a hash of the vault's absolute path. On
 // Windows it is the pipe qatlas-connect-vault-<sid>-<hash>.
 func Endpoint(vaultDir string) (localipc.Endpoint, error) {
-	return endpointNamed(vaultDir, runtimeDirName, pipeName, "the vault process channel")
-}
-
-// endpointNamed is Endpoint under the names of a release.
-func endpointNamed(vaultDir, runtimeDir, pipe, label string) (localipc.Endpoint, error) {
 	abs, err := filepath.Abs(vaultDir)
 	if err != nil {
 		return localipc.Endpoint{}, fmt.Errorf("cannot determine the vault directory: %w", err)
@@ -126,14 +127,14 @@ func endpointNamed(vaultDir, runtimeDir, pipe, label string) (localipc.Endpoint,
 		return localipc.Endpoint{}, err
 	}
 	return localipc.Endpoint{
-		RuntimeDirName:  runtimeDir,
+		RuntimeDirName:  runtimeDirName,
 		SocketBase:      base,
 		FallbackDir:     filepath.Dir(abs),
 		FallbackDirName: "run",
 		// A runtime directory others may read, though not write, holds the socket as it did before the kit.
 		RuntimeAccess: localipc.RuntimeReadable,
-		PipePrefix:    pipe,
-		ErrorName:     label,
+		PipePrefix:    pipeName,
+		ErrorName:     "the vault process channel",
 	}, nil
 }
 

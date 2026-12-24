@@ -236,7 +236,9 @@ func newDescribeCommand(opts *Options, registry *capability.Registry) *cobra.Com
 			"and description. The form lists the allowed values separated by |, or names the written form.\n" +
 			"The limits name a range such as 1..100, with len, items, keys, or each. A member of an object\n" +
 			"argument has a row of its own, such as address.city, and inside a list line_items[].name. The\n" +
-			"field table names the result fields the same way.\n\n" +
+			"field table names the result fields the same way. For some tools that return a list it explains\n" +
+			"only the entry fields usually selected: selectable_fields names every one, untrusted_fields and\n" +
+			"truncatable_fields mark the others, and --full describes all.\n\n" +
 			"--full prints the complete descriptor instead, with the provider, the tags, and the input and\n" +
 			"output schema as JSON Schema. With --connection a connection that does not offer the tool is\n" +
 			"refused with unsupported-capability.\n\n" +
@@ -294,7 +296,7 @@ func newInvokeCommand(opts *Options, registry *capability.Registry) *cobra.Comma
 			"--fields keeps only the named members in each entry of the tool's result list, comma separated\n" +
 			"or repeated, or of the result itself where it has no list. The selectable names are the\n" +
 			"selectable_fields of 'qconnect describe'; an unknown name is invalid-request. --full returns\n" +
-			"the whole result instead of the fields describe lists.\n\n" +
+			"the whole result instead of the default fields of a tool.\n\n" +
 			"Every invoke ends within 60 seconds. The result is written to stdout as JSON, the only format\n" +
 			"invoke writes. Diagnostics and the audit event of a confirmed mutation go to stderr.\n\n" +
 			"An interrupt (Ctrl+C, SIGTERM) cancels the call, writes its log entry and audit event, and ends\n" +
