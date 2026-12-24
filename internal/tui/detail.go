@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -411,7 +412,8 @@ func (m *Model) groupFacts(name string) []detailFact {
 func (m *Model) connectionsOf(name string) []string {
 	var users []string
 	for conn, c := range m.cfg.Connections {
-		if (m.section == sectionServices && c.Service == name) || (m.section == sectionCredentials && c.Credential == name) {
+		if (m.section == sectionServices && c.Service == name) || (m.section == sectionCredentials &&
+			(c.Credential == name || slices.Contains(c.ForwardSecrets, name))) {
 			users = append(users, conn)
 		}
 	}
