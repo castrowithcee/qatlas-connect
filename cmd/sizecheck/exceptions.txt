@@ -2344,7 +2344,6 @@ internal/provider/infomaniakmail/envelope_test.go:TestEnvelopeAndAttachmentField
 internal/provider/infomaniakmail/envelope_test.go:TestEveryOutputMemberIsInSchemaAndFields 75 26
 internal/provider/infomaniakmail/exclude_test.go:TestExcludeSenderIsLeftOutAndNotFound 53 18
 internal/provider/infomaniakmail/exclude_test.go:TestExcludeSpecialFoldersRefuseTheirTools 64 15
-internal/provider/infomaniakmail/infomaniakmail.go:Register 89 3
 internal/provider/infomaniakmail/infomaniakmail_test.go:TestRegisterPublishesMetadataAndTools 65 43
 internal/provider/infomaniakmail/messages_test.go:TestMessagesListReturnsOnlyEnvelopeData 23 19
 internal/provider/infomaniakmail/migrate.go:migrateTargets 42 21
