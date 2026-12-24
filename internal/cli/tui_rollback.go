@@ -29,6 +29,6 @@ func (p *rollbackPlan) Backup() (string, time.Time, bool) {
 // Install installs the older version, restoring the offered backup first when restore is true.
 func (p *rollbackPlan) Install(ctx context.Context, restore bool) (selfupdate.Result, error) {
 	result, err := p.updater.svc.Rollback(ctx, p.client, p.prepared, p.check, restore)
-	p.updater.note = noteWithNotice(p.replacement.finish(), result)
+	p.updater.note = p.replacement.finish()
 	return result, err
 }
