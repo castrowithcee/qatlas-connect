@@ -619,9 +619,10 @@ const (
 	// ToolsAllPermitted: no tools list; every tool of the connection's effects, except a tool that
 	// requires an allow-list.
 	ToolsAllPermitted = "all-permitted"
-	// ToolsListed: a tools list; only the tools it names by ID or covers by prefix.
+	// ToolsListed: a tools list; only the tools it names by ID or covers by prefix, or an empty one while a
+	// temporary tool runs.
 	ToolsListed = "listed"
-	// ToolsNone: an explicitly empty tools list; no tool at all.
+	// ToolsNone: an explicitly empty tools list and no temporary tool; no tool at all.
 	ToolsNone = "none"
 )
 
@@ -654,6 +655,9 @@ type ConnectionSummary struct {
 	State string `json:"state,omitempty"`
 	// ActiveUntil is the instant the connection stops being active, as RFC 3339 in UTC; absent without a limit.
 	ActiveUntil string `json:"active_until,omitempty"`
+	// TemporaryTools are the tools the connection offers only until an end, on top of Effects and Tools; absent
+	// while none runs.
+	TemporaryTools []TemporaryToolRef `json:"temporary_tools,omitempty"`
 	// Files names the local directories the connection releases, per direction; absent when none.
 	Files *FilesRef `json:"files,omitempty"`
 	// ForwardSecrets lists the forward credentials the connection releases as reference arguments, never
@@ -753,22 +757,16 @@ func (c *Core) Connections(provider string, unusable func(*config.Resolved) erro
 				effects = append(effects, string(permission))
 			}
 		}
-		tools := ToolsAllPermitted
-		switch {
-		case connection.Tools != nil && len(connection.Tools) == 0:
-			tools = ToolsNone
-		case connection.Tools != nil:
-			tools = ToolsListed
-		}
+		temporary := temporaryRefs(connection, now)
 		summary := ConnectionSummary{
 			Name: name, ID: connection.ID, Provider: owner, Description: connection.Description,
-			Effects: strings.Join(effects, " "), Tools: tools, Files: filesRef(connection.Files),
+			Effects: strings.Join(effects, " "), Tools: toolsShape(connection, temporary), Files: filesRef(connection.Files),
 			ForwardSecrets: c.forwardRefs(name, unusable != nil),
 		}
 		if summary.State = c.connectionState(name, now); summary.State == StateInvalid {
-			summary.Description = ""
+			summary.Description, temporary = "", nil
 		}
-		summary.ActiveUntil = connection.ActiveUntilCanonical()
+		summary.ActiveUntil, summary.TemporaryTools = connection.ActiveUntilCanonical(), temporary
 		if len(reasons) > 0 {
 			reason := reasons[name]
 			summary.Unusable = &reason

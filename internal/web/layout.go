@@ -21,7 +21,8 @@ type layoutPage struct {
 
 // layoutFuncs is the template function set every template set that uses layoutTemplates must be parsed with.
 var layoutFuncs = template.FuncMap{
-	"page": func(title, nav string) layoutPage { return layoutPage{Title: title, Nav: nav} },
+	"page":     func(title, nav string) layoutPage { return layoutPage{Title: title, Nav: nav} },
+	"duration": newDurationFields,
 }
 
 // layoutTemplates defines the shared page frame as two halves: "layout-top" opens the document up to the

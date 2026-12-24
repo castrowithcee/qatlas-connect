@@ -492,14 +492,15 @@ func DirectApprovable(change Change) bool {
 		return false
 	}
 	if change.New {
-		// No form and no import plan shows the temporary tools.
+		// Nothing here tells an entry a person just set from one that was in the file already.
 		return len(change.After.TemporaryTools) == 0
 	}
 	for _, f := range change.Fields {
 		switch f.Field {
 		case FieldEffects, FieldTargets, FieldExclude, FieldTools, FieldState, FieldActiveUntil:
 		case FieldTemporaryTools:
-			// A save drops expired entries by itself; anything more no form shows.
+			// A save drops expired entries by itself. More may have come into the file unseen: only a caller that
+			// knows what was open before the save can release it.
 			if len(f.Added) > 0 {
 				return false
 			}

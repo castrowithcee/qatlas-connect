@@ -8,7 +8,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -728,7 +727,11 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request, 
 func (s *Server) approvalNotice(proof manage.AdminProof, cand *config.Config, connName string) string {
 	res := manage.ApproveAfterChange(proof, s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
 		connName, manage.ApprovalDirectOnly)
+	return s.approvalText(res)
+}
 
+// approvalText says what became of the approval of the one connection a save named, "" for nothing to say.
+func (s *Server) approvalText(res manage.ApprovalResult) string {
 	switch {
 	case res.CheckErr != nil:
 		return "approval failed: " + s.redact(res.CheckErr.Error())
@@ -763,6 +766,7 @@ type connectionResultData struct {
 	BindingNote    string
 	CfgVer         string
 	Findings       []findingView
+	Temporary      temporaryView
 }
 
 // handleConnectionResult shows one connection: what the guided setup redirects to once it saved, and a
@@ -802,11 +806,17 @@ func (s *Server) handleConnectionResult(w http.ResponseWriter, r *http.Request) 
 	s.renderConnectionResult(w, cfg, name, conn, notice, "")
 }
 
-// renderConnectionResult builds and renders the connection result page: notice is this run's own creation
-// and approval hint (see handleConnectionResult), testResult the outcome of a test just run from this same
-// page (see handleTestConnection); each is "" when there is nothing of that kind to show.
+// renderConnectionResult renders the page connectionResult builds.
 func (s *Server) renderConnectionResult(w http.ResponseWriter, cfg *config.Config, name string,
 	conn config.Connection, notice, testResult string) {
+	s.renderConnectionPage(w, s.connectionResult(cfg, name, conn, notice, testResult))
+}
+
+// connectionResult builds the connection result page: notice is this run's own creation
+// and approval hint (see handleConnectionResult), testResult the outcome of a test just run from this same
+// page (see handleTestConnection); each is "" when there is nothing of that kind to show.
+func (s *Server) connectionResult(cfg *config.Config, name string, conn config.Connection,
+	notice, testResult string) connectionResultData {
 	targets, exclude := targetsText(conn), excludeText(conn)
 	if conn.TargetsOutdated {
 		// The former targets are not what the connection reaches, so the page does not list them. Targets
@@ -822,15 +832,19 @@ func (s *Server) renderConnectionResult(w http.ResponseWriter, cfg *config.Confi
 	default:
 		tools = toolEntriesText(metadata, conn.Tools)
 	}
+	now := s.now()
 	provider := cfg.Services[conn.Service].Provider
 	data := connectionResultData{
 		Name: name, Provider: provider, Service: conn.Service, Credential: conn.Credential,
 		Description: conn.Description, Targets: targets, Exclude: exclude,
 		Addresses: ServiceWhere(cfg, cfg.Services[conn.Service]),
 		Files:     approval.FilesText(conn.Files.Read, conn.Files.Write),
-		Effects:   config.FormatEffects(cfg.ConnectionEffects(name)), Tools: tools,
+		Effects:   config.FormatEffects(cfg.ConnectionEffects(name)), Tools: withTemporaryTools(tools, cfg, conn, now),
 		Notice: s.redact(faultNotice(cfg, name, notice)), CSRF: s.csrfValue(), TesterAvailable: s.tester != nil, TestResult: testResult,
-		Findings: s.findingViews(cfg, manage.RenameConnection, name),
+		Findings: s.findingViews(cfg, manage.RenameConnection, name), Temporary: temporaryViewOf(cfg, name, now, nil),
+	}
+	if fp, err := s.configFingerprint(); err == nil {
+		data.CfgVer = fp
 	}
 	choices := manage.ForwardChoices(cfg)
 	for _, listed := range conn.ForwardSecrets {
@@ -843,10 +857,11 @@ func (s *Server) renderConnectionResult(w http.ResponseWriter, cfg *config.Confi
 		data.ForwardChoices = checkedOptions(choices, conn.ForwardSecrets)
 		data.ForwardText = forwardText
 		data.BindingNote = s.forwardBindingNote(cfg, conn.Credential)
-		if fp, err := s.configFingerprint(); err == nil {
-			data.CfgVer = fp
-		}
 	}
+	return data
+}
+
+func (s *Server) renderConnectionPage(w http.ResponseWriter, data connectionResultData) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.credTmpl.ExecuteTemplate(w, "connection-result", data); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -856,13 +871,13 @@ func (s *Server) renderConnectionResult(w http.ResponseWriter, cfg *config.Confi
 // connectionRows returns the Connections section of the overview.
 func (s *Server) connectionRows(cfg *config.Config) []ConnectionRow {
 	rows := make([]ConnectionRow, 0, len(cfg.Connections))
-	now := time.Now()
+	now := s.now()
 	for _, name := range sortedNames(cfg.Connections) {
 		conn := cfg.Connections[name]
 		rows = append(rows, ConnectionRow{
 			Name: name, Provider: cfg.Services[conn.Service].Provider, Description: conn.Description,
 			Effects: config.FormatEffects(cfg.ConnectionEffects(name)),
-			Tools:   toolsSummary(cfg, conn), State: s.redact(connectionStateText(cfg, name, now)),
+			Tools:   withTemporaryTools(toolsSummary(cfg, conn), cfg, conn, now), State: s.redact(connectionStateText(cfg, name, now)),
 			ActiveUntil: conn.ActiveUntilCanonical(),
 		})
 	}

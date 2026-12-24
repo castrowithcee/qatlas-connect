@@ -95,6 +95,10 @@ func (m *Model) showValuePicker() {
 func (m *Model) valueAnswer(act action) tea.Cmd {
 	switch act {
 	case actEnter, actSave:
+		if act == actEnter && m.fields[m.focus].label == temporaryLabel {
+			m.openDurations()
+			return nil
+		}
 		m.closeValuePicker()
 		if m.pickerMarks != nil {
 			m.keepPicker()

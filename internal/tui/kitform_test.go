@@ -246,6 +246,10 @@ func assertFormTargetsClickAsKeys(t *testing.T, base *Model, build func(t *testi
 			wheels.add("kit form", build, x, y, firstKey(t, actDown))
 			continue
 		}
+		if strings.HasPrefix(target.Item, formFieldItem) {
+			// A tick box of the row may stand in its middle.
+			x = target.Rect.X
+		}
 		assertClickActsAsKey(t, build, x, y, formTargetKeys(t, base, target)...)
 	}
 	if x, y, ok := infoMarkCell(base); ok {
