@@ -37,6 +37,8 @@ type behaviour struct {
 	loginName   string
 	downReceive bool
 	downSend    bool
+	// wrap replaces the IMAP session, to make the server answer differently.
+	wrap func(imapserver.Session, *imapserver.Conn) imapserver.Session
 }
 
 type wireLog struct {
@@ -174,7 +176,10 @@ func (s *servers) serveIMAP(t *testing.T, listener net.Listener, cert tls.Certif
 		caps = imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}, imap.CapUIDPlus: {}, imap.CapSpecialUse: {}}
 	}
 	options := &imapserver.Options{
-		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+		NewSession: func(conn *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+			if b.wrap != nil {
+				return b.wrap(memory.NewSession(), conn), nil, nil
+			}
 			return memory.NewSession(), nil, nil
 		},
 		Caps: caps, DebugWriter: s.imapWire, Logger: log.New(io.Discard, "", 0),
