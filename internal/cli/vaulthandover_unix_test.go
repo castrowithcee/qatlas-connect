@@ -177,7 +177,8 @@ type handoverRig struct {
 }
 
 // handedOver starts a vault process from a copied program and hands it over to the updated program, the way
-// an update does, and returns once the old process ended. The old process is started with extraEnv as well.
+// an update does, and returns once the old process ended. The old process is started with extraEnv as well;
+// where it names an earlier protocol version, the update that asks it speaks that version too.
 func handedOver(t *testing.T, extraEnv ...string) handoverRig {
 	t.Helper()
 	dir := encryptedVaultFixture(t, "")
@@ -197,6 +198,14 @@ func handedOver(t *testing.T, extraEnv ...string) handoverRig {
 		vaultClientEnv+"_SCOPE="+string(scope), vaultClientEnv+`_GET=["wiki-vault","token-id"]`,
 		vaultClientEnv+"_RELEASE="+string(filesJSON))
 
+	var earlier []string
+	for _, entry := range extraEnv {
+		if strings.HasPrefix(entry, oldVaultVersionEnv+"=") {
+			earlier = append(earlier, entry)
+		}
+	}
+	oldClientEnv := append(append([]string{}, clientEnv...), earlier...)
+
 	v := vault.New(dir)
 	if _, err := v.Unlock("s3cret-phrase"); err != nil {
 		t.Fatal(err)
@@ -207,14 +216,31 @@ func handedOver(t *testing.T, extraEnv ...string) handoverRig {
 	}
 	old, oldEnded := startVaultServe(t, program, configIn(dir), snap, append(append([]string{}, qatlasEnv...), extraEnv...))
 
-	before := vaultClientOutput(t, program, clientEnv, "status")
+	before := vaultClientOutput(t, program, oldClientEnv, "status")
 	if !strings.HasPrefix(before, "pid "+strconv.Itoa(old.Process.Pid)+" ") {
 		t.Fatalf("status before the handover = %q, want process %d", before, old.Process.Pid)
 	}
+	if len(earlier) > 0 {
+		wantEarlierRefused(t, program, clientEnv)
+	}
 
-	// The update's side: prepare, replace the program at its path, commit.
+	successor := updateProgram(t, program, content, oldClientEnv, old.Process.Pid)
+	select {
+	case <-oldEnded:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the old vault process still runs after the handover")
+	}
+
+	return handoverRig{dir: dir, program: program, qatlasEnv: qatlasEnv, clientEnv: clientEnv, before: before,
+		successor: successor}
+}
+
+// updateProgram plays the update's side of a handover: prepare, replace the program at its path, commit. It
+// returns the successor's process id.
+func updateProgram(t *testing.T, program string, content []byte, env []string, previous int) int {
+	t.Helper()
 	update := exec.Command(program)
-	update.Env = append(append([]string{}, clientEnv...), vaultClientEnv+"=handover")
+	update.Env = append(append([]string{}, env...), vaultClientEnv+"=handover")
 	stdin, err := update.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -246,18 +272,21 @@ func handedOver(t *testing.T, extraEnv ...string) handoverRig {
 	committed := readLine(t, out)
 	pidText, ok := strings.CutPrefix(committed, "committed ")
 	successor, _ := strconv.Atoi(pidText)
-	if !ok || successor <= 0 || successor == old.Process.Pid {
+	if !ok || successor <= 0 || successor == previous {
 		t.Fatalf("commit = %q, want the successor's process id", committed)
 	}
 	t.Cleanup(func() { _ = syscall.Kill(successor, syscall.SIGKILL) })
-	select {
-	case <-oldEnded:
-	case <-time.After(10 * time.Second):
-		t.Fatalf("the old vault process still runs after the handover")
-	}
+	return successor
+}
 
-	return handoverRig{dir: dir, program: program, qatlasEnv: qatlasEnv, clientEnv: clientEnv, before: before,
-		successor: successor}
+// wantEarlierRefused fails unless a client of this release gets no secret from the running process, one of an
+// earlier release.
+func wantEarlierRefused(t *testing.T, program string, clientEnv []string) {
+	t.Helper()
+	got := vaultClientOutput(t, program, clientEnv, "get")
+	if !strings.Contains(got, "another protocol version") || strings.Contains(got, canaryVault) {
+		t.Fatalf("get from the earlier process = %q, want the protocol version refused", got)
+	}
 }
 
 // An update hands the vault over: the vault process, started from the installed program, verifies the
@@ -337,6 +366,20 @@ func TestVaultProcessHandsOverToTheUpdatedProgram(t *testing.T) {
 	}
 	if _, err := os.Lstat(socket); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("the socket is still there after the successor locked: %v", err)
+	}
+}
+
+// An update from a release whose vault process speaks an earlier protocol version still hands the vault over:
+// the successor, the new program, serves this release, and the process that did not read the vault itself is
+// gone.
+func TestVaultProcessOfAnEarlierVersionHandsOverOnUpdate(t *testing.T) {
+	rig := handedOver(t, oldVaultVersionEnv+"="+strconv.Itoa(vaultproc.Version-1))
+	if got := vaultClientOutput(t, rig.program, rig.clientEnv, "get"); got != "value "+canaryVault {
+		t.Fatalf("get from the successor = %q", got)
+	}
+	if got := vaultClientOutput(t, rig.program, rig.clientEnv, "status"); !strings.HasPrefix(got,
+		"pid "+strconv.Itoa(rig.successor)+" ") {
+		t.Fatalf("status after the handover = %q, want the successor %d", got, rig.successor)
 	}
 }
 

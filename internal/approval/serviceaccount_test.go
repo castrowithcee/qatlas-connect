@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"reflect"
 	"testing"
 )
@@ -16,7 +15,7 @@ func TestChangingTheServiceAccountIsAnOpenChange(t *testing.T) {
 		cfg.Connections["wiki-write"] = conn
 	}
 	set("robot-one")
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	if report, err := Pending(cfg, v); err != nil || len(report.Open) != 0 {

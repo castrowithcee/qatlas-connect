@@ -50,7 +50,7 @@ func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) 
 // handler, so existing handlers and their request counts stay unaware of it.
 var fieldStateBody string
 
-// serve replaces the package transport for one test. Production keeps Go's default transport.
+// serve replaces the package transport for one test. Production keeps the provider core's.
 func serve(t *testing.T, handler func(*http.Request) (*http.Response, error)) {
 	t.Helper()
 	previous, body := transport, fieldStateBody

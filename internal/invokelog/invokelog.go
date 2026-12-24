@@ -554,15 +554,6 @@ type Writer interface {
 	Append(Fields) error
 }
 
-// UnsignedError reports an entry that was written, only without a check value, because Err kept the
-// writer that would have signed it from doing so. The entry is in the log and chained like any other; the
-// caller reports the reason as a warning.
-type UnsignedError struct{ Err error }
-
-func (e *UnsignedError) Error() string { return e.Err.Error() }
-
-func (e *UnsignedError) Unwrap() error { return e.Err }
-
 // Logger appends invoke entries under one vault directory's logs subdirectory. The zero value is not
 // usable; use New.
 type Logger struct {

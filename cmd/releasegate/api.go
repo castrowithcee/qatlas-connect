@@ -66,6 +66,25 @@ func (c *client) finalCheckRuns(sha string) ([]workflowRun, error) {
 	return list.Runs, nil
 }
 
+// jobs lists the jobs of the newest attempt of a run.
+func (c *client) jobs(run int64) ([]workflowJob, error) {
+	path := fmt.Sprintf("/actions/runs/%d/jobs?filter=latest&per_page=100", run)
+	status, body, err := c.get(path)
+	if err != nil {
+		return nil, err
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: HTTP %d", path, status)
+	}
+	var list struct {
+		Jobs []workflowJob `json:"jobs"`
+	}
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	return list.Jobs, nil
+}
+
 // onMain reports whether commit is head or an ancestor of head, the tip of main the run started on. An
 // unknown commit (404) is not on main.
 func (c *client) onMain(commit, head string) (bool, error) {

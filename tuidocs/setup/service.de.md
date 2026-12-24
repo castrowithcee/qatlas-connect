@@ -11,6 +11,7 @@ Ein **Service** ist eine Instanz eines Systems, etwa die Nextcloud, die auf dein
 - Bei `(neuer Service)` erscheinen zwei weitere Zeilen:
   - `Name`: ein frei gewählter Kurzname ohne Leerzeichen, etwa `nas`. Andere Stellen verweisen darüber auf den Service.
   - `Basis-URL`: die Hauptadresse der Instanz, mit http oder https und ohne /api, etwa `https://nas.local`. Hat der Provider eine übliche Adresse, ist sie schon eingetragen.
+  - Ein Provider mit Serveradressen ergänzt für jede den Servernamen, `Port` und, wo es eine Wahl gibt, `Verschlüsselung`. Trage Name und Port so ein, wie dein Anbieter sie nennt, nie eine ganze Adresse mit `://`. Ein Provider ohne Basis-URL zeigt diese Zeile nicht.
 
 {save} prüft den Schritt und geht zu Schritt 3. Ein Name, den es schon gibt, wird abgelehnt, mit dem Hinweis, stattdessen diesen Service in der ersten Zeile zu wählen. {back} geht zurück zu Schritt 1.
 

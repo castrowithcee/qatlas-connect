@@ -81,9 +81,6 @@ type ServeOptions struct {
 	ConfigPath string
 	// Successor starts the process as the successor of a running vault process.
 	Successor bool
-	// SuccessorConfig, with Successor, returns the configuration a successor serves, from the one it was
-	// started with and the vault's key; nil keeps ConfigPath.
-	SuccessorConfig func(configPath string, key *kitvault.Key) (string, error)
 	// TrustedKeys verify a release an update installs. Nil leaves the process without a handover, as on a
 	// platform that does not hand over: an update then locks it, and it reports no update setting.
 	TrustedKeys []ssh.PublicKey
@@ -94,8 +91,7 @@ type ServeOptions struct {
 // Serve is the vault process, 'qconnect vault serve', through kitvaultproc.Run. The idle time, the maximum
 // unlock time, the log retention and the update setting come from settings.age, read with the key the
 // process holds, never from the configuration file, which an agent may have written. A successor also takes
-// the vault over from a vault process of a release before the kit's channel (see decodeEarlier) and from one
-// that serves the channel of the release before qatlas-connect.
+// the vault over from a vault process of a release before the kit's channel (see decodeEarlier).
 func Serve(ctx context.Context, opts ServeOptions) error {
 	if opts.Successor && opts.TrustedKeys == nil {
 		return errors.New("a vault process is never handed over on this platform, so no successor starts")
@@ -104,39 +100,15 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 	if opts.Successor {
 		run.DecodeEarlier = decodeEarlier
 	}
-	var configureErr error
 	run.Configure = func(key *kitvault.Key, _ kitvaultproc.Config, _ *localipc.Endpoint) (kitvaultproc.Config,
 		*localipc.Endpoint, error) {
-		path := opts.ConfigPath
-		fromDir := vault.New(filepath.Dir(path)).Dir()
-		if opts.Successor && opts.SuccessorConfig != nil {
-			var err error
-			if path, err = opts.SuccessorConfig(path, key); err != nil {
-				return kitvaultproc.Config{}, nil, err
-			}
-		}
-		vaultDir := vault.New(filepath.Dir(path)).Dir()
-		cfg, err := processConfig(vaultDir, key, opts.TrustedKeys, path, opts.Clock)
-		if err != nil {
-			return kitvaultproc.Config{}, nil, err
-		}
-		if !opts.Successor {
-			return cfg, nil, nil
-		}
-		earlier, err := successorEarlier(fromDir, vaultDir)
-		if err != nil {
-			configureErr = err
-			return kitvaultproc.Config{}, nil, err
-		}
-		return cfg, earlier, nil
+		cfg, err := processConfig(vault.New(filepath.Dir(opts.ConfigPath)).Dir(), key, opts.TrustedKeys,
+			opts.ConfigPath, opts.Clock)
+		return cfg, nil, err
 	}
 	err := kitvaultproc.Run(ctx, run)
-	switch {
-	case errors.Is(err, kitvaultproc.ErrNotStarted):
+	if errors.Is(err, kitvaultproc.ErrNotStarted) {
 		return ErrNotStarted
-	case err != nil && configureErr != nil:
-		// The kit reports a failed Configure without its text; the process still ends with it.
-		return configureErr
 	}
 	return translate(err)
 }
@@ -178,11 +150,11 @@ func processSettings(vaultDir string, key *kitvault.Key) (idle, maxUnlock time.D
 }
 
 // handover is what the process needs to hand the vault over to a successor: the release keys and namespace
-// of a release after the rename, the program's name, the successor contract's arguments, the update setting,
-// and Connect's stricter limit on the archive and the program.
+// of a release after the rename, the program's name, the successor contract's arguments, and the update
+// setting. The kit's limit on the archive and the program applies, the one the updater has.
 func (p *process) handover(trusted []ssh.PublicKey, configPath string) *kitvaultproc.HandoverConfig {
 	return &kitvaultproc.HandoverConfig{Namespace: release.Namespace, TrustedKeys: trusted, ProgramName: programName,
-		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver, MaxFileSize: maxHandoverFile}
+		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver}
 }
 
 // ServerOptions configure a Server.

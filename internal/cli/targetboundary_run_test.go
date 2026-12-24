@@ -188,10 +188,13 @@ func (p *boundaryPlan) invoke(targets []string) *boundaryRun {
 		values[role.Name], secrets[name] = name, value
 	}
 	service, credential, connection := "service"+number, "credential"+number, "connection"+number
+	endpoint := config.Service{Provider: p.metadata.ID, Addresses: p.provider.addresses}
+	if !p.metadata.NoBaseURL {
+		endpoint.BaseURL = cmp.Or(p.provider.baseURL, p.metadata.DefaultBaseURL,
+			"https://"+fmt.Sprintf(boundaryHost, p.serial))
+	}
 	cfg := &config.Config{Version: 4,
-		Services: map[string]config.Service{service: {Provider: p.metadata.ID,
-			BaseURL: cmp.Or(p.provider.baseURL, p.metadata.DefaultBaseURL,
-				"https://"+fmt.Sprintf(boundaryHost, p.serial))}},
+		Services: map[string]config.Service{service: endpoint},
 		Credentials: map[string]config.Credential{
 			credential:         {Type: config.CredentialTypeEnv, Values: values},
 			conformanceForward: {Type: config.CredentialTypeKeyring, Forward: true, Fields: []string{"value"}},
@@ -199,6 +202,12 @@ func (p *boundaryPlan) invoke(targets []string) *boundaryRun {
 		Connections: map[string]config.Connection{connection: {Service: service, Credential: credential,
 			Targets: targets, Tools: []string{p.tool.ID}, ForwardSecrets: []string{conformanceForward},
 			Files: config.Files{Read: []string{p.files}, Write: []string{p.files}}}},
+	}
+	if p.metadata.NoBaseURL {
+		// Only a configuration that knows the providers reads the addresses of a service.
+		known := config.New(p.registry)
+		known.Services, known.Credentials, known.Connections = cfg.Services, cfg.Credentials, cfg.Connections
+		cfg = known
 	}
 	store := secret.NewMemoryStore()
 	_ = store.Set(secret.StoreKey(conformanceForward, "value"), "synthetic-forward-value")

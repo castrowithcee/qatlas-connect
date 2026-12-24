@@ -192,8 +192,8 @@ type ConsentOutcome struct {
 	Connections []string
 	// MissingScopes are scopes the consent asked for and the token endpoint did not grant.
 	MissingScopes []string
-	// ProcessWarning is the redacted warning of handing the refresh token on to a vault process.
-	ProcessWarning string
+	// Replaced reports that another refresh token was stored before; see ReplacedConsentNote.
+	Replaced bool
 	// LogWarning is the redacted warning of the connection log.
 	LogWarning string
 }
@@ -480,15 +480,15 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 	if err := c.refresh(); err != nil {
 		return ConsentOutcome{}, err
 	}
-	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes)}
-	stored, err := c.svc.SetSecret(ctx, c.cfg, SecretWrite{
+	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes),
+		Replaced: c.replaces(ctx, token.Refresh)}
+	_, err = c.svc.SetSecret(ctx, c.cfg, SecretWrite{
 		Name: c.credential, Entry: c.entry, Role: config.RoleRefreshToken, Value: token.Refresh,
 		Approval: ApprovalNone,
 	})
 	if err != nil {
 		return ConsentOutcome{}, err
 	}
-	out.ProcessWarning = stored.ProcessWarning
 	out.LogWarning = c.svc.recordConsent(c.cfg, c.connections, invokelog.OperationConsentGrant, "success")
 	return out, nil
 }
@@ -531,8 +531,6 @@ type RevokeOutcome struct {
 	Confirmed bool
 	// Note is the text of Revocation.Note for the outcome.
 	Note string
-	// ProcessWarning is the redacted warning of handing the removal on to a vault process.
-	ProcessWarning string
 	// LogWarning is the redacted warning of the connection log.
 	LogWarning string
 }
@@ -581,7 +579,6 @@ func (s *Service) RevokeConsent(ctx context.Context, proof AdminProof, credentia
 	removed, err := s.DeleteSecret(ctx, cfg, SecretWrite{
 		Name: credential, Entry: entry, Role: config.RoleRefreshToken, Approval: ApprovalNone,
 	})
-	out.ProcessWarning = removed.ProcessWarning
 	if removed.Revocation != nil {
 		out.Confirmed, out.Note, out.LogWarning =
 			removed.Revocation.Confirmed, removed.Revocation.Note(), removed.Revocation.LogWarning

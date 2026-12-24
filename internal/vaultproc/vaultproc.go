@@ -5,10 +5,13 @@
 // The process, its channel, the check of both ends, the challenge, the locks and the handover to a successor
 // are the kit's (qatlas-kit vaultproc and localipc). This package holds what is Connect's own: the names of
 // the channel (Endpoint), the proof label, the document the process holds (the secrets and the bindings that
-// say which connection may read which credential), the operations on it (get, check, set, delete, bind, log,
+// say which connection may read which credential), the operations on it (get, check, log,
 // logcheck, approve-token, names, update and store-refresh), what the process reads from settings.age with
 // its own key, the events it writes to the invocation log, and the formats and channels of earlier releases
 // it still takes a vault over from or ends.
+//
+// Before every operation that needs a secret or an approval the process looks whether the files of the vault
+// changed and reads them again where they did (see follow), so the vault on disk alone says what it serves.
 //
 // A secret leaves the process only for a connection the vault approved (see vault.Bindings). While it runs,
 // the process is the one writer of the invocation log that signs its entries, with the log key it derives
@@ -34,8 +37,15 @@ import (
 // and match an approval given without them. Version 13 lets a token approval carry the tools a connection
 // offers only when its tools list names them; an older process would drop them and approve such a tool.
 // Version 14 lets a scope carry the addresses of its service besides the endpoint; an older process would drop
-// them and match an approval, or cover a change with a token, without them.
-const Version = 14
+// them and match an approval, or cover a change with a token, without them. Version 15 reads the vault on disk
+// itself; an older process waits to be told of a change and would go on serving an approval withdrawn since.
+const Version = 15
+
+// spokenVersion is the version both sides speak; only a test sets another.
+var spokenVersion = Version
+
+// SpeakVersionForTests makes this program speak version, as one of an earlier release does.
+func SpeakVersionForTests(version int) { spokenVersion = version }
 
 // DefaultIdleTimeout is how long the process holds the vault without a get before it locks itself, where
 // settings.age names no idle time.
@@ -46,10 +56,6 @@ const DefaultRequestTimeout = kitvaultproc.DefaultRequestTimeout
 
 // HandoverTimeout bounds each phase of a handover.
 const HandoverTimeout = kitvaultproc.HandoverTimeout
-
-// maxHandoverFile is the largest release archive the process reads and program it hashes in a handover,
-// stricter than the kit's limit.
-const maxHandoverFile = 128 << 20
 
 // The errors of a client. The kit's errors are told as these, with the texts Connect always had, and still
 // match the kit's (see translate).
@@ -75,6 +81,9 @@ var (
 	// ErrHandover reports a handover that did not happen; the vault process locked itself. It wraps the
 	// reason, which never carries a secret or a path.
 	ErrHandover = errors.New("the vault process did not hand the vault over and locked itself")
+	// ErrHandoverBusy reports a handover refused because another one is under way, which goes on; the vault
+	// process did not lock itself.
+	ErrHandoverBusy = errors.New("another update is already handing the vault over")
 	// ErrNoRecipient reports a client without a vault recipient: the vault is not encrypted.
 	ErrNoRecipient = errors.New("the vault has no recipient to check the vault process with; it is not encrypted")
 
@@ -84,6 +93,8 @@ var (
 	ErrNoNames = errors.New("the vault process cannot tell the names the vault holds")
 	// ErrNoTokens reports a vault process that does not approve with agent tokens.
 	ErrNoTokens = errors.New("the vault process does not approve with agent tokens")
+	// ErrUnreadable reports a vault on disk the vault process cannot read. It hands out nothing until it can.
+	ErrUnreadable = errors.New("the vault process cannot read the vault as it is on disk, so it hands out no secret")
 	// ErrUnsupported reports a platform the vault process does not run on.
 	ErrUnsupported = fmt.Errorf("the vault process is not supported on this platform: %w", errors.ErrUnsupported)
 )
@@ -108,11 +119,6 @@ type PeerError = localipc.PeerError
 // long for a socket moves to $TMPDIR/qatlas-connect. Its name is a hash of the vault's absolute path. On
 // Windows it is the pipe qatlas-connect-vault-<sid>-<hash>.
 func Endpoint(vaultDir string) (localipc.Endpoint, error) {
-	return endpointNamed(vaultDir, runtimeDirName, pipeName, "the vault process channel")
-}
-
-// endpointNamed is Endpoint under the names of a release.
-func endpointNamed(vaultDir, runtimeDir, pipe, label string) (localipc.Endpoint, error) {
 	abs, err := filepath.Abs(vaultDir)
 	if err != nil {
 		return localipc.Endpoint{}, fmt.Errorf("cannot determine the vault directory: %w", err)
@@ -126,14 +132,14 @@ func endpointNamed(vaultDir, runtimeDir, pipe, label string) (localipc.Endpoint,
 		return localipc.Endpoint{}, err
 	}
 	return localipc.Endpoint{
-		RuntimeDirName:  runtimeDir,
+		RuntimeDirName:  runtimeDirName,
 		SocketBase:      base,
 		FallbackDir:     filepath.Dir(abs),
 		FallbackDirName: "run",
 		// A runtime directory others may read, though not write, holds the socket as it did before the kit.
 		RuntimeAccess: localipc.RuntimeReadable,
-		PipePrefix:    pipe,
-		ErrorName:     label,
+		PipePrefix:    pipeName,
+		ErrorName:     "the vault process channel",
 	}, nil
 }
 

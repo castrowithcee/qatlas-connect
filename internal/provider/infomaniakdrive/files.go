@@ -94,7 +94,7 @@ var filesList = capability.Descriptor{
 	Description: "List the immediate children of one folder of a drive this connection may reach, one page " +
 		"at a time with an opaque cursor; never reads file content. A folder's size is a total kept by Infomaniak " +
 		"and counts excluded content where the connection excludes files or folders",
-	Tags:     []string{"infomaniak", "kdrive", "files", "list", "folder"},
+	Tags: []string{"infomaniak", "kdrive", "files", "list", "folder"}, DescribedFields: filesListDescribed,
 	Risk:     filesReadRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +

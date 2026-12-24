@@ -11,7 +11,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/redact"
-	"github.com/spf13/cobra"
 )
 
 // The reasons a connection stays open for, as 'vault approve --output json' and the text output give them.
@@ -150,17 +149,14 @@ func confirmNewAddress(redactor *redact.Redactor, changes []approval.Change) boo
 
 // approveNamed approves the named connections of cfg and writes the outcome to out and doc. No name approves
 // nothing, where approval.Approve would take it to mean every open connection.
-func approveNamed(c *cobra.Command, opts *Options, cfg *config.Config, v *vault.Vault, names []string,
+func approveNamed(opts *Options, cfg *config.Config, v *vault.Vault, names []string,
 	out io.Writer, doc *vaultApproveDocument) error {
 	if len(names) == 0 {
 		return nil
 	}
-	approved, warning, err := approval.Approve(contextOrBackground(c.Context()), cfg, v, names)
+	approved, err := approval.Approve(cfg, v, names)
 	if err != nil {
 		return classifyUserError(err)
-	}
-	if warning != "" {
-		fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", warning)
 	}
 	if len(approved) > 0 {
 		fmt.Fprintf(out, "approved %d %s: %s\n", len(approved),

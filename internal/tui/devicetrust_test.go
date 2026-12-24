@@ -125,7 +125,7 @@ func deviceWorld(t *testing.T, address, certs string) certWorld {
 	service.BaseURL, service.CACertificates = address, certs
 	mustNoError(t, cfg.SetService("wiki", service))
 	mustNoError(t, store.Save(cfg))
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	m := openApprovalModel(t, store, dir)
@@ -319,6 +319,37 @@ func TestOwnDeviceEndsWithAConflict(t *testing.T) {
 	if cfg.Services["wiki"].CACertificates != "" || cfg.Services["wiki"].BaseURL != service.BaseURL || approved ||
 		!strings.Contains(w.m.fail, "Nothing was saved") {
 		t.Errorf("service %+v, approved %v, fail %q", cfg.Services["wiki"], approved, w.m.fail)
+	}
+}
+
+// A conflict while the picker asks about the device leaves the picker, so nothing is read from an address that
+// the person was not shown.
+func TestAConflictClosesThePickerOfTheDeviceQuestion(t *testing.T) {
+	settleAtOnce(t)
+	device := newOwnDevice(t, nil)
+	src := &listSource{list: func(config.TargetListRequest) (config.TargetPage, error) {
+		return config.TargetPage{}, &provider.Error{Class: provider.ClassTLS, Op: "list", Message: "tls"}
+	}}
+	m := pickerModel(t, src)
+	other := m.cfg.Clone()
+	service := other.Services["wiki"]
+	service.BaseURL = device.URL
+	mustNoError(t, other.SetService("wiki", service))
+	store := config.NewStore(m.svc.Path(), listerRegistry(t))
+	mustNoError(t, store.Save(other))
+	mustNoError(t, m.reloadConfig())
+	openPicker(t, m)
+	if m.device == nil {
+		t.Fatalf("no question: fail %q\n%s", m.fail, screenOf(m))
+	}
+	service.BaseURL = "https://127.0.0.2"
+	mustNoError(t, other.SetService("wiki", service))
+	mustNoError(t, store.Save(other))
+	pump(t, m, "y")
+	reads := len(src.reqs)
+	pump(t, m, "R")
+	if m.targetPick != nil || m.screen != screenForm || len(src.reqs) != reads {
+		t.Errorf("picker %v, screen %v, reads %d after %d", m.targetPick != nil, m.screen, len(src.reqs), reads)
 	}
 }
 

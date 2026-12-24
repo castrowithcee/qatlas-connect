@@ -161,9 +161,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"keyring; storing its very first secret, here or with 'qconnect credential set', asks for one, typed\n" +
 			"masked and twice, and an empty one is refused with nothing stored. On a role row, enter opens a\n" +
 			"masked prompt that stores the secret in the place the secrets row names; d removes it after asking. On Linux, macOS, and Windows, storing or removing\n" +
-			"a vault secret here, or through the guided setup's own save, is handed on to a vault process that\n" +
-			"holds the vault unlocked outside this run, exactly the way 'qconnect credential set' and 'qconnect\n" +
-			"credential delete' already do; elsewhere, or when no such process runs, there is nothing to tell.\n" +
+			"a vault secret here, or through the guided setup's own save, holds at once for a vault process that\n" +
+			"holds the vault unlocked outside this run, which reads the vault itself.\n" +
 			"A keyring role says in system keyring,\n" +
 			"not stored yet, keyring locked, keyring unreachable, or keyring switched off\n" +
 			"(QCONNECT_CREDENTIAL_STORE=none), and for each blocked case what to do next on this platform; a\n" +
@@ -210,7 +209,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"Saving a change while the vault is encrypted approves it automatically, without an extra\n" +
 			"step: the connection saved directly, in its own form or by the guided setup, and any other\n" +
 			"connection whose scope changed because of that same save, such as one sharing a service\n" +
-			"whose base_url just changed. Approvals (5, second part of Access) lists every connection still open otherwise, with\n" +
+			"whose address just changed. Approvals (5, second part of Access) lists every connection still open otherwise, with\n" +
 			"what changed since it was last approved: enter opens its detail to approve it alone, and a\n" +
 			"on the list approves every one currently open, asking to confirm the count first. While the\n" +
 			"vault has no passphrase or is locked, the section says so instead of a list.\n\n" +
@@ -562,7 +561,7 @@ func (u *lockingUpdater) UpdateProgress(ctx context.Context, progress func(done,
 		client.Progress = progress
 	}
 	result, err := client.Update(ctx)
-	u.note = noteWithNotice(replacement.finish(), result)
+	u.note = replacement.finish()
 	return result, err
 }
 
@@ -587,7 +586,7 @@ func (u *lockingUpdater) InstallVersion(ctx context.Context, tag string, progres
 		client.Progress = progress
 	}
 	result, err := client.UpdateTo(ctx, target)
-	u.note = noteWithNotice(replacement.finish(), result)
+	u.note = replacement.finish()
 	return result, err
 }
 

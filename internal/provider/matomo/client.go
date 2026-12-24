@@ -33,7 +33,7 @@ const (
 // second between two requests of one token stays below the Cloud limit of 350 requests per minute.
 var limiters = ratelimit.NewRegistry(250 * time.Millisecond)
 
-// transport carries every request. A nil value is Go's default transport; tests replace it.
+// transport carries every request. A nil value is the provider core's transport; tests replace it.
 var transport http.RoundTripper
 
 // Client binds one token to the origin and the website scope of its connection.

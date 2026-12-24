@@ -37,7 +37,7 @@ var updatesList = capability.Descriptor{
 	Version:     1,
 	Title:       "List Telegram updates",
 	Description: "Read pending incoming messages and events of the bound chats and business connections, and chatless updates such as inline, shipping, and payment queries, polls, and subscriptions with the bot target, without consuming them",
-	Tags:        []string{"telegram", "updates", "read"},
+	Tags:        []string{"telegram", "updates", "read"}, DescribedFields: updatesListDescribed,
 	Risk: capability.Risk{
 		Effect:          capability.EffectRead,
 		Idempotency:     capability.IdempotencySafe,

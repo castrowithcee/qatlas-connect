@@ -99,7 +99,7 @@ func newRenameWorldWith(t *testing.T, text string) renameWorld {
 	if _, err := v.Unlock(renamePassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := v.CreateToken("helper", []string{"vault-wiki"}, nil); err != nil {

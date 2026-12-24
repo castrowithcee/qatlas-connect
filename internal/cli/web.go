@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -198,7 +199,8 @@ func buildOverview(registry *capability.Registry, cfg *config.Config) web.Overvi
 	for _, name := range sortedKeys(cfg.Services) {
 		service := cfg.Services[name]
 		overview.Services = append(overview.Services, web.ServiceRow{
-			Name: name, Provider: service.Provider, BaseURL: web.WithFaults(cfg, config.SectionServices, name, config.MaskURL(cfg.ServiceBaseURL(service))),
+			Name: name, Provider: service.Provider, BaseURL: web.WithFaults(cfg, config.SectionServices, name,
+				strings.Join(web.ServiceWhere(cfg, service), ", ")),
 		})
 	}
 	return overview

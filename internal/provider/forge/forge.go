@@ -50,7 +50,7 @@ const maxHold = time.Minute
 
 var limiters = ratelimit.NewRegistry(minInterval)
 
-// transport carries every request. A nil value is Go's default transport; the package's tests replace it.
+// transport carries every request. A nil value is the provider core's transport; the package's tests replace it.
 var transport http.RoundTripper
 
 // product is one of the two products this package serves. Its ID is the provider ID and the first segment of
