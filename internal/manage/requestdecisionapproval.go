@@ -81,6 +81,9 @@ func (s *Service) approveAccepted(ctx context.Context, proof AdminProof, before 
 	}
 	detail := "the vault is not unlocked here"
 	switch {
+	case res.DirectNotOpen:
+		// Such as a credential with no secret in the vault yet: there is nothing an approval could release.
+		return
 	case res.CheckErr != nil:
 		detail = "the open approvals could not be read: " + res.CheckErr.Error()
 	case res.ApproveErr != nil:
