@@ -178,6 +178,81 @@ func TestADeletedSecretIsNeverThatOfACredentialSpelledAlike(t *testing.T) {
 	}
 }
 
+func TestASavedSecretNeverReplacesThatOfACredentialSpelledAlike(t *testing.T) {
+	const role = "token-id"
+	for _, tt := range []struct {
+		name          string
+		folded, fails bool
+		entries, want map[string]string
+		refused       bool
+	}{
+		{"one shared key", true, false, map[string]string{"reader": "syn-old"}, map[string]string{"reader": "syn-old"}, true},
+		{"no answer", false, true, map[string]string{"reader": "syn-old"}, map[string]string{"reader": "syn-old"}, true},
+		{"two keys", false, false, map[string]string{"reader": "syn-old", "Reader": "syn-own"},
+			map[string]string{"reader": "syn-old", "Reader": "syn-new"}, false},
+		{"none of its own yet", false, false, map[string]string{"reader": "syn-old"},
+			map[string]string{"reader": "syn-old", "Reader": "syn-new"}, false},
+		{"none stored yet", true, false, nil, map[string]string{"reader": "syn-new"}, false},
+	} {
+		for _, way := range []string{"SetSecret", "CommitSecrets"} {
+			f, cfg, rev := newTwinFixture(t)
+			for name, value := range tt.entries {
+				f.secrets.entries[name+"."+role] = value
+			}
+			if tt.folded {
+				f.svc.secrets = foldedSecrets{f.secrets}
+			}
+			if tt.fails {
+				f.secrets.readErr[role] = errors.New("locked")
+			}
+			var err error
+			if way == "SetSecret" {
+				_, err = f.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "Reader",
+					Entry: cfg.Credentials["Reader"], Role: role, Value: "syn-new"})
+			} else {
+				_, err = f.svc.CommitSecrets(cfg, rev, "Reader", false, []string{role}, map[string]string{role: "syn-new"}, nil)
+			}
+			if tt.refused {
+				wantSharedKeyRefusal(t, tt.name+", "+way, err)
+			} else if err != nil {
+				t.Errorf("%s, %s: %v", tt.name, way, err)
+			}
+			for _, name := range []string{"reader", "Reader"} {
+				if got := f.secrets.entries[name+"."+role]; got != tt.want[name] {
+					t.Errorf("%s, %s: %s holds %q, want %q", tt.name, way, name, got, tt.want[name])
+				}
+			}
+		}
+	}
+}
+
+// newTwinFixture is newCredentialFixture with a saved credential Reader next to reader.
+func newTwinFixture(t *testing.T) (*credentialFixture, *config.Config, config.Revision) {
+	t.Helper()
+	f := newCredentialFixture(t)
+	twin := f.cfg.Clone()
+	if err := twin.SetCredential("Reader", config.Credential{Provider: "wiki", Type: config.CredentialTypeKeyring}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Save(twin); err != nil {
+		t.Fatal(err)
+	}
+	cfg, rev, err := f.svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f, cfg, rev
+}
+
+func wantSharedKeyRefusal(t *testing.T, label string, err error) {
+	t.Helper()
+	for _, part := range []string{"nothing was saved", `"Reader"`, `"reader"`, "rename one of them"} {
+		if err == nil || !strings.Contains(err.Error(), part) {
+			t.Errorf("%s: error = %v, want it to contain %s", label, err, part)
+		}
+	}
+}
+
 func TestAKeyringThatDoesNotAnswerLosesNothing(t *testing.T) {
 	f := newCredentialFixture(t)
 	if err := f.cfg.SetCredential("Reader", config.Credential{Provider: "wiki", Type: config.CredentialTypeKeyring}); err != nil {
