@@ -65,10 +65,9 @@ func labelEntries(text string, label func(string) string) string {
 // approvalSweepMsg carries the outcome of autoApprove or revokeApproval back into the event loop: both run
 // asynchronously, like every other write this editor sends to the vault (see runVaultActionField,
 // writeVaultSecret), as the automatic side effect of a save or delete that already succeeded on its own.
-// note is appended to m.status once it lands, "" says nothing; neither ever sets m.fail; see their own
-// comments for why.
+// Neither ever sets m.fail; see their own comments for why.
 type approvalSweepMsg struct {
-	note string
+	approvalSweep
 	// next runs once the note is shown, nil for nothing.
 	next func() tea.Cmd
 }
@@ -78,7 +77,7 @@ type approvalSweepMsg struct {
 // before. direct, a connection saved directly by name in its own form or created by the guided setup, stays
 // open when it was open before or reads the vault for the first time; the status then names the Approvals section as the way to review and release
 // it. Nothing runs when before has nothing to compare with (see manage.SnapshotApprovals). A failure to
-// approve never undoes the action that already succeeded; it is reported as a warning appended to m.status
+// approve never undoes the action that already succeeded; it is reported as a warning beside what was said
 // once the write lands, and never carries a secret value.
 //
 // A certificate the person agreed to in this window counts for direct (see manage.Service.Agree).
@@ -100,15 +99,32 @@ func (m *Model) sweep(before manage.ApprovalSnapshot, approve func() manage.Appr
 	m.writes++
 	m.busy = tr(tBusyApprovalCheck)
 	return func() tea.Msg {
-		return approvalSweepMsg{note: approvalNote(approve(), redactor)}
+		return approvalSweepMsg{approvalSweep: approvalNote(approve(), redactor)}
 	}
 }
 
-// approvalNote words what an approval after a change did, to join the status the change reported: "" when
+// approvalSweep is what such a sweep says: note joins what was said last, "" for nothing, and open tells that
+// the person still has to act on it.
+type approvalSweep struct {
+	note string
+	open bool
+}
+
+func (m *Model) addSweep(s approvalSweep) {
+	switch {
+	case s.note == "":
+	case s.open:
+		m.addWarned(s.note)
+	default:
+		m.addSaid(s.note)
+	}
+}
+
+// approvalNote words what an approval after a change did, to join what the change reported: "" when
 // nothing is worth saying, otherwise a part that starts with "; ". It names no secret value.
-func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
+func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) approvalSweep {
 	if res.CheckErr != nil {
-		return ""
+		return approvalSweep{}
 	}
 	note := ""
 	if res.StayedOpen != "" && res.ForwardChanged {
@@ -127,11 +143,11 @@ func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) string {
 	}
 	switch {
 	case res.ApproveErr != nil:
-		return note + tr(tNoteApproveFailed, redactor.Apply(res.ApproveErr.Error()))
+		return approvalSweep{note + tr(tNoteApproveFailed, redactor.Apply(res.ApproveErr.Error())), true}
 	case res.Warning != "":
-		return note + tr(tNoteWarning, res.Warning)
+		return approvalSweep{note + tr(tNoteWarning, res.Warning), true}
 	case len(res.Approved) > 0:
-		return note + tr(tNoteApproved, len(res.Approved), strings.Join(res.Approved, ", "))
+		return approvalSweep{note + tr(tNoteApproved, len(res.Approved), strings.Join(res.Approved, ", ")), note != ""}
 	}
-	return note
+	return approvalSweep{note, note != ""}
 }

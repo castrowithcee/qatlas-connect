@@ -257,18 +257,18 @@ func (m *Model) openFindings() tea.Cmd {
 	m.clearMessages()
 	switch {
 	case m.vaultLocked():
-		m.status = tr(tFindVaultLocked)
+		m.warn(tr(tFindVaultLocked))
 		return nil
 	case m.vaultUnencrypted():
-		m.status = tr(tFindVaultNoPhrase)
+		m.warn(tr(tFindVaultNoPhrase))
 		return nil
 	case m.vaultProcessOnly():
-		m.status = tr(tFindVaultProcessOnly, sectionApprovals.ref(), sectionTokens.ref())
+		m.warn(tr(tFindVaultProcessOnly, sectionApprovals.ref(), sectionTokens.ref()))
 		return nil
 	}
 	items := m.renameFindings()
 	if len(items) == 0 {
-		m.status = tr(tFindNone)
+		m.say(tr(tFindNone))
 		return nil
 	}
 	at := 0
@@ -347,14 +347,14 @@ func (m *Model) askFinding(revert bool) tea.Cmd {
 	case !ok:
 		return nil
 	case f.ambiguous:
-		m.status = tr(tFindAmbiguousStatus)
+		m.say(tr(tFindAmbiguousStatus))
 		return nil
 	case revert && !f.canRevert():
-		m.status = tr(tFindOnlyRevert)
+		m.say(tr(tFindOnlyRevert))
 		return nil
 	}
 	if work := m.updateBlocker(); work != "" {
-		m.status = tr(tFindWait, work)
+		m.say(tr(tFindWait, work))
 		return nil
 	}
 	return m.requireAdmin(func() tea.Cmd { return m.planFinding(f, revert) })

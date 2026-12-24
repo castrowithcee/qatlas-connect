@@ -644,8 +644,8 @@ func TestAnAddressWithSeveralMatchesOffersThemToChoose(t *testing.T) {
 		t.Fatalf("the matches are not offered:\n%s", screenOf(m))
 	}
 	pump(t, m, "right")
-	if m.status != "Nothing lies below this entry" || len(m.targetPick.levels) != 1 {
-		t.Errorf("an address result opened a level: %q", m.status)
+	if m.said() != "Nothing lies below this entry" || len(m.targetPick.levels) != 1 {
+		t.Errorf("an address result opened a level: %q", m.said())
 	}
 	pump(t, m, "space", "down", "space", "enter")
 	if got := strings.Join(m.targetList.all, ","); got != "g/a,g/b" {
@@ -739,7 +739,7 @@ func TestAChangedFormReadsTheDraftNotTheSavedConnection(t *testing.T) {
 	m.svc = m.svc.WithTargetSource(src.targetSource())
 	openEntryForm(t, m, sectionConnections, "lst")
 	focusField(t, m, "service")
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if m.fieldValue("service") != "other" {
 		t.Fatalf("service = %q, want the form changed to the other one", m.fieldValue("service"))
 	}

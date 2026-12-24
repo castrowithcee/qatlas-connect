@@ -21,8 +21,8 @@ func TestEnterOnATextRowGoesOnAndNeverSaves(t *testing.T) {
 	if m.focus == first {
 		t.Fatalf("enter on a text row kept the focus on row %d", first)
 	}
-	if m.screen != screenForm || m.status != "" || m.fail != "" {
-		t.Fatalf("enter left screen %v status %q fail %q, want the form untouched", m.screen, m.status, m.fail)
+	if m.screen != screenForm || m.said() != "" || m.fail != "" {
+		t.Fatalf("enter left screen %v status %q fail %q, want the form untouched", m.screen, m.said(), m.fail)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("enter wrote the configuration: %v", err)
@@ -50,8 +50,8 @@ func TestF2SavesFromTextAndChoiceRows(t *testing.T) {
 		typeText(t, m, "https://wiki.example.invalid")
 		focusField(t, m, row)
 		pump(t, m, "f2")
-		if m.fail != "" || !strings.HasPrefix(m.status, "Saved") {
-			t.Errorf("F2 on the %s row: fail %q status %q, want it saved", row, m.fail, m.status)
+		if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
+			t.Errorf("F2 on the %s row: fail %q status %q, want it saved", row, m.fail, m.said())
 		}
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("F2 on the %s row wrote no configuration: %v", row, err)
@@ -68,8 +68,8 @@ func TestF2SavesFromAButtonOfTheServiceForm(t *testing.T) {
 			t.Fatalf("%q from the base url left no button focused", steps)
 		}
 		pump(t, m, "f2")
-		if m.fail != "" || !strings.HasPrefix(m.status, "Saved") {
-			t.Errorf("F2 on a button after %q: fail %q status %q, want it saved", steps, m.fail, m.status)
+		if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
+			t.Errorf("F2 on a button after %q: fail %q status %q, want it saved", steps, m.fail, m.said())
 		}
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("F2 on a button wrote no configuration: %v", err)

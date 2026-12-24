@@ -30,8 +30,8 @@ func TestRequestDecisionsWithoutAnAdminSession(t *testing.T) {
 			w.onRequest()
 			pump(t, w.m, tt.key)
 			w.answerPassphrase()
-			if w.m.fail != "" || !strings.Contains(w.m.status, tt.status) || len(w.openRequests()) != 0 {
-				t.Fatalf("status %q, error %q, open %d, want %q", w.m.status, w.m.fail, len(w.openRequests()), tt.status)
+			if w.m.fail != "" || !strings.Contains(w.m.said(), tt.status) || len(w.openRequests()) != 0 {
+				t.Fatalf("status %q, error %q, open %d, want %q", w.m.said(), w.m.fail, len(w.openRequests()), tt.status)
 			}
 
 			w.ask("reader", "", "wiki.pages.delete")
@@ -54,9 +54,9 @@ func TestRequestCreateClosesWithoutAnAdminSession(t *testing.T) {
 	pump(t, w.m, "f2")  // save
 	w.answerPassphrase()
 	if _, ok := w.config().Connections["wiki-admin"]; !ok {
-		t.Fatalf("the connection was not saved: status %q, error %q", w.m.status, w.m.fail)
+		t.Fatalf("the connection was not saved: status %q, error %q", w.m.said(), w.m.fail)
 	}
-	if len(w.openRequests()) != 0 || !strings.Contains(w.m.status, "request accepted and closed") {
-		t.Errorf("open %d, status %q, want the request closed", len(w.openRequests()), w.m.status)
+	if len(w.openRequests()) != 0 || !strings.Contains(w.m.said(), "request accepted and closed") {
+		t.Errorf("open %d, status %q, want the request closed", len(w.openRequests()), w.m.said())
 	}
 }

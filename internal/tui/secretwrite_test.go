@@ -100,8 +100,8 @@ func TestASecretIsNotWrittenForACredentialChangedElsewhere(t *testing.T) {
 					if len(held) != 1 || held[credType+" reader"] != firstValue {
 						t.Errorf("held = %v, want the earlier secret alone", held)
 					}
-					if m.status != "" || !strings.Contains(m.fail, "changed outside this editor") {
-						t.Errorf("status %q, fail %q, want the conflict message", m.status, m.fail)
+					if m.said() != "" || !strings.Contains(m.fail, "changed outside this editor") {
+						t.Errorf("status %q, fail %q, want the conflict message", m.said(), m.fail)
 					}
 					if _, listed := m.cfg.Credentials["renamed"]; m.screen != screenList || listed != (change == "renamed") {
 						t.Errorf("screen %v, credentials %v, want the reloaded list", m.screen, m.cfg.Credentials)

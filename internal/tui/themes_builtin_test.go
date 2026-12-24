@@ -80,11 +80,11 @@ func TestBuiltinThemesSurviveSaveAndReload(t *testing.T) {
 				t.Fatalf("the theme row does not offer %q", name)
 			}
 			for i := 0; i < target; i++ {
-				press(t, m, "right")
+				stepChoice(t, m, 1)
 			}
 			pump(t, m, "f2")
-			if m.fail != "" || !strings.HasPrefix(m.status, "Saved") {
-				t.Fatalf("status %q fail %q, want it saved", m.status, m.fail)
+			if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
+				t.Fatalf("status %q fail %q, want it saved", m.said(), m.fail)
 			}
 			got, warnings := kitprefs.Load(path, PrefsSchema())
 			if got.Theme != name || len(warnings) != 0 {

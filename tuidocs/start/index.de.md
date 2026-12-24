@@ -22,6 +22,9 @@ Die Übersicht zählt deine Connections, Services, Credentials, Agent-Tokens, An
 ## Zurechtfinden
 
 - {left} und {right} wählen auf der Reiterzeile einen Bereich. {area} öffnet einen direkt.
+- Mit der Maus markiert ein Klick eine Zeile, ein Doppelklick öffnet sie. Eine Zeile der Übersicht öffnet schon ein Klick.
+- Ein geändertes Formular und jeder neue Eintrag haben unten eine Leiste zum Speichern mit {save} oder Verwerfen mit {back}.
+- Eine Meldung unten rechts verschwindet von selbst oder mit einem Klick. Fehler und Warnungen bleiben bis zur nächsten Aktion.
 - {command} öffnet die Befehlszeile. Tippe ein paar Buchstaben dessen, was du willst, und starte es mit {enter}.
 - {keys} listet die Tasten des Bildschirms, auf dem du bist.
 - {help} öffnet die Hilfe des Bildschirms, {help.f9} auch, selbst während du tippst. {back} schließt sie, und du bist mit deiner Eingabe wieder dort, wo du warst.

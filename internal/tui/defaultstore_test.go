@@ -57,7 +57,7 @@ func TestDefaultStoreIsSetWithoutAConnectionAndNewCredentialsFollowIt(t *testing
 
 	pump(t, m, "esc")
 	openSectionByName(t, m, sectionDefaults)
-	pump(t, m, "up", "right")
+	pump(t, m, "up", "enter")
 	wantStored(t, store, config.CredentialTypeVault)
 }
 
@@ -87,8 +87,8 @@ func TestDefaultStoreWaitsForTheKeyringCheckOutsideTheEventLoop(t *testing.T) {
 	m.openSection(sectionDefaults)
 	press(t, m, "up")
 	press(t, m, "enter")
-	if m.status != tr(tDefaultStoreChecking) {
-		t.Errorf("status = %q, want the check to be named", m.status)
+	if m.said() != tr(tDefaultStoreChecking) {
+		t.Errorf("status = %q, want the check to be named", m.said())
 	}
 	wantStored(t, store, config.CredentialTypeVault)
 }

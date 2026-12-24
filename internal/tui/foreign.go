@@ -61,7 +61,7 @@ func (msg configCheckedMsg) apply(m *Model) tea.Cmd {
 	case msg.rev == m.rev:
 		m.dropForeignNote()
 	case !m.idle():
-		m.noteForeign(&m.status, tr(tForeignPending, name))
+		m.noteForeign(&m.warning, tr(tForeignPending, name))
 	default:
 		m.dropForeignNote()
 		m.cfg, m.rev, m.configExists = msg.cfg, msg.rev, msg.rev != config.RevisionAbsent
@@ -71,10 +71,10 @@ func (msg configCheckedMsg) apply(m *Model) tea.Cmd {
 	return nil
 }
 
-// noteForeign puts text into the message line dst. A note already given returns only to an empty line, so a
+// noteForeign puts text into dst, a message that stays. A note already given returns only where nothing is said, so a
 // later message is not overwritten at every tick.
 func (m *Model) noteForeign(dst *string, text string) {
-	if text == m.foreignNote && (m.status != "" || m.fail != "") {
+	if text == m.foreignNote && (m.said() != "" || m.fail != "") {
 		return
 	}
 	m.dropForeignNote()
@@ -86,8 +86,8 @@ func (m *Model) dropForeignNote() {
 	if m.foreignNote == "" {
 		return
 	}
-	if m.status == m.foreignNote {
-		m.status = ""
+	if m.warning == m.foreignNote {
+		m.warning = ""
 	}
 	if m.fail == m.foreignNote {
 		m.fail = ""
