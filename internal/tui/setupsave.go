@@ -37,11 +37,8 @@ func (m *Model) finishSetupSave(proof manage.AdminProof) tea.Cmd {
 	if offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault()); err != nil || !offerNeeded {
 		return m.saveSetup(proof, nil)
 	}
-	m.openVaultOffer(
-		tVaultOfferTitle,
-		vaultFirstSecretHint(),
-		true,
-		func(offer vault.PassphraseFunc) tea.Cmd { return m.saveSetup(proof, offer) },
+	m.openNewVaultOffer(
+		func(offer func(string) (string, error)) tea.Cmd { return m.saveSetup(proof, offer) },
 		func() tea.Cmd { m.screen = screenSummary; m.say(tr(tCancelled)); return nil },
 	)
 	return nil

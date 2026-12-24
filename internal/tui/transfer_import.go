@@ -479,10 +479,7 @@ func (m *Model) beginImportWrite(proof manage.AdminProof) tea.Cmd {
 			return nil
 		}
 		if offerNeeded {
-			m.openVaultOfferFor(
-				tVaultOfferTitle,
-				vaultFirstSecretHint(),
-				true,
+			m.openNewVaultOffer(
 				func(offer func(string) (string, error)) tea.Cmd {
 					m.screen = screenTransfer
 					return m.runImport(proof, offer)

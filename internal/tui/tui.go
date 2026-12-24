@@ -652,6 +652,8 @@ type Model struct {
 	firstStart bool
 	firstVault *firstVault
 	vaultBusy  bool
+	// newVault is set while a write that may create the vault awaits its hand-off (see handOverNewVault).
+	newVault bool
 	// vaultVisit counts every time a form or a section is left, so a passphrase check started in the vault form
 	// can tell that its form was left meanwhile.
 	vaultVisit int
@@ -980,7 +982,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case placedMsg:
 		return m, m.handlePlaced(msg)
 	case writtenMsg:
-		return m, m.handleWritten(msg)
+		return m, m.handOverNewVault(m.handleWritten(msg))
 	case credentialDeletedMsg:
 		return m, m.handleCredentialDeleted(msg)
 	case vaultActionMsg:
@@ -994,21 +996,21 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case importPlannedMsg:
 		return m, m.handleImportPlanned(msg)
 	case importDoneMsg:
-		return m, m.handleImportDone(msg)
+		return m, m.handOverNewVault(m.handleImportDone(msg))
 	case importApprovedMsg:
 		return m, m.handleImportApproved(msg)
 	case planVaultMigrateMsg:
 		return m, m.handlePlannedVaultMigrate(msg)
 	case vaultMigrateWrittenMsg:
-		return m, m.handleVaultMigrateWritten(msg)
+		return m, m.handOverNewVault(m.handleVaultMigrateWritten(msg))
 	case renameAnswer:
 		return m, msg.apply(m)
 	case setupSavedMsg:
-		return m, m.setupSaved(msg)
+		return m, m.handOverNewVault(m.setupSaved(msg))
 	case payloadSavedMsg:
-		return m, m.handlePayloadSaved(msg)
+		return m, m.handOverNewVault(m.handlePayloadSaved(msg))
 	case approvalSweepMsg:
-		return m, m.handleApprovalSweep(msg)
+		return m, m.handOverNewVault(m.handleApprovalSweep(msg))
 	case approvalActionMsg:
 		return m, m.handleApprovalAction(msg)
 	case loopMsg:

@@ -248,11 +248,8 @@ func (m *Model) commitToVault(proof manage.AdminProof, commit func(vault.Passphr
 	case !offerNeeded:
 		return commit(nil)
 	}
-	m.openVaultOffer(
-		tVaultOfferTitle,
-		vaultFirstSecretHint(),
-		true,
-		func(offer vault.PassphraseFunc) tea.Cmd { m.screen = screenForm; return commit(offer) },
+	m.openNewVaultOffer(
+		func(offer func(string) (string, error)) tea.Cmd { m.screen = screenForm; return commit(offer) },
 		func() tea.Cmd { m.screen = screenForm; m.say(tr(tCancelled)); return nil },
 	)
 	return nil

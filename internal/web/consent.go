@@ -46,7 +46,11 @@ func (s *Server) withAdminProof(next func(w http.ResponseWriter, r *http.Request
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		missing := manage.VaultMissing(s.vault)
 		next(w, r, grant)
+		if missing && !manage.VaultMissing(s.vault) {
+			s.handOverNewVault() // the write stored the first secret, even if it failed afterwards
+		}
 	})
 }
 
