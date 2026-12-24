@@ -125,7 +125,7 @@ func TestOwnDeviceDuringTheSetup(t *testing.T) {
 		cfg, err := w.store.Load()
 		mustNoError(t, err)
 		if cfg.Services["nas"].CACertificates != device.pem() || !isApproved(t, w.dir, certTrustPassphrase, cfg, "lister") {
-			t.Errorf("saved %v: service %+v, status %q, want the certificate and the approval", saved, cfg.Services["nas"], w.m.status)
+			t.Errorf("saved %v: service %+v, status %q, want the certificate and the approval", saved, cfg.Services["nas"], w.m.said())
 		}
 		pump(t, w.m, "t")
 		if w.m.testClass != provider.ClassOK || w.m.device != nil {

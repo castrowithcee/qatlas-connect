@@ -109,7 +109,7 @@ func (m *Model) selftestUnavailable() string {
 // reports on a channel, from which one command at a time reads the next event.
 func (m *Model) startSelftest(name string) tea.Cmd {
 	if reason := m.selftestUnavailable(); reason != "" {
-		m.status = reason
+		m.warn(reason)
 		return nil
 	}
 	from := m.screen

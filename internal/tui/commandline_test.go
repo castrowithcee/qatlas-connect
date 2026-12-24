@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -266,7 +265,7 @@ func TestUnknownAndImpossibleCommandsSayWhy(t *testing.T) {
 	pump(t, m, ":")
 	typeText(t, m, "frobnicate")
 	pump(t, m, "enter")
-	if !cmdlineOpen(m) || !strings.Contains(screenOf(m), `unknown command "frobnicate"`) {
+	if !cmdlineOpen(m) || !strings.Contains(screenOf(m), `Unknown command "frobnicate"`) {
 		t.Fatalf("unknown command:\n%s", screenOf(m))
 	}
 	press(t, m, "esc")
@@ -345,7 +344,7 @@ func TestPaletteIsAnOverlayAtTheTopWithPlaceholderAndShortcuts(t *testing.T) {
 		}
 	}
 	for _, l := range lines {
-		if strings.Contains(l, "Open Connections") && !strings.HasSuffix(strings.TrimRight(l, " │"), "3") {
+		if strings.Contains(l, "Open Connections") && !strings.HasSuffix(strings.TrimRight(l, " │▐▕"), "3") {
 			t.Errorf("shortcut not at the right: %q", l)
 		}
 	}
@@ -366,8 +365,8 @@ func TestPaletteShowsItsPositionWhereNotAllMatchesShow(t *testing.T) {
 	if n <= 12 {
 		t.Fatalf("%d commands fit the line at once; the test needs more", n)
 	}
-	if want := fmt.Sprintf("1-12 of %d", n); !strings.Contains(ansi.Strip(m.render()), want) {
-		t.Errorf("the command line lacks the position %q:\n%s", want, ansi.Strip(m.render()))
+	if !hasPosition(m.render()) {
+		t.Errorf("the command line lacks the scroll bar:\n%s", ansi.Strip(m.render()))
 	}
 }
 

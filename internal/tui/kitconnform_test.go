@@ -118,11 +118,11 @@ func TestKitFormEffectsTickInTheRow(t *testing.T) {
 		t.Fatalf("the effects of wiki-docs read %q, want read, create", got)
 	}
 	press(t, m, firstKey(t, actSpace))
-	if got := m.fieldValue(effectsLabel); got != "" || !slices.Equal(ticks(), []kittui.ChoiceID{choiceRef(0)}) {
+	if got := m.fieldValue(effectsLabel); got != "" || !slices.Equal(ticks(), []kittui.ChoiceID{choiceRef(m.field(effectsLabel).choices, 0)}) {
 		t.Fatalf("ticking default leaves the effects %q and the ticks %v, want default alone", got, ticks())
 	}
 	press(t, m, firstKey(t, actRight), firstKey(t, actSpace))
-	if got := m.fieldValue(effectsLabel); got != "read" || !slices.Equal(ticks(), []kittui.ChoiceID{choiceRef(1)}) {
+	if got := m.fieldValue(effectsLabel); got != "read" || !slices.Equal(ticks(), []kittui.ChoiceID{choiceRef(m.field(effectsLabel).choices, 1)}) {
 		t.Fatalf("ticking read leaves the effects %q and the ticks %v, want read alone", got, ticks())
 	}
 	// The cursor stayed on read, so the next value is create.
@@ -177,14 +177,14 @@ func TestKitFormDependentRowsFollowTheirChoice(t *testing.T) {
 	m := sizedModel(groupModel(t), 140, 40)
 	openConnection(t, m, "wiki-docs")
 	focusField(t, m, accessLabel)
-	press(t, m, firstKey(t, actRight))
+	stepChoice(t, m, 1)
 	m.render()
 	kinds := kitKinds(t, m)
 	if _, ok := kinds[effectsLabel]; ok || kinds[toolListLabel] != kittui.FieldList {
 		t.Errorf("selected tools shows the rows %v, want the tool list without effects", kinds)
 	}
 	focusField(t, m, stateLabel)
-	press(t, m, firstKey(t, actRight))
+	stepChoice(t, m, 1)
 	m.render()
 	if _, ok := kitKinds(t, m)[activeForLabel]; ok || m.fieldValue(stateLabel) != stateDisabled {
 		t.Errorf("a disabled connection still shows its active-for row")

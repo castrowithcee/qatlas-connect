@@ -56,15 +56,15 @@ func TestStateRowSwitchesAndSaves(t *testing.T) {
 	if got := m.fieldValue(stateLabel); got != stateDisabled {
 		t.Fatalf("state row = %q, want %q", got, stateDisabled)
 	}
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	if got := m.fieldValue(stateLabel); got != stateActive {
 		t.Fatalf("state row after left = %q, want %q", got, stateActive)
 	}
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if got := m.fieldValue(stateLabel); got != stateDisabled {
 		t.Fatalf("state row after right = %q, want %q", got, stateDisabled)
 	}
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	pump(t, m, "f2")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
@@ -76,7 +76,7 @@ func TestStateRowSwitchesAndSaves(t *testing.T) {
 
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, stateLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	pump(t, m, "f2")
 	if !savedConfig(t, path).Connections["wiki"].Disabled {
 		t.Fatalf("switching the row to disabled and saving did not disable the connection")

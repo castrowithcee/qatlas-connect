@@ -18,8 +18,8 @@ func (m *Model) quitBlocker() (textID, bool) {
 func (m *Model) holdQuit(hint string) bool {
 	id, blocked := m.quitBlocker()
 	if blocked {
-		m.status = tr(id) + hint
-		m.quitNotice = m.status
+		m.warn(tr(id) + hint)
+		m.quitNotice = m.warning
 	}
 	return blocked
 }
@@ -29,8 +29,8 @@ func (m *Model) settleQuit() {
 	if _, blocked := m.quitBlocker(); blocked {
 		return
 	}
-	if m.quitNotice != "" && m.status == m.quitNotice {
-		m.status = ""
+	if m.quitNotice != "" && m.warning == m.quitNotice {
+		m.warning = ""
 	}
 	m.quitNotice, m.quitArmed = "", false
 }
@@ -97,10 +97,10 @@ func (m *Model) waitsForRun() bool {
 		m.st.quitWhenDone = true
 	case m.export != nil && m.export.writing:
 		// The file is being written; quitting now could leave it half done.
-		m.status = tr(tQuitWaitExport)
+		m.say(tr(tQuitWaitExport))
 	case m.imp != nil && m.imp.working != "":
 		// The configuration and the secrets are being written; quitting now could leave them half done.
-		m.status = tr(map[string]textID{"reading": tQuitWaitImportRead, "writing": tQuitWaitImportWritten}[m.imp.working])
+		m.say(tr(map[string]textID{"reading": tQuitWaitImportRead, "writing": tQuitWaitImportWritten}[m.imp.working]))
 	default:
 		return false
 	}

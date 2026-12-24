@@ -72,8 +72,8 @@ func TestTheMaximumUnlockDurationEndsAKeyWithoutAVaultProcess(t *testing.T) {
 	if m.AdminSessionActive() {
 		t.Error("the admin session outlived the key")
 	}
-	if m.status != tr(tVaultMaxUnlockReached) {
-		t.Errorf("status = %q, want %q", m.status, tr(tVaultMaxUnlockReached))
+	if m.said() != tr(tVaultMaxUnlockReached) {
+		t.Errorf("status = %q, want %q", m.said(), tr(tVaultMaxUnlockReached))
 	}
 	if got := shown(m.vaultHeaderText()); !strings.Contains(got, "vault locked") {
 		t.Errorf("header = %q, want it locked", got)

@@ -32,7 +32,7 @@ connections:
     description: read-only account on the team wiki
 defaults:
   connections:
-    knowledge: wiki
+    bookstack: wiki
 `
 
 func writeConfig(t *testing.T, content string) string {

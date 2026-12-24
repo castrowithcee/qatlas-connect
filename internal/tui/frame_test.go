@@ -46,16 +46,22 @@ func drawnFrame(m *Model) []string {
 	return strings.Split(view, "\n")
 }
 
-// headerLine, tabLine and subTabLine are the first lines of the frame, footerText its last one or two.
+// headerLine, tabLine and subTabLine are the first lines of the frame.
 func headerLine(m *Model) string { return drawnFrame(m)[0] }
 func tabLine(m *Model) string    { return drawnFrame(m)[1] }
 func subTabLine(m *Model) string { return drawnFrame(m)[2] }
+
+// footerText is the key lines of the footer without the rule above them.
 func footerText(m *Model) string {
 	lines := drawnFrame(m)
-	return strings.Join(lines[m.top+m.height:], "\n")
+	footer := lines[m.top+m.height:]
+	if len(footer) > 1 && strings.Trim(ansi.Strip(footer[0]), "─-") == "" {
+		footer = footer[1:]
+	}
+	return strings.Join(footer, "\n")
 }
 
-// footerRows is the number of rows below the workspace, which the footer takes.
+// footerRows is the number of rows below the workspace, which the footer takes: the rule and one or two lines.
 func footerRows(m *Model) int { return m.termHeight - m.top - m.height }
 
 // The footer takes the last line of the screen, or the last two, at every size and in every vault state, and
@@ -76,7 +82,7 @@ func TestFooterIsTheLastLineAtEverySize(t *testing.T) {
 						t.Fatalf("view has %d lines, want %d:\n%s", len(lines), size.height, view)
 					}
 					rows := footerRows(m)
-					if rows < 1 || rows > 2 {
+					if rows < 1 || rows > 3 {
 						t.Fatalf("the footer takes %d rows", rows)
 					}
 					if foot := strings.Join(lines[len(lines)-rows:], "\n"); !namesHelp(foot) {
@@ -108,7 +114,7 @@ func TestEverySectionFitsTheSmallestSizeWithAStatusNote(t *testing.T) {
 					height := minimumHeight
 					m.Update(tea.WindowSizeMsg{Width: minimumWidth, Height: height})
 					m.section, m.screen = s, screenNav
-					m.status = tr(tCancelled)
+					m.say(tr(tCancelled))
 					view := m.render()
 					if strings.Contains(view, tr(tResizeTitle)) {
 						t.Fatalf("the resize notice at %dx%d:\n%s", minimumWidth, height, view)
@@ -140,7 +146,7 @@ func TestHeaderNamesEveryStateAndTheHeightFollows(t *testing.T) {
 				if !strings.Contains(header, "Qatlas") {
 					t.Errorf("header %q lacks the name", header)
 				}
-				if rows := footerRows(m); rows < 1 || rows > 2 {
+				if rows := footerRows(m); rows < 1 || rows > 3 {
 					t.Errorf("workspace height %d leaves %d rows for the footer", m.height, rows)
 				}
 			})
@@ -169,7 +175,7 @@ func TestHeaderNamesEveryStateAndTheHeightFollows(t *testing.T) {
 			}
 			view := unlocked.render()
 			lines := strings.Split(view, "\n")
-			if rows := footerRows(unlocked); len(lines) != 30 || rows < 1 || rows > 2 || !namesHelp(strings.Join(lines[30-rows:], "\n")) {
+			if rows := footerRows(unlocked); len(lines) != 30 || rows < 1 || rows > 3 || !namesHelp(strings.Join(lines[30-rows:], "\n")) {
 				t.Errorf("width %d, %s: the footer is not at the end:\n%s", width, step.name, view)
 			}
 		}
@@ -216,11 +222,12 @@ func TestStatusAndErrorStayVisible(t *testing.T) {
 		m, _, _ := newModel(t)
 		m.Update(tea.WindowSizeMsg{Width: size.width, Height: size.height})
 		openSectionByName(t, m, sectionServices)
-		m.status = "saved"
+		m.say("saved")
 		if view := m.render(); !strings.Contains(view, "saved") {
 			t.Errorf("%dx%d: the status is gone:\n%s", size.width, size.height, view)
 		}
-		m.status, m.fail = "", "something failed"
+		m.unsay()
+		m.fail = "something failed"
 		view := m.render()
 		if flat := flatText(view); !strings.Contains(flat, "something failed") {
 			t.Errorf("%dx%d: the error is gone:\n%s", size.width, size.height, view)

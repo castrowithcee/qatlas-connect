@@ -120,7 +120,7 @@ func (m *Model) updateTargets(key tea.KeyPressMsg) tea.Cmd {
 		metadata := m.targetMetadata()
 		// A provider that takes one target still takes exclusions, where it declares them.
 		if !metadata.Multiple && len(m.targetList.all) > 0 && !metadata.Excludes() {
-			m.status = ""
+			m.unsay()
 			m.fail = tr(tTargetThisProviderTakesOneOnly,
 				metadata.Label)
 			return nil
@@ -274,7 +274,7 @@ func (m *Model) targetProblem(value string, index int) string {
 // hold it yet. A refused target stays typed with the reason.
 func (m *Model) takeTarget() {
 	value := strings.TrimSpace(m.targetInput.Value())
-	m.status = ""
+	m.unsay()
 	if problem := m.targetProblem(value, m.targetEdit); problem != "" {
 		m.fail = problem
 		return
@@ -337,7 +337,7 @@ func (m *Model) answerTargetRemove(act action) tea.Cmd {
 		return m.updateTargets(save)
 	}
 	m.targetRemove = false
-	m.status = tr(tTargetTargetKept)
+	m.done(tr(tTargetTargetKept))
 	return nil
 }
 
@@ -352,7 +352,7 @@ func (m *Model) removeTarget() {
 	delete(m.targetExcluded, target)
 	m.targetList.all = entries
 	m.showTargets(i)
-	m.status = tr(tPathRemoved, target)
+	m.say(tr(tPathRemoved, target))
 }
 
 // targetsView draws the target list screen: its frame, and between them as many targets as fit.

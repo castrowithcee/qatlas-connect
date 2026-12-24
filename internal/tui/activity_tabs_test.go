@@ -200,7 +200,7 @@ func TestLogsCompactFrameLeavesTheSummaryHelpToTheInfoKey(t *testing.T) {
 			m := f.model(false, "2000-01-01")
 			m.Update(tea.WindowSizeMsg{Width: minimumWidth, Height: minimumHeight})
 			m.setLogTab(logTabDetails)
-			m.status = tr(tCancelled)
+			m.say(tr(tCancelled))
 			view := ansi.Strip(m.render())
 			assertViewFits(t, view, minimumWidth, minimumHeight)
 			// The bar takes one line, so an empty screen keeps its full frame with the reason.

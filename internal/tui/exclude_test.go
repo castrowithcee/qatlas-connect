@@ -201,7 +201,7 @@ func TestNoSwitchWithoutAnExclusionDeclaration(t *testing.T) {
 	openConnection(t, m, "plain")
 	openTargetList(t, m)
 	press(t, m, " ")
-	if len(m.targetExcluded) != 0 || m.status != "" || strings.Contains(screenOf(m), "exclu") || strings.Contains(screenOf(m), "space switch") {
+	if len(m.targetExcluded) != 0 || m.said() != "" || strings.Contains(screenOf(m), "exclu") || strings.Contains(screenOf(m), "space switch") {
 		t.Fatalf("a provider without exclusions shows the switch:\n%s", screenOf(m))
 	}
 	press(t, m, "n")

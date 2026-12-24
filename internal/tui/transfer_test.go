@@ -32,7 +32,7 @@ func (v *exportViews) pump(keys ...string) {
 	v.t.Helper()
 	for _, k := range keys {
 		pump(v.t, v.m, k)
-		v.views = append(v.views, v.m.render(), screenOf(v.m), v.m.status, v.m.fail)
+		v.views = append(v.views, v.m.render(), screenOf(v.m), v.m.said(), v.m.fail)
 	}
 }
 
@@ -214,8 +214,8 @@ func TestExportWithoutSecretsWritesTheFileAfterThePreview(t *testing.T) {
 		t.Errorf("the result is wrong:\n%s", view)
 	}
 	v.pump("enter")
-	if m.screen != screenList || m.export != nil || !strings.Contains(m.status, "Exported to") {
-		t.Fatalf("enter on the result = screen %v status %q, want the list", m.screen, m.status)
+	if m.screen != screenList || m.export != nil || !strings.Contains(m.said(), "Exported to") {
+		t.Fatalf("enter on the result = screen %v status %q, want the list", m.screen, m.said())
 	}
 }
 
@@ -322,8 +322,8 @@ func TestEscGoesOneStepBackAndCancelsOnTheFirstWithoutAFile(t *testing.T) {
 				t.Fatalf("esc on the question = screen %v, want the selection with its ticks", m.screen)
 			}
 			v.pump("esc", "d")
-			if m.screen != screenList || m.export != nil || !strings.Contains(m.status, "nothing was exported") {
-				t.Fatalf("d = screen %v status %q, want the list", m.screen, m.status)
+			if m.screen != screenList || m.export != nil || !strings.Contains(m.said(), "nothing was exported") {
+				t.Fatalf("d = screen %v status %q, want the list", m.screen, m.said())
 			}
 			if _, err := os.Stat(path); err == nil {
 				t.Fatal("a file was written")
@@ -337,8 +337,8 @@ func TestEscOnTheFirstStepWithoutTicksCancelsAtOnce(t *testing.T) {
 	m := v.m
 	v.startExport("")
 	v.pump("esc")
-	if m.screen != screenList || m.export != nil || !strings.Contains(m.status, "nothing was exported") {
-		t.Fatalf("esc = screen %v status %q, want the list", m.screen, m.status)
+	if m.screen != screenList || m.export != nil || !strings.Contains(m.said(), "nothing was exported") {
+		t.Fatalf("esc = screen %v status %q, want the list", m.screen, m.said())
 	}
 	v.startExport("")
 	v.pump("up", " ", " ", "esc")
@@ -370,8 +370,8 @@ func TestExportLeaveQuestionF2GoesOnAndCtrlCAsksOnADirtyExport(t *testing.T) {
 	}
 	m.export.writing = true
 	_, cmd := m.Update(keyMsg("ctrl+c"))
-	if cmd != nil || m.screen != screenTransfer || !strings.Contains(m.status, "Wait until the export is written") {
-		t.Fatalf("ctrl+c while writing = screen %v status %q, want it ignored", m.screen, m.status)
+	if cmd != nil || m.screen != screenTransfer || !strings.Contains(m.said(), "Wait until the export is written") {
+		t.Fatalf("ctrl+c while writing = screen %v status %q, want it ignored", m.screen, m.said())
 	}
 	m.export.writing = false
 	v.pump("f2")

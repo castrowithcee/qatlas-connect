@@ -47,7 +47,7 @@ func TestRebindingAKeyWritesTheSameFileForEveryVersion(t *testing.T) {
 		data, err := os.ReadFile(path)
 		mustNoError(t, err)
 		if string(data) != tc.want {
-			t.Errorf("%s: tui.yaml =\n%q\nwant\n%q (status %q fail %q)", tc.name, data, tc.want, m.status, m.fail)
+			t.Errorf("%s: tui.yaml =\n%q\nwant\n%q (status %q fail %q)", tc.name, data, tc.want, m.said(), m.fail)
 		}
 		again, warnings := kitprefs.LoadWarnings(path, PrefsSchema())
 		if !reflect.DeepEqual(again, m.prefs) || len(warnings) != 0 || again.Keys[actHelp] != "f6" {
@@ -105,8 +105,15 @@ func TestSettingsFormsRunOnTheKitForm(t *testing.T) {
 		if m.kf == nil || m.screen != screenForm {
 			t.Fatalf("%s: the form does not run on the kit form", s.key())
 		}
-		if save := strings.Contains(plain, "[ F2 save ]"); save == s.runsOnly() || !strings.Contains(plain, "[ esc back ]") {
-			t.Errorf("%s: buttons do not fit the page:\n%s", s.key(), plain)
+		// The form of a new entry shows its save bar from the start, a page of settings once something changed.
+		if save := strings.Contains(plain, " F2 save "); save != (s == sectionDefaults) || !strings.Contains(plain, "esc ") {
+			t.Errorf("%s: the buttons or the way out do not fit the page:\n%s", s.key(), plain)
+		}
+		if s == sectionGeneral {
+			stepChoice(t, m, 1)
+			if plain = ansi.Strip(m.render()); !strings.Contains(plain, " F2 save ") || !strings.Contains(plain, " esc discard ") {
+				t.Errorf("a changed page shows no save bar:\n%s", plain)
+			}
 		}
 	}
 }
@@ -131,9 +138,9 @@ func TestAPagePreviewDrawsNoFocusAndAClickOnlyFocuses(t *testing.T) {
 	}
 }
 
-// A click on a key row takes a key from the second click on, as enter does; the key line and the status say
+// A double click on a key row takes a key, as enter does, and a click only marks it; the key line and the status say
 // so, and the mouse rests until the key is taken.
-func TestAKeyRowTakesAKeyFromTheSecondClick(t *testing.T) {
+func TestAKeyRowTakesAKeyWithADoubleClick(t *testing.T) {
 	keepKeys(t)
 	m, _ := lockedVaultModel(t)
 	sizedModel(m, 140, 40)
@@ -143,9 +150,9 @@ func TestAKeyRowTakesAKeyFromTheSecondClick(t *testing.T) {
 		t.Fatalf("the first click: capture %v focus %q", m.keyCapture(), m.fields[m.focus].label)
 	}
 	// The focused row moves where the form scrolls to it, so its target is read again.
-	clickTarget(t, m, formTarget(t, m, formFieldItem+"save key"))
-	if !m.keyCapture() || !strings.Contains(m.status, "Press the new key") {
-		t.Fatalf("the second click: capture %v status %q", m.keyCapture(), m.status)
+	doubleClick(t, func() { clickTarget(t, m, formTarget(t, m, formFieldItem+"save key")) })
+	if !m.keyCapture() || !strings.Contains(m.said(), "Press the new key") {
+		t.Fatalf("the double click: capture %v status %q", m.keyCapture(), m.said())
 	}
 	press(t, m, "f7")
 	if m.keyCapture() || m.fieldValue("save key") != "f7" || !strings.Contains(ansi.Strip(m.render()), "F7") {
@@ -162,7 +169,7 @@ func TestVaultActionClicksAskFirstAndLeakNoPassphrase(t *testing.T) {
 	openVaultSection(t, m)
 	var seen strings.Builder
 	keep := func() {
-		seen.WriteString(m.render() + m.status + m.fail + m.busy + m.formState())
+		seen.WriteString(m.render() + m.said() + m.fail + m.busy + m.formState())
 		if m.kf != nil {
 			seen.WriteString(m.kitFormState())
 		}
@@ -218,7 +225,7 @@ func TestVaultSettingsSaveButtonNeedsTheAdminSession(t *testing.T) {
 	focusRole(t, m, "log retention")
 	clearField(t, m)
 	typeText(t, m, "30")
-	clickTarget(t, m, formTarget(t, m, formButtonItem+"0"))
+	clickTarget(t, m, formButton(t, m, actSave))
 	if m.screen != screenAdminAuth {
 		t.Fatalf("the save button without an admin session = screen %v, want the admin dialog", m.screen)
 	}

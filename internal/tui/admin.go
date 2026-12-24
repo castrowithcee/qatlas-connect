@@ -60,7 +60,7 @@ type adminVerifiedMsg struct {
 func (m *Model) requireAdmin(action func() tea.Cmd) tea.Cmd {
 	// A rename in flight rewrites entries and secrets that any other change could meet halfway.
 	if m.renaming {
-		m.status = tr(tChangeWait, m.busy)
+		m.say(tr(tChangeWait, m.busy))
 		return nil
 	}
 	required, locked, err := manage.AdminRequired(m.secrets.Vault())
@@ -100,7 +100,7 @@ func (m *Model) answerAdminAuth(act action) tea.Cmd {
 	case actBack:
 		m.adminAuth = nil
 		m.screen = a.back
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 	case actEnter:
 		if m.vaultBusy {
 			// The scrypt work of an earlier attempt on this very dialog is still running: starting a second

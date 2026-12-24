@@ -66,7 +66,7 @@ func (m *Model) openVaultForm() tea.Cmd {
 	m.screen = screenForm
 	m.fields = m.vaultFields()
 	m.focus = m.firstEditable()
-	m.pristine = m.formState()
+	m.keepPristine()
 	return nil
 }
 
@@ -79,7 +79,7 @@ func (m *Model) rebuildVaultRows() {
 	}
 	m.fields = m.vaultFields()
 	m.focus = m.firstEditable()
-	m.pristine = m.formState()
+	m.keepPristine()
 }
 
 // vaultFields builds the rows of the vault form: the state, the actions that apply to it, and the vault
@@ -282,10 +282,8 @@ func (m *Model) writeVaultSettings(next shownSettings) tea.Cmd {
 	m.RefreshAdminTimeout()
 	m.refreshLogRetention()
 	m.clearMessages()
-	m.status = tr(tSaved)
-	if note != "" {
-		m.status += "; " + note
-	}
+	m.done(tr(tSaved))
+	m.addWarning(note)
 	return m.openVaultForm()
 }
 
@@ -297,7 +295,7 @@ func (m *Model) runVaultActionField(action string) tea.Cmd {
 	if m.vaultBusy {
 		// A vault write, or the prompt that may lead to one, is already in flight: starting a second one
 		// here would race it over the same files.
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 	switch action {
@@ -317,7 +315,7 @@ func (m *Model) runVaultActionField(action string) tea.Cmd {
 // cancelVaultPrompt is the cancel callback every vault settings prompt shares: back to the form, unchanged.
 func (m *Model) cancelVaultPrompt() tea.Cmd {
 	m.screen = screenForm
-	m.status = tr(tCancelled)
+	m.say(tr(tCancelled))
 	return nil
 }
 
@@ -395,10 +393,8 @@ func (m *Model) handleVaultAction(msg vaultActionMsg) tea.Cmd {
 			m.fail += "; " + msg.procNote
 		}
 	} else {
-		m.status = vaultActionDone(msg.action)
-		if msg.procNote != "" {
-			m.status += "; " + msg.procNote
-		}
+		m.done(vaultActionDone(msg.action))
+		m.addWarning(msg.procNote)
 		// Encrypting the vault or changing its passphrase is
 		// every bit the proof of admin requireAdmin's own dialog asks for (see startAdminSession): a person
 		// who just typed the vault's passphrase for one of these must not be asked for it again a moment

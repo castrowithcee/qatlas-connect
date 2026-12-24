@@ -53,8 +53,8 @@ func TestCtrlLEndsAReplacedVaultProcessBeforeStartingOne(t *testing.T) {
 	if !replaced.Ended(5 * time.Second) {
 		t.Fatal("the replaced vault process was not ended")
 	}
-	if want := "Ended the vault process (pid " + strconv.Itoa(replaced.PID) + ")"; !strings.Contains(m.status, want) {
-		t.Errorf("status = %q, want %q", m.status, want)
+	if want := "Ended the vault process (pid " + strconv.Itoa(replaced.PID) + ")"; !strings.Contains(m.said(), want) {
+		t.Errorf("status = %q, want %q", m.said(), want)
 	}
 	client, err := vaultproc.ProcessClientOf(m.secrets.Vault())
 	if err != nil {

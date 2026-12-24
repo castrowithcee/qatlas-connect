@@ -155,9 +155,8 @@ func (m *Model) updateMenu(key tea.KeyPressMsg) tea.Cmd {
 }
 
 // clickMenu gives a click or a notch of the wheel to the open overlay, which holds the only targets.
-func (m *Model) clickMenu(msg tea.MouseMsg) tea.Cmd {
-	r := kit.NewMouseMap(m.menuTargets, true).Handle(msg)
-	if _, ok := msg.(tea.MouseWheelMsg); ok {
+func (m *Model) clickMenu(r kit.MouseResult) tea.Cmd {
+	if r.WheelSteps != 0 {
 		m.menu.Wheel(r.WheelSteps)
 		return nil
 	}
@@ -193,7 +192,8 @@ func (m *Model) menuView() string {
 		return view
 	}
 	spec := m.spec
-	spec.Back, spec.Footer, spec.Input = nil, m.menu.Hints(), kit.InputNavigation
+	spec.Footer, spec.Input = m.menu.Hints(), kit.InputNavigation
+	m.shownSpec = spec
 	frame := m.kitFrame()
 	room := frame.Workspace(spec)
 	body, bodyTargets := m.menu.View(styles.Styles, room.Width, room.Height)
