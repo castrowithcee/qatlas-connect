@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -258,5 +259,17 @@ func TestDetailPaneIsLeftOutBelowItsWidth(t *testing.T) {
 	}
 	if strings.Contains(ansi.Strip(screenOf(m)), "[Overview]") {
 		t.Errorf("a pane shows below its width")
+	}
+}
+
+// A credential that a connection only releases is used by it: deleting it is refused with that name.
+func TestConnectionsOfCountsAReleasedCredential(t *testing.T) {
+	m := &Model{section: sectionCredentials, cfg: &config.Config{Connections: map[string]config.Connection{
+		"own":       {Credential: "shared"},
+		"releasing": {Credential: "other", ForwardSecrets: []string{"shared"}},
+		"unrelated": {Credential: "other"},
+	}}}
+	if got := m.connectionsOf("shared"); !slices.Equal(got, []string{"own", "releasing"}) {
+		t.Errorf("connectionsOf() = %v", got)
 	}
 }

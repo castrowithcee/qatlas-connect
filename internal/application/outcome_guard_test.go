@@ -39,7 +39,7 @@ var notCarried = map[string][]string{
 		"internal/capability.DuplicateError", "internal/capability.VersionConflictError",
 	},
 	"raised only by the connection test of a provider": {
-		"internal/provider/mail.ServerError",
+		"internal/provider.TestFailure",
 	},
 	"raised only while a person browses targets": {
 		"internal/config.ErrTargetBrowseUnsupported",

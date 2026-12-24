@@ -20,7 +20,7 @@ While it runs, {back} cancels it and nothing is reported. A test that cannot run
 The result opens as a message under the name of the connection.
 
 - `[ok]` says that the service accepted the connection.
-- `[failed]` names a class of failure and explains it in plain words, for example that the server did not answer, that it rejected the credential or that the secure connection failed. For some failures, the message adds the link to the setup guide of the provider, which tells you what the token needs.
+- `[failed]` names a class of failure and explains it in plain words, for example that the server did not answer, that it rejected the credential or that the secure connection failed. Where the provider uses more than one server, the explanation may name each one that failed and why, always in English. For some failures, the message adds the link to the setup guide of the provider, which tells you what the token needs.
 
 {enter} or {back} closes the message. Other keys act only once the message is closed.
 

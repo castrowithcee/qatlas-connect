@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -54,6 +55,10 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 // the way every other error this package displays is (see s.redact): never a secret, whatever the provider
 // answered with. The explanation of a failed class is provider.Explain, the same text internal/tui shows.
 func testResultText(class provider.Class, err error, providerName string, redact func(string) string) string {
+	var failed *provider.TestFailure
+	if errors.As(err, &failed) {
+		return fmt.Sprintf("Test failed (%s): %s", class, redact(failed.Text))
+	}
 	if err != nil {
 		return "Connection test could not run: " + redact(err.Error())
 	}
