@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
@@ -478,6 +479,13 @@ func connectionTester(store *config.Store, opts *Options, reg *capability.Regist
 		secrets, err := opts.resolver()
 		if err != nil {
 			return "", err
+		}
+		if invokeInVaultProcess && secrets.RunsInVaultProcess(resolved, nil) {
+			path, err := absConfigPath(opts)
+			if err != nil {
+				return "", err
+			}
+			return application.TestInVaultProcess(ctx, secrets, resolved, path)
 		}
 		return reg.TestConnection(ctx, resolved, secrets, opts.Redactor)
 	}
