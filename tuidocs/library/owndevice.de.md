@@ -10,7 +10,7 @@ Diese Frage kommt, wenn eine Connection scheitert, weil dein System das Zertifik
 
 - Wenn du eine Connection testest, in der geführten Einrichtung oder bei der Auswahl der Ziele, und die Adresse des Service am Zertifikat scheitert.
 - Nur wenn die Adresse des Service ausschließlich auf private Adressen zeigt, etwa auf ein Gerät in deinem Heimnetz oder auf diesem Computer. Bei jeder anderen Adresse kommt die Frage nie. Du bekommst stattdessen einen Hinweis, und die Verbindung bleibt abgelehnt.
-- Auch dann, wenn der Service schon ein Zertifikat hat und das Gerät jetzt ein anderes zeigt. Die Frage sagt dann zuerst, dass sich das Zertifikat geändert hat, etwa nach einem Update oder einer Neueinrichtung des Geräts.
+- Auch dann, wenn der Service schon ein Zertifikat hat und das Gerät jetzt ein anderes zeigt. Ersetzt ein Ja das bisherige, sagt die Frage zuerst, dass sich das Zertifikat geändert hat, etwa nach einem Update oder einer Neueinrichtung des Geräts. Bleibt das bisherige für eine andere Adresse des Service nötig, warnt sie, dass der Service schon einem Zertifikat vertraut und diese Adresse ein anderes zeigt.
 - Ein Service mit mehreren Adressen, etwa eine zum Empfangen und eine zum Senden, wird Adresse für Adresse gefragt. Die Frage nennt die Adresse und wozu sie dient. Ein Nein speichert für diese Adresse nichts, und nach der nächsten wird trotzdem gefragt. Zeigt eine andere Adresse dasselbe Zertifikat, vertraut ein Ja dort auch dieser, weil ein Zertifikat für alle Adressen des Service gilt. Der Test läuft nur erneut, wenn du jede Frage bejaht hast.
 
 Ist das Zertifikat abgelaufen, passt nicht zur Adresse oder ist nicht brauchbar, kommt keine Frage. Der Hinweis sagt dann, was zu tun ist.

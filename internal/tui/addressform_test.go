@@ -261,7 +261,7 @@ func TestOwnDeviceIsAskedForEveryAddress(t *testing.T) {
 			t.Errorf("the question does not say where the certificate counts: %q", asked)
 		}
 		// The second device is new as well: the certificate trusted for the first one is not replaced.
-		if strings.Contains(asked, "has changed") {
+		if strings.Contains(asked, "has changed") || strings.Contains(asked, "already trusts") {
 			t.Errorf("a new device is called changed: %q", asked)
 		}
 		if i == 1 {
@@ -530,5 +530,93 @@ func TestAConflictOnTheTargetListGoesToTheForm(t *testing.T) {
 	}
 	if !m.conflicted(&config.ConflictError{Path: m.svc.Path()}) || m.screen != screenForm {
 		t.Errorf("screen %v, want the form", m.screen)
+	}
+}
+
+// One certificate confirmed for both addresses, and only one renews it: nothing is replaced, yet it is said.
+func TestOwnDeviceWarnsWhenOneAddressLeavesTheSharedCertificate(t *testing.T) {
+	d := mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)}
+	d.send.cert.Store(d.receive.cert.Load())
+	w := mailDeviceWorld(t, d)
+	pump(t, w.m, "t", "y")
+	if w.m.device != nil || w.m.testClass != provider.ClassOK {
+		t.Fatalf("after the shared certificate: question %q, test %q, fail %q", askedText(w.m), w.m.testClass, w.m.fail)
+	}
+	d.receive.renew(t, nil)
+	// The result of the first test stands until it is closed.
+	pump(t, w.m, "enter", "t")
+	asked := strings.Join(strings.Fields(askedText(w.m)), " ")
+	if w.m.device == nil || !strings.Contains(asked, "already trusts a certificate") ||
+		!strings.Contains(asked, strings.TrimPrefix(d.receive.URL, "https://")) {
+		t.Errorf("the question does not warn: %q, fail %q", asked, w.m.fail)
+	}
+}
+
+// draftListModel is an editor on the target list of a new connection, which is read as a draft.
+func draftListModel(t *testing.T) (*Model, *listSource) {
+	t.Helper()
+	src := &listSource{list: pickPage(group("a"))}
+	m, _ := toolsModel(t, listerRegistry(t), nil)
+	m.svc = m.svc.WithTargetSource(src.targetSource())
+	openSectionByName(t, m, sectionConnections)
+	pressNew(t, m)
+	openTargetList(t, m)
+	press(t, m, "n")
+	return m, src
+}
+
+// changeWiki moves the service of the draft to another address, as another program would.
+func changeWiki(t *testing.T, m *Model) {
+	t.Helper()
+	other, err := m.store.Load()
+	mustNoError(t, err)
+	service := other.Services["wiki"]
+	service.BaseURL = "https://other.example.invalid"
+	mustNoError(t, other.SetService("wiki", service))
+	mustNoError(t, m.store.Save(other))
+}
+
+// openPickerAfterChange opens the picker where the list was opened before the file changed: nothing is read.
+func openPickerAfterChange(t *testing.T, m *Model, src *listSource) {
+	t.Helper()
+	pickRow(t, m, "from the provider's list")
+	pump(t, m, "enter")
+	if len(src.reqs) != 0 || m.targetPick != nil || m.screen != screenForm {
+		t.Errorf("reads %d, picker %v, screen %v, fail %q", len(src.reqs), m.targetPick != nil, m.screen, m.fail)
+	}
+}
+
+func TestAPickerOpenedAfterAReloadReadsNothing(t *testing.T) {
+	m, src := draftListModel(t)
+	changeWiki(t, m)
+	mustNoError(t, m.reloadConfig())
+	openPickerAfterChange(t, m, src)
+}
+
+// The conflict arrives under the leave question, which then goes back to the target list.
+func TestAConflictUnderTheLeaveQuestionReadsNothingLater(t *testing.T) {
+	m, src := draftListModel(t)
+	changeWiki(t, m)
+	m.askLeave(false)
+	m.conflicted(&config.ConflictError{Path: m.svc.Path()})
+	press(t, m, "esc")
+	if m.screen != screenTargets {
+		t.Fatalf("screen %v, want the target list again", m.screen)
+	}
+	openPickerAfterChange(t, m, src)
+}
+
+func TestSavingFromATargetListOpenedBeforeAReloadSavesNothing(t *testing.T) {
+	m := pickerModel(t, &listSource{list: pickPage(group("a"))})
+	press(t, m, "esc")
+	m.targetList.all = []string{"g/a"}
+	changeWiki(t, m)
+	mustNoError(t, m.reloadConfig())
+	pump(t, m, "f2")
+	cfg, err := m.store.Load()
+	mustNoError(t, err)
+	if len(cfg.Connections["lst"].TargetValues()) != 0 || m.screen != screenForm ||
+		!strings.Contains(m.fail, "changed outside this editor") {
+		t.Errorf("targets %v, screen %v, fail %q", cfg.Connections["lst"].TargetValues(), m.screen, m.fail)
 	}
 }

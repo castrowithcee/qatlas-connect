@@ -18,6 +18,8 @@ import (
 // deviceQuestion is the open question.
 type deviceQuestion struct {
 	serverFinding
+	// trusted says that the service trusted a certificate before this round asked its first question.
+	trusted bool
 	// screen is where it was asked; anywhere else nothing it does goes on.
 	screen screen
 	// since is when it opened (see deviceSettle).
@@ -48,9 +50,13 @@ func (m *Model) deviceAsk() ask {
 	q := ask{title: tDeviceTitle, question: tr(tDeviceQuestion), consequence: tr(tDeviceExplained, address),
 		keep: actNo, answers: append(yesNo("{yes} yes, my device", "{no}/{back} cancel"),
 			kittui.Answer{Action: actInfo, Label: hintLabelID("{info} details")})}
-	if d.check.Changed {
+	switch {
+	case d.check.Changed:
 		q.question = tr(tDeviceChangedQuestion, address)
 		q.consequence = tr(tDeviceChangedExplained, address)
+	case d.trusted:
+		// The old certificate stays for another address, so nothing is replaced, yet this one is not it.
+		q.consequence = tr(tDeviceAnotherCertificate, address)
 	}
 	certs := []config.CACertificate{d.check.Certificate}
 	if consent := d.check.Consent(); consent.Address != d.check.Address {
@@ -116,7 +122,10 @@ func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
 	}
 	before := m.rev
 	m.adoptSaved(saved.Config)
-	// The picker follows this editor's own write, never a change it has not shown.
+	// The target list and its picker follow this editor's own write, never a change not shown.
+	if m.targetsShown == before {
+		m.targetsShown = m.rev
+	}
 	if p := m.targetPick; p != nil && p.shown == before {
 		p.shown = m.rev
 	}

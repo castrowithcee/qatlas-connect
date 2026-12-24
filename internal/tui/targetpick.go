@@ -97,7 +97,7 @@ type targetPick struct {
 	// form or the setup is still building.
 	connection string
 	draft      *manage.ConnectionDraft
-	// shown is the revision the person saw when the picker opened; a draft is read only for it.
+	// shown is the revision of the form the target list was opened from; a draft is read only for it.
 	shown config.Revision
 	// url, when set, is the web address the entries were resolved from: the picker then shows that one
 	// answer and has no levels, pages or search of the provider.
@@ -196,7 +196,7 @@ func (m *Model) startPick(kind string) tea.Cmd {
 			ki = i
 		}
 	}
-	p := &targetPick{connection: connection, draft: draft, shown: m.rev, marks: map[string]config.TargetEntry{}}
+	p := &targetPick{connection: connection, draft: draft, shown: m.targetsShown, marks: map[string]config.TargetEntry{}}
 	p.levels = []*pickLevel{m.newPickLevel(p, roots, ki, "", "")}
 	m.targetPick = p
 	m.clearMessages()
@@ -240,7 +240,7 @@ func (m *Model) startResolve(rawURL string) (tea.Cmd, bool) {
 	if !ok {
 		return nil, false
 	}
-	p := &targetPick{connection: connection, draft: draft, shown: m.rev, url: rawURL, marks: map[string]config.TargetEntry{}}
+	p := &targetPick{connection: connection, draft: draft, shown: m.targetsShown, url: rawURL, marks: map[string]config.TargetEntry{}}
 	p.levels = []*pickLevel{m.newPickLevel(p, []string{"URL"}, 0, "", "")}
 	m.targetPick = p
 	m.clearMessages()

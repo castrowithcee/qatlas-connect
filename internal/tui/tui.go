@@ -696,7 +696,9 @@ type Model struct {
 	// targetPick is the picker of the targets a provider lists while it is open over the add menu; pickSeq
 	// numbers its reads. See targetpick.go.
 	targetPick *targetPick
-	pickSeq    int
+	// targetsShown is the revision the form showed when the target list was opened from it.
+	targetsShown config.Revision
+	pickSeq      int
 
 	// wizard is the guided setup while it runs, and nil otherwise.
 	wizard *setup

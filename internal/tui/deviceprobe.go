@@ -49,6 +49,8 @@ type deviceRound struct {
 	draft     func() *manage.ConnectionDraft
 	retry     func() tea.Cmd
 	cancelled func()
+	// started is set by the first read, which also says whether the service trusted a certificate then.
+	started, trusted bool
 	// accepted and declined count the answers given so far.
 	accepted, declined int
 }
@@ -100,6 +102,9 @@ func (m *Model) serverProbe(connection string, draft *manage.ConnectionDraft,
 
 // askDevices opens the question for the first address of found that needs one, and reports whether it did.
 func (m *Model) askDevices(round *deviceRound, found serverFindings) bool {
+	if !round.started {
+		round.started, round.trusted = true, found.trusts()
+	}
 	var open serverFindings
 	for _, f := range found {
 		if f.check.Finding == provider.CertificateUnknown {
@@ -121,7 +126,7 @@ func (m *Model) askDevices(round *deviceRound, found serverFindings) bool {
 		return m.nextDevice(round, rest)
 	})
 	if asked {
-		m.round = round
+		m.round, m.device.trusted = round, round.trusted
 	}
 	return asked
 }
