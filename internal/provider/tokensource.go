@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -67,13 +68,17 @@ type TokenSource struct {
 	read string
 }
 
-// OpenTokenSource resolves the token roles of the connection's credential and picks its procedure. It ends
-// before any request when the roles fit no procedure the provider offers, and when a consent is still
-// missing; the errors name the credential, never a value.
-func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, opts TokenOptions) (*TokenSource, error) {
-	var values TokenSecrets
-	var refreshSource secret.Source
+// credentialValues are the token roles of a credential as a call resolved them.
+type credentialValues struct {
+	TokenSecrets
+	refreshSource secret.Source
+	// callerSum covers the values the caller of a vault process sent.
+	callerSum [sha256.Size]byte
+}
+
+func resolveTokenRoles(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver) (credentialValues, error) {
+	var values credentialValues
+	fromCaller := sha256.New()
 	for _, role := range []struct {
 		name  string
 		value *string
@@ -85,14 +90,31 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 	} {
 		value, found, err := secrets.ResolveOptional(ctx, resolved.Credential, resolved.Secrets, role.name)
 		if err != nil {
-			return nil, err
+			return credentialValues{}, err
 		}
-		if found {
-			*role.value, values.Trust = value.Secret, values.Trust.join(TrustOf(value))
-			if role.name == config.RoleRefreshToken {
-				refreshSource = value.Source
-			}
+		if !found {
+			continue
 		}
+		*role.value, values.Trust = value.Secret, values.Trust.join(TrustOf(value))
+		if role.name == config.RoleRefreshToken {
+			values.refreshSource = value.Source
+		}
+		if value.FromCaller {
+			_, _ = fmt.Fprintf(fromCaller, "%s\x00%s\x00", role.name, value.Secret)
+		}
+	}
+	values.callerSum = [sha256.Size]byte(fromCaller.Sum(nil))
+	return values, nil
+}
+
+// OpenTokenSource resolves the token roles of the connection's credential and picks its procedure. It ends
+// before any request when the roles fit no procedure the provider offers, and when a consent is still
+// missing; the errors name the credential, never a value.
+func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+	red *redact.Redactor, opts TokenOptions) (*TokenSource, error) {
+	values, err := resolveTokenRoles(ctx, resolved, secrets)
+	if err != nil {
+		return nil, err
 	}
 	unusable := func(format string) error {
 		return &Error{Class: ClassCredentialUnusable, Op: tokenOp, Message: fmt.Sprintf(format, resolved.Credential)}
@@ -123,7 +145,7 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 	if save == nil {
 		credential, entry := resolved.Credential, resolved.Secrets
 		save = func(ctx context.Context, old, rotated string) (string, error) {
-			return secrets.StoreRefreshToken(ctx, credential, entry, refreshSource, old, rotated)
+			return secrets.StoreRefreshToken(ctx, credential, entry, values.refreshSource, old, rotated)
 		}
 	}
 	return &TokenSource{
@@ -132,9 +154,10 @@ func OpenTokenSource(ctx context.Context, resolved *config.Resolved, secrets *se
 		key: tokenKey{
 			provider: resolved.Provider, credential: resolved.Credential, credentialID: resolved.Secrets.ID,
 			clientSum: secretSum(values.ClientID), accountKeySum: secretSum(values.ServiceAccountKey),
+			callerSum: values.callerSum,
 			procedure: procedure, scopes: strings.Join(scopes, " "), serviceAccount: resolved.ServiceAccount,
 		},
-		request: TokenRequest{Procedure: procedure, Secrets: values, Scopes: scopes,
+		request: TokenRequest{Procedure: procedure, Secrets: values.TokenSecrets, Scopes: scopes,
 			ServiceAccount: resolved.ServiceAccount},
 		grant:      opts.Grants[procedure],
 		scopes:     opts.Token.Scopes,

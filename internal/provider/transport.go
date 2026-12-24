@@ -63,17 +63,15 @@ func roundTripper(rt http.RoundTripper, trust Trust) http.RoundTripper {
 
 // trustTransport decides per request whom it trusts. A request that may carry a secret of an encrypted
 // vault trusts the operating system's certificates, never one SSL_CERT_FILE or SSL_CERT_DIR names, and as
-// http it never goes through a proxy from the environment. The CA certificates of a service count only for
-// requests to an address of that service. Every other request goes through Go's default transport.
+// http it never goes through a proxy (see proxyFor). The CA certificates of a service count only for
+// requests to an address of that service. Every other request goes through Go's default transport, but one of a
+// call with proxy settings of its own (see WithProxy) never does.
 type trustTransport struct{ sealed bool }
 
 func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = guardBody(req)
 	sealed, roots := trustFor(req.Context(), Trust{Sealed: t.sealed}, req.URL)
-	if !sealed && len(roots) == 0 {
-		return http.DefaultTransport.RoundTrip(req)
-	}
-	rt, err := trustedTransport(sealed, req.URL, roots)
+	rt, err := transportFor(req, sealed, roots)
 	if err != nil {
 		if req.Body != nil {
 			_ = req.Body.Close()
@@ -82,6 +80,17 @@ func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	resp, err := rt.RoundTrip(req)
 	return resp, markIgnored(sealed, err)
+}
+
+func transportFor(req *http.Request, sealed bool, roots []*x509.Certificate) (http.RoundTripper, error) {
+	if _, ok := callProxyFrom(req.Context()); !ok && !sealed && len(roots) == 0 {
+		return http.DefaultTransport, nil
+	}
+	proxy, err := proxyFor(req, sealed)
+	if err != nil {
+		return nil, err
+	}
+	return trustedTransport(sealed, req.URL, roots, proxy)
 }
 
 // trustFor returns whether a connection to u for the request ctx with a secret of trust is sealed, and the
@@ -174,50 +183,97 @@ func markIgnored(sealed bool, err error) error {
 	return err
 }
 
-// trustedTransports holds one transport per trust: sealed or not, and the endpoint with the CA certificates
-// it adds. A transport keeps its connections, so no two trusts share one.
+// maxTransports bounds the kept transports, since a vault process lives long and its callers name the proxies.
+const maxTransports = 64
+
+type keptTransport struct {
+	rt *http.Transport
+	// used is the turn of the last request that took the transport.
+	used uint64
+}
+
+// trustedTransports holds one transport per trust and proxy: sealed or not, the endpoint with the CA
+// certificates it adds, and the proxy. A transport keeps its connections, so no two trusts share one, and
+// neither do two proxies: a transport finds an open HTTP/2 connection by its address alone.
 var trustedTransports = struct {
 	sync.Mutex
-	byKey map[string]*http.Transport
-}{byKey: map[string]*http.Transport{}}
+	turn  uint64
+	byKey map[string]*keptTransport
+}{byKey: map[string]*keptTransport{}}
 
-func trustedTransport(sealed bool, u *url.URL, roots []*x509.Certificate) (*http.Transport, error) {
+func trustedTransport(sealed bool, u *url.URL, roots []*x509.Certificate, proxy *url.URL) (*http.Transport, error) {
 	var key strings.Builder
 	if sealed {
 		key.WriteString("sealed")
 	}
+	key.WriteString("\x00")
+	if proxy != nil {
+		key.WriteString(proxy.String())
+	}
+	key.WriteString("\x00")
 	if len(roots) > 0 {
-		key.WriteString(" " + endpointOf(u))
+		key.WriteString(endpointOf(u))
 		for _, cert := range roots {
 			key.WriteString(" " + string(cert.Raw))
 		}
 	}
+	rt, dropped, err := keepTransport(key.String(), func() (*http.Transport, error) {
+		return newTransport(sealed, roots, proxy)
+	})
+	if dropped != nil {
+		// Its running requests go on, and their connections close after them.
+		dropped.CloseIdleConnections()
+	}
+	return rt, err
+}
+
+// keepTransport returns the transport kept under key, or builds and keeps one. dropped is the least recently
+// used one, where it had to make room.
+func keepTransport(key string, build func() (*http.Transport, error)) (rt, dropped *http.Transport, err error) {
 	trustedTransports.Lock()
 	defer trustedTransports.Unlock()
-	if rt, ok := trustedTransports.byKey[key.String()]; ok {
-		return rt, nil
+	trustedTransports.turn++
+	if kept, ok := trustedTransports.byKey[key]; ok {
+		kept.used = trustedTransports.turn
+		return kept.rt, nil, nil
 	}
-	pool, err := trustedPool(sealed, roots)
-	if err != nil {
-		return nil, err
+	if rt, err = build(); err != nil {
+		return nil, nil, err
 	}
-	proxy := openProxy
-	if sealed {
-		proxy = sealedProxy
+	if len(trustedTransports.byKey) >= maxTransports {
+		oldest, first := "", trustedTransports.turn
+		for key, kept := range trustedTransports.byKey {
+			if kept.used < first {
+				oldest, first = key, kept.used
+			}
+		}
+		dropped = trustedTransports.byKey[oldest].rt
+		delete(trustedTransports.byKey, oldest)
 	}
-	// The settings of Go's default transport; only the TLS configuration and, sealed, the proxy differ.
-	rt := &http.Transport{
-		Proxy:                 proxy,
+	trustedTransports.byKey[key] = &keptTransport{rt: rt, used: trustedTransports.turn}
+	return rt, dropped, nil
+}
+
+// newTransport has the settings of Go's default transport; only the TLS configuration and the proxy differ.
+func newTransport(sealed bool, roots []*x509.Certificate, proxy *url.URL) (*http.Transport, error) {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	if sealed || len(roots) > 0 {
+		pool, err := trustedPool(sealed, roots)
+		if err != nil {
+			return nil, err
+		}
+		cfg.RootCAs = pool
+	}
+	return &http.Transport{
+		Proxy:                 http.ProxyURL(proxy),
 		DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          100,
 		IdleConnTimeout:       90 * time.Second,
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: time.Second,
-		TLSClientConfig:       &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
-	}
-	trustedTransports.byKey[key.String()] = rt
-	return rt, nil
+		TLSClientConfig:       cfg,
+	}, nil
 }
 
 // trustedPool returns the certificates a sealed or open connection trusts, with roots added.
@@ -246,21 +302,6 @@ func basePool(sealed bool) (*x509.CertPool, error) {
 		return nil, errNoSystemRoots
 	}
 	return pool.Clone(), nil
-}
-
-// envProxy is the proxy the environment names for a request.
-var envProxy = http.ProxyFromEnvironment
-
-// openProxy sends every request through the proxy the environment names, as Go's default transport does.
-func openProxy(req *http.Request) (*url.URL, error) { return envProxy(req) }
-
-// sealedProxy sends only https requests through a proxy from the environment, which cannot read them
-// without a certificate the request trusts; an http request goes direct.
-func sealedProxy(req *http.Request) (*url.URL, error) {
-	if req.URL.Scheme != "https" {
-		return nil, nil
-	}
-	return envProxy(req)
 }
 
 // sameEndpoint reports whether u addresses the host and port of address, whatever the schemes: a mail server is

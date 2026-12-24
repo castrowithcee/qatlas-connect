@@ -49,7 +49,7 @@ func TestProviderConformanceInTheVaultProcess(t *testing.T) {
 	wantNoSecretAsked(t, serveCalls(t, seedEncryptedVault(t, conformanceVault, "unused", "token-id", canaryVault, "s3cret-phrase")))
 	want := int32(0)
 	for _, descriptor := range sharedRegistry().All() {
-		if descriptor.LocalFiles == "" && !takesSecretRef(descriptor) {
+		if descriptor.LocalFiles == "" {
 			want++
 		}
 	}

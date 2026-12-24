@@ -124,10 +124,6 @@ func TestSealedHTTPRequestBypassesTheEnvironmentProxy(t *testing.T) {
 	if proxied.Load() != 0 || direct.Load() != 1 {
 		t.Errorf("proxied %d, direct %d, want the request sent direct", proxied.Load(), direct.Load())
 	}
-	roots, err := config.ParseCACertificates(serverPEM(newTLS(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		sealed bool
 		target string
@@ -139,25 +135,13 @@ func TestSealedHTTPRequestBypassesTheEnvironmentProxy(t *testing.T) {
 		{false, "https://wiki.example.invalid/", proxyURL},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
-		rt, err := trustedTransport(tc.sealed, req.URL, roots)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, err := rt.Proxy(req); err != nil || got != tc.want {
+		if got, err := proxyFor(req, tc.sealed); err != nil || got != tc.want {
 			t.Errorf("proxy of %s, sealed %v = %v, %v; want %v", tc.target, tc.sealed, got, err, tc.want)
 		}
 	}
 }
 
-// newTLS is a TLS test server that answers nothing.
-func newTLS(t *testing.T) *httptest.Server {
-	t.Helper()
-	server := httptest.NewTLSServer(http.NotFoundHandler())
-	t.Cleanup(server.Close)
-	return server
-}
-
-// One trust uses one transport, and two trusts never share one.
+// One trust uses one transport per proxy, and neither two trusts nor two proxies share one.
 func TestTrustedTransportsAreKeptPerTrust(t *testing.T) {
 	a, _ := countingServer(t)
 	b, _ := countingServer(t)
@@ -167,18 +151,23 @@ func TestTrustedTransportsAreKeptPerTrust(t *testing.T) {
 	}
 	ua, _ := url.Parse(a.URL)
 	ub, _ := url.Parse(b.URL)
-	get := func(sealed bool, u *url.URL) *http.Transport {
-		rt, err := trustedTransport(sealed, u, roots)
+	one, two := &url.URL{Scheme: "http", Host: "one.example.invalid"}, &url.URL{Scheme: "http", Host: "two.example.invalid"}
+	proxied := func(sealed bool, u, proxy *url.URL) *http.Transport {
+		rt, err := trustedTransport(sealed, u, roots, proxy)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return rt
 	}
-	if get(true, ua) != get(true, ua) {
+	get := func(sealed bool, u *url.URL) *http.Transport { return proxied(sealed, u, nil) }
+	if get(true, ua) != get(true, ua) || proxied(true, ua, one) != proxied(true, ua, one) {
 		t.Error("the same trust built a second transport")
 	}
 	if get(true, ua) == get(true, ub) || get(true, ua) == get(false, ua) {
 		t.Error("two trusts share a transport")
+	}
+	if proxied(true, ua, one) == proxied(true, ua, two) || proxied(true, ua, one) == get(true, ua) {
+		t.Error("two proxies share a transport")
 	}
 }
 
