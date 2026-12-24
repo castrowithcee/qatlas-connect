@@ -69,27 +69,17 @@ func serveRefusingVaultProcess(t *testing.T, dir string) {
 	vaultproctest.Refuse(t, vault.New(dir).Dir())
 }
 
-// probeScope approves a probe connection for credential in the running vault process, with the entry id the
-// vault on disk keeps for it, so the test can read back what the process holds. A credential stored while the
-// process runs is bound to no connection until the vault's approvals are handed over.
-func probeScope(t *testing.T, client *vaultproc.Client, dir, passphrase, credential string) vault.Scope {
+// probeScope approves a probe connection for credential in the vault on disk, so the test can read back what the
+// running vault process holds.
+func probeScope(t *testing.T, dir, passphrase, credential string) vault.Scope {
 	t.Helper()
 	v := vault.New(dir)
 	if _, err := v.Unlock(passphrase); err != nil {
 		t.Fatalf("Unlock() = %v", err)
 	}
-	id, ok, err := v.CredentialID(credential)
-	if err != nil || !ok {
-		t.Fatalf("CredentialID(%q) = %v, %v", credential, ok, err)
-	}
-	bindings, err := v.Bindings()
-	if err != nil {
-		t.Fatalf("Bindings() = %v", err)
-	}
 	scope := vault.Scope{Connection: "probe", Credential: credential}
-	bindings.Approvals[scope.Connection] = vault.Fingerprint(scope, id)
-	if err := client.Bind(context.Background(), bindings); err != nil {
-		t.Fatalf("Bind() = %v", err)
+	if err := v.Approve([]vault.Scope{scope}); err != nil {
+		t.Fatalf("Approve() = %v", err)
 	}
 	return scope
 }
@@ -130,7 +120,7 @@ func TestVaultRoleWriteAndRemoveSyncTheVaultProcess(t *testing.T) {
 		t.Fatalf("storing in the vault reported %q", m.fail)
 	}
 	ctx := context.Background()
-	probe := probeScope(t, client, dir, passphrase, "reader")
+	probe := probeScope(t, dir, passphrase, "reader")
 	if got, found, err := client.Get(ctx, "reader", "token-id", probe); err != nil || !found || got != canary {
 		t.Fatalf("process Get() after s = %q, %v, %v, want the value just stored", got, found, err)
 	}
@@ -289,7 +279,7 @@ func TestSaveSetupSyncsNewVaultSecretsToARunningProcess(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	probe := probeScope(t, client, dir, passphrase, "reader")
+	probe := probeScope(t, dir, passphrase, "reader")
 	for role, want := range secretValues {
 		if got, found, err := client.Get(ctx, "reader", role, probe); err != nil || !found || got != want {
 			t.Errorf("process Get(%q) = %q, %v, %v, want %q", role, got, found, err, want)

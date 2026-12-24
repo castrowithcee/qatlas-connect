@@ -42,13 +42,18 @@ func (v *Vault) Snapshot() (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	secrets := make(map[string]map[string]string, len(doc.Entries))
-	for _, entry := range doc.Entries {
-		secrets[entry.Name] = entry.Roles
-	}
 	approvals, err := v.storedApprovals()
 	if err != nil {
 		return Snapshot{}, err
 	}
-	return Snapshot{Identity: snap.Identity.Text(), Secrets: secrets, Bindings: doc.bindings(approvals)}, nil
+	return Snapshot{Identity: snap.Identity.Text(), Secrets: doc.secrets(), Bindings: doc.bindings(approvals)}, nil
+}
+
+// secrets returns every role of every entry by credential name.
+func (d *document) secrets() map[string]map[string]string {
+	secrets := make(map[string]map[string]string, len(d.Entries))
+	for _, entry := range d.Entries {
+		secrets[entry.Name] = entry.Roles
+	}
+	return secrets
 }
