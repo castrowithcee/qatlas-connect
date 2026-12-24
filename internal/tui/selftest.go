@@ -288,11 +288,8 @@ func (m *Model) selftestBody(p dialogPanel) []string {
 	}
 	var body []string
 	switch {
-	case st.cancelled:
+	case st.cancelled && st.failure == "":
 		body = wrap(styles.warning, tr(tSelftestCancelled))
-		if st.failure != "" {
-			body = append(body, wrap(styles.fail, tr(tNoteError, st.failure))...)
-		}
 	case st.failure != "":
 		body = wrap(styles.fail, tr(tNoteError, st.failure))
 	default:

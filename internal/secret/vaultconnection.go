@@ -12,8 +12,12 @@ type vaultConnectionKey struct{}
 // ForConnection is the package's ForConnection for a request that runs with the secrets of r. It also marks a
 // connection whose credential lies in an encrypted vault (see VaultConnection), which holds for the requests
 // that send no secret too. One whose secrets all come from environment variables never reaches the vault and
-// is not marked; neither is any with a nil r.
+// is not marked; neither is any with a nil r. For a tool call that runs in the vault process it also decides
+// whose secrets the call gets (see ForCall).
 func (r *Resolver) ForConnection(ctx context.Context, resolved *config.Resolved) context.Context {
+	if r != nil && r.held != nil {
+		r.held.Bind(ScopeOf(resolved))
+	}
 	marked := false
 	if r != nil && r.vault != nil && resolved.Secrets.Type == config.CredentialTypeVault &&
 		!r.fromVariablesAlone(resolved) {

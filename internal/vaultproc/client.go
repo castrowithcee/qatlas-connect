@@ -215,11 +215,21 @@ func (c *Client) lock(ctx context.Context) (int, error) {
 }
 
 // Log hands the fields of one completed invoke to the vault process, which checks them, signs them with
-// the log key, and appends them to the invocation log. On any error nothing was written as far as the
-// client can tell, and the caller writes the entry itself.
+// the log key, and appends them to the invocation log. An *invokelog.RetentionError means that the entry was
+// written and an expired day file is left; on any other error nothing was written as far as the client can
+// tell, and the caller writes the entry itself.
 func (c *Client) Log(ctx context.Context, f invokelog.Fields) error {
-	return c.call(ctx, opLog, logRequest{Entry: logEntryOf(f)}, nil)
+	var result logResult
+	if err := c.call(ctx, opLog, logRequest{Entry: logEntryOf(f)}, &result); err != nil {
+		return err
+	}
+	if result.ExpiredLeft {
+		return &invokelog.RetentionError{Err: errExpiredLeft}
+	}
+	return nil
 }
+
+var errExpiredLeft = errors.New("the vault process could not remove an expired day file")
 
 // ApproveWithToken asks the vault process to approve every open connection change the agent token covers,
 // or only those of the connections names lists; see vault.Vault.ApproveWithTokenConnections. unlogged is
@@ -335,8 +345,9 @@ type Handover struct {
 // PrepareHandover asks the vault process to hand the vault over to a successor started from the program an
 // update is about to install. The process verifies the release and reads the update setting itself. It
 // answers vault.UpdateHandover with the Handover to commit once the program is replaced, or vault.UpdateLock
-// once it locked itself as the setting asks. ErrHandover means it refused and locked itself; ErrNotRunning
-// that there is nothing to hand over. The caller closes a Handover it does not commit.
+// once it locked itself as the setting asks. ErrHandover means it refused and locked itself;
+// ErrHandoverBusy that another handover is under way and the vault stays unlocked; ErrNotRunning that there
+// is nothing to hand over. The caller closes a Handover it does not commit.
 func (c *Client) PrepareHandover(ctx context.Context, files ReleaseFiles) (vault.UpdateBehaviour, *Handover, error) {
 	if err := c.check(); err != nil {
 		return "", nil, err

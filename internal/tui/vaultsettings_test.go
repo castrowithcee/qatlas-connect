@@ -342,7 +342,7 @@ func unlockedSettingsModel(t *testing.T) (*Model, *config.Store) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	mustNoError(t, newTestStore(t, filepath.Join(dir, "config.yaml")).Save(newTestConfig(t)))
 	m, store := newEncryptedVaultModel(t, dir, "hunter2", true)
-	m.startAdminSession()
+	startAdmin(t, m)
 	return m, store
 }
 

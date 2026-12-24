@@ -9,6 +9,7 @@ import (
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 )
 
 // Reusable entries can be duplicated with p on a list, and chosen as the template of a new entry with n,
@@ -181,7 +182,7 @@ func (m *Model) duplicateSelected() tea.Cmd {
 // the start, so it asks for the admin session first, like n does.
 func (m *Model) openCopy(source string) tea.Cmd {
 	if m.section == sectionTokens {
-		return m.requireAdmin(func() tea.Cmd { return m.openEntry("", source) })
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.openEntry("", source) })
 	}
 	return m.openEntry("", source)
 }

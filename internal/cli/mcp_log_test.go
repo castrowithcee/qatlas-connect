@@ -34,7 +34,7 @@ func mcpLogRegistry(t *testing.T) (*capability.Registry, string) {
 }
 
 func mcpLogOptions(path string) *Options {
-	return &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil)}
+	return &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil)}
 }
 
 func mcpLogDir(path string) string { return filepath.Join(invokeLogDir(path), "logs") }

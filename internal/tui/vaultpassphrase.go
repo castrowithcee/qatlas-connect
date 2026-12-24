@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -27,6 +28,7 @@ type vaultPassphraseVerifiedMsg struct {
 	// visit is the visit of the vault form the passphrase was typed in (see Model.vaultVisit).
 	visit      int
 	passphrase string
+	proof      manage.AdminProof
 	err        error
 	title      textID
 	hint       string
@@ -64,7 +66,8 @@ func (m *Model) verifyVaultPassphrase(current string, title textID, hint string,
 	m.busy = tr(tBusyVerifying)
 	visit := m.vaultVisit
 	return func() tea.Msg {
-		return vaultPassphraseVerifiedMsg{visit: visit, passphrase: current, err: v.VerifyPassphrase(current),
+		proof, err := manage.VerifyPassphrase(v, current)
+		return vaultPassphraseVerifiedMsg{visit: visit, passphrase: current, proof: proof, err: err,
 			title: title, hint: hint, next: next}
 	}
 }
@@ -91,7 +94,7 @@ func (m *Model) handleVaultPassphraseVerified(msg vaultPassphraseVerifiedMsg) te
 		m.fail = m.redactor.Apply(msg.err.Error())
 		return nil
 	}
-	m.startAdminSession()
+	m.startAdminSession(msg.proof)
 	return msg.next(msg.passphrase)
 }
 
@@ -126,8 +129,7 @@ func (m *Model) runVaultChangePassphrase(current, newPassphrase string) tea.Cmd 
 		// unlocked with it would keep the vault open regardless, so it is locked first, the way 'qconnect
 		// vault passphrase' already does.
 		note := svc.LockVaultProcess(context.Background(), "", unlockAgain)
-		return vaultActionMsg{
-			action: vaultActionPassphrase, err: v.ChangePassphrase(current, newPassphrase), procNote: note,
-		}
+		proof, err := manage.ChangePassphrase(v, current, newPassphrase)
+		return vaultActionMsg{action: vaultActionPassphrase, proof: proof, err: err, procNote: note}
 	}
 }

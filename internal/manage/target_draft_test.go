@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -41,22 +40,14 @@ func draftVault(t *testing.T) *vault.Vault {
 		t.Fatal(err)
 	}
 	v := vault.New(dir)
-	if err := VerifyAdmin(v, adminPassphrase); err != nil {
+	if _, err := VerifyAdmin(v, adminPassphrase); err != nil {
 		t.Fatal(err)
 	}
 	return v
 }
 
-func grantedProof(t *testing.T) AdminProof {
-	t.Helper()
-	session := NewAdminSession(false, nil)
-	session.Grant(time.Minute)
-	proof, ok := session.Authorize(time.Minute)
-	if !ok {
-		t.Fatal("an active session refused proof")
-	}
-	return proof
-}
+// grantedProof is a proof for a test that is not about how a person gets one.
+func grantedProof(*testing.T) AdminProof { return AdminProof{granted: true} }
 
 // vaultState is what a target choice must leave as it found it: the approvals, the encrypted document,
 // the pending entries and the configuration file.

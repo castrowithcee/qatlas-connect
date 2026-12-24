@@ -77,7 +77,7 @@ Moving:
 - The arrow keys move on every screen.
 - pgup, pgdown, home, and end jump in every list.
 - tab and shift+tab go to the next or previous field, zone, or area. Only a path line, where tab completes, and this help, where tab changes the page, differ.
-- The choice lists, tab line, and command line wrap around at their ends, and so do the fields of a form without buttons. In a form with buttons, tab and shift-tab circle through the fields and buttons, and up and down stop at the first and last. Lists, pages, the end keys, and the wheel stop there.
+- The choice lists over the screen, tab line, and command line wrap around at their ends, and so do the fields of a form without buttons. The values of a choice field stop at the first and last. In a form with buttons, tab and shift-tab circle through the fields and buttons, and up and down stop at the first and last. Lists, pages, the end keys, and the wheel stop there.
 - While the tab line has the focus the wheel moves nothing; the keys lead into the content.
 
 Global keys:

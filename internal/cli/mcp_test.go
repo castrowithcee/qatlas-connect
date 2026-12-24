@@ -425,7 +425,7 @@ func TestConnectionAmbiguityNamesCandidatesOverCLIAndMCP(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	redactor := newRedactor()
 	options := &Options{Input: strings.NewReader("{}"), Redactor: redactor,
-		Secrets: secret.NewWith(nil, nil, nil, redactor)}
+		Secrets: callSecrets(path, redactor)}
 	code := run(newRootCommand(options, registry), options,
 		[]string{"invoke", "bookstack.pages.list", "--config", path}, &stdout, &stderr)
 	lines := strings.Split(stderr.String(), "\n")
@@ -789,7 +789,7 @@ func TestMCPConfirmedMutationKeepsAuditOffProtocol(t *testing.T) {
 		`,"name":"invoke","arguments":{"operation":"fake.messages.send","connection":"target","arguments":{"text":"` +
 		message + `"},"confirm":true}}}` + "\n"
 	responses, stderr := runMCPWithOptions(t, registry, input, &Options{
-		Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil),
+		Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil),
 	})
 	if result := toolResultFrom(t, responses["1"]); result.IsError {
 		t.Fatalf("mutation result = %+v", result)
@@ -817,7 +817,7 @@ func TestMCPCancellationStopsCoreAndSuppressesResponse(t *testing.T) {
 		close(cancelled)
 		return nil, ctx.Err()
 	})
-	options := &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil)}
+	options := &Options{Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil)}
 	var stdout, stderr bytes.Buffer
 	server := newMCPServer(options, registry, &stdout, &stderr)
 	reader, writer := io.Pipe()
@@ -857,6 +857,7 @@ func TestMCPCancellationStopsCoreAndSuppressesResponse(t *testing.T) {
 }
 
 func TestMCPDeadlineReturnsTimeoutToolError(t *testing.T) {
+	limit := callLimit(20 * time.Millisecond)
 	registry, path := mcpTestRegistry(t, func(ctx context.Context, _ *config.Resolved, _ *secret.Resolver,
 		_ *redact.Redactor, _ json.RawMessage) (any, error) {
 		<-ctx.Done()
@@ -864,16 +865,16 @@ func TestMCPDeadlineReturnsTimeoutToolError(t *testing.T) {
 	})
 	var stdout, stderr bytes.Buffer
 	server := newMCPServer(&Options{
-		Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil),
+		Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil),
 	}, registry, &stdout, &stderr)
-	server.timeout = 20 * time.Millisecond
+	server.timeout = limit
 	input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{` + mcpTestMeta + `,"name":"invoke","arguments":{"operation":"fake.pages.get","connection":"primary","arguments":{}}}}` + "\n"
 	if err := server.serve(context.Background(), strings.NewReader(input)); err != nil {
 		t.Fatal(err)
 	}
 	responses := decodeMCPResponses(t, stdout.String())
 	result := toolResultFrom(t, responses["1"])
-	if !result.IsError || result.Content[0].Text != "timeout: the request did not finish within 20ms; "+
+	if !result.IsError || result.Content[0].Text != "timeout: the request did not finish within "+limit.String()+"; "+
 		"check that the service answers, then try again" {
 		t.Fatalf("deadline result = %+v", result)
 	}
@@ -981,10 +982,10 @@ func TestMCPToolErrorsCarryCodeAndMessage(t *testing.T) {
 			registry, path := tt.registry(t)
 			var stdout, stderr bytes.Buffer
 			server := newMCPServer(&Options{
-				Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil),
+				Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil),
 			}, registry, &stdout, &stderr)
 			if tt.timeout {
-				server.timeout = 20 * time.Millisecond
+				server.timeout = callLimit(20 * time.Millisecond)
 			}
 			input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{` + mcpTestMeta + `,"name":"` + tt.tool +
 				`","arguments":` + tt.arguments + `}}` + "\n"
@@ -1098,7 +1099,7 @@ connections:
     credential: reader
 defaults: {}
 `)
-	return registry, path
+	return registry, vaulted(t, registry, path)
 }
 
 func decodeRaw(t *testing.T, raw json.RawMessage, target any) {
@@ -1248,7 +1249,7 @@ func TestMisspelledNamesSuggestTheClosestOneOverCLIAndMCP(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		redactor := &redact.Redactor{}
 		opts := &Options{Input: strings.NewReader(""), Redactor: redactor,
-			Secrets: secret.NewWith(nil, nil, nil, redactor)}
+			Secrets: callSecrets(path, redactor)}
 		code := run(newRootCommand(opts, registry), opts, append(args, "--config", path), &stdout, &stderr)
 		if code != exitUsage || stdout.Len() != 0 {
 			t.Fatalf("%v: exit=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
