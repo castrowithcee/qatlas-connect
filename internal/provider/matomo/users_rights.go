@@ -96,8 +96,8 @@ var usersCapabilitiesRemove = capability.Descriptor{
 		"right on every website, and the whole call is refused when one is outside the connection's targets. " +
 		"Matomo refuses an unknown capability; idempotent" + rightsSentOnce + "; offered only where a connection's " +
 		"tools list names it",
-	Tags: []string{"matomo", "users", "capabilities", "update", "personal-data"},
-	Risk: userChangeRisk(capability.EffectUpdate), Provider: Provider, RequiresToolAllowList: true,
+	Tags: []string{"matomo", "users", "capabilities", "delete", "personal-data"},
+	Risk: userChangeRisk(capability.EffectDelete), Provider: Provider, RequiresToolAllowList: true,
 	InputSchema:  usersCapabilitiesAdd.InputSchema,
 	OutputSchema: rightsOutputSchema,
 	Arguments:    usersCapabilitiesAdd.Arguments,

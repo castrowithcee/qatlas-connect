@@ -159,9 +159,7 @@ func (s *mcpServer) appendEntry(ex *mcpExchange, call *mcpCall, fields invokelog
 	}
 	// The log is appended to without holding any lock of the server but the one that guards the resolver:
 	// an append takes a file lock and may ask the vault process.
-	s.coreMu.Lock()
-	writer := newInvokeLogWriter(s.opts, dir)
-	s.coreMu.Unlock()
+	writer := s.logWriter(dir)
 	if warning := application.InvokeLogWarning(writer.Append(fields)); warning != "" {
 		s.writeAudit([]byte(warning))
 	}

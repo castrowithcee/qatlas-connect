@@ -23,7 +23,7 @@ import (
 var errorTypes = typesByKind(
 	&UnknownOperationError{}, &ConnectionAmbiguousError{}, &ConnectionSelectionError{},
 	&ConfirmationRequiredError{}, &SecretRefNotAllowedError{}, &PolicyDeniedError{},
-	&InvalidProviderResponseError{}, &AdminRequiredError{},
+	&InvalidProviderResponseError{}, &AdminRequiredError{}, &PanicError{},
 	&accessrequest.BlockedError{},
 	&capability.UnknownConnectionError{}, &capability.UnsupportedError{},
 	&config.NotFoundError{}, &config.InvalidError{}, &config.SelectionError{},

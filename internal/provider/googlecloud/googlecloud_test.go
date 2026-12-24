@@ -48,7 +48,7 @@ func TestRegisterPublishesMetadata(t *testing.T) {
 			tool.ID == servicesEnableID, tool.ID == servicesBatchEnableID, tool.ID == servicesDisableID,
 			tool.ID == projectsPatchID, tool.ID == projectsMoveID, tool.ID == projectsUndeleteID,
 			tool.ID == foldersPatchID, tool.ID == foldersMoveID, tool.ID == foldersUndeleteID,
-			strings.Contains(tool.ID, ".iam-bindings."), tool.ID == instancesStartID, tool.ID == instancesStopID,
+			tool.ID == iamBindingsAddID, tool.ID == iamBindingsChangeID, tool.ID == instancesStartID, tool.ID == instancesStopID,
 			tool.ID == instancesResetID, tool.ID == instancesSetMachineTypeID, tool.ID == disksResizeID, tool.ID == objectsRestoreID, tool.ID == objectsRestoreOverwriteID,
 			tool.ID == objectsPatchID, tool.ID == hmacKeysDeactivateID, tool.ID == recordSetsPatchID:
 			wantEffect = config.EffectUpdate
@@ -56,7 +56,7 @@ func TestRegisterPublishesMetadata(t *testing.T) {
 			tool.ID == firewallsDeleteID, tool.ID == addressesDeleteID, tool.ID == vpnTunnelsDeleteID,
 			tool.ID == vpnGatewaysDeleteID, tool.ID == instancesDeleteID, tool.ID == disksDeleteID,
 			tool.ID == snapshotsDeleteID, tool.ID == imagesDeleteID, tool.ID == objectsDeleteID,
-			tool.ID == bucketsDeleteID, tool.ID == hmacKeysDeleteID,
+			tool.ID == bucketsDeleteID, tool.ID == hmacKeysDeleteID, tool.ID == iamBindingsRemoveID,
 			tool.ID == projectsDeleteID, tool.ID == foldersDeleteID,
 			tool.ID == notificationsDeleteID, tool.ID == recordSetsDeleteID, tool.ID == changesCreateID:
 			wantEffect = config.EffectDelete
@@ -292,11 +292,6 @@ func TestRegisterPublishesMetadata(t *testing.T) {
 			if profile.Recommended || !slices.Equal(profile.Tools, []string{projectsGetID, managedZonesGetID, recordSetsGetID,
 				changesGetID, changesCreateID, recordSetsCreateID, recordSetsPatchID, recordSetsDeleteID}) {
 				t.Errorf("profile dns-write = %+v", profile)
-			}
-		case "iam-bindings":
-			if profile.Recommended || !slices.Contains(profile.Tools, iamBindingsAddID) ||
-				!slices.Contains(profile.Tools, iamBindingsRemoveID) || !slices.Contains(profile.Tools, iamBindingsChangeID) {
-				t.Errorf("profile iam-bindings = %+v", profile)
 			}
 		default:
 			t.Errorf("unexpected profile %s", profile.ID)

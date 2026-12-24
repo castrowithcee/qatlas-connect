@@ -24,17 +24,25 @@ const (
 	earlierRelease    = "../vault/testdata/compat/v3.10.0/encrypted"
 	earlierPassphrase = "fixture-phrase"
 	earlierSecret     = "v-a"
+	// formerRelease is the vault release v2.2.0 wrote, under the labels from before the rename.
+	formerRelease = "../vault/testdata/compat/v2.2.0/encrypted"
 )
 
 // earlierScope is the connection the fixture vault approved for its credential gh-a.
 var earlierScope = vault.Scope{Connection: "conn-a", Credential: "gh-a", Provider: "prov-a",
 	Origin: "https://a.example", Effects: []string{"read"}, Targets: []string{"o/a"}, Tools: []string{"t.list"}}
 
-// earlierVault copies the vault of earlierRelease into a fresh configuration directory, privately as a vault
+// earlierVault is releaseVault of earlierRelease.
+func earlierVault(t *testing.T) *testVault {
+	t.Helper()
+	return releaseVault(t, earlierRelease)
+}
+
+// releaseVault copies the vault release into a fresh configuration directory, privately as a vault
 // requires, and returns it as a testVault whose key and snapshot are the X25519 ones a vault process of that
 // release held, read without an unlock, which would move the vault. That release approved from its document,
-// which this one reads only in the unlock that moves the vault, so the approval is added as it held it.
-func earlierVault(t *testing.T) *testVault {
+// which this one does not read, so the approval is added as it held it.
+func releaseVault(t *testing.T, release string) *testVault {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", shortTempDir(t))
 	dir := filepath.Join(t.TempDir(), "connect")
@@ -45,7 +53,7 @@ func earlierVault(t *testing.T) *testVault {
 	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("version: 4\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	entries, err := os.ReadDir(earlierRelease)
+	entries, err := os.ReadDir(release)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +61,7 @@ func earlierVault(t *testing.T) *testVault {
 		if !e.Type().IsRegular() {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(earlierRelease, e.Name()))
+		data, err := os.ReadFile(filepath.Join(release, e.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -147,7 +155,8 @@ func handedOverFromKit033(t *testing.T) (*testVault, int) {
 	return tv, pid
 }
 
-// unlockMoving unlocks the vault of tv with the passphrase in a fresh value, which moves it to a hybrid key.
+// unlockMoving unlocks the vault of tv with the passphrase in a fresh value, which moves it to a hybrid key, and
+// approves the connection of tv anew.
 func unlockMoving(t *testing.T, tv *testVault) *vault.Vault {
 	t.Helper()
 	v := vault.New(tv.dir)
@@ -157,20 +166,21 @@ func unlockMoving(t *testing.T, tv *testVault) *vault.Vault {
 	if recipient, _ := v.Recipient(); !strings.HasPrefix(recipient, "age1pq1") {
 		t.Fatal("the unlock did not move the vault to a hybrid key")
 	}
+	if err := v.Approve([]vault.Scope{tv.scope}); err != nil {
+		t.Fatal(err)
+	}
 	return v
 }
 
 // After an update with a handover from a vault process with kit v0.33.0, the successor holds the X25519 key.
-// The next unlock moves the vault to a post-quantum key; the successor no longer proves the vault's key, is
-// reached through the earlier recipient and locked, and the process started then holds the new key: its
-// status, a get and its lock succeed.
+// It serves what the vault on disk holds, which is no approval yet. The next unlock moves the vault to a
+// post-quantum key; the successor no longer proves the vault's key, is reached through the earlier recipient and
+// locked, and the process started then holds the new key: its status, a get and its lock succeed.
 func TestUnlockAfterAKit033HandoverReplacesTheProcess(t *testing.T) {
 	tv, pid := handedOverFromKit033(t)
 	ctx := withTimeout(t)
-	if value, found, err := tv.client(t).Get(ctx, "gh-a", "token", tv.scope); err != nil || !found ||
-		value != earlierSecret {
-		t.Fatalf("Get() from the successor = found %v, %v", found, err)
-	}
+	// The vault on disk holds no approval this release reads, so the one handed over counts for nothing.
+	wantRefused(t, tv.client(t), tv.scope, vault.ErrApprovalRequired)
 
 	v := unlockMoving(t, tv)
 	client, err := ProcessClientOf(v)
@@ -222,6 +232,29 @@ func wantServedWithTheNewKey(t *testing.T, tv *testVault, v *vault.Vault) {
 	}
 	if err := client.Lock(ctx); err != nil {
 		t.Fatalf("Lock() = %v", err)
+	}
+}
+
+// A vault process that gets the key without an unlock, as the successor of an update does, takes the settings
+// and the agent tokens of a vault under the former labels over before it reads them.
+func TestProcessOfAFormerVaultKeepsItsSettingsAndTokens(t *testing.T) {
+	tv := releaseVault(t, formerRelease)
+	if _, err := vault.ReadSettings(tv.vault.Dir(), tv.key); !errors.Is(err, vault.ErrSettingsUntrusted) {
+		t.Fatalf("ReadSettings() before = %v, want ErrSettingsUntrusted", err)
+	}
+	cfg, err := processConfig(tv.vault.Dir(), tv.key, nil, filepath.Join(tv.dir, "config.yaml"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IdleTimeout != 7*time.Hour || cfg.MaxUnlock != 20*time.Hour {
+		t.Errorf("processConfig() = idle %v, maximum %v, want the vault's own", cfg.IdleTimeout, cfg.MaxUnlock)
+	}
+	held, err := vault.OpenWithKey(tv.vault.Dir(), tv.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tokens, err := held.Tokens(); err != nil || len(tokens) != 1 {
+		t.Errorf("Tokens() = %d, %v, want the one of the vault", len(tokens), err)
 	}
 }
 

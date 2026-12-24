@@ -16,10 +16,6 @@ type followed struct {
 	// not known to be theirs, at the start and after a read that failed.
 	state *vault.FilesState
 	names vault.Names
-	// earlier are the approvals held since the unlock of a vault that has no approvals.age yet; begun is set
-	// once they were taken from the document the process started with. See vault.ReadContents.
-	earlier map[string]string
-	begun   bool
 }
 
 // current decodes what the vault on disk holds now, for a handler that needs secrets or approvals. The caller
@@ -39,22 +35,14 @@ func (p *process) follow(held *kitvaultproc.Held) error {
 	if err == nil && p.vault.state != nil && *p.vault.state == state {
 		return nil
 	}
-	if !p.vault.begun {
-		if d, err := heldDocument(held); err == nil {
-			p.vault.earlier, p.vault.begun = d.Bindings.Approvals, true
-			d.wipe()
-		}
-	}
-	p.vault.state, p.vault.names = nil, vault.Names{}
+	p.vault = followed{}
 	if err == nil {
 		err = p.reread(held)
 	}
 	if err == nil {
 		return nil
 	}
-	// The approvals kept are only ever compared with the document on disk; they release nothing by themselves.
-	dropped := documentOf(nil, vault.Bindings{Approvals: p.vault.earlier})
-	if err := replace(held, dropped); err != nil {
+	if err := replace(held, documentOf(nil, vault.Bindings{})); err != nil {
 		return err
 	}
 	if errors.Is(err, vault.ErrApprovalsTampered) {
@@ -65,7 +53,7 @@ func (p *process) follow(held *kitvaultproc.Held) error {
 
 // reread replaces the held document, which overwrites the values it held, with the vault on disk.
 func (p *process) reread(held *kitvaultproc.Held) error {
-	contents, state, err := readContents(p.vaultDir, held.Identity(), p.vault.earlier)
+	contents, state, err := readContents(p.vaultDir, held.Identity())
 	if err != nil {
 		return err
 	}
@@ -74,10 +62,6 @@ func (p *process) reread(held *kitvaultproc.Held) error {
 	if err := replace(held, d); err != nil {
 		return err
 	}
-	p.vault.earlier = nil
-	if !contents.ApprovalsFile {
-		p.vault.earlier = d.Bindings.Approvals
-	}
-	p.vault.state, p.vault.names = &state, contents.Names
+	p.vault = followed{state: &state, names: contents.Names}
 	return nil
 }

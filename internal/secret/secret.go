@@ -37,7 +37,6 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
@@ -397,11 +396,14 @@ func EnvName(credential string, cred config.Credential, role string) string {
 	return DerivedEnvName(credential, role)
 }
 
+// envPrefix is the prefix of every user-facing environment variable.
+const envPrefix = "QCONNECT_"
+
 // DerivedEnvName is the deterministic variable name of a credential that does not name one itself:
 // QCONNECT_<CREDENTIAL>_<ROLE>, upper-cased, with every character that is not a letter or a digit replaced
 // by an underscore. The fixed prefix also guarantees a name that cannot start with a digit.
 func DerivedEnvName(credential, role string) string {
-	return envvar.Prefix + envPart(credential) + "_" + envPart(role)
+	return envPrefix + envPart(credential) + "_" + envPart(role)
 }
 
 func envPart(s string) string {
@@ -515,13 +517,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 	checked := make([]string, 0, 3)
 
 	envName := EnvName(credential, cred, role)
-	var value string
-	if cred.Type == config.CredentialTypeEnv {
-		value = r.env(envName)
-	} else {
-		// A derived name also reads the name of the versions before the rename, until the next major release.
-		value = envvar.GetWith(r.env, envName)
-	}
+	value := r.env(envName)
 	switch {
 	case envName == "":
 		// Only a credential of type env can stay silent about its variable, and then the role is not
@@ -894,7 +890,7 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 // request of it reaches the vault.
 func (r *Resolver) fromVariablesAlone(resolved *config.Resolved) bool {
 	for _, role := range resolved.SecretRoles {
-		if envvar.GetWith(r.env, EnvName(resolved.Credential, resolved.Secrets, role)) == "" {
+		if r.env(EnvName(resolved.Credential, resolved.Secrets, role)) == "" {
 			return false
 		}
 	}
@@ -1176,16 +1172,6 @@ func (r *Resolver) StoreSkipped() bool {
 // Lookup reports whether an environment variable carries a value, without returning it. It answers the one
 // question a user interface has about stage one: does something shadow the store?
 func (r *Resolver) Lookup(name string) bool { return name != "" && r.env(name) != "" }
-
-// LookupDerived is Lookup for a derived name (see DerivedEnvName): it also sees the name of the versions
-// before the rename, without a warning.
-func (r *Resolver) LookupDerived(name string) bool {
-	if r.Lookup(name) {
-		return true
-	}
-	old := envvar.Legacy(name)
-	return old != "" && r.env(old) != ""
-}
 
 // deliver registers the value with the redactor before it leaves the resolver, so everything printed after
 // this point is covered even if a provider echoes the credential back.

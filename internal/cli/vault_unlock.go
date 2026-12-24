@@ -61,7 +61,7 @@ func vaultProcessBeforeUnlock(c *cobra.Command, opts *Options, v *vault.Vault) (
 	}
 	// This release cannot ask a vault process of the earlier one; ended, it no longer holds the vault beside
 	// the process started here.
-	ended, err := manage.EndEarlier(ctx, opts.Config, v)
+	ended, err := manage.EndEarlier(ctx, v)
 	for _, pid := range ended {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: ended the vault process of the release before qatlas-connect "+
 			"(pid %d), which held the vault unlocked\n", pid)

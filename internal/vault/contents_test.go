@@ -27,8 +27,8 @@ func contentsVault(t *testing.T) *Vault {
 func TestReadContentsRefusesForgedApprovals(t *testing.T) {
 	v := contentsVault(t)
 	key := testKey(t, v)
-	contents, _, err := ReadContents(v.Dir(), key, nil)
-	if err != nil || !contents.ApprovalsFile || !contents.Bindings.Allows(wikiScope(), "wiki-reader") {
+	contents, _, err := ReadContents(v.Dir(), key)
+	if err != nil || !contents.Bindings.Allows(wikiScope(), "wiki-reader") {
 		t.Fatalf("ReadContents() = %+v, %v, want the approval", contents.Bindings, err)
 	}
 	wider := wikiScope()
@@ -47,60 +47,28 @@ func TestReadContentsRefusesForgedApprovals(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(v.Dir(), approvalsFile), sealed, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	contents, _, err = ReadContents(v.Dir(), key, nil)
+	contents, _, err = ReadContents(v.Dir(), key)
 	if !errors.Is(err, ErrApprovalsTampered) || len(contents.Secrets) != 0 || len(contents.Bindings.Approvals) != 0 {
 		t.Fatalf("ReadContents() of forged approvals = %+v, %v, want ErrApprovalsTampered alone", contents, err)
 	}
 }
 
-// Approvals an earlier release left in the document count only where they were held since the unlock, and not at
-// all once approvals.age exists.
+// Approvals an earlier release left in the document count for nothing, with approvals.age or without.
 func TestReadContentsTakesNoApprovalFromTheDocument(t *testing.T) {
 	v := contentsVault(t)
 	key := testKey(t, v)
-	approvals, err := v.Approvals()
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(v.Dir(), approvalsFile)
-	sealed, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := heldDocument(t, v)
-	doc.Approvals = map[string]Approval{"wiki": approvals["wiki"]}
-	writeSecretsDoc(t, v, doc)
-	if err := os.Remove(file); err != nil {
-		t.Fatal(err)
-	}
-	fingerprint := approvals["wiki"].Fingerprint
-	for name, tc := range map[string]struct {
-		earlier map[string]string
-		want    bool
-	}{
-		"not held":       {nil, false},
-		"held":           {map[string]string{"wiki": fingerprint}, true},
-		"held otherwise": {map[string]string{"wiki": "synthetic-fingerprint"}, false},
-		"another held":   {map[string]string{"crm": fingerprint}, false},
-	} {
-		contents, _, err := ReadContents(v.Dir(), key, tc.earlier)
-		if err != nil || contents.ApprovalsFile || contents.Bindings.Allows(wikiScope(), "wiki-reader") != tc.want {
-			t.Errorf("%s: ReadContents() = %+v, %v, want approved %v", name, contents.Bindings, err, tc.want)
-		}
-	}
-
-	if err := os.WriteFile(file, sealed, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	plantApprovals(t, v, wikiScope())
 	if _, err := v.Revoke([]string{"wiki"}); err != nil {
 		t.Fatal(err)
 	}
-	doc = heldDocument(t, v)
-	doc.Approvals = map[string]Approval{"wiki": approvals["wiki"]}
-	writeSecretsDoc(t, v, doc)
-	contents, _, err := ReadContents(v.Dir(), key, map[string]string{"wiki": fingerprint})
-	if err != nil || !contents.ApprovalsFile || len(contents.Bindings.Approvals) != 0 {
-		t.Fatalf("ReadContents() with approvals.age = %+v, %v, want nothing approved", contents.Bindings, err)
+	for _, when := range []string{"with approvals.age", "without approvals.age"} {
+		contents, _, err := ReadContents(v.Dir(), key)
+		if err != nil || len(contents.Bindings.Approvals) != 0 || contents.Secrets["wiki-reader"]["token"] == "" {
+			t.Fatalf("ReadContents() %s = %+v, %v, want the secret and nothing approved", when, contents.Bindings, err)
+		}
+		if err := os.Remove(filepath.Join(v.Dir(), approvalsFile)); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -111,7 +79,7 @@ func TestFilesStateFollowsEveryFile(t *testing.T) {
 	if err := New(filepath.Dir(v.Dir())).Set("crm", "token", "synthetic-crm", nil); err != nil {
 		t.Fatal(err)
 	}
-	contents, state, err := ReadContents(v.Dir(), testKey(t, v), nil)
+	contents, state, err := ReadContents(v.Dir(), testKey(t, v))
 	if err != nil || contents.Secrets["crm"]["token"] != "synthetic-crm" {
 		t.Fatalf("ReadContents() = %v, want the queued secret", err)
 	}
