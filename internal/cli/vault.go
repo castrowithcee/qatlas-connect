@@ -409,7 +409,8 @@ func newVaultLogsStatsCommand(opts *Options) *cobra.Command {
 		Long: "Stats shows how much agent context each tool and connection produces: it reads the invocation\n" +
 			"log and groups the invokes by tool ID (operation) and connection. Retention cuts, connection\n" +
 			"changes, approvals, and the MCP baseline and navigation exchanges are not invokes and are left\n" +
-			"out of these groups.\n\n" +
+			"out of these groups. A failed invoke that named no known tool is counted in a group with an\n" +
+			"empty operation.\n\n" +
 			"Each group has calls (invokes), no_counter (invokes without a recorded resp_bytes: a failed invoke\n" +
 			"or an entry written before the counter existed; they are never counted as 0 and are left out of\n" +
 			"every size below), resp_bytes_total, resp_bytes_max, resp_bytes_p50 and resp_bytes_p95 (nearest-rank\n" +
