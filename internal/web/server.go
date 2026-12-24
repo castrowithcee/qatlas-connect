@@ -26,12 +26,12 @@ import (
 )
 
 // Tester runs the same safe connection test internal/tui's own editor runs, for one saved connection by
-// name. It is injected by the caller (see internal/cli/web.go's own connectionTester), exactly the way
-// internal/tui.Tester is: this package knows no provider and resolves nothing on its own, so the browser's
-// "Test this connection" button can never diverge from the TUI's own test path. A nil Tester leaves the
+// name, and returns a warning when the test could not be logged. It is injected by the caller
+// (manage.Service.TestConnection): this package knows no provider and resolves nothing on its own, so the
+// browser's "Test this connection" button can never diverge from the TUI's own test path. A nil Tester leaves the
 // button unusable, but every earlier route unaffected: a test server built for the overview and the admin
 // guard alone (see New) never has to supply one.
-type Tester func(ctx context.Context, connection string) (provider.Class, error)
+type Tester func(ctx context.Context, connection string) (provider.Class, string, error)
 
 // TokenTTL bounds how long the one-time access token stays valid before it must be discarded and a new
 // run started. It is short: the token only ever has to survive the moment between printing it and a
@@ -178,7 +178,7 @@ type Server struct {
 // never has to build a management service or a resolver of its own.
 //
 // tester runs the connection test the result page's "Test this connection" button offers (see
-// connection.go and internal/cli/web.go's own connectionTester); nil leaves the button unusable without
+// connection.go and Tester); nil leaves the button unusable without
 // affecting anything else this run serves.
 func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 	secrets *secret.Resolver, redactor *redact.Redactor, tester Tester) (*Server, error) {

@@ -28,8 +28,8 @@ func (g SizeGroup) Counted() int { return g.Calls - g.NoCounter }
 // involved, so it is a rough size for the agent context, not a count.
 func EstimateTokens(n int64) int64 { return n * 2 / 7 }
 
-// IsInvoke reports whether e records an invoke, as opposed to a retention cut, a connection change, an
-// approval, or an mcp baseline or navigation exchange. An invoke that failed before it named a known tool
+// IsInvoke reports whether e records an invoke, as opposed to a retention cut, a connection change or test,
+// an approval, or an mcp baseline or navigation exchange. An invoke that failed before it named a known tool
 // has no operation.
 func IsInvoke(e Entry) bool {
 	_, reserved := mcpOperations[e.Operation]

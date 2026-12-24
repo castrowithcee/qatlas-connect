@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -354,5 +355,40 @@ func TestConnectionTestResultDoesNotLeakBetweenScreens(t *testing.T) {
 
 	if m.testClass != "" || strings.Contains(screenOf(m), string(provider.ClassAuth)) {
 		t.Errorf("the result survived the section change: %q\n%s", m.testClass, screenOf(m))
+	}
+}
+
+// A test run from the editor leaves one entry each, whatever it found.
+func TestConnectionTestFromTheEditorIsLogged(t *testing.T) {
+	m := newTestableModel(t, nil, nil)
+	class := provider.ClassOK
+	svc := m.svc.WithConnectionCheck(func(context.Context, *config.Resolved) (provider.Class, error) {
+		return class, nil
+	})
+	m.tester = func(ctx context.Context, name string) (provider.Class, error) {
+		got, _, err := svc.TestConnection(ctx, name)
+		return got, err
+	}
+	runTest(t, m)
+	class = provider.ClassAuth
+	pump(t, m, "esc")
+	runTest(t, m)
+
+	files, err := filepath.Glob(filepath.Join(filepath.Dir(m.store.Path()), "vault", "logs", "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs strings.Builder
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		logs.Write(data)
+	}
+	text := logs.String()
+	if strings.Count(text, `"path":"tui","operation":"config.connection.test","connection":"wiki"`) != 2 ||
+		!strings.Contains(text, `"result":"success"`) || !strings.Contains(text, `"result":"auth"`) {
+		t.Errorf("log = %s", text)
 	}
 }

@@ -253,6 +253,18 @@ func Changes(before, after *config.Config) []config.ConnectionChange {
 // the failure. It carries the surface and the connection only, never a target, a name, or a search text. A
 // failure is returned the way Record returns one; it never changes what the read returned.
 func (r *Recorder) RecordTargetChoice(operation, connection, connectionID, result string) error {
+	return r.recordRead("target choice", operation, connection, connectionID, result)
+}
+
+// RecordConnectionTest appends the entry of one connection test, result "success" or the code of the failure.
+// It carries the surface and the connection only. A failure is returned the way Record returns one; it never
+// changes what the test found.
+func (r *Recorder) RecordConnectionTest(connection, connectionID, result string) error {
+	return r.recordRead("connection test", invokelog.OperationConnectionTest, connection, connectionID, result)
+}
+
+// recordRead appends the entry of a read of a provider; what names the read in a failure.
+func (r *Recorder) recordRead(what, operation, connection, connectionID, result string) error {
 	if r == nil || r.Writer == nil {
 		return nil
 	}
@@ -261,14 +273,14 @@ func (r *Recorder) RecordTargetChoice(operation, connection, connectionID, resul
 		Effect: "read", Result: result,
 	}
 	if err := fields.Validate(); err != nil {
-		return errors.New("the target choice could not be logged: " + err.Error())
+		return errors.New("the " + what + " could not be logged: " + err.Error())
 	}
 	err := r.Writer.Append(fields)
 	if flaw := invokelog.Flaw(err); flaw != nil {
-		return fmt.Errorf("the target choice was logged, but %w", flaw)
+		return fmt.Errorf("the %s was logged, but %w", what, flaw)
 	}
 	if err != nil {
-		return fmt.Errorf("the target choice could not be logged: %w", err)
+		return fmt.Errorf("the %s could not be logged: %w", what, err)
 	}
 	return nil
 }

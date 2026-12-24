@@ -176,6 +176,12 @@ func (f *windowFixture) serve(t *testing.T, v *vault.Vault) {
 	})
 }
 
+// tester is the connection test of the editor.
+func (f *windowFixture) tester() tui.Tester {
+	return editorTester(manage.New(f.store, nil, connlog.SurfaceTUI, f.opts.Redactor).
+		WithConnectionCheck(connectionCheck(f.opts, f.registry)))
+}
+
 // editor is the TUI of 'qconnect tui' on the Connections list, with a function that presses a key and returns
 // the command it caused.
 func (f *windowFixture) editor(t *testing.T) (*tui.Model, func(string) tea.Cmd) {
@@ -184,8 +190,9 @@ func (f *windowFixture) editor(t *testing.T) (*tui.Model, func(string) tea.Cmd) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := manage.New(f.store, secrets, connlog.SurfaceTUI, f.opts.Redactor)
-	m, err := tui.New(svc, f.store, connectionTester(f.store, f.opts, f.registry), secrets, f.opts.Redactor)
+	svc := manage.New(f.store, secrets, connlog.SurfaceTUI, f.opts.Redactor).
+		WithConnectionCheck(connectionCheck(f.opts, f.registry))
+	m, err := tui.New(svc, f.store, editorTester(svc), secrets, f.opts.Redactor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,9 +260,10 @@ func TestTheWebPageTestsAConnectionInTheVaultProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := manage.New(f.store, secrets, connlog.SurfaceWeb, f.opts.Redactor)
+	svc := manage.New(f.store, secrets, connlog.SurfaceWeb, f.opts.Redactor).
+		WithConnectionCheck(connectionCheck(f.opts, f.registry))
 	server, err := web.New(func(*config.Config) web.Overview { return web.Overview{} }, secrets.Vault(), svc, secrets,
-		f.opts.Redactor, web.Tester(connectionTester(f.store, f.opts, f.registry)))
+		f.opts.Redactor, svc.TestConnection)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +336,7 @@ func TestAWindowEndsItsConnectionTest(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	result := make(chan error, 1)
-	test := connectionTester(f.store, f.opts, f.registry)
+	test := f.tester()
 	go func() { _, err := test(ctx, "kept"); result <- err }()
 	receive(t, "the test in the process", started)
 	cancel()
@@ -340,7 +348,7 @@ func TestAWindowEndsItsConnectionTest(t *testing.T) {
 
 func TestTheConnectionTestCarriesItsFailureAndNeedsApproval(t *testing.T) {
 	f := newWindowFixture(t, false)
-	test := connectionTester(f.store, f.opts, f.registry)
+	test := f.tester()
 	var seen string
 	f.answer = func(_ context.Context, value string) (provider.Class, error) {
 		seen = value
@@ -399,7 +407,7 @@ func TestTheVaultProcessTestsWithTheRunningTools(t *testing.T) {
 	}
 	approveFixture(t, v, f.registry, f.path)
 	before := vaultCalls.Load()
-	class, err := connectionTester(f.store, f.opts, f.registry)(context.Background(), "kept")
+	class, err := f.tester()(context.Background(), "kept")
 	if class != provider.ClassOK || err != nil || vaultCalls.Load() == before ||
 		!slices.Equal(f.running, []string{"echo.pages.list"}) {
 		t.Errorf("test = %q, %v with the running tools %v, want the one that runs, in the process", class, err, f.running)
@@ -417,7 +425,7 @@ func TestAnUnlockedWindowTestsItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := vaultCalls.Load()
-	class, err := connectionTester(f.store, f.opts, f.registry)(context.Background(), "kept")
+	class, err := f.tester()(context.Background(), "kept")
 	if class != provider.ClassOK || err != nil || f.tested.Load() != 1 || vaultCalls.Load() != before {
 		t.Errorf("test = %q, %v, tested %d times, %d calls in the process", class, err, f.tested.Load(),
 			vaultCalls.Load()-before)

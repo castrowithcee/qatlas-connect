@@ -86,16 +86,16 @@ func TestWebConnectionTestAfterALockElsewhere(t *testing.T) {
 	v := encryptedTestVault(t)
 	v.Forget()
 	var srv *Server
-	tester := Tester(func(ctx context.Context, name string) (provider.Class, error) {
+	tester := Tester(func(ctx context.Context, name string) (provider.Class, string, error) {
 		cfg, err := srv.loadConfig()
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		resolved, err := cfg.Resolve(name, "")
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
-		return provider.ClassOK, srv.secrets.Usable(ctx, resolved)
+		return provider.ClassOK, "", srv.secrets.Usable(ctx, resolved)
 	})
 	s, store, _, _ := newConnectionTestServer(t, v, tester)
 	srv = s

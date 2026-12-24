@@ -69,9 +69,9 @@ func TestGuidedConnectionAsksForEveryAddress(t *testing.T) {
 func TestGuidedConnectionWithTwoAddresses(t *testing.T) {
 	s, store, v := newApprovalWebFixture(t)
 	tested := ""
-	s.tester = func(_ context.Context, connection string) (provider.Class, error) {
+	s.tester = func(_ context.Context, connection string) (provider.Class, string, error) {
 		tested = connection
-		return provider.ClassOK, nil
+		return provider.ClassOK, "", nil
 	}
 	cookie, csrf := coupleAndApprove(t, s, v)
 
