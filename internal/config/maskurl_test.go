@@ -22,6 +22,14 @@ func TestMaskURLMasksCredentialsAndKeepsTheRest(t *testing.T) {
 		"https://bad host@" + host + "/":                             "***",
 		"https://wiki.example.invalid/api?page=1&q=a%20b":            "https://wiki.example.invalid/api?page=1&q=a%20b",
 		"https://wiki.example.invalid/api?":                          "https://wiki.example.invalid/api?",
+		"https://wiki.example.invalid/?sig=x":                        "https://wiki.example.invalid/?sig=***",
+		"https://wiki.example.invalid/?PW=x":                         "https://wiki.example.invalid/?PW=***",
+		"https://wiki.example.invalid/?code=x&page=1":                "https://wiki.example.invalid/?code=***&page=1",
+		"https://wiki.example.invalid/#code=x":                       "https://wiki.example.invalid/#code=***",
+		"https://wiki.example.invalid/?country_code=de":              "https://wiki.example.invalid/?country_code=de",
+		"https://wiki.example.invalid/?a=1;token=x":                  "https://wiki.example.invalid/?a=1;token=***",
+		"https://wiki.example.invalid/?a=1;b=2":                      "https://wiki.example.invalid/?a=1;b=2",
+		"https://wiki.example.invalid/?token=x;rest=y&page=1":        "https://wiki.example.invalid/?token=***&page=1",
 	} {
 		if got := MaskURL(raw); got != want {
 			t.Errorf("MaskURL(%q) = %q, want %q", raw, got, want)
