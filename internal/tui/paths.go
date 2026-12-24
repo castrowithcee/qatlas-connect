@@ -80,24 +80,36 @@ func (m *Model) openPaths() {
 	m.pathList.set(append([]string(nil), m.fields[m.focus].entries...), 0)
 	m.pathEdit, m.pathRemove = -1, false
 	m.screen = screenPaths
+	// The form just left is what names where the secret goes; the list does not.
+	m.listShown = m.rev
 	m.clearMessages()
+}
+
+// savePaths is F2 on the path list: it takes what is typed, keeps the list and saves the form, unless the
+// file changed since the list was opened, which leads back to the form instead.
+func (m *Model) savePaths() tea.Cmd {
+	// F2 saves from every state of the list, the way it does from every row of the form. A typed path is
+	// taken first; one the rules refuse stays typed with the reason, and nothing is saved.
+	if m.pathEdit >= 0 {
+		m.takePath()
+		if m.pathEdit >= 0 {
+			return nil
+		}
+	}
+	changed := m.listShown != m.rev
+	m.keepPaths()
+	if changed {
+		m.conflicted(&config.ConflictError{Path: m.svc.Path()})
+		return nil
+	}
+	return m.kitFormAct(actSave)
 }
 
 // updatePaths handles the path list screen. The typed path and the remove question are dialogs; see pathAsk
 // and pathRemoveAsk.
 func (m *Model) updatePaths(key tea.KeyPressMsg) tea.Cmd {
-	switch {
-	case keyIs(key, actSave):
-		// F2 saves from every state of the list, the way it does from every row of the form. A typed path
-		// is taken first; one the rules refuse stays typed with the reason, and nothing is saved.
-		if m.pathEdit >= 0 {
-			m.takePath()
-			if m.pathEdit >= 0 {
-				return nil
-			}
-		}
-		m.keepPaths()
-		return m.kitFormAct(actSave)
+	if keyIs(key, actSave) {
+		return m.savePaths()
 	}
 	path, selected := m.pathList.selected()
 	switch {

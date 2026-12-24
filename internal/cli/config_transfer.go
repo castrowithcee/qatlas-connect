@@ -53,7 +53,7 @@ func newConfigExportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			return nil
 		},
 		RunE: func(c *cobra.Command, args []string) error {
-			if err := requireAdmin(opts); err != nil {
+			if _, err := requireAdmin(opts); err != nil {
 				return err
 			}
 			svc, err := transferService(opts, reg)
@@ -161,7 +161,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			if err := storeChoice(); err != nil {
 				return err
 			}
-			if err := requireAdmin(opts); err != nil {
+			if _, err := requireAdmin(opts); err != nil {
 				return err
 			}
 			svc, err := transferService(opts, reg)

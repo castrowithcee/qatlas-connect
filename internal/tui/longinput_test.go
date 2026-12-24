@@ -248,7 +248,7 @@ func TestVaultSecretOf500CharactersIsStored(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
-	m.startAdminSession()
+	startAdmin(t, m)
 	sizedModel(m, 80, 24)
 	addVaultCredential(t, m, "reader")
 	editEntry(t, m, "reader")

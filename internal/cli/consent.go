@@ -75,7 +75,8 @@ func newConsentCommands(opts *Options, reg *capability.Registry) []*cobra.Comman
 }
 
 func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name string) error {
-	if err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	svc, secrets, err := consentService(opts, reg)
@@ -84,7 +85,7 @@ func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name
 	}
 	ctx, stop := signal.NotifyContext(contextOrBackground(c.Context()), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	consent, err := svc.StartConsent(ctx, adminProof(), name)
+	consent, err := svc.StartConsent(ctx, proof, name)
 	if err != nil {
 		return consentFailure(err)
 	}
@@ -150,7 +151,8 @@ func readPastedAddress(ctx context.Context, stderr io.Writer, consent *manage.Co
 }
 
 func revokeConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name string, gate *cobracli.Gate) error {
-	if err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	cfg, _, err := storableCredential(opts, reg, name, config.RoleRefreshToken)
@@ -169,18 +171,19 @@ func revokeConsent(c *cobra.Command, opts *Options, reg *capability.Registry, na
 				return nil
 			}
 		}
-		return revokeAndReport(c, opts, reg, cfg, name)
+		return revokeAndReport(c, opts, reg, proof, cfg, name)
 	})
 }
 
 // revokeAndReport revokes the consent of name through the core, which removes its refresh token in any case,
 // and says what happened.
-func revokeAndReport(c *cobra.Command, opts *Options, reg *capability.Registry, cfg *config.Config, name string) error {
+func revokeAndReport(c *cobra.Command, opts *Options, reg *capability.Registry, proof manage.AdminProof,
+	cfg *config.Config, name string) error {
 	svc, secrets, err := consentService(opts, reg)
 	if err != nil {
 		return err
 	}
-	out, err := svc.RevokeConsent(contextOrBackground(c.Context()), adminProof(), name)
+	out, err := svc.RevokeConsent(contextOrBackground(c.Context()), proof, name)
 	stderr := c.ErrOrStderr()
 	var consentErr *manage.ConsentError
 	switch {

@@ -97,7 +97,7 @@ func showCertificates(c *cobra.Command, opts *Options, reg *capability.Registry,
 // writeCertificates sets the certificates of service name to the text of source, a file or - for standard input,
 // or removes them for an empty source. It needs the admin session, checked before anything is read.
 func writeCertificates(c *cobra.Command, opts *Options, reg *capability.Registry, name, source string) error {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	pem := ""

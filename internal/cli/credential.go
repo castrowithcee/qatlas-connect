@@ -115,7 +115,7 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 }
 
 func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, name, role string) error {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	cfg, cred, err := storableCredential(opts, reg, name, role)
@@ -181,7 +181,7 @@ func offerVaultPassphrase(prompt string) (string, error) {
 }
 
 func deleteCredential(c *cobra.Command, opts *Options, reg *capability.Registry, name, role string, gate *cobracli.Gate) error {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	cfg, cred, err := storableCredential(opts, reg, name, role)

@@ -137,7 +137,7 @@ func TestLeftVaultFormDropsTheMigratePlan(t *testing.T) {
 			if !locked {
 				_, err := m.secrets.Vault().Unlock(cancelPassphrase)
 				mustNoError(t, err)
-				m.startAdminSession()
+				startAdmin(t, m)
 				openVaultSection(t, m)
 			}
 			return m

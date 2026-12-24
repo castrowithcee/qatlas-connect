@@ -120,7 +120,7 @@ func (m *Model) askImport() tea.Cmd {
 		m.say(tr(tImportWait, work))
 		return nil
 	}
-	return m.requireAdmin(func() tea.Cmd { m.openImport(); return nil })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { m.openImport(); return nil })
 }
 
 func (m *Model) openImport() {
