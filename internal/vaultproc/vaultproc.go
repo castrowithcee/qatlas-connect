@@ -57,10 +57,6 @@ const DefaultRequestTimeout = kitvaultproc.DefaultRequestTimeout
 // HandoverTimeout bounds each phase of a handover.
 const HandoverTimeout = kitvaultproc.HandoverTimeout
 
-// maxHandoverFile is the largest release archive the process reads and program it hashes in a handover,
-// stricter than the kit's limit.
-const maxHandoverFile = 128 << 20
-
 // The errors of a client. The kit's errors are told as these, with the texts Connect always had, and still
 // match the kit's (see translate).
 var (
@@ -85,6 +81,9 @@ var (
 	// ErrHandover reports a handover that did not happen; the vault process locked itself. It wraps the
 	// reason, which never carries a secret or a path.
 	ErrHandover = errors.New("the vault process did not hand the vault over and locked itself")
+	// ErrHandoverBusy reports a handover refused because another one is under way, which goes on; the vault
+	// process did not lock itself.
+	ErrHandoverBusy = errors.New("another update is already handing the vault over")
 	// ErrNoRecipient reports a client without a vault recipient: the vault is not encrypted.
 	ErrNoRecipient = errors.New("the vault has no recipient to check the vault process with; it is not encrypted")
 

@@ -335,8 +335,9 @@ type Handover struct {
 // PrepareHandover asks the vault process to hand the vault over to a successor started from the program an
 // update is about to install. The process verifies the release and reads the update setting itself. It
 // answers vault.UpdateHandover with the Handover to commit once the program is replaced, or vault.UpdateLock
-// once it locked itself as the setting asks. ErrHandover means it refused and locked itself; ErrNotRunning
-// that there is nothing to hand over. The caller closes a Handover it does not commit.
+// once it locked itself as the setting asks. ErrHandover means it refused and locked itself;
+// ErrHandoverBusy that another handover is under way and the vault stays unlocked; ErrNotRunning that there
+// is nothing to hand over. The caller closes a Handover it does not commit.
 func (c *Client) PrepareHandover(ctx context.Context, files ReleaseFiles) (vault.UpdateBehaviour, *Handover, error) {
 	if err := c.check(); err != nil {
 		return "", nil, err
