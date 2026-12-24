@@ -23,7 +23,6 @@ const (
 	iconCredentials
 	iconTokens
 	iconApprovals
-	iconUpdate
 	iconCount
 )
 
@@ -48,7 +47,6 @@ var iconTable = [iconCount]iconEntry{
 	iconCredentials: {"credentials", "\U0001F510", ""},
 	iconTokens:      {"tokens", "\U0001F3AB", ""},
 	iconApprovals:   {"approvals", "✅", ""},
-	iconUpdate:      {"update", "\U0001F389", ""},
 }
 
 // areaIcons is the meaning of each area's icon.

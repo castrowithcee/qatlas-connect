@@ -117,12 +117,12 @@ func (m *Model) handleVaultProcessStarted(msg vaultProcessStartedMsg) tea.Cmd {
 	ended := processEndedTexts(msg)
 	if msg.err == nil {
 		if len(ended) > 0 {
-			m.status = strings.Join(ended, "; ")
+			m.say(strings.Join(ended, "; "))
 		}
 		return nil
 	}
 	warning := tr(tVaultProcessNotStarted, m.redactor.Apply(msg.err.Error()), secret.VaultProcessRemedy(msg.err))
-	m.status = strings.Join(append(ended, warning), "; ")
+	m.warn(strings.Join(append(ended, warning), "; "))
 	return nil
 }
 
@@ -195,6 +195,6 @@ func (m *Model) handleVaultLocked(msg vaultLockedMsg) tea.Cmd {
 		m.fail = tr(tVaultProcessNotLocked, m.redactor.Apply(msg.err.Error()), secret.VaultProcessRemedy(msg.err))
 		return nil
 	}
-	m.status = strings.Join(append([]string{tr(tVaultNowLocked)}, earlierEndedText(msg.earlier)...), "; ")
+	m.done(strings.Join(append([]string{tr(tVaultNowLocked)}, earlierEndedText(msg.earlier)...), "; "))
 	return nil
 }

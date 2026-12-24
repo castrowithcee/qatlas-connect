@@ -159,7 +159,7 @@ func (s *formScene) walkRow(r field) {
 		}
 	default:
 		for range len(r.choices) {
-			s.press("right")
+			s.press("enter", "down", "enter")
 		}
 	}
 }
@@ -600,7 +600,7 @@ func (s *formScene) setupPages(provider string) {
 		s.walkRows()
 		s.walkTabs()
 		if step == stepCredential && s.tolerantFocus(storageLabel) {
-			s.press("right", "right", "right")
+			s.press("enter", "down", "enter", "enter", "down", "enter")
 		}
 	}
 }

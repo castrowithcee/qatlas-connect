@@ -108,7 +108,7 @@ func openVersionList(t *testing.T, m *Model) {
 	typeText(t, m, "version")
 	pump(t, m, "enter")
 	if m.screen != screenVersions {
-		t.Fatalf("the command version did not open the list: screen %v status %q fail %q", m.screen, m.status, m.fail)
+		t.Fatalf("the command version did not open the list: screen %v status %q fail %q", m.screen, m.said(), m.fail)
 	}
 }
 
@@ -150,7 +150,7 @@ func TestTheUpdatePageOffersTheVersionList(t *testing.T) {
 	}
 	pump(t, m, "down", "enter")
 	if m.screen != screenVersions {
-		t.Fatalf("the row did not open the list: screen %v status %q", m.screen, m.status)
+		t.Fatalf("the row did not open the list: screen %v status %q", m.screen, m.said())
 	}
 	pump(t, m, "esc")
 	if m.screen != screenForm {
@@ -282,9 +282,9 @@ func TestARollbackThatNeedsABackupAsksBeforeRestoring(t *testing.T) {
 		chooseOlder(t, m)
 		pump(t, m, no)
 		if m.screen != screenNav || m.updating || m.updated != "" || len(fake.rollback.installs) != 0 ||
-			!strings.Contains(m.status, "nothing was changed") {
+			!strings.Contains(m.said(), "nothing was changed") {
 			t.Errorf("%s: screen %v updating %v installs %v status %q", no, m.screen, m.updating,
-				fake.rollback.installs, m.status)
+				fake.rollback.installs, m.said())
 		}
 	}
 
@@ -296,8 +296,8 @@ func TestARollbackThatNeedsABackupAsksBeforeRestoring(t *testing.T) {
 	if len(fake.rollback.installs) != 1 || !fake.rollback.installs[0] || m.updated != "v0.3.1" {
 		t.Fatalf("installs %v updated %q, want one installation with the restore", fake.rollback.installs, m.updated)
 	}
-	if !strings.Contains(m.status, "restored from the backup config-20260102T030405Z.yaml") {
-		t.Errorf("the status does not name the restored backup: %q", m.status)
+	if !strings.Contains(m.said(), "restored from the backup config-20260102T030405Z.yaml") {
+		t.Errorf("the status does not name the restored backup: %q", m.said())
 	}
 }
 
@@ -339,8 +339,8 @@ func TestChoosingAVersionMeetsTheBlockersOfU(t *testing.T) {
 			pump(t, m, ":")
 			typeText(t, m, "version")
 			pump(t, m, "enter")
-			if m.screen == screenVersions || !strings.Contains(m.status, "choose a version again") {
-				t.Fatalf("the list opened during work or gave no reason: screen %v status %q", m.screen, m.status)
+			if m.screen == screenVersions || !strings.Contains(m.said(), "choose a version again") {
+				t.Fatalf("the list opened during work or gave no reason: screen %v status %q", m.screen, m.said())
 			}
 
 			// Work that starts while the question is open stops the installation at y.
@@ -349,8 +349,8 @@ func TestChoosingAVersionMeetsTheBlockersOfU(t *testing.T) {
 			pump(t, m, "up", "enter")
 			busy(m)
 			_, cmd := m.Update(keyMsg("y"))
-			if cmd != nil || m.updating || len(fake.installed) != 0 || !strings.Contains(m.status, "choose it again") {
-				t.Errorf("y installed during work: updating %v installed %v status %q", m.updating, fake.installed, m.status)
+			if cmd != nil || m.updating || len(fake.installed) != 0 || !strings.Contains(m.said(), "choose it again") {
+				t.Errorf("y installed during work: updating %v installed %v status %q", m.updating, fake.installed, m.said())
 			}
 		})
 	}
@@ -370,7 +370,7 @@ func TestNoSecondInstallationStartsBesideARunningOne(t *testing.T) {
 			}
 			pump(t, m, "U")
 			if _, install := m.Update(keyMsg("y")); install == nil || !m.updating {
-				t.Fatalf("the update did not start: status %q", m.status)
+				t.Fatalf("the update did not start: status %q", m.said())
 			}
 			deliver(m, lookup)
 			if m.screen != screenVersions {
@@ -379,8 +379,8 @@ func TestNoSecondInstallationStartsBesideARunningOne(t *testing.T) {
 			m.Update(keyMsg(move))
 			m.Update(keyMsg("enter"))
 			_, second := m.Update(keyMsg("y"))
-			if second != nil || m.screen == screenUpdate || !strings.Contains(m.status, "running installation") {
-				t.Errorf("a second installation was offered: screen %v status %q", m.screen, m.status)
+			if second != nil || m.screen == screenUpdate || !strings.Contains(m.said(), "running installation") {
+				t.Errorf("a second installation was offered: screen %v status %q", m.screen, m.said())
 			}
 			if len(fake.installed) != 0 || len(fake.prepared) != 0 {
 				t.Errorf("installed %v prepared %v", fake.installed, fake.prepared)
@@ -394,8 +394,8 @@ func TestTheRunningVersionIsNotInstalledAgain(t *testing.T) {
 	m := startedVersions(t, fake)
 	openVersionList(t, m)
 	pump(t, m, "enter")
-	if m.screen != screenVersions || !strings.Contains(m.status, "v0.4.0 is the running version") {
-		t.Errorf("screen %v status %q", m.screen, m.status)
+	if m.screen != screenVersions || !strings.Contains(m.said(), "v0.4.0 is the running version") {
+		t.Errorf("screen %v status %q", m.screen, m.said())
 	}
 }
 
@@ -444,7 +444,7 @@ func TestTheVersionQuestionIsGerman(t *testing.T) {
 	typeText(t, m, "version")
 	pump(t, m, "enter")
 	if m.screen != screenVersions {
-		t.Fatalf("screen %v status %q", m.screen, m.status)
+		t.Fatalf("screen %v status %q", m.screen, m.said())
 	}
 	view := boxText(screenOf(m))
 	for _, want := range []string{"Version wählen", "v0.3.1 älter", "v0.6.0-rc.1 neuer · Vorabversion", "v0.4.0 läuft gerade"} {

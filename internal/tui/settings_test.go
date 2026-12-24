@@ -44,19 +44,21 @@ func TestGeneralSavesWithoutAdminSession(t *testing.T) {
 	if strings.Join(labels, ",") != "theme,start view,icons,language" {
 		t.Fatalf("rows = %v", labels)
 	}
-	press(t, m, "right", "right") // theme: qatlas light
-	press(t, m, "tab", "right")
-	press(t, m, "tab", "right") // icons: nerdfont
+	stepChoice(t, m, 2) // theme: qatlas light
+	press(t, m, "tab")
+	stepChoice(t, m, 1)
+	press(t, m, "tab")
+	stepChoice(t, m, 1) // icons: nerdfont
 	pump(t, m, "f2")
 	if m.screen == screenAdminAuth || m.adminAuth != nil {
 		t.Fatalf("saving the preferences asked for the admin session (screen %v)", m.screen)
 	}
-	if m.fail != "" || !strings.HasPrefix(m.status, "Saved") {
-		t.Fatalf("status %q fail %q, want it saved", m.status, m.fail)
+	if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
+		t.Fatalf("status %q fail %q, want it saved", m.said(), m.fail)
 	}
 	got, warnings := kitprefs.Load(path, PrefsSchema())
 	want := kitprefs.Prefs{Theme: uiprefs.ThemeQatlasLight, Start: "library", Icons: kitprefs.IconsNerdFont,
-		Language: kitprefs.LanguageEnglish, MouseEnabled: true, Navigation: kitprefs.NavigationTabs, FooterRows: 1}
+		Language: kitprefs.LanguageEnglish, MouseEnabled: true, Navigation: kitprefs.NavigationTabs, FooterRows: 2}
 	if !reflect.DeepEqual(got, want) || len(warnings) != 0 {
 		t.Fatalf("stored = %+v %v, want %+v", got, warnings, want)
 	}
@@ -97,7 +99,7 @@ func TestSavingTheTerminalThemeAsksForTheColours(t *testing.T) {
 	m, _ := lockedVaultModel(t)
 	m.prefs.Theme = uiprefs.ThemeQatlasDark
 	openSectionByName(t, m, sectionGeneral)
-	press(t, m, "left") // theme: terminal
+	stepChoice(t, m, -1) // theme: terminal
 	cmd := m.saveGeneral(false)
 	if m.prefs.Theme != kittui.ThemeTerminal || cmd == nil {
 		t.Fatalf("theme %q, command %v; want terminal and the question to the terminal", m.prefs.Theme, cmd)
@@ -134,7 +136,7 @@ func TestGeneralSaveFailureIsReportedNotFatal(t *testing.T) {
 	m, _ := lockedVaultModel(t)
 	m.savePrefs = func(kitprefs.Prefs) error { return errors.New("disk full") }
 	openSectionByName(t, m, sectionGeneral)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	pump(t, m, "f2")
 	if !strings.Contains(m.fail, "disk full") || m.screen != screenForm {
 		t.Errorf("fail %q screen %v, want the error shown on the form", m.fail, m.screen)
@@ -147,7 +149,7 @@ func TestGeneralSaveFailureIsReportedNotFatal(t *testing.T) {
 func TestGeneralLeaveQuestionSavesWithoutAdminSession(t *testing.T) {
 	m, path := lockedVaultModel(t)
 	openSectionByName(t, m, sectionGeneral)
-	press(t, m, "right", "right") // qatlas light
+	stepChoice(t, m, 2) // qatlas light
 	pump(t, m, "esc")
 	if m.screen != screenLeave {
 		t.Fatalf("esc on a changed form = screen %v, want the leave question", m.screen)
@@ -207,8 +209,8 @@ func TestUpdatePageSaysWhyItCannotUpdate(t *testing.T) {
 	m, _ := lockedVaultModel(t)
 	openSectionByName(t, m, sectionUpdate)
 	pump(t, m, "enter")
-	if m.screen != screenForm || !strings.Contains(m.status, "cannot update itself") {
-		t.Errorf("screen %v status %q, want the reason on the page", m.screen, m.status)
+	if m.screen != screenForm || !strings.Contains(m.said(), "cannot update itself") {
+		t.Errorf("screen %v status %q, want the reason on the page", m.screen, m.said())
 	}
 }
 

@@ -110,8 +110,20 @@ func (m *Model) kitMoreBehind(f field, hint string) bool {
 	return s.term.ID != "" || (long != "" && long != hint)
 }
 
-// choiceRef is the ID of the choice at index i of a row; the values themselves may be empty.
-func choiceRef(i int) kittui.ChoiceID { return kittui.ChoiceID(strconv.Itoa(i)) }
+// choiceRef is the ID of the choice at index i of choices: its value, so it stays the same choice where the others
+// change. It is quoted, since a value may be empty.
+func choiceRef(choices []string, i int) kittui.ChoiceID {
+	return kittui.ChoiceID(strconv.Quote(choices[i]))
+}
+
+// choiceAt is the index of the choice with the ID, -1 for none.
+func choiceAt(choices []string, id kittui.ChoiceID) int {
+	value, err := strconv.Unquote(string(id))
+	if err != nil {
+		return -1
+	}
+	return slices.Index(choices, value)
+}
 
 // kitField is a row as a field of the kit form; false for a kind that has no kit field yet.
 func (m *Model) kitField(f field) (kittui.FormField, bool) {
@@ -139,9 +151,9 @@ func (m *Model) kitField(f field) (kittui.FormField, bool) {
 		// A choice with nothing to choose, such as a provider without credentials, only says so.
 		out.Kind, out.Value.Text = kittui.FieldReadOnly, wordText(wordNone)
 	case f.kind == fieldChoice:
-		out.Kind, out.Value.Choice = kittui.FieldChoice, choiceRef(f.index)
+		out.Kind, out.Value.Choice = kittui.FieldChoice, choiceRef(f.choices, f.index)
 		for i, c := range f.choices {
-			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(i), Text: m.logText(m.choiceRowText(f.label, c))})
+			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(f.choices, i), Text: m.logText(m.choiceRowText(f.label, c))})
 		}
 	case f.kind == fieldProvider:
 		// The provider table stays the editor of the row.
@@ -163,9 +175,9 @@ func (m *Model) kitCollection(f field, out kittui.FormField) (kittui.FormField, 
 	case fieldMultiChoice:
 		out.Kind = kittui.FieldMultiple
 		for i, c := range f.choices {
-			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(i), Text: m.logText(valueText(f.label, c))})
+			out.Choices = append(out.Choices, kittui.Choice{ID: choiceRef(f.choices, i), Text: m.logText(valueText(f.label, c))})
 			if f.selected[c] {
-				out.Value.Selected = append(out.Value.Selected, choiceRef(i))
+				out.Value.Selected = append(out.Value.Selected, choiceRef(f.choices, i))
 			}
 		}
 	case fieldToolList, fieldTargets, fieldPaths:
@@ -202,21 +214,29 @@ func (m *Model) secretRowState(f field) string {
 	return m.logText(m.roleState(m.editing, f.label, m.credentialType()))
 }
 
-// kitFormSpec is the open form as the content of a kit form, with Save and Back as its buttons; false where a
-// row has no kit field yet.
+// formCreates reports whether the open form makes a new entry, of which nothing is saved yet.
+func (m *Model) formCreates() bool {
+	return m.wizard != nil || m.editing == "" && !m.section.isPage()
+}
+
+// kitFormSpec is the open form as the content of a kit form; false where a row has no kit field yet. Its
+// buttons name what the save bar calls otherwise than save and discard.
 func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
-	spec := kittui.FormSpec{Keys: formKeyActions, Buttons: []kittui.FormButton{
-		{Action: actSave, Label: kittui.TextKeySave, Primary: true}, {Action: actBack, Label: kittui.TextKeyBack}}}
+	spec := kittui.FormSpec{Keys: formKeyActions, Creates: m.formCreates()}
 	switch {
 	case m.wizard != nil:
-		// A step of the guided setup goes on to the next one, as the key line says.
-		spec.Buttons[0].Label = tSetupNextButton
+		// A step of the guided setup goes on to the next one and back to the one before.
+		back := kittui.TextKeyBack
+		if m.wizard.step == m.wizard.first() {
+			back = hintLabelID("{back} cancel setup")
+		}
+		spec.Buttons = []kittui.FormButton{{Action: actSave, Label: tSetupNextButton}, {Action: actBack, Label: back}}
 	case m.section == sectionTokens:
-		// A token is only ever created, as the key line says.
-		spec.Buttons[0].Label = tFormCreateButton
+		// A token is only ever created: it goes to the vault, never into the configuration.
+		spec.Buttons = []kittui.FormButton{{Action: actSave, Label: tFormCreateButton}}
 	case m.section.runsOnly():
-		// A page of action rows has nothing to save.
-		spec.Buttons = spec.Buttons[1:]
+		// A page of action rows has nothing to save, so it keeps no room for the save bar.
+		spec.ButtonsBelow = true
 	}
 	declared := map[string]bool{}
 	for i, f := range m.fields {
@@ -250,7 +270,7 @@ func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 // counts only by whether something was typed into it, so no secret enters the comparison.
 func (m *Model) kitFormState() string {
 	var b strings.Builder
-	b.WriteString(string(uiLang) + strconv.Itoa(int(m.keyring)))
+	b.WriteString(string(uiLang) + strconv.Itoa(int(m.keyring)) + "\x03" + m.pristine)
 	for _, f := range m.fields {
 		input, summary := f.text, ""
 		switch f.kind {
@@ -287,9 +307,8 @@ func (m *Model) syncKitForm() {
 	state := m.kitFormState()
 	rebuilt := m.kf == nil || m.kf.seen != state
 	if rebuilt {
-		spec, ok := m.kitFormSpec()
-		form, err := kittui.NewForm(spec, keymap, formTexts{m})
-		if !ok || err != nil {
+		form := m.newKitForm()
+		if form == nil {
 			m.kf = nil
 			return
 		}
@@ -377,7 +396,7 @@ func (m *Model) pullKitForm() tea.Cmd {
 		case f.takesText() && f.text != v.Text:
 			f.text = v.Text
 		case f.kind == fieldChoice:
-			if at, err := strconv.Atoi(string(v.Choice)); err == nil && at != f.index {
+			if at := choiceAt(f.choices, v.Choice); at >= 0 && at != f.index {
 				changed, previous = i, f.value()
 				f.index = at
 			}
@@ -410,7 +429,7 @@ func (m *Model) pullKitForm() tea.Cmd {
 func (m *Model) pullTicks(f *field, selected []kittui.ChoiceID) {
 	ticked := map[string]bool{}
 	for _, id := range selected {
-		if at, err := strconv.Atoi(string(id)); err == nil && at >= 0 && at < len(f.choices) {
+		if at := choiceAt(f.choices, id); at >= 0 {
 			ticked[f.choices[at]] = true
 		}
 	}
@@ -423,7 +442,7 @@ func (m *Model) pullTicks(f *field, selected []kittui.ChoiceID) {
 	var kept []kittui.ChoiceID
 	for i, c := range f.choices {
 		if f.selected[c] {
-			kept = append(kept, choiceRef(i))
+			kept = append(kept, choiceRef(f.choices, i))
 		}
 	}
 	if !slices.Equal(kept, selected) {

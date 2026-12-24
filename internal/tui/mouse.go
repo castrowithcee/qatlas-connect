@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,9 +15,8 @@ import (
 // every place that draws something clickable says where on the screen it stands and which key press the click
 // stands for. A click then does what that key does, through the same handlers, so every check the key meets
 // (the admin session, the confirmations, the question before unsaved input is dropped) stays in force, and a
-// click is never stronger than its key. A row is only marked by the first click, so that a click that meant to
-// scroll or to take the focus opens nothing; the click on the marked row is the press. Nothing is drawn from the
-// list and nothing is stored beyond one frame.
+// click is never stronger than its key. A click marks a row and a double click opens it, which the kit tells apart
+// over the drawn frames; what has nothing to mark acts at the first click. Nothing is drawn from the list.
 
 // hit is one click target: the cells [x0, x1) by [y0, y1) of the screen and what a click on them does.
 type hit struct {
@@ -75,19 +76,10 @@ const wheelText = 3
 var wheelClamp bool
 
 // updateMouse handles one mouse event. A click acts on a press of the left button and the wheel scrolls;
-// motion and release only drag a selection of text, and the release of a press on selectable text without
-// motion is the click. A terminal too small for the screen, an editor with the mouse switched off, and the
-// capture of a new key take no mouse at all.
+// motion and release drag a selection of text or a scroll bar, and the release of a press on selectable text
+// without motion is the click. A terminal too small for the screen, an editor with the mouse switched off, and
+// the capture of a new key take no mouse at all.
 func (m *Model) updateMouse(msg tea.MouseMsg) tea.Cmd {
-	switch msg.(type) {
-	case tea.MouseClickMsg, tea.MouseWheelMsg:
-	case tea.MouseMotionMsg, tea.MouseReleaseMsg:
-		if !m.selection.Holds() {
-			return nil
-		}
-	default:
-		return nil
-	}
 	if m.quitting || !m.mouseEnabled() || m.terminalTooSmall() || m.keyCapture() {
 		return nil
 	}
@@ -103,7 +95,11 @@ func (m *Model) updateMouse(msg tea.MouseMsg) tea.Cmd {
 	// The targets of the frame go through the kit map; the acts stay with the application, which runs the
 	// click as the key or the tab click it stands for.
 	targets, acts := m.shownTargets()
-	frame := kittui.NewMouseMap(targets, true)
+	frame := kittui.NewMouseMap(slices.Concat(targets, m.toastTargets), true, &m.clicks)
+	if click, ok := msg.(tea.MouseClickMsg); ok && click.Button == tea.MouseLeft && m.toast.Click(frame.Hit(click.X, click.Y)) {
+		m.drawn = false
+		return nil
+	}
 	// The selection reads every event first. A press on selectable text is held back, so a drag never acts as
 	// a click; the release without motion hands the press on as the click it was. Only the status of a copy
 	// changes what the frame shows.
@@ -117,34 +113,76 @@ func (m *Model) updateMouse(msg tea.MouseMsg) tea.Cmd {
 	if click, ok := m.selection.Replay(); ok {
 		msg = click
 	}
-	switch msg.(type) {
-	case tea.MouseClickMsg, tea.MouseWheelMsg:
-	default:
-		return nil
-	}
-	event := msg.Mouse()
-	wheel := event.Button == tea.MouseWheelUp || event.Button == tea.MouseWheelDown
-	if !wheel && event.Button != tea.MouseLeft {
-		return nil
-	}
 	// The frame fits, so the first key of the event skips the check of the size. What the event does leaves
 	// the frame stale.
 	m.verified = true
 	defer func() { m.verified, m.drawn = false, false }()
-	if m.menu != nil {
-		return m.clickMenu(msg)
+	return m.mouseResult(msg, frame.Handle(msg), acts)
+}
+
+// mouseResult runs what the map of the frame read from the event. An open list of values takes every click
+// first, also one beside it, which only closes it.
+func (m *Model) mouseResult(msg tea.MouseMsg, r kittui.MouseResult, acts []func() tea.Cmd) tea.Cmd {
+	switch msg.(type) {
+	case tea.MouseMotionMsg, tea.MouseReleaseMsg:
+		return m.dragged()
 	}
-	if m.modal != nil {
-		return m.modalMouse(msg)
+	if !r.Handled && !r.Missed {
+		return nil
 	}
-	r := frame.Handle(msg)
-	if wheel {
-		if !r.Handled {
-			return nil
-		}
-		return m.wheel(event, r)
+	switch {
+	case m.menu != nil:
+		return m.clickMenu(r)
+	case m.modal != nil:
+		return m.modalMouse(r)
+	case r.WheelSteps != 0:
+		return m.wheel(msg.Mouse(), r)
+	case m.valuesOpen():
+		return m.clickValues(r)
 	}
 	return m.runTarget(r, acts)
+}
+
+// dragged follows up a scroll bar the kit moved under the pointer: the parts whose mark moved along with it
+// tell the state that depends on it, as after a key.
+func (m *Model) dragged() tea.Cmd {
+	switch {
+	case m.menu != nil || m.modal != nil:
+		return nil
+	case m.screen == screenForm && m.kf != nil && !m.payloadSaving:
+		return m.pullKitForm()
+	case m.screen == screenTargets && m.targetPick != nil:
+		return m.pickMore(m.targetPick.top())
+	}
+	return nil
+}
+
+// valuesOpen reports whether the form or a filter bar on screen shows an open list of values.
+func (m *Model) valuesOpen() bool {
+	switch m.screen {
+	case screenForm:
+		return m.kf != nil && m.kf.form.Unfolded()
+	case screenList:
+		return m.listBarShown() && m.bar().Unfolded()
+	case screenLogs:
+		return m.logBar().Unfolded()
+	}
+	return false
+}
+
+// clickValues hands a click to the part with the open list of values.
+func (m *Model) clickValues(r kittui.MouseResult) tea.Cmd {
+	m.touchAdminSessionIfActive()
+	switch m.screen {
+	case screenForm:
+		return m.clickOpenForm(r)
+	case screenLogs:
+		changed, _ := m.logBar().Click(r)
+		return m.takeLogBar(changed)
+	}
+	changed, _ := m.bar().Click(r)
+	m.applyBar(changed)
+	return nil
 }
 
 // shownTargets are the targets of the frame on screen: those of the overlay or the modal open over the
@@ -156,7 +194,7 @@ func (m *Model) shownTargets() ([]kittui.Target, []func() tea.Cmd) {
 	case m.modal != nil:
 		return m.modalTargets, nil
 	}
-	return m.mouseTargets(false)
+	return m.mouseTargets()
 }
 
 // mouseTargets are the click targets of the frame drawn last: the kit frame's own and, bridged, those of the
@@ -165,11 +203,13 @@ func (m *Model) shownTargets() ([]kittui.Target, []func() tea.Cmd) {
 // replace the bridged targets of a part by the part's own. Stacking follows from the order: a zone lies below
 // every element, a tab below the dialog, the keys of the frame and the workspace targets (a dialog over a tab
 // takes the click there), and the explanation leaves the tabs alone.
-func (m *Model) mouseTargets(tabsOnly bool) ([]kittui.Target, []func() tea.Cmd) {
+func (m *Model) mouseTargets() ([]kittui.Target, []func() tea.Cmd) {
 	var targets []kittui.Target
 	var acts []func() tea.Cmd
+	// The ID names the screen too, so the second of two quick clicks never hits what the first brought up.
+	prefix := fmt.Sprintf("%d/%d/", m.screen, m.section)
 	add := func(h hit, zone bool) {
-		id := strconv.Itoa(len(acts))
+		id := prefix + strconv.Itoa(len(acts))
 		t := kittui.Target{Rect: kittui.Rect{X: h.x0, Y: h.y0, Width: h.x1 - h.x0, Height: h.y1 - h.y0}}
 		if zone {
 			t.Zone = kittui.FocusZone(id)
@@ -179,10 +219,8 @@ func (m *Model) mouseTargets(tabsOnly bool) ([]kittui.Target, []func() tea.Cmd) 
 		targets = append(targets, t)
 		acts = append(acts, h.act)
 	}
-	if !tabsOnly {
-		for _, h := range m.zones {
-			add(h, true)
-		}
+	for _, h := range m.zones {
+		add(h, true)
 	}
 	targets = append(targets, m.frameTabs...)
 	if d := m.dialogBox; d.x1 > d.x0 && d.y1 > d.y0 {
@@ -190,17 +228,14 @@ func (m *Model) mouseTargets(tabsOnly bool) ([]kittui.Target, []func() tea.Cmd) 
 		add(d, false)
 		acts[len(acts)-1] = nil
 	}
-	if !tabsOnly {
-		targets = append(targets, m.frameKeys...)
-		for _, h := range m.hits {
-			add(h, false)
-		}
-		// The list names its own rows; its free area lies above the zone of the frame around it. The filter bar,
-		// its values and its modal name their own as well.
-		targets = append(targets, m.listTargets...)
-		targets = append(targets, m.barTargets...)
+	targets = append(targets, m.frameKeys...)
+	for _, h := range m.hits {
+		add(h, false)
 	}
-	return targets, acts
+	// The list names its own rows; its free area lies above the zone of the frame around it. The filter bar,
+	// its values and its modal name their own as well.
+	targets = append(targets, m.listTargets...)
+	return append(targets, m.barTargets...), acts
 }
 
 // targetIndex is the index in acts that a kit result names: its item, or for a bare zone the zone.
@@ -209,7 +244,7 @@ func targetIndex(r kittui.MouseResult) int {
 	if id == "" {
 		id = string(r.Zone)
 	}
-	i, err := strconv.Atoi(id)
+	i, err := strconv.Atoi(id[strings.LastIndex(id, "/")+1:])
 	if err != nil {
 		return -1
 	}
@@ -405,8 +440,8 @@ func footerKey(group string) string {
 // loop; the deepest stack of screens is a few levels.
 const barLeaveSteps = 8
 
-// backShown reports whether esc leads one level back from the screen shown now, which is where the back button
-// stands. It is false on the top level of an area (the tab line, a list, Logs, the page form of a setting),
+// backShown reports whether esc leads one level back from the screen shown now, which a click on a tab climbs
+// through. It is false on the top level of an area (the tab line, a list, Logs, the page form of a setting),
 // whose esc only returns to the tab line, and wherever a question, a dialog or an overlay is open and esc
 // answers that instead.
 func (m *Model) backShown() bool {
@@ -446,8 +481,8 @@ func (m *Model) backShown() bool {
 	return false
 }
 
-// pressBack is a press of the key bound to esc; the click on the back button and the climb out of a deeper
-// screen use it so they meet every rule the key meets.
+// pressBack is a press of the key bound to esc; the climb out of a deeper
+// screen uses it so it meets every rule the key meets.
 func (m *Model) pressBack() tea.Cmd {
 	key, ok := keyPress(keyLabel(actBack))
 	if !ok {
@@ -576,18 +611,8 @@ func (m *Model) listBarOffset() int {
 	return 1
 }
 
-// markOrAct is the click on a row of a list: it marks the row, and only a click on the row that already was
-// marked, with the focus on the rows, does act. focused says the rows had the focus before the click.
-func markOrAct(cursor *int, i int, focused bool, act func() tea.Cmd) tea.Cmd {
-	if !focused || *cursor != i {
-		*cursor = i
-		return nil
-	}
-	return act()
-}
-
 // clickList is a click on a target the list drew: it takes the focus to the rows, as tab gives it, and hands
-// the click to the list, which marks a row, folds a group or starts the search. A click on the marked entry
+// the click to the list, which marks a row, folds a group or starts the search. A double click on an entry
 // is a press of enter, so it meets every check the key meets. A filter being typed is kept.
 func (m *Model) clickList(r kittui.MouseResult) tea.Cmd {
 	if m.screen == screenPaths {
@@ -626,10 +651,9 @@ func (m *Model) hitOverview() {
 	}
 }
 
-// clickOverview is a click on an item of the Overview: it marks the item, and a click on the marked one opens
-// its area, as enter does.
+// clickOverview is a click on an item of the Overview: nothing else can be done with one, so it opens its area at
+// once, as enter does.
 func (m *Model) clickOverview(i int) tea.Cmd {
-	focused := m.screen == screenList
 	switch m.screen {
 	case screenNav:
 		m.focusList()
@@ -637,7 +661,8 @@ func (m *Model) clickOverview(i int) tea.Cmd {
 	default:
 		return nil
 	}
-	return markOrAct(&m.overviewCursor, i, focused, func() tea.Cmd { return m.press(tea.KeyPressMsg{Code: tea.KeyEnter}) })
+	m.overviewCursor = i
+	return m.press(tea.KeyPressMsg{Code: tea.KeyEnter})
 }
 
 // logBarGuard prepares a click on the bar or the rows of the Logs screen: it is allowed where the keys reach
@@ -689,9 +714,8 @@ func (m *Model) logTabTargets(tabs []string, search string) []barSpec {
 }
 
 // clickLogRows is a click on a target the list of the Logs drew, as the keys reach it: it takes the focus to the
-// rows and hands the click to the list, which marks a row or starts the search. A click on the marked row
-// is a press of enter, so it meets every check the key meets; a click on a row without the focus on the rows
-// only takes the focus and marks.
+// rows and hands the click to the list, which marks a row or starts the search. A double click on a row
+// is a press of enter, so it meets every check the key meets.
 func (m *Model) clickLogRows(r kittui.MouseResult) tea.Cmd {
 	lv := m.logs
 	list := lv.list

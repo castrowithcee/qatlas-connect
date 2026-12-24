@@ -116,8 +116,8 @@ func TestRemovingTheRefreshTokenRevokesTheConsent(t *testing.T) {
 		if refreshStored(mem) {
 			t.Errorf("status %d: the refresh token is still stored", tt.status)
 		}
-		if !strings.Contains(m.status+m.fail, tt.want) || strings.Contains(m.status+m.fail, consentRefreshCanary) {
-			t.Errorf("status %d: status %q, fail %q, want %q", tt.status, m.status, m.fail, tt.want)
+		if !strings.Contains(m.said()+m.fail, tt.want) || strings.Contains(m.said()+m.fail, consentRefreshCanary) {
+			t.Errorf("status %d: status %q, fail %q, want %q", tt.status, m.said(), m.fail, tt.want)
 		}
 	}
 }
@@ -152,8 +152,8 @@ func TestDeletingACredentialRevokesItsConsent(t *testing.T) {
 		if _, ok := saved.Credentials["held"]; ok {
 			t.Errorf("status %d: the credential survived the deletion", tt.status)
 		}
-		if !strings.HasPrefix(m.status, "Deleted") || !strings.Contains(m.status, tt.want) || m.busy != "" {
-			t.Errorf("status %d: status %q, fail %q, busy %q, want the deletion and %q", tt.status, m.status,
+		if !strings.HasPrefix(m.said(), "Deleted") || !strings.Contains(m.said(), tt.want) || m.busy != "" {
+			t.Errorf("status %d: status %q, fail %q, busy %q, want the deletion and %q", tt.status, m.said(),
 				m.fail, m.busy, tt.want)
 		}
 	}

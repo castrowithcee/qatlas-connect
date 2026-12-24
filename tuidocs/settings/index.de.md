@@ -17,7 +17,7 @@ Darunter stehen die Tasten, die du ändern kannst, siehe die nächste Seite.
 
 ## Tasten
 
-- {left} und {right} ändern eine Zeile, {enter} öffnet alle Werte dafür.
+- {enter}, {space} oder ein Klick öffnet die Werteliste einer Zeile. {up} und {down} bewegen darin, {enter} oder ein Klick übernimmt einen Wert, {back} lässt den alten.
 - {save} speichert alle Zeilen. Alles außer der Startansicht gilt sofort.
 - {back} verlässt die Seite. Hast du etwas geändert, fragt es, ob du speichern, verwerfen oder bleiben willst.
 - {info} erklärt die markierte Zeile genauer.
