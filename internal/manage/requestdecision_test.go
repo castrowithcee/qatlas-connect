@@ -27,6 +27,7 @@ var decisionProvider = config.ProviderMetadata{
 		{ID: "wiki.pages.delete", Effect: config.EffectDelete},
 		{ID: "wiki.pages.get", Effect: config.EffectRead},
 		{ID: "wiki.pages.list", Effect: config.EffectRead},
+		{ID: "wiki.pages.purge", Effect: config.EffectDelete, RequiresToolAllowList: true},
 		{ID: "wiki.pages.update", Effect: config.EffectUpdate},
 		{ID: "wiki.spaces.create", Effect: config.EffectCreate},
 		{ID: "wiki.spaces.get", Effect: config.EffectRead},

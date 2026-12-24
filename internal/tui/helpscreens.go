@@ -227,7 +227,7 @@ func (m *Model) modalHelp() []string {
 			}
 			return []string{dialogHelp(q.title)}
 		}
-		if m.valuePick != nil {
+		if m.durationAsked() {
 			// The one dialog that is no question of a screen.
 			return []string{dialogHelp(tLimitCustomTitle)}
 		}

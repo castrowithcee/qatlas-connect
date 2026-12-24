@@ -30,12 +30,14 @@ func requestIDOf(name string) (string, bool) { return strings.CutPrefix(name, re
 // removes reports whether a request asks to remove tools.
 func removes(r manage.OpenRequest) bool { return r.Kind == accessrequest.KindRemoveTools }
 
-// requestChoice is the open choice of how to accept on a connection that offers its tools by effect.
+// requestChoice is the open choice of how to accept. limit is the duration chosen for a limited time as typed, ""
+// while none is; the confirmation then stands in place of the choice.
 type requestChoice struct {
 	selection manage.RequestSelection
 	preview   manage.RequestPreview
 	modes     []manage.AcceptMode
 	cursor    int
+	limit     string
 }
 
 // requestRow is one line of the tools of the detail: a group heading or a tool entry.
@@ -249,18 +251,8 @@ func (m *Model) updateRequestDetail(key tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if c := m.requestChoice; c != nil {
-		switch {
-		case keyIs(key, actBack):
-			m.requestChoice = nil
-		case keyIs(key, actUp):
-			c.cursor = max(c.cursor-1, 0)
-		case keyIs(key, actDown):
-			c.cursor = min(c.cursor+1, len(c.modes)-1)
-		case keyIs(key, actEnter), keyIs(key, actYes):
-			return m.decideRequest(manage.RequestDecision{RequestSelection: c.selection, Action: manage.RequestAccept, Mode: c.modes[c.cursor]})
-		}
-		return nil
+	if m.requestChoice != nil {
+		return m.updateRequestChoice(key)
 	}
 	rows := m.requestRows(r)
 	switch {
@@ -317,39 +309,6 @@ func (m *Model) decideTicked(r manage.OpenRequest, action manage.RequestAction) 
 		return nil
 	}
 	return m.decideRequest(manage.RequestDecision{RequestSelection: sel, Action: action})
-}
-
-// acceptRequest accepts the ticked tools. A connection that offers its tools by effect first asks how, with
-// the consequence of each way as the core's preview names it.
-func (m *Model) acceptRequest(r manage.OpenRequest) tea.Cmd {
-	if creates(r) {
-		return m.acceptCreate(r)
-	}
-	sel, ok := m.selectionOf(r)
-	if !ok {
-		return nil
-	}
-	preview, err := m.svc.PreviewRequestDecision(sel)
-	if err != nil {
-		m.fail = m.redactor.Apply(err.Error())
-		m.refreshRequests()
-		return nil
-	}
-	if removes(r) {
-		m.openRemoveChoice(sel, preview)
-		return nil
-	}
-	if !preview.ByEffects || len(preview.Entries) == 0 {
-		return m.decideRequest(manage.RequestDecision{RequestSelection: sel, Action: manage.RequestAccept})
-	}
-	c := &requestChoice{selection: sel, preview: preview}
-	if len(preview.AddEffectsBlockedBy) == 0 {
-		c.modes = append(c.modes, manage.AcceptAddEffects)
-	}
-	c.modes = append(c.modes, manage.AcceptSwitchToList)
-	m.requestChoice = c
-	m.clearMessages()
-	return nil
 }
 
 // requestDecisionMsg carries the outcome of a decision back into the event loop.
@@ -417,7 +376,7 @@ func (m *Model) handleRequestDecision(msg requestDecisionMsg) tea.Cmd {
 	status := ""
 	switch res.Action {
 	case manage.RequestAccept:
-		status = tr(tRequestAccepted, len(res.Decided), res.Connection)
+		status = tr(tRequestAccepted, len(res.Decided), res.Connection) + m.acceptedUntil(res)
 		if removed {
 			status = tr(tRequestRemoved, len(res.Decided), res.Connection)
 		}
@@ -537,46 +496,6 @@ func (m *Model) requestBodyView(r manage.OpenRequest) string {
 	}
 	return m.frameDetail(title, statusMark(statusWarn, tr(tStatusOpen)), lines[m.requestTop:end]) +
 		"\n"
-}
-
-// requestChoiceView is the choice of how to accept on a connection by effect, each way with what it does.
-func (m *Model) requestChoiceView(r manage.OpenRequest) string {
-	c := m.requestChoice
-	if removes(r) {
-		return m.requestRemoveChoiceView(r)
-	}
-	var details []string
-	for i, mode := range c.modes {
-		cursor := "  "
-		if i == c.cursor {
-			cursor = "> "
-		}
-		title := tr(tRequestOptSwitch)
-		var follow []string
-		if mode == manage.AcceptAddEffects {
-			title = tr(tRequestOptAdd)
-			for _, g := range c.preview.AddEffects {
-				follow = append(follow, tr(tRequestAddGain, string(g.Effect), g.Tools))
-			}
-		} else {
-			follow = append(follow, tr(tRequestSwitchFollow, c.preview.SwitchTools))
-		}
-		details = append(details, m.indented(cursor+"("+radioMark(i == c.cursor)+") "+title))
-		for _, line := range follow {
-			details = append(details, m.indentedWith(styles.hint, "      "+line))
-		}
-	}
-	if len(c.preview.AddEffectsBlockedBy) > 0 {
-		details = append(details, m.indentedWith(styles.warning, tr(tRequestAddBlocked, m.logText(c.preview.AddEffectsBlockedBy[0]))))
-	}
-	if note := requestApprovalNote(c.preview); note != "" {
-		details = append(details, m.indentedWith(styles.hint, note))
-	}
-	return m.questionText(question{
-		title:       tr(tRequestChoiceTitle, m.logText(r.Connection)),
-		consequence: tr(tRequestChoiceConsequence),
-		details:     details,
-	})
 }
 
 // radioMark is the mark of a chosen or other option.

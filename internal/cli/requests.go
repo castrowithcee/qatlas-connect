@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -128,6 +127,7 @@ type requestDecisionDocument struct {
 	Request    string                  `json:"request"`
 	Connection string                  `json:"connection"`
 	Mode       string                  `json:"mode"`
+	Until      string                  `json:"until"`
 	Tools      []requestToolResult     `json:"tools"`
 	Remaining  []string                `json:"remaining"`
 	Approval   requestApprovalDocument `json:"approval"`
@@ -153,7 +153,7 @@ var requestResultNames = map[manage.RequestAction]string{
 
 func newRequestDecisionDocument(res manage.RequestDecisionResult) requestDecisionDocument {
 	doc := requestDecisionDocument{
-		Action: string(res.Action), Request: res.Request, Connection: res.Connection, Mode: string(res.Mode),
+		Action: string(res.Action), Request: res.Request, Connection: res.Connection, Mode: string(res.Mode), Until: res.Until,
 		Tools: []requestToolResult{}, Remaining: nonNil(res.Remaining), Warnings: nonNil(res.Warnings),
 		Approval: requestApprovalDocument{State: string(res.Approval.State), Detail: res.Approval.Detail},
 	}
@@ -182,7 +182,7 @@ func nonNil(list []string) []string {
 func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action manage.RequestAction) *cobra.Command {
 	var (
 		tools []string
-		as    string
+		way   acceptFlags
 	)
 	verb := map[manage.RequestAction]string{
 		manage.RequestAccept: "approve", manage.RequestDecline: "decline", manage.RequestBlock: "block",
@@ -200,11 +200,10 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 			if err != nil {
 				return err
 			}
-			var mode manage.AcceptMode
-			if action == manage.RequestAccept {
-				if mode, err = parseAcceptMode(as); err != nil {
-					return err
-				}
+			decision := manage.RequestDecision{
+				RequestSelection: manage.RequestSelection{Request: args[0], Tools: tools}, Action: action}
+			if decision.Mode, decision.Span, err = way.parse(); err != nil {
+				return err
 			}
 			path, err := config.Path(opts.Config)
 			if err != nil {
@@ -214,13 +213,10 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 			if err != nil {
 				return err
 			}
-			selection, err := checkDecision(c.ErrOrStderr(), svc,
-				manage.RequestSelection{Request: args[0], Tools: tools}, action, mode)
-			if err != nil {
+			if err := checkDecision(c.ErrOrStderr(), svc, &decision); err != nil {
 				return err
 			}
-			res, err := decideAsAdmin(c, opts, svc,
-				manage.RequestDecision{RequestSelection: selection, Action: action, Mode: mode})
+			res, err := decideAsAdmin(c, opts, svc, decision)
 			if err != nil {
 				return err
 			}
@@ -242,8 +238,7 @@ func newRequestsDecisionCommand(opts *Options, reg *capability.Registry, action 
 	cmd.Flags().StringArrayVar(&tools, "tool", nil, "tool ID or prefix entry of the request to decide, repeatable; "+
 		"without it every tool of the request")
 	if action == manage.RequestAccept {
-		cmd.Flags().StringVar(&as, "as", "", "how to accept on a connection that offers its tools by effect: "+
-			"effect adds the effects, tools switches the connection to a tools list")
+		way.register(cmd)
 	}
 	return cmd
 }
@@ -272,6 +267,7 @@ func newRequestService(opts *Options, reg *capability.Registry, path string) (*m
 	if err != nil {
 		return nil, classifyUserError(err)
 	}
+	src.Now = opts.clock
 	return manage.New(config.NewStore(path, reg), secrets, connlog.SurfaceCLI, opts.Redactor).
 		WithVaultProcessSupport(vaultProcessSupported).WithRequests(src), nil
 }
@@ -291,13 +287,19 @@ var requestLong = map[manage.RequestAction]string{
 		"effect needs --as: 'effect' adds the effects of the tools, so every tool of those effects is offered,\n" +
 		"also tools added later; 'tools' switches the connection to a tools list of every tool it offers today\n" +
 		"plus the requested ones, and tools added later no longer join by themselves. Without --as the command\n" +
-		"stops and names both ways with the number of tools each one offers. A tool that only an exact entry in a\n" +
-		"tools list can release goes through 'tools' only. --as is refused for a connection with a tools list.\n\n" +
+		"stops and names both ways with the number of tools each one offers. A tool that needs its exact ID is\n" +
+		"never offered by an effect. --as is refused for a connection with a tools list.\n\n" +
+		"--for offers the tools for a limited time instead, on either kind of connection: --for 30m until 30\n" +
+		"minutes after you approve. It takes days, hours and minutes, such as 45m, 2h30m or 3d. Then the tools\n" +
+		"are refused again by themselves. The effects, the tools list and what is blocked stay as they are, so\n" +
+		"--for and --as exclude each other. The command names the end before it asks for the passphrase, and\n" +
+		"the output carries it as until.\n\n" +
 		"For a request to remove tools, approve takes the named tools out of the connection and leaves every\n" +
 		"other tool it offers. A prefix entry of a tools list that covers a removed tool is replaced by the exact\n" +
 		"IDs of its other tools, so tools added later under it no longer join by themselves, and a list may end\n" +
 		"up empty. A connection by effect needs --as tools, which switches it to a tools list; --as effect is\n" +
-		"refused.",
+		"refused. A tool offered for a limited time ends at once and needs no --as when none of the tools is\n" +
+		"offered without an end. --for does not apply.",
 	manage.RequestDecline: "Decline closes the tools of the request and changes nothing else. The agent may request\n" +
 		"them again later.",
 	manage.RequestBlock: "Block closes the tools of the request and records them as blocked on the connection, so a\n" +
@@ -310,65 +312,6 @@ const requestCommon = "The request ID and the tools are those of 'qconnect reque
 	"result for each tool and the tools that stay open. Runs only at an interactive terminal and asks for the\n" +
 	"vault's passphrase where the vault is encrypted; without a terminal it fails with admin-required before it\n" +
 	"changes anything."
-
-func parseAcceptMode(as string) (manage.AcceptMode, error) {
-	switch as {
-	case "":
-		return "", nil
-	case "effect":
-		return manage.AcceptAddEffects, nil
-	case "tools":
-		return manage.AcceptSwitchToList, nil
-	}
-	return "", &UsageError{&application.InvalidRequestError{Message: fmt.Sprintf("--as takes effect or tools, not %q", as)}}
-}
-
-// acceptModeError refuses what --as makes impossible before the passphrase is asked: the flag on a
-// connection with a tools list, and no flag on a connection by effect, which names both ways with their
-// consequence from the preview.
-func acceptModeError(preview manage.RequestPreview, mode manage.AcceptMode) error {
-	if len(preview.Entries) == 0 {
-		return nil
-	}
-	remove := preview.Kind == accessrequest.KindRemoveTools
-	switch {
-	case !preview.ByEffects && mode != "":
-		return &UsageError{&application.InvalidRequestError{Message: fmt.Sprintf("connection %s offers a tools list, "+
-			"so --as does not apply; leave it out", preview.Connection)}}
-	case preview.ByEffects && remove && mode != manage.AcceptSwitchToList:
-		return &UsageError{&application.InvalidRequestError{Message: removeChoiceMessage(preview)}}
-	case preview.ByEffects && !remove && mode == "":
-		return &UsageError{&application.InvalidRequestError{Message: acceptChoiceMessage(preview)}}
-	}
-	return nil
-}
-
-func removeChoiceMessage(p manage.RequestPreview) string {
-	return fmt.Sprintf("connection %s offers its tools by effect, so removing tools needs --as tools: it switches the "+
-		"connection to a tools list of %d %s, and tools added later no longer join by themselves",
-		p.Connection, p.Remaining, plural(p.Remaining, "tool", "tools"))
-}
-
-func acceptChoiceMessage(p manage.RequestPreview) string {
-	var w strings.Builder
-	fmt.Fprintf(&w, "connection %s offers its tools by effect; choose with --as how to accept: ", p.Connection)
-	if len(p.AddEffectsBlockedBy) > 0 {
-		fmt.Fprintf(&w, "--as effect is not possible, %s needs its exact ID in a tools list; ", p.AddEffectsBlockedBy[0])
-	} else {
-		var gains []string
-		for _, gain := range p.AddEffects {
-			gains = append(gains, fmt.Sprintf("%s (%d %s)", gain.Effect, gain.Tools, plural(gain.Tools, "tool", "tools")))
-		}
-		what := "adds no effect"
-		if len(gains) > 0 {
-			what = "adds " + strings.Join(gains, ", ")
-		}
-		fmt.Fprintf(&w, "--as effect %s, and tools of these effects added later are offered too; ", what)
-	}
-	fmt.Fprintf(&w, "--as tools switches the connection to a tools list of %d %s, and tools added later no longer join by themselves",
-		p.SwitchTools, plural(p.SwitchTools, "tool", "tools"))
-	return w.String()
-}
 
 // requestFailure maps a refusal of the decision core to the codes and exit codes of the command line:
 // admin-required stays admin-required, a request or choice that does not apply is invalid-request, and an
@@ -385,7 +328,7 @@ func requestFailure(err error) error {
 		return &UsageError{&application.InvalidRequestError{
 			Message: refused.Message + "; 'qconnect requests' lists the open requests"}}
 	case manage.RequestCodeNeedsList:
-		return &UsageError{&application.InvalidRequestError{Message: refused.Message + " (--as tools)"}}
+		return &UsageError{&application.InvalidRequestError{Message: refused.Message + " (--as tools or --for)"}}
 	case manage.RequestCodeInvalid, manage.RequestCodeSetupInTUI:
 		return &UsageError{&application.InvalidRequestError{Message: refused.Message}}
 	}

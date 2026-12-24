@@ -272,7 +272,6 @@ internal/manage/requestdecision.go 686
 internal/manage/requestdecision.go:(*Service).DecideRequest 128 44
 internal/manage/requestdecision.go:(*decisionState).planAccept 59 19
 internal/manage/requestdecision_test.go:TestPreviewNamesTheConsequenceOfBothWays 31 18
-internal/manage/requestdecisionremove.go:(*decisionState).planRemove 71 21
 internal/manage/settingstakeover_test.go:TestTakeoverYes 32 22
 internal/manage/target_draft_test.go:TestDraftTargetsReadTheVaultWithAdminProofAndApproveNothing 65 23
 internal/manage/target_test.go:TestTargetReadsOfAMarkedConnectionGetNoStoredTargets 49 18

@@ -24,6 +24,10 @@ It opens with {enter} on the row `temporary` of the form of a connection. Typing
 - `custom duration` asks for your own, such as `45m`, `2h30m` or `3d` for three days.
 - `end on saving` ends the offer early. `undo the change` takes back what you chose here.
 
+## In a request
+
+If you accept a request of an agent for a limited time, the same durations open. There the time runs from accepting, and nothing else has to be saved.
+
 ## Keeping and saving
 
 - {save} keeps your changes in the row. {back} closes the list and asks first if you changed something.

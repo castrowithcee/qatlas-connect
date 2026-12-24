@@ -4,11 +4,12 @@ package tui
 
 import "github.com/castrowithcee/qatlas-connect/internal/manage"
 
-// openRemoveChoice opens the confirmation of accepting a removal. A connection by effect has one way,
-// the switch to a tools list; one with a list has none to choose, the mode stays empty.
+// openRemoveChoice opens the confirmation of accepting a removal. Where it switches a
+// connection by effect to a tools list, that is the one way; otherwise there is none to choose and the mode stays
+// empty.
 func (m *Model) openRemoveChoice(sel manage.RequestSelection, preview manage.RequestPreview) {
 	mode := manage.AcceptMode("")
-	if preview.ByEffects {
+	if preview.Switches {
 		mode = manage.AcceptSwitchToList
 	}
 	m.requestChoice = &requestChoice{selection: sel, preview: preview, modes: []manage.AcceptMode{mode}}
@@ -19,7 +20,7 @@ func (m *Model) openRemoveChoice(sel manage.RequestSelection, preview manage.Req
 func (m *Model) requestRemoveChoiceView(r manage.OpenRequest) string {
 	c := m.requestChoice
 	note, option, follow := tr(tRequestRemoveListNote), tr(tRequestRemoveOpt), tr(tRequestRemoveFollow, c.preview.Remaining)
-	if c.preview.ByEffects {
+	if c.preview.Switches {
 		note, option, follow = tr(tRequestRemoveEffectNote), tr(tRequestRemoveOptSwitch), tr(tRequestRemoveFollowSwitch, c.preview.Remaining)
 	}
 	details := []string{m.indented("> (" + radioMark(true) + ") " + option), m.indentedWith(styles.hint, "      "+follow)}

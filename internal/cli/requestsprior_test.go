@@ -54,6 +54,19 @@ func priorWorld(t *testing.T) (dir string, opts *Options, v *vault.Vault) {
 		t.Fatal(err)
 	}
 	v = seedEncryptedVault(t, dir, "wiki-vault", "token-id", "synthetic-id", priorPassphrase)
+	approvePrior(t, dir, v)
+	red := &redact.Redactor{}
+	opts = &Options{Redactor: red, Secrets: secret.NewWith(os.Getenv, secret.NewMemoryStore(),
+		secret.NewFile(dir+"/"+secret.FileName), red).WithVault(v, kitvault.ReadPassphrase)}
+	withVaultPassphrase(t, func(string) (string, error) { return priorPassphrase, nil })
+	return dir, opts, v
+}
+
+// priorNow is when priorRequest files a request; a test with a clock of its own sets it.
+var priorNow = time.Now
+
+func approvePrior(t *testing.T, dir string, v *vault.Vault) {
+	t.Helper()
 	cfg, err := config.Load(configIn(dir), sharedRegistry())
 	if err != nil {
 		t.Fatal(err)
@@ -61,11 +74,6 @@ func priorWorld(t *testing.T) (dir string, opts *Options, v *vault.Vault) {
 	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
-	red := &redact.Redactor{}
-	opts = &Options{Redactor: red, Secrets: secret.NewWith(os.Getenv, secret.NewMemoryStore(),
-		secret.NewFile(dir+"/"+secret.FileName), red).WithVault(v, kitvault.ReadPassphrase)}
-	withVaultPassphrase(t, func(string) (string, error) { return priorPassphrase, nil })
-	return dir, opts, v
 }
 
 // priorRequest files a request of the kind for a connection and returns its ID.
@@ -80,7 +88,7 @@ func priorRequest(t *testing.T, dir, conn string, kind accessrequest.Kind, tool 
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := src.Queue.Add(accessrequest.Env{Config: cfg, Tools: src.Tools, Now: time.Now()}, accessrequest.Input{
+	out, err := src.Queue.Add(accessrequest.Env{Config: cfg, Tools: src.Tools, Now: priorNow()}, accessrequest.Input{
 		Kind: kind, Connection: conn, ConnectionID: cfg.Connections[conn].ID, Tools: []string{tool}, Reason: "synthetic",
 	})
 	if err != nil {
