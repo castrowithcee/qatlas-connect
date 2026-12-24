@@ -45,6 +45,7 @@ func TestAnOldInstallationKeepsWorkingAfterUpdates(t *testing.T) {
 	copyProgram(t, "e2e_trust_linux.go", filepath.Join(olderSource, "e2e_trust_linux.go"))
 	buildHandoverProgram(t, in.rel, older, olderTag, "e2e", olderSource)
 	buildHandoverProgram(t, in.rel, in.runner.bin, kitFreeTag, "e2e", taggedSource(t, kitFreeTag))
+	t.Cleanup(func() { _, _, _ = in.runner.run(t, "vault", "lock") })
 
 	seedVaultWith(t, in.runner, oldInstallID, oldInstallSecret, oldInstallPassphrase)
 	in.useUnlocked(t)
@@ -109,7 +110,6 @@ defaults:
 			// The first release knows no service certificates, and adding them would need a new approval.
 			"QATLAS_E2E_OS_CA_FILE=" + testCA(t),
 		}}}
-	t.Cleanup(func() { _, _, _ = in.runner.run(t, "vault", "lock") })
 	return in
 }
 
