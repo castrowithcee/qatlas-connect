@@ -137,7 +137,7 @@ func (c *Core) invokeRequest(request InvokeRequest) (InvokeResponse, error) {
 	if err != nil {
 		return InvokeResponse{}, err
 	}
-	result, err := json.Marshal(response)
+	result, err := EncodeJSON(response)
 	if err != nil {
 		return InvokeResponse{}, fmt.Errorf("encode request response: %w", err)
 	}

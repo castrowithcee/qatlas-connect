@@ -125,7 +125,7 @@ func TestAutolinksToolsSatisfyTheirContractThroughTheApplicationCore(t *testing.
 	}
 	got, err := invoke(t, core, autolinksGet.ID, "repo", `{"id":1}`, false)
 	if err != nil || !strings.Contains(string(got), `"is_alphanumeric":true`) ||
-		!strings.Contains(string(got), `"url_template":"https://example.com/TICKET-\u003cnum\u003e"`) {
+		!strings.Contains(string(got), `"url_template":"https://example.com/TICKET-<num>"`) {
 		t.Fatalf("get = %s, %v", got, err)
 	}
 	created, err := invoke(t, core, autolinksCreate.ID, "repo",
