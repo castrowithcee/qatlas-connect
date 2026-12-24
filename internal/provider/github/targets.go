@@ -128,8 +128,8 @@ func withTargetArgument(d capability.Descriptor) capability.Descriptor {
 		return d
 	}
 	properties[name] = json.RawMessage(schema)
-	input["properties"], _ = json.Marshal(properties)
-	d.InputSchema, _ = json.Marshal(input)
+	input["properties"], _ = provider.EncodeJSON(properties)
+	d.InputSchema, _ = provider.EncodeJSON(input)
 	d.Arguments = append(append([]capability.Argument(nil), d.Arguments...), argument)
 
 	var output, results map[string]json.RawMessage
@@ -142,9 +142,9 @@ func withTargetArgument(d capability.Descriptor) capability.Descriptor {
 		results[field.Name] = json.RawMessage(`{"type":"string"}`)
 		required = append(required, field.Name)
 	}
-	output["properties"], _ = json.Marshal(results)
-	output["required"], _ = json.Marshal(required)
-	d.OutputSchema, _ = json.Marshal(output)
+	output["properties"], _ = provider.EncodeJSON(results)
+	output["required"], _ = provider.EncodeJSON(required)
+	d.OutputSchema, _ = provider.EncodeJSON(output)
 	d.Fields = append(append([]capability.Field(nil), d.Fields...), fields...)
 	return d
 }

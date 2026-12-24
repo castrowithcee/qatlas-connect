@@ -31,7 +31,7 @@ func (s *Server) handleServiceCerts(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
 		return
 	}
-	s.renderServiceCerts(w, r.PathValue("name"), s.takeNotice(), "")
+	s.renderServiceCerts(w, r.PathValue("name"), s.takeNotice(r), "")
 }
 
 // renderServiceCerts draws the page of service name with the notice and error given.
@@ -93,8 +93,8 @@ func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request) {
 		s.renderServiceCerts(w, name, "", s.saveFailure(err))
 		return
 	}
-	s.setNotice(withWarning(serviceCertsNotice(saved), saved.Warning))
-	s.redirect(w, r, "/services/"+url.PathEscape(name)+"/certificates")
+	s.redirectWithNotice(w, r, "/services/"+url.PathEscape(name)+"/certificates",
+		withWarning(serviceCertsNotice(saved), saved.Warning))
 }
 
 // serviceCertsNotice says what a saved certificate change means for the approvals of the service's connections.
@@ -114,7 +114,7 @@ const serviceCertsTemplates = `
 {{define "service-certs"}}
 {{template "layout-top" (page "Certificates" "")}}
 <h1>Certificates of {{.Name}}</h1>
-<p>Extra CA certificates trusted for the address of this service, besides the operating system's. A connection that reads a secret from the encrypted vault trusts nothing else. Setting, changing or removing them needs a new approval of the service's connections.</p>
+<p>Extra CA certificates trusted for the address of this service, besides the operating system's. A connection with a credential in the encrypted vault trusts nothing else. Setting, changing or removing them needs a new approval of the service's connections.</p>
 <p>For a device of your own you need no certificate text: test its connection in <code>qconnect tui</code>, which reads the certificate and asks whether the device is yours.</p>
 {{if .Notice}}<p class="notice notice-ok" role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}

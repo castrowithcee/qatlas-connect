@@ -174,7 +174,7 @@ func (m *Model) takePath() {
 	for len(value) > 1 && os.IsPathSeparator(value[len(value)-1]) {
 		value = value[:len(value)-1]
 	}
-	m.status = ""
+	m.unsay()
 	if value == "" {
 		m.fail = tr(tPathAPathMustNotBe)
 		return
@@ -228,7 +228,7 @@ func (m *Model) answerPathRemove(act action) tea.Cmd {
 		return m.updatePaths(save)
 	}
 	m.pathRemove = false
-	m.status = tr(tPathPathKept)
+	m.done(tr(tPathPathKept))
 	return nil
 }
 
@@ -242,7 +242,7 @@ func (m *Model) removePath() {
 	i := m.pathList.cursor()
 	entries := append(append([]string(nil), m.pathList.all[:i]...), m.pathList.all[i+1:]...)
 	m.pathList.set(entries, i)
-	m.status = tr(tPathRemoved, path)
+	m.say(tr(tPathRemoved, path))
 }
 
 // pathsView draws the path list screen: above the list what it does, the kit's list in the lines that are

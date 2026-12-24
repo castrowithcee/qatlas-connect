@@ -52,16 +52,31 @@ func MaskURL(raw string) string {
 	return strings.ReplaceAll(u.String(), "%2A%2A%2A", SecretMask)
 }
 
-// maskPairs masks the value of every "key=value" pair of an "&"-separated list whose key names a secret.
+// maskPairs masks the value of every "key=value" pair of an "&"- or ";"-separated list whose key names a secret.
 func maskPairs(list string) string {
 	if list == "" {
 		return list
 	}
 	parts := strings.Split(list, "&")
 	for i, part := range parts {
-		if key, _, ok := strings.Cut(part, "="); ok && SecretKeyName(key) {
-			parts[i] = key + "=" + SecretMask
+		fields := strings.Split(part, ";")
+		for j, field := range fields {
+			if key, _, ok := strings.Cut(field, "="); ok && secretPairKey(key) {
+				// The rest up to the next "&" goes too: a ";" may as well belong to the value.
+				parts[i] = strings.Join(append(fields[:j], key+"="+SecretMask), ";")
+				break
+			}
 		}
 	}
 	return strings.Join(parts, "&")
+}
+
+// secretPairKey is SecretKeyName for a query or fragment pair. Its short names count only as a whole, so that a
+// key such as "country_code" stays readable.
+func secretPairKey(key string) bool {
+	switch strings.ToLower(key) {
+	case "sig", "pw", "code":
+		return true
+	}
+	return SecretKeyName(key)
 }

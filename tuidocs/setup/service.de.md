@@ -6,7 +6,7 @@ keywords: [Service, Basis-URL, Root-Adresse, wiederverwenden, neuer Service, Nam
 
 Ein **Service** ist eine Instanz eines Systems, etwa die Nextcloud, die auf deinem NAS läuft: der Provider und die Hauptadresse, unter der er erreichbar ist. Mehrere Connections können sich einen Service teilen.
 
-- `Service` listet die Services, die du für diesen Provider schon hast, und am Ende `(neuer Service)`. Wähle mit {left} und {right} oder {enter}. Hast du einen, steht er in der ersten Zeile und ist schon gewählt. {save} ohne neue Wahl nutzt ihn weiter.
+- `Service` listet die Services, die du für diesen Provider schon hast, und am Ende `(neuer Service)`. {enter} öffnet die Liste zur Auswahl. Hast du einen, steht er in der ersten Zeile und ist schon gewählt. {save} ohne neue Wahl nutzt ihn weiter.
 - Bei einem vorhandenen Service sagt der Schritt, dass er unverändert genutzt wird. An ihm ändert sich nichts, und die Zeilen darunter bleiben verborgen.
 - Bei `(neuer Service)` erscheinen zwei weitere Zeilen:
   - `Name`: ein frei gewählter Kurzname ohne Leerzeichen, etwa `nas`. Andere Stellen verweisen darüber auf den Service.

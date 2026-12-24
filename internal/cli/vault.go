@@ -62,10 +62,10 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"connection changes that reach no further than one of the token's model connections; see\n" +
 			"'qconnect vault token'.\n\n" +
 			"An encrypted vault also needs its passphrase to answer a read outside such a command, unless a\n" +
-			"vault process holds it unlocked, and asks for it on the terminal, never as a command line\n" +
-			"argument, an environment variable, or a file. Without a terminal to ask on, such as an agent\n" +
-			"talking to qconnect over MCP, such an access fails with the code vault-locked, and 'qconnect\n" +
-			"connections' marks the connections it affects; a person runs 'qconnect vault unlock' to open it, or\n" +
+			"vault process holds it unlocked. A tool call, by 'qconnect invoke', 'qconnect wait', or over MCP,\n" +
+			"never asks for it and fails with the code vault-locked; elsewhere it is asked for on the terminal,\n" +
+			"never as a command line argument, an environment variable, or a file. 'qconnect connections'\n" +
+			"marks the affected connections; a person runs 'qconnect vault unlock' to open it, or\n" +
 			"presses ctrl+l in 'qconnect tui', which unlocks it the same way. An encrypted vault hands a\n" +
 			"secret only to a connection it approved as it is configured now; any other access fails with\n" +
 			"the code approval-required, which only a person resolves: 'vault approve' lists every open\n" +

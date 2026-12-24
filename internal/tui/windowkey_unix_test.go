@@ -56,8 +56,8 @@ func keyForgotten(t *testing.T, m *Model) {
 	if m.AdminSessionActive() {
 		t.Error("the admin session is still active")
 	}
-	if m.status != tr(tVaultLockedElsewhere) {
-		t.Errorf("status = %q, want %q", m.status, tr(tVaultLockedElsewhere))
+	if m.said() != tr(tVaultLockedElsewhere) {
+		t.Errorf("status = %q, want %q", m.said(), tr(tVaultLockedElsewhere))
 	}
 }
 

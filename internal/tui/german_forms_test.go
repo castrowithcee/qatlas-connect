@@ -107,7 +107,7 @@ func (v *viewSet) forms() {
 	openConnection(t, m, "docs")
 	v.walkRows(m)
 	focusField(t, m, profileLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	v.see(m)
 	press(t, m, "y")
 	v.see(m)

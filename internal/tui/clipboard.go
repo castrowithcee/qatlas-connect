@@ -105,7 +105,7 @@ func (m *Model) copyText(text string) tea.Cmd {
 		return nil
 	}
 	m.clearMessages()
-	m.status = tr(tCopyHandedOver)
+	m.done(tr(tCopyHandedOver))
 	return tea.SetClipboard(text)
 }
 

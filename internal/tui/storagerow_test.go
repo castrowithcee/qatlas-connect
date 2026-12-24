@@ -91,12 +91,11 @@ func TestAnUnusableKeyringIsShownAndNotChosen(t *testing.T) {
 		if got := m.fieldValue(storageLabel); got != storageVault || m.fail != tr(tDefaultStoreKeyringOff) {
 			t.Errorf("choosing the keyring: %q, fail %q", got, m.fail)
 		}
+		// Left and right never change a value.
 		focusField(t, m, storageLabel)
-		for _, key := range []string{"right", "right", "left"} {
-			press(t, m, key)
-			if got := m.fieldValue(storageLabel); got == storageKeyring {
-				t.Fatalf("%s chose the unusable keyring", key)
-			}
+		press(t, m, "right", "left", "left")
+		if got := m.fieldValue(storageLabel); got != storageVault {
+			t.Fatalf("left and right changed the storage to %q", got)
 		}
 
 		// A credential that uses it keeps it.
@@ -119,7 +118,7 @@ func TestALateKeyringAnswerMovesANewCredentialToTheVault(t *testing.T) {
 	m, _ := defaultStoreModel(t, config.CredentialTypeKeyring, nil)
 	m.openSection(sectionCredentials)
 	m.openForm("")
-	m.pristine = m.formState()
+	m.keepPristine()
 	keyringCheckedMsg{secret.ErrUnavailable}.apply(m)
 	if got := m.fieldValue(storageLabel); got != storageVault || m.formState() != m.pristine {
 		t.Errorf("storage = %q, changed %v", got, m.formState() != m.pristine)

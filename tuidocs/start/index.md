@@ -24,6 +24,9 @@ The Overview counts your connections, services, credentials, agent tokens, reque
 ## Moving around
 
 - {left} and {right} on the tab line choose an area. {area} opens one directly.
+- With the mouse, a click marks a row and a double click opens it. A line of the Overview opens with one click.
+- A form you changed, and every new entry, has a bar at the bottom to save with {save} or discard with {back}.
+- A message at the lower right goes away by itself or with a click. An error or a warning stays until your next action.
 - {command} opens the command line. Type a few letters of what you want and run it with {enter}.
 - {keys} lists the keys of the screen you are on.
 - {help} opens the help of the screen, and {help.f9} does too, even while you type. {back} closes it and you are back where you were, with your input.

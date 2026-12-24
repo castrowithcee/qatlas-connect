@@ -176,8 +176,8 @@ func TestVaultRoleWriteIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("storing in the vault reported %q", m.fail)
 	}
-	if strings.Contains(m.status, "warning") {
-		t.Errorf("status = %q, want no warning without a vault process to tell", m.status)
+	if strings.Contains(m.said(), "warning") {
+		t.Errorf("status = %q, want no warning without a vault process to tell", m.said())
 	}
 }
 
@@ -217,11 +217,11 @@ func TestVaultRoleWriteWarnsWhenTheVaultProcessRefuses(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("storing in the vault reported %q, want the write itself to still succeed", m.fail)
 	}
-	if !strings.Contains(m.status, "warning: the vault holds the change") {
-		t.Errorf("status = %q, want a warning naming the process", m.status)
+	if !strings.Contains(m.said(), "warning: the vault holds the change") {
+		t.Errorf("status = %q, want a warning naming the process", m.said())
 	}
-	if strings.Contains(m.status, canary) {
-		t.Errorf("status = %q, the stored secret must never appear in it", m.status)
+	if strings.Contains(m.said(), canary) {
+		t.Errorf("status = %q, the stored secret must never appear in it", m.said())
 	}
 }
 
@@ -256,8 +256,8 @@ func TestVaultProcessWarningIsRedactedInTheStatusLine(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("storing in the vault reported %q", m.fail)
 	}
-	if strings.Contains(m.status, marked) || !strings.Contains(m.status, redact.Marker) {
-		t.Errorf("status = %q, want the vault process warning redacted", m.status)
+	if strings.Contains(m.said(), marked) || !strings.Contains(m.said(), redact.Marker) {
+		t.Errorf("status = %q, want the vault process warning redacted", m.said())
 	}
 }
 
@@ -341,8 +341,8 @@ func TestVaultRekeyLocksTheVaultProcess(t *testing.T) {
 			if m.fail != "" {
 				t.Fatalf("%s reported %q", tt.name, m.fail)
 			}
-			if !strings.Contains(m.status, "the vault process was locked") {
-				t.Errorf("status = %q, want the vault process reported locked", m.status)
+			if !strings.Contains(m.said(), "the vault process was locked") {
+				t.Errorf("status = %q, want the vault process reported locked", m.said())
 			}
 			if _, err := client.Status(context.Background()); err == nil {
 				t.Error("the vault process still answers after the rekey, want it locked")
@@ -380,8 +380,8 @@ func TestVaultRekeyIsSilentWithoutARunningVaultProcess(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("changing the passphrase reported %q", m.fail)
 	}
-	if strings.Contains(m.status, "vault process") {
-		t.Errorf("status = %q, want nothing said about a vault process that never ran", m.status)
+	if strings.Contains(m.said(), "vault process") {
+		t.Errorf("status = %q, want nothing said about a vault process that never ran", m.said())
 	}
 }
 

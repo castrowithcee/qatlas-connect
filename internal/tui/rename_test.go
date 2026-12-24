@@ -68,8 +68,8 @@ func TestRenamingAServiceShowsTheDryRunAndNeedsConfirmation(t *testing.T) {
 	if _, ok := cfg.Services["handbook"]; !ok || cfg.Connections["docs"].Service != "handbook" {
 		t.Fatalf("the rename did not reach the file: %+v", cfg)
 	}
-	if name := selectedName(t, m); name != "handbook" || !strings.Contains(m.status, "Renamed service wiki to handbook") {
-		t.Errorf("selected %q status %q, want the renamed entry and the result", name, m.status)
+	if name := selectedName(t, m); name != "handbook" || !strings.Contains(m.said(), "Renamed service wiki to handbook") {
+		t.Errorf("selected %q status %q, want the renamed entry and the result", name, m.said())
 	}
 }
 
@@ -88,8 +88,8 @@ func TestRenamingACredentialListsItsSecretsAndEnvironment(t *testing.T) {
 		}
 	}
 	pump(t, m, "n")
-	if _, ok := storedConfig(t, path).Credentials["reader"]; !ok || m.status != "Cancelled; nothing was renamed" {
-		t.Fatalf("cancelling: status %q, credentials %v", m.status, storedConfig(t, path).Credentials)
+	if _, ok := storedConfig(t, path).Credentials["reader"]; !ok || m.said() != "Cancelled; nothing was renamed" {
+		t.Fatalf("cancelling: status %q, credentials %v", m.said(), storedConfig(t, path).Credentials)
 	}
 
 	pump(t, m, "f2", "y")
@@ -100,8 +100,8 @@ func TestRenamingACredentialListsItsSecretsAndEnvironment(t *testing.T) {
 	if _, ok := cfg.Credentials["viewer"]; !ok || cfg.Connections["docs"].Credential != "viewer" {
 		t.Fatalf("the rename did not reach the file: %+v", cfg.Credentials)
 	}
-	if !strings.Contains(m.status, "environment variables are read under the new name") {
-		t.Errorf("status = %q, want the environment variables named", m.status)
+	if !strings.Contains(m.said(), "environment variables are read under the new name") {
+		t.Errorf("status = %q, want the environment variables named", m.said())
 	}
 }
 
@@ -251,8 +251,8 @@ func TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer(t *testing.T) {
 		cfg.Connections["docs"].Service != "handbook" {
 		t.Fatalf("the file after both steps: %+v / %+v", cfg.Services, cfg.Connections)
 	}
-	if !strings.Contains(m.status, "Renamed service wiki to handbook") || !strings.Contains(m.status, "Saved") {
-		t.Errorf("status = %q, want the rename and the save", m.status)
+	if !strings.Contains(m.said(), "Renamed service wiki to handbook") || !strings.Contains(m.said(), "Saved") {
+		t.Errorf("status = %q, want the rename and the save", m.said())
 	}
 }
 

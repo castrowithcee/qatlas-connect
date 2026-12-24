@@ -57,7 +57,7 @@ func (m *Model) conflicted(err error) bool {
 		m.fail = m.redactor.Apply(tr(tRevisionReloadFailed, name, rerr))
 		return true
 	}
-	m.status = ""
+	m.unsay()
 	m.fail = tr(tRevisionChanged, name)
 	return true
 }

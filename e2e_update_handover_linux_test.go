@@ -36,10 +36,11 @@ import (
 //
 // The case from a release before the kit's channel starts from a program built out of the source of
 // kitlessTag, whose vault process speaks Connect's own protocol and hands its successor the earlier format,
-// which this release's successor reads.
+// which this release's successor reads. The case from unaskedTag starts from the last program that sends the
+// handover without being asked.
 func TestUpdateHandsTheVaultOverToTheNewProgram(t *testing.T) {
 	if testing.Short() {
-		t.Skip("the acceptance run builds the binary five times")
+		t.Skip("the acceptance run builds the binary six times")
 	}
 	signer := releasetest.NewSigner(t)
 	rel := handoverRelease{signer, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))),
@@ -52,6 +53,7 @@ func TestUpdateHandsTheVaultOverToTheNewProgram(t *testing.T) {
 		{string(vault.UpdateHandover), vault.UpdateHandover, ""},
 		{string(vault.UpdateLock), vault.UpdateLock, ""},
 		{"handover from a release before the kit's channel", vault.UpdateHandover, kitlessTag},
+		{"handover from a release that sends it unasked", vault.UpdateHandover, unaskedTag},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			updateHandoverCase(t, rel, tc.behaviour, tc.fromTag)
@@ -70,6 +72,10 @@ type handoverRelease struct {
 // kitlessTag is the last release after the rename whose vault process speaks Connect's own protocol and
 // hands its successor the earlier format; the successor of this release takes the vault over from it.
 const kitlessTag = "v3.6.0"
+
+// unaskedTag is the last release whose vault process sends the handover through a pipe right after the start,
+// before its successor asks for it.
+const unaskedTag = "v3.11.0"
 
 // updateHandoverCase runs one case; fromTag builds the program the update starts from out of the source of
 // that release instead of this one.
@@ -323,19 +329,19 @@ func buildHandoverProgram(t *testing.T, rel handoverRelease, path, version, tags
 	}
 }
 
-// handoverCertificates is the service's certificate line of a case: none for a program built from an
-// earlier tag, which refuses the field; its successor gets it after the update, see catchUpCertificates.
+// handoverCertificates is the service's certificate line of a case: none for a program built from
+// kitlessTag, which refuses the field; its successor gets it after the update, see catchUpCertificates.
 func handoverCertificates(t *testing.T, fromTag string) string {
-	if fromTag != "" {
+	if fromTag == kitlessTag {
 		return ""
 	}
 	return mockCertificates(t)
 }
 
-// catchUpCertificates gives the successor of a program built from an earlier tag the mocks' certificate.
+// catchUpCertificates gives the successor of a program built from kitlessTag the mocks' certificate.
 func catchUpCertificates(t *testing.T, c *runner, path, passphrase, fromTag string) {
 	t.Helper()
-	if fromTag != "" {
+	if fromTag == kitlessTag {
 		approveMockCertificates(t, c, path, passphrase)
 	}
 }

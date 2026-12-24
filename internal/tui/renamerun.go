@@ -77,7 +77,7 @@ type renamedMsg struct {
 // run. The dry run stays on screen until the answer, unless the person leaves it.
 func (m *Model) runRename() tea.Cmd {
 	if work := m.updateBlocker(); work != "" {
-		m.status = tr(tChangeWait, work)
+		m.say(tr(tChangeWait, work))
 		return nil
 	}
 	r, svc := m.rename, m.svc
@@ -129,7 +129,7 @@ func (msg renamedMsg) apply(m *Model) tea.Cmd {
 	if waiting {
 		return m.finishRename(r, msg.res)
 	}
-	m.status = m.renameResult(r.plan, msg.res)
+	m.sayRenamed(r, msg.res)
 	m.retargetForm(r)
 	if m.screen == screenList && m.section == sectionCredentials {
 		return m.refreshSources(m.keyringQueries())
@@ -153,7 +153,7 @@ func (m *Model) retargetForm(r *renameState) {
 	}
 	m.editing = name
 	row := m.entryKey()
-	m.pristine = rowsOf(m.pristine, row.label, &name)
+	m.renamePristine(row.label, name)
 	if row.value() == r.old {
 		for i := range m.fields {
 			if m.fields[i].label == row.label {
@@ -167,31 +167,42 @@ func (m *Model) retargetForm(r *renameState) {
 // changes of that form under the new name.
 func (m *Model) finishRename(r *renameState, res manage.RenameResult) tea.Cmd {
 	name := renamedName(r)
-	status := m.renameResult(r.plan, res)
 	if r.back != screenForm || !r.rest {
 		cmd := m.returnToList(name)
-		m.status = status
+		m.sayRenamed(r, res)
 		return cmd
 	}
 	// The form is the entry under its new name now; its other rows are saved against it.
 	m.editing = name
 	label := m.entryKey().label
-	m.pristine = rowsOf(m.pristine, label, &name)
+	m.renamePristine(label, name)
 	var cmd tea.Cmd
 	if m.isPayloadForm() {
 		cmd = m.savePayload()
 		if m.fail != "" || m.payloadSaving {
-			m.status = status
+			m.sayRenamed(r, res)
 		}
 		return cmd
 	}
 	cmd = m.save(name, r.consent)
-	switch {
+	switch saved, warned := m.said(), m.warning != ""; {
 	case m.fail != "":
 		// The rename stands even though the rest was refused.
-		m.status = status
-	case m.status != "":
-		m.status = status + "; " + m.status
+		m.sayRenamed(r, res)
+	case saved != "":
+		m.sayRenamed(r, res)
+		m.addSaid("; " + saved)
+		if warned {
+			m.addWarned("")
+		}
 	}
 	return cmd
+}
+
+// sayRenamed says what a rename did. A result that leaves the person something to do stays.
+func (m *Model) sayRenamed(r *renameState, res manage.RenameResult) {
+	m.done(m.renameResult(r.plan, res))
+	if len(res.Warnings) > 0 || len(res.EnvVars) > 0 {
+		m.addWarned("")
+	}
 }

@@ -44,7 +44,7 @@ connections:
     credential: vault-reader
 defaults:
   connections:
-    knowledge: wiki
+    bookstack: wiki
 `
 
 // testOptionsIn returns options whose credential resolver reads the process environment, an in-process

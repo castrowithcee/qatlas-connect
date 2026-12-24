@@ -75,7 +75,7 @@ func (m *Model) showFaults(name string) {
 		return
 	}
 	m.placeProblems(faults, name, true)
-	m.status = tr(tFaultOpened)
+	m.say(tr(tFaultOpened))
 }
 
 // connectionStateOf is the state the list shows for a saved connection.

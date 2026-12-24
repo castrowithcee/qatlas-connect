@@ -65,13 +65,18 @@ func (m *Model) checkUpdate() tea.Cmd {
 	}
 }
 
-// updateChecked keeps a newer release for the banner. Everything else, a failed check included, stays
+// updateChecked keeps a newer release for the header. Everything else, a failed check included, stays
 // silent: no network is not something the editor has to report.
 func (m *Model) updateChecked(msg updateCheckedMsg) {
 	if msg.err != nil || !msg.result.UpdateAvailable || msg.result.Latest == "" {
 		return
 	}
 	m.release = msg.result
+}
+
+// updateReachable reports whether u opens the update question on the screen shown now.
+func (m *Model) updateReachable() bool {
+	return m.updateOffered() && (m.screen == screenNav || m.screen == screenList) && !m.typing()
 }
 
 // updateOffered reports whether u opens the update question now.
@@ -86,7 +91,7 @@ func (m *Model) askUpdate() {
 	}
 	if work := m.updateBlocker(); work != "" {
 		m.clearMessages()
-		m.status = tr(tUpdateWaitAsk, work)
+		m.say(tr(tUpdateWaitAsk, work))
 		return
 	}
 	m.updateFrom = m.screen
@@ -118,11 +123,11 @@ func (m *Model) answerUpdate(act action) tea.Cmd {
 	}
 	m.screen = m.updateFrom
 	if act != actYes {
-		m.status = tr(tUpdateNotInstalled)
+		m.say(tr(tUpdateNotInstalled))
 		return nil
 	}
 	if work := m.updateBlocker(); work != "" {
-		m.status = tr(tUpdateWaitConfirm, work)
+		m.say(tr(tUpdateWaitConfirm, work))
 		return nil
 	}
 	return m.startUpdate()
@@ -196,20 +201,20 @@ func (m *Model) updateDone(msg updateDoneMsg) tea.Cmd {
 	var unsupported *selfupdate.UnsupportedInstallationError
 	switch {
 	case errors.As(msg.err, &unsupported):
-		m.status = ""
+		m.unsay()
 		m.fail = tr(tUpdateUnsupported, m.redactor.Error(msg.err))
 	case errors.Is(msg.err, selfupdate.ErrDevelopmentBuild):
-		m.status = ""
+		m.unsay()
 		m.fail = msg.err.Error()
 	case msg.err != nil:
-		m.status = ""
+		m.unsay()
 		m.fail = tr(tUpdateFailed, m.redactor.Error(msg.err))
 	case msg.result.Updated:
 		m.updated = msg.result.Latest
 		m.fail = ""
-		m.status = m.restartHint()
+		m.warn(m.restartHint())
 		if restored != "" {
-			m.status += " " + restored
+			m.warning += " " + restored
 		}
 		if msg.result.Notice != "" {
 			// The notice is part of the hint, which a restart would replace before anyone read it.
@@ -220,13 +225,13 @@ func (m *Model) updateDone(msg updateDoneMsg) tea.Cmd {
 		// Nothing newer was there by the time of the installation.
 		m.release = selfupdate.Result{}
 		m.fail = ""
-		m.status = tr(tUpdateUpToDate)
+		m.say(tr(tUpdateUpToDate))
 	}
 	return nil
 }
 
-// updateBanners are the forms of the banner in the top line, longest first. Each form reads without colour;
-// the short ones drop the emoji and the current version for narrow terminals.
+// updateBanners are the forms of the state of an installation in the top line, longest first. Each form reads
+// without colour. A newer release stands beside the version instead (see headerVersion).
 func (m *Model) updateBanners() []string {
 	switch {
 	case m.updated != "":
@@ -236,18 +241,6 @@ func (m *Model) updateBanners() []string {
 			tr(tBannerUpdatingPercentShort, m.updatePercent)}
 	case m.updating:
 		return []string{tr(tBannerUpdating, m.installing()), tr(tBannerUpdatingShort)}
-	case m.updateOffered():
-		current, latest := m.release.Current, m.release.Latest
-		celebrate := ""
-		if icon := m.icon(iconUpdate); icon != "" {
-			celebrate = " " + icon
-		}
-		return []string{
-			tr(tBannerAvailableFull, current, latest, celebrate),
-			tr(tBannerAvailable, current, latest),
-			tr(tBannerAvailableLatest, latest),
-			tr(tBannerAvailableShort, latest),
-		}
 	}
 	return nil
 }

@@ -147,7 +147,7 @@ func TestServiceFormHintWrapsAndTheLongFormIsInThePane(t *testing.T) {
 	m := kitServiceForm(t, minimumWidth, 30)
 	focusField(t, m, "base url")
 	hint := tr(tFormBaseURLHint)
-	flat := strings.Join(strings.Fields(ansi.Strip(m.render())), " ")
+	flat := strings.Join(strings.Fields(unbarred(ansi.Strip(m.render()))), " ")
 	if !strings.Contains(flat, hint) || strings.Contains(ansi.Strip(m.render()), hint) {
 		t.Errorf("the hint %q does not wrap whole under the row:\n%s", hint, ansi.Strip(m.render()))
 	}

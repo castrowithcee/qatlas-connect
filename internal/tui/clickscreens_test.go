@@ -67,7 +67,7 @@ func TestClickOnAFilterOpensItsValuesAndAClickOnAValueTakesIt(t *testing.T) {
 	}
 }
 
-func TestClickOnATargetOfThePickerMarksItAndASecondClickTakesIt(t *testing.T) {
+func TestClickOnATargetOfThePickerMarksItAndADoubleClickTakesIt(t *testing.T) {
 	src := &listSource{list: pickPage(group("a"), group("b"), group("c"))}
 	m := pickerModel(t, src)
 	m.prefs.Icons = kitprefs.IconsNone
@@ -77,13 +77,13 @@ func TestClickOnATargetOfThePickerMarksItAndASecondClickTakesIt(t *testing.T) {
 	if m.targetPick == nil || pickMarked(m) != "g/b" || len(m.targetList.all) != 0 {
 		t.Fatalf("first click: picker %v cursor, targets %v, want row 1 marked and nothing taken", m.targetPick, m.targetList.all)
 	}
-	clickOn(t, m, "Group b")
+	doubleClick(t, func() { clickOn(t, m, "Group b") })
 	if m.targetPick != nil || len(m.targetList.all) != 1 || m.targetList.all[0] != "g/b" {
 		t.Fatalf("click on the marked entry: picker %v targets %v, want g/b taken", m.targetPick, m.targetList.all)
 	}
 }
 
-func TestClickOnARowOfTheTargetBuilderMarksItAndASecondClickChoosesIt(t *testing.T) {
+func TestClickOnARowOfTheTargetBuilderMarksItAndADoubleClickChoosesIt(t *testing.T) {
 	src := &listSource{list: pickPage(group("a"))}
 	m := pickerModel(t, src)
 	m.prefs.Icons = kitprefs.IconsNone
@@ -95,7 +95,7 @@ func TestClickOnARowOfTheTargetBuilderMarksItAndASecondClickChoosesIt(t *testing
 	if m.targetPick != nil || m.targetAdd == nil {
 		t.Fatalf("first click chose the row")
 	}
-	clickOn(t, m, "from the provider's list")
+	doubleClick(t, func() { clickOn(t, m, "from the provider's list") })
 	if m.targetPick == nil {
 		t.Fatalf("click on the marked row did not open the picker:\n%s", screenOf(m))
 	}
@@ -120,7 +120,7 @@ func TestClickOnAnExportRowMarksItAndItsBoxTicksIt(t *testing.T) {
 	if e.ticked() != 0 {
 		t.Fatalf("second click on the box ticked %d, want it unticked", e.ticked())
 	}
-	clickOn(t, m, "docs")
+	doubleClick(t, func() { clickOn(t, m, "docs") })
 	if m.fail != tr(tExportTickFirst) || e.step != exportSelect {
 		t.Fatalf("click on the marked row with nothing ticked: step %v fail %q, want enter's refusal", e.step, m.fail)
 	}
@@ -135,7 +135,7 @@ func atoi(t *testing.T, id kittui.ItemID) int {
 	return i
 }
 
-func TestClickOnAnExportModeMarksItAndASecondClickChoosesIt(t *testing.T) {
+func TestClickOnAnExportModeMarksItAndADoubleClickChoosesIt(t *testing.T) {
 	v, _ := plainExportModel(t)
 	m := v.m
 	m.prefs.Icons = kitprefs.IconsNone
@@ -150,12 +150,11 @@ func TestClickOnAnExportModeMarksItAndASecondClickChoosesIt(t *testing.T) {
 	if i, _ := chosen(m.export.mode, 3); i != 1 {
 		t.Fatalf("click on a blocked row marked %d, want 1", i)
 	}
-	clickOn(t, m, "with secrets, encrypted")
+	doubleClick(t, func() { clickOn(t, m, "with secrets, encrypted") })
 	if m.export.step != exportMode || m.fail != m.export.secretsReason {
 		t.Fatalf("choosing a blocked row: step %v fail %q, want the reason and no step", m.export.step, m.fail)
 	}
-	clickOn(t, m, "without secrets")
-	clickOn(t, m, "without secrets")
+	doubleClick(t, func() { clickOn(t, m, "without secrets") })
 	if m.export.step != exportTarget {
 		t.Fatalf("click on the marked mode: step %v, want the file question", m.export.step)
 	}
@@ -177,13 +176,13 @@ func TestClickOnAnExportModeNeedsTheAdminSessionLikeEnter(t *testing.T) {
 		t.Fatalf("first click: marked %d step %v, want only the mark", i, m.export.step)
 	}
 	m.endAdminSession()
-	clickOn(t, m, row)
+	doubleClick(t, func() { clickOn(t, m, row) })
 	if m.screen != screenAdminAuth {
 		t.Fatalf("click on the marked mode: screen %v, want the admin question enter asks", m.screen)
 	}
 }
 
-func TestClickOnAnImportModeMarksItAndASecondClickPreviews(t *testing.T) {
+func TestClickOnAnImportModePreviewsIt(t *testing.T) {
 	v := plainImportTarget(t)
 	m := v.m
 	m.prefs.Icons = kitprefs.IconsNone
@@ -197,16 +196,12 @@ func TestClickOnAnImportModeMarksItAndASecondClickPreviews(t *testing.T) {
 	m.render()
 	text := strings.Fields(tr(importModeRows[1].text))[0]
 	clickOn(t, m, text)
-	if m.imp.modeCursor != 1 || m.imp.step != importMode {
-		t.Fatalf("first click: cursor %d step %v, want only the mark", m.imp.modeCursor, m.imp.step)
-	}
-	clickOn(t, m, text)
-	if m.imp.step == importMode {
-		t.Fatalf("click on the marked mode did not go on:\n%s", screenOf(m))
+	if m.imp.modeCursor != 1 || m.imp.step == importMode {
+		t.Fatalf("a click on the mode did not go on:\n%s", screenOf(m))
 	}
 }
 
-func TestClickOnAFindingMarksItAndASecondClickStartsIt(t *testing.T) {
+func TestClickOnAFindingMarksItAndADoubleClickStartsIt(t *testing.T) {
 	s := newFindScene(t)
 	s.renameByHand(t, "credential", "reader", "reader2")
 	m := s.open(t)
@@ -226,13 +221,13 @@ func TestClickOnAFindingMarksItAndASecondClickStartsIt(t *testing.T) {
 	if at, _ := chosen(m.findings.list, 2); m.screen != screenFindings || at != 1 {
 		t.Fatalf("first click: screen %v marked %d, want finding 1 marked", m.screen, at)
 	}
-	clickOn(t, m, "reader2")
+	doubleClick(t, func() { clickOn(t, m, "reader2") })
 	if m.screen != screenRename || m.rename == nil {
 		t.Fatalf("click on the marked finding: screen %v, want the dry run enter starts", m.screen)
 	}
 }
 
-func TestClickOnAPathSuggestionMarksItAndASecondClickTakesIt(t *testing.T) {
+func TestClickOnAPathSuggestionMarksItAndADoubleClickTakesIt(t *testing.T) {
 	v, _ := plainExportModel(t)
 	m := v.m
 	m.prefs.Icons = kitprefs.IconsNone
@@ -259,7 +254,7 @@ func TestClickOnAPathSuggestionMarksItAndASecondClickTakesIt(t *testing.T) {
 	if typedInput(m) != "a" {
 		t.Fatalf("first click: value %q, want only the mark", typedInput(m))
 	}
-	clickOn(t, m, "agamma")
+	doubleClick(t, func() { clickOn(t, m, "agamma") })
 	if want := "agamma" + string(filepath.Separator); typedInput(m) != want {
 		t.Fatalf("click on the marked suggestion: value %q, want %q (tab completes)", typedInput(m), want)
 	}
