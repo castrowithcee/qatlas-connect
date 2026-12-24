@@ -74,8 +74,7 @@ func setOtherScopeValue(t *testing.T, field reflect.Value) {
 	}
 }
 
-// The editor knows the reasons of the core by their wording, so each one the core can give is produced by the
-// core here and must come out in German.
+// Each reason the core can give is produced by the core here and must come out in German.
 func TestEveryReasonForAnOpenConnectionIsGerman(t *testing.T) {
 	useLanguage(t, i18n.German)
 	fields := []approval.FieldChange{{Field: approval.FieldEffects}, {Field: approval.FieldTargets}}
@@ -92,6 +91,42 @@ func TestEveryReasonForAnOpenConnectionIsGerman(t *testing.T) {
 	} {
 		if got := openReasonText(manage.StaysOpenReason(c.change)); got != c.want {
 			t.Errorf("%s: openReasonText() = %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// The editor translates by the kind of a reason, so a core sentence that no longer reads like the editor's
+// English one leaves the German display as it is.
+func TestOpenReasonTranslationIgnoresTheEnglishWording(t *testing.T) {
+	useLanguage(t, i18n.German)
+	for _, kind := range manage.OpenReasonKinds() {
+		id := openReasonTexts[kind]
+		english := textEN[id]
+		textEN[id] = "reworded"
+		t.Cleanup(func() { textEN[id] = english })
+		reason := manage.OpenReason{Kind: kind, Fields: []string{approval.FieldTools}}
+		want := textDE[id]
+		if kind == manage.OpenFields {
+			want = fmt.Sprintf(want, approval.FieldTools)
+		}
+		if got := openReasonText(reason); got != want {
+			t.Errorf("kind %d: openReasonText() = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+// A new kind without a text of the core or of the editor fails here.
+func TestEveryOpenReasonKindHasBothTexts(t *testing.T) {
+	for _, kind := range manage.OpenReasonKinds() {
+		reason := manage.OpenReason{Kind: kind, Fields: []string{approval.FieldTools}}
+		id, ok := openReasonTexts[kind]
+		if !ok || textEN[id] == "" || textDE[id] == "" || reason.String() == "" {
+			t.Errorf("kind %d has no text: id %q, core %q", kind, id, reason)
+			continue
+		}
+		useLanguage(t, i18n.English)
+		if got := openReasonText(reason); got != reason.String() {
+			t.Errorf("kind %d: the editor says %q, the core %q", kind, got, reason)
 		}
 	}
 }

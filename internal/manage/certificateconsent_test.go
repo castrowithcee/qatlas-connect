@@ -116,7 +116,7 @@ func TestNewConnectionNeedsConfirmedCertificates(t *testing.T) {
 		if got := len(res.Approved) == 1; got != confirmed {
 			t.Errorf("confirmed %v: %+v", confirmed, res)
 		}
-		if !confirmed && (res.StayedOpen != "fresh" || !strings.Contains(res.StayReason, "certificates")) {
+		if !confirmed && (res.StayedOpen != "fresh" || !strings.Contains(res.StayReason.String(), "certificates")) {
 			t.Errorf("result = %+v, want fresh open for the certificates", res)
 		}
 	}
