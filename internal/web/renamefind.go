@@ -235,8 +235,7 @@ func (s *Server) handleFindingRun(w http.ResponseWriter, r *http.Request) {
 	default:
 		entry, lead = f.From, fmt.Sprintf("Put %s %s back.", f.Kind, f.From)
 	}
-	s.setNotice(s.renameNotice(lead, res))
-	s.redirect(w, r, renamePath(f.Kind, entry))
+	s.redirectWithNotice(w, r, renamePath(f.Kind, entry), s.renameNotice(lead, res))
 }
 
 const findingTemplates = `

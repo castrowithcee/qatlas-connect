@@ -117,7 +117,7 @@ type importApprovedMsg struct{ report manage.ImportApproval }
 func (m *Model) askImport() tea.Cmd {
 	if work := m.updateBlocker(); work != "" {
 		m.clearMessages()
-		m.status = tr(tImportWait, work)
+		m.say(tr(tImportWait, work))
 		return nil
 	}
 	return m.requireAdmin(func() tea.Cmd { m.openImport(); return nil })
@@ -160,7 +160,7 @@ func (m *Model) closeImport() {
 // cancelImport ends the import without a change.
 func (m *Model) cancelImport() {
 	m.closeImport()
-	m.status = tr(tImportCancelled)
+	m.say(tr(tImportCancelled))
 }
 
 // dirty reports whether leaving now would drop a typed file name or answers; a written import loses nothing.
@@ -480,7 +480,7 @@ func (m *Model) beginImportWrite() tea.Cmd {
 				vaultFirstSecretHint(),
 				true,
 				func(offer func(string) (string, error)) tea.Cmd { m.screen = screenTransfer; return m.runImport(offer) },
-				func() tea.Cmd { m.screen = screenTransfer; m.status = tr(tCancelled); return nil },
+				func() tea.Cmd { m.screen = screenTransfer; m.say(tr(tCancelled)); return nil },
 			)
 			return nil
 		}
@@ -633,7 +633,7 @@ func (m *Model) importNext() {
 	default:
 		res := e.res
 		m.closeImport()
-		m.status = tr(tImported, res.Created, res.Replaced, res.Skipped)
+		m.done(tr(tImported, res.Created, res.Replaced, res.Skipped))
 	}
 }
 
@@ -713,7 +713,8 @@ func (m *Model) importView() string {
 			if m.screen != screenTransfer || m.imp != e || e.step != importMode {
 				return nil
 			}
-			return markOrAct(&e.modeCursor, i, true, func() tea.Cmd { return m.press(tea.KeyPressMsg{Code: tea.KeyEnter}) })
+			e.modeCursor = i
+			return m.press(tea.KeyPressMsg{Code: tea.KeyEnter})
 		})
 		for i, row := range importModeRows {
 			b.WriteString(p.tableRow(i == e.modeCursor, truncateCells(tr(row.text), p.cells())) + "\n")

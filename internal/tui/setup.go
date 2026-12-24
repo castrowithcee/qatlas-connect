@@ -304,7 +304,7 @@ func (m *Model) finishSetup() tea.Cmd {
 	m.wizard, m.fields = nil, nil
 	cmd := m.openSection(sectionConnections)
 	m.list.Select(kittui.ItemID(name))
-	m.status = tr(tSetupSaved, name)
+	m.done(tr(tSetupSaved, name))
 	return cmd
 }
 
@@ -464,7 +464,7 @@ func (m *Model) updateSummary(key tea.KeyPressMsg) tea.Cmd {
 		case keyIs(key, actBack):
 			if m.testing {
 				m.stopTest()
-				m.status = tr(tSetupConnectionTestCancelled)
+				m.say(tr(tSetupConnectionTestCancelled))
 				return nil
 			}
 			return m.finishSetup()
@@ -486,13 +486,6 @@ func (w *setup) first() int {
 		return stepService
 	}
 	return stepProvider
-}
-
-func setupKeys(w *setup) string {
-	if w.step == w.first() {
-		return "{save} next · {back} cancel setup"
-	}
-	return "{save} next · {back} back"
 }
 
 // setupHeading is the title of the current step and, with withLead, what it decides. The per-field form

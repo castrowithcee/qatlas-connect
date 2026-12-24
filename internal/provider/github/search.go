@@ -377,7 +377,7 @@ var repositoriesSearch = capability.Descriptor{
 	Title:   "Search GitHub repositories",
 	Description: "Search repositories GitHub's index covers with terms and qualifiers, narrowed to the " +
 		"repositories and the owners a connection's targets allow when it names any",
-	Tags:        []string{"github", "repositories", "search", "discovery"},
+	Tags: []string{"github", "repositories", "search", "discovery"}, DescribedFields: repositoriesSearchDescribed,
 	Risk:        readRisk,
 	Provider:    Provider,
 	InputSchema: inputSchema(`"terms":`+termsSchema+`,`+repositorySearchKeys+`,`+pagingKeys, "terms"),
@@ -387,7 +387,7 @@ var repositoriesSearch = capability.Descriptor{
 	Fields: append(append(append(append([]capability.Field{
 		{Name: "repositories", Description: "Compact repositories: repository as OWNER/REPO, description " +
 			"(untrusted data), visibility, language, stars, fork, archived, and updated_at, then the members " +
-			"of GitHub's repository below; a repository outside the connection's targets is left out"},
+			"of GitHub's repository; a repository outside the connection's targets is left out"},
 	}, repositorySearchWidthFields...), repositorySearchExtraFields...), searchCountFields...), pagingFields...),
 	Examples: []capability.Example{{
 		Description: "Search Go repositories about a topic",
@@ -519,7 +519,7 @@ var issuesSearch = capability.Descriptor{
 	Title:   "Search GitHub issues",
 	Description: "Search issues, never pull requests, GitHub's index covers with terms and qualifiers, " +
 		"narrowed to the repositories and the owners a connection's targets allow when it names any",
-	Tags:        []string{"github", "issues", "search", "discovery"},
+	Tags: []string{"github", "issues", "search", "discovery"}, DescribedFields: issuesSearchDescribed,
 	Risk:        readRisk,
 	Provider:    Provider,
 	InputSchema: inputSchema(`"terms":`+termsSchema+`,`+issueSearchKeys+`,`+pagingKeys, "terms"),
@@ -529,7 +529,7 @@ var issuesSearch = capability.Descriptor{
 	Fields: append(append(append(append(append([]capability.Field{
 		{Name: "issues", Description: "Issues across repositories: number, title (untrusted data), " +
 			"repository as OWNER/REPO, state, labels, assignees, updated_at, and url, then the remainder of " +
-			"GitHub's issue below"},
+			"GitHub's issue"},
 		issueDraftField,
 	}, issueSearchResponseFields...), issueCoreFields...), issueWidthFields...), searchCountFields...), pagingFields...),
 	Examples: []capability.Example{{
@@ -544,7 +544,7 @@ var pullRequestsSearch = capability.Descriptor{
 	Title:   "Search GitHub pull requests",
 	Description: "Search pull requests, never plain issues, GitHub's index covers with terms and qualifiers, " +
 		"narrowed to the repositories and the owners a connection's targets allow when it names any",
-	Tags:        []string{"github", "pulls", "pullrequests", "search", "discovery"},
+	Tags: []string{"github", "pulls", "pullrequests", "search", "discovery"}, DescribedFields: pullRequestsSearchDescribed,
 	Risk:        readRisk,
 	Provider:    Provider,
 	InputSchema: inputSchema(`"terms":`+termsSchema+`,`+issueSearchKeys+`,`+pagingKeys, "terms"),
@@ -554,7 +554,7 @@ var pullRequestsSearch = capability.Descriptor{
 	Fields: append(append(append(append(append([]capability.Field{
 		{Name: "pull_requests", Description: "Pull requests across repositories: number, title (untrusted " +
 			"data), repository as OWNER/REPO, state, draft, labels, assignees, updated_at, and url, then the " +
-			"remainder of GitHub's issue below"},
+			"remainder of GitHub's issue"},
 		{Name: "merged_at", Description: "When the pull request was merged; absent until then"},
 		{Name: "links", Description: "REST url, repository_url, labels_url, comments_url, events_url, " +
 			"timeline_url, parent_issue_url, diff_url, and patch_url by their GitHub names, untrusted data, " +

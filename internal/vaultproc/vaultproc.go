@@ -120,11 +120,6 @@ type PeerError = localipc.PeerError
 // long for a socket moves to $TMPDIR/qatlas-connect. Its name is a hash of the vault's absolute path. On
 // Windows it is the pipe qatlas-connect-vault-<sid>-<hash>.
 func Endpoint(vaultDir string) (localipc.Endpoint, error) {
-	return endpointNamed(vaultDir, runtimeDirName, pipeName, "the vault process channel")
-}
-
-// endpointNamed is Endpoint under the names of a release.
-func endpointNamed(vaultDir, runtimeDir, pipe, label string) (localipc.Endpoint, error) {
 	abs, err := filepath.Abs(vaultDir)
 	if err != nil {
 		return localipc.Endpoint{}, fmt.Errorf("cannot determine the vault directory: %w", err)
@@ -138,14 +133,14 @@ func endpointNamed(vaultDir, runtimeDir, pipe, label string) (localipc.Endpoint,
 		return localipc.Endpoint{}, err
 	}
 	return localipc.Endpoint{
-		RuntimeDirName:  runtimeDir,
+		RuntimeDirName:  runtimeDirName,
 		SocketBase:      base,
 		FallbackDir:     filepath.Dir(abs),
 		FallbackDirName: "run",
 		// A runtime directory others may read, though not write, holds the socket as it did before the kit.
 		RuntimeAccess: localipc.RuntimeReadable,
-		PipePrefix:    pipe,
-		ErrorName:     label,
+		PipePrefix:    pipeName,
+		ErrorName:     "the vault process channel",
 	}, nil
 }
 

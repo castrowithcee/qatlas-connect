@@ -90,21 +90,19 @@ func (m *Model) handleWritten(msg writtenMsg) tea.Cmd {
 			m.fail += "; " + text
 		}
 	} else if m.fail == "" {
-		m.status = msg.done
+		m.done(msg.done)
 		m.addWarning(msg.revocation)
 		// Storing or removing a vault secret can change the credential entry a connection's fingerprint
 		// is checked against (see vault.Fingerprint), which can open it; the write approved whatever it
 		// newly opened, the same way a form save does (see autoApprove).
-		m.status += approvalNote(msg.approval, m.redactor)
+		m.addSweep(approvalNote(msg.approval, m.redactor))
 	} else {
 		if msg.revocation != "" {
 			// A revocation the provider may not have taken is never hidden behind another failure.
 			m.fail += "; " + msg.revocation
 		}
-		if note := approvalNote(msg.approval, m.redactor); note != "" {
-			// An approval is never silent: with a failure already on screen the note joins it.
-			m.fail += note
-		}
+		// An approval is never silent: with a failure already on screen the note joins it.
+		m.fail += approvalNote(msg.approval, m.redactor).note
 	}
 	if msg.vault {
 		// A vault role is never asked about here: its state comes from vaultRoleState, a synchronous local

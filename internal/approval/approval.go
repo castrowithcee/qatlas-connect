@@ -647,13 +647,8 @@ func LapsedModelsCheck(cfg *config.Config, v *vault.Vault) (func(token vault.Tok
 		for _, name := range token.Models {
 			connection, ok := cfgConnection(cfg, name)
 			approved, isApproved := approvals[name]
-			if !ok || cfg.Credentials[connection.Credential].Type != config.CredentialTypeVault || !isApproved {
-				lapsed = append(lapsed, name)
-				continue
-			}
-			id, held := ids[approved.Scope.Credential]
-			if !held || id != approved.CredentialID || approved.Scope.Disabled || approved.Scope.PastLimit(now) ||
-				connection.Off(now) {
+			configured := ok && cfg.Credentials[connection.Credential].Type == config.CredentialTypeVault
+			if vault.ModelLapsed(approved, isApproved, configured, connection.Off(now), ids, now) {
 				lapsed = append(lapsed, name)
 			}
 		}

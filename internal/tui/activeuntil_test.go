@@ -40,11 +40,11 @@ func TestActiveForRowIsShownOnlyWhileActive(t *testing.T) {
 		t.Fatalf("choices = %q", got)
 	}
 	focusField(t, m, stateLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if !m.field(activeForLabel).hidden {
 		t.Fatal("the row stays visible for a disabled connection")
 	}
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	if m.field(activeForLabel).hidden {
 		t.Fatal("the row stays hidden for an active connection")
 	}
@@ -54,7 +54,7 @@ func TestDurationBecomesActiveUntilAndUnlimitedRemovesIt(t *testing.T) {
 	m, path := timedModel(t, config.Connection{})
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, activeForLabel)
-	press(t, m, "right", "right", "right", "right", "right")
+	stepChoice(t, m, 5)
 	if got := m.fieldValue(activeForLabel); got != "4h" {
 		t.Fatalf("row = %q, want 4h", got)
 	}
@@ -70,7 +70,7 @@ func TestDurationBecomesActiveUntilAndUnlimitedRemovesIt(t *testing.T) {
 	if got := m.fieldValue(activeForLabel); got != "3h0m left" {
 		t.Fatalf("row = %q, want the remaining time, 3h0m left", got)
 	}
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if got := saveForm(t, m, path).ActiveUntil; got != "" {
 		t.Fatalf("active_until = %q after unlimited, want none", got)
 	}
@@ -95,7 +95,7 @@ func TestDisabledConnectionSavesWithoutALimit(t *testing.T) {
 	m, path := timedModel(t, config.Connection{ActiveUntil: config.FormatActiveUntil(tuiNow.Add(time.Hour))})
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, stateLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	got := saveForm(t, m, path)
 	if !got.Disabled || got.ActiveUntil != "" {
 		t.Fatalf("saved = %+v, want disabled without a limit", got)
@@ -105,7 +105,7 @@ func TestDisabledConnectionSavesWithoutALimit(t *testing.T) {
 	m.screen = screenList
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, stateLabel)
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	if f := m.field(activeForLabel); f.hidden || f.value() != activeForUnlimited {
 		t.Fatalf("row after switching on = %+v, want it shown on unlimited", f)
 	}
@@ -172,7 +172,7 @@ func TestCustomDurationBecomesActiveUntil(t *testing.T) {
 		t.Fatalf("custom duration row = %+v, want it hidden until chosen", f)
 	}
 	focusField(t, m, activeForLabel)
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	if m.fieldValue(activeForLabel) != activeForCustom || m.field(customDurationLabel).hidden {
 		t.Fatalf("row = %q, custom row hidden = %v", m.fieldValue(activeForLabel), m.field(customDurationLabel).hidden)
 	}
@@ -197,7 +197,7 @@ func TestCustomDurationRefusesInvalidInput(t *testing.T) {
 	m, path := timedModel(t, config.Connection{})
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, activeForLabel)
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	focusField(t, m, customDurationLabel)
 	typeText(t, m, "soon")
 	pump(t, m, "f2")

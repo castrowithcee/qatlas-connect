@@ -703,8 +703,7 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 	}
 
 	notice := withWarning(s.approvalNotice(cand.Config, connName), res.Logged)
-	s.setNotice(notice)
-	s.redirect(w, r, "/connections/"+url.PathEscape(connName)+"?created=1")
+	s.redirectWithNotice(w, r, "/connections/"+url.PathEscape(connName)+"?created=1", notice)
 }
 
 // approvalNotice approves, in an encrypted and unlocked vault only, the one connection connName of cand - the
@@ -764,7 +763,7 @@ type connectionResultData struct {
 // plain lookup for any other connection by name, secretfree, from a freshly loaded configuration the same
 // way handleCredentialForm already does. The creation notice comes from the "created=1" flag the guided
 // setup's own redirect carries; the approval notice, and any vault-process warning alongside it, comes from
-// this run's own one-time hint (see approvalNotice, setNotice, takeNotice) and is consumed here, never
+// a one-time hint (see approvalNotice, redirectWithNotice, takeNotice) and is consumed here, never
 // carried in the URL.
 func (s *Server) handleConnectionResult(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
@@ -788,7 +787,7 @@ func (s *Server) handleConnectionResult(w http.ResponseWriter, r *http.Request) 
 	if r.URL.Query().Get("forward") == "1" {
 		notice = "Released payload credentials saved."
 	}
-	if extra := s.takeNotice(); extra != "" {
+	if extra := s.takeNotice(r); extra != "" {
 		if notice != "" {
 			notice += " "
 		}

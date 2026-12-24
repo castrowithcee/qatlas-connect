@@ -32,8 +32,8 @@ func planInBackground(t *testing.T, m *Model) {
 	if view := screenOf(m); !strings.Contains(view, m.busy) {
 		t.Errorf("the screen does not say what runs:\n%s", view)
 	}
-	if again := sendKey(m, "f2"); again != nil || m.status == "" {
-		t.Fatalf("a second rename started while planning: status %q", m.status)
+	if again := sendKey(m, "f2"); again != nil || m.said() == "" {
+		t.Fatalf("a second rename started while planning: status %q", m.said())
 	}
 	deliver(m, plan)
 	if m.screen != screenRename || m.busy != "" || m.vaultBusy {
@@ -72,10 +72,10 @@ func TestALateRenamePlanIsDropped(t *testing.T) {
 	if m.screen != screenList {
 		t.Fatalf("leaving = screen %v", m.screen)
 	}
-	m.status = "kept"
+	m.say("kept")
 	deliver(m, plan)
-	if m.screen != screenList || m.rename != nil || m.status != "kept" || m.fail != "" || m.busy != "" || m.vaultBusy {
-		t.Fatalf("late plan = screen %v status %q fail %q busy %q", m.screen, m.status, m.fail, m.busy)
+	if m.screen != screenList || m.rename != nil || m.said() != "kept" || m.fail != "" || m.busy != "" || m.vaultBusy {
+		t.Fatalf("late plan = screen %v status %q fail %q busy %q", m.screen, m.said(), m.fail, m.busy)
 	}
 }
 
@@ -85,8 +85,8 @@ func TestARenameAnsweredAfterLeavingKeepsTheScreen(t *testing.T) {
 	deliver(m, sendKey(m, "f2"))
 	write := sendKey(m, "y")
 	pump(t, m, "esc")
-	if m.screen != screenForm || m.status != "" {
-		t.Fatalf("leaving the write = screen %v status %q, want the form and no word of a cancel", m.screen, m.status)
+	if m.screen != screenForm || m.said() != "" {
+		t.Fatalf("leaving the write = screen %v status %q, want the form and no word of a cancel", m.screen, m.said())
 	}
 	if sendKey(m, "f2"); m.busy == "" || m.writes != 1 {
 		t.Fatalf("saving while the rename is written: busy %q writes %d", m.busy, m.writes)
@@ -95,8 +95,8 @@ func TestARenameAnsweredAfterLeavingKeepsTheScreen(t *testing.T) {
 	if m.screen != screenForm || m.editing != "handbook" || m.fail != "" || m.writes != 0 || m.busy != "" {
 		t.Fatalf("done = screen %v editing %q fail %q writes %d", m.screen, m.editing, m.fail, m.writes)
 	}
-	if _, ok := m.cfg.Services["handbook"]; !ok || !strings.Contains(m.status, "Renamed service wiki to handbook") {
-		t.Errorf("services %v status %q, want the loaded state renamed", m.cfg.Services, m.status)
+	if _, ok := m.cfg.Services["handbook"]; !ok || !strings.Contains(m.said(), "Renamed service wiki to handbook") {
+		t.Errorf("services %v status %q, want the loaded state renamed", m.cfg.Services, m.said())
 	}
 	pump(t, m, "f2")
 	if m.fail != "" || storedConfig(t, path).Services["handbook"].Provider == "" {

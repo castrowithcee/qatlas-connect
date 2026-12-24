@@ -412,7 +412,7 @@ type approvalActionMsg struct {
 // m.fail, never merely a warning.
 func (m *Model) approveOne(name string) tea.Cmd {
 	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 	v := m.secrets.Vault()
@@ -457,26 +457,26 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	if msg.changed {
 		return m.showForeignChange(msg.name)
 	}
-	// returnToList clears m.status on its way to the list (see showList); it runs first so the outcome set
+	// returnToList clears the messages on its way to the list (see showList); it runs first so the outcome set
 	// below survives it, the same order every other save or delete of this editor already uses.
 	cmd := m.returnToList(msg.name)
 	switch {
 	case msg.name != "":
-		m.status = tr(tApprovedOne, msg.name)
+		m.done(tr(tApprovedOne, msg.name))
 	case len(msg.approved) == 0:
-		m.status = tr(tApprovedNothing)
+		m.say(tr(tApprovedNothing))
 	default:
-		m.status = tr(tApprovedMany, len(msg.approved))
+		m.done(tr(tApprovedMany, len(msg.approved)))
 	}
 	if msg.staleRemoved > 0 {
-		m.status += tr(tApprovedStaleRemoved, msg.staleRemoved)
+		m.addSaid(tr(tApprovedStaleRemoved, msg.staleRemoved))
 	}
 	return cmd
 }
 
 // revokeApproval removes the approval of a connection just deleted, in an encrypted vault only; one
 // without a passphrase or missing holds no approval, so there is nothing to revoke there either, and this
-// returns nothing to run. A failure to revoke is reported as a warning appended to m.status once the write
+// returns nothing to run. A failure to revoke joins what was said as a warning once the write
 // lands, never m.fail, since the delete that triggered this already succeeded.
 func (m *Model) revokeApproval(name string) tea.Cmd {
 	v := m.secrets.Vault()
@@ -493,14 +493,14 @@ func (m *Model) revokeApproval(name string) tea.Cmd {
 			if errors.Is(err, vault.ErrNotEncrypted) || errors.Is(err, vault.ErrNotUnlocked) {
 				return approvalSweepMsg{}
 			}
-			return approvalSweepMsg{note: tr(tNoteRevokeFailed, name, redactor.Apply(err.Error()))}
+			return approvalSweepMsg{approvalSweep: approvalSweep{tr(tNoteRevokeFailed, name, redactor.Apply(err.Error())), true}}
 		}
 		return approvalSweepMsg{}
 	}
 }
 
-// handleApprovalSweep applies the outcome of autoApprove or revokeApproval: a note, if any, joins whatever
-// m.status already says, since the save or delete it followed already reported its own outcome there; it
+// handleApprovalSweep applies the outcome of autoApprove or revokeApproval: a note, if any, joins what was
+// said last, since the save or delete it followed already reported its own outcome there; it
 // never touches the screen, which that action already decided.
 func (m *Model) handleApprovalSweep(msg approvalSweepMsg) tea.Cmd {
 	m.vaultBusy = false
@@ -510,9 +510,7 @@ func (m *Model) handleApprovalSweep(msg approvalSweepMsg) tea.Cmd {
 	if m.writes == 0 {
 		m.busy = ""
 	}
-	if msg.note != "" {
-		m.status += msg.note
-	}
+	m.addSweep(msg.approvalSweep)
 	if msg.next != nil {
 		return msg.next()
 	}

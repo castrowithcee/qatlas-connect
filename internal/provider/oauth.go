@@ -35,8 +35,8 @@ type OAuth struct {
 	// ImpersonateScope is the one scope the request to ImpersonateURL needs. The consent of a connection that
 	// impersonates asks for it alone, since the scopes of the connection go to the impersonation request.
 	ImpersonateScope string
-	// Transport carries the requests to the token, revocation and impersonation endpoints; nil is Go's
-	// default transport.
+	// Transport carries the requests to the token, revocation and impersonation endpoints; nil is the
+	// provider core's transport.
 	Transport http.RoundTripper
 }
 

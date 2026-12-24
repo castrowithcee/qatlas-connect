@@ -125,8 +125,8 @@ func assertMigratePlanDropped(t *testing.T, m *Model, want screen) {
 	if m.screen != want || m.migratePlanConfirm || m.migrate != nil {
 		t.Errorf("screen %v migrate %v, want screen %v and no overview", m.screen, m.migratePlanConfirm, want)
 	}
-	if m.vaultBusy || m.busy != "" || m.fail != "" || m.status != "" {
-		t.Errorf("busy %v %q fail %q status %q, want none", m.vaultBusy, m.busy, m.fail, m.status)
+	if m.vaultBusy || m.busy != "" || m.fail != "" || m.said() != "" {
+		t.Errorf("busy %v %q fail %q status %q, want none", m.vaultBusy, m.busy, m.fail, m.said())
 	}
 }
 

@@ -66,7 +66,7 @@ func (m *Model) answerCertTrust(act action) tea.Cmd {
 	consent := m.certTrust
 	m.certTrust, m.screen = manage.CertificateConsent{}, screenForm
 	if act != actYes {
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 		return nil
 	}
 	// The question may have stood longer than the admin session.

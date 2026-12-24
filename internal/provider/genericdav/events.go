@@ -55,7 +55,7 @@ var eventsList = capability.Descriptor{
 	Description: "List the events of one allow-listed calendar that overlap a time range, ordered by start; " +
 		"a repeating event is reported once with its recurrence rule unless expand lists its occurrences; " +
 		"optional structured filters narrow the answer; the result is limited and reports the same members as the get tool",
-	Tags: []string{"dav", "calendar", "event", "list"}, Risk: eventRisk, Provider: Provider,
+	Tags: []string{"dav", "calendar", "event", "list"}, Risk: eventRisk, Provider: Provider, DescribedFields: dav.DescribedEventFields,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + calendarArgSchema + `,` + rangeArgSchemas + `,` +
 		`"limit":{"type":"integer","minimum":1,"maximum":200},` + dav.EventFilterSchema() + `},` +
 		`"required":["calendar","start","end"],` +

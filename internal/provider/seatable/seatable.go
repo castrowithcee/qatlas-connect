@@ -780,8 +780,8 @@ func validName(value string) bool {
 	return true
 }
 
-// transport carries every SeaTable request. A nil value is Go's default transport; the package's own
-// tests replace it with recorded responses.
+// transport carries every SeaTable request. A nil value is the provider core's transport; the package's
+// own tests replace it with recorded responses.
 var transport http.RoundTripper
 
 // TestConnection verifies that the API token is exchangeable for the configured instance and that every

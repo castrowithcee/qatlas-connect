@@ -173,7 +173,6 @@ var architectureExceptions = []archException{
 	{ruleSurfaceAccess, "internal/tui/vaultheader.go", "internal/vaultproc", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultpassphrase.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultprocess.go", "internal/secret", debtSurface},
-	{ruleSurfaceAccess, "internal/tui/vaultprocess.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultprocess.go", "internal/vaultproc", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/vaultsettings.go", "internal/vault", debtSurface},
 	// Rule 1: surface access, internal/web.

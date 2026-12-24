@@ -90,7 +90,7 @@ func (m *Model) openPageForm() tea.Cmd {
 		m.fields = m.selftestFields()
 	}
 	m.focus = max(m.firstEditable(), 0)
-	m.pristine = m.formState()
+	m.keepPristine()
 	return nil
 }
 
@@ -142,16 +142,19 @@ func (m *Model) saveGeneral(leave bool) tea.Cmd {
 	next.Navigation = m.fieldValue(navLabel)
 	keys, errs := keymap.Resolve(m.keysOfForm())
 	if len(errs) > 0 {
-		m.status, m.fail = "", errs[0].Error()
+		m.unsay()
+		m.fail = errs[0].Error()
 		return nil
 	}
 	next.Keys = keys
 	if m.savePrefs == nil {
-		m.status, m.fail = "", tr(tSettingsCannotSaveHere)
+		m.unsay()
+		m.fail = tr(tSettingsCannotSaveHere)
 		return nil
 	}
 	if err := m.savePrefs(next); err != nil {
-		m.status, m.fail = "", tr(tSettingsSaveFailed, m.redactor.Apply(err.Error()))
+		m.unsay()
+		m.fail = tr(tSettingsSaveFailed, m.redactor.Apply(err.Error()))
 		return nil
 	}
 	before := themeOrDefault(m.prefs.Theme)
@@ -167,7 +170,7 @@ func (m *Model) saveGeneral(leave bool) tea.Cmd {
 	// The language applies at once: the messages and the form below are drawn in it.
 	setLanguage(next.Language)
 	m.clearMessages()
-	m.status = tr(tSettingsSaved)
+	m.done(tr(tSettingsSaved))
 	// The mouse mode of the terminal follows the preference with the next view (see mouseMode).
 	if leave {
 		return tea.Batch(query, m.showList())
@@ -225,7 +228,7 @@ func (m *Model) runPageAction(action string) (tea.Cmd, bool) {
 	case action == pageActionUpdate:
 		if reason := m.updateUnavailable(); reason != "" {
 			m.clearMessages()
-			m.status = reason
+			m.warn(reason)
 			return nil, true
 		}
 		m.askUpdate()

@@ -363,12 +363,16 @@ func vaultIsEncrypted(opts *Options) bool {
 // taken over. Only an explicit answer deletes, never --yes, and only this one path.
 func offerSourceDeletion(c *cobra.Command, opts *Options, path string, yes bool, out io.Writer, doc *importDocument) {
 	shown := opts.Redactor.Apply(path)
-	if yes {
-		fmt.Fprintf(out, "%s holds secrets in plain text and was kept; delete it\n", shown)
-		return
+	confirmed := false
+	if !yes {
+		answer, err := readVaultConfirm(fmt.Sprintf("delete %s, which holds secrets in plain text? [y/N] ", shown))
+		confirmed = err == nil && answer
 	}
-	confirmed, err := readVaultConfirm(fmt.Sprintf("delete %s, which holds secrets in plain text? [y/N] ", shown))
-	if err != nil || !confirmed {
+	if !confirmed {
+		// A structured document discards out, and this warning must still reach a person.
+		if opts.Format != output.FormatTable {
+			out = c.ErrOrStderr()
+		}
 		fmt.Fprintf(out, "%s holds secrets in plain text and was kept; delete it\n", shown)
 		return
 	}

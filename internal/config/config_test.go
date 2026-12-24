@@ -32,7 +32,7 @@ connections:
     credential: reader
 defaults:
   connections:
-    knowledge: wiki
+    bookstack: wiki
 `
 
 func TestLoadValidFixture(t *testing.T) {
@@ -438,8 +438,8 @@ func TestDecodeRejects(t *testing.T) {
 		},
 		{
 			name:    "unknown default connection",
-			replace: [2]string{"knowledge: wiki", "knowledge: absent"},
-			wantIn:  `defaults.connections.knowledge: unknown connection "absent"`,
+			replace: [2]string{"bookstack: wiki", "bookstack: absent"},
+			wantIn:  `defaults.connections.bookstack: unknown connection "absent"`,
 		},
 		{
 			name:    "missing secret role for provider",
@@ -448,7 +448,7 @@ func TestDecodeRejects(t *testing.T) {
 		},
 		{
 			name:    "duplicate default for one domain",
-			replace: [2]string{"    knowledge: wiki", "    knowledge: wiki\n    knowledge: wiki"},
+			replace: [2]string{"    bookstack: wiki", "    bookstack: wiki\n    bookstack: wiki"},
 			wantIn:  "line 20: duplicate key",
 		},
 		{
@@ -524,7 +524,7 @@ func TestADecodeErrorNeverQuotesTheFile(t *testing.T) {
 		},
 		{
 			name:    "duplicate key",
-			replace: [2]string{"    knowledge: wiki", "    " + canary + ": wiki\n    " + canary + ": wiki"},
+			replace: [2]string{"    bookstack: wiki", "    " + canary + ": wiki\n    " + canary + ": wiki"},
 			wantIn:  "duplicate key",
 		},
 		// A plain syntax error has to keep enough diagnosis to find the place.
@@ -562,7 +562,7 @@ func TestValidateReportsAllProblems(t *testing.T) {
 	in := strings.NewReplacer(
 		"version: 1", "version: 0",
 		"service: wiki", "service: absent",
-		"knowledge: wiki", "knowledge: absent",
+		"bookstack: wiki", "bookstack: absent",
 	).Replace(minimal)
 
 	_, err := DecodeSound(strings.NewReader(in), testProviders)
@@ -654,7 +654,7 @@ func TestResolve(t *testing.T) {
 	}
 
 	t.Run("explicit connection wins over the default", func(t *testing.T) {
-		got, err := cfg.Resolve("wiki-audit", "knowledge")
+		got, err := cfg.Resolve("wiki-audit", "bookstack")
 		if err != nil {
 			t.Fatalf("Resolve() = %v", err)
 		}
@@ -667,7 +667,7 @@ func TestResolve(t *testing.T) {
 	})
 
 	t.Run("domain default is used", func(t *testing.T) {
-		got, err := cfg.Resolve("", "knowledge")
+		got, err := cfg.Resolve("", "bookstack")
 		if err != nil {
 			t.Fatalf("Resolve() = %v", err)
 		}
@@ -677,7 +677,7 @@ func TestResolve(t *testing.T) {
 	})
 
 	t.Run("target is carried through", func(t *testing.T) {
-		got, err := cfg.Resolve("archive", "knowledge")
+		got, err := cfg.Resolve("archive", "bookstack")
 		if err != nil {
 			t.Fatalf("Resolve() = %v", err)
 		}
@@ -687,7 +687,7 @@ func TestResolve(t *testing.T) {
 	})
 
 	t.Run("unknown connection", func(t *testing.T) {
-		_, err := cfg.Resolve("absent", "knowledge")
+		_, err := cfg.Resolve("absent", "bookstack")
 
 		var sel *SelectionError
 		if !errors.As(err, &sel) {
@@ -725,7 +725,7 @@ func TestNoSecretValueLeaks(t *testing.T) {
 		t.Fatalf("Load() = %v", err)
 	}
 
-	resolved, err := cfg.Resolve("wiki", "knowledge")
+	resolved, err := cfg.Resolve("wiki", "bookstack")
 	if err != nil {
 		t.Fatalf("Resolve() = %v", err)
 	}
@@ -751,7 +751,7 @@ func TestNoSecretValueLeaks(t *testing.T) {
 		}
 	}
 
-	if _, err := cfg.Resolve("absent", "knowledge"); err == nil || strings.Contains(err.Error(), canary) {
+	if _, err := cfg.Resolve("absent", "bookstack"); err == nil || strings.Contains(err.Error(), canary) {
 		t.Errorf("resolution error leaks the secret value: %v", err)
 	}
 }
@@ -778,7 +778,7 @@ connections:
     credential: reader
 defaults:
   connections:
-    knowledge: wiki
+    bookstack: wiki
 `
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(path, []byte(pasted), 0o600); err != nil {
@@ -810,7 +810,7 @@ func TestNamesFollowTheNameRule(t *testing.T) {
 		{"service name with a space", [2]string{"  wiki:\n    provider", "  \"wiki primary\":\n    provider"}},
 		{"credential name with a space", [2]string{"  reader:\n    type", "  \"reader one\":\n    type"}},
 		{"connection name with a space", [2]string{"  wiki:\n    service", "  \"wiki audit\":\n    service"}},
-		{"domain with a space", [2]string{"    knowledge: wiki", "    \"knowledge base\": wiki"}},
+		{"domain with a space", [2]string{"    bookstack: wiki", "    \"knowledge base\": wiki"}},
 		{"name with a slash", [2]string{"  wiki:\n    service", "  wiki/audit:\n    service"}},
 		{"name ending in a separator", [2]string{"  wiki:\n    service", "  wiki-:\n    service"}},
 	}
@@ -835,7 +835,7 @@ func TestNamesFollowTheNameRule(t *testing.T) {
 	}
 
 	// The names the documentation and the examples use stay valid.
-	for _, name := range []string{"wiki-primary", "wiki-audit", "knowledge", "wiki_reader", "v1.0", "a"} {
+	for _, name := range []string{"wiki-primary", "wiki-audit", "bookstack", "wiki_reader", "v1.0", "a"} {
 		if err := validateName(name); err != nil {
 			t.Errorf("validateName(%q) = %v, want nil", name, err)
 		}

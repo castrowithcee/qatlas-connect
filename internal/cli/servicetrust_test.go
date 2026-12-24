@@ -82,7 +82,7 @@ func trustConfig(t *testing.T, dir string, services ...trustService) {
 }
 
 // trustVault seeds dir with an encrypted vault holding the wiki credential, approves every connection of
-// the configuration there as it is now, and returns a resolver that unlocks its own copy when asked.
+// the configuration there as it is now, and returns a resolver that holds its own copy unlocked.
 func trustVault(t *testing.T, dir string) func() *secret.Resolver {
 	t.Helper()
 	v := seedEncryptedVault(t, dir, "wiki-vault", "token-id", trustMarkerA, trustPhrase)
@@ -92,7 +92,7 @@ func trustVault(t *testing.T, dir string) func() *secret.Resolver {
 	approveConnections(t, dir, v)
 	return func() *secret.Resolver {
 		return secret.NewWith(func(string) string { return "" }, nil, nil, &redact.Redactor{}).
-			WithVault(vault.New(dir), offeringPassphrase(trustPhrase))
+			WithVault(unlockedVault(t, dir, trustPhrase), nil)
 	}
 }
 

@@ -37,7 +37,7 @@ var maxRetries = retryPolicy.MaxRetries
 
 var limiters = ratelimit.NewRegistry(minInterval)
 
-// transport carries every request. A nil value is Go's default transport; tests replace it.
+// transport carries every request. A nil value is the provider core's transport; tests replace it.
 var transport http.RoundTripper
 
 // clock is the time source of signatures and of the session lifetime. Tests replace it.

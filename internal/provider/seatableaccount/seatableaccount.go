@@ -48,7 +48,7 @@ const uncertain = "; the restore may have created a base, check the SeaTable acc
 
 var limiters = ratelimit.NewRegistry(0)
 
-// transport carries every request. A nil value is Go's default transport; tests replace it.
+// transport carries every request. A nil value is the provider core's transport; tests replace it.
 var transport http.RoundTripper
 
 // Client binds one account token to the origin and the one base of its connection.

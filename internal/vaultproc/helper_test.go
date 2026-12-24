@@ -33,10 +33,10 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 
 // helperSpec is what a helper process does.
 //
-//   - serve: listen at the channel of VaultDir below RuntimeDir (this release's when empty), with its lock,
+//   - serve: listen at the channel of VaultDir, with its lock,
 //     say "listening", answer every connection with Line, and on SIGTERM say "locked" and end.
 //   - successor: run 'qconnect vault serve --successor' for ConfigPath (see Serve), trusting the release key
-//     TrustedKey, serving ToConfig where it is set.
+//     TrustedKey.
 //   - rename: say "renaming", rename the credential Line of the vault beside ConfigPath back and forth (see
 //     runRenameHelper) and say "renamed".
 //   - exit: end at once, as a vault process that ends before it reports.
@@ -46,13 +46,9 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 type helperSpec struct {
 	Mode       string `json:"mode"`
 	VaultDir   string `json:"vault_dir,omitempty"`
-	RuntimeDir string `json:"runtime_dir,omitempty"`
 	Line       string `json:"line,omitempty"`
 	ConfigPath string `json:"config_path,omitempty"`
 	TrustedKey string `json:"trusted_key,omitempty"`
-	// ToConfig, for successor, is the configuration the successor serves instead of ConfigPath, as after a
-	// migration.
-	ToConfig string `json:"to_config,omitempty"`
 }
 
 func TestMain(m *testing.M) {
@@ -80,9 +76,6 @@ func runHelper(spec helperSpec) int {
 		if err != nil {
 			fmt.Println(err)
 			return 1
-		}
-		if spec.RuntimeDir != "" {
-			e.RuntimeDirName = spec.RuntimeDir
 		}
 		l, err := e.Listen()
 		if err != nil {

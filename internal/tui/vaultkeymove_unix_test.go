@@ -49,8 +49,8 @@ func TestCtrlLUnlockReplacesTheProcessOfTheEarlierKey(t *testing.T) {
 	}
 	withStartableVaultProcess(t)
 	unlockWithCtrlL(t, m, vaultproctest.EarlierPassphrase)
-	if m.fail != "" || !strings.Contains(m.status, "Locked the vault process (pid "+strconv.Itoa(os.Getpid())+")") {
-		t.Fatalf("after the unlock: fail %q, status %q", m.fail, m.status)
+	if m.fail != "" || !strings.Contains(m.said(), "Locked the vault process (pid "+strconv.Itoa(os.Getpid())+")") {
+		t.Fatalf("after the unlock: fail %q, status %q", m.fail, m.said())
 	}
 	client, err := vaultproc.ProcessClientOf(m.secrets.Vault())
 	if err != nil {

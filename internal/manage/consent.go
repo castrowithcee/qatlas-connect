@@ -192,6 +192,8 @@ type ConsentOutcome struct {
 	Connections []string
 	// MissingScopes are scopes the consent asked for and the token endpoint did not grant.
 	MissingScopes []string
+	// Replaced reports that another refresh token was stored before; see ReplacedConsentNote.
+	Replaced bool
 	// LogWarning is the redacted warning of the connection log.
 	LogWarning string
 }
@@ -478,7 +480,8 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 	if err := c.refresh(); err != nil {
 		return ConsentOutcome{}, err
 	}
-	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes)}
+	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes),
+		Replaced: c.replaces(ctx, token.Refresh)}
 	_, err = c.svc.SetSecret(ctx, c.cfg, SecretWrite{
 		Name: c.credential, Entry: c.entry, Role: config.RoleRefreshToken, Value: token.Refresh,
 		Approval: ApprovalNone,

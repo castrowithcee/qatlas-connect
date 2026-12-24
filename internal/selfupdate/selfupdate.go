@@ -225,7 +225,8 @@ func (c *Client) token() string {
 
 func (c *Client) development() bool { return c.Version == "" || c.Version == "dev" }
 
-// Check reports whether GitHub has a newer signed stable release without downloading an artifact.
+// Check reports whether GitHub has a newer stable release that carries a signature, without downloading an
+// artifact; the signature is verified only by an installation.
 func (c *Client) Check(ctx context.Context) (Result, error) {
 	if c.development() {
 		return Result{}, ErrDevelopmentBuild

@@ -22,7 +22,7 @@ func (m *Model) askFirstVault() {
 
 func (m *Model) openFirstVault() {
 	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return
 	}
 	m.dropQuestion()
@@ -104,7 +104,7 @@ func (m *Model) answerFirstVault(act action) tea.Cmd {
 
 func (m *Model) leaveFirstVault() tea.Cmd {
 	m.screen, m.firstVault = m.firstVault.back, nil
-	m.status = tr(tFirstVaultLater)
+	m.say(tr(tFirstVaultLater))
 	return nil
 }
 

@@ -59,7 +59,7 @@ func openTokensUnlocked(t *testing.T, m *Model) {
 // assertNoTokenValue fails when a message of the editor carries a token value.
 func assertNoTokenValue(t *testing.T, m *Model) {
 	t.Helper()
-	for _, text := range []string{m.status, m.fail, m.busy} {
+	for _, text := range []string{m.said(), m.fail, m.busy} {
 		if strings.Contains(text, vault.TokenPrefix) {
 			t.Errorf("a message carries a token value: %q", text)
 		}
@@ -176,8 +176,8 @@ func TestCreatingATokenInTheTUI(t *testing.T) {
 		t.Errorf("after creating: screen %v detail %q shown %v, want the detail with the value hidden",
 			m.screen, m.tokenDetail, m.tokenValueShown())
 	}
-	if !strings.Contains(m.status, "Created agent token kunde-a-ci") {
-		t.Errorf("status = %q, want it to name the created token", m.status)
+	if !strings.Contains(m.said(), "Created agent token kunde-a-ci") {
+		t.Errorf("status = %q, want it to name the created token", m.said())
 	}
 	assertNoTokenValue(t, m)
 
@@ -327,8 +327,8 @@ func TestRevokingATokenAsksFirst(t *testing.T) {
 		t.Fatalf("revoking reported %q", m.fail)
 	}
 	if m.screen != screenList || !slices.Equal(m.names, []string{"other"}) ||
-		!strings.Contains(m.status, "Revoked agent token ci") {
-		t.Errorf("after y: screen %v list %v status %q, want the list without ci", m.screen, m.names, m.status)
+		!strings.Contains(m.said(), "Revoked agent token ci") {
+		t.Errorf("after y: screen %v list %v status %q, want the list without ci", m.screen, m.names, m.said())
 	}
 	tokens, err := m.secrets.Vault().Tokens()
 	if err != nil || len(tokens) != 1 || tokens[0].Name != "other" {

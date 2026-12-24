@@ -127,7 +127,7 @@ var linksList = capability.Descriptor{
 	Title:   "List the Infomaniak kDrive files that have a share link",
 	Description: "List the files and folders of one drive this connection may reach that have a share link, one " +
 		"page at a time with an opaque cursor; the URLs are access to the content and no password is returned",
-	Tags:                  []string{"infomaniak", "kdrive", "links", "share", "list"},
+	Tags: []string{"infomaniak", "kdrive", "links", "share", "list"}, DescribedFields: linksListDescribed,
 	Risk:                  linkReadRisk,
 	Provider:              Provider,
 	RequiresToolAllowList: true,

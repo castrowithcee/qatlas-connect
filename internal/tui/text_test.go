@@ -154,7 +154,7 @@ func TestChoosingTheLanguageRebuildsTheScreen(t *testing.T) {
 	if view := m.render(); !strings.Contains(view, "Settings") || !strings.Contains(view, "General settings") {
 		t.Fatalf("the English screen lacks its words:\n%s", view)
 	}
-	press(t, m, "right") // deutsch
+	stepChoice(t, m, 1) // deutsch
 	pump(t, m, "f2")
 	if m.fail != "" || m.screen != screenForm {
 		t.Fatalf("saving: fail %q screen %v", m.fail, m.screen)
@@ -173,7 +173,7 @@ func TestChoosingTheLanguageRebuildsTheScreen(t *testing.T) {
 	}
 	// Back to English.
 	focusField(t, m, langLabel)
-	press(t, m, "left")
+	stepChoice(t, m, -1)
 	pump(t, m, "f2")
 	if view := m.render(); !strings.Contains(view, "General settings") || strings.Contains(view, "Einstellungen") {
 		t.Errorf("English did not come back:\n%s", view)
@@ -218,7 +218,7 @@ func TestFramesFitInGerman(t *testing.T) {
 			// The leave question and the lock question.
 			m := fresh()
 			openSectionByName(t, m, sectionGeneral)
-			press(t, m, "right")
+			stepChoice(t, m, 1)
 			press(t, m, "esc")
 			if m.screen != screenLeave {
 				t.Fatalf("%dx%d: esc = screen %v, want the leave question", size.w, size.h, m.screen)

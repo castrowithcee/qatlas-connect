@@ -57,8 +57,8 @@ func TestQuittingWaitsForAWriteInFlight(t *testing.T) {
 				t.Fatal("quit did not wait")
 			}
 			finish()
-			if strings.Contains(m.status, "Wait until") || m.quitArmed {
-				t.Fatalf("the warning stayed: armed %v, status %q", m.quitArmed, m.status)
+			if strings.Contains(m.said(), "Wait until") || m.quitArmed {
+				t.Fatalf("the warning stayed: armed %v, status %q", m.quitArmed, m.said())
 			}
 			press(t, m, "ctrl+c")
 			if !m.quitting && m.screen != screenLeave {

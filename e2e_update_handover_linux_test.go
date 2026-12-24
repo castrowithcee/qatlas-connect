@@ -33,14 +33,10 @@ import (
 // next call reads the vault credential, the vault process is a new one, and the log records the handover.
 // With the setting lock the same update locks the vault, and the call reports vault-locked.
 //
-// The case from the earlier release starts from a program built with the tag legacy_vault_names, which
-// reaches its vault process by the names of the release before qatlas-connect: its proof label, its runtime
-// directory. Its vault process hands over to this release's program all the same, which then serves this
-// release's socket alone; before the update, this release's program does not reach the earlier process.
-//
 // The case from a release before the kit's channel starts from a program built out of the source of
 // kitlessTag, whose vault process speaks Connect's own protocol and hands its successor the earlier format,
-// which this release's successor reads.
+// which this release's successor reads. The case from unaskedTag starts from the last program that sends the
+// handover without being asked.
 func TestUpdateHandsTheVaultOverToTheNewProgram(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the acceptance run builds the binary six times")
@@ -51,16 +47,15 @@ func TestUpdateHandsTheVaultOverToTheNewProgram(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		behaviour vault.UpdateBehaviour
-		earlier   bool
 		fromTag   string
 	}{
-		{string(vault.UpdateHandover), vault.UpdateHandover, false, ""},
-		{string(vault.UpdateLock), vault.UpdateLock, false, ""},
-		{"handover from the earlier release", vault.UpdateHandover, true, ""},
-		{"handover from a release before the kit's channel", vault.UpdateHandover, false, kitlessTag},
+		{string(vault.UpdateHandover), vault.UpdateHandover, ""},
+		{string(vault.UpdateLock), vault.UpdateLock, ""},
+		{"handover from a release before the kit's channel", vault.UpdateHandover, kitlessTag},
+		{"handover from a release that sends it unasked", vault.UpdateHandover, unaskedTag},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			updateHandoverCase(t, rel, tc.behaviour, tc.earlier, tc.fromTag)
+			updateHandoverCase(t, rel, tc.behaviour, tc.fromTag)
 		})
 	}
 }
@@ -77,10 +72,13 @@ type handoverRelease struct {
 // hands its successor the earlier format; the successor of this release takes the vault over from it.
 const kitlessTag = "v3.6.0"
 
+// unaskedTag is the last release whose vault process sends the handover through a pipe right after the start,
+// before its successor asks for it.
+const unaskedTag = "v3.11.0"
+
 // updateHandoverCase runs one case; fromTag builds the program the update starts from out of the source of
 // that release instead of this one.
-func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.UpdateBehaviour, earlier bool,
-	fromTag string) {
+func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.UpdateBehaviour, fromTag string) {
 	const (
 		storedID     = "canary-handover-id-5d27a1"
 		storedSecret = "canary-handover-secret-93be60"
@@ -96,15 +94,11 @@ func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.Updat
 	// The local release server: a signed v3.1.0 whose program is built below.
 	signer, releases := rel.signer, rel.releases
 	build := func(path, version, tags, src string) { buildHandoverProgram(t, rel, path, version, tags, src) }
-	tags := "e2e"
-	if earlier {
-		tags += ",legacy_vault_names"
-	}
 	src := ""
 	if fromTag != "" {
 		src = taggedSource(t, fromTag)
 	}
-	build(bin, "v3.0.0", tags, src)
+	build(bin, "v3.0.0", "e2e", src)
 	next := filepath.Join(dir, "next")
 	build(next, "v3.1.0", "e2e", "")
 	program, err := os.ReadFile(next)
@@ -194,21 +188,6 @@ defaults:
 		found, _ := filepath.Glob(filepath.Join(runtimeDir, name, "vault-*"))
 		return found
 	}
-	if earlier {
-		if len(sockets("qatlas")) == 0 || len(sockets("qatlas-connect")) != 0 {
-			t.Fatalf("the earlier program's vault process listens at %v and %v, want the earlier runtime directory only",
-				sockets("qatlas"), sockets("qatlas-connect"))
-		}
-	}
-	if earlier {
-		nextRunner := &runner{bin: next, seen: &seen, env: c.env}
-		if code, stdout, stderr := nextRunner.run(t, "vault", "status", "--output", "json"); code != 0 ||
-			!strings.Contains(stdout, `"process":"none"`) {
-			t.Fatalf("vault status of the new program before the update: exit %d, stdout %q, stderr %q, want no "+
-				"vault process", code, stdout, stderr)
-		}
-	}
-
 	broker := startBroker(t, c)
 	pages := `{"operation":"bookstack.pages.list","connection":"wiki"}`
 	if call := broker.call(t, pages, "invoke"); call.Result.IsError ||
@@ -265,9 +244,8 @@ defaults:
 		if !strings.Contains(readLogs(t, dir), `"operation":"vault.handover"`) {
 			t.Error("the log has no vault.handover entry")
 		}
-		if len(sockets("qatlas-connect")) == 0 || len(sockets("qatlas")) != 0 {
-			t.Errorf("after the handover the vault process listens at %v, and %v is left in the earlier runtime "+
-				"directory, want this release's socket only", sockets("qatlas-connect"), sockets("qatlas"))
+		if len(sockets("qatlas-connect")) == 0 {
+			t.Error("after the handover no vault process socket is left in the runtime directory")
 		}
 	case vault.UpdateLock:
 		if !strings.Contains(stderr, "locked") || !strings.Contains(stderr, "'qconnect vault unlock'") {
@@ -350,19 +328,19 @@ func buildHandoverProgram(t *testing.T, rel handoverRelease, path, version, tags
 	}
 }
 
-// handoverCertificates is the service's certificate line of a case: none for a program built from an
-// earlier tag, which refuses the field; its successor gets it after the update, see catchUpCertificates.
+// handoverCertificates is the service's certificate line of a case: none for a program built from
+// kitlessTag, which refuses the field; its successor gets it after the update, see catchUpCertificates.
 func handoverCertificates(t *testing.T, fromTag string) string {
-	if fromTag != "" {
+	if fromTag == kitlessTag {
 		return ""
 	}
 	return mockCertificates(t)
 }
 
-// catchUpCertificates gives the successor of a program built from an earlier tag the mocks' certificate.
+// catchUpCertificates gives the successor of a program built from kitlessTag the mocks' certificate.
 func catchUpCertificates(t *testing.T, c *runner, path, passphrase, fromTag string) {
 	t.Helper()
-	if fromTag != "" {
+	if fromTag == kitlessTag {
 		approveMockCertificates(t, c, path, passphrase)
 	}
 }
