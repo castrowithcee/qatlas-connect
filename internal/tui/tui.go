@@ -48,6 +48,8 @@ type testDoneMsg struct {
 	id    int
 	class provider.Class
 	err   string
+	// note is the tester's own explanation of a failed class.
+	note string
 	// servers is what stands behind a failed secure connection, nil for any other outcome.
 	servers serverFindings
 }
@@ -2614,6 +2616,10 @@ func (m *Model) testConnection(name string) tea.Cmd {
 	return func() tea.Msg {
 		class, err := tester(ctx, name)
 		msg := testDoneMsg{id: id, class: class}
+		var failed *provider.TestFailure
+		if errors.As(err, &failed) {
+			msg.note, err = failed.Text, nil
+		}
 		if err != nil {
 			msg.err = connectionTestError(err)
 			// A connection that waits for approval never reaches its server; where it trusts certificates,
@@ -2670,7 +2676,7 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
-	m.testNote = ""
+	m.testNote = m.redactor.Apply(done.note)
 	if done.err != "" {
 		m.failTest(done)
 		return
@@ -2679,9 +2685,20 @@ func (m *Model) finishTest(done testDoneMsg) {
 		if m.testScreen() && m.askDevices(m.testRound(), done.servers) {
 			return
 		}
-		m.testNote = m.serverNote(done.servers.main())
+		m.testNote = m.withServerNote(m.testNote, done.servers.main())
 	}
 	m.testClass = done.class
+}
+
+// withServerNote adds what was read about a certificate to the tester's own explanation, if it has one.
+func (m *Model) withServerNote(own string, f serverFinding) string {
+	switch {
+	case own == "":
+		return m.serverNote(f)
+	case f.check.Finding == provider.CertificateTrusted, f.check.Finding == provider.CertificateUnread:
+		return own
+	}
+	return own + ". " + m.serverNote(f)
 }
 
 // failTest shows why the test could not run. Where the server of a connection that waits for approval was

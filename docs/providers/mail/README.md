@@ -111,8 +111,12 @@ There is no fallback. Without a usable Sent folder, nothing is sent.
 
 ## Connection check
 
-The check logs in on the receiving server, then on the sending server, and sends nothing. It stops at the first failure.
-Its result is the error class of that failure: `unreachable`, `timeout`, `tls`, `auth`, or `provider-error`.
+The check logs in on the receiving server and on the sending server and sends nothing. It asks both, also when the
+first fails, and names each failed one, "Server to receive" or "Server to send", with the reason: it cannot be reached,
+its certificate is not accepted, it does not offer the chosen encryption, it does not accept the login, or it refused
+the connection. The result carries one error class: `unreachable`, `timeout`, `tls`, `auth`, or `provider-error`. It is
+that of the first failed server, except that `tls` of either server wins, so that `qconnect tui` can ask about your own
+device.
 
 ## Errors
 

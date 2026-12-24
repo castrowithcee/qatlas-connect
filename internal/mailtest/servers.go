@@ -1,4 +1,5 @@
-package mail
+// Package mailtest runs a local IMAP and SMTP server pair for tests. Only tests import it.
+package mailtest
 
 import (
 	"bufio"
@@ -26,31 +27,32 @@ import (
 	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
 )
 
-// behaviour is how the test servers of one test differ from a well-behaved pair.
-type behaviour struct {
-	startTLS    bool // both servers switch with STARTTLS instead of TLS from the start
-	caps        imap.CapSet
-	plain       string // "receive" or "send": that server speaks plain text and offers no STARTTLS
-	certHost    string // name in both certificates, default localhost
-	untrusted   bool   // the service does not trust the certificates
-	sendPass    string // password the sending server takes, default the account's
-	loginName   string
-	downReceive bool
-	downSend    bool
+// Behaviour is how the test servers of one test differ from a well-behaved pair.
+type Behaviour struct {
+	StartTLS    bool // both servers switch with STARTTLS instead of TLS from the start
+	Caps        imap.CapSet
+	Plain       string // "receive" or "send": that server speaks plain text and offers no STARTTLS
+	CertHost    string // name in both certificates, default localhost
+	Untrusted   bool   // the service does not trust the certificates
+	SendPass    string // password the sending server takes, default the account's
+	LoginName   string
+	DownReceive bool
+	DownSend    bool
 }
 
-type wireLog struct {
+// Wire collects what one side of the servers read or wrote.
+type Wire struct {
 	mu   sync.Mutex
 	text strings.Builder
 }
 
-func (w *wireLog) Write(p []byte) (int, error) {
+func (w *Wire) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.text.Write(p)
 }
 
-func (w *wireLog) String() string {
+func (w *Wire) String() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.text.String()
@@ -59,7 +61,7 @@ func (w *wireLog) String() string {
 // recorded copies the raw bytes every connection receives, so a test sees what left in plain text.
 type recorded struct {
 	net.Listener
-	raw      *wireLog
+	raw      *Wire
 	accepted *atomic.Int32
 }
 
@@ -74,7 +76,7 @@ func (l recorded) Accept() (net.Conn, error) {
 
 type recordedConn struct {
 	net.Conn
-	raw *wireLog
+	raw *Wire
 }
 
 func (c recordedConn) Read(p []byte) (int, error) {
@@ -83,14 +85,15 @@ func (c recordedConn) Read(p []byte) (int, error) {
 	return n, err
 }
 
-type servers struct {
-	imapAddr, smtpAddr string
-	pem                string
-	user               *imapmemserver.User
-	password           string
+// Servers is a running pair.
+type Servers struct {
+	IMAPAddr, SMTPAddr string
+	PEM                string
+	User               *imapmemserver.User
+	Password           string
 	// raw is every byte the servers read; wire is what they read and wrote after any TLS.
-	raw, imapWire, smtpWire *wireLog
-	accepted                atomic.Int32
+	Raw, IMAPWire, SMTPWire *Wire
+	Accepted                atomic.Int32
 }
 
 func certificate(t *testing.T, host string) (tls.Certificate, string) {
@@ -119,37 +122,38 @@ func randomPassword(t *testing.T) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-func listen(t *testing.T, s *servers) net.Listener {
+func listen(t *testing.T, s *Servers) net.Listener {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
-	return recorded{l, s.raw, &s.accepted}
+	return recorded{l, s.Raw, &s.Accepted}
 }
 
-func newServers(t *testing.T, b behaviour) *servers {
+// New starts a pair that stops with the test.
+func New(t *testing.T, b Behaviour) *Servers {
 	t.Helper()
-	if b.certHost == "" {
-		b.certHost = "localhost"
+	if b.CertHost == "" {
+		b.CertHost = "localhost"
 	}
-	if b.loginName == "" {
-		b.loginName = "login-name"
+	if b.LoginName == "" {
+		b.LoginName = "login-name"
 	}
-	s := &servers{password: randomPassword(t), raw: &wireLog{}, imapWire: &wireLog{}, smtpWire: &wireLog{}}
-	cert, pemText := certificate(t, b.certHost)
-	if !b.untrusted {
-		s.pem = pemText
+	s := &Servers{Password: randomPassword(t), Raw: &Wire{}, IMAPWire: &Wire{}, SMTPWire: &Wire{}}
+	cert, pemText := certificate(t, b.CertHost)
+	if !b.Untrusted {
+		s.PEM = pemText
 	}
 	imapListener, smtpListener := listen(t, s), listen(t, s)
-	s.imapAddr, s.smtpAddr = address(imapListener), address(smtpListener)
+	s.IMAPAddr, s.SMTPAddr = address(imapListener), address(smtpListener)
 	s.serveIMAP(t, imapListener, cert, b)
 	s.serveSMTP(smtpListener, cert, b)
-	if b.downReceive {
+	if b.DownReceive {
 		_ = imapListener.Close()
 	}
-	if b.downSend {
+	if b.DownSend {
 		_ = smtpListener.Close()
 	}
 	return s
@@ -161,15 +165,15 @@ func address(l net.Listener) string {
 	return "localhost:" + port
 }
 
-func (s *servers) serveIMAP(t *testing.T, listener net.Listener, cert tls.Certificate, b behaviour) {
+func (s *Servers) serveIMAP(t *testing.T, listener net.Listener, cert tls.Certificate, b Behaviour) {
 	t.Helper()
-	s.user = imapmemserver.NewUser(b.loginName, s.password)
-	if err := s.user.Create("INBOX", nil); err != nil {
+	s.User = imapmemserver.NewUser(b.LoginName, s.Password)
+	if err := s.User.Create("INBOX", nil); err != nil {
 		t.Fatal(err)
 	}
 	memory := imapmemserver.New()
-	memory.AddUser(s.user)
-	caps := b.caps
+	memory.AddUser(s.User)
+	caps := b.Caps
 	if caps == nil {
 		caps = imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}, imap.CapUIDPlus: {}, imap.CapSpecialUse: {}}
 	}
@@ -177,13 +181,13 @@ func (s *servers) serveIMAP(t *testing.T, listener net.Listener, cert tls.Certif
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
 			return memory.NewSession(), nil, nil
 		},
-		Caps: caps, DebugWriter: s.imapWire, Logger: log.New(io.Discard, "", 0),
+		Caps: caps, DebugWriter: s.IMAPWire, Logger: log.New(io.Discard, "", 0),
 	}
 	config := &tls.Config{Certificates: []tls.Certificate{cert}}
 	switch {
-	case b.plain == "receive":
+	case b.Plain == "receive":
 		options.InsecureAuth = true
-	case b.startTLS:
+	case b.StartTLS:
 		options.TLSConfig = config
 	default:
 		listener = tls.NewListener(listener, config)
@@ -194,17 +198,17 @@ func (s *servers) serveIMAP(t *testing.T, listener net.Listener, cert tls.Certif
 	t.Cleanup(func() { _ = server.Close() })
 }
 
-func (s *servers) serveSMTP(listener net.Listener, cert tls.Certificate, b behaviour) {
+func (s *Servers) serveSMTP(listener net.Listener, cert tls.Certificate, b Behaviour) {
 	config := &tls.Config{Certificates: []tls.Certificate{cert}}
-	if !b.startTLS && b.plain != "send" {
+	if !b.StartTLS && b.Plain != "send" {
 		listener = tls.NewListener(listener, config)
 	}
-	password := b.sendPass
+	password := b.SendPass
 	if password == "" {
-		password = s.password
+		password = s.Password
 	}
-	login := b.loginName
-	offer := b.startTLS && b.plain != "send"
+	login := b.LoginName
+	offer := b.StartTLS && b.Plain != "send"
 	go func() {
 		for {
 			conn, err := listener.Accept()
@@ -212,7 +216,7 @@ func (s *servers) serveSMTP(listener net.Listener, cert tls.Certificate, b behav
 				return
 			}
 			go (&submission{conn: conn, config: config, offered: offer, login: login, password: password,
-				wire: s.smtpWire}).serve()
+				wire: s.SMTPWire}).serve()
 		}
 	}()
 }
@@ -291,10 +295,20 @@ func (s *submission) readData() bool {
 	}
 }
 
-func (s *servers) folder(t *testing.T, name string, use ...imap.MailboxAttr) {
+// Addresses are the service addresses of the pair.
+func (s *Servers) Addresses(startTLS bool) map[string]string {
+	receive, send := "imaps://", "smtps://"
+	if startTLS {
+		receive, send = "imap+starttls://", "smtp+starttls://"
+	}
+	return map[string]string{"receive": receive + s.IMAPAddr, "send": send + s.SMTPAddr}
+}
+
+// Folder creates the folder name, marked with the given SPECIAL-USE attributes.
+func (s *Servers) Folder(t *testing.T, name string, use ...imap.MailboxAttr) {
 	t.Helper()
 	if name != "INBOX" {
-		if err := s.user.Create(name, nil); err != nil {
+		if err := s.User.Create(name, nil); err != nil {
 			t.Fatalf("create %s: %v", name, err)
 		}
 	}
@@ -302,7 +316,7 @@ func (s *servers) folder(t *testing.T, name string, use ...imap.MailboxAttr) {
 		return
 	}
 	// The memory server has no way to mark a folder with SPECIAL-USE but its field.
-	box := reflect.ValueOf(s.user).Elem().FieldByName("mailboxes").MapIndex(reflect.ValueOf(name))
+	box := reflect.ValueOf(s.User).Elem().FieldByName("mailboxes").MapIndex(reflect.ValueOf(name))
 	field := box.Elem().FieldByName("specialUse")
 	reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Set(reflect.ValueOf(use))
 }
