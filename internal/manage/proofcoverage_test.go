@@ -12,6 +12,9 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/connlog"
+	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/output"
 )
 
@@ -20,7 +23,7 @@ import (
 // proofReads change nothing on disk and hand out no secret.
 var proofReads = []string{
 	"CanBrowseTargets", "CheckRollback", "CheckServer", "CheckServerAddress", "ForwardBinding", "ForwardOpen", "Load",
-	"NewConfig", "Path", "PlanAdopt", "PlanFinding", "PlanImport", "PlanImportFile", "PlanRename", "PlanRevertRename",
+	"NewConfig", "OpenRequests", "Path", "PlanAdopt", "PlanFinding", "PlanImport", "PlanImportFile", "PlanRename", "PlanRevertRename",
 	"PreviewExport",
 	"PreviewRequestDecision", "Revision", "RevisionOf",
 	"WithConsentSource", "WithRequests", "WithSecrets", "WithServerLookup", "WithTargetSource", "WithVaultProcessSupport",
@@ -28,22 +31,19 @@ var proofReads = []string{
 
 // proofExceptions write without a proof, each for its reason.
 var proofExceptions = map[string]string{
-	"MigrateSchema":            "every program start migrates the configuration, also without a person",
-	"PrepareSettingsTakeover":  "it only offers the values an unlock takes over from the configuration",
-	"Rollback":                 "it goes back to an older program and the configuration that one reads",
-	"LockVaultProcess":         "locking only takes access away",
+	"MigrateSchema":           "every program start migrates the configuration, also without a person",
+	"PrepareSettingsTakeover": "it only offers the values an unlock takes over from the configuration",
+	"Rollback":                "it goes back to an older program and the configuration that one reads",
+	"LockVaultProcess":        "locking only takes access away",
+	"OpenWithMachineKey": "no person is there to give a proof: the vault's own setting opens it, for its process, and " +
+		"the unlock only stores the rotated tokens that waited for it",
 	"FollowKeyMove":            "it replaces a vault process that holds the vault's earlier key",
 	"ReplaceEarlierKeyProcess": "it replaces a vault process that holds the vault's earlier key",
 }
 
-// proofPending still write without a check of their own. The list only shrinks: a method that takes a proof
-// leaves it and gets a probe.
-var proofPending = []string{
-	// Whether these need a proof or are exceptions is still open.
-	"OpenRequests", "OpenWithMachineKey",
-	// It runs after every command and request and checks the vault's own proof of the passphrase instead.
-	"RemovePlainCopies",
-}
+// proofByVault carry their proof with the vault: they write only once it says that a person set or gave its
+// passphrase in this process.
+var proofByVault = []string{"RemovePlainCopies"}
 
 // proofProbe calls one method, with arguments it carries out, over an encrypted vault unlocked in this process.
 type proofProbe struct {
@@ -183,7 +183,7 @@ func takesProof(fn reflect.Type) bool {
 func TestEveryManagingMethodDemandsAnAdminProof(t *testing.T) {
 	service := reflect.TypeFor[*Service]()
 	listed := map[string]int{}
-	for _, name := range slices.Concat(proofReads, proofPending, slices.Collect(maps.Keys(proofExceptions)),
+	for _, name := range slices.Concat(proofReads, proofByVault, slices.Collect(maps.Keys(proofExceptions)),
 		slices.Collect(maps.Keys(proofProbes))) {
 		listed[name]++
 		if _, ok := service.MethodByName(name); !ok {
@@ -223,5 +223,52 @@ func probeProof(t *testing.T, probe func(*testing.T) proofProbe) {
 	}
 	if changed := !reflect.DeepEqual(p.state(t), before); changed != p.writes {
 		t.Errorf("the call with a proof changed something: %v, want %v", changed, p.writes)
+	}
+}
+
+func TestRemovePlainCopiesNeedsTheVaultsOwnProof(t *testing.T) {
+	w := newMigrateWorld(t, vault.StateLocked)
+	seedBackups(t, w.dir, plainCopy)
+	v := vault.New(w.dir)
+	svc := ForVault(config.NewStore(w.path, setupCatalog{}), v, "cli", nil)
+	before := treeOf(t, w.dir)
+	if got := svc.RemovePlainCopies(); got != (CopyCleanup{}) || !reflect.DeepEqual(treeOf(t, w.dir), before) {
+		t.Fatalf("without the vault's proof = %+v, want nothing deleted", got)
+	}
+	if _, err := v.Unlock(migratePassphrase); err != nil {
+		t.Fatal(err)
+	}
+	if got := svc.RemovePlainCopies(); got != (CopyCleanup{Deleted: 1}) {
+		t.Fatalf("with the vault's proof = %+v, want the plain copy deleted", got)
+	}
+	wantBackups(t, w.dir, false, plainCopy)
+}
+
+// OpenWithMachineKey is an exception only as long as a caller can neither hand it something to store nor get a
+// secret from it, and as long as nothing but the vault's own setting opens the vault.
+func TestOpenWithMachineKeyFollowsOnlyTheVaultsSetting(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if got, want := reflect.TypeOf((*Service).OpenWithMachineKey),
+		reflect.TypeFor[func(*Service, context.Context, *vaultproc.Client) bool](); got != want {
+		t.Fatalf("OpenWithMachineKey is a %v, want %v", got, want)
+	}
+	w := newMigrateWorld(t, vault.StateLocked)
+	v := vault.New(w.dir)
+	client, err := vaultproc.ProcessClientOf(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := []map[string]string{treeOf(t, w.dir), treeOf(t, home)}
+	svc := ForVault(config.NewStore(w.path, setupCatalog{}), v, connlog.SurfaceCLI, nil)
+	if svc.OpenWithMachineKey(t.Context(), client) {
+		t.Fatal("OpenWithMachineKey() opened a vault its settings do not keep unlocked")
+	}
+	if state, err := v.State(); err != nil || state != vault.StateLocked {
+		t.Fatalf("State() = %v, %v, want the vault locked", state, err)
+	}
+	if after := []map[string]string{treeOf(t, w.dir), treeOf(t, home)}; !reflect.DeepEqual(after, before) {
+		t.Fatal("OpenWithMachineKey() wrote something for a vault its settings do not keep unlocked")
 	}
 }

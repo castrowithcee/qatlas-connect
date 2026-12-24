@@ -1871,7 +1871,7 @@ func (m *Model) saveAndLeave() tea.Cmd {
 	}
 	if m.section == sectionTokens {
 		// A created token opens its own detail screen (see handleTokenAction); a refused one keeps the form.
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.createToken() })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.createToken(proof) })
 	}
 	if m.isPayloadForm() {
 		// The payload secret returns to the list itself once its commit succeeded.
@@ -2541,7 +2541,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		if yes {
 			m.tokenDetail, m.tokenReveal = "", false
 			m.screen = screenList
-			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.revokeToken(name) })
+			return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.revokeToken(proof, name) })
 		}
 		// The question returns to where it was asked: the detail screen, or the list.
 		if m.tokenDetail == "" {
@@ -3136,7 +3136,7 @@ func (m *Model) submit() tea.Cmd {
 	}
 	if m.section == sectionTokens {
 		// A token is written to the vault, not to the configuration.
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.createToken() })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.createToken(proof) })
 	}
 	if m.isPayloadForm() {
 		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.savePayload(proof) })

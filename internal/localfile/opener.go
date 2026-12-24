@@ -96,7 +96,8 @@ func (d passedOn) ReadFrom(r io.Reader) (int64, error) {
 	return d.DownloadFile.ReadFrom(passingReader{r, d.ctx})
 }
 
-// passingReader is read by a file, which has written what one read returned when it reads again.
+// passingReader is read by a file, which has written what one read returned when it reads again, or holds pieces of
+// bounded size (see remoteDownload).
 type passingReader struct {
 	r   io.Reader
 	ctx context.Context

@@ -13,6 +13,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
+	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultmigrate"
 )
 
@@ -74,6 +75,21 @@ var funcProbes = map[string]func(*testing.T) proofProbe{
 	"RevokeApprovals": approvalProbe(func(w approvalWorld, _ *config.Config, proof AdminProof) error {
 		_, err := RevokeApprovals(proof, w.v, []string{"a"})
 		return err
+	}),
+	"CreateToken": approvalProbe(func(w approvalWorld, _ *config.Config, proof AdminProof) error {
+		_, err := CreateToken(proof, w.v, "ci", []string{"a"}, nil)
+		return err
+	}),
+	"RevokeToken": func(t *testing.T) proofProbe {
+		w := newApprovalWorld(t)
+		if _, err := w.v.CreateToken("ci", []string{"a"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		return proofProbe{dirs: []string{filepath.Dir(w.v.Dir())}, writes: true,
+			call: func(proof AdminProof) error { return RevokeToken(proof, w.v, "ci") }}
+	},
+	"SetUpdateBehaviour": approvalProbe(func(w approvalWorld, _ *config.Config, proof AdminProof) error {
+		return SetUpdateBehaviour(proof, w.v, vault.UpdateLock)
 	}),
 	"WriteMigration": saveProbe(func(w *saveWorld, proof AdminProof) error {
 		plan := []vaultmigrate.Entry{{Name: "reader", Role: "token-id", Value: "synthetic-migrated"}}

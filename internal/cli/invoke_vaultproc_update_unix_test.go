@@ -38,10 +38,19 @@ type callUpdateRig struct {
 
 func newCallUpdateRig(t *testing.T, prepare func(v *vault.Vault, snap *vault.Snapshot)) *callUpdateRig {
 	t.Helper()
-	r := &callUpdateRig{service: newUpdateService(t)}
+	service := newUpdateService(t)
+	r := newCallUpdateRigOf(t, service.config(), prepare)
+	r.service = service
+	return r
+}
+
+// newCallUpdateRigOf is newCallUpdateRig with the configuration content and no service.
+func newCallUpdateRigOf(t *testing.T, content string, prepare func(v *vault.Vault, snap *vault.Snapshot)) *callUpdateRig {
+	t.Helper()
+	r := &callUpdateRig{}
 	runtimeDir := shortRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
-	r.path = writeConfig(t, r.service.config())
+	r.path = writeConfig(t, content)
 	r.vault = seedEncryptedVault(t, filepath.Dir(r.path), "kept", "token", canaryVault, "s3cret-phrase")
 	for role, value := range map[string]string{config.RoleClientID: "synthetic-client",
 		config.RoleRefreshToken: "synthetic-refresh-0"} {
