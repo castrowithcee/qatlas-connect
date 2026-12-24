@@ -842,14 +842,14 @@ func (r *Resolver) processClient() *vaultproc.Client {
 }
 
 // Usable reports, without reading a secret or asking for a passphrase, why the connection resolved describes
-// cannot read its vault credential now: a *VaultLockedError while the vault is locked, or has no passphrase and
-// variables do not deliver every role, a *ApprovalRequiredError while the vault has not approved the connection
-// as it is now, or a *VaultProcessError while a running vault process cannot be asked, for it refuses this
-// program, speaks another version or does not answer; calling that locked would send the user to unlock a vault
-// that is unlocked. It is nil for every other connection and where the answer cannot be told; the invoke itself
-// then reports what stands in its way. A running vault process is asked, which ends with ctx at the latest.
+// cannot read its vault credential now: a *VaultLockedError while the vault is locked or has no passphrase, a
+// *ApprovalRequiredError while the vault has not approved the connection as it is now, or a *VaultProcessError
+// while a running vault process cannot be asked, for it refuses this program, speaks another version or does not
+// answer; calling that locked would send the user to unlock a vault that is unlocked. It is nil for every other
+// connection, where variables deliver every role, and where the answer cannot be told; the invoke itself then
+// reports what stands in its way. A running vault process is asked, which ends with ctx at the latest.
 func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error {
-	if r.vault == nil || resolved.Secrets.Type != config.CredentialTypeVault {
+	if r.vault == nil || resolved.Secrets.Type != config.CredentialTypeVault || r.fromVariablesAlone(resolved) {
 		return nil
 	}
 	state, err := r.vault.State()
@@ -860,9 +860,6 @@ func (r *Resolver) Usable(ctx context.Context, resolved *config.Resolved) error 
 	refused := func() error { return r.refusal(resolved.Name, resolved.Credential) }
 	switch state {
 	case vault.StateUnencrypted:
-		if r.fromVariablesAlone(resolved) {
-			return nil
-		}
 		return &VaultLockedError{NoPassphrase: true}
 	case vault.StateUnlocked:
 		if errors.Is(r.vault.CheckApproval(scope), vault.ErrApprovalRequired) {
