@@ -102,6 +102,8 @@ type ApprovalResult struct {
 	// FirstVaultRead says StayedOpen is open because it reads the vault for the first time through this change:
 	// what else it may do was never up for approval.
 	FirstVaultRead bool
+	// DirectNotOpen says that the direct connection was compared and is not open, so there was nothing to approve.
+	DirectNotOpen bool
 	// CertificatesOpen lists the connections, the direct one included, that the change opened and that stay
 	// open because nobody agreed to the extra certificates of their service yet.
 	CertificatesOpen []string
@@ -213,6 +215,10 @@ func approveAfterChange(v *vault.Vault, candidate *config.Config,
 	if err != nil {
 		res.CheckErr = err
 		return res
+	}
+	if rule.direct != "" {
+		_, open := OpenChange(report, rule.direct)
+		res.DirectNotOpen = !open
 	}
 	var names []string
 	for _, c := range report.Open {

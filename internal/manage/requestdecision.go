@@ -172,7 +172,7 @@ type ApprovalState string
 
 // The states.
 const (
-	// ApprovalNotNeeded: the connection reads no credential of an encrypted vault.
+	// ApprovalNotNeeded: the connection reads no secret of an encrypted vault, or the change left nothing open.
 	ApprovalNotNeeded ApprovalState = "not-needed"
 	// ApprovalGranted: the change was approved in the same step.
 	ApprovalGranted ApprovalState = "approved"
