@@ -13,8 +13,7 @@ import (
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
 )
 
-// openCompat returns the vault of release as a vault process holds it, unlocked with the key alone, so
-// nothing was taken over yet.
+// openCompat returns the vault of release as a vault process holds it, unlocked with the key alone.
 func openCompat(t *testing.T, release string) (*Vault, compatMeta) {
 	t.Helper()
 	unlocked, meta := copyCompat(t, release, "encrypted", false)
@@ -36,27 +35,6 @@ func approvalsFileExists(t *testing.T, v *Vault) bool {
 		t.Fatal(err)
 	}
 	return exists
-}
-
-// An approval forged in the document of an earlier release is not taken over, while the others are.
-func TestTakeoverLeavesForgedApprovalsOut(t *testing.T) {
-	v, meta := openCompat(t, "v3.3.0")
-	doc := heldDocument(t, v)
-	forged := doc.Approvals["conn-a"]
-	forged.Scope.Targets = []string{"o/other"}
-	doc.Approvals["conn-a"] = forged
-	writeSecretsDoc(t, v, doc)
-	person := New(filepath.Dir(v.Dir()))
-	if _, err := person.Unlock(meta.Passphrase); err != nil {
-		t.Fatal(err)
-	}
-	if err := person.CheckApproval(forged.Scope); !errors.Is(err, ErrApprovalRequired) {
-		t.Errorf("CheckApproval() of the forged scope = %v, want ErrApprovalRequired", err)
-	}
-	approvals, err := person.Approvals()
-	if _, held := approvals["conn-a"]; err != nil || held || len(approvals) != 1 {
-		t.Errorf("Approvals() = %v, %v, want the valid one alone", approvals, err)
-	}
 }
 
 // An approvals.age an interrupted switch to unencrypted left beside the plaintext document does
@@ -94,34 +72,6 @@ func approvedVault(t *testing.T) *Vault {
 	}
 	approveScopes(t, v, wikiScope())
 	return v
-}
-
-// Once approvals.age exists, an approval in the document counts for nothing, so a revoked one stays revoked.
-func TestDocumentApprovalsDoNotReviveARevokedOne(t *testing.T) {
-	v := approvedVault(t)
-	approvals, err := v.Approvals()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := v.Revoke([]string{"wiki"}); err != nil {
-		t.Fatal(err)
-	}
-	doc := heldDocument(t, v)
-	doc.Approvals = approvals
-	writeSecretsDoc(t, v, doc)
-	if err := v.CheckApproval(wikiScope()); !errors.Is(err, ErrApprovalRequired) {
-		t.Errorf("CheckApproval() = %v, want ErrApprovalRequired", err)
-	}
-	again := New(filepath.Dir(v.Dir()))
-	if _, err := again.Unlock("s3cret-phrase"); err != nil {
-		t.Fatal(err)
-	}
-	if err := again.CheckApproval(wikiScope()); !errors.Is(err, ErrApprovalRequired) {
-		t.Errorf("CheckApproval() after an unlock = %v, want ErrApprovalRequired", err)
-	}
-	if len(heldDocument(t, again).Approvals) != 0 {
-		t.Error("the unlock left the approvals in secrets.age")
-	}
 }
 
 // An approvals.age that was altered, authenticated for another use, or merely encrypted to the public

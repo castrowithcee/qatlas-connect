@@ -13,7 +13,6 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
-	"github.com/castrowithcee/qatlas-connect/internal/envvar"
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -135,8 +134,6 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	// example the HTTP/2 transport under GODEBUG=http2debug, which prints every request header. Routing it
 	// through the redactor of this run keeps a credential out of stderr even there.
 	log.SetOutput(opts.Redactor.Writer(stderr))
-	// Fallbacks to the former QATLAS_ variable names warn on stderr, never on stdout.
-	defer envvar.SetWarnWriter(opts.Redactor.Writer(stderr))()
 	reg := registryForRun()
 	root := newRootCommand(opts, reg)
 	return run(root, opts, args, stdout, stderr)

@@ -56,9 +56,9 @@ func (v *Vault) Status() (Status, error) {
 }
 
 // ApprovalsMissing reports an encrypted vault that moved from its X25519 key to a hybrid key and has no
-// approvals.age, unless this process still keeps approvals to take over (see keepEarlier): no connection is
-// approved, and the approvals given before have to be given again. It reads no secret and decides nothing, it only explains a refusal. A
-// vault created with a hybrid key has no approvals.age until its first approval and is not reported.
+// approvals.age: no connection is approved, and the approvals given before have to be given again. It reads
+// no secret and decides nothing, it only explains a refusal. A vault created with a hybrid key has no
+// approvals.age until its first approval and is not reported.
 func (v *Vault) ApprovalsMissing() (bool, error) {
 	kst, err := v.kv.Status()
 	if err != nil {
@@ -68,7 +68,7 @@ func (v *Vault) ApprovalsMissing() (bool, error) {
 }
 
 func (v *Vault) approvalsMissing(kst kitvault.Status) (bool, error) {
-	if kst.Key != kitvault.KeyCurrent || v.adoptable() {
+	if kst.Key != kitvault.KeyCurrent {
 		return false, nil
 	}
 	if _, err := os.Stat(filepath.Join(v.dir, previousFile)); isNotExist(err) {

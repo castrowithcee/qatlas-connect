@@ -216,7 +216,7 @@ func (v *Vault) RenameCredential(r CredentialRename) (carried []string, undo fun
 func (v *Vault) renameUnlocked(r CredentialRename) ([]string, func() error, error) {
 	var carried []string
 	var undo func() error
-	err := v.changeApprovals(func(_ *document, approvals map[string]Approval) (err error) {
+	err := v.changeApprovals(func(approvals map[string]Approval) (err error) {
 		carried, undo, err = v.renameWithApprovals(r, approvals)
 		return err
 	})

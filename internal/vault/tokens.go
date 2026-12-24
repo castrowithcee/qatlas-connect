@@ -29,10 +29,6 @@ const tokenSchemaVersion = 1
 // itself can write.
 const tokenMACLabel = "qatlas-connect agent tokens v1"
 
-// legacyTokenMACLabel is the label tokens.age was authenticated with before the rename: accepted for
-// reading until the next major release; never written.
-const legacyTokenMACLabel = "qatlas agent tokens v1"
-
 // TokenPrefix begins every agent token, so a person, and a secret scanner, can tell one apart.
 const TokenPrefix = "qat_"
 
@@ -103,10 +99,12 @@ func CheckTokenName(name string) error {
 
 func (v *Vault) tokensPath() string { return filepath.Join(v.dir, tokensFile) }
 
-// loadTokens reads tokens.age with the identity of this vault. A missing file holds no token. The check
-// value is verified under the current label and the legacy one, both in constant time and both always, and
-// one of the key the vault had before it moved to a hybrid key counts until the tokens are written anew.
-func (v *Vault) loadTokens() ([]Token, error) {
+// loadTokens reads tokens.age with the identity of this vault. A missing file holds no token.
+func (v *Vault) loadTokens() ([]Token, error) { return v.tokensUnder(tokenMACLabel) }
+
+// tokensUnder is loadTokens of a file authenticated under label, checked in constant time. A check value of
+// the key the vault had before it moved to a hybrid key counts until the tokens are written anew.
+func (v *Vault) tokensUnder(label string) ([]Token, error) {
 	key, err := v.kv.Identity()
 	if err != nil {
 		return nil, ErrNotUnlocked
@@ -135,18 +133,15 @@ func (v *Vault) loadTokens() ([]Token, error) {
 		return nil, err
 	}
 	defer clear(data)
-	current := kitvault.VerifyMACWithOptions(key, tokenMACLabel, data, doc.MAC, kitvault.AllowPreviousKey())
-	legacy := kitvault.VerifyMACWithOptions(key, legacyTokenMACLabel, data, doc.MAC, kitvault.AllowPreviousKey())
-	if current == nil || legacy == nil {
-		return doc.Tokens, nil
+	err = kitvault.VerifyMACWithOptions(key, label, data, doc.MAC, kitvault.AllowPreviousKey())
+	if errors.Is(err, kitvault.ErrMACMismatch) {
+		return nil, ErrTokensTampered
 	}
-	// A failed key derivation is no verdict on the file, so it surfaces as its own error.
-	for _, err := range []error{current, legacy} {
-		if !errors.Is(err, kitvault.ErrMACMismatch) {
-			return nil, err
-		}
+	if err != nil {
+		// A failed key derivation is no verdict on the file, so it surfaces as its own error.
+		return nil, err
 	}
-	return nil, ErrTokensTampered
+	return doc.Tokens, nil
 }
 
 // writeTokens replaces tokens.age with tokens, authenticated for this vault.

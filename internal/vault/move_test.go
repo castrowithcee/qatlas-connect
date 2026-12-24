@@ -103,6 +103,9 @@ func TestMoveKeepsTheLogChain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if err := process.Relabel(); err != nil {
+				t.Fatal(err)
+			}
 			wantCompatSecrets(t, process)
 			if s, err := process.Settings(); err != nil || s != compatSettings {
 				t.Errorf("Settings() = %+v, %v", s, err)
@@ -150,6 +153,7 @@ func interruptMove(t *testing.T, release string) {
 	if moved(t, v) || testKey(t, v).Previous() == nil {
 		t.Fatal("the interrupted move did not stop after its first step")
 	}
+	approveCompat(t, v, meta, release)
 	wantCompatContent(t, v, meta)
 	appendSigned(t, v, "op.interrupted")
 	token, err := v.CreateToken("agent-b", []string{"conn-a"}, nil)
