@@ -55,7 +55,7 @@ func TestSavingDropsExpiredTemporaryToolsWithTheApproval(t *testing.T) {
 		conn := after.Connections["vaulted"]
 		change(&conn)
 		after.Connections["vaulted"] = conn
-		if _, err := w.svc.SaveConfig(before, after, rev); err != nil {
+		if _, err := w.svc.SaveConfig(grantedProof(t), before, after, rev); err != nil {
 			t.Fatal(err)
 		}
 	}

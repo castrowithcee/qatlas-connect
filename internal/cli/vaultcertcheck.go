@@ -149,12 +149,12 @@ func confirmNewAddress(redactor *redact.Redactor, changes []approval.Change) boo
 
 // approveNamed approves the named connections of cfg and writes the outcome to out and doc. No name approves
 // nothing, where approval.Approve would take it to mean every open connection.
-func approveNamed(opts *Options, cfg *config.Config, v *vault.Vault, names []string,
+func approveNamed(opts *Options, proof manage.AdminProof, cfg *config.Config, v *vault.Vault, names []string,
 	out io.Writer, doc *vaultApproveDocument) error {
 	if len(names) == 0 {
 		return nil
 	}
-	approved, err := approval.Approve(cfg, v, names)
+	approved, err := manage.ApproveConnections(proof, cfg, v, names)
 	if err != nil {
 		return classifyUserError(err)
 	}

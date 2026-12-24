@@ -23,8 +23,12 @@ type CredentialDeleted struct {
 // provider did not confirm the revocation; when the refresh token cannot be removed, the credential stays.
 // The other secrets of the credential are left where they are. A credential a connection still uses is
 // refused before anything is sent, and so is a file that changed since rev, with a *config.ConflictError.
-func (s *Service) DeleteCredential(ctx context.Context, cfg *config.Config, rev config.Revision, name string) (CredentialDeleted, error) {
+func (s *Service) DeleteCredential(ctx context.Context, proof AdminProof, cfg *config.Config, rev config.Revision,
+	name string) (CredentialDeleted, error) {
 	var out CredentialDeleted
+	if err := demandProof(s.vault(), proof); err != nil {
+		return out, err
+	}
 	candidate := cfg.Clone()
 	if err := candidate.DeleteCredential(name); err != nil {
 		return out, err
@@ -34,7 +38,7 @@ func (s *Service) DeleteCredential(ctx context.Context, cfg *config.Config, rev 
 		if err := s.unchangedSince(rev); err != nil {
 			return out, err
 		}
-		removed, err := s.DeleteSecret(ctx, cfg, SecretWrite{
+		removed, err := s.DeleteSecret(ctx, proof, cfg, SecretWrite{
 			Name: name, Entry: entry, Role: config.RoleRefreshToken, Approval: ApprovalNone,
 		})
 		out.Revocation = removed.Revocation
@@ -42,7 +46,7 @@ func (s *Service) DeleteCredential(ctx context.Context, cfg *config.Config, rev 
 			return out, err
 		}
 	}
-	warning, err := s.SaveConfig(cfg, candidate, rev)
+	warning, err := s.SaveConfig(proof, cfg, candidate, rev)
 	if err != nil {
 		return out, err
 	}

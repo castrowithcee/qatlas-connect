@@ -42,12 +42,12 @@ func TestAYesApprovesTheNextConnection(t *testing.T) {
 			w := newApprovalWorld(t)
 			svc := ForVault(nil, w.v, connlog.SurfaceTUI, nil)
 			for _, answer := range tt.answers {
-				svc.Agree(answer)
+				svc.Agree(grantedProof(t), answer)
 			}
 			after := trusting(w.base, "a", tt.address, tt.certs)
 			after.Connections["fresh"] = config.Connection{Service: "s-a", Credential: "c-b",
 				Effects: []config.Effect{config.EffectRead}}
-			res := svc.ApproveSaved(w.v, SnapshotApprovals(w.v, w.base), after, tt.direct)
+			res := svc.ApproveSaved(grantedProof(t), w.v, SnapshotApprovals(w.v, w.base), after, tt.direct)
 			if !reflect.DeepEqual(res.Approved, tt.want) {
 				t.Errorf("approved %v, want %v", res.Approved, tt.want)
 			}
@@ -73,7 +73,7 @@ func TestAYesCountsForDraftsInThisProcessOnly(t *testing.T) {
 		after := before.Clone()
 		after.Services["wiki-svc"] = config.Service{Provider: "wiki", BaseURL: address, CACertificates: certs}
 		if own {
-			_, err = f.svc.SaveConfig(before, after, rev)
+			_, err = f.svc.SaveConfig(grantedProof(t), before, after, rev)
 		} else {
 			err = f.svc.store.SaveIfUnchanged(after, rev)
 		}
@@ -94,7 +94,7 @@ func TestAYesCountsForDraftsInThisProcessOnly(t *testing.T) {
 	if got := read(f.svc); got != refused {
 		t.Errorf("before the yes: %q", got)
 	}
-	f.svc.Agree(yesTo(here, certs))
+	f.svc.Agree(grantedProof(t), yesTo(here, certs))
 	second := New(f.svc.store, f.svc.secrets, connlog.SurfaceTUI, nil).WithVaultProcessSupport(false).WithTargetSource(f.svc.targets)
 	if own, another := read(f.svc), read(second); own != "" || another != refused {
 		t.Errorf("after the yes: %q here, %q in another process", own, another)
@@ -132,9 +132,9 @@ func TestAYesEndsWithTheApprovalItLedTo(t *testing.T) {
 		return cfg
 	}
 	save := func(name string) []string {
-		return svc.ApproveSaved(w.v, SnapshotApprovals(w.v, base), with(name), name).Approved
+		return svc.ApproveSaved(grantedProof(t), w.v, SnapshotApprovals(w.v, base), with(name), name).Approved
 	}
-	svc.Agree(yesTo(here, certs))
+	svc.Agree(grantedProof(t), yesTo(here, certs))
 	if got := save("first"); !reflect.DeepEqual(got, []string{"first"}) {
 		t.Fatalf("approved %v, want first", got)
 	}
@@ -145,8 +145,8 @@ func TestAYesEndsWithTheApprovalItLedTo(t *testing.T) {
 	// A yes that approves a connection itself leaves nothing behind either.
 	consent := yesTo(here, certs)
 	consent.Connections = []string{"a"}
-	svc.Agree(yesTo(here, certs))
-	svc.Agree(consent)
+	svc.Agree(grantedProof(t), yesTo(here, certs))
+	svc.Agree(grantedProof(t), consent)
 	if got := save("third"); len(got) != 0 {
 		t.Errorf("approved %v after a yes that named its connections", got)
 	}

@@ -40,7 +40,7 @@ func TestCommitRefusesShortForwardValues(t *testing.T) {
 	store := config.NewStore(filepath.Join(t.TempDir(), "config.yaml"))
 	secrets := &commitRecordingSecrets{}
 
-	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(cfg, config.RevisionAbsent, "shared", false, []string{"user", "pass"},
+	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(grantedProof(t), cfg, config.RevisionAbsent, "shared", false, []string{"user", "pass"},
 		map[string]string{"user": "long-enough", "pass": "abc"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "pass") || strings.Contains(err.Error(), "abc") {
 		t.Fatalf("CommitSecrets() = %v, want a refusal naming the field and no value", err)
@@ -49,7 +49,7 @@ func TestCommitRefusesShortForwardValues(t *testing.T) {
 		t.Errorf("CommitSecrets() wrote %v before refusing", secrets.written)
 	}
 
-	if err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(cfg, config.RevisionAbsent, "shared", false, []string{"user", "pass"},
+	if err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(grantedProof(t), cfg, config.RevisionAbsent, "shared", false, []string{"user", "pass"},
 		map[string]string{"user": "long-enough", "pass": "abcd"}, nil); err != nil {
 		t.Fatalf("CommitSecrets() = %v, want success for values of four characters", err)
 	}
@@ -124,7 +124,7 @@ func TestCommitSavesSecretsAndConfigOnCurrentRevision(t *testing.T) {
 	secrets := &commitMapSecrets{}
 	cfg := commitWithCredential(t, store, "second")
 
-	if err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(cfg, rev, "second", false, []string{"token"},
+	if err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(grantedProof(t), cfg, rev, "second", false, []string{"token"},
 		map[string]string{"token": "canary-1234"}, nil); err != nil {
 		t.Fatalf("CommitSecrets() = %v", err)
 	}
@@ -152,7 +152,7 @@ func TestCommitConflictWritesNothing(t *testing.T) {
 	}
 	secrets := &commitMapSecrets{values: map[string]string{"second/token": "theirs", "foreign/token": "keep"}}
 
-	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(cfg, rev, "second", false, []string{"token"},
+	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(grantedProof(t), cfg, rev, "second", false, []string{"token"},
 		map[string]string{"token": "canary-1234"}, nil)
 	if !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("CommitSecrets() = %v, want a conflict", err)
@@ -184,7 +184,7 @@ func TestCommitConflictAtSaveRollsBackOwnSecrets(t *testing.T) {
 		secrets.onSet = nil
 	}
 
-	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(cfg, rev, "second", false, []string{"token", "pin"},
+	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(grantedProof(t), cfg, rev, "second", false, []string{"token", "pin"},
 		map[string]string{"token": "canary-1234", "pin": "canary-5678"}, nil)
 	if !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("CommitSecrets() = %v, want a conflict", err)
@@ -206,7 +206,7 @@ func TestCommitFailedSecretWriteRollsBackAndLeavesConfig(t *testing.T) {
 	cfg := commitWithCredential(t, store, "second")
 	secrets := &commitMapSecrets{failOn: "second/pin"}
 
-	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(cfg, rev, "second", false, []string{"token", "pin"},
+	err := New(store, secrets, connlog.SurfaceCLI, nil).CommitSecrets(grantedProof(t), cfg, rev, "second", false, []string{"token", "pin"},
 		map[string]string{"token": "canary-1234", "pin": "canary-5678"}, nil)
 	if err == nil || errors.Is(err, config.ErrConflict) {
 		t.Fatalf("CommitSecrets() = %v, want the store failure", err)

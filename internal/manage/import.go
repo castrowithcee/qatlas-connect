@@ -428,11 +428,14 @@ func (p *ImportPlan) noteUsedBy(file *transferFile) {
 // ApplyImport is ApplyImportWith without options for a plan that brings no secret; a plan with secrets is
 // refused with nothing written, since where they go and whether a new vault is encrypted are choices only
 // ApplyImportWith takes.
-func (s *Service) ApplyImport(plan *ImportPlan) (ImportResult, error) {
+func (s *Service) ApplyImport(proof AdminProof, plan *ImportPlan) (ImportResult, error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return ImportResult{}, err
+	}
 	if plan != nil && len(plan.secrets) > 0 {
 		return ImportResult{}, errors.New("this import brings secrets; apply it with the choice of where they go")
 	}
-	return s.ApplyImportWith(plan, ImportOptions{})
+	return s.ApplyImportWith(proof, plan, ImportOptions{})
 }
 
 // ImportOptions are the choices of an import that brings secrets.
@@ -458,8 +461,11 @@ type ImportOptions struct {
 // refused before anything is written, since its approvals cannot be withdrawn without its passphrase. A
 // secret the plan does not bring stays as the target holds it. No approval or agent token is taken from the
 // file; ApproveImport approves afterwards.
-func (s *Service) ApplyImportWith(plan *ImportPlan, opts ImportOptions) (ImportResult, error) {
+func (s *Service) ApplyImportWith(proof AdminProof, plan *ImportPlan, opts ImportOptions) (ImportResult, error) {
 	var res ImportResult
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	if plan == nil || plan.cfg == nil {
 		return res, errors.New("no import was planned")
 	}
@@ -469,7 +475,7 @@ func (s *Service) ApplyImportWith(plan *ImportPlan, opts ImportOptions) (ImportR
 		return res, nil
 	}
 	if len(plan.secrets) == 0 {
-		warning, err := s.SaveConfig(plan.before, plan.cfg, plan.base)
+		warning, err := s.SaveConfig(proof, plan.before, plan.cfg, plan.base)
 		if err != nil {
 			return ImportResult{}, err
 		}
@@ -531,7 +537,7 @@ func (s *Service) ApplyImportWith(plan *ImportPlan, opts ImportOptions) (ImportR
 		return ImportResult{}, s.redactErr(err)
 	}
 	res.SecretStore, res.KeyringOverSSH, res.saved = store, overSSH, cand
-	if warning := s.RecordConnections(plan.before, cand); warning != "" {
+	if warning := s.recordConnections(plan.before, cand); warning != "" {
 		res.Warnings = append(res.Warnings, warning)
 	}
 	return res, nil
@@ -647,9 +653,14 @@ type ImportOpen struct {
 // entry does not show, or for a changed release of payload secrets, stays open. ApprovalNone approves
 // nothing and only reports what is open. Neither policy approves a connection of res.UsedBy: it changed
 // without being part of the file. The vault must be encrypted and unlocked in this process.
-func (s *Service) ApproveImport(ctx context.Context, res ImportResult, policy ApprovalPolicy) ImportApproval {
+func (s *Service) ApproveImport(ctx context.Context, proof AdminProof, res ImportResult,
+	policy ApprovalPolicy) ImportApproval {
 	var out ImportApproval
 	v := s.vault()
+	if err := demandProof(v, proof); err != nil {
+		out.Err = err
+		return out
+	}
 	if v == nil || res.saved == nil {
 		return out
 	}
@@ -668,15 +679,7 @@ func (s *Service) ApproveImport(ctx context.Context, res ImportResult, policy Ap
 		return out
 	}
 	if policy != ApprovalNone {
-		for _, name := range res.approvable() {
-			r := ApproveAfterChange(v, ApprovalSnapshot{}, res.saved, name, ApprovalDirectOnly)
-			out.Approved = append(out.Approved, r.Approved...)
-			if err := errors.Join(r.CheckErr, r.ApproveErr); err != nil {
-				out.Err = s.redactErr(err)
-				break
-			}
-		}
-		slices.Sort(out.Approved)
+		s.approveImported(proof, v, res, &out)
 	}
 	report, err := approval.Pending(res.saved, v)
 	if err != nil {
@@ -694,4 +697,17 @@ func (s *Service) ApproveImport(ctx context.Context, res ImportResult, policy Ap
 			Imported: imported, ForwardChanged: releaseChanged(c), Faulty: res.saved.Faulty(c.Connection)})
 	}
 	return out
+}
+
+// approveImported approves each connection of res.approvable by ApprovalDirectOnly, up to the first failure.
+func (s *Service) approveImported(proof AdminProof, v *vault.Vault, res ImportResult, out *ImportApproval) {
+	for _, name := range res.approvable() {
+		r := ApproveAfterChange(proof, v, ApprovalSnapshot{}, res.saved, name, ApprovalDirectOnly)
+		out.Approved = append(out.Approved, r.Approved...)
+		if err := errors.Join(r.CheckErr, r.ApproveErr); err != nil {
+			out.Err = s.redactErr(err)
+			break
+		}
+	}
+	slices.Sort(out.Approved)
 }
