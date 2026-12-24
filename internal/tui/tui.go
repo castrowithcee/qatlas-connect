@@ -563,8 +563,8 @@ type Model struct {
 	// requests are the open tool requests, read by refreshRequests, and requestsErr why the queue cannot be
 	// read. requestDetail is the ID of the request whose detail screen is open (it shares screenConfirm),
 	// requestTicks the ticked entries, requestCursor the row under the cursor, requestTop the first line
-	// shown and requestPage the lines in view; requestChoice is the open choice of how to accept on a
-	// connection by effect. See requests.go.
+	// shown and requestPage the lines in view; requestChoice is the open choice of how to accept.
+	// See requests.go.
 	requests      []manage.OpenRequest
 	requestsErr   string
 	requestDetail string

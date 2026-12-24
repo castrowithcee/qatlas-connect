@@ -1494,7 +1494,7 @@ var textDE = map[textID]string{
 	tRequestOptSwitch:                                 "Auf Toolliste umstellen",
 	tRequestAddGain:                                   "%s: jetzt %d Tools, dazu jedes später registrierte Tool dieses Effekts",
 	tRequestSwitchFollow:                              "Bietet genau %d Tools an. Später registrierte Tools kommen nicht mehr von selbst dazu.",
-	tRequestAddBlocked:                                "Nicht möglich: %s lässt sich nur mit seiner ausdrücklichen Nennung in einer Toolliste freigeben.",
+	tRequestAddBlocked:                                "Nicht möglich: %s lässt sich nicht über einen Effekt freigeben, nur mit seiner genauen ID.",
 	tRequestApprovalOpenNow:                           "Die Connection ist schon offen, nicht nur durch diese Änderung. Sie bleibt nach dem Annehmen unter Freigaben offen, prüfe sie dort.",
 	tRequestApprovalMaybe:                             "Der Tresor ist gesperrt. Die Änderung wird im selben Schritt nur freigegeben, wenn die Connection nicht schon vorher offen ist.",
 	tRequestApprovalWasOpen:                           ". Die Connection war schon vorher offen und bleibt unter Freigaben offen, prüfe sie dort",

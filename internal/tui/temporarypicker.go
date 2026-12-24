@@ -117,21 +117,33 @@ func (m *Model) openDurations() {
 		return
 	}
 	entry, running := view.target(tool)
-	choices := append(manage.LimitSteps(), manage.LimitCustom)
-	shown := slices.Clone(choices)
-	shown[len(shown)-1] = labelText(customDurationLabel)
+	choices, shown := limitChoices()
 	if running && view.edits[entry] != limitEnds {
 		choices, shown = append(choices, limitEnds), append(shown, tr(tLimitChoiceEnd))
 	}
 	if view.edits[entry] != "" {
 		choices, shown = append(choices, ""), append(shown, tr(tLimitChoiceUndo))
 	}
+	m.openDurationList(entry, choices, shown, func(choice string) { m.changeLimit(entry, choice) })
+}
+
+// limitChoices are the durations every list offers and how they are drawn.
+func limitChoices() (choices, shown []string) {
+	choices = append(manage.LimitSteps(), manage.LimitCustom)
+	shown = slices.Clone(choices)
+	shown[len(shown)-1] = labelText(customDurationLabel)
+	return choices, shown
+}
+
+// openDurationList opens choices, drawn as shown, under title and hands the chosen one to take: a duration that
+// reads, typed or not, or any other value of choices.
+func (m *Model) openDurationList(title string, choices, shown []string, take func(choice string)) {
 	items := make([]kittui.ListItem, len(shown))
 	for i, text := range shown {
 		items[i] = kittui.ListItem{ID: choiceID(i), Cells: []string{text}}
 	}
 	list, err := newChoice(kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("duration")}}, Search: kittui.SearchNone,
-		Wrap: true, Empty: tPickNoValue}, m.logText(entry), items, 0, "{enter} choose", "{back} cancel")
+		Wrap: true, Empty: tPickNoValue}, m.logText(title), items, 0, "{enter} choose", "{back} cancel")
 	if err != nil {
 		m.fail = err.Error()
 		return
@@ -143,19 +155,19 @@ func (m *Model) openDurations() {
 			return nil
 		}
 		if choices[at] == manage.LimitCustom {
-			m.openCustomDuration(entry)
+			m.openCustomDuration(title, take)
 			return nil
 		}
 		m.closeModal()
-		m.changeLimit(entry, choices[at])
+		take(choices[at])
 		return nil
 	})
 }
 
-// openCustomDuration asks for a typed duration for entry over the durations. One that does not read keeps the
-// dialog open with the reason.
-func (m *Model) openCustomDuration(entry string) {
-	d, err := m.dialogOf(ask{title: tLimitCustomTitle, question: entry, consequence: tr(tActiveCustomHint), input: true,
+// openCustomDuration asks for a typed duration over the durations and hands it to take. One that does not read keeps
+// the dialog open with the reason.
+func (m *Model) openCustomDuration(subject string, take func(choice string)) {
+	d, err := m.dialogOf(ask{title: tLimitCustomTitle, question: subject, consequence: tr(tActiveCustomHint), input: true,
 		keep: actEnter, answers: []kittui.Answer{{Action: actEnter, Label: hintLabelID("{enter} take")},
 			{Action: actBack, Label: hintLabelID("{back} cancel")}}})
 	if err != nil {
@@ -174,10 +186,13 @@ func (m *Model) openCustomDuration(entry string) {
 		}
 		m.closeModal()
 		m.closeModal()
-		m.changeLimit(entry, span)
+		take(span)
 		return nil
 	})
 }
+
+// durationAsked reports whether the durations may stand open: over the picker or the choice of a request.
+func (m *Model) durationAsked() bool { return m.valuePick != nil || m.requestChoice != nil }
 
 // changeLimit makes change the change of entry in the open picker, "" for none, unless the core refuses it.
 func (m *Model) changeLimit(entry, change string) {
