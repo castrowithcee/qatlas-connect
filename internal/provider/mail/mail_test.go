@@ -144,7 +144,7 @@ func TestMetadata(t *testing.T) {
 	m, _ := reg.ProviderMetadata(Provider)
 	if m.Name != "Mail (other provider)" || m.NameDE != "Mail (anderer Anbieter)" || !m.NoBaseURL ||
 		len(m.FormerIDs) != 0 || len(m.Addresses) != 2 || len(m.SecretRoles) != 2 || !m.SecretRoles[0].Identifier ||
-		m.SecretRoles[1].Identifier || len(m.Tools) != 13 || len(m.Profiles) != 3 || len(m.Target.Kinds) != 6 {
+		m.SecretRoles[1].Identifier || len(m.Tools) != 17 || len(m.Profiles) != 3 || len(m.Target.Kinds) != 6 {
 		t.Fatalf("metadata = %+v", m)
 	}
 	assertProfiles(t, m.Profiles)
@@ -158,7 +158,7 @@ func TestMetadata(t *testing.T) {
 func assertProfiles(t *testing.T, profiles []config.ToolProfile) {
 	t.Helper()
 	for _, p := range profiles {
-		for _, never := range []string{"messages.expunge", "drafts.delete", "messages.send", "drafts.send"} {
+		for _, never := range []string{"messages.expunge", "drafts.delete", "messages.send", "drafts.send", "folders.delete"} {
 			if slices.Contains(p.Tools, Provider+"."+never) {
 				t.Errorf("profile %s selects %s", p.ID, never)
 			}
