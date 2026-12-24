@@ -64,9 +64,29 @@ func mouseEvent(x, y int, button tea.MouseButton) tea.MouseMsg {
 	return tea.MouseClickMsg(event)
 }
 
-// clickAt sends a left click the way a terminal would, the press and its release, and delivers the commands
-// they produce.
+// quickClick tells clickAt that the click follows the last one at once.
+var quickClick bool
+
+// doubleClick runs click, one of the helpers that click, twice in quick succession.
+func doubleClick(t *testing.T, click func()) {
+	t.Helper()
+	click()
+	quickClick = true
+	defer func() { quickClick = false }()
+	click()
+}
+
+// clickAt sends a single left click, long after the last one, and delivers the commands it produces.
 func clickAt(t *testing.T, m *Model, x, y int) {
+	t.Helper()
+	if !quickClick {
+		m.clicks = kittui.Clicks{}
+	}
+	leftClick(t, m, x, y)
+}
+
+// leftClick sends a left click the way a terminal would, the press and its release.
+func leftClick(t *testing.T, m *Model, x, y int) {
 	t.Helper()
 	_, cmd := m.Update(mouseEvent(x, y, tea.MouseLeft))
 	deliver(m, cmd)
@@ -194,7 +214,7 @@ func TestClickOnAListRowOpensItAndOnAGroupFoldsIt(t *testing.T) {
 	if m.screen != screenList || m.editing != "" || markedRow(m) != "wiki-main" {
 		t.Fatalf("the first click on an entry: screen %v marked %q, want only the mark", m.screen, markedRow(m))
 	}
-	clickOnRow(t, m, "wiki-main")
+	doubleClick(t, func() { clickOnRow(t, m, "wiki-main") })
 	if m.screen != screenForm || m.editing != "wiki-main" {
 		t.Fatalf("a click on the marked entry: screen %v editing %q, want its form", m.screen, m.editing)
 	}
@@ -224,7 +244,7 @@ func TestClickOnAnotherListRowOnlyMarksIt(t *testing.T) {
 	if m.screen != screenList || markedRow(m) != first {
 		t.Fatalf("click on another row: screen %v marked %q, want only %q marked", m.screen, markedRow(m), first)
 	}
-	clickOnRow(t, m, first)
+	doubleClick(t, func() { clickOnRow(t, m, first) })
 	if m.screen != screenForm || m.editing != first {
 		t.Fatalf("click on the marked row: screen %v editing %q, want %q open", m.screen, m.editing, first)
 	}
@@ -252,13 +272,13 @@ func TestClickFromOutsideTheRowsOnTheMarkedRowOnlyMarks(t *testing.T) {
 	if m.screen != screenList || m.barFocused() || m.editing != "" {
 		t.Fatalf("click from the filter bar: screen %v bar %q editing %q, want only the focus on the row", m.screen, focusedBarField(m), m.editing)
 	}
-	clickOnRow(t, m, name)
+	doubleClick(t, func() { clickOnRow(t, m, name) })
 	if m.screen != screenForm || m.editing != name {
 		t.Fatalf("second click: screen %v editing %q, want %q open", m.screen, m.editing, name)
 	}
 }
 
-func TestClickOnALogRowMarksItAndASecondClickOpensIt(t *testing.T) {
+func TestClickOnALogRowMarksItAndADoubleClickOpensIt(t *testing.T) {
 	m := sizedModel(heatModel(t, activityLog(t)), 120, 40)
 	m.logs.heat = false
 	m.logs.setFocus(logFocusRows, false)
@@ -273,7 +293,7 @@ func TestClickOnALogRowMarksItAndASecondClickOpensIt(t *testing.T) {
 	if m.screen != screenLogs || markedLogRow(m) != 1 {
 		t.Fatalf("click on another row: screen %v cursor %d, want only row 1 marked", m.screen, markedLogRow(m))
 	}
-	clickOn(t, m, activityStamp(4, 1))
+	doubleClick(t, func() { clickOn(t, m, activityStamp(4, 1)) })
 	if m.screen != screenLogDetail {
 		t.Fatalf("click on the marked row: screen %v, want the entry", m.screen)
 	}
@@ -297,13 +317,13 @@ func TestClickFromTheTabLineOnTheMarkedLogRowOnlyMarks(t *testing.T) {
 	if m.screen != screenLogs || m.logs.focus != logFocusRows {
 		t.Fatalf("click from the log tabs: screen %v focus %v, want only the focus on the rows", m.screen, m.logs.focus)
 	}
-	clickOn(t, m, activityStamp(8, 0))
+	doubleClick(t, func() { clickOn(t, m, activityStamp(8, 0)) })
 	if m.screen != screenLogDetail {
 		t.Fatalf("second click: screen %v, want the entry", m.screen)
 	}
 }
 
-func TestClickOnATemplateRowMarksItAndASecondClickTakesIt(t *testing.T) {
+func TestClickOnATemplateRowMarksItAndADoubleClickTakesIt(t *testing.T) {
 	m, _ := templateModel(t, "alpha", "beta", "gamma")
 	openSectionByName(t, m, sectionConnections)
 	m.screen = screenList
@@ -320,7 +340,7 @@ func TestClickOnATemplateRowMarksItAndASecondClickTakesIt(t *testing.T) {
 	if m.screen != screenTemplate || selectedTemplate(m) != "gamma" {
 		t.Fatalf("click on another row: screen %v marked %q, want only gamma marked", m.screen, selectedTemplate(m))
 	}
-	clickChoice(t, m, gamma)
+	doubleClick(t, func() { clickChoice(t, m, gamma) })
 	if m.screen == screenTemplate {
 		t.Fatal("a click on the marked row left the list of entries open")
 	}
@@ -333,7 +353,7 @@ func selectedTemplate(m *Model) string {
 	return ""
 }
 
-func TestClickOnAProviderMarksItAndASecondClickChoosesIt(t *testing.T) {
+func TestClickOnAProviderMarksItAndADoubleClickChoosesIt(t *testing.T) {
 	m := sizedModel(groupModel(t), 120, 40)
 	openSectionByName(t, m, sectionServices)
 	pressNew(t, m)
@@ -352,7 +372,7 @@ func TestClickOnAProviderMarksItAndASecondClickChoosesIt(t *testing.T) {
 	if marked == before && before != "tracker" {
 		t.Fatalf("the click did not mark the row: %q", marked)
 	}
-	clickAt(t, m, x, y)
+	doubleClick(t, func() { clickAt(t, m, x, y) })
 	if m.screen != screenForm {
 		t.Fatalf("click on the marked row: screen %v, want the form", m.screen)
 	}
@@ -406,7 +426,7 @@ func TestClickOnARowFromTheTabLineTakesTheFocus(t *testing.T) {
 	if m.screen != screenList || markedRow(m) != "tracker-triage" || m.editing != "" {
 		t.Fatalf("screen %v marked %q editing %q, want the list with the row marked", m.screen, markedRow(m), m.editing)
 	}
-	clickOnRow(t, m, "tracker-triage")
+	doubleClick(t, func() { clickOnRow(t, m, "tracker-triage") })
 	if m.screen != screenForm || m.editing != "tracker-triage" {
 		t.Fatalf("screen %v editing %q", m.screen, m.editing)
 	}
@@ -464,10 +484,7 @@ func TestClickOnAChoiceRowOpensItsChoices(t *testing.T) {
 	}
 	// A click on a value of the table chooses it, as enter does.
 	x, y := cellOf(t, m, "Tracker")
-	clickAt(t, m, x, y)
-	if m.screen == screenProviders {
-		clickAt(t, m, x, y)
-	}
+	doubleClick(t, func() { clickAt(t, m, x, y) })
 	if m.screen != screenForm {
 		t.Errorf("a click on a provider: screen %v, want the form", m.screen)
 	}
@@ -479,7 +496,7 @@ func TestClickOnASectionOfAFormMovesTheFocus(t *testing.T) {
 	for _, size := range []struct{ w, h int }{{100, 40}, {90, 60}, {60, 40}} {
 		m := sizedModel(groupModel(t), size.w, size.h)
 		openSectionByName(t, m, sectionConnections)
-		clickOnRow(t, m, "wiki-docs")
+		doubleClick(t, func() { clickOnRow(t, m, "wiki-docs") })
 		m.render()
 		entries := m.formSections()
 		if m.screen != screenForm || m.kf == nil || len(entries) < 3 {
@@ -523,12 +540,12 @@ func TestClickOnAModalButtonAnswersTheQuestion(t *testing.T) {
 	if m.screen != screenLeave {
 		t.Fatalf("a click beside the dialog answered it")
 	}
-	clickOn(t, m, "keep editing ]")
+	clickOn(t, m, " keep editing")
 	if m.screen != screenForm || m.fields[0].value() != "draft" {
 		t.Fatalf("keep editing: screen %v name %q", m.screen, m.fields[0].value())
 	}
 	press(t, m, "esc")
-	clickOn(t, m, "discard ]")
+	clickOn(t, m, " discard")
 	if m.screen == screenLeave || m.screen == screenForm {
 		t.Fatalf("discard left screen %v", m.screen)
 	}
@@ -541,7 +558,6 @@ func TestClickOnAConfirmationAnswersWithTheUsualKey(t *testing.T) {
 	m := sizedModel(groupModel(t), 120, 40)
 	openSectionByName(t, m, sectionServices)
 	clickOnRow(t, m, "wiki-main")
-	press(t, m, "esc")
 	press(t, m, "d")
 	if m.screen != screenConfirm {
 		t.Fatalf("screen %v, want the confirmation", m.screen)
@@ -574,8 +590,7 @@ func TestTheWheelScrollsAListAndAForm(t *testing.T) {
 		t.Errorf("after the wheel up the cursor is %d, want %d", listCursor(m), before)
 	}
 
-	clickOnRow(t, m, "wiki-docs")
-	clickOnRow(t, m, "wiki-docs")
+	doubleClick(t, func() { clickOnRow(t, m, "wiki-docs") })
 	m.render()
 	if m.screen != screenForm {
 		t.Fatalf("screen %v", m.screen)
@@ -661,7 +676,7 @@ func TestATooSmallTerminalIgnoresTheMouse(t *testing.T) {
 	m = sizedModel(heatModel(t, activityLog(t)), 40, minimumHeight)
 	m.setLogTab(logTabDetails)
 	// A note of several lines takes the rows the compact summary still needs.
-	m.status = strings.Repeat("a long note ", 24)
+	m.warn(strings.Repeat("a long note ", 24))
 	m.render()
 	if !m.tooSmall {
 		t.Fatalf("the Details tab with a long note fits the smallest terminal; the notice is not shown:\n%s", ansi.Strip(m.render()))
@@ -709,7 +724,7 @@ func TestTheMouseSettingAppliesAtOnce(t *testing.T) {
 	sizedModel(m, 100, 40)
 	openSectionByName(t, m, sectionGeneral)
 	focusField(t, m, mouseLabel)
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	_, cmd := m.Update(keyMsg("f2"))
 	if m.fail != "" {
 		t.Fatalf("saving failed: %q", m.fail)
@@ -764,10 +779,6 @@ func TestClickOnAnOverviewLineOpensItsArea(t *testing.T) {
 	m.openSection(sectionOverview)
 	m.screen = screenNav
 	clickOn(t, m, sectionServices.title())
-	if m.section != sectionOverview || m.screen != screenList {
-		t.Fatalf("the first click: section %v screen %v, want the Overview with the line marked", m.section, m.screen)
-	}
-	clickOn(t, m, sectionServices.title())
 	if m.section != sectionServices {
 		t.Errorf("section = %v, want Services", m.section)
 	}
@@ -806,18 +817,17 @@ func TestClickOnAnOptionOfTheTemplateQuestion(t *testing.T) {
 	if m.screen != screenTemplate || m.template == nil || m.template.picking {
 		t.Fatalf("screen %v, want the template question", m.screen)
 	}
-	// A click marks an option, and a click on the marked one takes it.
+	// A click marks an option, and a double click takes it.
 	clickOn(t, m, "from")
 	if m.template == nil || m.template.picking {
 		t.Fatalf("a first click on the existing-entry option did more than mark it")
 	}
-	clickOn(t, m, "from")
+	doubleClick(t, func() { clickOn(t, m, "from") })
 	if m.template == nil || !m.template.picking {
 		t.Fatalf("a click on the marked existing-entry option did not open the list of entries")
 	}
 	press(t, m, "esc")
-	clickOn(t, m, "empty")
-	clickOn(t, m, "empty")
+	doubleClick(t, func() { clickOn(t, m, "empty") })
 	if m.screen != screenForm || m.editing != "" {
 		t.Errorf("a click on the empty option: screen %v, want a new form", m.screen)
 	}
@@ -850,7 +860,7 @@ func TestDialogButtonsWorkInTheFullScreenFallback(t *testing.T) {
 	// A destructive question is still asked, and answered only by its own buttons.
 	openSectionByName(t, m, sectionServices)
 	clickOnRow(t, m, "wiki-main")
-	press(t, m, "esc", "d")
+	press(t, m, "d")
 	if m.screen != screenConfirm {
 		t.Fatalf("screen %v, want the confirmation", m.screen)
 	}
@@ -877,8 +887,7 @@ func TestTheWheelStopsAtTheEnds(t *testing.T) {
 		t.Errorf("the wheel down at the end of the list moved the cursor to %d", listCursor(m))
 	}
 
-	clickOnRow(t, m, "wiki-docs")
-	clickOnRow(t, m, "wiki-docs")
+	doubleClick(t, func() { clickOnRow(t, m, "wiki-docs") })
 	m.render()
 	if m.screen != screenForm {
 		t.Fatalf("screen %v", m.screen)
@@ -899,10 +908,10 @@ func TestTheWheelStopsAtTheEnds(t *testing.T) {
 	if m.focus != editable[0] {
 		t.Errorf("the wheel up on the first field moved the focus to %d", m.focus)
 	}
-	// The keys still wrap: on the kit form through its buttons, the last of which is back.
+	// The keys still wrap: an unchanged form has no button, so to its last field.
 	press(t, m, "shift+tab")
-	if act, ok := m.kf.form.FocusedButton(); !ok || act != actBack {
-		t.Errorf("shift+tab on the first field went to %d, want the back button", m.focus)
+	if m.focus != editable[len(editable)-1] {
+		t.Errorf("shift+tab on the first field went to %d, want the last field", m.focus)
 	}
 }
 
@@ -947,9 +956,31 @@ func TestTheWheelScrollsATextAreaByThreeLines(t *testing.T) {
 	}
 }
 
-const backText = "[esc] back"
+// backCell is where a button of the footer or of the save bar names esc.
+func backCell(m *Model) (x, y int, ok bool) {
+	lines := frameLines(m)
+	for y := len(lines) - 1; y > m.workspaceTop(); y-- {
+		if at := strings.LastIndex(lines[y], " "+keyLabel(actBack)+" "); at >= 0 {
+			return ansi.StringWidth(lines[y][:at]) + 1, y, true
+		}
+	}
+	return 0, 0, false
+}
 
-func backInHeader(m *Model) bool { return strings.Contains(frameLines(m)[0], backText) }
+func backNamed(m *Model) bool {
+	_, _, ok := backCell(m)
+	return ok
+}
+
+// clickBack clicks the button that names esc.
+func clickBack(t *testing.T, m *Model) {
+	t.Helper()
+	x, y, ok := backCell(m)
+	if !ok {
+		t.Fatalf("no button names esc:\n%s", ansi.Strip(m.render()))
+	}
+	clickAt(t, m, x, y)
+}
 
 // backCase opens one screen and says whether esc leads one level back from it.
 type backCase struct {
@@ -982,7 +1013,7 @@ func backCases() []backCase {
 			return m
 		}, false},
 		{"entry form", cleanForm, true},
-		// The table stands as a modal over the form, which keeps its back button out of reach.
+		// The table stands as a modal over the form, which keeps its buttons out of reach.
 		{"provider table", func(t *testing.T) *Model {
 			m := cleanForm(t)
 			clickOn(t, m, labelText(providerLabel))
@@ -1031,15 +1062,18 @@ func targetsScreen(t *testing.T) *Model {
 	return m
 }
 
-// The button stands exactly where esc leads one level back, and is a hint-styled bracketed word.
+// Wherever esc leads one level back, a button of the footer or the save bar names it at every width.
 func TestBackButtonStandsWhereEscGoesOneLevelBack(t *testing.T) {
 	for _, c := range backCases() {
 		m := c.open(t)
 		if got := m.backShown(); got != c.back {
 			t.Errorf("%s: backShown = %v, want %v", c.name, got, c.back)
 		}
-		if got := backInHeader(m); got != c.back {
-			t.Errorf("%s: button in the header = %v, want %v:\n%s", c.name, got, c.back, frameLines(m)[0])
+		for width := 160; c.back && width >= minimumWidth; width -= 8 {
+			m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
+			if !backNamed(m) {
+				t.Errorf("%s: no button names esc at width %d:\n%s", c.name, width, ansi.Strip(m.render()))
+			}
 		}
 	}
 }
@@ -1051,21 +1085,16 @@ func TestBackButtonStandsOnTheDetailScreensOfAccess(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
 	openTokensUnlocked(t, m)
 	m.tokenDetail, m.screen = "ci-valid", screenConfirm
-	if !backInHeader(m) {
-		t.Errorf("token detail has no back button:\n%s", frameLines(m)[0])
+	if !backNamed(m) {
+		t.Errorf("token detail has no back button:\n%s", ansi.Strip(m.render()))
 	}
-	m.tokenRevoke = "ci-valid"
-	if backInHeader(m) {
-		t.Errorf("the revoke question shows a back button")
-	}
-	m.tokenRevoke = ""
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	if m.screen != screenList || m.tokenDetail != "" {
 		t.Errorf("click on the button in the token detail: screen %v detail %q", m.screen, m.tokenDetail)
 	}
 	m.approvalDetail, m.screen = "personal", screenConfirm
-	if !backInHeader(m) {
-		t.Errorf("approval detail has no back button:\n%s", frameLines(m)[0])
+	if !backNamed(m) {
+		t.Errorf("approval detail has no back button:\n%s", ansi.Strip(m.render()))
 	}
 	clickOn(t, m, "Connections")
 	if m.section != sectionConnections || m.screen != screenNav || m.approvalDetail != "" {
@@ -1084,24 +1113,21 @@ func TestBackButtonClickIsEsc(t *testing.T) {
 	m := sizedModel(groupModel(t), 160, 40)
 	openSectionByName(t, m, sectionServices)
 	pressNew(t, m)
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	if m.screen != screenList {
 		t.Fatalf("click on an unchanged form: screen %v, want the list", m.screen)
 	}
 	pressNew(t, m)
 	typeText(t, m, "draft")
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	if m.screen != screenLeave {
 		t.Fatalf("click on a changed form: screen %v, want the leave question", m.screen)
-	}
-	if backInHeader(m) {
-		t.Errorf("the leave question shows the button")
 	}
 	press(t, m, "esc")
 	if m.screen != screenForm || m.fields[0].value() != "draft" {
 		t.Fatalf("esc on the question: screen %v value %q, want the form as it was", m.screen, m.fields[0].value())
 	}
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	press(t, m, "d")
 	if m.screen != screenList {
 		t.Fatalf("discarding: screen %v, want the list", m.screen)
@@ -1110,7 +1136,7 @@ func TestBackButtonClickIsEsc(t *testing.T) {
 
 func TestBackButtonClickFromADeeperScreenIsOneEsc(t *testing.T) {
 	m := targetsScreen(t)
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	if m.screen != screenForm {
 		t.Fatalf("click in the target list: screen %v, want the form", m.screen)
 	}
@@ -1135,56 +1161,8 @@ func TestBackButtonWithoutColourIsText(t *testing.T) {
 	m := sizedModel(groupModel(t), 160, 40)
 	openSectionByName(t, m, sectionServices)
 	pressNew(t, m)
-	row := strings.Split(m.render(), "\n")[0]
-	if !strings.Contains(row, backText) || row != ansi.Strip(row) {
-		t.Errorf("NO_COLOR header = %q, want the button as plain text", row)
-	}
-}
-
-// At the smallest size the header keeps its rows; the button gives way to the path and the keys of the footer.
-func TestBackButtonGivesWayAtTheSmallestSize(t *testing.T) {
-	m := sizedModel(groupModel(t), minimumWidth, minimumHeight)
-	openSectionByName(t, m, sectionServices)
-	pressNew(t, m)
-	with := len([]string{headerLine(m)})
-	m.backdrop = true
-	without := len([]string{headerLine(m)})
-	m.backdrop = false
-	if with != without {
-		t.Errorf("the button changed the rows of the header: %d against %d", with, without)
-	}
-	if lines := frameLines(m); len(lines) != minimumHeight {
-		t.Errorf("frame has %d rows, want %d", len(lines), minimumHeight)
-	}
-	if row := frameLines(m)[0]; ansi.StringWidth(row) > minimumWidth {
-		t.Errorf("the header row is wider than the terminal: %q", row)
-	}
-}
-
-// With less room the help and command keys leave before the button does.
-func TestBackButtonOutlastsTheHeaderHints(t *testing.T) {
-	m := sizedModel(groupModel(t), 160, 40)
-	openSectionByName(t, m, sectionServices)
-	pressNew(t, m)
-	for width := 160; width >= minimumWidth; width-- {
-		m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
-		row := frameLines(m)[0]
-		hints := strings.Contains(row, "["+keyLabel(actHelp)+"]")
-		if hints && !strings.Contains(row, backText) {
-			t.Fatalf("width %d: hints without the button: %q", width, row)
-		}
-		// The button neither adds a row nor moves the path.
-		with := len([]string{headerLine(m)})
-		m.backdrop = true
-		bare := ansi.Strip([]string{headerLine(m)}[0])
-		without := len([]string{headerLine(m)})
-		m.backdrop = false
-		if with != without {
-			t.Fatalf("width %d: %d header rows with the button, %d without", width, with, without)
-		}
-		if at := strings.Index(row, backText); at >= 0 && !strings.Contains(row, "…") && !strings.HasPrefix(bare, strings.TrimRight(row[:at], " ")) {
-			t.Fatalf("width %d: the button moved the left part: %q against %q", width, row, bare)
-		}
+	if view := m.render(); !backNamed(m) || view != ansi.Strip(view) {
+		t.Errorf("NO_COLOR does not show the button as plain text:\n%s", view)
 	}
 }
 
@@ -1207,8 +1185,8 @@ func transferAndSelftestCases() []backCase {
 func TestBackButtonStandsInTheStepsOfTransferAndSelftest(t *testing.T) {
 	for _, c := range transferAndSelftestCases() {
 		m := c.open(t)
-		if !m.backShown() || !backInHeader(m) {
-			t.Errorf("%s: no back button (screen %v):\n%s", c.name, m.screen, frameLines(m)[0])
+		if !m.backShown() || !backNamed(m) {
+			t.Errorf("%s: no back button (screen %v):\n%s", c.name, m.screen, ansi.Strip(m.render()))
 		}
 	}
 	// Where esc is locked or answers a question, there is no button.
@@ -1238,19 +1216,19 @@ func TestBackButtonStandsInTheStepsOfTransferAndSelftest(t *testing.T) {
 
 func TestBackButtonClickInTransferAndSelftestIsEsc(t *testing.T) {
 	m := sizedModel(exportAt(exportMode, exportWithout)(t), 160, 40)
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	if m.screen != screenTransfer || m.export == nil || m.export.step != exportSelect {
 		t.Fatalf("click on the export mode: screen %v, want the selection", m.screen)
 	}
 	if m.export.ticked() == 0 {
 		t.Fatal("the fixture ticks nothing")
 	}
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	if m.screen != screenLeave {
 		t.Fatalf("click on a ticked selection: screen %v, want the question esc asks", m.screen)
 	}
 	m = sizedModel(selftestAt(nil)(t), 160, 40)
-	clickOn(t, m, backText)
+	clickBack(t, m)
 	if !m.st.cancelling {
 		t.Error("click on the running selftest did not end it")
 	}
@@ -1286,19 +1264,19 @@ func TestTabClickInTransferAndSelftestStopsAtTheFirstQuestion(t *testing.T) {
 	}
 }
 
-// A long config path (the temporary directories of some systems are) does not touch the header, and the back
-// button stands beside the banner of a release, which keeps the header one row.
-func TestBackButtonStandsBesideABannerAndIgnoresALongPath(t *testing.T) {
+// A long config path (the temporary directories of some systems are) does not touch the header, and a newer
+// release stands beside the product name, which keeps the header one row.
+func TestHeaderShowsANewerReleaseAndIgnoresALongPath(t *testing.T) {
 	deep := filepath.Join(t.TempDir(), strings.Repeat("deep-directory-", 7))
 	if err := os.MkdirAll(deep, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	// The temporary root of a test is made on first use, so the model is built in a subtest that finds the
 	// long directory first.
-	t.Run("long", func(t *testing.T) { backBesideTheBanner(t, deep) })
+	t.Run("long", func(t *testing.T) { releaseInTheHeader(t, deep) })
 }
 
-func backBesideTheBanner(t *testing.T, deep string) {
+func releaseInTheHeader(t *testing.T, deep string) {
 	t.Setenv("TMPDIR", deep)
 	m := sizedModel(groupModel(t), 120, 40)
 	fake := newerRelease()
@@ -1307,15 +1285,20 @@ func backBesideTheBanner(t *testing.T, deep string) {
 	pressNew(t, m)
 	focusField(t, m, providerLabel)
 	row := frameLines(m)[0]
-	if !strings.Contains(row, backText) || !strings.Contains(row, "Update available") || strings.Contains(row, "deep-directory") {
-		t.Fatalf("header = %q, want the button and the banner and no path", row)
+	if !strings.Contains(row, "Update v0.4.0 → v0.5.0") && !strings.Contains(row, " → "+m.release.Latest) || strings.Contains(row, "deep-directory") {
+		t.Fatalf("header = %q, want the newer release and no path", row)
 	}
-	clickOn(t, m, backText)
-	if m.screen != screenList {
-		t.Errorf("click on the button: screen %v", m.screen)
+	// Over a form u types, so a click on the release does nothing there.
+	clickOn(t, m, "→ "+m.release.Latest)
+	if m.screen != screenForm {
+		t.Errorf("click on the release over a form: screen %v", m.screen)
 	}
-	pressNew(t, m)
-	focusField(t, m, providerLabel)
+	press(t, m, "esc")
+	clickOn(t, m, "→ "+m.release.Latest)
+	if m.screen != screenUpdate {
+		t.Errorf("click on the release over a list: screen %v, want the update question", m.screen)
+	}
+	press(t, m, "esc")
 	for width := 120; width >= minimumWidth; width-- {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
 		if row := frameLines(m)[0]; ansi.StringWidth(row) > width {

@@ -264,8 +264,8 @@ func TestFilterBarFocusKeyAndEnds(t *testing.T) {
 	}
 }
 
-// The values of a field open with enter: the label is the title, the position stands in the edge, a search
-// line comes first and narrows the values by part of their text in any case, the value in force carries a
+// The values of a field open with enter: the label is the title, a search line comes
+// first and narrows the values by part of their text in any case, the value in force carries a
 // check mark, and while open every key is the list's. enter takes a value, esc closes without change, and the
 // marked entry stays on its name.
 func TestFilterBarValuesSearchShowPositionAndCheck(t *testing.T) {
@@ -280,7 +280,7 @@ func TestFilterBarValuesSearchShowPositionAndCheck(t *testing.T) {
 				t.Fatal("enter on the Group field opened no values")
 			}
 			view := ansi.Strip(screenOf(m))
-			for _, want := range []string{"═ Group ═", "1/2", "Type to sea", "✓ Provider", "  None"} {
+			for _, want := range []string{"═ Group ═", "Type to sea", "✓ Provider", "  None"} {
 				if !strings.Contains(view, want) {
 					t.Fatalf("the values lack %q:\n%s", want, view)
 				}

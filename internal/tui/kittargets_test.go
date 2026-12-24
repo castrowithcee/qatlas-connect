@@ -51,7 +51,7 @@ func TestTargetNamesAndLabelsWithControlCharactersAreEscapedAndNeverIDs(t *testi
 	viewHasNoControl(t, m.render())
 }
 
-func TestClickOnATargetRowMarksItAndASecondClickEditsIt(t *testing.T) {
+func TestClickOnATargetRowMarksItAndADoubleClickEditsIt(t *testing.T) {
 	m, _, _ := plainTargetsModel(t)
 	m.prefs.Icons = kitprefs.IconsNone
 	openConnection(t, m, "gh")
@@ -62,7 +62,7 @@ func TestClickOnATargetRowMarksItAndASecondClickEditsIt(t *testing.T) {
 		t.Fatalf("first click: row %d, edit %d, want the second row marked and nothing typed", at, m.targetEdit)
 	}
 	m.render()
-	clickOn(t, m, "repos/octo/b")
+	doubleClick(t, func() { clickOn(t, m, "repos/octo/b") })
 	if m.targetEdit != 1 || m.targetInput.Value() != "repos/octo/b" {
 		t.Fatalf("click on the marked row: edit %d %q, want the target typed as enter does", m.targetEdit, m.targetInput.Value())
 	}

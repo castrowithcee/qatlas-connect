@@ -1826,24 +1826,3 @@ func sortedKeys[V any](m map[string]V) []string {
 	sort.Strings(keys)
 	return keys
 }
-
-// ToolWarnings names every former provider or tool ID that loading read as its current name, then every
-// tools entry that a provider has removed, one line per entry, removed ones sorted by connection. Such an
-// entry stays valid, so an older file keeps working.
-func (c *Config) ToolWarnings() []string {
-	var warnings []string
-	for _, renaming := range c.renamings {
-		warnings = append(warnings, renaming.warning())
-	}
-	for _, name := range sortedKeys(c.Connections) {
-		conn := c.Connections[name]
-		metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
-		for _, tool := range conn.Tools {
-			if contains(metadata.RemovedTools, tool) {
-				warnings = append(warnings, fmt.Sprintf("connections.%s.tools: tool %q was removed from qconnect "+
-					"and is ignored", name, tool))
-			}
-		}
-	}
-	return warnings
-}

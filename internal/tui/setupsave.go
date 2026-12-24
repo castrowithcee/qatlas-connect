@@ -42,7 +42,7 @@ func (m *Model) finishSetupSave() tea.Cmd {
 		vaultFirstSecretHint(),
 		true,
 		func(offer vault.PassphraseFunc) tea.Cmd { return m.saveSetup(offer) },
-		func() tea.Cmd { m.screen = screenSummary; m.status = tr(tCancelled); return nil },
+		func() tea.Cmd { m.screen = screenSummary; m.say(tr(tCancelled)); return nil },
 	)
 	return nil
 }
@@ -86,7 +86,8 @@ func (m *Model) setupSaved(msg setupSavedMsg) tea.Cmd {
 		}
 		m.problems = problemState{}
 		if advice := m.setupStoreAdvice(msg.err); advice != "" {
-			m.status, m.fail = "", m.redactor.Apply(advice)
+			m.unsay()
+			m.fail = m.redactor.Apply(advice)
 			return nil
 		}
 		m.reportSaveError(msg.err, "", true)
@@ -96,16 +97,14 @@ func (m *Model) setupSaved(msg setupSavedMsg) tea.Cmd {
 	w.saved = msg.name
 	// The secrets are where they belong now, and the editor drops its only copy of them.
 	w.plan.secrets, w.pages, m.fields = nil, nil, nil
-	m.status = tr(tSetupSaved, msg.name)
-	if msg.warning != "" {
-		m.status += "; " + msg.warning
-	}
+	m.done(tr(tSetupSaved, msg.name))
+	m.addWarning(msg.warning)
 	// The new connection is approved unless its service trusts certificates nobody agreed to (see
 	// autoApprove); any other connection the same save newly opened, such as one sharing the service or
 	// credential just created, is approved alongside it.
 	sweep := m.autoApprove(w.before, msg.name)
 	if m.tester != nil {
-		m.status += tr(tSetupPressTToTestIt)
+		m.addSaid(tr(tSetupPressTToTestIt))
 	}
 	// Where the secrets of a new credential now resolve from is what the lists and the next setup name.
 	cmds := []tea.Cmd{sweep, m.refreshSources(m.keyringQueries())}

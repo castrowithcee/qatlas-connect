@@ -79,17 +79,26 @@ func TestIDsWithoutARenameAreRefused(t *testing.T) {
 	}
 }
 
-// A key of defaults.connections is not checked: an ID that no provider knows any more is read by nobody and
-// reported by nothing.
-func TestDefaultKeyWithoutARenameIsIgnored(t *testing.T) {
+// A key of defaults.connections that no provider or tool has is named by a warning and leaves the file usable.
+func TestDefaultKeyWithoutARenameIsNamedByAWarning(t *testing.T) {
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
-	for _, former := range []string{"seatable", "github.projectitems.list"} {
+	for key, want := range map[string]string{
+		"github":                   "",
+		"github.issues.get":        "",
+		"seatable":                 `"seatable" is neither a provider nor a tool`,
+		"github.projectitems.list": `"github.projectitems.list" is neither a provider nor a tool`,
+		"n8n.users.invite":         `tool "n8n.users.invite" was removed from qconnect`,
+	} {
 		cfg := writeConfig(t, fmt.Sprintf(formerIDsConfig,
-			"github", "github", "github.issues.get", "github.issues.list", "github", former))
+			"github", "github", "github.issues.get", "github.issues.list", "github", key))
 		code, stdout, stderr := runTools(t, nil, "config", "validate", "--config", cfg)
-		if code != exitOK || stderr != "" {
-			t.Errorf("%s: exit=%d stdout=%q stderr=%q", former, code, stdout, stderr)
+		if want != "" {
+			want = "defaults.connections: " + want
+		}
+		if code != exitOK || !strings.Contains(stderr, want) || (want == "") != (stderr == "") ||
+			strings.Count(stderr, "\n") > 1 {
+			t.Errorf("%s: exit=%d stdout=%q stderr=%q, want %q", key, code, stdout, stderr, want)
 		}
 	}
 }

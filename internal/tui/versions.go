@@ -101,17 +101,16 @@ func (m *Model) versionsUnavailable() string {
 func (m *Model) openVersions() tea.Cmd {
 	m.clearMessages()
 	if reason := m.versionsUnavailable(); reason != "" {
-		m.status = reason
+		m.warn(reason)
 		return nil
 	}
 	if work := m.updateBlocker(); work != "" {
-		m.status = tr(tVersionWaitAsk, work)
+		m.say(tr(tVersionWaitAsk, work))
 		return nil
 	}
 	updater := m.updater.(versionUpdater)
 	from := m.screen
 	m.versionsLoading = true
-	m.status = tr(tVersionsLoading)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), versionsTimeout)
 		defer cancel()
@@ -126,13 +125,13 @@ func (m *Model) versionsLoaded(msg versionsLoadedMsg) {
 	if m.screen != msg.from {
 		return
 	}
-	m.status = ""
+	m.unsay()
 	if msg.err != nil {
 		m.fail = tr(tVersionsFailed, m.redactor.Error(msg.err))
 		return
 	}
 	if len(msg.entries) == 0 {
-		m.status = tr(tVersionsNone)
+		m.say(tr(tVersionsNone))
 		return
 	}
 	// The cursor starts on the running version, so newer and older ones are a step away either way. A tag
@@ -206,11 +205,11 @@ func (m *Model) versionAnswer(act action) tea.Cmd {
 func (m *Model) askVersion(e selfupdate.Entry) {
 	m.clearMessages()
 	if e.Current {
-		m.status = tr(tVersionIsRunning, e.Version)
+		m.say(tr(tVersionIsRunning, e.Version))
 		return
 	}
 	if work := m.updateBlocker(); work != "" {
-		m.status = tr(tVersionWaitAsk, work)
+		m.say(tr(tVersionWaitAsk, work))
 		return
 	}
 	m.versionPending = &versionPending{entry: e, from: m.versions.from}
@@ -290,7 +289,7 @@ func (m *Model) answerVersion(act action) tea.Cmd {
 		m.versionPending = nil
 		m.screen = p.from
 		m.versions = nil
-		m.status = tr(tVersionWaitConfirm, work)
+		m.say(tr(tVersionWaitConfirm, work))
 		return nil
 	}
 	m.versionPending = nil
@@ -310,11 +309,11 @@ func (m *Model) cancelVersionAsk() {
 	if p.plan != nil {
 		m.versions = nil
 		m.screen = p.from
-		m.status = tr(tVersionRestoreDeclined)
+		m.say(tr(tVersionRestoreDeclined))
 		return
 	}
 	m.screen = screenVersions
-	m.status = tr(tUpdateNotInstalled)
+	m.say(tr(tUpdateNotInstalled))
 }
 
 // installVersion installs e in the background: a newer release or a prerelease at once, an older version
@@ -358,7 +357,7 @@ func (m *Model) rollbackPrepared(msg rollbackPreparedMsg) tea.Cmd {
 		return m.installRollback(e, plan, false)
 	}
 	if _, _, ok := plan.Backup(); !ok {
-		m.status = ""
+		m.unsay()
 		m.fail = tr(tVersionNoBackup, e.Version)
 		return nil
 	}

@@ -81,7 +81,7 @@ func (m *Model) toggleExcluded() {
 	if m.targetExcluded[target] {
 		delete(m.targetExcluded, target)
 		m.showTargets(at)
-		m.status = tr(tTargetNowReachable, target)
+		m.say(tr(tTargetNowReachable, target))
 		return
 	}
 	if !m.canExclude(target) {
@@ -93,7 +93,7 @@ func (m *Model) toggleExcluded() {
 	}
 	m.targetExcluded[target] = true
 	m.showTargets(at)
-	m.status = tr(tTargetNowExcluded, target)
+	m.say(tr(tTargetNowExcluded, target))
 }
 
 // tooManyTargets reports whether one more target would break a provider that takes one target only; an

@@ -68,8 +68,8 @@ func TestApproveOnAStaleStateApprovesNothing(t *testing.T) {
 			} else {
 				pump(t, m, "y")
 			}
-			if isApproved(t, dir, foreignPassphrase, changed, "personal") || strings.Contains(m.status, "Approved") {
-				t.Fatalf("approved on a stale state, status %q", m.status)
+			if isApproved(t, dir, foreignPassphrase, changed, "personal") || strings.Contains(m.said(), "Approved") {
+				t.Fatalf("approved on a stale state, status %q", m.said())
 			}
 			if !strings.Contains(m.fail, "changed outside this editor") || !strings.Contains(screenOf(m), "create") &&
 				!c.all {
@@ -96,13 +96,13 @@ func TestForeignChangeKeepsAnOpenForm(t *testing.T) {
 	writeForeign(t, store, "agent", config.EffectRead)
 
 	tickOnce(m)
-	if m.formState() != input || m.cfg != loaded || m.rev != rev || !strings.Contains(m.status, "outside this editor") {
-		t.Fatalf("the open form was touched or has no hint, status %q", m.status)
+	if m.formState() != input || m.cfg != loaded || m.rev != rev || !strings.Contains(m.said(), "outside this editor") {
+		t.Fatalf("the open form was touched or has no hint, status %q", m.said())
 	}
-	m.status = "own message"
+	m.warn("own message")
 	tickOnce(m)
-	if m.status != "own message" {
-		t.Errorf("status = %q, the tick overwrote a message", m.status)
+	if m.said() != "own message" {
+		t.Errorf("status = %q, the tick overwrote a message", m.said())
 	}
 
 	m.abandon()

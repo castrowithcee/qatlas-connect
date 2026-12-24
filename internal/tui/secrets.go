@@ -305,7 +305,7 @@ func (m *Model) answerSecret(act action) tea.Cmd {
 	switch act {
 	case actBack:
 		m.screen = screenForm
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 	case actEnter:
 		// The value leaves the model in the same event that submitted it: from here on it exists only
 		// inside the closure requireAdmin may hold onto briefly, and then the command that hands it to the
@@ -497,7 +497,7 @@ func (m *Model) beginVaultSecret(credential, role, value string) tea.Cmd {
 		},
 		func() tea.Cmd {
 			m.screen = screenForm
-			m.status = tr(tCancelled)
+			m.say(tr(tCancelled))
 			return nil
 		},
 	)
@@ -870,7 +870,7 @@ func (m *Model) secretRowKey(role string, key tea.KeyPressMsg) tea.Cmd {
 	if m.credentialType() == config.CredentialTypeVault && m.vaultBusy {
 		// A second vault write, or a second passphrase offer, must not start before the one already in
 		// flight is done: either could still be deciding whether this is the vault's very first secret.
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 

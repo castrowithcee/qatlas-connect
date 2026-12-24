@@ -30,8 +30,8 @@ func TestSavingFromTheLeaveQuestionApprovesTheConnection(t *testing.T) {
 	pump(t, m, "f2")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
-	if m.fail != "" || m.screen != screenList || !strings.Contains(m.status, "approved") {
-		t.Errorf("screen %v, status %q, error %q, want the list and the approval", m.screen, m.status, m.fail)
+	if m.fail != "" || m.screen != screenList || !strings.Contains(m.said(), "approved") {
+		t.Errorf("screen %v, status %q, error %q, want the list and the approval", m.screen, m.said(), m.fail)
 	}
 	if m.vaultBusy || m.writes != 0 || m.busy != "" {
 		t.Errorf("still busy: vault %v, writes %d, %q", m.vaultBusy, m.writes, m.busy)

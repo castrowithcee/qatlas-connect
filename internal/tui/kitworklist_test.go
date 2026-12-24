@@ -126,8 +126,8 @@ func TestFindingsOpenThePlanOfTheMarkedFindingAndNeverActOnAnAmbiguousOne(t *tes
 	m.findings.items, m.findings.list = items, list
 
 	press(t, m, "enter")
-	if m.screen != screenFindings || m.rename != nil || m.status != tr(tFindAmbiguousStatus) {
-		t.Fatalf("enter on an ambiguous finding: screen %v rename %v status %q, want no plan", m.screen, m.rename != nil, m.status)
+	if m.screen != screenFindings || m.rename != nil || m.said() != tr(tFindAmbiguousStatus) {
+		t.Fatalf("enter on an ambiguous finding: screen %v rename %v status %q, want no plan", m.screen, m.rename != nil, m.said())
 	}
 	press(t, m, "B")
 	if m.screen != screenFindings || m.rename != nil {

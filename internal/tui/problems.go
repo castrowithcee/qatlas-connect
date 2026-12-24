@@ -251,7 +251,8 @@ func (m *Model) reportSaveError(err error, name string, form bool) {
 	if len(problems) == 1 {
 		count = tr(tProblemProblemNothingWasSaved, len(problems))
 	}
-	m.status, m.fail = "", count
+	m.unsay()
+	m.fail = count
 }
 
 // placeProblems puts each problem under the form row it concerns or, without one, in a line of its own. It

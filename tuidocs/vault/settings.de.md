@@ -20,7 +20,7 @@ Kürzere Zeiten schützen mehr, fragen dich aber öfter.
 ## Tasten
 
 - {save} speichert alle Zeilen. Vorher wird vielleicht die Passphrase gefragt.
-- In einer Zeile mit Zeit oder Zahl tippst du den neuen Wert. {left} und {right} ändern eine Zeile mit festen Werten.
+- In einer Zeile mit Zeit oder Zahl tippst du den neuen Wert. In einer Zeile mit festen Werten öffnet {enter} die Werteliste.
 - {back} verlässt die Seite und fragt vorher nach, wenn du etwas geändert hast.
 
 Eine geänderte Leerlaufzeit, maximale Entsperrdauer oder Protokoll-Aufbewahrung erreicht einen offenen Tresor erst, wenn du ihn einmal sperrst und entsperrst. Wer `entsperrt lassen` ausschaltet, sperrt den Tresor damit sofort.
