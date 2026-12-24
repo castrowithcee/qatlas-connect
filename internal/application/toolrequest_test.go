@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -280,32 +281,36 @@ func TestRequestExpiryDropAndRenameAreLogged(t *testing.T) {
 	if err != nil || len(open) != 1 || open[0].Connection != "renamed" {
 		t.Fatalf("open = %+v, %v", open, err)
 	}
-	drops := 0
-	for _, e := range logEntries(t, dir) {
-		if e.Operation == invokelog.OperationRequestDrop {
-			drops++
-			if e.Effect != "delete" || e.Connection != "only" {
-				t.Errorf("drop entry = %+v", e)
-			}
-		}
+	// Reading only hides what lapsed; the next request removes and logs it.
+	again := ToolRequest{Connection: "renamed", Tools: []string{"fake.pages.delete"}}
+	if _, err := core.RequestTools(again); err != nil {
+		t.Fatal(err)
 	}
-	if drops != 2 {
-		t.Fatalf("drop entries = %d, want 2", drops)
+	drops := entriesOf(t, dir, invokelog.OperationRequestDrop)
+	if len(drops) != 2 {
+		t.Fatalf("drop entries = %+v, want 2", drops)
+	}
+	for _, e := range drops {
+		if e.Effect != "delete" || e.Connection != "only" {
+			t.Errorf("drop entry = %+v", e)
+		}
 	}
 
 	core.SetClock(func() time.Time { return requestEpoch.Add(14 * 24 * time.Hour) })
 	if open, err := openRequests(core); err != nil || len(open) != 0 {
 		t.Fatalf("after expiry: %+v, %v", open, err)
 	}
-	expired := 0
-	for _, e := range logEntries(t, dir) {
-		if e.Operation == invokelog.OperationRequestExpire && e.Connection == "renamed" {
-			expired++
-		}
+	if _, err := core.RequestTools(again); err != nil {
+		t.Fatal(err)
 	}
-	if expired != 1 {
-		t.Fatalf("expire entries = %d, want 1", expired)
+	if expired := entriesOf(t, dir, invokelog.OperationRequestExpire); len(expired) != 1 || expired[0].Connection != "renamed" {
+		t.Fatalf("expire entries = %+v, want one of renamed", expired)
 	}
+}
+
+func entriesOf(t *testing.T, dir, operation string) []invokelog.Entry {
+	t.Helper()
+	return slices.DeleteFunc(logEntries(t, dir), func(e invokelog.Entry) bool { return e.Operation != operation })
 }
 
 func TestRequestWithoutAQueueFails(t *testing.T) {
@@ -315,9 +320,4 @@ func TestRequestWithoutAQueueFails(t *testing.T) {
 	}
 }
 
-// openRequests settles the queue as a new request does, logging what expired or was dropped.
-func openRequests(c *Core) ([]accessrequest.Request, error) {
-	requests, events, err := c.requests.Open(c.requestEnv())
-	c.logRequestEvents(events)
-	return requests, err
-}
+func openRequests(c *Core) ([]accessrequest.Request, error) { return c.requests.Open(c.requestEnv()) }

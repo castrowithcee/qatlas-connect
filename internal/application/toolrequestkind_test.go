@@ -139,8 +139,12 @@ func TestRequestToRemoveDropIsLoggedWithItsKind(t *testing.T) {
 	if open, err := openRequests(core); err != nil || len(open) != 0 {
 		t.Fatalf("open = %+v, %v", open, err)
 	}
+	// The next request removes and logs what reading only hid.
+	if _, err := core.RequestTools(ToolRequest{Kind: "remove-tools", Tools: []string{"fake.pages.list"}}); err != nil {
+		t.Fatal(err)
+	}
 	entries := logEntries(t, dir)
-	if len(entries) != 2 || entries[1].Operation != invokelog.OperationRequestRemoveDrop || entries[1].Tool != "fake.pages.get" ||
+	if len(entries) != 3 || entries[1].Operation != invokelog.OperationRequestRemoveDrop || entries[1].Tool != "fake.pages.get" ||
 		entries[1].Effect != "delete" || entries[1].ConnectionID == "" {
 		t.Fatalf("log = %+v", entries)
 	}

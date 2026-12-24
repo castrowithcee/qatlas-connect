@@ -1565,7 +1565,7 @@ func runVaultPassphrase(c *cobra.Command, opts *Options) error {
 	note := lockVaultProcess(c.Context(), opts, v, "before the passphrase changed",
 		"run 'qconnect vault unlock' to unlock the vault again")
 	defer printNote(c, note)
-	if err := v.ChangePassphrase(oldPassphrase, newPassphrase); err != nil {
+	if _, err := manage.ChangePassphrase(v, oldPassphrase, newPassphrase); err != nil {
 		if errors.Is(err, vault.ErrWrongPassphrase) {
 			return &UsageError{err}
 		}
