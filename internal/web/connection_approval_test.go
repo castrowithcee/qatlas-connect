@@ -104,7 +104,7 @@ func TestGuidedConnectionApprovesOnlyTheNewConnection(t *testing.T) {
 		t.Fatalf("status = %d, want 303, body: %s", rec.Code, rec.Body.String())
 	}
 	location := rec.Header().Get("Location")
-	if location != s.path("/connections/book-conn?created=1") {
+	if savedLocation(rec) != s.path("/connections/book-conn?created=1") {
 		t.Fatalf("redirect location = %q, want no message carried in it", location)
 	}
 
@@ -249,7 +249,7 @@ func TestGuidedConnectionUsesTheTrimmedNameAfterSaving(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303, body: %s", rec.Code, rec.Body.String())
 	}
-	if location := rec.Header().Get("Location"); location != s.path("/connections/book-conn?created=1") {
+	if location := savedLocation(rec); location != s.path("/connections/book-conn?created=1") {
 		t.Fatalf("redirect location = %q, want the saved name", location)
 	}
 

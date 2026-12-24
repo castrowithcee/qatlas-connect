@@ -207,10 +207,10 @@ func TestVaultEncryptTurnsEncryptionOn(t *testing.T) {
 		t.Fatalf("screen = %v, want back on the vault form", m.screen)
 	}
 	rendered.WriteString(screenOf(m))
-	rendered.WriteString(m.status)
+	rendered.WriteString(m.said())
 
-	if !strings.Contains(m.status, "encrypted") || !strings.Contains(m.status, "approved 1 connection(s) to read from it: wiki") {
-		t.Errorf("status = %q, want the vault reported encrypted and its connection approved", m.status)
+	if !strings.Contains(m.said(), "encrypted") || !strings.Contains(m.said(), "approved 1 connection(s) to read from it: wiki") {
+		t.Errorf("status = %q, want the vault reported encrypted and its connection approved", m.said())
 	}
 	view := screenOf(m)
 	if !strings.Contains(view, "encrypted, locked") && !strings.Contains(view, "encrypted, unlocked") {
@@ -318,8 +318,8 @@ func TestVaultChangePassphrase(t *testing.T) {
 		if m.fail != "" {
 			t.Fatalf("changing the passphrase reported %q", m.fail)
 		}
-		if !strings.Contains(m.status, "changed") {
-			t.Errorf("status = %q, want the change confirmed", m.status)
+		if !strings.Contains(m.said(), "changed") {
+			t.Errorf("status = %q, want the change confirmed", m.said())
 		}
 
 		reopened := vault.New(dir)
@@ -630,7 +630,7 @@ func TestVaultSectionSavesUpdateBehaviourInTheVault(t *testing.T) {
 	if got := m.fieldValue("update behaviour"); got != "handover" {
 		t.Fatalf("update behaviour opens as %q, want the default handover", got)
 	}
-	press(t, m, "right")
+	stepChoice(t, m, 1)
 	if got := m.fieldValue("update behaviour"); got != "lock" {
 		t.Fatalf("right moved to %q, want lock", got)
 	}

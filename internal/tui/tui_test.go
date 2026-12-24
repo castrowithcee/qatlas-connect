@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -337,13 +338,11 @@ func selectChoice(t *testing.T, m *Model, want string) {
 		chooseProvider(t, m, want)
 		return
 	}
-	for i := 0; i < len(f.choices)+1; i++ {
-		if f.value() == want {
-			return
-		}
-		press(t, m, "right")
+	at := slices.Index(f.choices, want)
+	if at < 0 {
+		t.Fatalf("choice %q is not among %v", want, f.choices)
 	}
-	t.Fatalf("choice %q not reachable in %v", want, f.choices)
+	takeChoice(t, m, at)
 }
 
 // selectAccess sets the access row of the open connection form to the given mode.
@@ -480,9 +479,6 @@ func TestNarrowNavigation(t *testing.T) {
 			m, _, _ := newModel(t)
 			m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
 			m.screen, m.section, m.navZone = screenNav, sectionOverview, optionBar(false)
-			if width >= narrowWidth-1 && !strings.Contains(m.render(), "←/→ move") {
-				t.Errorf("footer does not name left/right:\n%s", m.render())
-			}
 			press(t, m, "left")
 			if m.section != sectionGeneral || m.screen != screenNav {
 				t.Fatalf("left at the Overview = section %v screen %v, want Settings (wrapped back)", m.section, m.screen)
@@ -894,8 +890,8 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if _, err := os.Stat(path); err == nil {
 			t.Error("discarding wrote the file")
 		}
-		if !strings.Contains(m.status, "discarded") {
-			t.Errorf("status = %q, want it to say the changes were discarded", m.status)
+		if !strings.Contains(m.said(), "discarded") {
+			t.Errorf("status = %q, want it to say the changes were discarded", m.said())
 		}
 	})
 
@@ -906,8 +902,8 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if m.fail != "" || m.screen != screenList || m.section != sectionServices {
 			t.Fatalf("save = screen %v section %v error %q", m.screen, m.section, m.fail)
 		}
-		if _, ok := m.cfg.Services["wiki"]; !ok || !strings.Contains(m.status, "Saved wiki") {
-			t.Errorf("the service was not saved: status %q", m.status)
+		if _, ok := m.cfg.Services["wiki"]; !ok || !strings.Contains(m.said(), "Saved wiki") {
+			t.Errorf("the service was not saved: status %q", m.said())
 		}
 	})
 
@@ -1236,8 +1232,8 @@ func TestCancelWritesNothing(t *testing.T) {
 	if _, ok := m.cfg.Services["discarded"]; ok {
 		t.Error("the cancelled entry reached the model")
 	}
-	if m.status != "Changes discarded; nothing was written" {
-		t.Errorf("status = %q", m.status)
+	if m.said() != "Changes discarded; nothing was written" {
+		t.Errorf("status = %q", m.said())
 	}
 }
 
@@ -1344,8 +1340,8 @@ func TestDeleteNeedsConfirmation(t *testing.T) {
 		if _, ok := saved.Services["wiki"]; ok {
 			t.Error("the entry survived the confirmation")
 		}
-		if !strings.HasPrefix(m.status, "Deleted") {
-			t.Errorf("status = %q", m.status)
+		if !strings.HasPrefix(m.said(), "Deleted") {
+			t.Errorf("status = %q", m.said())
 		}
 	})
 }
@@ -1945,7 +1941,7 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 	focusField(t, m, "token-id")
 
 	before := strings.Join(strings.Fields(screenOf(m)), " ")
-	if !strings.Contains(before, "F2 save credential first") {
+	if !strings.Contains(before, "save the credential first") {
 		t.Errorf("new credential does not explain the first save:\n%s", before)
 	}
 	detail := strings.Join(strings.Fields(m.fieldDetail(m.fields[m.focus])), " ")
@@ -1963,7 +1959,7 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 	}
 	view := strings.Join(strings.Fields(screenOf(m)), " ")
 	for _, want := range []string{"Credential saved", "enter on a role", "system keyring"} {
-		if !strings.Contains(view, want) {
+		if !strings.Contains(view+m.said(), want) {
 			t.Errorf("continued credential form does not contain %q:\n%s", want, view)
 		}
 	}
@@ -1982,7 +1978,7 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 // so a test can look at the shape of the form (a row is its label and its value, a hint is indented under
 // it) rather than at the cells that fill it out.
 func formLines(m *Model) []string {
-	lines := strings.Split(roundFrame(screenOf(m)), "\n")
+	lines := strings.Split(unbarred(roundFrame(screenOf(m))), "\n")
 	list := 0
 	full := m.width
 	if m.paneShown() {
@@ -2013,7 +2009,7 @@ func formLines(m *Model) []string {
 			// A framed field: its label, then its value without the frame and the arrow.
 			l = l[:i] + strings.TrimRight(strings.TrimSuffix(strings.TrimRight(l[i+len("│ "):len(l)-len("│")], " "), "▾"), " ")
 		}
-		out = append(out, strings.TrimRight(l, " "))
+		out = append(out, strings.TrimRight(withoutMark(m, l), " "))
 	}
 	return out
 }

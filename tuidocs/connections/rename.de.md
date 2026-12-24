@@ -28,7 +28,7 @@ Die Zeilen scrollen, wenn sie nicht passen.
 
 ## Antworten
 
-- {yes} führt die Umbenennung aus. Danach sagt die Statuszeile, was sich bewegt hat und welche Umgebungsvariablen jetzt unter dem neuen Namen gelesen werden. Das Programm ändert keine Umgebungsvariable.
+- {yes} führt die Umbenennung aus. Danach sagt eine Meldung, was sich bewegt hat und welche Umgebungsvariablen jetzt unter dem neuen Namen gelesen werden. Das Programm ändert keine Umgebungsvariable.
 - {no} oder {back} bricht ab. Nichts wird umbenannt.
 
 Bleibt eine Umbenennung auf halbem Weg stehen, zeigt die Liste der Connections oder der Credentials eine Hinweiszeile, siehe die Seite zu gefundenen Umbenennungen.

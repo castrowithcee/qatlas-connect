@@ -50,12 +50,12 @@ func TestPayloadSaveChainsTheVaultProcessWarnings(t *testing.T) {
 		t.Fatalf("saving reported %q", m.fail)
 	}
 	const warning = "warning: the vault holds the change"
-	if got := strings.Count(m.status, warning); got != 2 {
-		t.Errorf("status = %q, want the process warning of the new value and of the removal (%d found)", m.status, got)
+	if got := strings.Count(m.said(), warning); got != 2 {
+		t.Errorf("status = %q, want the process warning of the new value and of the removal (%d found)", m.said(), got)
 	}
 	for _, secretValue := range []string{"new-user-value-2", "old-user-1", "old-pass-1"} {
-		if strings.Contains(m.status, secretValue) {
-			t.Errorf("status = %q, a stored value must never appear in it", m.status)
+		if strings.Contains(m.said(), secretValue) {
+			t.Errorf("status = %q, a stored value must never appear in it", m.said())
 		}
 	}
 }

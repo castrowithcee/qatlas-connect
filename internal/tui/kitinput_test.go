@@ -39,7 +39,7 @@ func inputDialogCases() []inputDialogCase {
 	offer := func(t *testing.T) *Model {
 		m, _ := startServiceForm(t)
 		sizedModel(m, 140, 40)
-		back := func() tea.Cmd { m.screen = screenForm; m.status = tr(tCancelled); return nil }
+		back := func() tea.Cmd { m.screen = screenForm; m.say(tr(tCancelled)); return nil }
 		m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
 			func(func(string) (string, error)) tea.Cmd { return back() }, back)
 		return m
@@ -229,7 +229,7 @@ func TestNoInputDialogShowsTheTypedValue(t *testing.T) {
 				}
 				view := m.render()
 				var seen []string
-				seen = append(seen, view, screenOf(m), askedText(m), m.status, m.fail, m.busy)
+				seen = append(seen, view, screenOf(m), askedText(m), m.said(), m.fail, m.busy)
 				for _, h := range m.question.Hints() {
 					seen = append(seen, tr(h.Label))
 				}
@@ -237,7 +237,7 @@ func TestNoInputDialogShowsTheTypedValue(t *testing.T) {
 					t.Errorf("%s %v: the typed text is not masked:\n%s", c.name, size, ansi.Strip(view))
 				}
 				pump(t, m, "enter")
-				seen = append(seen, m.render(), screenOf(m), askedText(m), m.status, m.fail, m.busy)
+				seen = append(seen, m.render(), screenOf(m), askedText(m), m.said(), m.fail, m.busy)
 				for _, s := range seen {
 					if strings.Contains(s, inputCanary) {
 						t.Fatalf("%s %v paste %v shows the typed value:\n%s", c.name, size, paste, s)

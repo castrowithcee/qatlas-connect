@@ -278,7 +278,7 @@ type tokenActionMsg struct {
 // refused on the form with every input kept; the vault write runs as a command, off the event loop.
 func (m *Model) createToken() tea.Cmd {
 	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 	m.clearMessages()
@@ -325,7 +325,7 @@ func (m *Model) createToken() tea.Cmd {
 // revokeToken revokes the named token, once requireAdmin proved the admin session, as a command.
 func (m *Model) revokeToken(name string) tea.Cmd {
 	if m.vaultBusy {
-		m.status = tr(tVaultWriteBusy)
+		m.say(tr(tVaultWriteBusy))
 		return nil
 	}
 	v := m.secrets.Vault()
@@ -366,14 +366,14 @@ func (m *Model) handleTokenAction(msg tokenActionMsg) tea.Cmd {
 	if msg.revoked != "" {
 		m.tokenDetail, m.tokenRevoke = "", ""
 		cmd := m.returnToList("")
-		m.status = tr(tTokenRevoked, name)
+		m.done(tr(tTokenRevoked, name))
 		return cmd
 	}
 	m.fields = nil
 	cmd := m.returnToList(name)
 	m.tokenDetail = name
 	m.screen = screenConfirm
-	m.status = tr(tTokenCreated, name)
+	m.done(tr(tTokenCreated, name))
 	return cmd
 }
 
