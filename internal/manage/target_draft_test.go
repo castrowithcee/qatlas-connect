@@ -399,7 +399,7 @@ func TestDraftReadsNoSecretForUnconfirmedCertificates(t *testing.T) {
 			t.Fatal(err)
 		}
 		if approve {
-			if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+			if _, err := approval.Approve(cfg, v, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

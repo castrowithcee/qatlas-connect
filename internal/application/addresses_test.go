@@ -103,7 +103,7 @@ func TestAServiceWithTwoAddressesRunsAsApproved(t *testing.T) {
 		}
 	}
 	refused("never approved", cfg)
-	if _, _, err := approval.Approve(t.Context(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := invoke(cfg); err != nil || reached != 1 {

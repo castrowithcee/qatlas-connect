@@ -69,10 +69,12 @@ The password carries no scopes: it acts with every right of the mailbox.
 | --- | --- |
 | Read folders, messages, attachments | IMAP login, read access to the folder |
 | Flag, move, move to trash, remove for good | IMAP login, permission to change messages in the folder; the server must offer `MOVE` (move, trash) or `UIDPLUS` (remove) |
+| Copy a message | IMAP login, read access to the folder, permission to add to the destination |
+| Create, rename, delete folders | IMAP login, permission to create, rename, or delete folders |
 | Create, replace, remove drafts | IMAP login, permission to add to and change the drafts folder; `UIDPLUS` to replace or remove |
 | Send a message or a draft | SMTP login with the same user name and password, plus the drafts and Sent folders above |
 
-Sending and removing for good are offered only when the connection's `tools` list names them.
+Sending, removing for good, and deleting a folder are offered only when the connection's `tools` list names them.
 
 ## Name the folders
 

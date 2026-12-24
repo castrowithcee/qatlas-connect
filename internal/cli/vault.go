@@ -239,9 +239,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"credentials.yaml is asked for on the terminal; without a terminal to ask on the file is kept and\n" +
 			"the message names this command as the next step to run again. Run with nothing left to migrate,\n" +
 			"it says so and changes nothing. Run again after a partial or a complete migration, it repeats\n" +
-			"safely: a role already in the vault keeps its value, and only a role still missing is written. A\n" +
-			"vault process that holds the vault unlocked is handed every entry written, the same way 'qconnect\n" +
-			"credential set' hands it one.",
+			"safely: a role already in the vault keeps its value, and only a role still missing is written.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultMigrate(c, opts, reg)
@@ -269,8 +267,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"document instead: open (connection, new, origin_of_change, and per field before and after, or\n" +
 			"added, removed, and kept), approved, already_approved, and removed_stale. Asks for the\n" +
 			"vault's passphrase once and then approves every open connection listed, or only the ones named with\n" +
-			"--connection (repeatable), and hands the change to a running vault process the way every other vault\n" +
-			"change does. What is approved is always the whole scope as configured now, however the change reads.\nWithout --connection, a connection whose certificate check fails stays open (left_open), and an address\na secret holds no approval for is asked about first.\n\n" +
+			"--connection (repeatable). What is approved is always the whole scope as configured now, however the change reads.\nWithout --connection, a connection whose certificate check fails stays open (left_open), and an address\na secret holds no approval for is asked about first.\n\n" +
 			"An approval a connection no longer belongs to, because it was renamed, removed, or switched away\n" +
 			"from the vault, is stale; approving every open connection also removes it and names it. One that\n" +
 			"a 'qconnect config rename' left when it stopped early is also named with its connection and the\n" +
@@ -929,8 +926,8 @@ func awaitLocked(ctx context.Context, client *vaultproc.Client) {
 }
 
 // vaultService returns the management service of the command line over exactly the vault v, for the
-// commands that reach no secret store beyond it. store may be nil where the command only syncs or locks the
-// vault process. The vault process switch is read when the service is built, so a test lever set before the
+// commands that reach no secret store beyond it. store may be nil where the command only locks the vault
+// process. The vault process switch is read when the service is built, so a test lever set before the
 // command runs is honoured.
 func vaultService(opts *Options, store *config.Store, v *vault.Vault) *manage.Service {
 	return manage.ForVault(store, v, connlog.SurfaceCLI, opts.Redactor).WithVaultProcessSupport(vaultProcessSupported)
@@ -944,17 +941,6 @@ func vaultService(opts *Options, store *config.Store, v *vault.Vault) *manage.Se
 // next, or that it could not be, with its process id and how to end it; "" when no vault process runs.
 func lockVaultProcess(ctx context.Context, opts *Options, v *vault.Vault, why, next string) string {
 	return withQatlasPrefix(vaultService(opts, nil, v).LockVaultProcess(contextOrBackground(ctx), why, next))
-}
-
-// syncVaultProcess hands a change just written to the vault on to the vault process that holds it
-// unlocked, so the process keeps answering what the vault holds. The client checks the process, its user
-// and its key, before it sends anything, the secret included. Without a vault process there is nothing to
-// update. Any other failure is a warning: the vault already holds the change and keeps it.
-func syncVaultProcess(c *cobra.Command, opts *Options, v *vault.Vault, change func(context.Context, *vaultproc.Client) error) {
-	warning := vaultService(opts, nil, v).SyncVaultProcess(contextOrBackground(c.Context()), change)
-	if warning != "" {
-		fmt.Fprintln(c.ErrOrStderr(), withQatlasPrefix(warning))
-	}
 }
 
 // withQatlasPrefix puts the command line's "qconnect: " in front of a service message; "" stays "".
@@ -1102,9 +1088,6 @@ func approveOnEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry,
 			opts.Redactor.Error(res.ApproveErr))
 		return ""
 	}
-	if res.Warning != "" {
-		fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", res.Warning)
-	}
 	var text string
 	if len(res.Approved) > 0 {
 		text = fmt.Sprintf("; approved %d %s to read from it: %s", len(res.Approved),
@@ -1243,7 +1226,7 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 			return classifyUserError(err)
 		}
 	}
-	if err := approveNamed(c, opts, cfg, v, toApprove, out, &doc); err != nil {
+	if err := approveNamed(opts, cfg, v, toApprove, out, &doc); err != nil {
 		return err
 	}
 	for _, name := range already {
@@ -1252,12 +1235,9 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 	}
 
 	if len(names) == 0 && len(stale) > 0 {
-		removed, warning, err := approval.Revoke(ctx, v, stale)
+		removed, err := approval.Revoke(v, stale)
 		if err != nil {
 			return classifyUserError(err)
-		}
-		if warning != "" {
-			fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", warning)
 		}
 		if removed > 0 {
 			fmt.Fprintf(out, "removed %d stale %s no longer read from the vault: %s\n", removed,
@@ -1678,17 +1658,7 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 			"still be there and is not deleted\n", name)
 	}
 
-	sync := func(written []vaultmigrate.Entry) {
-		syncVaultProcess(c, opts, v, func(ctx context.Context, client *vaultproc.Client) error {
-			for _, p := range written {
-				if err := client.Set(ctx, p.Name, p.Role, p.Value); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-	}
-	if err := vaultmigrate.Write(v, cfg, plan, offerVaultPassphrase, sync); err != nil {
+	if err := vaultmigrate.Write(v, cfg, plan, offerVaultPassphrase); err != nil {
 		return classifyUserError(err)
 	}
 

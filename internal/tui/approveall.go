@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -119,8 +118,8 @@ func (m *Model) approveAll(shown manage.OpenApprovals) func() tea.Cmd {
 			if changedSince(svc, base) {
 				return approvalActionMsg{changed: true}
 			}
-			approved, staleRemoved, warning, err := shown.Approve(context.Background(), cfg, v)
-			return approvalActionMsg{approved: approved, staleRemoved: staleRemoved, warning: warning, err: err,
+			approved, staleRemoved, err := shown.Approve(cfg, v)
+			return approvalActionMsg{approved: approved, staleRemoved: staleRemoved, err: err,
 				changed: err == nil && changedSince(svc, base)}
 		}
 	}

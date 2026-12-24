@@ -75,9 +75,8 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 			"holds asks, on the terminal, for the new passphrase of the vault, typed twice; an empty one is\n" +
 			"refused and nothing is stored. Every later secret still needs that passphrase to store, asked once by the\n" +
 			"admin check every management command runs before it does anything, and goes straight into the\n" +
-			"unlocked vault rather than a pending entry. Where a vault process holds the vault unlocked, it\n" +
-			"is handed the new secret too, only once it proved that it holds the vault's key; should that\n" +
-			"fail, the secret stays stored and a warning says how to reload the process.\n\n" +
+			"unlocked vault rather than a pending entry. A vault process that holds the vault unlocked reads the\n" +
+			"new secret from the vault itself.\n\n" +
 			"Success is silent, except for a warning when an environment variable would override what was\n" +
 			"just stored.",
 		Args: exactlyTwoArgs,
@@ -92,8 +91,7 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 		Short: "Remove the secret of one credential role",
 		Long: "For a keyring credential, the entry is removed from the system keyring, and from a plaintext\n" +
 			"credentials.yaml left over from an earlier version, if any. For a vault credential, it is removed\n" +
-			"from the vault, unlocked first by this command's own admin check if it was encrypted and locked,\n" +
-			"and from a vault process that holds the vault unlocked.\n" +
+			"from the vault, unlocked first by this command's own admin check if it was encrypted and locked.\n" +
 			"The refresh token of a credential whose provider issues access tokens is first revoked at the\n" +
 			"provider, as 'qconnect credential revoke' does, and removed here in any case.\n" +
 			"An environment variable is not touched: it belongs to the shell, not to qconnect. When the keyring\n" +
@@ -136,7 +134,7 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 	// The value is registered before anything can fail, so no later message can carry it.
 	opts.Redactor.Add(value)
 
-	out, err := credentialService(opts, secrets).SetSecret(contextOrBackground(c.Context()), cfg, manage.SecretWrite{
+	_, err = credentialService(opts, secrets).SetSecret(contextOrBackground(c.Context()), cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: offerVaultPassphrase,
 		Approval: manage.ApprovalNone,
 	})
@@ -154,9 +152,6 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 				secret.StoreAdvice(secret.StoreStateOf(err), runtime.GOOS), secret.DerivedEnvName(name, role))}
 		}
 		return classifyUserError(err)
-	}
-	if warning := withQatlasPrefix(out.ProcessWarning); warning != "" {
-		fmt.Fprintln(c.ErrOrStderr(), warning)
 	}
 
 	// Overriding is allowed, so a shadowing variable must be named the moment it starts shadowing. A forward
@@ -235,9 +230,6 @@ func removeSecret(c *cobra.Command, opts *Options, reg *capability.Registry, nam
 				secret.StoreAdvice(secret.StoreStateOf(err), runtime.GOOS))
 		}
 		return classifyUserError(err)
-	}
-	if warning := withQatlasPrefix(out.ProcessWarning); warning != "" {
-		fmt.Fprintln(c.ErrOrStderr(), warning)
 	}
 	if out.Revocation != nil {
 		reportRevocation(c, out.Revocation.Confirmed, out.Revocation.Note(), out.Revocation.LogWarning)

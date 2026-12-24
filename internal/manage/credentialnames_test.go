@@ -210,7 +210,7 @@ func TestASavedSecretNeverReplacesThatOfACredentialSpelledAlike(t *testing.T) {
 				_, err = f.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "Reader",
 					Entry: cfg.Credentials["Reader"], Role: role, Value: "syn-new"})
 			} else {
-				_, err = f.svc.CommitSecrets(cfg, rev, "Reader", false, []string{role}, map[string]string{role: "syn-new"}, nil)
+				err = f.svc.CommitSecrets(cfg, rev, "Reader", false, []string{role}, map[string]string{role: "syn-new"}, nil)
 			}
 			if tt.refused {
 				wantSharedKeyRefusal(t, tt.name+", "+way, err)
@@ -237,7 +237,7 @@ func TestOneCommitNeverStoresTwoSecretsUnderOneKey(t *testing.T) {
 		for _, name := range []string{"Reader", "reader"} {
 			sets = append(sets, secretSet{credential: name, roles: []string{role}, values: map[string]string{role: "syn-" + name}})
 		}
-		_, err := f.svc.commitSecretSets(cfg, rev, sets, nil, nil)
+		err := f.svc.commitSecretSets(cfg, rev, sets, nil, nil)
 		if folded && (err == nil || !strings.Contains(err.Error(), "rename one of them") || len(f.secrets.entries) != 0) {
 			t.Errorf("one key: error = %v, keyring = %v, want a refusal that leaves nothing", err, f.secrets.entries)
 		}

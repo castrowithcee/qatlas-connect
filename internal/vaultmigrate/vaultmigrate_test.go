@@ -126,17 +126,12 @@ func TestWriteAndVerifyRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	v := vault.New(dir)
 	plan := []Entry{{Name: "reader", Role: "token-id", Value: "canary-write-4f1a"}}
-	var synced []Entry
 	const credID = "0123456789abcdef0123456789abcdef"
 	cfg := config.New()
 	cfg.Credentials["reader"] = config.Credential{ID: credID, Type: config.CredentialTypeVault}
 
-	if err := Write(v, cfg, plan, offering,
-		func(p []Entry) { synced = p }); err != nil {
+	if err := Write(v, cfg, plan, offering); err != nil {
 		t.Fatalf("Write() = %v", err)
-	}
-	if len(synced) != 1 {
-		t.Errorf("sync was not called with the written plan: %v", synced)
 	}
 	if err := Verify(v, plan); err != nil {
 		t.Errorf("Verify() = %v, want the vault to hold what was just written", err)
@@ -164,7 +159,7 @@ func TestMigrateNeedsThePassphrase(t *testing.T) {
 		t.Errorf("Plan() = %v, want ErrNoPassphrase", err)
 	}
 	plan := []Entry{{Name: "reader", Role: "token-id", Value: "legacy-id"}}
-	if err := Write(v, cfg, plan, offering, nil); !errors.Is(err, vault.ErrNoPassphrase) {
+	if err := Write(v, cfg, plan, offering); !errors.Is(err, vault.ErrNoPassphrase) {
 		t.Errorf("Write() = %v, want ErrNoPassphrase", err)
 	}
 	if after, err := os.ReadFile(filepath.Join(v.Dir(), "secrets.json")); err != nil || string(after) != string(before) {

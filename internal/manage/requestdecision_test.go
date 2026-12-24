@@ -98,7 +98,7 @@ func newDecisionWorld(t *testing.T, encrypted bool) *decisionWorld {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := approval.Approve(context.Background(), loaded, w.v, nil); err != nil {
+		if _, err := approval.Approve(loaded, w.v, nil); err != nil {
 			t.Fatal(err)
 		}
 		secrets.vault = w.v

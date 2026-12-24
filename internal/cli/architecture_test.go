@@ -160,7 +160,6 @@ var architectureExceptions = []archException{
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/secret", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vaultmigrate", debtSurface},
-	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vaultproc", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/payload.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/restart.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/secrets.go", "internal/secret", debtSurface},

@@ -225,7 +225,7 @@ connections:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(context.Background(), old, v, nil); err != nil {
+	if _, err := approval.Approve(old, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	return dir

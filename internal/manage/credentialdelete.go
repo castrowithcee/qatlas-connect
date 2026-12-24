@@ -14,8 +14,6 @@ type CredentialDeleted struct {
 	Config *config.Config
 	// Revocation is what revoking the consent of the credential did, nil when it held none.
 	Revocation *Revocation
-	// ProcessWarning is the redacted warning of handing the removed refresh token on to a vault process.
-	ProcessWarning string
 	// Warning is the redacted warning of the connection log, "" for none.
 	Warning string
 }
@@ -39,7 +37,7 @@ func (s *Service) DeleteCredential(ctx context.Context, cfg *config.Config, rev 
 		removed, err := s.DeleteSecret(ctx, cfg, SecretWrite{
 			Name: name, Entry: entry, Role: config.RoleRefreshToken, Approval: ApprovalNone,
 		})
-		out.Revocation, out.ProcessWarning = removed.Revocation, removed.ProcessWarning
+		out.Revocation = removed.Revocation
 		if err != nil && !errors.Is(err, secret.ErrNoEntry) {
 			return out, err
 		}
