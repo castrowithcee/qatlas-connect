@@ -13,7 +13,7 @@ const (
 	finalCheck = ".github/workflows/final-check.yml"
 )
 
-// versionPattern is the SemVer tag pattern of scripts/release.sh.
+// versionPattern is the SemVer tag pattern of the release build.
 var versionPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
 
 var shaPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)

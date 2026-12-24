@@ -3517,5 +3517,3 @@ internal/web/payload_test.go:TestConnectionOffersOnlyPayloadCredentialsAndSavesT
 internal/web/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 56 17
 internal/web/server.go 653
 internal/web/server_test.go:TestCouplingThenOverview 51 18
-scripts/install_test.go:TestInstallFreshAndReinstall 50 17
-scripts/release_test.go:TestReleaseScriptBuildsBothAssetSets 137 36

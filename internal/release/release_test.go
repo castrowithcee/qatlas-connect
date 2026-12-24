@@ -179,7 +179,7 @@ func TestTrustedKeysMatchAllowedSigners(t *testing.T) {
 	var want []string
 	for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) != 3 || fields[0] != "qatlas-release" {
+		if len(fields) != 3 || fields[0] != "qatlas-connect-release" {
 			t.Fatalf("unexpected allowed signers line %q", line)
 		}
 		want = append(want, fields[1]+" "+fields[2])
@@ -187,28 +187,6 @@ func TestTrustedKeysMatchAllowedSigners(t *testing.T) {
 	got := trustedKeyLines
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("compiled keys %q differ from .github/release-allowed-signers %q", got, want)
-	}
-	var wantLines []string
-	for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
-		wantLines = append(wantLines, line)
-	}
-	for _, installer := range []struct{ file, prefix, suffix string }{
-		{"install.sh", "signer_line='", "'"},
-		{"install.ps1", "$signerLine = '", "'"},
-	} {
-		script, err := os.ReadFile(filepath.Join("..", "..", "scripts", installer.file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var embedded []string
-		for _, line := range strings.Split(string(script), "\n") {
-			if rest, ok := strings.CutPrefix(strings.TrimSpace(line), installer.prefix); ok {
-				embedded = append(embedded, strings.TrimSuffix(rest, installer.suffix))
-			}
-		}
-		if strings.Join(embedded, "\n") != strings.Join(wantLines, "\n") {
-			t.Fatalf("scripts/%s embeds %q, want %q from .github/release-allowed-signers", installer.file, embedded, wantLines)
-		}
 	}
 	if len(TrustedKeys()) < len(got) {
 		t.Fatal("TrustedKeys() lost a key")
