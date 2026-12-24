@@ -562,7 +562,7 @@ func (u *lockingUpdater) UpdateProgress(ctx context.Context, progress func(done,
 		client.Progress = progress
 	}
 	result, err := client.Update(ctx)
-	u.note = noteWithNotice(replacement.finish(), result)
+	u.note = replacement.finish()
 	return result, err
 }
 
@@ -587,7 +587,7 @@ func (u *lockingUpdater) InstallVersion(ctx context.Context, tag string, progres
 		client.Progress = progress
 	}
 	result, err := client.UpdateTo(ctx, target)
-	u.note = noteWithNotice(replacement.finish(), result)
+	u.note = replacement.finish()
 	return result, err
 }
 

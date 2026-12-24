@@ -32,7 +32,7 @@ func chosenUpdater(t *testing.T, executable string, releases []chosenRelease, re
 		name, archive := selfupdatetest.Archive(t, r.tag, "linux", "amd64", []byte(chosenProgram))
 		var sets []selfupdatetest.Signature
 		if !r.unsigned {
-			sets = append(sets, selfupdatetest.SignatureOf(t, r.tag))
+			sets = append(sets, selfupdatetest.Current)
 		}
 		rel := selfupdatetest.Signed(t, signer, r.tag, map[string][]byte{name: archive}, sets...)
 		rel.Prerelease = r.prerelease
@@ -139,8 +139,8 @@ func TestUpdateToRefusesWithoutChanges(t *testing.T) {
 		return true, nil
 	})
 	for name, tt := range map[string]struct{ tag, want string }{
-		"unsigned":      {"v4.4.0", "not signed"},
-		"below minimum": {"v0.29.0", "oldest version"},
+		"unsigned":          {"v4.4.0", "not signed"},
+		"before the rename": {"v0.29.0", "carry the former name"},
 	} {
 		code, _, stderr, program, replaced := chosenRun(t, "--to", tt.tag, "--yes", "--confirm")
 		if code != exitUsage || !strings.Contains(stderr, tt.want) || program != "old-program" || replaced != 0 {
