@@ -1122,6 +1122,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	start := time.Now()
 	// Measured before an empty argument object is filled in below, so the log counts what the caller sent.
 	reqBytes := int64(len(request.Arguments))
+	c.delegation.reqBytes = reqBytes
 	var descriptor capability.Descriptor
 	var resolved *config.Resolved
 	defer func() { c.logInvoke(request, reqBytes, response, descriptor, resolved, start, err) }()
@@ -1197,7 +1198,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request)
+	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request, secretRefs)
 }
 
 // respond makes the response of a call from what its handler returned.
@@ -1233,6 +1234,7 @@ func (c *Core) respond(descriptor capability.Descriptor, resolved *config.Resolv
 func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeResponse,
 	descriptor capability.Descriptor, resolved *config.Resolved, start time.Time, err error) {
 	if c.invokeLog == nil {
+		c.dropAnswer()
 		return
 	}
 	fields := requestedNames(request)
@@ -1250,7 +1252,7 @@ func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeR
 	if resolved != nil {
 		fields.Connection, fields.ConnectionID = resolved.Name, resolved.ID
 	}
-	if warning := InvokeLogWarning(c.invokeLog.Append(fields)); warning != "" {
+	if warning := InvokeLogWarning(c.appendEntry(fields)); warning != "" {
 		c.writeAuditText(warning)
 	}
 }

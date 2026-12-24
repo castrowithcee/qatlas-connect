@@ -2,13 +2,16 @@ package vaultproc
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -16,20 +19,37 @@ import (
 )
 
 const (
-	// groupInvoke bounds the calls of 'qconnect invoke' and the MCP server together.
+	// groupInvoke bounds the calls of 'qconnect invoke' and the MCP server together, groupWait those of
+	// 'qconnect wait'.
 	groupInvoke = "invoke"
-	invokeSlots = 32
+	groupWait   = "wait"
+	callSlots   = 32
 	invokeLimit = 60 * time.Second
+	// WaitLimit is the longest call of 'qconnect wait'.
+	WaitLimit = 2*time.Hour + time.Minute
 	// deliveryTime is how much longer than a call its connection lasts, so the outcome of a call that its time
-	// limit or its caller ended still reaches the caller.
+	// limit or its caller ended still reaches the caller. A process that locks gives a call as long.
 	deliveryTime = 5 * time.Second
+	// reportTime is how long the log entry of a call waits for the size of its caller's response.
+	reportTime = 2 * time.Second
 	// maxCallRequest holds the largest arguments a surface accepts, 8 MiB, and what goes with them.
 	maxCallRequest = 8<<20 + 256<<10
 )
 
-// Execute runs one tool call in the vault process and returns its outcome, in which every secret is already
-// replaced and which holds no line feed. It returns soon after ctx ended.
-type Execute func(ctx context.Context, call *Call) []byte
+// Execute runs one tool call in the vault process. It returns soon after ctx ended, whose cause is ErrNotRunning
+// where the process locks.
+type Execute func(ctx context.Context, call *Call) Executed
+
+// Executed is what a tool call left.
+type Executed struct {
+	// Outcome is what the client gets. Every secret in it is already replaced, and it holds no line feed.
+	Outcome []byte
+	// Entry is the log entry of the call. Its Path, Client, Session and ReqBytes are what the caller claims, and
+	// the process leaves out those it does not accept; everything else is what the process found itself.
+	Entry invokelog.Fields
+	// Ended is closed once the handler the call gave up on returned; nil where none was started.
+	Ended <-chan struct{}
+}
 
 // Call is one tool call a client sent.
 type Call struct {
@@ -37,6 +57,8 @@ type Call struct {
 	VaultDir string
 	// Request is what the client sent, untrusted and valid only until Execute returns.
 	Request []byte
+	// Waits is set for a call that has the time of 'qconnect wait'.
+	Waits   bool
 	Secrets *CallSecrets
 }
 
@@ -52,30 +74,174 @@ func (c *Call) Serves(vaultDir string) bool {
 
 // callOperations are the long operations that run tool calls, and the groups that bound them.
 func (p *process) callOperations() (map[string]kitvaultproc.LongGroup, map[string]kitvaultproc.LongOperation) {
+	run := func(group string, waits bool) kitvaultproc.LongOperation {
+		return kitvaultproc.LongOperation{Group: group, MaxRequest: maxCallRequest,
+			Handler: func(ctx context.Context, session *kitvaultproc.LongSession, request []byte) error {
+				return p.runCall(ctx, session, &Call{VaultDir: p.vaultDir, Request: request, Waits: waits,
+					Secrets: &CallSecrets{process: p, session: session}})
+			}}
+	}
 	return map[string]kitvaultproc.LongGroup{
-			groupInvoke: {Slots: invokeSlots, MaxDuration: invokeLimit + deliveryTime},
+			groupInvoke: {Slots: callSlots, MaxDuration: invokeLimit + deliveryTime},
+			groupWait:   {Slots: callSlots, MaxDuration: WaitLimit + deliveryTime},
 		}, map[string]kitvaultproc.LongOperation{
-			opInvoke: {Group: groupInvoke, MaxRequest: maxCallRequest, Handler: p.runCall},
+			opInvoke: run(groupInvoke, false), opWait: run(groupWait, true),
 		}
 }
 
-// runCall runs one tool call and sends its outcome as one line. A client that ends its data before that
-// cancels the call and still gets the outcome; one that is gone cancels it as well.
-func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession, request []byte) error {
+// runCall runs one tool call and writes its log entry. It sends the id the client names the call by (see tellCall)
+// and the outcome, one line each, and answers how the entry was written, with the code of callEnd. That code
+// arrives even where the process locks, unless a line was cut off then.
+func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession, call *Call) error {
+	running, callCtx, stop := p.startCall(ctx, session)
+	defer stop()
+	cut := false
+	send := func(line []byte) {
+		if ctx.Err() == nil && !cut {
+			_, err := session.Write(append(line, '\n'))
+			cut = err != nil
+		}
+	}
+	send([]byte(running.id))
+	executed := p.execute(callCtx, call)
+	send(executed.Outcome)
+	if cut && locking(ctx, session) {
+		// The client may not get the code, and one that gets nothing writes the entry itself.
+		return callEnd(true, codeLogFailed)
+	}
+	var respBytes *int64
+	if !cut {
+		select {
+		case respBytes = <-running.report:
+		case <-time.After(reportTime):
+		case <-ctx.Done():
+		}
+	}
+	status := p.logCall(executed.Entry, respBytes)
+	locked := locking(ctx, session)
+	if executed.Ended != nil && !locked {
+		// The slot stays taken while the handler runs, but the client need not wait for that.
+		send([]byte(status))
+		<-executed.Ended
+	}
+	return callEnd(locked, status)
+}
+
+// locking reports whether the end of ctx, the context of session, means that the process locks.
+func locking(ctx context.Context, session *kitvaultproc.LongSession) bool {
+	return ctx.Err() != nil && errors.Is(session.Vault(func(*kitvaultproc.Held) error { return nil }), kitvault.ErrLocked)
+}
+
+// runningCall is a call its client can cancel and report on while it runs.
+type runningCall struct {
+	id     string
+	cancel context.CancelCauseFunc
+	report chan *int64
+}
+
+// startCall returns the context of a call, which ends deliveryTime before ctx or with it, and makes the call known
+// to tellCall until stop.
+func (p *process) startCall(ctx context.Context, session *kitvaultproc.LongSession) (*runningCall, context.Context,
+	func()) {
 	end, _ := ctx.Deadline() // the kit always sets one
-	callCtx, cancel := context.WithDeadline(ctx, end.Add(-deliveryTime))
-	defer cancel()
-	ended := make(chan struct{})
+	limited, release := context.WithDeadline(context.WithoutCancel(ctx), end.Add(-deliveryTime))
+	callCtx, cancel := context.WithCancelCause(limited)
+	call := &runningCall{id: rand.Text(), cancel: cancel, report: make(chan *int64, 1)}
+	p.calls.Store(call.id, call)
+	stopped, watched := make(chan struct{}), make(chan struct{})
 	go func() {
-		defer close(ended)
-		_, _ = io.Copy(io.Discard, session)
-		cancel()
+		defer close(watched)
+		select {
+		case <-stopped:
+		case <-ctx.Done():
+			if locking(ctx, session) {
+				cancel(ErrNotRunning)
+			}
+			cancel(context.Canceled)
+		}
 	}()
-	outcome := p.execute(callCtx, &Call{VaultDir: p.vaultDir, Request: request,
-		Secrets: &CallSecrets{process: p, session: session}})
-	_, err := session.Write(append(outcome, '\n'))
-	<-ended
-	return err
+	return call, callCtx, func() {
+		p.calls.Delete(call.id)
+		close(stopped)
+		<-watched
+		cancel(nil)
+		release()
+	}
+}
+
+// callRequest is what the client of a running call says about it: that it gave up, or the size of the response it
+// wrote, nil for none.
+type callRequest struct {
+	Call      string `json:"call"`
+	Cancel    bool   `json:"cancel,omitempty"`
+	RespBytes *int64 `json:"resp_bytes,omitempty"`
+}
+
+// tellCall hands a running call what its client says. A LongSession has no read that ends at a time limit, so this
+// is a request of its own.
+func (p *process) tellCall(_ context.Context, _ *kitvaultproc.Held, body json.RawMessage) (any, error) {
+	var req callRequest
+	if json.Unmarshal(body, &req) != nil {
+		return nil, errBadBody
+	}
+	value, ok := p.calls.Load(req.Call)
+	if !ok {
+		return nil, errBadBody
+	}
+	call := value.(*runningCall)
+	if req.Cancel {
+		call.cancel(context.Canceled)
+		return nil, nil
+	}
+	select {
+	case call.report <- req.RespBytes:
+	default:
+	}
+	return nil, nil
+}
+
+// logCall writes the entry of a call, without what its caller claims where that is no valid entry, and returns ""
+// or the code of what is wrong with it.
+func (p *process) logCall(entry invokelog.Fields, respBytes *int64) string {
+	if entry.Validate() != nil {
+		entry.Client = nil
+	}
+	if entry.Validate() != nil {
+		entry.Path, entry.Session, entry.ReqBytes = "cli", "", nil
+	}
+	sized := entry
+	if sized.RespBytes = respBytes; sized.Validate() == nil {
+		entry = sized
+	}
+	if entry.Validate() != nil {
+		return codeLogFailed
+	}
+	switch err := p.appendEntry(entry); {
+	case err == nil:
+		return ""
+	case invokelog.Flaw(err) != nil:
+		return codeExpiredLeft
+	case errors.Is(err, ErrNoLog):
+		return codeNoLog
+	}
+	return codeLogFailed
+}
+
+// callEnd is the answer that ends a call: codeCallLocked where the process locked during it, and after that the
+// status logCall returned. readCallEnd reads it.
+func callEnd(locked bool, status string) error {
+	if locked {
+		status = strings.TrimSuffix(codeCallLocked+"-"+status, "-")
+	}
+	if status == "" {
+		return nil
+	}
+	return &kitvaultproc.Error{Code: status}
+}
+
+func readCallEnd(code string) (locked bool, status string) {
+	status, locked = strings.CutPrefix(code, codeCallLocked)
+	return locked, strings.TrimPrefix(status, "-")
 }
 
 // CallSecrets hands one tool call that runs in the vault process the secrets of the one connection it is bound
@@ -101,6 +267,21 @@ func (s *CallSecrets) Get(ctx context.Context, credential, role string, scope va
 		return err
 	})
 	return result.Value, result.Found, err
+}
+
+// Approved returns vault.ErrApprovalRequired unless the vault approved the connection scope describes as it is now.
+func (s *CallSecrets) Approved(ctx context.Context, scope vault.Scope) error {
+	return s.section(ctx, scope, func(held *kitvaultproc.Held) error {
+		d, err := s.process.current(held)
+		if err != nil {
+			return err
+		}
+		defer d.wipe()
+		if !d.Bindings.Allows(scope, scope.Credential) {
+			return &kitvaultproc.Error{Code: codeApproval}
+		}
+		return nil
+	})
 }
 
 // StoreRefreshToken is Client.StoreRefreshToken within the process.

@@ -627,7 +627,7 @@ func (s *mcpServer) startToolCall(parent context.Context, message mcpMessage, cl
 	go func() {
 		defer s.wg.Done()
 		defer cancel()
-		call := &mcpCall{}
+		call := &mcpCall{session: s.session, reqBytes: ex.reqBytes}
 		result, err := s.runToolCall(call, func() (map[string]any, error) {
 			result, audit, err := s.callTool(requestContext, params.Name, params.Arguments, client, session, call)
 			s.writeAudit(audit)

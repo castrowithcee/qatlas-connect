@@ -17,6 +17,10 @@ func TestCallsInTheVaultProcess(t *testing.T) {
 		"MCP session log":                        TestMCPSessionLogRecordsBaselineNavigationAndInvokes,
 		"MCP session log content":                TestMCPSessionLogHoldsNoContent,
 		"MCP session log failure":                TestMCPSessionLogFailureLeavesResponsesAsTheyAre,
+		"ends of a wait":                         TestWaitExitCodeNamesHowTheWaitEnded,
+		"limits of a wait":                       TestWaitKeepsTheInvokeLimitAndRefusesWhatItCannotRun,
+		"log failure of a wait":                  TestWaitReportsAnUnwritableLog,
+		"interrupted wait":                       TestInterruptedWaitExitsWithItsOwnCode,
 		"panic over MCP":                         TestMCPPanicEndsOnlyItsCall,
 		"panic over the CLI":                     TestInvokeCommandReportsAPanic,
 		"HTML characters":                        TestOutputsKeepHTMLCharactersReadable,
@@ -49,7 +53,7 @@ func TestProviderConformanceInTheVaultProcess(t *testing.T) {
 	wantNoSecretAsked(t, serveCalls(t, seedEncryptedVault(t, conformanceVault, "unused", "token-id", canaryVault, "s3cret-phrase")))
 	want := int32(0)
 	for _, descriptor := range sharedRegistry().All() {
-		if descriptor.LocalFiles == "" && !takesSecretRef(descriptor) {
+		if descriptor.LocalFiles == "" {
 			want++
 		}
 	}

@@ -67,6 +67,8 @@ type Value struct {
 	Checked []string
 	// Sealed is set for a secret read from an encrypted vault; see Sealed for the request it was read for.
 	Sealed bool
+	// FromCaller is set in the vault process for a value the caller sent with its call; see TakeValues.
+	FromCaller bool
 }
 
 // MissingSecretError reports that a credential does not yield a secret for a role. It is a usage problem.
@@ -504,6 +506,12 @@ func (r *Resolver) WithVault(v *vault.Vault, ask vault.PassphraseFunc) *Resolver
 	return r
 }
 
+// WithStore makes r read and write store in place of the system credential store. It returns r.
+func (r *Resolver) WithStore(store Store) *Resolver {
+	r.store = store
+	return r
+}
+
 // OpenWithMachineKey lets a read find the vault open where no vault process holds it, as the vault's own
 // settings allow: the vault of the configuration at configPath, the one of r, then opens with its machine key
 // and starts its vault process (see vaultproc.OpenWithMachineKey). It returns r.
@@ -535,7 +543,7 @@ func (r *Resolver) Resolve(ctx context.Context, credential string, cred config.C
 		// configured at all. The message names the stage, never the text behind the key.
 		checked = append(checked, stage(SourceEnv, "not named"))
 	case value != "":
-		return r.deliver(ctx, role, value, SourceEnv, false, checked), nil
+		return r.fromVariable(ctx, credential, role, value, checked)
 	default:
 		checked = append(checked, stage(SourceEnv, "not set"))
 	}
@@ -718,6 +726,9 @@ func (r *Resolver) resolveForwardedField(ctx context.Context, ref ForwardRef, fi
 		}
 		return value, nil
 	case config.CredentialTypeKeyring:
+		if err := r.allowFromCaller(ctx, ref.Name, field); err != nil {
+			return "", err
+		}
 		value, state := r.fromStore(ctx, StoreKey(ref.Name, field))
 		if state != StoreHolds || value == "" {
 			if state == StoreHolds {

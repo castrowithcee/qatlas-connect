@@ -409,6 +409,7 @@ func answerError(err error) error {
 var appErrors = map[string]error{
 	codeApproval:          vault.ErrApprovalRequired,
 	codeNoLog:             ErrNoLog,
+	codeExpiredLeft:       &invokelog.RetentionError{Err: errExpiredLeft},
 	codeLogFailed:         errors.New("the vault process could not write the invocation log"),
 	codeNoNames:           ErrNoNames,
 	codeNamesFailed:       errors.New("the vault process could not read the names of the vault"),

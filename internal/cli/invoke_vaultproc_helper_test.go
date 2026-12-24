@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -82,8 +83,8 @@ func loadVaultFixture(path string) (*capability.Registry, *config.Config, error)
 }
 
 // vaulted leaves a fixture as it is unless callsInVault is set. Then the credentials of the configuration at path
-// move to an encrypted vault, with the values of the variables an env credential names, and a vault process serves it that runs calls with registry;
-// a client that asks it for a secret fails the test. A second call for the same path only replaces the registry.
+// move to an encrypted vault, with the values of the variables an env credential names, and a vault process serves
+// it that runs calls with registry; a client that asks it for a secret fails the test. A second call for the same path only replaces the registry.
 func vaulted(t *testing.T, registry *capability.Registry, path string) string {
 	t.Helper()
 	if !callsInVault {
@@ -101,7 +102,7 @@ func vaulted(t *testing.T, registry *capability.Registry, path string) string {
 	v := seedEncryptedVault(t, filepath.Dir(path), "unused", "token-id", canaryVault, "s3cret-phrase")
 	for name, credential := range cfg.Credentials {
 		for role, variable := range credential.Values {
-			if err := v.Set(name, role, os.Getenv(variable), nil); err != nil {
+			if err := v.Set(name, role, cmp.Or(os.Getenv(variable), "unused"), nil); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -132,22 +133,30 @@ func approveFixture(t *testing.T, v *vault.Vault, registry *capability.Registry,
 // secrets clients ask for.
 func serveCalls(t *testing.T, v *vault.Vault) *atomic.Int32 {
 	t.Helper()
+	_, asked := serveCallsWith(t, v, vaultproc.ServerOptions{})
+	return asked
+}
+
+// serveCallsWith is serveCalls with the times of opts.
+func serveCallsWith(t *testing.T, v *vault.Vault, opts vaultproc.ServerOptions) (*vaultproc.Server, *atomic.Int32) {
+	t.Helper()
 	snap, err := v.Snapshot()
 	if err != nil {
 		t.Fatalf("Snapshot() = %v", err)
 	}
 	asked := &atomic.Int32{}
-	server, err := vaultproc.NewServer(v.Dir(), snap, vaultproc.ServerOptions{KeepLog: true, RetentionDays: 90,
-		Execute: executeInvokes(loadVaultFixture), OnRequest: func(op string) {
-			if op == "get" {
-				asked.Add(1)
-			}
-		}})
+	opts.KeepLog, opts.RetentionDays, opts.Execute = true, 90, executeInvokes(loadVaultFixture)
+	opts.OnRequest = func(op string) {
+		if op == "get" {
+			asked.Add(1)
+		}
+	}
+	server, err := vaultproc.NewServer(v.Dir(), snap, opts)
 	if err != nil {
 		t.Fatalf("NewServer() = %v", err)
 	}
 	t.Cleanup(func() { _ = server.Close() })
-	return asked
+	return server, asked
 }
 
 // wantNoSecretAsked fails the test at its end when a client asked the vault process for a secret.
