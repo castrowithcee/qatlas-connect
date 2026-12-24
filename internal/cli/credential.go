@@ -134,7 +134,7 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 	// The value is registered before anything can fail, so no later message can carry it.
 	opts.Redactor.Add(value)
 
-	_, err = credentialService(opts, secrets).SetSecret(cfg, manage.SecretWrite{
+	_, err = credentialService(opts, secrets).SetSecret(contextOrBackground(c.Context()), cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: offerVaultPassphrase,
 		Approval: manage.ApprovalNone,
 	})

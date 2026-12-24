@@ -130,7 +130,7 @@ func TestManagementChangesReachTheRunningVaultProcess(t *testing.T) {
 	w.wantUnapproved(t, "mail")
 	w.approve(t, "mail", "spare")
 
-	if _, err := w.svc.SetSecret(w.load(), w.write("mail-key", "synthetic-changed")); err != nil {
+	if _, err := w.svc.SetSecret(context.Background(), w.load(), w.write("mail-key", "synthetic-changed")); err != nil {
 		t.Fatal(err)
 	}
 	w.want(t, "mail", "synthetic-changed")
@@ -224,7 +224,7 @@ func TestASecretStoredWhileLockedIsServedAfterTheUnlock(t *testing.T) {
 		t.Fatalf("Lock() = %v", err)
 	}
 	w.use(vault.New(w.dir))
-	if _, err := w.svc.SetSecret(w.load(), w.write("mail-key", "synthetic-queued")); err != nil {
+	if _, err := w.svc.SetSecret(context.Background(), w.load(), w.write("mail-key", "synthetic-queued")); err != nil {
 		t.Fatalf("SetSecret() on the locked vault = %v", err)
 	}
 	if state, err := w.v.State(); err != nil || state != vault.StateLocked {

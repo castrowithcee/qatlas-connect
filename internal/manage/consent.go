@@ -479,7 +479,7 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 		return ConsentOutcome{}, err
 	}
 	out := ConsentOutcome{Connections: c.connections, MissingScopes: c.missingScopes(token.Scopes)}
-	_, err = c.svc.SetSecret(c.cfg, SecretWrite{
+	_, err = c.svc.SetSecret(ctx, c.cfg, SecretWrite{
 		Name: c.credential, Entry: c.entry, Role: config.RoleRefreshToken, Value: token.Refresh,
 		Approval: ApprovalNone,
 	})

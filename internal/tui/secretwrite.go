@@ -15,7 +15,7 @@ func setSecretOf(svc *manage.Service, cfg *config.Config, w manage.SecretWrite) 
 	if err := checkUnchanged(svc, cfg, w.Name); err != nil {
 		return manage.SecretOutcome{}, err
 	}
-	return svc.SetSecret(cfg, w)
+	return svc.SetSecret(context.Background(), cfg, w)
 }
 
 // deleteSecretOf is manage.Service.DeleteSecret behind checkUnchanged.

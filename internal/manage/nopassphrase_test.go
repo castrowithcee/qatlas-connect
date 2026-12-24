@@ -78,7 +78,7 @@ func vaultAccesses(plain string) map[string]func(t *testing.T, w *importWorld) e
 		},
 		"set secret": func(t *testing.T, w *importWorld) error {
 			cfg := w.load()
-			_, err := w.svc.SetSecret(cfg, SecretWrite{Name: "spare-key",
+			_, err := w.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "spare-key",
 				Entry: cfg.Credentials["spare-key"], Role: "api-key", Value: writtenValue, Offer: never})
 
 			return err
@@ -149,7 +149,7 @@ func TestVaultWithoutAPassphraseLeavesOtherWorkAlone(t *testing.T) {
 	w := newImportWorld(t, transferSource)
 	vaulttest.Unencrypted(t, w.dir, vaulttest.Secret{Credential: "spare-key", Role: "api-key", Value: secOldVault})
 	cfg := w.load()
-	if _, err := w.svc.SetSecret(cfg, SecretWrite{Name: "mail-key", Entry: cfg.Credentials["mail-key"],
+	if _, err := w.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "mail-key", Entry: cfg.Credentials["mail-key"],
 		Role: "api-key", Value: writtenValue}); err != nil {
 		t.Errorf("SetSecret() of a keyring credential = %v", err)
 	}

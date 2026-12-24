@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"context"
 	"reflect"
 	"testing"
 
@@ -113,7 +114,7 @@ func TestReplacingASecretKeepsTheConnectionApproved(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := New(nil, &vaultSecrets{fakeSecrets: *newFakeSecrets(), v: v}, connlog.SurfaceTUI, nil).WithVaultProcessSupport(false)
-	out, err := svc.SetSecret(cfg, SecretWrite{Name: "c-a", Entry: cfg.Credentials["c-a"],
+	out, err := svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "c-a", Entry: cfg.Credentials["c-a"],
 		Role: "token-id", Value: "synthetic-new", Approval: ApprovalSweepNewlyOpened})
 
 	if err != nil {

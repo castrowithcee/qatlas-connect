@@ -2,6 +2,7 @@ package manage
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"maps"
 	"os"
@@ -477,7 +478,7 @@ func TestVaultWritesRecordTheCredentialID(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved.Credentials["older"] = config.Credential{Type: config.CredentialTypeVault, ID: "0123456789abcdef0123456789abcdef"}
-	if _, err := svc.SetSecret(saved, SecretWrite{Name: "older", Entry: saved.Credentials["older"],
+	if _, err := svc.SetSecret(context.Background(), saved, SecretWrite{Name: "older", Entry: saved.Credentials["older"],
 		Role: "key-secret", Value: "y"}); err != nil {
 		t.Fatalf("SetSecret() = %v", err)
 	}

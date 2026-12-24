@@ -155,9 +155,10 @@ func (s *Service) SaveConfig(before, after *config.Config, base config.Revision)
 // file no longer has base, nothing is written, no secret and no configuration, and the error is a
 // *config.ConflictError. Only secrets this call wrote are ever rolled back: a role that held a value before
 // gets it back, one that held none is removed. In the keyring the previous values are read before the first
-// write, and one that cannot be read, other than by being absent, fails the commit with nothing written. The
-// vault hands out the undo of each write itself, which needs no passphrase. A role missing from values is
-// skipped. offer is asked for a passphrase only when a vault secret here would be the vault's very first.
+// write, and one that cannot be read, other than by being absent, fails the commit with nothing written, as does
+// one that a similarly named credential may share (see keepSharedKey). The vault hands out the undo of each
+// write itself, which needs no passphrase. A role missing from values is skipped. offer is asked for a
+// passphrase only when a vault secret here would be the vault's very first.
 func (s *Service) CommitSecrets(cfg *config.Config, base config.Revision, credential string, toVault bool,
 	roles []string, values map[string]string, offer vault.PassphraseFunc) error {
 	return s.commitSecretSets(cfg, base, []secretSet{{credential: credential, toVault: toVault, roles: roles,
@@ -210,9 +211,9 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 				if _, ok := set.values[role]; !ok {
 					continue
 				}
-				prev, err := s.previousKeyringSecret(set.credential, role)
+				prev, err := s.replacedKeyringSecret(cfg, set.credential, role)
 				if err != nil {
-					return fmt.Errorf("reading the stored secret of %s.%s before replacing it: %w", set.credential, role, err)
+					return err
 				}
 				previous[set.credential+"/"+role] = prev
 			}
@@ -236,7 +237,7 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 				if set.toVault {
 					undo, writeErr = s.secrets.SetVaultUndoable(set.credential, cfg.Credentials[set.credential].ID, role, value, offer)
 				} else {
-					writeErr = s.secrets.Set(set.credential, role, value)
+					writeErr = s.replaceKeyringSecret(cfg, set.credential, role, value, prev)
 					undo = s.keyringUndo(set.credential, role, prev)
 				}
 				if writeErr != nil {
@@ -257,6 +258,33 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 type previousSecret struct {
 	value string
 	had   bool
+}
+
+// replacedKeyringSecret is previousKeyringSecret for a value about to be replaced, which must not be one that
+// another credential may share.
+func (s *Service) replacedKeyringSecret(cfg *config.Config, credential, role string) (previousSecret, error) {
+	if err := s.keepSharedKey(context.Background(), cfg, credential, role, "saved"); err != nil {
+		return previousSecret{}, err
+	}
+	prev, err := s.previousKeyringSecret(credential, role)
+	if err != nil {
+		return prev, fmt.Errorf("reading the stored secret of %s.%s before replacing it: %w", credential, role, err)
+	}
+	return prev, nil
+}
+
+// replaceKeyringSecret stores value in place of prev. A key that changed since prev was read, by the write of
+// a credential spelled alike in the same commit, is one key for both and is not overwritten.
+func (s *Service) replaceKeyringSecret(cfg *config.Config, credential, role, value string, prev previousSecret) error {
+	if spelledAlike(cfg, credential) {
+		if now, err := s.previousKeyringSecret(credential, role); err != nil {
+			return err
+		} else if now != prev {
+			return fmt.Errorf("the system keyring keeps one %s for %q and a credential whose name differs only in "+
+				"upper and lower case; rename one of them first", role, credential)
+		}
+	}
+	return s.secrets.Set(credential, role, value)
 }
 
 // previousKeyringSecret reads the value role holds for credential in the system keyring. An absent entry is

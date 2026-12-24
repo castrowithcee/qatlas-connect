@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -413,7 +414,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 	s.registerSecret(value)
 
 	// Replacing a vault secret here approves no connection: nobody gave an approval for it.
-	_, err = s.svc.SetSecret(cfg, manage.SecretWrite{
+	_, err = s.svc.SetSecret(context.Background(), cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: vaultOfferFromForm(r),
 		Approval: manage.ApprovalNone,
 	})
