@@ -143,6 +143,9 @@ const maxLogText = 256
 
 // logRow is one line of a day file as the table shows it. cells and values are already made safe to print.
 type logRow struct {
+	// id is the date of the day file and the line in it, which stay the same as long as the line does: only
+	// whole day files are ever deleted.
+	id     string
 	date   string
 	line   invokelog.LineResult
 	status logStatus
@@ -179,11 +182,13 @@ type logView struct {
 	err  string
 	note string
 
-	rows  []logRow
+	rows []logRow
+	// rowAt is the index in rows by the id of a row, made with every fill.
+	rowAt map[string]int
 	worst logStatus
 	// filters holds the value each filter keeps, "" for all.
 	filters [logFilterCount]string
-	// list shows the rows the filters keep, by their index in rows, and holds the search over them; it is made
+	// list shows the rows the filters keep, by their id, and holds the search over them; it is made
 	// anew when the language changed from listLang.
 	list     *kit.List
 	listLang i18n.Lang
@@ -208,8 +213,8 @@ type logView struct {
 	// frame, counted from the left of its line.
 	bar        *kit.FilterBar
 	barTargets []kit.Target
-	// detail is the index of the row the detail screen shows.
-	detail int
+	// detail is the id of the row the detail screen shows.
+	detail string
 }
 
 func newLogView(now time.Time) *logView {
@@ -219,12 +224,25 @@ func newLogView(now time.Time) *logView {
 	return lv
 }
 
-func (lv *logView) row(name string) *logRow {
-	i, err := strconv.Atoi(name)
-	if err != nil || i < 0 || i >= len(lv.rows) {
+// row is the row with the id, nil where the log holds it no more.
+func (lv *logView) row(id string) *logRow {
+	i, ok := lv.rowAt[id]
+	if !ok {
 		return nil
 	}
 	return &lv.rows[i]
+}
+
+// leaveGoneLogEntry goes back to the rows where a load found the entry of the detail no more.
+func (m *Model) leaveGoneLogEntry() {
+	lv := m.logs
+	if m.screen != screenLogDetail || lv.row(lv.detail) != nil {
+		return
+	}
+	m.screen = screenLogs
+	if lv.err == "" {
+		m.say(tr(tLogEntryGone))
+	}
 }
 
 // dateText is the text of the date field of the bar: the day, or from and to.
@@ -367,7 +385,7 @@ func (m *Model) handleLogsLoaded(msg logsLoadedMsg) tea.Cmd {
 	}
 	lv.rows, lv.worst, lv.text = nil, logVerified, nil
 	for _, day := range msg.days {
-		for _, line := range day.Lines {
+		for i, line := range day.Lines {
 			// An undated line cannot be assigned to a local day. Keep it with its overlapping UTC
 			// file so the selected view still shows its verification status.
 			if line.Parsed && !line.Entry.Time.IsZero() &&
@@ -375,7 +393,7 @@ func (m *Model) handleLogsLoaded(msg logsLoadedMsg) tea.Cmd {
 					(msg.to != "" && line.Entry.Time.In(time.Local).Format(logDateLayout) > msg.to)) {
 				continue
 			}
-			row := m.logRowOf(day.Date, line, msg.from != msg.to || msg.from == "")
+			row := m.logRowOf(day.Date, i+1, line, msg.from != msg.to || msg.from == "")
 			lv.worst = max(lv.worst, row.status)
 			lv.rows = append(lv.rows, row)
 		}
@@ -390,9 +408,9 @@ func (m *Model) handleLogsLoaded(msg logsLoadedMsg) tea.Cmd {
 	return nil
 }
 
-// logRowOf builds the row of one line. withDate puts the local day in front of the time.
-func (m *Model) logRowOf(date string, line invokelog.LineResult, withDate bool) logRow {
-	row := logRow{date: date, line: line, status: statusOf(line)}
+// logRowOf builds the row of the line with the number in the day file of date. withDate puts the local day in front of the time.
+func (m *Model) logRowOf(date string, number int, line invokelog.LineResult, withDate bool) logRow {
+	row := logRow{id: date + "/" + strconv.Itoa(number), date: date, line: line, status: statusOf(line)}
 	e := line.Entry
 	when, way, client, tool, conn, effect, result, dur, size := tr(tLogUTCFile, date), "-", "-", "-", "-", "-", "-", "", "-"
 	switch {
@@ -570,8 +588,8 @@ func (m *Model) updateLogs(key tea.KeyPressMsg) tea.Cmd {
 		case logFocusTabs:
 			lv.setFocus(logFocusRows, false)
 		case logFocusRows:
-			if i, ok := lv.markedRow(); ok && !lv.stats && !lv.heat {
-				lv.detail = i
+			if id, ok := lv.list.Selected(); ok && !lv.stats && !lv.heat {
+				lv.detail = string(id)
 				lv.text = nil
 				m.screen = screenLogDetail
 				m.clearMessages()

@@ -138,9 +138,7 @@ func newConsentFixture(t *testing.T) *consentFixture {
 	}
 	f.svc = New(store, f.secrets, connlog.SurfaceCLI, f.red).WithVaultProcessSupport(false).
 		WithConsentSource(func(id string) (provider.OAuth, bool) { return oauth, id == "sample" })
-	session := NewAdminSession(true, nil)
-	session.Grant(0)
-	f.proof, _ = session.Authorize(0)
+	f.proof = grantedProof(t)
 	return f
 }
 

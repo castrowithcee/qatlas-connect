@@ -81,7 +81,7 @@ func uploadFixture(t *testing.T, calls *int) (*capability.Registry, string) {
 	if err := registry.Register("fake", capability.Operation{Descriptor: d, Handler: handler}); err != nil {
 		t.Fatal(err)
 	}
-	return registry, path
+	return registry, vaulted(t, registry, path)
 }
 
 func uploadArguments(t *testing.T, length int) string {
@@ -110,7 +110,7 @@ func TestInlineContentAtSchemaLimitReachesTheHandlerOverStdinAndMCP(t *testing.T
 	invoke := func(arguments string) (int, string) {
 		var stdout, stderr bytes.Buffer
 		opts := &Options{Input: strings.NewReader(arguments), Redactor: &redact.Redactor{},
-			Secrets: secret.NewWith(nil, nil, nil, nil)}
+			Secrets: callSecrets(path, nil)}
 		code := run(newRootCommand(opts, registry), opts,
 			[]string{"invoke", "fake.files.create", "--config", path}, &stdout, &stderr)
 		return code, stderr.String()
@@ -129,7 +129,7 @@ func TestInlineContentAtSchemaLimitReachesTheHandlerOverStdinAndMCP(t *testing.T
 			arguments + `}}}` + "\n"
 	}
 	responses, _ := runMCPWithOptions(t, registry, call("1", atLimit)+call("2", over), &Options{
-		Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil)})
+		Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil)})
 	if result := toolResultFrom(t, responses["1"]); result.IsError || calls != 2 {
 		t.Fatalf("MCP at limit: result=%+v calls=%d", result, calls)
 	}

@@ -9,6 +9,7 @@ screens: [setup/summary]
 This step shows what the setup will write. Nothing is written before you save here.
 
 - Each line names one decision: the provider, the service, the credential, the connection, its targets, any exclusions (parts that must stay out of reach), its description and its access. A service or credential is marked `new` or `existing, unchanged`.
+- A service with server addresses lists each with its name, server, port and encryption.
 - For secrets, the summary names where each one goes. It never shows a value.
 - Where the screen has room, a link points to the setup guide of the provider, which tells you which rights its token needs.
 

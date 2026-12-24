@@ -369,9 +369,8 @@ func (s *Server) roleState(credential string, cred config.Credential, role strin
 // handleReplaceRole replaces the stored secret of one role of one existing credential, without touching any
 // other role and without changing the configuration file: a keyring or vault credential's roles are never
 // named in it. A vault write follows the exact path 'qconnect credential set' already takes for a vault
-// credential (secrets.SetVault, then a vault process outside this run is told); it never sweeps any
-// connection approval, the same restraint the CLI already keeps, so replacing a secret here never grants an
-// approval nobody gave.
+// credential (secrets.SetVault); it never sweeps any connection approval, the same restraint the CLI already
+// keeps, so replacing a secret here never grants an approval nobody gave.
 func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
 		return
@@ -416,7 +415,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 	s.registerSecret(value)
 
 	// Replacing a vault secret here approves no connection: nobody gave an approval for it.
-	out, err := s.svc.SetSecret(context.Background(), cfg, manage.SecretWrite{
+	_, err = s.svc.SetSecret(context.Background(), cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: vaultOfferFromForm(r),
 		Approval: manage.ApprovalNone,
 	})
@@ -424,13 +423,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request) {
 		fail(s.redact(err.Error()))
 		return
 	}
-	warning := out.ProcessWarning
-
-	target := "/credentials/" + url.PathEscape(name) + "?replaced=" + url.QueryEscape(role)
-	if warning != "" {
-		target += "&warning=" + url.QueryEscape(warning)
-	}
-	s.redirect(w, r, target)
+	s.redirect(w, r, "/credentials/"+url.PathEscape(name)+"?replaced="+url.QueryEscape(role))
 }
 
 // vaultOfferFromForm reads a masked vault passphrase form's two fields, the same offer 'qconnect credential
@@ -629,14 +622,14 @@ The vault needs a passphrase then: type it twice. Without one nothing is stored.
 {{end}}
 </select>
 </div>
-<div class="field">
+{{template "service-fields" .Service}}<div class="field">
 <label for="svcname">New service name</label>
 <input id="svcname" type="text" name="svcname" value="{{.Form.SvcName}}" autocomplete="off">
 </div>
-<div class="field">
+{{if .Service.BaseURL}}<div class="field">
 <label for="svcbaseurl">New service base URL</label>
 <input id="svcbaseurl" type="text" name="svcbaseurl" value="{{.Form.SvcBaseURL}}" autocomplete="off">
-</div>
+</div>{{end}}{{template "new-address-fields" .Service}}
 </section>
 
 <section class="section" aria-labelledby="credential-heading">
@@ -674,7 +667,7 @@ The vault needs a passphrase then: type it twice. Without one nothing is stored.
 <label for="targets">Targets</label>
 <input id="targets" type="text" name="targets" value="{{.Form.Targets}}" autocomplete="off">
 <p class="hint">{{.TargetHint}}</p>
-{{with .Dialog}}<div id="target-dialog" class="target-dialog" hidden data-csrf="{{.CSRF}}" data-list-url="{{path .ListURL}}" data-resolve-url="{{path .ResolveURL}}" data-overview-url="{{path "/"}}" data-levels="{{.Levels}}" data-multiple="{{.Multiple}}" data-noun="{{.Noun}}" data-excludes="{{$.Excludes}}"></div>
+{{with .Dialog}}<div id="target-dialog" class="target-dialog" hidden data-csrf="{{.CSRF}}" data-cfgver="{{.Version}}" data-list-url="{{path .ListURL}}" data-resolve-url="{{path .ResolveURL}}" data-overview-url="{{path "/"}}" data-levels="{{.Levels}}" data-multiple="{{.Multiple}}" data-noun="{{.Noun}}" data-excludes="{{$.Excludes}}"></div>
 <script src="{{path .Script}}"></script>{{end}}
 </div>
 {{if .Excludes}}<div class="field">
@@ -771,7 +764,7 @@ The vault needs a passphrase then: type it twice. Without one nothing is stored.
 <input type="hidden" name="provider" value="{{.Form.Provider}}">
 <input type="hidden" name="service" value="{{.Form.Service}}">
 <input type="hidden" name="svcname" value="{{.Form.SvcName}}">
-<input type="hidden" name="svcbaseurl" value="{{.Form.SvcBaseURL}}">
+<input type="hidden" name="svcbaseurl" value="{{.Form.SvcBaseURL}}">{{template "address-hidden" .Form.Addresses}}
 <input type="hidden" name="credential" value="{{.Form.Credential}}">
 <input type="hidden" name="credname" value="{{.Form.CredName}}">
 <input type="hidden" name="credstorage" value="{{.Form.CredStorage}}">
@@ -854,6 +847,7 @@ The vault needs a passphrase then: type it twice. Without one nothing is stored.
 <tbody>
 <tr><th scope="row">Provider</th><td>{{.Provider}}</td></tr>
 <tr><th scope="row">Service</th><td>{{.Service}}</td></tr>
+<tr><th scope="row">Address</th><td>{{range $i, $a := .Addresses}}{{if $i}}<br>{{end}}{{$a}}{{end}}</td></tr>
 <tr><th scope="row">Credential</th><td>{{.Credential}}</td></tr>
 <tr><th scope="row">Targets</th><td>{{.Targets}}</td></tr>
 {{if .Exclude}}<tr><th scope="row">Exclusions</th><td>{{.Exclude}}</td></tr>

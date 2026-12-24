@@ -19,6 +19,10 @@ import (
 // tool with default fields, Fields lists only those and SelectableFields names the other top-level members,
 // which fields or full returns. It is left out otherwise.
 //
+// For a tool with described fields, Fields lists only those and the other top-level members of the result.
+// UntrustedFields and TruncatableFields name the undescribed entry members that carry untrusted data or can
+// be cut.
+//
 // The provider is the prefix of the ID, the tags serve the search that found the tool, and whether a tool
 // needs a tools list that names it only decides which connections offer it, which the connections beside
 // the contract answer; these, the types of the result fields, and both schemas stay in the complete
@@ -36,7 +40,10 @@ type CompactDescriptor struct {
 	Arguments        []ArgumentRow           `json:"arguments"`
 	Fields           []capability.Field      `json:"fields"`
 	SelectableFields []string                `json:"selectable_fields,omitempty"`
-	Examples         []capability.Example    `json:"examples"`
+
+	UntrustedFields   []string             `json:"untrusted_fields,omitempty"`
+	TruncatableFields []string             `json:"truncatable_fields,omitempty"`
+	Examples          []capability.Example `json:"examples"`
 }
 
 // ArgumentRow is one argument of a compact contract, derived from the input schema. A member of an object
@@ -100,6 +107,7 @@ func Compact(d capability.Descriptor) CompactDescriptor {
 		}
 		fields = shown
 	}
+	fields, untrusted, cut := describedOnly(d, fields)
 
 	return CompactDescriptor{
 		ID: d.ID, Version: d.Version, Title: d.Title, Description: d.Description,
@@ -107,7 +115,8 @@ func Compact(d capability.Descriptor) CompactDescriptor {
 		OpenWorld: d.Risk.OpenWorld, DataSensitivity: d.Risk.DataSensitivity,
 		Arguments: arguments, Fields: fields,
 		SelectableFields: selectable,
-		Examples:         append([]capability.Example{}, d.Examples...),
+		UntrustedFields:  untrusted, TruncatableFields: cut,
+		Examples: append([]capability.Example{}, d.Examples...),
 	}
 }
 

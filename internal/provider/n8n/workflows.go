@@ -85,7 +85,7 @@ var workflowsList = capability.Descriptor{
 	Title:   "List n8n workflows",
 	Description: "List the workflows of the bound n8n instance in full, as workflows.get reports each one, " +
 		"restricted to its project and workflow allow-lists when it has them; page by page with an opaque cursor",
-	Tags:     []string{"n8n", "workflows", "list", "automation"},
+	Tags: []string{"n8n", "workflows", "list", "automation"}, DescribedFields: workflowsListDescribed,
 	Risk:     n8nReadRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +

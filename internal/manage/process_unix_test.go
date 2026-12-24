@@ -73,32 +73,6 @@ func processFixture(t *testing.T, refuse bool) (*fixture, *vaultproc.Client) {
 	return f, client
 }
 
-func TestSyncVaultProcessHandsTheChangeOn(t *testing.T) {
-	f, _ := processFixture(t, false)
-	warning := f.svc.SyncVaultProcess(context.Background(), func(ctx context.Context, c *vaultproc.Client) error {
-		return c.Set(ctx, "cred", "role", "value-1234")
-	})
-	if warning != "" {
-		t.Errorf("SyncVaultProcess() = %q, want none", warning)
-	}
-}
-
-func TestSyncVaultProcessWarnsRedacted(t *testing.T) {
-	f, _ := processFixture(t, true)
-	change := func(ctx context.Context, c *vaultproc.Client) error { return c.Set(ctx, "cred", "role", "value-1234") }
-	plain := f.svc.SyncVaultProcess(context.Background(), change)
-	const lead = "warning: the vault holds the change, but the vault process that holds it unlocked could not take it " +
-		"and still answers with what it held before: "
-	if !strings.HasPrefix(plain, lead) || !strings.Contains(plain, refusal) {
-		t.Fatalf("SyncVaultProcess() = %q, want the warning with the process error", plain)
-	}
-	f.red.Add(refusal)
-	redacted := f.svc.SyncVaultProcess(context.Background(), change)
-	if strings.Contains(redacted, refusal) || !strings.Contains(redacted, redact.Marker) || !strings.HasPrefix(redacted, lead) {
-		t.Errorf("SyncVaultProcess() = %q, want the warning redacted", redacted)
-	}
-}
-
 func TestLockVaultProcess(t *testing.T) {
 	t.Run("locks", func(t *testing.T) {
 		f, client := processFixture(t, false)
@@ -145,35 +119,4 @@ func TestLockVaultProcess(t *testing.T) {
 			t.Errorf("LockVaultProcess() without a process = %q", got)
 		}
 	})
-}
-
-// A vault credential's secrets are handed on to the process after the save; keyring secrets never are.
-func TestCommitSecretsSyncsTheVaultProcessOnlyForVaultSecrets(t *testing.T) {
-	f, _ := processFixture(t, true)
-	cand, rev := f.candidate(t, "viavault")
-	warning, err := f.svc.CommitSecrets(cand, rev, "viavault", true, []string{"a"}, map[string]string{"a": "value-1234"}, nil)
-	if err != nil {
-		t.Fatalf("CommitSecrets() = %v", err)
-	}
-	if !strings.HasPrefix(warning, "warning: the vault holds the change") {
-		t.Errorf("warning = %q, want the vault process warning", warning)
-	}
-	f.red.Add(refusal)
-	cand, rev = f.candidate(t, "viavault2")
-	warning, err = f.svc.CommitSecrets(cand, rev, "viavault2", true, []string{"a"}, map[string]string{"a": "value-1234"}, nil)
-	if err != nil || strings.Contains(warning, refusal) || !strings.Contains(warning, redact.Marker) {
-		t.Errorf("CommitSecrets() = %q, %v, want the warning redacted", warning, err)
-	}
-
-	cand, rev = f.candidate(t, "viakeyring")
-	warning, err = f.svc.CommitSecrets(cand, rev, "viakeyring", false, []string{"a"}, map[string]string{"a": "value-1234"}, nil)
-	if err != nil || warning != "" {
-		t.Errorf("CommitSecrets() keyring = %q, %v, want no vault process involvement", warning, err)
-	}
-	// Nothing written (no role given) for a vault credential also hands nothing on.
-	cand, rev = f.candidate(t, "empty")
-	warning, err = f.svc.CommitSecrets(cand, rev, "empty", true, nil, nil, nil)
-	if err != nil || warning != "" {
-		t.Errorf("CommitSecrets() without secrets = %q, %v", warning, err)
-	}
 }

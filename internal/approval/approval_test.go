@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"reflect"
@@ -66,9 +65,9 @@ func TestPendingAndApproveAll(t *testing.T) {
 		}
 	}
 
-	approved, warning, err := Approve(context.Background(), cfg, v, nil)
-	if err != nil || warning != "" || !reflect.DeepEqual(approved, []string{"wiki-read", "wiki-write"}) {
-		t.Fatalf("Approve() = %v, %q, %v", approved, warning, err)
+	approved, err := Approve(cfg, v, nil)
+	if err != nil || !reflect.DeepEqual(approved, []string{"wiki-read", "wiki-write"}) {
+		t.Fatalf("Approve() = %v, %v", approved, err)
 	}
 	if report, err := Pending(cfg, v); err != nil || len(report.Open) != 0 || len(report.Stale) != 0 {
 		t.Fatalf("Pending() after Approve() = %+v, %v, want nothing open", report, err)
@@ -87,7 +86,7 @@ func TestPendingAndApproveAll(t *testing.T) {
 // approves that one alone.
 func TestPendingNamesWhatChanged(t *testing.T) {
 	cfg, v := fixture(t)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	cfg.Services["wiki"] = config.Service{Provider: "bookstack", BaseURL: "https://moved.example.invalid"}
@@ -121,7 +120,7 @@ func TestPendingNamesWhatChanged(t *testing.T) {
 		t.Errorf("Pending() before of wiki-write = %+v, want the approved scope", report.Open[1].Before)
 	}
 
-	approved, _, err := Approve(context.Background(), cfg, v, []string{"wiki-write", "wiki-write"})
+	approved, err := Approve(cfg, v, []string{"wiki-write", "wiki-write"})
 	if err != nil || !reflect.DeepEqual(approved, []string{"wiki-write"}) {
 		t.Fatalf("Approve(wiki-write) = %v, %v", approved, err)
 	}
@@ -130,7 +129,7 @@ func TestPendingNamesWhatChanged(t *testing.T) {
 	}
 
 	for _, name := range []string{"wiki-empty", "wiki-desk", "unknown"} {
-		if _, _, err := Approve(context.Background(), cfg, v, []string{name}); !errors.Is(err, ErrUnknownConnection) {
+		if _, err := Approve(cfg, v, []string{name}); !errors.Is(err, ErrUnknownConnection) {
 			t.Errorf("Approve(%s) = %v, want ErrUnknownConnection", name, err)
 		}
 	}
@@ -139,7 +138,7 @@ func TestPendingNamesWhatChanged(t *testing.T) {
 // A credential stored anew under the same name is reported as a changed credential.
 func TestPendingNamesACredentialStoredAnew(t *testing.T) {
 	cfg, v := fixture(t)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := v.Delete("reader", "token", nil); err != nil {
@@ -162,7 +161,7 @@ func TestPendingNamesACredentialStoredAnew(t *testing.T) {
 // Revoke removes it.
 func TestStaleApprovalsAndRevoke(t *testing.T) {
 	cfg, v := fixture(t)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	renamed := cfg.Connections["wiki-read"]
@@ -178,9 +177,9 @@ func TestStaleApprovalsAndRevoke(t *testing.T) {
 		!reflect.DeepEqual(openNames(report), []string{"wiki-reader"}) {
 		t.Fatalf("Pending() = %+v, want the renamed connection open and both old approvals stale", report)
 	}
-	removed, warning, err := Revoke(context.Background(), v, report.Stale)
-	if err != nil || warning != "" || removed != 2 {
-		t.Fatalf("Revoke() = %d, %q, %v", removed, warning, err)
+	removed, err := Revoke(v, report.Stale)
+	if err != nil || removed != 2 {
+		t.Fatalf("Revoke() = %d, %v", removed, err)
 	}
 	if report, _ := Pending(cfg, v); len(report.Stale) != 0 {
 		t.Errorf("Pending().Stale after Revoke() = %v, want none", report.Stale)
@@ -191,7 +190,7 @@ func TestStaleApprovalsAndRevoke(t *testing.T) {
 func TestApproveNeedsAnUnlockedEncryptedVault(t *testing.T) {
 	cfg, v := fixture(t)
 	locked := vault.New(filepath.Dir(v.Dir()))
-	if _, _, err := Approve(context.Background(), cfg, locked, nil); !errors.Is(err, vault.ErrNotUnlocked) {
+	if _, err := Approve(cfg, locked, nil); !errors.Is(err, vault.ErrNotUnlocked) {
 		t.Errorf("Approve() on a locked vault = %v, want vault.ErrNotUnlocked", err)
 	}
 	plain := vault.New(t.TempDir())
@@ -415,7 +414,7 @@ func TestApproveRecordsConnectionID(t *testing.T) {
 	read := cfg.Connections["wiki-read"]
 	read.ID = "0123456789abcdef0123456789abcdef"
 	cfg.Connections["wiki-read"] = read
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	approvals, err := v.Approvals()
@@ -439,7 +438,7 @@ func TestPendingMasksTheOriginOfAChange(t *testing.T) {
 	}
 	cfg, v := fixture(t)
 	cfg.Services["wiki"] = config.Service{Provider: "bookstack", BaseURL: origin(pass, "wiki.example.test")}
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"context"
 	"maps"
 	"slices"
 	"sync"
@@ -77,10 +76,11 @@ func (s *Service) Agree(consent CertificateConsent) {
 
 // ApproveSaved is ApproveAfterChange with ApprovalSweepNewlyOpened for a surface that asks: certificates the
 // person agreed to in this process count for direct.
-func (s *Service) ApproveSaved(ctx context.Context, v *vault.Vault, before ApprovalSnapshot, saved *config.Config,
+func (s *Service) ApproveSaved(v *vault.Vault, before ApprovalSnapshot, saved *config.Config,
 	direct string) ApprovalResult {
-	res := approveAfterChange(ctx, v, saved,
+	res := approveAfterChange(v, saved,
 		approvalRule{before: before, direct: direct, policy: ApprovalSweepNewlyOpened, agreed: s.agreed})
+
 	if slices.Contains(res.Approved, direct) {
 		if trust := serviceTrust(saved, saved.Connections[direct].Service); s.agreed.holds(trust) {
 			s.agreed.drop(trust)

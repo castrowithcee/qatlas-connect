@@ -148,14 +148,17 @@ func (m *Model) vaultKeyTick() tea.Cmd {
 
 // forgetWindowKey takes this window's own key away after a lock it did not ask for: the same steps as its
 // own lock (see beginVaultLock and handleVaultLocked) without asking the vault process anything. Open forms
-// and dialogs stay as they are; saving asks for the passphrase again through requireAdmin. Nobody may be looking
-// when it happens, so status stays.
+// and dialogs stay open; saving asks for the passphrase again through requireAdmin, and an open admin dialog now
+// asks to unlock the vault. Nobody may be looking when it happens, so status stays.
 func (m *Model) forgetWindowKey(status string) tea.Cmd {
 	if v := m.secrets.Vault(); v != nil {
 		v.Forget()
 	}
 	m.endWindowKey()
 	m.endAdminSession()
+	if m.adminAuth != nil {
+		m.adminAuth.locked = true
+	}
 	m.RefreshAdminTimeout()
 	m.refreshLogRetention()
 	m.warn(status)
@@ -302,6 +305,7 @@ func (m *Model) vaultUnlockHint() string { return tr(tUnlockAlsoAdmin) }
 type vaultUnlockedMsg struct {
 	// asked is the dialog the passphrase was typed into.
 	asked  *vaultUnlockPrompt
+	proof  manage.AdminProof
 	err    error
 	back   screen
 	merged int
@@ -319,8 +323,8 @@ func (m *Model) beginVaultUnlock(passphrase string, u *vaultUnlockPrompt) tea.Cm
 	m.vaultBusy = true
 	m.busy = tr(tBusyUnlocking)
 	return func() tea.Msg {
-		merged, err := v.UnlockForVaultProcess(passphrase)
-		return vaultUnlockedMsg{asked: u, err: err, back: u.back, merged: merged}
+		proof, merged, err := manage.UnlockForVaultProcess(v, passphrase)
+		return vaultUnlockedMsg{asked: u, proof: proof, err: err, back: u.back, merged: merged}
 	}
 }
 
@@ -350,7 +354,7 @@ func (m *Model) handleVaultUnlocked(msg vaultUnlockedMsg) tea.Cmd {
 	}
 	m.vaultUnlock = nil
 	m.screen = msg.back
-	m.startAdminSession()
+	m.startAdminSession(msg.proof)
 	m.done(tr(tVaultNowUnlocked))
 	m.beginSettingsTakeover()
 	if m.section == sectionVault && (m.screen == screenForm || m.pagePreview()) && m.formState() == m.pristine {

@@ -45,6 +45,7 @@ func TestMain(m *testing.M) {
 	vault.LowerWorkFactorForTests()
 	vaultproctest.RunIfHelper()
 	vaultproc.KeepEnvironmentForTests(cliTestPrefix)
+	applyVaultVariables()
 	lookupAgentToken = agentTokenOfEnvironment
 	trustTestServers()
 	if os.Getenv(runAsQatlasEnv) == "1" {
@@ -115,6 +116,8 @@ const (
 	// gateEnv names a Unix socket at which a vault process stops before and after its preparation, until the
 	// test that listens there lets it go on.
 	gateEnv = "QATLAS_CLI_TEST_GATE"
+	// invokeInVaultEnv set to 1 switches invokeInVaultProcess on in the helper processes, vault processes included.
+	invokeInVaultEnv = "QATLAS_CLI_TEST_INVOKE_IN_VAULT"
 )
 
 // prepareAsQatlas does what the program does before Run.
@@ -130,6 +133,14 @@ func prepareAsQatlas() {
 	}
 	if dir := os.Getenv(environDirEnv); dir != "" && slices.Contains(os.Args, "serve") {
 		_ = os.WriteFile(filepath.Join(dir, strconv.Itoa(os.Getpid())), []byte(strings.Join(os.Environ(), "\n")), 0o600)
+	}
+}
+
+// applyVaultVariables applies invokeInVaultEnv and oldVaultVersionEnv.
+func applyVaultVariables() {
+	invokeInVaultProcess = os.Getenv(invokeInVaultEnv) == "1"
+	if version, err := strconv.Atoi(os.Getenv(oldVaultVersionEnv)); err == nil {
+		vaultproc.SpeakVersionForTests(version)
 	}
 }
 
@@ -152,6 +163,10 @@ func stopAtGate(place string) {
 
 // runAsQatlasEnv makes the test binary run as qconnect, the way a vault process it starts runs.
 const runAsQatlasEnv = "QATLAS_CLI_TEST_RUN_AS_QATLAS"
+
+// oldVaultVersionEnv makes this binary speak the vault process protocol of an earlier release. Its name
+// lacks cliTestPrefix on purpose: a vault process drops it, so a successor it starts speaks the current one.
+const oldVaultVersionEnv = "QATLAS_OLD_RELEASE_VAULT_VERSION"
 
 // withInteractive overrides checkInteractive for the duration of a test.
 func withInteractive(t *testing.T, ok bool) {

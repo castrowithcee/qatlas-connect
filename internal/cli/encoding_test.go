@@ -35,7 +35,7 @@ func encodingRegistry(t *testing.T, handler capability.Handler) (*capability.Reg
 	if err := registry.Register("fake", capability.Operation{Descriptor: registered, Handler: handle}); err != nil {
 		t.Fatal(err)
 	}
-	return registry, path
+	return registry, vaulted(t, registry, path)
 }
 
 // encodingOutputs runs every discovery step and one invoke over the CLI and MCP and returns what each wrote.

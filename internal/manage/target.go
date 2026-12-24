@@ -58,7 +58,7 @@ func (s *Service) CanBrowseTargets(providerID string) bool {
 // TargetChoiceError is the only error a target choice returns for a failure of the read itself. Code is the
 // stable code of the failure (the provider class, or admin-required, invalid-request, unsupported-capability,
 // vault-locked, missing-secret, approval-required, runtime, and for a draft unsaved-secret,
-// certificates-unconfirmed and vault-locked-here); the text is fixed per code and never carries anything a
+// certificates-unconfirmed, configuration-changed and vault-locked-here); the text is fixed per code and never carries anything a
 // provider or a value said.
 type TargetChoiceError struct {
 	Code string
@@ -86,6 +86,8 @@ func (e *TargetChoiceError) Error() string {
 	case "certificates-unconfirmed":
 		return "the service trusts certificates nobody confirmed for this address yet; save the connection without " +
 			"targets, approve it, then choose them"
+	case "configuration-changed":
+		return "the configuration changed since it was shown here. Load it again and check the service before choosing the targets"
 	case "unsaved-secret":
 		return "the credential has no saved secret yet; save the credential's secrets first"
 	case "vault-locked-here":
@@ -203,6 +205,7 @@ type secretsFunc func() (*secret.Resolver, error)
 // for a draft, the resolver secrets returns for it (nil for the surface's own).
 type targetSubject struct {
 	draft   bool
+	shown   config.Revision
 	open    func(*config.Config) (*config.Resolved, error)
 	secrets func(*config.Config, *config.Resolved) (*secret.Resolver, error)
 }
@@ -214,6 +217,7 @@ func savedSubject(connection string) targetSubject {
 func (s *Service) draftSubject(draft ConnectionDraft) targetSubject {
 	return targetSubject{
 		draft: true,
+		shown: draft.Shown,
 		open:  func(cfg *config.Config) (*config.Resolved, error) { return draftResolved(cfg, draft) },
 		secrets: func(cfg *config.Config, resolved *config.Resolved) (*secret.Resolver, error) {
 			return s.draftSecrets(cfg, draft.NewCredential, resolved)
@@ -228,16 +232,10 @@ func (s *Service) chooseTargets(ctx context.Context, proof AdminProof, subject t
 	if s.targets.List == nil || s.targets.ResolveURL == nil {
 		return "", &TargetChoiceError{Code: "unsupported-capability"}
 	}
-	required, _, err := AdminRequired(s.vault())
-	if err != nil || required && !proof.granted {
+	if demandProof(s.vault(), proof) != nil {
 		return "", &TargetChoiceError{Code: "admin-required"}
 	}
-	cfg, err := s.store.Load()
-	var notFound *config.NotFoundError
-	if subject.draft && errors.As(err, &notFound) {
-		// A draft may be the first connection of a configuration that does not exist yet.
-		cfg, err = s.store.New(), nil
-	}
+	cfg, err := s.shownConfig(subject)
 	if err != nil {
 		return "", err
 	}
@@ -276,6 +274,20 @@ func (s *Service) chooseTargets(ctx context.Context, proof AdminProof, subject t
 		return warning, choiceErr
 	}
 	return warning, nil
+}
+
+// shownConfig loads the configuration a target choice reads for, refused where it is no longer the one shown.
+func (s *Service) shownConfig(subject targetSubject) (*config.Config, error) {
+	cfg, rev, err := s.store.LoadVersioned()
+	if subject.shown != "" && subject.shown != rev {
+		return nil, &TargetChoiceError{Code: "configuration-changed"}
+	}
+	var notFound *config.NotFoundError
+	if subject.draft && errors.As(err, &notFound) {
+		// A draft may be the first connection of a configuration that does not exist yet.
+		return s.store.New(), nil
+	}
+	return cfg, err
 }
 
 // draftResolved builds the connection draft would become from its service, its credential and its targets so

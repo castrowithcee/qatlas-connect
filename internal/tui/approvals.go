@@ -402,7 +402,6 @@ type approvalActionMsg struct {
 	name         string
 	approved     []string
 	staleRemoved int
-	warning      string
 	err          error
 	// changed says that the file no longer holds what was shown, so the connection does not count as approved.
 	changed bool
@@ -429,8 +428,8 @@ func (m *Model) approveOne(name string) tea.Cmd {
 		if changedSince(svc, base) {
 			return approvalActionMsg{name: name, changed: true}
 		}
-		approved, warning, err := approval.Approve(context.Background(), cfg, v, []string{name})
-		return approvalActionMsg{name: name, approved: approved, warning: warning, err: err,
+		approved, err := approval.Approve(cfg, v, []string{name})
+		return approvalActionMsg{name: name, approved: approved, err: err,
 			changed: err == nil && changedSince(svc, base)}
 	}
 }
@@ -472,9 +471,6 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 	if msg.staleRemoved > 0 {
 		m.addSaid(tr(tApprovedStaleRemoved, msg.staleRemoved))
 	}
-	if msg.warning != "" {
-		m.addWarned(tr(tNoteWarning, msg.warning))
-	}
 	return cmd
 }
 
@@ -492,15 +488,12 @@ func (m *Model) revokeApproval(name string) tea.Cmd {
 	m.writes++
 	m.busy = tr(tBusyRemovingApproval, name)
 	return func() tea.Msg {
-		_, warning, err := approval.Revoke(context.Background(), v, []string{name})
-		switch {
-		case err != nil:
+		_, err := approval.Revoke(v, []string{name})
+		if err != nil {
 			if errors.Is(err, vault.ErrNotEncrypted) || errors.Is(err, vault.ErrNotUnlocked) {
 				return approvalSweepMsg{}
 			}
 			return approvalSweepMsg{approvalSweep: approvalSweep{tr(tNoteRevokeFailed, name, redactor.Apply(err.Error())), true}}
-		case warning != "":
-			return approvalSweepMsg{approvalSweep: approvalSweep{tr(tNoteWarning, warning), true}}
 		}
 		return approvalSweepMsg{}
 	}

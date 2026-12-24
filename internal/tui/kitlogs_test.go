@@ -17,7 +17,7 @@ func TestLogRowsHoldNoControlCharacterFromTheLog(t *testing.T) {
 	m := sizedModel(groupModel(t), 140, 40)
 	entry := invokelog.Entry{Path: "mcp\x00", Operation: "tool\x07bell", Connection: "conn\x1b[2Jclear",
 		Effect: "read\x1b]0;evil\x07", Result: "fail\r\nforged", Client: &invokelog.ClientInfo{Name: "cl\x1b]52;c;ZXZpbA==\x07", Version: "1"}}
-	row := m.logRowOf("2026-01-01", invokelog.LineResult{Parsed: true, Entry: entry}, false)
+	row := m.logRowOf("2026-01-01", 1, invokelog.LineResult{Parsed: true, Entry: entry}, false)
 	lv := m.logs
 	lv.rows, lv.loaded = []logRow{row}, true
 	lv.applyFilters()
@@ -25,8 +25,8 @@ func TestLogRowsHoldNoControlCharacterFromTheLog(t *testing.T) {
 	if !ok {
 		t.Fatal("the row is not listed")
 	}
-	if _, err := strconv.Atoi(string(item.ID)); err != nil {
-		t.Errorf("the ID %q is not the index of the row", item.ID)
+	if item.ID != "2026-01-01/1" {
+		t.Errorf("the ID %q is not the day and the line of the row", item.ID)
 	}
 	for _, text := range append(append([]string{}, item.Cells...), item.SearchText, string(item.ID)) {
 		if strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) >= 0 {
@@ -49,7 +49,7 @@ func BenchmarkLogRowsView(b *testing.B) {
 	for i := range lv.rows {
 		cells := []string{logVerified.label(), fmt.Sprintf("2026-02-%02d 08:%02d+00", i%28+1, i%60), "MCP", "claude-code",
 			fmt.Sprintf("wiki.pages.operation-%d", i%50), "cloud-files", "ok", "120 tok", fmt.Sprintf("%dms", i%900)}
-		lv.rows[i] = logRow{cells: cells, values: [logFilterCount]string{"MCP", "claude-code", "t", "c", "read", "ok"}}
+		lv.rows[i] = logRow{id: strconv.Itoa(i), cells: cells, values: [logFilterCount]string{"MCP", "claude-code", "t", "c", "read", "ok"}}
 	}
 	lv.syncList()
 	lv.fill()
@@ -135,7 +135,7 @@ func TestLogSummaryHoldsNoControlCharacterFromTheLog(t *testing.T) {
 	entry := invokelog.Entry{Path: "mcp", Session: "ab\x1b]0;evil\x07cd", Operation: "tool\x07bell\x1b[2J",
 		Connection: "conn\x1b]52;c;ZXZpbA==\x07", Effect: "read", Result: "ok"}
 	lv := m.logs
-	lv.rows, lv.loaded = []logRow{m.logRowOf("2026-01-01", invokelog.LineResult{Parsed: true, Entry: entry}, false)}, true
+	lv.rows, lv.loaded = []logRow{m.logRowOf("2026-01-01", 1, invokelog.LineResult{Parsed: true, Entry: entry}, false)}, true
 	lv.applyFilters()
 	m.screen, m.section = screenLogs, sectionLogs
 	for _, sessions := range []bool{false, true} {

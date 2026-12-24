@@ -128,7 +128,7 @@ const changeUncertain = "; this change may have taken effect, read the current s
 
 var limiters = ratelimit.NewRegistry(0)
 
-// transport carries every request. A nil value is Go's default transport; tests replace it.
+// transport carries every request. A nil value is the provider core's transport; tests replace it.
 var transport http.RoundTripper
 
 // Client binds one access token to the origin and the team and project scope of its connection.

@@ -38,6 +38,9 @@ var notCarried = map[string][]string{
 	"raised only while the registry is built": {
 		"internal/capability.DuplicateError", "internal/capability.VersionConflictError",
 	},
+	"raised only by the connection test of a provider": {
+		"internal/provider.TestFailure",
+	},
 	"raised only while a person browses targets": {
 		"internal/config.ErrTargetBrowseUnsupported",
 	},
@@ -46,6 +49,7 @@ var notCarried = map[string][]string{
 	},
 	"reaches the caller as a warning in the audit lines": {
 		"internal/invokelog.UnsignedError",
+		"github.com/castrowithcee/qatlas-kit/auditlog.RetentionError",
 	},
 	"Invoke turns it into PanicError": {
 		"internal/provider.ErrPanicked",

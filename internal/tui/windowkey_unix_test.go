@@ -17,13 +17,14 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
+	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
 // unlockedWindowWithProcess is a window that unlocked its encrypted vault with ctrl+l and handed it to a real
 // vault process, with its admin session running.
 func unlockedWindowWithProcess(t *testing.T, passphrase string) (*Model, string) {
 	t.Helper()
-	m, dir := earlierLockedModel(t, passphrase, nil)
+	m, dir := processLockedModel(t, passphrase, nil)
 	withStartableVaultProcess(t)
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 28})
 	unlockWithCtrlL(t, m, passphrase)
@@ -111,7 +112,7 @@ func TestALockAndANewUnlockElsewhereLeaveTheProcessOnly(t *testing.T) {
 // vault work of the window is in flight; the first tick after it does.
 func TestTheWindowKeepsItsKeyWhileItsOwnVaultWorkRuns(t *testing.T) {
 	const passphrase = "hunter2"
-	m, dir := earlierLockedModel(t, passphrase, nil)
+	m, dir := processLockedModel(t, passphrase, nil)
 	withStartableVaultProcess(t)
 	var stale vaultProcessCheckMsg
 	start := startVaultProcessFn
@@ -243,5 +244,43 @@ func TestALockOutsideTheWindowGrantsNothingToAnOpenAdminDialog(t *testing.T) {
 	pump(t, m, "esc")
 	if view := m.render(); m.tokenReveal || strings.Contains(view, value) {
 		t.Errorf("cancelling after the lock shows the value:\n%s", view)
+	}
+}
+
+// An admin dialog open over an unsaved form through a lock elsewhere asks to unlock the vault, never naming the
+// admin session time, and the passphrase then saves the form.
+func TestALockOutsideTheWindowTurnsAnOpenAdminDialogIntoAnUnlock(t *testing.T) {
+	const passphrase = "hunter2"
+	m, dir := unlockedWindowWithProcess(t, passphrase)
+	m.endAdminSession()
+	openSectionByName(t, m, sectionServices)
+	pressNew(t, m)
+	typeText(t, m, "wiki-primary")
+	press(t, m, "tab", "tab")
+	typeText(t, m, "https://wiki.example.invalid")
+	press(t, m, "f2")
+	if m.screen != screenAdminAuth || m.adminAuth == nil || m.adminAuth.locked {
+		t.Fatalf("saving without a session = screen %v, want the admin dialog", m.screen)
+	}
+
+	lockFromOutside(t, dir)
+	deliver(m, vaultTick())
+	keyForgotten(t, m)
+	for _, lang := range []i18n.Lang{i18n.German, i18n.English} {
+		useLanguage(t, lang)
+		view := screenOf(m)
+		if m.screen != screenAdminAuth || !strings.Contains(view, tr(tAdminTitleUnlock)) ||
+			!strings.Contains(view, tr(tAdminHintUnlock)) {
+			t.Errorf("%v: the dialog does not ask to unlock the vault:\n%s", lang, view)
+		}
+		if strings.Contains(view, tr(tAdminTimeoutZero)) {
+			t.Errorf("%v: the dialog names the admin session time:\n%s", lang, view)
+		}
+	}
+
+	typeText(t, m, passphrase)
+	pump(t, m, "enter")
+	if _, saved := m.cfg.Services["wiki-primary"]; !saved || m.fail != "" {
+		t.Errorf("the passphrase did not save the form: screen %v, fail %q", m.screen, m.fail)
 	}
 }

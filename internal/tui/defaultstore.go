@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 )
 
 // The Defaults section holds, above its list, the store new secrets go to. It needs no connection, so it is a
@@ -99,7 +100,7 @@ func (m *Model) switchDefaultStore() tea.Cmd {
 			return nil
 		}
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.saveDefaultStore(next) })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveDefaultStore(next) })
 }
 
 func (m *Model) saveDefaultStore(store string) tea.Cmd {

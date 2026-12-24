@@ -559,7 +559,7 @@ func TestSavingAConnectionNeverApprovesAChangedRelease(t *testing.T) {
 	mustNoError(t, withPayload.SetCredential("billing", config.Credential{
 		Type: config.CredentialTypeVault, Forward: true, Fields: []string{"username"}}))
 	mustNoError(t, store.Save(withPayload))
-	if _, _, err := approval.Approve(context.Background(), withPayload, v, nil); err != nil {
+	if _, err := approval.Approve(withPayload, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 
@@ -598,7 +598,7 @@ func TestSavingAPayloadSecretLeavesItsConnectionsOpen(t *testing.T) {
 		Service: "wiki", Credential: "reader", Effects: []config.Effect{config.EffectRead},
 		ForwardSecrets: []string{"billing"}}))
 	mustNoError(t, store.Save(released))
-	if _, _, err := approval.Approve(context.Background(), released, v, nil); err != nil {
+	if _, err := approval.Approve(released, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 

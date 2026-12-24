@@ -157,7 +157,7 @@ func (m *Model) cancelRename() {
 // answerRename answers the dry run: y carries it out in this window's admin session, n and esc cancel it.
 func (m *Model) answerRename(act action) tea.Cmd {
 	if act == actYes {
-		return m.requireAdmin(m.runRename)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.runRename() })
 	}
 	m.cancelRename()
 	return nil

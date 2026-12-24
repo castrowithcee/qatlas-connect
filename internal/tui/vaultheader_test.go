@@ -17,7 +17,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
-	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
@@ -42,7 +41,6 @@ func TestMain(m *testing.M) {
 	startVaultProcessFn = func(context.Context, string, vault.Snapshot, *vaultproc.Client) (vaultproc.Status, error) {
 		return vaultproc.Status{}, vaultproc.ErrUnsupported
 	}
-	endEarlierFn = func(context.Context, *manage.Service, *vault.Vault) ([]int, error) { return nil, nil }
 	vaultTickInterval = time.Millisecond
 	// The screen tests allocate many short-lived strings while drawing; the default collector rate took about
 	// a seventh of their CPU time.
@@ -134,12 +132,12 @@ func TestVaultHeaderAdminAbbreviation(t *testing.T) {
 		t.Fatalf("vaultHeaderText() with no session = %q, want it to contain %q", got, "admin off")
 	}
 
-	m.startAdminSession()
+	startAdmin(t, m)
 	if got := m.vaultHeaderText(); !strings.Contains(got, "admin 10m left") {
 		t.Fatalf("vaultHeaderText() with a fresh 10m session = %q, want it to contain %q", got, "admin 10m left")
 	}
 
-	m.admin.Grant(100 * time.Second)
+	grantAdmin(t, m, 100*time.Second)
 	if got := m.vaultHeaderText(); !strings.Contains(got, "admin 2m left") {
 		t.Fatalf("vaultHeaderText() with 100s left = %q, want it rounded to %q", got, "admin 2m left")
 	}
@@ -287,7 +285,7 @@ func TestCtrlLLocksWithConfirmation(t *testing.T) {
 	for _, key := range []string{"n", "esc"} {
 		t.Run("cancel with "+key, func(t *testing.T) {
 			m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
-			m.startAdminSession()
+			startAdmin(t, m)
 			openSectionByName(t, m, sectionServices)
 
 			pump(t, m, "ctrl+l")
@@ -310,7 +308,7 @@ func TestCtrlLLocksWithConfirmation(t *testing.T) {
 
 	t.Run("y locks it", func(t *testing.T) {
 		m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
-		m.startAdminSession()
+		startAdmin(t, m)
 		openSectionByName(t, m, sectionServices)
 
 		pump(t, m, "ctrl+l")
@@ -472,7 +470,7 @@ func TestVaultHeaderFitsAtEveryLayoutBoundary(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			m := tt.build(t)
-			m.startAdminSession()
+			startAdmin(t, m)
 			for _, size := range []struct{ width, height int }{
 				{40, minimumHeight}, {79, 24}, {80, 24}, {120, 28},
 			} {

@@ -116,9 +116,10 @@ func (m *Model) createFirstVault(passphrase string) tea.Cmd {
 	m.busy = tr(tBusyEncrypting)
 	next := m.resumeAt(func() tea.Cmd { m.askSetupTemplate(); return nil })
 	return func() tea.Msg {
-		if err := manage.CreateVault(v, passphrase); err != nil {
+		proof, err := manage.CreateVault(v, passphrase)
+		if err != nil {
 			return vaultActionMsg{action: vaultActionCreate, err: err}
 		}
-		return vaultActionMsg{action: vaultActionCreate, next: next}
+		return vaultActionMsg{action: vaultActionCreate, proof: proof, next: next}
 	}
 }

@@ -51,6 +51,7 @@ func vaultActionDone(action string) string {
 // lock.
 type vaultActionMsg struct {
 	action   string
+	proof    manage.AdminProof
 	err      error
 	procNote string
 	// next runs after the action succeeded, nil for nothing.
@@ -301,7 +302,7 @@ func (m *Model) runVaultActionField(action string) tea.Cmd {
 	switch action {
 	case vaultActionWindowKey:
 		// Rebuilding the page is all there is to do: the passphrase gives this window the key.
-		return m.requireAdmin(m.openVaultForm)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.openVaultForm() })
 	case vaultActionEncrypt:
 		return m.startVaultEncrypt()
 	case vaultActionPassphrase:
@@ -337,10 +338,11 @@ func (m *Model) runVaultEncrypt(passphrase string, next func() tea.Cmd) tea.Cmd 
 	m.busy = tr(tBusyEncrypting)
 	store := m.store
 	return func() tea.Msg {
-		if err := v.Encrypt(passphrase); err != nil {
+		proof, err := manage.EncryptVault(v, passphrase)
+		if err != nil {
 			return vaultActionMsg{action: vaultActionEncrypt, err: err}
 		}
-		return vaultActionMsg{action: vaultActionEncrypt, procNote: joinNotes(approveOnEncrypt(store, v), v.EarlierVaults()),
+		return vaultActionMsg{action: vaultActionEncrypt, proof: proof, procNote: joinNotes(approveOnEncrypt(store, v), v.EarlierVaults()),
 			next: next}
 	}
 }
@@ -360,10 +362,7 @@ func approveOnEncrypt(store *config.Store, v *vault.Vault) string {
 		return tr(tApproveOnEncryptErr, res.ApproveErr.Error())
 	}
 	var notes []string
-	switch {
-	case res.Warning != "":
-		notes = append(notes, tr(tWarningPrefix, res.Warning))
-	case len(res.Approved) > 0:
+	if len(res.Approved) > 0 {
 		notes = append(notes, tr(tApproveOnEncryptDone, len(res.Approved), strings.Join(res.Approved, ", ")))
 	}
 	return strings.Join(append(notes, certificateCheckNotes(res.Certificates)...), ". ")
@@ -399,7 +398,7 @@ func (m *Model) handleVaultAction(msg vaultActionMsg) tea.Cmd {
 		// every bit the proof of admin requireAdmin's own dialog asks for (see startAdminSession): a person
 		// who just typed the vault's passphrase for one of these must not be asked for it again a moment
 		// later for an unrelated save.
-		m.startAdminSession()
+		m.startAdminSession(msg.proof)
 	}
 
 	if msg.err == nil && msg.next != nil {

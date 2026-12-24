@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"strings"
@@ -59,12 +58,13 @@ func priorWorld(t *testing.T) (dir string, opts *Options, v *vault.Vault) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	red := &redact.Redactor{}
 	opts = &Options{Redactor: red, Secrets: secret.NewWith(os.Getenv, secret.NewMemoryStore(),
 		secret.NewFile(dir+"/"+secret.FileName), red).WithVault(v, kitvault.ReadPassphrase)}
+	withVaultPassphrase(t, func(string) (string, error) { return priorPassphrase, nil })
 	return dir, opts, v
 }
 

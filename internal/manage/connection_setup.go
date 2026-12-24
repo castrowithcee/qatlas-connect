@@ -72,6 +72,9 @@ const (
 // ConnectionDraft is what a surface collected for a new connection. Names are taken as given: the surface
 // trims what its input needs trimmed.
 type ConnectionDraft struct {
+	// Shown is the revision of the configuration the person was shown the draft from. A target choice reads no
+	// secret where the file no longer has it, since the secret would go to an address nobody saw. Empty checks nothing.
+	Shown    config.Revision
 	Provider string
 
 	// NewService adds the service Service with BaseURL and Addresses (by purpose, see
@@ -294,12 +297,8 @@ func buildCandidate(cfg *config.Config, d ConnectionDraft, stage ConnectionStage
 	return cand, nil
 }
 
-// SaveResult says what a saved connection setup left to report. Both parts are redacted and never carry a
-// secret value.
+// SaveResult says what a saved connection setup left to report, redacted and without any secret value.
 type SaveResult struct {
-	// Warning is set when the secrets of a new vault credential could not be handed on to a vault process
-	// that holds the vault unlocked; the save itself stands.
-	Warning string
 	// Logged is the warning of the connection log, "" when it was written.
 	Logged string
 }
@@ -323,11 +322,11 @@ func (s *Service) SaveConnectionSetup(before *config.Config, c ConnectionCandida
 			return res, err
 		}
 		toVault := c.Storage == config.CredentialTypeVault
-		warning, err := s.CommitSecrets(c.Config, base, c.Credential, toVault, c.Roles, typedSecrets(secrets), offer)
+		err := s.CommitSecrets(c.Config, base, c.Credential, toVault, c.Roles, typedSecrets(secrets), offer)
 		if err != nil {
 			return res, err
 		}
-		res.Warning, res.Logged = warning, s.RecordConnections(before, c.Config)
+		res.Logged = s.RecordConnections(before, c.Config)
 		return res, nil
 	}
 	logged, err := s.SaveConfig(before, c.Config, base)

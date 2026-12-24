@@ -11,7 +11,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // ImportMode says what an import does with an entry whose name the target already has. Entries are matched
@@ -528,30 +527,10 @@ func (s *Service) ApplyImportWith(plan *ImportPlan, opts ImportOptions) (ImportR
 			return restore, err
 		}
 	}
-	written, err := s.commitSecretSets(cand, plan.base, sets, opts.Offer, prepare)
-	if err != nil {
+	if err := s.commitSecretSets(cand, plan.base, sets, opts.Offer, prepare); err != nil {
 		return ImportResult{}, s.redactErr(err)
 	}
 	res.SecretStore, res.KeyringOverSSH, res.saved = store, overSSH, cand
-	if store == config.CredentialTypeVault {
-		v := s.vault()
-		// The withdrawn approvals reach the vault process before the secrets they no longer cover.
-		if warning := s.SyncVaultProcess(context.Background(), func(ctx context.Context, client *vaultproc.Client) error {
-			if bindings, err := v.Bindings(); err == nil {
-				if err := client.Bind(ctx, bindings); err != nil {
-					return err
-				}
-			}
-			for _, set := range written {
-				if err := set.sendTo(ctx, client); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); warning != "" {
-			res.Warnings = append(res.Warnings, warning)
-		}
-	}
 	if warning := s.RecordConnections(plan.before, cand); warning != "" {
 		res.Warnings = append(res.Warnings, warning)
 	}
@@ -646,8 +625,6 @@ type ImportApproval struct {
 	VaultUnencrypted, VaultLocked bool
 	// Err is the first failure to determine or approve the open connections, never with a secret.
 	Err error
-	// Warnings are hints from handing the approvals to a running vault process.
-	Warnings []string
 }
 
 // ImportOpen is one connection an import left open.
@@ -692,11 +669,8 @@ func (s *Service) ApproveImport(ctx context.Context, res ImportResult, policy Ap
 	}
 	if policy != ApprovalNone {
 		for _, name := range res.approvable() {
-			r := ApproveAfterChange(ctx, v, ApprovalSnapshot{}, res.saved, name, ApprovalDirectOnly)
+			r := ApproveAfterChange(v, ApprovalSnapshot{}, res.saved, name, ApprovalDirectOnly)
 			out.Approved = append(out.Approved, r.Approved...)
-			if r.Warning != "" {
-				out.Warnings = append(out.Warnings, s.redact(r.Warning))
-			}
 			if err := errors.Join(r.CheckErr, r.ApproveErr); err != nil {
 				out.Err = s.redactErr(err)
 				break

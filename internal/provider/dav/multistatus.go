@@ -97,6 +97,9 @@ var (
 	elemInviteOrg    = xml.Name{Space: ownerNS, Local: "organizer"}
 	elemInviteName   = xml.Name{Space: ownerNS, Local: "common-name"}
 	elemInviteAccess = xml.Name{Space: ownerNS, Local: "access"}
+	// PropDefaultCalendar is the calendar a scheduling inbox names for new invitations (RFC 6638).
+	PropDefaultCalendar = xml.Name{Space: caldavNS, Local: "schedule-default-calendar-URL"}
+
 	propCalendarData = xml.Name{Space: caldavNS, Local: "calendar-data"}
 	propAddressData  = xml.Name{Space: carddavN, Local: "address-data"}
 	typeCalendar     = xml.Name{Space: caldavNS, Local: "calendar"}
@@ -125,6 +128,11 @@ const (
 	KeyTimezone     = "calendar-timezone"
 	KeySyncToken    = "sync-token"
 )
+
+// linkProps are the properties whose nested hrefs are kept.
+var linkProps = map[xml.Name]bool{
+	PropPrincipal: true, PropCalHome: true, PropBookHome: true, PropOwner: true, PropDefaultCalendar: true,
+}
 
 var textProps = map[xml.Name]string{
 	{Space: davNS, Local: "displayname"}:                   KeyName,
@@ -339,7 +347,7 @@ func (s Server) ParseMultiStatus(op string, body []byte) ([]Resource, error) {
 				invite = nil
 			case len(stack) == 6 && pending != nil && element.Name == elemHref && stack[3] == elemProp:
 				name := stack[4]
-				if name == PropPrincipal || name == PropCalHome || name == PropBookHome || name == PropOwner {
+				if linkProps[name] {
 					if len(pending.Links[name]) >= maxLinks {
 						return nil, provider.InvalidResponse(op, s.subject()+" answered with too many locations")
 					}

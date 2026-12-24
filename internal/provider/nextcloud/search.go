@@ -61,7 +61,7 @@ var filesSearch = capability.Descriptor{
 		"at least one of which is required; the filters combine with AND and the root itself is never a hit. " +
 		"The server picks which matches a limit keeps; the result is sorted by path, or in the order of the server with order_by. " +
 		"Excluded folders are left out, but sizes, size filters, and ETags still count excluded content",
-	Tags: []string{"nextcloud", "files", "webdav", "search"}, Provider: Provider,
+	Tags: []string{"nextcloud", "files", "webdav", "search"}, Provider: Provider, DescribedFields: filesSearchDescribed,
 	Risk: nextcloudReadRisk,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 		`"name_contains":{"type":"string","minLength":1,"maxLength":255},` +

@@ -107,9 +107,8 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"unlocked while a vault process holds the vault open for every connection. For an encrypted vault it\n" +
 			"also reports that process (process running, with its pid, when it locks itself, and its update\n" +
 			"behaviour, which says whether 'qconnect update' hands the vault over to the new program or locks it,\n" +
-			"or none), and warns of a vault process of the release before qatlas-connect that still holds the\n" +
-			"vault unlocked, with its pid; for one without a passphrase it says how to set it. It asks for no\n" +
-			"passphrase and shows no secret value." + keepStatusHelp,
+			"or none); for one without a passphrase it says how to set it. It asks for no passphrase and shows no\n" +
+			"secret value." + keepStatusHelp,
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultStatus(c, opts)
@@ -125,8 +124,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"the session that started it; it locks itself after the idle timeout of 'vault settings' without a\n" +
 			"read, on 'qconnect vault lock', or when the machine restarts. A running vault process is reported and nothing\n" +
 			"is asked, unless the vault still has its X25519 key: the unlock moves it to a post-quantum key and replaces\n" +
-			"that process. A vault process of the release before qatlas-connect that still holds the vault unlocked is\n" +
-			"ended before the new one starts. Where systemd-logind would end the process at logout or remove its socket, a\n" +
+			"that process. Where systemd-logind would end the process at logout or remove its socket, a\n" +
 			"warning names the setting, such as 'loginctl enable-linger'.\n\n" +
 			"On Windows the process listens on a named pipe only this user can open, has no console, so closing\n" +
 			"the terminal, Windows Terminal or the console window alike, leaves it running, and ends at logout or\n" +
@@ -241,9 +239,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"credentials.yaml is asked for on the terminal; without a terminal to ask on the file is kept and\n" +
 			"the message names this command as the next step to run again. Run with nothing left to migrate,\n" +
 			"it says so and changes nothing. Run again after a partial or a complete migration, it repeats\n" +
-			"safely: a role already in the vault keeps its value, and only a role still missing is written. A\n" +
-			"vault process that holds the vault unlocked is handed every entry written, the same way 'qconnect\n" +
-			"credential set' hands it one.",
+			"safely: a role already in the vault keeps its value, and only a role still missing is written.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultMigrate(c, opts, reg)
@@ -271,8 +267,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"document instead: open (connection, new, origin_of_change, and per field before and after, or\n" +
 			"added, removed, and kept), approved, already_approved, and removed_stale. Asks for the\n" +
 			"vault's passphrase once and then approves every open connection listed, or only the ones named with\n" +
-			"--connection (repeatable), and hands the change to a running vault process the way every other vault\n" +
-			"change does. What is approved is always the whole scope as configured now, however the change reads.\nWithout --connection, a connection whose certificate check fails stays open (left_open), and an address\na secret holds no approval for is asked about first.\n\n" +
+			"--connection (repeatable). What is approved is always the whole scope as configured now, however the change reads.\nWithout --connection, a connection whose certificate check fails stays open (left_open), and an address\na secret holds no approval for is asked about first.\n\n" +
 			"An approval a connection no longer belongs to, because it was renamed, removed, or switched away\n" +
 			"from the vault, is stale; approving every open connection also removes it and names it. One that\n" +
 			"a 'qconnect config rename' left when it stopped early is also named with its connection and the\n" +
@@ -694,9 +689,6 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 				"'qconnect vault migrate' to move them into the vault")
 	}
 	process := vaultProcessOf(c.Context(), v, status.State, &status.Warning)
-	if process.State != "" && process.State != "unsupported" {
-		noteEarlier(v, &status.Warning)
-	}
 	return emit(c, opts, statusFor(opts.Format, vaultStatusObject(status, process)))
 }
 
@@ -745,20 +737,6 @@ func vaultProcessOf(ctx context.Context, v *vault.Vault, state vault.State, warn
 			"'qconnect vault unlock' replaces it and 'qconnect vault lock' ends it")
 	}
 	return vaultProcessState{State: "unknown"}
-}
-
-// noteEarlier adds to warning a vault process of the release before qatlas-connect that holds v
-// unlocked, which this release cannot ask, with its pid and how to end it, and anything at such a process's
-// socket that cannot be identified.
-func noteEarlier(v *vault.Vault, warning *string) {
-	pid, err := vaultproc.FindEarlier(v.Dir())
-	switch {
-	case err != nil:
-		addWarning(warning, err.Error())
-	case pid > 0:
-		addWarning(warning, fmt.Sprintf("a vault process of the release before qatlas-connect (pid %d) still "+
-			"holds the vault unlocked, and this release cannot reach it; 'qconnect vault lock' ends it", pid))
-	}
 }
 
 // vaultAccessCheck returns how a listing learns why a connection that reads from the vault cannot use it
@@ -929,20 +907,11 @@ func runVaultLock(c *cobra.Command, opts *Options) error {
 		awaitLocked(ctx, client)
 		fmt.Fprintln(out, "the vault is locked: the vault process overwrote its secrets and ended")
 	}
-	// Locking only takes access away, so a vault process of the earlier release is ended whatever became of
-	// this release's own.
-	ended, endErr := manage.EndEarlier(ctx, v)
-	for _, pid := range ended {
-		fmt.Fprintf(out, "the vault is locked: ended the vault process of the release before qatlas-connect "+
-			"(pid %d)\n", pid)
-	}
 	if !running {
-		lockErr = nil
-		if len(ended) == 0 && endErr == nil {
-			fmt.Fprintln(out, "the vault is already locked: no vault process is running")
-		}
+		fmt.Fprintln(out, "the vault is already locked: no vault process is running")
+		return nil
 	}
-	return errors.Join(lockErr, endErr)
+	return lockErr
 }
 
 // awaitLocked waits a moment for a vault process that answered a lock to close its socket, which it does
@@ -957,8 +926,8 @@ func awaitLocked(ctx context.Context, client *vaultproc.Client) {
 }
 
 // vaultService returns the management service of the command line over exactly the vault v, for the
-// commands that reach no secret store beyond it. store may be nil where the command only syncs or locks the
-// vault process. The vault process switch is read when the service is built, so a test lever set before the
+// commands that reach no secret store beyond it. store may be nil where the command only locks the vault
+// process. The vault process switch is read when the service is built, so a test lever set before the
 // command runs is honoured.
 func vaultService(opts *Options, store *config.Store, v *vault.Vault) *manage.Service {
 	return manage.ForVault(store, v, connlog.SurfaceCLI, opts.Redactor).WithVaultProcessSupport(vaultProcessSupported)
@@ -972,17 +941,6 @@ func vaultService(opts *Options, store *config.Store, v *vault.Vault) *manage.Se
 // next, or that it could not be, with its process id and how to end it; "" when no vault process runs.
 func lockVaultProcess(ctx context.Context, opts *Options, v *vault.Vault, why, next string) string {
 	return withQatlasPrefix(vaultService(opts, nil, v).LockVaultProcess(contextOrBackground(ctx), why, next))
-}
-
-// syncVaultProcess hands a change just written to the vault on to the vault process that holds it
-// unlocked, so the process keeps answering what the vault holds. The client checks the process, its user
-// and its key, before it sends anything, the secret included. Without a vault process there is nothing to
-// update. Any other failure is a warning: the vault already holds the change and keeps it.
-func syncVaultProcess(c *cobra.Command, opts *Options, v *vault.Vault, change func(context.Context, *vaultproc.Client) error) {
-	warning := vaultService(opts, nil, v).SyncVaultProcess(contextOrBackground(c.Context()), change)
-	if warning != "" {
-		fmt.Fprintln(c.ErrOrStderr(), withQatlasPrefix(warning))
-	}
 }
 
 // withQatlasPrefix puts the command line's "qconnect: " in front of a service message; "" stays "".
@@ -1073,7 +1031,7 @@ func askNewPassphrase(prompt string) (string, error) {
 }
 
 func runVaultEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry) error {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)
@@ -1130,9 +1088,6 @@ func approveOnEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry,
 			opts.Redactor.Error(res.ApproveErr))
 		return ""
 	}
-	if res.Warning != "" {
-		fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", res.Warning)
-	}
 	var text string
 	if len(res.Approved) > 0 {
 		text = fmt.Sprintf("; approved %d %s to read from it: %s", len(res.Approved),
@@ -1153,7 +1108,7 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 		// Without a terminal nobody can type the passphrase; an agent token may approve instead.
 		return runVaultApproveWithToken(c, opts, reg, names)
 	}
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	v, err := vaultOf(opts)
@@ -1271,7 +1226,7 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 			return classifyUserError(err)
 		}
 	}
-	if err := approveNamed(c, opts, cfg, v, toApprove, out, &doc); err != nil {
+	if err := approveNamed(opts, cfg, v, toApprove, out, &doc); err != nil {
 		return err
 	}
 	for _, name := range already {
@@ -1280,12 +1235,9 @@ func runVaultApprove(c *cobra.Command, opts *Options, reg *capability.Registry, 
 	}
 
 	if len(names) == 0 && len(stale) > 0 {
-		removed, warning, err := approval.Revoke(ctx, v, stale)
+		removed, err := approval.Revoke(v, stale)
 		if err != nil {
 			return classifyUserError(err)
-		}
-		if warning != "" {
-			fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", warning)
 		}
 		if removed > 0 {
 			fmt.Fprintf(out, "removed %d stale %s no longer read from the vault: %s\n", removed,
@@ -1654,7 +1606,7 @@ func printNote(c *cobra.Command, note string) {
 // overwritten by the plaintext file's copy of it: see vaultmigrate.Plan for how an already-held role is
 // told apart from one still missing, and what a locked vault does to that check.
 func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) error {
-	if err := requireAdmin(opts); err != nil {
+	if _, err := requireAdmin(opts); err != nil {
 		return err
 	}
 	path, err := config.Path(opts.Config)
@@ -1706,17 +1658,7 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 			"still be there and is not deleted\n", name)
 	}
 
-	sync := func(written []vaultmigrate.Entry) {
-		syncVaultProcess(c, opts, v, func(ctx context.Context, client *vaultproc.Client) error {
-			for _, p := range written {
-				if err := client.Set(ctx, p.Name, p.Role, p.Value); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-	}
-	if err := vaultmigrate.Write(v, cfg, plan, offerVaultPassphrase, sync); err != nil {
+	if err := vaultmigrate.Write(v, cfg, plan, offerVaultPassphrase); err != nil {
 		return classifyUserError(err)
 	}
 
