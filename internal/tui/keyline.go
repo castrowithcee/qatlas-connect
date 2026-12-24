@@ -19,6 +19,7 @@ const (
 	keysTokenDetail   = "{reveal} reveal/hide · {delete} revoke · {back} back · {command} cmds · {help} help"
 	keysRequestBody   = "{up}/{down} move · {space} tick · {tickall} all or none · {yes} accept · {decline} decline · {block} block · {back} back · {command} cmds · {help} help"
 	keysRequestChoice = "{up}/{down} choose · {enter} accept · {back} back · {command} cmds · {help} help"
+	keysRequestLimit  = "{enter} accept · {back} back · {command} cmds · {help} help"
 	keysLogDetail     = "{back} back · {area} section · {command} cmds · {help} help"
 
 	keysExportSelect = "{up}/{down} move · {space} tick · {search} filter · {save} or {enter} next · {back} cancel · {command} cmds · {help} help"
@@ -156,7 +157,9 @@ func (m *Model) confirmKeys() string {
 		if _, ok := m.requestByID(m.requestDetail); !ok {
 			return keysBackOnly
 		}
-		if m.requestChoice != nil {
+		if c := m.requestChoice; c != nil && c.limit != "" {
+			return keysRequestLimit
+		} else if c != nil {
 			return keysRequestChoice
 		}
 		if r, _ := m.requestByID(m.requestDetail); removes(r) {

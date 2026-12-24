@@ -1476,7 +1476,7 @@ var textEN = map[textID]string{
 	tRequestOptSwitch:                                 "Switch to a tools list",
 	tRequestAddGain:                                   "%s: %d tools now, and every tool of this effect registered later",
 	tRequestSwitchFollow:                              "Offers exactly %d tools. Tools registered later no longer join by themselves.",
-	tRequestAddBlocked:                                "Not possible: %s can only be released by its exact ID in a tools list.",
+	tRequestAddBlocked:                                "Not possible: %s cannot be released by an effect, only by its exact ID.",
 	tRequestApprovalOpenNow:                           "The connection is already open, not only through this change. It stays open under Approvals after you accept, so review it there.",
 	tRequestApprovalMaybe:                             "The vault is locked. The change is approved in the same step only if the connection is not already open.",
 	tRequestApprovalWasOpen:                           ". The connection was already open before and stays open under Approvals, review it there",

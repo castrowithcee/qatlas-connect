@@ -22,6 +22,10 @@ Sie öffnet sich mit {enter} auf der Zeile `Auf Zeit` im Formular einer Connecti
 - `Eigene Dauer` fragt nach deiner eigenen, etwa `45m`, `2h30m` oder `3d` für drei Tage.
 - `beim Speichern beenden` beendet die Freigabe vorzeitig. `Änderung zurücknehmen` verwirft, was du hier gewählt hast.
 
+## In einer Anfrage
+
+Nimmst du die Anfrage eines Agents auf Zeit an, öffnen sich dieselben Dauern. Die Zeit läuft dort ab dem Annehmen, und du musst nichts weiter speichern.
+
 ## Behalten und speichern
 
 - {save} behält deine Änderungen in der Zeile. {back} schließt die Liste und fragt vorher, wenn du etwas geändert hast.

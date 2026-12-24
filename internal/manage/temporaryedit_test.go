@@ -89,7 +89,7 @@ func TestTemporaryEntriesNameWhatOffersATool(t *testing.T) {
 	for _, tool := range TemporaryChoices(cfg, "c", decisionEpoch) {
 		choices = append(choices, tool.ID)
 	}
-	if want := []string{"wiki.admin.reset", "wiki.spaces.create", "wiki.spaces.get"}; !slices.Equal(choices, want) {
+	if want := []string{"wiki.admin.reset", "wiki.pages.purge", "wiki.spaces.create", "wiki.spaces.get"}; !slices.Equal(choices, want) {
 		t.Errorf("choices = %v, want %v", choices, want)
 	}
 }

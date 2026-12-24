@@ -3,50 +3,65 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 )
 
-// checkDecision refuses, before the passphrase, what the preview of a decision rules out. It returns the
-// selection with the entries the preview showed, so tools an agent adds to the request while the person types
-// the passphrase stay open.
-func checkDecision(w io.Writer, svc *manage.Service, sel manage.RequestSelection, action manage.RequestAction,
-	mode manage.AcceptMode) (manage.RequestSelection, error) {
-	preview, err := svc.PreviewRequestDecision(sel)
+// checkDecision refuses, before the passphrase, what the preview of a decision rules out. It narrows in to
+// the entries the preview showed, so tools an agent adds to the request while the person types the passphrase
+// stay open.
+func checkDecision(w io.Writer, svc *manage.Service, in *manage.RequestDecision) error {
+	preview, err := svc.PreviewRequestDecision(in.RequestSelection)
 	if err != nil {
-		return sel, requestFailure(err)
+		return requestFailure(err)
 	}
 	if preview.Kind == accessrequest.KindCreateConnection {
-		if action != manage.RequestDecline {
-			return sel, &UsageError{&application.InvalidRequestError{Message: "a request to create a connection " +
+		if in.Action != manage.RequestDecline {
+			return &UsageError{&application.InvalidRequestError{Message: "a request to create a connection " +
 				"is accepted by setting the connection up in 'qconnect tui'; here it can only be declined"}}
 		}
-		return sel, nil // decided as a whole, never per tool
+		return nil // decided as a whole, never per tool
 	}
-	if action == manage.RequestBlock && preview.Kind == accessrequest.KindRemoveTools {
-		return sel, &UsageError{&application.InvalidRequestError{Message: "a request to remove tools is approved or " +
+	if in.Action == manage.RequestBlock && preview.Kind == accessrequest.KindRemoveTools {
+		return &UsageError{&application.InvalidRequestError{Message: "a request to remove tools is approved or " +
 			"declined, not blocked; decline it, or leave it open"}}
 	}
-	if len(sel.Tools) == 0 {
+	if len(in.Tools) == 0 {
 		for _, entry := range preview.Entries {
-			sel.Tools = append(sel.Tools, entry.Tool)
+			in.Tools = append(in.Tools, entry.Tool)
 		}
-		sel.Tools, sel.Previewed = append(sel.Tools, preview.Dropped...), true
+		in.Tools, in.Previewed = append(in.Tools, preview.Dropped...), true
 	}
-	if action == manage.RequestAccept {
-		return sel, checkAcceptMode(w, preview, mode)
+	if in.Action == manage.RequestAccept {
+		return checkAcceptMode(w, preview, *in)
 	}
-	return sel, nil
+	return nil
 }
 
-// checkAcceptMode refuses what acceptModeError finds, and otherwise says before the passphrase is asked
-// whether the change is approved in the same step. It promises the approval only when the connection is
-// known not to be open already.
-func checkAcceptMode(w io.Writer, p manage.RequestPreview, mode manage.AcceptMode) error {
-	if err := acceptModeError(p, mode); err != nil || !p.ApprovalExpected {
+// checkAcceptMode refuses what acceptModeError finds, and otherwise says before the passphrase is asked what a
+// limited time offers and until when, which tools below a prefix stay out, and whether the change is approved in
+// the same step. It promises the approval only when the connection is known not to be open already.
+func checkAcceptMode(w io.Writer, p manage.RequestPreview, in manage.RequestDecision) error {
+	if err := acceptModeError(p, in.Mode); err != nil {
 		return err
+	}
+	if in.Mode == manage.AcceptTemporary && len(p.Entries) > 0 {
+		entries := make([]string, len(p.Entries))
+		for i, entry := range p.Entries {
+			entries[i] = entry.Tool
+		}
+		fmt.Fprintf(w, "qconnect: accepting now offers %s on connection %s until %s; every other tool stays as it is\n",
+			strings.Join(entries, ", "), p.Connection, manage.LimitText(manage.LimitEnd(p.At, in.Span)))
+	}
+	if len(p.Uncovered) > 0 {
+		fmt.Fprintf(w, "qconnect: a prefix leaves out %s; a request has to name each by its exact ID\n",
+			strings.Join(p.Uncovered, ", "))
+	}
+	if !p.ApprovalExpected {
+		return nil
 	}
 	switch p.Prior {
 	case manage.PriorOpen:

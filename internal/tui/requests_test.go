@@ -263,7 +263,7 @@ func TestRequestAcceptTickedToolsOfAListedConnection(t *testing.T) {
 	w.onRequest()
 	// Untick wiki.pages.update: heading, delete, update.
 	press(t, w.m, "down", "down", "space")
-	pump(t, w.m, "y")
+	pump(t, w.m, "y", "enter")
 	tools := w.config().Connections["listed"].Tools
 	if !slices.Equal(tools, []string{"wiki.pages.get", "wiki.pages.delete", "wiki.spaces.create"}) {
 		t.Errorf("tools = %v", tools)
@@ -348,17 +348,17 @@ func TestRequestSwitchToAToolsList(t *testing.T) {
 	}
 }
 
-// A tool that needs its exact ID leaves only the switch to a tools list.
-func TestRequestOfAToolWithAnExplicitNameOffersOnlySwitching(t *testing.T) {
+// A tool that needs its exact ID leaves the switch to a tools list and the limited time.
+func TestRequestOfAToolWithAnExplicitNameOffersNoEffect(t *testing.T) {
 	w := newRequestWorld(t, "none")
 	w.ask("reader", "", "wiki.admin.reset")
 	w.onRequest()
 	press(t, w.m, "y")
-	if w.m.requestChoice == nil || len(w.m.requestChoice.modes) != 1 || w.m.requestChoice.modes[0] != manage.AcceptSwitchToList {
+	if w.m.requestChoice == nil || !slices.Equal(w.m.requestChoice.modes, []manage.AcceptMode{manage.AcceptSwitchToList, manage.AcceptTemporary}) {
 		t.Fatalf("choice = %+v", w.m.requestChoice)
 	}
 	view := flatText(w.m.render())
-	if strings.Contains(view, "Add the effects") || !strings.Contains(view, "Not possible: wiki.admin.reset can only be released by its exact ID") {
+	if strings.Contains(view, "Add the effects") || !strings.Contains(view, "Not possible: wiki.admin.reset cannot be released by an effect, only by its exact ID") {
 		t.Errorf("the choice:\n%s", view)
 	}
 	pump(t, w.m, "enter")
