@@ -59,27 +59,24 @@ func TestVaultWithoutAPassphraseIsLockedForEveryAccess(t *testing.T) {
 	}
 }
 
-// A connection whose every role a variable delivers is usable beside a vault without a passphrase, one that
-// lacks a single role is not, and a locked vault is reported as ever.
-func TestUsableByVariablesBesideAVaultWithoutAPassphrase(t *testing.T) {
+// A connection whose every role a variable delivers is usable whatever the state of the vault, and one that
+// lacks a single role is not.
+func TestUsableByVariables(t *testing.T) {
 	env := map[string]string{}
 	over := func(dir string) *Resolver {
 		return NewWith(func(name string) string { return env[name] }, nil, nil, nil).WithVault(vault.New(dir), nil)
 	}
-	plain := over(vaulttest.Unencrypted(t, t.TempDir()))
+	plain, locked := over(vaulttest.Unencrypted(t, t.TempDir())), over(encryptedWiki(t))
 	conn := wikiConnection()
 	conn.SecretRoles = []string{role, "other"}
 	unusable := func(r *Resolver) bool { return errors.As(r.Usable(t.Context(), conn), new(*VaultLockedError)) }
 
 	env[DerivedEnvName(credName, role)] = canaryEnv
-	if !unusable(plain) {
+	if !unusable(plain) || !unusable(locked) {
 		t.Error("usable although a role has no variable")
 	}
 	env[DerivedEnvName(credName, "other")] = canaryEnv
-	if unusable(plain) {
+	if unusable(plain) || unusable(locked) {
 		t.Error("unusable although variables deliver every role")
-	}
-	if !unusable(over(encryptedWiki(t))) {
-		t.Error("a locked vault is not reported")
 	}
 }

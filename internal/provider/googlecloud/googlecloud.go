@@ -183,14 +183,6 @@ func Register(reg *capability.Registry) error {
 			Tools: []string{serviceAccountsCreate.ID, serviceAccountsPatch.ID, serviceAccountsDisable.ID,
 				serviceAccountsEnable.ID},
 		}, {
-			ID: "iam-bindings", Title: "Change IAM bindings",
-			Description: "everything of read plus reading IAM policies and adding a member to, removing a member from, " +
-				"or moving a member between the bindings of a project, folder, or organization, each with the " +
-				"confirmation of a person; only principals already in the policy, or service accounts of the same " +
-				"project, are granted; these methods accept only the broad cloud-platform scope",
-			Tools: append(append([]string{}, readTools...), iamPoliciesGet.ID, iamBindingsAdd.ID, iamBindingsRemove.ID,
-				iamBindingsChange.ID),
-		}, {
 			ID: "service-accounts-revoke", Title: "Service account revocation",
 			Description: "disables and enables the keys of service accounts; deleting a key or a service account is " +
 				"not part of this profile and needs a tools list that names it; the token holds the broad " +

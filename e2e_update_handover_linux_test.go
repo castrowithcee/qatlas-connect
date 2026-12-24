@@ -39,11 +39,6 @@ import (
 // directory. Its vault process hands over to this release's program all the same, which then serves this
 // release's socket alone; before the update, this release's program does not reach the earlier process.
 //
-// The earlier release at its default location keeps its configuration in ~/.qatlas/cli and hands its
-// successor that file. The successor migrates to ~/.qatlas/connect and serves it there, where this release's
-// program finds it by default, and leaves ~/.qatlas/cli as it was, but for the earlier process's own record
-// of the handover.
-//
 // The case from a release before the kit's channel starts from a program built out of the source of
 // kitlessTag, whose vault process speaks Connect's own protocol and hands its successor the earlier format,
 // which this release's successor reads.
@@ -58,17 +53,15 @@ func TestUpdateHandsTheVaultOverToTheNewProgram(t *testing.T) {
 		name      string
 		behaviour vault.UpdateBehaviour
 		earlier   bool
-		atDefault bool
 		fromTag   string
 	}{
-		{string(vault.UpdateHandover), vault.UpdateHandover, false, false, ""},
-		{string(vault.UpdateLock), vault.UpdateLock, false, false, ""},
-		{"handover from the earlier release", vault.UpdateHandover, true, false, ""},
-		{"handover from the earlier release at its default location", vault.UpdateHandover, true, true, ""},
-		{"handover from a release before the kit's channel", vault.UpdateHandover, false, false, kitlessTag},
+		{string(vault.UpdateHandover), vault.UpdateHandover, false, ""},
+		{string(vault.UpdateLock), vault.UpdateLock, false, ""},
+		{"handover from the earlier release", vault.UpdateHandover, true, ""},
+		{"handover from a release before the kit's channel", vault.UpdateHandover, false, kitlessTag},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			updateHandoverCase(t, rel, tc.behaviour, tc.earlier, tc.atDefault, tc.fromTag)
+			updateHandoverCase(t, rel, tc.behaviour, tc.earlier, tc.fromTag)
 		})
 	}
 }
@@ -85,10 +78,9 @@ type handoverRelease struct {
 // hands its successor the earlier format; the successor of this release takes the vault over from it.
 const kitlessTag = "v3.6.0"
 
-// updateHandoverCase runs one case; atDefault keeps the configuration in the earlier release's default
-// location instead of naming it in QCONNECT_CONFIG; fromTag builds the program the update starts from out of
-// the source of that release instead of this one.
-func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.UpdateBehaviour, earlier, atDefault bool,
+// updateHandoverCase runs one case; fromTag builds the program the update starts from out of the source of
+// that release instead of this one.
+func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.UpdateBehaviour, earlier bool,
 	fromTag string) {
 	const (
 		storedID     = "canary-handover-id-5d27a1"
@@ -122,14 +114,7 @@ func updateHandoverCase(t *testing.T, rel handoverRelease, behaviour vault.Updat
 	}
 	releases.Set(selfupdatetest.Program(t, signer, "v3.1.0", "linux", runtime.GOARCH, program))
 
-	configDir := dir
-	if atDefault {
-		configDir = filepath.Join(dir, ".qatlas", "cli")
-		if err := os.MkdirAll(configDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	configPath := filepath.Join(configDir, "config.yaml")
+	configPath := filepath.Join(dir, "config.yaml")
 	config := fmt.Sprintf(`version: 4
 services:
   wiki:
@@ -149,7 +134,7 @@ defaults:
 	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	v := vault.New(configDir)
+	v := vault.New(dir)
 	if fromTag == "" {
 		seedVault(t, v, configPath, storedID, storedSecret, passphrase)
 	}
@@ -173,9 +158,7 @@ defaults:
 		"PATH=" + os.Getenv("PATH"),
 		"XDG_RUNTIME_DIR=" + runtimeDir,
 		secret.StoreSelector + "=none",
-	}
-	if !atDefault {
-		env = append(env, "QCONNECT_CONFIG="+configPath)
+		"QCONNECT_CONFIG=" + configPath,
 	}
 	c := &runner{bin: bin, seen: &seen, env: env}
 	if fromTag != "" {
@@ -218,8 +201,7 @@ defaults:
 				sockets("qatlas"), sockets("qatlas-connect"))
 		}
 	}
-	// At the default location this release's program would migrate the configuration before the update.
-	if earlier && !atDefault {
+	if earlier {
 		nextRunner := &runner{bin: next, seen: &seen, env: c.env}
 		if code, stdout, stderr := nextRunner.run(t, "vault", "status", "--output", "json"); code != 0 ||
 			!strings.Contains(stdout, `"process":"none"`) {
@@ -235,13 +217,6 @@ defaults:
 		t.Fatalf("call before the update = %+v", call.Result)
 	}
 	mcpPID := broker.cmd.Process.Pid
-	// The call's record reaches the log after its answer; the state before the update holds it.
-	for deadline := time.Now().Add(5 * time.Second); atDefault && time.Now().Before(deadline) &&
-		!strings.Contains(readLogs(t, configDir), `"bookstack.pages.list"`); {
-		time.Sleep(20 * time.Millisecond)
-	}
-	before := dirState(t, configDir)
-
 	code, stdout, stderr := c.run(t, "update", "--yes", "--confirm", "--output", "json")
 	if code != 0 || !strings.Contains(stdout, `"updated":true`) || !strings.Contains(stdout, `"signed":true`) {
 		t.Fatalf("update: exit %d, stdout %q, stderr %q", code, stdout, stderr)
@@ -288,25 +263,12 @@ defaults:
 		if syscall.Kill(oldPID, 0) == nil {
 			t.Errorf("the old vault process %d still runs", oldPID)
 		}
-		if !strings.Contains(readLogs(t, configDir), `"operation":"vault.handover"`) {
+		if !strings.Contains(readLogs(t, dir), `"operation":"vault.handover"`) {
 			t.Error("the log has no vault.handover entry")
 		}
 		if len(sockets("qatlas-connect")) == 0 || len(sockets("qatlas")) != 0 {
 			t.Errorf("after the handover the vault process listens at %v, and %v is left in the earlier runtime "+
 				"directory, want this release's socket only", sockets("qatlas-connect"), sockets("qatlas"))
-		}
-		if atDefault {
-			checkLegacyHomeKept(t, before, dirState(t, configDir))
-			current := filepath.Join(dir, ".qatlas", "connect")
-			if info, err := os.Stat(current); err != nil || !info.IsDir() {
-				t.Fatalf("%s is %v, %v, want the migrated configuration", current, info, err)
-			}
-			// The successor records the call after the update in the migrated vault's log.
-			calls := func(dir string) int { return strings.Count(readLogs(t, dir), `"bookstack.pages.list"`) }
-			if got, was := calls(current), calls(configDir); got <= was {
-				t.Errorf("the migrated log records %d calls, the earlier one %d, want the call after the update "+
-					"in the migrated log", got, was)
-			}
 		}
 	case vault.UpdateLock:
 		if !strings.Contains(stderr, "locked") || !strings.Contains(stderr, "'qconnect vault unlock'") {
@@ -430,66 +392,11 @@ func approveMockCertificates(t *testing.T, c *runner, path, passphrase string) {
 	if err := store.Save(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if out, code := runAtTerminal(t, c, passphrase+"\n", "vault", "approve"); code != 0 ||
+	// The approval of the earlier release is not read, so the address counts as new.
+	answers := []dialogStep{{"passphrase: ", passphrase, true}, {"? [y/N] ", "y", false}}
+	if out, code := runDialog(t, c, "", answers, "vault", "approve"); code != 0 ||
 		!strings.Contains(out, "approved 1 connection: wiki") {
 		t.Fatalf("vault approve with the mocks' certificate: exit %d, output %q", code, out)
-	}
-}
-
-// dirState describes every entry below dir by its mode and, for a regular file, its content.
-func dirState(t *testing.T, dir string) map[string]string {
-	t.Helper()
-	state := map[string]string{}
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(dir, path)
-		state[rel] = info.Mode().String()
-		if info.Mode().IsRegular() {
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			state[rel] += " " + string(data)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return state
-}
-
-// checkLegacyHomeKept checks that the earlier release's directory is what it was before the update, but for
-// the record of the handover the earlier vault process appends to its own log, which may create the log.
-func checkLegacyHomeKept(t *testing.T, before, after map[string]string) {
-	t.Helper()
-	logs := filepath.Join("vault", "logs")
-	for rel, now := range after {
-		was, ok := before[rel]
-		switch {
-		case now == was:
-		case !ok && (rel == logs || rel == filepath.Join(logs, ".lock")) && !strings.Contains(strings.TrimSpace(now), " "):
-		case ok && !strings.HasPrefix(now, was), !strings.HasPrefix(rel, logs+string(filepath.Separator)),
-			!strings.HasSuffix(rel, ".jsonl"):
-			t.Errorf("%s changed in the earlier release's directory", rel)
-		default:
-			added := strings.TrimPrefix(now, was)
-			if !ok {
-				_, added, _ = strings.Cut(now, " ")
-			}
-			for _, line := range strings.Split(strings.TrimSpace(added), "\n") {
-				if !strings.Contains(line, `"operation":"vault.handover"`) {
-					t.Errorf("%s gained an entry other than the earlier process's handover: %s", rel, line)
-				}
-			}
-		}
-	}
-	for rel := range before {
-		if _, ok := after[rel]; !ok {
-			t.Errorf("%s disappeared from the earlier release's directory", rel)
-		}
 	}
 }
 

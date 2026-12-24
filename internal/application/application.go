@@ -50,7 +50,6 @@ type Core struct {
 	config   *config.Config
 	secrets  *secret.Resolver
 	redactor *redact.Redactor
-	policy   Policy
 	audit    io.Writer
 
 	invokeLog    invokelog.Writer
@@ -75,10 +74,6 @@ func (c *Core) now() time.Time {
 
 // SetClock replaces the clock the core judges a connection's active_until by; nil restores the system clock.
 func (c *Core) SetClock(clock func() time.Time) { c.clock = clock }
-
-// Policy may reject a fully validated request after connection selection and before confirmation,
-// credential resolution, or provider I/O. A nil policy allows the request.
-type Policy func(context.Context, InvokeRequest, capability.Descriptor, *config.Resolved) error
 
 // New returns an application core over one validated configuration. Until SetProjects names the projects
 // of the call, it runs in no project: every connection bound to paths is left out, and every connection
@@ -123,9 +118,6 @@ func (c *Core) scope() {
 		c.config = c.all.ForProjects(c.projects)
 	}
 }
-
-// SetPolicy installs the policy used by subsequent invocations.
-func (c *Core) SetPolicy(policy Policy) { c.policy = policy }
 
 // SetAudit sends request-bound mutation audit events to writer. The CLI supplies a request-local buffer
 // that it flushes in stream-contract order; tests can use the same seam. Read operations and requests
@@ -239,7 +231,7 @@ func marshalHits(h Hits, common bool) ([]byte, error) {
 			if !field.use {
 				continue
 			}
-			value, err := json.Marshal(field.value)
+			value, err := EncodeJSON(field.value)
 			if err != nil {
 				return nil, err
 			}
@@ -276,13 +268,13 @@ type SearchResponse struct {
 // its fields declare.
 func (r SearchResponse) MarshalJSON() ([]byte, error) {
 	if len(r.Groups) > 0 {
-		return json.Marshal(struct {
+		return EncodeJSON(struct {
 			Connections []string       `json:"connections,omitempty"`
 			Groups      []ToolGroupHit `json:"groups"`
 		}{r.Connections, r.Groups})
 	}
 	type plain SearchResponse
-	return json.Marshal(plain(r))
+	return EncodeJSON(plain(r))
 }
 
 // TOONPayload returns the answer with its entries in the common field set, which TOON prints as a table.
@@ -806,13 +798,13 @@ type ToolsResponse struct {
 // MarshalJSON writes the grouped answer without tools, and every other answer as its fields declare.
 func (r ToolsResponse) MarshalJSON() ([]byte, error) {
 	if len(r.Groups) > 0 {
-		return json.Marshal(struct {
+		return EncodeJSON(struct {
 			Connections []string       `json:"connections,omitempty"`
 			Groups      []ToolGroupHit `json:"groups"`
 		}{r.Connections, r.Groups})
 	}
 	type plain ToolsResponse
-	return json.Marshal(plain(r))
+	return EncodeJSON(plain(r))
 }
 
 // TOONPayload returns the answer with its entries in the common field set, which TOON prints as a table.
@@ -906,7 +898,7 @@ func (c *Core) catalog(request SearchRequest, after string, limit int) ([]capabi
 		score      int
 	}
 	var matches []match
-	for _, descriptor := range c.registry.All() {
+	for _, descriptor := range c.registry.SharedDescriptors() {
 		if request.Provider != "" && descriptor.Provider != request.Provider {
 			continue
 		}
@@ -950,7 +942,7 @@ func (c *Core) catalog(request SearchRequest, after string, limit int) ([]capabi
 		if limit > 0 && len(descriptors) == limit {
 			break
 		}
-		descriptors = append(descriptors, m.descriptor)
+		descriptors = append(descriptors, m.descriptor.Copy())
 	}
 	return descriptors, nil
 }
@@ -971,7 +963,7 @@ const (
 // tools of the provider or route it names, without a list of synonyms, and a tool whose title lacks the
 // word but whose description has it still matches, below the tools that carry it in the title or ID.
 func (c *Core) relevance(request SearchRequest, descriptor capability.Descriptor, terms []string) (int, bool) {
-	metadata, _ := c.registry.ProviderMetadata(descriptor.Provider)
+	metadata, _ := c.registry.SharedProviderMetadata(descriptor.Provider)
 	name := strings.ToLower(descriptor.ID + " " + descriptor.Title)
 	purpose := strings.ToLower(strings.Join(append([]string{descriptor.Description}, descriptor.Tags...), " "))
 	place := []string{metadata.Description, c.config.ProviderNotes[descriptor.Provider]}
@@ -1115,7 +1107,7 @@ type InvokeResponse struct {
 	Result     json.RawMessage `json:"result"`
 }
 
-// Invoke validates arguments before route selection, then applies policy and confirmation before
+// Invoke validates arguments before route selection, then applies confirmation before
 // dispatch. Provider output is normalized and validated before it can reach the caller.
 //
 // Every call, whatever it does or returns, appends one entry to the invocation log installed with
@@ -1157,11 +1149,6 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	if request.Connection != "" {
 		// The log and the response name the connection, whichever selector the caller used.
 		request.Connection = resolved.Name
-	}
-	if c.policy != nil {
-		if err := c.policy(ctx, request, descriptor, resolved); err != nil {
-			return InvokeResponse{}, &PolicyDeniedError{Operation: descriptor.ID}
-		}
 	}
 	// Secret references are checked for existence and release only, before the confirmation gate and without
 	// reading any store: the handler resolves them after the confirmation.
@@ -1223,7 +1210,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	}
 	// Only what passed the output schema is compacted: empty values are dropped afterwards, for every
 	// provider alike, so CLI and MCP publish the same result.
-	result, err := json.Marshal(dropEmpty(selectFields(descriptor, request.Fields, request.Full,
+	result, err := EncodeJSON(dropEmpty(selectFields(descriptor, request.Fields, request.Full,
 		dropImplied(descriptor, request.Arguments, normalized))))
 	if err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)

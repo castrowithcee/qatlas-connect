@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // File modes for the configuration. The file names environment variables rather than secrets, but it
@@ -148,14 +149,15 @@ func (c *Config) SetCredential(name string, cred Credential) error {
 	return nil
 }
 
-// DeleteCredential removes a credential that no connection uses.
+// DeleteCredential removes a credential that no connection uses, neither as its own nor as a forward
+// credential.
 func (c *Config) DeleteCredential(name string) error {
 	if _, ok := c.Credentials[name]; !ok {
 		return &NotThereError{Kind: "credential", Name: name}
 	}
 	var by []string
 	for _, conn := range sortedKeys(c.Connections) {
-		if c.Connections[conn].Credential == name {
+		if c.Connections[conn].Credential == name || slices.Contains(c.Connections[conn].ForwardSecrets, name) {
 			by = append(by, conn)
 		}
 	}

@@ -864,7 +864,7 @@ func toolResult(data any, err error, redactor *redact.Redactor) map[string]any {
 		result["isError"] = true
 		return result
 	}
-	encoded, marshalErr := json.Marshal(data)
+	encoded, marshalErr := application.EncodeJSON(data)
 	if marshalErr != nil {
 		result["content"] = []map[string]string{{"type": "text", "text": "runtime: encode tool result"}}
 		result["structuredContent"] = map[string]string{"code": string(output.CodeRuntime), "message": "encode tool result"}
@@ -915,8 +915,8 @@ func (s *mcpServer) writeResponse(response mcpResponse) (int, bool) {
 // the same way the length of a line read is counted, and whether it was written. The message is encoded
 // once, into a buffer, so the length is that of the bytes written.
 func (s *mcpServer) writeMessage(message any) (int, bool) {
-	var line bytes.Buffer
-	encodeErr := json.NewEncoder(&line).Encode(message)
+	line, encodeErr := application.EncodeJSON(message)
+	line = append(line, '\n')
 	s.outMu.Lock()
 	defer s.outMu.Unlock()
 	if s.writeErr != nil {
@@ -926,11 +926,11 @@ func (s *mcpServer) writeMessage(message any) (int, bool) {
 		s.writeErr = encodeErr
 		return 0, false
 	}
-	if _, err := s.stdout.Write(line.Bytes()); err != nil {
+	if _, err := s.stdout.Write(line); err != nil {
 		s.writeErr = err
 		return 0, false
 	}
-	return line.Len() - 1, true
+	return len(line) - 1, true
 }
 
 func (s *mcpServer) outputError() error {

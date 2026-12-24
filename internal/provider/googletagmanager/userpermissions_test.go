@@ -58,7 +58,8 @@ func TestUserPermissionToolsHaveTheirOwnProfileAndScope(t *testing.T) {
 			t.Errorf("%s scopes = %v", id, got)
 		}
 		d := toolOf(t, id)
-		if d.Risk.DataSensitivity != userDataSensitivity || d.RequiresToolAllowList {
+		changes := id == userPermissionsUpdateID || id == userPermissionsDeleteID
+		if d.Risk.DataSensitivity != userDataSensitivity || d.RequiresToolAllowList != changes {
 			t.Errorf("%s risk = %+v, listed-only = %v", id, d.Risk, d.RequiresToolAllowList)
 		}
 		if !strings.Contains(d.Description, "personal data") {
@@ -74,11 +75,17 @@ func TestUserPermissionToolsHaveTheirOwnProfileAndScope(t *testing.T) {
 			t.Errorf("%s description lacks the self-lockout note", id)
 		}
 	}
+}
+
+// Only the two reading tools are in the user permission profile; no profile holds a changing one.
+func TestOnlyTheReadingUserPermissionToolsAreInAProfile(t *testing.T) {
+	metadata, _ := registryOf(t).ProviderMetadata(Provider)
+	reads := []string{userPermissionsListID, userPermissionsGetID}
 	for _, p := range metadata.Profiles {
 		for _, id := range userPermissionIDs() {
-			has := slices.Contains(p.Tools, id)
-			if has != (p.ID == userPermissionsProfile) {
-				t.Errorf("profile %s holds %s = %v", p.ID, id, has)
+			want := p.ID == userPermissionsProfile && slices.Contains(reads, id)
+			if slices.Contains(p.Tools, id) != want {
+				t.Errorf("profile %s holds %s = %v", p.ID, id, !want)
 			}
 		}
 		if p.ID == userPermissionsProfile && p.Recommended {

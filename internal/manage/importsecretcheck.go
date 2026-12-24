@@ -90,7 +90,7 @@ func (s *Service) storedInVault(name, role string) storedAnswer {
 // storedInKeyring follows the resolver: the keyring alone. The resolver remembers a failed keyring, so a
 // timeout is not waited out per role.
 func (s *Service) storedInKeyring(name, role string) storedAnswer {
-	value, state := s.secrets.StoreValue(secret.WithoutAdoption(context.Background()), name, role)
+	value, state := s.secrets.StoreValue(context.Background(), name, role)
 	if state == secret.StoreHolds && value != "" {
 		return storedHeld
 	}

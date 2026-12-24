@@ -418,7 +418,7 @@ type tablePayload interface{ TOONPayload() any }
 // formats name an entry before they describe it.
 func emitDocument(c *cobra.Command, format output.Format, payload any) error {
 	if format == output.FormatJSON {
-		encoded, err := json.Marshal(payload)
+		encoded, err := application.EncodeJSON(payload)
 		if err != nil {
 			return fmt.Errorf("encode discovery document: %w", err)
 		}
@@ -428,7 +428,7 @@ func emitDocument(c *cobra.Command, format output.Format, payload any) error {
 	if table, ok := payload.(tablePayload); ok {
 		payload = table.TOONPayload()
 	}
-	encoded, err := json.Marshal(payload)
+	encoded, err := application.EncodeJSON(payload)
 	if err != nil {
 		return fmt.Errorf("encode discovery document: %w", err)
 	}

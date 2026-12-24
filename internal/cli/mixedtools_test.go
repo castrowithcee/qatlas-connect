@@ -55,7 +55,7 @@ func TestToolsThatCanEraseForGoodNeedTheToolsList(t *testing.T) {
 	for _, id := range []string{
 		"aws.s3.lifecycle.put", "aws.ses.import-job.create", "bookstack.books.update", "bookstack.shelves.update",
 		"matomo.branding.set", "matomo.compliance.set-policy-settings", "matomo.compliance.set-status",
-		"matomo.data-purge.run",
+		"matomo.data-purge.run", "github.pull-request-reviews.delete-pending", "seatable.base.rows.delete",
 	} {
 		d, _, ok := reg.Lookup(id)
 		if !ok {

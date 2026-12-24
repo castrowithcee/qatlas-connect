@@ -46,7 +46,7 @@ func (v *Vault) Snapshot() (Snapshot, error) {
 	for _, entry := range doc.Entries {
 		secrets[entry.Name] = entry.Roles
 	}
-	approvals, err := v.approvalsWith(doc)
+	approvals, err := v.storedApprovals()
 	if err != nil {
 		return Snapshot{}, err
 	}

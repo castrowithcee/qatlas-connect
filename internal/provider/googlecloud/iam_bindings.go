@@ -26,8 +26,7 @@ const (
 	iamBindingsChangeID = Provider + ".iam-bindings.change-role"
 )
 
-// bindingRisk is the risk of the binding tools: each changes one binding of an IAM policy, needs the
-// confirmation of a person, and repeating it leaves the policy as the first call left it.
+// bindingRisk is the risk of adding or moving a member, bindingRemoveRisk that of taking a role away.
 var bindingRisk = capability.Risk{
 	Effect:          capability.EffectUpdate,
 	Idempotency:     capability.IdempotencyIdempotent,
@@ -35,6 +34,7 @@ var bindingRisk = capability.Risk{
 	OpenWorld:       true,
 	DataSensitivity: accessSensitivity,
 }
+var bindingRemoveRisk = func(r capability.Risk) capability.Risk { r.Effect = capability.EffectDelete; return r }(bindingRisk)
 
 // Bounds of the binding arguments. They are Qatlas bounds, wide enough for what Google sends, so that an
 // existing binding can always be named exactly.
@@ -672,8 +672,8 @@ var iamBindingsAdd = capability.Descriptor{
 	ID: iamBindingsAddID, Version: 1, Title: "Add a member to a Google Cloud IAM binding",
 	Description: "Grant a role to a member on a project, folder, or organization by adding the member to the " +
 		"binding of that role and condition, which is created when it does not exist. A member the binding " +
-		"already holds is a success without a write." + admissionNote + bindingNote,
-	Tags: []string{"google", "cloud", "iam", "bindings"}, Risk: bindingRisk, Provider: Provider,
+		"already holds is a success without a write." + admissionNote + bindingNote + " Offered only where a connection's tools list names it",
+	Tags: []string{"google", "cloud", "iam", "bindings"}, Risk: bindingRisk, Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + hierarchyTypes + `,` + resourceIDProp +
 		`,"role":` + roleProp + `,` + memberProp + `,` + conditionProp + `},` +
 		`"required":["resource_type","resource_id","role","member"],"additionalProperties":false}`),
@@ -697,8 +697,8 @@ var iamBindingsRemove = capability.Descriptor{
 	Description: "Revoke a role from a member on a project, folder, or organization by removing the member " +
 		"from the binding of that role and condition; a binding left without members is dropped. Any member " +
 		"may be removed, allUsers and allAuthenticatedUsers included. A member the binding does not hold is a " +
-		"success without a write." + bindingNote,
-	Tags: []string{"google", "cloud", "iam", "bindings"}, Risk: bindingRisk, Provider: Provider,
+		"success without a write." + bindingNote + " Offered only where a connection's tools list names it",
+	Tags: []string{"google", "cloud", "iam", "bindings"}, Risk: bindingRemoveRisk, Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + hierarchyTypes + `,` + resourceIDProp +
 		`,"role":` + roleProp + `,` + memberProp + `,` + conditionProp + `},` +
 		`"required":["resource_type","resource_id","role","member"],"additionalProperties":false}`),
@@ -722,8 +722,8 @@ var iamBindingsChange = capability.Descriptor{
 	Description: "Move a member from the binding of from_role to the binding of to_role, both with the same " +
 		"condition, in one write; the to_role binding is created when it does not exist, and a from_role " +
 		"binding left without members is dropped. The member must be in the from_role binding; a member that " +
-		"is already only in to_role is a success without a write." + admissionNote + bindingNote,
-	Tags: []string{"google", "cloud", "iam", "bindings"}, Risk: bindingRisk, Provider: Provider,
+		"is already only in to_role is a success without a write." + admissionNote + bindingNote + " Offered only where a connection's tools list names it",
+	Tags: []string{"google", "cloud", "iam", "bindings"}, Risk: bindingRisk, Provider: Provider, RequiresToolAllowList: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` + hierarchyTypes + `,` + resourceIDProp +
 		`,"from_role":` + roleProp + `,"to_role":` + roleProp + `,` + memberProp + `,` + conditionProp + `},` +
 		`"required":["resource_type","resource_id","from_role","to_role","member"],"additionalProperties":false}`),

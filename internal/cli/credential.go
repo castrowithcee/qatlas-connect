@@ -161,7 +161,7 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 
 	// Overriding is allowed, so a shadowing variable must be named the moment it starts shadowing. A forward
 	// credential reads no variable, so nothing shadows it.
-	if env := secret.DerivedEnvName(name, role); !cred.Forward && secrets.LookupDerived(env) {
+	if env := secret.DerivedEnvName(name, role); !cred.Forward && secrets.Lookup(env) {
 		fmt.Fprintf(c.ErrOrStderr(),
 			"qconnect: warning: %s is set and overrides what was just stored for %s.%s\n", env, name, role)
 	}
@@ -250,7 +250,7 @@ func removeSecret(c *cobra.Command, opts *Options, reg *capability.Registry, nam
 			"qconnect: warning: %s=%s, so the credential store was not touched and may still hold the "+
 				"secret for %s.%s\n", secret.StoreSelector, secret.StoreNone, name, role)
 	}
-	if env := secret.DerivedEnvName(name, role); secrets.LookupDerived(env) {
+	if env := secret.DerivedEnvName(name, role); secrets.Lookup(env) {
 		fmt.Fprintf(c.ErrOrStderr(),
 			"qconnect: warning: %s is still set and keeps delivering the secret for %s.%s\n", env, name, role)
 	}
