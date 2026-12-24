@@ -1,8 +1,7 @@
 package tui
 
 import (
-	"regexp"
-	"strconv"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -21,19 +20,19 @@ func helpOf(m *Model) *kittui.Help {
 
 func helpOpen(m *Model) bool { return helpOf(m) != nil }
 
-var helpPosition = regexp.MustCompile(`lines (\d+)-(\d+) of (\d+)`)
-
-// helpScroll is the first shown line of the help text, counted from 0, and whether its last line is in view,
-// as the position line of the drawn help says; a text without that line fits.
+// helpScroll is the first shown line of the help text, counted from 0, and whether its last line is in view, as
+// the scroll bar of the drawn help has it; a text without a bar fits. The kit keeps those numbers to itself.
 func helpScroll(t *testing.T, m *Model) (offset int, atEnd bool) {
 	t.Helper()
-	found := helpPosition.FindAllStringSubmatch(ansi.Strip(m.render()), -1)
-	if len(found) == 0 {
-		return 0, true
+	m.render()
+	for _, target := range m.modalTargets {
+		bar := reflect.ValueOf(target).FieldByName("bar")
+		at, shown, total := bar.FieldByName("at").Int(), bar.FieldByName("shown").Int(), bar.FieldByName("total").Int()
+		if total > 0 {
+			return int(at), at+shown == total
+		}
 	}
-	n := func(s string) int { v, _ := strconv.Atoi(s); return v }
-	last := found[len(found)-1]
-	return n(last[1]) - 1, n(last[2]) == n(last[3])
+	return 0, true
 }
 
 func helpOffset(t *testing.T, m *Model) int {
@@ -148,7 +147,7 @@ func TestHelpScrollsWithinItsRoom(t *testing.T) {
 		press(t, m, "?")
 		view := m.render()
 		assertViewFits(t, view, size.width, size.height)
-		if !strings.Contains(view, "lines 1-") {
+		if !modalScrolls(m) {
 			t.Fatalf("%dx%d: the page does not say it scrolls:\n%s", size.width, size.height, view)
 		}
 		press(t, m, "down", "down")

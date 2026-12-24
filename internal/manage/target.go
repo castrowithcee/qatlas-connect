@@ -292,14 +292,12 @@ func draftResolved(cfg *config.Config, draft ConnectionDraft) (*config.Resolved,
 	}) {
 		return nil, &TargetChoiceError{Code: "invalid-request"}
 	}
-	service := cand.Config.Services[draft.Service]
-	target, targets := SplitTargets(draft.Targets)
-	return &config.Resolved{
-		Provider: draft.Provider, BaseURL: cand.Config.ServiceBaseURL(service), Options: maps.Clone(service.Options),
-		Addresses: cand.Config.ServiceAddresses(service),
-		Target:    target, Targets: targets, Service: draft.Service, Credential: draft.Credential,
-		Secrets: cand.Config.Credentials[draft.Credential], CACertificates: service.CACertificates,
-	}, nil
+	resolved := cand.Config.ServiceFields(cand.Config.Services[draft.Service])
+	resolved.Options = maps.Clone(resolved.Options)
+	resolved.Target, resolved.Targets = SplitTargets(draft.Targets)
+	resolved.Service, resolved.Credential = draft.Service, draft.Credential
+	resolved.Secrets = cand.Config.Credentials[draft.Credential]
+	return &resolved, nil
 }
 
 // draftSecrets returns the resolver a draft's read takes its credential's secrets from. A new credential

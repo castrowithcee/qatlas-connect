@@ -156,7 +156,7 @@ func TestHandRenamedConnectionIsNoticedAndAdopted(t *testing.T) {
 	}
 
 	rec := f.run(t, f.runForm(t, page))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != f.s.path("/connections/shelf-main") {
+	if rec.Code != http.StatusSeeOther || savedLocation(rec) != f.s.path("/connections/shelf-main") {
 		t.Fatalf("run = %d %q: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	approvals := f.approvals(t)
@@ -224,7 +224,7 @@ func TestUnfinishedCredentialRenameIsFinishedOrPutBack(t *testing.T) {
 		}
 		page := f.get(t, planLink(t, entry, "Finish the rename"))
 		if rec := f.run(t, f.runForm(t, page)); rec.Code != http.StatusSeeOther ||
-			rec.Header().Get("Location") != f.s.path("/credentials/shelf-cred2") {
+			savedLocation(rec) != f.s.path("/credentials/shelf-cred2") {
 			t.Fatalf("run = %d %q: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 		}
 		if _, ok := f.config2(t).Credentials["shelf-cred2"]; !ok {
@@ -245,7 +245,7 @@ func TestUnfinishedCredentialRenameIsFinishedOrPutBack(t *testing.T) {
 			t.Fatal("the dry run moved the vault entry")
 		}
 		if rec := f.run(t, f.runForm(t, page)); rec.Code != http.StatusSeeOther ||
-			rec.Header().Get("Location") != f.s.path("/credentials/shelf-cred") {
+			savedLocation(rec) != f.s.path("/credentials/shelf-cred") {
 			t.Fatalf("run = %d %q: %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 		}
 		if held, _ := f.v.HasEntry("shelf-cred"); !held {

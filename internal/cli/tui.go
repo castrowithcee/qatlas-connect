@@ -39,13 +39,13 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"editor asks for a larger terminal and keeps everything as it was until it gets one.\n\n" +
 			"The editor opens on the Overview with the focus on the tab line. The Overview shows the number of\n" +
 			"connections, services, credentials, agent tokens, and open approvals (tokens and approvals need an\n" +
-			"unlocked, encrypted vault), the vault state, a newer release, and the next steps, such as open\n" +
+			"unlocked, encrypted vault), the vault state, and the next steps, such as open\n" +
 			"approvals or a missing vault passphrase; down moves into these lines, up and down select one, and enter\n" +
 			"opens the area and part that deals with it. It changes nothing itself. The arrow keys move on every screen. Where text\n" +
 			"is typed, a letter is text. pgup/pgdown and home/end jump in every list, picker, table, and the\n" +
 			"tab line. tab and shift+tab go to the next or previous field (in a form with buttons also to them),\n" +
 			"or between the option bar and the list; in a path being typed, tab takes the suggested directory.\n" +
-			"space ticks in a multiple choice and does nothing else. Under a focused field stands its hint; i opens its longer\n" +
+			"space ticks in a multiple choice and opens the values of a choice. Under a focused field stands its hint; i opens its longer\n" +
 			"explanation, with the explanation of the term it belongs to (service, credential, connection,\n" +
 			"target, effect, profile, approval, token, vault), over the screen, and esc closes it. i works on\n" +
 			"every screen that takes no typed text; on a search line it is text, and only an extra info key set\n" +
@@ -177,8 +177,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"emoji or symbol beside each area name; nerdfont, a Nerd Font icon there that needs the font; or\n" +
 			"none), and language (english, deutsch, or system, which\n" +
 			"follows the device; it applies at once and covers the editor's own texts only), and mouse (on by\n" +
-			"default, or off; it applies at once: a click does what its key does, the wheel scrolls, a drag over\n" +
-			"the help, an explanation, a dialog, or a list copies its text, and elsewhere, with it on, text is\n" +
+			"default, or off; it applies at once: a click marks a row or does what its key does, a double click\n" +
+			"opens the row, the wheel scrolls, a drag over the help, an explanation, a dialog, or a list copies its text, and elsewhere, with it on, text is\n" +
 			"selected with Shift held, in macOS Terminal with fn, in iTerm2 with Option, in VS Code on macOS with\n" +
 			"Option-click). They are chosen from lists and saved with F2, with\n" +
 			"no admin session. General also binds the keys of save, help, command line, lock, and info (info may\n" +
@@ -273,7 +273,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"picker that filters as you type, ignoring case; up/down, pgup/pgdown and home/end move, and esc\n" +
 			"leaves the row unchanged. On a row that holds one value, such as service, credential, secrets,\n" +
 			"profile, access, or the connection of a default, the picker marks the current value and enter\n" +
-			"takes the selected one; left/right also step through the values in place. On a row that holds\n" +
+			"takes the selected one; left/right change no value. On a row that holds\n" +
 			"several values, the effects and the tool list, space ticks the selected value, enter keeps\n" +
 			"the ticks, and esc drops them. default in the effects stands for the provider's own set, so\n" +
 			"ticking it drops the explicit effects and ticking one of those drops default.\n" +
@@ -354,8 +354,8 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"all pages, and esc, ?, or F9 closes the help and returns to the screen it was opened from. Every\n" +
 			"page ends with the line that points to the action overview, which lists the keys of the screen.\n\n" +
 			"At start the editor asks GitHub in the background, for at most five seconds, whether a newer\n" +
-			"stable release exists, and names it in the top line, for example Update available v0.4.0 →\n" +
-			"v0.5.0 · U update. U on the tab line or in a list asks first and then installs it the way\n" +
+			"stable release exists, and names it in the top line, for example Update v0.4.0 →\n" +
+			"v0.5.0. U on the tab line or in a list asks first and then installs it the way\n" +
 			"'qconnect update' does. On Linux and macOS the editor then restarts itself: it locks a vault process\n" +
 			"first, runs the new program at the same path with the same arguments, and says qconnect updated\n" +
 			"from one version to the other. If the vault was unlocked before, the new editor opens the\n" +

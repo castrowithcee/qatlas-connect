@@ -8,7 +8,7 @@ screens: [setup/service]
 
 A **service** is one instance of a system, for example the Nextcloud that runs on your NAS: the provider plus the root address it is reached at. Several connections can share one service.
 
-- `service` lists the services you already have for this provider, and `(new service)` at the end. Use {left} and {right} or {enter} to choose. If you have one, it is the first row and already chosen, so {save} without a choice reuses it.
+- `service` lists the services you already have for this provider, and `(new service)` at the end. {enter} opens the list to choose from. If you have one, it is the first row and already chosen, so {save} without a choice reuses it.
 - With a service you have, the step says that it is reused unchanged. Nothing about it changes, and the rows below stay hidden.
 - With `(new service)`, two more rows appear:
   - `name`: a short name you choose, without spaces, such as `nas`. Other places refer to the service by it.

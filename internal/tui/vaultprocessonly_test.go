@@ -101,10 +101,10 @@ func TestOverviewAndRenameSearchWithOnlyTheVaultProcessUnlocked(t *testing.T) {
 	}
 	m.section = sectionApprovals
 	m.openFindings()
-	if !strings.Contains(m.status, "unlocked in the vault process, but not in this window") || strings.Contains(m.status, "unlocks it") {
-		t.Errorf("rename search status = %q", m.status)
+	if !strings.Contains(m.said(), "unlocked in the vault process, but not in this window") || strings.Contains(m.said(), "unlocks it") {
+		t.Errorf("rename search status = %q", m.said())
 	}
-	noUnlockAdvice(t, "the rename search status", m.status)
+	noUnlockAdvice(t, "the rename search status", m.said())
 
 	// The same window with no vault process keeps the old texts.
 	m.Update(processAnswer(m, vaultproc.Status{}, vaultproc.ErrNotRunning))
@@ -112,8 +112,8 @@ func TestOverviewAndRenameSearchWithOnlyTheVaultProcessUnlocked(t *testing.T) {
 		t.Errorf("overview word locked = %q, want %q", got, tr(tOverviewVaultLocked))
 	}
 	m.openFindings()
-	if !strings.Contains(m.status, "The vault is locked") {
-		t.Errorf("rename search status locked = %q", m.status)
+	if !strings.Contains(m.said(), "The vault is locked") {
+		t.Errorf("rename search status locked = %q", m.said())
 	}
 }
 

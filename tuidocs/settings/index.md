@@ -19,7 +19,7 @@ Below are the keys you can change, see the next page.
 
 ## Keys
 
-- {left} and {right} change a row, {enter} opens all values of it.
+- {enter}, {space} or a click opens the list of values of a row. {up} and {down} move in it, {enter} or a click takes a value, {back} keeps the old one.
 - {save} saves all rows. Everything but the start view counts at once.
 - {back} leaves the page. If you changed something, it asks whether to save, drop the changes or stay.
 - {info} explains the marked row in more detail.

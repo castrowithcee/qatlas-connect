@@ -88,19 +88,31 @@ func (m *Model) pasteModal(content string) {
 }
 
 // modalMouse gives a click or a notch of the wheel to the open modal, whose targets are the only ones.
-func (m *Model) modalMouse(msg tea.MouseMsg) tea.Cmd {
-	r := kittui.NewMouseMap(m.modalTargets, true).Handle(msg)
+// While a list of values of the modal is open, it takes every click first, also one beside it, which closes it.
+func (m *Model) modalMouse(r kittui.MouseResult) tea.Cmd {
+	m.touchAdminSessionIfActive()
+	if v, ok := m.modal.(interface{ Unfolded() bool }); ok && v.Unfolded() && r.WheelSteps == 0 {
+		act, _ := m.modal.Click(r)
+		return m.modalAct(act)
+	}
 	if !r.Handled {
 		return nil
 	}
-	m.touchAdminSessionIfActive()
 	if r.WheelSteps != 0 {
-		// A dialog scrolls only under a notch over its details.
-		if _, dialog := m.modal.(*kittui.Dialog); !dialog || r.Zone == kittui.ZoneDetail {
-			m.modal.Wheel(r.WheelSteps)
-		}
+		m.modalWheel(r)
 		return nil
 	}
+	return m.modalClick(r)
+}
+
+// modalWheel scrolls the open modal, a dialog only under a notch over its details.
+func (m *Model) modalWheel(r kittui.MouseResult) {
+	if _, dialog := m.modal.(*kittui.Dialog); !dialog || r.Zone == kittui.ZoneDetail {
+		m.modal.Wheel(r.WheelSteps)
+	}
+}
+
+func (m *Model) modalClick(r kittui.MouseResult) tea.Cmd {
 	if r.Item == "" && (r.Action == actActions || r.Action == actActionsF4) && m.modalLeavesActions() {
 		m.openActions()
 		return nil
@@ -182,7 +194,8 @@ func (m *Model) modalFrame() string {
 		if t, ok := m.modal.(interface{ Input() kittui.InputFocus }); ok {
 			spec.Input = t.Input()
 		}
-		spec.Back, spec.Position = nil, ""
+		spec.Position = ""
+		m.shownSpec = spec
 		frame := m.kitFrame()
 		room := frame.Workspace(spec)
 		var body []kittui.Target

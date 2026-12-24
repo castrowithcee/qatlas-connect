@@ -242,8 +242,8 @@ func TestVaultMigrateWithALockedVaultAndDeclinedDelete(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, secret.FileName)); err != nil {
 		t.Errorf("credentials.yaml was removed although deleting it was declined: %v", err)
 	}
-	if !strings.Contains(m.status, "kept") {
-		t.Errorf("status = %q, want it to say the file was kept", m.status)
+	if !strings.Contains(m.said(), "kept") {
+		t.Errorf("status = %q, want it to say the file was kept", m.said())
 	}
 
 	got, found, _, err := vault.New(dir).Get("reader", "token-secret", func(string) (string, error) { return passphrase, nil })

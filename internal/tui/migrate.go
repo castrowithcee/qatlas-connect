@@ -81,7 +81,7 @@ func sortedCopy(names []string) []string {
 func (m *Model) startVaultMigrate() tea.Cmd {
 	entries := m.legacyEntries()
 	if len(entries) == 0 {
-		m.status = tr(tMigrateNothing)
+		m.say(tr(tMigrateNothing))
 		return nil
 	}
 
@@ -221,7 +221,7 @@ func (m *Model) beginVaultMigrateWrite() tea.Cmd {
 		},
 		func() tea.Cmd {
 			m.migrate, m.screen = nil, screenForm
-			m.status = tr(tMigrateUntouched)
+			m.say(tr(tMigrateUntouched))
 			return nil
 		},
 	)
@@ -312,7 +312,7 @@ func (m *Model) handleVaultMigrateWritten(msg vaultMigrateWrittenMsg) tea.Cmd {
 			// The entries are in the vault and credentials.yaml is untouched, so repeating the action
 			// against the reloaded configuration only writes them again.
 			form := m.openVaultForm()
-			m.status = ""
+			m.unsay()
 			return form
 		}
 		if errors.Is(msg.err, vault.ErrWrongPassphrase) {
@@ -371,6 +371,6 @@ func (m *Model) deleteLegacyCredentials() tea.Cmd {
 		m.fail = m.redactor.Apply(err.Error())
 		return m.openVaultForm()
 	}
-	m.status = tr(tMigrateRemoved, result, p.file.Path())
+	m.done(tr(tMigrateRemoved, result, p.file.Path()))
 	return m.openVaultForm()
 }

@@ -502,7 +502,7 @@ func (m *Model) pickOpen(lv *pickLevel) tea.Cmd {
 	}
 	kinds := m.pickKindsUnder(lv.kind())
 	if !e.entry.HasChildren || len(kinds) == 0 || m.targetPick.url != "" {
-		m.status = tr(tPickNothingLiesBelowThisEntry)
+		m.say(tr(tPickNothingLiesBelowThisEntry))
 		return nil
 	}
 	if lv.cancel != nil {
@@ -524,7 +524,7 @@ func (m *Model) pickOpen(lv *pickLevel) tea.Cmd {
 func (m *Model) pickBack() tea.Cmd {
 	p := m.targetPick
 	if len(p.levels) == 1 {
-		m.status = tr(tPickAlreadyOnTheTopLevel)
+		m.say(tr(tPickAlreadyOnTheTopLevel))
 		return nil
 	}
 	left := p.top()
@@ -600,7 +600,7 @@ func (m *Model) takeEntries(picked []config.TargetEntry) bool {
 	m.closePick()
 	m.targetAdd = nil
 	m.clearMessages()
-	m.status = tr(tPickAddedFromTheProvider, len(picked))
+	m.done(tr(tPickAddedFromTheProvider, len(picked)))
 	return true
 }
 

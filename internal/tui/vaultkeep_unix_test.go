@@ -33,9 +33,9 @@ func TestTurningKeepUnlockedOffInTheWindowLocksTheVaultProcess(t *testing.T) {
 		t.Fatalf("saving reported %q", m.fail)
 	}
 	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
-		t.Fatalf("Status() after turning it off = %v, want the vault process locked (status %q)", err, m.status)
+		t.Fatalf("Status() after turning it off = %v, want the vault process locked (status %q)", err, m.said())
 	}
-	if m.status == tr(tSaved) {
-		t.Fatalf("status = %q, want the lock named", m.status)
+	if m.said() == tr(tSaved) {
+		t.Fatalf("status = %q, want the lock named", m.said())
 	}
 }
