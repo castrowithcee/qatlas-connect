@@ -124,7 +124,9 @@ func TestRegisterPublishesTheTools(t *testing.T) {
 		checkDescriptor(t, d)
 	}
 	sort.Strings(got)
-	want := []string{"dav.address-books.list", "dav.calendars.list", "dav.contacts.create", "dav.contacts.delete",
+	want := []string{"dav.address-books.create", "dav.address-books.delete", "dav.address-books.list",
+		"dav.address-books.update", "dav.calendars.create", "dav.calendars.delete", "dav.calendars.list",
+		"dav.calendars.update", "dav.contacts.create", "dav.contacts.delete",
 		"dav.contacts.get", "dav.contacts.list", "dav.contacts.update", "dav.events.create", "dav.events.delete",
 		"dav.events.get", "dav.events.list", "dav.events.update", "dav.tasks.create", "dav.tasks.delete",
 		"dav.tasks.get", "dav.tasks.list", "dav.tasks.update"}
@@ -173,7 +175,7 @@ func TestTargetsOfTheReadTools(t *testing.T) {
 func checkWritingProfiles(t *testing.T, profiles []config.ToolProfile) {
 	t.Helper()
 	for _, profile := range profiles {
-		if profile.Recommended || len(profile.Tools) != 10 {
+		if profile.Recommended || len(profile.Tools) != 12 {
 			t.Errorf("profile %s = %+v", profile.ID, profile)
 		}
 		for _, id := range profile.Tools {

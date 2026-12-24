@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 # Set up Calendar and contacts (other provider)
@@ -37,8 +37,8 @@ Qatlas keeps the user name and the password in the system keyring or the vault, 
    service with the address, a credential, the scope (calendars and address books), and the access.
 3. When the setup asks for the credential, enter the user name as `username` and the password as `password`.
 4. At the access step, `read` is recommended. `events`, `tasks`, or `contacts` also create and replace that kind of
-   object, each change after your confirmation. A delete is in no profile: only a `tools` list that names
-   `dav.events.delete`, `dav.tasks.delete`, or `dav.contacts.delete` offers it.
+   object and create and change its calendar or address book, each change after your confirmation. A delete is in no
+   profile: only a `tools` list that names the delete tool offers it.
 
 Without the guided setup, store both secrets on the command line. Each is read from standard input, so it does not
 appear in the shell history:
@@ -80,8 +80,11 @@ apart.
 | `contacts.list`, `contacts.get` | read access to the address book |
 | `events.create`, `.update`, `.delete`; `tasks.create`, `.update`, `.delete` | write access to the calendar |
 | `contacts.create`, `.update`, `.delete` | write access to the address book |
+| `calendars.create`, `.update`, `.delete` | right to create in, change, or delete from the calendar home |
+| `address-books.create`, `.update`, `.delete` | the same right in the address book home |
 
-- A tool works only on a collection that is also in the connection's targets.
+- A tool works only on a collection that is also in the connection's targets. To create a calendar or address book,
+  add its `calendar/ID` or `addressbook/ID` target first.
 - The task tools need a calendar that accepts tasks. A calendar that reports its supported components without `VTODO`
   is refused with a message.
 - A collection named in the targets that the account cannot see is absent from the lists.
