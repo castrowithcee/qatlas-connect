@@ -83,6 +83,7 @@ var sentinels = []sentinel{
 	{"vault.ErrWrongPassphrase", vault.ErrWrongPassphrase},
 
 	{"vaultproc.ErrHandover", vaultproc.ErrHandover},
+	{"vaultproc.ErrHandoverBusy", vaultproc.ErrHandoverBusy},
 	{"vaultproc.ErrNoLog", vaultproc.ErrNoLog},
 	{"vaultproc.ErrNoNames", vaultproc.ErrNoNames},
 	{"vaultproc.ErrNoRecipient", vaultproc.ErrNoRecipient},
