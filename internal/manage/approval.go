@@ -90,11 +90,11 @@ type ApprovalResult struct {
 	// Approved lists the connections approved, sorted.
 	Approved []string
 	// StayedOpen names the direct connection that was left open because something else than this change opened
-	// it, or a reason its own form never shows; "" when it was not left open. StayReason is the short
-	// reason, and ForwardChanged says the reason is a changed release of payload secrets, which only an
+	// it, or a reason its own form never shows; "" when it was not left open. StayReason is the reason,
+	// and ForwardChanged says the reason is a changed release of payload secrets, which only an
 	// explicit approval releases.
 	StayedOpen     string
-	StayReason     string
+	StayReason     OpenReason
 	ForwardChanged bool
 	// FirstVaultRead says StayedOpen is open because it reads the vault for the first time through this change:
 	// what else it may do was never up for approval.
@@ -236,22 +236,65 @@ func OpenChange(report approval.Report, name string) (approval.Change, bool) {
 	return approval.Change{}, false
 }
 
-// StaysOpenReason is the short reason change stays open.
-func StaysOpenReason(c approval.Change) string {
-	if c.New && len(c.After.CACertificates) > 0 {
+// OpenReasonKind says why a connection stays open.
+type OpenReasonKind int
+
+const (
+	// OpenNone is no reason: the connection was not left open.
+	OpenNone OpenReasonKind = iota
+	OpenNew
+	OpenNewCertificates
+	OpenUnnamed
+	OpenFields
+	openReasonEnd
+)
+
+// OpenReasonKinds lists every kind that is a reason, so a surface can check that it words each one.
+func OpenReasonKinds() []OpenReasonKind {
+	var kinds []OpenReasonKind
+	for k := OpenNone + 1; k < openReasonEnd; k++ {
+		kinds = append(kinds, k)
+	}
+	return kinds
+}
+
+// OpenReason is why a connection stays open. Fields names what changed, for OpenFields only.
+type OpenReason struct {
+	Kind   OpenReasonKind
+	Fields []string
+}
+
+// String is the English wording, the one source for the CLI, JSON and web.
+func (r OpenReason) String() string {
+	switch r.Kind {
+	case OpenNew:
+		return "new connection, not yet approved"
+	case OpenNewCertificates:
 		return "new connection that trusts extra certificates, not yet approved"
+	case OpenUnnamed:
+		return "changed in a way no field names"
+	case OpenFields:
+		return strings.Join(r.Fields, ", ") + " changed"
+	}
+	return ""
+}
+
+// StaysOpenReason is the reason change stays open.
+func StaysOpenReason(c approval.Change) OpenReason {
+	if c.New && len(c.After.CACertificates) > 0 {
+		return OpenReason{Kind: OpenNewCertificates}
 	}
 	if c.New {
-		return "new connection, not yet approved"
+		return OpenReason{Kind: OpenNew}
 	}
 	if c.Unnamed() {
-		return "changed in a way no field names"
+		return OpenReason{Kind: OpenUnnamed}
 	}
 	fields := make([]string, len(c.Fields))
 	for i, f := range c.Fields {
 		fields[i] = f.Field
 	}
-	return strings.Join(fields, ", ") + " changed"
+	return OpenReason{Kind: OpenFields, Fields: fields}
 }
 
 // releaseChanged reports whether an approved connection's release of payload secrets differs from what was

@@ -480,7 +480,7 @@ func TestImportSecretsOverwriteWithdrawsApprovals(t *testing.T) {
 	if fmt.Sprint(direct.Approved) != "[mail]" || openNames(direct) != "mail-extra:false" || direct.Err != nil {
 		t.Errorf("ApproveImport(direct) = %+v", direct)
 	}
-	if len(direct.Open) == 0 || direct.Open[0].Reason == "" {
+	if len(direct.Open) == 0 || direct.Open[0].Reason.Kind == OpenNone {
 		t.Error("the open connection has no reason")
 	}
 	report, err := approval.Pending(saved, dst.v)

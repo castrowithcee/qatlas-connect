@@ -294,7 +294,7 @@ func TestSaveForwardReleaseSavesTheListAndNeverApproves(t *testing.T) {
 	if !reflect.DeepEqual(loaded.Connections["a"].ForwardSecrets, []string{"shared"}) {
 		t.Errorf("release on disk = %v", loaded.Connections["a"].ForwardSecrets)
 	}
-	if saved.Check != ReleaseOpen || !strings.Contains(StaysOpenReason(saved.Change), "changed") {
+	if saved.Check != ReleaseOpen || !strings.Contains(StaysOpenReason(saved.Change).String(), "changed") {
 		t.Errorf("Check = %v, Change = %+v, want the connection open for its changed release", saved.Check, saved.Change)
 	}
 	again, err := svc.SaveForwardRelease(saved.Config, mustRevision(t, svc, saved.Config), "a", nil)

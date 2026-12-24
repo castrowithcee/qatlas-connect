@@ -1260,7 +1260,7 @@ func writeApprovalChange(out io.Writer, redactor *redact.Redactor, change approv
 	fmt.Fprintf(out, "  source  %s\n", redactor.Apply(origin.Text()))
 	writeCertificateChange(out, redactor, change)
 	if change.New {
-		fmt.Fprintln(out, "  new connection, not yet approved")
+		fmt.Fprintln(out, "  "+manage.OpenReason{Kind: manage.OpenNew}.String())
 		fmt.Fprintf(out, "  address  %s\n", redactor.Apply(approval.AddressesText(change.After)))
 		return
 	}

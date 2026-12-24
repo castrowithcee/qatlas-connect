@@ -771,18 +771,19 @@ func (m *Model) importKeyText() string {
 	return keysTransferPreview
 }
 
-// openReasonText words the reason the core gives for an open connection (manage.StaysOpenReason, in English)
-// the way the Approvals section words it.
-func openReasonText(reason string) string {
-	for _, id := range []textID{tApprovalNew, tApprovalNewCerts, tApprovalUnnamed} {
-		if reason == textEN[id] {
-			return tr(id)
-		}
+// openReasonTexts words each reason the core gives for an open connection, as the Approvals section does.
+var openReasonTexts = map[manage.OpenReasonKind]textID{
+	manage.OpenNew:             tApprovalNew,
+	manage.OpenNewCertificates: tApprovalNewCerts,
+	manage.OpenUnnamed:         tApprovalUnnamed,
+	manage.OpenFields:          tApprovalChanged,
+}
+
+func openReasonText(r manage.OpenReason) string {
+	if r.Kind == manage.OpenFields {
+		return tr(openReasonTexts[r.Kind], strings.Join(r.Fields, ", "))
 	}
-	if fields, ok := strings.CutSuffix(reason, " changed"); ok {
-		return tr(tApprovalChanged, fields)
-	}
-	return reason
+	return tr(openReasonTexts[r.Kind])
 }
 
 // workingWait is the key line while the import reads or writes.

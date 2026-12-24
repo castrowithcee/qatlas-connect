@@ -86,7 +86,7 @@ func TestImportWithCertificatesStaysOpen(t *testing.T) {
 		var reason string
 		for _, o := range out.Open {
 			if o.Connection == "mail" {
-				reason = o.Reason
+				reason = o.Reason.String()
 			}
 		}
 		if !strings.Contains(reason, approval.FieldCACertificates) {

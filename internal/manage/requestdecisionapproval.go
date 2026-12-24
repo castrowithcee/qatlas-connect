@@ -85,7 +85,7 @@ func (s *Service) approveAccepted(ctx context.Context, saved *config.Config, nam
 	case res.ApproveErr != nil:
 		detail = "approving failed: " + res.ApproveErr.Error()
 	case res.StayedOpen != "":
-		detail = res.StayReason
+		detail = res.StayReason.String()
 	}
 	result.Approval = RequestApproval{State: ApprovalStaysOpen, Detail: s.redact(detail)}
 }
