@@ -23,9 +23,9 @@ var errForeignConfig = errors.New("the configuration does not belong to the vaul
 // executeInvokes runs tool calls in the vault process, each with a core, a redactor and a resolver of its own.
 // load reads the configuration a call names.
 func executeInvokes(load func(path string) (*capability.Registry, *config.Config, error)) vaultproc.Execute {
-	return func(ctx context.Context, call *vaultproc.Call) []byte {
+	return func(ctx context.Context, call *vaultproc.Call) vaultproc.Executed {
 		redactor := &redact.Redactor{}
-		return application.ServeInvoke(ctx, call.Request, redactor, func(path string) (*application.Core, error) {
+		open := func(path, operation string, wait *capability.WaitOptions) (*application.Core, error) {
 			if !filepath.IsAbs(path) || !call.Serves(invokeLogDir(path)) {
 				return nil, errForeignConfig
 			}
@@ -33,7 +33,16 @@ func executeInvokes(load func(path string) (*capability.Registry, *config.Config
 			if err != nil {
 				return nil, err
 			}
-			return application.New(registry, cfg, secret.ForCall(filepath.Dir(path), call.Secrets, redactor), redactor), nil
-		})
+			if wait != nil {
+				if err := checkWait(registry, operation, *wait); err != nil {
+					return nil, err
+				}
+			}
+			core := application.New(registry, cfg, secret.ForCall(filepath.Dir(path), call.Secrets, redactor), redactor)
+			// Early enough that the outcome and the log entry are done before the caller, or a lock, gives up.
+			core.SetAbandonGrace(interruptGrace * 2 / 5)
+			return core, nil
+		}
+		return application.ServeInvoke(ctx, call, redactor, open)
 	}
 }

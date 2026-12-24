@@ -61,3 +61,6 @@ func contains(values []string, want string) bool {
 	}
 	return false
 }
+
+// toolText is how one tool reads in the picker.
+func (m *Model) toolText(id string) string { return m.toolTextIn(m.newToolIndex(), id) }

@@ -1,4 +1,4 @@
-package cli
+package tui_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/castrowithcee/qatlas-connect/internal/cli"
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	"github.com/castrowithcee/qatlas-connect/internal/tui"
 )
@@ -46,7 +47,11 @@ func areaNumberErrors(text string, areas []string) (int, []string) {
 // text names is the key that opens the area.
 func TestHelpNumbersTheAreasAsTheTabLine(t *testing.T) {
 	areas := tui.AreaNames()
-	texts := map[string]string{"qconnect tui --help": newTUICommand(&Options{}, nil, "").Long}
+	command, _, err := cli.DocumentationCommand("").Find([]string{"tui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := map[string]string{"qconnect tui --help": command.Long}
 	for _, topic := range helptopics.All() {
 		texts["help topic "+topic.Name] = topic.Text
 	}

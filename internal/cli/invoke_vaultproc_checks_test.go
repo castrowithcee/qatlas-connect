@@ -18,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -51,7 +52,11 @@ func (f *echoFixture) sendCall(call map[string]any) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	return f.client.Invoke(ctx, request)
+	answer, err := f.client.Invoke(ctx, vaultproc.Invocation{Request: request, Waits: call["wait"] != nil})
+	if err != nil {
+		return nil, err
+	}
+	return answer.Outcome, answer.Logged(nil)
 }
 
 // What the vault process checks counts, whatever the caller checked: each of these calls ends before the provider,

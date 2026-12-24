@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
@@ -152,7 +153,7 @@ func (s *Server) handleNewCredentialForm(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	selected := r.URL.Query().Get("provider")
-	if !contains(cfg.Providers(), selected) {
+	if !slices.Contains(cfg.Providers(), selected) {
 		selected = ""
 	}
 	s.renderNewCredential(w, cfg, selected, "", cfg.SecretStore(), "", s.probeKeyring())
@@ -204,7 +205,7 @@ func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request, 
 	unusable := s.probeKeyring()
 	fail := func(errText string) { s.renderNewCredential(w, cfg, provider, name, storage, errText, unusable) }
 
-	if !contains(cfg.Providers(), provider) {
+	if !slices.Contains(cfg.Providers(), provider) {
 		fail("choose a provider first")
 		return
 	}
@@ -399,7 +400,7 @@ func (s *Server) handleReplaceRole(w http.ResponseWriter, r *http.Request, grant
 		}
 		return
 	}
-	if !contains(manage.AcceptedRoles(cfg, cred), role) {
+	if !slices.Contains(manage.AcceptedRoles(cfg, cred), role) {
 		fail(fmt.Sprintf("unknown secret role %q", role))
 		return
 	}
@@ -441,16 +442,6 @@ func vaultOfferFromForm(r *http.Request) vault.PassphraseFunc {
 		}
 		return first, nil
 	}
-}
-
-// contains reports whether needle is among haystack.
-func contains(haystack []string, needle string) bool {
-	for _, v := range haystack {
-		if v == needle {
-			return true
-		}
-	}
-	return false
 }
 
 // credentialTemplates defines the "new" and "detail" pages, parsed together as one template set. Like

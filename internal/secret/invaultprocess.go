@@ -134,26 +134,31 @@ func (r *Resolver) allowFromCaller(ctx context.Context, credential, role string)
 	}
 }
 
-// InvokeInVaultProcess runs request, a tool call of the connection resolved describes, in the vault process and
-// returns its outcome. A vault process that cannot be reached is told like one that cannot deliver the secret.
-// An error that matches vaultproc.ErrOutcomeUnknown means that the call may have run.
-func (r *Resolver) InvokeInVaultProcess(ctx context.Context, resolved *config.Resolved, request []byte) ([]byte, error) {
-	role := ""
+// LockedFor is the error of a tool call of the connection resolved describes that ends because the vault is locked.
+func LockedFor(resolved *config.Resolved) *VaultLockedError {
+	locked := &VaultLockedError{Credential: resolved.Credential}
 	if len(resolved.SecretRoles) > 0 {
-		role = resolved.SecretRoles[0]
+		locked.Role = resolved.SecretRoles[0]
 	}
+	return locked
+}
+
+// InvokeInVaultProcess runs call, a tool call of the connection resolved describes, in the vault process; see
+// vaultproc.Client.Invoke for what an Answer means. A vault process that cannot be reached is told like one that
+// cannot deliver the secret.
+func (r *Resolver) InvokeInVaultProcess(ctx context.Context, resolved *config.Resolved,
+	call vaultproc.Invocation) (*vaultproc.Answer, error) {
 	client := r.processClient()
 	if client == nil {
-		return nil, &VaultLockedError{Credential: resolved.Credential, Role: role}
+		return nil, LockedFor(resolved)
 	}
-	outcome, err := client.Invoke(ctx, request)
+	answer, err := client.Invoke(ctx, call)
 	switch {
-	case err == nil:
-		return outcome, nil
-	case errors.Is(err, vaultproc.ErrOutcomeUnknown), errors.Is(err, vaultproc.ErrBusy):
-		return nil, err
+	case err == nil, answer != nil, errors.Is(err, vaultproc.ErrBusy):
+		return answer, err
 	case errors.Is(err, vaultproc.ErrNotRunning):
-		return nil, &VaultLockedError{Credential: resolved.Credential, Role: role}
+		return nil, LockedFor(resolved)
 	}
-	return nil, &VaultProcessError{Credential: resolved.Credential, Role: role, Err: err}
+	locked := LockedFor(resolved)
+	return nil, &VaultProcessError{Credential: locked.Credential, Role: locked.Role, Err: err}
 }

@@ -593,7 +593,7 @@ func (m *Model) exportLines(res *manage.ExportResult, preview bool) []string {
 func (m *Model) exportSelectFrame() (string, string) {
 	p := m.dialogPanelOf()
 	head := p.top(tr(tExportSelectTitle), m.export.list.Position()) + p.text(styles.hint, tr(tExportSelectHint)) + p.blank()
-	return head, p.closing() + m.keyHint(m.exportKeys()) + m.notes()
+	return head, p.closing() + m.notes()
 }
 
 // exportView draws the step the export is at.
@@ -623,13 +623,13 @@ func (m *Model) exportView() string {
 		if e.secretsReason != "" {
 			note = p.hint(e.secretsReason)
 		}
-		return m.workList(e.mode, head, p.blank()+note+p.bottom()+m.keyHint(keysExportMode)+m.notes())
+		return m.workList(e.mode, head, p.blank()+note+p.bottom()+m.notes())
 	}
 	title, question := tr(tExportPreviewTitle), tr(tTransferPreviewQuestion)
 	if e.step == exportResult {
 		title, question = tr(e.doneTitle()), ""
 	}
-	return m.linesView(title, question, m.exportKeys(), e.lines, &e.view, e.step == exportResult)
+	return m.linesView(title, question, e.lines, &e.view, e.step == exportResult)
 }
 
 // exportKeys is the key text of the step the export is at.
@@ -664,9 +664,9 @@ func isWarningLine(line string) bool {
 }
 
 // linesView draws a preview or a result: the lines scrolled to the position of view, which it clamps, in a
-// panel under its title and above the question and keys of the step. A line that starts with "warning" is drawn as one,
+// panel under its title and above the question of the step. A line that starts with "warning" is drawn as one,
 // with its mark; a finished step opens with its state.
-func (m *Model) linesView(title, question, keys string, lines []string, view *textScroll, done bool) string {
+func (m *Model) linesView(title, question string, lines []string, view *textScroll, done bool) string {
 	p := m.dialogPanelOf()
 	var body []string
 	warned := false
@@ -696,7 +696,7 @@ func (m *Model) linesView(title, question, keys string, lines []string, view *te
 	if question != "" {
 		foot += m.wrapped(styles.hint, question)
 	}
-	foot += m.keyHint(keys) + m.notes()
+	foot += m.notes()
 	room := max(m.height-strings.Count(head, "\n")-strings.Count(foot, "\n")-1, 3)
 	shown := view.window(body, room, false)
 	if p.framed && len(body) > room {

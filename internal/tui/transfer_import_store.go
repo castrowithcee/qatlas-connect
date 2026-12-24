@@ -112,7 +112,7 @@ func (m *Model) importPreviewView() string {
 	if row != "" {
 		question = row + "\n" + question
 	}
-	view := m.linesView(tr(tImportPreviewTitle), question, m.importKeyText(), e.lines, &e.view, false)
+	view := m.linesView(tr(tImportPreviewTitle), question, e.lines, &e.view, false)
 	if row == "" {
 		return view
 	}

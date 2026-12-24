@@ -70,9 +70,6 @@ func (g heatGlyphs) cell(d invokelog.DayActivity, level int, retentionStart stri
 func heatWeekdayNames() []string { return strings.Split(tr(tHeatWeekdays), ",") }
 func heatMonthNames() []string   { return strings.Split(tr(tHeatMonths), ",") }
 
-// heatWeekdays are the English names of the weekdays, which the catalog holds.
-var heatWeekdays = strings.Split(textEN[tHeatWeekdays], ",")
-
 // heatWeeks keeps the latest days of days that fill at most weeks Monday-first weeks. It returns them with the
 // weekday row of the first kept day and the number of weeks they span.
 func heatWeeks(days []invokelog.DayActivity, weeks int) (kept []invokelog.DayActivity, offset, total int) {

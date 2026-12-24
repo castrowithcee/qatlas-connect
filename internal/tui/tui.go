@@ -343,9 +343,6 @@ const (
 	minimumHeight = 15
 	// narrowWidth is the width below which the header and long headings take a second line.
 	narrowWidth = 80
-	// frameCells is what the frame of the workspace takes from each dimension: a border line on both
-	// sides, and a blank column inside each vertical border.
-	frameCells = 4
 )
 
 func (f field) withHint(hint string) field {
@@ -780,8 +777,6 @@ type Model struct {
 	oneFooterRow bool
 	// selection is the text the mouse drags over in the parts of the kit; every key ends it.
 	selection kittui.TextSelection
-	// footerLog, when set, collects the footer lines a dialog draws, to make its keys clickable.
-	footerLog *[]footerLine
 	// screenKeys is the key text of the footer of the current screen, and screenPos the position in its list
 	// at the right end of the footer; layoutWorkspace takes both before the screen is drawn.
 	screenKeys, screenPos string
@@ -952,7 +947,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, mouse := msg.(tea.MouseMsg); !mouse {
 		m.drawn = false
 	}
-	defer m.keepScrollPosition()
 	// Deferred last, so it runs first: the vault or admin state, and with it the header, may have changed.
 	defer m.afterUpdate(m.movesOnly(msg))
 	// A question is shown before the message, which it takes, and after it, which may have asked it. A list
@@ -2199,14 +2193,6 @@ func (m *Model) toolChoices(provider string, current []string) []string {
 	return choices
 }
 
-// toolText is how one tool reads in the picker: its title, ID and effect, whether it is offered only when ticked
-// here, and whether the targets set in the form do not reach it, with the reason as text. The same text is
-// what the filter searches. A tool outside the targets stays tickable: the selection is kept and the tool is
-// offered once the targets reach it.
-func (m *Model) toolText(id string) string {
-	return m.toolTextIn(m.newToolIndex(), id)
-}
-
 // toolIndex is the metadata of the form's provider with its tools by ID. ProviderMetadata clones the whole
 // provider, so the picker takes it once instead of once per tool and key press.
 type toolIndex struct {
@@ -2223,6 +2209,10 @@ func (m *Model) newToolIndex() *toolIndex {
 	return &toolIndex{metadata, byID}
 }
 
+// toolTextIn is how one tool reads in the picker: its title, ID and effect, whether it is offered only when
+// ticked here, and whether the targets set in the form do not reach it, with the reason as text. The same text
+// is what the filter searches. A tool outside the targets stays tickable: the selection is kept and the tool is
+// offered once the targets reach it.
 func (m *Model) toolTextIn(index *toolIndex, id string) string {
 	metadata := index.metadata
 	if config.IsToolPrefix(id) {
@@ -2991,8 +2981,6 @@ func (m *Model) credentialTypeChosen() tea.Cmd {
 	return nil
 }
 
-func (m *Model) buildFields(name string) []field { return m.buildFieldsFrom(name, "") }
-
 // nameField is the name row of an entry form. Where an existing entry can be renamed (see renameKind) the
 // row stays editable and saving a changed name renames it; elsewhere it is locked, and a locked field must
 // not go on describing a free choice, so it says that it is locked.
@@ -3696,16 +3684,6 @@ func pathsField(values []string) field {
 	return field{label: pathsLabel, kind: fieldPaths, entries: values}
 }
 
-// targetEntries are the entries of the target list among fields, or none when there is no such row.
-func targetEntries(fields []field) []string {
-	for _, f := range fields {
-		if f.kind == fieldTargets {
-			return f.entries
-		}
-	}
-	return nil
-}
-
 // pathEntries are the entries of the path list among fields, or none when there is no such row.
 func pathEntries(fields []field) []string {
 	for _, f := range fields {
@@ -4255,7 +4233,7 @@ func (m *Model) listFoot(finds []renameFinding, total, drop int) string {
 	if drop < 3 || m.noticeFocused() {
 		notice = m.findingsNotice(finds)
 	}
-	foot := notice + m.keyHint(m.listOrStoreKeys())
+	foot := notice
 	m.noticeAt, m.noticeRows = -1, 0
 	if notice != "" {
 		// The notice starts with the blank line a hint has, so its text is the second line of the foot.
@@ -4404,21 +4382,6 @@ func (m *Model) backToSectionsHint() string {
 		return "{next} bar · {area} areas"
 	}
 	return "{area}/{next} areas"
-}
-
-// keepScrollPosition remembers where the list or the picker is scrolled to, so the next frame keeps it as
-// long as the selection stays on screen instead of jumping to put the selection at an edge.
-func (m *Model) keepScrollPosition() {
-	if m.terminalTooSmall() {
-		return
-	}
-	if m.section == sectionOverview {
-		return
-	}
-	if m.section == sectionLogs && (m.screen == screenNav || m.screen == screenLogs) {
-		// The list of the rows keeps its own scroll position.
-		return
-	}
 }
 
 func (m *Model) terminalTooSmall() bool {

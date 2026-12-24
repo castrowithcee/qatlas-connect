@@ -56,7 +56,8 @@ func runWaitWith(t *testing.T, cfg string, registry *capability.Registry, flags 
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	redactor := &redact.Redactor{}
-	opts := &Options{Input: strings.NewReader(""), Redactor: redactor, Secrets: secret.NewWith(nil, nil, nil, redactor)}
+	vaulted(t, registry, cfg)
+	opts := &Options{Input: strings.NewReader(""), Redactor: redactor, Secrets: callSecrets(cfg, redactor)}
 	code := run(newRootCommand(opts, registry), opts, append([]string{"wait", "--config", cfg}, flags...), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }

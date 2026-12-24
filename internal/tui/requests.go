@@ -447,8 +447,7 @@ func (m *Model) handleRequestDecision(msg requestDecisionMsg) tea.Cmd {
 func (m *Model) requestDetailView() string {
 	r, ok := m.requestByID(m.requestDetail)
 	if !ok {
-		return m.wrapped(styles.title, tr(tRequestTitle, "")) + "\n\n" + m.wrapped(styles.hint, tr(tRequestClosed)) +
-			m.keyHint(keysBackOnly)
+		return m.wrapped(styles.title, tr(tRequestTitle, "")) + "\n\n" + m.wrapped(styles.hint, tr(tRequestClosed))
 	}
 	if m.requestChoice != nil {
 		return m.requestChoiceView(r)
@@ -514,14 +513,7 @@ func (m *Model) requestBodyView(r manage.OpenRequest) string {
 			lines = append(lines, "  "+cursor+tickBox(m.requestTicks[row.entry])+" "+m.toolEntryLabel(r.Provider, row.entry))
 		}
 	}
-	keys := keysRequestBody
-	if removes(r) {
-		keys = keysRequestRemoveBody
-	}
-	if creates(r) {
-		keys = m.createKeys()
-	}
-	room := m.height - m.detailChrome() - strings.Count(m.keyHint(keys), "\n") - 2
+	room := m.height - m.detailChrome() - 2
 	room = max(room, 1)
 	m.requestPage = room
 	// The cursor stays in the window; on the first row the facts above the tools show as well.
@@ -544,7 +536,7 @@ func (m *Model) requestBodyView(r manage.OpenRequest) string {
 		title = tr(tRequestTitleCreate, m.logText(r.Connection))
 	}
 	return m.frameDetail(title, statusMark(statusWarn, tr(tStatusOpen)), lines[m.requestTop:end]) +
-		"\n" + m.keyHint(keys)
+		"\n"
 }
 
 // requestChoiceView is the choice of how to accept on a connection by effect, each way with what it does.
@@ -584,7 +576,6 @@ func (m *Model) requestChoiceView(r manage.OpenRequest) string {
 		title:       tr(tRequestChoiceTitle, m.logText(r.Connection)),
 		consequence: tr(tRequestChoiceConsequence),
 		details:     details,
-		keys:        keysRequestChoice,
 	})
 }
 

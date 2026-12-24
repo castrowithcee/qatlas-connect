@@ -169,12 +169,6 @@ func footerResolve(t kit.Translator, text string) string {
 // footerKeys is footerResolve for a key line outside a screen's footer.
 func footerKeys(text string) string { return footerResolve(translator(false), text) }
 
-// footerKeys is the footer text of a screen as drawn: the info placeholder names the key that reaches the
-// explanation of the focused row.
-func (m *Model) footerKeys(text string) string {
-	return footerResolve(translator(infoExtraLabel() != "" && !m.infoReachable()), text)
-}
-
 // termText is the explanation of a term, and termName its title.
 func termText(t kithelp.Term) string { return trOr(termID(t.ID), t.Text) }
 func termName(t kithelp.Term) string { return trOr(termTitleID(t.ID), t.Title) }

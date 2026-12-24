@@ -580,7 +580,6 @@ func (m *Model) summaryView() string {
 	if scrolls {
 		return head + m.scrolledSummary(pairs, note+tail, strings.Count(head+m.notes(), "\n"))
 	}
-	tail += m.keyHint(m.summaryKeys())
 	// The guide is an extra: it stands only where the screen has rows to spare, so it never raises the size
 	// the summary needs.
 	if doc := m.docText(m.wizard.provider); doc != "" &&

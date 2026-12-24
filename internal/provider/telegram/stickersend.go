@@ -3,12 +3,12 @@ package telegram
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/localfile"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -129,7 +129,7 @@ func (c *Client) loadSticker(ctx context.Context, ref parsedRef, upload localfil
 		}
 		return c.sendSticker(ctx, mediaItem{fileID: id}, o)
 	}
-	data, err := io.ReadAll(upload)
+	data, err := provider.ReadUpload(ctx, upload)
 	if err != nil {
 		return nil, err
 	}

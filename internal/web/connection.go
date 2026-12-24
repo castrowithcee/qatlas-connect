@@ -610,7 +610,7 @@ func (s *Server) handleConnectionsNew(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	provider := q.Get("provider")
-	if provider == "" || !contains(cfg.Providers(), provider) {
+	if provider == "" || !slices.Contains(cfg.Providers(), provider) {
 		s.renderConnectionProvider(w, cfg, "")
 		return
 	}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/httpx"
 )
@@ -78,7 +79,7 @@ func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		return nil, err
 	}
-	resp, err := rt.RoundTrip(req)
+	resp, err := membudget.RoundTrip(req, rt)
 	return resp, markIgnored(sealed, err)
 }
 
@@ -90,7 +91,7 @@ func transportFor(req *http.Request, sealed bool, roots []*x509.Certificate) (ht
 	if err != nil {
 		return nil, err
 	}
-	return trustedTransport(sealed, req.URL, roots, proxy)
+	return trustedTransport(membudget.From(req.Context()) != nil, sealed, req.URL, roots, proxy)
 }
 
 // trustFor returns whether a connection to u for the request ctx with a secret of trust is sealed, and the
@@ -186,6 +187,10 @@ func markIgnored(sealed bool, err error) error {
 // maxTransports bounds the kept transports, since a vault process lives long and its callers name the proxies.
 const maxTransports = 64
 
+// maxStreamBuffer is what an HTTP/2 answer holds beyond the memory budget of its call while that call waits. Go's
+// own default is 4 MiB.
+const maxStreamBuffer = 512 << 10
+
 type keptTransport struct {
 	rt *http.Transport
 	// used is the turn of the last request that took the transport.
@@ -193,16 +198,20 @@ type keptTransport struct {
 }
 
 // trustedTransports holds one transport per trust and proxy: sealed or not, the endpoint with the CA
-// certificates it adds, and the proxy. A transport keeps its connections, so no two trusts share one, and
-// neither do two proxies: a transport finds an open HTTP/2 connection by its address alone.
+// certificates it adds, and the proxy, apart for calls with a memory budget. A transport keeps its connections, so
+// no two trusts share one, and neither do two proxies: a transport finds an open HTTP/2 connection by its address
+// alone.
 var trustedTransports = struct {
 	sync.Mutex
 	turn  uint64
 	byKey map[string]*keptTransport
 }{byKey: map[string]*keptTransport{}}
 
-func trustedTransport(sealed bool, u *url.URL, roots []*x509.Certificate, proxy *url.URL) (*http.Transport, error) {
+func trustedTransport(bounded, sealed bool, u *url.URL, roots []*x509.Certificate, proxy *url.URL) (*http.Transport, error) {
 	var key strings.Builder
+	if bounded {
+		key.WriteString("bounded ")
+	}
 	if sealed {
 		key.WriteString("sealed")
 	}
@@ -218,7 +227,11 @@ func trustedTransport(sealed bool, u *url.URL, roots []*x509.Certificate, proxy 
 		}
 	}
 	rt, dropped, err := keepTransport(key.String(), func() (*http.Transport, error) {
-		return newTransport(sealed, roots, proxy)
+		rt, err := newTransport(sealed, roots, proxy)
+		if err == nil && bounded {
+			rt.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: maxStreamBuffer}
+		}
+		return rt, err
 	})
 	if dropped != nil {
 		// Its running requests go on, and their connections close after them.

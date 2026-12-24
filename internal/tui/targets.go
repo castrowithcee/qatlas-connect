@@ -432,6 +432,5 @@ func (m *Model) targetFrame() (string, string) {
 		foot.WriteString(p.blank() + p.styled(m.inputLineIn(p.room, label, m.targetInput)))
 	}
 	foot.WriteString(p.bottom())
-	foot.WriteString(m.keyHint(m.targetKeys()))
 	return head.String(), foot.String() + m.notes()
 }

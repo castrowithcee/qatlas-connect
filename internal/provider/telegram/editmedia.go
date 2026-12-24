@@ -261,7 +261,7 @@ func invokeMessagesEditMediaWith(ctx context.Context, resolved *config.Resolved,
 	if err != nil {
 		return nil, err
 	}
-	items, err := client.load(op, prepared)
+	items, err := client.load(ctx, op, prepared)
 	if err != nil {
 		return nil, err
 	}

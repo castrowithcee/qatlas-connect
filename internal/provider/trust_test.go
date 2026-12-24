@@ -153,7 +153,7 @@ func TestTrustedTransportsAreKeptPerTrust(t *testing.T) {
 	ub, _ := url.Parse(b.URL)
 	one, two := &url.URL{Scheme: "http", Host: "one.example.invalid"}, &url.URL{Scheme: "http", Host: "two.example.invalid"}
 	proxied := func(sealed bool, u, proxy *url.URL) *http.Transport {
-		rt, err := trustedTransport(sealed, u, roots, proxy)
+		rt, err := trustedTransport(false, sealed, u, roots, proxy)
 		if err != nil {
 			t.Fatal(err)
 		}
