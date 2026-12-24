@@ -638,7 +638,7 @@ func (c *Config) Validate() error {
 				// A role the named provider does not define would never be read. Naming the provider is
 				// what makes that visible here instead of at the first failing call.
 				for _, role := range sortedKeys(cred.Values) {
-					if !contains(roles, role) {
+					if !slices.Contains(roles, role) {
 						report(problem(SectionCredentials, name, "values."+role, CodeUnknownSecretRole,
 							"%s does not define this secret role, it uses %s", cred.Provider, strings.Join(roles, ", ")).
 							with("provider", cred.Provider).with("roles", strings.Join(roles, ", ")))
@@ -927,7 +927,7 @@ func (c Credential) CheckForwardValue(field, value string) error {
 	if !c.Forward {
 		return nil
 	}
-	if !contains(c.Fields, field) {
+	if !slices.Contains(c.Fields, field) {
 		return fmt.Errorf("%q is not a field of this forward credential", field)
 	}
 	if len(value) < MinForwardValueLength {
@@ -1006,7 +1006,7 @@ func (c *Config) validateTools(name, provider string, metadata ProviderMetadata,
 		}
 		effect, registered := effects[tool]
 		switch {
-		case contains(metadata.RemovedTools, tool):
+		case slices.Contains(metadata.RemovedTools, tool):
 			// Ignored, and named by ToolWarnings.
 		case registered && seen[tool]:
 			report(problem(SectionConnections, name, "tools", CodeDuplicateTool,
@@ -1372,15 +1372,6 @@ func (c *Config) SecretRolesOf(provider string) []string {
 	}
 	sort.Strings(roles)
 	return roles
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }
 
 func validEffect(permission Effect) bool {
