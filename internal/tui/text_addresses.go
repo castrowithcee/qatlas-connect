@@ -23,6 +23,8 @@ const (
 	tAddressImportLine    textID = "AddressImportLine"
 
 	tDeviceAllAddresses      textID = "DeviceAllAddresses"
+	tDeviceCertNew           textID = "DeviceCertNew"
+	tDeviceCertKept          textID = "DeviceCertKept"
 	tDeviceChangedOneAddress textID = "DeviceChangedOneAddress"
 )
 
@@ -46,6 +48,8 @@ func init() {
 		tAddressImportLine:    {"          address %s", "          Adresse %s"},
 		tAddressSecretShort:   {"Secret: %s", "Secret: %s"},
 		tAddressSecretGoes:    {"%s sends your secret to %s", "%s sendet dein Secret an %s"},
+		tDeviceCertNew:        {"New, shown by this address now:", "Neu, zeigt diese Adresse jetzt:"},
+		tDeviceCertKept:       {"Kept, already trusted:", "Behalten, schon vertraut:"},
 		tDeviceAllAddresses: {"After a yes the service trusts this device at all of its addresses: %s",
 			"Nach einem Ja vertraut der Service diesem Gerät an allen seinen Adressen: %s"},
 		tDeviceChangedOneAddress: {"%s now identifies itself with another certificate than before, for example after an update or a new setup of the device. If you do not run the device yourself, cancel.",

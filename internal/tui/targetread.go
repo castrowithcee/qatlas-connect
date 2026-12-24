@@ -31,7 +31,10 @@ func (m *Model) pickRead(lv *pickLevel, cursor string, proof manage.AdminProof, 
 	}
 	svc, connection, draft, rawURL := m.svc, p.connection, p.draft, p.url
 	if draft != nil {
-		draft.Shown = m.rev
+		// The command reads its own copy: the picker's draft changes with what the person agrees to.
+		sent := *draft
+		sent.Shown = p.shown
+		draft = &sent
 	}
 	probe := m.serverProbe(connection, draft)
 	msg := pickLoadedMsg{req: lv.req, replace: cursor == "" || rawURL != "", cursor: cursor, retried: retried}
@@ -65,6 +68,11 @@ func targetErrorCode(err error) string {
 // pickFailed shows why the read of msg failed, after the question or the login that may solve it.
 func (m *Model) pickFailed(lv *pickLevel, msg pickLoadedMsg) tea.Cmd {
 	p := m.targetPick
+	if targetErrorCode(msg.err) == "configuration-changed" {
+		// The form is what names the new addresses, as after any change from outside.
+		m.conflicted(&config.ConflictError{Path: m.svc.Path()})
+		return nil
+	}
 	lv.err = m.pickError(msg.err)
 	if msg.servers != nil {
 		if note := m.serverNote(msg.servers.main()); note != "" {
@@ -88,7 +96,11 @@ func (m *Model) pickFailed(lv *pickLevel, msg pickLoadedMsg) tea.Cmd {
 	if msg.servers != nil && m.screen == screenTargets {
 		round := &deviceRound{connection: p.connection, retry: again, cancelled: failed}
 		if p.draft != nil {
-			round.draft = func() *manage.ConnectionDraft { m.agreeDraft(p); return p.draft }
+			round.draft = func() *manage.ConnectionDraft {
+				m.agreeDraft(p)
+				draft := *p.draft
+				return &draft
+			}
 		}
 		if m.askDevices(round, msg.servers) {
 			return nil

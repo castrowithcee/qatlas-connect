@@ -63,6 +63,13 @@ func (m *Model) deviceAsk() ask {
 	}
 	if d.details {
 		for _, cert := range certs {
+			if len(certs) > 1 {
+				mark := tDeviceCertKept
+				if cert.SHA256 == d.check.Certificate.SHA256 {
+					mark = tDeviceCertNew
+				}
+				q.details = append(q.details, kittui.DialogLine{Text: tr(mark)})
+			}
 			q.details = append(q.details, kittui.DialogLine{Text: tr(tCertTrustIssuer, m.logText(cert.Issuer), certsDay(cert))},
 				kittui.DialogLine{Text: "SHA-256 " + cert.SHA256})
 		}
@@ -107,7 +114,12 @@ func (m *Model) trustDevice(d *deviceQuestion) tea.Cmd {
 		}
 		return nil
 	}
+	before := m.rev
 	m.adoptSaved(saved.Config)
+	// The picker follows this editor's own write, never a change it has not shown.
+	if p := m.targetPick; p != nil && p.shown == before {
+		p.shown = m.rev
+	}
 	m.done(tr(tDeviceSaved, m.deviceAddress(d.serverFinding)))
 	m.addWarning(saved.Warning)
 	next := func() tea.Cmd {

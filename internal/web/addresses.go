@@ -26,7 +26,12 @@ const (
 	addrShownField = "addr_shown_"
 )
 
+// parseAddressFields reads the address fields of a new service. With an existing service they are dropped,
+// never shown again.
 func parseAddressFields(v url.Values) map[string]addressValues {
+	if service := v.Get("service"); service != "" && service != newServiceChoice {
+		return nil
+	}
 	out := map[string]addressValues{}
 	for key := range v {
 		if purpose, ok := strings.CutPrefix(key, addrHostField); ok {
@@ -91,11 +96,13 @@ func composeFormAddresses(cfg *config.Config, f connectionForm) (map[string]stri
 		address, err := composeFormAddress(a, in)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", a.Label, err))
-			if errors.Is(err, manage.ErrAddressPort) {
-				in.Port = ""
-			} else {
-				in.Host = ""
-			}
+		}
+		// Each part is judged on its own: the first error must not keep the other one, which may hold a secret.
+		if !validPort(in.Port) {
+			in.Port = ""
+		}
+		if _, hostErr := composeFormAddress(a, addressValues{Host: in.Host, Form: in.Form}); hostErr != nil {
+			in.Host = ""
 		}
 		if f.Addresses != nil {
 			f.Addresses[a.Purpose] = in
@@ -108,6 +115,12 @@ func composeFormAddresses(cfg *config.Config, f connectionForm) (map[string]stri
 		}
 	}
 	return out, errors.Join(problems...)
+}
+
+func validPort(port string) bool {
+	port = strings.TrimSpace(port)
+	n, err := strconv.Atoi(port)
+	return port == "" || err == nil && n >= 1 && n <= 65535
 }
 
 // draftAddresses is the addresses of a new service for a draft, leaving f as it is: buildConnectionCandidate

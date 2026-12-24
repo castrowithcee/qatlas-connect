@@ -37,9 +37,9 @@ func (f serverFindings) main() serverFinding {
 	return slices.MinFunc(f, func(a, b serverFinding) int { return rank(a) - rank(b) })
 }
 
-// changed reports whether any address belongs to a service that already trusts certificates.
-func (f serverFindings) changed() bool {
-	return slices.ContainsFunc(f, func(s serverFinding) bool { return s.check.Changed })
+// trusts reports whether any address belongs to a service that already trusts certificates.
+func (f serverFindings) trusts() bool {
+	return slices.ContainsFunc(f, func(s serverFinding) bool { return s.check.Trusts })
 }
 
 // deviceRound is one pass over the addresses of the service of a connection, saved or the one draft builds.
@@ -113,13 +113,17 @@ func (m *Model) askDevices(round *deviceRound, found serverFindings) bool {
 	for _, f := range open[1:] {
 		rest = append(rest, f.check.Purpose)
 	}
-	return m.askDevice(open[0], func() tea.Cmd {
+	asked := m.askDevice(open[0], func() tea.Cmd {
 		round.accepted++
 		return m.nextDevice(round, rest)
 	}, func() tea.Cmd {
 		round.declined++
 		return m.nextDevice(round, rest)
 	})
+	if asked {
+		m.round = round
+	}
+	return asked
 }
 
 // nextDevice reads the addresses still to ask, or ends the round.
@@ -158,7 +162,7 @@ type deviceProbedMsg struct {
 }
 
 func (msg deviceProbedMsg) apply(m *Model) tea.Cmd {
-	if m.screen != msg.screen || m.device != nil || m.testing {
+	if m.round != msg.round || m.screen != msg.screen || m.device != nil || m.testing {
 		return nil
 	}
 	toast, warning := m.toast, m.warning

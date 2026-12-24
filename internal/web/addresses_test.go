@@ -134,6 +134,34 @@ func TestGuidedConnectionRefusesAddressInput(t *testing.T) {
 	}
 }
 
+// Every refused part is dropped, not only the one the message names.
+func TestRefusedAddressPartsAreNotShownAgain(t *testing.T) {
+	for name, parts := range map[string][2]string{
+		"no name, pasted port":  {"", "pasted-secret"},
+		"bad name, pasted port": {"pasted-secret@", "pasted-secret"},
+		"pasted name, bad port": {"pasted-secret@host", "70000"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _, _, _ := newConnectionTestServer(t, nil)
+			cookie, _ := coupleAndApprove(t, s, nil)
+			form := relayForm(url.Values{"addr_host_send": {parts[0]}, "addr_port_send": {parts[1]}})
+			body := s.request(t, http.MethodGet, "/connections/new/review?"+form.Encode(), s.addr, cookie, nil).Body.String()
+			if strings.Contains(body, "pasted-secret") || strings.Contains(body, "70000") {
+				t.Errorf("a refused part is shown again:\n%s", body)
+			}
+		})
+	}
+}
+
+func TestAnExistingServiceDropsTheNewAddressFields(t *testing.T) {
+	if got := parseConnectionForm(relayForm(url.Values{"service": {"relay-svc"}})).Addresses; got != nil {
+		t.Errorf("addresses = %v, want none", got)
+	}
+	if got := parseConnectionForm(relayForm(nil)).Addresses; len(got) != 2 {
+		t.Errorf("addresses = %v, want both of the new service", got)
+	}
+}
+
 func TestPortFollowsTheChosenEncryption(t *testing.T) {
 	a := relayMetadata.Addresses[0]
 	if got := filledAddress(a, addressValues{Port: "993", Form: "imap+starttls", Shown: "imaps"}).Port; got != "143" {

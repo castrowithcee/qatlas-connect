@@ -690,6 +690,8 @@ type Model struct {
 	// device is the open question whether the server is the person's own device, nil for none; see
 	// devicetrust.go.
 	device *deviceQuestion
+	// round is the pass over the addresses that asked last; the late read of any other one is dropped.
+	round *deviceRound
 
 	// targetPick is the picker of the targets a provider lists while it is open over the add menu; pickSeq
 	// numbers its reads. See targetpick.go.
@@ -2615,7 +2617,7 @@ func (m *Model) testConnection(name string) tea.Cmd {
 			// A connection that waits for approval never reaches its server; where it trusts certificates,
 			// the server may show why.
 			if manage.NeedsApproval(err) {
-				if found := probe(ctx); found.changed() {
+				if found := probe(ctx); found.trusts() {
 					msg.servers = found
 				}
 			}

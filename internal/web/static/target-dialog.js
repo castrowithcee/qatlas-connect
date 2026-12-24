@@ -190,6 +190,8 @@
       a.rel = "noopener";
       message.appendChild(a);
       message.appendChild(document.createTextNode(" or at the terminal, then try again."));
+    } else if (err.code === "configuration-changed") {
+      message.appendChild(document.createTextNode(" Reload the page."));
     } else if (err.code === "unsaved-secret") {
       message.appendChild(document.createTextNode(
         " Save the credential first and set up the connection with it, or type the " + noun + " in the field below."));

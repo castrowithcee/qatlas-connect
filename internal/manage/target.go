@@ -87,7 +87,7 @@ func (e *TargetChoiceError) Error() string {
 		return "the service trusts certificates nobody confirmed for this address yet; save the connection without " +
 			"targets, approve it, then choose them"
 	case "configuration-changed":
-		return "the configuration changed since it was shown here. Go back, check the service again and then choose the targets"
+		return "the configuration changed since it was shown here. Load it again and check the service before choosing the targets"
 	case "unsaved-secret":
 		return "the credential has no saved secret yet; save the credential's secrets first"
 	case "vault-locked-here":

@@ -252,13 +252,23 @@ func TestOwnDeviceIsAskedForEveryAddress(t *testing.T) {
 	d := mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)}
 	w := mailDeviceWorld(t, d)
 	pump(t, w.m, "t")
-	for _, name := range []string{"Server to receive", "Server to send"} {
+	for i, name := range []string{"Server to receive", "Server to send"} {
 		if w.m.device == nil || !strings.Contains(askedText(w.m), name) {
 			t.Fatalf("no question naming %q: %q, fail %q", name, askedText(w.m), w.m.fail)
 		}
 		asked := strings.Join(strings.Fields(askedText(w.m)), " ")
 		if !strings.Contains(asked, "at all of its addresses") || !strings.Contains(asked, "send smtps://") {
 			t.Errorf("the question does not say where the certificate counts: %q", asked)
+		}
+		// The second device is new as well: the certificate trusted for the first one is not replaced.
+		if strings.Contains(asked, "has changed") {
+			t.Errorf("a new device is called changed: %q", asked)
+		}
+		if i == 1 {
+			pump(t, w.m, "i")
+			if asked = askedText(w.m); !strings.Contains(asked, "New, shown by") || !strings.Contains(asked, "Kept, already") {
+				t.Errorf("the details do not tell the new certificate from the kept one: %q", asked)
+			}
 		}
 		pump(t, w.m, "y")
 	}
@@ -285,6 +295,19 @@ func TestOwnDeviceDeclinedForOneAddress(t *testing.T) {
 	trusted := cfg.Services["mail"].CACertificates
 	if w.m.device != nil || strings.Contains(trusted, d.receive.pem()) || !strings.Contains(trusted, d.send.pem()) {
 		t.Errorf("question %v, certificates %d, status %q", w.m.device, strings.Count(trusted, "BEGIN"), w.m.said())
+	}
+}
+
+// The late read of a round that was left asks nothing.
+func TestALateReadOfALeftRoundAsksNothing(t *testing.T) {
+	d := mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)}
+	w := mailDeviceWorld(t, d)
+	pump(t, w.m, "t")
+	_, cmd := w.m.Update(keyMsg("n"))
+	w.m.closePick()
+	w.m.Update(cmd())
+	if w.m.device != nil {
+		t.Errorf("the left round still asks: %q", askedText(w.m))
 	}
 }
 
@@ -468,5 +491,44 @@ func TestShortFormsKeepNamingTheAddressOnEveryRow(t *testing.T) {
 				press(t, m, "down")
 			}
 		}
+	}
+}
+
+// A draft is read only as the person saw it: a change another program made, even one the editor has loaded
+// since, ends the picker on the form before anything is read again.
+func TestAPickerOfADraftReadsNothingAfterTheFileChanged(t *testing.T) {
+	src := &listSource{list: pickPage(group("a"))}
+	m, _ := toolsModel(t, listerRegistry(t), nil)
+	m.svc = m.svc.WithTargetSource(src.targetSource())
+	openSectionByName(t, m, sectionConnections)
+	pressNew(t, m)
+	openTargetList(t, m)
+	press(t, m, "n")
+	openPicker(t, m)
+	other, err := m.store.Load()
+	mustNoError(t, err)
+	service := other.Services["wiki"]
+	service.BaseURL = "https://other.example.invalid"
+	mustNoError(t, other.SetService("wiki", service))
+	mustNoError(t, m.store.Save(other))
+	mustNoError(t, m.reloadConfig())
+	reads := len(src.reqs)
+	pump(t, m, "R")
+	if len(src.reqs) != reads || m.targetPick != nil || m.screen != screenForm ||
+		!strings.Contains(m.fail, "changed outside this editor") {
+		t.Errorf("reads %d after %d, picker %v, screen %v, fail %q", len(src.reqs), reads, m.targetPick != nil,
+			m.screen, m.fail)
+	}
+}
+
+// The target list alone saves too, so a conflict there goes back to the form that names the addresses.
+func TestAConflictOnTheTargetListGoesToTheForm(t *testing.T) {
+	m := pickerModel(t, &listSource{list: pickPage(group("a"))})
+	press(t, m, "esc")
+	if m.screen != screenTargets || m.targetPick != nil {
+		t.Fatalf("screen %v, picker %v, want the target list alone", m.screen, m.targetPick != nil)
+	}
+	if !m.conflicted(&config.ConflictError{Path: m.svc.Path()}) || m.screen != screenForm {
+		t.Errorf("screen %v, want the form", m.screen)
 	}
 }
