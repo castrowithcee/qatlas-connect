@@ -473,7 +473,7 @@ func TestWebConsentRevoke(t *testing.T) {
 	if sent := f.endpoints.sent("/revoke"); len(sent) != 1 || sent[0].Get("token") != webConsentRefresh {
 		t.Fatalf("revocations = %v, want one of the stored refresh token", sent)
 	}
-	page := f.keep(f.s.request(t, http.MethodGet, "/credentials/cred", f.s.addr, f.cookie, nil)).Body.String()
+	page := f.keep(f.s.request(t, http.MethodGet, rec.Header().Get("Location"), f.s.addr, f.cookie, nil)).Body.String()
 	if !strings.Contains(page, "was revoked at the provider") {
 		t.Fatalf("the credential page does not report the revocation:\n%s", page)
 	}

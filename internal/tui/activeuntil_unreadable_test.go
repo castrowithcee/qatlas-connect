@@ -44,7 +44,7 @@ func TestUnreadableLimitStaysUntilADurationIsChosen(t *testing.T) {
 		m, path := open()
 		focusField(t, m, activeForLabel)
 		for range steps {
-			press(t, m, "right")
+			stepChoice(t, m, 1)
 		}
 		if got := saveForm(t, m, path).ActiveUntil; got != want {
 			t.Errorf("%d steps: active_until = %q, want %q", steps, got, want)

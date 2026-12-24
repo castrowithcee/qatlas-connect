@@ -103,7 +103,7 @@ func newAddressSentence(address manage.NewAddress) string {
 func (m *Model) approveAll(shown manage.OpenApprovals) func() tea.Cmd {
 	return func() tea.Cmd {
 		if m.vaultBusy {
-			m.status = tr(tVaultWriteBusy)
+			m.say(tr(tVaultWriteBusy))
 			return nil
 		}
 		v := m.secrets.Vault()

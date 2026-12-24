@@ -122,7 +122,7 @@ func (s *Server) renderPayloadDetail(w http.ResponseWriter, r *http.Request, cfg
 	if warning := r.URL.Query().Get("warning"); warning != "" {
 		notice += " " + warning
 	}
-	if extra := s.takeNotice(); extra != "" {
+	if extra := s.takeNotice(r); extra != "" {
 		notice += " " + extra
 	}
 	s.renderPayload(w, cfg, payloadStateOf(name, cred), strings.TrimSpace(notice), "", s.probeKeyring())
@@ -340,9 +340,6 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 		}
 		warning += manage.LeftoverNote(name, f)
 	}
-	if note := s.forwardOpenNote(candidate, name); note != "" {
-		s.setNotice(note)
-	}
 
 	flag := "?saved=1"
 	if !edit {
@@ -352,7 +349,7 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, edit bool) 
 	if warning != "" {
 		target += "&warning=" + url.QueryEscape(s.redact(warning))
 	}
-	s.redirect(w, r, target)
+	s.redirectWithNotice(w, r, target, s.forwardOpenNote(candidate, name))
 }
 
 // handleSetForward saves the forward_secrets list of an existing connection. It writes the configuration only
@@ -388,8 +385,8 @@ func (s *Server) handleSetForward(w http.ResponseWriter, r *http.Request) {
 		fail(s.saveFailure(err))
 		return
 	}
-	s.setNotice(withWarning(s.forwardChangeNotice(saved, name), saved.Warning))
-	s.redirect(w, r, "/connections/"+url.PathEscape(name)+"?forward=1")
+	s.redirectWithNotice(w, r, "/connections/"+url.PathEscape(name)+"?forward=1",
+		withWarning(s.forwardChangeNotice(saved, name), saved.Warning))
 }
 
 // forwardChangeNotice says what a saved release list of one connection means for its approval.

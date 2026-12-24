@@ -302,7 +302,7 @@ func (s *Server) handleCredentialForm(w http.ResponseWriter, r *http.Request) {
 		}
 		notice += warning
 	}
-	if extra := s.takeNotice(); extra != "" {
+	if extra := s.takeNotice(r); extra != "" {
 		if notice != "" {
 			notice += " "
 		}

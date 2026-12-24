@@ -192,7 +192,7 @@ func (r *updateRig) typeKeys(s string) {
 func (r *updateRig) startUpdate() int {
 	t := r.t
 	t.Helper()
-	at := r.wait(0, "Update available v3.0.0 → v3.1.0")
+	at := r.wait(0, "Update v3.0.0 → v3.1.0")
 	r.typeKeys("\x0c") // ctrl+l unlocks the vault
 	at = r.wait(at, "Unlock vault")
 	for deadline := time.Now().Add(10 * time.Second); !echoDisabled(r.master); time.Sleep(10 * time.Millisecond) {
@@ -203,34 +203,23 @@ func (r *updateRig) startUpdate() int {
 	r.typeKeys(tuiPassphraseIn + "\r")
 	at = r.wait(at, "The vault is unlocked")
 
-	// The editor refuses the question while the vault process is still starting; u asks again once that
-	// refusal is the last thing shown, never blind. The screen is redrawn as a whole now and then, so an
-	// earlier refusal may show again after the question: the last of the two decides. The next attempt
-	// continues where the deciding look ended, not where the screen stands by then: the answer to the
-	// last u may already be in between.
-	for attempt := 0; ; attempt++ {
+	// The editor refuses the question while the vault process is still starting, in a toast that a second press
+	// only starts anew, which the terminal may not see. So u asks again until the question stands, which takes
+	// no u itself.
+	const question = "Update qconnect to v3.1.0?"
+	for deadline := time.Now().Add(60 * time.Second); ; {
 		r.typeKeys("U")
-		var question, refused bool
-		for deadline := time.Now().Add(30 * time.Second); !question && !refused && time.Now().Before(deadline); {
+		for wait := time.Now().Add(500 * time.Millisecond); time.Now().Before(wait) && !strings.Contains(r.screen()[at:], question); {
 			time.Sleep(20 * time.Millisecond)
-			s := r.screen()
-			if at > len(s) {
-				continue
-			}
-			asked, wait := strings.LastIndex(s[at:], "Update qconnect to v3.1.0?"), strings.LastIndex(s[at:], "Wait until")
-			question, refused = asked >= 0 && asked > wait, wait >= 0 && wait > asked
-			if question || refused {
-				at = len(s)
-			}
 		}
-		if question {
+		if strings.Contains(r.screen()[at:], question) {
 			break
 		}
-		if !refused || attempt >= 50 {
-			t.Fatalf("u neither asked nor was refused; the terminal shows:\n%s", r.screen())
+		if time.Now().After(deadline) {
+			t.Fatalf("u did not ask; the terminal shows:\n%s", r.screen())
 		}
-		time.Sleep(200 * time.Millisecond)
 	}
+	at = len(r.screen())
 	r.typeKeys("y")
 	return at
 }
@@ -294,7 +283,7 @@ func TestTUITakesTheMouseOnlyWhenThePreferenceAllowsIt(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newUpdateRig(t, "", c.prefs)
-			r.wait(0, "Update available v3.0.0 → v3.1.0")
+			r.wait(0, "Update v3.0.0 → v3.1.0")
 			if got := strings.Contains(r.bytes(), mouseOn); got != c.want {
 				t.Errorf("mouse mode sequence present = %v, want %v", got, c.want)
 			}

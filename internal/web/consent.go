@@ -229,8 +229,7 @@ func (s *Server) handleRevokeConsent(w http.ResponseWriter, r *http.Request, gra
 	for _, warning := range []string{out.ProcessWarning, out.LogWarning} {
 		notice = withWarning(notice, warning)
 	}
-	s.setNotice(notice)
-	s.redirect(w, r, "/credentials/"+url.PathEscape(name))
+	s.redirectWithNotice(w, r, "/credentials/"+url.PathEscape(name), notice)
 }
 
 // credentialFailure shows the page of credential name with errText, or 404 for a credential that is gone.

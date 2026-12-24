@@ -133,7 +133,7 @@ func TestForProjectsKeepsOnlyApplyingConnectionsAndDefaults(t *testing.T) {
 	} {
 		view := cfg.ForProjects(tt.projects)
 		_, listed := view.Connections["wiki"]
-		_, defaulted := view.Defaults.Connections["knowledge"]
+		_, defaulted := view.Defaults.Connections["bookstack"]
 		if listed != tt.want || defaulted != tt.want || cfg.ConnectionApplies("wiki", tt.projects) != tt.want {
 			t.Errorf("ForProjects(%v): listed=%v default=%v, want %v", tt.projects, listed, defaulted, tt.want)
 		}

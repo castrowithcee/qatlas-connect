@@ -11,9 +11,9 @@ import (
 )
 
 // The Defaults section holds, above its list, the store new secrets go to. It needs no connection, so it is a
-// stop of its own: up from the first row reaches it, enter or left and right change it.
+// stop of its own: up from the first row reaches it, enter changes it.
 
-const keysDefaultStore = "{enter} switch · {left}/{right} secret store · {down} rows · {command} cmds · {help} help · {quit} quit"
+const keysDefaultStore = "{enter} switch · {down} rows · {command} cmds · {help} help · {quit} quit"
 
 // keyringState is what is known about the system keyring of this machine.
 type keyringState int
@@ -67,7 +67,7 @@ func (m *Model) aboveList() {
 
 func (m *Model) updateStoreLine(key tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch {
-	case keyIs(key, actEnter) || keyIs(key, actLeft) || keyIs(key, actRight):
+	case keyIs(key, actEnter):
 		return m.switchDefaultStore(), true
 	case keyIs(key, actDown) || keyIs(key, actNext):
 		m.storeFocus = false
@@ -92,7 +92,7 @@ func (m *Model) switchDefaultStore() tea.Cmd {
 		next = config.CredentialTypeKeyring
 		switch m.keyring {
 		case keyringUnchecked:
-			m.status = tr(tDefaultStoreChecking)
+			m.say(tr(tDefaultStoreChecking))
 			return nil
 		case keyringOff:
 			m.fail = tr(tDefaultStoreKeyringOff)
@@ -114,7 +114,7 @@ func (m *Model) saveDefaultStore(store string) tea.Cmd {
 		return nil
 	}
 	m.adoptSaved(candidate)
-	m.status = tr(tSettingsSaved)
+	m.done(tr(tSettingsSaved))
 	m.addWarning(logged)
 	return nil
 }

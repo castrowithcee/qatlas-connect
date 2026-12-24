@@ -71,6 +71,7 @@ func (m *Model) kitFormView(tail string) string {
 		left++
 	}
 	view, targets := m.kf.form.View(styles.Styles, m.width-left, max(height, 1))
+	m.toastClearance = m.height - (m.formTop - m.workspaceTop()) - height + m.kf.form.SaveBarRows(m.width-left)
 	if steps != "" {
 		view = lipgloss.JoinHorizontal(lipgloss.Top, steps, " ", view)
 	}
@@ -144,10 +145,8 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	onRow := !m.formButtonFocused() && !m.kf.form.Open()
-	if onRow {
-		if cmd, done := m.takeRowKey(key); done {
-			return cmd
-		}
+	if onRow && m.takeRowKey(key) {
+		return nil
 	}
 	var act action
 	handled := true
@@ -239,8 +238,13 @@ func (m *Model) clickKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
 		return nil, false
 	}
 	m.touchAdminSessionIfActive()
+	return m.clickOpenForm(r), true
+}
+
+// clickOpenForm hands a click to the kit form of the form screen.
+func (m *Model) clickOpenForm(r kittui.MouseResult) tea.Cmd {
 	if !m.formClickable() {
-		return nil, true
+		return nil
 	}
 	act, _ := m.kf.form.Click(r)
 	cmd := m.pullKitForm()
@@ -249,7 +253,7 @@ func (m *Model) clickKitForm(r kittui.MouseResult) (tea.Cmd, bool) {
 	if m.screen == screenForm {
 		m.syncProfile()
 	}
-	return cmd, true
+	return cmd
 }
 
 // clickPagePreview is a click on the preview of a settings page: as the first way into it from the tab line,
@@ -287,19 +291,19 @@ func (m *Model) formKeysText() string {
 	if m.kf == nil {
 		return m.formScreenKeys()
 	}
-	keys, save := formKeys, "{enter} save"
-	if m.section.runsOnly() {
-		keys = leaveKeys
-	}
-	if m.wizard != nil {
+	save, back := "{enter} save", "{enter} discard"
+	switch {
+	case m.wizard != nil:
 		// A step of the guided setup goes on to the next one instead of saving.
-		keys, save = setupKeys(m.wizard), "{enter} next"
+		save, back = "{enter} next", "{enter} back"
+	case m.section == sectionTokens:
+		save = "{enter} create"
 	}
 	switch act, onButton := m.kf.form.FocusedButton(); {
 	case onButton && act == actSave:
-		return save + " · {next} next field · " + keys
+		return save + " · {next} next field"
 	case onButton:
-		return "{enter} back · {next} next field · " + keys
+		return back + " · {next} next field"
 	case m.kf.form.Open():
 		return "{enter} choose · {back} close · {up}/{down} move"
 	}

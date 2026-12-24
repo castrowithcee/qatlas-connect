@@ -85,7 +85,7 @@ func TestEditorLogsOneEntryPerChangedConnection(t *testing.T) {
 	press(t, m, "y")
 	entries = connectionEntries(t, path)
 	if len(entries) != 3 {
-		t.Fatalf("deleting logged %d entries in total, want 3 (status %q, fail %q)", len(entries), m.status, m.fail)
+		t.Fatalf("deleting logged %d entries in total, want 3 (status %q, fail %q)", len(entries), m.said(), m.fail)
 	}
 	wantEntry(t, entries[2], invokelog.OperationConnectionDelete, "delete", "wiki")
 
@@ -140,8 +140,8 @@ func TestALogFailureIsAWarningAndKeepsTheSave(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("a log failure was reported as an error: %q", m.fail)
 	}
-	if !strings.HasPrefix(m.status, "Saved wiki") || !strings.Contains(m.status, "warning: the change was saved") {
-		t.Errorf("status = %q, want Saved with a warning", m.status)
+	if !strings.HasPrefix(m.said(), "Saved wiki") || !strings.Contains(m.said(), "warning: the change was saved") {
+		t.Errorf("status = %q, want Saved with a warning", m.said())
 	}
 	if _, ok := savedConfig(t, path).Connections["wiki"]; !ok {
 		t.Error("the connection was not saved")
@@ -174,8 +174,8 @@ func TestALogFailureWarningIsRedactedInTheStatusLine(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("a log failure was reported as an error: %q", m.fail)
 	}
-	if strings.Contains(m.status, marked) || !strings.Contains(m.status, redact.Marker) {
-		t.Errorf("status = %q, want the log warning redacted", m.status)
+	if strings.Contains(m.said(), marked) || !strings.Contains(m.said(), redact.Marker) {
+		t.Errorf("status = %q, want the log warning redacted", m.said())
 	}
 }
 

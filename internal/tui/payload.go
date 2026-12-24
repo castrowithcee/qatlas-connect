@@ -56,7 +56,7 @@ func (m *Model) openPayloadNew() tea.Cmd {
 	m.clearMessages()
 	m.fields = m.payloadFields("", "")
 	m.focus = m.firstEditable()
-	m.pristine = m.formState()
+	m.keepPristine()
 	return nil
 }
 
@@ -147,7 +147,7 @@ func (m *Model) addPayloadField() {
 	row := m.payloadValueRow(name, false, len(m.payloadRows()) == 0)
 	m.fields = slices.Insert(m.fields, at, row)
 	m.focus = at
-	m.status = tr(tPayloadAddedFieldTypeItsValue, name)
+	m.say(tr(tPayloadAddedFieldTypeItsValue, name))
 }
 
 // removePayloadField drops the focused value row. A stored value of that field is removed when the form is
@@ -161,9 +161,9 @@ func (m *Model) removePayloadField() {
 		m.fields[rows[0]].roleLead = true
 	}
 	m.focus = min(at, len(m.fields)-1)
-	m.status = tr(tPayloadRemovedField, name)
+	m.say(tr(tPayloadRemovedField, name))
 	if stored {
-		m.status += tr(tPayloadItsStoredValueIsDeleted)
+		m.addSaid(tr(tPayloadItsStoredValueIsDeleted))
 	}
 }
 
@@ -171,7 +171,7 @@ func (m *Model) removePayloadField() {
 // the values and the configuration entry together. It runs inside requireAdmin.
 func (m *Model) savePayload() tea.Cmd {
 	if m.payloadSaving || m.vaultBusy {
-		m.status = tr(tPayloadAWriteIsAlreadyIn)
+		m.say(tr(tPayloadAWriteIsAlreadyIn))
 		return nil
 	}
 	m.clearMessages()
@@ -253,7 +253,7 @@ func (m *Model) commitToVault(commit func(vault.PassphraseFunc) tea.Cmd) tea.Cmd
 		vaultFirstSecretHint(),
 		true,
 		func(offer vault.PassphraseFunc) tea.Cmd { m.screen = screenForm; return commit(offer) },
-		func() tea.Cmd { m.screen = screenForm; m.status = tr(tCancelled); return nil },
+		func() tea.Cmd { m.screen = screenForm; m.say(tr(tCancelled)); return nil },
 	)
 	return nil
 }
@@ -301,14 +301,14 @@ func (m *Model) handlePayloadSaved(msg payloadSavedMsg) tea.Cmd {
 	m.adoptSaved(msg.cfg)
 	m.fields = nil
 	cmd := m.returnToList(msg.name)
-	m.status = tr(tPayloadSavedPayloadSecret, msg.name)
-	if msg.warning != "" {
-		m.status += "; " + msg.warning
-	}
+	m.done(tr(tPayloadSavedPayloadSecret, msg.name))
+	m.addWarning(msg.warning)
 	for _, field := range msg.leftover {
-		m.status += "; " + manage.LeftoverNote(msg.name, field)
+		m.addWarning(manage.LeftoverNote(msg.name, field))
 	}
-	m.status += m.forwardOpenNote(msg.name)
+	if note := m.forwardOpenNote(msg.name); note != "" {
+		m.addWarned(note)
+	}
 	return cmd
 }
 
@@ -365,9 +365,9 @@ func (m *Model) forwardBindingNote(connCredential string) string {
 func (m *Model) payloadKeys() string {
 	switch m.fields[m.focus].kind {
 	case fieldPayloadNew:
-		return "{enter} add field · {next} next field · " + formKeys
+		return "{enter} add field · {next} next field" + m.formEndKeys()
 	case fieldMasked:
-		return "{removefield} remove field · {next} next field · {enter} next · " + formKeys
+		return "{removefield} remove field · {next} next field · {enter} next" + m.formEndKeys()
 	}
 	return ""
 }

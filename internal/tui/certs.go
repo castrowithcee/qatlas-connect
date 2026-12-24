@@ -68,7 +68,7 @@ func (m *Model) certsRowKey(key tea.KeyPressMsg) tea.Cmd {
 	case keyIs(key, actDelete):
 		if f := m.field(certsLabel); f != nil && f.pem != "" {
 			f.pem = ""
-			m.status = tr(tFormCertsRemoved)
+			m.done(tr(tFormCertsRemoved))
 		}
 	}
 	return nil
@@ -90,7 +90,7 @@ func (m *Model) answerCerts(act action) tea.Cmd {
 	case actBack:
 		m.screen = screenForm
 		m.certsDraft = ""
-		m.status = tr(tCancelled)
+		m.say(tr(tCancelled))
 	case actEnter, actSave:
 		typed := strings.TrimSpace(m.question.Value())
 		if typed == "" {
@@ -107,7 +107,7 @@ func (m *Model) answerCerts(act action) tea.Cmd {
 		m.field(certsLabel).pem = pem
 		m.screen = screenForm
 		m.fail = ""
-		m.status = tr(tFormCertsSet)
+		m.done(tr(tFormCertsSet))
 	}
 	return nil
 }

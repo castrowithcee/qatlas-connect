@@ -298,8 +298,8 @@ func TestVaultCredentialKeepsItsTypeOnAnUnchangedSave(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("storing in the vault reported %q", m.fail)
 	}
-	if !strings.HasPrefix(m.status, "Stored") || !strings.Contains(m.status, "vault") {
-		t.Errorf("status = %q, want the vault write confirmed", m.status)
+	if !strings.HasPrefix(m.said(), "Stored") || !strings.Contains(m.said(), "vault") {
+		t.Errorf("status = %q, want the vault write confirmed", m.said())
 	}
 	if got, found, _, err := secrets.Vault().Get("reader", "token-id", nil); err != nil || !found || got != canary {
 		t.Errorf("Get() = %q, %v, %v, want the value just stored", got, found, err)
@@ -450,7 +450,7 @@ func TestTypedSecretIsMaskedAndLeavesTheModel(t *testing.T) {
 			t.Errorf("a form field holds the typed secret: %q", f.text)
 		}
 	}
-	for _, s := range []string{m.status, m.fail, m.busy, m.probing, screenOf(m)} {
+	for _, s := range []string{m.said(), m.fail, m.busy, m.probing, screenOf(m)} {
 		if strings.Contains(s, canary) {
 			t.Errorf("the editor kept the typed secret: %q", s)
 		}
@@ -736,8 +736,8 @@ func TestSlowStoreDoesNotBlockTheEditor(t *testing.T) {
 	if m.fail != "" {
 		t.Errorf("the finished write reported %q", m.fail)
 	}
-	if !strings.HasPrefix(m.status, "Stored") {
-		t.Errorf("status = %q, want the confirmation of the write", m.status)
+	if !strings.HasPrefix(m.said(), "Stored") {
+		t.Errorf("status = %q, want the confirmation of the write", m.said())
 	}
 }
 
@@ -1085,15 +1085,15 @@ func TestEveryWriteOutcomeReachesTheUser(t *testing.T) {
 	// The successful one comes back first, the failing one second.
 	close(scripted.gate["token-secret"])
 	deliver(succeeding)
-	if !strings.HasPrefix(m.status, "Stored") {
-		t.Errorf("status = %q, want the confirmation of the finished write", m.status)
+	if !strings.HasPrefix(m.said(), "Stored") {
+		t.Errorf("status = %q, want the confirmation of the finished write", m.said())
 	}
 
 	close(scripted.gate["token-id"])
 	deliver(failing)
 
 	if m.fail == "" {
-		t.Fatalf("the failed write was swallowed, the editor shows %q", m.status)
+		t.Fatalf("the failed write was swallowed, the editor shows %q", m.said())
 	}
 	if !strings.Contains(m.fail, secret.DerivedEnvName("reader", "token-id")) {
 		t.Errorf("error = %q, want it to be about token-id", m.fail)
@@ -1351,7 +1351,7 @@ func TestVaultWriteApprovalNoteJoinsAFailureOnScreen(t *testing.T) {
 	if m.fail != want {
 		t.Errorf("fail = %q, want %q", m.fail, want)
 	}
-	if m.status != "" {
-		t.Errorf("status = %q, want the failure to stay the only message", m.status)
+	if m.said() != "" {
+		t.Errorf("status = %q, want the failure to stay the only message", m.said())
 	}
 }

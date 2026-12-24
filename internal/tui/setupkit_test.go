@@ -106,7 +106,7 @@ func TestSetupStepsRunOnTheKitFormWithNextAndBack(t *testing.T) {
 		}
 		fillSetupStep(m)
 		assertStepDrawn(t, m, step)
-		clickTarget(t, m, formTarget(t, m, formButtonItem+"0"))
+		clickTarget(t, m, formButton(t, m, actSave))
 	}
 	if m.screen != screenSummary {
 		t.Fatalf("next on the access step = screen %v, want the summary", m.screen)
@@ -116,12 +116,12 @@ func TestSetupStepsRunOnTheKitFormWithNextAndBack(t *testing.T) {
 		if m.wizard.step != step {
 			t.Fatalf("back reached step %s, want %s", setupTitles[m.wizard.step], setupTitles[step])
 		}
-		clickTarget(t, m, formTarget(t, m, formButtonItem+"1"))
+		clickTarget(t, m, formButton(t, m, actBack))
 	}
 	if m.wizard.step != stepService || m.fieldValue("name") != "wiki" {
 		t.Fatalf("back kept step %s and the name %q, want the service step as typed", setupTitles[m.wizard.step], m.fieldValue("name"))
 	}
-	clickTarget(t, m, formTarget(t, m, formButtonItem+"1"))
+	clickTarget(t, m, formButton(t, m, actBack))
 	if m.screen != screenProviders {
 		t.Fatalf("back on the service step = screen %v, want the provider table", m.screen)
 	}
@@ -136,7 +136,7 @@ func TestSetupStepsRunOnTheKitFormWithNextAndBack(t *testing.T) {
 func assertStepDrawn(t *testing.T, m *Model, step int) {
 	t.Helper()
 	plain := ansi.Strip(m.render())
-	if !strings.Contains(plain, "[ F2 next ]") || !strings.Contains(plain, "[ esc back ]") ||
+	if !strings.Contains(plain, " F2 next ") || !strings.Contains(plain, " esc back ") ||
 		!strings.Contains(plain, fmt.Sprintf("> %d %s", step+1, wordText(setupTitles[step]))) {
 		t.Fatalf("step %s lacks its buttons or the list of steps:\n%s", setupTitles[step], plain)
 	}
@@ -169,7 +169,7 @@ func TestSetupKeepsTypedSecretsHiddenUntilTheStore(t *testing.T) {
 	sizedModel(m, 140, 40)
 	var seen strings.Builder
 	record := func() {
-		seen.WriteString(screenOf(m) + "\n" + m.View().Content + "\n" + m.status + "\n" + m.fail + "\n")
+		seen.WriteString(screenOf(m) + "\n" + m.View().Content + "\n" + m.said() + "\n" + m.fail + "\n")
 		if m.kf != nil {
 			seen.WriteString(m.kf.seen + "\n" + m.kitFormState() + "\n")
 		}
@@ -232,7 +232,7 @@ func TestTransferPassphrasesStayHidden(t *testing.T) {
 				seen.WriteString(text + "\n")
 			}
 			pump(t, m, "enter")
-			seen.WriteString(screenOf(m) + "\n" + m.status + "\n" + m.fail + "\n")
+			seen.WriteString(screenOf(m) + "\n" + m.said() + "\n" + m.fail + "\n")
 			if strings.Contains(seen.String(), setupClickSecret) {
 				t.Fatalf("the passphrase shows:\n%s", seen.String())
 			}
