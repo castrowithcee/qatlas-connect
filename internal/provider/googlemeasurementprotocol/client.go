@@ -36,7 +36,7 @@ const userAgent = "qatlas-connect"
 // limiters holds the spacing of every data stream this process has used.
 var limiters = ratelimit.NewRegistry(minInterval)
 
-// transport carries every request. A nil value is Go's default transport; the package's own tests replace it.
+// transport carries every request. A nil value is the provider core's transport; the package's own tests replace it.
 var transport http.RoundTripper
 
 // unsureSuffix is added to a failure that leaves open whether Google received the events.

@@ -107,9 +107,8 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"unlocked while a vault process holds the vault open for every connection. For an encrypted vault it\n" +
 			"also reports that process (process running, with its pid, when it locks itself, and its update\n" +
 			"behaviour, which says whether 'qconnect update' hands the vault over to the new program or locks it,\n" +
-			"or none), and warns of a vault process of the release before qatlas-connect that still holds the\n" +
-			"vault unlocked, with its pid; for one without a passphrase it says how to set it. It asks for no\n" +
-			"passphrase and shows no secret value." + keepStatusHelp,
+			"or none); for one without a passphrase it says how to set it. It asks for no passphrase and shows no\n" +
+			"secret value." + keepStatusHelp,
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultStatus(c, opts)
@@ -125,8 +124,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"the session that started it; it locks itself after the idle timeout of 'vault settings' without a\n" +
 			"read, on 'qconnect vault lock', or when the machine restarts. A running vault process is reported and nothing\n" +
 			"is asked, unless the vault still has its X25519 key: the unlock moves it to a post-quantum key and replaces\n" +
-			"that process. A vault process of the release before qatlas-connect that still holds the vault unlocked is\n" +
-			"ended before the new one starts. Where systemd-logind would end the process at logout or remove its socket, a\n" +
+			"that process. Where systemd-logind would end the process at logout or remove its socket, a\n" +
 			"warning names the setting, such as 'loginctl enable-linger'.\n\n" +
 			"On Windows the process listens on a named pipe only this user can open, has no console, so closing\n" +
 			"the terminal, Windows Terminal or the console window alike, leaves it running, and ends at logout or\n" +
@@ -694,9 +692,6 @@ func runVaultStatus(c *cobra.Command, opts *Options) error {
 				"'qconnect vault migrate' to move them into the vault")
 	}
 	process := vaultProcessOf(c.Context(), v, status.State, &status.Warning)
-	if process.State != "" && process.State != "unsupported" {
-		noteEarlier(v, &status.Warning)
-	}
 	return emit(c, opts, statusFor(opts.Format, vaultStatusObject(status, process)))
 }
 
@@ -745,20 +740,6 @@ func vaultProcessOf(ctx context.Context, v *vault.Vault, state vault.State, warn
 			"'qconnect vault unlock' replaces it and 'qconnect vault lock' ends it")
 	}
 	return vaultProcessState{State: "unknown"}
-}
-
-// noteEarlier adds to warning a vault process of the release before qatlas-connect that holds v
-// unlocked, which this release cannot ask, with its pid and how to end it, and anything at such a process's
-// socket that cannot be identified.
-func noteEarlier(v *vault.Vault, warning *string) {
-	pid, err := vaultproc.FindEarlier(v.Dir())
-	switch {
-	case err != nil:
-		addWarning(warning, err.Error())
-	case pid > 0:
-		addWarning(warning, fmt.Sprintf("a vault process of the release before qatlas-connect (pid %d) still "+
-			"holds the vault unlocked, and this release cannot reach it; 'qconnect vault lock' ends it", pid))
-	}
 }
 
 // vaultAccessCheck returns how a listing learns why a connection that reads from the vault cannot use it
@@ -929,20 +910,11 @@ func runVaultLock(c *cobra.Command, opts *Options) error {
 		awaitLocked(ctx, client)
 		fmt.Fprintln(out, "the vault is locked: the vault process overwrote its secrets and ended")
 	}
-	// Locking only takes access away, so a vault process of the earlier release is ended whatever became of
-	// this release's own.
-	ended, endErr := manage.EndEarlier(ctx, v)
-	for _, pid := range ended {
-		fmt.Fprintf(out, "the vault is locked: ended the vault process of the release before qatlas-connect "+
-			"(pid %d)\n", pid)
-	}
 	if !running {
-		lockErr = nil
-		if len(ended) == 0 && endErr == nil {
-			fmt.Fprintln(out, "the vault is already locked: no vault process is running")
-		}
+		fmt.Fprintln(out, "the vault is already locked: no vault process is running")
+		return nil
 	}
-	return errors.Join(lockErr, endErr)
+	return lockErr
 }
 
 // awaitLocked waits a moment for a vault process that answered a lock to close its socket, which it does

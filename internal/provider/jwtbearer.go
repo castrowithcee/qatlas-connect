@@ -34,7 +34,7 @@ type ServiceAccountOptions struct {
 	// Endpoint is the fixed token endpoint of the provider. The key file must name exactly this address, and
 	// the exchange always goes there.
 	Endpoint string
-	// Transport carries the exchange, bounded by Timeout; nil is Go's default transport.
+	// Transport carries the exchange, bounded by Timeout; nil is the provider core's transport.
 	Transport http.RoundTripper
 	Timeout   time.Duration
 	// Now is the clock; nil is time.Now.
