@@ -261,7 +261,7 @@ func (s *Service) commitSecretSets(cfg *config.Config, base config.Revision, set
 				if set.toVault {
 					undo, writeErr = s.secrets.SetVaultUndoable(set.credential, cfg.Credentials[set.credential].ID, role, value, offer)
 				} else {
-					writeErr = s.secrets.Set(set.credential, role, value)
+					writeErr = s.replaceKeyringSecret(cfg, set.credential, role, value, prev)
 					undo = s.keyringUndo(set.credential, role, prev)
 				}
 				if writeErr != nil {
@@ -303,6 +303,20 @@ func (s *Service) replacedKeyringSecret(cfg *config.Config, credential, role str
 		return prev, fmt.Errorf("reading the stored secret of %s.%s before replacing it: %w", credential, role, err)
 	}
 	return prev, nil
+}
+
+// replaceKeyringSecret stores value in place of prev. A key that changed since prev was read, by the write of
+// a credential spelled alike in the same commit, is one key for both and is not overwritten.
+func (s *Service) replaceKeyringSecret(cfg *config.Config, credential, role, value string, prev previousSecret) error {
+	if spelledAlike(cfg, credential) {
+		if now, err := s.previousKeyringSecret(credential, role); err != nil {
+			return err
+		} else if now != prev {
+			return fmt.Errorf("the system keyring keeps one %s for %q and a credential whose name differs only in "+
+				"upper and lower case; rename one of them first", role, credential)
+		}
+	}
+	return s.secrets.Set(credential, role, value)
 }
 
 // previousKeyringSecret reads the value role holds for credential in the system keyring. An absent entry is

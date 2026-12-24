@@ -226,6 +226,27 @@ func TestASavedSecretNeverReplacesThatOfACredentialSpelledAlike(t *testing.T) {
 	}
 }
 
+func TestOneCommitNeverStoresTwoSecretsUnderOneKey(t *testing.T) {
+	const role = "token-id"
+	for _, folded := range []bool{true, false} {
+		f, cfg, rev := newTwinFixture(t)
+		if folded {
+			f.svc.secrets = foldedSecrets{f.secrets}
+		}
+		var sets []secretSet
+		for _, name := range []string{"Reader", "reader"} {
+			sets = append(sets, secretSet{credential: name, roles: []string{role}, values: map[string]string{role: "syn-" + name}})
+		}
+		_, err := f.svc.commitSecretSets(cfg, rev, sets, nil, nil)
+		if folded && (err == nil || !strings.Contains(err.Error(), "rename one of them") || len(f.secrets.entries) != 0) {
+			t.Errorf("one key: error = %v, keyring = %v, want a refusal that leaves nothing", err, f.secrets.entries)
+		}
+		if !folded && (err != nil || len(f.secrets.entries) != 2) {
+			t.Errorf("two keys: error = %v, keyring = %v", err, f.secrets.entries)
+		}
+	}
+}
+
 // newTwinFixture is newCredentialFixture with a saved credential Reader next to reader.
 func newTwinFixture(t *testing.T) (*credentialFixture, *config.Config, config.Revision) {
 	t.Helper()
