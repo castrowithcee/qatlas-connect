@@ -6,7 +6,7 @@ import (
 )
 
 // removePlainCopies lets the management core delete the unencrypted vault copies once the passphrase was set
-// or given, and adds what it did to the notice of the next page.
+// or given, and adds what it did to the next page that shows hints.
 func (s *Server) removePlainCopies() {
 	if s.svc == nil {
 		return
@@ -22,12 +22,7 @@ func (s *Server) removePlainCopies() {
 	if text == "" {
 		return
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pendingNotice != "" {
-		text = s.pendingNotice + " " + text
-	}
-	s.pendingNotice = text
+	s.addRunNotice(text)
 }
 
 func deletedCopiesText(deleted int) string {

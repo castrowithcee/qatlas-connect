@@ -116,10 +116,10 @@ type Server struct {
 	sessionSet bool
 	session    string
 	csrf       string
-	// pendingNotice is a short-lived, one-time hint for this run's one coupled session: a route that just
-	// mutated something (see handleCreateConnection) sets it instead of carrying its message in a redirect's
-	// own URL, and the next page that shows it consumes it, so it never sits in the address bar, browser
-	// history, or a referrer. It never outlives the session it was set for (see close and redeem).
+	// notices are the one-time hints on their way to the page a save leads to (see notice.go).
+	notices []waitingNotice
+	// pendingNotice is a one-time hint about this run that no save of a tab caused, such as an approval given in
+	// the terminal. The next page that shows hints takes it.
 	pendingNotice string
 	// offerFirstVault is set at coupling and spent by the first view (see firstvault.go).
 	offerFirstVault bool
@@ -139,6 +139,8 @@ type Server struct {
 	// writeMu serializes every mutation this run's coupled session may make to config, keyring, or vault, so
 	// two concurrent writes from the same session can never interleave.
 	writeMu sync.Mutex
+
+	closing sync.Once
 
 	// checkMu makes a request wait for a check of the vault key already in flight instead of passing it.
 	// It is taken before writeMu, never while holding it.
@@ -215,7 +217,8 @@ func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 		_ = listener.Close()
 		return nil, err
 	}
-	s.http = &http.Server{Handler: s.mux()}
+	s.http = &http.Server{Handler: withoutReadDeadline(s.mux()), ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout: readTimeout, IdleTimeout: idleTimeout}
 	return s, nil
 }
 
@@ -274,7 +277,8 @@ func (s *Server) Coupled() <-chan struct{} { return s.coupled }
 func (s *Server) Addr() string { return s.addr }
 
 // Run serves requests until ctx is cancelled, then closes the listener and discards the session and
-// token, so nothing of this run answers again. It never terminates the process and never takes over a
+// token, so nothing of this run answers again, and returns once a save in flight ended (see finishSave).
+// It never terminates the process and never takes over a
 // port another process already holds: New already bound the actual port before Run is called.
 func (s *Server) Run(ctx context.Context) error {
 	errCh := make(chan error, 1)
@@ -296,38 +300,26 @@ func (s *Server) Run(ctx context.Context) error {
 // close shuts the listener down and discards every credential of this run, so a request arriving after
 // Close is never coupled and never sees the overview again. It also discards this run's admin approval,
 // whatever it was: stopping the process is exactly what "stopping the process discards the approval" means.
-func (s *Server) close() {
-	_ = s.http.Close()
+// The connections stay open until a save in flight ended.
+func (s *Server) close() { s.closing.Do(s.stop) }
+
+func (s *Server) stop() {
+	_ = s.listener.Close()
 	s.mu.Lock()
 	s.tokenUsed = true
 	s.sessionSet = false
 	s.session = ""
 	s.csrf = ""
 	s.admin.End()
-	s.pendingNotice = ""
+	s.notices, s.pendingNotice = nil, ""
 	consent := s.consent
 	s.consent = nil
 	s.mu.Unlock()
 	if consent != nil {
 		consent.consent.Close()
 	}
-}
-
-// setNotice stores text as the coupled session's own one-time hint, replacing whatever it held before.
-func (s *Server) setNotice(text string) {
-	s.mu.Lock()
-	s.pendingNotice = text
-	s.mu.Unlock()
-}
-
-// takeNotice returns the coupled session's one-time hint and clears it, so the next page that asks finds
-// nothing left to show a second time.
-func (s *Server) takeNotice() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	notice := s.pendingNotice
-	s.pendingNotice = ""
-	return notice
+	s.finishSave()
+	_ = s.http.Close()
 }
 
 const sessionCookieName = "qatlas_web_session"
@@ -448,7 +440,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 			s.redirect(w, r, firstVaultPath)
 			return
 		}
-		s.renderOverview(w, "")
+		s.renderOverview(w, r, "")
 		return
 	}
 	if token := r.URL.Query().Get("token"); token != "" {
@@ -556,7 +548,7 @@ func sortedNames[V any](m map[string]V) []string {
 // remaining time, not active with the masked passphrase form, or unprotected because this run's vault holds
 // no passphrase to prove at all. adminError, when not empty, is the one generic line a failed passphrase
 // attempt on the browser form is shown.
-func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
+func (s *Server) renderOverview(w http.ResponseWriter, r *http.Request, adminError string) {
 	s.mu.Lock()
 	required, stateErr := s.adminRequiredLocked()
 	unprotected := stateErr == nil && !required
@@ -586,7 +578,7 @@ func (s *Server) renderOverview(w http.ResponseWriter, adminError string) {
 		VaultKept:          manage.VaultKept(context.Background(), s.vault),
 		AdminRemainingText: remaining,
 		AdminError:         adminError,
-		Notice:             s.takeNotice(),
+		Notice:             s.takeNotice(r),
 		CSRF:               csrf,
 		CredentialsUsable:  s.svc != nil && s.secrets != nil,
 		LoadError:          loadError,
