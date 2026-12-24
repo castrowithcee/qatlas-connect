@@ -372,7 +372,11 @@ func (s *Server) handleSetForward(w http.ResponseWriter, r *http.Request, grant 
 		http.Error(w, "unknown connection", http.StatusNotFound)
 		return
 	}
-	fail := func(errText string) { s.renderConnectionResult(w, cfg, name, conn, "", errText) }
+	fail := func(errText string) {
+		data := s.connectionResult(cfg, name, conn, "", "")
+		data.Error = errText
+		s.renderConnectionPage(w, data)
+	}
 	if string(rev) != r.PostFormValue("cfgver") {
 		fail(errConfigChanged)
 		return
