@@ -142,7 +142,7 @@ func foldToolGroups(list *kittui.List, groups int) {
 	}
 }
 
-// toolItems are the entries of the tool picker: the title of each tool, and dimmed its ID with what toolText
+// toolItems are the entries of the tool picker: the title of each tool, and dimmed its ID with what toolTextIn
 // says beside it.
 func (m *Model) toolItems(p *valuePicker) []kittui.ListItem {
 	defer func() { m.blockTicks, m.blockReleased = nil, nil }()

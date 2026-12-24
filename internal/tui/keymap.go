@@ -83,9 +83,6 @@ func row(id action, level kit.KeyLevel, help textID, keys ...string) kit.Action 
 	return kit.Action{ID: id, Level: level, DefaultKeys: keys, Help: kit.TextID(help)}
 }
 
-// rebindable marks an entry as one the preferences may change.
-func rebindable(a kit.Action, how kit.Rebinding) kit.Action { a.Rebind = how; return a }
-
 // secondWayOf marks an entry as the second way of another action: the control keys of text lines beside the
 // arrow keys, which terminals and multiplexers would otherwise take.
 func secondWayOf(a kit.Action, first action) kit.Action { a.SecondWayOf = first; return a }

@@ -412,5 +412,5 @@ func (m *Model) findingsView() string {
 			foot = p.blank() + p.text(styles.hint, m.findingDetail(f)) + p.bottom()
 		}
 	}
-	return m.workList(s.list, head, foot+m.keyHint(m.findingsKeys())+m.notes())
+	return m.workList(s.list, head, foot+m.notes())
 }

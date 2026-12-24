@@ -164,3 +164,13 @@ func TestApproveAllDoesNotCutTheCertificateLine(t *testing.T) {
 		}
 	}
 }
+
+// approvalDetailRows is the detail screen's text with unchanged entries folded away: see approvalBody.
+func approvalDetailRows(c approval.Change) []string {
+	rows := approvalBody(c, false, func(entry string) string { return entry })
+	out := make([]string, len(rows))
+	for i, row := range rows {
+		out[i] = row.text
+	}
+	return out
+}

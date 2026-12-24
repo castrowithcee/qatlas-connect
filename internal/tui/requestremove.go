@@ -36,6 +36,5 @@ func (m *Model) requestRemoveChoiceView(r manage.OpenRequest) string {
 		title:       tr(tRequestRemoveTitle, m.logText(r.Connection)),
 		consequence: note,
 		details:     details,
-		keys:        keysRequestChoice,
 	})
 }

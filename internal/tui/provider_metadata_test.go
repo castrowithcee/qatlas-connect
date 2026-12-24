@@ -523,3 +523,5 @@ func TestTheConnectionFormOffersOneProviderAtATime(t *testing.T) {
 		t.Errorf("provider of an existing connection = %q, want telegram", got)
 	}
 }
+
+func (m *Model) buildFields(name string) []field { return m.buildFieldsFrom(name, "") }
