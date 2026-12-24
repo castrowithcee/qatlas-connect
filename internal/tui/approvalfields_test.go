@@ -16,7 +16,10 @@ import (
 
 // formScopeFields are the fields of a scope the connection's own form shows, so a save may approve them. Any
 // other field, a new one included, must keep the connection open.
-var formScopeFields = []string{"Credential", "Effects", "Targets", "Tools", "Exclude", "Disabled", "ActiveUntil"}
+//
+// The form does not show the temporary tools; the change below only drops one, as a save does with an expired one.
+var formScopeFields = []string{"Credential", "Effects", "Targets", "Tools", "Exclude", "Disabled", "ActiveUntil",
+	"TemporaryTools"}
 
 // A change of any one field of a scope opens the connection, is named by a field the detail screen shows, and
 // is approved by a save only where the form shows it. The fields are read from the type, so one that the
@@ -69,6 +72,8 @@ func setOtherScopeValue(t *testing.T, field reflect.Value) {
 		*value = []vault.ForwardSecret{{Name: "other", Fields: []string{"other"}}}
 	case *[]vault.ServiceAddress:
 		*value = []vault.ServiceAddress{{Purpose: "send", Address: "smtps://a.example.test:465"}}
+	case *[]vault.TemporaryTool:
+		*value = []vault.TemporaryTool{{Tool: "other", Until: "2030-01-01T00:00:00Z"}}
 	default:
 		t.Fatalf("teach this test to change a %s", field.Type())
 	}

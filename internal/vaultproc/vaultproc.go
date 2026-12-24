@@ -39,7 +39,9 @@ import (
 // Version 14 lets a scope carry the addresses of its service besides the endpoint; an older process would drop
 // them and match an approval, or cover a change with a token, without them. Version 15 reads the vault on disk
 // itself; an older process waits to be told of a change and would go on serving an approval withdrawn since.
-const Version = 15
+// Version 16 lets a scope carry the temporary tools of its connection; an older process would drop them and match
+// an approval given without them.
+const Version = 16
 
 // spokenVersion is the version both sides speak; only a test sets another.
 var spokenVersion = Version

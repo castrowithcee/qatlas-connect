@@ -220,7 +220,7 @@ func TestCloneCopiesExcludeDeeply(t *testing.T) {
 func TestExcludeDoesNotChangeIdleWarning(t *testing.T) {
 	plain := excludeConfig(t, []string{"repos/a/b"})
 	with := excludeConfig(t, []string{"repos/a/b"}, "repos/a/c")
-	if a, b := plain.IdleWarning("ex"), with.IdleWarning("ex"); a != b {
+	if a, b := plain.IdleWarning("ex", clockNow), with.IdleWarning("ex", clockNow); a != b {
 		t.Errorf("IdleWarning = %q with exclusions, %q without", b, a)
 	}
 	for _, cfg := range []*Config{plain, with} {
@@ -228,7 +228,7 @@ func TestExcludeDoesNotChangeIdleWarning(t *testing.T) {
 		conn.Effects = []Effect{}
 		cfg.Connections["ex"] = conn
 	}
-	if a, b := plain.IdleWarning("ex"), with.IdleWarning("ex"); a != b {
+	if a, b := plain.IdleWarning("ex", clockNow), with.IdleWarning("ex", clockNow); a != b {
 		t.Errorf("idle IdleWarning = %q with exclusions, %q without", b, a)
 	}
 }

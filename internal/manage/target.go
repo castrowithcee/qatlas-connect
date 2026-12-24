@@ -104,7 +104,7 @@ func (e *TargetChoiceError) Error() string {
 // changes the result.
 func (s *Service) ListTargets(ctx context.Context, proof AdminProof, connection string,
 	req config.TargetListRequest) (config.TargetPage, string, error) {
-	return s.listTargets(ctx, proof, savedSubject(connection), req)
+	return s.listTargets(ctx, proof, s.savedSubject(connection), req)
 }
 
 // ListDraftTargets is ListTargets for a connection a surface is still setting up: draft names its provider,
@@ -157,7 +157,7 @@ func (s *Service) listTargets(ctx context.Context, proof AdminProof, subject tar
 // ListTargets does.
 func (s *Service) ResolveTargetURL(ctx context.Context, proof AdminProof, connection,
 	rawURL string) ([]config.TargetEntry, string, error) {
-	return s.resolveTargetURL(ctx, proof, savedSubject(connection), rawURL)
+	return s.resolveTargetURL(ctx, proof, s.savedSubject(connection), rawURL)
 }
 
 // ResolveDraftTargetURL is ResolveTargetURL for a draft, read the way ListDraftTargets reads it.
@@ -210,8 +210,14 @@ type targetSubject struct {
 	secrets func(*config.Config, *config.Resolved) (*secret.Resolver, error)
 }
 
-func savedSubject(connection string) targetSubject {
-	return targetSubject{open: func(cfg *config.Config) (*config.Resolved, error) { return cfg.Resolve(connection, "") }}
+func (s *Service) savedSubject(connection string) targetSubject {
+	return targetSubject{open: func(cfg *config.Config) (*config.Resolved, error) {
+		resolved, err := cfg.Resolve(connection, "")
+		if err == nil {
+			cfg.ApplyRunningTools(resolved, s.requestNow())
+		}
+		return resolved, err
+	}}
 }
 
 func (s *Service) draftSubject(draft ConnectionDraft) targetSubject {

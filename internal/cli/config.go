@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -85,7 +86,7 @@ func newConfigCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			// A connection that offers no tool is valid, so it only warns: the file stays usable, and the
 			// warning goes to stderr so stdout keeps its answer.
 			for _, name := range sortedConnections(cfg) {
-				if warning := cfg.IdleWarning(name); warning != "" {
+				if warning := cfg.IdleWarning(name, time.Now()); warning != "" {
 					fmt.Fprintf(c.ErrOrStderr(), "qconnect: warning: %s\n", warning)
 				}
 			}

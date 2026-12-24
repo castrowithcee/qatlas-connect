@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -59,6 +60,9 @@ type Options struct {
 	// interrupt replaces the signal handling of the commands that cancel their work; a test feeds its own
 	// context through it instead of sending a signal. Nil selects the system signals.
 	interrupt func(context.Context) (context.Context, context.CancelFunc)
+
+	// clock replaces the time the core judges ends such as active_until by; a test sets it. Nil is the system's.
+	clock func() time.Time
 
 	// program is the command tree with the shared conventions; the commands register their gates and
 	// field selections through it, and run executes it.

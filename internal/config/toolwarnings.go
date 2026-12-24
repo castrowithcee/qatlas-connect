@@ -13,11 +13,17 @@ func (c *Config) ToolWarnings() []string {
 	for _, name := range sortedKeys(c.Connections) {
 		conn := c.Connections[name]
 		metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
-		for _, tool := range conn.Tools {
+		removed := func(field, tool string) {
 			if contains(metadata.RemovedTools, tool) {
-				warnings = append(warnings, fmt.Sprintf("connections.%s.tools: tool %q was removed from qconnect "+
-					"and is ignored", name, tool))
+				warnings = append(warnings, fmt.Sprintf("connections.%s.%s: tool %q was removed from qconnect "+
+					"and is ignored", name, field, tool))
 			}
+		}
+		for _, tool := range conn.Tools {
+			removed("tools", tool)
+		}
+		for _, entry := range conn.TemporaryTools {
+			removed(temporaryToolsField, entry.Tool)
 		}
 	}
 	return append(warnings, c.defaultKeyWarnings()...)

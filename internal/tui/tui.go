@@ -3306,6 +3306,8 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 			TargetLabels:   labels,
 			// No row edits the service account, so the form keeps the one of the entry it was started from.
 			ServiceAccount: cfg.Connections[m.sourceEntry(name)].ServiceAccount,
+			// No row shows the temporary tools: an edited entry keeps them, and a copy starts without any.
+			TemporaryTools: cfg.Connections[name].TemporaryTools,
 		})
 	case sectionDefaults:
 		return cfg.SetDefault(name, m.fieldValue("connection"))

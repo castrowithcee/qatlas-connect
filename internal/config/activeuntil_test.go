@@ -43,7 +43,7 @@ func TestActiveUntilRefusesLikeDisabledOnlyFromTheLimitOn(t *testing.T) {
 	if got := cfg.ConnectionRefusal("wiki", update, clockNow.Add(2*time.Hour)); got != RefusalEffect {
 		t.Errorf("refusal of a refused tool = %q, want %q", got, RefusalEffect)
 	}
-	if got := cfg.IdleWarning("wiki"); got != "" {
+	if got := cfg.IdleWarning("wiki", clockNow); got != "" {
 		t.Errorf("an expired connection warns: %s", got)
 	}
 }

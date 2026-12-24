@@ -132,10 +132,12 @@ func (s *Service) Path() string { return s.store.Path() }
 // SaveConfig writes after only if the file still has revision base (see config.Store.SaveIfUnchanged) and,
 // once saved, logs the connections that differ between before and after. The error is the save's, a
 // *config.ConflictError (errors.Is(err, config.ErrConflict)) when the file changed, and is returned as it
-// is; the warning is the redacted failure of the log, which never undoes the save, and is "" otherwise.
+// is; the warning is the redacted failure of the log, which never undoes the save, and is "" otherwise. after
+// loses the expired temporary tools of the connections whose approval the change needs anyway.
 func (s *Service) SaveConfig(before, after *config.Config, base config.Revision) (warning string, err error) {
 	// A tools list that now selects a blocked tool ends its block, so the save does not fail on it.
 	after.ReleaseCoveredBlocks()
+	s.dropExpiredTools(before, after)
 	if err := newNameClash(before, after); err != nil {
 		return "", err
 	}

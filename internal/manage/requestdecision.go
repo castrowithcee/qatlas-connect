@@ -307,6 +307,12 @@ func (d *decisionState) offers(cfg *config.Config, tool config.ToolMetadata) boo
 	return refusal == "" || refusal == config.RefusalDisabled
 }
 
+// permanent is the configuration without the connection's temporary tools, for a list of the tools offered today
+// that must not outlive their ends.
+func (d *decisionState) permanent() *config.Config {
+	return d.withConnection(func(c *config.Connection) { c.TemporaryTools = nil })
+}
+
 // gained returns the tools cfg offers that the current configuration does not.
 func (d *decisionState) gained(cfg *config.Config) []config.ToolMetadata {
 	var out []config.ToolMetadata
@@ -408,10 +414,11 @@ func (d *decisionState) planAccept() acceptPlan {
 			}
 		}
 	}
+	permanent := d.permanent()
 	plan.list = d.withConnection(func(c *config.Connection) {
 		var offered []string
 		for _, tool := range d.ownTools() {
-			if d.offers(d.cfg, tool) {
+			if d.offers(permanent, tool) {
 				offered = append(offered, tool.ID)
 			}
 		}

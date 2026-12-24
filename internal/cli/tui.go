@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -470,6 +471,7 @@ func connectionTester(store *config.Store, opts *Options, reg *capability.Regist
 		if err != nil {
 			return "", err
 		}
+		cfg.ApplyRunningTools(resolved, time.Now())
 		secrets, err := opts.resolver()
 		if err != nil {
 			return "", err

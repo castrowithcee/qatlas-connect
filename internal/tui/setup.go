@@ -563,7 +563,7 @@ func (m *Model) summaryParts() (pairs []summaryPair, head, body, note, tail stri
 	} else {
 		body = m.plainSummary(pairs)
 	}
-	if warning := w.candidate.IdleWarning(w.plan.connection); warning != "" {
+	if warning := w.candidate.IdleWarning(w.plan.connection, m.timeNow()); warning != "" {
 		note = m.indentedWith(styles.warning, warningLine(warning)) + "\n"
 	}
 	if w.saved != "" {
