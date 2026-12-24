@@ -113,8 +113,10 @@ func runRename(c *cobra.Command, opts *Options, reg *capability.Registry, kind, 
 	// The admin check is what lets a rename carry approvals over; a dry run without a terminal goes on
 	// without it and reads no locked vault.
 	admin := !dryRun || checkInteractive()
+	var proof manage.AdminProof
 	if admin {
-		if _, err := requireAdmin(opts); err != nil {
+		var err error
+		if proof, err = requireAdmin(opts); err != nil {
 			return err
 		}
 	}
@@ -170,7 +172,7 @@ func runRename(c *cobra.Command, opts *Options, reg *capability.Registry, kind, 
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: %s cancelled, nothing was changed\n", what)
 		return finishRename(c, asJSON, doc)
 	}
-	res, err := svc.Rename(contextOrBackground(c.Context()), plan)
+	res, err := svc.Rename(contextOrBackground(c.Context()), proof, plan)
 	if err != nil {
 		var refused *manage.RenameRefusedError
 		if errors.As(err, &refused) {

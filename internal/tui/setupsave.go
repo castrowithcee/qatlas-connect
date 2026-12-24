@@ -58,7 +58,7 @@ func (m *Model) saveSetup(proof manage.AdminProof, offer vault.PassphraseFunc) t
 	m.busy = tr(tPayloadSaving, plan.connection)
 	svc, previous := m.svc, m.cfg
 	return func() tea.Msg {
-		res, err := svc.SaveConnectionSetup(previous, built, base, plan.secrets, offer)
+		res, err := svc.SaveConnectionSetup(proof, previous, built, base, plan.secrets, offer)
 		return setupSavedMsg{proof: proof, cfg: candidate, name: plan.connection, err: err, warning: res.Logged}
 	}
 }
@@ -95,7 +95,7 @@ func (m *Model) setupSaved(msg setupSavedMsg) tea.Cmd {
 	// The new connection is approved unless its service trusts certificates nobody agreed to (see
 	// autoApprove); any other connection the same save newly opened, such as one sharing the service or
 	// credential just created, is approved alongside it.
-	sweep := m.autoApprove(w.before, msg.name)
+	sweep := m.autoApprove(msg.proof, w.before, msg.name)
 	if m.tester != nil {
 		m.addSaid(tr(tSetupPressTToTestIt))
 	}

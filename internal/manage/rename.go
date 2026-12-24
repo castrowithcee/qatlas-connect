@@ -226,8 +226,11 @@ var saveRename = func(save func(*config.Config) error, cfg *config.Config) error
 // config.connection.rename entry. A failure there leaves at most a stale approval that names its connection
 // (see approval.Leftover) and is returned as a warning. A credential's rename is carried out by renameCredential,
 // and a plan of PlanRevertRename by revertCredential.
-func (s *Service) Rename(ctx context.Context, plan *RenamePlan) (RenameResult, error) {
+func (s *Service) Rename(ctx context.Context, proof AdminProof, plan *RenamePlan) (RenameResult, error) {
 	var res RenameResult
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	if plan == nil || plan.cfg == nil {
 		return res, errors.New("no rename was planned")
 	}

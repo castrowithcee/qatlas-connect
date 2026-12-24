@@ -662,8 +662,9 @@ type Model struct {
 	adminTimeoutValue time.Duration
 	adminTimeoutRead  bool
 	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
-	// warning, is open; it is cleared the moment it is answered.
+	// warning, is open; it is cleared the moment it is answered. keepProof is that of the save that asked.
 	keepConfirm *shownSettings
+	keepProof   manage.AdminProof
 	// settingsShown are the vault settings the vault form's rows opened with, nil while they are not
 	// editable. Only a differing form is saved (see saveVault).
 	settingsShown *shownSettings
@@ -829,7 +830,9 @@ type Model struct {
 
 	// settingsTakeover is the open question of the first unlock after the vault settings moved out of
 	// config.yaml (see takeover.go); settingsTakeoverBack is the screen it returns to.
-	settingsTakeover     *manage.SettingsTakeover
+	settingsTakeover *manage.SettingsTakeover
+	// takeoverProof is that of the unlock that asked; it goes with the answer.
+	takeoverProof        manage.AdminProof
 	settingsTakeoverBack screen
 
 	// logs is the state of the Logs section; see logs.go.
@@ -1862,7 +1865,7 @@ func (m *Model) saveAndLeave() tea.Cmd {
 		return m.saveGeneral(true)
 	}
 	if m.section == sectionVault {
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveVault() })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.saveVault(proof) })
 	}
 	if m.section == sectionTokens {
 		// A created token opens its own detail screen (see handleTokenAction); a refused one keeps the form.
@@ -1870,22 +1873,22 @@ func (m *Model) saveAndLeave() tea.Cmd {
 	}
 	if m.isPayloadForm() {
 		// The payload secret returns to the list itself once its commit succeeded.
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.savePayload() })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.savePayload(proof) })
 	}
 	// requireAdmin gates the whole save, guards included: a locked vault must be unlocked before
 	// guardVaultTypeChange can even check what it already holds (see requireAdmin's own comment).
-	return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
 			return nil
 		}
-		if cmd := m.guardTypeChange(); cmd != nil {
+		if cmd := m.guardTypeChange(proof); cmd != nil {
 			// This save has to ask the credential stores first and completes, or explains itself, when they
 			// answered; the form stays open until then.
 			return cmd
 		}
-		return m.commitForm()
+		return m.commitForm(proof)
 	})
 }
 
@@ -2474,7 +2477,7 @@ func (m *Model) updateConfirm(key tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case keyIs(key, actYes):
 			m.approvalDetail, m.screen = "", screenList
-			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.approveOne(name) })
+			return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.approveOne(proof, name) })
 		case keyIs(key, actNo) || keyIs(key, actBack):
 			m.approvalDetail, m.screen = "", screenList
 			m.say(tr(tCancelled))
@@ -2567,11 +2570,11 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	// Deleting an entry, or a stored secret, is a managing action: requireAdmin gates the actual removal
 	// behind this window's admin session, run only once the confirmation itself is given.
 	if role != "" {
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
-				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
+				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(proof, m.editing, role) })
 			}
-			return m.removeSecret(m.editing, role)
+			return m.removeSecret(proof, m.editing, role)
 		})
 	}
 	return m.deleteSelected()
@@ -3125,49 +3128,49 @@ func (m *Model) submit() tea.Cmd {
 	if m.section == sectionVault {
 		// The vault form has no name field, and its action rows already ran on their own enter, never
 		// deferred to here; F2 saves only the two timeouts (see vaultsettings.go).
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveVault() })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.saveVault(proof) })
 	}
 	if m.section == sectionTokens {
 		// A token is written to the vault, not to the configuration.
 		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.createToken() })
 	}
 	if m.isPayloadForm() {
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.savePayload() })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.savePayload(proof) })
 	}
-	return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
 			return nil
 		}
-		if cmd := m.guardTypeChange(); cmd != nil {
+		if cmd := m.guardTypeChange(proof); cmd != nil {
 			return cmd
 		}
-		return m.commitForm()
+		return m.commitForm(proof)
 	})
 }
 
 // commitForm saves the entry form, after the question about the certificates of a service where one is due.
-func (m *Model) commitForm() tea.Cmd {
+func (m *Model) commitForm(proof manage.AdminProof) tea.Cmd {
 	if m.askCertTrust() {
 		return nil
 	}
-	return m.commitConsented(nil)
+	return m.commitConsented(proof, nil)
 }
 
 // commitConsented saves the entry form with what the person agreed to about certificates, nil for nothing. A
 // changed name of an existing entry first goes through the rename's dry run and confirmation (see
 // askFormRename); otherwise the core owns every rule, including that a name must not be empty.
-func (m *Model) commitConsented(consent *manage.CertificateConsent) tea.Cmd {
+func (m *Model) commitConsented(proof manage.AdminProof, consent *manage.CertificateConsent) tea.Cmd {
 	if to, ok := m.formRename(); ok {
 		return m.askFormRename(to, consent)
 	}
-	return m.save(m.entryKey().value(), consent)
+	return m.save(proof, m.entryKey().value(), consent)
 }
 
 // save applies the form to a copy of the configuration and saves it. The editor keeps the change only when
 // the store accepted it. consent is what the person agreed to about certificates, nil for nothing.
-func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
+func (m *Model) save(proof manage.AdminProof, name string, consent *manage.CertificateConsent) tea.Cmd {
 	credType := m.credentialType()
 	wasNewStorable := m.section == sectionCredentials && m.editing == "" &&
 		(credType == config.CredentialTypeKeyring || credType == config.CredentialTypeVault)
@@ -3182,7 +3185,7 @@ func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 		m.reportSaveError(err, name, true)
 		return nil
 	}
-	logged, err := m.svc.SaveConfig(previous, candidate, m.rev)
+	logged, err := m.svc.SaveConfig(proof, previous, candidate, m.rev)
 	if err != nil {
 		if !m.conflicted(err) {
 			m.reportSaveError(err, name, true)
@@ -3215,16 +3218,15 @@ func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 		}
 		m.done(tr(tFormCredentialSavedStoreItsSecrets, where))
 		m.addWarning(logged)
-		return tea.Batch(cmd, m.autoApprove(before, direct))
+		return tea.Batch(cmd, m.autoApprove(proof, before, direct))
 	}
 	cmd := m.returnToList(name)
 	m.done(tr(tSetupSaved, name))
 	m.addWarning(logged)
 	if consent != nil {
-		m.svc.Agree(*consent)
-		return tea.Batch(cmd, m.approveConsented(before, *consent))
+		return tea.Batch(cmd, m.agreeAndApprove(proof, before, *consent))
 	}
-	return tea.Batch(cmd, m.autoApprove(before, direct))
+	return tea.Batch(cmd, m.autoApprove(proof, before, direct))
 }
 
 func (m *Model) apply(cfg *config.Config, name string) error {
@@ -3339,17 +3341,17 @@ func (m *Model) deleteSelected() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.delete(name) })
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.delete(proof, name) })
 }
 
-func (m *Model) delete(name string) tea.Cmd {
+func (m *Model) delete(proof manage.AdminProof, name string) tea.Cmd {
 	section := m.section
 	// Captured before the change; a deletion outside Connections cannot open one (the core refuses deleting
 	// a service, credential, or default still in use), but computing it the same way as save keeps the two
 	// paths in step. See approvals.go.
 	before := manage.SnapshotApprovals(m.secrets.Vault(), m.cfg)
 	if section == sectionCredentials && manage.HoldsConsent(m.cfg, name) {
-		return m.deleteConsentCredential(name, before)
+		return m.deleteConsentCredential(proof, name, before)
 	}
 
 	previous := m.cfg
@@ -3360,7 +3362,7 @@ func (m *Model) delete(name string) tea.Cmd {
 		m.screen = screenList
 		return nil
 	}
-	logged, err := m.svc.SaveConfig(previous, candidate, m.rev)
+	logged, err := m.svc.SaveConfig(proof, previous, candidate, m.rev)
 	if err != nil {
 		if !m.conflicted(err) {
 			m.reportSaveError(err, name, false)
@@ -3373,9 +3375,9 @@ func (m *Model) delete(name string) tea.Cmd {
 	m.done(tr(tFormDeleted, name))
 	m.addWarning(logged)
 	if section == sectionConnections {
-		return tea.Batch(cmd, m.revokeApproval(name))
+		return tea.Batch(cmd, m.revokeApproval(proof, name))
 	}
-	return tea.Batch(cmd, m.autoApprove(before, ""))
+	return tea.Batch(cmd, m.autoApprove(proof, before, ""))
 }
 
 func (m *Model) fieldValue(label string) string {

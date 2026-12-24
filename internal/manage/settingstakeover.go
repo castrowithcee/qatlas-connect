@@ -148,7 +148,10 @@ func (t *SettingsTakeover) offer(cfg *config.Config) {
 // the configuration file, with a backup of the file as it was, whether or not they were taken over. If that
 // fails, for instance because the file cannot be written, settings.age stays as written and the result
 // carries a warning. Apply must be called once.
-func (t *SettingsTakeover) Apply(yes bool) (TakeoverResult, error) {
+func (t *SettingsTakeover) Apply(proof AdminProof, yes bool) (TakeoverResult, error) {
+	if err := demandProof(t.v, proof); err != nil {
+		return TakeoverResult{}, err
+	}
 	settings := t.current
 	if yes {
 		settings = t.next

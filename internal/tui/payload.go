@@ -169,7 +169,7 @@ func (m *Model) removePayloadField() {
 
 // savePayload checks the form, asks for a passphrase when its first value would create the vault, and commits
 // the values and the configuration entry together. It runs inside requireAdmin.
-func (m *Model) savePayload() tea.Cmd {
+func (m *Model) savePayload(proof manage.AdminProof) tea.Cmd {
 	if m.payloadSaving || m.vaultBusy {
 		m.say(tr(tPayloadAWriteIsAlreadyIn))
 		return nil
@@ -223,19 +223,19 @@ func (m *Model) savePayload() tea.Cmd {
 		return m.askFormRename(to, nil)
 	}
 	commit := func(offer vault.PassphraseFunc) tea.Cmd {
-		return m.commitPayload(candidate, base, name, toVault, roles, values, offer)
+		return m.commitPayload(proof, candidate, base, name, toVault, roles, values, offer)
 	}
 	if !toVault || len(values) == 0 {
 		return commit(nil)
 	}
-	return m.commitToVault(commit)
+	return m.commitToVault(proof, commit)
 }
 
 // commitToVault runs commit, whose values go to the vault, after asking for the passphrase the vault may need
 // first: that of a new one, which commit creates, or the missing one of an earlier release.
-func (m *Model) commitToVault(commit func(vault.PassphraseFunc) tea.Cmd) tea.Cmd {
+func (m *Model) commitToVault(proof manage.AdminProof, commit func(vault.PassphraseFunc) tea.Cmd) tea.Cmd {
 	if m.vaultUnencrypted() {
-		return m.withVaultPassphrase(m.savePayload)
+		return m.withVaultPassphrase(func() tea.Cmd { return m.savePayload(proof) })
 	}
 	offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
 	switch {
@@ -260,7 +260,7 @@ func (m *Model) commitToVault(commit func(vault.PassphraseFunc) tea.Cmd) tea.Cmd
 
 // commitPayload runs the commit as a command: the store may take its time, and a vault's first secret does
 // the passphrase work. The values stay in the form until it succeeds, so a failed save can be retried.
-func (m *Model) commitPayload(candidate *config.Config, base config.Revision, name string, toVault bool, roles []string,
+func (m *Model) commitPayload(proof manage.AdminProof, candidate *config.Config, base config.Revision, name string, toVault bool, roles []string,
 	values map[string]string, offer vault.PassphraseFunc) tea.Cmd {
 	m.payloadSaving = true
 	m.writes++
@@ -270,7 +270,7 @@ func (m *Model) commitPayload(candidate *config.Config, base config.Revision, na
 	}
 	svc, previous, editing := m.svc, m.cfg, m.editing
 	return func() tea.Msg {
-		saved, err := svc.SavePayload(manage.PayloadSave{
+		saved, err := svc.SavePayload(proof, manage.PayloadSave{
 			Previous: previous, Base: base, Candidate: candidate, Name: name, Editing: editing,
 			Roles: roles, Values: values, Offer: offer,
 		})

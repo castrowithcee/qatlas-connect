@@ -30,6 +30,8 @@ const vaultActionMigrate = "migrate"
 // screens ask about it: an overview to confirm before anything is written, and afterwards whether to delete
 // the file. Nothing in it is a secret value: only credential and role names ever reach a screen.
 type migratePlan struct {
+	// proof is that of the check the plan was made after.
+	proof          manage.AdminProof
 	file           *secret.File
 	plan           []vaultmigrate.Entry
 	switched       []string
@@ -90,16 +92,17 @@ func (m *Model) startVaultMigrate() tea.Cmd {
 		return m.startVaultCurrentPassphrase(
 			tMigratePassphraseTitle,
 			tr(tMigratePassphraseHint),
-			func(current string) tea.Cmd {
-				return m.planVaultMigrate(entries, func(string) (string, error) { return current, nil })
+			func(proof manage.AdminProof, current string) tea.Cmd {
+				return m.planVaultMigrate(proof, entries, func(string) (string, error) { return current, nil })
 			},
 		)
 	}
-	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.planVaultMigrate(entries, nil) })
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.planVaultMigrate(proof, entries, nil) })
 }
 
 // planVaultMigrateMsg carries vaultmigrate.Plan's outcome back into the event loop.
 type planVaultMigrateMsg struct {
+	proof manage.AdminProof
 	// visit is the visit of the vault form the plan was started from (see Model.vaultVisit).
 	visit          int
 	plan           []vaultmigrate.Entry
@@ -111,7 +114,7 @@ type planVaultMigrateMsg struct {
 // planVaultMigrate runs vaultmigrate.Plan as a command: resolving a switched credential's keyring role may
 // reach the platform store, and reading what the vault already holds may have to decrypt it, neither of
 // which belongs on the event loop.
-func (m *Model) planVaultMigrate(entries map[string]map[string]string, readCurrent vault.PassphraseFunc) tea.Cmd {
+func (m *Model) planVaultMigrate(proof manage.AdminProof, entries map[string]map[string]string, readCurrent vault.PassphraseFunc) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		m.fail = tr(tVaultNone)
@@ -124,7 +127,7 @@ func (m *Model) planVaultMigrate(entries map[string]map[string]string, readCurre
 	m.screen = screenForm
 	return func() tea.Msg {
 		plan, switched, storeUnsureFor, err := vaultmigrate.Plan(cfg, secrets, v, entries, readCurrent)
-		return planVaultMigrateMsg{visit: visit, plan: plan, switched: switched, storeUnsureFor: storeUnsureFor,
+		return planVaultMigrateMsg{proof: proof, visit: visit, plan: plan, switched: switched, storeUnsureFor: storeUnsureFor,
 			err: err}
 	}
 }
@@ -147,7 +150,7 @@ func (m *Model) handlePlannedVaultMigrate(msg planVaultMigrateMsg) tea.Cmd {
 		}
 		return nil
 	}
-	m.migrate = &migratePlan{file: m.secrets.Plaintext(), plan: msg.plan, switched: msg.switched,
+	m.migrate = &migratePlan{proof: msg.proof, file: m.secrets.Plaintext(), plan: msg.plan, switched: msg.switched,
 		storeUnsureFor: msg.storeUnsureFor}
 	m.migratePlanConfirm = true
 	m.screen = screenConfirm
@@ -251,14 +254,18 @@ func (m *Model) runVaultMigrateWrite(offer vault.PassphraseFunc) tea.Cmd {
 	m.screen = screenForm
 	return func() tea.Msg {
 		var warning string
-		err := vaultmigrate.Write(v, cfg, p.plan, offer)
+		err := manage.WriteMigration(p.proof, v, cfg, p.plan, offer)
 		if err == nil {
 			err = vaultmigrate.Verify(v, p.plan)
 		}
 		if err == nil {
-			err = vaultmigrate.SwitchCredentials(store, cfg, base, p.switched)
+			err = manage.SwitchMigrated(p.proof, v, store, cfg, base, p.switched)
 			if err == nil {
-				warning = svc.RecordConnections(previous, cfg)
+				var logErr error
+				if warning, logErr = svc.RecordConnections(p.proof, previous, cfg); logErr != nil {
+					// The migration is written; what keeps the log from being written is only a warning.
+					warning = "warning: " + logErr.Error()
+				}
 			}
 		}
 		return vaultMigrateWrittenMsg{cfg: cfg, warning: warning, err: err}

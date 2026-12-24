@@ -68,8 +68,11 @@ func leftoverNote(field string, cause error) string {
 // connections, and then removes the stored value of every field the edit dropped. An error from the commit means
 // nothing was changed. The removals run only after a successful commit; one that fails is reported in Leftover,
 // not as an error.
-func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
+func (s *Service) SavePayload(proof AdminProof, p PayloadSave) (PayloadSaved, error) {
 	var res PayloadSaved
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	cred := p.Candidate.Credentials[p.Name]
 	toVault := cred.Type == config.CredentialTypeVault
 	var removed []string
@@ -83,11 +86,11 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 	if err := newNameClash(p.Previous, p.Candidate); err != nil {
 		return res, err
 	}
-	err := s.CommitSecrets(p.Candidate, p.Base, p.Name, toVault, p.Roles, p.Values, p.Offer)
+	err := s.CommitSecrets(proof, p.Candidate, p.Base, p.Name, toVault, p.Roles, p.Values, p.Offer)
 	if err != nil {
 		return res, err
 	}
-	res.Warning = s.RecordConnections(p.Previous, p.Candidate)
+	res.Warning = s.recordConnections(p.Previous, p.Candidate)
 	for _, field := range removed {
 		var rmErr error
 		if toVault {
@@ -209,9 +212,12 @@ type ReleaseSaved struct {
 // writes the configuration only: a changed release of an approved connection stays open until a person
 // approves it. A list the configuration refuses is a *RefusedReleaseError; a file that changed since rev is a
 // *config.ConflictError. cfg is not changed.
-func (s *Service) SaveForwardRelease(cfg *config.Config, rev config.Revision, name string,
+func (s *Service) SaveForwardRelease(proof AdminProof, cfg *config.Config, rev config.Revision, name string,
 	forward []string) (ReleaseSaved, error) {
 	var res ReleaseSaved
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	conn, ok := cfg.Connections[name]
 	if !ok {
 		return res, &config.NotThereError{Kind: "connection", Name: name}
@@ -224,7 +230,7 @@ func (s *Service) SaveForwardRelease(cfg *config.Config, rev config.Revision, na
 	if err := cand.ValidateChange(); err != nil {
 		return res, &RefusedReleaseError{Err: err}
 	}
-	logged, err := s.SaveConfig(cfg, cand, rev)
+	logged, err := s.SaveConfig(proof, cfg, cand, rev)
 	if err != nil {
 		return res, err
 	}

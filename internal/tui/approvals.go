@@ -397,7 +397,7 @@ type approvalActionMsg struct {
 // approveOne approves exactly the named connection, from the Approvals detail screen. Unlike autoApprove,
 // which follows a save that already succeeded, this is the whole action, so a failure is reported as
 // m.fail, never merely a warning.
-func (m *Model) approveOne(name string) tea.Cmd {
+func (m *Model) approveOne(proof manage.AdminProof, name string) tea.Cmd {
 	if m.vaultBusy {
 		m.say(tr(tVaultWriteBusy))
 		return nil
@@ -415,7 +415,7 @@ func (m *Model) approveOne(name string) tea.Cmd {
 		if changedSince(svc, base) {
 			return approvalActionMsg{name: name, changed: true}
 		}
-		approved, err := approval.Approve(cfg, v, []string{name})
+		approved, err := manage.ApproveConnections(proof, cfg, v, []string{name})
 		return approvalActionMsg{name: name, approved: approved, err: err,
 			changed: err == nil && changedSince(svc, base)}
 	}
@@ -465,7 +465,7 @@ func (m *Model) handleApprovalAction(msg approvalActionMsg) tea.Cmd {
 // without a passphrase or missing holds no approval, so there is nothing to revoke there either, and this
 // returns nothing to run. A failure to revoke joins what was said as a warning once the write
 // lands, never m.fail, since the delete that triggered this already succeeded.
-func (m *Model) revokeApproval(name string) tea.Cmd {
+func (m *Model) revokeApproval(proof manage.AdminProof, name string) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		return nil
@@ -475,7 +475,7 @@ func (m *Model) revokeApproval(name string) tea.Cmd {
 	m.writes++
 	m.busy = tr(tBusyRemovingApproval, name)
 	return func() tea.Msg {
-		_, err := approval.Revoke(v, []string{name})
+		_, err := manage.RevokeApprovals(proof, v, []string{name})
 		if err != nil {
 			if errors.Is(err, vault.ErrNotEncrypted) || errors.Is(err, vault.ErrNotUnlocked) {
 				return approvalSweepMsg{}

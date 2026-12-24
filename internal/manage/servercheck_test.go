@@ -62,14 +62,14 @@ func TestTrustServerRefusesAnotherService(t *testing.T) {
 		"moved": {moved, rev, check}, "trusts another": {trusting, rev, check}, "gone": {config.New(), rev, check},
 		"file changed": {cfg, "stale", check}, "never asked": {cfg, rev, expired}, "nothing": {cfg, rev, ServerCheck{}},
 	} {
-		if _, err := svc.TrustServer(tt.cfg, tt.rev, tt.check); !errors.Is(err, config.ErrConflict) {
+		if _, err := svc.TrustServer(grantedProof(t), tt.cfg, tt.rev, tt.check); !errors.Is(err, config.ErrConflict) {
 			t.Errorf("%s: %v, want a conflict", name, err)
 		}
 	}
 	if now, _, err := svc.Load(); err != nil || now.Services["wiki"].CACertificates != "" {
 		t.Fatalf("a refused yes wrote %+v, %v", now.Services["wiki"], err)
 	}
-	saved, err := svc.TrustServer(cfg, rev, check)
+	saved, err := svc.TrustServer(grantedProof(t), cfg, rev, check)
 	if err != nil || saved.Config.Services["wiki"].CACertificates != check.pem {
 		t.Fatalf("TrustServer() = %+v, %v", saved, err)
 	}

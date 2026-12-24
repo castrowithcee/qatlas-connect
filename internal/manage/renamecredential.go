@@ -385,7 +385,7 @@ func (s *Service) renameCredential(ctx context.Context, plan *RenamePlan, v *vau
 		res.Carried = append(res.Carried, plan.resumed...)
 		sort.Strings(res.Carried)
 	}
-	if warning := s.RecordConnections(plan.before, plan.cfg); warning != "" {
+	if warning := s.recordConnections(plan.before, plan.cfg); warning != "" {
 		res.Warnings = append(res.Warnings, warning)
 	}
 	return res, nil

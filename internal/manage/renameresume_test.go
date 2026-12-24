@@ -32,7 +32,7 @@ func stopBeforeCommit(t *testing.T, svc *Service, old, name string) {
 				t.Fatalf("Rename() did not stop at the commit: %v", r)
 			}
 		}()
-		_, _ = svc.Rename(context.Background(), plan)
+		_, _ = svc.Rename(context.Background(), grantedProof(t), plan)
 	}()
 	saveRename = original
 }
@@ -134,7 +134,7 @@ func TestAStoppedCredentialRenameIsPutBack(t *testing.T) {
 	if !plan.Revert || !plan.VaultEntry || !reflect.DeepEqual(readerStates(plan.Readers), wantStates) {
 		t.Errorf("plan = %+v, readers = %v", plan.CredentialPlan, readerStates(plan.Readers))
 	}
-	res, err := w.svc.Rename(context.Background(), plan)
+	res, err := w.svc.Rename(context.Background(), grantedProof(t), plan)
 	if err != nil || len(res.Warnings) != 0 || len(res.VaultCopies) == 0 {
 		t.Fatalf("Rename() = %+v, %v", res, err)
 	}
@@ -192,7 +192,7 @@ func TestAStoppedForwardCredentialRenameIsPutBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.svc.Rename(context.Background(), plan); err != nil {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	approvals, _ := w.v.Approvals()
@@ -235,7 +235,7 @@ func TestAStoppedKeyringRenameIsFinishedOrPutBack(t *testing.T) {
 		if !reflect.DeepEqual(plan.KeyringRoles, []string{"api-key"}) || plan.Revert != revert || plan.Resumes == revert {
 			t.Errorf("revert %v: plan = %+v", revert, plan.CredentialPlan)
 		}
-		res, err := svc.Rename(context.Background(), plan)
+		res, err := svc.Rename(context.Background(), grantedProof(t), plan)
 		if err != nil || len(res.Warnings) != 0 {
 			t.Fatalf("revert %v: Rename() = %+v, %v", revert, res, err)
 		}

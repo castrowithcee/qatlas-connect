@@ -4,12 +4,16 @@
 // the values, asks, and reports.
 package tui
 
-import kittui "github.com/castrowithcee/qatlas-kit/tui"
+import (
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
+
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
+)
 
 // beginSettingsTakeover asks the question after a successful 'ctrl+l' unlock. A problem is a status
 // warning, never a failure of the unlock. With no value the vault can store nothing is asked and the old
 // fields are removed at once.
-func (m *Model) beginSettingsTakeover() {
+func (m *Model) beginSettingsTakeover(proof manage.AdminProof) {
 	if m.svc == nil {
 		return
 	}
@@ -24,7 +28,7 @@ func (m *Model) beginSettingsTakeover() {
 	if take == nil {
 		return
 	}
-	m.settingsTakeover, m.settingsTakeoverBack = take, m.screen
+	m.settingsTakeover, m.settingsTakeoverBack, m.takeoverProof = take, m.screen, proof
 	if !take.Ask() {
 		m.answerSettingsTakeover(false)
 		return
@@ -36,8 +40,9 @@ func (m *Model) beginSettingsTakeover() {
 // answerSettingsTakeover applies the answer and returns to the screen the unlock came from.
 func (m *Model) answerSettingsTakeover(yes bool) {
 	take, back := m.settingsTakeover, m.settingsTakeoverBack
-	m.settingsTakeover, m.screen = nil, back
-	res, err := take.Apply(yes)
+	proof := m.takeoverProof
+	m.settingsTakeover, m.takeoverProof, m.screen = nil, manage.AdminProof{}, back
+	res, err := take.Apply(proof, yes)
 	switch {
 	case err != nil:
 		m.warn(tr(tTakeoverWarning, m.redactor.Apply(err.Error())))

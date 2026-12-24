@@ -24,7 +24,7 @@ type serviceCertsData struct {
 func (s *Server) serviceMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /services/{name}/certificates", s.withSession(s.handleServiceCerts))
-	mux.HandleFunc("POST /services/{name}/certificates", s.withAdminGuard(s.handleSetServiceCerts))
+	mux.HandleFunc("POST /services/{name}/certificates", s.withAdminProof(s.handleSetServiceCerts))
 	return mux
 }
 
@@ -62,7 +62,7 @@ func (s *Server) renderServiceCerts(w http.ResponseWriter, name, notice, errText
 
 // handleSetServiceCerts sets the certificates to the text of "pem", or removes them for the "remove" button. It
 // never approves anything.
-func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request, grant adminGrant) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -85,7 +85,7 @@ func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("remove") != "" {
 		pem = ""
 	}
-	saved, err := s.svc.SetServiceCertificates(cfg, rev, name, pem)
+	saved, err := s.svc.SetServiceCertificates(grant.proof, cfg, rev, name, pem)
 	if err != nil {
 		var refused *manage.RefusedCertificatesError
 		if errors.As(err, &refused) {

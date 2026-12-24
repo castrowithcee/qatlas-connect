@@ -6,6 +6,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
@@ -25,7 +26,7 @@ func TestEncryptLeavesAnUnneededCertificateOpen(t *testing.T) {
 	if err := v.Set("reader", "token", "synthetic-token", nil); err != nil {
 		t.Fatal(err)
 	}
-	res := manage.ApproveOnEncrypt(context.Background(), v, func() (*config.Config, error) { return cfg, nil })
+	res := manage.ApproveOnEncrypt(context.Background(), managetest.Proof(t), v, func() (*config.Config, error) { return cfg, nil })
 	if res.ApproveErr != nil || len(res.Approved) != 0 || len(res.Certificates) != 1 ||
 		res.Certificates[0].Verdict != manage.CertificatesNotNeeded {
 		t.Errorf("ApproveOnEncrypt() = %+v, want the connection left open", res)

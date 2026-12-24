@@ -12,6 +12,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
@@ -55,7 +56,7 @@ func TestApproveOnEncryptWithACertificate(t *testing.T) {
 			service.BaseURL, service.CACertificates = tt.address, device.pem()
 			mustNoError(t, cfg.SetService("wiki", service))
 			mustNoError(t, store.Save(cfg))
-			got := approveOnEncrypt(store, v)
+			got := approveOnEncrypt(managetest.Proof(t), store, v)
 			if !strings.Contains(got, tt.want) || strings.ContainsAny(got, "\u009b\u202e") ||
 				isApproved(t, dir, certTrustPassphrase, cfg, "personal") != tt.approved {
 				t.Errorf("approveOnEncrypt() = %q, want %q and approved %v", got, tt.want, tt.approved)

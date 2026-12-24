@@ -26,7 +26,7 @@ import (
 // build page's own form leads, by an ordinary GET, to a review page that shows what would be saved,
 // secretfree, and, only for a new credential, the fields to type its secrets: exactly there, and nowhere
 // earlier, because a GET request would otherwise have carried them in the URL. The review page's own form is
-// the one and only POST that ever writes anything, gated by withAdminGuard like every other mutation this
+// the one and only POST that ever writes anything, gated by withAdminProof like every other mutation this
 // package makes.
 //
 // newServiceChoice and newCredentialChoice are the same sentinel words internal/tui's guided setup already
@@ -654,7 +654,7 @@ func (s *Server) handleConnectionReview(w http.ResponseWriter, r *http.Request) 
 // review page was shown as a conflict, and, only then, saves it through manage.Service.SaveConnectionSetup,
 // the same save internal/tui's own guided setup uses, so a store that turns out to be locked or missing
 // after some roles were written leaves neither a stray secret nor a stray credential.
-func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request, grant adminGrant) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -696,7 +696,7 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	res, err := s.svc.SaveConnectionSetup(cfg, cand, rev, values, vaultOfferFromForm(r))
+	res, err := s.svc.SaveConnectionSetup(grant.proof, cfg, cand, rev, values, vaultOfferFromForm(r))
 	if err != nil {
 		var missing *manage.RoleMissingError
 		if errors.As(err, &missing) {
@@ -707,7 +707,7 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	notice := withWarning(s.approvalNotice(cand.Config, connName), res.Logged)
+	notice := withWarning(s.approvalNotice(grant.proof, cand.Config, connName), res.Logged)
 	s.redirectWithNotice(w, r, "/connections/"+url.PathEscape(connName)+"?created=1", notice)
 }
 
@@ -725,8 +725,8 @@ func (s *Server) handleCreateConnection(w http.ResponseWriter, r *http.Request) 
 //
 // "" means there is nothing to say: no vault, a missing one or one without a passphrase (which approves
 // nothing), or a connection whose credential is not a vault credential in the first place.
-func (s *Server) approvalNotice(cand *config.Config, connName string) string {
-	res := manage.ApproveAfterChange(s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
+func (s *Server) approvalNotice(proof manage.AdminProof, cand *config.Config, connName string) string {
+	res := manage.ApproveAfterChange(proof, s.secrets.Vault(), manage.ApprovalSnapshot{}, cand,
 		connName, manage.ApprovalDirectOnly)
 
 	switch {

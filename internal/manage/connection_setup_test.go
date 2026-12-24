@@ -322,7 +322,7 @@ func TestSaveConnectionSetupStoresSecretsAndConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	secrets := map[string]string{"key-id": "id-1", "key-secret": "sec-2"}
-	res, err := f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, secrets, nil)
+	res, err := f.svc.SaveConnectionSetup(grantedProof(t), f.cfg, cand, f.rev, secrets, nil)
 	if err != nil {
 		t.Fatalf("SaveConnectionSetup() = %+v, %v", res, err)
 	}
@@ -349,7 +349,7 @@ func TestSaveConnectionSetupMissingSecretWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var missing *RoleMissingError
-	_, err = f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, map[string]string{"key-id": "id-1"}, nil)
+	_, err = f.svc.SaveConnectionSetup(grantedProof(t), f.cfg, cand, f.rev, map[string]string{"key-id": "id-1"}, nil)
 	if !errors.As(err, &missing) || missing.Role != "key-secret" {
 		t.Fatalf("SaveConnectionSetup() = %v, want key-secret missing", err)
 	}
@@ -369,7 +369,7 @@ func TestSaveConnectionSetupReusedCredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, nil, nil); err != nil {
+	if _, err := f.svc.SaveConnectionSetup(grantedProof(t), f.cfg, cand, f.rev, nil, nil); err != nil {
 		t.Fatalf("SaveConnectionSetup() = %v", err)
 	}
 	if len(f.secrets.sets) != 0 {
@@ -398,7 +398,7 @@ func TestSaveConnectionSetupConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 	secrets := map[string]string{"key-id": "id-1", "key-secret": "sec-2"}
-	if _, err := f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, secrets, nil); !errors.Is(err, config.ErrConflict) {
+	if _, err := f.svc.SaveConnectionSetup(grantedProof(t), f.cfg, cand, f.rev, secrets, nil); !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("SaveConnectionSetup() = %v, want a conflict", err)
 	}
 	if len(f.secrets.entries) != 0 {
@@ -408,7 +408,7 @@ func TestSaveConnectionSetupConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, nil, nil); !errors.Is(err, config.ErrConflict) {
+	if _, err := f.svc.SaveConnectionSetup(grantedProof(t), f.cfg, cand, f.rev, nil, nil); !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("SaveConnectionSetup() without secrets = %v, want a conflict", err)
 	}
 	saved, _ := f.store.Load()
@@ -427,7 +427,7 @@ func TestSaveConnectionSetupRefusesForeignCredential(t *testing.T) {
 	conn.Credential = "mail-key"
 	cand.Config.Connections["mine"] = conn
 	var unknown *UnknownEntryError
-	if _, err := f.svc.SaveConnectionSetup(f.cfg, cand, f.rev, nil, nil); !errors.As(err, &unknown) {
+	if _, err := f.svc.SaveConnectionSetup(grantedProof(t), f.cfg, cand, f.rev, nil, nil); !errors.As(err, &unknown) {
 		t.Fatalf("SaveConnectionSetup() = %v, want the credential refused", err)
 	}
 	if saved, _ := f.store.Load(); saved != nil {
