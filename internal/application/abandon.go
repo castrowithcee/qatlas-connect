@@ -10,6 +10,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // lateWrites lets a call give up on a handler that ignores the end of its context. Once it did, the
@@ -19,6 +20,8 @@ type lateWrites struct {
 	mu    sync.Mutex
 	cut   bool
 	grace time.Duration
+	// ended is closed once the handler returned, where it runs in a goroutine of its own.
+	ended chan struct{}
 }
 
 // SetAbandonGrace sets how long Invoke waits for a handler to return once the context of the call ended.
@@ -33,8 +36,12 @@ func (c *Core) callHandler(ctx context.Context, handler capability.Handler, reso
 	if c.late.grace <= 0 {
 		return c.canceled(ctx, c.run(ctx, handler, resolved, arguments))
 	}
-	done := make(chan handled, 1)
-	go func() { done <- c.run(ctx, handler, resolved, arguments) }()
+	done, ended := make(chan handled, 1), make(chan struct{})
+	c.late.ended = ended
+	go func() {
+		defer close(ended)
+		done <- c.run(ctx, handler, resolved, arguments)
+	}()
 	select {
 	case got := <-done:
 		return c.canceled(ctx, got)
@@ -109,7 +116,7 @@ func auditResult(err error) string {
 	if err == nil {
 		return "success"
 	}
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, vaultproc.ErrLockedDuringCall) {
 		return "canceled"
 	}
 	return string(ErrorCode(err))

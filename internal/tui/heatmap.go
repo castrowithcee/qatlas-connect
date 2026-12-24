@@ -64,9 +64,6 @@ func heatCell(d invokelog.DayActivity, level int, today, retentionStart string, 
 	return heatBlock(level, n)
 }
 
-// heatSquaresWidth is the width in cells of a grid of weeks columns.
-func heatSquaresWidth(weeks int) int { return heatSquareLabel + heatSquareCol*weeks - 1 }
-
 // heatSquares draws days as seven weekday rows under a header of dates, one column of heatSquareCol cells per
 // week, at most as wide as width. It keeps the latest weeks that fit and returns the days it
 // drew; a day after today has no square.

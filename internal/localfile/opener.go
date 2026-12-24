@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 )
 
 // UploadFile is a file opened for an upload, see Upload for what each method promises.
@@ -70,9 +71,40 @@ func OpenUploadRange(ctx context.Context, resolved *config.Resolved, path string
 // CreateDownload prepares a download through the opener of the call, see CreateForDownload.
 func CreateDownload(ctx context.Context, resolved *config.Resolved, path string) (DownloadFile, error) {
 	if opener := OpenerOf(ctx); opener != nil {
-		return opener.CreateDownload(ctx, resolved, path)
+		download, err := opener.CreateDownload(ctx, resolved, path)
+		if err != nil || membudget.From(ctx) == nil {
+			return download, err
+		}
+		return passedOn{download, ctx}, nil
 	}
 	return nil, ErrNoOpener
+}
+
+// passedOn is a download whose content no longer counts as memory of its call once the file has it.
+type passedOn struct {
+	DownloadFile
+	ctx context.Context
+}
+
+func (d passedOn) Write(p []byte) (int, error) {
+	defer membudget.PassedOn(d.ctx)
+	return d.DownloadFile.Write(p)
+}
+
+func (d passedOn) ReadFrom(r io.Reader) (int64, error) {
+	defer membudget.PassedOn(d.ctx)
+	return d.DownloadFile.ReadFrom(passingReader{r, d.ctx})
+}
+
+// passingReader is read by a file, which has written what one read returned when it reads again.
+type passingReader struct {
+	r   io.Reader
+	ctx context.Context
+}
+
+func (p passingReader) Read(b []byte) (int, error) {
+	membudget.PassedOn(p.ctx)
+	return p.r.Read(b)
 }
 
 // InProcess opens local files in the running process.

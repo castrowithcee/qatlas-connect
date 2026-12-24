@@ -179,7 +179,11 @@ func (s *Service) dialIMAP(ctx context.Context, trust provider.Trust) (net.Conn,
 	if s.DialIMAP != nil {
 		return s.DialIMAP(ctx, trust)
 	}
-	return s.IMAP.dial(ctx, trust)
+	conn, err := s.IMAP.dial(ctx, trust)
+	if err != nil {
+		return nil, err
+	}
+	return provider.BudgetConn(ctx, conn), nil
 }
 
 // imapClient starts the IMAP session on conn, for StartTLS after the switch to TLS.

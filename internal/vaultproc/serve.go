@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -108,6 +109,9 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 		cfg, err := processConfig(vault.New(filepath.Dir(opts.ConfigPath)).Dir(), key, opts)
 		return cfg, nil, err
 	}
+	if opts.Execute != nil {
+		debug.SetMemoryLimit(softMemory)
+	}
 	err := kitvaultproc.Run(ctx, run)
 	if errors.Is(err, kitvaultproc.ErrNotStarted) {
 		return ErrNotStarted
@@ -161,6 +165,8 @@ func (p *process) handover(trusted []ssh.PublicKey, configPath string) *kitvault
 type ServerOptions struct {
 	// IdleTimeout is how long the server holds the vault without a get; zero means DefaultIdleTimeout.
 	IdleTimeout time.Duration
+	// MaxUnlock is the longest the server holds the vault; zero means no limit.
+	MaxUnlock time.Duration
 	// KeepLog makes the server the writer of the vault's invocation log, keeping RetentionDays days.
 	KeepLog       bool
 	RetentionDays int
@@ -202,7 +208,7 @@ func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Serve
 	}
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: opts.KeepLog, retentionDays: opts.RetentionDays,
 		tokens: opts.Tokens, update: opts.TrustedKeys != nil, execute: opts.Execute})
-	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle})
+	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle, maxUnlock: opts.MaxUnlock})
 	if opts.OnRequest != nil {
 		for op, handler := range cfg.Handlers {
 			cfg.Handlers[op] = func(ctx context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {

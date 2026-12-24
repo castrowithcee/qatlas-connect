@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -30,6 +32,10 @@ const (
 	opUpdate = "update"
 	// opInvoke runs one tool call in the process, as a long operation; see runCall.
 	opInvoke = "invoke"
+	// opWait is opInvoke with the time of 'qconnect wait'.
+	opWait = "invoke-wait"
+	// opCall tells a running tool call something of its client; see tellCall.
+	opCall = "call"
 	// opStoreRefresh replaces the rotated refresh token of the credential a connection reads, in the vault on
 	// disk and in the process, only while it still holds the old value the request names, and only for a
 	// connection the vault approved as it is now. It writes no other role.
@@ -41,6 +47,8 @@ const (
 	codeApproval       = "approval-required"
 	codeNoLog          = "no-log"
 	codeLogFailed      = "log-failed"
+	codeExpiredLeft    = "log-expired-left"
+	codeCallLocked     = "call-locked"
 	codeNoNames        = "no-names"
 	codeNamesFailed    = "names-failed"
 	codeNoTokens       = "no-tokens"
@@ -155,8 +163,8 @@ const resultAdminRequired = "admin-required"
 var errBadBody = &kitvaultproc.Error{Code: codeBadRequest}
 
 // process is Connect's part of one vault process: what it derived from the vault's key and its directory.
-// The kit runs its handlers, its hooks and the vault sections of a tool call one at a time, so it needs no lock
-// of its own.
+// The kit runs its handlers, its hooks and the vault sections of a tool call one at a time; what a tool call uses
+// outside of a section is guarded here.
 type process struct {
 	// vaultDir is the vault directory the process serves, from its configuration, never from a request.
 	vaultDir string
@@ -167,6 +175,8 @@ type process struct {
 	// logKey signs and checks the invocation log; log writes it, nil where the process keeps none.
 	logKey *invokelog.Key
 	log    *invokelog.Logger
+	// logMu guards log and the use of logKey by it; see appendEntry.
+	logMu sync.Mutex
 	// update says whether the process answers its update setting, which one that hands over does; every
 	// process answers whether the vault is kept unlocked.
 	update bool
@@ -175,6 +185,10 @@ type process struct {
 	verified bool
 	// execute runs a tool call; nil where the process runs none.
 	execute Execute
+	// memory bounds what the tool calls hold together.
+	memory *membudget.Budget
+	// calls holds the *runningCall of each tool call by its id.
+	calls sync.Map
 }
 
 // processOptions say what a process does besides holding the secrets.
@@ -190,7 +204,8 @@ type processOptions struct {
 
 // newProcess derives the process's own state from key.
 func newProcess(key *kitvault.Key, opts processOptions) *process {
-	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update, execute: opts.execute}
+	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update, execute: opts.execute,
+		memory: membudget.New(callMemory, largestAnswer)}
 	// A key the log key cannot be derived from leaves the process without one; it then refuses log and
 	// logcheck, and a client writes the entry itself.
 	if logKey, err := invokelog.DeriveKey(key); err == nil {
@@ -225,6 +240,7 @@ func (p *process) config(l limits) kitvaultproc.Config {
 	}
 	if p.execute != nil {
 		cfg.LongGroups, cfg.LongOperations = p.callOperations()
+		handlers[opCall] = p.tellCall
 	}
 	return cfg
 }
@@ -269,9 +285,6 @@ func (p *process) check(_ context.Context, held *kitvaultproc.Held, body json.Ra
 
 // appendLog validates one entry and appends it, signed, to the invocation log the process keeps.
 func (p *process) appendLog(_ context.Context, _ *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	if p.logKey == nil || p.log == nil {
-		return nil, &kitvaultproc.Error{Code: codeNoLog}
-	}
 	var req logRequest
 	// A duration beyond what Validate accepts is refused before it is converted, where it could overflow.
 	if json.Unmarshal(body, &req) != nil || req.Entry == nil || req.Entry.DurationMS < 0 ||
@@ -282,11 +295,24 @@ func (p *process) appendLog(_ context.Context, _ *kitvaultproc.Held, body json.R
 	if fields.Validate() != nil {
 		return nil, errBadBody
 	}
-	err := p.log.Append(fields)
-	if err != nil && invokelog.Flaw(err) == nil {
+	err := p.appendEntry(fields)
+	switch {
+	case errors.Is(err, ErrNoLog):
+		return nil, &kitvaultproc.Error{Code: codeNoLog}
+	case err != nil && invokelog.Flaw(err) == nil:
 		return nil, &kitvaultproc.Error{Code: codeLogFailed}
 	}
 	return logResult{ExpiredLeft: err != nil}, nil
+}
+
+// appendEntry signs and appends one entry; ErrNoLog means that the process keeps no log, or none any more.
+func (p *process) appendEntry(fields invokelog.Fields) error {
+	p.logMu.Lock()
+	defer p.logMu.Unlock()
+	if p.logKey == nil || p.log == nil {
+		return ErrNoLog
+	}
+	return p.log.Append(fields)
 }
 
 // checkLog compares the check values of stored log lines; it writes nothing.
@@ -415,6 +441,8 @@ func (p *process) onLock(_ *kitvaultproc.Held, event kitvaultproc.LockEvent) err
 	if event.Reason == kitvaultproc.LockProgramReplaced && event.Trigger == kitvaultproc.TriggerRefusedClient {
 		p.logDecision(invokelog.Fields{Path: "cli", Operation: invokelog.OperationLock, Result: "program-replaced"})
 	}
+	p.logMu.Lock()
+	defer p.logMu.Unlock()
 	p.logKey.Clear()
 	p.logKey, p.log = nil, nil
 	return nil
@@ -422,9 +450,9 @@ func (p *process) onLock(_ *kitvaultproc.Held, event kitvaultproc.LockEvent) err
 
 // logDecision appends one entry the process decided on and reports whether it was written.
 func (p *process) logDecision(fields invokelog.Fields) bool {
-	if p.log == nil || fields.Validate() != nil {
+	if fields.Validate() != nil {
 		return false
 	}
-	err := p.log.Append(fields)
+	err := p.appendEntry(fields)
 	return err == nil || invokelog.Flaw(err) != nil
 }

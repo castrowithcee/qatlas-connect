@@ -94,16 +94,6 @@ func approvalFieldsOf(c approval.Change) []string {
 	return slices.Insert(slices.Clone(approvalFields), at, approval.AddressFields(c)...)
 }
 
-// approvalDetailRows is the detail screen's text with unchanged entries folded away: see approvalBody.
-func approvalDetailRows(c approval.Change) []string {
-	rows := approvalBody(c, false, func(entry string) string { return entry })
-	out := make([]string, len(rows))
-	for i, row := range rows {
-		out[i] = row.text
-	}
-	return out
-}
-
 // approvalBody is the rows of the detail screen: one per field of c, "field   before -> after" for a field
 // that changed from a single value or between a mode and a list, and for a list that stayed a list what is
 // newly asked for (+) and what falls away (-), then the entries that stay as a count, spelled out only when
@@ -294,7 +284,7 @@ func (m *Model) approvalDetailView() string {
 	if unavailable != "" {
 		// The vault changed under the open detail screen (locked, or turned unencrypted, elsewhere): there
 		// is nothing left here to show or approve.
-		return title + m.wrapped(styles.fail, tr(tNoteError, unavailable)) + m.keyHint(keysBackOnly)
+		return title + m.wrapped(styles.fail, tr(tNoteError, unavailable))
 	}
 	var change *approval.Change
 	for i := range report.Open {
@@ -305,8 +295,7 @@ func (m *Model) approvalDetailView() string {
 	}
 	if change == nil {
 		// Approved or removed elsewhere while this screen was open.
-		return title + m.wrapped(styles.hint, tr(tApprovalClosed)) +
-			m.keyHint(keysBackOnly)
+		return title + m.wrapped(styles.hint, tr(tApprovalClosed))
 	}
 	return m.approvalChangeView(heading, *change)
 }
@@ -349,15 +338,14 @@ func (m *Model) approvalFacts(change approval.Change) []styledFact {
 // scroll; nothing is cut.
 func (m *Model) approvalChangeView(heading string, change approval.Change) string {
 	lines := m.approvalBody(change)
-	keys := m.approvalKeys(change, len(lines))
-	room := m.approvalRoom(keys, len(lines))
+	room := m.approvalRoom(len(lines))
 	shown := m.approval.window(lines, room, false)
 	offset := m.approval.offset()
 	m.approvalPage = room
-	foot := m.keyHint(keys)
+	foot := ""
 	if len(lines) > room {
 		foot = "\n" + m.wrapped(styles.hint, tr(tApprovalLines, offset+1,
-			min(offset+room, len(lines)), len(lines))) + m.keyHint("{up}/{down} scroll · "+keys)
+			min(offset+room, len(lines)), len(lines)))
 	}
 	return m.frameDetail(heading, m.approvalMark(change), shown) + "\n" + foot
 }
@@ -382,13 +370,12 @@ func (m *Model) approvalKeys(change approval.Change, lines int) string {
 	return keys
 }
 
-// approvalRoom is how many body lines of the detail screen fit around its frame and above its keys; when the
-// body is longer, one of them goes to the position line and the keys gain the scroll keys.
-func (m *Model) approvalRoom(keys string, lines int) int {
-	room := m.height - m.detailChrome() - strings.Count(m.keyHint(keys), "\n") - 1
+// approvalRoom is how many body lines of the detail screen fit around its frame; when the body is longer,
+// one of them goes to the position line.
+func (m *Model) approvalRoom(lines int) int {
+	room := m.height - m.detailChrome() - 1
 	if lines > room {
-		longer := m.keyHint("{up}/{down} scroll · " + keys)
-		room = m.height - m.detailChrome() - strings.Count(longer, "\n") - 2
+		room--
 	}
 	return max(room, 1)
 }
