@@ -43,43 +43,19 @@ import (
 // provider wired here also runs through the shared conformance checks of TestProviderConformance.
 func defaultRegistry() *capability.Registry {
 	reg := capability.NewRegistry()
-	if err := bookstack.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := telegram.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := lexware.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := twentycrm.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := seatable.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := nextcloud.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := github.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := todoist.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := infomaniakdrive.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := infomaniakchat.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := n8n.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := makeapi.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
 	for _, register := range []func(*capability.Registry) error{
+		bookstack.Register,
+		telegram.Register,
+		lexware.Register,
+		twentycrm.Register,
+		seatable.Register,
+		nextcloud.Register,
+		github.Register,
+		todoist.Register,
+		infomaniakdrive.Register,
+		infomaniakchat.Register,
+		n8n.Register,
+		makeapi.Register,
 		infomaniakdav.Register,
 		genericdav.Register,
 		infomaniakmail.Register,
@@ -90,54 +66,26 @@ func defaultRegistry() *capability.Registry {
 		forge.Register,
 		matomo.Register,
 		brave.Register,
+		func(r *capability.Registry) error { return aws.Register(r, version) },
+		googlecloud.Register,
+		googlemaps.Register,
+		googlemeasurementprotocol.Register,
+		googlepagespeed.Register,
+		googleroute.Register,
+		googlesearchconsole.Register,
+		googleanalytics.Register,
+		googletagmanager.Register,
+		googlebusinessprofile.Register,
+		googleads.Register,
+		googlemerchant.Register,
+		// Rename tables and tool profiles name registered tools, so they are checked once every provider has
+		// registered its own.
+		(*capability.Registry).ValidateRenames,
+		(*capability.Registry).ValidateProfiles,
 	} {
 		if err := register(reg); err != nil {
 			panic("provider registration is static and must not fail: " + err.Error())
 		}
-	}
-	if err := aws.Register(reg, version); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googlecloud.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googlemaps.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googlemeasurementprotocol.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googlepagespeed.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googleroute.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googlesearchconsole.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googleanalytics.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googletagmanager.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googlebusinessprofile.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googleads.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := googlemerchant.Register(reg); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	// Rename tables and tool profiles name registered tools, so they are checked once every provider has
-	// registered its own.
-	if err := reg.ValidateRenames(); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
-	}
-	if err := reg.ValidateProfiles(); err != nil {
-		panic("provider registration is static and must not fail: " + err.Error())
 	}
 	return reg
 }

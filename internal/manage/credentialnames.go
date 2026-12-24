@@ -103,10 +103,10 @@ func spelledAlike(cfg *config.Config, name string) bool {
 	return false
 }
 
-// keepSharedKey refuses to remove the keyring key of name and role while the keyring answers the same for a
-// credential whose name differs only in upper and lower case: both may then read this one key.
-func (s *Service) keepSharedKey(ctx context.Context, cfg *config.Config, name, role string) error {
-	ctx = secret.WithoutAdoption(ctx)
+// keepSharedKey refuses to change the keyring key of name and role while the keyring answers the same for a
+// credential whose name differs only in upper and lower case: both may then read this one key. change is what
+// did not happen, "removed" or "saved".
+func (s *Service) keepSharedKey(ctx context.Context, cfg *config.Config, name, role, change string) error {
 	for _, other := range sortedNames(cfg.Credentials) {
 		if other == name || !strings.EqualFold(other, name) ||
 			cfg.Credentials[other].Type != config.CredentialTypeKeyring {
@@ -118,15 +118,15 @@ func (s *Service) keepSharedKey(ctx context.Context, cfg *config.Config, name, r
 		case secret.StoreEmpty, secret.StoreOff:
 			return nil
 		default:
-			return fmt.Errorf("nothing was removed: the system keyring could not say whether %q and %q share the "+
-				"%s (%s): %w", name, other, role, held, secret.ErrUnavailable)
+			return fmt.Errorf("nothing was %s: the system keyring could not say whether %q and %q share the "+
+				"%s (%s); try again or rename one of them first: %w", change, name, other, role, held, secret.ErrUnavailable)
 		}
 		theirs, state := s.secrets.StoreValue(ctx, other, role)
 		if state == secret.StoreEmpty || state == secret.StoreHolds && theirs != mine {
 			continue
 		}
-		return fmt.Errorf("nothing was removed: the system keyring may keep one %s for both %q and %q, whose "+
-			"names differ only in upper and lower case; rename one of them first", role, name, other)
+		return fmt.Errorf("nothing was %s: the system keyring may keep one %s for both %q and %q, whose "+
+			"names differ only in upper and lower case; rename one of them first", change, role, name, other)
 	}
 	return nil
 }

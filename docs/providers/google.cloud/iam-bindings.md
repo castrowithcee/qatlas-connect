@@ -1,10 +1,10 @@
 ---
 description: >
-  Describes the Google Cloud IAM binding tools iam-bindings.add-member, remove-member, and change-role: the read-modify-write with etag, the exact match of role and condition, which members may be granted, idempotence, conflicts and unknown outcomes, the answer, targets, scope, profile, and what is not verified.
+  Describes the Google Cloud IAM binding tools iam-bindings.add-member, remove-member, and change-role: the read-modify-write with etag, the exact match of role and condition, which members may be granted, idempotence, conflicts and unknown outcomes, the answer, targets, scope, availability, and what is not verified.
 type: knowledge
 edit: shared
 created: 2026-11-17
-updated: 2026-11-17
+updated: 2026-12-23
 ---
 
 # Google Cloud IAM bindings
@@ -85,12 +85,12 @@ members, condition; members is empty when it no longer exists), `from_binding` f
 `etag` and `version`. The whole policy is not returned. Members are untrusted third-party text and cut like those
 of `iam-policies.get`.
 
-## Targets, scope, and profile
+## Targets, scope, and availability
 
 The targets apply as for `iam-policies.get`: an organization only on a connection that names exactly it, a
 project or folder through the parent chain where the targets do not settle it. cloudresourcemanager v3 lists
-only `cloud-platform` for `setIamPolicy`. The tools belong to the profile `iam-bindings` only, which is not
-recommended; the connection needs the effect `update`. The rights are listed in [setup](setup.md).
+only `cloud-platform` for `setIamPolicy`. No setup profile holds the tools: a connection offers them only when its
+`tools` list names them. The rights are listed in [setup](setup.md).
 
 ## Boundary
 

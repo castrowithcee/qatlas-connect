@@ -290,25 +290,6 @@ func TestRegistryOwnsDescriptorsAndHandlers(t *testing.T) {
 	})
 }
 
-func TestSummary(t *testing.T) {
-	tests := []struct {
-		name string
-		d    Descriptor
-		want string
-	}{
-		{"required arguments only", pagesGet, "read fakewiki.pages.get(id)"},
-		{"no required arguments", pagesList, "read fakewiki.pages.list()"},
-		{"no arguments", tickets, "read faketracker.issues.list()"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.d.Summary(); got != tt.want {
-				t.Errorf("Summary() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func ids(descriptors []Descriptor) []string {
 	out := make([]string, len(descriptors))
 	for i, descriptor := range descriptors {
