@@ -16,6 +16,11 @@ import (
 // testMutation is the test-owned mutating route every admin-guard test protects with withAdminGuard,
 // standing in for the credential and connection forms a later task adds; this package tests the guard
 // itself, never a production write.
+// withAdminGuard is withAdminProof for a handler that needs no proof.
+func (s *Server) withAdminGuard(next http.HandlerFunc) http.HandlerFunc {
+	return s.withAdminProof(func(w http.ResponseWriter, r *http.Request, _ adminGrant) { next(w, r) })
+}
+
 func testMutation(calls *int) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		*calls++

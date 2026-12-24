@@ -44,7 +44,7 @@ func wantIDRecordedOnEncrypt(t *testing.T, w migrateWorld) {
 		t.Fatal(err)
 	}
 	load := func() (*config.Config, error) { return config.Load(w.path, setupCatalog{}) }
-	if res := ApproveOnEncrypt(context.Background(), w.v, load); res.ConfigErr != nil || res.ApproveErr != nil {
+	if res := ApproveOnEncrypt(context.Background(), grantedProof(t), w.v, load); res.ConfigErr != nil || res.ApproveErr != nil {
 		t.Fatalf("ApproveOnEncrypt() = %+v", res)
 	}
 	cfg, err := load()
@@ -65,12 +65,12 @@ func vaultAccesses(plain string) map[string]func(t *testing.T, w *importWorld) e
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = w.svc.ApplyImportWith(plan, ImportOptions{SecretStore: config.CredentialTypeVault, Offer: never})
+			_, err = w.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault, Offer: never})
 			return err
 		},
 		"export with secrets": func(t *testing.T, w *importWorld) error {
 			out := filepath.Join(t.TempDir(), "out.yaml")
-			_, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, out, SecretExport{ExportPassphrase: asking(secExportP), VaultPassphrase: never})
+			_, err := w.svc.ExportConfigWithSecrets(grantedProof(t), ExportSelection{All: true}, out, SecretExport{ExportPassphrase: asking(secExportP), VaultPassphrase: never})
 			if _, statErr := os.Stat(out); !os.IsNotExist(statErr) {
 				t.Error("an export file was written")
 			}
@@ -78,14 +78,14 @@ func vaultAccesses(plain string) map[string]func(t *testing.T, w *importWorld) e
 		},
 		"set secret": func(t *testing.T, w *importWorld) error {
 			cfg := w.load()
-			_, err := w.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "spare-key",
+			_, err := w.svc.SetSecret(context.Background(), grantedProof(t), cfg, SecretWrite{Name: "spare-key",
 				Entry: cfg.Credentials["spare-key"], Role: "api-key", Value: writtenValue, Offer: never})
 
 			return err
 		},
 		"delete secret": func(t *testing.T, w *importWorld) error {
 			cfg := w.load()
-			_, err := w.svc.DeleteSecret(context.Background(), cfg, SecretWrite{Name: "spare-key",
+			_, err := w.svc.DeleteSecret(context.Background(), grantedProof(t), cfg, SecretWrite{Name: "spare-key",
 				Entry: cfg.Credentials["spare-key"], Role: "api-key"})
 			return err
 		},
@@ -95,7 +95,7 @@ func vaultAccesses(plain string) map[string]func(t *testing.T, w *importWorld) e
 				t.Fatal(err)
 			}
 			const role = "api-key"
-			err = w.svc.CommitSecrets(cfg, rev, "spare-key", true, []string{role}, map[string]string{role: writtenValue}, never)
+			err = w.svc.CommitSecrets(grantedProof(t), cfg, rev, "spare-key", true, []string{role}, map[string]string{role: writtenValue}, never)
 			return err
 		},
 		"plan a credential rename": func(t *testing.T, w *importWorld) error {
@@ -149,7 +149,7 @@ func TestVaultWithoutAPassphraseLeavesOtherWorkAlone(t *testing.T) {
 	w := newImportWorld(t, transferSource)
 	vaulttest.Unencrypted(t, w.dir, vaulttest.Secret{Credential: "spare-key", Role: "api-key", Value: secOldVault})
 	cfg := w.load()
-	if _, err := w.svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "mail-key", Entry: cfg.Credentials["mail-key"],
+	if _, err := w.svc.SetSecret(context.Background(), grantedProof(t), cfg, SecretWrite{Name: "mail-key", Entry: cfg.Credentials["mail-key"],
 		Role: "api-key", Value: writtenValue}); err != nil {
 		t.Errorf("SetSecret() of a keyring credential = %v", err)
 	}
@@ -157,7 +157,7 @@ func TestVaultWithoutAPassphraseLeavesOtherWorkAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.svc.Rename(context.Background(), plan); err != nil {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); err != nil {
 		t.Errorf("Rename() of a connection = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(w.v.Dir(), "secrets.json")); err != nil {

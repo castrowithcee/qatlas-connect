@@ -311,8 +311,11 @@ type SaveResult struct {
 //
 // A connection whose credential belongs to another provider than its service is refused here as well, so a
 // candidate that was not built by BuildConnectionCandidate cannot save one.
-func (s *Service) SaveConnectionSetup(before *config.Config, c ConnectionCandidate, base config.Revision,
+func (s *Service) SaveConnectionSetup(proof AdminProof, before *config.Config, c ConnectionCandidate, base config.Revision,
 	secrets map[string]string, offer vault.PassphraseFunc) (SaveResult, error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return SaveResult{}, err
+	}
 	if err := checkSetupProviders(before, c); err != nil {
 		return SaveResult{}, err
 	}
@@ -322,14 +325,14 @@ func (s *Service) SaveConnectionSetup(before *config.Config, c ConnectionCandida
 			return res, err
 		}
 		toVault := c.Storage == config.CredentialTypeVault
-		err := s.CommitSecrets(c.Config, base, c.Credential, toVault, c.Roles, typedSecrets(secrets), offer)
+		err := s.CommitSecrets(proof, c.Config, base, c.Credential, toVault, c.Roles, typedSecrets(secrets), offer)
 		if err != nil {
 			return res, err
 		}
-		res.Logged = s.RecordConnections(before, c.Config)
+		res.Logged = s.recordConnections(before, c.Config)
 		return res, nil
 	}
-	logged, err := s.SaveConfig(before, c.Config, base)
+	logged, err := s.SaveConfig(proof, before, c.Config, base)
 	res.Logged = logged
 	return res, err
 }

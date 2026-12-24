@@ -55,7 +55,7 @@ func (m *Model) updateImportPreview(key tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case keyIs(key, actSave):
 		m.clearMessages()
-		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.beginImportWrite() })
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.beginImportWrite(proof) })
 	case e.hasSecrets && keyIs(key, actSpace):
 		m.switchImportStore()
 	default:

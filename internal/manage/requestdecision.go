@@ -573,7 +573,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	}
 	prior := s.priorApproval(d, in.Action == RequestAccept)
 	if saved != nil {
-		warning, err := s.SaveConfig(d.cfg, saved, d.rev)
+		warning, err := s.SaveConfig(proof, d.cfg, saved, d.rev)
 		if err != nil {
 			return RequestDecisionResult{}, err
 		}
@@ -601,7 +601,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 
 	result.Approval = RequestApproval{State: ApprovalNotNeeded}
 	if in.Action == RequestAccept && saved != nil {
-		s.approveAccepted(ctx, saved, d.name, prior, &result)
+		s.approveAccepted(ctx, proof, saved, d.name, prior, &result)
 	}
 
 	connID := d.cfg.Connections[d.name].ID

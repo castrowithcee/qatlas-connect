@@ -78,8 +78,16 @@ type SecretExport struct {
 //
 // An unknown name is an error that names every one. A default that points at a connection outside the
 // selection is left out of the file and named in DefaultsOmitted, so the file always resolves by itself.
-func (s *Service) ExportConfig(sel ExportSelection, path string) (*ExportResult, error) {
+func (s *Service) ExportConfig(proof AdminProof, sel ExportSelection, path string) (*ExportResult, error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return nil, err
+	}
 	return s.export(sel, nil, toNewFile(path))
+}
+
+// PreviewExport is what ExportConfig would take. It writes nothing and hands out no secret.
+func (s *Service) PreviewExport(sel ExportSelection) (*ExportResult, error) {
+	return s.export(sel, nil, nil)
 }
 
 // ExportConfigWithSecrets is ExportConfig that also puts the secrets of the exported keyring and vault
@@ -90,7 +98,11 @@ func (s *Service) ExportConfig(sel ExportSelection, path string) (*ExportResult,
 //
 // A secret that is not stored is named in ExportResult.SecretsMissing and left out. A keyring or vault that
 // cannot be read fails the export instead: that is not an absent secret. No partial file remains.
-func (s *Service) ExportConfigWithSecrets(sel ExportSelection, path string, opts SecretExport) (*ExportResult, error) {
+func (s *Service) ExportConfigWithSecrets(proof AdminProof, sel ExportSelection, path string,
+	opts SecretExport) (*ExportResult, error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return nil, err
+	}
 	if path == "" {
 		return nil, errors.New("an export with secrets needs a file path")
 	}

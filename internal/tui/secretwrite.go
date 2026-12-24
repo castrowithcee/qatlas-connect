@@ -11,19 +11,19 @@ import (
 )
 
 // setSecretOf is manage.Service.SetSecret behind checkUnchanged.
-func setSecretOf(svc *manage.Service, cfg *config.Config, w manage.SecretWrite) (manage.SecretOutcome, error) {
+func setSecretOf(svc *manage.Service, proof manage.AdminProof, cfg *config.Config, w manage.SecretWrite) (manage.SecretOutcome, error) {
 	if err := checkUnchanged(svc, cfg, w.Name); err != nil {
 		return manage.SecretOutcome{}, err
 	}
-	return svc.SetSecret(context.Background(), cfg, w)
+	return svc.SetSecret(context.Background(), proof, cfg, w)
 }
 
 // deleteSecretOf is manage.Service.DeleteSecret behind checkUnchanged.
-func deleteSecretOf(svc *manage.Service, cfg *config.Config, w manage.SecretWrite) (manage.SecretOutcome, error) {
+func deleteSecretOf(svc *manage.Service, proof manage.AdminProof, cfg *config.Config, w manage.SecretWrite) (manage.SecretOutcome, error) {
 	if err := checkUnchanged(svc, cfg, w.Name); err != nil {
 		return manage.SecretOutcome{}, err
 	}
-	return svc.DeleteSecret(context.Background(), cfg, w)
+	return svc.DeleteSecret(context.Background(), proof, cfg, w)
 }
 
 // checkUnchanged reads the configuration again and returns a *config.ConflictError when the credential name of

@@ -228,7 +228,7 @@ func (m *Model) vaultStateWarning() string {
 // saves on this form, and never touches config.yaml; every action row already ran on its own enter (see
 // runVaultActionField). Both callers reach it through requireAdmin, so it runs only inside a proven admin
 // session. Nothing is written for a value that does not parse or validate, or when nothing differs.
-func (m *Model) saveVault() tea.Cmd {
+func (m *Model) saveVault(proof manage.AdminProof) tea.Cmd {
 	shown := m.settingsShown
 	if shown == nil {
 		return nil
@@ -261,20 +261,20 @@ func (m *Model) saveVault() tea.Cmd {
 		return nil
 	}
 	if next.KeepUnlocked && !shown.KeepUnlocked {
-		return m.askKeepUnlocked(next)
+		return m.askKeepUnlocked(proof, next)
 	}
-	return m.writeVaultSettings(next)
+	return m.writeVaultSettings(proof, next)
 }
 
 // writeVaultSettings writes what next changes in the settings shown to settings.age and rebuilds the form from what the vault holds now.
-func (m *Model) writeVaultSettings(next shownSettings) tea.Cmd {
+func (m *Model) writeVaultSettings(proof manage.AdminProof, next shownSettings) tea.Cmd {
 	shown := m.settingsShown
 	if m.secrets.Vault() == nil || shown == nil {
 		m.fail = tr(tVaultNone)
 		return nil
 	}
 	// A vault no longer kept unlocked has its vault process locked, which is a quick local round trip.
-	note, err := m.svc.SetVaultSettings(context.Background(), m.secrets.Vault(), *shown, next, "", tr(tVaultUnlockAgain))
+	note, err := m.svc.SetVaultSettings(context.Background(), proof, m.secrets.Vault(), *shown, next, "", tr(tVaultUnlockAgain))
 	if err != nil {
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
@@ -342,7 +342,7 @@ func (m *Model) runVaultEncrypt(passphrase string, next func() tea.Cmd) tea.Cmd 
 		if err != nil {
 			return vaultActionMsg{action: vaultActionEncrypt, err: err}
 		}
-		return vaultActionMsg{action: vaultActionEncrypt, proof: proof, procNote: joinNotes(approveOnEncrypt(store, v), v.EarlierVaults()),
+		return vaultActionMsg{action: vaultActionEncrypt, proof: proof, procNote: joinNotes(approveOnEncrypt(proof, store, v), v.EarlierVaults()),
 			next: next}
 	}
 }
@@ -350,11 +350,11 @@ func (m *Model) runVaultEncrypt(passphrase string, next func() tea.Cmd) tea.Cmd 
 // approveOnEncrypt approves every saved connection that reads a secret the vault just encrypted, the same
 // way 'qconnect vault encrypt' does: the passphrase was proven a moment ago. It returns what to add to the
 // outcome; a configuration that cannot be read approves nothing and says so, and the encryption stands.
-func approveOnEncrypt(store *config.Store, v *vault.Vault) string {
+func approveOnEncrypt(proof manage.AdminProof, store *config.Store, v *vault.Vault) string {
 	if store == nil {
 		return ""
 	}
-	res := manage.ApproveOnEncrypt(context.Background(), v, store.Load)
+	res := manage.ApproveOnEncrypt(context.Background(), proof, v, store.Load)
 	switch {
 	case res.ConfigErr != nil:
 		return tr(tApproveOnEncryptConfigErr, res.ConfigErr.Error())

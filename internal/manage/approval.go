@@ -124,8 +124,11 @@ type ApprovalResult struct {
 // No policy approves a change no field names (see approval.Change.Unnamed), nor a connection for extra
 // certificates nobody agreed to (see approval.Change.UnconfirmedCertificates): that needs the answer to a
 // question, see ApproveConsented.
-func ApproveAfterChange(v *vault.Vault, before ApprovalSnapshot,
+func ApproveAfterChange(proof AdminProof, v *vault.Vault, before ApprovalSnapshot,
 	candidate *config.Config, direct string, policy ApprovalPolicy) ApprovalResult {
+	if err := demandProof(v, proof); err != nil {
+		return ApprovalResult{ApproveErr: err}
+	}
 	return approveAfterChange(v, candidate, approvalRule{before: before, direct: direct, policy: policy})
 }
 
@@ -289,9 +292,14 @@ type EncryptApproval struct {
 // CheckCertificates finds them in order, on the very configuration that is approved. load reads the saved
 // configuration. A configuration that cannot be read approves nothing and is reported, and the encryption
 // stands.
-func ApproveOnEncrypt(ctx context.Context, v *vault.Vault, load func() (*config.Config, error)) EncryptApproval {
+func ApproveOnEncrypt(ctx context.Context, proof AdminProof, v *vault.Vault,
+	load func() (*config.Config, error)) EncryptApproval {
 	var res EncryptApproval
 	if v == nil || load == nil {
+		return res
+	}
+	if err := demandProof(v, proof); err != nil {
+		res.ApproveErr = err
 		return res
 	}
 	cfg, err := load()

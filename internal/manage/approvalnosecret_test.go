@@ -51,7 +51,7 @@ func TestFirstSecretLeavesAnExistingConnectionOpen(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := noSecretConfig("foreign", "fresh")
-			res := ApproveAfterChange(v, before, after, "fresh", ApprovalSweepNewlyOpened)
+			res := ApproveAfterChange(grantedProof(t), v, before, after, "fresh", ApprovalSweepNewlyOpened)
 			if !reflect.DeepEqual(res.Approved, []string{"fresh"}) {
 				t.Errorf("Approved = %v, want only the connection the change created", res.Approved)
 			}
@@ -85,7 +85,7 @@ func TestSwitchingToTheVaultLeavesAnExistingConnectionOpen(t *testing.T) {
 			existing := noSecretConfig("foreign")
 			existing.Credentials["cred"] = before
 			after := noSecretConfig("foreign", "fresh")
-			res := ApproveAfterChange(v, SnapshotApprovals(v, existing), after, direct, ApprovalSweepNewlyOpened)
+			res := ApproveAfterChange(grantedProof(t), v, SnapshotApprovals(v, existing), after, direct, ApprovalSweepNewlyOpened)
 			if !reflect.DeepEqual(res.Approved, []string{"fresh"}) {
 				t.Errorf("%s, direct %q: Approved = %v, want only the new connection", before.Type, direct, res.Approved)
 			}
@@ -114,7 +114,7 @@ func TestReplacingASecretKeepsTheConnectionApproved(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := New(nil, &vaultSecrets{fakeSecrets: *newFakeSecrets(), v: v}, connlog.SurfaceTUI, nil).WithVaultProcessSupport(false)
-	out, err := svc.SetSecret(context.Background(), cfg, SecretWrite{Name: "c-a", Entry: cfg.Credentials["c-a"],
+	out, err := svc.SetSecret(context.Background(), grantedProof(t), cfg, SecretWrite{Name: "c-a", Entry: cfg.Credentials["c-a"],
 		Role: "token-id", Value: "synthetic-new", Approval: ApprovalSweepNewlyOpened})
 
 	if err != nil {

@@ -82,7 +82,7 @@ func (f *payloadFixture) save(t *testing.T, credType string) (PayloadSaved, erro
 		Fields: []string{"user", "token"}}); err != nil {
 		t.Fatal(err)
 	}
-	return f.svc.SavePayload(PayloadSave{
+	return f.svc.SavePayload(grantedProof(t), PayloadSave{
 		Previous: f.prev, Base: f.rev, Candidate: cand, Name: "shared", Editing: "shared",
 		Roles:  []string{"user", "token"},
 		Values: map[string]string{"user": "new-user-2", "token": "new-token-3"},
@@ -159,7 +159,7 @@ func TestSavePayloadOfANewCredentialRemovesNothing(t *testing.T) {
 		Fields: []string{"user"}}); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := f.svc.SavePayload(PayloadSave{Previous: f.prev, Base: f.rev, Candidate: cand, Name: "fresh",
+	saved, err := f.svc.SavePayload(grantedProof(t), PayloadSave{Previous: f.prev, Base: f.rev, Candidate: cand, Name: "fresh",
 		Roles: []string{"user"}, Values: map[string]string{"user": "fresh-user-1"}})
 	if err != nil || len(saved.Leftover) != 0 {
 		t.Fatalf("SavePayload() = %+v, %v", saved, err)
@@ -280,7 +280,7 @@ func newReleaseFixture(t *testing.T) (*Service, *config.Config, config.Revision)
 
 func TestSaveForwardReleaseSavesTheListAndNeverApproves(t *testing.T) {
 	svc, cfg, rev := newReleaseFixture(t)
-	saved, err := svc.SaveForwardRelease(cfg, rev, "a", []string{"shared"})
+	saved, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "a", []string{"shared"})
 	if err != nil {
 		t.Fatalf("SaveForwardRelease() = %v", err)
 	}
@@ -297,7 +297,7 @@ func TestSaveForwardReleaseSavesTheListAndNeverApproves(t *testing.T) {
 	if saved.Check != ReleaseOpen || !strings.Contains(StaysOpenReason(saved.Change), "changed") {
 		t.Errorf("Check = %v, Change = %+v, want the connection open for its changed release", saved.Check, saved.Change)
 	}
-	again, err := svc.SaveForwardRelease(saved.Config, mustRevision(t, svc, saved.Config), "a", nil)
+	again, err := svc.SaveForwardRelease(grantedProof(t), saved.Config, mustRevision(t, svc, saved.Config), "a", nil)
 	if err != nil {
 		t.Fatalf("SaveForwardRelease(nil) = %v", err)
 	}
@@ -318,17 +318,17 @@ func mustRevision(t *testing.T, svc *Service, cfg *config.Config) config.Revisio
 func TestSaveForwardReleaseRefusals(t *testing.T) {
 	svc, cfg, rev := newReleaseFixture(t)
 	var refused *RefusedReleaseError
-	if _, err := svc.SaveForwardRelease(cfg, rev, "a", []string{"missing"}); !errors.As(err, &refused) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "a", []string{"missing"}); !errors.As(err, &refused) {
 		t.Errorf("an unknown credential = %v, want a *RefusedReleaseError", err)
 	}
-	if _, err := svc.SaveForwardRelease(cfg, rev, "a", []string{"c-a"}); !errors.As(err, &refused) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "a", []string{"c-a"}); !errors.As(err, &refused) {
 		t.Errorf("a credential without payload = %v, want a *RefusedReleaseError", err)
 	}
 	var notThere *config.NotThereError
-	if _, err := svc.SaveForwardRelease(cfg, rev, "nope", nil); !errors.As(err, &notThere) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, rev, "nope", nil); !errors.As(err, &notThere) {
 		t.Errorf("an unknown connection = %v, want a *config.NotThereError", err)
 	}
-	if _, err := svc.SaveForwardRelease(cfg, config.Revision("stale"), "a", []string{"shared"}); !errors.Is(err, config.ErrConflict) {
+	if _, err := svc.SaveForwardRelease(grantedProof(t), cfg, config.Revision("stale"), "a", []string{"shared"}); !errors.Is(err, config.ErrConflict) {
 		t.Errorf("a stale revision = %v, want a conflict", err)
 	}
 	loaded, _ := svc.store.Load()

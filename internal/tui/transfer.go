@@ -253,7 +253,7 @@ func (m *Model) updateExport(key tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case keyIs(key, actSave):
 			m.clearMessages()
-			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.runExport() })
+			return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.runExport(proof) })
 		default:
 			e.scroll(key, m.height)
 		}
@@ -470,7 +470,7 @@ func (m *Model) answerExportTarget(act action) tea.Cmd {
 // runExport writes the file once the preview is confirmed. It runs as a command: reading the vault and
 // encrypting the file do scrypt work that must not block the event loop. The vault is unlocked by the admin
 // check just before; no passphrase of it is kept anywhere.
-func (m *Model) runExport() tea.Cmd {
+func (m *Model) runExport(proof manage.AdminProof) tea.Cmd {
 	e := m.export
 	if e == nil || e.writing {
 		return nil
@@ -488,10 +488,10 @@ func (m *Model) runExport() tea.Cmd {
 			err error
 		)
 		if kind == exportWithout && toCopy {
-			return copiedExport(svc, sel, nil)
+			return copiedExport(svc, proof, sel, nil)
 		}
 		if kind == exportWithout {
-			res, err = svc.ExportConfig(sel, path)
+			res, err = svc.ExportConfig(proof, sel, path)
 			return exportDoneMsg{res: res, err: err, path: path}
 		}
 		opts := manage.SecretExport{
@@ -499,9 +499,9 @@ func (m *Model) runExport() tea.Cmd {
 			ExportPassphrase: func(string) (string, error) { return passphrase, nil },
 		}
 		if toCopy {
-			return copiedExport(svc, sel, &opts)
+			return copiedExport(svc, proof, sel, &opts)
 		}
-		res, err = svc.ExportConfigWithSecrets(sel, path, opts)
+		res, err = svc.ExportConfigWithSecrets(proof, sel, path, opts)
 		return exportDoneMsg{res: res, err: err, path: path}
 	}
 }

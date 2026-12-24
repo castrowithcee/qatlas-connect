@@ -46,7 +46,7 @@ func TestImportTakesOverAFaultyConnectionLocked(t *testing.T) {
 					t.Errorf("%s %s: faults = %v", e.Section, e.Name, e.Faults)
 				}
 			}
-			res, err := dst.svc.ApplyImport(plan)
+			res, err := dst.svc.ApplyImport(grantedProof(t), plan)
 			if err != nil {
 				t.Fatalf("ApplyImport() = %v", err)
 			}
@@ -67,11 +67,11 @@ func TestImportTakesOverAFaultyConnectionLocked(t *testing.T) {
 // A faulty entry can be exported again, so a move does not end at the installation that received it.
 func TestExportKeepsAFaultyEntry(t *testing.T) {
 	dst := newTransferWorld(t, "")
-	if _, err := dst.svc.ApplyImport(mustPlan(t, dst, withForeignPath(t), ImportModeCreate)); err != nil {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), mustPlan(t, dst, withForeignPath(t), ImportModeCreate)); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(t.TempDir(), "again.yaml")
-	if _, err := dst.svc.ExportConfig(ExportSelection{All: true}, out); err != nil {
+	if _, err := dst.svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, out); err != nil {
 		t.Fatalf("ExportConfig() = %v", err)
 	}
 	mustPlan(t, newTransferWorld(t, ""), out, ImportModeCreate)

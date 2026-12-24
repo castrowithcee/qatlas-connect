@@ -121,7 +121,7 @@ func TestAdoptAConnectionRenamedByHand(t *testing.T) {
 		t.Fatal("planning changed a file")
 	}
 
-	res, err := w.svc.Rename(context.Background(), plan)
+	res, err := w.svc.Rename(context.Background(), grantedProof(t), plan)
 	if err != nil || len(res.Warnings) != 0 || len(res.VaultCopies) == 0 {
 		t.Fatalf("Rename() = %+v, %v", res, err)
 	}
@@ -162,7 +162,7 @@ func TestAdoptNeverApprovesAConnection(t *testing.T) {
 		if err != nil || plan.Approval != ApprovalOpen || !plan.CarryApproval {
 			t.Fatalf("PlanAdopt() = %+v, %v, want the open approval carried", plan, err)
 		}
-		if _, err := w.svc.Rename(context.Background(), plan); err != nil {
+		if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); err != nil {
 			t.Fatal(err)
 		}
 		if _, open := OpenChange(w.pending(t), "wider"); !open || w.usable(t, "wider") {
@@ -178,7 +178,7 @@ func TestAdoptNeverApprovesAConnection(t *testing.T) {
 		if err != nil || plan.CarryApproval {
 			t.Fatalf("PlanAdopt() = %+v, %v, want nothing carried", plan, err)
 		}
-		if _, err := w.svc.Rename(context.Background(), plan); err != nil {
+		if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); err != nil {
 			t.Fatal(err)
 		}
 		if after, _ := os.ReadFile(secretsAge); string(after) != string(before) || w.usable(t, "wiki-main") {
@@ -237,7 +237,7 @@ func TestAdoptAVaultCredentialRenamedByHand(t *testing.T) {
 		!reflect.DeepEqual(readerStates(plan.Readers), wantStates) {
 		t.Errorf("plan = %+v, readers = %v", plan.CredentialPlan, readerStates(plan.Readers))
 	}
-	res, err := w.svc.Rename(context.Background(), plan)
+	res, err := w.svc.Rename(context.Background(), grantedProof(t), plan)
 	if err != nil || len(res.Warnings) != 0 || !reflect.DeepEqual(res.Carried, []string{"second-wiki", "vault-wiki"}) {
 		t.Fatalf("Rename() = %+v, %v", res, err)
 	}
@@ -284,7 +284,7 @@ func TestAdoptAKeyringCredentialRenamedByHand(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(plan.KeyringRoles, []string{"api-key"}) || plan.VaultEntry {
 		t.Fatalf("PlanAdopt() = %+v, %v", plan, err)
 	}
-	if res, err := svc.Rename(context.Background(), plan); err != nil || len(res.Warnings) != 0 {
+	if res, err := svc.Rename(context.Background(), grantedProof(t), plan); err != nil || len(res.Warnings) != 0 {
 		t.Fatalf("Rename() = %+v, %v", res, err)
 	}
 	if !reflect.DeepEqual(secrets.entries, map[string]string{"mail-cred.api-key": "syn-mail"}) {
@@ -330,7 +330,7 @@ func TestAdoptNeedsAnUnlockedVault(t *testing.T) {
 	if err != nil || !plan.VaultUnread || plan.Approval != "" {
 		t.Fatalf("PlanAdopt() = %+v, %v, want the vault reported unread", plan, err)
 	}
-	if _, err := w.svc.Rename(context.Background(), plan); !errors.Is(err, vault.ErrNotUnlocked) {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); !errors.Is(err, vault.ErrNotUnlocked) {
 		t.Errorf("Rename() = %v, want vault.ErrNotUnlocked", err)
 	}
 	if after := files(t, w.dir); !reflect.DeepEqual(after, before) {
@@ -348,7 +348,7 @@ func TestAdoptRefusesAChangedFile(t *testing.T) {
 	}
 	vaultBefore := files(t, w.v.Dir())
 	other := w.handRename(t, "https://mail.example.test", "https://mail2.example.test")
-	if _, err := w.svc.Rename(context.Background(), plan); !errors.Is(err, config.ErrConflict) {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("Rename() = %v, want a conflict", err)
 	}
 	if data, _ := os.ReadFile(w.path); string(data) != string(other) {

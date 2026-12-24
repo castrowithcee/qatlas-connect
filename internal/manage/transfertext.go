@@ -35,7 +35,11 @@ func toNewFile(path string) exportWriter {
 
 // ExportConfigText is ExportConfig, or ExportConfigWithSecrets where opts is set, that returns the export as a
 // text to copy and writes no file. An import takes it as ImportSource.Text. Secrets leave only encrypted.
-func (s *Service) ExportConfigText(sel ExportSelection, opts *SecretExport) (string, *ExportResult, error) {
+func (s *Service) ExportConfigText(proof AdminProof, sel ExportSelection,
+	opts *SecretExport) (string, *ExportResult, error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return "", nil, err
+	}
 	if opts != nil && opts.ExportPassphrase == nil {
 		return "", nil, errNoExportPassphrase
 	}

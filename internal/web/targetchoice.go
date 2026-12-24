@@ -51,7 +51,7 @@ type targetErrorBody struct {
 	Message string `json:"message"`
 }
 
-// withTargetGuard is withAdminGuard for a read: the same session, Origin and CSRF checks, and the admin
+// withTargetGuard is withAdminProof for a read: the same session, Origin and CSRF checks, and the admin
 // approval spent exactly as a mutation spends it. A read is not exempt because it reads the credential's
 // secret and the provider's data, and with an admin session time of 0 it therefore uses up the one approval
 // like a write does (the TUI does the same). It does not take writeMu, since it writes no configuration.
