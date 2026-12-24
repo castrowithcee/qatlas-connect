@@ -92,7 +92,7 @@ func relaxSchema(raw json.RawMessage) (json.RawMessage, bool, bool) {
 		}
 	}
 	if propertiesChanged {
-		encoded, err := json.Marshal(properties)
+		encoded, err := EncodeJSON(properties)
 		if err != nil {
 			return raw, false, false
 		}
@@ -113,7 +113,7 @@ func relaxSchema(raw json.RawMessage) (json.RawMessage, bool, bool) {
 		if len(kept) == 0 {
 			delete(schema, "required")
 		} else {
-			schema["required"], _ = json.Marshal(kept)
+			schema["required"], _ = EncodeJSON(kept)
 		}
 	}
 
@@ -129,7 +129,7 @@ func relaxSchema(raw json.RawMessage) (json.RawMessage, bool, bool) {
 	if !changed {
 		return raw, canBeEmpty, true
 	}
-	encoded, err := json.Marshal(schema)
+	encoded, err := EncodeJSON(schema)
 	if err != nil {
 		return raw, false, false
 	}
@@ -199,7 +199,7 @@ func relaxImplied(descriptor capability.Descriptor) json.RawMessage {
 			items["required"] = kept
 		}
 	}
-	encoded, err := json.Marshal(schema)
+	encoded, err := EncodeJSON(schema)
 	if err != nil {
 		return raw
 	}
@@ -350,7 +350,7 @@ func relaxDefault(descriptor capability.Descriptor, raw json.RawMessage) json.Ra
 	} else {
 		schema["required"] = kept
 	}
-	encoded, err := json.Marshal(schema)
+	encoded, err := EncodeJSON(schema)
 	if err != nil {
 		return raw
 	}
