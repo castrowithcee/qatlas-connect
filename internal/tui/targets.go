@@ -40,7 +40,7 @@ func (m *Model) openTargets() {
 	m.labelInput.Blur()
 	m.screen = screenTargets
 	// The form just left is what names where the secret goes; the list does not.
-	m.targetsShown = m.rev
+	m.listShown = m.rev
 	m.clearMessages()
 }
 
@@ -71,7 +71,7 @@ func (m *Model) saveTargets() tea.Cmd {
 		m.takeLabel()
 	}
 	m.targetAsExclusion = false
-	changed := m.targetsShown != m.rev
+	changed := m.listShown != m.rev
 	m.keepTargets()
 	if changed {
 		m.conflicted(&config.ConflictError{Path: m.svc.Path()})
