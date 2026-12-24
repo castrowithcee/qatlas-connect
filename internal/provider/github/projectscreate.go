@@ -241,7 +241,7 @@ func invokeProjectsCreate(ctx context.Context, resolved *config.Resolved, secret
 			return nil, err
 		}
 		// A team link grants access, which only a tools list that names link-team releases.
-		if err := needListed("team", teamsLink, resolved.Tools); err != nil {
+		if err := needListed("team", teamsLink, resolved.ListedTools()); err != nil {
 			return nil, err
 		}
 	}

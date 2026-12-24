@@ -68,14 +68,7 @@ func (m *Model) hasOpenApprovals() bool {
 // approvalSummary is the short reason one connection of the Approvals list needs approval: that it is new,
 // or which fields of its scope changed since it was last approved.
 func approvalSummary(c approval.Change) string {
-	if c.New || c.Unnamed() {
-		return openReasonText(manage.StaysOpenReason(c))
-	}
-	fields := make([]string, len(c.Fields))
-	for i, f := range c.Fields {
-		fields[i] = f.Field
-	}
-	return tr(tApprovalChanged, strings.Join(fields, ", "))
+	return openReasonText(manage.StaysOpenReason(c))
 }
 
 // approvalFields is every field of a connection's scope, in the order approval.Pending itself compares
@@ -83,7 +76,8 @@ func approvalSummary(c approval.Change) string {
 // means.
 var approvalFields = []string{
 	approval.FieldCredential, approval.FieldProvider, approval.FieldOrigin,
-	approval.FieldEffects, approval.FieldTargets, approval.FieldExclude, approval.FieldTools, approval.FieldPaths,
+	approval.FieldEffects, approval.FieldTargets, approval.FieldExclude, approval.FieldTools,
+	approval.FieldTemporaryTools, approval.FieldPaths,
 	approval.FieldFiles, approval.FieldForward, approval.FieldCACertificates, approval.FieldState, approval.FieldActiveUntil,
 	approval.FieldServiceAccount,
 }
@@ -158,6 +152,7 @@ func approvalCurrent(c approval.Change) map[string]string {
 		approval.FieldTargets:        approvalList(c.After.Targets),
 		approval.FieldExclude:        approvalList(c.After.Exclude),
 		approval.FieldTools:          approvalTools(c.After.Tools),
+		approval.FieldTemporaryTools: approval.TemporaryText(c.After.TemporaryTools),
 		approval.FieldPaths:          approval.PathsText(c.After.Paths),
 		approval.FieldFiles:          approval.FilesText(c.After.FilesRead, c.After.FilesWrite),
 		approval.FieldForward:        approval.ForwardText(c.After.Forward),
@@ -171,12 +166,15 @@ func approvalCurrent(c approval.Change) map[string]string {
 	return current
 }
 
-// approvalFieldHidden reports whether an unchanged field has nothing to say: most connections exclude nothing,
+// approvalFieldHidden reports whether an unchanged field has nothing to say: most connections exclude nothing and have
+// no temporary tool,
 // only one that impersonates has a service account, and few services trust extra certificates or lack an endpoint.
 func approvalFieldHidden(c approval.Change, field string) bool {
 	switch field {
 	case approval.FieldExclude:
 		return len(c.After.Exclude) == 0
+	case approval.FieldTemporaryTools:
+		return len(c.After.TemporaryTools) == 0
 	case approval.FieldServiceAccount:
 		return c.After.ServiceAccount == ""
 	case approval.FieldCACertificates:

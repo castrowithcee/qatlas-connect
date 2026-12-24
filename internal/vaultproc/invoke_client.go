@@ -62,6 +62,9 @@ func (c *Client) Invoke(ctx context.Context, call Invocation) (*Answer, error) {
 	if errors.Is(err, kitvaultproc.ErrNotBegun) && errors.Is(err, ErrNotRunning) && c.openedWithMachineKey(ctx) {
 		answer, err = c.invokeOnce(ctx, call)
 	}
+	if errors.Is(err, ErrUpdatedBeforeCall) {
+		answer, err = c.invokeAtSuccessor(ctx, call)
+	}
 	switch {
 	case err == nil:
 		return answer, nil
@@ -140,7 +143,10 @@ func (a *Answer) giveUp(ctx context.Context, begun <-chan struct{}) {
 		return
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
-		a.tell(callRequest{Call: a.id, Cancel: true})
+		if err := a.tell(callRequest{Call: a.id, Cancel: true}); err != nil && !errors.Is(err, ErrNotRunning) {
+			a.hangUp() // a successor serves the channel, and only the connection still reaches the call
+			return
+		}
 	}
 	select {
 	case <-a.conn.Done():
@@ -151,7 +157,7 @@ func (a *Answer) giveUp(ctx context.Context, begun <-chan struct{}) {
 
 // tell sends the process what only this side knows of the call. A failure needs no answer: the process then ends
 // the call with the connection, and writes the entry without the size.
-func (a *Answer) tell(req callRequest) { _ = a.client.kit().Call(a.conn, opCall, req, nil) }
+func (a *Answer) tell(req callRequest) error { return a.client.kit().Call(a.conn, opCall, req, nil) }
 
 // lost ends the connection of a call that ended with err before its outcome, and says what that means.
 func (a *Answer) lost(err error) error {
@@ -160,6 +166,9 @@ func (a *Answer) lost(err error) error {
 	locked, a.logged = a.ending(err)
 	if locked {
 		return ErrLockedDuringCall
+	}
+	if endedByUpdate(err) {
+		return ErrUpdatedDuringCall
 	}
 	if !errors.Is(err, ErrOutcomeUnknown) {
 		err = fmt.Errorf("%w: %w", ErrOutcomeUnknown, err)
@@ -207,7 +216,7 @@ func (a *Answer) Logged(respBytes *int64) error {
 	defer a.end()
 	timer := time.AfterFunc(deliveryTime, a.hangUp)
 	defer timer.Stop()
-	a.tell(callRequest{Call: a.id, RespBytes: respBytes})
+	_ = a.tell(callRequest{Call: a.id, RespBytes: respBytes})
 	status, err := a.lines.ReadString('\n')
 	if err == nil {
 		return logStatus(strings.TrimSpace(status))

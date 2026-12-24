@@ -88,8 +88,9 @@ func (p *process) callOperations() (map[string]kitvaultproc.LongGroup, map[strin
 			}}
 	}
 	return map[string]kitvaultproc.LongGroup{
-			groupInvoke: {Slots: callSlots, MaxDuration: invokeLimit + deliveryTime},
-			groupWait:   {Slots: callSlots, MaxDuration: WaitLimit + deliveryTime},
+			groupInvoke: {Slots: callSlots, MaxDuration: invokeLimit + deliveryTime, Drain: callDrain},
+			// A wait answers at once after a handover. Its slot lasts for a refresh token it redeems right then.
+			groupWait: {Slots: callSlots, MaxDuration: WaitLimit + deliveryTime, Drain: callDrain},
 		}, map[string]kitvaultproc.LongOperation{
 			opInvoke: run(groupInvoke, false), opWait: run(groupWait, true),
 		}
@@ -100,8 +101,10 @@ func (p *process) callOperations() (map[string]kitvaultproc.LongGroup, map[strin
 // answers how the entry was written, with the code of callEnd. That code arrives even where the process locks,
 // unless a line was cut off then. For a call that never began it is codeCallNotRun, and the client writes the entry.
 func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession, size int64, call *Call) error {
-	running, callCtx, stop := p.startCall(ctx, session)
+	running, callCtx, stop := p.startCall(ctx, session, call.Waits)
 	defer stop()
+	p.succession.enter(call.Secrets)
+	defer p.succession.leave(call.Secrets)
 	cut := false
 	send := func(line []byte) {
 		if ctx.Err() == nil && !cut {
@@ -114,27 +117,26 @@ func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession
 	var err error
 	call.Request, share, err = p.takeRequest(callCtx, session, size, func() { send([]byte(codeAdmitted)) })
 	if err != nil {
-		return callEnd(locking(ctx, session), codeCallNotRun)
+		return endOfCall(ctx, callCtx, session, codeCallNotRun)
 	}
 	defer share.Release()
 	executed := p.execute(membudget.With(callCtx, share), call)
 	clear(call.Request)
+	if call.Secrets.refused {
+		return callEndUpdated(codeCallNotRun)
+	}
 	send(executed.Outcome)
 	executed.Outcome = nil
 	if executed.Ended == nil {
 		share.Release()
 	}
-	if cut && locking(ctx, session) {
+	if cut && (locking(ctx, session) || updated(ctx, callCtx)) {
 		// The client may not get the code, and one that gets nothing writes the entry itself.
-		return callEnd(true, codeLogFailed)
+		return endOfCall(ctx, callCtx, session, codeLogFailed)
 	}
 	var respBytes *int64
 	if !cut {
-		select {
-		case respBytes = <-running.report:
-		case <-time.After(reportTime):
-		case <-ctx.Done():
-		}
+		respBytes = p.awaitReport(ctx, running)
 	}
 	status := p.logCall(executed.Entry, respBytes)
 	locked := locking(ctx, session)
@@ -143,12 +145,24 @@ func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession
 		send([]byte(status))
 		<-executed.Ended
 	}
-	return callEnd(locked, status)
+	return endOfCall(ctx, callCtx, session, status)
+}
+
+// awaitReport returns the size of the response the client of a call reports, nil where it reports none in time.
+func (p *process) awaitReport(ctx context.Context, running *runningCall) (respBytes *int64) {
+	select {
+	case respBytes = <-running.report:
+	case <-time.After(reportTime):
+	case <-p.succession.done: // the client reaches the successor, which does not know the call
+	case <-ctx.Done():
+	}
+	return respBytes
 }
 
 // locking reports whether the end of ctx, the context of session, means that the process locks.
 func locking(ctx context.Context, session *kitvaultproc.LongSession) bool {
-	return ctx.Err() != nil && errors.Is(session.Vault(func(*kitvaultproc.Held) error { return nil }), kitvault.ErrLocked)
+	return ctx.Err() != nil && (errors.Is(context.Cause(ctx), kitvault.ErrLocked) ||
+		errors.Is(session.Vault(func(*kitvaultproc.Held) error { return nil }), kitvault.ErrLocked))
 }
 
 // runningCall is a call its client can cancel and report on while it runs.
@@ -158,23 +172,32 @@ type runningCall struct {
 	report chan *int64
 }
 
-// startCall returns the context of a call, which ends deliveryTime before ctx or with it, and makes the call known
-// to tellCall until stop.
-func (p *process) startCall(ctx context.Context, session *kitvaultproc.LongSession) (*runningCall, context.Context,
-	func()) {
+// startCall returns the context of a call, which ends deliveryTime before ctx or with it, and that of a wait also
+// with a handover, and makes the call known to tellCall until stop.
+func (p *process) startCall(ctx context.Context, session *kitvaultproc.LongSession, waits bool) (*runningCall,
+	context.Context, func()) {
 	end, _ := ctx.Deadline() // the kit always sets one
 	limited, release := context.WithDeadline(context.WithoutCancel(ctx), end.Add(-deliveryTime))
 	callCtx, cancel := context.WithCancelCause(limited)
 	call := &runningCall{id: rand.Text(), cancel: cancel, report: make(chan *int64, 1)}
 	p.calls.Store(call.id, call)
 	stopped, watched := make(chan struct{}), make(chan struct{})
+	var handedOver <-chan struct{}
+	if waits {
+		handedOver = p.succession.done
+	}
 	go func() {
 		defer close(watched)
 		select {
 		case <-stopped:
+		case <-handedOver:
+			cancel(ErrUpdatedDuringCall)
 		case <-ctx.Done():
-			if locking(ctx, session) {
+			switch {
+			case locking(ctx, session):
 				cancel(ErrNotRunning)
+			case updated(ctx, callCtx):
+				cancel(ErrUpdatedDuringCall)
 			}
 			cancel(context.Canceled)
 		}
@@ -260,7 +283,7 @@ func callEnd(locked bool, status string) error {
 
 func readCallEnd(code string) (locked bool, status string) {
 	status, locked = strings.CutPrefix(code, codeCallLocked)
-	return locked, strings.TrimPrefix(status, "-")
+	return locked, strings.TrimPrefix(strings.TrimPrefix(status, codeCallUpdated), "-")
 }
 
 // CallSecrets hands one tool call that runs in the vault process the secrets of the one connection it is bound
@@ -269,6 +292,8 @@ type CallSecrets struct {
 	process *process
 	session *kitvaultproc.LongSession
 	scope   *vault.Scope
+	// refused is set once Take refused the call.
+	refused bool
 }
 
 // Bind binds the call to the connection scope describes. Only the first call of it counts.
@@ -281,8 +306,8 @@ func (s *CallSecrets) Bind(scope vault.Scope) {
 // Get is Client.Get within the process.
 func (s *CallSecrets) Get(ctx context.Context, credential, role string, scope vault.Scope) (string, bool, error) {
 	var result getResult
-	err := s.section(ctx, scope, func(held *kitvaultproc.Held) (err error) {
-		result, err = s.process.secretOf(held, secretRequest{Credential: credential, Role: role, Scope: &scope})
+	err := s.reading(ctx, scope, func(d *document) (err error) {
+		result, err = d.secretOf(secretRequest{Credential: credential, Role: role, Scope: &scope})
 		return err
 	})
 	return result.Value, result.Found, err
@@ -290,12 +315,7 @@ func (s *CallSecrets) Get(ctx context.Context, credential, role string, scope va
 
 // Approved returns vault.ErrApprovalRequired unless the vault approved the connection scope describes as it is now.
 func (s *CallSecrets) Approved(ctx context.Context, scope vault.Scope) error {
-	return s.section(ctx, scope, func(held *kitvaultproc.Held) error {
-		d, err := s.process.current(held)
-		if err != nil {
-			return err
-		}
-		defer d.wipe()
+	return s.reading(ctx, scope, func(d *document) error {
 		if !d.Bindings.Allows(scope, scope.Credential) {
 			return &kitvaultproc.Error{Code: codeApproval}
 		}
@@ -307,17 +327,22 @@ func (s *CallSecrets) Approved(ctx context.Context, scope vault.Scope) error {
 func (s *CallSecrets) StoreRefreshToken(ctx context.Context, credential string, scope vault.Scope, old,
 	rotated string) (string, error) {
 	var result getResult
+	req := storeRefreshRequest{Credential: credential, Role: config.RoleRefreshToken, Old: old, Value: rotated,
+		Scope: &scope}
 	err := s.section(ctx, scope, func(held *kitvaultproc.Held) (err error) {
-		result, err = s.process.refreshed(held, storeRefreshRequest{Credential: credential,
-			Role: config.RoleRefreshToken, Old: old, Value: rotated, Scope: &scope})
+		result, err = s.process.refreshed(held, req)
 		return err
+	}, func() error {
+		result.Value = rotated
+		return s.tellRotated(ctx, req)
 	})
 	return result.Value, err
 }
 
-// section runs fn with the held vault for the connection the call is bound to, and turns an error into the one
-// a client gets.
-func (s *CallSecrets) section(ctx context.Context, scope vault.Scope, fn func(*kitvaultproc.Held) error) error {
+// section runs fn with the held vault for the connection the call is bound to, or later where a successor has the
+// vault, and turns an error into the one a client gets.
+func (s *CallSecrets) section(ctx context.Context, scope vault.Scope, fn func(*kitvaultproc.Held) error,
+	later func() error) error {
 	if s.scope == nil || !reflect.DeepEqual(*s.scope, scope) {
 		return vault.ErrApprovalRequired
 	}
@@ -325,10 +350,13 @@ func (s *CallSecrets) section(ctx context.Context, scope vault.Scope, fn func(*k
 		return err
 	}
 	err := s.session.Vault(fn)
+	if errors.Is(err, kitvaultproc.ErrHandedOver) {
+		err = later()
+	}
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, kitvault.ErrLocked):
+	case errors.Is(err, kitvault.ErrLocked), errors.Is(err, kitvaultproc.ErrNotRunning):
 		return ErrNotRunning
 	}
 	return answerError(&localipc.PeerError{PID: os.Getpid(), Err: err})

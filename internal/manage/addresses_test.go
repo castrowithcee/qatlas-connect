@@ -93,7 +93,7 @@ func TestNoSaveApprovesAnAddressChangedBefore(t *testing.T) {
 		widen(widened, "work")
 		for _, policy := range []ApprovalPolicy{ApprovalSweepNewlyOpened, ApprovalDirectOnly} {
 			res := ApproveAfterChange(grantedProof(t), w.v, SnapshotApprovals(w.v, moved), widened, "work", policy)
-			if len(res.Approved) != 0 || !strings.Contains(res.StayReason, "address ") {
+			if len(res.Approved) != 0 || !strings.Contains(res.StayReason.String(), "address ") {
 				t.Errorf("%s: ApproveAfterChange(%v) = %+v, want it open for the address", name, policy, res)
 			}
 		}

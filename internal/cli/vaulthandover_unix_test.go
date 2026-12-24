@@ -140,8 +140,12 @@ func startState(t *testing.T, snap vault.Snapshot) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+	unlocked := time.Now()
+	if snap.UnlockedAt != nil {
+		unlocked = *snap.UnlockedAt
+	}
 	state, err := json.Marshal(map[string]any{"v": kitvaultproc.ProtocolVersion, "identity": []byte(snap.Identity),
-		"document": doc, "unlocked_at": time.Now()})
+		"document": doc, "unlocked_at": unlocked})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,9 @@
 package config
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Renaming records one former provider or tool ID that loading read as its current name.
 type Renaming struct {
@@ -92,6 +95,11 @@ func (c *Config) applyRenames() error {
 		if conn.BlockedTools != nil {
 			conn.BlockedTools = rename(conn.BlockedTools)
 		}
+		temporary := slices.Clone(conn.TemporaryTools)
+		for i, entry := range temporary {
+			temporary[i].Tool = rename([]string{entry.Tool})[0]
+		}
+		conn.TemporaryTools = temporary
 		c.Connections[name] = conn
 	}
 

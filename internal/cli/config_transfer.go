@@ -299,7 +299,7 @@ func approveImported(c *cobra.Command, opts *Options, proof manage.AdminProof, s
 		asked = true
 		// The person sees which connections the answer approves before giving it.
 		for _, o := range approvable {
-			fmt.Fprintf(askOut, "to approve: %s, %s\n", opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason))
+			fmt.Fprintf(askOut, "to approve: %s, %s\n", opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason.String()))
 		}
 		confirmed, err := readVaultConfirm("approve the imported connections now? [y/N] ")
 		if err == nil && confirmed {
@@ -325,12 +325,12 @@ func approveImported(c *cobra.Command, opts *Options, proof manage.AdminProof, s
 	}
 	for _, o := range report.Open {
 		doc.Open = append(doc.Open, openDocument{Connection: opts.Redactor.Apply(o.Connection),
-			Reason: opts.Redactor.Apply(o.Reason), Imported: o.Imported})
+			Reason: opts.Redactor.Apply(o.Reason.String()), Imported: o.Imported})
 		who := "imported connection"
 		if !o.Imported {
 			who = "connection of this installation changed by the import"
 		}
-		fmt.Fprintf(out, "open: %s %s, %s\n", who, opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason))
+		fmt.Fprintf(out, "open: %s %s, %s\n", who, opts.Redactor.Apply(o.Connection), opts.Redactor.Apply(o.Reason.String()))
 	}
 	if len(report.Open) > 0 {
 		hint := "approve with 'qconnect vault approve'"

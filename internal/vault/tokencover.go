@@ -90,8 +90,8 @@ type model struct {
 // approval it removes was. A model counts only while it is a connection in current and its approval still
 // reads the credential entry it was given for and is neither disabled nor past its active_until at now. A
 // change to a connection that is the model of any token is never covered. A change from disabled to active
-// is never covered, nor is one that sets, lengthens or lifts the active_until limit. A change partly outside
-// stays open whole.
+// is never covered, nor is one that sets, lengthens or lifts the active_until limit or gives a temporary tool more
+// than the connection's own approval does (see GapTemporaryTools). A change partly outside stays open whole.
 //
 // It fails with ErrTokenUnknown for a value that matches no token, and with ErrTokenExpired for an expired
 // one, in which case the returned approval names it; nothing is written then.
@@ -224,6 +224,9 @@ func approveWithToken(ids map[string]string, approvals map[string]Approval, toke
 		if old, ok := approvals[change.Connection]; ok && change.Kind == ChangeUpdate &&
 			c.scope.ActiveUntil != old.Scope.ActiveUntil && !shorterLimit(old.Scope.ActiveUntil, c.scope.ActiveUntil) {
 			change.Gaps = append(change.Gaps, GapActiveUntil)
+		}
+		if old, ok := approvals[change.Connection]; !temporaryCovered(old, ok, c, now) {
+			change.Gaps = append(change.Gaps, GapTemporaryTools)
 		}
 		if len(change.Gaps) == 0 {
 			change.Approved = true

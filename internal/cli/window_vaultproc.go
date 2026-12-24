@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"path/filepath"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -28,6 +29,7 @@ func testInVault(ctx context.Context, call *vaultproc.Call, redactor *redact.Red
 			if err != nil {
 				return nil, nil, nil, err
 			}
+			cfg.ApplyRunningTools(resolved, time.Now())
 			return registry, resolved, secret.ForCall(filepath.Dir(path), call.Secrets, redactor), nil
 		})
 }

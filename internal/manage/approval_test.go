@@ -136,7 +136,7 @@ func TestApproveAfterChangeKeepsHiddenReasonsOpen(t *testing.T) {
 		widen(after, "b")
 
 		res := ApproveAfterChange(grantedProof(t), w.v, before, after, "a", policy)
-		if res.StayedOpen != "a" || res.ForwardChanged || !strings.Contains(res.StayReason, approval.FieldOrigin) {
+		if res.StayedOpen != "a" || res.ForwardChanged || !strings.Contains(res.StayReason.String(), approval.FieldOrigin) {
 			t.Errorf("policy %v: result = %+v, want a staying open for its origin", policy, res)
 		}
 		want := []string(nil)
