@@ -252,6 +252,22 @@ func TestFilePermissions(t *testing.T) {
 	}
 }
 
+func TestDeleteCredentialRefusesAForwardedOne(t *testing.T) {
+	cfg := sample(t)
+	must(t, cfg.SetCredential("shared", Credential{Type: CredentialTypeVault, Forward: true, Fields: []string{"user"}}))
+	conn := cfg.Connections["wiki"]
+	conn.ForwardSecrets = []string{"shared"}
+	must(t, cfg.SetConnection("wiki", conn))
+
+	var inUse *InUseError
+	if err := cfg.DeleteCredential("shared"); !errors.As(err, &inUse) {
+		t.Fatalf("DeleteCredential() = %v, want an *InUseError", err)
+	}
+	if !reflect.DeepEqual(inUse.By, []string{"wiki"}) {
+		t.Errorf("used by %v", inUse.By)
+	}
+}
+
 func TestCRUD(t *testing.T) {
 	cfg := sample(t)
 
