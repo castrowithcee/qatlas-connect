@@ -485,11 +485,8 @@ func (m *Model) beginVaultSecret(proof manage.AdminProof, credential, role, valu
 	if !offerNeeded {
 		return m.writeVaultSecret(proof, credential, role, value, nil)
 	}
-	m.openVaultOffer(
-		tVaultOfferTitle,
-		vaultFirstSecretHint(),
-		true,
-		func(offer vault.PassphraseFunc) tea.Cmd {
+	m.openNewVaultOffer(
+		func(offer func(string) (string, error)) tea.Cmd {
 			m.screen = screenForm
 			return m.writeVaultSecret(proof, credential, role, value, offer)
 		},

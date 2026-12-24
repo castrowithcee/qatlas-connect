@@ -212,11 +212,8 @@ func (m *Model) beginVaultMigrateWrite() tea.Cmd {
 	if state != vault.StateAbsent {
 		return m.runVaultMigrateWrite(nil)
 	}
-	m.openVaultOffer(
-		tVaultOfferTitle,
-		vaultFirstSecretHint(),
-		true,
-		func(offer vault.PassphraseFunc) tea.Cmd {
+	m.openNewVaultOffer(
+		func(offer func(string) (string, error)) tea.Cmd {
 			m.screen = screenForm
 			return m.runVaultMigrateWrite(offer)
 		},

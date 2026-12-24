@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
@@ -103,6 +104,31 @@ func (m *Model) handOverVault() tea.Cmd {
 	return cmd
 }
 
+// openNewVaultOffer asks for the passphrase of the vault that the write resume starts creates with its first
+// secret. The outcome of that write hands the vault over (see handOverNewVault).
+func (m *Model) openNewVaultOffer(resume func(offer func(string) (string, error)) tea.Cmd, cancel func() tea.Cmd) {
+	m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
+		func(offer func(string) (string, error)) tea.Cmd {
+			cmd := resume(offer)
+			m.newVault = cmd != nil
+			return cmd
+		}, cancel)
+}
+
+// handOverNewVault adds the hand-off of a vault that a first secret just created to cmd, what the outcome of a
+// write runs next. It waits for a save or vault work still in flight, such as the approval after the save. A
+// write that failed after creating the vault hands it over too; one that failed before leaves nothing to do.
+func (m *Model) handOverNewVault(cmd tea.Cmd) tea.Cmd {
+	if !m.newVault || m.vaultBusy || m.wizard != nil && m.wizard.saving {
+		return cmd
+	}
+	m.newVault = false
+	if manage.VaultMissing(m.secrets.Vault()) {
+		return cmd
+	}
+	return tea.Batch(cmd, m.handOverVault())
+}
+
 // handleVaultProcessStarted reports a failed hand-off as a warning, never blocking anything the unlock
 // itself already finished: the vault stays unlocked in this process either way. The process it handed to is
 // the first one this window has seen since its unlock; an answer asked during the hand-off is dropped.
@@ -118,7 +144,7 @@ func (m *Model) handleVaultProcessStarted(msg vaultProcessStartedMsg) tea.Cmd {
 		return nil
 	}
 	warning := tr(tVaultProcessNotStarted, m.redactor.Apply(msg.err.Error()), secret.VaultProcessRemedy(msg.err))
-	m.warn(strings.Join(append(ended, warning), "; "))
+	m.addWarning(strings.Join(append(ended, warning), "; "))
 	return nil
 }
 
