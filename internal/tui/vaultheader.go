@@ -148,14 +148,17 @@ func (m *Model) vaultKeyTick() tea.Cmd {
 
 // forgetWindowKey takes this window's own key away after a lock it did not ask for: the same steps as its
 // own lock (see beginVaultLock and handleVaultLocked) without asking the vault process anything. Open forms
-// and dialogs stay as they are; saving asks for the passphrase again through requireAdmin. Nobody may be looking
-// when it happens, so status stays.
+// and dialogs stay open; saving asks for the passphrase again through requireAdmin, and an open admin dialog now
+// asks to unlock the vault. Nobody may be looking when it happens, so status stays.
 func (m *Model) forgetWindowKey(status string) tea.Cmd {
 	if v := m.secrets.Vault(); v != nil {
 		v.Forget()
 	}
 	m.endWindowKey()
 	m.endAdminSession()
+	if m.adminAuth != nil {
+		m.adminAuth.locked = true
+	}
 	m.RefreshAdminTimeout()
 	m.refreshLogRetention()
 	m.warn(status)
