@@ -32,7 +32,7 @@ type payloadSavedMsg struct {
 	vault   bool
 	err     error
 	warning string
-	// leftover names the removed fields whose stored value could not be removed again.
+	// leftover holds one warning per removed field whose stored value could not be removed.
 	leftover []string
 }
 
@@ -303,8 +303,8 @@ func (m *Model) handlePayloadSaved(msg payloadSavedMsg) tea.Cmd {
 	cmd := m.returnToList(msg.name)
 	m.done(tr(tPayloadSavedPayloadSecret, msg.name))
 	m.addWarning(msg.warning)
-	for _, field := range msg.leftover {
-		m.addWarning(manage.LeftoverNote(msg.name, field))
+	for _, note := range msg.leftover {
+		m.addWarning(note)
 	}
 	if note := m.forwardOpenNote(msg.name); note != "" {
 		m.addWarned(note)

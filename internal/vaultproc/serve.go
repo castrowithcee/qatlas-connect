@@ -86,6 +86,9 @@ type ServeOptions struct {
 	// TrustedKeys verify a release an update installs. Nil leaves the process without a handover, as on a
 	// platform that does not hand over: an update then locks it, and it reports no update setting.
 	TrustedKeys []ssh.PublicKey
+	// Version is the version of the running program. A release older than it, or any release where it is
+	// no release version (a development build), is not handed the vault.
+	Version string
 	// Clock is the time the invocation log entries of the process carry; nil means the system clock.
 	Clock func() time.Time
 	// Execute runs a tool call in the process; nil leaves the process without the operation.
@@ -136,7 +139,7 @@ func processConfig(vaultDir string, key *kitvault.Key, opts ServeOptions) (kitva
 		update: opts.TrustedKeys != nil, clock: opts.Clock, execute: opts.Execute})
 	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle, maxUnlock: maxUnlock})
 	if opts.TrustedKeys != nil {
-		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath)
+		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath, opts.Version)
 	}
 	return cfg, nil
 }
@@ -155,10 +158,29 @@ func processSettings(vaultDir string, key *kitvault.Key) (idle, maxUnlock time.D
 
 // handover is what the process needs to hand the vault over to a successor: the release keys and namespace
 // of a release after the rename, the program's name, the successor contract's arguments, and the update
-// setting. The kit's limit on the archive and the program applies, the one the updater has.
-func (p *process) handover(trusted []ssh.PublicKey, configPath string) *kitvaultproc.HandoverConfig {
+// setting. version is the running program's, which a release must not be older than. The kit's limit on the
+// archive and the program applies, the one the updater has.
+func (p *process) handover(trusted []ssh.PublicKey, configPath, version string) *kitvaultproc.HandoverConfig {
 	return &kitvaultproc.HandoverConfig{Namespace: release.Namespace, TrustedKeys: trusted, ProgramName: programName,
-		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver}
+		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver,
+		Older: func(archiveName string) (bool, error) { return olderRelease(archiveName, version) }}
+}
+
+// olderRelease reports whether the release of archiveName is older than the program of version running.
+func olderRelease(archiveName, running string) (bool, error) {
+	name, _, err := release.ParseArchiveName(archiveName)
+	if err != nil {
+		return false, err
+	}
+	offered, err := release.ParseVersion(name)
+	if err != nil {
+		return false, err
+	}
+	current, err := release.ParseVersion(running)
+	if err != nil {
+		return false, err
+	}
+	return offered.Compare(current) < 0, nil
 }
 
 // ServerOptions configure a Server.
@@ -176,6 +198,8 @@ type ServerOptions struct {
 	// macOS does; ConfigPath is the configuration a successor is started with.
 	TrustedKeys []ssh.PublicKey
 	ConfigPath  string
+	// Version is as ServeOptions.Version.
+	Version string
 	// Execute runs a tool call in the server, as ServeOptions.Execute does.
 	Execute Execute
 	// OnRequest is told the name of each of Connect's operations but a tool call before it is answered.
@@ -218,7 +242,7 @@ func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Serve
 		}
 	}
 	if opts.TrustedKeys != nil {
-		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath)
+		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath, opts.Version)
 	}
 	d := documentOf(snap.Secrets, snap.Bindings)
 	doc, err := d.encode()

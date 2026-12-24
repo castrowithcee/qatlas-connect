@@ -36,6 +36,8 @@ func handoverText(reason kitvaultproc.HandoverReason, commit bool) string {
 	switch reason {
 	case kitvaultproc.HandoverNotVerified:
 		return "it could not verify the release"
+	case kitvaultproc.HandoverOlder:
+		return "the release is older than the running program"
 	case kitvaultproc.HandoverProgramUnchanged:
 		return "its program was not replaced"
 	case kitvaultproc.HandoverProgramMismatch:

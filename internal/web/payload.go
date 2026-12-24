@@ -336,11 +336,11 @@ func (s *Server) savePayload(w http.ResponseWriter, r *http.Request, proof manag
 		return
 	}
 	warning := saved.Warning
-	for _, f := range saved.Leftover {
+	for _, note := range saved.Leftover {
 		if warning != "" {
 			warning += "; "
 		}
-		warning += manage.LeftoverNote(name, f)
+		warning += note
 	}
 
 	flag := "?saved=1"
