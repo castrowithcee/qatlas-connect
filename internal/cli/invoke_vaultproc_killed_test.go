@@ -26,12 +26,19 @@ type heldProcesses struct {
 
 func newHeldProcesses(t *testing.T) *heldProcesses {
 	t.Helper()
+	service := newHeldService(t)
+	return newProcessesFor(t, service, service.config())
+}
+
+// newProcessesFor has the tools of heldRegistry ask service, with the configuration content.
+func newProcessesFor(t *testing.T, service *heldService, content string) *heldProcesses {
+	t.Helper()
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
 	t.Setenv(invokeInVaultEnv, "1")
 	t.Setenv(heldToolsEnv, "1")
-	p := &heldProcesses{service: newHeldService(t)}
-	p.path = writeConfig(t, p.service.config())
+	p := &heldProcesses{service: service}
+	p.path = writeConfig(t, content)
 	dir := filepath.Dir(p.path)
 	p.vault = seedEncryptedVault(t, dir, "kept", "token", canaryVault, "s3cret-phrase")
 	approveFixture(t, p.vault, heldRegistry(), p.path)
@@ -44,13 +51,13 @@ func newHeldProcesses(t *testing.T) *heldProcesses {
 }
 
 // call starts the command line that calls operation as a process, and returns once its request reached the service.
-func (p *heldProcesses) call(t *testing.T, operation string) (*exec.Cmd, <-chan ranCommand) {
+func (p *heldProcesses) call(t *testing.T, operation string, args ...string) (*exec.Cmd, <-chan ranCommand) {
 	t.Helper()
 	program, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(program, commandOf(operation, p.path)...)
+	cmd := exec.Command(program, append(commandOf(operation, p.path), args...)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Start(); err != nil {

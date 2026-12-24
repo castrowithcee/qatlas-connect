@@ -9,6 +9,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/localfile"
 	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
@@ -51,8 +52,7 @@ type delegatedCall struct {
 const maxProxy = 8 << 10
 
 var (
-	errForeignCall = errors.New("the vault process runs only calls that read no local file, through a connection " +
-		"whose credential is in the vault")
+	errForeignCall    = errors.New("the vault process runs only calls through a connection whose credential is in the vault")
 	errUnreadableCall = &InvalidRequestError{Message: "the vault process could not read the tool call"}
 )
 
@@ -62,8 +62,8 @@ var (
 func (c *Core) DelegateInvokes(configPath string) { c.delegation.configPath = configPath }
 
 // delegates reports whether the vault process runs the call.
-func (c *Core) delegates(descriptor capability.Descriptor, resolved *config.Resolved, refs []string) bool {
-	return c.delegation.configPath != "" && descriptor.LocalFiles == "" && c.secrets.RunsInVaultProcess(resolved, refs)
+func (c *Core) delegates(resolved *config.Resolved, refs []string) bool {
+	return c.delegation.configPath != "" && c.secrets.RunsInVaultProcess(resolved, refs)
 }
 
 // dispatch runs a call that passed every check before its handler, in this process or in the vault process. refs
@@ -71,11 +71,11 @@ func (c *Core) delegates(descriptor capability.Descriptor, resolved *config.Reso
 func (c *Core) dispatch(ctx context.Context, handler capability.Handler, descriptor capability.Descriptor,
 	resolved *config.Resolved, request InvokeRequest, refs []string) (InvokeResponse, error) {
 	c.delegation.told, c.delegation.answer = false, nil
-	if c.delegates(descriptor, resolved, refs) {
+	if c.delegates(resolved, refs) {
 		return c.delegate(ctx, descriptor, resolved, request, refs)
 	}
 	if c.delegation.serving {
-		if descriptor.LocalFiles != "" || resolved.Secrets.Type != config.CredentialTypeVault {
+		if resolved.Secrets.Type != config.CredentialTypeVault {
 			return InvokeResponse{}, errForeignCall
 		}
 		err := c.secrets.TakeValues(resolved, refs, c.delegation.values)
@@ -145,9 +145,17 @@ func (c *Core) delegate(ctx context.Context, descriptor capability.Descriptor, r
 	if err != nil {
 		return InvokeResponse{}, err
 	}
+	files := localfile.NewServer(ctx, resolved, descriptor.LocalFiles)
 	// Not given up on after the grace of a handler: the vault process gives up on the handler, and the client on it.
-	answer, err := c.secrets.InvokeInVaultProcess(ctx, resolved, vaultproc.Invocation{Request: data, Waits: waits})
+	answer, err := c.secrets.InvokeInVaultProcess(ctx, resolved, vaultproc.Invocation{Request: data, Waits: waits,
+		Files: files.Answer})
+	files.Close()
 	c.delegation.answer = answer
+	if err != nil {
+		if lost := writtenWithoutOutcome(ctx, files, descriptor); lost != nil {
+			return InvokeResponse{}, lost
+		}
+	}
 	_, err = c.canceled(ctx, handled{err: err})
 	switch {
 	case errors.Is(err, vaultproc.ErrLockedDuringCall) && descriptor.Risk.Effect == capability.EffectRead:
@@ -244,6 +252,8 @@ func ServeInvoke(ctx context.Context, sent *vaultproc.Call, redactor *redact.Red
 	core.SetProjects(call.Projects)
 	core.SetAudit(&audit)
 	core.SetInvokeLog(kept, "", nil)
+	// No call opens a file in the vault process, where it could reach more than its caller may.
+	ctx = localfile.WithOpener(ctx, localfile.Remote(sent.Files.Ask))
 	if call.Wait != nil {
 		ctx = capability.WithWait(ctx, *call.Wait)
 	}

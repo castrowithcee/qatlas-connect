@@ -67,7 +67,7 @@ type whereCase struct {
 }
 
 // The vault process runs exactly the calls that need a secret of the vault. What only the caller has goes with
-// the call, and a call that needs nothing of the vault, or is asked to open a file, stays in the caller.
+// the call, and a call that needs nothing of the vault stays in the caller.
 func TestOnlyVaultCredentialsRunInTheVaultProcess(t *testing.T) {
 	f := newEchoFixture(t)
 	t.Setenv("ECHO_TEST_TOKEN", "env-"+callerCanary)
@@ -76,7 +76,7 @@ func TestOnlyVaultCredentialsRunInTheVaultProcess(t *testing.T) {
 	naming := func(ref string) []string { return []string{"--confirm", "--arg", "secret=" + ref} }
 	cases := []whereCase{
 		{name: "vault", connection: "kept", tool: echoPath, ran: 1, sent: canaryVault},
-		{name: "vault over a local file", connection: "kept", tool: "echo.files.get", asked: 2, sent: canaryVault},
+		{name: "vault over a local file", connection: "kept", tool: "echo.files.get", ran: 1, sent: canaryVault},
 		{name: "one variable", connection: "kept", tool: echoPath, variables: both[:1], ran: 1, sent: "token-" + callerCanary},
 		{name: "the optional variable", connection: "kept", tool: echoPath, variables: both[1:], ran: 1,
 			sent: canaryVault + " second-" + callerCanary},

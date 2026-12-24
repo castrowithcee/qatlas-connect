@@ -80,7 +80,6 @@ func TestVaultProcessChecksACallItself(t *testing.T) {
 	refused("a relative configuration", f.send(t, "config.yaml", "echo.pages.get", "kept"), "runtime", "does not belong to the vault")
 	refused("a tool not released", f.send(t, f.path, "echo.pages.get", "narrow"), "unsupported-capability", "echo.pages.get")
 	refused("a keyring credential", f.send(t, f.path, "echo.pages.get", "ring"), "runtime", "runs only calls")
-	refused("local files", f.send(t, f.path, "echo.files.get", "kept"), "runtime", "runs only calls")
 	refused("a request for tools", f.send(t, f.path, application.OperationRequest, ""), "invalid-request", "could not read")
 
 	data, err := os.ReadFile(f.path)
