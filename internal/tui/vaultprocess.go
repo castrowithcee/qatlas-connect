@@ -41,7 +41,7 @@ var startVaultProcessFn = vaultproc.StartProcess
 // runs no vault process at all, so the caller never has to ask vaultproc.Supported itself. A process already
 // running elsewhere, or none running yet because this platform never starts one, stays silent; any other
 // failure becomes a warning with secret.VaultProcessRemedy, never with a secret value, the same rule
-// manage.Service.SyncVaultProcess and LockVaultProcess already follow.
+// manage.Service.LockVaultProcess already follows.
 func (m *Model) startVaultProcess() tea.Cmd {
 	if !vaultproc.Supported {
 		return nil

@@ -63,7 +63,7 @@ func TestImportWithCertificatesStaysOpen(t *testing.T) {
 			t.Fatal(err)
 		}
 		if approved {
-			if _, _, err := approval.Approve(ctx, dst.load(), dst.v, []string{"mail"}); err != nil {
+			if _, err := approval.Approve(dst.load(), dst.v, []string{"mail"}); err != nil {
 				t.Fatal(err)
 			}
 		}

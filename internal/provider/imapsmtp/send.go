@@ -156,12 +156,6 @@ func (s *Service) InvokeDraftsSend(ctx context.Context, resolved *config.Resolve
 	return client.SendDraft(ctx, ref)
 }
 
-// sentFolder finds the one folder the server marks \Sent, under the same rules as trashFolder. It is
-// resolved before anything is sent, so a mailbox without a usable Sent folder never sends.
-func (c *Client) sentFolder(conn *session, op string) (string, error) {
-	return c.specialFolder(conn, op, imap.MailboxAttrSent, "sent")
-}
-
 // SendMessage sends a new message or reply and stores its copy.
 func (c *Client) SendMessage(ctx context.Context, msg *outgoing) (*SendResult, error) {
 	const op = "send message"

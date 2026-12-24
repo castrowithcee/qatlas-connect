@@ -38,6 +38,9 @@ var notCarried = map[string][]string{
 	"raised only while the registry is built": {
 		"internal/capability.DuplicateError", "internal/capability.VersionConflictError",
 	},
+	"raised only by the connection test of a provider": {
+		"internal/provider/mail.ServerError",
+	},
 	"raised only while a person browses targets": {
 		"internal/config.ErrTargetBrowseUnsupported",
 	},

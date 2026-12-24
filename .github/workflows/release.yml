@@ -4,6 +4,7 @@
 # builds, but neither signs nor tags nor publishes. A release vX.Y.Z goes on the commit of its tested
 # prerelease, given as commit, without new tests.
 name: Release
+run-name: ${{ inputs.dry_run && 'Dry run' || 'Release' }} ${{ inputs.version }}
 
 on:
   workflow_dispatch:

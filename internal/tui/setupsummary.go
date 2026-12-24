@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -43,4 +44,22 @@ func (m *Model) scrolledSummary(pairs []summaryPair, foot string, around int) st
 	shown := w.scroll.window(lines, w.page, false)
 	position := m.wrapped(styles.hint, w.scroll.position(len(lines), len(shown)))
 	return strings.Join(shown, "\n") + "\n" + position + "\n" + foot
+}
+
+// serviceSummary names a service in the summary; one without a base URL has its addresses in rows of their own.
+func serviceSummary(name, state, baseURL string) string {
+	if baseURL == "" {
+		return name + " " + state
+	}
+	return name + " " + state + " · " + config.MaskURL(baseURL)
+}
+
+// withAddressRows inserts the addresses of the service behind the row of the service.
+func (m *Model) withAddressRows(rows []summaryPair, cfg *config.Config, service string) []summaryPair {
+	label, at := labelText("server"), 2
+	for _, a := range m.serviceAddressTexts(cfg, cfg.Services[service]) {
+		rows = slices.Insert(rows, at, summaryPair{label, tr(tAddressSummaryOfName, a.name, a.text)})
+		label, at = "", at+1
+	}
+	return rows
 }

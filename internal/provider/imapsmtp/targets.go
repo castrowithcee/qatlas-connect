@@ -11,8 +11,8 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
-// The three target kinds a connection may combine: exactly one mailbox, and optionally allow-lists of
-// folders and sender addresses within it.
+// The target kinds a connection may combine: exactly one mailbox, and optionally allow-lists of folders and
+// sender addresses within it (and, with Service.NamedFolders, the folder of a task, see parseNamedFolder).
 const (
 	mailboxPrefix = "mailbox/"
 	folderPrefix  = "folder/"
@@ -44,6 +44,9 @@ type scope struct {
 	exFolders  []string
 	exChildren []string
 	exSenders  []string // lower case
+
+	// named holds the folder of a task (trash, drafts, sent) the connection names; it widens nothing.
+	named map[string]string
 }
 
 // unrestricted reports whether no folder target is configured, so every folder of the mailbox is reachable.
@@ -171,36 +174,14 @@ func (s *Service) ValidateTargets(values, excludes []string) error {
 // validation, so an invalid exclusion fails closed here too. No error ever quotes a configured value.
 func (s *Service) parseScopeExcluding(values, excludes []string) (scope, error) {
 	var bound scope
-	seenFolders, seenChildren, seenSenders := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	seen := map[string]bool{}
 	for _, raw := range values {
 		kind, value, err := s.ParseTarget(strings.TrimSpace(raw))
 		if err != nil {
 			return scope{}, err
 		}
-		switch kind {
-		case "mailbox":
-			if bound.mailbox != "" {
-				return scope{}, errors.New(s.withArticle() + " connection may bind exactly one mailbox/ADDRESS target")
-			}
-			bound.mailbox = value
-		case "folder":
-			if seenFolders[value] {
-				return scope{}, errors.New("the folder target list names a folder more than once")
-			}
-			seenFolders[value] = true
-			bound.folders = append(bound.folders, value)
-		case "children":
-			if seenChildren[value] {
-				return scope{}, errors.New("the folder target list names the subfolders of a folder more than once")
-			}
-			seenChildren[value] = true
-			bound.children = append(bound.children, value)
-		case "sender":
-			if seenSenders[value] {
-				return scope{}, errors.New("the sender target list names an address more than once")
-			}
-			seenSenders[value] = true
-			bound.senders = append(bound.senders, value)
+		if err := bound.addTarget(s, kind, value, seen); err != nil {
+			return scope{}, err
 		}
 	}
 	if bound.mailbox == "" {
@@ -213,6 +194,52 @@ func (s *Service) parseScopeExcluding(values, excludes []string) (scope, error) 
 		return scope{}, errors.New(s.withArticle() + " connection may list at most 50 sender targets")
 	}
 	return bound.withExcludes(s, excludes)
+}
+
+// addTarget adds one parsed target; seen holds the list targets added so far.
+func (s *scope) addTarget(service *Service, kind, value string, seen map[string]bool) error {
+	switch kind {
+	case "mailbox":
+		if s.mailbox != "" {
+			return errors.New(service.withArticle() + " connection may bind exactly one mailbox/ADDRESS target")
+		}
+		s.mailbox = value
+		return nil
+	case "trash", "drafts", "sent":
+		return s.nameFolder(kind, value)
+	}
+	key := kind + "/" + value
+	duplicate := seen[key]
+	seen[key] = true
+	switch kind {
+	case "folder":
+		s.folders = append(s.folders, value)
+		if duplicate {
+			return errors.New("the folder target list names a folder more than once")
+		}
+	case "children":
+		s.children = append(s.children, value)
+		if duplicate {
+			return errors.New("the folder target list names the subfolders of a folder more than once")
+		}
+	case "sender":
+		s.senders = append(s.senders, value)
+		if duplicate {
+			return errors.New("the sender target list names an address more than once")
+		}
+	}
+	return nil
+}
+
+func (s *scope) nameFolder(kind, value string) error {
+	if s.named[kind] != "" {
+		return errors.New("a connection may name each of the trash, drafts, and sent folders once")
+	}
+	if s.named == nil {
+		s.named = map[string]string{}
+	}
+	s.named[kind] = value
+	return nil
 }
 
 // withExcludes reads the exclusions of the connection into the scope.
@@ -286,7 +313,27 @@ func (s *Service) ParseTarget(raw string) (kind, value string, err error) {
 		}
 		return kind, normalizeFolder(raw), nil
 	}
+	if s.NamedFolders {
+		return s.parseNamedFolder(raw)
+	}
 	return "", "", errors.New(s.withArticle() + " target must be mailbox/ADDRESS, folder/PATH, folder/PATH/*, or sender/ADDRESS")
+}
+
+// namedKinds are the tasks a folder can be named for.
+var namedKinds = []string{"trash", "drafts", "sent"}
+
+func (s *Service) parseNamedFolder(raw string) (kind, value string, err error) {
+	for _, kind := range namedKinds {
+		if name, ok := strings.CutPrefix(raw, kind+"/"); ok {
+			if !validFolderName(name) {
+				return "", "", errors.New(s.withArticle() + " " + kind + " target must be one folder name without " +
+					"control characters or the IMAP wildcards * and %")
+			}
+			return kind, normalizeFolder(name), nil
+		}
+	}
+	return "", "", errors.New(s.withArticle() + " target must be mailbox/ADDRESS, folder/PATH, folder/PATH/*, " +
+		"sender/ADDRESS, trash/PATH, drafts/PATH, or sent/PATH")
 }
 
 // validFolderName keeps a folder name to one literal mailbox name: valid UTF-8 of bounded length, no control

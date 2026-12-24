@@ -17,6 +17,7 @@ import (
 	"github.com/castrowithcee/qatlas-kit/release/releasetest"
 	"golang.org/x/crypto/ssh"
 
+	"github.com/castrowithcee/qatlas-connect/internal/release"
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate/selfupdatetest"
 )
 
@@ -80,10 +81,10 @@ func runningInstallation(t *testing.T) (executable string, stop func()) {
 }
 
 // windowsRelease is the release tag, a .zip with program as bin\<program>.exe and no manual page, signed
-// by signer with the signature of its version.
+// by signer.
 func windowsRelease(t *testing.T, signer ssh.Signer, tag, program string) selfupdatetest.Release {
 	t.Helper()
-	return published(t, signer, tag, map[string]string{layoutOf(t, tag).ProgramFile("windows"): program})
+	return published(t, signer, tag, map[string]string{release.ProgramFile("windows"): program})
 }
 
 // update updates the installation at executable from running to the newest release of server.
@@ -168,24 +169,6 @@ func TestInstallKeepsTheRunningExecutableWhenTheReplacementFails(t *testing.T) {
 	}
 }
 
-func TestReplaceRunningKeepsTheRunningExecutableWhenTheMoveFails(t *testing.T) {
-	executable, _ := runningInstallation(t)
-	before, _ := os.ReadFile(executable)
-	r := &opsRecorder{failRename: map[string]error{}}
-	staged := filepath.Join(filepath.Dir(executable), "staged")
-	if err := os.WriteFile(staged, []byte("new"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	r.failRename["staged>qconnect.exe"] = os.ErrPermission
-	if err := replaceRunning(r.ops(), staged, executable); err == nil {
-		t.Fatal("want error")
-	}
-	after, _ := os.ReadFile(executable)
-	if string(before) != string(after) {
-		t.Error("installation changed after a failed move")
-	}
-}
-
 // The running program's .old stays while it runs and goes at the first start of the new program after it
 // ended.
 func TestLeftoverOfRunningProgramIsRemovedAfterItEnds(t *testing.T) {
@@ -253,89 +236,42 @@ func TestInstallOnWindowsLayoutHasNoManpage(t *testing.T) {
 	}
 }
 
-// On Windows the former name is a copy of the program: an installation running as qatlas.exe gets
-// qconnect.exe, and an update replaces both copies. A rollback to v2.2.0, the last release before the
-// rename, puts that program in qatlas.exe and takes qconnect.exe away.
-func TestInstallOnWindowsKeepsBothNames(t *testing.T) {
+// A qatlas.exe an earlier release left beside qconnect.exe stays as it is, and a program running under that
+// name is not updated.
+func TestInstallOnWindowsLeavesTheFormerNameAlone(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "bin")
 	former, current := filepath.Join(bin, "qatlas.exe"), filepath.Join(bin, "qconnect.exe")
 	writeProgram(t, former, []byte("v1"))
+	writeProgram(t, current, []byte("v1"))
 	signer := releasetest.NewSigner(t)
 	server := selfupdatetest.NewServer(t, windowsRelease(t, signer, "v3.1.0", runnable("v3")))
-	update(t, server, signer, "v3.0.0", former)
+	var unsupported *UnsupportedInstallationError
+	if result, err := clientFor(server, signer, "v3.0.0", former).Update(context.Background()); !errors.As(err, &unsupported) || result.Updated {
+		t.Fatalf("Update() as qatlas.exe = %+v, %v, want it refused", result, err)
+	}
+	assertRegular(t, current, "v1")
+	update(t, server, signer, "v3.0.0", current)
 	assertRegular(t, current, runnable("v3"))
-	assertRegular(t, former, runnable("v3"))
-
-	server.Set(windowsRelease(t, signer, "v3.2.0", runnable("v4")))
-	update(t, server, signer, "v3.1.0", current)
-	assertRegular(t, current, runnable("v4"))
-	assertRegular(t, former, runnable("v4"))
-
-	server.Set(windowsRelease(t, signer, "v2.2.0", runnable("v2.2")))
-	client := clientFor(server, signer, "v3.2.0", current)
-	client.ValidateRollback = func(context.Context, *Prepared) error { return nil }
-	target, err := client.Target(context.Background(), "v2.2.0")
-	if err != nil || !target.Older {
-		t.Fatalf("Target() = %+v, %v", target, err)
-	}
-	prepared, err := client.Prepare(context.Background(), target)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result, err := client.InstallPrepared(context.Background(), prepared); err != nil || !result.Updated || !result.Signed {
-		t.Fatalf("InstallPrepared() = %+v, %v", result, err)
-	}
-	assertRegular(t, former, runnable("v2.2"))
-	if _, err := os.Stat(current); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("qconnect.exe remains after the rollback: %v", err)
-	}
-	assertNoLeftovers(t, bin)
+	assertRegular(t, former, "v1")
 }
 
-// The start of the program removes the leftovers of both names beside it, and nothing else; a program
-// under another name removes none.
+// The start of the program removes its own leftovers beside it, and nothing else; a program under another
+// name removes none.
 func TestRemoveLeftoversTouchesOnlyOwnOldFiles(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "bin")
 	program := self(t, "")
 	writeProgram(t, filepath.Join(bin, "qconnect.exe"), program)
 	writeProgram(t, filepath.Join(bin, "tool.exe"), program)
-	for _, name := range []string{"qconnect.exe.old", "qconnect.exe.old-1x", "qatlas.exe", "qatlas.exe.old", "qatlas.exe.old-2y",
-		"other.exe.old", "notes.txt"} {
+	for _, name := range []string{"qconnect.exe.old", "qconnect.exe.old-1x", "qatlas.exe.old", "other.exe.old", "notes.txt"} {
 		writeProgram(t, filepath.Join(bin, name), nil)
 	}
-	all := "notes.txt,other.exe.old,qatlas.exe,qatlas.exe.old,qatlas.exe.old-2y,qconnect.exe,qconnect.exe.old,qconnect.exe.old-1x,tool.exe"
+	all := "notes.txt,other.exe.old,qatlas.exe.old,qconnect.exe,qconnect.exe.old,qconnect.exe.old-1x,tool.exe"
 	runCleanup(t, filepath.Join(bin, "tool.exe"))
 	if got := strings.Join(dirNames(t, bin), ","); got != all {
 		t.Errorf("another program removed files: %s", got)
 	}
 	runCleanup(t, filepath.Join(bin, "qconnect.exe"))
-	if got := strings.Join(dirNames(t, bin), ","); got != "notes.txt,other.exe.old,qatlas.exe,qconnect.exe,tool.exe" {
+	if got := strings.Join(dirNames(t, bin), ","); got != "notes.txt,other.exe.old,qatlas.exe.old,qconnect.exe,tool.exe" {
 		t.Errorf("left = %s", got)
 	}
-}
-
-// A leftover that could not be removed during the replacement, avoided by a unique name, goes at the next
-// start, and the replaced copy stays.
-func TestStuckLeftoverGoesAtTheNextStart(t *testing.T) {
-	dir := t.TempDir()
-	writeProgram(t, filepath.Join(dir, "qconnect.exe"), self(t, ""))
-	staged, target := filepath.Join(dir, "staged"), filepath.Join(dir, "qatlas.exe")
-	writeProgram(t, staged, []byte("new"))
-	writeProgram(t, target, []byte("old"))
-	writeProgram(t, target+".old", []byte("stale"))
-	r := &opsRecorder{failRemove: map[string]error{"qatlas.exe.old": errors.New("in use")}}
-	if err := replaceRunning(r.ops(), staged, target); err != nil {
-		t.Fatal(err)
-	}
-	assertFile(t, target, "new")
-	matches, _ := filepath.Glob(target + ".old-*")
-	if len(matches) != 1 {
-		t.Fatalf("unique old files = %v", matches)
-	}
-	assertFile(t, matches[0], "old")
-	runCleanup(t, filepath.Join(dir, "qconnect.exe"))
-	if matches, _ := filepath.Glob(target + ".old*"); len(matches) != 0 {
-		t.Errorf("leftovers remain: %v", matches)
-	}
-	assertFile(t, target, "new")
 }

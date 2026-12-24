@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"context"
 	"slices"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
@@ -58,10 +57,11 @@ func CertificateConsentFor(v *vault.Vault, saved, changed *config.Config, servic
 // ApproveConsented approves, after saved was written, the connections consent names that are open for
 // nothing but the certificates and the addresses it shows; before is the snapshot taken right before saving.
 // Every other connection the change opened follows ApprovalSweepNewlyOpened.
-func ApproveConsented(ctx context.Context, v *vault.Vault, before ApprovalSnapshot, saved *config.Config,
+func ApproveConsented(v *vault.Vault, before ApprovalSnapshot, saved *config.Config,
 	consent CertificateConsent) ApprovalResult {
-	return approveAfterChange(ctx, v, saved,
+	return approveAfterChange(v, saved,
 		approvalRule{before: before, policy: ApprovalSweepNewlyOpened, consent: &consent})
+
 }
 
 // serviceTrust is the part of a scope that says whom the connections of a service trust.

@@ -26,28 +26,39 @@ func (m *Model) formArea(tail string) string {
 const formMinRows = 8
 
 // formTail is what the form screen shows below its rows: the note of a copy, the question of a payload field,
-// the warnings and the key hint. Where the note and the warnings would leave the rows less than formMinRows,
-// one line of them stays, and the explanation of a row then holds them whole, see rowDetail.
+// where the secret of a connection goes, the warnings and the key hint. Where the note and the warnings would
+// leave the rows less than formMinRows, one line of them stays, and the explanation of a row then holds them
+// whole, see rowDetail. Where the secret goes is never cut.
 func (m *Model) formTail() string {
 	copied, warnings := m.formCopyNote(), m.kitFormWarnings()
 	ask := ""
 	if m.payloadRemoveAsk {
 		ask = "\n" + m.wrapped(styles.warning, tr(tFormRemoveTheField, m.shownLabel(m.fields[m.focus].label))) + "\n"
 	}
+	var kept, lines []string
+	if where := m.secretGoesTo(); where != "" && m.kitFormUsed() {
+		kept = append(kept, m.wrapped(styles.hint, where))
+	}
+	lines = slices.Clone(kept)
+	for _, w := range warnings {
+		lines = append(lines, m.wrapped(styles.warning, w.text))
+	}
 	var b strings.Builder
 	if copied != "" {
 		b.WriteString("\n" + m.wrapped(styles.hint, copied) + "\n")
 	}
 	b.WriteString(ask)
-	if len(warnings) > 0 {
-		lines := make([]string, len(warnings))
-		for i, w := range warnings {
-			lines[i] = m.wrapped(styles.warning, w.text)
-		}
-		b.WriteString("\n" + strings.Join(lines, "\n") + "\n")
+	switch below := strings.Join(lines, "\n"); {
+	case below == "":
+	case m.height < noticeMinHeight:
+		// Short terminals keep the lines without the free ones around them, which the form needs.
+		b.WriteString(below)
+	default:
+		b.WriteString("\n" + below + "\n")
 	}
 	above := m.formTop - m.workspaceTop()
-	m.tailCut = b.String() != ask && m.height-above-strings.Count(b.String()+m.notes(), "\n")-1 < formMinRows
+	m.formTight = m.height-above-strings.Count(b.String()+m.notes(), "\n")-1 < formMinRows
+	m.tailCut = m.formTight && (copied != "" || len(warnings) > 0)
 	if !m.tailCut {
 		return b.String() + m.keyHint(m.formScreenKeys())
 	}
@@ -56,7 +67,8 @@ func (m *Model) formTail() string {
 		at := max(slices.IndexFunc(warnings, func(w formWarning) bool { return w.row == m.focus }), 0)
 		style, text = styles.warning, warnings[at].text
 	}
-	return ask + style.Render(ansi.Truncate(text, m.usable(0), "…")) + m.keyHint(m.formScreenKeys())
+	kept = append(kept, style.Render(ansi.Truncate(text, m.usable(0), "…")))
+	return ask + strings.Join(kept, "\n") + m.keyHint(m.formScreenKeys())
 }
 
 // formCopyNote is the note of a copy that the open form shows below its rows, empty for every other form.

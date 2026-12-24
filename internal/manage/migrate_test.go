@@ -80,7 +80,7 @@ func newMigrateWorld(t *testing.T, state vault.State) migrateWorld {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := approval.Approve(context.Background(), cfg, w.v, nil); err != nil {
+		if _, err := approval.Approve(cfg, w.v, nil); err != nil {
 			t.Fatalf("Approve() = %v", err)
 		}
 		if state == vault.StateLocked {
@@ -461,7 +461,7 @@ func TestVaultWritesRecordTheCredentialID(t *testing.T) {
 
 	cfg := store.New()
 	cfg.Credentials["vault-reader"] = config.Credential{Type: config.CredentialTypeVault}
-	if _, err := svc.CommitSecrets(cfg, config.RevisionAbsent, "vault-reader", true, []string{"key-id"},
+	if err := svc.CommitSecrets(cfg, config.RevisionAbsent, "vault-reader", true, []string{"key-id"},
 		map[string]string{"key-id": "synthetic-id"}, func(string) (string, error) { return migratePassphrase, nil }); err != nil {
 		t.Fatalf("CommitSecrets() = %v", err)
 	}
