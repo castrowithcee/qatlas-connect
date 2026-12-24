@@ -25,6 +25,9 @@ const (
 	// that was there before and reads the vault for the first time.
 	// Like every policy it leaves a change of extra certificates open (see ApproveConsented).
 	ApprovalSweepNewlyOpened
+	// ApprovalDirectNewlyOpened is ApprovalSweepNewlyOpened for the connection the change saved directly by name
+	// alone. It suits a form that shows only part of a connection: whatever was open before stays open.
+	ApprovalDirectNewlyOpened
 )
 
 // ApprovalSnapshot is what approval.Pending finds about a configuration, in an encrypted and unlocked vault
@@ -113,7 +116,7 @@ type ApprovalResult struct {
 
 // ApproveAfterChange approves connections in v after a change that already succeeded, by policy. candidate
 // is the configuration as saved; before is the snapshot taken before the change (used by
-// ApprovalSweepNewlyOpened only); direct names the connection saved directly by name, "" for none.
+// ApprovalSweepNewlyOpened and ApprovalDirectNewlyOpened); direct names the connection saved directly by name, "" for none.
 //
 // ApprovalSweepNewlyOpened approves every connection open now that was not open in before, except one that
 // existed then without reading the vault, and nothing when before is not Valid. ApprovalDirectOnly approves only the direct connection, only in an unlocked vault, and
@@ -148,7 +151,7 @@ func (r approvalRule) applies(v *vault.Vault) bool {
 	switch {
 	case v == nil:
 		return false
-	case r.policy == ApprovalSweepNewlyOpened:
+	case r.policy == ApprovalSweepNewlyOpened, r.policy == ApprovalDirectNewlyOpened:
 		return r.before.ok
 	case r.policy == ApprovalDirectOnly && r.direct != "":
 		state, err := v.State()

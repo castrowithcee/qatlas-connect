@@ -14,7 +14,7 @@ Wo das Terminal breit genug ist, haben die Listen der Connections, Services und 
 - `Details`: längere Listen, etwa die Targets und Tools einer Connection oder die Namen der Connections, die einen Service oder ein Credential nutzen.
 - `Roh`: der Eintrag, wie er in deiner Konfigurationsdatei steht. Er enthält nie einen Secret-Wert.
 
-Ein **Effect** ist, was ein Tool mit Daten tut, etwa lesen oder anlegen. Bei einer Connection steht unter `Tools` `alle`, wenn die Connection jedes Tool anbietet, das ihre Effects erlauben.
+Ein **Effect** ist, was ein Tool mit Daten tut, etwa lesen oder anlegen. Bei einer Connection steht unter `Tools` `alle`, wenn die Connection jedes Tool anbietet, das ihre Effects erlauben. `Auf Zeit` nennt die Tools, die sie nur bis zu einem Zeitpunkt anbietet, jedes mit der restlichen Zeit und seinem Ende. Ist es vorbei, steht das Tool hier nicht mehr. `Roh` kann es noch zeigen, weil die Datei es bis zu einem späteren Speichern behält.
 
 ## Tasten in der Seitenleiste
 

@@ -188,7 +188,7 @@ func (m *Model) pickerChoiceSubject(f field, choice string) infoSubject {
 	metadata, _ := m.cfg.ProviderMetadata(m.formProvider())
 	s := infoSubject{title: choiceText(valueText(f.label, choice))}
 	switch {
-	case f.kind == fieldToolList && (f.label == toolListLabel || f.label == blockedLabel):
+	case f.picksTools():
 		for _, tool := range metadata.Tools {
 			if tool.ID == choice {
 				s.title, s.long = tool.ID, tool.Description
@@ -197,6 +197,7 @@ func (m *Model) pickerChoiceSubject(f field, choice string) infoSubject {
 				}
 			}
 		}
+		s.long += m.limitInfo(choice)
 		return s
 	case f.label == profileLabel:
 		if profile, ok := findProfile(metadata, choice); ok {

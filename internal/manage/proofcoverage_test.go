@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -62,6 +63,17 @@ var proofProbes = map[string]func(*testing.T) proofProbe{
 		return proofProbe{dirs: []string{w.dir}, writes: true, call: func(proof AdminProof) error {
 			_, err := w.svc.DecideRequest(t.Context(), proof, RequestDecision{
 				RequestSelection: RequestSelection{Request: id}, Action: RequestAccept})
+			return err
+		}}
+	},
+	"SaveTemporaryTools": func(t *testing.T) proofProbe {
+		w := newDecisionWorld(t, true)
+		return proofProbe{dirs: []string{w.dir}, writes: true, call: func(proof AdminProof) error {
+			cfg, rev, err := w.svc.Load()
+			if err == nil {
+				_, err = w.svc.SaveTemporaryTools(proof, cfg, rev, "listed",
+					TemporaryEdit{Tool: "wiki.pages.update", Span: time.Hour})
+			}
 			return err
 		}}
 	},

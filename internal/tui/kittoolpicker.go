@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 
@@ -21,8 +22,13 @@ type toolPick struct {
 	// rowOf is the row key of the group of each tool.
 	rowOf map[string]string
 	items []kittui.ListItem
-	// notes says that the cells name a block state, which follows the ticks.
+	// notes says that the cells name a block state or a limited time, which follow the ticks.
 	notes bool
+	// limits says that a column of its own names the limited time of each tool, and inRow that the picker is the
+	// one of the temporary row.
+	limits, inRow bool
+	// drawn is when the entries were last made.
+	drawn time.Time
 }
 
 // tool is the registered tool of entry id, if any.
@@ -34,14 +40,18 @@ func (p *valuePicker) tool(id kittui.ItemID) (config.ToolMetadata, bool) {
 	return p.tools.index.metadata.Tools[i], true
 }
 
-// openToolPicker opens the tools of the tool list or the blocked row over the form, in the provider's groups,
-// which start folded, with one tick row per effect. The ticks of the blocked row block; whole groups are
-// stored as a prefix when they are kept (config.BlockedEntriesFor).
+// openToolPicker opens the tools of the tool list, the blocked or the temporary row over the form, in the
+// provider's groups, which start folded, with one tick row per effect. The ticks of the blocked row block; whole
+// groups are stored as a prefix when they are kept (config.BlockedEntriesFor). The temporary row has no ticks:
+// enter chooses a duration for the marked tool.
 func (m *Model) openToolPicker() {
 	f := m.fields[m.focus]
 	m.blockTicks, m.blockReleased = nil, nil
 	choices, marks := f.choices, maps.Clone(f.selected)
-	if f.label == blockedLabel {
+	switch f.label {
+	case temporaryLabel:
+		choices, m.pickerEdits = m.temporaryChoices(), f.marked()
+	case blockedLabel:
 		// The tools it can block are those the form does not offer now, so they are worked out on opening.
 		choices = m.blockCandidates()
 		m.pickerShown, marks = choices, m.blockedTicks(choices)
@@ -50,47 +60,76 @@ func (m *Model) openToolPicker() {
 		marks = map[string]bool{}
 	}
 	m.pickerMarks = marks
-	// The form cannot change the provider or the configuration while the picker is open, so the metadata is
-	// taken once.
-	t := &toolPick{index: m.newToolIndex(), groups: map[string]config.ToolGroup{}, rowOf: map[string]string{}}
-	blocked := m.field(blockedLabel)
-	t.notes = f.label == toolListLabel && blocked != nil && len(blocked.marked()) > 0
-	grouping := config.GroupTools(t.index.metadata, choices, tr(tToolGroupNotRegistered))
-	groups := m.registerGroups(t, grouping)
-	spec := toolListSpec()
+	t := m.newToolPick(f)
+	spec := toolListSpec(t.limits)
+	if t.inRow {
+		spec = temporaryListSpec()
+	}
 	list, err := kittui.NewList(spec, keymap, titled{translator(false), tr(tFormChooseRow, m.shownLabel(f.label))})
 	p := &valuePicker{list: list, choices: choices, tools: t}
 	if err == nil {
-		t.items = m.toolItems(p)
-		err = list.SetItems(t.items)
+		err = m.fillToolList(p)
 	}
-	if err == nil {
-		err = list.SetGroups(groups)
-	}
-	if err == nil {
-		list.SetGrouped(grouping != nil)
+	if err == nil && spec.Ticks {
 		err = list.SetTickRows(m.effectRows(p))
 	}
-	if err == nil {
+	if err == nil && spec.Ticks {
 		err = list.SetTicked(tickedIDs(choices, marks))
 	}
 	if err != nil {
 		m.pickerMarks, m.fail = nil, err.Error()
 		return
 	}
-	if grouping != nil {
-		foldToolGroups(list, len(groups))
-	}
 	list.Act(actHome)
+	if t.inRow {
+		m.markLimited(p)
+	}
 	m.valuePick = p
 	m.clearMessages()
 	m.showValuePicker()
 }
 
-// toolListSpec is the list of the tool picker: titles and dimmed IDs, with ticks, a row of all and ticking
-// while a filter is typed.
-func toolListSpec() kittui.ListSpec {
-	return kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("tool")}, {Title: columnID("ID"), Dimmed: true, Flex: true}},
+// newToolPick is what the picker of row f holds, without its groups and entries. The form cannot change the
+// provider or the configuration while the picker is open, so the metadata is taken once.
+func (m *Model) newToolPick(f field) *toolPick {
+	t := &toolPick{index: m.newToolIndex(), groups: map[string]config.ToolGroup{}, rowOf: map[string]string{},
+		inRow: f.label == temporaryLabel}
+	blocked := m.field(blockedLabel)
+	t.limits = t.inRow || f.label == toolListLabel && m.temporaryShown()
+	t.notes = t.limits || f.label == toolListLabel && blocked != nil && len(blocked.marked()) > 0
+	return t
+}
+
+// fillToolList hands the list of p its groups, folded, and its entries.
+func (m *Model) fillToolList(p *valuePicker) error {
+	grouping := config.GroupTools(p.tools.index.metadata, p.choices, tr(tToolGroupNotRegistered))
+	groups := m.registerGroups(p.tools, grouping)
+	p.tools.items = m.toolItems(p)
+	if err := p.list.SetItems(p.tools.items); err != nil {
+		return err
+	}
+	if err := p.list.SetGroups(groups); err != nil {
+		return err
+	}
+	p.list.SetGrouped(grouping != nil)
+	if grouping != nil {
+		foldToolGroups(p.list, len(groups))
+	}
+	return nil
+}
+
+// toolColumns are the titles and the dimmed IDs of the tools, with limits the limited time between them.
+func toolColumns(limits bool) []kittui.Column {
+	columns := []kittui.Column{{Title: columnID("tool")}, {Title: columnID("ID"), Dimmed: true, Flex: true, Optional: limits}}
+	if limits {
+		columns = slices.Insert(columns, 1, kittui.Column{Title: labelID(temporaryLabel)})
+	}
+	return columns
+}
+
+// toolListSpec is the list of the tool picker, with ticks, a row of all and ticking while a filter is typed.
+func toolListSpec(limits bool) kittui.ListSpec {
+	return kittui.ListSpec{Columns: toolColumns(limits),
 		Keys: listKeys(actSpace), Search: kittui.SearchAsTyped, Wrap: true, Empty: tPickNoValue,
 		NoGroup: tToolGroupNotRegistered, Title: listTitle, CloseOutside: true, Ticks: true, AllRow: true,
 		TickWhileTyping: true, Buttons: []kittui.FormButton{
@@ -147,6 +186,8 @@ func foldToolGroups(list *kittui.List, groups int) {
 func (m *Model) toolItems(p *valuePicker) []kittui.ListItem {
 	defer func() { m.blockTicks, m.blockReleased = nil, nil }()
 	t := p.tools
+	t.drawn = m.timeNow()
+	limits, blocked := m.pickerLimits(p)
 	items := make([]kittui.ListItem, len(p.choices))
 	for i, choice := range p.choices {
 		id := kittui.ItemID(strconv.Itoa(i))
@@ -154,7 +195,17 @@ func (m *Model) toolItems(p *valuePicker) []kittui.ListItem {
 		if tool, ok := p.tool(id); ok && tool.Title != "" {
 			title, rest = tool.Title, strings.TrimPrefix(rest, tool.Title+"  ")
 		}
-		items[i] = kittui.ListItem{ID: id, Cells: []string{m.logText(title), m.logText(rest)}, Group: t.rowOf[choice]}
+		cells := []string{m.logText(title), m.logText(rest)}
+		if limits != nil {
+			// The block state stands beside the limited time, whose column a narrow terminal keeps.
+			note := m.blockNote(t.index, choice)
+			if blocked[choice] && !limits.Lasting[choice] {
+				note = tr(tFormToolBlocked)
+			}
+			state := strings.Trim(limits.toolText(choice, t.inRow)+", "+strings.TrimSpace(note), ", ")
+			cells = []string{cells[0], m.logText(state), m.logText(strings.TrimSuffix(rest, note))}
+		}
+		items[i] = kittui.ListItem{ID: id, Cells: cells, Group: t.rowOf[choice]}
 	}
 	return items
 }
@@ -185,6 +236,8 @@ func (m *Model) syncToolTicks() {
 	if p == nil || p.tools == nil || m.pickerMarks == nil {
 		return
 	}
+	// A note answers the last key alone.
+	p.list.SetNote("", false)
 	ticked := map[kittui.ItemID]bool{}
 	for _, id := range p.list.Ticked() {
 		ticked[id] = true
@@ -199,6 +252,11 @@ func (m *Model) syncToolTicks() {
 	if !p.tools.notes {
 		return
 	}
+	m.syncToolItems(p)
+}
+
+// syncToolItems hands the list its cells where they changed.
+func (m *Model) syncToolItems(p *valuePicker) {
 	items := m.toolItems(p)
 	same := slices.EqualFunc(items, p.tools.items, func(a, b kittui.ListItem) bool { return slices.Equal(a.Cells, b.Cells) })
 	if !same && p.list.SetItems(items) == nil {

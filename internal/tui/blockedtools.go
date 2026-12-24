@@ -10,13 +10,13 @@ import (
 // its entries, all ticked, so marked() is the list that is saved; the picker works on the tools instead.
 func (m *Model) blockedField(entries []string) field {
 	f := field{label: blockedLabel, kind: fieldToolList, selected: map[string]bool{}}
-	m.setBlocked(&f, entries)
+	f.setEntries(entries)
 	f.hint, f.detail = tr(tFormBlockedHint), tr(tFormBlockedDetail)
 	return f
 }
 
-// setBlocked puts entries on the blocked row.
-func (m *Model) setBlocked(f *field, entries []string) {
+// setEntries puts entries on a row that lists nothing but its entries.
+func (f *field) setEntries(entries []string) {
 	f.choices, f.selected = append([]string(nil), entries...), map[string]bool{}
 	for _, entry := range entries {
 		f.selected[entry] = true

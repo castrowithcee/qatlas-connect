@@ -860,6 +860,8 @@ The vault needs a passphrase then: type it twice. Without one nothing is stored.
 </div>
 </section>
 
+{{template "temporary-tools" .}}
+
 {{template "rename-connection" .}}
 
 {{if .ShowForward}}

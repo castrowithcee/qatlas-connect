@@ -3,11 +3,12 @@ package tui
 import (
 	"errors"
 	"fmt"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 )
 
 // The active-for row of a connection form: how long an active connection stays active. It follows the state
@@ -15,17 +16,9 @@ import (
 const (
 	activeForLabel      = "active for"
 	activeForUnlimited  = "unlimited"
-	activeForCustom     = "custom"
+	activeForCustom     = manage.LimitCustom
 	customDurationLabel = "custom duration"
-	// maxCustomUnits keeps a typed duration far inside what a time can hold, so the sum cannot overflow.
-	maxCustomUnits = 36500
 )
-
-// activeForSteps are the durations the row offers besides unlimited.
-var activeForSteps = []struct {
-	text string
-	span time.Duration
-}{{"10m", 10 * time.Minute}, {"15m", 15 * time.Minute}, {"30m", 30 * time.Minute}, {"1h", time.Hour}, {"4h", 4 * time.Hour}, {"8h", 8 * time.Hour}, {"24h", 24 * time.Hour}}
 
 // timeNow is the time the form and the list judge a limit at.
 func (m *Model) timeNow() time.Time {
@@ -40,11 +33,7 @@ func (m *Model) timeNow() time.Time {
 // when saved as it is, so a connection a malformed limit locks stays locked.
 // A disabled connection starts without one: switching it on sets a new duration.
 func (m *Model) activeForField(conn config.Connection) field {
-	choices := []string{activeForUnlimited}
-	for _, step := range activeForSteps {
-		choices = append(choices, step.text)
-	}
-	choices = append(choices, activeForCustom)
+	choices := append(append([]string{activeForUnlimited}, manage.LimitSteps()...), activeForCustom)
 	// lead stands for the limit the connection already has.
 	lead := ""
 	if at, ok := conn.Until(); ok {
@@ -82,33 +71,13 @@ func (m *Model) syncActiveFor() {
 	}
 }
 
-// parseCustomDuration reads a positive duration of days, hours and minutes, such as 45m, 2h30m or 3d.
+// parseCustomDuration is manage.ParseLimit with the error in the language of the interface.
 func parseCustomDuration(text string) (time.Duration, error) {
-	var total time.Duration
-	rest := strings.ToLower(strings.TrimSpace(text))
-	for rest != "" {
-		digits := strings.IndexFunc(rest, func(r rune) bool { return r < '0' || r > '9' })
-		if digits < 1 {
-			return 0, errors.New(tr(tActiveCustomInvalid, text))
-		}
-		n, err := strconv.Atoi(rest[:digits])
-		if err != nil || n > maxCustomUnits {
-			return 0, errors.New(tr(tActiveCustomInvalid, text))
-		}
-		unit, ok := map[byte]time.Duration{'m': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour}[rest[digits]]
-		if !ok {
-			return 0, errors.New(tr(tActiveCustomInvalid, text))
-		}
-		total += time.Duration(n) * unit
-		if total > maxCustomUnits*24*time.Hour {
-			return 0, errors.New(tr(tActiveCustomInvalid, text))
-		}
-		rest = rest[digits+1:]
-	}
-	if total <= 0 {
+	span, err := manage.ParseLimit(text)
+	if err != nil {
 		return 0, errors.New(tr(tActiveCustomInvalid, text))
 	}
-	return total, nil
+	return span, nil
 }
 
 // activeUntilValue is the active_until the form saves: none unless the state is active and a duration or the
@@ -123,18 +92,15 @@ func (m *Model) activeUntilValue() (string, error) {
 		return "", nil
 	}
 	if choice == activeForCustom {
-		span, err := parseCustomDuration(m.fieldValue(customDurationLabel))
-		if err != nil {
-			return "", err
-		}
-		return config.FormatActiveUntil(m.timeNow().Add(span)), nil
+		choice = m.fieldValue(customDurationLabel)
+	} else if !slices.Contains(manage.LimitSteps(), choice) {
+		return f.keep, nil
 	}
-	for _, step := range activeForSteps {
-		if choice == step.text {
-			return config.FormatActiveUntil(m.timeNow().Add(step.span)), nil
-		}
+	span, err := parseCustomDuration(choice)
+	if err != nil {
+		return "", err
 	}
-	return f.keep, nil
+	return manage.LimitEnd(m.timeNow(), span), nil
 }
 
 // connectionStateText is the state column of the connection list: disabled, expired, active with the time

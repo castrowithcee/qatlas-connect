@@ -20,7 +20,7 @@ This form edits one connection. A **connection** joins a **service**, the progra
 - Service and Credential: choose from the ones you have.
 - Targets: `targets` and `paths`, see the pages on targets and paths.
 - Tools: `profile` and `tools`, see the page on tools.
-- Access: `access`, `effects` and `blocked`, see the page on tools.
+- Access: `access`, `effects` and `blocked`, see the page on tools, and `temporary`, see the page on tools for a limited time.
 - Advanced: `uploads` and `downloads` name local directories whose files the tools may read or write, and `forward` lists the payload secrets its tools may pass on. It stays closed while it holds nothing.
 
 ## Saving a changed name

@@ -10,8 +10,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
-// No row of the form shows the temporary tools: an edited connection keeps them, and a copy, whose approval would
-// release them unseen, starts without any.
+// A form saved without a change of them keeps the temporary tools, and a copy starts without any.
 func TestTheFormKeepsTemporaryToolsAndACopyHasNone(t *testing.T) {
 	entries := []config.TemporaryTool{{Tool: "bookstack.pages.get", Until: "2130-01-02T10:00:00Z"}}
 	m, path := timedModel(t, config.Connection{TemporaryTools: entries})
