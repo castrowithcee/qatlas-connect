@@ -48,8 +48,10 @@ type testDoneMsg struct {
 	id    int
 	class provider.Class
 	err   string
-	// server is what stands behind a failed secure connection, nil for any other outcome.
-	server *manage.ServerCheck
+	// note is the tester's own explanation of a failed class.
+	note string
+	// servers is what stands behind a failed secure connection, nil for any other outcome.
+	servers serverFindings
 }
 
 type section int
@@ -262,6 +264,8 @@ type field struct {
 	bound string
 	// pem is the text a fieldCerts row holds.
 	pem string
+	// addr marks a row of an address of a service; see addressrows.go.
+	addr *addressRow
 	// section is the form section the row belongs to ("" in a form without sections); see sections.go.
 	section string
 	// derived marks the provider row of a credential that shows a provider only because its connections
@@ -688,11 +692,15 @@ type Model struct {
 	// device is the open question whether the server is the person's own device, nil for none; see
 	// devicetrust.go.
 	device *deviceQuestion
+	// round is the pass over the addresses that asked last; the late read of any other one is dropped.
+	round *deviceRound
 
 	// targetPick is the picker of the targets a provider lists while it is open over the add menu; pickSeq
 	// numbers its reads. See targetpick.go.
 	targetPick *targetPick
-	pickSeq    int
+	// listShown is the revision the form showed when its target list or path list was opened from it.
+	listShown config.Revision
+	pickSeq   int
 
 	// wizard is the guided setup while it runs, and nil otherwise.
 	wizard *setup
@@ -763,6 +771,10 @@ type Model struct {
 	drawn, verified bool
 	// tooSmall is set while the workspace is replaced by the size notice, which has nothing to click.
 	tooSmall bool
+	// formTight tells that the rows of the form have less than formMinRows, see formTail.
+	formTight bool
+	// tailCut tells that the notes and warnings below the form are cut to one line, see formTail.
+	tailCut bool
 	// oneFooterRow keeps the footer to one line, see renderFrame.
 	oneFooterRow bool
 	// selection is the text the mouse drags over in the parts of the kit; every key ends it.
@@ -1392,7 +1404,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 			// like any other here, gated behind requireAdmin, whose "Unlock vault to continue" dialog
 			// unlocks it and starts the admin session together. The action itself writes nothing: it only
 			// rebuilds the list, now that Pending can read it.
-			return m.requireAdmin(func() tea.Cmd { return m.returnToList("") })
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.returnToList("") })
 		}
 		// On a group row enter folds; on an entry the list names it.
 		open, _ := m.list.Act(actEnter)
@@ -1856,19 +1868,19 @@ func (m *Model) saveAndLeave() tea.Cmd {
 		return m.saveGeneral(true)
 	}
 	if m.section == sectionVault {
-		return m.requireAdmin(m.saveVault)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveVault() })
 	}
 	if m.section == sectionTokens {
 		// A created token opens its own detail screen (see handleTokenAction); a refused one keeps the form.
-		return m.requireAdmin(m.createToken)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.createToken() })
 	}
 	if m.isPayloadForm() {
 		// The payload secret returns to the list itself once its commit succeeded.
-		return m.requireAdmin(m.savePayload)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.savePayload() })
 	}
 	// requireAdmin gates the whole save, guards included: a locked vault must be unlocked before
 	// guardVaultTypeChange can even check what it already holds (see requireAdmin's own comment).
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
@@ -1906,6 +1918,10 @@ func (m *Model) payloadFormKey(key tea.KeyPressMsg) tea.Cmd {
 func (m *Model) choiceChanged(previous string) tea.Cmd {
 	if m.fields[m.focus].label == profileLabel {
 		m.profileChosen()
+		return nil
+	}
+	if f := m.fields[m.focus]; f.addr != nil {
+		m.addressFormChosen(previous)
 		return nil
 	}
 	if m.refuseKeyring(previous) {
@@ -2033,6 +2049,7 @@ func (m *Model) providerChosen(previous string) {
 	if strings.TrimSpace(base.text) == "" || base.text == old.DefaultBaseURL {
 		base.text = metadata.DefaultBaseURL
 	}
+	m.rebuildAddressRows()
 	// The note row shows the note of the chosen provider, unless it holds text typed for the previous one.
 	if note := m.field(providerNoteLabel); note != nil && note.text == m.cfg.ProviderNotes[previous] {
 		note.text = oneLine(m.cfg.ProviderNotes[m.fieldValue("provider")])
@@ -2467,7 +2484,7 @@ func (m *Model) updateConfirm(key tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case keyIs(key, actYes):
 			m.approvalDetail, m.screen = "", screenList
-			return m.requireAdmin(func() tea.Cmd { return m.approveOne(name) })
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.approveOne(name) })
 		case keyIs(key, actNo) || keyIs(key, actBack):
 			m.approvalDetail, m.screen = "", screenList
 			m.say(tr(tCancelled))
@@ -2527,7 +2544,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		if yes {
 			m.tokenDetail, m.tokenReveal = "", false
 			m.screen = screenList
-			return m.requireAdmin(func() tea.Cmd { return m.revokeToken(name) })
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.revokeToken(name) })
 		}
 		// The question returns to where it was asked: the detail screen, or the list.
 		if m.tokenDetail == "" {
@@ -2560,7 +2577,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	// Deleting an entry, or a stored secret, is a managing action: requireAdmin gates the actual removal
 	// behind this window's admin session, run only once the confirmation itself is given.
 	if role != "" {
-		return m.requireAdmin(func() tea.Cmd {
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
 				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
 			}
@@ -2599,22 +2616,25 @@ func (m *Model) testConnection(name string) tea.Cmd {
 	m.clearMessages()
 
 	id := m.testID
-	tester, svc := m.tester, m.svc
+	tester, probe := m.tester, m.serverProbe(name, nil)
 	return func() tea.Msg {
 		class, err := tester(ctx, name)
 		msg := testDoneMsg{id: id, class: class}
+		var failed *provider.TestFailure
+		if errors.As(err, &failed) {
+			msg.note, err = failed.Text, nil
+		}
 		if err != nil {
 			msg.err = connectionTestError(err)
 			// A connection that waits for approval never reaches its server; where it trusts certificates,
 			// the server may show why.
 			if manage.NeedsApproval(err) {
-				if check := svc.CheckServer(ctx, name, nil); check.Changed {
-					msg.server = &check
+				if found := probe(ctx); found.trusts() {
+					msg.servers = found
 				}
 			}
 		} else if class == provider.ClassTLS {
-			check := svc.CheckServer(ctx, name, nil)
-			msg.server = &check
+			msg.servers = probe(ctx)
 		}
 		return msg
 	}
@@ -2660,19 +2680,29 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
-	m.testNote = ""
+	m.testNote = m.redactor.Apply(done.note)
 	if done.err != "" {
 		m.failTest(done)
 		return
 	}
-	if done.server != nil {
-		name := m.testName
-		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
+	if done.servers != nil {
+		if m.testScreen() && m.askDevices(m.testRound(), done.servers) {
 			return
 		}
-		m.testNote = m.serverNote(*done.server)
+		m.testNote = m.withServerNote(m.testNote, done.servers.main())
 	}
 	m.testClass = done.class
+}
+
+// withServerNote adds what was read about a certificate to the tester's own explanation, if it has one.
+func (m *Model) withServerNote(own string, f serverFinding) string {
+	switch {
+	case own == "":
+		return m.serverNote(f)
+	case f.check.Finding == provider.CertificateTrusted, f.check.Finding == provider.CertificateUnread:
+		return own
+	}
+	return own + ". " + m.serverNote(f)
 }
 
 // failTest shows why the test could not run. Where the server of a connection that waits for approval was
@@ -2680,21 +2710,26 @@ func (m *Model) finishTest(done testDoneMsg) {
 func (m *Model) failTest(done testDoneMsg) {
 	// Redaction happens before anything reaches the model, including an unexpected provider error.
 	m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
-	if done.server == nil {
+	if done.servers == nil {
 		return
 	}
-	name := m.testName
-	switch done.server.Finding {
+	if m.testScreen() && m.askDevices(m.testRound(), done.servers) {
+		m.fail = ""
+		return
+	}
+	switch f := done.servers.main(); f.check.Finding {
 	case provider.CertificateUnread:
 	case provider.CertificateTrusted:
-		m.fail = tr(trustedButOpen(*done.server), name)
+		m.fail = tr(trustedButOpen(f.check), m.testName)
 	default:
-		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
-			m.fail = ""
-			return
-		}
-		m.fail = m.serverNote(*done.server)
+		m.fail = m.serverNote(f)
 	}
+}
+
+// testRound asks about the addresses of the tested connection and tests it again.
+func (m *Model) testRound() *deviceRound {
+	name := m.testName
+	return &deviceRound{connection: name, retry: func(manage.AdminProof) tea.Cmd { return m.testConnection(name) }, cancelled: func() {}}
 }
 
 // stopTest abandons a running test. Its result is ignored when it arrives.
@@ -2994,10 +3029,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			providerField(m.cfg.Providers(), s.Provider),
 			textField("base url", s.BaseURL, false).withHint(tr(tFormBaseURLHint)).withDetail(tr(tFormBaseURLDetail)),
 			certsField(s.CACertificates))
-		if name == "" && source == "" {
-			metadata, _ := m.cfg.ProviderMetadata(fields[1].value())
-			fields[2].text = metadata.DefaultBaseURL
-		}
+		fields = m.serviceRows(fields, s, name == "" && source == "")
 		// The note belongs to the provider, not to this service; it stands here because a service is
 		// where a provider is set up.
 		fields = append(fields, textField(providerNoteLabel, m.cfg.ProviderNotes[fields[1].value()], false).
@@ -3105,16 +3137,16 @@ func (m *Model) submit() tea.Cmd {
 	if m.section == sectionVault {
 		// The vault form has no name field, and its action rows already ran on their own enter, never
 		// deferred to here; F2 saves only the two timeouts (see vaultsettings.go).
-		return m.requireAdmin(m.saveVault)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.saveVault() })
 	}
 	if m.section == sectionTokens {
 		// A token is written to the vault, not to the configuration.
-		return m.requireAdmin(m.createToken)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.createToken() })
 	}
 	if m.isPayloadForm() {
-		return m.requireAdmin(m.savePayload)
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.savePayload() })
 	}
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
@@ -3211,9 +3243,13 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
 		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
-		// No row edits the options and the addresses, so the form keeps those of the entry it started from.
+		addresses, err := m.formAddresses(provider, name, kept)
+		if err != nil {
+			return err
+		}
+		// No row edits the options, so the form keeps those of the entry it started from.
 		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
-			Addresses: kept.AddressesFor(provider), Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
+			Addresses: addresses, Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
 		}); err != nil {
 			return err
 		}
@@ -3315,7 +3351,7 @@ func (m *Model) deleteSelected() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.delete(name) })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.delete(name) })
 }
 
 func (m *Model) delete(name string) tea.Cmd {
@@ -3748,7 +3784,7 @@ func (m *Model) renderFrame() string {
 	m.syncChoice()
 	m.oneFooterRow = false
 	view := m.drawFrame()
-	if m.tooSmall {
+	if m.tooSmall || m.formTight && m.modal == nil && m.screen == screenForm {
 		m.oneFooterRow = true
 		view = m.drawFrame()
 	}
@@ -3840,8 +3876,8 @@ func (m *Model) editorView() string {
 		if m.editing != "" {
 			what = tr(tFormEdit, noun)
 		} else if m.copyFrom != "" {
-			what = tr(tFormNewFrom, noun, m.copyFrom)
-			if m.termWidth < narrowWidth {
+			what = ansi.Truncate(tr(tFormNewFrom, noun, m.copyFrom), m.usable(0), "…")
+			if m.termWidth < narrowWidth && m.height-3 >= formMinRows {
 				what = tr(tFormNewNfrom, noun, m.copyFrom)
 			}
 		} else if m.section.isPage() {
@@ -3851,8 +3887,10 @@ func (m *Model) editorView() string {
 			b.WriteString(m.setupHeading(false))
 		} else {
 			b.WriteString(m.formTitle(what) + "\n")
-			if m.height > kittui.FooterMinWorkspace {
-				b.WriteString("\n") // the smallest terminal gives the gap up, not a row
+			// The smallest terminal gives the gap up, not a row, and so does a short one for the line that names
+			// who gets the secret.
+			if m.height-3 >= formMinRows && (m.height >= noticeMinHeight || m.secretGoesTo() == "") {
+				b.WriteString("\n")
 			}
 		}
 		b.WriteString(m.otherProblems())
@@ -4676,7 +4714,7 @@ func (m *Model) cells(name string) []string {
 	case sectionServices:
 		s := m.cfg.Services[name]
 		// Masking comes first so that the log text cannot cut a credential in half and leave a part of it.
-		return []string{name, m.logText(config.MaskURL(s.BaseURL))}
+		return []string{name, m.logText(m.serviceWhere(m.cfg, s))}
 	case sectionCredentials:
 		// Where the secrets are kept decides what the credential is, so it is a column rather than
 		// something the reader has to open the form to find out.

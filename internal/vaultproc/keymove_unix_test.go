@@ -1,4 +1,4 @@
-//go:build (linux || darwin) && !legacy_vault_names
+//go:build linux || darwin
 
 package vaultproc
 
@@ -173,16 +173,14 @@ func unlockMoving(t *testing.T, tv *testVault) *vault.Vault {
 }
 
 // After an update with a handover from a vault process with kit v0.33.0, the successor holds the X25519 key.
-// The next unlock moves the vault to a post-quantum key; the successor no longer proves the vault's key, is
-// reached through the earlier recipient and locked, and the process started then holds the new key: its
-// status, a get and its lock succeed.
+// It serves what the vault on disk holds, which is no approval yet. The next unlock moves the vault to a
+// post-quantum key; the successor no longer proves the vault's key, is reached through the earlier recipient and
+// locked, and the process started then holds the new key: its status, a get and its lock succeed.
 func TestUnlockAfterAKit033HandoverReplacesTheProcess(t *testing.T) {
 	tv, pid := handedOverFromKit033(t)
 	ctx := withTimeout(t)
-	if value, found, err := tv.client(t).Get(ctx, "gh-a", "token", tv.scope); err != nil || !found ||
-		value != earlierSecret {
-		t.Fatalf("Get() from the successor = found %v, %v", found, err)
-	}
+	// The vault on disk holds no approval this release reads, so the one handed over counts for nothing.
+	wantRefused(t, tv.client(t), tv.scope, vault.ErrApprovalRequired)
 
 	v := unlockMoving(t, tv)
 	client, err := ProcessClientOf(v)
@@ -244,7 +242,7 @@ func TestProcessOfAFormerVaultKeepsItsSettingsAndTokens(t *testing.T) {
 	if _, err := vault.ReadSettings(tv.vault.Dir(), tv.key); !errors.Is(err, vault.ErrSettingsUntrusted) {
 		t.Fatalf("ReadSettings() before = %v, want ErrSettingsUntrusted", err)
 	}
-	cfg, err := processConfig(tv.vault.Dir(), tv.key, nil, filepath.Join(tv.dir, "config.yaml"), nil)
+	cfg, err := processConfig(tv.vault.Dir(), tv.key, ServeOptions{ConfigPath: filepath.Join(tv.dir, "config.yaml")})
 	if err != nil {
 		t.Fatal(err)
 	}

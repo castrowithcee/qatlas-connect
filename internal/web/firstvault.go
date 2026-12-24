@@ -62,7 +62,8 @@ func (s *Server) createFirstVault(passphrase string) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	defer s.key.Begin()()
-	return manage.CreateVault(s.vault, passphrase)
+	_, err := manage.CreateVault(s.vault, passphrase)
+	return err
 }
 
 func (s *Server) renderFirstVault(w http.ResponseWriter, data firstVaultData) {

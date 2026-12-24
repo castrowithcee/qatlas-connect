@@ -36,7 +36,7 @@ func tags(entries []Entry) string {
 }
 
 // The list shows the ten newest signed stable releases from MinVersion on, newer prereleases, and the
-// running version, across the rename: a release before it counts with its former signature. Unsigned
+// running version; a release before the rename is not offered to a later running version. Unsigned
 // releases and prereleases, drafts, older prereleases, and releases below MinVersion are left out.
 func TestListSelectionRule(t *testing.T) {
 	signer := releasetest.NewSigner(t)
@@ -69,7 +69,7 @@ func TestListSelectionRule(t *testing.T) {
 	server.Set(programRelease(t, signer, "v3.0.0"), programRelease(t, signer, "v2.2.0"))
 	entries, err = clientFor(server, signer, "v3.0.0", "").List(context.Background())
 	if err != nil || tags(entries) != "v3.0.0c" {
-		t.Fatalf("List() across the rename = %s, %v", tags(entries), err)
+		t.Fatalf("List() past the rename = %s, %v", tags(entries), err)
 	}
 }
 
@@ -155,7 +155,7 @@ func TestListStopsAtThePageLimit(t *testing.T) {
 		page := make([]map[string]any, 100)
 		for i := range page {
 			page[i] = map[string]any{"tag_name": "v3.1.0", "assets": []map[string]string{
-				{"name": archiveName(t, "v3.1.0"), "url": server.URL + selfupdatetest.RepositoryPath + "/releases/assets/1"},
+				{"name": archiveName("v3.1.0"), "url": server.URL + selfupdatetest.RepositoryPath + "/releases/assets/1"},
 				{"name": "checksums.txt", "url": server.URL + selfupdatetest.RepositoryPath + "/releases/assets/2"},
 				{"name": "checksums.txt.qconnect.sig", "url": server.URL + selfupdatetest.RepositoryPath + "/releases/assets/3"},
 			}}
@@ -189,7 +189,7 @@ func TestTargetRefusals(t *testing.T) {
 	for tag, want := range map[string]string{
 		"3.1.0":   "is not a release version",
 		"latest":  "is not a release version",
-		"v0.29.0": "older than v0.30.0",
+		"v0.29.0": "carry the former name",
 		"v3.9.0":  "does not exist",
 		"v3.4.0":  "is not signed or is incomplete and cannot be chosen",
 		"v3.5.0":  "is not signed or is incomplete and cannot be chosen",
@@ -354,19 +354,6 @@ func TestPrepareVerifiesWithoutInstallingAndInstallPreparedInstalls(t *testing.T
 	}
 }
 
-// The question before a rollback to a release before the rename says what that version works on.
-func TestTargetQuestionNamesTheStateBeforeTheMigration(t *testing.T) {
-	question := TargetQuestion("v2.2.0", false, true)
-	for _, want := range []string{"~/.qatlas/cli/", "qatlas-cli", "installed as qatlas", "qconnect is removed"} {
-		if !strings.Contains(question, want) {
-			t.Errorf("question lacks %q: %s", want, question)
-		}
-	}
-	if question := TargetQuestion("v2.2.1", false, true); strings.Contains(question, "~/.qatlas/cli/") {
-		t.Errorf("a rollback after the rename names the former state: %s", question)
-	}
-}
-
 // A rollback to LastWithoutHybridVault or older, which cannot read a vault moved to post-quantum keys, is
 // refused with that reason, the version above it and any newer one pass, and the update asks the program it
 // installs for its transition step.
@@ -381,7 +368,7 @@ func TestCheckRollbackRefusesVersionsWithoutTheHybridVault(t *testing.T) {
 	if err := CheckRollback(Target{Version: "v3.0.0"}); err != nil {
 		t.Errorf("CheckRollback of a target that is not a rollback = %v", err)
 	}
-	if args := (&Client{}).kit("qconnect").TransitionArgs; len(args) != 1 || args[0] != TransitionCommand {
+	if args := (&Client{}).kit().TransitionArgs; len(args) != 1 || args[0] != TransitionCommand {
 		t.Errorf("TransitionArgs = %v", args)
 	}
 }

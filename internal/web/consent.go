@@ -29,8 +29,7 @@ type adminGrant struct {
 	holds func() bool
 }
 
-// withAdminProof is withAdminGuard for a route that calls a core function demanding an AdminProof: the same
-// checks, the approval spent the same way, and the mutation serialized behind writeMu.
+// withAdminProof is withAdminGuard for a route that calls a core function demanding an AdminProof.
 func (s *Server) withAdminProof(next func(w http.ResponseWriter, r *http.Request, grant adminGrant)) http.HandlerFunc {
 	return s.withSessionGuard(func(w http.ResponseWriter, r *http.Request) {
 		s.writeMu.Lock()
@@ -53,19 +52,18 @@ func (s *Server) adminGrantLocked() (adminGrant, bool) {
 		return adminGrant{}, false
 	}
 	session := s.session
-	var proof manage.AdminProof
+	// A vault without a passphrase gives its proof here and has nothing to spend.
+	proof, _, err := manage.BeginAdmin(s.vault)
+	if err != nil {
+		return adminGrant{}, false
+	}
 	once := false
-	if required, _ := s.adminRequiredLocked(); required {
+	if !proof.Granted() {
 		once = s.admin.SingleUse()
 		var ok bool
 		if proof, ok = s.admin.Authorize(s.adminTimeout()); !ok {
 			return adminGrant{}, false
 		}
-	} else {
-		// A vault without a passphrase has nothing to spend, as for every other management command.
-		unprotected := manage.NewAdminSession(true, nil)
-		unprotected.Grant(0)
-		proof, _ = unprotected.Authorize(0)
 	}
 	holds := func() bool {
 		s.mu.Lock()
@@ -166,14 +164,15 @@ func (s *Server) handleConsentReturn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Notice = "Stored the consent of " + pending.credential + " for " + strings.Join(out.Connections, ", ") + "."
+	if out.Replaced {
+		data.Notice += " Note: " + manage.ReplacedConsentNote + "."
+	}
 	if len(out.MissingScopes) > 0 {
 		data.Warnings = append(data.Warnings, "The provider did not grant the scope "+
 			strings.Join(out.MissingScopes, ", ")+"; the tools that need it end with scope-missing until a consent grants it.")
 	}
-	for _, warning := range []string{out.ProcessWarning, out.LogWarning} {
-		if warning != "" {
-			data.Warnings = append(data.Warnings, warning)
-		}
+	if out.LogWarning != "" {
+		data.Warnings = append(data.Warnings, out.LogWarning)
 	}
 	s.renderConsentResult(w, http.StatusOK, data)
 }
@@ -219,14 +218,11 @@ func (s *Server) handleRevokeConsent(w http.ResponseWriter, r *http.Request, gra
 		if out.Note != "" {
 			text += "; " + out.Note
 		}
-		s.credentialFailure(w, name, withWarning(text, out.ProcessWarning))
+		s.credentialFailure(w, name, text)
 		return
 	}
 	notice := "Removed the refresh token; " + out.Note + "."
-	for _, warning := range []string{out.ProcessWarning, out.LogWarning} {
-		notice = withWarning(notice, warning)
-	}
-	s.redirectWithNotice(w, r, "/credentials/"+url.PathEscape(name), notice)
+	s.redirectWithNotice(w, r, "/credentials/"+url.PathEscape(name), withWarning(notice, out.LogWarning))
 }
 
 // credentialFailure shows the page of credential name with errText, or 404 for a credential that is gone.

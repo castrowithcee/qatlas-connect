@@ -40,49 +40,46 @@ func requireAdminTerminal() error {
 // unlock', and 'vault lock' are not management commands and run neither check: status shows no secret,
 // unlock asks for the passphrase itself, and lock only takes access away. Nor does the hidden 'vault
 // serve', which 'vault unlock' starts without a terminal.
-func requireAdmin(opts *Options) error {
+//
+// The proof it returns is what a core function demands. The passphrase is asked for once in a run: while the
+// vault stays unlocked, a later check returns the same proof.
+func requireAdmin(opts *Options) (manage.AdminProof, error) {
+	var none manage.AdminProof
 	if err := requireAdminTerminal(); err != nil {
-		return err
+		return none, err
 	}
 	secrets, err := opts.resolver()
 	if err != nil {
-		return err
+		return none, err
 	}
 	v := secrets.Vault()
-	// A resolver built directly with secret.NewWith, which only a test does, has no vault to lock; that and
-	// any vault that is not locked need no passphrase from this terminal.
-	_, locked, err := manage.AdminRequired(v)
+	proof, locked, err := manage.BeginAdmin(v)
 	if err != nil {
-		return classifyUserError(err)
+		return none, classifyUserError(err)
 	}
-	if !locked {
-		return nil
+	if proof.Granted() {
+		return proof, nil
+	}
+	if !locked && opts.admin.Granted() {
+		return opts.admin, nil
 	}
 
 	passphrase, err := readVaultPassphrase("vault passphrase: ")
 	if err != nil {
 		if errors.Is(err, vault.ErrNoTerminal) {
-			return &UsageError{&application.AdminRequiredError{}}
+			return none, &UsageError{&application.AdminRequiredError{}}
 		}
-		return err
+		return none, err
 	}
-	if err := manage.VerifyAdmin(v, passphrase); err != nil {
+	if proof, err = manage.VerifyAdmin(v, passphrase); err != nil {
 		if errors.Is(err, manage.ErrWrongPassphrase) {
-			return &UsageError{err}
+			return none, &UsageError{err}
 		}
-		return classifyUserError(err)
+		return none, classifyUserError(err)
 	}
-	if vaultProcessSupported {
+	opts.admin = proof
+	if locked && vaultProcessSupported {
 		followKeyMove(opts, v)
 	}
-	return nil
-}
-
-// adminProof is the proof a core function demands once requireAdmin passed in this run: a single use, since
-// every management command proves itself anew.
-func adminProof() manage.AdminProof {
-	session := manage.NewAdminSession(true, nil)
-	session.Grant(0)
-	proof, _ := session.Authorize(0)
-	return proof
+	return proof, nil
 }

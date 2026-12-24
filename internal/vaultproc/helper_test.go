@@ -33,10 +33,12 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 
 // helperSpec is what a helper process does.
 //
-//   - serve: listen at the channel of VaultDir below RuntimeDir (this release's when empty), with its lock,
+//   - serve: listen at the channel of VaultDir, with its lock,
 //     say "listening", answer every connection with Line, and on SIGTERM say "locked" and end.
 //   - successor: run 'qconnect vault serve --successor' for ConfigPath (see Serve), trusting the release key
-//     TrustedKey, serving ToConfig where it is set.
+//     TrustedKey.
+//   - rename: say "renaming", rename the credential Line of the vault beside ConfigPath back and forth (see
+//     runRenameHelper) and say "renamed".
 //   - exit: end at once, as a vault process that ends before it reports.
 //   - fail: report Line as the reason a vault process did not start.
 //   - environ: fix the environment as a vault process does and print it as JSON.
@@ -44,13 +46,9 @@ const helperEnv = "QCONNECT_VAULTPROC_TEST_HELPER"
 type helperSpec struct {
 	Mode       string `json:"mode"`
 	VaultDir   string `json:"vault_dir,omitempty"`
-	RuntimeDir string `json:"runtime_dir,omitempty"`
 	Line       string `json:"line,omitempty"`
 	ConfigPath string `json:"config_path,omitempty"`
 	TrustedKey string `json:"trusted_key,omitempty"`
-	// ToConfig, for successor, is the configuration the successor serves instead of ConfigPath, as after a
-	// migration.
-	ToConfig string `json:"to_config,omitempty"`
 }
 
 func TestMain(m *testing.M) {
@@ -79,9 +77,6 @@ func runHelper(spec helperSpec) int {
 			fmt.Println(err)
 			return 1
 		}
-		if spec.RuntimeDir != "" {
-			e.RuntimeDirName = spec.RuntimeDir
-		}
 		l, err := e.Listen()
 		if err != nil {
 			fmt.Println(err)
@@ -100,6 +95,8 @@ func runHelper(spec helperSpec) int {
 		select {}
 	case "successor":
 		return runSuccessorHelper(spec)
+	case "rename":
+		return runRenameHelper(spec)
 	case "exit":
 		_, _ = takeHandover()
 		return 0
@@ -337,4 +334,47 @@ func withTimeout(t *testing.T) context.Context {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
 	return ctx
+}
+
+// done fails the test unless err is nil.
+func done(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// scopeOf is the connection name that reads credential.
+func scopeOf(name, credential string) vault.Scope {
+	return vault.Scope{Connection: name, Credential: credential, Provider: "bookstack",
+		Origin: "https://" + name + ".example", Effects: []string{"read"}}
+}
+
+// runRenameHelper renames the credential of spec.Line to another name and back, as a process of its own.
+func runRenameHelper(spec helperSpec) int {
+	fmt.Println("renaming")
+	if err := renameBackAndForth(spec); err != nil {
+		fmt.Println(err)
+		return 1
+	}
+	fmt.Println("renamed")
+	return 0
+}
+
+func renameBackAndForth(spec helperSpec) error {
+	v := vault.New(filepath.Dir(spec.ConfigPath))
+	if _, err := v.Unlock(testPassphrase); err != nil {
+		return err
+	}
+	from, to := spec.Line, spec.Line+"-renamed"
+	for range 30 {
+		_, _, err := v.RenameCredential(vault.CredentialRename{From: from, To: to, CredentialID: "c0ffee", Entry: true,
+			Carry: []vault.ScopeRename{{Before: scopeOf(spec.Line, from), After: scopeOf(spec.Line, to),
+				ConnectionID: "conn-" + spec.Line}}})
+		if err != nil {
+			return err
+		}
+		from, to = to, from
+	}
+	return nil
 }

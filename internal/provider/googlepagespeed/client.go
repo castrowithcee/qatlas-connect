@@ -55,7 +55,7 @@ const userAgent = "qatlas-connect"
 // limiters holds the spacing of every key this process has used.
 var limiters = ratelimit.NewRegistry(minInterval)
 
-// transport carries every request. A nil value is Go's default transport; the package's own tests replace it.
+// transport carries every request. A nil value is the provider core's transport; the package's own tests replace it.
 var transport http.RoundTripper
 
 // Client binds one API key to the rate limit that key shares.

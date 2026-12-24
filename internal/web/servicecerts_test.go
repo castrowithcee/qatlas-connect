@@ -34,7 +34,7 @@ func TestServiceCertificatesPageSetsShowsAndRemoves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(t.Context(), cfg, v, []string{"shelf-conn"}); err != nil {
+	if _, err := approval.Approve(cfg, v, []string{"shelf-conn"}); err != nil {
 		t.Fatal(err)
 	}
 	certs := serviceCertsPEM(t)

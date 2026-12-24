@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"slices"
 	"testing"
 	"time"
@@ -51,7 +50,7 @@ func removeModel(_ *testing.T, cfg *config.Config, _ *vault.Vault) {
 }
 
 func revokeModel(t *testing.T, _ *config.Config, v *vault.Vault) {
-	if _, _, err := Revoke(context.Background(), v, []string{"wiki-write"}); err != nil {
+	if _, err := Revoke(v, []string{"wiki-write"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,7 +83,7 @@ func TestAModelLapsesTheSameForTheWarningAndTheTokenApproval(t *testing.T) {
 			if tc.before != nil {
 				tc.before(t, cfg, v)
 			}
-			if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+			if _, err := Approve(cfg, v, nil); err != nil {
 				t.Fatal(err)
 			}
 			token, err := v.CreateToken("agent", []string{"wiki-write"}, nil)

@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -86,14 +85,14 @@ func (shown OpenApprovals) covers(now OpenApprovals) bool {
 // Approve approves every open connection of shown and removes its revocable stale approvals (see
 // approval.Report.RevocableStale). Where cfg or v no longer match shown, it changes nothing and returns
 // ErrOpenApprovalsMoved.
-func (shown OpenApprovals) Approve(ctx context.Context, cfg *config.Config, v *vault.Vault) (approved []string,
-	staleRemoved int, warning string, err error) {
+func (shown OpenApprovals) Approve(cfg *config.Config, v *vault.Vault) (approved []string,
+	staleRemoved int, err error) {
 	now, err := ReadOpenApprovals(cfg, v)
 	if err != nil {
-		return nil, 0, "", err
+		return nil, 0, err
 	}
 	if !shown.covers(now) {
-		return nil, 0, "", ErrOpenApprovalsMoved
+		return nil, 0, ErrOpenApprovalsMoved
 	}
 	// No name would mean every open connection to approval.Approve.
 	if len(now.Report.Open) > 0 {
@@ -101,18 +100,14 @@ func (shown OpenApprovals) Approve(ctx context.Context, cfg *config.Config, v *v
 		for i, change := range now.Report.Open {
 			names[i] = change.Connection
 		}
-		if approved, warning, err = approval.Approve(ctx, cfg, v, names); err != nil {
-			return nil, 0, "", err
+		if approved, err = approval.Approve(cfg, v, names); err != nil {
+			return nil, 0, err
 		}
 	}
 	if stale := now.Report.RevocableStale(); len(stale) > 0 {
-		var staleWarning string
-		if staleRemoved, staleWarning, err = approval.Revoke(ctx, v, stale); err != nil {
-			return nil, 0, "", err
-		}
-		if warning == "" {
-			warning = staleWarning
+		if staleRemoved, err = approval.Revoke(v, stale); err != nil {
+			return nil, 0, err
 		}
 	}
-	return approved, staleRemoved, warning, nil
+	return approved, staleRemoved, nil
 }

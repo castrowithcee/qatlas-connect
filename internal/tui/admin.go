@@ -29,7 +29,7 @@ type adminAuth struct {
 	// from, so a cancelled check never stops on the dialog itself and never invents a different one.
 	back screen
 	// action is what requireAdmin was asked to gate; it runs only once the passphrase proves admin.
-	action func() tea.Cmd
+	action func(manage.AdminProof) tea.Cmd
 }
 
 // adminVerifiedMsg carries the outcome of checking a typed admin passphrase back into the event loop: it may
@@ -38,10 +38,11 @@ type adminAuth struct {
 type adminVerifiedMsg struct {
 	// asked is the dialog the passphrase was typed into.
 	asked  *adminAuth
+	proof  manage.AdminProof
 	err    error
 	locked bool
 	back   screen
-	action func() tea.Cmd
+	action func(manage.AdminProof) tea.Cmd
 }
 
 // requireAdmin gates a managing action behind this window's admin session. It runs action at once when
@@ -57,13 +58,16 @@ type adminVerifiedMsg struct {
 // action runs only once the right passphrase proved either. Cancelling it (esc), or simply not finishing
 // it, runs nothing: whatever screen opened it is left exactly as it was, with every unsaved field still
 // there.
-func (m *Model) requireAdmin(action func() tea.Cmd) tea.Cmd {
+//
+// action gets the proof a core function demands. It covers the action to its end, whatever the admin session
+// does meanwhile: with an admin session time of 0 no session ever holds it.
+func (m *Model) requireAdmin(action func(manage.AdminProof) tea.Cmd) tea.Cmd {
 	// A rename in flight rewrites entries and secrets that any other change could meet halfway.
 	if m.renaming {
 		m.say(tr(tChangeWait, m.busy))
 		return nil
 	}
-	required, locked, err := manage.AdminRequired(m.secrets.Vault())
+	proof, locked, err := manage.BeginAdmin(m.secrets.Vault())
 	if err != nil {
 		// Failing open here would let a managing action through without ever having checked whether the
 		// vault is even encrypted, let alone unlocked: refuse it instead, the same way every other write
@@ -71,12 +75,11 @@ func (m *Model) requireAdmin(action func() tea.Cmd) tea.Cmd {
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
 	}
-	if !required {
-		return action()
+	if proof.Granted() {
+		return action(proof)
 	}
-	if m.adminSessionActive() {
-		m.touchAdminSession()
-		return action()
+	if proof, ok := m.admin.Authorize(m.adminTimeout()); ok {
+		return action(proof)
 	}
 	m.openAdminPrompt(locked, m.screen, action)
 	return nil
@@ -86,7 +89,7 @@ func (m *Model) requireAdmin(action func() tea.Cmd) tea.Cmd {
 // check returns to; it is captured once, by requireAdmin's first call, and threaded through every retry a
 // wrong passphrase causes (see handleAdminVerified), so a retry never moves the fallback to the dialog
 // itself.
-func (m *Model) openAdminPrompt(locked bool, back screen, action func() tea.Cmd) {
+func (m *Model) openAdminPrompt(locked bool, back screen, action func(manage.AdminProof) tea.Cmd) {
 	m.dropQuestion()
 	m.adminAuth = &adminAuth{locked: locked, back: back, action: action}
 	m.screen = screenAdminAuth
@@ -134,7 +137,8 @@ func (m *Model) verifyAdminPassphrase(passphrase string, a *adminAuth) tea.Cmd {
 	m.vaultBusy = true
 	m.busy = tr(tBusyChecking)
 	return func() tea.Msg {
-		return adminVerifiedMsg{asked: a, err: manage.VerifyAdmin(v, passphrase), locked: a.locked, back: a.back, action: a.action}
+		proof, err := manage.VerifyAdmin(v, passphrase)
+		return adminVerifiedMsg{asked: a, proof: proof, err: err, locked: a.locked, back: a.back, action: a.action}
 	}
 }
 
@@ -166,11 +170,11 @@ func (m *Model) handleAdminVerified(msg adminVerifiedMsg) tea.Cmd {
 	m.screen = msg.back
 	// The passphrase may just have unlocked the vault in this window, and moved it to a post-quantum key.
 	m.noteWindowKey()
-	m.startAdminSession()
+	m.startAdminSession(msg.proof)
 	if msg.locked {
-		return tea.Batch(msg.action(), m.followKeyMove())
+		return tea.Batch(msg.action(msg.proof), m.followKeyMove())
 	}
-	return msg.action()
+	return msg.action(msg.proof)
 }
 
 // dropUnlock ends a passphrase check whose dialog was cancelled. The vault may have been unlocked all the same,
@@ -210,7 +214,7 @@ func (m *Model) adminSessionHint() string {
 	return tr(tAdminUnlocksUntil, minutes)
 }
 
-// startAdminSession begins, or renews, this window's admin session once a passphrase just proved it: through
+// startAdminSession begins, or renews, this window's admin session with the proof a passphrase just gave: through
 // requireAdmin, or through any other flow of this editor that already verifies the vault's actual passphrase
 // on its own, such as the vault form's "change passphrase" and "migrate
 // credentials.yaml" (see handleVaultAction and handleVaultPassphraseVerified in vaultsettings.go): each of
@@ -218,9 +222,9 @@ func (m *Model) adminSessionHint() string {
 // same breath would only be worse for no more security. With an admin session time of 0 the session keeps no
 // deadline, so adminSessionActive is never true and every next managing action asks again. The time is
 // read again first: the proof may just have unlocked the vault, which is what makes the stored time readable.
-func (m *Model) startAdminSession() {
+func (m *Model) startAdminSession(proof manage.AdminProof) {
 	m.RefreshAdminTimeout()
-	m.admin.Grant(m.adminTimeout())
+	m.admin.Grant(proof, m.adminTimeout())
 }
 
 // touchAdminSession renews this window's idle deadline to the admin session time from now.

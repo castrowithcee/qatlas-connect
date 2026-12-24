@@ -131,6 +131,10 @@ type Descriptor struct {
 	// has exactly one list of objects selects within that list instead and declares none.
 	DefaultFields []string  `json:"default_fields,omitempty"`
 	Examples      []Example `json:"examples"`
+	// DescribedFields names the members of the result list entries whose text the compact contract of describe
+	// prints; the others stay selectable by name. Empty prints every one. It is no part of the complete
+	// descriptor.
+	DescribedFields []string `json:"-"`
 }
 
 // Handler is the provider-independent dispatch seam used by the application core. Implementations open
@@ -160,7 +164,8 @@ type Operation struct {
 }
 
 // ConnectionTester performs a provider's smallest safe authenticated read. It is separate from the
-// operation catalog: configuring and testing a provider does not imply that an agent operation exists.
+// operation catalog: configuring and testing a provider does not imply that an agent operation exists. A
+// *provider.TestFailure as its error is a test that ran and failed; any other error kept it from running.
 type ConnectionTester func(context.Context, *config.Resolved, *secret.Resolver, *redact.Redactor) (provider.Class, error)
 
 // TargetBrowser lets a person choose the targets of a connection by reading them from the provider. It is
@@ -796,6 +801,7 @@ func (d Descriptor) clone() Descriptor {
 	if len(out.DefaultFields) == 0 {
 		out.DefaultFields = nil
 	}
+	out.DescribedFields = slices.Clone(d.DescribedFields)
 	if len(d.ImpliedFields) > 0 {
 		out.ImpliedFields = make([]ImpliedField, len(d.ImpliedFields))
 		for i, implied := range d.ImpliedFields {
@@ -884,7 +890,7 @@ func (d Descriptor) validate(provider string, serviceLevel bool) error {
 	if err := d.validateImplied(); err != nil {
 		return err
 	}
-	if err := d.validateDefaultFields(); err != nil {
+	if err := errors.Join(d.validateDefaultFields(), d.validateDescribedFields()); err != nil {
 		return err
 	}
 	for i, example := range d.Examples {

@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -100,8 +99,8 @@ func newAddressSentence(address manage.NewAddress) string {
 // renamed outside a delete this editor itself ran, which already revokes it on its own (see revokeApproval).
 // An approval of a rename made by hand stays, so that adopting the rename still finds it (see
 // approval.Report.RevocableStale). Where the file or the vault no longer matches shown, it approves nothing.
-func (m *Model) approveAll(shown manage.OpenApprovals) func() tea.Cmd {
-	return func() tea.Cmd {
+func (m *Model) approveAll(shown manage.OpenApprovals) func(manage.AdminProof) tea.Cmd {
+	return func(manage.AdminProof) tea.Cmd {
 		if m.vaultBusy {
 			m.say(tr(tVaultWriteBusy))
 			return nil
@@ -119,8 +118,8 @@ func (m *Model) approveAll(shown manage.OpenApprovals) func() tea.Cmd {
 			if changedSince(svc, base) {
 				return approvalActionMsg{changed: true}
 			}
-			approved, staleRemoved, warning, err := shown.Approve(context.Background(), cfg, v)
-			return approvalActionMsg{approved: approved, staleRemoved: staleRemoved, warning: warning, err: err,
+			approved, staleRemoved, err := shown.Approve(cfg, v)
+			return approvalActionMsg{approved: approved, staleRemoved: staleRemoved, err: err,
 				changed: err == nil && changedSince(svc, base)}
 		}
 	}

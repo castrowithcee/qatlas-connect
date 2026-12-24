@@ -30,7 +30,7 @@ func TestVaultTypeChangeRefusedWhileASecretIsStored(t *testing.T) {
 			if err != nil {
 				t.Fatalf("New() = %v", err)
 			}
-			m.startAdminSession()
+			startAdmin(t, m)
 			editEntry(t, m, "reader")
 			focusField(t, m, storageLabel)
 			selectChoice(t, m, newStorage)

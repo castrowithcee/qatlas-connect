@@ -9,12 +9,14 @@
 // server, so the credential never leaves the server the address names. Outside discovery no redirect is
 // followed.
 //
+// A calendar or address book is created, changed, or deleted only under an ID a target names.
+//
 // A connection must list the collections it may reach as calendar/ID and addressbook/ID targets, where ID is
 // the last path segment of the collection below its home set. Only listed collections are reported. Display
 // names, descriptions, and the contents of events, tasks, and contacts arrive from the server and are
 // untrusted data.
 //
-// A write is one conditional request that is never repeated and never follows a redirect. Before it, a
+// A write of an object is one conditional request that is never repeated or redirected. Before it, a
 // replacement or a delete reads the object to prove its kind and its etag, since a calendar mixes events and
 // tasks; a weak etag is compared without its W/ prefix.
 package genericdav
@@ -62,7 +64,7 @@ const (
 // there is no proactive spacing.
 var limiters = ratelimit.NewRegistry(0)
 
-// transport carries every request. A nil value is Go's default transport; the package's tests replace it.
+// transport carries every request. A nil value is the provider core's transport; the package's tests replace it.
 var transport http.RoundTripper
 
 // Client binds one account to the server of its address and the allow-list of its connection.
@@ -220,6 +222,14 @@ func Register(reg *capability.Registry) error {
 	return reg.Register(Provider,
 		capability.Operation{Descriptor: calendarsList, Handler: capability.Handler(tools.CalendarsList)},
 		capability.Operation{Descriptor: addressbooksList, Handler: capability.Handler(tools.AddressbooksList)},
+		capability.Operation{Descriptor: calendarsCreate, Handler: capability.Handler(tools.CalendarsCreate)},
+		capability.Operation{Descriptor: calendarsUpdate, Handler: capability.Handler(tools.CalendarsUpdate)},
+		capability.Operation{Descriptor: calendarsDelete, Handler: capability.Handler(tools.CalendarsDelete),
+			ConfirmationSummary: deleteSummary(calendarWrite)},
+		capability.Operation{Descriptor: addressbooksCreate, Handler: capability.Handler(tools.AddressbooksCreate)},
+		capability.Operation{Descriptor: addressbooksUpdate, Handler: capability.Handler(tools.AddressbooksUpdate)},
+		capability.Operation{Descriptor: addressbooksDelete, Handler: capability.Handler(tools.AddressbooksDelete),
+			ConfirmationSummary: deleteSummary(bookWrite)},
 		capability.Operation{Descriptor: eventsList, Handler: capability.Handler(tools.EventsList)},
 		capability.Operation{Descriptor: eventsGet, Handler: capability.Handler(tools.EventsGet)},
 		capability.Operation{Descriptor: tasksList, Handler: capability.Handler(tools.TasksList)},

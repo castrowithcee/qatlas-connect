@@ -6,7 +6,6 @@
 package tui
 
 import (
-	"context"
 	"errors"
 	"os"
 	"sort"
@@ -21,7 +20,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultmigrate"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // vaultActionMigrate is the vault form's action that carries credentials.yaml into the vault; see
@@ -97,7 +95,7 @@ func (m *Model) startVaultMigrate() tea.Cmd {
 			},
 		)
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.planVaultMigrate(entries, nil) })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.planVaultMigrate(entries, nil) })
 }
 
 // planVaultMigrateMsg carries vaultmigrate.Plan's outcome back into the event loop.
@@ -237,11 +235,10 @@ type vaultMigrateWrittenMsg struct {
 	err     error
 }
 
-// runVaultMigrateWrite writes the confirmed plan into the vault, hands it on to a vault process where one
-// runs, verifies it back, and switches every affected credential to type vault in a clone of the current
-// configuration: exactly what package vaultmigrate does for 'qconnect vault migrate' too. It runs as a
-// command: writing may do the scrypt work of the vault's very first secret, and verifying may have to read
-// it back.
+// runVaultMigrateWrite writes the confirmed plan into the vault, verifies it back, and switches every
+// affected credential to type vault in a clone of the current configuration: exactly what package vaultmigrate
+// does for 'qconnect vault migrate' too. It runs as a command: writing may do the scrypt work of the vault's very
+// first secret, and verifying may have to read it back.
 func (m *Model) runVaultMigrateWrite(offer vault.PassphraseFunc) tea.Cmd {
 	p := m.migrate
 	v := m.secrets.Vault()
@@ -254,41 +251,17 @@ func (m *Model) runVaultMigrateWrite(offer vault.PassphraseFunc) tea.Cmd {
 	m.screen = screenForm
 	return func() tea.Msg {
 		var warning string
-		err := vaultmigrate.Write(v, cfg, p.plan, offer, vaultMigrateSync(svc, &warning))
+		err := vaultmigrate.Write(v, cfg, p.plan, offer)
 		if err == nil {
 			err = vaultmigrate.Verify(v, p.plan)
 		}
 		if err == nil {
 			err = vaultmigrate.SwitchCredentials(store, cfg, base, p.switched)
 			if err == nil {
-				if logged := svc.RecordConnections(previous, cfg); logged != "" {
-					if warning != "" {
-						warning += "; "
-					}
-					warning += logged
-				}
+				warning = svc.RecordConnections(previous, cfg)
 			}
 		}
 		return vaultMigrateWrittenMsg{cfg: cfg, warning: warning, err: err}
-	}
-}
-
-// vaultMigrateSync hands the entries a migrate action just wrote on to a vault process that holds the
-// vault unlocked outside this run, exactly the way 'qconnect vault migrate' does for the same plan, through the
-// same manage.Service.SyncVaultProcess every other vault write in this editor uses: a process that
-// cannot be reached at all, is not running, or this platform runs none, needs nothing said. Any other
-// failure is worth a warning, written to *warning rather than printed, since this editor has no terminal of
-// its own to print to: the vault already holds the change and keeps it.
-func vaultMigrateSync(svc *manage.Service, warning *string) vaultmigrate.Sync {
-	return func(plan []vaultmigrate.Entry) {
-		*warning = svc.SyncVaultProcess(context.Background(), func(ctx context.Context, client *vaultproc.Client) error {
-			for _, p := range plan {
-				if err := client.Set(ctx, p.Name, p.Role, p.Value); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
 	}
 }
 

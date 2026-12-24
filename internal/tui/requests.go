@@ -361,13 +361,12 @@ type requestDecisionMsg struct {
 // decideRequest decides through the admin session like every managing action. The core's check of the
 // admin proof stays the authority; this only asks for the passphrase when an encrypted vault needs one.
 func (m *Model) decideRequest(in manage.RequestDecision) tea.Cmd {
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 		if m.vaultBusy {
 			m.say(tr(tVaultWriteBusy))
 			return nil
 		}
-		// requireAdmin has just proven the passphrase; with an admin session time of 0 no session holds it.
-		proof, svc := freshProof(), m.svc
+		svc := m.svc
 		m.vaultBusy = true
 		m.writes++
 		m.busy = tr(tBusyDecidingRequest)
@@ -413,6 +412,7 @@ func (m *Model) handleRequestDecision(msg requestDecisionMsg) tea.Cmd {
 	}
 	m.refreshRequests()
 	m.closeRequest()
+	m.closePick()
 	cmd := m.returnToList("")
 	status := ""
 	switch res.Action {

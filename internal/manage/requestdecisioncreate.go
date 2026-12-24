@@ -87,8 +87,7 @@ func (s *Service) CloseConnectionRequest(proof AdminProof, request, saved string
 	if s.surface != connlog.SurfaceTUI {
 		return RequestDecisionResult{}, decisionError(RequestCodeUnavailable, "a request to create a connection is accepted in the TUI")
 	}
-	required, _, err := AdminRequired(s.vault())
-	if err != nil || required && !proof.granted {
+	if demandProof(s.vault(), proof) != nil {
 		return RequestDecisionResult{}, decisionError(RequestCodeAdminRequired, "deciding a request needs the vault passphrase first")
 	}
 	cfg, _, err := s.store.LoadVersioned()

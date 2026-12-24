@@ -284,8 +284,8 @@ func validTeamLabel(label string) bool {
 	return true
 }
 
-// transport carries every kChat request. A nil value is Go's default transport; the package's own tests
-// replace it with a local fake.
+// transport carries every kChat request. A nil value is the provider core's transport; the package's own
+// tests replace it with a local fake.
 var transport http.RoundTripper
 
 // uncertain is appended to a failure of the send operation whose request may have reached kChat: the

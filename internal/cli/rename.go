@@ -114,7 +114,7 @@ func runRename(c *cobra.Command, opts *Options, reg *capability.Registry, kind, 
 	// without it and reads no locked vault.
 	admin := !dryRun || checkInteractive()
 	if admin {
-		if err := requireAdmin(opts); err != nil {
+		if _, err := requireAdmin(opts); err != nil {
 			return err
 		}
 	}

@@ -3,12 +3,13 @@ description: >
   Describes the Calendar and contacts (other provider) provider: CalDAV and CardDAV access to any server by its
   address with a user name and a password or app password, how the address is discovered and when a redirect
   is followed, what does not work, the calendar and address book allow-list, the tools for calendars, address
-  books, events, tasks, and contacts with their effect and confirmation, the profiles, how events, tasks, and
-  contacts are written and what a replacement loses, the limits, and the error classes.
+  books, events, tasks, and contacts with their effect and confirmation, the profiles, how calendars and address
+  books are managed, how events, tasks, and contacts are written and what a replacement loses, the limits, and
+  the error classes.
 type: knowledge
 edit: shared
 created: 2026-12-18
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Calendar and contacts (other provider)
@@ -16,8 +17,8 @@ updated: 2026-12-23
 The provider `dav` connects calendars, tasks, and contacts of any server that offers CalDAV or CardDAV, the way a phone
 does under "Other". You give the address your provider names for the service, a user name, and a password or app
 password. Qatlas finds the calendars and address books itself. It lists the calendars and address books a connection
-allows, reads the events, tasks, and contacts in them, and creates, replaces, and deletes them. Every change needs
-confirmation. In German the editor shows the name "Kalender und Kontakte (anderer Anbieter)".
+allows, creates, changes, and deletes them, and does the same with the events, tasks, and contacts in them. Every
+change needs confirmation. In German the editor shows the name "Kalender und Kontakte (anderer Anbieter)".
 
 [Set up Calendar and contacts (other provider)](setup.md) covers the values, rights, and errors.
 
@@ -133,6 +134,9 @@ untrusted data. There is no paging and no search.
 | `dav.contacts.create` | create | a new contact |
 | `dav.contacts.update` | update | replaces one contact |
 | `dav.contacts.delete` | delete | removes one contact for good |
+| `dav.calendars.create`, `dav.address-books.create` | create | a new calendar or address book |
+| `dav.calendars.update`, `dav.address-books.update` | update | its name, description, and (calendar) color |
+| `dav.calendars.delete`, `dav.address-books.delete` | delete | removes it and everything in it for good |
 
 Every change needs `confirm: true`; without it nothing is sent. A delete is offered only when the connection's `tools`
 list names it, in no profile.
@@ -140,15 +144,32 @@ list names it, in no profile.
 | Profile | Tools |
 | --- | --- |
 | `read` (recommended) | the eight read tools |
-| `events` | the read tools, `events.create`, `events.update` |
-| `tasks` | the read tools, `tasks.create`, `tasks.update` |
-| `contacts` | the read tools, `contacts.create`, `contacts.update` |
+| `events` | the read tools, `events.create`, `.update`, `calendars.create`, `.update` |
+| `tasks` | the read tools, `tasks.create`, `.update`, `calendars.create`, `.update` |
+| `contacts` | the read tools, `contacts.create`, `.update`, `address-books.create`, `.update` |
 
 Tasks take `state` (`open` or `completed`), `due_from`, `due_to`, and `limit` (50 by default, at most 200). A calendar
 that reports no component list accepts every component, so only a reported list without `VTODO` refuses the task tools.
 
 An ID of an event, task, or contact may reach 255 bytes. An entry in a list whose ID cannot be addressed is left out of
 the list; an entry that lies outside the collection ends the call as an invalid response.
+
+## Managing calendars and address books
+
+These tools work only on an ID that a `calendar/ID` or `addressbook/ID` target names; no tool changes targets. To
+create one, a person adds the target first, then the agent calls `create` with that ID. A new collection needs a
+`name` (256 bytes) and takes a `description` (1024 bytes) and, for a calendar, a `color`. An existing collection
+with the ID is never overwritten. `update` changes only what the call names; an empty `description` removes it, and
+a partly refused change is reported.
+
+`delete` removes the collection with **all** its entries. CalDAV and CardDAV report no number of entries. It takes
+`name`, the current display name as the list tool reports it (empty if there is none), and the confirmation shows
+it. A different name deletes nothing; the current one is returned in the `provider` field. The calendar the server
+marks as default for invitations is not deleted, as far as its scheduling inbox in the calendar home names it.
+
+Each call first lists the home set, proves that the ID is there (or, for `create`, is not) and of the right kind,
+and then sends one request. Between the two another client can change the collection. A server may not offer these
+functions; the call then says so.
 
 ## Writing events, tasks, and contacts
 
@@ -242,7 +263,6 @@ of `dav-contacts`. Qatlas bounds them and never renders, follows, or executes an
 
 ## Boundary
 
-This provider lists calendars and address books, reads events, tasks, and contacts, and creates, replaces, and deletes
-them. It does not create, change, or delete a calendar or an address book, does not write raw iCalendar or vCard text,
-does not follow a redirect outside discovery, and does not accept a free URL, method, or header from a tool argument.
-A write is one request, never repeated. The address is set by a person, never by an agent.
+This provider does not share a calendar or address book, does not change targets, does not write raw iCalendar or
+vCard text, does not follow a redirect outside discovery, and does not accept a free URL, method, or header from a
+tool argument. A write is one request, never repeated. The address is set by a person, never by an agent.

@@ -11,9 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
-	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
@@ -28,15 +26,6 @@ type vaultProcessStartedMsg struct {
 	// rekeyed is the id of a vault process locked first because it held the key from before the vault moved
 	// to a post-quantum key, 0 if none was.
 	rekeyed int
-	// earlier are the ids of vault processes of the release before qatlas-connect that were ended first.
-	earlier []int
-}
-
-// endEarlierFn ends the vault processes of the release before qatlas-connect that hold the vault
-// unlocked: manage.Service.EndEarlierProcesses for a real run. A test replaces it, since only a helper
-// process of that release can stand in for one and no such helper exists in this package.
-var endEarlierFn = func(ctx context.Context, svc *manage.Service, v *vault.Vault) ([]int, error) {
-	return svc.EndEarlierProcesses(ctx, v)
 }
 
 // startVaultProcessFn is what startVaultProcess calls to actually hand the vault to a new vault process
@@ -52,7 +41,7 @@ var startVaultProcessFn = vaultproc.StartProcess
 // runs no vault process at all, so the caller never has to ask vaultproc.Supported itself. A process already
 // running elsewhere, or none running yet because this platform never starts one, stays silent; any other
 // failure becomes a warning with secret.VaultProcessRemedy, never with a secret value, the same rule
-// manage.Service.SyncVaultProcess and LockVaultProcess already follow.
+// manage.Service.LockVaultProcess already follows.
 func (m *Model) startVaultProcess() tea.Cmd {
 	if !vaultproc.Supported {
 		return nil
@@ -92,18 +81,12 @@ func (m *Model) startVaultProcess() tea.Cmd {
 		} else if !errors.Is(err, vaultproc.ErrNotRunning) {
 			return vaultProcessStartedMsg{err: err}
 		}
-		// This release cannot ask a vault process of the earlier one; it is ended before a new one starts,
-		// so the vault is never held by two processes.
-		earlier, err := endEarlierFn(context.Background(), m.svc, v)
-		if err != nil {
-			return vaultProcessStartedMsg{err: err, ended: ended, earlier: earlier}
-		}
 		snap, err := v.Snapshot()
 		if err != nil {
-			return vaultProcessStartedMsg{err: err, ended: ended, earlier: earlier}
+			return vaultProcessStartedMsg{err: err, ended: ended}
 		}
 		status, err := startVaultProcessFn(context.Background(), configPath, snap, client)
-		return vaultProcessStartedMsg{err: err, pid: status.PID, ended: ended, rekeyed: rekeyed, earlier: earlier}
+		return vaultProcessStartedMsg{err: err, pid: status.PID, ended: ended, rekeyed: rekeyed}
 	}
 }
 
@@ -148,8 +131,6 @@ func (m *Model) vaultLockAsk() ask {
 // vaultLockedMsg carries the outcome of locking the vault back into the event loop.
 type vaultLockedMsg struct {
 	err error
-	// earlier are the ids of vault processes of the release before qatlas-connect that were ended.
-	earlier []int
 }
 
 // beginVaultLock runs the three things 'ctrl+l' answered "y" does: locks the vault process that
@@ -170,11 +151,8 @@ func (m *Model) beginVaultLock() tea.Cmd {
 		// The machine key goes first, so no call opens the vault again once its vault process is locked.
 		keyErr := v.RemoveMachineKey()
 		_, err := vaultproc.LockProcess(context.Background(), v)
-		// Locking only takes access away, so a vault process of the earlier release is ended whatever became
-		// of this release's own, as 'qconnect vault lock' does.
-		earlier, endErr := endEarlierFn(context.Background(), m.svc, v)
 		v.Forget()
-		return vaultLockedMsg{err: errors.Join(err, endErr, keyErr), earlier: earlier}
+		return vaultLockedMsg{err: errors.Join(err, keyErr)}
 	}
 }
 
@@ -195,6 +173,6 @@ func (m *Model) handleVaultLocked(msg vaultLockedMsg) tea.Cmd {
 		m.fail = tr(tVaultProcessNotLocked, m.redactor.Apply(msg.err.Error()), secret.VaultProcessRemedy(msg.err))
 		return nil
 	}
-	m.done(strings.Join(append([]string{tr(tVaultNowLocked)}, earlierEndedText(msg.earlier)...), "; "))
+	m.done(tr(tVaultNowLocked))
 	return nil
 }

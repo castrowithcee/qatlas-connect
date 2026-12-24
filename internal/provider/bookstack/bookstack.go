@@ -648,7 +648,7 @@ func Open(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolv
 	}, nil
 }
 
-// transport carries every request. A nil value is Go's default transport; tests replace it.
+// transport carries every request. A nil value is the provider core's transport; tests replace it.
 var transport http.RoundTripper
 
 // baseOf accepts an https URL of a BookStack instance, optionally below an installation path, never with
