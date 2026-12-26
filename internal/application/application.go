@@ -1206,7 +1206,7 @@ func (c *Core) respond(descriptor capability.Descriptor, resolved *config.Resolv
 	if err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)
 	}
-	normalized = redactValue(c.redactor, normalized)
+	normalized = redactResult(c.redactor, descriptor.OutputSchema, normalized)
 	if err := validateOutput(descriptor.OutputSchema, normalized); err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)
 	}
@@ -1697,25 +1697,6 @@ func normalize(value any) (any, error) {
 		return nil, err
 	}
 	return normalized, nil
-}
-
-func redactValue(redactor *redact.Redactor, value any) any {
-	if redactor == nil {
-		return value
-	}
-	switch value := value.(type) {
-	case string:
-		return redactor.Apply(value)
-	case []any:
-		for i := range value {
-			value[i] = redactValue(redactor, value[i])
-		}
-	case map[string]any:
-		for key := range value {
-			value[key] = redactValue(redactor, value[key])
-		}
-	}
-	return value
 }
 
 // checkSecretRefs verifies every secret reference argument of the request against the connection and returns
