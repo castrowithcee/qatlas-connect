@@ -1,19 +1,19 @@
 ---
 title: Set up the vault
 order: 3
-keywords: [first start, set up vault, vault, passphrase, welcome, later]
+keywords: [first start, set up vault, vault, passphrase, recovery key, welcome, later]
 screens: [dialog:FirstVaultTitle, dialog:FirstPassphraseTitle]
 ---
 # Set up the vault
 
-**A forgotten passphrase cannot be recovered.** You would have to get every password and key anew from its service. Keep it in a safe place outside this computer.
+**If you lose the passphrase and the recovery key, you can no longer get at the contents of the vault.** What you no longer have, you would have to get anew from its service. Keep both in a safe place outside this device.
 
 This comes when the program starts and there is no vault yet. The **vault** is a protected folder on this device that keeps your logins, such as passwords and keys, **encrypted**: without the passphrase nobody can read them. A **passphrase** is a long password that you choose. Several unrelated words are easy to remember and hard to guess.
 
 ## Your answers
 
 - {enter} goes on to the passphrase. Type it, press {enter}, then type the same once more. It stays hidden.
-- After that the vault exists, still empty, and the guided setup of your first connection starts.
+- After that the vault exists, still empty, and you see its **recovery key** once. With it you replace a forgotten passphrase. Write it down and answer with {yes}. Then the guided setup of your first connection starts.
 - An empty line or two different entries are refused and nothing is created.
 - {back} leaves this. No vault is created.
 

@@ -41,7 +41,7 @@ func TestFirstStartSetsUpTheVaultAndOffersTheSetup(t *testing.T) {
 	if m.screen != screenFirstVault {
 		t.Fatalf("screen = %v, want the introduction", m.screen)
 	}
-	for _, want := range []string{"set up the vault", "cannot be recovered"} {
+	for _, want := range []string{"set up the vault", "recovery key", "If you lose both"} {
 		if view := ansi.Strip(m.render()); !strings.Contains(view, want) {
 			t.Errorf("introduction lacks %q:\n%s", want, view)
 		}

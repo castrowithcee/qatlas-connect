@@ -654,8 +654,11 @@ type Model struct {
 	firstStart bool
 	firstVault *firstVault
 	vaultBusy  bool
-	// newVault is set while a write that may create the vault awaits its hand-off (see handOverNewVault).
-	newVault bool
+	// newVault is the passphrase of the vault a write in flight may create, for its recovery key and its hand-off
+	// (see handOverNewVault); empty for none.
+	newVault string
+	// recovery is the open view of a new recovery key, nil for none.
+	recovery *recoveryView
 	// vaultVisit counts every time a form or a section is left, so a passphrase check started in the vault form
 	// can tell that its form was left meanwhile.
 	vaultVisit int

@@ -54,7 +54,9 @@ type vaultActionMsg struct {
 	proof    manage.AdminProof
 	err      error
 	procNote string
-	// next runs after the action succeeded, nil for nothing.
+	// passphrase is the first one the vault just got, which makes its recovery key; empty where it had one.
+	passphrase string
+	// next runs after the action succeeded and the recovery key was shown, nil for nothing.
 	next func() tea.Cmd
 }
 
@@ -343,7 +345,7 @@ func (m *Model) runVaultEncrypt(passphrase string, next func() tea.Cmd) tea.Cmd 
 			return vaultActionMsg{action: vaultActionEncrypt, err: err}
 		}
 		return vaultActionMsg{action: vaultActionEncrypt, proof: proof, procNote: joinNotes(approveOnEncrypt(proof, store, v), v.EarlierVaults()),
-			next: next}
+			passphrase: passphrase, next: next}
 	}
 }
 
@@ -401,17 +403,18 @@ func (m *Model) handleVaultAction(msg vaultActionMsg) tea.Cmd {
 		m.startAdminSession(msg.proof)
 	}
 
-	var handOver tea.Cmd
-	if msg.err == nil && msg.action == vaultActionCreate {
-		handOver = m.handOverVault()
+	var recovery tea.Cmd
+	if msg.err == nil && msg.passphrase != "" {
+		var handOver func() tea.Cmd
+		if msg.action == vaultActionCreate {
+			handOver = m.handOverVault
+		}
+		recovery = m.makeRecoveryKey(msg.passphrase, handOver, msg.next)
 	}
-	if msg.err == nil && msg.next != nil {
-		return tea.Batch(handOver, msg.next())
-	}
-	if m.section != sectionVault || m.screen != screenForm {
-		return nil
+	if msg.next != nil || m.section != sectionVault || m.screen != screenForm {
+		return recovery
 	}
 	// The action changed the vault's state; the form is rebuilt so its rows, the action rows included, show
 	// what applies now. openVaultForm never clears status or fail, so the outcome just set above survives.
-	return m.openVaultForm()
+	return tea.Batch(recovery, m.openVaultForm())
 }

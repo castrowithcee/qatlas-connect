@@ -185,6 +185,7 @@ func TestVaultActionClicksAskFirstAndLeakNoPassphrase(t *testing.T) {
 		pump(t, m, "enter")
 		keep()
 	}
+	key := keepRecoveryKey(t, m)
 	if m.fail != "" || m.vaultState() == vault.StateUnencrypted || m.screen != screenForm {
 		t.Fatalf("encrypting: fail %q state %v screen %v", m.fail, m.vaultState(), m.screen)
 	}
@@ -206,6 +207,10 @@ func TestVaultActionClicksAskFirstAndLeakNoPassphrase(t *testing.T) {
 			return err
 		}
 		data, err := os.ReadFile(path)
+		// A key that was not shown is empty, which every file contains.
+		if strings.Contains(string(data), key) {
+			t.Errorf("the recovery key was not shown, or stands in %s", filepath.Base(path))
+		}
 		seen.Write(data)
 		return err
 	}))

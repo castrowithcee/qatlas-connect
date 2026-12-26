@@ -123,6 +123,8 @@ type Server struct {
 	pendingNotice string
 	// offerFirstVault is set at coupling and spent by the first view (see firstvault.go).
 	offerFirstVault bool
+	// recoveryKey is the recovery key that waits for its confirmation, nil for none (see recoverykey.go).
+	recoveryKey *waitingRecoveryKey
 	// consent is the one consent this run waits for, started by the coupled session (see consent.go).
 	consent *pendingConsent
 
@@ -232,7 +234,7 @@ func (s *Server) parseTemplates() error {
 	}
 	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
 		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + storageTemplates + addressTemplates +
-			findingTemplates + consentTemplates + firstVaultTemplates + temporaryTemplates)
+			findingTemplates + consentTemplates + firstVaultTemplates + recoveryKeyTemplates + temporaryTemplates)
 	return err
 }
 
@@ -311,7 +313,7 @@ func (s *Server) stop() {
 	s.session = ""
 	s.csrf = ""
 	s.admin.End()
-	s.notices, s.pendingNotice = nil, ""
+	s.notices, s.pendingNotice, s.recoveryKey = nil, "", nil
 	consent := s.consent
 	s.consent = nil
 	s.mu.Unlock()
@@ -349,28 +351,30 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("POST "+targetListPath, s.withTargetGuard(s.handleTargetList))
 	mux.HandleFunc("POST "+targetResolvePath, s.withTargetGuard(s.handleTargetResolve))
 	mux.HandleFunc("POST /admin", s.withSessionGuard(s.handleAdminAuth))
-	mux.HandleFunc("GET "+firstVaultPath, s.withSession(s.handleFirstVaultForm))
+	mux.HandleFunc("GET "+firstVaultPath, s.withPage(s.handleFirstVaultForm))
 	mux.HandleFunc("POST "+firstVaultPath, s.withSessionGuard(s.handleCreateFirstVault))
-	mux.HandleFunc("GET /credentials/new", s.withSession(s.handleNewCredentialForm))
+	mux.HandleFunc("GET "+recoveryKeyPath, s.withSession(s.handleRecoveryKey))
+	mux.HandleFunc("POST "+recoveryKeyPath, s.withSessionGuard(s.handleRecoveryKeyKept))
+	mux.HandleFunc("GET /credentials/new", s.withPage(s.handleNewCredentialForm))
 	mux.HandleFunc("POST /credentials/new", s.withAdminProof(s.handleCreateCredential))
-	mux.HandleFunc("GET /credentials/new/payload", s.withSession(s.handleNewPayloadForm))
+	mux.HandleFunc("GET /credentials/new/payload", s.withPage(s.handleNewPayloadForm))
 	mux.HandleFunc("POST /credentials/new/payload", s.withAdminProof(s.handleCreatePayload))
-	mux.HandleFunc("GET /credentials/{name}", s.withSession(s.handleCredentialForm))
+	mux.HandleFunc("GET /credentials/{name}", s.withPage(s.handleCredentialForm))
 	mux.HandleFunc("POST /credentials/{name}/payload", s.withAdminProof(s.handleSavePayload))
 	mux.HandleFunc("POST /credentials/{name}/role", s.withAdminProof(s.handleReplaceRole))
 	mux.HandleFunc("POST /credentials/{name}/consent", s.withAdminProof(s.handleStartConsent))
 	mux.HandleFunc("POST /credentials/{name}/revoke", s.withAdminProof(s.handleRevokeConsent))
-	mux.HandleFunc("GET /credentials/{name}/rename", s.withSession(s.handleRenameCredentialPlan))
+	mux.HandleFunc("GET /credentials/{name}/rename", s.withPage(s.handleRenameCredentialPlan))
 	mux.HandleFunc("POST /credentials/{name}/rename", s.withAdminProof(s.handleRenameCredentialConfirm))
-	mux.HandleFunc("GET /connections/new", s.withSession(s.handleConnectionsNew))
-	mux.HandleFunc("GET /connections/new/review", s.withSession(s.handleConnectionReview))
+	mux.HandleFunc("GET /connections/new", s.withPage(s.handleConnectionsNew))
+	mux.HandleFunc("GET /connections/new/review", s.withPage(s.handleConnectionReview))
 	mux.HandleFunc("POST /connections/new/review", s.withAdminProof(s.handleCreateConnection))
-	mux.HandleFunc("GET /connections/{name}", s.withSession(s.handleConnectionResult))
+	mux.HandleFunc("GET /connections/{name}", s.withPage(s.handleConnectionResult))
 	mux.HandleFunc("POST /connections/{name}/forward", s.withAdminProof(s.handleSetForward))
 	mux.HandleFunc("POST /connections/{name}/temporary", s.withAdminProof(s.handleSetTemporary))
-	mux.HandleFunc("GET /connections/{name}/rename", s.withSession(s.handleRenameConnectionPlan))
+	mux.HandleFunc("GET /connections/{name}/rename", s.withPage(s.handleRenameConnectionPlan))
 	mux.HandleFunc("POST /connections/{name}/rename", s.withAdminProof(s.handleRenameConnectionConfirm))
-	mux.HandleFunc("GET "+findingPlanPath, s.withSession(s.handleFindingPlan))
+	mux.HandleFunc("GET "+findingPlanPath, s.withPage(s.handleFindingPlan))
 	mux.HandleFunc("POST "+findingRunPath, s.withAdminProof(s.handleFindingRun))
 	mux.HandleFunc("POST /connections/{name}/test", s.withSessionGuard(s.handleTestConnection))
 	return s.withSecurityHeaders(s.withLocalBoundary(s.withVaultRule(s.belowRunPath(mux))))
@@ -437,6 +441,10 @@ func (s *Server) withLocalBoundary(next http.Handler) http.Handler {
 func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && s.validSession(cookie.Value) {
 		s.touchAdminIfActive()
+		if s.recoveryKeyWaits() {
+			s.redirect(w, r, recoveryKeyPath)
+			return
+		}
 		if s.takeFirstVaultOffer() && manage.VaultMissing(s.vault) {
 			s.redirect(w, r, firstVaultPath)
 			return
@@ -579,6 +587,7 @@ func (s *Server) renderOverview(w http.ResponseWriter, r *http.Request, adminErr
 		VaultKept:          manage.VaultKept(context.Background(), s.vault),
 		AdminRemainingText: remaining,
 		AdminError:         adminError,
+		HasRecoveryKey:     s.vault != nil && s.vault.HasRecoveryKey(),
 		Notice:             s.takeNotice(r),
 		CSRF:               csrf,
 		CredentialsUsable:  s.svc != nil && s.secrets != nil,

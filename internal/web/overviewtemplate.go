@@ -34,7 +34,7 @@ var overviewTemplate = strings.TrimSpace(`
 <div class="field">
 <label for="admin-passphrase">Vault passphrase</label>
 <input id="admin-passphrase" type="password" name="passphrase" autocomplete="off"{{if .AdminError}} aria-invalid="true" aria-describedby="admin-passphrase-error"{{end}}>
-{{if .AdminError}}<p class="field-error" id="admin-passphrase-error">{{.AdminError}}</p>{{end}}
+{{if .AdminError}}<p class="field-error" id="admin-passphrase-error">{{.AdminError}}{{if .HasRecoveryKey}}. If you forgot it, set a new one with your recovery key: run <code>qconnect vault passphrase --recovery-key</code> in a terminal.{{end}}</p>{{end}}
 </div>
 <button type="submit">Approve</button>
 </form>

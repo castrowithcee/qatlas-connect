@@ -10,6 +10,8 @@ func (m *Model) quitBlocker() (textID, bool) {
 		return tQuitWaitUpdate, true
 	case m.payloadSaving, m.wizard != nil && m.wizard.saving, m.writes > 0:
 		return tQuitWaitSave, true
+	case m.recovery != nil:
+		return tQuitWaitRecovery, true
 	}
 	return "", false
 }

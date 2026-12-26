@@ -6,13 +6,13 @@ screens: [dialog:VaultOfferTitle, dialog:VaultEncryptingTitle, dialog:VaultNewTi
 ---
 # Set or change the passphrase
 
-**A forgotten passphrase cannot be recovered.** You would have to get every secret in the vault anew. Write it down in a safe place before you go on. Several unrelated words are easier to remember than signs and harder to guess than one word.
+**Only the recovery key replaces a forgotten passphrase.** Without both you would have to get every secret in the vault anew. Write the passphrase down in a safe place before you go on. Several unrelated words are easier to remember than signs and harder to guess than one word.
 
 ## The first secret
 
 `Set a passphrase for the vault?` comes when the first secret is about to go into the vault. There is no vault without a passphrase.
 
-- A passphrase and {enter}, then the same once more: the vault is encrypted and the secret is stored.
+- A passphrase and {enter}, then the same once more: the vault is encrypted and the secret is stored. After that you see the recovery key once.
 - {enter} on an empty line: the entry is refused and nothing is stored.
 - {back}: nothing is stored.
 
@@ -20,7 +20,7 @@ screens: [dialog:VaultOfferTitle, dialog:VaultEncryptingTitle, dialog:VaultNewTi
 
 A vault of an earlier version may still have no passphrase. It then hands out and stores no secret, and calls that need one fail. That is why `Set a passphrase for the vault` comes as soon as the program starts, and whenever something is about to store or remove a secret in the vault.
 
-- A new passphrase and {enter}, then the same once more: everything in the vault is encrypted and no secret is lost. What you had started then goes on.
+- A new passphrase and {enter}, then the same once more: everything in the vault is encrypted and no secret is lost. Then you see the recovery key once, and after your answer what you had started goes on.
 - {back}: everything stays as it is. You can go on looking around and set the passphrase later.
 
 The connections that read from the vault now are approved at the same time. A connection with an extra certificate is approved only when the device is in your own network and matches that certificate. Otherwise it stays open, and the message says why and what to do next. To look through them first, go back with {back} and open the area Connections. Agents can use the vault afterwards, once you run `qconnect vault unlock` in a terminal. Readable copies of the vault in `backups/` are deleted then, or the next time you unlock with the passphrase, and the message says how many. A copy made elsewhere, such as a backup, stays readable.
@@ -33,6 +33,6 @@ If an earlier encrypted vault lay beside the readable secrets, it is not lost. T
 - `New vault passphrase` asks for the new one, and `Confirm the vault passphrase` for the same once more. If the two differ, nothing is changed and you start again with the first.
 - {back} in any of these steps keeps the old passphrase.
 
-After the change the vault is locked for agents until you unlock it with {lock}. Only with `keep unlocked` on does it open again by itself. Old copies in `backups/` are deleted after the next successful rename or migration. An old copy of the vault folder elsewhere still opens with the old passphrase. If somebody else knows it, also get new keys from your services.
+The recovery key stays valid after the change. The vault is then locked for agents until you unlock it with {lock}. Only with `keep unlocked` on does it open again by itself. Old copies in `backups/` are deleted after the next successful rename or migration. An old copy of the vault folder elsewhere still opens with the old passphrase. If somebody else knows it, also get new keys from your services.
 
 More on this: `qconnect help vault`.

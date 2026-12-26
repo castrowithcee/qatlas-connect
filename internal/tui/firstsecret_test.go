@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -15,13 +16,36 @@ import (
 
 const firstSecretPassphrase = "correct horse battery staple"
 
-// typeFirstPassphrase answers the prompt for a new vault's passphrase, typed twice.
-func typeFirstPassphrase(t *testing.T, m *Model) {
+// typeFirstPassphrase answers the prompt for a new vault's passphrase, typed twice, and the view of its recovery
+// key, which it returns, empty where none was shown.
+func typeFirstPassphrase(t *testing.T, m *Model) (recoveryKey string) {
 	t.Helper()
 	for range 2 {
 		typeText(t, m, firstSecretPassphrase)
 		pump(t, m, "enter")
 	}
+	return keepRecoveryKey(t, m)
+}
+
+// keepRecoveryKey answers the view of a new recovery key, where it is open, once its keys were quiet long enough,
+// and returns the key.
+func keepRecoveryKey(t *testing.T, m *Model) string {
+	t.Helper()
+	if m.recovery == nil {
+		return ""
+	}
+	key, problem, now := m.recovery.key, m.recovery.problem, m.now
+	at := m.timeNow().Add(time.Second)
+	m.now = func() time.Time { return at }
+	defer func() { m.now = now }()
+	if problem != "" {
+		t.Fatalf("no recovery key: %s", problem)
+	}
+	pump(t, m, "y")
+	if m.recovery != nil {
+		t.Fatal("the view of the recovery key is still open after its answer")
+	}
+	return key
 }
 
 // unlockedVault is the vault below dir, unlocked with the passphrase typeFirstPassphrase gave it.

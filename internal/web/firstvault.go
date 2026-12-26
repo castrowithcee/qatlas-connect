@@ -1,4 +1,5 @@
-// The first start without a vault: a short introduction, the new passphrase, then the guided setup.
+// The first start without a vault: a short introduction, the new passphrase, its recovery key, then the guided
+// setup.
 package web
 
 import (
@@ -37,8 +38,8 @@ func (s *Server) handleFirstVaultForm(w http.ResponseWriter, r *http.Request) {
 	s.renderFirstVault(w, firstVaultData{})
 }
 
-// handleCreateFirstVault makes the vault and opens the admin approval with the passphrase just chosen. It
-// needs no admin approval, since there is no passphrase yet to prove one with.
+// handleCreateFirstVault makes the vault, opens the admin approval with the passphrase just chosen and leads to
+// the recovery key. It needs no admin approval, since there is no passphrase yet to prove one with.
 func (s *Server) handleCreateFirstVault(w http.ResponseWriter, r *http.Request) {
 	passphrase := r.PostFormValue("passphrase")
 	if passphrase != r.PostFormValue("passphrase_confirm") {
@@ -48,14 +49,22 @@ func (s *Server) handleCreateFirstVault(w http.ResponseWriter, r *http.Request) 
 	switch err := s.createFirstVault(passphrase); {
 	case errors.Is(err, manage.ErrEmptyPassphrase):
 		s.renderFirstVault(w, firstVaultData{Error: "Type a passphrase twice. No vault was set up."})
+	case errors.Is(err, manage.ErrVaultExists) && s.recoveryKeyWaits():
+		s.redirect(w, r, recoveryKeyPath) // the form was sent twice
 	case errors.Is(err, manage.ErrVaultExists):
 		s.renderFirstVault(w, firstVaultData{Exists: true})
 	case err != nil:
 		s.renderFirstVault(w, firstVaultData{Error: "The vault could not be set up: " + s.redact(err.Error())})
-	case s.VerifyAndGrantAdmin(passphrase) != nil:
-		s.redirect(w, r, "/") // the overview asks for the passphrase again
 	default:
-		s.redirect(w, r, "/connections/new")
+		target := "/connections/new"
+		if s.VerifyAndGrantAdmin(passphrase) != nil {
+			target = "/" // the overview asks for the passphrase again
+		}
+		answer := &heldAnswer{header: http.Header{}}
+		s.redirect(answer, r, target)
+		s.writeMu.Lock()
+		defer s.writeMu.Unlock()
+		s.showRecoveryKey(w, r, passphrase, answer)
 	}
 }
 
@@ -101,8 +110,8 @@ const firstVaultTemplates = `
 <p class="actions"><a href="{{path "/"}}">Go to the overview</a></p>
 {{else}}
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
-<p>The vault keeps your logins, such as passwords and keys, encrypted on this device. A passphrase that you choose now protects it. That is a long password.</p>
-<p>A forgotten passphrase cannot be recovered. You then have to get every password and key anew from its service.</p>
+<p>The vault keeps your logins, such as passwords and keys, encrypted on this device. A passphrase that you choose now protects it. After that you get a recovery key, with which you can replace a forgotten passphrase.</p>
+<p>If you lose both, you can no longer get at the contents. You then start with an empty vault and enter your logins again. What you no longer have, you must have issued anew by its service.</p>
 <form method="post" action="{{path "` + firstVaultPath + `"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <div class="field">
