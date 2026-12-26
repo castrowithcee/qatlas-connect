@@ -191,6 +191,28 @@ func TestRekeyingLocksTheVaultProcess(t *testing.T) {
 	}
 }
 
+// A new passphrase set with the recovery key locks a running vault process first, as a change of it does.
+func TestTheRecoveryKeyLocksTheVaultProcess(t *testing.T) {
+	dir := encryptedVaultFixture(t, "")
+	key, err := vault.New(dir).NewRecoveryKey("s3cret-phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, client := serveVaultInProcess(t, dir)
+	withVaultPassphrase(t, sequencedPassphrases(key, "new-phrase", "new-phrase"))
+	code, _, stderr := runWithInput(t, &Options{}, "", "vault", "passphrase", "--recovery-key", "--config", configIn(dir))
+	if code != exitOK || !strings.Contains(stderr,
+		"qconnect: the vault process was locked before the passphrase changed; run 'qconnect vault unlock'") {
+		t.Fatalf("exit code = %d, stderr = %q, want the vault process locked", code, stderr)
+	}
+	if _, err := client.Status(context.Background()); !errors.Is(err, vaultproc.ErrNotRunning) {
+		t.Fatalf("Status() afterwards = %v, want the process locked", err)
+	}
+	if _, err := vault.New(dir).Unlock("new-phrase"); err != nil {
+		t.Fatalf("Unlock(new passphrase) = %v", err)
+	}
+}
+
 // 'qconnect update' locks a running vault process right before it replaces the program, which the process
 // would no longer serve, and says how to unlock again; a process that cannot be locked does not stop the
 // update, and the warning names it.

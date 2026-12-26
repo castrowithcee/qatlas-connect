@@ -78,7 +78,8 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 			"unlocked vault rather than a pending entry. A vault process that holds the vault unlocked reads the\n" +
 			"new secret from the vault itself.\n\n" +
 			"Success is silent, except for a warning when an environment variable would override what was\n" +
-			"just stored.",
+			"just stored, and for the first secret of a new vault, which names the command that makes a\n" +
+			"recovery key for a forgotten passphrase.",
 		Args: exactlyTwoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			return setCredential(c, opts, reg, args[0], args[1])
@@ -135,6 +136,7 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 	// The value is registered before anything can fail, so no later message can carry it.
 	opts.Redactor.Add(value)
 
+	defer hintRecoveryKey(c, secrets.Vault())()
 	_, err = credentialService(opts, secrets).SetSecret(contextOrBackground(c.Context()), proof, cfg, manage.SecretWrite{
 		Name: name, Entry: cred, Role: role, Value: value, Offer: offerVaultPassphrase,
 		Approval: manage.ApprovalNone,

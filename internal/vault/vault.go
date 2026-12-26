@@ -15,7 +15,7 @@
 // passphrase: it is written to pending/<id>.age and merged into secrets.age the next time the vault is
 // unlocked. The first unlock moves a vault created with an X25519 key to a hybrid post-quantum key; it then
 // holds previous.age, the earlier key encrypted to the new one, and bridge.age while the move is under way
-// (see the kit vault).
+// (see the kit vault). While it has a recovery key, recovery.age holds the private key encrypted to that one.
 //
 // An encrypted vault can also hold approvals.age, the approved connections (see Approval), tokens.age, the
 // agent tokens (see Token), and settings.age, its settings (see Settings). Each carries a check value keyed
@@ -154,7 +154,7 @@ func options(dir string) kitvault.Options {
 		Dir: dir,
 		Files: kitvault.Files{
 			Key: keyFile, Bridge: bridgeFile, PreviousKey: previousFile, MachineKey: machineKeyFile,
-			Recipient: recipientFile, Document: secretsFile, Pending: pendingDir,
+			RecoveryKey: RecoveryKeyFile, Recipient: recipientFile, Document: secretsFile, Pending: pendingDir,
 			Plain: plainFile, Sealed: []string{approvalsFile, tokensFile, settingsFile}, Lock: writeLockFile,
 		},
 		Schemas:       []int{schemaVersion},

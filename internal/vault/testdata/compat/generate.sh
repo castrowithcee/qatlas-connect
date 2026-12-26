@@ -5,7 +5,7 @@
 set -eu
 out=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$out" rev-parse --show-toplevel)
-[ "$#" -gt 0 ] || set -- v2.2.0 v3.3.0 v3.10.0 approvalstore=a522ed1d
+[ "$#" -gt 0 ] || set -- v2.2.0 v3.3.0 v3.10.0 v3.11.0 approvalstore=a522ed1d
 for spec in "$@"; do
 	release=${spec%%=*}
 	ref=${spec#*=}
