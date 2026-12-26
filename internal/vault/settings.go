@@ -23,6 +23,10 @@ const settingsSchemaVersion = 2
 // that does not know the setting reads every other setting of a vault that is not kept unlocked.
 const keepUnlockedSchemaVersion = 3
 
+// proxySchemaVersion is the version written while one of the proxy settings is used, and only then, for the same
+// reason.
+const proxySchemaVersion = 4
+
 // keepUnlockedIdle is the idle time of a vault process while the vault is kept unlocked: the kit needs a
 // positive one, and this one never ends.
 const keepUnlockedIdle = 100 * 365 * 24 * time.Hour
@@ -59,6 +63,14 @@ type Settings struct {
 	// KeepUnlocked lets the vault open with its machine key where no vault process holds it, so it stays
 	// unlocked across restarts until it is locked. Idle time and maximum unlock then do not apply.
 	KeepUnlocked bool
+	// Proxy is the address of the person's own proxy, "" for none. It may carry a password: show it only as
+	// ShownProxy.
+	Proxy string
+	// ProxyExceptions names the addresses Proxy is not used for, written like NO_PROXY. Empty without Proxy.
+	ProxyExceptions string
+	// EnvironmentProxy lets calls use the proxy the environment names. False, the default and the safe value,
+	// keeps that protection on. It excludes Proxy.
+	EnvironmentProxy bool
 }
 
 // Limits are the idle time and the maximum unlock time in force: neither applies while the vault is kept
@@ -101,7 +113,7 @@ func (s Settings) Validate() error {
 	if s.MaxUnlock < 0 {
 		return errors.New("the maximum unlock duration must not be negative")
 	}
-	return nil
+	return s.validateProxy()
 }
 
 // UpdateBehaviour says what 'qconnect update' does with a vault process that holds the vault unlocked.
@@ -130,7 +142,8 @@ func ParseUpdateBehaviour(text string) (UpdateBehaviour, error) {
 }
 
 // settingsDocument is the JSON shape settings.age holds. MAC is the check value of every other field.
-// Schema 1 has only UpdateHandover, schema 2 everything but KeepUnlocked.
+// Schema 1 has only UpdateHandover, schema 2 and 3 everything but the proxy settings, schema 2 also without
+// KeepUnlocked.
 type settingsDocument struct {
 	Schema         int    `json:"schema"`
 	UpdateHandover string `json:"update_handover"`
@@ -139,12 +152,18 @@ type settingsDocument struct {
 	RetentionDays  int    `json:"retention_days"`
 	MaxUnlockNS    int64  `json:"max_unlock_ns"`
 	KeepUnlocked   bool   `json:"keep_unlocked,omitempty"`
-	MAC            string `json:"mac"`
+
+	Proxy            string `json:"proxy,omitempty"`
+	ProxyExceptions  string `json:"proxy_exceptions,omitempty"`
+	EnvironmentProxy bool   `json:"environment_proxy,omitempty"`
+
+	MAC string `json:"mac"`
 }
 
 // settingsMACInput is the input of the check value of a document: the schema version and its fields, one per
-// line in fixed order with numbers in decimal. Schema 1 is the version and the behaviour. Callers pass only a
-// behaviour that parses, so it holds no line break. An unknown schema has no input.
+// line in fixed order with numbers in decimal and free text quoted, so it cannot forge a line. Schema 1 is the
+// version and the behaviour. Callers pass only a behaviour that parses, so it holds no line break. An unknown
+// schema has no input.
 func settingsMACInput(doc settingsDocument) ([]byte, bool) {
 	switch doc.Schema {
 	case 1:
@@ -155,6 +174,10 @@ func settingsMACInput(doc settingsDocument) ([]byte, bool) {
 	case 3:
 		return fmt.Appendf(nil, "3\n%s\n%d\n%d\n%d\n%d\n%t", doc.UpdateHandover, doc.IdleTimeoutNS, doc.AdminTimeoutNS,
 			doc.RetentionDays, doc.MaxUnlockNS, doc.KeepUnlocked), true
+	case 4:
+		return fmt.Appendf(nil, "4\n%s\n%d\n%d\n%d\n%d\n%t\n%q\n%q\n%t", doc.UpdateHandover, doc.IdleTimeoutNS,
+			doc.AdminTimeoutNS, doc.RetentionDays, doc.MaxUnlockNS, doc.KeepUnlocked, doc.Proxy, doc.ProxyExceptions,
+			doc.EnvironmentProxy), true
 	}
 	return nil, false
 }
@@ -214,7 +237,12 @@ func readSettings(dir string, key *kitvault.Key, label string) (Settings, int, e
 	settings := Settings{
 		Update: behaviour, IdleTimeout: time.Duration(doc.IdleTimeoutNS),
 		AdminTimeout: time.Duration(doc.AdminTimeoutNS), RetentionDays: doc.RetentionDays,
-		MaxUnlock: time.Duration(doc.MaxUnlockNS), KeepUnlocked: doc.Schema == keepUnlockedSchemaVersion && doc.KeepUnlocked,
+		MaxUnlock: time.Duration(doc.MaxUnlockNS), KeepUnlocked: doc.Schema >= keepUnlockedSchemaVersion && doc.KeepUnlocked,
+	}
+	// Only schema 4 covers the proxy settings with its check value.
+	if doc.Schema == proxySchemaVersion {
+		settings.Proxy, settings.ProxyExceptions = doc.Proxy, doc.ProxyExceptions
+		settings.EnvironmentProxy = doc.EnvironmentProxy
 	}
 	if settings.Validate() != nil {
 		return SafeSettings(), 0, ErrSettingsUntrusted
@@ -309,6 +337,15 @@ func (s Settings) changed(base, next Settings) Settings {
 	if next.KeepUnlocked != base.KeepUnlocked {
 		s.KeepUnlocked = next.KeepUnlocked
 	}
+	if next.Proxy != base.Proxy {
+		s.Proxy = next.Proxy
+	}
+	if next.ProxyExceptions != base.ProxyExceptions {
+		s.ProxyExceptions = next.ProxyExceptions
+	}
+	if next.EnvironmentProxy != base.EnvironmentProxy {
+		s.EnvironmentProxy = next.EnvironmentProxy
+	}
 	return s
 }
 
@@ -342,7 +379,7 @@ func (v *Vault) changeSettings(change func(current Settings, trusted bool) Setti
 }
 
 // documentOf returns settings as settings.age holds them, without a check value; the schema stays the one
-// earlier releases read unless the vault is kept unlocked.
+// earlier releases read unless a setting they do not know is used.
 func documentOf(settings Settings) settingsDocument {
 	doc := settingsDocument{
 		Schema: settingsSchemaVersion, UpdateHandover: string(settings.Update),
@@ -351,6 +388,10 @@ func documentOf(settings Settings) settingsDocument {
 	}
 	if settings.KeepUnlocked {
 		doc.Schema, doc.KeepUnlocked = keepUnlockedSchemaVersion, true
+	}
+	if settings.Proxy != "" || settings.ProxyExceptions != "" || settings.EnvironmentProxy {
+		doc.Schema, doc.Proxy, doc.ProxyExceptions = proxySchemaVersion, settings.Proxy, settings.ProxyExceptions
+		doc.EnvironmentProxy = settings.EnvironmentProxy
 	}
 	return doc
 }

@@ -15,9 +15,10 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc/vaultproctest"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
@@ -42,6 +43,8 @@ func TestMain(m *testing.M) {
 		return vaultproc.Status{}, vaultproc.ErrUnsupported
 	}
 	vaultTickInterval = time.Millisecond
+	// The screens are the same on every system; a test of the proxy rows chooses the system itself.
+	config.SetVaultProxyGOOSForTest("linux")
 	// The screen tests allocate many short-lived strings while drawing; the default collector rate took about
 	// a seventh of their CPU time.
 	if os.Getenv("GOGC") == "" {

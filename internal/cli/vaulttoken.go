@@ -119,9 +119,8 @@ func newVaultTokenCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 		Long: "Removes the agent token <name> from the vault. It stops working at once, in a running vault\n" +
 			"process too, which reads the tokens from the vault for every approval. Approvals it gave stay.\n" +
 			"The command first asks \"revoke agent token <name>? [y/N]\" at the terminal and revokes nothing\n" +
-			"unless the answer is y or yes. --yes answers it in advance. Revoking changes data, so --confirm is\n" +
-			"required in addition; without it nothing is revoked and the command fails as confirmation-required.\n" +
-			"Without a terminal the command still fails as admin-required.",
+			"unless the answer is y or yes. --yes --confirm answers it in advance. Without a terminal\n" +
+			"the command fails as admin-required.",
 		Args: exactlyOneArg("token name"),
 		RunE: func(c *cobra.Command, args []string) error { return runVaultTokenRevoke(c, opts, args[0], gate) },
 	}
@@ -318,29 +317,23 @@ func runVaultTokenRevoke(c *cobra.Command, opts *Options, name string, gate *cob
 	if err != nil {
 		return err
 	}
-	// The admin check comes first. --confirm is the kit's gate for a request that changes data; the question is
-	// answered by --yes or by the person, as before. Nothing is revoked before both have passed.
 	yes, _ := c.Flags().GetBool("yes")
-	return gate.Run(cobracli.Request{Changes: true}, func() error {
-		if !yes {
-			confirmed, err := confirmDelete(fmt.Sprintf("revoke agent token %s? [y/N] ", name))
-			if err != nil {
-				return err
-			}
-			if !confirmed {
-				fmt.Fprintf(c.OutOrStdout(), "kept agent token %s\n", name)
-				return nil
-			}
-		}
-		if err := manage.RevokeToken(proof, v, name); err != nil {
-			if errors.Is(err, vault.ErrTokenNotFound) {
-				return &UsageError{fmt.Errorf("agent token %s: %w", name, err)}
-			}
-			return classifyUserError(err)
-		}
-		fmt.Fprintf(c.OutOrStdout(), "revoked agent token %s\n", name)
+	confirmed, err := confirmChange(opts, gate, yes, fmt.Sprintf("revoke agent token %s?", name))
+	if err != nil {
+		return err
+	}
+	if !confirmed {
+		fmt.Fprintf(c.OutOrStdout(), "kept agent token %s\n", name)
 		return nil
-	})
+	}
+	if err := manage.RevokeToken(proof, v, name); err != nil {
+		if errors.Is(err, vault.ErrTokenNotFound) {
+			return &UsageError{fmt.Errorf("agent token %s: %w", name, err)}
+		}
+		return classifyUserError(err)
+	}
+	fmt.Fprintf(c.OutOrStdout(), "revoked agent token %s\n", name)
+	return nil
 }
 
 // runVaultApproveWithToken is 'vault approve' without a terminal: the agent token lookupAgentToken finds is

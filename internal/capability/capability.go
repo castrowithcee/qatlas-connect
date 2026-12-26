@@ -406,8 +406,13 @@ func (r *Registry) TestConnection(ctx context.Context, resolved *config.Resolved
 	if !ok {
 		return "", fmt.Errorf("connection %q uses provider %q, which cannot be tested yet", resolved.Name, resolved.Provider)
 	}
-	return provider.NameIgnoredRoots(secrets.ForConnection(ctx, resolved),
+	ctx, proxyIgnored := provider.WatchIgnoredProxy(secrets.ForConnection(ctx, resolved))
+	class, err := provider.NameIgnoredRoots(ctx,
 		func(ctx context.Context) (provider.Class, error) { return test(ctx, resolved, secrets, red) })
+	if proxyIgnored() {
+		err = provider.NameIgnoredProxyOfTest(class, r.metadata[resolved.Provider].Name, err)
+	}
+	return class, err
 }
 
 func cloneMetadata(metadata config.ProviderMetadata) config.ProviderMetadata {

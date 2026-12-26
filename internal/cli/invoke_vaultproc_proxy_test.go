@@ -103,7 +103,7 @@ func proxyFixture(t *testing.T, certificates string, plain *httptest.Server) *ec
 		t.Fatal(err)
 	}
 	quoted, _ := json.Marshal(certificates)
-	f := newEchoFixtureOf(t, fmt.Sprintf(`version: 4
+	return remoteFixture(t, fmt.Sprintf(`version: 4
 services:
   secure: {provider: echo, base_url: https://example.com, ca_certificates: %s}
   plain: {provider: echo, base_url: "http://0.0.0.0:%s"}
@@ -114,6 +114,12 @@ connections:
   plain: {service: plain, credential: kept}
 defaults: {}
 `, quoted, port))
+}
+
+// remoteFixture is newEchoFixtureOf with the tool echoRemote.
+func remoteFixture(t *testing.T, content string) *echoFixture {
+	t.Helper()
+	f := newEchoFixtureOf(t, content)
 	descriptor := capability.Descriptor{ID: echoRemote, Version: 1, Description: "Echo", Provider: "echo",
 		Risk: capability.Risk{Effect: capability.EffectRead, Idempotency: capability.IdempotencySafe,
 			Confirmation: capability.ConfirmationNone, DataSensitivity: "test"},
@@ -139,8 +145,10 @@ func (f *echoFixture) remote(connection string, settings httpproxy.Config) strin
 }
 
 // Each caller reaches its service through its own proxy, also at the same time and while a connection through the
-// other proxy to the same address is open. No proxy gets to read a request with a secret of the vault.
+// other proxy to the same address is open. No proxy gets to read a request with a secret of the vault. This holds
+// where the vault has no proxy settings.
 func TestCallersKeepTheirOwnProxies(t *testing.T) {
+	t.Cleanup(config.SetVaultProxyGOOSForTest("linux"))
 	one := answering(t, "one", (*httptest.Server).StartTLS)
 	two := answering(t, "two", (*httptest.Server).StartTLS)
 	plain := answering(t, "plain", (*httptest.Server).Start)

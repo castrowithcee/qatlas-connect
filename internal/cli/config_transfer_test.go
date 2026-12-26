@@ -148,7 +148,7 @@ func TestConfigExportImportRoundTripAndModes(t *testing.T) {
 	target := transferTarget(t)
 	var question string
 	withVaultConfirm(t, func(prompt string) (bool, error) { question = prompt; return true, nil })
-	code, stdout, stderr = runTransfer(t, target, "config", "import", file, "--confirm")
+	code, stdout, stderr = runTransfer(t, target, "config", "import", file)
 	if code != exitOK || stderr != "" {
 		t.Fatalf("import: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
@@ -216,7 +216,7 @@ func TestConfigImportWritesNothingWithoutConfirmation(t *testing.T) {
 
 	asked := 0
 	withVaultConfirm(t, func(string) (bool, error) { asked++; return false, nil })
-	code, stdout, stderr := runTransfer(t, target, "config", "import", file, "--confirm")
+	code, stdout, stderr := runTransfer(t, target, "config", "import", file)
 	if code != exitOK || asked != 1 || !strings.Contains(stderr, "cancelled, nothing was changed") ||
 		!strings.Contains(stdout, "create   services wiki") {
 		t.Errorf("declined: exit %d, asked %d, stdout %q, stderr %q", code, asked, stdout, stderr)
@@ -246,7 +246,7 @@ func TestConfigImportRefusesAChangeSincePlan(t *testing.T) {
 	withVaultConfirm(t, func(string) (bool, error) {
 		return true, os.WriteFile(configIn(target), []byte(changed), 0o600)
 	})
-	code, _, stderr := runTransfer(t, target, "config", "import", file, "--confirm")
+	code, _, stderr := runTransfer(t, target, "config", "import", file)
 	if code != exitUsage || !strings.Contains(stderr, "nothing was written") {
 		t.Errorf("exit %d, stderr %q, want a conflict", code, stderr)
 	}
@@ -323,7 +323,7 @@ func TestConfigTransferJSONOutput(t *testing.T) {
 
 	target := transferTarget(t)
 	withVaultConfirm(t, func(string) (bool, error) { return true, nil })
-	code, stdout, stderr = runTransfer(t, target, "config", "import", file, "--confirm", "--output", "json")
+	code, stdout, stderr = runTransfer(t, target, "config", "import", file, "--output", "json")
 	var imported importDocument
 	if code != exitOK || json.Unmarshal([]byte(stdout), &imported) != nil || !imported.Imported ||
 		imported.Created != 3 || imported.CredentialsWithoutSecret[0] != "wiki-vault" ||

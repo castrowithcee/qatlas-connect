@@ -140,14 +140,14 @@ func (m *Model) vaultSettingFields() []field {
 		retention := textField(logRetentionLabel, strconv.Itoa(settings.RetentionDays), false).
 			withHint(tr(tVaultRetentionHint)).withDetail(tr(tVaultRetentionDetail))
 		keep := keepUnlockedField(settings.KeepUnlocked)
-		rows := []*field{&behaviour, &idle, &maxUnlock, &admin, &retention, &keep}
+		rows := append([]field{behaviour, idle, maxUnlock, admin, retention, keep}, proxyFields(settings)...)
 		if untrusted {
-			for _, f := range rows {
-				f.hint = tr(tVaultSettingsUntrustedHint)
-				f.detail = tr(tVaultSettingsUntrustedDetail, f.detail)
+			for i := range rows {
+				rows[i].hint = tr(tVaultSettingsUntrustedHint)
+				rows[i].detail = tr(tVaultSettingsUntrustedDetail, rows[i].detail)
 			}
 		}
-		return []field{behaviour, idle, maxUnlock, admin, retention, keep}
+		return rows
 	case vault.StateLocked:
 		reason = tr(tVaultLockedUnlockKey)
 		if m.vaultProcessOnly() {
@@ -156,9 +156,9 @@ func (m *Model) vaultSettingFields() []field {
 	default:
 		reason = tr(tVaultNeedsPassphrase)
 	}
-	rows := make([]field, 0, 6)
-	for _, label := range []string{updateBehaviourLabel, idleTimeoutLabel, maxUnlockLabel, adminTimeoutLabel, logRetentionLabel,
-		keepUnlockedLabel} {
+	rows := make([]field, 0, 9)
+	for _, label := range append([]string{updateBehaviourLabel, idleTimeoutLabel, maxUnlockLabel, adminTimeoutLabel,
+		logRetentionLabel, keepUnlockedLabel}, proxyLabels()...) {
 		rows = append(rows, textField(label, "", true).withHint(reason))
 	}
 	return rows
@@ -258,6 +258,7 @@ func (m *Model) saveVault(proof manage.AdminProof) tea.Cmd {
 		return nil
 	}
 	next.KeepUnlocked = m.fieldValue(keepUnlockedLabel) == keepUnlockedOn
+	m.readProxyFields(*shown, &next)
 	if next == *shown {
 		return nil
 	}

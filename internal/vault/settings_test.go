@@ -175,7 +175,7 @@ func wantSettings(t *testing.T, v *Vault, want Settings, wantErr error) {
 
 func TestSettingsDefaultsAndSafeValues(t *testing.T) {
 	v := tokenVault(t)
-	wantSettings(t, v, Settings{UpdateHandover, 12 * time.Hour, 10 * time.Minute, 90, 0, false}, nil)
+	wantSettings(t, v, Settings{UpdateHandover, 12 * time.Hour, 10 * time.Minute, 90, 0, false, "", "", false}, nil)
 	if got, err := ReadSettings(v.Dir(), nil); got != SafeSettings() || !errors.Is(err, ErrNotUnlocked) {
 		t.Errorf("ReadSettings() without a key = %+v, %v", got, err)
 	}
@@ -188,10 +188,10 @@ func TestSettingsDefaultsAndSafeValues(t *testing.T) {
 func TestSettingsRoundTripAndNoUpperBound(t *testing.T) {
 	v := tokenVault(t)
 	for _, want := range []Settings{
-		{UpdateLock, time.Second, 0, 1, 0, false},
-		{UpdateHandover, 10000 * time.Hour, 5000 * time.Hour, 100000, 0, false},
-		{UpdateLock, 90 * time.Minute, 30 * time.Second, 7, 0, false},
-		{UpdateHandover, time.Hour, time.Minute, 7, 8 * time.Hour, false},
+		{UpdateLock, time.Second, 0, 1, 0, false, "", "", false},
+		{UpdateHandover, 10000 * time.Hour, 5000 * time.Hour, 100000, 0, false, "", "", false},
+		{UpdateLock, 90 * time.Minute, 30 * time.Second, 7, 0, false, "", "", false},
+		{UpdateHandover, time.Hour, time.Minute, 7, 8 * time.Hour, false, "", "", false},
 	} {
 		if err := v.SetSettings(want); err != nil {
 			t.Fatalf("SetSettings(%+v) = %v", want, err)
@@ -207,13 +207,13 @@ func TestSetSettingsRejectsInvalidValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, bad := range map[string]Settings{
-		"behaviour":      {"sometimes", time.Hour, time.Minute, 1, 0, false},
-		"zero idle":      {UpdateLock, 0, time.Minute, 1, 0, false},
-		"negative idle":  {UpdateLock, -time.Hour, time.Minute, 1, 0, false},
-		"negative admin": {UpdateLock, time.Hour, -time.Second, 1, 0, false},
-		"zero retention": {UpdateLock, time.Hour, time.Minute, 0, 0, false},
-		"negative days":  {UpdateLock, time.Hour, time.Minute, -3, 0, false},
-		"negative max":   {UpdateLock, time.Hour, time.Minute, 1, -time.Second, false},
+		"behaviour":      {"sometimes", time.Hour, time.Minute, 1, 0, false, "", "", false},
+		"zero idle":      {UpdateLock, 0, time.Minute, 1, 0, false, "", "", false},
+		"negative idle":  {UpdateLock, -time.Hour, time.Minute, 1, 0, false, "", "", false},
+		"negative admin": {UpdateLock, time.Hour, -time.Second, 1, 0, false, "", "", false},
+		"zero retention": {UpdateLock, time.Hour, time.Minute, 0, 0, false, "", "", false},
+		"negative days":  {UpdateLock, time.Hour, time.Minute, -3, 0, false, "", "", false},
+		"negative max":   {UpdateLock, time.Hour, time.Minute, 1, -time.Second, false, "", "", false},
 	} {
 		if err := v.SetSettings(bad); err == nil {
 			t.Errorf("SetSettings accepted %s", name)
@@ -224,7 +224,7 @@ func TestSetSettingsRejectsInvalidValues(t *testing.T) {
 
 func TestSetUpdateBehaviourKeepsOtherSettings(t *testing.T) {
 	v := tokenVault(t)
-	want := Settings{UpdateHandover, 3 * time.Hour, 0, 30, 0, false}
+	want := Settings{UpdateHandover, 3 * time.Hour, 0, 30, 0, false, "", "", false}
 	if err := v.SetSettings(want); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestSetUpdateBehaviourKeepsOtherSettings(t *testing.T) {
 
 func TestTamperedSettingsAreUntrustedAsAWhole(t *testing.T) {
 	v := tokenVault(t)
-	want := Settings{UpdateHandover, 3 * time.Hour, 5 * time.Minute, 30, 2 * time.Hour, false}
+	want := Settings{UpdateHandover, 3 * time.Hour, 5 * time.Minute, 30, 2 * time.Hour, false, "", "", false}
 	if err := v.SetSettings(want); err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestEffectiveSettingsFollowTheVaultState(t *testing.T) {
 	}
 
 	v := tokenVault(t)
-	want := Settings{UpdateLock, time.Hour, time.Minute, 7, 0, false}
+	want := Settings{UpdateLock, time.Hour, time.Minute, 7, 0, false, "", "", false}
 	if err := v.SetSettings(want); err != nil {
 		t.Fatal(err)
 	}

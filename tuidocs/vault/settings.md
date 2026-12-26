@@ -1,7 +1,7 @@
 ---
 title: Vault settings
 order: 1
-keywords: [vault settings, idle timeout, max unlock time, admin timeout, log retention, update behaviour, keep unlocked, duration]
+keywords: [vault settings, idle timeout, max unlock time, admin timeout, log retention, update behaviour, keep unlocked, proxy, proxy exceptions, environment proxy, duration]
 ---
 # Vault settings
 
@@ -16,6 +16,12 @@ Write a duration as a number with a unit: `30m` is 30 minutes, `12h` is 12 hours
 - `log retention`: how many days of the log of all calls are kept. Older days are deleted for good on the next call.
 - `keep unlocked`: `on` opens the vault after a restart without the passphrase. The idle timeout and the max unlock time then do not apply. Saving asks first, with a warning.
 
+macOS and Windows have three more rows. They count for every connection whose secret is in the encrypted vault, from the next call on. Such a connection does not use a proxy that the variables `HTTPS_PROXY` and `HTTP_PROXY` name. If your network needs a proxy, enter it here once.
+
+- `proxy`: the address of your own proxy, such as `http://proxy.example:3128`. Empty means no proxy. Only connections over https use it.
+- `proxy exceptions`: addresses that are reached without this proxy, separated by commas, such as `.intern.example,10.0.0.0/8`.
+- `environment proxy`: `on` turns the protection off, and the proxy from the variables counts again. It cannot be combined with an address of your own.
+
 Shorter times protect more but ask you more often.
 
 ## Keys
@@ -26,6 +32,6 @@ Shorter times protect more but ask you more often.
 
 An idle timeout, a max unlock time or a log retention you change reaches an open vault only after you lock and unlock it once. Turning `keep unlocked` off locks the vault at once.
 
-If the rows say that `settings.age` is not understood, the file with the settings is damaged or comes from elsewhere. Until you save your own values, updates lock the vault, every change asks for the passphrase and no log is deleted.
+If the rows say that `settings.age` is not understood, the file with the settings is damaged or comes from elsewhere. Until you save your own values, updates lock the vault, every change asks for the passphrase, no log is deleted, and on macOS and Windows no proxy is used.
 
 More on this: `qconnect help vault settings`.

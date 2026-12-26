@@ -170,7 +170,7 @@ func TestConfigImportSecretsUnencryptedFileIntoNewVault(t *testing.T) {
 	d.install()
 	target := transferTarget(t)
 
-	code, stdout, stderr := importInto(t, target, nil, file, "--secret-store", "vault", "--confirm")
+	code, stdout, stderr := importInto(t, target, nil, file, "--secret-store", "vault")
 	if code != exitOK {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
@@ -196,7 +196,7 @@ func TestConfigImportSecretsUnencryptedFileIntoNewVault(t *testing.T) {
 
 func TestConfigImportSecretsKeepsFileOnNoAndYes(t *testing.T) {
 	withInteractive(t, true)
-	for _, args := range [][]string{{"--confirm"}, {"--yes", "--confirm"}} {
+	for _, args := range [][]string{{}, {"--yes", "--confirm"}} {
 		file := secretExport(t, false)
 		d := &dialog{t: t, delete: false}
 		d.install()
@@ -233,7 +233,7 @@ func TestConfigImportSecretsEncryptedFileIntoKeyring(t *testing.T) {
 	target := transferTarget(t)
 	store := secret.NewMemoryStore()
 
-	code, stdout, stderr := importInto(t, target, store, file, "--confirm", "--output", "json",
+	code, stdout, stderr := importInto(t, target, store, file, "--output", "json",
 		"--secret-store", "keyring")
 	if code != exitOK {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
@@ -299,7 +299,7 @@ func TestConfigImportSecretsApprovalQuestion(t *testing.T) {
 		d := &dialog{t: t, approve: approve}
 		d.install()
 
-		code, stdout, stderr := importInto(t, target, secret.NewMemoryStore(), file, "--confirm", "--secret-store", "vault", "--mode", "merge")
+		code, stdout, stderr := importInto(t, target, secret.NewMemoryStore(), file, "--secret-store", "vault", "--mode", "merge")
 		if code != exitOK || !d.askedFor("approve the imported connections now? [y/N]") ||
 			!strings.Contains(stdout, "to approve: wiki, ") {
 			t.Fatalf("approve=%v: exit %d, asked %q, stdout %q, stderr %q", approve, code, d.asked, stdout, stderr)
@@ -392,7 +392,7 @@ func TestConfigImportSecretsRefusesAnEmptyFirstPassphrase(t *testing.T) {
 	withVaultPassphrase(t, offeringPassphrase(""))
 	withVaultConfirm(t, confirming(true))
 
-	code, _, stderr := importInto(t, target, nil, file, "--secret-store", "vault", "--confirm")
+	code, _, stderr := importInto(t, target, nil, file, "--secret-store", "vault")
 	if code == exitOK || !strings.Contains(stderr, "passphrase") {
 		t.Fatalf("exit %d, stderr %q, want a refusal naming the passphrase", code, stderr)
 	}

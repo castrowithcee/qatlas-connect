@@ -31,8 +31,8 @@ const (
 	// deliveryTime is how much longer than a call its connection lasts, so the outcome of a call that its time
 	// limit or its caller ended still reaches the caller. A process that locks gives a call as long.
 	deliveryTime = 5 * time.Second
-	// reportTime is how long the log entry of a call waits for the size of its caller's response.
-	reportTime = 2 * time.Second
+	// defaultReportTime is how long the log entry of a call waits for the size of its caller's response.
+	defaultReportTime = 2 * time.Second
 	// maxCallRequest holds the largest arguments a surface accepts, 8 MiB, and what goes with them.
 	maxCallRequest = 8<<20 + 256<<10
 )
@@ -152,7 +152,7 @@ func (p *process) runCall(ctx context.Context, session *kitvaultproc.LongSession
 func (p *process) awaitReport(ctx context.Context, running *runningCall) (respBytes *int64) {
 	select {
 	case respBytes = <-running.report:
-	case <-time.After(reportTime):
+	case <-time.After(p.reportTime):
 	case <-p.succession.done: // the client reaches the successor, which does not know the call
 	case <-ctx.Done():
 	}
@@ -292,6 +292,8 @@ type CallSecrets struct {
 	process *process
 	session *kitvaultproc.LongSession
 	scope   *vault.Scope
+	// settings are those of RequestSettings, set by Take.
+	settings vault.Settings
 	// refused is set once Take refused the call.
 	refused bool
 }

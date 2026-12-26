@@ -140,7 +140,8 @@ func serveCalls(t *testing.T, v *vault.Vault) {
 	serveCallsWith(t, v, vaultproc.ServerOptions{})
 }
 
-// serveCallsWith is serveCalls with the times of opts.
+// serveCallsWith is serveCalls with the times of opts. Unless opts say otherwise, a log entry waits so long for the
+// size of its response that a slow system does not lose it.
 func serveCallsWith(t *testing.T, v *vault.Vault, opts vaultproc.ServerOptions) *vaultproc.Server {
 	t.Helper()
 	snap, err := v.Snapshot()
@@ -148,6 +149,7 @@ func serveCallsWith(t *testing.T, v *vault.Vault, opts vaultproc.ServerOptions) 
 		t.Fatalf("Snapshot() = %v", err)
 	}
 	opts.KeepLog, opts.RetentionDays, opts.Execute = true, 90, executeInvokes(loadVaultFixture, nil)
+	opts.ReportTime = cmp.Or(opts.ReportTime, 30*time.Second)
 	opts.OnSent = wantNoSecretSent(t, snap)
 	server, err := vaultproc.NewServer(v.Dir(), snap, opts)
 	if err != nil {

@@ -57,6 +57,8 @@ type tokenFlight struct {
 	err   error
 	// proxy is what the call that ran the grant went through.
 	proxy callProxy
+	// proxyIgnored is what WatchIgnoredProxy reports for the grant.
+	proxyIgnored bool
 	// ended is set when the call that ran the grant ended or panicked first, so its error is no answer for the
 	// others.
 	ended bool
@@ -88,6 +90,7 @@ func (c *TokenCache) get(ctx context.Context, key tokenKey, basis, stale string,
 				}
 				continue
 			}
+			ignoredProxyMark(ctx).Store(flight.proxyIgnored)
 			return flight.token, flight.err
 		}
 		if c.fresh(entry, basis, stale) {
@@ -125,7 +128,7 @@ func (c *TokenCache) land(ctx context.Context, key tokenKey, basis string, entry
 		if err == nil && !token.Expiry.IsZero() {
 			entry.token, entry.basis = token, basis
 		}
-		flight.token, flight.err = token, err
+		flight.token, flight.err, flight.proxyIgnored = token, err, ignoredProxyMark(ctx).Load()
 		flight.ended = err != nil && (ctx.Err() != nil || errors.Is(err, ErrPanicked) || bodyMark(ctx).Load())
 		close(flight.done)
 	}()

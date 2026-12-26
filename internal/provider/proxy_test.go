@@ -14,6 +14,7 @@ import (
 // The settings of a call decide alone which proxy its requests take, also where they name none; those of the
 // environment of this process do not count for it.
 func TestCallProxyReplacesTheEnvironment(t *testing.T) {
+	onSystem(t, "linux")
 	previous := envProxy
 	envProxy = func(*http.Request) (*url.URL, error) { return url.Parse("http://environment.example.invalid") }
 	t.Cleanup(func() { envProxy = previous })

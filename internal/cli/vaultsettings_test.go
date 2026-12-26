@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 )
@@ -25,9 +26,16 @@ func storedSettings(t *testing.T, dir string) vault.Settings {
 	return s
 }
 
+// withVaultProxyOS answers for goos whether the system has the proxy settings, for the rest of the test.
+func withVaultProxyOS(t *testing.T, goos string) {
+	t.Helper()
+	t.Cleanup(config.SetVaultProxyGOOSForTest(goos))
+}
+
 // 'vault settings' shows the three values, sets exactly the given ones with the passphrase into settings.age,
 // keeps the rest, accepts a large value, and leaves config.yaml alone.
 func TestVaultSettingsCommand(t *testing.T) {
+	withVaultProxyOS(t, "linux")
 	dir := encryptedTokenFixture(t)
 	configBefore, err := os.ReadFile(configIn(dir))
 	if err != nil {
@@ -148,6 +156,7 @@ func TestVaultSettingsCommandNeedsAdminAndEncryption(t *testing.T) {
 // An untrusted settings.age shows the safe values with a warning on stderr; replacing it needs a retention
 // and then yields a trusted file that keeps the safe update behaviour.
 func TestVaultSettingsCommandUntrusted(t *testing.T) {
+	withVaultProxyOS(t, "linux")
 	dir := encryptedTokenFixture(t)
 	if err := os.WriteFile(filepath.Join(dir, vault.DirName, "settings.age"), []byte("garbage"), 0o600); err != nil {
 		t.Fatal(err)

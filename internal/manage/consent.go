@@ -461,7 +461,7 @@ func (c *Consent) Wait(ctx context.Context) (ConsentOutcome, error) {
 		return ConsentOutcome{}, c.fail(ConsentAdminEnded)
 	}
 
-	token, err := c.oauth.Exchange(ctx, c.secrets, got.code, c.verifier, c.redirect)
+	token, err := c.exchange(ctx, got.code)
 	c.svc.register(token.Access, token.Refresh)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -605,7 +605,7 @@ func (s *Service) revokeStored(ctx context.Context, credential string, entry con
 	secrets.ClientSecret, _, _ = s.storedRole(ctx, credential, entry, config.RoleClientSecret)
 	revocation := &Revocation{Credential: credential}
 	if oauth, ok := s.oauthOf(entry.Provider); ok && secrets.ClientID != "" {
-		revocation.Confirmed = oauth.Revoke(ctx, secrets) == nil
+		revocation.Confirmed = oauth.Revoke(secret.WithVaultSettings(ctx, s.vault()), secrets) == nil
 	}
 	return revocation, nil
 }

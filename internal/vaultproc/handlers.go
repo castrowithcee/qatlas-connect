@@ -1,6 +1,7 @@
 package vaultproc
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -183,6 +184,8 @@ type process struct {
 	verified bool
 	// execute runs a tool call; nil where the process runs none.
 	execute Execute
+	// reportTime is how long a log entry waits for the size of the response; see awaitReport.
+	reportTime time.Duration
 	// memory bounds what the tool calls hold together.
 	memory *membudget.Budget
 	// calls holds the *runningCall of each tool call by its id.
@@ -199,13 +202,15 @@ type processOptions struct {
 	retentionDays  int
 	tokens, update bool
 	execute        Execute
+	reportTime     time.Duration    // zero means defaultReportTime
 	clock          func() time.Time // time of the log entries; nil means the system clock
 }
 
 // newProcess derives the process's own state from key.
 func newProcess(key *kitvault.Key, opts processOptions) *process {
 	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update, execute: opts.execute,
-		memory: membudget.New(callMemory, largestAnswer), succession: newSuccession()}
+		reportTime: cmp.Or(opts.reportTime, defaultReportTime),
+		memory:     membudget.New(callMemory, largestAnswer), succession: newSuccession()}
 	// A key the log key cannot be derived from leaves the process without one; it then refuses log and
 	// logcheck, and a client writes the entry itself.
 	if logKey, err := invokelog.DeriveKey(key); err == nil {

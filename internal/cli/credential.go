@@ -10,7 +10,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
@@ -99,10 +98,8 @@ func newCredentialCommand(opts *Options, reg *capability.Registry) *cobra.Comman
 			"is locked or cannot be reached, the command says so and what to do, and never reports a secret\n" +
 			"as removed that may still be stored.\n" +
 			"The command first asks \"delete the secret of <credential> <role>? [y/N]\" at the terminal and\n" +
-			"removes nothing unless the answer is y or yes. --yes answers it in advance. Removing a secret\n" +
-			"changes data, so --confirm is required in addition to the answer; without it nothing is removed and\n" +
-			"the command fails as confirmation-required. Without a terminal the command still fails as\n" +
-			"admin-required.",
+			"removes nothing unless the answer is y or yes. --yes --confirm answers it in advance. Without a\n" +
+			"terminal the command fails as admin-required.",
 		Args: exactlyTwoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			return deleteCredential(c, opts, reg, args[0], args[1], gate)
@@ -192,23 +189,16 @@ func deleteCredential(c *cobra.Command, opts *Options, reg *capability.Registry,
 	if err != nil {
 		return err
 	}
-	// The admin check and the validation come first. --confirm is the kit's gate for a request that changes
-	// data; the question below is answered by --yes or by the person, as before. Nothing is removed before
-	// both have passed.
 	yes, _ := c.Flags().GetBool("yes")
-	return gate.Run(cobracli.Request{Changes: true}, func() error {
-		if !yes {
-			confirmed, err := confirmDelete(fmt.Sprintf("delete the secret of %s %s? [y/N] ", name, role))
-			if err != nil {
-				return err
-			}
-			if !confirmed {
-				fmt.Fprintf(c.OutOrStdout(), "kept the secret of %s %s\n", name, role)
-				return nil
-			}
-		}
-		return removeSecret(c, opts, reg, proof, name, role, cfg, cred)
-	})
+	confirmed, err := confirmChange(opts, gate, yes, fmt.Sprintf("delete the secret of %s %s?", name, role))
+	if err != nil {
+		return err
+	}
+	if !confirmed {
+		fmt.Fprintf(c.OutOrStdout(), "kept the secret of %s %s\n", name, role)
+		return nil
+	}
+	return removeSecret(c, opts, reg, proof, name, role, cfg, cred)
 }
 
 // removeSecret removes one secret through the core, which revokes the refresh token of a credential that
@@ -307,14 +297,4 @@ func exactlyTwoArgs(_ *cobra.Command, args []string) error {
 		return newSyntaxError(fmt.Errorf("expected a credential name and a secret role, got %d arguments", len(args)))
 	}
 	return nil
-}
-
-// confirmDelete asks a destructive question once the admin check has passed. A terminal that vanishes
-// between the two is the same refusal as none at all.
-func confirmDelete(question string) (bool, error) {
-	confirmed, err := readVaultConfirm(question)
-	if errors.Is(err, vault.ErrNoTerminal) {
-		return false, &UsageError{&application.AdminRequiredError{}}
-	}
-	return confirmed, err
 }

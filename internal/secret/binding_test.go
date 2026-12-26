@@ -36,7 +36,7 @@ func TestSealedFollowsTheEncryptedVault(t *testing.T) {
 	}{
 		{"environment", NewWith(env, nil, nil, nil), envConn, false},
 		{"encrypted vault", attended(encryptedWiki(t)), wikiConnection(), true},
-		{"read from an encrypted vault", NewWith(env, nil, nil, nil).FromEncryptedVault(), envConn, true},
+		{"read from an encrypted vault", NewWith(env, nil, nil, nil).FromEncryptedVault(nil), envConn, true},
 	} {
 		ctx := ForConnection(context.Background(), tc.conn)
 		value, err := tc.r.Resolve(ctx, credName, tc.conn.Secrets, role)

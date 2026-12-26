@@ -230,7 +230,7 @@ func TestRollbackAsksForTheProgramAndSeparatelyForTheRestore(t *testing.T) {
 			})
 			f := newRollbackFixture(t, unreadableConfig, rollbackBackups())
 			before := f.snapshot(t)
-			code, stderr, program := f.run(t, nil, "--confirm")
+			code, stderr, program := f.run(t, nil)
 			if len(asked) != len(tt.answers) {
 				t.Fatalf("%d questions, want %d: %q", len(asked), len(tt.answers), asked)
 			}

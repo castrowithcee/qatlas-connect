@@ -97,7 +97,8 @@ var membersAdd = capability.Descriptor{
 	ID: Provider + ".project-members.add", Version: 1, Title: "Add an n8n project member",
 	Description: "Give one existing n8n user a role in one project of the bound instance. It creates and " +
 		"invites no user; a repeated call is sent again. Only projects inside the project allow-list " +
-		"that hold no excluded workflow or folder. Offered only where a connection's tools list names it",
+		"that hold no excluded workflow or folder, workflows shared into them included. Offered " +
+		"only where a connection's tools list names it",
 	Tags: []string{"n8n", "projects", "members", "add", "automation"},
 	Risk: memberChangeRisk(capability.EffectUpdate, capability.IdempotencyNonIdempotent), Provider: Provider,
 	RequiresToolAllowList: true,
@@ -118,8 +119,8 @@ var membersAdd = capability.Descriptor{
 var membersSetRole = capability.Descriptor{
 	ID: Provider + ".project-members.set-role", Version: 1, Title: "Change an n8n project member's role",
 	Description: "Set the role of one existing member of one project of the bound instance. Only projects " +
-		"inside the project allow-list that hold no excluded workflow or folder. Offered only where a " +
-		"connection's tools list names it",
+		"inside the project allow-list that hold no excluded workflow or folder, workflows shared into them " +
+		"included. Offered only where a connection's tools list names it",
 	Tags: []string{"n8n", "projects", "members", "role", "automation"},
 	Risk: memberChangeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent), Provider: Provider,
 	RequiresToolAllowList: true,
