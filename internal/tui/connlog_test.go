@@ -2,13 +2,16 @@ package tui
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -260,5 +263,77 @@ func TestServiceChangeLogsTheConnectionsItReaches(t *testing.T) {
 	press(t, m, "f2")
 	if got := len(connectionEntries(t, path)); got != before {
 		t.Errorf("an unchanged service logged %d entries", got-before)
+	}
+}
+
+// blockLog puts a file where the logs directory of the configuration at path belongs.
+func blockLog(t *testing.T, path string) {
+	t.Helper()
+	logs := filepath.Join(vault.New(filepath.Dir(path)).Dir(), "logs")
+	if err := os.RemoveAll(logs); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(logs), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(logs, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A test that could not be logged keeps its result and warns in the status line, redacted.
+func TestALogFailureOfAConnectionTestIsAWarning(t *testing.T) {
+	const marked = "canary-log-path"
+	for _, want := range []provider.Class{provider.ClassOK, provider.ClassAuth} {
+		red := &redact.Redactor{}
+		m := newTestableModel(t, nil, red)
+		blockLog(t, m.svc.Path())
+		m.tester = m.svc.WithConnectionCheck(func(context.Context, *config.Resolved) (provider.Class, error) {
+			return want, nil
+		}).TestConnection
+		runTest(t, m)
+		if m.testClass != want || m.fail != "" || !strings.Contains(m.warning, "warning: ") {
+			t.Errorf("%s: class = %q, fail = %q, warning = %q", want, m.testClass, m.fail, m.warning)
+		}
+		if !strings.Contains(screenOf(m), "warning: ") {
+			t.Errorf("%s: the screen does not show %q", want, m.warning)
+		}
+
+		press(t, m, "enter")
+		if !strings.Contains(m.warning, "warning: ") {
+			t.Errorf("%s: closing the result dropped the warning", want)
+		}
+
+		red.Add(marked)
+		m.tester = func(context.Context, string) (provider.Class, string, error) {
+			return want, "warning: " + marked, nil
+		}
+		runTest(t, m)
+		if m.testClass != want || m.warning != "warning: "+redact.Marker {
+			t.Errorf("%s: class = %q, warning = %q, want it redacted", want, m.testClass, m.warning)
+		}
+	}
+}
+
+// A target choice that could not be logged keeps its entries and warns once, however many pages are read.
+func TestALogFailureOfATargetChoiceIsAWarning(t *testing.T) {
+	src := &listSource{list: func(req config.TargetListRequest) (config.TargetPage, error) {
+		if req.Cursor == "" {
+			return config.TargetPage{Entries: []config.TargetEntry{group("one")}, Next: "2"}, nil
+		}
+		return config.TargetPage{Entries: []config.TargetEntry{group("two")}}, nil
+	}}
+	m := pickerModel(t, src)
+	blockLog(t, m.svc.Path())
+	openPicker(t, m)
+	if got := pickShown(m); len(got) != 1 || strings.Count(m.warning, "warning: ") != 1 {
+		t.Fatalf("entries = %v, warning = %q", got, m.warning)
+	}
+	if !strings.Contains(screenOf(m), "warning: ") {
+		t.Errorf("the screen does not show the warning:\n%s", screenOf(m))
+	}
+	m.Update(m.pickLoad(m.targetPick.top(), "2")())
+	if got := pickShown(m); len(got) != 2 || strings.Count(m.warning, "warning: ") != 1 {
+		t.Errorf("after the second page entries = %v, warning = %q", got, m.warning)
 	}
 }

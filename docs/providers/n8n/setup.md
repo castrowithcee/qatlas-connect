@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-12-26
 ---
 
 # Set up n8n
@@ -79,7 +79,7 @@ fails this test even if its other tools would work. A failing test or call is ex
 
 For each group, four things can be missing. Read them in this order:
 
-- **License**: the instance's plan. Projects and source control need Enterprise; variables need the `feat:variables` license.
+- **License**: the instance's plan. Projects and source control need Enterprise; variables need the `feat:variables` license, folders the `feat:folders` license.
 - **Scope**: only on Enterprise, a scope of the key. Look for the scope area named in the table; n8n lists the exact scopes on the key page. A name ending in
   `:` is a family of scopes.
 - **Role**: the global role of the key's user (owner, admin, member) and, for project content, the user's role in
@@ -107,6 +107,12 @@ invalid request. That is no problem of the key.
 | --- | --- | --- |
 | List, create, update, delete projects | `project:list`, `project:create`, `project:update`, `project:delete` | Projects feature license; a role that may manage projects. Creating also needs the global `project:create` right |
 | List, add, re-role, remove project members | `user:list`, `project:manageMembers` | Projects feature license; a role that may manage members |
+
+### Folders
+
+| Tools | Scope area | Role and license |
+| --- | --- | --- |
+| List, read, create, rename, move, delete folders | `folder:list`, `folder:read`, `folder:create`, `folder:update`, `folder:delete` ([n8n API](https://docs.n8n.io/connect/n8n-api/folders)) | The `feat:folders` license; a role of the key's user in the folder's project. A connection that excludes workflows also needs the workflow read scope to delete a folder |
 
 ### Data tables, columns, and rows
 
@@ -176,6 +182,7 @@ provider answer (untrusted, not written by qconnect), HTTP 403:
 | `auth`: the n8n API key is unusable | The stored key holds characters a key cannot have, such as a line break or a space | Store it again with `printf %s "$N8N_API_KEY" \| qconnect credential set <credential> api-key`. |
 | `permission`: this n8n API key may not perform this operation; check its scopes ... | The key lacks the scope of this tool, or its user lacks the role | On Enterprise, add the scope of the group under Settings, n8n API (a key's scopes are fixed at creation, so create a new key). Otherwise check the user's role. |
 | `permission`: n8n refused this projects operation ... or this project members operation ... | No Projects feature license, no `project:` or `user:list` scope, or a role that may not manage projects | Check the plan includes Projects, add the scopes of [Projects and members](#projects-and-members), and use a user whose role may manage projects or members. |
+| `permission`: n8n refused this folders operation ... | No `feat:folders` license, no `folder:` scope, or a role without the right in the project | Check the plan includes folders, add the `folder:` scope, use a user whose role may manage folders there. |
 | `permission`: n8n refused this data tables operation ... | No data tables in the plan, no `dataTable:` scope, or no role in the table's project | Add the `dataTable:` scope, check the license, and use a user with a role in that project. |
 | `permission`: n8n refused this credentials operation ... | No credential scope, wrong role, or the plan | Add the credential scope and check the plan and the role of the key's user. |
 | `permission`: n8n refused this variables operation ... | No `feat:variables` license, no `variable:` scope, or a role without the right | Check the plan includes variables, add the `variable:` scope, use a user whose role may manage variables. |

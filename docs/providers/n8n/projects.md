@@ -5,7 +5,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # n8n projects and project members
@@ -27,8 +27,8 @@ are in no profile and offered only by a `tools` list.
 
 ## Projects
 
-The tools call only the project routes of the Public API; folders are not offered. Members are covered
-below. The routes are those of n8n-io/n8n at commit `191a22e`.
+The tools call only the project routes of the Public API; folders have their own tools, see
+[folders.md](folders.md). Members are covered below. The routes are those of n8n-io/n8n at commit `191a22e`.
 
 **Allow-list.** The project allow-list (`project/PROJECT_ID`) applies as follows:
 

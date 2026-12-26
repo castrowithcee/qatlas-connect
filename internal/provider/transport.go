@@ -184,7 +184,8 @@ const maxTransports = 64
 const maxStreamBuffer = 512 << 10
 
 type keptTransport struct {
-	rt *http.Transport
+	rt     *http.Transport
+	sealed bool
 	// used is the turn of the last request that took the transport.
 	used uint64
 }
@@ -192,11 +193,12 @@ type keptTransport struct {
 // trustedTransports holds one transport per trust and proxy: sealed or not, the endpoint with the CA
 // certificates it adds, and the proxy, apart for calls with a memory budget. A transport keeps its connections, so
 // no two trusts share one, and neither do two proxies: a transport finds an open HTTP/2 connection by its address
-// alone.
+// alone. The sealed ones are all replaced once system, the certificates of the operating system, changes.
 var trustedTransports = struct {
 	sync.Mutex
-	turn  uint64
-	byKey map[string]*keptTransport
+	turn   uint64
+	system *x509.CertPool
+	byKey  map[string]*keptTransport
 }{byKey: map[string]*keptTransport{}}
 
 func trustedTransport(bounded, sealed bool, u *url.URL, roots []*x509.Certificate, proxy *url.URL) (*http.Transport, error) {
@@ -218,32 +220,39 @@ func trustedTransport(bounded, sealed bool, u *url.URL, roots []*x509.Certificat
 			key.WriteString(" " + string(cert.Raw))
 		}
 	}
-	rt, dropped, err := keepTransport(key.String(), func() (*http.Transport, error) {
+	rt, dropped, err := keepTransport(key.String(), sealed, func() (*http.Transport, error) {
 		rt, err := newTransport(sealed, roots, proxy)
 		if err == nil && bounded {
 			rt.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: maxStreamBuffer}
 		}
 		return rt, err
 	})
-	if dropped != nil {
+	for _, old := range dropped {
 		// Its running requests go on, and their connections close after them.
-		dropped.CloseIdleConnections()
+		old.CloseIdleConnections()
 	}
 	return rt, err
 }
 
-// keepTransport returns the transport kept under key, or builds and keeps one. dropped is the least recently
-// used one, where it had to make room.
-func keepTransport(key string, build func() (*http.Transport, error)) (rt, dropped *http.Transport, err error) {
+// keepTransport returns the transport kept under key, or builds and keeps one. dropped are those it no longer
+// keeps, because their certificates are outdated or it had to make room.
+func keepTransport(key string, sealed bool,
+	build func() (*http.Transport, error)) (rt *http.Transport, dropped []*http.Transport, err error) {
 	trustedTransports.Lock()
 	defer trustedTransports.Unlock()
+	if sealed {
+		// Read under the lock, so no request brings certificates older than those of another before it.
+		if dropped, err = retireOutdated(); err != nil {
+			return nil, nil, err
+		}
+	}
 	trustedTransports.turn++
 	if kept, ok := trustedTransports.byKey[key]; ok {
 		kept.used = trustedTransports.turn
-		return kept.rt, nil, nil
+		return kept.rt, dropped, nil
 	}
 	if rt, err = build(); err != nil {
-		return nil, nil, err
+		return nil, dropped, err
 	}
 	if len(trustedTransports.byKey) >= maxTransports {
 		oldest, first := "", trustedTransports.turn
@@ -252,11 +261,30 @@ func keepTransport(key string, build func() (*http.Transport, error)) (rt, dropp
 				oldest, first = key, kept.used
 			}
 		}
-		dropped = trustedTransports.byKey[oldest].rt
+		dropped = append(dropped, trustedTransports.byKey[oldest].rt)
 		delete(trustedTransports.byKey, oldest)
 	}
-	trustedTransports.byKey[key] = &keptTransport{rt: rt, used: trustedTransports.turn}
+	trustedTransports.byKey[key] = &keptTransport{rt: rt, sealed: sealed, used: trustedTransports.turn}
 	return rt, dropped, nil
+}
+
+// retireOutdated removes every sealed transport once the certificates of the operating system changed, and
+// returns them. The caller holds the lock of trustedTransports.
+func retireOutdated() (dropped []*http.Transport, err error) {
+	system, err := osRoots()
+	if err != nil || system == nil {
+		return nil, errNoSystemRoots
+	}
+	if trustedTransports.system != nil && !trustedTransports.system.Equal(system) {
+		for key, kept := range trustedTransports.byKey {
+			if kept.sealed {
+				dropped = append(dropped, kept.rt)
+				delete(trustedTransports.byKey, key)
+			}
+		}
+	}
+	trustedTransports.system = system
+	return dropped, nil
 }
 
 // newTransport has the settings of Go's default transport; only the TLS configuration and the proxy differ.

@@ -93,7 +93,7 @@ var workflowsList = capability.Descriptor{
 		`"limit":{"type":"integer","minimum":1,"maximum":` + strconv.Itoa(maxListLimit) + `},` +
 		`"active":{"type":"boolean"},"name":{"type":"string","minLength":1,"maxLength":128},` +
 		`"tags":{"type":"string","minLength":1,"maxLength":256},` +
-		`"project_id":` + targetIDSchema + `},` +
+		`"project_id":` + targetIDSchema + `,"include_folder":{"type":"boolean"}},` +
 		`"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(`{"type":"object","properties":{` +
 		`"workflows":{"type":"array","items":` + workflowReadSchema + `},` +
@@ -107,6 +107,7 @@ var workflowsList = capability.Descriptor{
 		{Name: "tags", Description: "When set, list only workflows n8n matches by this comma-separated tag list"},
 		{Name: "project_id", Description: "When set, list only this project's workflows; must be inside " +
 			"this connection's project allow-list when it has one"},
+		{Name: "include_folder", Description: "True reports parent_folder of each workflow"},
 	},
 	Fields: append(append([]capability.Field{}, workflowReadFields...),
 		capability.Field{Name: "cursor", Description: "Cursor for the next page; absent when has_more is false"},
@@ -132,7 +133,7 @@ var workflowsGet = capability.Descriptor{
 	Version: 2,
 	Title:   "Get an n8n workflow",
 	Description: "Read one workflow of the bound n8n instance in full, including its nodes, their connections, " +
-		"settings, shares, and active version; " +
+		"settings, shares, folder, and active version; " +
 		"never a credential's value, only the id and name n8n itself attaches to a node. Webhook ids, the " +
 		"paths of webhook, form, and MCP trigger nodes, and credentials recognised in node parameters are " +
 		"withheld",
@@ -227,6 +228,8 @@ type workflowJSON struct {
 	Nodes        []nodeJSON      `json:"nodes"`
 	Connections  json.RawMessage `json:"connections"`
 	Shared       []sharedJSON    `json:"shared"`
+	// ParentFolder stays raw: absent (not reported) differs from null (top level).
+	ParentFolder json.RawMessage `json:"parentFolder"`
 
 	// Read-only members of workflows.get and workflows.list. staticData and pinData are deliberately not
 	// read: they hold accumulated runtime state and pinned sample data with real content.
@@ -366,12 +369,13 @@ type WorkflowsPage struct {
 }
 
 type workflowsListArguments struct {
-	Cursor    string `json:"cursor"`
-	Limit     int    `json:"limit"`
-	Active    *bool  `json:"active"`
-	Name      string `json:"name"`
-	Tags      string `json:"tags"`
-	ProjectID string `json:"project_id"`
+	Cursor        string `json:"cursor"`
+	Limit         int    `json:"limit"`
+	Active        *bool  `json:"active"`
+	Name          string `json:"name"`
+	Tags          string `json:"tags"`
+	ProjectID     string `json:"project_id"`
+	IncludeFolder bool   `json:"include_folder"`
 }
 
 func invokeWorkflowsList(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -397,7 +401,8 @@ func invokeWorkflowsList(ctx context.Context, resolved *config.Resolved, secrets
 	if err != nil {
 		return nil, err
 	}
-	return client.ListWorkflows(ctx, input.Cursor, limit, input.Active, input.Name, input.Tags, input.ProjectID)
+	return client.ListWorkflows(ctx, input.Cursor, limit, input.Active, input.Name, input.Tags, input.ProjectID,
+		input.IncludeFolder)
 }
 
 // ListWorkflows reads one page of workflows, filtering server-side by every argument n8n's own "GET
@@ -406,7 +411,7 @@ func invokeWorkflowsList(ctx context.Context, resolved *config.Resolved, secrets
 // answer, so this needs no extra request, unlike a single workflow's live re-check, see
 // (*Client).verifyWorkflowScope.
 func (c *Client) ListWorkflows(ctx context.Context, cursor string, limit int, active *bool, name, tags,
-	projectID string) (*WorkflowsPage, error) {
+	projectID string, includeFolder bool) (*WorkflowsPage, error) {
 	const op = "list workflows"
 	query := url.Values{"limit": {strconv.Itoa(limit)}}
 	if cursor != "" {
@@ -423,6 +428,9 @@ func (c *Client) ListWorkflows(ctx context.Context, cursor string, limit int, ac
 	}
 	if projectID != "" {
 		query.Set("projectId", projectID)
+	}
+	if includeFolder {
+		query.Set("includeParentFolder", "true")
 	}
 	var page workflowsPageJSON
 	if err := c.get(ctx, op, "/workflows", query, &page, maxResponseBytes); err != nil {
@@ -846,14 +854,16 @@ var workflowsUpdate = capability.Descriptor{
 	Title:   "Replace an n8n workflow",
 	Description: "Replace one workflow's name, nodes, connections, and settings of the bound n8n instance " +
 		"with a full PUT, exactly as n8n's own updateWorkflow endpoint is: fields left out are not kept, they " +
-		"are cleared. Never changes the active state; workflows.activate and workflows.deactivate own that",
+		"are cleared, except the folder, which stays unless parent_folder_id is given. Never changes the active state; workflows.activate and workflows.deactivate own that",
 	Tags:     []string{"n8n", "workflows", "update", "automation"},
 	Risk:     n8nChangeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent),
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"workflow_id":` + targetIDSchema + `,` +
-		workflowWriteInputProperties + `,"publish_if_active":{"type":"boolean"}},` +
+		workflowWriteInputProperties + `,"publish_if_active":{"type":"boolean"},` +
+		`"parent_folder_id":` + folderParentSchema + `},` +
 		`"required":["workflow_id","name","nodes","connections","settings"],"additionalProperties":false}`),
-	OutputSchema: json.RawMessage(workflowDetailSchema),
+	OutputSchema: json.RawMessage(strings.Replace(workflowDetailSchema, `"connections":{"type":"object"}},`,
+		`"connections":{"type":"object"},"parent_folder":`+workflowFolderSchema+`,"folder_notice":{"type":"string"}},`, 1)),
 	Arguments: append(append([]capability.Argument{workflowIDArgument}, workflowWriteArguments("For a node "+
 		"with the same id and type as in the current workflow, "+withheldPlaceholder+" at a position "+
 		"workflows.get withheld gets back its current value, an omitted webhook path is kept, the webhook id "+
@@ -863,8 +873,11 @@ var workflowsUpdate = capability.Descriptor{
 			"whether n8n republishes it with this new content right away; true (n8n's own default) when " +
 			"omitted. false saves the change as a draft on the currently active version instead. Has no " +
 			"effect on a workflow that is not active"},
+		capability.Argument{Name: "parent_folder_id", Description: "Folder of the workflow's project to move it " +
+			"into; null moves it to the top level, omitted keeps the folder"},
 	),
-	Fields: workflowDetailFields,
+	Fields: append(append(append([]capability.Field{}, workflowDetailFields...), workflowFolderFields...),
+		capability.Field{Name: "folder_notice", Description: "Present when the requested move is not confirmed"}),
 	Examples: []capability.Example{{
 		Description: "Replace one workflow's content",
 		Arguments: json.RawMessage(`{"workflow_id":"1","name":"My workflow","nodes":[{"id":"1",` +
@@ -879,6 +892,7 @@ type workflowsUpdateArguments struct {
 	Connections     json.RawMessage `json:"connections"`
 	Settings        settingsInput   `json:"settings"`
 	PublishIfActive *bool           `json:"publish_if_active"`
+	ParentFolderID  json.RawMessage `json:"parent_folder_id"`
 }
 
 func invokeWorkflowsUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -893,6 +907,9 @@ func invokeWorkflowsUpdate(ctx context.Context, resolved *config.Resolved, secre
 	}
 	body, err := workflowWriteBody(input.Name, input.Nodes, input.Connections, input.Settings)
 	if err != nil {
+		return nil, err
+	}
+	if err := addFolderMove(map[string]any{}, input.ParentFolderID); err != nil {
 		return nil, err
 	}
 	client, err := Open(ctx, resolved, secrets, red)
@@ -913,6 +930,9 @@ func invokeWorkflowsUpdate(ctx context.Context, resolved *config.Resolved, secre
 	if body, err = workflowWriteBody(input.Name, input.Nodes, input.Connections, input.Settings); err != nil {
 		return nil, err
 	}
+	if err := addFolderMove(body, input.ParentFolderID); err != nil {
+		return nil, err
+	}
 	return client.UpdateWorkflow(ctx, input.WorkflowID, body, input.PublishIfActive)
 }
 
@@ -921,7 +941,7 @@ func invokeWorkflowsUpdate(ctx context.Context, resolved *config.Resolved, secre
 // project allow-list, see (*Client).verifyPlacement, even though update's own request body cannot move a
 // workflow between projects.
 func (c *Client) UpdateWorkflow(ctx context.Context, workflowID string, body map[string]any,
-	publishIfActive *bool) (*WorkflowDetail, error) {
+	publishIfActive *bool) (*WorkflowUpdated, error) {
 	const op = "update workflow"
 	var query url.Values
 	if publishIfActive != nil {
@@ -938,8 +958,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID string, body map
 	if err := c.verifyPlacement(op, workflow); err != nil {
 		return nil, err
 	}
-	detail := detailOf(*workflow)
-	return &detail, nil
+	return updatedOf(op, *workflow, body, c.scope)
 }
 
 // workflowActivationDescriptor builds the shared shape of workflows.activate and workflows.deactivate: both

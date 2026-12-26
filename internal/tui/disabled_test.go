@@ -89,10 +89,10 @@ func TestListShowsStateAndDisabledConnectionStaysTestable(t *testing.T) {
 		Service: "wiki", Credential: "reader", Disabled: true,
 	}})
 	var calls []string
-	m.tester = func(_ context.Context, name string) (provider.Class, error) {
+	m.tester = logged(func(_ context.Context, name string) (provider.Class, error) {
 		calls = append(calls, name)
 		return "", nil
-	}
+	})
 	openSectionByName(t, m, sectionConnections)
 	view := m.render()
 	if !strings.Contains(view, "STATE") || !strings.Contains(view, "disabled") {

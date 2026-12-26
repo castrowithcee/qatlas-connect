@@ -47,7 +47,7 @@ func scopeWorld(t *testing.T, device *ownDevice, address string, saved bool) cer
 		func(string) (string, error) { return certTrustPassphrase, nil }))
 	m := openApprovalModel(t, store, dir)
 	m.svc = m.svc.WithTargetSource(deviceLister(device))
-	m.tester = deviceTester(store, dir)
+	m.tester = logged(deviceTester(store, dir))
 
 	m.screen = screenNav
 	press(t, m, "g", "enter")
