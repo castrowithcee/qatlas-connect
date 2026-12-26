@@ -114,8 +114,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			"credentials that hold no secret here until one is set, and the replaced credentials whose secret\n" +
 			"here stays as it is. Connections that bring paths, file directories, or forward credentials are\n" +
 			"marked, because the file comes from elsewhere. Nothing is written until you confirm; --dry-run\n" +
-			"lists and stops, --yes confirms in advance. An import changes data, so --confirm is required in\n" +
-			"addition; without it nothing is written and the command fails as confirmation-required.\n" +
+			"lists and stops, --yes --confirm confirms in advance.\n" +
 			"With --output json, compact, or toon the list goes to\n" +
 			"stderr before the question, and stdout keeps the document. A faulty entry, such as one with a path\n" +
 			"that is none on this system, is taken over and locks its connections until a person corrects it.\n" +
@@ -196,29 +195,20 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 				fmt.Fprintln(out, "nothing to import: the configuration already has everything")
 				return finishTransfer(c, opts, structured, doc)
 			}
-			// --confirm is the kit's gate for a request that changes data; the question is answered by --yes or by
-			// the person, as before. Nothing is written before both have passed.
-			return gate.Run(cobracli.Request{Changes: true}, func() error {
-				if !yes {
-					question := fmt.Sprintf("import %s into the configuration (%d to create, %d to replace",
-						opts.Redactor.Apply(args[0]), created, replaced)
-					if hasSecrets {
-						question += fmt.Sprintf("; secrets of %d credentials go to the %s", len(plan.SecretRoles), store)
-					}
-					confirmed, err := readVaultConfirm(question + ")? [y/N] ")
-					if err != nil {
-						if errors.Is(err, vault.ErrNoTerminal) {
-							return &UsageError{&application.AdminRequiredError{}}
-						}
-						return err
-					}
-					if !confirmed {
-						fmt.Fprintln(c.ErrOrStderr(), "qconnect: import cancelled, nothing was changed")
-						return finishTransfer(c, opts, structured, doc)
-					}
-				}
-				return applyImport(c, opts, proof, svc, plan, doc, storeText, yes, planOut, out, structured, args[0], hasSecrets)
-			})
+			question := fmt.Sprintf("import %s into the configuration (%d to create, %d to replace",
+				opts.Redactor.Apply(args[0]), created, replaced)
+			if hasSecrets {
+				question += fmt.Sprintf("; secrets of %d credentials go to the %s", len(plan.SecretRoles), store)
+			}
+			confirmed, err := confirmChange(opts, gate, yes, question+")?")
+			if err != nil {
+				return err
+			}
+			if !confirmed {
+				fmt.Fprintln(c.ErrOrStderr(), "qconnect: import cancelled, nothing was changed")
+				return finishTransfer(c, opts, structured, doc)
+			}
+			return applyImport(c, opts, proof, svc, plan, doc, storeText, yes, planOut, out, structured, args[0], hasSecrets)
 		},
 	}
 	f := cmd.Flags()

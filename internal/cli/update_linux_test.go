@@ -37,7 +37,7 @@ func TestUpdateAsksBeforeItReplaces(t *testing.T) {
 				asked = append(asked, prompt)
 				return tt.answer, tt.err
 			})
-			code, stderr, program, replaced := updateRun(t, &Options{}, "--confirm")
+			code, stderr, program, replaced := updateRun(t, &Options{})
 			if code != exitOK || len(asked) != 1 {
 				t.Fatalf("exit code = %d, questions = %d, stderr = %q", code, len(asked), stderr)
 			}
@@ -60,9 +60,11 @@ func TestUpdateAsksBeforeItReplaces(t *testing.T) {
 // --yes alone answers the question but changes nothing: replacing the program needs --confirm too.
 func TestUpdateYesWithoutConfirmChangesNothing(t *testing.T) {
 	withInteractive(t, false)
-	code, stderr, program, replaced := updateRun(t, &Options{}, "--yes")
-	if code != exitUsage || !strings.Contains(stderr, "confirmation-required") || program != "old-program" || replaced != 0 {
-		t.Errorf("exit code = %d, program = %q, replaced %d", code, program, replaced)
+	for _, args := range [][]string{{"--yes"}, {"--yes", "--agent"}} {
+		code, stderr, program, replaced := updateRun(t, &Options{}, args...)
+		if code != exitUsage || !strings.Contains(stderr, "confirmation-required") || program != "old-program" || replaced != 0 {
+			t.Errorf("%v: exit code = %d, program = %q, replaced %d", args, code, program, replaced)
+		}
 	}
 }
 
@@ -83,8 +85,8 @@ func TestUpdateWithoutTerminalIsRefused(t *testing.T) {
 		t.Error("a refused update asked")
 		return true, nil
 	})
-	for name, args := range map[string][]string{"pipe": nil, "agent": {"--agent"}} {
-		withInteractive(t, name == "agent")
+	for name, args := range map[string][]string{"pipe": nil, "agent": {"--agent"}, "agent with --confirm": {"--agent", "--confirm"}} {
+		withInteractive(t, name != "pipe")
 		code, stderr, program, replaced := updateRun(t, &Options{}, args...)
 		if code != exitUsage || !strings.Contains(stderr, "--yes") || !strings.Contains(stderr, "agent") ||
 			program != "old-program" || replaced != 0 {
@@ -122,7 +124,7 @@ func TestUpdateLocksOnlyAfterYes(t *testing.T) {
 		})
 		executable := installedProgram(t)
 		updater := releaseUpdater(t, executable, func() {})
-		code, _, stderr := runWithInput(t, &Options{Updater: updater}, "", "update", "--confirm", "--config", configIn(dir))
+		code, _, stderr := runWithInput(t, &Options{Updater: updater}, "", "update", "--config", configIn(dir))
 		if code != exitOK {
 			t.Fatalf("answer %v: exit code = %d, stderr = %q", answer, code, stderr)
 		}

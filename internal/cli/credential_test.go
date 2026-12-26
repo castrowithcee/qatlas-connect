@@ -826,7 +826,7 @@ func TestCredentialDeleteConfirmation(t *testing.T) {
 	storeSecret()
 	var asked string
 	answer(false, &asked)
-	code, stdout, _ := del("--confirm")
+	code, stdout, _ := del()
 	if code != exitOK || !strings.Contains(stdout, "kept") || !strings.Contains(asked, "vault-reader token-id") {
 		t.Errorf("n: exit %d, stdout %q, asked %q, want kept and the question naming the entry", code, stdout, asked)
 	}
@@ -835,7 +835,7 @@ func TestCredentialDeleteConfirmation(t *testing.T) {
 	}
 
 	answer(true, &asked)
-	if code, _, stderr := del("--confirm"); code != exitOK {
+	if code, _, stderr := del(); code != exitOK {
 		t.Fatalf("y: exit %d (stderr: %s)", code, stderr)
 	}
 	if _, err := store.Get(context.Background(), key); err == nil {

@@ -361,7 +361,30 @@ func TestCredentialRevokeAndDelete(t *testing.T) {
 	}
 }
 
-// Revoking needs a terminal like every credential command, and --confirm.
+// At a terminal one answer decides over a revocation: n keeps the refresh token, y revokes it.
+func TestCredentialRevokeAsksOnce(t *testing.T) {
+	dir := consentFixture(t)
+	store := secret.NewMemoryStore()
+	_ = store.Set(secret.StoreKey("sample-keyring", config.RoleClientID), consentTestClientID)
+	_ = store.Set(secret.StoreKey("sample-keyring", config.RoleRefreshToken), consentTestRefresh)
+	endpoints := &sampleEndpoints{revoke: http.StatusOK}
+	for _, answer := range []bool{false, true} {
+		var asked []string
+		withVaultConfirm(t, func(q string) (bool, error) { asked = append(asked, q); return answer, nil })
+		stderr := &syncBuffer{}
+		code, stdout := runConsent(t, testOptionsIn(t, dir, store), consentRegistry(t, endpoints), stderr,
+			"credential", "revoke", "sample-keyring", "--config", configIn(dir))
+		if code != exitOK || len(asked) != 1 || !strings.Contains(asked[0], "sample-keyring") || strings.Contains(stdout, "kept") == answer {
+			t.Errorf("answer %v: exit code = %d, asked %q, stdout %q, stderr %q", answer, code, asked, stdout, stderr)
+		}
+		_, err := store.Get(context.Background(), secret.StoreKey("sample-keyring", config.RoleRefreshToken))
+		if (err != nil) != answer || (len(endpoints.seen()) == 1) != answer {
+			t.Errorf("answer %v: token error %v, requests %v", answer, err, endpoints.seen())
+		}
+	}
+}
+
+// Revoking needs a terminal like every credential command, and --yes answers only together with --confirm.
 func TestCredentialRevokeGates(t *testing.T) {
 	dir := consentFixture(t)
 	store := secret.NewMemoryStore()
