@@ -308,7 +308,8 @@ func activeVersionOf(v *activeVersionJSON) *ActiveVersion {
 	return out
 }
 
-// readOf is the one conversion of a workflow n8n reported into its read view.
+// readOf is the one conversion of a workflow n8n reported into its read view, without its folder, see
+// (*Client).visibleFolder.
 func readOf(w workflowJSON, s scope) WorkflowRead {
 	tags := make([]ReadTag, 0, len(w.Tags))
 	for _, t := range w.Tags {
@@ -320,8 +321,7 @@ func readOf(w workflowJSON, s scope) WorkflowRead {
 		VersionCounter: w.VersionCounter, SourceWorkflowID: bounded(w.SourceWorkflowID), Tags: tags,
 		Nodes: nodesReadOf(w.Nodes), Connections: connectionsOf(w.Connections), NodeGroups: nodeGroupsOf(w.NodeGroups),
 		Settings: settingsOf(w.Settings), Meta: metaOf(w.Meta), Shared: sharedOf(w.Shared, s),
-		ActiveVersion: activeVersionOf(w.ActiveVersion),
-		ParentFolder:  visibleFolder(w, s)}
+		ActiveVersion: activeVersionOf(w.ActiveVersion)}
 }
 
 var telemetryTagsSchema = `{"type":"array","maxItems":` + strconv.Itoa(maxProjectTelemetryTags) + `,"items":{"type":"object","properties":{` +

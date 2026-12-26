@@ -37,15 +37,16 @@ type folderCall struct {
 
 // openFolders reads the arguments, applies the binding and the given checks, and only then resolves the key.
 func openFolders(ctx context.Context, op string, resolved *config.Resolved, secrets *secret.Resolver,
-	red *redact.Redactor, raw json.RawMessage, check func(folderArguments) error) (folderCall, error) {
+	red *redact.Redactor, raw json.RawMessage, check func(scope, folderArguments) error) (folderCall, error) {
 	var input folderArguments
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return folderCall{}, providerError(op, "the validated arguments could not be read")
 	}
-	if _, err := selectFolders(resolved, input.ProjectID); err != nil {
+	bound, err := selectFolders(resolved, input.ProjectID)
+	if err != nil {
 		return folderCall{}, err
 	}
-	if err := check(input); err != nil {
+	if err := check(bound, input); err != nil {
 		return folderCall{}, err
 	}
 	client, err := Open(ctx, resolved, secrets, red)
@@ -195,6 +196,8 @@ type FoldersPage struct {
 	Count   int      `json:"count"`
 	Total   int      `json:"total"`
 	HasMore bool     `json:"has_more"`
+	// NextSkip counts the rows n8n sent, also those outside the boundary.
+	NextSkip int `json:"next_skip,omitempty"`
 }
 
 // FolderDeleted is what folders.delete reports.
@@ -212,7 +215,7 @@ type foldersPageJSON struct {
 const folderListSelect = `["id","name","createdAt","updatedAt","project","tags","parentFolder",` +
 	`"workflowCount","subFolderCount","path"]`
 
-func checkFolderList(input folderArguments) error {
+func checkFolderList(_ scope, input folderArguments) error {
 	if input.ExcludeFolderID != "" {
 		if err := validFolderID("exclude_folder_id", input.ExcludeFolderID); err != nil {
 			return err
@@ -261,6 +264,11 @@ func invokeFoldersList(ctx context.Context, resolved *config.Resolved, secrets *
 	if err != nil {
 		return nil, err
 	}
+	parent, _, _ := folderRef("parent_folder_id", call.input.ParentFolderID)
+	if err := call.client.requireFolders(ctx, op, call.input.ProjectID, folderArgument{"parent_folder_id", parent},
+		folderArgument{"exclude_folder_id", call.input.ExcludeFolderID}); err != nil {
+		return nil, err
+	}
 	query, err := folderListQuery(call.input)
 	if err != nil {
 		return nil, err
@@ -273,6 +281,11 @@ func invokeFoldersList(ctx context.Context, resolved *config.Resolved, secrets *
 	if page.Count == nil || len(page.Data) > limit {
 		return nil, invalidResponse(op, "n8n returned an unusable folder page")
 	}
+	return call.foldersPage(ctx, op, page)
+}
+
+// foldersPage converts one page n8n sent and leaves out the rows outside the boundary.
+func (call folderCall) foldersPage(ctx context.Context, op string, page foldersPageJSON) (*FoldersPage, error) {
 	out := &FoldersPage{Folders: []Folder{}, Total: *page.Count}
 	for _, f := range page.Data {
 		foreign := call.input.ProjectID != personalProject && f.HomeProject != nil &&
@@ -280,20 +293,32 @@ func invokeFoldersList(ctx context.Context, resolved *config.Resolved, secrets *
 		if !validTargetID(f.ID) || foreign {
 			return nil, invalidResponse(op, "n8n listed a folder that does not belong to the request")
 		}
-		out.Folders = append(out.Folders, summarizeFolder(f))
+		folder, inside, err := call.client.listedFolder(ctx, op, call.input.ProjectID, f)
+		if err != nil {
+			return nil, err
+		}
+		if inside {
+			out.Folders = append(out.Folders, folder)
+		}
 	}
 	out.Count = len(out.Folders)
-	out.HasMore = out.Count > 0 && call.input.Skip+out.Count < out.Total
+	if next := call.input.Skip + len(page.Data); len(page.Data) > 0 && next < out.Total {
+		out.HasMore, out.NextSkip = true, next
+	}
 	return out, nil
 }
 
 func invokeFoldersGet(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	const op = "read folder"
-	call, err := openFolders(ctx, op, resolved, secrets, red, raw, func(input folderArguments) error {
+	call, err := openFolders(ctx, op, resolved, secrets, red, raw, func(_ scope, input folderArguments) error {
 		return validFolderID("folder_id", input.FolderID)
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := call.client.requireFolders(ctx, op, call.input.ProjectID,
+		folderArgument{"folder_id", call.input.FolderID}); err != nil {
 		return nil, err
 	}
 	var folder folderJSON
@@ -331,11 +356,11 @@ func (c *Client) changedFolder(ctx context.Context, op, method, path string, bod
 func invokeFoldersCreate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	const op = "create folder"
-	call, err := openFolders(ctx, op, resolved, secrets, red, raw, func(input folderArguments) error {
+	call, err := openFolders(ctx, op, resolved, secrets, red, raw, func(bound scope, input folderArguments) error {
 		if input.Name == nil {
 			return invalidRequest("name is required")
 		}
-		if _, _, err := folderRef("parent_folder_id", input.ParentFolderID); err != nil {
+		if _, err := selectFolderTarget(bound, input.ParentFolderID, true); err != nil {
 			return err
 		}
 		return validFolderName(*input.Name)
@@ -343,14 +368,19 @@ func invokeFoldersCreate(ctx context.Context, resolved *config.Resolved, secrets
 	if err != nil {
 		return nil, err
 	}
+	parent, set, _ := folderRef("parent_folder_id", call.input.ParentFolderID)
+	if err := call.client.requireFolders(ctx, op, call.input.ProjectID,
+		folderArgument{"parent_folder_id", parent}); err != nil {
+		return nil, err
+	}
 	body := map[string]any{"name": *call.input.Name}
-	if parent, set, _ := folderRef("parent_folder_id", call.input.ParentFolderID); set && parent != rootFolderID {
+	if set && parent != rootFolderID {
 		body["parentFolderId"] = parent
 	}
 	return call.client.changedFolder(ctx, op, http.MethodPost, foldersPath(call.input.ProjectID), body, "")
 }
 
-func checkFolderUpdate(input folderArguments) error {
+func checkFolderUpdate(bound scope, input folderArguments) error {
 	if err := validFolderID("folder_id", input.FolderID); err != nil {
 		return err
 	}
@@ -363,9 +393,12 @@ func checkFolderUpdate(input folderArguments) error {
 	case parent == input.FolderID:
 		return invalidRequest("a folder cannot be its own parent")
 	case input.Name != nil:
-		return validFolderName(*input.Name)
+		if err := validFolderName(*input.Name); err != nil {
+			return err
+		}
 	}
-	return nil
+	_, err = selectFolderTarget(bound, input.ParentFolderID, false)
+	return err
 }
 
 func invokeFoldersUpdate(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -375,18 +408,23 @@ func invokeFoldersUpdate(ctx context.Context, resolved *config.Resolved, secrets
 	if err != nil {
 		return nil, err
 	}
+	parent, set, _ := folderRef("parent_folder_id", call.input.ParentFolderID)
+	if err := call.client.requireFolders(ctx, op, call.input.ProjectID, folderArgument{"folder_id", call.input.FolderID},
+		folderArgument{"parent_folder_id", parent}); err != nil {
+		return nil, err
+	}
 	body := map[string]any{}
 	if call.input.Name != nil {
 		body["name"] = *call.input.Name
 	}
-	if parent, set, _ := folderRef("parent_folder_id", call.input.ParentFolderID); set {
+	if set {
 		body["parentFolderId"] = parent
 	}
 	return call.client.changedFolder(ctx, op, http.MethodPatch,
 		foldersPath(call.input.ProjectID, call.input.FolderID), body, call.input.FolderID)
 }
 
-func checkFolderDelete(input folderArguments) error {
+func checkFolderDelete(bound scope, input folderArguments) error {
 	if err := validFolderID("folder_id", input.FolderID); err != nil {
 		return err
 	}
@@ -397,7 +435,8 @@ func checkFolderDelete(input folderArguments) error {
 	if target == input.FolderID {
 		return invalidRequest("transfer_to_folder_id must differ from folder_id")
 	}
-	return nil
+	// Without a transfer n8n moves the workflows to the top level.
+	return bound.refuseTopLevel("transfer_to_folder_id", target)
 }
 
 func invokeFoldersDelete(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
@@ -408,11 +447,16 @@ func invokeFoldersDelete(ctx context.Context, resolved *config.Resolved, secrets
 		return nil, err
 	}
 	input := call.input
-	if err := call.client.refuseExcludedWorkflowsBelow(ctx, op, input.ProjectID, input.FolderID); err != nil {
+	target, set, _ := folderRef("transfer_to_folder_id", input.TransferToFolder)
+	if err := call.client.requireFolders(ctx, op, input.ProjectID, folderArgument{"folder_id", input.FolderID},
+		folderArgument{"transfer_to_folder_id", target}); err != nil {
+		return nil, err
+	}
+	if err := call.client.refuseExcludedBelow(ctx, op, input.ProjectID, input.FolderID); err != nil {
 		return nil, folderError(err)
 	}
 	var query url.Values
-	if target, set, _ := folderRef("transfer_to_folder_id", input.TransferToFolder); set {
+	if set {
 		query = url.Values{"transferToFolderId": {target}}
 	}
 	if err := call.client.change(ctx, op, http.MethodDelete, foldersPath(input.ProjectID, input.FolderID), query,

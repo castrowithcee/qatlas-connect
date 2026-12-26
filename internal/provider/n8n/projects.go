@@ -295,7 +295,7 @@ func selectProjectMutation(resolved *config.Resolved, projectID string) error {
 	if !validTargetID(projectID) {
 		return invalidRequest("project_id must be a usable n8n identifier")
 	}
-	if len(bound.workflows) > 0 {
+	if bound.restrictsWorkflows() {
 		return invalidRequest("this connection restricts workflows by an allow-list, so it cannot change projects")
 	}
 	if len(bound.projects) == 0 {
@@ -387,7 +387,7 @@ func invokeProjectsCreate(ctx context.Context, resolved *config.Resolved, secret
 	if err != nil {
 		return nil, err
 	}
-	if len(bound.projects) > 0 || len(bound.workflows) > 0 {
+	if !bound.instanceWide() {
 		return nil, invalidRequest("this connection restricts projects or workflows by an allow-list, so it " +
 			"cannot create a project: a newly created project can never already be on that list")
 	}
@@ -473,7 +473,7 @@ func invokeProjectsDelete(ctx context.Context, resolved *config.Resolved, secret
 	if err != nil {
 		return nil, err
 	}
-	if err := client.refuseOwnedExcludedWorkflows(ctx, op, input.ProjectID); err != nil {
+	if err := client.refuseExcludedInProject(ctx, op, input.ProjectID); err != nil {
 		return nil, err
 	}
 	deleted, err := client.DeleteProject(ctx, input.ProjectID)

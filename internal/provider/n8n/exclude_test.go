@@ -102,6 +102,10 @@ func TestExcludeParsing(t *testing.T) {
 		{"repeated workflow", nil, []string{"workflow/w1", "workflow/w1"}, true},
 		{"equal to a project target", []string{"project/p1"}, []string{"project/p1"}, true},
 		{"equal to a workflow target", []string{"workflow/w1"}, []string{"workflow/w1"}, true},
+		{"folder", []string{"folder/f1"}, []string{"folder/f2"}, false},
+		{"repeated folder", nil, []string{"folder/f1", "folder/f1"}, true},
+		{"equal to a folder target", []string{"folder/f1"}, []string{"folder/f1"}, true},
+		{"top level as folder", nil, []string{"folder/0"}, true},
 		{"unknown form", nil, []string{"team/p1"}, true},
 		{"empty", nil, []string{""}, true},
 		{"wildcard", nil, []string{"project/*"}, true},
@@ -121,7 +125,7 @@ func TestExcludeParsing(t *testing.T) {
 				}
 				return
 			}
-			if len(bound.excludedProjects)+len(bound.excludedWorkflows) != len(tt.excludes) {
+			if len(bound.excludedProjects)+len(bound.excludedWorkflows)+len(bound.excludedFolders) != len(tt.excludes) {
 				t.Fatalf("scope = %+v", bound)
 			}
 		})

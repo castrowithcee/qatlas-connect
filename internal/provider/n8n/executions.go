@@ -83,7 +83,8 @@ var executionsList = capability.Descriptor{
 		"when it has one; page by page with an opaque cursor. When this connection also holds a project " +
 		"allow-list, workflow_id is required, so this connection's project membership can be verified once " +
 		"for the whole page instead of guessed: an execution carries no project of its own. Where the connection " +
-		"excludes projects, each row is placed through its workflow, which costs one read per workflow",
+		"excludes projects or its targets or exclusions name folders, each row is placed through its workflow, " +
+		"which costs one read per workflow",
 	Tags:     []string{"n8n", "executions", "list", "automation"},
 	Risk:     n8nReadRisk,
 	Provider: Provider,
@@ -147,9 +148,8 @@ var executionsGet = capability.Descriptor{
 		`"required":["execution_id"],"additionalProperties":false}`),
 	OutputSchema: json.RawMessage(executionDetailSchema),
 	Arguments: []capability.Argument{
-		{Name: "execution_id", Description: "n8n execution identifier; its workflow must be inside this " +
-			"connection's workflow allow-list when it has one, and its project membership is re-checked live " +
-			"when this connection also holds a project allow-list", Required: true},
+		{Name: "execution_id", Description: "n8n execution identifier; its workflow must be inside the " +
+			"targets of this connection", Required: true},
 	},
 	Fields: append(append(append([]capability.Field{}, executionSummaryFields...), executionReadFields...),
 		capability.Field{Name: "created_at", Description: "When n8n created the execution record, as n8n reports it"},
@@ -436,12 +436,12 @@ func invokeExecutionsList(ctx context.Context, resolved *config.Resolved, secret
 	if err != nil {
 		return nil, err
 	}
-	if input.WorkflowID != "" && bound.restrictsProjects() {
+	if input.WorkflowID != "" && bound.needsPlacement(input.WorkflowID) {
 		workflow, err := client.fetchWorkflow(ctx, "list executions", input.WorkflowID)
 		if err != nil {
 			return nil, err
 		}
-		if err := client.verifyWorkflowScope(workflow); err != nil {
+		if err := client.verifyWorkflowScope(ctx, "list executions", workflow); err != nil {
 			return nil, err
 		}
 	}
@@ -480,7 +480,7 @@ func (c *Client) ListExecutions(ctx context.Context, cursor string, limit int,
 		return nil, err
 	}
 	summaries := make([]ExecutionListEntry, 0, len(page.Data))
-	// An execution carries no project, so without a workflow filter each row is placed through its workflow.
+	// An execution carries no project or folder, so without a workflow filter each row is placed through its workflow.
 	// The answer is kept per workflow for this call only; a workflow named by the filter was proven by the
 	// caller already.
 	placed := map[string]bool{}
@@ -491,7 +491,7 @@ func (c *Client) ListExecutions(ctx context.Context, cursor string, limit int,
 		if workflowID != "" && e.WorkflowID != workflowID {
 			continue
 		}
-		if workflowID == "" && c.scope.restrictsProjects() {
+		if workflowID == "" && c.scope.needsPlacement(e.WorkflowID) {
 			reachable, known := placed[e.WorkflowID]
 			if !known {
 				var err error
@@ -509,24 +509,6 @@ func (c *Client) ListExecutions(ctx context.Context, cursor string, limit int,
 	return &ExecutionsPage{
 		Executions: summaries, Cursor: page.NextCursor, HasMore: page.NextCursor != "", Count: len(summaries),
 	}, nil
-}
-
-// workflowReachable proves through the workflow itself that it lies in a reachable project. A workflow that
-// n8n does not return, refuses, or answers for another ID cannot be placed and counts as unreachable; any
-// other failure ends the call instead of silently emptying the page.
-func (c *Client) workflowReachable(ctx context.Context, op, workflowID string) (bool, error) {
-	if !validTargetID(workflowID) {
-		return false, nil
-	}
-	workflow, err := c.fetchWorkflow(ctx, op, workflowID)
-	if err != nil {
-		if failure, ok := err.(*provider.Error); ok && (failure.Class == provider.ClassNotFound ||
-			failure.Class == provider.ClassPermission || failure.Class == provider.ClassInvalidResponse) {
-			return false, nil
-		}
-		return false, err
-	}
-	return c.verifyWorkflowScope(workflow) == nil, nil
 }
 
 type executionArguments struct {
@@ -600,31 +582,10 @@ func (c *Client) fetchExecutionError(ctx context.Context, executionID int64) (*E
 	}, nil
 }
 
-// checkExecutionScope re-applies this connection's workflow allow-list, and, when configured, its project
-// allow-list, to one execution's own reported workflowId. It is the same live check GetExecution applies to
-// a directly named execution, and executions.retry and executions.stop apply it themselves, with their own
-// extra read of the base execution, before either ever sends its one changing request.
-func (c *Client) checkExecutionScope(ctx context.Context, op string, raw executionJSON) error {
-	if !c.scope.allowsWorkflow(raw.WorkflowID) {
-		return invalidRequest("execution_id belongs to a workflow outside the targets of this connection")
-	}
-	if c.scope.restrictsProjects() {
-		workflow, err := c.fetchWorkflow(ctx, op, raw.WorkflowID)
-		if err != nil {
-			return err
-		}
-		if err := c.verifyWorkflowScope(workflow); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // n8nExecutionArgument names the execution a retry or a stop addresses directly.
 var n8nExecutionArgument = capability.Argument{Name: "execution_id",
-	Description: "n8n execution identifier; its workflow must be inside this connection's workflow allow-" +
-		"list when it has one, and its project membership is re-checked live when this connection also holds " +
-		"a project allow-list", Required: true}
+	Description: "n8n execution identifier; its workflow must be inside the targets of this connection",
+	Required:    true}
 
 var executionsRetry = capability.Descriptor{
 	ID:      Provider + ".executions.retry",

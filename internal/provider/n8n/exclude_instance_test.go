@@ -36,7 +36,7 @@ connections:
 ` + connection
 }
 
-// The core accepts exclude on the project and workflow kinds, and refuses wrong forms, repeats, wildcards and
+// The core accepts exclude on every kind, and refuses wrong forms, repeats, wildcards and
 // an exclusion equal to a target.
 func TestCoreAcceptsOnlyValidExclusions(t *testing.T) {
 	decode := func(connection string) error {
@@ -47,6 +47,7 @@ func TestCoreAcceptsOnlyValidExclusions(t *testing.T) {
 		"    exclude: [project/p1, workflow/w1]\n",
 		"    targets: [project/p2]\n    exclude: [project/p1]\n",
 		"    targets: [workflow/w2]\n    exclude: [workflow/w1, project/p1]\n",
+		"    targets: [folder/f1, workflow/w2, project/p2]\n    exclude: [folder/f2]\n",
 	} {
 		if err := decode(valid); err != nil {
 			t.Fatalf("%q: %v", valid, err)
@@ -60,6 +61,8 @@ func TestCoreAcceptsOnlyValidExclusions(t *testing.T) {
 		"    exclude: ['']\n",
 		"    targets: [project/p1]\n    exclude: [project/p1]\n",
 		"    targets: [workflow/w1]\n    exclude: [workflow/w1]\n",
+		"    targets: [folder/p1]\n    exclude: [folder/p1]\n",
+		"    targets: [folder/*]\n",
 	} {
 		if err := decode(invalid); err == nil {
 			t.Fatalf("%q was accepted", invalid)
