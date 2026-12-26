@@ -48,6 +48,9 @@ func (s scope) organizationMode() bool { return s.teamID == 0 }
 // restricted reports whether a scenario or folder allow-list narrows the bound team.
 func (s scope) restricted() bool { return len(s.scenarios) > 0 || len(s.folders) > 0 }
 
+// scenariosOnly reports an allow-list of scenarios without any folder, which names no folder to work on.
+func (s scope) scenariosOnly() bool { return len(s.scenarios) > 0 && len(s.folders) == 0 }
+
 // listsScenario reports whether the scenario is named by a scenario target.
 func (s scope) listsScenario(scenarioID int64) bool { return slices.Contains(s.scenarios, scenarioID) }
 
@@ -319,6 +322,8 @@ func reaches(tool string, targets []string) (bool, []string) {
 		}
 	case orgTool(tool):
 		return false, []string{"organization/ORG_ID"}
+	case bound.scenariosOnly() && strings.HasPrefix(tool, scenarioFolderPrefix):
+		return false, []string{"team/TEAM_ID"}
 	case bound.restricted() && unscopedTool(tool):
 		return false, []string{"team/TEAM_ID"}
 	case len(bound.folders) > 0 &&

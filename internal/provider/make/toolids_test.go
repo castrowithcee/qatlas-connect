@@ -61,6 +61,10 @@ var currentToolIDs = []string{
 	"make.organization.usage",
 	"make.runs.get",
 	"make.runs.list",
+	"make.scenario-folders.create",
+	"make.scenario-folders.delete",
+	"make.scenario-folders.list",
+	"make.scenario-folders.update",
 	"make.scenarios.blueprint",
 	"make.scenarios.create",
 	"make.scenarios.get",
@@ -94,7 +98,7 @@ func TestRegistryHoldsExactlyTheCurrentToolIDs(t *testing.T) {
 	sort.Strings(got)
 	want := append([]string(nil), currentToolIDs...)
 	sort.Strings(want)
-	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 70 {
+	if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 74 {
 		t.Errorf("registry holds %d tools, differing from the expected %d IDs", len(got), len(want))
 	}
 }
