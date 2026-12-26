@@ -161,7 +161,8 @@ func TestInterruptedWaitExitsWithItsOwnCode(t *testing.T) {
 func TestInterruptedMCPServerLogsItsRunningCalls(t *testing.T) {
 	t.Setenv("QCONNECT_CONFIG", "")
 	t.Setenv("QCONNECT_HOME", "")
-	shortenInterruptGrace(t, 50*time.Millisecond)
+	// The server waits twice the grace, so the log entry of the given-up call has the second half to be written.
+	shortenInterruptGrace(t, time.Second)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	release := make(chan struct{})
