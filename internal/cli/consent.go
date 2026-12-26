@@ -63,10 +63,9 @@ func newConsentCommands(opts *Options, reg *capability.Registry) []*cobra.Comman
 			"still be valid at the provider. 'qconnect credential delete <credential> refresh_token' does the\n" +
 			"same.\n\n" +
 			"The command first asks \"revoke the consent of <credential>? [y/N]\" at the terminal and changes\n" +
-			"nothing unless the answer is y or yes. --yes answers it in advance. --confirm is required in\n" +
-			"addition; without it nothing changes and the command fails as confirmation-required. Like the\n" +
-			"other credential commands it runs only from an interactive terminal and asks for the vault\n" +
-			"passphrase where the vault is encrypted.",
+			"nothing unless the answer is y or yes. --yes --confirm answers it in advance. Like the other\n" +
+			"credential commands it runs only from an interactive terminal and asks for the vault passphrase\n" +
+			"where the vault is encrypted.",
 		Args: exactlyOneCredential,
 		RunE: func(c *cobra.Command, args []string) error { return revokeConsent(c, opts, reg, args[0], gate) },
 	}
@@ -160,19 +159,15 @@ func revokeConsent(c *cobra.Command, opts *Options, reg *capability.Registry, na
 		return err
 	}
 	yes, _ := c.Flags().GetBool("yes")
-	return gate.Run(cobracli.Request{Changes: true}, func() error {
-		if !yes {
-			confirmed, err := confirmDelete(fmt.Sprintf("revoke the consent of %s? [y/N] ", name))
-			if err != nil {
-				return err
-			}
-			if !confirmed {
-				fmt.Fprintf(c.OutOrStdout(), "kept the consent of %s\n", name)
-				return nil
-			}
-		}
-		return revokeAndReport(c, opts, reg, proof, cfg, name)
-	})
+	confirmed, err := confirmChange(opts, gate, yes, fmt.Sprintf("revoke the consent of %s?", name))
+	if err != nil {
+		return err
+	}
+	if !confirmed {
+		fmt.Fprintf(c.OutOrStdout(), "kept the consent of %s\n", name)
+		return nil
+	}
+	return revokeAndReport(c, opts, reg, proof, cfg, name)
 }
 
 // revokeAndReport revokes the consent of name through the core, which removes its refresh token in any case,

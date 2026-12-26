@@ -63,10 +63,8 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 			"post-quantum keys, which happens on the first unlock with this version.\n\n" +
 			"Before it downloads anything, update names the new version and what the replacement does to\n" +
 			"running qconnect processes and asks for y/n at the terminal; n or an empty answer changes nothing.\n" +
-			"--yes answers y. Without a terminal, and in agent mode, update refuses unless --yes is given;\n" +
-			"an agent runs it only after the user approved the update, and then with --yes --confirm. Replacing the\n" +
-			"program changes data, so --confirm is required in addition to the answer; without it nothing is\n" +
-			"downloaded or replaced and the update fails as confirmation-required.\n\n" +
+			"--yes --confirm answers y. Without a terminal, and in agent mode, update refuses without both; an agent\n" +
+			"runs it only after the user approved the update.\n\n" +
 			"A vault process that holds the vault unlocked would not serve the new program. When the update\n" +
 			"behaviour is handover (the default, see 'qconnect vault handover'), the vault process verifies the\n" +
 			"release itself and hands the unlocked vault over to the new program, so running agents go on\n" +
@@ -107,18 +105,13 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 				}
 				result, err = updater.Check(c.Context())
 				if err == nil && !check && result.UpdateAvailable {
-					// --confirm is the kit's gate for a request that changes data; nothing is replaced without it.
-					err = gate.Run(cobracli.Request{Changes: true}, func() error {
-						if !yes && !confirmUpdate(result.Latest) {
-							fmt.Fprintln(c.ErrOrStderr(), "qconnect: update cancelled, nothing was changed")
-							return nil
-						}
-						var replaceErr error
-						result, replaceErr = replaceProgram(c, opts, updater, func(client *selfupdate.Client) (selfupdate.Result, error) {
+					var confirmed bool
+					confirmed, err = confirmUpdate(c, opts, gate, yes, selfupdate.Question(result.Latest))
+					if confirmed {
+						result, err = replaceProgram(c, opts, updater, func(client *selfupdate.Client) (selfupdate.Result, error) {
 							return client.Update(c.Context())
 						})
-						return replaceErr
-					})
+					}
 				}
 			}
 			if err != nil {
@@ -143,7 +136,7 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 }
 
 const refusal = "update replaces the installed program and needs a confirmation: " +
-	"run it at a terminal with --confirm, or pass --yes --confirm; an agent runs it only after the user approved the update"
+	"run it at a terminal, or pass --yes --confirm; an agent runs it only after the user approved the update"
 
 // updateError makes the errors that come from the request, not from the system, usage errors.
 func updateError(err error) error {
@@ -182,25 +175,18 @@ func updateTo(c *cobra.Command, opts *Options, reg *capability.Registry, updater
 	if !yes && (opts.Agent || !checkInteractive()) {
 		return selfupdate.Result{}, &UsageError{errors.New(refusal)}
 	}
-	var result selfupdate.Result
-	// --confirm is the kit's gate for a request that changes data; nothing is installed without it.
-	err = gate.Run(cobracli.Request{Changes: true}, func() error {
-		if !yes && !confirmTarget(target) {
-			fmt.Fprintln(c.ErrOrStderr(), "qconnect: update cancelled, nothing was changed")
-			result = selfupdate.Result{Current: updater.Version, Latest: tag, UpdateAvailable: true}
-			return nil
-		}
-		var installErr error
-		if target.Older {
-			result, installErr = rollbackTo(c, opts, reg, updater, target, yes, restoreBackup)
-			return installErr
-		}
-		result, installErr = replaceProgram(c, opts, updater, func(client *selfupdate.Client) (selfupdate.Result, error) {
-			return client.UpdateTo(c.Context(), target)
-		})
-		return installErr
+	confirmed, err := confirmUpdate(c, opts, gate, yes, selfupdate.TargetQuestion(target.Version, target.Prerelease, target.Older))
+	switch {
+	case err != nil:
+		return selfupdate.Result{}, err
+	case !confirmed:
+		return selfupdate.Result{Current: updater.Version, Latest: tag, UpdateAvailable: true}, nil
+	case target.Older:
+		return rollbackTo(c, opts, reg, updater, target, yes, restoreBackup)
+	}
+	return replaceProgram(c, opts, updater, func(client *selfupdate.Client) (selfupdate.Result, error) {
+		return client.UpdateTo(c.Context(), target)
 	})
-	return result, err
 }
 
 // rollbackTo installs the older release target once its program was checked against the configuration (see
@@ -431,15 +417,12 @@ func (r *vaultReplacement) finish() string {
 	return r.note
 }
 
-// confirmUpdate asks whether to install latest, naming what it does to running processes. A failure to
-// read an answer is a no, so nothing is replaced on a guess.
-func confirmUpdate(latest string) bool {
-	ok, err := readVaultConfirm(selfupdate.Question(latest) + "\nContinue? [y/N] ")
-	return err == nil && ok
-}
-
-// confirmTarget is confirmUpdate for a release chosen by version.
-func confirmTarget(t selfupdate.Target) bool {
-	ok, err := readVaultConfirm(selfupdate.TargetQuestion(t.Version, t.Prerelease, t.Older) + "\nContinue? [y/N] ")
-	return err == nil && ok
+// confirmUpdate asks whether to install a release, naming in effects what that does to running processes, and
+// says so where the answer is no.
+func confirmUpdate(c *cobra.Command, opts *Options, gate *cobracli.Gate, yes bool, effects string) (bool, error) {
+	confirmed, err := confirmChange(opts, gate, yes, effects+"\nContinue?")
+	if err == nil && !confirmed {
+		fmt.Fprintln(c.ErrOrStderr(), "qconnect: update cancelled, nothing was changed")
+	}
+	return confirmed, err
 }

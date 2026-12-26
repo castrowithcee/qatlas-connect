@@ -90,7 +90,7 @@ func TestUpdateToInstallsAPrereleaseAfterTheQuestion(t *testing.T) {
 		asked = append(asked, prompt)
 		return true, nil
 	})
-	code, stdout, stderr, program, replaced := chosenRun(t, "--to", "v4.3.0-rc.1", "--confirm", "--output", "json")
+	code, stdout, stderr, program, replaced := chosenRun(t, "--to", "v4.3.0-rc.1", "--output", "json")
 	if code != exitOK || program != newProgram || replaced != 1 || len(asked) != 1 {
 		t.Fatalf("exit code = %d, stderr = %q, program = %q, replaced %d, questions %d", code, stderr, program, replaced, len(asked))
 	}
@@ -108,7 +108,7 @@ func TestUpdateToInstallsAPrereleaseAfterTheQuestion(t *testing.T) {
 
 func TestUpdateToAnsweringNoChangesNothing(t *testing.T) {
 	withVaultConfirm(t, func(string) (bool, error) { return false, nil })
-	code, _, stderr, program, replaced := chosenRun(t, "--to", "v4.2.0", "--confirm")
+	code, _, stderr, program, replaced := chosenRun(t, "--to", "v4.2.0")
 	if code != exitOK || program != "old-program" || replaced != 0 || !strings.Contains(stderr, "cancelled") {
 		t.Fatalf("exit code = %d, stderr = %q, program = %q, replaced %d", code, stderr, program, replaced)
 	}

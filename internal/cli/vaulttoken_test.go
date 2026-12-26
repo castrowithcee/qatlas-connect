@@ -245,13 +245,13 @@ func TestVaultTokenRevokeConfirmation(t *testing.T) {
 
 	var asked string
 	withVaultConfirm(t, func(q string) (bool, error) { asked = q; return false, nil })
-	code, stdout, _ := revoke("--confirm")
+	code, stdout, _ := revoke()
 	if code != exitOK || !strings.Contains(stdout, "kept") || !strings.Contains(asked, "kunde-a") || !listed() {
 		t.Errorf("n: exit %d, stdout %q, asked %q, listed %v, want kept", code, stdout, asked, listed())
 	}
 
 	withVaultConfirm(t, func(q string) (bool, error) { return true, nil })
-	if code, _, stderr := revoke("--confirm"); code != exitOK || listed() {
+	if code, _, stderr := revoke(); code != exitOK || listed() {
 		t.Fatalf("y: exit %d, stderr %q, want the token revoked", code, stderr)
 	}
 
