@@ -109,3 +109,29 @@ func TestOutputsRedactSecretsWithHTMLCharacters(t *testing.T) {
 		}
 	}
 }
+
+func TestOutputsRedactSecretsInMemberNames(t *testing.T) {
+	t.Setenv("QCONNECT_CREDENTIAL_STORE", "none")
+	for _, canary := range []string{"canary-4821", "p&ss<w>rd-4821"} {
+		redactor := &redact.Redactor{}
+		// The second secret equals a member the output schema names.
+		redactor.Add(canary, "text")
+		registry, path := encodingRegistry(t, func(context.Context, *config.Resolved, *secret.Resolver,
+			*redact.Redactor, json.RawMessage) (any, error) {
+			return map[string]any{"text": "kept", canary: "first", redact.Marker: "second"}, nil
+		})
+		outputs := encodingOutputs(t, registry, path, redactor)
+		// The last output of each surface is the invoke itself.
+		for _, i := range []int{3, 6} {
+			out := outputs[i]
+			if strings.Contains(out, "4821") {
+				t.Errorf("output %d leaks the secret: %s", i, out)
+			}
+			for _, want := range []string{"text", "kept", redact.Marker + " (2)", "first", "second"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("output %d lacks %q: %s", i, want, out)
+				}
+			}
+		}
+	}
+}
