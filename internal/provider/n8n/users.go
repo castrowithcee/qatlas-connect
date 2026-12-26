@@ -141,7 +141,7 @@ var usersDelete = capability.Descriptor{
 		"transfer_project_id moves the user's workflows and credentials into that project, or " +
 		"delete_owned_resources: true deletes them permanently together with the user. Neither, both, or " +
 		"delete_owned_resources: false without transfer_project_id is refused locally. Where the connection " +
-		"excludes projects or workflows, a transfer project outside what it reaches is refused, and so is " +
+		"excludes projects, folders, or workflows, a transfer project outside what it reaches is refused, and so is " +
 		"deleting the resources of a user whose personal project is excluded or owns an excluded workflow; " +
 		"membership of an excluded project, or of a project that owns an excluded workflow, is read as " +
 		"ownership, and anything that cannot be proven refuses. " + userInstanceNote,
@@ -456,58 +456,4 @@ func (c *Client) userInProject(ctx context.Context, op, projectID, userID string
 		cursor = page.Cursor
 	}
 	return true, nil
-}
-
-// refuseUserOwningExcluded stops the deletion of a user together with their resources when that would delete
-// something excluded: the user belongs to an excluded project, or to a project that owns an excluded
-// workflow. This is narrower than n8n, which deletes only the personal project, because the type of a
-// project is not part of this proof. Transferring the resources to a reachable project does not come here.
-// The refusal names neither the user's project nor the excluded object.
-func (c *Client) refuseUserOwningExcluded(ctx context.Context, op, userID string) error {
-	if len(c.scope.excludedProjects) == 0 && len(c.scope.excludedWorkflows) == 0 {
-		return nil
-	}
-	refusal := invalidRequest("the user owns objects outside the targets of this connection, so their " +
-		"resources cannot be deleted")
-	checked := map[string]bool{}
-	member := func(projectID string) (bool, error) {
-		if checked[projectID] {
-			return false, nil
-		}
-		in, err := c.userInProject(ctx, op, projectID, userID)
-		checked[projectID] = !in
-		return in, err
-	}
-	for _, projectID := range c.scope.excludedProjects {
-		if in, err := member(projectID); err != nil || in {
-			return orRefusal(err, refusal)
-		}
-	}
-	for _, workflowID := range c.scope.excludedWorkflows {
-		workflow, err := c.fetchWorkflow(ctx, op, workflowID)
-		if err != nil {
-			if failure, ok := err.(*provider.Error); ok && failure.Class == provider.ClassNotFound {
-				continue
-			}
-			return err
-		}
-		owners, placed := workflow.ownerProjectIDs()
-		if !placed {
-			return refusal
-		}
-		for _, projectID := range owners {
-			if in, err := member(projectID); err != nil || in {
-				return orRefusal(err, refusal)
-			}
-		}
-	}
-	return nil
-}
-
-// orRefusal returns err when there is one and the refusal otherwise.
-func orRefusal(err, refusal error) error {
-	if err != nil {
-		return err
-	}
-	return refusal
 }

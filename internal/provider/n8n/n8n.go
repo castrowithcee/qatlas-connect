@@ -23,7 +23,8 @@
 // A connection binds one n8n instance, through its configured base URL, and one Public API key
 // (X-N8N-API-KEY header, see docs/connect/n8n-api/authentication.md), plus, optionally, an allow-list of
 // projects (project/PROJECT_ID, repeatable) and, independently, an allow-list of workflows
-// (workflow/WORKFLOW_ID, repeatable) of that instance. Neither allow-list is required: named connections
+// (workflow/WORKFLOW_ID, repeatable) and folders (folder/FOLDER_ID, repeatable) of that instance; workflows and
+// folders form one union (folderscope.go). None is required: named connections
 // already separate customer instances by base URL and API key, unlike Infomaniak's kDrive and kChat
 // providers, where one token can reach every account or team its owner administers. The allow-lists exist
 // for the narrower case this API key's own instance still spans more than the caller should see: n8n's
@@ -166,6 +167,8 @@ type Client struct {
 	apiKey  string
 	http    *http.Client
 	limiter *ratelimit.Limiter
+	// trees keeps the folder list of each project read during this call.
+	trees map[string]folderTreeRead
 }
 
 // Open resolves the API key of one selected connection and returns a client for its bound instance and
@@ -443,38 +446,7 @@ func Register(reg *capability.Registry) error {
 				"Enterprise plan it may itself be scoped to a subset of resources and actions, which is a " +
 				"further ceiling this connection's own targets and permissions narrow, never widen",
 		}},
-		Target: config.TargetMetadata{
-			Label:    "projects and workflows",
-			Multiple: true,
-			Description: "optional, independent allow-lists of this instance's project/PROJECT_ID (Enterprise " +
-				"Projects feature) and workflow/WORKFLOW_ID targets; without either, every workflow and " +
-				"execution this API key can reach is reachable. A workflow_id argument outside a configured " +
-				"workflow allow-list is refused locally, before any request is sent. A configured project " +
-				"allow-list is checked against the instance's own report of a workflow's project membership, " +
-				"never against local configuration alone; an instance or Public API version that does not " +
-				"report it fails the check closed instead of guessing. An optional exclude list of the same two forms " +
-				"takes a project or workflow out of what the connection reaches, also when a project allow-list, " +
-				"a share into a reachable project, or no target would otherwise admit it; it removes objects but " +
-				"never tools. Instance-wide tools filter or refuse single calls, and totals they report may still " +
-				"count excluded objects",
-			Kinds: []config.TargetKind{{
-				Name: "project",
-				Description: "one project (Enterprise Projects feature) of the bound instance; optional, and " +
-					"may be listed more than once; find its ID in the n8n editor's project settings URL or in " +
-					"a workflow's own project membership",
-				Forms:        []string{"project/PROJECT_ID"},
-				ExcludeForms: []string{"project/PROJECT_ID"},
-			}, {
-				Name:         "workflow",
-				Description:  "one workflow of the bound instance; optional, and may be listed more than once",
-				Forms:        []string{"workflow/WORKFLOW_ID"},
-				Parents:      []string{"project"},
-				ExcludeForms: []string{"workflow/WORKFLOW_ID"},
-			}},
-			Reaches:     reaches,
-			Validate:    validateTarget,
-			ValidateSet: func(values []string) error { _, err := parseScope(values); return err },
-		},
+		Target: targetMetadata,
 		Profiles: append([]config.ToolProfile{{
 			ID: "read", Title: "Read workflows and executions", Recommended: true,
 			Description: "lists and reads workflows, and lists and reads executions including a bounded " +

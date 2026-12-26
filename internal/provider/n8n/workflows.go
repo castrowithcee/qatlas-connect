@@ -23,9 +23,7 @@ var targetIDSchema = `{"type":"string","minLength":1,"maxLength":` + strconv.Ito
 	`,"pattern":"^[A-Za-z0-9_-]{1,` + strconv.Itoa(maxTargetIDLength) + `}$"}`
 
 var workflowIDArgument = capability.Argument{Name: "workflow_id",
-	Description: "n8n workflow identifier; must be inside this connection's workflow allow-list when it " +
-		"has one, and its project membership is always re-checked live when this connection also holds a " +
-		"project allow-list", Required: true}
+	Description: "n8n workflow identifier; must be inside the targets of this connection", Required: true}
 
 var tagSchema = `{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"}},` +
 	`"required":["id","name"],"additionalProperties":false}`
@@ -84,7 +82,7 @@ var workflowsList = capability.Descriptor{
 	Version: 1,
 	Title:   "List n8n workflows",
 	Description: "List the workflows of the bound n8n instance in full, as workflows.get reports each one, " +
-		"restricted to its project and workflow allow-lists when it has them; page by page with an opaque cursor",
+		"restricted to its targets when it has them; page by page with an opaque cursor",
 	Tags: []string{"n8n", "workflows", "list", "automation"}, DescribedFields: workflowsListDescribed,
 	Risk:     n8nReadRisk,
 	Provider: Provider,
@@ -406,10 +404,9 @@ func invokeWorkflowsList(ctx context.Context, resolved *config.Resolved, secrets
 }
 
 // ListWorkflows reads one page of workflows, filtering server-side by every argument n8n's own "GET
-// /workflows" accepts, and defensively re-applying this connection's workflow and project allow-lists to
-// the page it answers with: the "shared" array of each returned workflow is already part of that same
-// answer, so this needs no extra request, unlike a single workflow's live re-check, see
-// (*Client).verifyWorkflowScope.
+// /workflows" accepts, and defensively re-applying this connection's scope to the page it answers with: the
+// "shared" array of each returned workflow is already part of that same answer, so only a folder target or
+// exclusion needs an extra request, the folder list of each owning project.
 func (c *Client) ListWorkflows(ctx context.Context, cursor string, limit int, active *bool, name, tags,
 	projectID string, includeFolder bool) (*WorkflowsPage, error) {
 	const op = "list workflows"
@@ -429,7 +426,7 @@ func (c *Client) ListWorkflows(ctx context.Context, cursor string, limit int, ac
 	if projectID != "" {
 		query.Set("projectId", projectID)
 	}
-	if includeFolder {
+	if includeFolder || c.scope.boundsFolders() {
 		query.Set("includeParentFolder", "true")
 	}
 	var page workflowsPageJSON
@@ -438,10 +435,18 @@ func (c *Client) ListWorkflows(ctx context.Context, cursor string, limit int, ac
 	}
 	summaries := make([]WorkflowRead, 0, len(page.Data))
 	for _, w := range page.Data {
-		if !c.scope.allowsWorkflow(w.ID) || !c.scope.allowsAnyProject(w.projectIDs()) {
+		reachable, err := c.reachesWorkflow(ctx, op, w)
+		if err != nil {
+			return nil, err
+		}
+		if !reachable {
 			continue
 		}
-		summaries = append(summaries, readOf(w, c.scope))
+		read := readOf(w, c.scope)
+		if includeFolder || !c.scope.boundsFolders() {
+			read.ParentFolder = c.visibleFolder(ctx, op, w)
+		}
+		summaries = append(summaries, read)
 	}
 	return &WorkflowsPage{
 		Workflows: summaries, Cursor: page.NextCursor, HasMore: page.NextCursor != "", Count: len(summaries),
@@ -465,14 +470,16 @@ func invokeWorkflowsGet(ctx context.Context, resolved *config.Resolved, secrets 
 	if err != nil {
 		return nil, err
 	}
-	workflow, err := client.fetchWorkflow(ctx, "get workflow", input.WorkflowID)
+	const op = "get workflow"
+	workflow, err := client.fetchWorkflow(ctx, op, input.WorkflowID)
 	if err != nil {
 		return nil, err
 	}
-	if err := client.verifyWorkflowScope(workflow); err != nil {
+	if err := client.verifyWorkflowScope(ctx, op, workflow); err != nil {
 		return nil, err
 	}
 	detail := readOf(*workflow, client.scope)
+	detail.ParentFolder = client.visibleFolder(ctx, op, *workflow)
 	return &detail, nil
 }
 
@@ -489,16 +496,26 @@ func (c *Client) fetchWorkflow(ctx context.Context, op, workflowID string) (*wor
 	return &workflow, nil
 }
 
-// verifyWorkflowScope confirms, against the workflow n8n itself just answered with, that it belongs to a
+// verifyWorkflowScope applies the whole boundary to a workflow n8n itself just answered with: its ID, its
+// project, and its folder.
+func (c *Client) verifyWorkflowScope(ctx context.Context, op string, workflow *workflowJSON) error {
+	const outside = "workflow_id is outside the targets of this connection"
+	if !c.scope.allowsWorkflow(workflow.ID) {
+		return invalidRequest(outside)
+	}
+	if err := c.verifyWorkflowProject(workflow); err != nil {
+		return err
+	}
+	return c.verifyWorkflowFolder(ctx, op, *workflow, outside)
+}
+
+// verifyWorkflowProject confirms, against the workflow n8n itself just answered with, that it belongs to a
 // project this connection's project allow-list admits. Local configuration alone proves nothing about what
 // a workflow_id really resolves to; this is the live check the package doc describes. A workflow outside
 // the allow-list, and one whose instance or Public API version reports no project membership at all while a
 // project allow-list is configured, are refused the same way: an invalid request, never a provider error,
 // and the failure never names the workflow's project.
-func (c *Client) verifyWorkflowScope(workflow *workflowJSON) error {
-	if !c.scope.allowsWorkflow(workflow.ID) {
-		return invalidRequest("workflow_id is outside the targets of this connection")
-	}
+func (c *Client) verifyWorkflowProject(workflow *workflowJSON) error {
 	if !c.scope.restrictsProjects() {
 		return nil
 	}
@@ -909,7 +926,8 @@ func invokeWorkflowsUpdate(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	if err := addFolderMove(map[string]any{}, input.ParentFolderID); err != nil {
+	folderID, err := selectFolderMove(resolved, input.ParentFolderID)
+	if err != nil {
 		return nil, err
 	}
 	client, err := Open(ctx, resolved, secrets, red)
@@ -920,7 +938,11 @@ func invokeWorkflowsUpdate(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	if err := client.verifyWorkflowScope(workflow); err != nil {
+	if err := client.verifyWorkflowScope(ctx, op, workflow); err != nil {
+		return nil, err
+	}
+	if err := client.requireFolders(ctx, op, workflow.ownerProjectID(),
+		folderArgument{"parent_folder_id", folderID}); err != nil {
 		return nil, err
 	}
 	if err := restoreWithheld(input.Nodes, workflow.Nodes); err != nil {
@@ -958,7 +980,11 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID string, body map
 	if err := c.verifyPlacement(op, workflow); err != nil {
 		return nil, err
 	}
-	return updatedOf(op, *workflow, body, c.scope)
+	wanted, _ := body["parentFolderId"].(string)
+	if err := c.verifyFolderPlacement(ctx, op, *workflow, wanted); err != nil {
+		return nil, err
+	}
+	return c.updatedOf(ctx, op, *workflow, body)
 }
 
 // workflowActivationDescriptor builds the shared shape of workflows.activate and workflows.deactivate: both
@@ -1023,7 +1049,7 @@ func invokeWorkflowActivation(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	if err := client.verifyWorkflowScope(workflow); err != nil {
+	if err := client.verifyWorkflowScope(ctx, op, workflow); err != nil {
 		return nil, err
 	}
 	return client.SetWorkflowActive(ctx, input.WorkflowID, active)
@@ -1051,6 +1077,9 @@ func (c *Client) SetWorkflowActive(ctx context.Context, workflowID string, activ
 	if workflow.Active != active {
 		return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op,
 			Message: "n8n did not report the requested active state after the change" + uncertain}
+	}
+	if err := c.verifyFolderPlacement(ctx, op, *workflow, ""); err != nil {
+		return nil, err
 	}
 	detail := detailOf(*workflow)
 	return &detail, nil
