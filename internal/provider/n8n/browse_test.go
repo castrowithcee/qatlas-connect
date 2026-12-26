@@ -94,7 +94,9 @@ func TestBrowseRefusesBadRequestsWithoutRequest(t *testing.T) {
 		{Kind: "workflow"},
 		{Kind: "workflow", Parent: "workflow/w1"},
 		{Kind: "workflow", Parent: "project/../x"},
-		{Kind: "folder", Parent: "project/p1"},
+		{Kind: "folder", Parent: "workflow/w1"},
+		{Kind: "folder", Parent: "folder/../x"},
+		{Kind: "folder", Parent: "folder/f1", Cursor: ".. 1"},
 		{Kind: "project", Cursor: strings.Repeat("a", maxCursorLength+1)},
 	} {
 		_, calls, err := browse(t, noRequest(t), req)
@@ -122,7 +124,9 @@ func TestResolveTargetURL(t *testing.T) {
 		{"workflow with node", baseURL, baseURL + "/workflow/abc123/node-1?x=1", []string{"workflow/abc123"}},
 		{"new workflow", baseURL, baseURL + "/workflow/new", nil},
 		{"project workflows", baseURL, baseURL + "/projects/p1/workflows", []string{"project/p1"}},
-		{"project folder", baseURL, baseURL + "/projects/p1/folders/f1/workflows", []string{"project/p1"}},
+		{"project folder", baseURL, baseURL + "/projects/p1/folders/f1/workflows", []string{"folder/f1"}},
+		{"folder without id", baseURL, baseURL + "/projects/p1/folders", []string{"project/p1"}},
+		{"bad folder id", baseURL, baseURL + "/projects/p1/folders/a%20b/workflows", nil},
 		{"project settings", baseURL, baseURL + "/projects/p1/settings", []string{"project/p1"}},
 		{"host case", baseURL, "https://N8N.Example.invalid/workflow/w1", []string{"workflow/w1"}},
 		{"path prefix", baseURL + "/n8n", baseURL + "/n8n/workflow/w1", []string{"workflow/w1"}},
@@ -178,32 +182,34 @@ func TestKindsAreTwoLevelsAndBrowserIsRegistered(t *testing.T) {
 	}
 }
 
+// The tools by what their call refuses.
+var reachInstance = []string{"n8n.tags.list", "n8n.tags.get", "n8n.tags.create", "n8n.tags.update", "n8n.tags.delete",
+	"n8n.users.list", "n8n.users.get", "n8n.users.set-role", "n8n.users.delete", "n8n.audit.generate",
+	"n8n.source-control.status", "n8n.source-control.pull", "n8n.source-control.push", "n8n.projects.create"}
+var reachProject = []string{"n8n.credentials.list", "n8n.credentials.get", "n8n.credentials.test",
+	"n8n.credentials.schema", "n8n.credentials.create", "n8n.credentials.update", "n8n.credentials.transfer",
+	"n8n.credentials.delete", "n8n.variables.list", "n8n.variables.create", "n8n.variables.update",
+	"n8n.variables.delete", "n8n.data-tables.list", "n8n.data-tables.get", "n8n.data-tables.create",
+	"n8n.data-tables.rename", "n8n.data-tables.delete", "n8n.data-columns.list", "n8n.data-columns.add",
+	"n8n.data-columns.update", "n8n.data-columns.delete", "n8n.data-rows.list", "n8n.data-rows.insert",
+	"n8n.data-rows.update", "n8n.data-rows.upsert", "n8n.data-rows.delete", "n8n.project-members.list",
+	"n8n.project-members.add", "n8n.project-members.set-role", "n8n.project-members.remove",
+	"n8n.projects.update", "n8n.projects.delete"}
+var reachFolder = []string{"n8n.workflows.create", "n8n.folders.list", "n8n.folders.get", "n8n.folders.create",
+	"n8n.folders.update", "n8n.folders.delete"}
+var reachAlways = []string{"n8n.workflows.list", "n8n.workflows.get", "n8n.workflows.update", "n8n.workflows.activate",
+	"n8n.workflows.deactivate", "n8n.executions.list", "n8n.executions.get", "n8n.executions.retry",
+	"n8n.executions.stop", "n8n.projects.list"}
+
 func TestReachesFollowsWhatTheCallRefuses(t *testing.T) {
 	reg := registry(t)
 	metadata, _ := reg.ProviderMetadata(Provider)
-	instanceWide := []string{"n8n.tags.list", "n8n.tags.get", "n8n.tags.create", "n8n.tags.update", "n8n.tags.delete",
-		"n8n.users.list", "n8n.users.get", "n8n.users.set-role", "n8n.users.delete", "n8n.audit.generate",
-		"n8n.source-control.status", "n8n.source-control.pull", "n8n.source-control.push", "n8n.projects.create"}
-	projectOnly := []string{"n8n.credentials.list", "n8n.credentials.get", "n8n.credentials.test",
-		"n8n.credentials.schema", "n8n.credentials.create", "n8n.credentials.update", "n8n.credentials.transfer",
-		"n8n.credentials.delete", "n8n.variables.list", "n8n.variables.create", "n8n.variables.update",
-		"n8n.variables.delete", "n8n.data-tables.list", "n8n.data-tables.get", "n8n.data-tables.create",
-		"n8n.data-tables.rename", "n8n.data-tables.delete", "n8n.data-columns.list", "n8n.data-columns.add",
-		"n8n.data-columns.update", "n8n.data-columns.delete", "n8n.data-rows.list", "n8n.data-rows.insert",
-		"n8n.data-rows.update", "n8n.data-rows.upsert", "n8n.data-rows.delete", "n8n.project-members.list",
-		"n8n.project-members.add", "n8n.project-members.set-role", "n8n.project-members.remove",
-		"n8n.projects.update", "n8n.projects.delete", "n8n.workflows.create", "n8n.folders.list", "n8n.folders.get",
-		"n8n.folders.create", "n8n.folders.update", "n8n.folders.delete"}
-	always := []string{"n8n.workflows.list", "n8n.workflows.get", "n8n.workflows.update", "n8n.workflows.activate",
-		"n8n.workflows.deactivate", "n8n.executions.list", "n8n.executions.get", "n8n.executions.retry",
-		"n8n.executions.stop", "n8n.projects.list"}
-	if len(instanceWide)+len(projectOnly)+len(always) != len(metadata.Tools) {
-		t.Fatalf("table covers %d tools, provider has %d", len(instanceWide)+len(projectOnly)+len(always),
-			len(metadata.Tools))
+	all := slices.Concat(reachInstance, reachProject, reachFolder, reachAlways)
+	if len(all) != len(metadata.Tools) {
+		t.Fatalf("table covers %d tools, provider has %d", len(all), len(metadata.Tools))
 	}
 	for _, tool := range metadata.Tools {
-		if !slices.Contains(instanceWide, tool.ID) && !slices.Contains(projectOnly, tool.ID) &&
-			!slices.Contains(always, tool.ID) {
+		if !slices.Contains(all, tool.ID) {
 			t.Fatalf("%s is in no reach class", tool.ID)
 		}
 	}
@@ -215,23 +221,34 @@ func TestReachesFollowsWhatTheCallRefuses(t *testing.T) {
 		}
 	}
 	project, workflow := []string{"project/p1"}, []string{"workflow/w1"}
-	both := []string{"project/p1", "workflow/w1"}
-	for _, tool := range append(append(instanceWide, projectOnly...), always...) {
+	both, folder := []string{"project/p1", "workflow/w1"}, []string{"folder/f1"}
+	folderToo := [][]string{folder, {"folder/f1", "workflow/w1"}, {"folder/f1", "project/p1"}}
+	for _, tool := range all {
 		check(nil, tool, true, "")
 		check([]string{"project/bad id"}, tool, true, "")
 	}
-	for _, tool := range instanceWide {
-		for _, targets := range [][]string{project, workflow, both} {
+	for _, tool := range reachInstance {
+		for _, targets := range append(folderToo, project, workflow, both) {
 			check(targets, tool, false, "")
 		}
 	}
-	for _, tool := range projectOnly {
+	for _, tool := range reachProject {
 		check(project, tool, true, "")
 		check(workflow, tool, false, "needs project/PROJECT_ID")
 		check(both, tool, false, "")
+		check(folder, tool, false, "needs project/PROJECT_ID")
+		check(folderToo[2], tool, false, "")
 	}
-	for _, tool := range always {
-		for _, targets := range [][]string{project, workflow, both} {
+	for _, tool := range reachFolder {
+		check(project, tool, true, "")
+		check(workflow, tool, false, "needs project/PROJECT_ID or folder/FOLDER_ID")
+		check(both, tool, false, "needs folder/FOLDER_ID")
+		for _, targets := range folderToo {
+			check(targets, tool, true, "")
+		}
+	}
+	for _, tool := range reachAlways {
+		for _, targets := range append(folderToo, project, workflow, both) {
 			check(targets, tool, true, "")
 		}
 	}

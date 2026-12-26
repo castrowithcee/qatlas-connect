@@ -16,9 +16,27 @@ type folderTree map[string]string
 
 const incompleteTree = "the folders of the project could not be read completely"
 
-// projectFolderTree reads all folders of a project. It fails closed: an answer that is incomplete, too large,
-// or does not place every folder yields no tree.
+// folderTreeRead is the kept outcome of reading the folders of one project.
+type folderTreeRead struct {
+	tree folderTree
+	err  error
+}
+
+// projectFolderTree reads all folders of a project once per client, which lives for one call. It fails closed:
+// an answer that is incomplete, too large, or does not place every folder yields no tree.
 func (c *Client) projectFolderTree(ctx context.Context, op, projectID string) (folderTree, error) {
+	read, known := c.trees[projectID]
+	if !known {
+		read.tree, read.err = c.readFolderTree(ctx, op, projectID)
+		if c.trees == nil {
+			c.trees = map[string]folderTreeRead{}
+		}
+		c.trees[projectID] = read
+	}
+	return read.tree, read.err
+}
+
+func (c *Client) readFolderTree(ctx context.Context, op, projectID string) (folderTree, error) {
 	tree := folderTree{}
 	for skip := 0; ; {
 		query := url.Values{"select": {`["id","parentFolder"]`}, "skip": {strconv.Itoa(skip)},
@@ -47,23 +65,17 @@ func (c *Client) projectFolderTree(ctx context.Context, op, projectID string) (f
 	}
 }
 
-// within reports whether folderID is ancestor or lies below it. A chain that leaves the tree or runs in a
-// circle cannot be decided.
-func (t folderTree) within(folderID, ancestor string) (inside, decided bool) {
-	for steps := 0; steps <= len(t); steps++ {
-		if folderID == ancestor {
-			return true, true
+// chain returns the folder and its ancestors up to the top level, nil when the chain leaves the tree or runs in
+// a circle.
+func (t folderTree) chain(folderID string) []string {
+	var chain []string
+	for id := folderID; id != ""; id = t[id] {
+		if _, ok := t[id]; !ok || len(chain) == len(t) {
+			return nil
 		}
-		if folderID == "" {
-			return false, true
-		}
-		parent, ok := t[folderID]
-		if !ok {
-			return false, false
-		}
-		folderID = parent
+		chain = append(chain, id)
 	}
-	return false, false
+	return chain
 }
 
 // workflowFolder reads the folder of one workflow: "" at the top level or when n8n does not know the
@@ -84,10 +96,10 @@ func (c *Client) workflowFolder(ctx context.Context, op, workflowID string) (str
 	return folder.ID, nil
 }
 
-// refuseExcludedWorkflowsBelow stops the deletion of a folder that holds an excluded workflow at any depth.
+// refuseExcludedBelow stops the deletion of a folder that holds an excluded folder or workflow at any depth.
 // The refusal names neither.
-func (c *Client) refuseExcludedWorkflowsBelow(ctx context.Context, op, projectID, folderID string) error {
-	var folders []string
+func (c *Client) refuseExcludedBelow(ctx context.Context, op, projectID, folderID string) error {
+	folders := append([]string{}, c.scope.excludedFolders...)
 	for _, workflowID := range c.scope.excludedWorkflows {
 		folder, err := c.workflowFolder(ctx, op, workflowID)
 		if err != nil {
@@ -112,7 +124,7 @@ func (c *Client) refuseExcludedWorkflowsBelow(ctx context.Context, op, projectID
 		if _, here := tree[folder]; !here {
 			continue
 		}
-		if inside, decided := tree.within(folder, folderID); inside || !decided {
+		if chain := tree.chain(folder); chain == nil || contains(chain, folderID) {
 			return invalidRequest("the folder holds objects outside the targets of this connection, or that " +
 				"cannot be checked, so it cannot be deleted")
 		}

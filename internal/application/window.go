@@ -22,6 +22,7 @@ type testCall struct {
 	Connection string              `json:"connection"`
 	Values     secret.CallerValues `json:"values"`
 	Proxy      httpproxy.Config    `json:"proxy"`
+	EnvRoots   bool                `json:"env_roots,omitempty"` // see delegatedCall
 }
 
 // testAnswer is what a registered tester returned: its class, the text of a provider.TestFailure, or any other
@@ -37,7 +38,8 @@ type testAnswer struct {
 func TestInVaultProcess(ctx context.Context, secrets *secret.Resolver, resolved *config.Resolved,
 	configPath string) (provider.Class, error) {
 	data, err := marshalAsIs(testCall{ConfigPath: configPath, Home: callerHome(), Connection: resolved.Name,
-		Values: secret.CallerValues{Own: secrets.VariableValues(resolved)}, Proxy: *httpproxy.FromEnvironment()})
+		Values: secret.CallerValues{Own: secrets.VariableValues(resolved)}, Proxy: *httpproxy.FromEnvironment(),
+		EnvRoots: provider.EnvRootsSet()})
 	if err != nil {
 		return "", err
 	}
@@ -105,6 +107,7 @@ func ServeTest(ctx context.Context, sent *vaultproc.Call, redactor *redact.Redac
 		answer("", err)
 		return executed
 	}
+	ctx = provider.WithCallerEnvRoots(ctx, call.EnvRoots)
 	answer(registry.TestConnection(provider.WithProxy(ctx, call.Proxy), resolved, secrets, redactor))
 	return executed
 }

@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # n8n users and security audit
@@ -33,7 +33,7 @@ permanent access or data paths to the outside (webhooks, invitations, public lin
 revoking, and deleting remain, so no tool invites a user.
 
 - **Instance-wide.** The rights are in [rights per tool group](setup.md#rights-per-tool-group). Every user tool is refused
-  locally on a connection with any `project/` or `workflow/` target (`requireInstanceScope`), before a secret
+  locally on a connection with any `project/`, `folder/`, or `workflow/` target (`requireInstanceScope`), before a secret
   is read and before any request.
 - **Read.** `n8n.users.get` takes the user ID only. n8n would also accept an email address there; Qatlas does
   not. `n8n.users.list` can filter by project; the `project_id` is checked locally and an unknown project is
@@ -49,8 +49,8 @@ revoking, and deleting remain, so no tool invites a user.
 
 ### Exclusions for user deletion
 
-Where the connection excludes projects or workflows (see [README.md](README.md#exclusions)), `users.delete`
-checks before the delete request:
+Where the connection excludes projects, folders, or workflows (see [README.md](README.md#exclusions)),
+`users.delete` checks before the delete request:
 
 - A `transfer_project_id` in an excluded project is refused before any request; a reachable project stays
   allowed.
@@ -61,14 +61,17 @@ checks before the delete request:
   be read, an excluded workflow without a reported owner, and a member list beyond 20 pages count as proof
   against the deletion. An excluded workflow or project that n8n does not know is skipped, except that a
   project whose members cannot be read refuses.
+- With a folder exclusion the user must also be a member of no project that holds an excluded folder or whose
+  folders cannot be read. A folder ID names no project, so every project is read; a project list that cannot be
+  read to its end, as on an instance without the Projects feature, refuses.
 
 The refusal names neither the user's project nor the excluded object. `users.list`, `.get` and `.set-role` are
 unchanged.
 
 ## Security audit
 
-`n8n.audit.generate` is instance-wide (refused locally on a connection with any `project/` or `workflow/`
-target, before a secret is read); the rights are in [rights per tool group](setup.md#rights-per-tool-group). It only reads and computes, so it is effect `read`, safe, and needs no
+`n8n.audit.generate` is instance-wide (refused locally on a connection with any `project/`, `folder/`, or
+`workflow/` target, before a secret is read); the rights are in [rights per tool group](setup.md#rights-per-tool-group). It only reads and computes, so it is effect `read`, safe, and needs no
 confirmation. `days_abandoned_workflow` is limited to 1 to 3650, and `categories` to distinct values of
 `credentials`, `database`, `nodes`, `filesystem`, `instance`; no other audit parameter exists. The result
 holds at most 5 reports, each with at most 50 sections and at most 50 locations per section. A section's
@@ -81,11 +84,11 @@ The audit may be slow on a large instance; an error is never retried.
 
 ### Exclusions for the audit
 
-Where the connection excludes projects or workflows, locations that carry a workflow ID (`workflow_id` of a
-node, or a `workflow` location) of an excluded workflow, or a `credential` ID that no reachable project holds,
+Where the connection excludes projects, folders, or workflows, locations that carry a workflow ID (`workflow_id` of a
+node, or a `workflow` location) of an excluded workflow (by ID, project, or [folder](README.md#folders)), or a `credential` ID that no reachable project holds,
 are left out before the counts and caps apply. A section that had locations and keeps none is dropped, and
 `section_count` follows. A workflow is placed through its own report, a credential through the credential list;
 a location that cannot be placed, or beyond 200 workflow reads per call, is left out. Without an excluded
-project nothing is read besides the audit. Sections of the `instance` category and values n8n computed over
+project or folder nothing is read besides the audit. Sections of the `instance` category and values n8n computed over
 the whole instance (`settings`, `next_versions`) are summed up before the filter, so they still describe the
 whole instance; the tool description warns about it.

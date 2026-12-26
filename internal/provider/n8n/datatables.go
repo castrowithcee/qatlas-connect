@@ -341,7 +341,7 @@ func selectDataTables(resolved *config.Resolved) (scope, error) {
 	if err != nil {
 		return scope{}, err
 	}
-	if len(bound.workflows) > 0 {
+	if bound.restrictsWorkflows() {
 		return scope{}, invalidRequest("this connection restricts workflows by an allow-list, so it cannot use data tables")
 	}
 	return bound, nil

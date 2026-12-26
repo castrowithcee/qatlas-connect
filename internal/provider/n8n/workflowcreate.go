@@ -58,24 +58,8 @@ func invokeWorkflowsCreate(ctx context.Context, resolved *config.Resolved, secre
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return nil, providerError(op, "the validated arguments could not be read")
 	}
-	bound, err := boundScope(resolved)
+	folderID, err := selectWorkflowCreate(resolved, input)
 	if err != nil {
-		return nil, err
-	}
-	if len(bound.workflows) > 0 {
-		return nil, invalidRequest("this connection restricts workflows by an allow-list, so it cannot " +
-			"create one: a newly created workflow can never already be on that list")
-	}
-	switch {
-	case len(bound.projects) > 0 && input.ProjectID == "":
-		return nil, invalidRequest("this connection restricts projects, so workflows.create requires " +
-			"project_id naming one of the allowed projects")
-	case input.ProjectID != "":
-		if err := selectProjectTarget(resolved, input.ProjectID); err != nil {
-			return nil, err
-		}
-	}
-	if err := bound.requireProjectID(input.ProjectID); err != nil {
 		return nil, err
 	}
 	if err := refuseWithheldPlaceholders(input.Nodes); err != nil {
@@ -95,13 +79,47 @@ func invokeWorkflowsCreate(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	return client.CreateWorkflow(ctx, body)
+	projectID := input.ProjectID
+	if projectID == "" {
+		projectID = personalProject
+	}
+	if err := client.requireFolders(ctx, op, projectID, folderArgument{"parent_folder_id", folderID}); err != nil {
+		return nil, err
+	}
+	return client.CreateWorkflow(ctx, body, folderID)
+}
+
+// selectWorkflowCreate decides locally where this connection may create a workflow and returns the folder the
+// caller named.
+func selectWorkflowCreate(resolved *config.Resolved, input workflowsCreateArguments) (string, error) {
+	bound, err := boundScope(resolved)
+	if err != nil {
+		return "", err
+	}
+	if len(bound.workflows) > 0 && len(bound.folders) == 0 {
+		return "", invalidRequest("this connection restricts workflows by an allow-list, so it cannot " +
+			"create one: a newly created workflow can never already be on that list")
+	}
+	switch {
+	case len(bound.projects) > 0 && input.ProjectID == "":
+		return "", invalidRequest("this connection restricts projects, so workflows.create requires " +
+			"project_id naming one of the allowed projects")
+	case input.ProjectID != "":
+		if err := selectProjectTarget(resolved, input.ProjectID); err != nil {
+			return "", err
+		}
+	}
+	if err := bound.requireProjectID(input.ProjectID); err != nil {
+		return "", err
+	}
+	return selectFolderTarget(bound, input.ParentFolderID, true)
 }
 
 // CreateWorkflow sends the one changing POST /workflows request, then re-reads the workflow it created to
 // answer with the same scope-checked detail workflows.get would, and to re-apply this connection's project
-// allow-list to where n8n actually placed it, see (*Client).verifyPlacement.
-func (c *Client) CreateWorkflow(ctx context.Context, body map[string]any) (*WorkflowDetail, error) {
+// allow-list and folder boundary to where n8n actually placed it, see (*Client).verifyPlacement and
+// (*Client).verifyFolderPlacement. folderID is the folder the body names, "" for none.
+func (c *Client) CreateWorkflow(ctx context.Context, body map[string]any, folderID string) (*WorkflowDetail, error) {
 	const op = "create workflow"
 	var created struct {
 		ID string `json:"id"`
@@ -118,6 +136,9 @@ func (c *Client) CreateWorkflow(ctx context.Context, body map[string]any) (*Work
 		return nil, err
 	}
 	if err := c.verifyPlacement(op, workflow); err != nil {
+		return nil, err
+	}
+	if err := c.verifyFolderPlacement(ctx, op, *workflow, folderID); err != nil {
 		return nil, err
 	}
 	detail := detailOf(*workflow)

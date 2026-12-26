@@ -206,7 +206,7 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 	metadata, ok := reg.ProviderMetadata(Provider)
 	if !ok || metadata.Name != "n8n" || len(metadata.SecretRoles) != 1 ||
 		metadata.SecretRoles[0].Name != roleAPIKey || metadata.Target.Required ||
-		!metadata.Target.Multiple || len(metadata.Target.Kinds) != 2 {
+		!metadata.Target.Multiple || len(metadata.Target.Kinds) != 3 {
 		t.Fatalf("metadata = %+v", metadata)
 	}
 	if len(metadata.Tools) != 62 {
@@ -227,6 +227,9 @@ func TestTargetValidation(t *testing.T) {
 		{"one workflow", []string{"workflow/w1"}, false},
 		{"project and workflow", []string{"project/p1", "workflow/w1"}, false},
 		{"two projects", []string{"project/p1", "project/p2"}, false},
+		{"folder and workflow", []string{"folder/f1", "workflow/w1"}, false},
+		{"duplicate folder", []string{"folder/f1", "folder/f1"}, true},
+		{"top level as folder", []string{"folder/0"}, true},
 		{"duplicate project", []string{"project/p1", "project/p1"}, true},
 		{"duplicate workflow", []string{"workflow/w1", "workflow/w1"}, true},
 		{"malformed kind", []string{"team/p1"}, true},

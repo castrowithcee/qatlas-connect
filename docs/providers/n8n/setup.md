@@ -112,7 +112,7 @@ invalid request. That is no problem of the key.
 
 | Tools | Scope area | Role and license |
 | --- | --- | --- |
-| List, read, create, rename, move, delete folders | `folder:list`, `folder:read`, `folder:create`, `folder:update`, `folder:delete` ([n8n API](https://docs.n8n.io/connect/n8n-api/folders)) | The `feat:folders` license; a role of the key's user in the folder's project. A connection that excludes workflows also needs the workflow read scope to delete a folder |
+| List, read, create, rename, move, delete folders | `folder:list`, `folder:read`, `folder:create`, `folder:update`, `folder:delete` ([n8n API](https://docs.n8n.io/connect/n8n-api/folders)) | The `feat:folders` license; a role of the key's user in the folder's project. A folder target or exclusion needs `folder:list` for every tool that places a workflow, see [Folders](README.md#folders). A connection that excludes workflows also needs the workflow read scope to delete a folder |
 
 ### Data tables, columns, and rows
 
@@ -193,5 +193,5 @@ provider answer (untrusted, not written by qconnect), HTTP 403:
 | Connection test fails with `permission` but other tools would work | A scoped key without the workflow read scope | Add that scope, or accept the failing test and use the tools. |
 | `not-found`: n8n does not hold this resource, does not show it to this API key ... | The ID is wrong, the user cannot see it, **or** this n8n version has no such endpoint. n8n answers all the same | Check the ID. Then check the user's access to its project, or update n8n. |
 | `rate-limited` | n8n limited the request | Wait; Qatlas honors the delay n8n names. |
-| `invalid-request` naming targets, or "only available on a connection without targets" | The call is outside the connection's targets, or the tool is instance-wide | Not a key problem. Use a connection without `project/` and `workflow/` targets for tags, users, audit, and source control, or add the target; see [Scope](README.md#scope). |
+| `invalid-request` naming targets, or "only available on a connection without targets" | The call is outside the connection's targets, or the tool is instance-wide | Not a key problem. Use a connection without `project/`, `folder/`, and `workflow/` targets for tags, users, audit, and source control, or add the target; see [Scope](README.md#scope). |
 | `unreachable` or `timeout` | The address is wrong, the instance is down, or a proxy blocks it | Check the address and that the instance is up. |

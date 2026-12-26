@@ -1,6 +1,7 @@
 package n8n
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
@@ -35,19 +36,22 @@ func (w workflowJSON) parentFolder() *WorkflowFolder {
 	return &WorkflowFolder{ID: parent.ID, Name: cappedTextN(parent.Name, maxFolderNameLength)}
 }
 
-// visibleFolder is parentFolder for output. A folder belongs to the owning project, so on a
-// project-restricted connection its name is given out only when that project is known to be reachable.
-func visibleFolder(w workflowJSON, s scope) *WorkflowFolder {
+// visibleFolder is parentFolder for output. A folder outside the boundary, or one that cannot be placed, is
+// reduced to its ID; it belongs to the owning project, so an unreachable one hides its name too.
+func (c *Client) visibleFolder(ctx context.Context, op string, w workflowJSON) *WorkflowFolder {
 	folder := w.parentFolder()
-	if folder == nil || !s.restrictsProjects() {
+	if folder == nil || folder.TopLevel {
 		return folder
 	}
-	for _, entry := range w.Shared {
-		if entry.Role == "workflow:owner" && entry.ProjectID != "" && s.reachesProject(entry.ProjectID) {
-			return folder
-		}
+	owner := w.ownerProjectID()
+	visible := !c.scope.restrictsProjects() || owner != "" && c.scope.reachesProject(owner)
+	if visible && c.scope.boundsFolders() {
+		inside, err := c.folderInBounds(ctx, op, owner, folder.ID)
+		visible = inside && err == nil
 	}
-	folder.Name = ""
+	if !visible {
+		folder.Name = ""
+	}
 	return folder
 }
 
@@ -62,7 +66,8 @@ type WorkflowUpdated struct {
 }
 
 // updatedOf answers an update from the re-read workflow and holds it to the move the body asked for.
-func updatedOf(op string, workflow workflowJSON, body map[string]any, s scope) (*WorkflowUpdated, error) {
+func (c *Client) updatedOf(ctx context.Context, op string, workflow workflowJSON,
+	body map[string]any) (*WorkflowUpdated, error) {
 	out := &WorkflowUpdated{WorkflowDetail: detailOf(workflow)}
 	want, asked := body["parentFolderId"]
 	if !asked {
@@ -77,7 +82,7 @@ func updatedOf(op string, workflow workflowJSON, body map[string]any, s scope) (
 		return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op,
 			Message: "n8n did not report the requested folder after the change" + uncertain}
 	}
-	out.ParentFolder = visibleFolder(workflow, s)
+	out.ParentFolder = c.visibleFolder(ctx, op, workflow)
 	return out, nil
 }
 
@@ -102,5 +107,6 @@ const workflowFolderSchema = `{"type":"object","properties":{"id":{"type":"strin
 
 var workflowFolderFields = []capability.Field{
 	{Name: "parent_folder", Description: "Folder of the workflow: id and name (untrusted data), or top_level " +
-		"true when it lies in no folder; absent when n8n did not report it"},
+		"true when it lies in no folder; only the id for a folder outside the targets of the connection; absent " +
+		"when n8n did not report it"},
 }
