@@ -53,6 +53,9 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"new passphrase twice the first time it stores a secret there; an empty one is refused. 'vault\n" +
 			"encrypt' and 'vault passphrase' set and change the passphrase; 'vault migrate' carries the entries\n" +
 			"of an old plaintext credentials.yaml, which resolves no secret, into the vault and offers to remove it.\n\n" +
+			"A forgotten passphrase is replaced with the recovery key: 'vault recovery-key create' makes one and\n" +
+			"shows it once, and 'vault passphrase --recovery-key' sets a new passphrase with it. Without one, a\n" +
+			"forgotten passphrase loses every secret in the vault.\n\n" +
 			"'qconnect credential set', 'qconnect credential delete', and every 'vault' command but status,\n" +
 			"unlock, and lock manage a credential or the vault, keyring credentials included, and run only from an\n" +
 			"interactive terminal; where the vault is encrypted they ask for its passphrase there too, once per\n" +
@@ -108,8 +111,8 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"unlocked while a vault process holds the vault open for every connection. For an encrypted vault it\n" +
 			"also reports that process (process running, with its pid, when it locks itself, and its update\n" +
 			"behaviour, which says whether 'qconnect update' hands the vault over to the new program or locks it,\n" +
-			"or none); for one without a passphrase it says how to set it. It asks for no passphrase and shows no\n" +
-			"secret value." + keepStatusHelp,
+			"or none), and whether it has a recovery key (recovery_key: present or none); for one without a\n" +
+			"passphrase it says how to set it. It asks for no passphrase and shows no secret value." + keepStatusHelp,
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultStatus(c, opts)
@@ -193,22 +196,6 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 		Args: noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runVaultEncrypt(c, opts, reg)
-		},
-	}
-
-	passphrase := &cobra.Command{
-		Use:   "passphrase",
-		Short: "Change the vault's passphrase",
-		Long: "Asks for the current passphrase once and the new one twice, all on the terminal, and\n" +
-			"re-encrypts only key.age with it. Every stored secret, the key pair, and the recipient stay\n" +
-			"exactly as they were. A wrong current passphrase, an empty new one, or a mismatch between the\n" +
-			"two new entries aborts without touching any file. Run against a vault without a passphrase, it\n" +
-			"refuses and says to use 'qconnect vault encrypt' instead. A vault process that holds the vault\n" +
-			"unlocked with the old passphrase is locked once all three entries are made, and the command\n" +
-			"says so; 'qconnect vault unlock' opens the vault again.",
-		Args: noArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			return runVaultPassphrase(c, opts)
 		},
 	}
 
@@ -309,8 +296,9 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 	approve.Flags().StringArrayVar(&connectionNames, "connection", nil,
 		"approve only this connection, repeated per connection; the default approves every open one")
 
-	cmd.AddCommand(status, unlock, lock, serve, encrypt, passphrase, migrate, approve,
-		newVaultTokenCommand(opts, reg), newVaultHandoverCommand(opts), newVaultSettingsCommand(opts), newVaultLogsCommand(opts))
+	cmd.AddCommand(status, unlock, lock, serve, encrypt, newVaultPassphraseCommand(opts),
+		newVaultRecoveryKeyCommand(opts), migrate, approve, newVaultTokenCommand(opts, reg),
+		newVaultHandoverCommand(opts), newVaultSettingsCommand(opts), newVaultLogsCommand(opts))
 	return cmd
 }
 
@@ -816,7 +804,7 @@ func runVaultUnlock(c *cobra.Command, opts *Options, reg *capability.Registry) e
 	proof, merged, err := manage.UnlockForVaultProcess(v, passphrase)
 	if err != nil {
 		if errors.Is(err, vault.ErrWrongPassphrase) {
-			return &UsageError{err}
+			return wrongPassphrase(v, err)
 		}
 		return err
 	}
@@ -992,6 +980,9 @@ func vaultStatusObject(status vault.Status, process vaultProcessState) output.Ob
 		{Name: "entries", Value: entries},
 		{Name: "pending", Value: int64(status.Pending)},
 	}
+	if status.State == vault.StateLocked || status.State == vault.StateUnlocked {
+		fields = append(fields, output.Field{Name: "recovery_key", Value: recoveryKeyText(status.RecoveryKey)})
+	}
 	if process.State != "" {
 		fields = append(fields, output.Field{Name: "process", Value: process.State})
 	}
@@ -1057,6 +1048,7 @@ func runVaultEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry) 
 		return err
 	}
 
+	defer hintRecoveryKey(c, v)()
 	proof, err := manage.EncryptVault(v, passphrase)
 	if err != nil {
 		return classifyUserError(err)
@@ -1530,52 +1522,6 @@ func redactAll(redactor *redact.Redactor, names []string) string {
 	return strings.Join(out, ", ")
 }
 
-func runVaultPassphrase(c *cobra.Command, opts *Options) error {
-	// requireAdminTerminal alone: this command's own next line is already the passphrase check requireAdmin
-	// would otherwise repeat.
-	if err := requireAdminTerminal(); err != nil {
-		return err
-	}
-	v, err := vaultOf(opts)
-	if err != nil {
-		return err
-	}
-	state, err := v.State()
-	if err != nil {
-		return classifyUserError(err)
-	}
-	if state != vault.StateLocked && state != vault.StateUnlocked {
-		return &UsageError{errors.New(
-			"the vault has no passphrase yet; run 'qconnect vault encrypt' to set one")}
-	}
-
-	oldPassphrase, err := readVaultPassphrase("current vault passphrase: ")
-	if err != nil {
-		if errors.Is(err, vault.ErrNoTerminal) {
-			return &secret.VaultLockedError{}
-		}
-		return err
-	}
-	newPassphrase, err := askNewPassphrase("new passphrase: ")
-	if err != nil {
-		return err
-	}
-
-	// A passphrase is changed because the old one should no longer open the vault; a vault process
-	// unlocked with it would keep the vault open regardless, so it is locked first.
-	note := lockVaultProcess(c.Context(), opts, v, "before the passphrase changed",
-		"run 'qconnect vault unlock' to unlock the vault again")
-	defer printNote(c, note)
-	if _, err := manage.ChangePassphrase(v, oldPassphrase, newPassphrase); err != nil {
-		if errors.Is(err, vault.ErrWrongPassphrase) {
-			return &UsageError{err}
-		}
-		return classifyUserError(err)
-	}
-	fmt.Fprintln(c.OutOrStdout(), "the vault's passphrase is changed")
-	return nil
-}
-
 // printNote writes what lockVaultProcess had to say to standard error, where it stays apart from the
 // command's own output.
 func printNote(c *cobra.Command, note string) {
@@ -1652,7 +1598,7 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 		case errors.Is(err, vault.ErrNoTerminal):
 			return &secret.VaultLockedError{}
 		case errors.Is(err, vault.ErrWrongPassphrase):
-			return &UsageError{err}
+			return wrongPassphrase(v, err)
 		default:
 			return classifyUserError(err)
 		}
@@ -1664,6 +1610,7 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 			"still be there and is not deleted\n", name)
 	}
 
+	defer hintRecoveryKey(c, v)()
 	if err := manage.WriteMigration(proof, v, cfg, plan, offerVaultPassphrase); err != nil {
 		return classifyUserError(err)
 	}
