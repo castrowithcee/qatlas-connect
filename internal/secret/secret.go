@@ -447,8 +447,9 @@ type Resolver struct {
 	// where the platform runs one.
 	process  bool
 	redactor *redact.Redactor
-	// encrypted marks every value this resolver delivers as read from an encrypted vault; see FromEncryptedVault.
+	// encrypted marks every value this resolver delivers as read from the encrypted vault origin; see FromEncryptedVault.
 	encrypted bool
+	origin    *vault.Vault
 	// lockDir holds the lock a refresh token written to the store is replaced under; see StoreRefreshToken.
 	lockDir string
 	// configPath is the configuration whose locked vault opens with its machine key; see OpenWithMachineKey.

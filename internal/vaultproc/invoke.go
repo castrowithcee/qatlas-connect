@@ -292,6 +292,8 @@ type CallSecrets struct {
 	process *process
 	session *kitvaultproc.LongSession
 	scope   *vault.Scope
+	// settings are those of RequestSettings, set by Take.
+	settings vault.Settings
 	// refused is set once Take refused the call.
 	refused bool
 }

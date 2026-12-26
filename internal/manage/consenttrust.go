@@ -1,8 +1,11 @@
 package manage
 
 import (
+	"context"
+
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
+	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -18,4 +21,14 @@ func (s *Service) consentTrust(entry config.Credential) provider.Trust {
 		trust.Sealed = err != nil || state != vault.StateAbsent
 	}
 	return trust
+}
+
+// exchange redeems the authorization code, under the settings of the vault as consentTrust seals it.
+func (c *Consent) exchange(ctx context.Context, code string) (provider.Token, error) {
+	ctx, proxyIgnored := provider.WatchIgnoredProxy(secret.WithVaultSettings(ctx, c.svc.vault()))
+	token, err := c.oauth.Exchange(ctx, c.secrets, code, c.verifier, c.redirect)
+	if proxyIgnored() {
+		err = provider.NameIgnoredProxy(err)
+	}
+	return token, err
 }

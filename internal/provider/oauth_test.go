@@ -311,7 +311,7 @@ func TestTokenSourceTrustFollowsItsSecrets(t *testing.T) {
 	for _, sealed := range []bool{false, true} {
 		secrets := secret.NewWith(func(name string) string { return env[name] }, nil, nil, nil)
 		if sealed {
-			secrets.FromEncryptedVault()
+			secrets.FromEncryptedVault(nil)
 		}
 		source, err := provider.OpenTokenSource(context.Background(), resolved, secrets, nil, options)
 		if err != nil || source.Trust().Sealed != sealed {

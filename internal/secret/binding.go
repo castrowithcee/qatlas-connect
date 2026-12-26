@@ -99,10 +99,10 @@ func AddressesOf(addresses []config.ServiceAddress) []vault.ServiceAddress {
 	return out
 }
 
-// FromEncryptedVault marks every value r delivers as a secret of an encrypted vault, for a resolver whose
-// values were read from one before it was built.
-func (r *Resolver) FromEncryptedVault() *Resolver {
-	r.encrypted = true
+// FromEncryptedVault marks every value r delivers as a secret of the encrypted vault v, for a resolver whose
+// values were read from it before it was built. r reads the settings of v and nothing else of it.
+func (r *Resolver) FromEncryptedVault(v *vault.Vault) *Resolver {
+	r.encrypted, r.origin = true, v
 	return r
 }
 

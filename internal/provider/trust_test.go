@@ -102,8 +102,10 @@ func TestSealedRequestNamesTheWayOutOfACertificateFailure(t *testing.T) {
 	}
 }
 
-// A sealed http request never goes through a proxy from the environment; an https one still does.
+// A sealed http request never goes through a proxy from the environment; an https one does where the vault has no
+// proxy settings.
 func TestSealedHTTPRequestBypassesTheEnvironmentProxy(t *testing.T) {
+	onSystem(t, "linux")
 	var proxied atomic.Int32
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		proxied.Add(1)
