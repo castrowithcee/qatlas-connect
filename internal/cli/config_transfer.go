@@ -226,10 +226,11 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 func applyImport(c *cobra.Command, opts *Options, proof manage.AdminProof, svc *manage.Service, plan *manage.ImportPlan, doc importDocument,
 	storeText string, yes bool, planOut, out io.Writer, structured bool, source string,
 	hasSecrets bool) error {
-	if v, err := vaultOf(opts); err == nil {
+	v, err := vaultOf(opts)
+	if err == nil {
 		defer hintRecoveryKey(c, v)()
 	}
-	res, err := svc.ApplyImportWith(proof, plan, manage.ImportOptions{SecretStore: storeText, Offer: offerVaultPassphrase})
+	res, err := svc.ApplyImportWith(proof, plan, manage.ImportOptions{SecretStore: storeText, Offer: offerVaultPassphrase(v)})
 	if err != nil {
 		if errors.Is(err, config.ErrConflict) {
 			return &UsageError{fmt.Errorf("nothing was written: %s; list the import again and repeat it",

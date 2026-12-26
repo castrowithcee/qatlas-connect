@@ -1,14 +1,17 @@
 package cli
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
+	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
 const nextPhrase = "synthetic-next-phrase"
@@ -178,5 +181,38 @@ func TestALostPassphraseNamesStartOver(t *testing.T) {
 		if code, stdout, _ := runWithInput(t, &Options{}, "", args...); code != exitOK || !strings.Contains(stdout, "start-over'") {
 			t.Errorf("%v does not name start-over", args)
 		}
+	}
+}
+
+// No command makes the new vault past an interrupted start over, which alone tells what became of the earlier one.
+func TestNoCommandMakesAVaultPastAnInterruptedStartOver(t *testing.T) {
+	dir := vaultCredentialFixture(t)
+	seedEncryptedVault(t, dir, "wiki-vault", "token-id", canaryVault, recoveryPhrase)
+	plainCopyBeside(t, dir)
+	at := vault.New(dir).Dir()
+	part := filepath.Join(at, ".earlier.part")
+	if err := os.Mkdir(part, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"recipient", "secrets.age", "key.age"} {
+		if err := os.Rename(filepath.Join(at, name), filepath.Join(part, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unchanged := unchangedFrom(t, dir)
+	withInteractive(t, true)
+	withVaultPassphrase(t, func(string) (string, error) { t.Error("a passphrase was asked for"); return nextPhrase, nil })
+	secrets := secret.NewWith(os.Getenv, secret.NewMemoryStore(), secret.NewFile(filepath.Join(dir, secret.FileName)),
+		&redact.Redactor{}).WithVault(vault.New(dir), nil)
+	for _, args := range [][]string{{"vault", "encrypt"}, {"credential", "set", "wiki-vault", "token-id"}} {
+		opts := &Options{Secrets: secrets}
+		code, _, stderr := runWithInput(t, opts, "synthetic-first\n", append(args, "--config", configIn(dir))...)
+		if code == exitOK || !strings.Contains(stderr, "'qconnect vault start-over'") {
+			t.Errorf("%v: exit code = %d, stderr = %q, want the way on", args, code, stderr)
+		}
+		unchanged()
+	}
+	if _, err := offerVaultPassphrase(vault.New(dir))("passphrase: "); !errors.Is(err, vault.ErrStartOverInterrupted) {
+		t.Errorf("offerVaultPassphrase() = %v", err)
 	}
 }

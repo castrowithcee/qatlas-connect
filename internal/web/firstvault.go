@@ -31,6 +31,11 @@ func (s *Server) takeFirstVaultOffer() bool {
 
 func (s *Server) handleFirstVaultForm(w http.ResponseWriter, r *http.Request) {
 	s.takeFirstVaultOffer()
+	if s.startOverInterrupted() {
+		// The new vault is still to be made, and the person is told where the old one went.
+		s.redirect(w, r, startOverPath)
+		return
+	}
 	if !manage.VaultMissing(s.vault) {
 		s.redirect(w, r, "/")
 		return
@@ -49,6 +54,9 @@ func (s *Server) handleCreateFirstVault(w http.ResponseWriter, r *http.Request) 
 	// Held until the key waits for its page, so a form sent twice finds it.
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if s.finishStartOverFirst(w, r) {
+		return
+	}
 	switch err := s.createFirstVault(passphrase); {
 	case errors.Is(err, manage.ErrEmptyPassphrase):
 		s.renderFirstVault(w, firstVaultData{Error: "Type a passphrase twice. No vault was set up."})

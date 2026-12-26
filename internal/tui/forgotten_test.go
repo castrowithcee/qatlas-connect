@@ -156,7 +156,8 @@ func TestEveryPassphrasePromptTakesAForgottenPassphrase(t *testing.T) {
 	}
 }
 
-func TestNoPromptOffersARecoveryKeyThatIsNotThere(t *testing.T) {
+// Without a recovery key the prompts lead to starting over instead, and what was typed there goes.
+func TestNoPromptAsksForARecoveryKeyThatIsNotThere(t *testing.T) {
 	for _, prompt := range forgottenPrompts()[:4] {
 		m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), forgottenOld, prompt.unlocked)
 		sizedModel(m, 100, 30)
@@ -164,9 +165,10 @@ func TestNoPromptOffersARecoveryKeyThatIsNotThere(t *testing.T) {
 		prompt.open(t, m, &ran)
 		typeText(t, m, "typed")
 		pump(t, m, "tab")
-		if m.reset != nil || strings.Contains(ansi.Strip(m.render()), "forgot it?") || typedInput(m) != "typed" {
-			t.Errorf("%s offers a recovery key the vault does not have", prompt.name)
+		if m.reset != nil || m.startOver == nil || m.startOver.hasKey {
+			t.Errorf("%s asks for a recovery key the vault does not have", prompt.name)
 		}
+		assertNothingTyped(t, m, "typed")
 	}
 	// A new passphrase has nothing to forget yet.
 	m, _, _ := forgottenModel(t, true)
@@ -207,9 +209,9 @@ func TestAWrongRecoveryKeyChangesNothing(t *testing.T) {
 	if m.screen != screenVaultUnlock {
 		t.Fatalf("screen %v, want the prompt again", m.screen)
 	}
-	if strings.Contains(ansi.Strip(m.render()), "forgot it?") {
-		t.Error("the prompt still offers the removed key")
-	}
+	pump(t, m, "tab")
+	wantStep(t, m, startOverAsk)
+	pump(t, m, "n")
 	enterText(t, m, forgottenOld)
 	if m.screen == screenVaultUnlock || m.fail != "" {
 		t.Errorf("the passphrase does not unlock any more: error %q", m.fail)

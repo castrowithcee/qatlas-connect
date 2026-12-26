@@ -16,7 +16,7 @@ With an encrypted vault, changing something needs its passphrase: saving an entr
 - {enter} checks the passphrase. If it is right, the action you started runs at once, and the **admin session** begins: further changes in this window run without this question until you press no key for a while, usually 10 minutes. Other windows ask for themselves.
 - {back} cancels. Nothing is saved, and what you typed in the form is still there.
 
-A wrong passphrase changes nothing. You can type it again. If you forgot it, {next} sets a new one with your recovery key, and this question then asks for the new one.
+A wrong passphrase changes nothing. You can type it again. If you forgot it, {next} sets a new one with your recovery key, and this question then asks for the new one. Without that key, {next} leads to an empty vault. The change you started then does not go on.
 
 With an `admin timeout` of 0 in the vault settings, the question comes before every change.
 

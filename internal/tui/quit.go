@@ -12,6 +12,8 @@ func (m *Model) quitBlocker() (textID, bool) {
 		return tQuitWaitSave, true
 	case m.recovery != nil:
 		return tQuitWaitRecovery, true
+	case m.startOver != nil && (m.startOver.step == startOverDone || m.startOver.step == startOverCopies):
+		return tQuitWaitStartOver, true
 	}
 	return "", false
 }
@@ -69,7 +71,7 @@ func (m *Model) interrupt() tea.Cmd {
 		return nil
 	}
 	// The prompt under it closes too; what was typed goes with it.
-	m.reset = nil
+	m.reset, m.startOver = nil, nil
 	if m.valuePick != nil && m.screen == screenForm {
 		// The leave question asks for the ticks of the value picker too.
 		m.suspendValuePicker()

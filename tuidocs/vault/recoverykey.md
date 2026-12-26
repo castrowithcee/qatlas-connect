@@ -28,10 +28,10 @@ The area Settings shows under Vault whether there is a key. Each action asks for
 
 - `create recovery key`: makes the first one and shows it once.
 - `replace recovery key`: makes a new one, for example when you lost the earlier one or somebody else saw it. The earlier one opens nothing any more.
-- `remove recovery key`: takes it away. If you then forget your passphrase, you lose everything in the vault.
+- `remove recovery key`: takes it away. If you then forget your passphrase, you lose everything in the vault and start over with an empty one.
 
 If a new key could not be made, the vault is fine all the same. {enter} goes on, and you can try again there. In a terminal, `qconnect vault recovery-key create` and `qconnect vault recovery-key remove` do the same.
 
-Forgot the passphrase? Press {next} where the program asks for it.
+Forgot the passphrase? Press {next} where the program asks for it. Lost this key too? Press {next} again there, and you start over with an empty vault.
 
 More on this: `qconnect help vault`.

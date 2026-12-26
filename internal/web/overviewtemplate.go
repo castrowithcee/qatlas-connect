@@ -38,6 +38,11 @@ var overviewTemplate = strings.TrimSpace(`
 </div>
 <button type="submit">Approve</button>
 </form>
+{{if .Interrupted}}
+<p class="notice notice-error" role="alert">Starting over with an empty vault was cut off, so no passphrase opens the vault now. Nothing is lost. <a href="{{path "/vault/start-over"}}">Finish starting over</a></p>
+{{else if .CanStartOver}}
+<p class="actions"><a href="{{path "/vault/start-over"}}">Passphrase and recovery key lost?</a></p>
+{{end}}
 {{end}}
 {{if .VaultKept}}
 <p class="notice notice-ok" role="status">The vault is kept unlocked: it opens by itself after a restart, and idle time and maximum unlock do not apply. Locking it removes the machine key.</p>

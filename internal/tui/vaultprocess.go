@@ -105,8 +105,15 @@ func (m *Model) handOverVault() tea.Cmd {
 }
 
 // openNewVaultOffer asks for the passphrase of the vault that the write resume starts creates with its first
-// secret. The outcome of that write hands the vault over (see handOverNewVault).
+// secret. The outcome of that write hands the vault over (see handOverNewVault). Where starting over was cut short,
+// it asks to finish that instead, which tells what became of the earlier vault, and only then goes on with resume.
 func (m *Model) openNewVaultOffer(resume func(offer func(string) (string, error)) tea.Cmd, cancel func() tea.Cmd) {
+	interrupted := m.startOverInterrupted()
+	if interrupted && m.startOverBlocked() {
+		cancel()
+		m.say(tr(tVaultWriteBusy))
+		return
+	}
 	first := manage.BeforeFirstSecret(m.secrets.Vault())
 	m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
 		func(offer func(string) (string, error)) tea.Cmd {
@@ -117,6 +124,9 @@ func (m *Model) openNewVaultOffer(resume func(offer func(string) (string, error)
 			}
 			return cmd
 		}, cancel)
+	if interrupted {
+		m.openStartOver()
+	}
 }
 
 // handOverNewVault adds the recovery key and the hand-off of a vault that a first secret just created to cmd,

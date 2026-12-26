@@ -129,6 +129,9 @@ func startOverService(opts *Options) (*manage.Service, error) {
 	return svc, nil
 }
 
+const plainCopiesWarning = "unencrypted copies of an earlier vault may still hold lost secrets; they are deleted the next time " +
+	"you give the new passphrase, so take out what you need before: "
+
 func printStartedOver(c *cobra.Command, done manage.StartedOver) {
 	out := c.OutOrStdout()
 	fmt.Fprintln(out, "the vault is empty now and has the new passphrase")
@@ -145,8 +148,7 @@ func printStartedOver(c *cobra.Command, done manage.StartedOver) {
 		fmt.Fprintln(out, "the new vault is locked now; 'qconnect vault unlock' opens it for later commands and agents")
 	}
 	if len(done.PlainCopies) > 0 {
-		printNote(c, "qconnect: unencrypted copies of an earlier vault may still hold lost secrets; they are deleted the next time "+
-			"you give the new passphrase, so take out what you need before: "+strings.Join(done.PlainCopies, ", "))
+		printNote(c, "qconnect: "+plainCopiesWarning+strings.Join(done.PlainCopies, ", "))
 	}
 	printNote(c, withQatlasPrefix(done.Warning))
 	printNote(c, noRecoveryKeyNote)

@@ -6,9 +6,9 @@ import (
 )
 
 // removePlainCopies lets the management core delete the unencrypted vault copies once the passphrase was set
-// or given, and adds what it did to the next page that shows hints.
+// or given, and adds what it did to the next page that shows hints. What a start over has to tell names them first.
 func (s *Server) removePlainCopies() {
-	if s.svc == nil {
+	if s.svc == nil || s.startOverWaits() {
 		return
 	}
 	cleanup := s.svc.RemovePlainCopies()

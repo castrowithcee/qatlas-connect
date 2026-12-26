@@ -68,6 +68,9 @@ func (s *Server) withNewVault(w http.ResponseWriter, r *http.Request, save func(
 		save(w)
 		return
 	}
+	if r.PostFormValue("vault_passphrase") != "" && s.finishStartOverFirst(w, r) {
+		return
+	}
 	answer := &heldAnswer{header: http.Header{}}
 	save(answer)
 	made, needsKey := first.Made()
@@ -117,7 +120,8 @@ func (s *Server) makeRecoveryKey(passphrase string, answer *heldAnswer) bool {
 func (s *Server) RecoveryKeyLost() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.recoveryKeyLost
+	// A save in flight as the run ended may have made one since.
+	return s.recoveryKeyLost || !s.sessionSet && s.recoveryKey != nil && s.recoveryKey.key != ""
 }
 
 // recoveryKeyWaits reports whether a recovery key waits for its confirmation, which every page of the coupled
@@ -128,11 +132,22 @@ func (s *Server) recoveryKeyWaits() bool {
 	return s.recoveryKey != nil
 }
 
-// withPage is withSession for a page, which waits behind the recovery key.
+// waitingPage is the page the person has to answer before any other, "" for none.
+func (s *Server) waitingPage() string {
+	switch {
+	case s.startOverWaits():
+		return startOverPath
+	case s.recoveryKeyWaits():
+		return recoveryKeyPath
+	}
+	return ""
+}
+
+// withPage is withSession for a page, which waits behind the recovery key and what a start over has to tell.
 func (s *Server) withPage(next http.HandlerFunc) http.HandlerFunc {
 	return s.withSession(func(w http.ResponseWriter, r *http.Request) {
-		if s.recoveryKeyWaits() {
-			s.redirect(w, r, recoveryKeyPath)
+		if page := s.waitingPage(); page != "" {
+			s.redirect(w, r, page)
 			return
 		}
 		next(w, r)

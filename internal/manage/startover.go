@@ -2,6 +2,7 @@ package manage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -68,7 +69,8 @@ func (s *Service) StartOver(ctx context.Context, newPassphrase string) (StartedO
 		return StartedOver{}, err
 	}
 	done := StartedOver{Proof: AdminProof{granted: true}, Folders: folders}
-	// A call that opened the vault with its machine key may start the process as late as now. It holds only the earlier key, which opens nothing here.
+	// A call that opened the vault with its machine key may start the process as late as now. It holds only the
+	// earlier key, which opens nothing here.
 	if err := end(); err != nil {
 		done.Warning = s.redact(fmt.Sprintf("warning: a vault process with the earlier key could not be ended; %s: %v",
 			secret.EndVaultProcess(err), err))
@@ -79,11 +81,7 @@ func (s *Service) StartOver(ctx context.Context, newPassphrase string) (StartedO
 
 // vaultProcessEnd returns what ends the vault process of v as it is on disk now, also once its files moved.
 func (s *Service) vaultProcessEnd(ctx context.Context, v *vault.Vault) func() error {
-	// v itself may hold the vault open.
-	recipient, err := vault.New(filepath.Dir(v.Dir())).Recipient()
-	if err != nil {
-		recipient = ""
-	}
+	recipient := VaultOnDisk(v)
 	return func() error {
 		if !s.processOK {
 			return nil
@@ -116,4 +114,24 @@ func (s *Service) tellLost(done *StartedOver) {
 			done.PlainCopies = append(done.PlainCopies, filepath.Join(backups, e.Name()))
 		}
 	}
+}
+
+// StartOverInterrupted reports a vault that starting over moved in part, or whole without making the new one. No
+// passphrase opens it until StartOver finished that.
+func StartOverInterrupted(v *vault.Vault) bool {
+	if v == nil {
+		return false
+	}
+	_, err := v.Status()
+	return errors.Is(err, vault.ErrStartOverInterrupted) || VaultMissing(v) && v.CanStartOver() == nil
+}
+
+// VaultOnDisk tells one vault from the next by its public key, whatever v holds open; it is "" where none can be read.
+// A surface compares it before StartOver, so nobody loses a vault other than the one the question was about.
+func VaultOnDisk(v *vault.Vault) string {
+	recipient, err := vault.New(filepath.Dir(v.Dir())).Recipient()
+	if err != nil {
+		return ""
+	}
+	return recipient
 }

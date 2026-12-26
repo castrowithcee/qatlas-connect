@@ -26,8 +26,8 @@ var funcReads = []string{
 	"AdminRequired", "AdminTimeout", "BeforeFirstSecret", "BeginAdmin", "BuildConnectionCandidate", "CertificateConsentFor",
 	"ConnectionCandidate.MissingSecret", "ConnectionCandidate.StoresSecrets", "Consent.Deadline", "Consent.Link",
 	"CredentialLeftovers", "FirstSecret.Expected", "FirstSecret.Made", "HeldInVault", "KeepUnlocked", "MaxUnlock", "NeedsPassphraseOffer", "NewKeyHold",
-	"ReadOpenApprovals", "RenameFindings", "RoleState", "SettingsTakeover.Ask", "SnapshotApprovals", "VaultKept",
-	"VaultMissing", "VaultRolesOf", "VaultStateOf",
+	"ReadOpenApprovals", "RenameFindings", "RoleState", "SettingsTakeover.Ask", "SnapshotApprovals", "StartOverInterrupted", "VaultKept",
+	"VaultMissing", "VaultOnDisk", "VaultRolesOf", "VaultStateOf",
 }
 
 // funcSources check or set the vault's passphrase themselves, which is where a proof comes from.

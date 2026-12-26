@@ -4,7 +4,7 @@ keywords: [erster Start, Tresor einrichten, Tresor, Passphrase, Wiederherstellun
 ---
 # Tresor einrichten
 
-**Verlierst du die Passphrase und den Wiederherstellungsschlüssel, kommst du nicht mehr an den Inhalt des Tresors.** Was du nicht mehr hast, müsstest du beim Dienst neu ausstellen. Bewahre beide an einem sicheren Ort außerhalb dieses Geräts auf.
+**Verlierst du die Passphrase und den Wiederherstellungsschlüssel, kommst du nicht mehr an den Inhalt des Tresors.** Du beginnst dann mit einem leeren Tresor und trägst deine Zugangsdaten neu ein. Was du nicht mehr hast, müsstest du beim Dienst neu ausstellen. Bewahre beide an einem sicheren Ort außerhalb dieses Geräts auf.
 
 Das kommt, wenn das Programm startet und es noch keinen Tresor gibt. Der **Tresor** ist ein geschützter Ordner auf diesem Gerät, der deine Zugangsdaten, etwa Passwörter und Schlüssel, **verschlüsselt** verwahrt: Ohne die Passphrase kann sie niemand lesen. Eine **Passphrase** ist ein langes Passwort, das du selbst wählst. Mehrere Wörter ohne Zusammenhang merkst du dir leicht, und sie sind schwer zu erraten.
 

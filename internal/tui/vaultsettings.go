@@ -104,6 +104,9 @@ func (m *Model) vaultFields() []field {
 			vaultActionField(vaultActionPassphrase, "change passphrase", tr(tVaultPassphraseHint), tr(tVaultPassphraseDetail)))
 		fields = append(fields, m.recoveryKeyFields()...)
 	}
+	if m.canStartOver() {
+		fields = append(fields, vaultActionField(vaultActionStartOver, startOverLabel, tr(tStartOverHint), tr(tStartOverDetail)))
+	}
 
 	if len(m.legacyEntries()) > 0 {
 		fields = append(fields, vaultActionField(vaultActionMigrate, "migrate credentials.yaml", tr(tVaultMigrateHint), tr(tVaultMigrateDetail)))
@@ -315,6 +318,8 @@ func (m *Model) runVaultActionField(action string) tea.Cmd {
 		return m.startVaultChangePassphrase()
 	case vaultActionMakeKey, vaultActionReplaceKey, vaultActionRemoveKey:
 		return m.startRecoveryKeyAction(action)
+	case vaultActionStartOver:
+		return m.openStartOver()
 	case vaultActionMigrate:
 		return m.startVaultMigrate()
 	}

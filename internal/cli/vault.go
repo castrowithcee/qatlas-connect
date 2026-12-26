@@ -1040,6 +1040,9 @@ func runVaultEncrypt(c *cobra.Command, opts *Options, reg *capability.Registry) 
 		return &UsageError{errors.New(
 			"the vault is already encrypted; run 'qconnect vault passphrase' to change its passphrase")}
 	}
+	if manage.StartOverInterrupted(v) {
+		return vault.ErrStartOverInterrupted
+	}
 
 	passphrase, err := askNewPassphrase("passphrase to encrypt the vault: ")
 	if err != nil {
@@ -1612,7 +1615,7 @@ func runVaultMigrate(c *cobra.Command, opts *Options, reg *capability.Registry) 
 	}
 
 	defer hintRecoveryKey(c, v)()
-	if err := manage.WriteMigration(proof, v, cfg, plan, offerVaultPassphrase); err != nil {
+	if err := manage.WriteMigration(proof, v, cfg, plan, offerVaultPassphrase(v)); err != nil {
 		return classifyUserError(err)
 	}
 

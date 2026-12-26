@@ -55,7 +55,7 @@ func (s *Server) adminGrantLocked() (adminGrant, bool) {
 	if !s.adminActiveLocked() {
 		return adminGrant{}, false
 	}
-	session := s.session
+	session, vaults := s.session, s.startOver.count
 	// A vault without a passphrase gives its proof here and has nothing to spend.
 	proof, _, err := manage.BeginAdmin(s.vault)
 	if err != nil {
@@ -74,6 +74,9 @@ func (s *Server) adminGrantLocked() (adminGrant, bool) {
 		defer s.mu.Unlock()
 		if !s.sessionSet || subtle.ConstantTimeCompare([]byte(s.session), []byte(session)) != 1 {
 			return false
+		}
+		if s.startOver.count != vaults {
+			return false // it was given for the vault that was set aside
 		}
 		// A single use was spent on this very action, so it covers its completion; a session must still be
 		// active then.

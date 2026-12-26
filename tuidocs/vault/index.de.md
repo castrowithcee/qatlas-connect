@@ -4,7 +4,7 @@ keywords: [Tresor, Passphrase, Wiederherstellungsschlüssel, verschlüsseln, spe
 ---
 # Tresor
 
-**Eine vergessene Passphrase ersetzt du nur mit dem Wiederherstellungsschlüssel.** Den siehst du einmal, sobald der Tresor eine Passphrase bekommt. Ohne beide öffnet niemand den Tresor, und du müsstest dir jedes Passwort und jeden Schlüssel darin neu besorgen. Bewahre beide an einem sicheren Ort außerhalb dieses Geräts auf.
+**Eine vergessene Passphrase ersetzt du nur mit dem Wiederherstellungsschlüssel.** Den siehst du einmal, sobald der Tresor eine Passphrase bekommt. Ohne beide öffnet niemand den Tresor. Du beginnst dann mit einem leeren neu und trägst jedes Passwort und jeden Schlüssel noch einmal ein. Bewahre beide an einem sicheren Ort außerhalb dieses Geräts auf.
 
 Der **Tresor** ist ein Ordner neben der Konfiguration, der deine **Secrets** enthält, die Passwörter und Schlüssel deiner Services. Eine **Passphrase**, ein längeres Passwort, verschlüsselt ihn: Ohne sie sind seine Dateien nicht lesbar.
 
@@ -24,6 +24,7 @@ Der **Tresor** ist ein Ordner neben der Konfiguration, der deine **Secrets** ent
 - `Verschlüsseln`: setzt die fehlende Passphrase und behält alle Secrets.
 - `Passphrase ändern`: fragt nach der aktuellen und dann nach einer neuen.
 - `Schlüssel anlegen`, `Schlüssel ersetzen`, `Schlüssel entfernen`: verwalten den Wiederherstellungsschlüssel für eine vergessene Passphrase. Die Zeile darüber zeigt, ob es einen gibt.
+- `neu beginnen`: beginnt mit einem leeren Tresor, wenn Passphrase und Wiederherstellungsschlüssel beide verloren sind. Das geht auch bei gesperrtem Tresor, fragt erst nach und behält den alten Tresor.
 - `credentials.yaml migrieren`: holt Secrets aus der lesbaren Datei einer früheren Version. Die Zeile gibt es nur, wenn eine solche Datei da ist. Aus dieser Datei wird kein Secret gelesen. Solange sie Einträge hat, nennt die Übersicht diesen Schritt.
 
 Die Zeilen darunter sind die Einstellungen, erklärt auf der nächsten Seite.

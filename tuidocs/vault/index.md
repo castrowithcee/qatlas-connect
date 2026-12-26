@@ -6,7 +6,7 @@ screens: [settings/vault]
 ---
 # Vault
 
-**Only the recovery key replaces a forgotten passphrase.** You see it once, as soon as the vault gets a passphrase. Without both nobody can open the vault, and you would have to get every password and key in it anew. Keep both in a safe place outside this device.
+**Only the recovery key replaces a forgotten passphrase.** You see it once, as soon as the vault gets a passphrase. Without both nobody can open the vault. You then start over with an empty one and enter every password and key again. Keep both in a safe place outside this device.
 
 The **vault** is a folder beside the configuration that holds your **secrets**, the passwords and keys of your services. A **passphrase**, a longer password, encrypts it: without the passphrase its files are unreadable.
 
@@ -26,6 +26,7 @@ The **vault** is a folder beside the configuration that holds your **secrets**, 
 - `encrypt`: sets the missing passphrase and keeps every secret.
 - `change passphrase`: asks for the current one, then for a new one.
 - `create recovery key`, `replace recovery key`, `remove recovery key`: manage the key for a forgotten passphrase. The row above shows whether there is one.
+- `start over`: begins with an empty vault when the passphrase and the recovery key are both lost. It works with a locked vault too, asks first, and keeps the old vault.
 - `migrate credentials.yaml`: moves secrets out of the readable file of an earlier version. The row appears only when there is such a file. No secret is read from that file, so the Overview names this step while the file holds entries.
 
 The rows below are the settings, explained on the next page.

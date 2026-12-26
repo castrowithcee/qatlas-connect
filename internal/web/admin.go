@@ -194,6 +194,11 @@ func (s *Server) withSessionGuard(next http.HandlerFunc) http.HandlerFunc {
 func (s *Server) handleAdminAuth(w http.ResponseWriter, r *http.Request) {
 	passphrase := r.PostFormValue("passphrase")
 	if err := s.VerifyAndGrantAdmin(passphrase); err != nil {
+		if s.startOverInterrupted() {
+			// No passphrase opens the vault until that is finished.
+			s.redirect(w, r, startOverPath)
+			return
+		}
 		s.renderOverview(w, r, "wrong passphrase")
 		return
 	}

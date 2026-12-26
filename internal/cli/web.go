@@ -122,12 +122,20 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 	}
 }
 
-// runWebServer serves until ctx ends and names a recovery key nobody confirmed.
+// runWebServer serves until ctx ends and names a recovery key and the result of a start over nobody confirmed.
 func runWebServer(ctx context.Context, server *web.Server, stderr io.Writer) error {
 	err := server.Run(ctx)
 	if server.RecoveryKeyLost() {
 		fmt.Fprintln(stderr, "qconnect: the recovery key of the vault was not confirmed; if you did not write it down, "+
 			"run 'qconnect vault recovery-key create' for a new one")
+	}
+	if folders, copies, unread := server.StartedOverUnread(); unread {
+		fmt.Fprintf(stderr, "qconnect: the vault was replaced by an empty one, but the page about it was not confirmed; the old "+
+			"vault is still encrypted in %s\n", strings.Join(folders, ", "))
+		if len(copies) > 0 {
+			fmt.Fprintf(stderr, "qconnect: %s\n", plainCopiesWarning+strings.Join(copies, ", "))
+		}
+		fmt.Fprintln(stderr, noRecoveryKeyNote)
 	}
 	return err
 }

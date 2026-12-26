@@ -92,8 +92,9 @@ func (m *Model) requireAdmin(action func(manage.AdminProof) tea.Cmd) tea.Cmd {
 func (m *Model) openAdminPrompt(locked bool, back screen, action func(manage.AdminProof) tea.Cmd) {
 	m.dropQuestion()
 	m.adminAuth = &adminAuth{locked: locked, back: back, action: action}
-	m.screen, m.canReset = screenAdminAuth, m.hasRecoveryKey()
+	m.screen = screenAdminAuth
 	m.clearMessages()
+	m.offerWayOut()
 }
 
 // answerAdminAuth answers the admin passphrase dialog.
@@ -105,7 +106,7 @@ func (m *Model) answerAdminAuth(act action) tea.Cmd {
 		m.screen = a.back
 		m.say(tr(tCancelled))
 	case actNext:
-		return m.openReset()
+		return m.openWayOut()
 	case actEnter:
 		if m.vaultBusy {
 			// The scrypt work of an earlier attempt on this very dialog is still running: starting a second
@@ -201,7 +202,7 @@ func (m *Model) adminAuthAsk() ask {
 		q.title, q.question = tAdminTitleUnlock, tr(tAdminHintUnlock)
 		q.answers[0].Label = hintLabelID("{enter} unlock")
 	}
-	return m.withReset(q)
+	return m.withWayOut(q)
 }
 
 // adminSessionHint says how long this window's admin session will stay open once the passphrase proves it,

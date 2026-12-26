@@ -26,6 +26,11 @@ func (m *Model) openFirstVault() {
 		m.say(tr(tVaultWriteBusy))
 		return
 	}
+	if m.startOverInterrupted() {
+		// The new vault is still to be made, and the person is told where the old one went.
+		m.openStartOver()
+		return
+	}
 	m.dropQuestion()
 	m.firstVault = &firstVault{back: m.screen}
 	m.screen = screenFirstVault

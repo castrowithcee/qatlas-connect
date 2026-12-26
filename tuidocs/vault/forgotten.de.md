@@ -6,7 +6,9 @@ keywords: [Passphrase vergessen, vergessen, Wiederherstellungsschlüssel, neue P
 
 **Mit deinem Wiederherstellungsschlüssel legst du eine neue Passphrase fest, und alles im Tresor bleibt erhalten.** Du hast ihn aufgeschrieben, als der Tresor seine Passphrase bekam, oder später in den Tresor-Einstellungen. Er beginnt mit `AGE-SECRET-KEY-`.
 
-Hierher kommst du mit {next} aus jeder Frage nach der Passphrase des Tresors. Dort steht `vergessen?` nur, wenn der Tresor einen Wiederherstellungsschlüssel hat.
+Hierher kommst du mit {next} aus jeder Frage nach der Passphrase des Tresors. Hat der Tresor keinen Wiederherstellungsschlüssel, fragt {next} dort stattdessen, ob du mit einem leeren Tresor neu beginnen willst.
+
+**Auch den Schlüssel verloren?** Drücke noch einmal {next}. Dann beginnst du mit einem leeren Tresor neu, und der alte bleibt erhalten.
 
 ## Die Schritte
 
@@ -26,7 +28,7 @@ Danach steht wieder die Frage da, von der du gekommen bist. Gib dort die neue Pa
 ## Wenn es nicht klappt
 
 - `Falscher Schlüssel`: Nichts hat sich geändert, und du kannst es beliebig oft versuchen. Vergleiche den Schlüssel Zeichen für Zeichen mit deiner Notiz. Hast du später einen neueren angelegt, gilt nur der.
-- `Der Tresor hat keinen Wiederherstellungsschlüssel mehr`: Er wurde inzwischen in einem anderen Fenster oder einem Terminal entfernt. Jetzt öffnet nur noch die Passphrase den Tresor.
+- `Der Tresor hat keinen Wiederherstellungsschlüssel mehr`: Er wurde inzwischen in einem anderen Fenster oder einem Terminal entfernt. Jetzt öffnet nur noch die Passphrase den Tresor. Ohne sie beginnst du mit einem leeren neu.
 
 In einem Terminal macht `qconnect vault passphrase --recovery-key` dasselbe.
 

@@ -26,10 +26,10 @@ Der Bereich Einstellungen zeigt unter Tresor, ob es einen Schlüssel gibt. Jede 
 
 - `Schlüssel anlegen`: legt den ersten an und zeigt ihn einmal.
 - `Schlüssel ersetzen`: legt einen neuen an, etwa wenn du den bisherigen verloren hast oder ihn jemand gesehen hat. Der bisherige öffnet dann nichts mehr.
-- `Schlüssel entfernen`: nimmt ihn weg. Vergisst du danach deine Passphrase, verlierst du alles im Tresor.
+- `Schlüssel entfernen`: nimmt ihn weg. Vergisst du danach deine Passphrase, verlierst du alles im Tresor und beginnst mit einem leeren neu.
 
 Ließ sich kein neuer Schlüssel anlegen, ist der Tresor trotzdem in Ordnung. {enter} geht weiter, und du kannst es dort noch einmal versuchen. In einem Terminal machen `qconnect vault recovery-key create` und `qconnect vault recovery-key remove` dasselbe.
 
-Passphrase vergessen? Drücke {next}, wo das Programm nach ihr fragt.
+Passphrase vergessen? Drücke {next}, wo das Programm nach ihr fragt. Auch diesen Schlüssel verloren? Drücke dort noch einmal {next}, dann beginnst du mit einem leeren Tresor neu.
 
 Mehr dazu: `qconnect help vault`.
