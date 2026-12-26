@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
 	"github.com/castrowithcee/qatlas-kit/i18n"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // mailModel is an editor over an empty configuration whose first provider is the one with two addresses.
@@ -373,7 +375,7 @@ func shownView(m *Model) string {
 	return strings.Join(strings.Fields(ansi.Strip(m.View().Content)), " ")
 }
 
-// Saving a connection may approve it, so its form says where the secret goes whichever row has the focus, and
+// Saving a connection may approve it, so its form says where the secret goes, scrolling with its rows, and
 // follows the chosen service.
 func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 	d := mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)}
@@ -391,8 +393,24 @@ func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 		for _, size := range []tea.WindowSizeMsg{{Width: 120, Height: 40}, {Width: 80, Height: 24}, {Width: 40, Height: 24}} {
 			w.m.Update(size)
 			assertViewFits(t, w.m.render(), size.Width, size.Height)
-			if view := shownView(w.m); w.m.fields[w.m.focus].label != "name" || !strings.Contains(view, "127.0.0.1") {
-				t.Errorf("%s %v: the opened form does not say where the secret goes:\n%s", lang, size, view)
+			if w.m.fields[w.m.focus].label != "name" {
+				t.Errorf("%s %v: the opened form focuses %q", lang, size, w.m.fields[w.m.focus].label)
+			}
+			// A narrow form shows its sections in one column, which may have to be scrolled to the line.
+			for range len(w.m.fields) {
+				if size.Width >= 100 || strings.Contains(shownView(w.m), "127.0.0.1") {
+					break
+				}
+				press(t, w.m, "down")
+			}
+			if view := shownView(w.m); !strings.Contains(view, "127.0.0.1") {
+				t.Errorf("%s %v: the form does not say where the secret goes:\n%s", lang, size, view)
+			}
+			for range len(w.m.fields) {
+				if w.m.fields[w.m.focus].label == "name" {
+					break
+				}
+				press(t, w.m, "up")
 			}
 		}
 		w.m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
@@ -407,6 +425,58 @@ func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 	}
 	if view := strings.ReplaceAll(shownView(w.m), " ", ""); !strings.Contains(view, "c.example.test:993") {
 		t.Errorf("the form does not show the chosen service:\n%s", view)
+	}
+}
+
+// A wide form shows one section at a time: the one it opens on names the recipient, and so does the one of the
+// service, both following a change of it.
+func TestAWideConnectionFormOpensOnTheRecipient(t *testing.T) {
+	w := mailDeviceWorld(t, mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)})
+	cfg, err := w.store.Load()
+	mustNoError(t, err)
+	mustNoError(t, cfg.SetService("other", config.Service{Provider: "testmail", Addresses: map[string]string{
+		"receive": "imaps://c.example.test:993", "send": "smtps://d.example.test:465"}}))
+	mustNoError(t, w.store.Save(cfg))
+	mustNoError(t, w.m.reloadConfig())
+	lines := func(want string) {
+		t.Helper()
+		spec, ok := w.m.kitFormSpec()
+		var sections []string
+		for _, f := range spec.Fields {
+			if f.ID == kitRecipientID || f.ID == kitRecipientFirstID {
+				sections = append(sections, string(f.Section))
+				if !strings.Contains(w.m.kf.form.Values()[f.ID].Text, want) {
+					t.Errorf("%s = %q, want %s", f.ID, w.m.kf.form.Values()[f.ID].Text, want)
+				}
+			}
+		}
+		if !ok || !slices.Equal(sections, []string{secGeneral, secService}) {
+			t.Errorf("the recipient stands in %q", sections)
+		}
+	}
+	opens := map[string]func(){
+		"new":  func() { pressNew(t, w.m) },
+		"edit": func() { openEntryForm(t, w.m, sectionConnections, "work") },
+		"copy": func() { openSectionByName(t, w.m, sectionConnections); selectRow(w.m, "work"); pump(t, w.m, "C") },
+	}
+	for name, open := range opens {
+		for _, size := range []tea.WindowSizeMsg{{Width: 150, Height: 42}, {Width: 120, Height: 40}} {
+			w.m.Update(size)
+			openSectionByName(t, w.m, sectionConnections)
+			open()
+			selected := w.m.fieldValue(serviceLabel)
+			if view := shownView(w.m); w.m.screen != screenForm || selected != "mail" || !strings.Contains(view, "127.0.0.1") {
+				t.Errorf("%s %v: service %q, the opened form does not name the recipient:\n%s", name, size, selected, view)
+			}
+			lines("127.0.0.1")
+			focusField(t, w.m, serviceLabel)
+			selectChoice(t, w.m, "other")
+			lines("d.example.test:465")
+			if view := shownView(w.m); !strings.Contains(view, "c.example.test:993") {
+				t.Errorf("%s %v: the service section names the former recipient:\n%s", name, size, view)
+			}
+			press(t, w.m, "esc", "y")
+		}
 	}
 }
 
@@ -450,6 +520,36 @@ func TestGuidedSetupKeepsNamingTheAddresses(t *testing.T) {
 	}
 }
 
+// A step of the setup without the service row names the recipient once, on its first section.
+func TestTheCredentialStepNamesTheRecipientInSight(t *testing.T) {
+	w := mailDeviceWorld(t, mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)})
+	m := w.m
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.screen = screenNav
+	press(t, m, "g")
+	press(t, m, "enter", "down", "enter")
+	press(t, m, "f2")
+	if m.wizard.step != stepCredential {
+		t.Fatalf("step %d, want the credential", m.wizard.step)
+	}
+	focusField(t, m, "credential")
+	selectChoice(t, m, newCredential)
+	spec, _ := m.kitFormSpec()
+	if !slices.ContainsFunc(spec.Fields, func(f kittui.FormField) bool { return f.Section == kittui.SectionID(secAdvanced) }) {
+		t.Fatal("the step for a new credential has no advanced section")
+	}
+	var found []kittui.FormField
+	for _, f := range spec.Fields {
+		if f.ID == kitRecipientID || f.ID == kitRecipientFirstID {
+			found = append(found, f)
+		}
+	}
+	if view := shownView(m); len(found) != 1 || found[0].Section == kittui.SectionID(secAdvanced) ||
+		!strings.Contains(view, "127.0.0.1") {
+		t.Errorf("fields %v:\n%s", found, view)
+	}
+}
+
 // A connection set up on a service with two addresses is approved for exactly these by its own save.
 func TestASavedConnectionIsApprovedForItsAddresses(t *testing.T) {
 	d := mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)}
@@ -471,7 +571,8 @@ func TestASavedConnectionIsApprovedForItsAddresses(t *testing.T) {
 	}
 }
 
-// On a short terminal every row of a form stays usable and the address the secret goes to stays on screen.
+// On a short terminal every row of a form stays usable and the addresses the secret goes to can be scrolled
+// into view whole.
 func TestShortFormsKeepNamingTheAddressOnEveryRow(t *testing.T) {
 	fixtures, err := filepath.Abs(visualDir)
 	mustNoError(t, err)
@@ -484,13 +585,70 @@ func TestShortFormsKeepNamingTheAddressOnEveryRow(t *testing.T) {
 			m := visualModel(t, fixtures, width, minimumHeight, uiprefs.ThemeQatlasDark)
 			form.open(t, m)
 			m.Update(tea.WindowSizeMsg{Width: width, Height: minimumHeight})
-			for range len(m.fields) + 2 {
-				view := ansi.Strip(m.render())
-				if strings.Contains(view, "Resize terminal") || !strings.Contains(view, "wiki.example.invalid") {
-					t.Errorf("%s %d at %q:\n%s", form.name, width, m.fields[m.focus].label, view)
-				}
-				press(t, m, "down")
+			walkShortForm(t, m, fmt.Sprintf("%s %d", form.name, width), "wiki.example.invalid")
+		}
+	}
+	hosts := []string{"receive.a-long-server-name.example.test", "send.a-long-server-name.example.test"}
+	for _, setup := range []bool{false, true} {
+		for _, height := range []int{15, 16} {
+			w := mailDeviceWorld(t, mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)})
+			cfg, err := w.store.Load()
+			mustNoError(t, err)
+			cfg.Services["mail"].Addresses["receive"] = "imaps://" + hosts[0] + ":993"
+			cfg.Services["mail"].Addresses["send"] = "smtps://" + hosts[1] + ":465"
+			mustNoError(t, w.store.Save(cfg))
+			mustNoError(t, w.m.reloadConfig())
+			if setup {
+				w.m.screen = screenNav
+				press(t, w.m, "g")
+				press(t, w.m, "enter", "down", "enter")
+			} else {
+				pressNew(t, w.m)
 			}
+			w.m.Update(tea.WindowSizeMsg{Width: 40, Height: height})
+			walkShortForm(t, w.m, fmt.Sprintf("two addresses, setup %v, height %d", setup, height),
+				hosts[0]+":993", hosts[1]+":465")
+		}
+	}
+}
+
+// valueColumn is what stands in the value boxes of a view without the focus, joined across the wrapped lines.
+func valueColumn(view string) string {
+	var values strings.Builder
+	for _, line := range strings.Split(view, "\n") {
+		if parts := strings.Split(line, "│"); len(parts) > 2 {
+			values.WriteString(strings.ReplaceAll(parts[1], " ", ""))
+		}
+	}
+	return values.String()
+}
+
+// walkShortForm goes through the open form from its top: it never asks for a larger terminal, every row that
+// gets the focus shows on screen, and each wanted text comes whole into the value column of one view.
+func walkShortForm(t *testing.T, m *Model, name string, want ...string) {
+	t.Helper()
+	for range 3 * len(m.fields) {
+		press(t, m, "up")
+	}
+	shown, values := map[string]bool{}, ""
+	for range 3 * len(m.fields) {
+		view := ansi.Strip(m.render())
+		if strings.Contains(view, "Resize terminal") {
+			t.Fatalf("%s at %q:\n%s", name, m.fields[m.focus].label, view)
+		}
+		label := m.fields[m.focus].label
+		shown[label] = shown[label] || strings.Contains(view, "> "+strings.Fields(labelText(label))[0])
+		values += "\n" + valueColumn(view)
+		press(t, m, "down")
+	}
+	for label, ok := range shown {
+		if !ok {
+			t.Errorf("%s: row %q never had the focus on screen", name, label)
+		}
+	}
+	for _, w := range want {
+		if !strings.Contains(values, w) {
+			t.Errorf("%s: %s never came into view whole", name, w)
 		}
 	}
 }

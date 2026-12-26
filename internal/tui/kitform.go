@@ -23,8 +23,10 @@ import (
 type kitForm struct {
 	form *kittui.Form
 	// seen is what the rows held when the kit form last matched them, and focus the row it had then.
-	seen  string
-	focus int
+	seen string
+	// recipient is the line of where the secret goes, which no row holds.
+	recipient string
+	focus     int
 	// problems names the refused save whose problems the kit form shows.
 	problems string
 }
@@ -263,6 +265,7 @@ func (m *Model) kitFormSpec() (kittui.FormSpec, bool) {
 		}
 		spec.Sections = append(spec.Sections, s)
 	}
+	m.addRecipientField(&spec)
 	return spec, true
 }
 
@@ -305,7 +308,8 @@ func (m *Model) syncKitForm() {
 		return
 	}
 	state := m.kitFormState()
-	rebuilt := m.kf == nil || m.kf.seen != state
+	recipient := m.secretGoesTo()
+	rebuilt := m.kf == nil || m.kf.seen != state || m.kf.recipient != recipient
 	if rebuilt {
 		form := m.newKitForm()
 		if form == nil {
@@ -313,7 +317,7 @@ func (m *Model) syncKitForm() {
 			return
 		}
 		m.typeMasked(form)
-		m.kf = &kitForm{form: form, seen: state, focus: -1}
+		m.kf = &kitForm{form: form, seen: state, recipient: recipient, focus: -1}
 	}
 	kf := m.kf
 	// The preview of a settings page shows its rows without a focus, which stays on the tab line.

@@ -9,6 +9,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-kit/i18n"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // The rows of the addresses of a service: server name, port and encryption for each address its provider
@@ -319,8 +320,7 @@ func draftAddresses(page []field) map[string]string {
 
 // secretGoesTo is the line of the connection form and of the guided setup that names every address the chosen
 // service sends the secret to, "" where there is none. Saving may approve the connection and the target choice
-// reads the secret, so it is made from the loaded configuration each time it is drawn. A short terminal drops
-// the words around the addresses, so that the form keeps its rows.
+// reads the secret, so it is made from the loaded configuration each time the form is brought in line.
 func (m *Model) secretGoesTo() string {
 	name := ""
 	switch {
@@ -336,8 +336,48 @@ func (m *Model) secretGoesTo() string {
 		return ""
 	}
 	service.BaseURL = m.cfg.ServiceBaseURL(service)
-	if m.height < noticeMinHeight {
-		return tr(tAddressSecretShort, m.serviceWhere(m.cfg, service))
-	}
 	return tr(tAddressSecretGoes, name, m.serviceWhere(m.cfg, service))
+}
+
+// kitRecipientID and kitRecipientFirstID are the IDs of the fields that name the recipient of the secret; no
+// row has an ID like them.
+const (
+	kitRecipientID      = kitRowPrefix + "recipient"
+	kitRecipientFirstID = kitRowPrefix + "recipient first"
+)
+
+// addRecipientField puts where the secret goes behind the service row, and at the end of the first section where
+// the service row stands in another one or the form has none: a wide form opens on its first section and shows
+// only that. It is no row, so it is never edited, saved or counted as a change.
+func (m *Model) addRecipientField(spec *kittui.FormSpec) {
+	where := m.secretGoesTo()
+	if where == "" || len(spec.Fields) == 0 {
+		return
+	}
+	insert := func(at int, id kittui.FieldID) {
+		spec.Fields = slices.Insert(spec.Fields, at+1, kittui.FormField{ID: id, Section: spec.Fields[at].Section,
+			Label: tAddressSecretLabel, Kind: kittui.FieldReadOnly, Value: kittui.FormValue{Text: m.safeText(where)}})
+	}
+	// The first section, never the advanced one, which may stay closed.
+	first := spec.Fields[max(slices.IndexFunc(spec.Fields, func(f kittui.FormField) bool {
+		return f.Section != kittui.SectionID(secAdvanced)
+	}), 0)].Section
+	end := 0
+	for i, f := range spec.Fields {
+		if f.Section == first {
+			end = i
+		}
+	}
+	at := slices.IndexFunc(spec.Fields, func(f kittui.FormField) bool { return f.ID == serviceLabel })
+	if at >= 0 {
+		elsewhere := spec.Fields[at].Section != first
+		insert(at, kitRecipientID)
+		if !elsewhere {
+			return
+		}
+		if at < end {
+			end++
+		}
+	}
+	insert(end, kitRecipientFirstID)
 }
