@@ -120,6 +120,11 @@ func (f *echoFixture) sendHeld(t *testing.T, operation string, origin map[string
 func TestASilentCallerLeavesTheEntryWithoutTheSize(t *testing.T) {
 	f, service := newHeldFixture(t)
 	close(service.open)
+	if err := f.client.Lock(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	awaitLocked(context.Background(), f.client)
+	serveCallsWith(t, f.vault, vaultproc.ServerOptions{ReportTime: 100 * time.Millisecond})
 	session, err := invokelog.NewSession()
 	if err != nil {
 		t.Fatal(err)

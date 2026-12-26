@@ -205,6 +205,9 @@ type ServerOptions struct {
 	Version string
 	// Execute runs a tool call in the server, as ServeOptions.Execute does.
 	Execute Execute
+	// ReportTime is how long the log entry of a call waits for the size of its response; zero means the time a
+	// vault process waits.
+	ReportTime time.Duration
 	// OnRequest is told the name of each of Connect's operations but a tool call before it is answered.
 	OnRequest func(op string)
 	// OnSent is told everything the server sends, a piece of a connection at a time. It must not keep the piece.
@@ -277,7 +280,7 @@ func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Serve
 		idle = DefaultIdleTimeout
 	}
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: opts.KeepLog, retentionDays: opts.RetentionDays,
-		tokens: opts.Tokens, update: opts.TrustedKeys != nil, execute: opts.Execute})
+		tokens: opts.Tokens, update: opts.TrustedKeys != nil, execute: opts.Execute, reportTime: opts.ReportTime})
 	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle, maxUnlock: opts.MaxUnlock})
 	if opts.OnRequest != nil {
 		for op, handler := range cfg.Handlers {
