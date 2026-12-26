@@ -54,10 +54,10 @@ func callSecrets(path string, red *redact.Redactor) *secret.Resolver {
 	return secret.NewWith(nil, nil, nil, red)
 }
 
-// callLimit is limit, or while callsInVault a longer one within which a call surely reaches the vault process.
+// callLimit is limit, while callsInVault raised to one within which a call surely reaches the vault process.
 func callLimit(limit time.Duration) time.Duration {
 	if callsInVault {
-		return 500 * time.Millisecond
+		return max(limit, 500*time.Millisecond)
 	}
 	return limit
 }

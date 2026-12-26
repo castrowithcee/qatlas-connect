@@ -941,8 +941,7 @@ func invokeWorkflowsUpdate(ctx context.Context, resolved *config.Resolved, secre
 	if err := client.verifyWorkflowScope(ctx, op, workflow); err != nil {
 		return nil, err
 	}
-	if err := client.requireFolders(ctx, op, workflow.ownerProjectID(),
-		folderArgument{"parent_folder_id", folderID}); err != nil {
+	if err := client.requireFolderMove(ctx, op, *workflow, folderID); err != nil {
 		return nil, err
 	}
 	if err := restoreWithheld(input.Nodes, workflow.Nodes); err != nil {

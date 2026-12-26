@@ -473,7 +473,7 @@ func invokeProjectsDelete(ctx context.Context, resolved *config.Resolved, secret
 	if err != nil {
 		return nil, err
 	}
-	if err := client.refuseExcludedInProject(ctx, op, input.ProjectID); err != nil {
+	if err := client.refuseExcludedInProject(ctx, op, input.ProjectID, false, "it cannot be deleted"); err != nil {
 		return nil, err
 	}
 	deleted, err := client.DeleteProject(ctx, input.ProjectID)
@@ -484,16 +484,21 @@ func invokeProjectsDelete(ctx context.Context, resolved *config.Resolved, secret
 // unknown one included, is read as ownership.
 const workflowEditorRole = "workflow:editor"
 
+// project returns the ID of the project a share names, "" when it names none.
+func (s sharedJSON) project() string {
+	if s.ProjectID == "" && s.Project != nil {
+		return s.Project.ID
+	}
+	return s.ProjectID
+}
+
 // ownerProjectIDs returns the projects that own the workflow: every share with a role other than editor. An
 // owner share without a project ID cannot be placed, so placed is false then, as it is without any owner.
 func (w workflowJSON) ownerProjectIDs() (ids []string, placed bool) {
 	placed = true
 	owner := false
 	for _, entry := range w.Shared {
-		id := entry.ProjectID
-		if id == "" && entry.Project != nil {
-			id = entry.Project.ID
-		}
+		id := entry.project()
 		if entry.Role == workflowEditorRole {
 			continue
 		}
@@ -505,30 +510,6 @@ func (w workflowJSON) ownerProjectIDs() (ids []string, placed bool) {
 		ids = append(ids, id)
 	}
 	return ids, placed && owner
-}
-
-// refuseOwnedExcludedWorkflows stops the deletion of a reachable project that owns an excluded workflow: the
-// deletion removes every workflow the project owns, and this tool has no transfer target to move it to. Each
-// excluded workflow is read once. One that n8n does not know cannot be owned; one that cannot be read, or
-// reports no owner at all, cannot be placed and refuses the deletion. The refusal names neither workflow.
-func (c *Client) refuseOwnedExcludedWorkflows(ctx context.Context, op, projectID string) error {
-	for _, workflowID := range c.scope.excludedWorkflows {
-		workflow, err := c.fetchWorkflow(ctx, op, workflowID)
-		if err != nil {
-			if failure, ok := err.(*provider.Error); ok && failure.Class == provider.ClassNotFound {
-				continue
-			}
-			return err
-		}
-		owners, placed := workflow.ownerProjectIDs()
-		owned := contains(owners, projectID)
-		owner := placed
-		if owned || !owner {
-			return invalidRequest("the project owns objects outside the targets of this connection, so it " +
-				"cannot be deleted")
-		}
-	}
-	return nil
 }
 
 // DeleteProject sends the one changing DELETE /projects/{id} request, without a query: the public handler

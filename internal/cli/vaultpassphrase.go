@@ -124,9 +124,13 @@ func noRecoveryKey() error {
 
 // wrongPassphrase is the usage error of the wrong passphrase err, with the way out where v has one.
 func wrongPassphrase(v *vault.Vault, err error) error {
-	if v.HasRecoveryKey() {
-		err = fmt.Errorf("%w; if you forgot it, 'qconnect vault passphrase --recovery-key' sets a new one with the "+
-			"recovery key", err)
+	return &UsageError{fmt.Errorf("%w%s", err, forgottenPassphraseHint(v))}
+}
+
+// forgottenPassphraseHint continues the text about a wrong passphrase of v with the way out, "" where v has none.
+func forgottenPassphraseHint(v *vault.Vault) string {
+	if v == nil || !v.HasRecoveryKey() {
+		return ""
 	}
-	return &UsageError{err}
+	return "; if you forgot it, 'qconnect vault passphrase --recovery-key' sets a new one with the recovery key"
 }

@@ -13,7 +13,9 @@ type pageData struct {
 	VaultKept          bool
 	AdminRemainingText string
 	AdminError         string
-	CSRF               string
+	// HasRecoveryKey adds the way out of a forgotten passphrase to AdminError.
+	HasRecoveryKey bool
+	CSRF           string
 	// CredentialsUsable reports whether this run was given a configuration store and a resolver at all, so
 	// the overview page can hide the credential links rather than send a browser to a route that can only
 	// ever refuse.

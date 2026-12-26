@@ -115,11 +115,21 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 				fmt.Fprintln(c.ErrOrStderr(), "qconnect: could not open a browser automatically; use the URL above")
 			}
 
-			go runTerminalAdmin(ctx, c.InOrStdin(), c.ErrOrStderr(), server)
+			go runTerminalAdmin(ctx, c.InOrStdin(), c.ErrOrStderr(), server, secrets.Vault())
 
-			return server.Run(ctx)
+			return runWebServer(ctx, server, c.ErrOrStderr())
 		},
 	}
+}
+
+// runWebServer serves until ctx ends and names a recovery key nobody confirmed.
+func runWebServer(ctx context.Context, server *web.Server, stderr io.Writer) error {
+	err := server.Run(ctx)
+	if server.RecoveryKeyLost() {
+		fmt.Fprintln(stderr, "qconnect: the recovery key of the vault was not confirmed; if you did not write it down, "+
+			"run 'qconnect vault recovery-key create' for a new one")
+	}
+	return err
 }
 
 // webSecrets returns the resolver 'qconnect web' reads its vault through. Like tuiSecrets (see
@@ -147,7 +157,7 @@ func webSecrets(opts *Options) (*secret.Resolver, error) {
 // never accepts the passphrase as a command line argument, an environment variable, or a file. It returns
 // once stdin reaches its end; ctx cancellation alone does not interrupt an in-flight read, since the
 // process is exiting either way once the server itself stops.
-func runTerminalAdmin(ctx context.Context, stdin io.Reader, stderr io.Writer, server *web.Server) {
+func runTerminalAdmin(ctx context.Context, stdin io.Reader, stderr io.Writer, server *web.Server, v *vault.Vault) {
 	if !checkInteractive() {
 		return
 	}
@@ -171,7 +181,7 @@ func runTerminalAdmin(ctx context.Context, stdin io.Reader, stderr io.Writer, se
 		}
 		if err := server.VerifyAndGrantAdmin(passphrase); err != nil {
 			if errors.Is(err, vault.ErrWrongPassphrase) {
-				fmt.Fprintln(stderr, "qconnect: wrong passphrase")
+				fmt.Fprintln(stderr, "qconnect: wrong passphrase"+forgottenPassphraseHint(v))
 			} else {
 				fmt.Fprintln(stderr, "qconnect: admin approval refused")
 			}

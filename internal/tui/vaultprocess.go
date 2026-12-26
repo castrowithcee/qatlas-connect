@@ -107,26 +107,35 @@ func (m *Model) handOverVault() tea.Cmd {
 // openNewVaultOffer asks for the passphrase of the vault that the write resume starts creates with its first
 // secret. The outcome of that write hands the vault over (see handOverNewVault).
 func (m *Model) openNewVaultOffer(resume func(offer func(string) (string, error)) tea.Cmd, cancel func() tea.Cmd) {
+	first := manage.BeforeFirstSecret(m.secrets.Vault())
 	m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
 		func(offer func(string) (string, error)) tea.Cmd {
 			cmd := resume(offer)
-			m.newVault = cmd != nil
+			if cmd != nil {
+				m.newVault, _ = offer("")
+				m.firstSecret = first
+			}
 			return cmd
 		}, cancel)
 }
 
-// handOverNewVault adds the hand-off of a vault that a first secret just created to cmd, what the outcome of a
-// write runs next. It waits for a save or vault work still in flight, such as the approval after the save. A
-// write that failed after creating the vault hands it over too; one that failed before leaves nothing to do.
+// handOverNewVault adds the recovery key and the hand-off of a vault that a first secret just created to cmd,
+// what the outcome of a write runs next. It waits for a save or vault work still in flight, such as the approval
+// after the save. A write that failed after creating the vault gets both too; one that failed before leaves
+// nothing to do.
 func (m *Model) handOverNewVault(cmd tea.Cmd) tea.Cmd {
-	if !m.newVault || m.vaultBusy || m.wizard != nil && m.wizard.saving {
+	if m.newVault == "" || m.vaultBusy || m.wizard != nil && m.wizard.saving {
 		return cmd
 	}
-	m.newVault = false
-	if manage.VaultMissing(m.secrets.Vault()) {
+	passphrase := m.newVault
+	m.newVault = ""
+	switch made, needsKey := m.firstSecret.Made(); {
+	case !made:
 		return cmd
+	case !needsKey:
+		return tea.Batch(cmd, m.handOverVault())
 	}
-	return tea.Batch(cmd, m.handOverVault())
+	return tea.Batch(cmd, m.makeRecoveryKey(passphrase, m.handOverVault, nil))
 }
 
 // handleVaultProcessStarted reports a failed hand-off as a warning, never blocking anything the unlock

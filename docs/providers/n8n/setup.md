@@ -106,7 +106,7 @@ invalid request. That is no problem of the key.
 | Tools | Scope area | Role and license |
 | --- | --- | --- |
 | List, create, update, delete projects | `project:list`, `project:create`, `project:update`, `project:delete` | Projects feature license; a role that may manage projects. Creating also needs the global `project:create` right |
-| List, add, re-role, remove project members | `user:list`, `project:manageMembers` | Projects feature license; a role that may manage members |
+| List, add, re-role, remove project members | `user:list`, `project:manageMembers` | Projects feature license; a role that may manage members. Adding and re-roling on a connection that excludes workflows or folders also need the workflow read scope, on one that excludes folders also `folder:list`, which must reach the projects that share workflows into this one |
 
 ### Folders
 

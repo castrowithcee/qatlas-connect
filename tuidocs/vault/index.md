@@ -6,7 +6,7 @@ screens: [settings/vault]
 ---
 # Vault
 
-**A forgotten passphrase cannot be recovered.** Nobody can open the vault without it, and you would have to get every password and key in it anew. Keep it in a safe place outside this computer.
+**Only the recovery key replaces a forgotten passphrase.** You see it once, as soon as the vault gets a passphrase. Without both nobody can open the vault, and you would have to get every password and key in it anew. Keep both in a safe place outside this device.
 
 The **vault** is a folder beside the configuration that holds your **secrets**, the passwords and keys of your services. A **passphrase**, a longer password, encrypts it: without the passphrase its files are unreadable.
 

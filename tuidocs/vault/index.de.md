@@ -4,7 +4,7 @@ keywords: [Tresor, Passphrase, verschlüsseln, sperren, entsperren, Zustand, Sec
 ---
 # Tresor
 
-**Eine vergessene Passphrase lässt sich nicht wiederherstellen.** Ohne sie öffnet niemand den Tresor, und du müsstest dir jedes Passwort und jeden Schlüssel darin neu besorgen. Bewahre sie an einem sicheren Ort außerhalb dieses Computers auf.
+**Eine vergessene Passphrase ersetzt du nur mit dem Wiederherstellungsschlüssel.** Den siehst du einmal, sobald der Tresor eine Passphrase bekommt. Ohne beide öffnet niemand den Tresor, und du müsstest dir jedes Passwort und jeden Schlüssel darin neu besorgen. Bewahre beide an einem sicheren Ort außerhalb dieses Geräts auf.
 
 Der **Tresor** ist ein Ordner neben der Konfiguration, der deine **Secrets** enthält, die Passwörter und Schlüssel deiner Services. Eine **Passphrase**, ein längeres Passwort, verschlüsselt ihn: Ohne sie sind seine Dateien nicht lesbar.
 

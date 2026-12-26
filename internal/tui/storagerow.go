@@ -92,8 +92,15 @@ func (m *Model) choiceRowText(label, choice string) string {
 	return text
 }
 
-// storageRowHint is the hint of the storage row for the place it stands on.
+// storageRowHint is the hint of the storage row for the place it stands on. A row that only shows
+// the keyring stands whole on the smallest terminal, so its hint repeats nothing its value says.
 func (m *Model) storageRowHint(f field) string {
+	if f.value() == storageKeyring && f.readOnly {
+		if m.keyring == keyringOff {
+			return ""
+		}
+		return storeName()
+	}
 	if f.value() == storageKeyring && m.keyring == keyringOff {
 		return tr(tStorageKeyringOff)
 	}

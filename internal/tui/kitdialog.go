@@ -41,6 +41,11 @@ type ask struct {
 	saveEnters bool
 	// notice makes the dialog a calm message, which a click beside it closes as enter does.
 	notice bool
+	// settle is the answer whose key has to be quiet for a moment before it counts, for a question that opens on
+	// its own: a key still held or pressed for what was there before answers nothing.
+	settle action
+	// recoveryKey puts the key of the open view (see recoveryView) before the details, as it is.
+	recoveryKey bool
 }
 
 // yesNo are the answers y and n, with esc answering as n does; yes and no are the key groups of the
@@ -54,6 +59,10 @@ func yesNo(yes, no string) []kittui.Answer {
 // behind the answers where the screen reaches them.
 func (m *Model) dialogOf(q ask) (*kittui.Dialog, error) {
 	var details []kittui.DialogLine
+	if q.recoveryKey {
+		// Redacting would tear it apart where a stored secret happens to be a part of it.
+		details = append(details, kittui.DialogLine{Text: m.recovery.key})
+	}
 	for _, d := range q.details {
 		// The dialog escapes a line break, so each line of a text is a detail of its own.
 		for _, line := range strings.Split(m.redactor.Apply(d.Text), "\n") {
@@ -92,6 +101,8 @@ func (m *Model) dialogOf(q ask) (*kittui.Dialog, error) {
 		Danger:       q.danger,
 		Notice:       q.notice,
 		CloseOutside: outside,
+		OpenedBy:     q.settle,
+		Now:          m.timeNow,
 		Input:        input,
 		Keys:         keys,
 		Extra:        extra,
@@ -113,6 +124,9 @@ func (m *Model) pathSuggestions(mode projectpath.Mode) func(string) []kittui.Sug
 
 // currentAsk is the question the current screen asks, and false where it asks none.
 func (m *Model) currentAsk() (ask, bool) {
+	if m.recovery != nil {
+		return m.recoveryAsk(), true
+	}
 	switch m.screen {
 	case screenConfirm:
 		return m.confirmQuestion()
@@ -127,12 +141,7 @@ func (m *Model) currentAsk() (ask, bool) {
 			return m.renameAsk(), true
 		}
 	case screenPaths:
-		switch {
-		case m.pathEdit >= 0:
-			return m.pathAsk(), true
-		case m.pathRemove:
-			return m.pathRemoveAsk(), true
-		}
+		return m.pathsAsk()
 	case screenTargets:
 		if m.device != nil {
 			return m.deviceAsk(), true
@@ -160,8 +169,28 @@ func (m *Model) currentAsk() (ask, bool) {
 	return ask{}, false
 }
 
+func (m *Model) pathsAsk() (ask, bool) {
+	switch {
+	case m.pathEdit >= 0:
+		return m.pathAsk(), true
+	case m.pathRemove:
+		return m.pathRemoveAsk(), true
+	}
+	return ask{}, false
+}
+
+func (m *Model) answerPaths(act action) tea.Cmd {
+	if m.pathEdit >= 0 {
+		return m.answerPath(act)
+	}
+	return m.answerPathRemove(act)
+}
+
 // answerAsk runs an answer of the question the current screen asks.
 func (m *Model) answerAsk(act action) tea.Cmd {
+	if m.recovery != nil {
+		return m.answerRecovery(act)
+	}
 	switch m.screen {
 	case screenConfirm:
 		return m.answerConfirmQuestion(act)
@@ -174,10 +203,7 @@ func (m *Model) answerAsk(act action) tea.Cmd {
 	case screenRename:
 		return m.answerRename(act)
 	case screenPaths:
-		if m.pathEdit >= 0 {
-			return m.answerPath(act)
-		}
-		return m.answerPathRemove(act)
+		return m.answerPaths(act)
 	case screenTargets:
 		return m.answerTargetRemove(act)
 	case screenList, screenSummary:

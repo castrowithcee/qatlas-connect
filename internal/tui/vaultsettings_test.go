@@ -607,8 +607,8 @@ func TestVaultActionIsAsyncAndNotDoubleTriggered(t *testing.T) {
 		t.Fatal("a second vault action started while the first was still in flight")
 	}
 
-	msg := cmd()
-	m.Update(msg)
+	deliver(m, cmd)
+	keepRecoveryKey(t, m)
 	if m.vaultBusy {
 		t.Error("vaultBusy stays set after the write finished")
 	}

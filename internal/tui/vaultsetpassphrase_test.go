@@ -75,6 +75,9 @@ func (l *leftOverVault) answer() {
 		typeText(l.t, l.m, missingPhrase)
 		pump(l.t, l.m, "enter")
 	}
+	if keepRecoveryKey(l.t, l.m) == "" {
+		l.t.Fatalf("no recovery key was shown: %q", l.m.fail)
+	}
 	if l.m.fail != "" {
 		l.t.Fatalf("setting the passphrase reported %q", l.m.fail)
 	}
