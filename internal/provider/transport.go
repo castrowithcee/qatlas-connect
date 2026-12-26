@@ -80,7 +80,7 @@ func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	resp, err := membudget.RoundTrip(req, rt)
-	return resp, markIgnored(sealed, err)
+	return resp, markIgnored(req.Context(), sealed, err)
 }
 
 func transportFor(req *http.Request, sealed bool, roots []*x509.Certificate) (http.RoundTripper, error) {
@@ -173,15 +173,7 @@ func (c *boundedConn) Read(p []byte) (int, error) {
 // TLSError marks err, a failure of a connection configured by TLSConfig for ctx and trust, so Transport
 // names the way out of a certificate the connection did not trust from the environment.
 func TLSError(ctx context.Context, trust Trust, err error) error {
-	return markIgnored(trust.Sealed || secret.Sealed(ctx) || secret.VaultConnection(ctx), err)
-}
-
-// markIgnored wraps a certificate failure of a sealed connection while SSL_CERT_FILE or SSL_CERT_DIR is set.
-func markIgnored(sealed bool, err error) error {
-	if err != nil && sealed && envRootsSet() && certificateFailure(err) {
-		return &envRootsIgnored{err: err}
-	}
-	return err
+	return markIgnored(ctx, trust.Sealed || secret.Sealed(ctx) || secret.VaultConnection(ctx), err)
 }
 
 // maxTransports bounds the kept transports, since a vault process lives long and its callers name the proxies.
@@ -345,19 +337,6 @@ func certificateFailure(err error) bool {
 	)
 	return errors.As(err, &certErr) || errors.As(err, &authErr) || errors.As(err, &invalidErr)
 }
-
-// envRootsIgnored is a certificate failure of a sealed request while SSL_CERT_FILE or SSL_CERT_DIR is set,
-// which the request did not consult.
-type envRootsIgnored struct{ err error }
-
-func (e *envRootsIgnored) Error() string { return e.err.Error() }
-func (e *envRootsIgnored) Unwrap() error { return e.err }
-
-// envRootsHint names the ways to trust a certificate for a secret of an encrypted vault.
-const envRootsHint = "; a connection with a credential in the encrypted vault trusts no certificate " +
-	"from SSL_CERT_FILE or SSL_CERT_DIR: for your own device, test the connection in 'qconnect tui' and " +
-	"confirm the question, else add the certificate to the service (ca_certificates) and approve its " +
-	"connections, or install it in the operating system"
 
 // RedirectRefused reports a redirect a provider deliberately did not follow. Message is safe to publish:
 // it names neither the location nor a credential. Return it from an http.Client CheckRedirect; Transport

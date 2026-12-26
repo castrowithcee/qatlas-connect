@@ -74,6 +74,6 @@ func sameDirSymlink(dir string, entry fs.DirEntry) bool {
 	return err == nil && !strings.Contains(target, "/")
 }
 
-// envRootsSet reports whether the environment names certificates that crypto/x509 trusts in place of the
+// EnvRootsSet reports whether the environment names certificates that crypto/x509 trusts in place of the
 // operating system's.
-func envRootsSet() bool { return os.Getenv("SSL_CERT_FILE") != "" || os.Getenv("SSL_CERT_DIR") != "" }
+func EnvRootsSet() bool { return os.Getenv("SSL_CERT_FILE") != "" || os.Getenv("SSL_CERT_DIR") != "" }
