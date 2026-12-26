@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-kit/localipc"
 )
 
 // LockProcess locks the vault process client of v, waiting a moment for its socket to close once it
@@ -41,6 +42,49 @@ func LockClient(ctx context.Context, client *Client) (locked bool, err error) {
 	awaitProcessLocked(ctx, client)
 	return true, nil
 }
+
+// End ends the vault process of the vault in vaultDir, for a caller that is about to move the vault's files. It
+// fails unless no process serves the vault afterwards. recipient is the vault's; one that cannot be read, "" for
+// instance, ends the process without asking it.
+func End(ctx context.Context, vaultDir, recipient string) error {
+	client, err := ClientFor(vaultDir, recipient)
+	if err != nil {
+		return err
+	}
+	if client.check() == nil {
+		err = client.Lock(ctx)
+	} else if _, err = client.Endpoint.EndHolder(ctx); errors.Is(err, localipc.ErrNotServed) {
+		err = nil
+	}
+	var tooLong *PathTooLongError
+	switch {
+	case errors.Is(err, ErrNotRunning), errors.As(err, &tooLong): // no process serves a path that is too long
+		return nil
+	case err != nil:
+		return translate(err)
+	}
+	return awaitGone(ctx, client.Endpoint)
+}
+
+// endTimeout bounds how long End waits for the process to let go of its channel; a test shortens it.
+var endTimeout = 5 * time.Second
+
+func awaitGone(ctx context.Context, endpoint localipc.Endpoint) error {
+	var pid int
+	var err error
+	for deadline := time.Now().Add(endTimeout); time.Now().Before(deadline) && ctx.Err() == nil; {
+		if pid, err = endpoint.Holder(ctx); errors.Is(err, localipc.ErrNotServed) {
+			return nil
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err == nil {
+		err = &PeerError{PID: pid, Err: errStillRuns}
+	}
+	return translate(err)
+}
+
+var errStillRuns = errors.New("the vault process was told to end and still runs")
 
 // EndReplaced ends the vault process that answered ErrReplaced for longer than a handover takes, one whose
 // handover did not finish, and waits until it is gone. It returns the id of the process ended, 0 where it

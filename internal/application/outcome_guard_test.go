@@ -66,9 +66,9 @@ var notCarried = map[string][]string{
 		"internal/vault.ErrEmptyExportPassphrase", "internal/vault.ErrEmptyReplacement",
 		"internal/vault.ErrEntryTaken", "internal/vault.ErrExists", "internal/vault.ErrExportTooLarge",
 		"internal/vault.ErrKeepUnlockedNeedsPassphrase", "internal/vault.ErrMachineKeyNotRenewed", "internal/vault.ErrNoModels",
-		"internal/vault.ErrNoRecoveryKey",
+		"internal/vault.ErrNoRecoveryKey", "internal/vault.ErrNothingToStartOver",
 		"internal/vault.ErrTokenExists", "internal/vault.ErrTokenExpired", "internal/vault.ErrTokenNotFound",
-		"internal/vault.ErrTokensTampered", "internal/vault.ErrTokenUnknown",
+		"internal/vault.ErrTokensTampered", "internal/vault.ErrTokenUnknown", "internal/vault.ErrVaultReplaced",
 		"internal/vault.ErrWrongExportPassphrase", "internal/vault.ErrWrongRecoveryKey",
 	},
 }

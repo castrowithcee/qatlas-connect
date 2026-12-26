@@ -361,6 +361,9 @@ func (v *Vault) changeSettings(change func(current Settings, trusted bool) Setti
 		return err
 	}
 	defer unlock()
+	if err := v.checkKeyOnDisk(); err != nil {
+		return err
+	}
 	before, readErr := ReadSettings(v.dir, key)
 	settings := change(before, readErr == nil)
 	if err := settings.Validate(); err != nil {

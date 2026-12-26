@@ -33,7 +33,7 @@ type Status struct {
 func (v *Vault) Status() (Status, error) {
 	kst, err := v.kv.Status()
 	if err != nil {
-		return Status{}, err
+		return Status{}, v.explainMove(err)
 	}
 	st := Status{State: kst.State, Dir: v.dir, Pending: kst.Pending, KeyStale: kst.Key == kitvault.KeyStale,
 		RecoveryKey: kst.RecoveryKey != kitvault.KeyAbsent}

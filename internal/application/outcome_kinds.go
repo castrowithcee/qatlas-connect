@@ -80,6 +80,7 @@ var sentinels = []sentinel{
 	{"vault.ErrNotUnlocked", vault.ErrNotUnlocked},
 	{"vault.ErrPassphraseRequired", vault.ErrPassphraseRequired},
 	{"vault.ErrSettingsUntrusted", vault.ErrSettingsUntrusted},
+	{"vault.ErrStartOverInterrupted", vault.ErrStartOverInterrupted},
 	{"vault.ErrWrongPassphrase", vault.ErrWrongPassphrase},
 
 	{"vaultproc.ErrBusy", vaultproc.ErrBusy},

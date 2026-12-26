@@ -22,7 +22,7 @@ import (
 
 // proofReads change nothing on disk and hand out no secret.
 var proofReads = []string{
-	"CanBrowseTargets", "CheckRollback", "CheckServer", "CheckServerAddress", "ForwardBinding", "ForwardOpen", "Load",
+	"CanBrowseTargets", "CanStartOver", "CheckRollback", "CheckServer", "CheckServerAddress", "ForwardBinding", "ForwardOpen", "Load",
 	"NewConfig", "OpenRequests", "Path", "PlanAdopt", "PlanFinding", "PlanImport", "PlanImportFile", "PlanRename", "PlanRevertRename",
 	"PreviewExport",
 	"PreviewRequestDecision", "Revision", "RevisionOf",
@@ -43,6 +43,7 @@ var proofExceptions = map[string]string{
 	"TestConnection":           "it reads the provider and writes only the entry of the test into the log",
 	"NewRecoveryKey":           "it takes the passphrase itself, which an admin session does not stand in for",
 	"RemoveRecoveryKey":        "it takes the passphrase itself, which an admin session does not stand in for",
+	"StartOver":                "nobody has the passphrase any more; it opens nothing, and a person at a surface confirms it",
 	"ResetPassphrase":          "the recovery key stands in for the forgotten passphrase, and it gives no proof",
 }
 

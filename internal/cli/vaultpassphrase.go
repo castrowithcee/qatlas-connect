@@ -25,7 +25,8 @@ func newVaultPassphraseCommand(opts *Options) *cobra.Command {
 			"says so; 'qconnect vault unlock' opens the vault again.\n\n" +
 			"With --recovery-key it asks for the recovery key instead of a forgotten current passphrase,\n" +
 			"without echo as well, and does the same. The recovery key stays valid; it only sets a new\n" +
-			"passphrase and opens the vault for nothing else. 'qconnect vault recovery-key create' makes one.\n\n" +
+			"passphrase and opens the vault for nothing else. 'qconnect vault recovery-key create' makes one.\n" +
+			"Where both are lost, 'qconnect vault start-over' begins with an empty vault.\n\n" +
 			"Neither the passphrase nor the recovery key is ever an argument, an environment variable, or\n" +
 			"standard input. Without a terminal and with --agent the command fails with admin-required.",
 		Args: noArgs,
@@ -75,7 +76,7 @@ func runVaultPassphrase(c *cobra.Command, opts *Options, useRecoveryKey bool) er
 		case errors.Is(err, manage.ErrNoRecoveryKey):
 			return noRecoveryKey()
 		case errors.Is(err, manage.ErrWrongRecoveryKey):
-			return &UsageError{err}
+			return &UsageError{fmt.Errorf("%w; if you lost it, %s", err, startOverStep)}
 		case err != nil:
 			return classifyUserError(err)
 		}
@@ -118,8 +119,8 @@ func encryptedVaultOfPerson(opts *Options) (*vault.Vault, error) {
 }
 
 func noRecoveryKey() error {
-	return &UsageError{fmt.Errorf("%w; 'qconnect vault recovery-key create' makes one while the passphrase is known",
-		vault.ErrNoRecoveryKey)}
+	return &UsageError{fmt.Errorf("%w; 'qconnect vault recovery-key create' makes one while the passphrase is known; "+
+		"if you forgot it, %s", vault.ErrNoRecoveryKey, startOverStep)}
 }
 
 // wrongPassphrase is the usage error of the wrong passphrase err, with the way out where v has one.
@@ -127,10 +128,17 @@ func wrongPassphrase(v *vault.Vault, err error) error {
 	return &UsageError{fmt.Errorf("%w%s", err, forgottenPassphraseHint(v))}
 }
 
-// forgottenPassphraseHint continues the text about a wrong passphrase of v with the way out, "" where v has none.
+// startOverStep names the way out of a passphrase and a recovery key that are both lost.
+const startOverStep = "'qconnect vault start-over' begins with an empty vault and keeps the old one"
+
+// forgottenPassphraseHint continues the text about a wrong passphrase of v with the way out.
 func forgottenPassphraseHint(v *vault.Vault) string {
-	if v == nil || !v.HasRecoveryKey() {
+	switch {
+	case v == nil:
 		return ""
+	case !v.HasRecoveryKey():
+		return "; if you forgot it, " + startOverStep
 	}
-	return "; if you forgot it, 'qconnect vault passphrase --recovery-key' sets a new one with the recovery key"
+	return "; if you forgot it, 'qconnect vault passphrase --recovery-key' sets a new one with the recovery key; " +
+		"if you lost that too, " + startOverStep
 }

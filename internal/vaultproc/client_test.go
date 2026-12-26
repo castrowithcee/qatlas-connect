@@ -80,6 +80,37 @@ func TestLockEndsAProcessThatCannotBeAsked(t *testing.T) {
 	}
 }
 
+// End returns once no process serves the vault, asks none where the recipient cannot be read, and fails while one
+// goes on.
+func TestEndLeavesNoProcess(t *testing.T) {
+	tv := newTestVault(t)
+	recipient, err := tv.vault.Recipient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, recipient := range []string{recipient, "", "damaged"} {
+		if err := End(withTimeout(t), tv.vault.Dir(), recipient); err != nil {
+			t.Fatalf("End() without a process = %v", err)
+		}
+		h := startHelper(t, helperSpec{Mode: "serve", VaultDir: tv.vault.Dir(), Line: `{"v":10,"error":"version"}` + "\n"}, "listening")
+		if err := End(withTimeout(t), tv.vault.Dir(), recipient); err != nil {
+			t.Fatalf("End() = %v", err)
+		}
+		if got := h.line(t); got != "locked" {
+			t.Fatalf("the helper said %q, want it ended", got)
+		}
+	}
+	l, err := endpointOf(t, tv.vault.Dir()).Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go answerEvery(l, `{"v":10,"error":"version"}`+"\n")
+	if err := End(withTimeout(t), tv.vault.Dir(), ""); err == nil {
+		t.Error("End() = nil while a process serves the vault")
+	}
+}
+
 // What answers with another version but is no vault process of this user behind the vault's channel is not
 // ended: a socket without its lock, and this very process. Lock reports why it could not lock instead.
 func TestLockEndsNothingThatFailsTheCheck(t *testing.T) {

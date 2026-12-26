@@ -234,6 +234,7 @@ func TestVaultManagementCommandsRequireATerminal(t *testing.T) {
 		{"vault", "passphrase", "--recovery-key"},
 		{"vault", "recovery-key", "create"},
 		{"vault", "recovery-key", "remove"},
+		{"vault", "start-over"},
 		{"vault", "migrate"},
 		{"vault", "approve"},
 		{"config", "rename", "connection", "wiki", "wiki-main"},

@@ -189,6 +189,9 @@ func (v *Vault) changeTokens(change func(tokens []Token) ([]Token, error)) error
 		return err
 	}
 	defer unlock()
+	if err := v.checkKeyOnDisk(); err != nil {
+		return err
+	}
 	tokens, err := v.loadTokens()
 	if err != nil {
 		return err
