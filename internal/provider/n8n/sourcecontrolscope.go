@@ -115,8 +115,8 @@ func (c *Client) excludesWorkflowFile(ctx context.Context, op string, f sourceCo
 	return !inside, err
 }
 
-// reachableSourceFiles leaves the excluded files out of a status. The remote folder names of the rest are
-// unverified and could name an excluded folder, so a folder exclusion drops them.
+// reachableSourceFiles leaves the excluded files out of a status. The folder names of the rest can come
+// from Git, where they are unverified and could name an excluded folder, so a folder exclusion drops them.
 func (c *Client) reachableSourceFiles(ctx context.Context, op string,
 	all []sourceControlFileJSON) ([]sourceControlFileJSON, error) {
 	files := all[:0:0]
@@ -129,7 +129,7 @@ func (c *Client) reachableSourceFiles(ctx context.Context, op string,
 			continue
 		}
 		if len(c.scope.excludedFolders) > 0 {
-			f.RemoteFolderPath = nil
+			f.FolderPath, f.RemoteFolderPath = nil, nil
 		}
 		files = append(files, f)
 	}

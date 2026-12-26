@@ -64,7 +64,7 @@ A folder exclusion is handled like an excluded project; credentials and data tab
 This costs one workflow read per workflow file.
 
 - **Status** leaves excluded files out and counts the rest. With a folder exclusion it also leaves out
-  `remote_folder_path`, whose names cannot be checked.
+  `folder_path` and `remote_folder_path`, whose names can come from Git and cannot be checked.
 - **Pull** first reads the status for `pull`; if it contains such a file the pull is refused, before the pull
   request. Preview and pull are two requests, so what changes in the repository or the instance between them
   is not covered.

@@ -57,7 +57,7 @@ func statusFile(typ, id, folder string) string {
 		parent = `,"parentFolderId":` + folder
 	}
 	return fmt.Sprintf(`{"id":%q,"type":%q,"status":"modified","owner":{"projectId":%q},`+
-		`"remoteFolderPath":["name of EXCL"]%s}`, id, typ, ownProject, parent)
+		`"folderPath":["name of EXCL"],"remoteFolderPath":["name of EXCL"]%s}`, id, typ, ownProject, parent)
 }
 
 // folderStatusServer answers a status with files and everything the folder check reads.

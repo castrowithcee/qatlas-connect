@@ -121,6 +121,8 @@ needs the whole folder list, and the key the `folder:list` scope, see
 - Totals and counts n8n reports include objects outside the boundary; a listed page can hold fewer entries than
   asked for, and `next_skip` of `folders.list` counts every row n8n sent.
 - The check and the change are separate requests, so what moves in between is not seen.
+- Only folders of workflows count. A folder n8n's folder list does not hold, such as one of agents, matches
+  nothing as a target or exclusion.
 
 ### Exclusions
 
