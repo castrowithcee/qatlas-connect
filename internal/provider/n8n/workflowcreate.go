@@ -133,13 +133,13 @@ func (c *Client) CreateWorkflow(ctx context.Context, body map[string]any, folder
 	}
 	workflow, err := c.fetchWorkflow(ctx, op, created.ID)
 	if err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	if err := c.verifyPlacement(op, workflow); err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	if err := c.verifyFolderPlacement(ctx, op, *workflow, folderID); err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	detail := detailOf(*workflow)
 	return &detail, nil
