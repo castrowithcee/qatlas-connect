@@ -150,7 +150,8 @@ var allProjectTools = []string{"n8n.projects.list", "n8n.projects.create", "n8n.
 	"n8n.tags.list", "n8n.tags.get", "n8n.tags.create", "n8n.tags.update", "n8n.tags.delete",
 	"n8n.users.list", "n8n.users.get", "n8n.users.set-role", "n8n.users.delete",
 	"n8n.audit.generate", "n8n.source-control.status", "n8n.source-control.pull", "n8n.source-control.push",
-	"n8n.credentials.list", "n8n.credentials.get", "n8n.credentials.test", "n8n.credentials.schema"}
+	"n8n.credentials.list", "n8n.credentials.get", "n8n.credentials.test", "n8n.credentials.schema",
+	"n8n.folders.list", "n8n.folders.get", "n8n.folders.create", "n8n.folders.update", "n8n.folders.delete"}
 
 type environment struct {
 	core  *application.Core
@@ -208,8 +209,8 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 		!metadata.Target.Multiple || len(metadata.Target.Kinds) != 2 {
 		t.Fatalf("metadata = %+v", metadata)
 	}
-	if len(metadata.Tools) != 57 {
-		t.Fatalf("tools = %+v, want 57", metadata.Tools)
+	if len(metadata.Tools) != 62 {
+		t.Fatalf("tools = %+v, want 62", metadata.Tools)
 	}
 }
 

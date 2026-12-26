@@ -7,7 +7,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # n8n
@@ -20,6 +20,7 @@ group on its own page; this page holds what applies to all of them. To connect n
 | --- | --- |
 | [workflows.md](workflows.md) | workflows and executions, the retry contract of every change, pagination, failed-execution errors |
 | [projects.md](projects.md) | projects and project members |
+| [folders.md](folders.md) | the folders of a project |
 | [data-tables.md](data-tables.md) | data tables, their columns and rows |
 | [variables-and-tags.md](variables-and-tags.md) | variables and instance-wide tags |
 | [users-and-audit.md](users-and-audit.md) | instance users and the security audit |
@@ -117,7 +118,7 @@ changed, transferred or deleted only when its owning project is reachable.
 - Lists (`workflows`, `executions`, `credentials`, `variables`, `data-tables`, `projects`) leave excluded rows
   out. A filter on an excluded project or workflow gives an empty page without a request.
 - Tools that name an excluded object (`workflows.*`, `executions.get`, `.retry`, `.stop`, `credentials.*`,
-  project variables, `data-tables`, columns and rows, `projects.update`, `.delete`, `project-members.*`) refuse
+  project variables, `data-tables`, columns and rows, `folders.*`, `projects.update`, `.delete`, `project-members.*`) refuse
   it as outside the targets, without naming the object or the exclusion.
 - `executions.list` without `workflow_id` places each row through its workflow, with one read per distinct
   workflow and call; a row whose workflow n8n does not return drops out. Any other failure ends the call.
@@ -127,6 +128,8 @@ changed, transferred or deleted only when its owning project is reachable.
   `project_id`.
 - `projects.delete` of a reachable project that owns an excluded workflow is refused, because the tool moves
   nothing elsewhere and the deletion would remove the workflow.
+- `folders.delete` of a folder that holds an excluded workflow is refused, see
+  [folders.md](folders.md#deleting-a-folder).
 - The instance-wide tools filter or refuse single calls: `users.delete`, `audit.generate` and
   `source-control.*` are described in [users-and-audit.md](users-and-audit.md#exclusions-for-user-deletion) and
   [source-control.md](source-control.md#exclusions). Totals that n8n computes over the whole instance still
@@ -152,7 +155,7 @@ names nothing.
 Which tools a binding reaches follows what the call refuses. Any project or workflow target reaches no
 instance-wide tool (`n8n.tags.*`, `n8n.users.*`, `n8n.audit.generate`, `n8n.source-control.*`) and no
 `n8n.projects.create`; no target form reaches them. A workflow target reaches no credential, variable, data
-table, column, row or project-member tool, no `n8n.projects.update` or `.delete` and no `n8n.workflows.create`;
+table, column, row, project-member or folder tool, no `n8n.projects.update` or `.delete` and no `n8n.workflows.create`;
 a project target alone reaches them.
 
 ## Profiles and tool lists
@@ -223,7 +226,7 @@ interprets or executes any of it itself.
 ## Boundary
 
 This provider reads, creates, and replaces workflows, and activates, deactivates, retries, and stops them
-and their executions, and lists, creates, renames, and deletes projects, and manages their members, and lists, reads, creates,
+and their executions, and lists, creates, renames, and deletes projects, and manages their members and folders, and lists, reads, creates,
 renames, and deletes data tables and manages their columns and rows, and lists, creates, updates, and deletes
 variables, and lists, reads, creates, renames, and deletes tags and lists, reads, re-roles, and deletes users on connections without targets, and lists, reads, and tests
 credentials as metadata, generates the security audit, previews, pulls, and pushes source control changes on connections without targets, reads credential type schemas, and creates, updates, moves between projects, and deletes credentials, secret values only by reference.
@@ -232,6 +235,6 @@ It does not, and has no tool to, start a workflow (the Public API documents no e
 `POST /workflows/{id}/activate` only flips the `active` flag, and running a workflow on demand is an editor
 and webhook/trigger action), delete a workflow or an execution, stop many executions at once, archive,
 unarchive, publish, unpublish, transfer, or test-run a workflow, move
-a project's content elsewhere before deleting it, manage folders, manage roles or passwords, MFA, or single sign-on of users, accept any credential value as an argument, change a credential's type, update a credential's data in part (an update with data replaces all of it),
+a project's content elsewhere before deleting it, manage roles or passwords, MFA, or single sign-on of users, accept any credential value as an argument, change a credential's type, update a credential's data in part (an update with data replaces all of it),
 move a credential to a project outside the allow-list, set up or change the source control connection, manage environments or promotions, request audit parameters beyond the five categories, or manage tags on workflows, or clear all rows of a data table; those are deliberately out of
 scope.

@@ -7,14 +7,15 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-10-27
+updated: 2026-12-26
 ---
 
 # Make
 
 Make is a provider for one Make (make.com) zone's REST API (`/api/v2`). It lists and reads scenarios, reads
 a scenario's blueprint, lists and reads its run history, and, with confirmation, creates a scenario, replaces
-a scenario's blueprint, scheduling, name, or folder, starts and stops it, and runs it on demand. Separate
+a scenario's blueprint, scheduling, name, or folder, starts and stops it, and runs it on demand. It lists,
+creates, renames, moves, and deletes scenario folders. Separate
 read-only profiles read the bound team and its organization.
 
 **There is deliberately no tool to delete, clone, or replay a scenario, and no generic webhook call.** A
@@ -28,7 +29,7 @@ The token scopes, how to create the token, and fixing errors are on [Set up Make
 
 Pages by area:
 
-- [Scenarios and runs](scenarios.md): pagination, blueprints, starting and stopping, folders, runs and their errors
+- [Scenarios and runs](scenarios.md): pagination, blueprints, starting and stopping, scenario folders, runs and their errors
 - [Team and organization](organization.md): the bound team, teams of an organization, organization master data,
   financial data, team and organization variables
 - [Hooks](hooks.md): hooks, the hook queue, changing hooks
@@ -149,7 +150,10 @@ below it, is treated like a scenario of another team: a tool that names it refus
 naming the scenario or the exclusion, `make.scenarios.list` leaves it out (also with `ids`), and a `folder_id`
 filter on an excluded folder gives an empty page. `make.scenarios.create` with such a `folder_id` and
 `make.scenarios.update` moving a scenario into such a folder are refused before any request; a result that lands
-there anyway is a `provider-error`, as for targets. Moving a reachable scenario elsewhere stays allowed. The folder
+there anyway is a `provider-error`, as for targets. Moving a reachable scenario elsewhere stays allowed.
+`make.scenario-folders.list` leaves excluded folders out, without folder counts, and every other folder tool refuses
+them. It also refuses to delete or move a folder that holds an excluded folder or scenario below it; each excluded
+scenario is read for that. The folder
 tree is read once per call for every path that must place a scenario or hook, only on a connection that excludes a
 folder; a folder the tree does not show counts as excluded. Hooks of excluded scenarios are covered under
 [Hooks](hooks.md#hooks), excluded teams under [Teams of an organization](organization.md#teams-of-an-organization).
@@ -177,7 +181,8 @@ Which tools a binding reaches follows what the call refuses. A team binding reac
 (`make.teams.*`, `make.organization-variables.*`, `make.organization.update`, `.members`, `.subscription`,
 `.usage`, `.payments`); an organization binding reaches nothing else. A scenario or folder allow-list reaches
 no `make.scenarios.create`, connection, credential request, data store, data structure or team variable tool;
-a folder target also reaches no hook or hook queue tool.
+a folder target also reaches no hook or hook queue tool. Scenario targets without a folder target reach no
+`make.scenario-folders.*` tool.
 
 ## Errors
 
@@ -212,7 +217,8 @@ never renders it, follows a link inside it, or executes anything derived from it
 ## Boundary
 
 This provider lists and reads scenarios and runs, reads a scenario's blueprint, creates a scenario, replaces
-a scenario's blueprint, scheduling, name, or folder, starts and stops a scenario, and runs one on demand. It
+a scenario's blueprint, scheduling, name, or folder, starts and stops a scenario, and runs one on demand. It lists,
+creates, renames, moves, and (through a tools list) deletes scenario folders. It
 deliberately does not, and has no tool to, delete or clone a scenario, replay a run, make a generic webhook
 call, start or stop a hook's learning mode, set a hook's data, delete all queued hook items at once or replay or
 process them, manage labels, delete all records of a store, manage keys, create or delete an organization, or invite
