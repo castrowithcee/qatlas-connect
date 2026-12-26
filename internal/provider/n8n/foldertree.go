@@ -2,7 +2,6 @@ package n8n
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strconv"
 
@@ -77,18 +76,12 @@ func (c *Client) workflowFolder(ctx context.Context, op, workflowID string) (str
 		}
 		return "", err
 	}
-	var parent *struct {
-		ID string `json:"id"`
-	}
-	if len(workflow.ParentFolder) == 0 || json.Unmarshal(workflow.ParentFolder, &parent) != nil ||
-		parent != nil && !validTargetID(parent.ID) {
+	folder := workflow.parentFolder()
+	if folder == nil {
 		return "", invalidRequest("this n8n instance did not report the folder of a workflow, so the folder " +
 			"cannot be deleted on this connection")
 	}
-	if parent == nil {
-		return "", nil
-	}
-	return parent.ID, nil
+	return folder.ID, nil
 }
 
 // refuseExcludedWorkflowsBelow stops the deletion of a folder that holds an excluded workflow at any depth.

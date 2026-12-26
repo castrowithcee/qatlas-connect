@@ -35,7 +35,7 @@ const foreignRichProject = `{"id":"PROJECT_FOREIGN_0002B","name":"foreign-name-c
 func richWorkflow() string {
 	return `{"id":"` + ownWorkflow + `","name":"Rich","description":"What it does.","active":true,` +
 		`"activeVersionId":"av1","createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-02T00:00:00.000Z",` +
-		`"isArchived":false,"versionId":"v2","versionCounter":9007199254740995,"sourceWorkflowId":"SRC1","triggerCount":1,` +
+		`"isArchived":false,"parentFolder":{"id":"F1","name":"Invoices"},"versionId":"v2","versionCounter":9007199254740995,"sourceWorkflowId":"SRC1","triggerCount":1,` +
 		`"nodes":` + richReadNodes + `,"connections":{"Webhook":{"main":[[{"node":"HTTP","type":"main","index":0}]]}},` +
 		`"nodeGroups":[{"id":"g1","name":"Group","description":"Frame","nodeIds":["w1","h1"]}],` +
 		`"settings":{"saveExecutionProgress":true,"saveManualExecutions":"DEFAULT","saveDataErrorExecution":"all",` +
