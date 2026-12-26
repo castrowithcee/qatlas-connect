@@ -41,13 +41,13 @@ The tools call only the project routes of the Public API; folders have their own
   are refused locally. A foreign ID is refused the same way. Both refusals are invalid requests, made before a
   secret is read and before any request is sent, and neither names a project.
 - An excluded project counts as outside the allow-list: `list` leaves it out, and `update`, `delete` and the
-  member tools refuse it. `delete` of a reachable project that owns an excluded workflow is refused as well,
-  see [Exclusions](README.md#exclusions).
+  member tools refuse it. `delete` of a reachable project that owns an excluded workflow or folder is refused
+  as well, see [Exclusions](README.md#exclusions).
 - `projects.create` is refused on a connection with a project allow-list, since the new project cannot
   already be on it. The request carries only `name`; n8n's `id`, `icon`, `description`, and telemetry tags
   are not offered, so a caller cannot choose the ID of the new project.
-- A connection with a **workflow** allow-list refuses `create`, `update`, and `delete` of projects: they reach
-  workflows beyond that list. `list` still works.
+- A connection with a **workflow** or folder target refuses `create`, `update`, and `delete` of projects: they
+  reach workflows beyond it. `list` still works.
 
 `projects.update` sends only `name`, the one field `updateProject` accepts. The Public API has no endpoint to
 read a single project, so the change is not re-read.
@@ -81,8 +81,8 @@ the only one it allows: a delete always deletes, and there is no argument to mov
 The member tools call only the member routes of the Public API, as of n8n-io/n8n at the same commit.
 
 - **Binding.** Like `projects.update`, every member tool, `list` included, accepts only a `project_id` of the
-  project allow-list. Without a `project/PROJECT_ID` target, with a project outside it, with a workflow
-  allow-list, or with a malformed `project_id` or `user_id`, the connection refuses locally, before a secret
+  project allow-list. Without a `project/PROJECT_ID` target, with a project outside it, with a workflow or
+  folder target, or with a malformed `project_id` or `user_id`, the connection refuses locally, before a secret
   is read and before any request is sent, without naming the project.
 - **Add.** `add` gives an existing user a role through a single relation: nobody is created or invited, and
   there is no email argument. It is not idempotent.

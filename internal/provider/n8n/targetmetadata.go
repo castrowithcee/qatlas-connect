@@ -24,21 +24,22 @@ var targetMetadata = config.TargetMetadata{
 		Forms:        []string{"project/PROJECT_ID"},
 		ExcludeForms: []string{"project/PROJECT_ID"},
 	}, {
+		Name:         "workflow",
+		Description:  "one workflow of the bound instance; optional, and may be listed more than once",
+		Forms:        []string{"workflow/WORKFLOW_ID"},
+		Parents:      []string{"project"},
+		ExcludeForms: []string{"workflow/WORKFLOW_ID"},
+	}, {
 		Name: "folder",
 		Description: "one folder of the bound instance with everything below it; optional, and may be listed more " +
 			"than once. New workflows and folders must be placed inside it; the API key needs the scope to list " +
 			"folders",
 		Forms:   []string{"folder/FOLDER_ID"},
 		Parents: []string{"project"},
-		// The target browser does not list folders yet.
-		Unlisted:     true,
+		Nested:  true,
+		// Without the Projects feature the folders of the personal project are listed at the top.
+		Top:          true,
 		ExcludeForms: []string{"folder/FOLDER_ID"},
-	}, {
-		Name:         "workflow",
-		Description:  "one workflow of the bound instance; optional, and may be listed more than once",
-		Forms:        []string{"workflow/WORKFLOW_ID"},
-		Parents:      []string{"project"},
-		ExcludeForms: []string{"workflow/WORKFLOW_ID"},
 	}},
 	Reaches:     reaches,
 	Validate:    validateTarget,

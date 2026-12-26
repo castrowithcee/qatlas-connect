@@ -237,7 +237,7 @@ func TestAuditDropsLocationsOfTheExcludedArea(t *testing.T) {
 	if err != nil || len(calls) != 1 || !strings.Contains(out, "cred-excl") {
 		t.Fatalf("out = %s, err = %v, calls = %+v", out, err, calls)
 	}
-	if !strings.Contains(auditGenerate.Description, "excludes projects or workflows") {
+	if !strings.Contains(auditGenerate.Description, "excludes projects, folders, or workflows") {
 		t.Fatal("the audit description lacks the exclusion warning")
 	}
 }

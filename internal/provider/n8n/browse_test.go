@@ -94,7 +94,9 @@ func TestBrowseRefusesBadRequestsWithoutRequest(t *testing.T) {
 		{Kind: "workflow"},
 		{Kind: "workflow", Parent: "workflow/w1"},
 		{Kind: "workflow", Parent: "project/../x"},
-		{Kind: "folder", Parent: "project/p1"},
+		{Kind: "folder", Parent: "workflow/w1"},
+		{Kind: "folder", Parent: "folder/../x"},
+		{Kind: "folder", Parent: "folder/f1", Cursor: ".. 1"},
 		{Kind: "project", Cursor: strings.Repeat("a", maxCursorLength+1)},
 	} {
 		_, calls, err := browse(t, noRequest(t), req)
@@ -122,7 +124,9 @@ func TestResolveTargetURL(t *testing.T) {
 		{"workflow with node", baseURL, baseURL + "/workflow/abc123/node-1?x=1", []string{"workflow/abc123"}},
 		{"new workflow", baseURL, baseURL + "/workflow/new", nil},
 		{"project workflows", baseURL, baseURL + "/projects/p1/workflows", []string{"project/p1"}},
-		{"project folder", baseURL, baseURL + "/projects/p1/folders/f1/workflows", []string{"project/p1"}},
+		{"project folder", baseURL, baseURL + "/projects/p1/folders/f1/workflows", []string{"folder/f1"}},
+		{"folder without id", baseURL, baseURL + "/projects/p1/folders", []string{"project/p1"}},
+		{"bad folder id", baseURL, baseURL + "/projects/p1/folders/a%20b/workflows", nil},
 		{"project settings", baseURL, baseURL + "/projects/p1/settings", []string{"project/p1"}},
 		{"host case", baseURL, "https://N8N.Example.invalid/workflow/w1", []string{"workflow/w1"}},
 		{"path prefix", baseURL + "/n8n", baseURL + "/n8n/workflow/w1", []string{"workflow/w1"}},

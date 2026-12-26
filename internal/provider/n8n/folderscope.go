@@ -268,18 +268,31 @@ func (c *Client) refuseExcludedInProject(ctx context.Context, op, projectID stri
 	if err := c.refuseOwnedExcludedWorkflows(ctx, op, projectID); err != nil {
 		return err
 	}
+	held, err := c.holdsExcludedFolder(ctx, op, projectID)
+	if err == nil && held {
+		err = invalidRequest("the project holds objects outside the targets of this connection, or that " +
+			"cannot be checked, so it cannot be deleted")
+	}
+	return err
+}
+
+// holdsExcludedFolder reports whether a project holds an excluded folder, or may because its folders cannot be
+// read completely.
+func (c *Client) holdsExcludedFolder(ctx context.Context, op, projectID string) (bool, error) {
 	if len(c.scope.excludedFolders) == 0 {
-		return nil
+		return false, nil
 	}
 	tree, err := c.projectFolderTree(ctx, op, projectID)
-	if err != nil && !unplaceable(err) {
-		return err
+	if err != nil {
+		if unplaceable(err) {
+			return true, nil
+		}
+		return false, err
 	}
 	for _, id := range c.scope.excludedFolders {
-		if _, held := tree[id]; held || err != nil {
-			return invalidRequest("the project holds objects outside the targets of this connection, or that " +
-				"cannot be checked, so it cannot be deleted")
+		if _, held := tree[id]; held {
+			return true, nil
 		}
 	}
-	return nil
+	return false, nil
 }
