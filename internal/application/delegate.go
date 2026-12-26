@@ -44,9 +44,11 @@ type delegatedCall struct {
 	Home       string        `json:"home,omitempty"` // see callerHome
 	Projects   []string      `json:"projects,omitempty"`
 	Request    InvokeRequest `json:"request"`
-	// Values are the secrets only the caller has, and Proxy is what its environment names.
-	Values secret.CallerValues `json:"values"`
-	Proxy  httpproxy.Config    `json:"proxy"`
+	// Values are the secrets only the caller has, and Proxy is what its environment names. EnvRoots says that it
+	// names certificates, never which.
+	Values   secret.CallerValues `json:"values"`
+	Proxy    httpproxy.Config    `json:"proxy"`
+	EnvRoots bool                `json:"env_roots,omitempty"`
 	// Wait is set for a call of 'qconnect wait'.
 	Wait   *capability.WaitOptions `json:"wait,omitempty"`
 	Origin logOrigin               `json:"origin"`
@@ -158,7 +160,7 @@ func (c *Core) delegate(ctx context.Context, descriptor capability.Descriptor, r
 	request InvokeRequest, refs []string) (InvokeResponse, error) {
 	request.Version, request.Connection = descriptor.Version, resolved.Name
 	call := delegatedCall{ConfigPath: c.delegation.configPath, Home: callerHome(), Projects: c.projects, Request: request,
-		Proxy: *httpproxy.FromEnvironment(), Origin: c.logOrigin()}
+		Proxy: *httpproxy.FromEnvironment(), EnvRoots: provider.EnvRootsSet(), Origin: c.logOrigin()}
 	wait, waits := capability.WaitFrom(ctx)
 	if waits {
 		call.Wait = &wait
@@ -287,6 +289,7 @@ func ServeInvoke(ctx context.Context, sent *vaultproc.Call, redactor *redact.Red
 	if call.Wait != nil {
 		ctx = capability.WithWait(ctx, *call.Wait)
 	}
+	ctx = provider.WithCallerEnvRoots(ctx, call.EnvRoots)
 	response, err := core.Invoke(provider.WithProxy(ctx, call.Proxy), call.Request)
 	executed.Ended = core.late.ended
 	answer(response, err)
