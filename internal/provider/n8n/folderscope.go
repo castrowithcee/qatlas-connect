@@ -3,6 +3,8 @@ package n8n
 import (
 	"context"
 	"encoding/json"
+	"net/url"
+	"strconv"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
@@ -273,14 +275,17 @@ func (c *Client) listedFolder(ctx context.Context, op, projectID string, f folde
 	return summarizeFolder(f), true, nil
 }
 
-// refuseExcludedInProject stops a change of a project that owns an excluded workflow, with shared also of one an
-// excluded workflow is shared into, that holds an excluded folder, or whose folders cannot be read. The refusal
-// ends with the consequence and names neither object.
+// refuseExcludedInProject stops a change of a project that owns an excluded workflow, that holds an excluded
+// folder, or whose folders cannot be read, with shared also of one an excluded workflow or one from an excluded
+// folder is shared into. The refusal ends with the consequence and names neither object.
 func (c *Client) refuseExcludedInProject(ctx context.Context, op, projectID string, shared bool,
 	consequence string) error {
 	held, err := c.holdsExcludedWorkflow(ctx, op, projectID, shared)
 	if err == nil && !held {
 		held, err = c.holdsExcludedFolder(ctx, op, projectID)
+	}
+	if err == nil && !held && shared {
+		held, err = c.sharesFromExcludedFolder(ctx, op, projectID)
 	}
 	if err == nil && held {
 		err = invalidRequest("the project holds objects outside the targets of this connection, or that " +
@@ -339,4 +344,43 @@ func (c *Client) holdsExcludedFolder(ctx context.Context, op, projectID string) 
 		}
 	}
 	return false, nil
+}
+
+// maxSharedLookupPages bounds the workflow pages read to place what is shared into one project.
+const maxSharedLookupPages = 50
+
+// sharesFromExcludedFolder reports whether a workflow another project owns is shared into the project out of an
+// excluded folder, or may be because it cannot be placed or the list cannot be read to its end. Workflows the
+// project owns are left to holdsExcludedFolder. The page size keeps whole workflows inside the response limit.
+func (c *Client) sharesFromExcludedFolder(ctx context.Context, op, projectID string) (bool, error) {
+	if len(c.scope.excludedFolders) == 0 {
+		return false, nil
+	}
+	query := url.Values{"projectId": {projectID}, "includeParentFolder": {"true"},
+		"limit": {strconv.Itoa(defaultListLimit)}}
+	for i := 0; i < maxSharedLookupPages; i++ {
+		var page workflowsPageJSON
+		if err := c.get(ctx, op, "/workflows", query, &page, maxResponseBytes); err != nil {
+			if unplaceable(err) {
+				return true, nil
+			}
+			return false, err
+		}
+		if page.Data == nil {
+			return true, nil
+		}
+		for _, w := range page.Data {
+			if w.ownerProjectID() == projectID || len(w.Shared) > 0 && !w.sharedInto(projectID) {
+				continue
+			}
+			if inside, err := c.inFolderScope(ctx, op, w); err != nil || !inside {
+				return err == nil, err
+			}
+		}
+		if page.NextCursor == "" {
+			return false, nil
+		}
+		query.Set("cursor", page.NextCursor)
+	}
+	return true, nil
 }
