@@ -7,12 +7,18 @@ import (
 	"strconv"
 )
 
-// folderParents reads the folder tree of the bound team once per client and keeps each folder's parent
-// (0 for a top-level folder). It is the only extra read a folder target ever costs a call.
-func (c *Client) folderParents(ctx context.Context, op string) (map[int64]int64, error) {
-	if c.parents != nil {
-		return c.parents, nil
-	}
+// folderTree is the bound team's folder tree as one read answered it.
+type folderTree struct {
+	nodes   map[int64]folderJSON
+	parents map[int64]int64 // folder to parent, 0 for a top-level folder
+	order   []int64         // as Make listed them, a parent before its children
+	// truncated marks a tree nested deeper than is followed: a folder it lacks may still exist.
+	truncated bool
+}
+
+// readFolderTree reads the folder tree of the bound team and keeps its parents on the client, so the boundary
+// checks that follow judge the same answer.
+func (c *Client) readFolderTree(ctx context.Context, op string) (*folderTree, error) {
 	query := url.Values{"teamId": {strconv.FormatInt(c.scope.teamID, 10)}, "childrenDepth": {"all"}}
 	var answer struct {
 		Folders []folderJSON `json:"scenariosFolders"`
@@ -20,21 +26,36 @@ func (c *Client) folderParents(ctx context.Context, op string) (map[int64]int64,
 	if err := c.get(ctx, op, "/scenarios-folders", query, &answer, needRead); err != nil {
 		return nil, err
 	}
-	parents := map[int64]int64{}
+	tree := &folderTree{nodes: map[int64]folderJSON{}, parents: map[int64]int64{}}
 	var walk func(folders []folderJSON, parent int64, depth int)
 	walk = func(folders []folderJSON, parent int64, depth int) {
 		for _, f := range folders {
-			if f.ID > 0 && (f.TeamID == 0 || f.TeamID == c.scope.teamID) {
-				parents[f.ID] = parent
-				if depth < maxFolderDepth {
-					walk(f.Children, f.ID, depth+1)
-				}
+			if _, seen := tree.nodes[f.ID]; seen || f.ID <= 0 || (f.TeamID != 0 && f.TeamID != c.scope.teamID) {
+				continue
+			}
+			tree.nodes[f.ID], tree.parents[f.ID] = f, parent
+			tree.order = append(tree.order, f.ID)
+			if depth < maxFolderDepth {
+				walk(f.Children, f.ID, depth+1)
+			} else if len(f.Children) > 0 {
+				tree.truncated = true
 			}
 		}
 	}
 	walk(answer.Folders, 0, 0)
-	c.parents = parents
-	return parents, nil
+	c.parents = tree.parents
+	return tree, nil
+}
+
+// folderParents reads the folder tree once per client and keeps each folder's parent. It is the only extra
+// read a folder target ever costs a call.
+func (c *Client) folderParents(ctx context.Context, op string) (map[int64]int64, error) {
+	if c.parents == nil {
+		if _, err := c.readFolderTree(ctx, op); err != nil {
+			return nil, err
+		}
+	}
+	return c.parents, nil
 }
 
 // inListedFolder reports whether the folder is a listed folder or lies below one, judged by the bound

@@ -227,6 +227,8 @@ type workflowJSON struct {
 	Nodes        []nodeJSON      `json:"nodes"`
 	Connections  json.RawMessage `json:"connections"`
 	Shared       []sharedJSON    `json:"shared"`
+	// ParentFolder stays raw: absent (not reported) differs from null (top level).
+	ParentFolder json.RawMessage `json:"parentFolder"`
 
 	// Read-only members of workflows.get and workflows.list. staticData and pinData are deliberately not
 	// read: they hold accumulated runtime state and pinned sample data with real content.

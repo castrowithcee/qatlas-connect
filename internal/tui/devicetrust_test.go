@@ -84,7 +84,7 @@ func (d *ownDevice) pem() string {
 
 // deviceTester sends the secret to the service as a provider does: only for an approved connection, trusting
 // what a secret of an encrypted vault trusts.
-func deviceTester(store *config.Store, dir string) Tester {
+func deviceTester(store *config.Store, dir string) classTester {
 	return func(ctx context.Context, name string) (provider.Class, error) {
 		cfg, err := store.Load()
 		if err != nil {
@@ -130,7 +130,7 @@ func deviceWorld(t *testing.T, address, certs string) certWorld {
 		t.Fatal(err)
 	}
 	m := openApprovalModel(t, store, dir)
-	m.tester = deviceTester(store, dir)
+	m.tester = logged(deviceTester(store, dir))
 	m.requireAdmin(func(manage.AdminProof) tea.Cmd { return nil })
 	unlockWithAdminPassphrase(t, m, certTrustPassphrase)
 	openSectionByName(t, m, sectionConnections)
@@ -249,7 +249,7 @@ func TestOwnDeviceIsNotAskedInVain(t *testing.T) {
 			t.Run(name+" "+string(lang), func(t *testing.T) {
 				useLanguage(t, lang)
 				w := deviceWorld(t, tt.address, "")
-				w.m.tester = func(context.Context, string) (provider.Class, error) { return provider.ClassTLS, nil }
+				w.m.tester = logged(func(context.Context, string) (provider.Class, error) { return provider.ClassTLS, nil })
 				pump(t, w.m, "t")
 				text := strings.Join(strings.Fields(askedText(w.m)), " ")
 				if w.m.device != nil || !strings.Contains(text, want) {
@@ -294,7 +294,7 @@ func TestOwnDeviceWithoutAnEncryptedVault(t *testing.T) {
 	mustNoError(t, cfg.SetService("wiki", service))
 	mustNoError(t, m.store.Save(cfg))
 	mustNoError(t, m.reloadConfig())
-	m.tester = deviceTester(m.store, "")
+	m.tester = logged(deviceTester(m.store, ""))
 	pump(t, m, "t")
 	if m.device == nil {
 		t.Fatalf("no question, fail %q, note %q", m.fail, m.testNote)

@@ -135,6 +135,13 @@ type folderJSON struct {
 	Path     string       `json:"path"`
 	TeamID   int64        `json:"teamId"`
 	Children []folderJSON `json:"children"`
+
+	Position                     *int64 `json:"position"`
+	ScenariosTotal               *int64 `json:"scenariosTotal"`
+	ScenariosSubtreeTotal        *int64 `json:"scenariosSubtreeTotal"`
+	ScenariosDeleted             *int64 `json:"scenariosDeleted"`
+	ScenariosDeletedSubtreeTotal *int64 `json:"scenariosDeletedSubtreeTotal"`
+	HasChildren                  *bool  `json:"hasChildren"`
 }
 
 // listFolderTargets reads every folder of the team at once, subfolders included (childrenDepth=all), and
