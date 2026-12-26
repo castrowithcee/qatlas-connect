@@ -49,7 +49,9 @@ before that request is sent is classified `auth` or `permission` the same way ev
 `workflows.update` is a full `PUT` replacement of `name`, `nodes`, `connections`, and `settings`, exactly as
 n8n's own `updateWorkflow` endpoint is: a field left out is not kept, it is cleared. The folder is the
 exception: without `parent_folder_id` none is sent and the workflow stays where it is; a folder ID moves it and
-`null` moves it to the top level. An answer naming another folder is reported as an effect that may have taken
+`null` moves it to the top level. On a connection with a project target or exclusion the move is refused unless
+the project that owns the workflow is known and reachable; a workflow only shared into a reachable project can be
+updated but not moved. An answer naming another folder is reported as an effect that may have taken
 place. An answer naming no folder carries `folder_notice`: the move is not confirmed. It never changes the
 `active` state; `workflows.activate` and `workflows.deactivate` own that instead. When the workflow being
 updated is currently active, n8n republishes the new content live unless `publish_if_active` is set to
