@@ -339,20 +339,45 @@ func (m *Model) secretGoesTo() string {
 	return tr(tAddressSecretGoes, name, m.serviceWhere(m.cfg, service))
 }
 
-// kitRecipientID is the ID of the field that names the recipient of the secret; no row has an ID like it.
-const kitRecipientID = kitRowPrefix + "recipient"
+// kitRecipientID and kitRecipientFirstID are the IDs of the fields that name the recipient of the secret; no
+// row has an ID like them.
+const (
+	kitRecipientID      = kitRowPrefix + "recipient"
+	kitRecipientFirstID = kitRowPrefix + "recipient first"
+)
 
-// addRecipientField puts where the secret goes behind the service row, or at the end of a form without one. It
-// is no row, so it is never edited, saved or counted as a change.
+// addRecipientField puts where the secret goes behind the service row, and at the end of the first section where
+// the service row stands in another one or the form has none: a wide form opens on its first section and shows
+// only that. It is no row, so it is never edited, saved or counted as a change.
 func (m *Model) addRecipientField(spec *kittui.FormSpec) {
 	where := m.secretGoesTo()
 	if where == "" || len(spec.Fields) == 0 {
 		return
 	}
-	at := slices.IndexFunc(spec.Fields, func(f kittui.FormField) bool { return f.ID == serviceLabel })
-	if at < 0 {
-		at = len(spec.Fields) - 1
+	insert := func(at int, id kittui.FieldID) {
+		spec.Fields = slices.Insert(spec.Fields, at+1, kittui.FormField{ID: id, Section: spec.Fields[at].Section,
+			Label: tAddressSecretLabel, Kind: kittui.FieldReadOnly, Value: kittui.FormValue{Text: m.safeText(where)}})
 	}
-	spec.Fields = slices.Insert(spec.Fields, at+1, kittui.FormField{ID: kitRecipientID, Section: spec.Fields[at].Section,
-		Label: tAddressSecretLabel, Kind: kittui.FieldReadOnly, Value: kittui.FormValue{Text: m.safeText(where)}})
+	// The first section, never the advanced one, which may stay closed.
+	first := spec.Fields[max(slices.IndexFunc(spec.Fields, func(f kittui.FormField) bool {
+		return f.Section != kittui.SectionID(secAdvanced)
+	}), 0)].Section
+	end := 0
+	for i, f := range spec.Fields {
+		if f.Section == first {
+			end = i
+		}
+	}
+	at := slices.IndexFunc(spec.Fields, func(f kittui.FormField) bool { return f.ID == serviceLabel })
+	if at >= 0 {
+		elsewhere := spec.Fields[at].Section != first
+		insert(at, kitRecipientID)
+		if !elsewhere {
+			return
+		}
+		if at < end {
+			end++
+		}
+	}
+	insert(end, kitRecipientFirstID)
 }

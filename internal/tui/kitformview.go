@@ -43,7 +43,12 @@ func (m *Model) formTail() string {
 		b.WriteString("\n" + m.wrapped(styles.hint, copied) + "\n")
 	}
 	b.WriteString(ask)
-	if below := strings.Join(lines, "\n"); below != "" {
+	switch below := strings.Join(lines, "\n"); {
+	case below == "":
+	case m.height < noticeMinHeight:
+		// Short terminals keep the warnings without the free lines around them, which the form needs.
+		b.WriteString(below)
+	default:
 		b.WriteString("\n" + below + "\n")
 	}
 	above := m.formTop - m.workspaceTop()

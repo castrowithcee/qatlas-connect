@@ -18,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
 	"github.com/castrowithcee/qatlas-kit/i18n"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // mailModel is an editor over an empty configuration whose first provider is the one with two addresses.
@@ -395,8 +396,9 @@ func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 			if w.m.fields[w.m.focus].label != "name" {
 				t.Errorf("%s %v: the opened form focuses %q", lang, size, w.m.fields[w.m.focus].label)
 			}
+			// A narrow form shows its sections in one column, which may have to be scrolled to the line.
 			for range len(w.m.fields) {
-				if strings.Contains(shownView(w.m), "127.0.0.1") {
+				if size.Width >= 100 || strings.Contains(shownView(w.m), "127.0.0.1") {
 					break
 				}
 				press(t, w.m, "down")
@@ -423,6 +425,58 @@ func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 	}
 	if view := strings.ReplaceAll(shownView(w.m), " ", ""); !strings.Contains(view, "c.example.test:993") {
 		t.Errorf("the form does not show the chosen service:\n%s", view)
+	}
+}
+
+// A wide form shows one section at a time: the one it opens on names the recipient, and so does the one of the
+// service, both following a change of it.
+func TestAWideConnectionFormOpensOnTheRecipient(t *testing.T) {
+	w := mailDeviceWorld(t, mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)})
+	cfg, err := w.store.Load()
+	mustNoError(t, err)
+	mustNoError(t, cfg.SetService("other", config.Service{Provider: "testmail", Addresses: map[string]string{
+		"receive": "imaps://c.example.test:993", "send": "smtps://d.example.test:465"}}))
+	mustNoError(t, w.store.Save(cfg))
+	mustNoError(t, w.m.reloadConfig())
+	lines := func(want string) {
+		t.Helper()
+		spec, ok := w.m.kitFormSpec()
+		var sections []string
+		for _, f := range spec.Fields {
+			if f.ID == kitRecipientID || f.ID == kitRecipientFirstID {
+				sections = append(sections, string(f.Section))
+				if !strings.Contains(w.m.kf.form.Values()[f.ID].Text, want) {
+					t.Errorf("%s = %q, want %s", f.ID, w.m.kf.form.Values()[f.ID].Text, want)
+				}
+			}
+		}
+		if !ok || !slices.Equal(sections, []string{secGeneral, secService}) {
+			t.Errorf("the recipient stands in %q", sections)
+		}
+	}
+	opens := map[string]func(){
+		"new":  func() { pressNew(t, w.m) },
+		"edit": func() { openEntryForm(t, w.m, sectionConnections, "work") },
+		"copy": func() { openSectionByName(t, w.m, sectionConnections); selectRow(w.m, "work"); pump(t, w.m, "C") },
+	}
+	for name, open := range opens {
+		for _, size := range []tea.WindowSizeMsg{{Width: 150, Height: 42}, {Width: 120, Height: 40}} {
+			w.m.Update(size)
+			openSectionByName(t, w.m, sectionConnections)
+			open()
+			selected := w.m.fieldValue(serviceLabel)
+			if view := shownView(w.m); w.m.screen != screenForm || selected != "mail" || !strings.Contains(view, "127.0.0.1") {
+				t.Errorf("%s %v: service %q, the opened form does not name the recipient:\n%s", name, size, selected, view)
+			}
+			lines("127.0.0.1")
+			focusField(t, w.m, serviceLabel)
+			selectChoice(t, w.m, "other")
+			lines("d.example.test:465")
+			if view := shownView(w.m); !strings.Contains(view, "c.example.test:993") {
+				t.Errorf("%s %v: the service section names the former recipient:\n%s", name, size, view)
+			}
+			press(t, w.m, "esc", "y")
+		}
 	}
 }
 
@@ -463,6 +517,31 @@ func TestGuidedSetupKeepsNamingTheAddresses(t *testing.T) {
 	mustNoError(t, m.reloadConfig())
 	if m.wizard.step <= stepService || !strings.Contains(shownView(m), "b.example.test:465") {
 		t.Errorf("step %d does not name the changed address:\n%s", m.wizard.step, shownView(m))
+	}
+}
+
+// A step of the setup without the service row names the recipient once, on its first section.
+func TestTheCredentialStepNamesTheRecipientInSight(t *testing.T) {
+	w := mailDeviceWorld(t, mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)})
+	m := w.m
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.screen = screenNav
+	press(t, m, "g")
+	press(t, m, "enter", "down", "enter")
+	press(t, m, "f2")
+	if m.wizard.step != stepCredential {
+		t.Fatalf("step %d, want the credential", m.wizard.step)
+	}
+	spec, _ := m.kitFormSpec()
+	var found []kittui.FormField
+	for _, f := range spec.Fields {
+		if f.ID == kitRecipientID || f.ID == kitRecipientFirstID {
+			found = append(found, f)
+		}
+	}
+	if view := shownView(m); len(found) != 1 || found[0].Section == kittui.SectionID(secAdvanced) ||
+		!strings.Contains(view, "127.0.0.1") {
+		t.Errorf("fields %v:\n%s", found, view)
 	}
 }
 
