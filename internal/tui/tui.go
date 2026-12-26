@@ -3876,9 +3876,8 @@ func (m *Model) editorView() string {
 			b.WriteString(m.setupHeading(false))
 		} else {
 			b.WriteString(m.formTitle(what) + "\n")
-			// The smallest terminal gives the gap up, not a row, and so does a short one for the line that names
-			// who gets the secret.
-			if m.height-3 >= formMinRows && (m.height >= noticeMinHeight || m.secretGoesTo() == "") {
+			// The smallest terminal gives the gap up, not a row.
+			if m.height-3 >= formMinRows {
 				b.WriteString("\n")
 			}
 		}
