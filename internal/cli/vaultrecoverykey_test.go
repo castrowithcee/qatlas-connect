@@ -190,3 +190,21 @@ func TestARecoveryKeyThatCannotBeShownIsNotPrinted(t *testing.T) {
 	}
 	r.kept(regexp.MustCompile(`(?m)^ {4}(\S+)$`).FindStringSubmatch(question)[1])
 }
+
+// A recovery key typed as an argument is refused without being quoted.
+func TestARecoveryKeyAsAnArgumentIsNotQuoted(t *testing.T) {
+	r := newRecoveryCLI(t)
+	key := r.create()
+	for _, typed := range []string{key, strings.ToLower(key)} {
+		for _, args := range [][]string{
+			{"vault", "passphrase", "--recovery-key=" + typed}, {"vault", "passphrase", "--recovery-key", typed},
+			{"vault", "recovery-key", typed}, {"vault", "recovery-key", "remove", typed}, {"vault", typed},
+		} {
+			code, stdout, stderr := runWithInput(t, &Options{}, "", append(args, "--config", configIn(r.dir))...)
+			if code != exitUsage || strings.Contains(stdout+stderr, typed) {
+				t.Errorf("%v: exit code = %d, quoted %v, want a refusal without the key", args[:2], code,
+					strings.Contains(stdout+stderr, typed))
+			}
+		}
+	}
+}

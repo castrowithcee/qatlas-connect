@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -87,14 +88,16 @@ func runVaultRecoveryKeyRemove(c *cobra.Command, opts *Options) error {
 	if err != nil {
 		return err
 	}
-	if !v.HasRecoveryKey() {
-		fmt.Fprintln(c.OutOrStdout(), "the vault has no recovery key, so there is nothing to remove")
-		return nil
-	}
+	had := v.HasRecoveryKey()
+	// Without one it still runs: a copy of the key file in the backups may be left.
 	if err := changeRecoveryKey(c, opts, v, func(ctx context.Context, svc *manage.Service, passphrase string) (string, error) {
 		return svc.RemoveRecoveryKey(ctx, passphrase)
 	}); err != nil {
 		return err
+	}
+	if !had {
+		fmt.Fprintln(c.OutOrStdout(), "the vault has no recovery key, so there is nothing to remove")
+		return nil
 	}
 	fmt.Fprintln(c.OutOrStdout(), "the recovery key is removed")
 	return nil
@@ -120,6 +123,19 @@ func changeRecoveryKey(c *cobra.Command, opts *Options, v *vault.Vault,
 		return wrongPassphrase(v, err)
 	}
 	return classifyUserError(err)
+}
+
+// recoveryKeyMark starts every recovery key, which is an age identity.
+const recoveryKeyMark = "AGE-SECRET-KEY-"
+
+// redactRecoveryKeys keeps a recovery key typed as an argument, where none belongs, out of the diagnostic that
+// quotes the argument.
+func redactRecoveryKeys(opts *Options, args []string) {
+	for _, arg := range args {
+		if i := strings.Index(strings.ToUpper(arg), recoveryKeyMark); i >= 0 && i < len(arg) {
+			opts.Redactor.Add(arg[i:])
+		}
+	}
 }
 
 // recoveryKeyText is how the status names whether the vault has a recovery key.
