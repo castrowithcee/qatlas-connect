@@ -522,9 +522,8 @@ func (c *Client) DeleteProject(ctx context.Context, projectID string) (*ProjectD
 	const op = "delete project"
 	if err := c.change(ctx, op, http.MethodDelete, "/projects/"+url.PathEscape(projectID), nil, nil, nil,
 		maxResponseBytes); err != nil {
-		if failure, ok := err.(*provider.Error); ok && failure.Class == provider.ClassProviderError &&
-			!strings.HasSuffix(failure.Message, uncertain) {
-			failure.Message += uncertain
+		if failure, ok := err.(*provider.Error); ok && failure.Class == provider.ClassProviderError {
+			return nil, afterChange(err)
 		}
 		return nil, err
 	}

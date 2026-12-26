@@ -109,7 +109,7 @@ jobs:
           warn=$((WARN_MIB * 1024 * 1024))
           binary="$RUNNER_TEMP/size-check"
           status=0
-          # Same targets and flags as scripts/release.sh.
+          # Same targets and flags as the release build (release.json).
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
             CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath \
               -ldflags "-s -w -X github.com/castrowithcee/qatlas-connect/internal/cli.version=v0.0.0-size" \

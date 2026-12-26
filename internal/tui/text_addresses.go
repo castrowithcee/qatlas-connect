@@ -19,7 +19,7 @@ const (
 	tAddressPartDeclined  textID = "AddressPartDeclined"
 	tAddressSummaryOfName textID = "AddressSummaryOfName"
 	tAddressSecretGoes    textID = "AddressSecretGoes"
-	tAddressSecretShort   textID = "AddressSecretShort"
+	tAddressSecretLabel   textID = "AddressSecretLabel"
 	tAddressImportLine    textID = "AddressImportLine"
 
 	tDeviceAllAddresses       textID = "DeviceAllAddresses"
@@ -47,7 +47,7 @@ func init() {
 		tAddressPartDeclined:  {"Cancelled for one address. The addresses you confirmed stay trusted", "Für eine Adresse abgebrochen. Die bestätigten Adressen bleiben vertraut"},
 		tAddressSummaryOfName: {"%s: %s", "%s: %s"},
 		tAddressImportLine:    {"          address %s", "          Adresse %s"},
-		tAddressSecretShort:   {"Secret: %s", "Secret: %s"},
+		tAddressSecretLabel:   {"Secret", "Secret"},
 		tAddressSecretGoes:    {"%s sends your secret to %s", "%s sendet dein Secret an %s"},
 		tDeviceAnotherCertificate: {"The service already trusts a certificate. %s shows another one. If you do not run the device yourself, cancel.",
 			"Der Service vertraut schon einem Zertifikat. %s zeigt ein anderes. Betreibst du das Gerät nicht selbst, brich ab."},

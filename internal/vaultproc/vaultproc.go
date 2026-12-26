@@ -41,8 +41,9 @@ import (
 // them and match an approval, or cover a change with a token, without them. Version 15 reads the vault on disk
 // itself; an older process waits to be told of a change and would go on serving an approval withdrawn since.
 // Version 16 lets a scope carry the temporary tools of its connection; an older process would drop them and match
-// an approval given without them.
-const Version = 16
+// an approval given without them. Version 17 lets a tool call and a connection test say that the caller's
+// environment names certificates; an older process refuses a request with that member.
+const Version = 17
 
 // spokenVersion is the version both sides speak; only a test sets another.
 var spokenVersion = Version
