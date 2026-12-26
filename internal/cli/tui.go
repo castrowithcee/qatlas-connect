@@ -427,7 +427,7 @@ func runTUI(opts *Options, reg *capability.Registry, buildVersion string) error 
 		locking.svc = svc
 	}
 	return classifyUserError(tui.Run(tui.Options{
-		Service: svc, Store: store, Tester: editorTester(svc), Secrets: secrets,
+		Service: svc, Store: store, Tester: svc.TestConnection, Secrets: secrets,
 		Redactor: opts.Redactor, Version: buildVersion, Updater: updater, Restart: tuiRestart(restartArgs(opts)),
 		SelfTest: tuiSelfTest(buildVersion), Prefs: prefs, PrefsWarnings: prefsWarnings,
 		SavePrefs: func(base, next kitprefs.Prefs) (kitprefs.Prefs, error) {
@@ -482,14 +482,6 @@ func connectionCheck(opts *Options, reg *capability.Registry) manage.ConnectionC
 			// Tested here it ends the same way, unless something is wrong that needs no secret to be found.
 		}
 		return reg.TestConnection(ctx, resolved, secrets, opts.Redactor)
-	}
-}
-
-// editorTester is the editor's view of the test. Like a target choice there, it shows no log warning.
-func editorTester(svc *manage.Service) tui.Tester {
-	return func(ctx context.Context, connection string) (provider.Class, error) {
-		class, _, err := svc.TestConnection(ctx, connection)
-		return class, err
 	}
 }
 

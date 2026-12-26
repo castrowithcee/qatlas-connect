@@ -67,8 +67,8 @@ func testService(store *config.Store, secrets Secrets, redactor *redact.Redactor
 // buildModel builds the editor over store the way the command does, with a service over the same secrets.
 // buildModel is New with the editor moved onto the Library's Services list, tab line in focus: the section
 // most walks begin on. TestEditorStartsOnTheOverview covers what New itself opens.
-func buildModel(store *config.Store, tester Tester, secrets Secrets, redactor *redact.Redactor) (*Model, error) {
-	m, err := New(testService(store, secrets, redactor), store, tester, secrets, redactor)
+func buildModel(store *config.Store, tester classTester, secrets Secrets, redactor *redact.Redactor) (*Model, error) {
+	m, err := New(testService(store, secrets, redactor), store, logged(tester), secrets, redactor)
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +76,19 @@ func buildModel(store *config.Store, tester Tester, secrets Secrets, redactor *r
 	m.resetList(m.section)
 	m.layoutWorkspace()
 	return m, nil
+}
+
+// classTester is a Tester whose tests are always logged.
+type classTester func(ctx context.Context, connection string) (provider.Class, error)
+
+func logged(tester classTester) Tester {
+	if tester == nil {
+		return nil
+	}
+	return func(ctx context.Context, connection string) (provider.Class, string, error) {
+		class, err := tester(ctx, connection)
+		return class, "", err
+	}
 }
 
 func newTestConfig(t *testing.T) *config.Config {
@@ -971,7 +984,7 @@ func TestTheScreenReadsWithoutColour(t *testing.T) {
 	t.Cleanup(func() { setProfile(before) })
 
 	m, _, _ := newModel(t)
-	m.tester = func(context.Context, string) (provider.Class, error) { return provider.ClassOK, nil }
+	m.tester = logged(func(context.Context, string) (provider.Class, error) { return provider.ClassOK, nil })
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
 	addService(t, m, "wiki", "https://wiki.example.invalid")
 	addCredential(t, m, "reader", "WIKI_ID", "WIKI_SECRET")
