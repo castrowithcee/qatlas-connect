@@ -86,6 +86,9 @@ The member tools call only the member routes of the Public API, as of n8n-io/n8n
   is read and before any request is sent, without naming the project.
 - **Add.** `add` gives an existing user a role through a single relation: nobody is created or invited, and
   there is no email argument. It is not idempotent.
+- **Exclusions.** `add` and `set-role` are refused on a project that holds an excluded workflow or folder, or
+  where that cannot be checked; every new role counts as more rights. `list` and `remove` stay available, see
+  [Exclusions](README.md#exclusions).
 - **Roles.** `role` is one of `project:admin`, `project:editor`, `project:viewer`. `project:personalOwner`
   and instance roles are refused locally.
 - **Output.** `list` returns the members' personal data n8n documents, each text at most 256 characters and

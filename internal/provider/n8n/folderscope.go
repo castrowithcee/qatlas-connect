@@ -262,18 +262,51 @@ func (c *Client) listedFolder(ctx context.Context, op, projectID string, f folde
 	return summarizeFolder(f), true, nil
 }
 
-// refuseExcludedInProject stops the deletion of a project that holds an excluded folder or owns an excluded
-// workflow, or whose folders cannot be read. The refusal names neither.
-func (c *Client) refuseExcludedInProject(ctx context.Context, op, projectID string) error {
-	if err := c.refuseOwnedExcludedWorkflows(ctx, op, projectID); err != nil {
-		return err
+// refuseExcludedInProject stops a change of a project that owns an excluded workflow, with shared also of one an
+// excluded workflow is shared into, that holds an excluded folder, or whose folders cannot be read. The refusal
+// ends with the consequence and names neither object.
+func (c *Client) refuseExcludedInProject(ctx context.Context, op, projectID string, shared bool,
+	consequence string) error {
+	held, err := c.holdsExcludedWorkflow(ctx, op, projectID, shared)
+	if err == nil && !held {
+		held, err = c.holdsExcludedFolder(ctx, op, projectID)
 	}
-	held, err := c.holdsExcludedFolder(ctx, op, projectID)
 	if err == nil && held {
 		err = invalidRequest("the project holds objects outside the targets of this connection, or that " +
-			"cannot be checked, so it cannot be deleted")
+			"cannot be checked, so " + consequence)
 	}
 	return err
+}
+
+// sharedInto reports whether the workflow is owned by or shared into the project, or may be because a share
+// names no project.
+func (w workflowJSON) sharedInto(projectID string) bool {
+	for _, entry := range w.Shared {
+		if id := entry.project(); id == "" || id == projectID {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsExcludedWorkflow reports whether a project owns an excluded workflow, with shared also whether one is
+// shared into it. Each excluded workflow is read once. One that n8n does not know cannot lie in the project;
+// one that reports no owner at all cannot be placed and counts as held.
+func (c *Client) holdsExcludedWorkflow(ctx context.Context, op, projectID string, shared bool) (bool, error) {
+	for _, workflowID := range c.scope.excludedWorkflows {
+		workflow, err := c.fetchWorkflow(ctx, op, workflowID)
+		if err != nil {
+			if failure, ok := err.(*provider.Error); ok && failure.Class == provider.ClassNotFound {
+				continue
+			}
+			return false, err
+		}
+		owners, placed := workflow.ownerProjectIDs()
+		if !placed || contains(owners, projectID) || shared && workflow.sharedInto(projectID) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // holdsExcludedFolder reports whether a project holds an excluded folder, or may because its folders cannot be
