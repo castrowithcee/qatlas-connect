@@ -154,6 +154,10 @@ changed, transferred or deleted only when its owning project is reachable.
 - `projects.delete` of a reachable project that owns an excluded workflow or holds an excluded folder, or whose
   folders cannot be read, is refused, because the tool moves nothing elsewhere and the deletion would remove
   them.
+- `project-members.add` and `.set-role` on a reachable project are refused when it holds an excluded folder, when
+  an excluded workflow is owned by it or shared into it, or when that cannot be checked, because they would give
+  someone rights over it. `project-members.list` and `.remove` stay available. A workflow that lies in an excluded
+  folder of another project and is shared into this one is not detected.
 - `folders.delete` of a folder that holds an excluded folder or workflow is refused, see
   [folders.md](folders.md#deleting-a-folder).
 - The instance-wide tools filter or refuse single calls: `users.delete`, `audit.generate` and

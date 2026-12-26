@@ -96,8 +96,8 @@ var membersList = capability.Descriptor{
 var membersAdd = capability.Descriptor{
 	ID: Provider + ".project-members.add", Version: 1, Title: "Add an n8n project member",
 	Description: "Give one existing n8n user a role in one project of the bound instance. It creates and " +
-		"invites no user; a repeated call is sent again. Only projects inside the project allow-list" +
-		". Offered only where a connection's tools list names it",
+		"invites no user; a repeated call is sent again. Only projects inside the project allow-list " +
+		"that hold no excluded workflow or folder. Offered only where a connection's tools list names it",
 	Tags: []string{"n8n", "projects", "members", "add", "automation"},
 	Risk: memberChangeRisk(capability.EffectUpdate, capability.IdempotencyNonIdempotent), Provider: Provider,
 	RequiresToolAllowList: true,
@@ -118,8 +118,8 @@ var membersAdd = capability.Descriptor{
 var membersSetRole = capability.Descriptor{
 	ID: Provider + ".project-members.set-role", Version: 1, Title: "Change an n8n project member's role",
 	Description: "Set the role of one existing member of one project of the bound instance. Only projects " +
-		"inside the project allow-list" +
-		". Offered only where a connection's tools list names it",
+		"inside the project allow-list that hold no excluded workflow or folder. Offered only where a " +
+		"connection's tools list names it",
 	Tags: []string{"n8n", "projects", "members", "role", "automation"},
 	Risk: memberChangeRisk(capability.EffectUpdate, capability.IdempotencyIdempotent), Provider: Provider,
 	RequiresToolAllowList: true,
@@ -335,6 +335,12 @@ func (c *Client) ListMembers(ctx context.Context, projectID, cursor string, limi
 		Count: len(members)}, nil
 }
 
+// refuseMemberRights stops giving a member rights over an excluded object. A new role counts as more rights,
+// because the current one is not compared.
+func (c *Client) refuseMemberRights(ctx context.Context, op, projectID string) error {
+	return c.refuseExcludedInProject(ctx, op, projectID, true, "the rights of its members cannot be extended")
+}
+
 func invokeMembersAdd(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
 	red *redact.Redactor, raw json.RawMessage) (any, error) {
 	input, err := readMemberArguments("add project member", raw)
@@ -346,6 +352,9 @@ func invokeMembersAdd(ctx context.Context, resolved *config.Resolved, secrets *s
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
+		return nil, err
+	}
+	if err := client.refuseMemberRights(ctx, "add project member", input.ProjectID); err != nil {
 		return nil, err
 	}
 	// One POST with exactly one relation; n8n's own answer carries nothing to re-read.
@@ -369,6 +378,9 @@ func invokeMembersSetRole(ctx context.Context, resolved *config.Resolved, secret
 	}
 	client, err := Open(ctx, resolved, secrets, red)
 	if err != nil {
+		return nil, err
+	}
+	if err := client.refuseMemberRights(ctx, "set project member role", input.ProjectID); err != nil {
 		return nil, err
 	}
 	err = client.change(ctx, "set project member role", http.MethodPatch,

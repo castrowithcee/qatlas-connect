@@ -974,14 +974,14 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID string, body map
 	}
 	workflow, err := c.fetchWorkflow(ctx, op, workflowID)
 	if err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	if err := c.verifyPlacement(op, workflow); err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	wanted, _ := body["parentFolderId"].(string)
 	if err := c.verifyFolderPlacement(ctx, op, *workflow, wanted); err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	return c.updatedOf(ctx, op, *workflow, body)
 }
@@ -1071,14 +1071,14 @@ func (c *Client) SetWorkflowActive(ctx context.Context, workflowID string, activ
 	}
 	workflow, err := c.fetchWorkflow(ctx, op, workflowID)
 	if err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	if workflow.Active != active {
 		return nil, &provider.Error{Class: provider.ClassInvalidResponse, Op: op,
 			Message: "n8n did not report the requested active state after the change" + uncertain}
 	}
 	if err := c.verifyFolderPlacement(ctx, op, *workflow, ""); err != nil {
-		return nil, err
+		return nil, afterChange(err)
 	}
 	detail := detailOf(*workflow)
 	return &detail, nil
