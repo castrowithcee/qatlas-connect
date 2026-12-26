@@ -253,6 +253,14 @@ func (c *Client) get(ctx context.Context, op, path string, query url.Values, out
 // caller is told to read the current state before deciding whether to try again.
 const uncertain = "; this change may have taken effect, read the current state before repeating it"
 
+// afterChange marks a failure that follows an accepted change as uncertain, once.
+func afterChange(err error) error {
+	if failure, ok := err.(*provider.Error); ok && !strings.HasSuffix(failure.Message, uncertain) {
+		failure.Message += uncertain
+	}
+	return err
+}
+
 // change sends one bounded, state-changing request below the Public API root, once, with a JSON body when
 // body is not nil, and decodes the answer into out when out is not nil. It is never retried by this
 // provider; every failure that could mean the request nonetheless reached n8n is marked uncertain instead.

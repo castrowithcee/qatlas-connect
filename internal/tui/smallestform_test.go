@@ -8,11 +8,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/castrowithcee/qatlas-connect/internal/application"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // checkRowsAtTheSmallestSize focuses every row of the open form in turn in the smallest terminal the editor
-// supports: the form stays, with the mark on the row.
+// supports: the form stays, with the mark on the row. A read-only row takes no focus and scrolls into view instead.
 func checkRowsAtTheSmallestSize(t *testing.T, m *Model, where string) {
 	t.Helper()
 	if m.screen != screenForm || len(m.fields) == 0 {
@@ -35,8 +37,68 @@ func checkRowsAtTheSmallestSize(t *testing.T, m *Model, where string) {
 			t.Errorf("%s, row %q: the focused row is not on screen:\n%s", where, f.label, view)
 		}
 	}
+	checkReadOnlyRows(t, m, where)
 	sizedModel(m, navWidth, navHeight)
 }
+
+// checkReadOnlyRows goes through the open form with the keyboard, down to its end and up to its top: each read-only
+// row, which never takes the focus, stands whole on one of the screens on the way.
+func checkReadOnlyRows(t *testing.T, m *Model, where string) {
+	t.Helper()
+	missing := map[string]string{}
+	for i, f := range m.fields {
+		if f.hidden || !f.readOnly {
+			continue
+		}
+		row, _ := m.kitField(f)
+		value := row.Value.Text
+		if row.Hint != "" {
+			value += "(" + m.kitHint(string(m.kitRowID(i))) + ")"
+		}
+		missing[withoutSpace(m.shownLabel(f.label))] = withoutSpace(value)
+	}
+	if len(missing) == 0 {
+		return
+	}
+	m.focus = m.firstEditable()
+	for _, key := range []string{"down", "up"} {
+		for previous := ""; ; press(t, m, key) {
+			view := ansi.Strip(m.render())
+			if view == previous {
+				break
+			}
+			previous = view
+			assertViewFits(t, view, minimumWidth, minimumHeight)
+			for label, value := range unfocusedRows(view) {
+				if want, ok := missing[label]; ok && value == want {
+					delete(missing, label)
+				}
+			}
+		}
+	}
+	for label, value := range missing {
+		t.Errorf("%s, read-only row %q: %q never came into view whole", where, label, value)
+	}
+}
+
+// unfocusedRows are the values in the boxes of a view without the focus by their label, both joined across the
+// wrapped lines and without spaces.
+func unfocusedRows(view string) map[string]string {
+	rows := map[string]string{}
+	label, value := "", ""
+	for _, line := range strings.Split(view, "\n") {
+		if parts := strings.Split(line, "│"); len(parts) > 2 {
+			label += withoutSpace(parts[0])
+			value += withoutSpace(parts[1])
+			rows[label] = value
+		} else {
+			label, value = "", ""
+		}
+	}
+	return rows
+}
+
+func withoutSpace(s string) string { return strings.Join(strings.Fields(s), "") }
 
 // Every row of every form can be reached at the smallest size, in every language.
 func TestEveryFormRowStandsAtTheSmallestSize(t *testing.T) {
@@ -92,6 +154,40 @@ func TestEveryFormRowStandsAtTheSmallestSize(t *testing.T) {
 		} {
 			checkRowsAtTheSmallestSize(t, form.open(t), form.name)
 		}
+	})
+}
+
+// Where an existing payload secret is stored stands whole on every platform.
+func TestTheStorageOfAPayloadSecretStandsAtTheSmallestSize(t *testing.T) {
+	old := platform
+	t.Cleanup(func() { platform = old })
+	eachLanguage(t, func(t *testing.T) {
+		for _, store := range []string{config.CredentialTypeKeyring, config.CredentialTypeVault} {
+			for _, platform = range []string{"linux", "darwin", "windows"} {
+				m := formsBase(t, navWidth, navHeight)
+				m.keyring = keyringUsable
+				cred := m.cfg.Credentials["billing"]
+				cred.Type = store
+				mustNoError(t, m.cfg.SetCredential("billing", cred))
+				openEntryForm(t, m, sectionCredentials, "billing")
+				checkRowsAtTheSmallestSize(t, m, "payload secret in the "+store+" on "+platform)
+			}
+		}
+	})
+}
+
+// The vault settings say whole why they are only shown while a vault process alone holds the vault open.
+func TestTheVaultOfAProcessStandsAtTheSmallestSize(t *testing.T) {
+	eachLanguage(t, func(t *testing.T) {
+		store, dir, _ := newTokenFixture(t)
+		m := openApprovalModel(t, store, dir)
+		sizedModel(m, navWidth, navHeight)
+		m.Update(processAnswer(m, vaultproc.Status{PID: 4100}, nil))
+		openSectionByName(t, m, sectionVault)
+		if !m.vaultProcessOnly() {
+			t.Fatal("the window reads the vault itself")
+		}
+		checkRowsAtTheSmallestSize(t, m, "vault of a process")
 	})
 }
 
