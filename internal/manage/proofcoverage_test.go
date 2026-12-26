@@ -41,6 +41,9 @@ var proofExceptions = map[string]string{
 	"FollowKeyMove":            "it replaces a vault process that holds the vault's earlier key",
 	"ReplaceEarlierKeyProcess": "it replaces a vault process that holds the vault's earlier key",
 	"TestConnection":           "it reads the provider and writes only the entry of the test into the log",
+	"NewRecoveryKey":           "it takes the passphrase itself, which an admin session does not stand in for",
+	"RemoveRecoveryKey":        "it takes the passphrase itself, which an admin session does not stand in for",
+	"ResetPassphrase":          "the recovery key stands in for the forgotten passphrase, and it gives no proof",
 }
 
 // proofByVault carry their proof with the vault: they write only once it says that a person set or gave its

@@ -156,6 +156,7 @@ func run(root *cobra.Command, opts *Options, args []string, stdout, stderr io.Wr
 	if opts.Input != nil {
 		root.SetIn(opts.Input)
 	}
+	redactRecoveryKeys(opts, args)
 	code := opts.program.Execute(args, stdout, stderr)
 	removePlainCopies(root, opts, args, stderr)
 	return code

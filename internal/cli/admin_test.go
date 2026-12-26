@@ -231,6 +231,9 @@ func TestVaultManagementCommandsRequireATerminal(t *testing.T) {
 	for _, args := range [][]string{
 		{"vault", "encrypt"},
 		{"vault", "passphrase"},
+		{"vault", "passphrase", "--recovery-key"},
+		{"vault", "recovery-key", "create"},
+		{"vault", "recovery-key", "remove"},
 		{"vault", "migrate"},
 		{"vault", "approve"},
 		{"config", "rename", "connection", "wiki", "wiki-main"},
@@ -333,8 +336,7 @@ func TestCredentialSetVaultWritesDirectlyAfterTheAdminCheckUnlocks(t *testing.T)
 }
 
 // 'vault passphrase' asks for the vault's current passphrase only once: its own prompt is the admin check's
-// passphrase question, so requireAdminTerminal alone gates it, not the full requireAdmin a double-prompt run
-// would otherwise produce.
+// passphrase question, not the full requireAdmin a double-prompt run would otherwise produce.
 func TestVaultPassphraseAsksTheCurrentOneOnlyOnce(t *testing.T) {
 	dir := vaultCredentialFixture(t)
 	v := vault.New(dir)

@@ -21,6 +21,8 @@ type Status struct {
 	// KeyStale reports an encrypted vault that still has an X25519 key, which the next unlock with the
 	// passphrase moves to a hybrid post-quantum key.
 	KeyStale bool
+	// RecoveryKey reports a vault that has a recovery key.
+	RecoveryKey bool
 	// ApprovalsMissing reports a vault without approvals; see Vault.ApprovalsMissing.
 	ApprovalsMissing bool
 }
@@ -33,7 +35,8 @@ func (v *Vault) Status() (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	st := Status{State: kst.State, Dir: v.dir, Pending: kst.Pending, KeyStale: kst.Key == kitvault.KeyStale}
+	st := Status{State: kst.State, Dir: v.dir, Pending: kst.Pending, KeyStale: kst.Key == kitvault.KeyStale,
+		RecoveryKey: kst.RecoveryKey != kitvault.KeyAbsent}
 	// Only an explanation: a file that cannot be checked leaves it out rather than failing the status.
 	st.ApprovalsMissing, _ = v.approvalsMissing(kst)
 	switch kst.State {

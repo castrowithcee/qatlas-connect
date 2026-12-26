@@ -20,8 +20,8 @@ const (
 
 // earlierNames are the files and the directory of an encrypted vault, everything its key belongs to.
 func earlierNames() []string {
-	return []string{keyFile, bridgeFile, previousFile, machineKeyFile, recipientFile, secretsFile, pendingDir,
-		approvalsFile, tokensFile, settingsFile}
+	return []string{keyFile, bridgeFile, previousFile, machineKeyFile, RecoveryKeyFile, recipientFile, secretsFile,
+		pendingDir, approvalsFile, tokensFile, settingsFile}
 }
 
 // EarlierVaults returns the directories below the vault directory that Encrypt moved the files of an earlier
@@ -68,7 +68,7 @@ func (v *Vault) setAside() error {
 		return err
 	}
 	if len(names) > 0 {
-		// The machine key goes as on a lock: the vault set aside opens with its passphrase alone.
+		// The machine key goes as on a lock: the vault set aside opens for a person alone.
 		if err := v.RemoveMachineKey(); err != nil && !errors.Is(err, errMachineKeyPlace) {
 			return err
 		}
