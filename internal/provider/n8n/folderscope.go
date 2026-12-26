@@ -346,18 +346,22 @@ func (c *Client) holdsExcludedFolder(ctx context.Context, op, projectID string) 
 	return false, nil
 }
 
-// maxSharedLookupPages bounds the workflow pages read to place what is shared into one project.
-const maxSharedLookupPages = 50
+// maxSharedLookupPages bounds the workflow pages read to place what is shared into one project. The pages are
+// small because n8n sends every workflow whole, and a page over the response limit refuses the call.
+const (
+	maxSharedLookupPages = 200
+	sharedLookupLimit    = 25
+)
 
 // sharesFromExcludedFolder reports whether a workflow another project owns is shared into the project out of an
 // excluded folder, or may be because it cannot be placed or the list cannot be read to its end. Workflows the
-// project owns are left to holdsExcludedFolder. The page size keeps whole workflows inside the response limit.
+// project owns are left to holdsExcludedFolder.
 func (c *Client) sharesFromExcludedFolder(ctx context.Context, op, projectID string) (bool, error) {
 	if len(c.scope.excludedFolders) == 0 {
 		return false, nil
 	}
 	query := url.Values{"projectId": {projectID}, "includeParentFolder": {"true"},
-		"limit": {strconv.Itoa(defaultListLimit)}}
+		"excludePinnedData": {"true"}, "limit": {strconv.Itoa(sharedLookupLimit)}}
 	for i := 0; i < maxSharedLookupPages; i++ {
 		var page workflowsPageJSON
 		if err := c.get(ctx, op, "/workflows", query, &page, maxResponseBytes); err != nil {

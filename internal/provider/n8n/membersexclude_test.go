@@ -91,6 +91,7 @@ func (s *sharingInstance) handle(r *http.Request) (*http.Response, error) {
 	case strings.HasSuffix(r.URL.Path, "/workflows"):
 		query := r.URL.Query()
 		if query.Get("projectId") != ownProject || query.Get("includeParentFolder") != "true" ||
+			query.Get("excludePinnedData") != "true" || query.Get("limit") != "25" ||
 			(query.Get("cursor") != "") != (s.listed > 0) {
 			s.bad = append(s.bad, query.Encode())
 		}
