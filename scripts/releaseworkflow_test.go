@@ -12,15 +12,14 @@ import (
 )
 
 type releaseJob struct {
-	Needs       yaml.Node         `yaml:"needs"`
+	Needs       string            `yaml:"needs"`
 	If          string            `yaml:"if"`
 	Uses        string            `yaml:"uses"`
 	Permissions map[string]string `yaml:"permissions"`
 	With        map[string]string `yaml:"with"`
 	Secrets     map[string]string `yaml:"secrets"`
 	Steps       []struct {
-		Uses string `yaml:"uses"`
-		Run  string `yaml:"run"`
+		Run string `yaml:"run"`
 	} `yaml:"steps"`
 }
 
@@ -60,19 +59,6 @@ func (j releaseJob) run() string {
 	return strings.Join(scripts, "\n")
 }
 
-// needs returns the jobs a job waits for, written as one name or as a list.
-func (j releaseJob) needs(t *testing.T) []string {
-	t.Helper()
-	var list []string
-	if j.Needs.Kind == yaml.ScalarNode {
-		return []string{j.Needs.Value}
-	}
-	if err := j.Needs.Decode(&list); err != nil {
-		t.Fatal(err)
-	}
-	return list
-}
-
 // TestReleaseWorkflowTrigger pins the only way to a release: a manual start that is a dry run by default, no
 // write access by default and no cancelling of a running release.
 func TestReleaseWorkflowTrigger(t *testing.T) {
@@ -94,9 +80,8 @@ func TestReleaseWorkflowTrigger(t *testing.T) {
 	}
 }
 
-// TestReleaseWorkflowWriters pins that only the tag job and the kit's release may write contents, that the tag
-// job runs no project code, creates an annotated tag and never moves one, and that no run script interpolates
-// an expression.
+// TestReleaseWorkflowWriters pins that only the kit's release may write, so the gate cannot tag, and that no
+// run script interpolates an expression.
 func TestReleaseWorkflowWriters(t *testing.T) {
 	wf := loadReleaseWorkflow(t)
 	var writers []string
@@ -114,47 +99,24 @@ func TestReleaseWorkflowWriters(t *testing.T) {
 			t.Errorf("job %s interpolates an expression into a run script", name)
 		}
 	}
-	slices.Sort(writers)
-	if !slices.Equal(writers, []string{"release", "tag"}) {
-		t.Errorf("jobs with write access = %v, want [release tag]", writers)
-	}
-	tag := wf.Jobs["tag"]
-	for _, step := range tag.Steps {
-		if step.Uses != "" {
-			t.Errorf("the tag job must run no action, found %s", step.Uses)
-		}
-	}
-	run := tag.run()
-	if !strings.Contains(run, "/git/tags") || !strings.Contains(run, "--method POST \"repos/$GITHUB_REPOSITORY/git/refs\"") {
-		t.Error("the tag job must create an annotated tag and its ref")
-	}
-	for _, forbidden := range []string{"PATCH", "DELETE", "force", "go run", "scripts/"} {
-		if strings.Contains(run, forbidden) {
-			t.Errorf("the tag job contains %q", forbidden)
-		}
+	if !slices.Equal(writers, []string{"release"}) {
+		t.Errorf("jobs with write access = %v, want [release]", writers)
 	}
 }
 
-// TestReleaseWorkflowOrder pins gate, trial build, tag, release: a failed build never spends a version, and a
-// dry run tags nothing.
+// TestReleaseWorkflowOrder pins gate, release: without a successful gate nothing is built, signed or tagged.
+// A condition on either job could run it after a failure, so neither has one.
 func TestReleaseWorkflowOrder(t *testing.T) {
 	wf := loadReleaseWorkflow(t)
-	if got := slices.Sorted(maps.Keys(wf.Jobs)); !slices.Equal(got, []string{"build", "gate", "release", "tag"}) {
+	if got := slices.Sorted(maps.Keys(wf.Jobs)); !slices.Equal(got, []string{"gate", "release"}) {
 		t.Fatalf("jobs = %v", got)
 	}
-	for job, want := range map[string][]string{"build": {"gate"}, "tag": {"gate", "build"}, "release": {"gate", "tag"}} {
-		if got := wf.Jobs[job].needs(t); !slices.Equal(got, want) {
-			t.Errorf("job %s needs %v, want %v", job, got, want)
-		}
+	if got := wf.Jobs["release"].Needs; got != "gate" {
+		t.Errorf("job release needs %q, want gate", got)
 	}
-	for job, want := range map[string]string{
-		"gate":    "",
-		"build":   "${{ !inputs.dry_run }}",
-		"tag":     "${{ !inputs.dry_run }}",
-		"release": "${{ !cancelled() && needs.gate.result == 'success' && (inputs.dry_run || needs.tag.result == 'success') }}",
-	} {
-		if got := wf.Jobs[job].If; got != want {
-			t.Errorf("job %s runs if %q, want %q", job, got, want)
+	for name, job := range wf.Jobs {
+		if job.If != "" {
+			t.Errorf("job %s runs if %q, want no condition", name, job.If)
 		}
 	}
 	if !strings.Contains(wf.Jobs["gate"].run(), "go run ./cmd/releasegate") {
@@ -162,8 +124,7 @@ func TestReleaseWorkflowOrder(t *testing.T) {
 	}
 }
 
-// TestReleaseWorkflowKit pins the reusable workflow to a full commit, the names handed to it and the same names
-// in the trial build.
+// TestReleaseWorkflowKit pins the reusable workflow to a full commit and what is handed to it.
 func TestReleaseWorkflowKit(t *testing.T) {
 	wf := loadReleaseWorkflow(t)
 	release := wf.Jobs["release"]
@@ -174,20 +135,13 @@ func TestReleaseWorkflowKit(t *testing.T) {
 	want := map[string]string{
 		"program": "qconnect", "namespace": releaseNamespace, "signature-asset": releaseSignature, "environment": "release",
 		"dry-run": "${{ inputs.dry_run }}", "version": "${{ needs.gate.outputs.version }}",
-		"commit": "${{ !inputs.dry_run && needs.gate.outputs.commit || '' }}",
+		"commit":  "${{ !inputs.dry_run && needs.gate.outputs.commit || '' }}",
+		"set-tag": "true", "verified-commit": "${{ needs.gate.outputs.commit }}",
 	}
 	if !maps.Equal(release.With, want) {
 		t.Errorf("release with = %v, want %v", release.With, want)
 	}
 	if secrets := map[string]string{"RELEASE_SIGNING_KEY": "${{ secrets.RELEASE_SIGNING_KEY }}"}; !maps.Equal(release.Secrets, secrets) {
 		t.Errorf("release secrets = %v", release.Secrets)
-	}
-	for _, arg := range []string{
-		"qatlas-kit/cmd/releasebuild", "-config release.json", "-program qconnect", "-namespace " + releaseNamespace,
-		"-signature-asset " + releaseSignature, "-allowed-signers .github/release-allowed-signers",
-	} {
-		if !strings.Contains(wf.Jobs["build"].run(), arg) {
-			t.Errorf("the trial build lacks %q", arg)
-		}
 	}
 }

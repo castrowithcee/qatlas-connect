@@ -1,10 +1,9 @@
 # Started by hand; starting it is the release approval for exactly that version. The only way to a release tag:
-# the gate job refuses unless the final check of exactly this commit on main succeeded, the build job builds
-# every target once as a trial, and only then the tag job tags the commit. The kit workflow verifies, builds,
-# signs and publishes the tagged commit. A failure after the tag spends the version: the tag stays, and only
-# the failed jobs of the same run can be started again. A dry run verifies and builds, but neither signs nor
-# tags nor publishes; the kit workflow then builds the newest commit of the branch. A release vX.Y.Z goes on
-# the commit of its tested prerelease, given as commit, without a new final check.
+# the gate job refuses unless the final check of exactly this commit on main succeeded. The kit workflow then
+# verifies and builds every target, signs after the approval and only then sets the tag and publishes. A failed
+# build or a refused approval spends no version. A dry run verifies and builds, but neither signs nor tags nor
+# publishes; the kit workflow then builds the newest commit of the branch. A release vX.Y.Z goes on the commit
+# of its tested prerelease, given as commit, without a new final check.
 name: Release
 run-name: ${{ inputs.dry_run && 'Dry run' || 'Release' }} ${{ inputs.version }}
 
@@ -89,68 +88,13 @@ jobs:
         if: failure() && steps.guard.outputs.reason == 'unreadable'
         run: exit 1
 
-  # A trial build of every target before the tag, with the command and names of the release job: a commit that
-  # does not build never gets a tag. The release job builds the same in a dry run, so it is left out there.
-  build:
-    needs: gate
-    if: ${{ !inputs.dry_run }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ needs.gate.outputs.commit }}
-          persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version-file: go.mod
-          cache: true
-      # The tag does not exist yet, so the build takes its timestamp from the commit.
-      - name: Build all targets
-        env:
-          VERSION: ${{ needs.gate.outputs.version }}
-        run: |
-          set -euo pipefail
-          SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
-          export SOURCE_DATE_EPOCH
-          go run github.com/castrowithcee/qatlas-kit/cmd/releasebuild \
-            -config release.json -program qconnect -namespace qatlas-connect-release \
-            -signature-asset checksums.txt.qconnect.sig -allowed-signers .github/release-allowed-signers \
-            -releases-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" -version "$VERSION" -out "$RUNNER_TEMP/trial"
-
-  # Checks out and runs no project code. Creating the ref fails if the tag appeared since the gate, so an
-  # existing tag is never moved.
-  tag:
-    needs: [gate, build]
-    if: ${{ !inputs.dry_run }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - name: Create the annotated tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.gate.outputs.version }}
-          COMMIT: ${{ needs.gate.outputs.commit }}
-        run: |
-          set -euo pipefail
-          tag_sha=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" \
-            -f "tag=$VERSION" -f "message=Release $VERSION" -f "object=$COMMIT" -f type=commit \
-            -f "tagger[name]=github-actions[bot]" \
-            -f "tagger[email]=41898282+github-actions[bot]@users.noreply.github.com" \
-            -f "tagger[date]=$(date -u +%Y-%m-%dT%H:%M:%SZ)" --jq .sha)
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=$tag_sha"
-
   # The only part that signs: the kit workflow hands the key to a job in the environment release that runs no
   # project code. The deployment rules of that environment are checked against the ref of the run, which is main,
-  # not the tag, so a rule that allows only tags v* would refuse it.
+  # not the tag, so a rule that allows only tags v* would refuse it. The gate has proved the tests of its commit,
+  # so verified-commit skips them when the kit releases that very commit.
   release:
-    needs: [gate, tag]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && (inputs.dry_run || needs.tag.result == 'success') }}
-    uses: castrowithcee/qatlas-kit/.github/workflows/release.yml@4baf9b2b617b1c0fda08d43285a38a2430ccf793 # v0.58.0
+    needs: gate
+    uses: castrowithcee/qatlas-kit/.github/workflows/release.yml@43be18bc06159dd2fc97c68e174697690f166d98 # v0.62.0
     permissions:
       contents: write
     with:
@@ -161,5 +105,7 @@ jobs:
       dry-run: ${{ inputs.dry_run }}
       version: ${{ needs.gate.outputs.version }}
       commit: ${{ !inputs.dry_run && needs.gate.outputs.commit || '' }}
+      set-tag: true
+      verified-commit: ${{ needs.gate.outputs.commit }}
     secrets:
       RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
