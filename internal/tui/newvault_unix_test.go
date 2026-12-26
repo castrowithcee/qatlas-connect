@@ -95,7 +95,9 @@ func saveFirstSecret(t *testing.T, route func(*testing.T, string) *Model) (*Mode
 	if m.screen != screenVaultOffer {
 		t.Fatalf("screen %v, error %q, want the prompt for the passphrase", m.screen, m.fail)
 	}
-	typeFirstPassphrase(t, m)
+	if typeFirstPassphrase(t, m) == "" {
+		t.Fatalf("no recovery key was shown: %q", m.fail)
+	}
 	if m.fail != "" || m.vaultBusy || m.busy != "" {
 		t.Fatalf("after the save: error %q, busy %v %q", m.fail, m.vaultBusy, m.busy)
 	}
@@ -162,7 +164,7 @@ func TestAFailedFirstSecretLeavesNoHandOff(t *testing.T) {
 	if m.fail == "" || vaultStateIn(t, dir) != vault.StateAbsent {
 		t.Fatalf("error %q, vault %v, want a refused save and no vault", m.fail, vaultStateIn(t, dir))
 	}
-	if m.newVault {
+	if m.newVault != "" {
 		t.Error("a hand-off still waits for a vault that was not created")
 	}
 }

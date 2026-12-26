@@ -23,9 +23,9 @@ import (
 
 // funcReads change nothing on disk and hand out no secret.
 var funcReads = []string{
-	"AdminRequired", "AdminTimeout", "BeginAdmin", "BuildConnectionCandidate", "CertificateConsentFor",
+	"AdminRequired", "AdminTimeout", "BeforeFirstSecret", "BeginAdmin", "BuildConnectionCandidate", "CertificateConsentFor",
 	"ConnectionCandidate.MissingSecret", "ConnectionCandidate.StoresSecrets", "Consent.Deadline", "Consent.Link",
-	"CredentialLeftovers", "HeldInVault", "KeepUnlocked", "MaxUnlock", "NeedsPassphraseOffer", "NewKeyHold",
+	"CredentialLeftovers", "FirstSecret.Expected", "FirstSecret.Made", "HeldInVault", "KeepUnlocked", "MaxUnlock", "NeedsPassphraseOffer", "NewKeyHold",
 	"ReadOpenApprovals", "RenameFindings", "RoleState", "SettingsTakeover.Ask", "SnapshotApprovals", "VaultKept",
 	"VaultMissing", "VaultRolesOf", "VaultStateOf",
 }

@@ -375,7 +375,7 @@ func TestRunTerminalAdminWithoutCoupledSession(t *testing.T) {
 	stdinR, stdinW := io.Pipe()
 	t.Cleanup(func() { stdinW.Close() })
 	stderr := &syncBuffer{}
-	go runTerminalAdmin(ctx, stdinR, stderr, srv)
+	go runTerminalAdmin(ctx, stdinR, stderr, srv, nil)
 
 	if _, err := stdinW.Write([]byte("\n")); err != nil {
 		t.Fatalf("write to stdin pipe: %v", err)
@@ -385,14 +385,19 @@ func TestRunTerminalAdminWithoutCoupledSession(t *testing.T) {
 }
 
 // TestRunTerminalAdminWrongPassphrase confirms a wrong passphrase on the terminal path is reported as
-// exactly that, distinct from the generic refusal every other failure still gets.
+// exactly that, distinct from the generic refusal every other failure still gets, and with the way out where the
+// vault has a recovery key.
 func TestRunTerminalAdminWrongPassphrase(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(vaultCredentialConfig), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	if err := vault.New(dir).Encrypt(webAdminSyntheticPassphrase); err != nil {
+	v := vault.New(dir)
+	if err := v.Encrypt(webAdminSyntheticPassphrase); err != nil {
 		t.Fatalf("Encrypt: %v", err)
+	}
+	if _, err := v.NewRecoveryKey(webAdminSyntheticPassphrase); err != nil {
+		t.Fatalf("NewRecoveryKey: %v", err)
 	}
 
 	srv, err := web.New(func(*config.Config) web.Overview { return web.Overview{} }, vault.New(dir), nil, nil, nil, nil)
@@ -419,13 +424,13 @@ func TestRunTerminalAdminWrongPassphrase(t *testing.T) {
 	stdinR, stdinW := io.Pipe()
 	t.Cleanup(func() { stdinW.Close() })
 	stderr := &syncBuffer{}
-	go runTerminalAdmin(ctx, stdinR, stderr, srv)
+	go runTerminalAdmin(ctx, stdinR, stderr, srv, v)
 
 	if _, err := stdinW.Write([]byte("\n")); err != nil {
 		t.Fatalf("write to stdin pipe: %v", err)
 	}
 
-	waitForOutput(t, stderr, "wrong passphrase")
+	waitForOutput(t, stderr, "wrong passphrase; if you forgot it, 'qconnect vault passphrase --recovery-key'")
 }
 
 // postAdminForm posts the admin passphrase form the way a real browser would: with the Origin header a

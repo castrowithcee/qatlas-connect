@@ -49,7 +49,7 @@ func TestFirstStartLeadsToTheVaultPage(t *testing.T) {
 	if page.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("the vault page may be cached")
 	}
-	for _, want := range []string{"cannot be recovered", `type="password" name="passphrase"`,
+	for _, want := range []string{"recovery key", "If you lose both", `type="password" name="passphrase"`,
 		`name="passphrase_confirm" autocomplete="new-password"`, ">Later</a>"} {
 		if !strings.Contains(page.Body.String(), want) {
 			t.Errorf("page lacks %q", want)

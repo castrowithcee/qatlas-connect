@@ -1,4 +1,5 @@
-// The first start without a vault: a short introduction, the new passphrase, then the guided setup.
+// The first start without a vault: a short introduction, the new passphrase, its recovery key, then the guided
+// setup.
 package tui
 
 import (
@@ -79,8 +80,8 @@ func (m *Model) beneathVaultPrompt() screen {
 }
 
 func (m *Model) firstVaultAsk() ask {
-	return ask{title: tFirstVaultTitle, question: tr(tFirstVaultIntro), consequence: tr(tFirstVaultForgotten),
-		irreversible: true, keep: actEnter,
+	return ask{title: tFirstVaultTitle, question: tr(tFirstVaultIntro), consequence: tr(tFirstVaultProtected),
+		details: []kittui.DialogLine{{Text: tr(tFirstVaultRecovery)}, {Text: tr(tFirstVaultLost), Style: kittui.StyleWarn}}, keep: actEnter,
 		answers: []kittui.Answer{{Action: actEnter, Label: hintLabelID("{enter} continue")},
 			{Action: actBack, Label: hintLabelID("{back} later")}}}
 }
@@ -108,8 +109,8 @@ func (m *Model) leaveFirstVault() tea.Cmd {
 	return nil
 }
 
-// createFirstVault makes the vault as a command, hands it to a vault process (see handleVaultAction) and offers
-// the guided setup, unless the person moved on.
+// createFirstVault makes the vault as a command, shows its recovery key, hands it to a vault process (see
+// handleVaultAction) and offers the guided setup, unless the person moved on.
 func (m *Model) createFirstVault(passphrase string) tea.Cmd {
 	v := m.secrets.Vault()
 	m.vaultBusy = true
@@ -121,6 +122,6 @@ func (m *Model) createFirstVault(passphrase string) tea.Cmd {
 		if err != nil {
 			return vaultActionMsg{action: vaultActionCreate, err: err}
 		}
-		return vaultActionMsg{action: vaultActionCreate, proof: proof, next: next}
+		return vaultActionMsg{action: vaultActionCreate, proof: proof, passphrase: passphrase, next: next}
 	}
 }

@@ -3,14 +3,11 @@
 package web
 
 import (
-	"errors"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -36,8 +33,8 @@ func TestCreateFirstVaultHandsItToAVaultProcess(t *testing.T) {
 	cookie, csrf := coupleAndApprove(t, s, nil)
 	rec := s.postForm(t, firstVaultPath, s.addr, cookie, "http://"+s.addr, csrf,
 		firstVaultForm(syntheticPassphrase, syntheticPassphrase))
-	if rec.Code != http.StatusSeeOther || savedLocation(rec) != s.path("/connections/new") {
-		t.Fatalf("create = %d %q, want the guided setup", rec.Code, rec.Header().Get("Location"))
+	if _, next := keepRecoveryKey(t, s, cookie, csrf, rec.Header()); next != s.path("/connections/new") {
+		t.Fatalf("after the recovery key comes %q, want the guided setup", next)
 	}
 	const want = "no vault process started"
 	if page := s.request(t, http.MethodGet, "/", s.addr, cookie, nil).Body.String(); !strings.Contains(page, want) {
@@ -52,47 +49,16 @@ func TestCreateFirstVaultHandsItToAVaultProcess(t *testing.T) {
 // stays, and the page of the save says that calls find the vault locked.
 func TestAVaultMadeByAFirstSecretIsHandedToAVaultProcess(t *testing.T) {
 	const want = "no vault process started"
-	for _, tt := range []struct {
-		name, target, credential string
-		form                     func(t *testing.T, s *Server, cookie *http.Cookie) url.Values
-	}{
-		{"credential", "/credentials/new", "book-reader", func(t *testing.T, s *Server, cookie *http.Cookie) url.Values {
-			page := s.request(t, http.MethodGet, "/credentials/new?provider=book", s.addr, cookie, nil).Body.String()
-			return url.Values{"provider": {"book"}, "name": {"book-reader"}, "storage": {"vault"},
-				"cfgver": {extractHiddenValue(t, page, "cfgver")}, "secret_token-id": {"book-id"}, "secret_token-secret": {"book-secret"}}
-		}},
-		{"role", "/credentials/stored/role", "stored", func(t *testing.T, s *Server, cookie *http.Cookie) url.Values {
-			page := s.request(t, http.MethodGet, "/credentials/stored", s.addr, cookie, nil).Body.String()
-			return url.Values{"role": {"token-id"}, "value": {"book-id"}, "cfgver": {extractHiddenValue(t, page, "cfgver")}}
-		}},
-		{"payload", "/credentials/new/payload", "shared", func(t *testing.T, s *Server, cookie *http.Cookie) url.Values {
-			return payloadCreateForm(t, s, cookie, url.Values{"storage": {"vault"}})
-		}},
-		{"connection", "/connections/new/review", "book-reader", createBookConnForm},
-	} {
+	for _, tt := range firstSecretForms {
 		t.Run(tt.name, func(t *testing.T) {
 			v := vaultWithoutHandOff(t)
-			s, store, _, _ := newConnectionTestServer(t, v)
-			cfg, err := store.Load()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := errors.Join(cfg.SetCredential("stored", config.Credential{Provider: "book", Type: config.CredentialTypeVault}),
-				store.Save(cfg)); err != nil {
-				t.Fatal(err)
-			}
-			cookie, csrf := coupleAndApprove(t, s, nil)
-			form := tt.form(t, s, cookie)
-			form.Set("vault_passphrase", syntheticPassphrase)
-			form.Set("vault_passphrase_confirm", syntheticPassphrase)
-			rec := s.postForm(t, tt.target, s.addr, cookie, "http://"+s.addr, csrf, form)
-			if rec.Code != http.StatusSeeOther {
-				t.Fatalf("save = %d, body: %s", rec.Code, rec.Body.String())
-			}
+			s, cookie, csrf := firstSecretServer(t, v)
+			rec := s.postForm(t, tt.target, s.addr, cookie, "http://"+s.addr, csrf, withFirstPassphrase(tt.form(t, s, cookie)))
+			_, next := keepRecoveryKey(t, s, cookie, csrf, rec.Header())
 			if held, err := v.HasEntry(tt.credential); err != nil || !held {
 				t.Fatalf("HasEntry() = %v, %v, want the first secret stored", held, err)
 			}
-			page := s.request(t, http.MethodGet, rec.Header().Get("Location"), s.addr, cookie, nil).Body.String()
+			page := s.request(t, http.MethodGet, next, s.addr, cookie, nil).Body.String()
 			if !strings.Contains(page, want) {
 				t.Errorf("the page of the save does not say that %s:\n%s", want, page)
 			}

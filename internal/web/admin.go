@@ -99,6 +99,12 @@ func (s *Server) touchAdminIfActive() {
 // without a coupled session already in place, whatever the passphrase.
 func (s *Server) VerifyAndGrantAdmin(passphrase string) error {
 	s.enforceVaultRule(context.Background())
+	return s.grantAdmin(passphrase)
+}
+
+// grantAdmin is VerifyAndGrantAdmin without the check of the vault key, which a caller holding s.writeMu must not
+// wait for.
+func (s *Server) grantAdmin(passphrase string) error {
 	s.mu.Lock()
 	if !s.sessionSet {
 		s.mu.Unlock()

@@ -131,3 +131,67 @@ func assertUntouched(t *testing.T, dir string, before map[string]string) {
 		}
 	}
 }
+
+// The first secret needs a recovery key also where an earlier vault left files behind, and none where another
+// program made the vault and its key meanwhile.
+func TestFirstSecretTellsWhoMadeTheVault(t *testing.T) {
+	for name, tt := range map[string]struct {
+		before, during func(t *testing.T, v *vault.Vault)
+		made, needsKey bool
+	}{
+		"nothing stored": {},
+		"stored":         {during: createForTest, made: true, needsKey: true},
+		"files left behind": {before: func(t *testing.T, v *vault.Vault) {
+			writeLeftOver(t, v, "secrets.age")
+			writeLeftOver(t, v, vault.RecoveryKeyFile)
+		}, during: func(t *testing.T, v *vault.Vault) {
+			offer := func(string) (string, error) { return firstVaultPassphrase, nil }
+			if err := v.Set("book", "token", "synthetic", offer); err != nil {
+				t.Fatal(err)
+			}
+		}, made: true, needsKey: true},
+		"another program": {during: func(t *testing.T, v *vault.Vault) {
+			createForTest(t, v)
+			if _, err := v.NewRecoveryKey(firstVaultPassphrase); err != nil {
+				t.Fatal(err)
+			}
+		}, made: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tt.before != nil {
+				tt.before(t, vault.New(dir))
+			}
+			first := BeforeFirstSecret(vault.New(dir))
+			if !first.Expected() {
+				t.Fatal("Expected() = false without a vault")
+			}
+			if tt.during != nil {
+				tt.during(t, vault.New(dir))
+			}
+			if made, needsKey := first.Made(); made != tt.made || needsKey != tt.needsKey {
+				t.Errorf("Made() = %v, %v, want %v, %v", made, needsKey, tt.made, tt.needsKey)
+			}
+			if tt.made && BeforeFirstSecret(vault.New(dir)).Expected() {
+				t.Error("Expected() = true with a vault")
+			}
+		})
+	}
+}
+
+func createForTest(t *testing.T, v *vault.Vault) {
+	t.Helper()
+	if _, err := CreateVault(v, firstVaultPassphrase); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeLeftOver(t *testing.T, v *vault.Vault, name string) {
+	t.Helper()
+	if err := os.MkdirAll(v.Dir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(v.Dir(), name), []byte("left over"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
