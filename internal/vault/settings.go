@@ -361,6 +361,10 @@ func (v *Vault) changeSettings(change func(current Settings, trusted bool) Setti
 		return err
 	}
 	defer unlock()
+	// Nothing is sealed for a key that is gone, such as that of a vault another process started over.
+	if err := v.refresh(); err != nil {
+		return err
+	}
 	before, readErr := ReadSettings(v.dir, key)
 	settings := change(before, readErr == nil)
 	if err := settings.Validate(); err != nil {

@@ -235,7 +235,7 @@ func (v *Vault) unlock(passphrase string) (merged int, err error) {
 	v.merged.Store(0)
 	admin, err := proofOf(v.kv, passphrase)
 	if err != nil {
-		return 0, mapDocumentErr(err)
+		return 0, v.explainMove(mapDocumentErr(err))
 	}
 	v.setAdmin(admin)
 	v.proven.Store(true)
@@ -259,8 +259,11 @@ func (v *Vault) create(passphrase, name, credentialID, role, value string) (func
 		return nil, err
 	}
 	defer clear(data)
-	kitUndo, err := v.kv.CreateWithUndo(passphrase, data)
-	if err != nil {
+	var kitUndo func() error
+	if err := v.finishingMove(func() (err error) {
+		kitUndo, err = v.kv.CreateWithUndo(passphrase, data)
+		return err
+	}); err != nil {
 		return nil, mapDocumentErr(err)
 	}
 	v.authorize(passphrase)

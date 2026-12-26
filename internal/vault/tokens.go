@@ -189,6 +189,10 @@ func (v *Vault) changeTokens(change func(tokens []Token) ([]Token, error)) error
 		return err
 	}
 	defer unlock()
+	// Nothing is sealed for a key that is gone, such as that of a vault another process started over.
+	if err := v.refresh(); err != nil {
+		return err
+	}
 	tokens, err := v.loadTokens()
 	if err != nil {
 		return err

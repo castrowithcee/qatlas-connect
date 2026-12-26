@@ -41,7 +41,8 @@ func newVaultRecoveryKeyCommand(opts *Options) *cobra.Command {
 			Use:   "remove",
 			Short: "Remove the recovery key",
 			Long: "Asks for the vault's passphrase and removes the recovery key, which opens nothing any more. After\n" +
-				"that a forgotten passphrase loses every secret in the vault.",
+				"that a forgotten passphrase loses every secret in the vault, and only 'qconnect vault start-over' helps,\n" +
+				"which begins with an empty one.",
 			Args: noArgs,
 			RunE: func(c *cobra.Command, _ []string) error { return runVaultRecoveryKeyRemove(c, opts) },
 		},

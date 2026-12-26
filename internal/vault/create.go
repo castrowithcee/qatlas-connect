@@ -6,11 +6,14 @@ import (
 )
 
 // Missing reports that nothing of a vault exists. A file left of one, such as a document whose key is gone,
-// counts as a vault, so that it is never written over.
+// counts as a vault, so that it is never written over; what an interrupted StartOver began to write does not.
 func (v *Vault) Missing() (bool, error) {
 	state, err := v.State()
 	if err != nil || state != StateAbsent {
 		return false, err
+	}
+	if v.createCutShort(v.earlierPart()) {
+		return true, nil
 	}
 	for _, name := range earlierNames() {
 		_, err := os.Lstat(filepath.Join(v.dir, name))
@@ -43,7 +46,7 @@ func (v *Vault) createEmpty(passphrase string) error {
 	if err != nil {
 		return err
 	}
-	if err := v.kv.Create(passphrase, data); err != nil {
+	if err := v.finishingMove(func() error { return v.kv.Create(passphrase, data) }); err != nil {
 		return err
 	}
 	v.authorize(passphrase)

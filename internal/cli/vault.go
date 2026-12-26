@@ -54,8 +54,9 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 			"encrypt' and 'vault passphrase' set and change the passphrase; 'vault migrate' carries the entries\n" +
 			"of an old plaintext credentials.yaml, which resolves no secret, into the vault and offers to remove it.\n\n" +
 			"A forgotten passphrase is replaced with the recovery key: 'vault recovery-key create' makes one and\n" +
-			"shows it once, and 'vault passphrase --recovery-key' sets a new passphrase with it. Without one, a\n" +
-			"forgotten passphrase loses every secret in the vault.\n\n" +
+			"shows it once, and 'vault passphrase --recovery-key' sets a new passphrase with it. Without either,\n" +
+			"nobody can open the vault, and its secrets are lost: 'vault start-over' then begins with an empty\n" +
+			"vault and keeps the old one, still encrypted, in a folder of its own.\n\n" +
 			"'qconnect credential set', 'qconnect credential delete', and every 'vault' command but status,\n" +
 			"unlock, and lock manage a credential or the vault, keyring credentials included, and run only from an\n" +
 			"interactive terminal; where the vault is encrypted they ask for its passphrase there too, once per\n" +
@@ -296,7 +297,7 @@ func newVaultCommand(opts *Options, reg *capability.Registry) *cobra.Command {
 	approve.Flags().StringArrayVar(&connectionNames, "connection", nil,
 		"approve only this connection, repeated per connection; the default approves every open one")
 
-	cmd.AddCommand(status, unlock, lock, serve, encrypt, newVaultPassphraseCommand(opts),
+	cmd.AddCommand(status, unlock, lock, serve, encrypt, newVaultPassphraseCommand(opts), newVaultStartOverCommand(opts),
 		newVaultRecoveryKeyCommand(opts), migrate, approve, newVaultTokenCommand(opts, reg),
 		newVaultHandoverCommand(opts), newVaultSettingsCommand(opts), newVaultLogsCommand(opts))
 	return cmd
