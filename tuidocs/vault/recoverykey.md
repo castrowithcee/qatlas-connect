@@ -1,12 +1,12 @@
 ---
-title: Keep the recovery key
+title: The recovery key
 order: 5
-keywords: [recovery key, forgotten passphrase, write down, keep, new passphrase]
-screens: [dialog:RecoveryTitle]
+keywords: [recovery key, forgotten passphrase, write down, keep, create, replace, remove, new passphrase]
+screens: [dialog:RecoveryTitle, dialog:RecoveryMakeTitle, dialog:RecoveryReplaceTitle, dialog:RecoveryRemoveTitle]
 ---
-# Keep the recovery key
+# The recovery key
 
-**You see the key only this once.** Write it down before you answer. The program stores it nowhere and never shows it again.
+**You see a new key only once.** Write it down before you answer. The program stores it nowhere and never shows it again.
 
 The **recovery key** is a long row of letters and digits that starts with `AGE-SECRET-KEY-`. It comes as soon as your vault has a passphrase. It is like a spare key that you leave with someone: you do not need it from day to day. If you forgot your passphrase, you set a new one with it, and everything in the vault is kept.
 
@@ -22,10 +22,16 @@ The **recovery key** is a long row of letters and digits that starts with `AGE-S
 - If you press {yes} just as the key appears, nothing happens yet. Wait a moment and press it again.
 - No other key closes the view, and it never closes by itself. With {forcequit} the program asks first.
 
-## If something goes wrong
+## Create, replace, remove
 
-- If it says that there is no key yet, the vault is fine all the same. {enter} goes on. Make the key later in a terminal with `qconnect vault recovery-key create`.
-- If you did not write it down or lost it, the same command makes a new one while you still know the passphrase. The earlier one then opens nothing any more.
-- Forgot the passphrase? `qconnect vault passphrase --recovery-key` asks in a terminal for the key and then for a new passphrase.
+The area Settings shows under Vault whether there is a key. Each action asks for the current passphrase first, and {back} there changes nothing.
+
+- `create recovery key`: makes the first one and shows it once.
+- `replace recovery key`: makes a new one, for example when you lost the earlier one or somebody else saw it. The earlier one opens nothing any more.
+- `remove recovery key`: takes it away. If you then forget your passphrase, you lose everything in the vault.
+
+If a new key could not be made, the vault is fine all the same. {enter} goes on, and you can try again there. In a terminal, `qconnect vault recovery-key create` and `qconnect vault recovery-key remove` do the same.
+
+Forgot the passphrase? Press {next} where the program asks for it.
 
 More on this: `qconnect help vault`.

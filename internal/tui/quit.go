@@ -68,6 +68,8 @@ func (m *Model) interrupt() tea.Cmd {
 		m.holdQuit(tr(tQuitAnyway))
 		return nil
 	}
+	// The prompt under it closes too; what was typed goes with it.
+	m.reset = nil
 	if m.valuePick != nil && m.screen == screenForm {
 		// The leave question asks for the ticks of the value picker too.
 		m.suspendValuePicker()

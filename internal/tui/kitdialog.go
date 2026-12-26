@@ -124,8 +124,8 @@ func (m *Model) pathSuggestions(mode projectpath.Mode) func(string) []kittui.Sug
 
 // currentAsk is the question the current screen asks, and false where it asks none.
 func (m *Model) currentAsk() (ask, bool) {
-	if m.recovery != nil {
-		return m.recoveryAsk(), true
+	if q, open := m.overlayAsk(); open {
+		return q, true
 	}
 	switch m.screen {
 	case screenConfirm:
@@ -188,8 +188,8 @@ func (m *Model) answerPaths(act action) tea.Cmd {
 
 // answerAsk runs an answer of the question the current screen asks.
 func (m *Model) answerAsk(act action) tea.Cmd {
-	if m.recovery != nil {
-		return m.answerRecovery(act)
+	if cmd, open := m.answerOverlay(act); open {
+		return cmd
 	}
 	switch m.screen {
 	case screenConfirm:

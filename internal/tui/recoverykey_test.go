@@ -159,7 +159,7 @@ func TestOnlyTheAnswerClosesTheRecoveryKey(t *testing.T) {
 		t.Errorf("ctrl+c says %q", m.said())
 	}
 	pump(t, m, "f9")
-	if view := ansi.Strip(m.render()); !strings.Contains(view, "Keep the recovery key") {
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "The recovery key") {
 		t.Errorf("the help does not explain the view:\n%s", view)
 	}
 	pump(t, m, "esc")

@@ -188,11 +188,11 @@ var recoveryKeyTemplates = strings.TrimSpace(`
 {{if .Key}}
 <p>The vault is set up. Write this key down now. You see it only this once.</p>
 <p><code id="recovery-key" translate="no">{{.Key}}</code></p>
-<p>If you forget your passphrase, you set a new one with it: run <code>qconnect vault passphrase --recovery-key</code> in a terminal.</p>
+<p>If you forget your passphrase, you set a new one with it in a terminal, in <code>qconnect tui</code> or with <code>qconnect vault passphrase --recovery-key</code>.</p>
 <p>Keep it outside this device, for example on paper or in a password manager on another device. Whoever has it and the files of the vault can read everything in it.</p>
 {{else}}
 <p class="notice notice-error" role="alert">The vault is set up, and everything in it is fine, but making its recovery key failed: {{.Problem}}</p>
-<p>With a recovery key you set a new passphrase if you forget yours. Make one later in a terminal with <code>qconnect vault recovery-key create</code>.</p>
+<p>With a recovery key you set a new passphrase if you forget yours. Make one later in a terminal, in the vault settings of <code>qconnect tui</code> or with <code>qconnect vault recovery-key create</code>.</p>
 {{end}}
 <form method="post" action="{{path "` + recoveryKeyPath + `"}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">

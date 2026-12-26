@@ -10,6 +10,8 @@ import (
 var (
 	ErrNoRecoveryKey    = vault.ErrNoRecoveryKey
 	ErrWrongRecoveryKey = vault.ErrWrongRecoveryKey
+	// ErrMachineKeyNotRenewed comes with a passphrase that did change.
+	ErrMachineKeyNotRenewed = vault.ErrMachineKeyNotRenewed
 )
 
 // NewRecoveryKey gives the vault of s, also one just created, a new recovery key in place of an earlier one,

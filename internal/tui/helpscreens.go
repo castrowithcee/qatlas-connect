@@ -125,7 +125,7 @@ var dialogTitles = []textID{
 	tImportFileTitle, tMigratePassphraseTitle, tPathAddDirTitle, tPathAddTitle, tPathEditDirTitle, tPathEditTitle,
 	tSecretTitle, tUnlockTitle, tVaultConfirmTitle, tVaultCurrentTitle, tVaultEncryptingTitle, tVaultNewTitle,
 	tVaultOfferTitle, tFormCertsTitle, tCertTrustTitle, tDeviceTitle, tFirstVaultTitle, tFirstPassphraseTitle,
-	tLimitCustomTitle, tRecoveryTitle,
+	tLimitCustomTitle, tRecoveryTitle, tRecoveryMakeTitle, tRecoveryReplaceTitle, tRecoveryRemoveTitle, tResetTitle,
 }
 
 // The names of the steps of the guided setup, the export and the import, in step order.

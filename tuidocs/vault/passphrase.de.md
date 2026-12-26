@@ -4,7 +4,7 @@ keywords: [Passphrase, festlegen, ändern, bestätigen, verschlüsseln, neue Pas
 ---
 # Passphrase festlegen oder ändern
 
-**Eine vergessene Passphrase ersetzt du nur mit dem Wiederherstellungsschlüssel.** Ohne beide müsstest du dir jedes Secret im Tresor neu besorgen. Schreib die Passphrase an einem sicheren Ort auf, bevor du weitermachst. Mehrere Wörter ohne Zusammenhang merkst du dir leichter als Zeichen, und sie sind schwerer zu erraten als ein Wort.
+**Eine vergessene Passphrase ersetzt du nur mit dem Wiederherstellungsschlüssel.** Drücke {next}, wo das Programm nach ihr fragt. Ohne beide müsstest du dir jedes Secret im Tresor neu besorgen. Schreib die Passphrase an einem sicheren Ort auf, bevor du weitermachst. Mehrere Wörter ohne Zusammenhang merkst du dir leichter als Zeichen, und sie sind schwerer zu erraten als ein Wort.
 
 ## Das erste Secret
 
@@ -29,6 +29,7 @@ Lag neben den lesbaren Secrets noch ein früherer verschlüsselter Tresor, geht 
 
 - `Aktuelle Passphrase des Tresors` prüft zuerst die Passphrase, die jetzt gilt.
 - `Neue Passphrase des Tresors` fragt nach der neuen und `Passphrase des Tresors bestätigen` noch einmal nach derselben. Sind beide verschieden, ändert sich nichts und du beginnst wieder mit der ersten.
+- {next} bei der aktuellen Passphrase legt mit dem Wiederherstellungsschlüssel eine neue fest, wenn du sie vergessen hast.
 - {back} behält in jedem dieser Schritte die alte Passphrase.
 
 Der Wiederherstellungsschlüssel gilt nach der Änderung weiter. Der Tresor ist dann für Agents gesperrt, bis du ihn mit {lock} entsperrst. Nur wenn `entsperrt lassen` an ist, öffnet er sich wieder von selbst. Alte Kopien in `backups/` werden nach dem nächsten erfolgreichen Umbenennen oder einer Migration gelöscht. Eine alte Kopie des Tresor-Ordners anderswo öffnet sich weiter mit der alten Passphrase. Kennt sie jemand anderes, besorge dir auch neue Schlüssel bei deinen Services.

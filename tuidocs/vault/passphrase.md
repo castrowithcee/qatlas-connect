@@ -6,7 +6,7 @@ screens: [dialog:VaultOfferTitle, dialog:VaultEncryptingTitle, dialog:VaultNewTi
 ---
 # Set or change the passphrase
 
-**Only the recovery key replaces a forgotten passphrase.** Without both you would have to get every secret in the vault anew. Write the passphrase down in a safe place before you go on. Several unrelated words are easier to remember than signs and harder to guess than one word.
+**Only the recovery key replaces a forgotten passphrase.** Press {next} where the program asks for it. Without both you would have to get every secret in the vault anew. Write the passphrase down in a safe place before you go on. Several unrelated words are easier to remember than signs and harder to guess than one word.
 
 ## The first secret
 
@@ -31,6 +31,7 @@ If an earlier encrypted vault lay beside the readable secrets, it is not lost. T
 
 - `Current vault passphrase` first checks the passphrase that applies now.
 - `New vault passphrase` asks for the new one, and `Confirm the vault passphrase` for the same once more. If the two differ, nothing is changed and you start again with the first.
+- {next} at the current passphrase sets a new one with the recovery key, if you forgot it.
 - {back} in any of these steps keeps the old passphrase.
 
 The recovery key stays valid after the change. The vault is then locked for agents until you unlock it with {lock}. Only with `keep unlocked` on does it open again by itself. Old copies in `backups/` are deleted after the next successful rename or migration. An old copy of the vault folder elsewhere still opens with the old passphrase. If somebody else knows it, also get new keys from your services.

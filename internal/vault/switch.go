@@ -104,12 +104,15 @@ func (v *Vault) ChangePassphrase(oldPassphrase, newPassphrase string) error {
 	return changedWithoutMachineKey(err)
 }
 
+// ErrMachineKeyNotRenewed reports a passphrase that did change while its machine key could not be replaced.
+var ErrMachineKeyNotRenewed = errors.New("the passphrase is changed, but the machine key could not be replaced")
+
 // changedWithoutMachineKey tells that the passphrase did change when its machine key could not be replaced.
 func changedWithoutMachineKey(err error) error {
 	if err == nil {
 		return nil
 	}
-	return fmt.Errorf("the passphrase is changed, but the machine key could not be replaced: %w", err)
+	return fmt.Errorf("%w: %w", ErrMachineKeyNotRenewed, err)
 }
 
 // VerifyPassphrase checks passphrase against the vault's key.age and recipient without any side effect: no
