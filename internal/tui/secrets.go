@@ -124,8 +124,11 @@ func storageHint(choice string) string {
 	case storageVault:
 		return tr(tSecretStorageVaultHint)
 	}
-	return tr(tSecretStorageKeyringHint, secret.StoreName(platform))
+	return tr(tSecretStorageKeyringHint, storeName())
 }
+
+// storeName is what this platform calls its system keyring.
+func storeName() string { return secret.StoreName(platform) }
 
 // storageDetail says what each place for new secrets is for.
 func storageDetail() string {
