@@ -88,7 +88,9 @@ type importState struct {
 	res    manage.ImportResult
 	report manage.ImportApproval
 	// toApprove lists the connections the question approves; the flags are the questions still to ask.
-	toApprove                     []string
+	toApprove []string
+	// proof is that of the write while the approval question is still to be answered.
+	proof                         manage.AdminProof
 	hasSecrets, sourceEncrypted   bool
 	pendingApprove, pendingDelete bool
 }
@@ -104,6 +106,8 @@ type importPlannedMsg struct {
 
 // importDoneMsg carries the outcome of the write, and what the vault holds open for the imported connections.
 type importDoneMsg struct {
+	// proof is the one the write ran with.
+	proof    manage.AdminProof
 	res      manage.ImportResult
 	err      error
 	report   manage.ImportApproval
@@ -120,7 +124,7 @@ func (m *Model) askImport() tea.Cmd {
 		m.say(tr(tImportWait, work))
 		return nil
 	}
-	return m.requireAdmin(func() tea.Cmd { m.openImport(); return nil })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { m.openImport(); return nil })
 }
 
 func (m *Model) openImport() {
@@ -424,7 +428,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 			line += ")"
 		}
 		lines = append(lines, line)
-		lines = append(lines, m.importEntryNotes(e)...)
+		lines = append(lines, append(m.importAddressLines(plan, e), m.importEntryNotes(e)...)...)
 	}
 	if len(plan.CredentialsWithoutSecret) > 0 {
 		lines = append(lines, tr(tImLineWithoutSecret, names(plan.CredentialsWithoutSecret)))
@@ -456,7 +460,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 
 // beginImportWrite runs after the admin check of the preview's F2. A vault that would get its very first
 // secret asks for a passphrase first, in the dialog every other first secret uses, and esc leaves the preview as it was.
-func (m *Model) beginImportWrite() tea.Cmd {
+func (m *Model) beginImportWrite(proof manage.AdminProof) tea.Cmd {
 	e := m.imp
 	if e == nil || e.plan == nil || e.working != "" {
 		return nil
@@ -467,7 +471,7 @@ func (m *Model) beginImportWrite() tea.Cmd {
 	}
 	if e.hasSecrets && e.store == config.CredentialTypeVault {
 		if m.vaultUnencrypted() {
-			return m.withVaultPassphrase(m.beginImportWrite)
+			return m.withVaultPassphrase(func() tea.Cmd { return m.beginImportWrite(proof) })
 		}
 		offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault())
 		if err != nil {
@@ -475,22 +479,22 @@ func (m *Model) beginImportWrite() tea.Cmd {
 			return nil
 		}
 		if offerNeeded {
-			m.openVaultOfferFor(
-				tVaultOfferTitle,
-				vaultFirstSecretHint(),
-				true,
-				func(offer func(string) (string, error)) tea.Cmd { m.screen = screenTransfer; return m.runImport(offer) },
+			m.openNewVaultOffer(
+				func(offer func(string) (string, error)) tea.Cmd {
+					m.screen = screenTransfer
+					return m.runImport(proof, offer)
+				},
 				func() tea.Cmd { m.screen = screenTransfer; m.say(tr(tCancelled)); return nil },
 			)
 			return nil
 		}
 	}
-	return m.runImport(nil)
+	return m.runImport(proof, nil)
 }
 
 // runImport writes the plan as a command: the secrets may reach the vault, whose first one does the
 // passphrase work. The approvals the vault holds open are read in the same command.
-func (m *Model) runImport(offer func(string) (string, error)) tea.Cmd {
+func (m *Model) runImport(proof manage.AdminProof, offer func(string) (string, error)) tea.Cmd {
 	e := m.imp
 	if e == nil || e.plan == nil || e.working != "" {
 		return nil
@@ -500,10 +504,10 @@ func (m *Model) runImport(offer func(string) (string, error)) tea.Cmd {
 	m.vaultBusy = e.hasSecrets && e.store == config.CredentialTypeVault
 	plan, svc, store := e.plan, m.svc, e.store
 	return func() tea.Msg {
-		res, err := svc.ApplyImportWith(plan, manage.ImportOptions{SecretStore: store, Offer: offer})
-		msg := importDoneMsg{res: res, err: err}
+		res, err := svc.ApplyImportWith(proof, plan, manage.ImportOptions{SecretStore: store, Offer: offer})
+		msg := importDoneMsg{proof: proof, res: res, err: err}
 		if err == nil && len(res.Connections)+len(res.UsedBy) > 0 {
-			msg.report = svc.ApproveImport(context.Background(), res, manage.ApprovalNone)
+			msg.report = svc.ApproveImport(context.Background(), proof, res, manage.ApprovalNone)
 			msg.reported = true
 		}
 		return msg
@@ -543,7 +547,7 @@ func (m *Model) handleImportDone(msg importDoneMsg) tea.Cmd {
 			for _, o := range approvable {
 				e.toApprove = append(e.toApprove, tr(tImportToApprove, m.redactor.Apply(o.Connection), m.redactor.Apply(openReasonText(o.Reason))))
 			}
-			e.pendingApprove = true
+			e.pendingApprove, e.proof = true, msg.proof
 		} else {
 			e.lines = append(e.lines, m.importApprovalLines(msg.res, msg.report, false)...)
 		}
@@ -583,9 +587,6 @@ func (m *Model) importResultLines(plan *manage.ImportPlan, res manage.ImportResu
 func (m *Model) importApprovalLines(res manage.ImportResult, report manage.ImportApproval, asked bool) []string {
 	apply := m.redactor.Apply
 	var lines []string
-	for _, w := range report.Warnings {
-		lines = append(lines, tr(tExLineWarning, apply(w)))
-	}
 	if report.Err != nil {
 		lines = append(lines, tr(tImLineCheckFailed, apply(report.Err.Error())))
 	}
@@ -647,9 +648,10 @@ func (m *Model) runImportApprove() tea.Cmd {
 	e.working = "writing"
 	m.busy = tr(tBusyApprovingImport)
 	m.vaultBusy = true
-	res, svc := e.res, m.svc
+	res, svc, proof := e.res, m.svc, e.proof
+	e.proof = manage.AdminProof{}
 	return func() tea.Msg {
-		return importApprovedMsg{report: svc.ApproveImport(context.Background(), res, manage.ApprovalDirectOnly)}
+		return importApprovedMsg{report: svc.ApproveImport(context.Background(), proof, res, manage.ApprovalDirectOnly)}
 	}
 }
 
@@ -673,7 +675,7 @@ func (m *Model) declineImportApproval() {
 	e := m.imp
 	m.clearMessages()
 	e.lines = append(e.lines, m.importApprovalLines(e.res, e.report, true)...)
-	e.toApprove = nil
+	e.toApprove, e.proof = nil, manage.AdminProof{}
 	e.view.reset()
 	e.step = importResult
 }
@@ -723,7 +725,7 @@ func (m *Model) importView() string {
 			b.WriteString(p.tableRow(i == e.modeCursor, truncateCells(tr(row.text), p.cells())) + "\n")
 		}
 		b.WriteString(p.blank() + p.hint(tr(tImportModeNote)) + p.bottom())
-		return b.String() + m.importKeys(keysImportMode) + m.notes()
+		return b.String() + m.notes()
 	}
 	question, lines := "", e.lines
 	switch e.step {
@@ -735,7 +737,7 @@ func (m *Model) importView() string {
 	case importDelete:
 		question = tr(tImportDeleteQuestion, m.redactor.Apply(e.path))
 	}
-	return m.linesView(tr(tImportWrittenTitle), question, m.importKeyText(), lines, &e.view, true)
+	return m.linesView(tr(tImportWrittenTitle), question, lines, &e.view, true)
 }
 
 // importKeyText is the key text of the step the import is at.
@@ -774,26 +776,19 @@ func (m *Model) importKeyText() string {
 	return keysTransferPreview
 }
 
-// importDialogKeys is the key line of a dialog, or the wait while the import works.
-func (m *Model) importDialogKeys(keys string) string {
-	if m.imp != nil && m.imp.working != "" {
-		return workingWait(m.imp.working)
-	}
-	return keys
+// openReasonTexts words each reason the core gives for an open connection, as the Approvals section does.
+var openReasonTexts = map[manage.OpenReasonKind]textID{
+	manage.OpenNew:             tApprovalNew,
+	manage.OpenNewCertificates: tApprovalNewCerts,
+	manage.OpenUnnamed:         tApprovalUnnamed,
+	manage.OpenFields:          tApprovalChanged,
 }
 
-// openReasonText words the reason the core gives for an open connection (manage.StaysOpenReason, in English)
-// the way the Approvals section words it.
-func openReasonText(reason string) string {
-	for _, id := range []textID{tApprovalNew, tApprovalNewCerts, tApprovalUnnamed} {
-		if reason == textEN[id] {
-			return tr(id)
-		}
+func openReasonText(r manage.OpenReason) string {
+	if r.Kind == manage.OpenFields {
+		return tr(openReasonTexts[r.Kind], strings.Join(r.Fields, ", "))
 	}
-	if fields, ok := strings.CutSuffix(reason, " changed"); ok {
-		return tr(tApprovalChanged, fields)
-	}
-	return reason
+	return tr(openReasonTexts[r.Kind])
 }
 
 // workingWait is the key line while the import reads or writes.
@@ -813,11 +808,6 @@ func storeText(store string) string {
 		return tr(tStoreKeyring)
 	}
 	return store
-}
-
-// importKeys is the footer of a step that has no lines to scroll.
-func (m *Model) importKeys(keys string) string {
-	return m.keyHint(m.importDialogKeys(keys))
 }
 
 // importLeaveAsk is the leave question over an unfinished import.

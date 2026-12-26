@@ -45,6 +45,8 @@ func (m *Model) toolListSummary(f field) string {
 		return strings.Join(marked, ", ")
 	case blockedLabel:
 		return m.blockedSummary(f)
+	case temporaryLabel:
+		return m.temporarySummary(f)
 	}
 	switch {
 	case len(marked) == 0:

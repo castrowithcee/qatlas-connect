@@ -27,11 +27,11 @@ const (
 	RequestBlock RequestAction = "block"
 )
 
-// AcceptMode is how accepting changes a connection that offers its tools by effect. A connection with a
-// tools list needs no mode.
+// AcceptMode is how accepting changes the connection. One with a tools list needs no mode to offer tools without
+// an end.
 type AcceptMode string
 
-// The ways to accept on a connection by effect.
+// The ways to accept. The first two are for a connection by effect.
 const (
 	// AcceptAddEffects adds the effects of the selected tools, so every tool of those effects is offered,
 	// future ones included.
@@ -39,6 +39,9 @@ const (
 	// AcceptSwitchToList replaces the effects by a tools list of every tool offered today plus the selected
 	// ones. Future tools no longer join by themselves.
 	AcceptSwitchToList AcceptMode = "switch-to-list"
+	// AcceptTemporary offers the selected tools for the span of the decision, on a connection of either kind, and
+	// changes neither its effects nor its tools list.
+	AcceptTemporary AcceptMode = "temporary"
 )
 
 // The codes of a *RequestDecisionError.
@@ -94,11 +97,13 @@ type RequestSelection struct {
 	Previewed bool
 }
 
-// RequestDecision is one decision on a selection. Mode is needed to accept on a connection by effect.
+// RequestDecision is one decision on a selection. Mode is needed to accept on a connection by effect. Span is how
+// long AcceptTemporary offers the tools, counted from the decision, and zero for any other mode.
 type RequestDecision struct {
 	RequestSelection
 	Action RequestAction
 	Mode   AcceptMode
+	Span   time.Duration
 }
 
 // RequestTool is an entry of a request with the group the provider sorts it into, empty where the provider
@@ -119,6 +124,8 @@ type EffectGain struct {
 // are still requestable now; Dropped are those that are not (offered or blocked meanwhile, or the tool is
 // gone) and fall away with the decision.
 type RequestPreview struct {
+	// At is when the preview was taken.
+	At         time.Time
 	Request    string
 	Kind       accessrequest.Kind
 	Connection string
@@ -138,11 +145,15 @@ type RequestPreview struct {
 	// SwitchTools is the number of tools the connection offers after switching to a tools list. Tools
 	// registered later no longer join by themselves.
 	SwitchTools int
-	// Remaining is, for a request to remove tools, the number of tools the connection offers after accepting;
-	// for a connection by effect that is the switch to a tools list, which accepting then requires.
+	// Uncovered are the tools below a selected prefix that no way to accept offers: each needs its exact ID.
+	Uncovered []string
+	// Remaining is, for a request to remove tools, the number of tools the connection offers after accepting.
 	Remaining int
-	// SplitPrefixes are, for a request to remove tools from a tools list, the prefix entries accepting
-	// replaces by exact IDs, so tools added later under those prefixes no longer join by themselves.
+	// Switches is true when accepting a request to remove tools switches a connection by effect to a tools list,
+	// which the decision then has to name as its mode. Ending temporary tools needs no switch.
+	Switches bool
+	// SplitPrefixes are, for a request to remove tools, the prefix entries of the tools list and of the temporary
+	// tools accepting replaces by exact IDs, so tools added later under those prefixes no longer join by themselves.
 	SplitPrefixes []string
 	// EmptyList is true when accepting leaves the connection with a tools list that offers no tool.
 	EmptyList bool
@@ -161,7 +172,7 @@ type ApprovalState string
 
 // The states.
 const (
-	// ApprovalNotNeeded: the connection reads no credential of an encrypted vault.
+	// ApprovalNotNeeded: the connection reads no secret of an encrypted vault, or the change left nothing open.
 	ApprovalNotNeeded ApprovalState = "not-needed"
 	// ApprovalGranted: the change was approved in the same step.
 	ApprovalGranted ApprovalState = "approved"
@@ -184,6 +195,8 @@ type RequestDecisionResult struct {
 	Request    string
 	Connection string
 	Mode       AcceptMode
+	// Until is the end of the accepted tools for AcceptTemporary, as the configuration file keeps it.
+	Until string
 	// Decided are the entries the decision applied to.
 	Decided []string
 	// Dropped are selected entries that were no longer requestable and were removed without a change.
@@ -303,8 +316,18 @@ func (d *decisionState) covered(entry string) []config.ToolMetadata {
 
 // offers reports whether cfg's connection offers tool, as a disabled connection would.
 func (d *decisionState) offers(cfg *config.Config, tool config.ToolMetadata) bool {
-	refusal := cfg.ConnectionRefusal(d.name, tool, d.env.Now)
+	return d.offersAt(cfg, tool, d.env.Now)
+}
+
+func (d *decisionState) offersAt(cfg *config.Config, tool config.ToolMetadata, at time.Time) bool {
+	refusal := cfg.ConnectionRefusal(d.name, tool, at)
 	return refusal == "" || refusal == config.RefusalDisabled
+}
+
+// permanent is the configuration without the connection's temporary tools, for a list of the tools offered today
+// that must not outlive their ends.
+func (d *decisionState) permanent() *config.Config {
+	return d.withConnection(func(c *config.Connection) { c.TemporaryTools = nil })
 }
 
 // gained returns the tools cfg offers that the current configuration does not.
@@ -408,10 +431,11 @@ func (d *decisionState) planAccept() acceptPlan {
 			}
 		}
 	}
+	permanent := d.permanent()
 	plan.list = d.withConnection(func(c *config.Connection) {
 		var offered []string
 		for _, tool := range d.ownTools() {
-			if d.offers(d.cfg, tool) {
+			if d.offers(permanent, tool) {
 				offered = append(offered, tool.ID)
 			}
 		}
@@ -451,7 +475,7 @@ func (s *Service) PreviewRequestDecision(sel RequestSelection) (RequestPreview, 
 	}
 	metadata, _ := d.cfg.ProviderMetadata(d.provider)
 	preview := RequestPreview{
-		Request: d.req.ID, Kind: d.req.Kind, Connection: d.name, ByEffects: d.cfg.Connections[d.name].Tools == nil,
+		At: d.env.Now, Request: d.req.ID, Kind: d.req.Kind, Connection: d.name, ByEffects: d.cfg.Connections[d.name].Tools == nil,
 		Entries: d.entries(metadata), Dropped: d.dropped, ApprovalExpected: s.encryptedVaultCredential(d.cfg, d.name),
 	}
 	preview.Prior = s.priorApproval(d, preview.ApprovalExpected)
@@ -461,11 +485,12 @@ func (s *Service) PreviewRequestDecision(sel RequestSelection) (RequestPreview, 
 	if d.req.Kind == accessrequest.KindRemoveTools {
 		plan := d.planRemove()
 		preview.Remaining, preview.SplitPrefixes, preview.EmptyList = plan.remaining, plan.split, plan.remaining == 0
+		preview.Switches = plan.switches
 		return preview, nil
 	}
 	plan := d.planAccept()
 	preview.NewTools, preview.AddEffects = plan.newTools, plan.addGains
-	preview.AddEffectsBlockedBy, preview.SwitchTools = plan.addBlockedBy, plan.listTools
+	preview.AddEffectsBlockedBy, preview.SwitchTools, preview.Uncovered = plan.addBlockedBy, plan.listTools, d.uncovered()
 	return preview, nil
 }
 
@@ -500,8 +525,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	if s.surface != connlog.SurfaceTUI && s.surface != connlog.SurfaceCLI {
 		return RequestDecisionResult{}, decisionError(RequestCodeUnavailable, "requests are decided in the terminal or the TUI")
 	}
-	required, _, err := AdminRequired(s.vault())
-	if err != nil || required && !proof.granted {
+	if demandProof(s.vault(), proof) != nil {
 		return RequestDecisionResult{}, decisionError(RequestCodeAdminRequired, "deciding a request needs the vault passphrase first")
 	}
 	d, err := s.openDecision(in.RequestSelection)
@@ -511,8 +535,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	if d.req.Kind == accessrequest.KindCreateConnection {
 		return s.declineCreate(d, in.Action)
 	}
-	removing := d.req.Kind == accessrequest.KindRemoveTools
-	if removing {
+	if d.req.Kind == accessrequest.KindRemoveTools {
 		// Blocking only keeps a tool from being requested to be offered, so it has no meaning here.
 		switch in.Action {
 		case RequestBlock:
@@ -529,52 +552,18 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 	if len(d.selected) > 0 {
 		switch in.Action {
 		case RequestAccept:
-			if in.Mode != "" && d.cfg.Connections[d.name].Tools != nil {
-				return RequestDecisionResult{}, decisionError(RequestCodeInvalid,
-					"this connection offers a tools list, so accepting needs no choice between adding effects and a list")
-			}
-			if removing {
-				if d.cfg.Connections[d.name].Tools == nil && in.Mode != AcceptSwitchToList {
-					return RequestDecisionResult{}, decisionError(RequestCodeInvalid,
-						"this connection offers its tools by effect; removing tools needs switching it to a tools list")
-				}
-				plan := d.planRemove()
-				if !d.removalHolds(plan) {
-					return RequestDecisionResult{}, decisionError(RequestCodeInvalid,
-						"removing these tools would change what else the connection offers; nothing was changed")
-				}
-				saved = plan.cfg
-				if d.cfg.Connections[d.name].Tools == nil {
-					result.Mode = in.Mode
-				}
-				break
-			}
-			plan := d.planAccept()
-			switch {
-			case d.cfg.Connections[d.name].Tools != nil:
-				saved = plan.add
-			case in.Mode == AcceptSwitchToList:
-				saved = plan.list
-			case in.Mode == AcceptAddEffects && len(plan.addBlockedBy) > 0:
-				return RequestDecisionResult{}, decisionError(RequestCodeNeedsList,
-					"%s needs its exact ID in a tools list; switch the connection to a tools list to accept it",
-					shortEntry(plan.addBlockedBy[0]))
-			case in.Mode == AcceptAddEffects:
-				saved = plan.add
-			default:
-				return RequestDecisionResult{}, decisionError(RequestCodeInvalid,
-					"this connection offers its tools by effect; choose to add the effects or to switch to a tools list")
-			}
-			if d.cfg.Connections[d.name].Tools == nil {
-				result.Mode = in.Mode
+			if saved, err = d.accept(in, &result); err != nil {
+				return RequestDecisionResult{}, err
 			}
 		case RequestBlock:
 			saved = d.withConnection(func(c *config.Connection) { c.BlockedTools = appendNew(c.BlockedTools, d.selected) })
 		}
 	}
 	prior := s.priorApproval(d, in.Action == RequestAccept)
+	var before ApprovalSnapshot
 	if saved != nil {
-		warning, err := s.SaveConfig(d.cfg, saved, d.rev)
+		before = SnapshotApprovals(s.vault(), d.cfg)
+		warning, err := s.SaveConfig(proof, d.cfg, saved, d.rev)
 		if err != nil {
 			return RequestDecisionResult{}, err
 		}
@@ -602,7 +591,7 @@ func (s *Service) DecideRequest(ctx context.Context, proof AdminProof, in Reques
 
 	result.Approval = RequestApproval{State: ApprovalNotNeeded}
 	if in.Action == RequestAccept && saved != nil {
-		s.approveAccepted(ctx, saved, d.name, prior, &result)
+		s.approveAccepted(ctx, proof, before, saved, d.name, prior, &result)
 	}
 
 	connID := d.cfg.Connections[d.name].ID

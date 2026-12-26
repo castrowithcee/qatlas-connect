@@ -3,6 +3,7 @@ package config
 import (
 	"slices"
 	"strings"
+	"time"
 )
 
 // The secret roles of a provider whose credential issues access tokens (see ProviderMetadata.Token). All of
@@ -59,10 +60,14 @@ func TokenProcedureOf(clientID, key bool, serviceAccount string) (TokenProcedure
 	return TokenConsent, true
 }
 
-// TokenScopes returns, sorted and each once, the scopes needed by the tools that the effects, tools list
-// and file release of a connection offer; its targets do not narrow them. It is nil for a connection whose
+// TokenScopes returns, sorted and each once, the scopes needed by the tools that the effects, tools list,
+// temporary tools running at now and file release of a connection offer; its targets do not narrow them. It is nil for a connection whose
 // provider does not issue access tokens. A tool without scopes in the provider's map adds none.
-func (c *Config) TokenScopes(name string) []string {
+func (c *Config) TokenScopes(name string, now time.Time) []string {
+	return c.tokenScopes(name, c.Connections[name].RunningTools(now))
+}
+
+func (c *Config) tokenScopes(name string, running []string) []string {
 	conn, ok := c.Connections[name]
 	if !ok {
 		return nil
@@ -78,7 +83,7 @@ func (c *Config) TokenScopes(name string) []string {
 	}
 	scopes := []string{}
 	for _, tool := range metadata.Tools {
-		if listRefusalOf(provider, conn.Tools, effects, conn.Files, tool) != "" {
+		if listRefusalOf(provider, conn.Tools, effects, running, conn.Files, tool) != "" {
 			continue
 		}
 		for _, scope := range metadata.Token.Scopes[tool.ID] {

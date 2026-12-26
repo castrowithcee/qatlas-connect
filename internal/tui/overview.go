@@ -456,7 +456,7 @@ func (m *Model) overviewView() string {
 
 // overviewFoot is what stands below the lines of the Overview, on lines of its own.
 func (m *Model) overviewFoot() string {
-	if foot := m.keyHint(m.overviewKeys()) + m.notes(); foot != "" {
+	if foot := m.notes(); foot != "" {
 		return "\n" + foot
 	}
 	return ""

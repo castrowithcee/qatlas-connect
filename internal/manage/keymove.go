@@ -23,16 +23,41 @@ func ReplaceEarlierKeyProcess(ctx context.Context, configPath string, v *vault.V
 	if err != nil || ended == 0 {
 		return 0, vaultproc.Status{}, err
 	}
+	status, err := handToVaultProcess(ctx, configPath, v)
+	return ended, status, err
+}
+
+// handToVaultProcess starts a vault process with what the unlocked v holds now, for the configuration file at
+// configPath. One that already answers for v is left alone.
+func handToVaultProcess(ctx context.Context, configPath string, v *vault.Vault) (vaultproc.Status, error) {
 	client, err := vaultproc.ProcessClientOf(v)
 	if err != nil {
-		return ended, vaultproc.Status{}, err
+		return vaultproc.Status{}, err
 	}
 	snap, err := v.Snapshot()
 	if err != nil {
-		return ended, vaultproc.Status{}, err
+		return vaultproc.Status{}, err
 	}
-	status, err := startVaultProcess(ctx, configPath, snap, client)
-	return ended, status, err
+	return startVaultProcess(ctx, configPath, snap, client)
+}
+
+// HandOverNewVault hands the vault of s, right after a first setup created it in this run, to a vault process,
+// so that calls find it unlocked. It returns "", also where this platform runs no vault process or s has no
+// vault, or the redacted warning why none started, which carries no secret value.
+func (s *Service) HandOverNewVault(ctx context.Context) string {
+	v := s.vault()
+	if !s.processOK || v == nil {
+		return ""
+	}
+	path, err := filepath.Abs(s.Path())
+	if err == nil {
+		_, err = handToVaultProcess(ctx, path, v)
+	}
+	if err != nil {
+		return s.redact(fmt.Sprintf("warning: the vault is set up, but calls still find it locked, because no vault "+
+			"process started: %s; %s", err, secret.VaultProcessRemedy(err)))
+	}
+	return ""
 }
 
 // ReplaceEarlierKeyProcess is ReplaceEarlierKeyProcess for the vault and configuration of s, right after a

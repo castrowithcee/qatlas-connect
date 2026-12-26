@@ -49,6 +49,16 @@ func TestAdminRequiredByVaultState(t *testing.T) {
 			t.Errorf("%s: AdminRequired() = %v, %v, %v, want %v, %v, nil", tc.name, required, isLocked, err,
 				tc.required, tc.locked)
 		}
+		proof, isLocked, err := BeginAdmin(tc.v)
+		if err != nil || proof.Granted() == tc.required || isLocked != tc.locked {
+			t.Errorf("%s: BeginAdmin() = %v, %v, %v, want a proof only where none is required", tc.name, proof, isLocked, err)
+		}
+		if refused := refusedForProof(demandProof(tc.v, AdminProof{})); refused != tc.required {
+			t.Errorf("%s: demandProof() refused an empty proof: %v, want %v", tc.name, refused, tc.required)
+		}
+		if err := demandProof(tc.v, grantedProof(t)); err != nil {
+			t.Errorf("%s: demandProof() with a proof = %v", tc.name, err)
+		}
 	}
 }
 
@@ -66,8 +76,14 @@ func TestAdminRequiredFailsClosed(t *testing.T) {
 	if err == nil || !required {
 		t.Fatalf("AdminRequired() = %v, _, %v, want required with an error", required, err)
 	}
-	if err := VerifyAdmin(v, adminPassphrase); err == nil {
+	if _, err := VerifyAdmin(v, adminPassphrase); err == nil {
 		t.Fatal("VerifyAdmin() = nil with an unreadable vault state")
+	}
+	if proof, _, err := BeginAdmin(v); err == nil || proof.Granted() {
+		t.Fatalf("BeginAdmin() = %v, _, %v, want no proof and an error", proof, err)
+	}
+	if !refusedForProof(demandProof(v, AdminProof{})) || !refusedForProof(demandProof(v, grantedProof(t))) {
+		t.Fatal("demandProof() let a write through with an unreadable vault state")
 	}
 }
 
@@ -75,7 +91,7 @@ func TestVerifyAdmin(t *testing.T) {
 	unlocked, locked := adminVault(t)
 
 	for name, v := range map[string]*vault.Vault{"unlocked": unlocked, "locked": locked} {
-		err := VerifyAdmin(v, "wrong-"+adminPassphrase)
+		_, err := VerifyAdmin(v, "wrong-"+adminPassphrase)
 		if !errors.Is(err, ErrWrongPassphrase) {
 			t.Fatalf("%s: wrong passphrase = %v, want ErrWrongPassphrase", name, err)
 		}
@@ -86,21 +102,60 @@ func TestVerifyAdmin(t *testing.T) {
 	if state, _ := locked.State(); state != vault.StateLocked {
 		t.Fatalf("a wrong passphrase left the vault in state %v, want locked", state)
 	}
-	if err := VerifyAdmin(unlocked, adminPassphrase); err != nil {
+	if _, err := VerifyAdmin(unlocked, adminPassphrase); err != nil {
 		t.Fatalf("VerifyAdmin(unlocked) = %v", err)
 	}
-	if err := VerifyAdmin(locked, adminPassphrase); err != nil {
+	if _, err := VerifyAdmin(locked, adminPassphrase); err != nil {
 		t.Fatalf("VerifyAdmin(locked) = %v", err)
 	}
 	if state, _ := locked.State(); state != vault.StateUnlocked {
 		t.Fatalf("a right passphrase left the vault in state %v, want unlocked", state)
 	}
 
-	if err := VerifyAdmin(nil, adminPassphrase); err == nil {
+	if _, err := VerifyAdmin(nil, adminPassphrase); err == nil {
 		t.Fatal("VerifyAdmin(nil) = nil")
 	}
-	if err := VerifyAdmin(vault.New(t.TempDir()), adminPassphrase); err == nil {
+	if _, err := VerifyAdmin(vault.New(t.TempDir()), adminPassphrase); err == nil {
 		t.Fatal("VerifyAdmin(absent vault) = nil, want a refusal: there is no passphrase to approve")
+	}
+}
+
+// Every passphrase check gives a proof for the right passphrase only, also the unlock of a vault that is open
+// already, and only a proof starts a session.
+func TestOnlyARightPassphraseGivesAProof(t *testing.T) {
+	unlocked, locked := adminVault(t)
+	const next = "synthetic-next-passphrase"
+	unlock := func(v *vault.Vault) func(string) (AdminProof, error) {
+		return func(passphrase string) (AdminProof, error) {
+			proof, _, err := UnlockForVaultProcess(v, passphrase)
+			return proof, err
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		check func(string) (AdminProof, error)
+	}{
+		{"unlock a locked vault", unlock(locked)},
+		{"unlock an open vault", unlock(unlocked)},
+		{"verify", func(p string) (AdminProof, error) { return VerifyPassphrase(unlocked, p) }},
+		{"admin", func(p string) (AdminProof, error) { return VerifyAdmin(unlocked, p) }},
+		{"change", func(p string) (AdminProof, error) { return ChangePassphrase(unlocked, p, next) }},
+	} {
+		session := NewAdminSession(true, nil)
+		proof, err := tc.check("wrong-" + adminPassphrase)
+		if session.Grant(proof, time.Minute); !errors.Is(err, ErrWrongPassphrase) || proof.Granted() || session.Active() {
+			t.Errorf("%s: wrong passphrase = %v, %v, session %v, want no proof", tc.name, proof, err, session.Active())
+		}
+		proof, err = tc.check(adminPassphrase)
+		if session.Grant(proof, time.Minute); err != nil || !proof.Granted() || !session.Active() {
+			t.Errorf("%s: right passphrase = %v, %v, session %v, want a proof", tc.name, proof, err, session.Active())
+		}
+	}
+	if proof, err := EncryptVault(unlocked, next); err == nil || proof.Granted() {
+		t.Errorf("EncryptVault() over an encrypted vault = %v, %v, want no proof", proof, err)
+	}
+	if proof, err := CreateVault(unlocked, next); err == nil || proof.Granted() {
+		t.Errorf("CreateVault() over a vault = %v, %v, want no proof", proof, err)
 	}
 }
 
@@ -114,7 +169,7 @@ func TestAdminSessionTimeoutZero(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1000, 0)}
 
 	each := NewAdminSession(false, clock.now)
-	each.Grant(0)
+	each.Grant(grantedProof(t), 0)
 	if each.Active() || each.Consume(0) || each.SingleUse() {
 		t.Fatal("a per-action session is active after a grant with a timeout of zero")
 	}
@@ -123,7 +178,7 @@ func TestAdminSessionTimeoutZero(t *testing.T) {
 	if once.Active() || once.Consume(0) {
 		t.Fatal("a fresh session is active")
 	}
-	once.Grant(0)
+	once.Grant(grantedProof(t), 0)
 	clock.t = clock.t.Add(24 * time.Hour)
 	once.Touch(0)
 	if !once.Active() || !once.SingleUse() {
@@ -149,7 +204,7 @@ func TestAdminSessionTimeout(t *testing.T) {
 	if s.Active() {
 		t.Fatal("Touch started a session")
 	}
-	s.Grant(timeout)
+	s.Grant(grantedProof(t), timeout)
 	if !s.Active() || s.SingleUse() || s.Remaining() != timeout {
 		t.Fatalf("after Grant: active %v, single use %v, remaining %v", s.Active(), s.SingleUse(), s.Remaining())
 	}
@@ -176,14 +231,14 @@ func TestAdminSessionTimeout(t *testing.T) {
 		t.Fatal("Touch revived an expired session")
 	}
 
-	s.Grant(timeout)
+	s.Grant(grantedProof(t), timeout)
 	s.End()
 	if s.Active() {
 		t.Fatal("End left the session active")
 	}
 
 	// A timeout lowered to zero while a session is open ends it at the next activity.
-	s.Grant(timeout)
+	s.Grant(grantedProof(t), timeout)
 	s.Touch(0)
 	if s.Active() {
 		t.Fatal("Touch(0) left a timed session active")
@@ -196,7 +251,7 @@ func TestAdminSessionZeroValue(t *testing.T) {
 	if s.Active() {
 		t.Fatal("the zero value is active")
 	}
-	s.Grant(time.Minute)
+	s.Grant(grantedProof(t), time.Minute)
 	if !s.Active() || s.Remaining() <= 0 {
 		t.Fatal("a grant on the zero value did not start a session")
 	}

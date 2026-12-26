@@ -36,6 +36,8 @@ func handoverText(reason kitvaultproc.HandoverReason, commit bool) string {
 	switch reason {
 	case kitvaultproc.HandoverNotVerified:
 		return "it could not verify the release"
+	case kitvaultproc.HandoverOlder:
+		return "the release is older than the running program"
 	case kitvaultproc.HandoverProgramUnchanged:
 		return "its program was not replaced"
 	case kitvaultproc.HandoverProgramMismatch:
@@ -47,6 +49,18 @@ func handoverText(reason kitvaultproc.HandoverReason, commit bool) string {
 		return "it could not verify the release"
 	}
 	return "no successor took the vault over"
+}
+
+// tellHandover tells err, a handover that did not happen for reason. Only where the process locked itself is
+// it ErrHandover, which says so.
+func tellHandover(err error, reason kitvaultproc.HandoverReason, commit bool) error {
+	switch reason {
+	case kitvaultproc.HandoverBadRequest:
+		return tell(errInvalidRequest, err, "")
+	case kitvaultproc.HandoverBusy:
+		return tell(ErrHandoverBusy, err, "")
+	}
+	return tell(ErrHandover, err, handoverText(reason, commit))
 }
 
 // translate tells an error of the kit as Connect always told it, keeping the process id of the peer it
@@ -69,14 +83,10 @@ func translateIn(err error, commit bool) error {
 	var refusal *localipc.RefusalError
 	switch {
 	case errors.As(err, &handover):
-		switch handover.Reason {
-		case kitvaultproc.HandoverLocked:
+		if handover.Reason == kitvaultproc.HandoverLocked {
 			return ErrNotRunning
-		case kitvaultproc.HandoverBadRequest:
-			told = tell(errInvalidRequest, err, "")
-		default:
-			told = tell(ErrHandover, err, handoverText(handover.Reason, commit))
 		}
+		told = tellHandover(err, handover.Reason, commit)
 	case errors.Is(err, ErrNotRunning):
 		return err
 	case errors.As(err, &tooLong):
@@ -164,7 +174,7 @@ func messageSize(op string, body any) int {
 		App  int    `json:"app"`
 		Op   string `json:"op"`
 		Body any    `json:"body"`
-	}{kitvaultproc.ProtocolVersion, Version, op, body})
+	}{kitvaultproc.ProtocolVersion, spokenVersion, op, body})
 	defer clear(data)
 	if err != nil {
 		return 0

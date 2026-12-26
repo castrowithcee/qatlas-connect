@@ -74,6 +74,7 @@ func newConnectionsCommand(opts *Options, registry *capability.Registry) *cobra.
 			"                 requires_tool_allow_list\n" +
 			"  listed         only the tools its tools list names, by ID or by prefix\n" +
 			"  none           an empty tools list: no tool at all\n\n" +
+			"temporary_tools adds tools until a time each: invoke one before its until, request it again after it.\n\n" +
 			"A connection with a paths list is bound to projects: it is listed, and offered by every other\n" +
 			"discovery and invoke command, only when the working directory, or the root of the Git repository\n" +
 			"it lies in, is one of those directories or below one; a linked worktree also counts as its\n" +
@@ -149,8 +150,9 @@ func newToolsCommand(opts *Options, registry *capability.Registry) *cobra.Comman
 			"a connection that offers the tool, best matches first. A provider with more than 50 tools\n" +
 			"left after the filters answers with its groups; 'qconnect tools <namespace> <group>' lists\n" +
 			"one group, and --query searches every group.\n\n" +
-			"--connection keeps only the tools that connection offers. --all lists the tools no connection\n" +
-			"offers as well, each with a reason, one of\n\n" +
+			"--connection keeps only the tools that connection offers. Run 'qconnect connections' to see which\n" +
+			"tools are offered only until a time. --all lists the tools no connection offers as well, each with\n" +
+			"a reason, one of\n\n" +
 			"  effect-not-permitted      the connection's effects do not include the tool's effect\n" +
 			"  requires-tool-allow-list  the tool needs a tools list that names it\n" +
 			"  not-in-tools-list         the tools list neither names the tool nor covers it by a prefix\n" +

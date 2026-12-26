@@ -10,6 +10,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 )
 
@@ -244,7 +245,7 @@ func TestSaveSetupFailedSecretLeavesNothingBehind(t *testing.T) {
 		Roles: []string{"token-id", "token-secret"},
 	}
 	secretValues := map[string]string{"token-id": "id-1", "token-secret": "sec-2"}
-	_, err := testService(store, &failingSecrets{Secrets: secrets}, nil).SaveConnectionSetup(
+	_, err := testService(store, &failingSecrets{Secrets: secrets}, nil).SaveConnectionSetup(managetest.Proof(t),
 		cfg, built, config.RevisionAbsent, secretValues, nil)
 	if err == nil {
 		t.Fatal("SaveConnectionSetup() succeeded with a refusing keyring")
@@ -264,7 +265,7 @@ func TestSaveSetupConflictWritesNoSecret(t *testing.T) {
 		Config: cfg, Credential: "reader", NewCredential: true, Storage: config.CredentialTypeKeyring,
 		Roles: []string{"token-id"},
 	}
-	_, err := testService(store, secrets, nil).SaveConnectionSetup(
+	_, err := testService(store, secrets, nil).SaveConnectionSetup(managetest.Proof(t),
 		cfg, built, config.RevisionAbsent, map[string]string{"token-id": "id-1"}, nil)
 	if !errors.Is(err, config.ErrConflict) {
 		t.Fatalf("SaveConnectionSetup() = %v, want a conflict", err)

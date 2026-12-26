@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/castrowithcee/qatlas-connect/internal/selftest"
 )
 
 // The selftest and everything below it, the hidden worker included, is exempt from the configuration
@@ -70,5 +74,17 @@ func TestSelftestJSONFlagIsHiddenAlias(t *testing.T) {
 	root := newRootCommand(&Options{}, defaultRegistry())
 	if c, _, err := root.Find([]string{"selftest"}); err != nil || !strings.Contains(c.Long, "--output json") {
 		t.Errorf("selftest help does not name --output json (err %v)", err)
+	}
+}
+
+// An interrupted run claims its scratch directory removed only when it is.
+func TestSelftestInterruptedNamesALeftDirectory(t *testing.T) {
+	if got := interruptedError(context.Canceled).Error(); !strings.HasSuffix(got, "is removed") {
+		t.Errorf("clean interrupt = %q", got)
+	}
+	err := errors.Join(context.Canceled, &selftest.RemoveError{Dir: "/scratch/qatlas-selftest-1", Err: os.ErrPermission})
+	got := interruptedError(err).Error()
+	if !strings.Contains(got, "/scratch/qatlas-selftest-1") || strings.Contains(got, "is removed") {
+		t.Errorf("failed removal = %q", got)
 	}
 }

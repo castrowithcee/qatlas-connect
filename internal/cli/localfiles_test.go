@@ -40,7 +40,7 @@ func downloadRegistry(t *testing.T, dir string) (*capability.Registry, string) {
 			if err := json.Unmarshal(arguments, &input); err != nil {
 				return nil, err
 			}
-			download, err := localfile.CreateForDownload(ctx, resolved, input.LocalPath)
+			download, err := localfile.CreateDownload(ctx, resolved, input.LocalPath)
 			if err != nil {
 				return nil, err
 			}
@@ -59,7 +59,7 @@ func downloadRegistry(t *testing.T, dir string) (*capability.Registry, string) {
 	}
 	config := strings.Replace(validConfig, "    description: read-only account on the team wiki\n",
 		"    description: read-only account on the team wiki\n    files:\n      write: ['"+dir+"']\n", 1)
-	return registry, writeConfig(t, config)
+	return registry, vaulted(t, registry, writeConfig(t, config))
 }
 
 func TestLocalFileOverwriteConfirmationOverCLI(t *testing.T) {

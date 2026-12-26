@@ -60,8 +60,8 @@ func prepareAlbum(ctx context.Context, resolved *config.Resolved, op, binding st
 }
 
 // loadAlbum is loadMedia with the members of each item.
-func (c *Client) loadAlbum(op string, prepared *preparedFiles, items []albumItem) ([]mediaItem, error) {
-	loaded, err := c.loadMedia(op, prepared)
+func (c *Client) loadAlbum(ctx context.Context, op string, prepared *preparedFiles, items []albumItem) ([]mediaItem, error) {
+	loaded, err := c.loadMedia(ctx, op, prepared)
 	if err != nil {
 		return nil, err
 	}

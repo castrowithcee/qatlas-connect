@@ -41,7 +41,7 @@ func summaryRegistry(t *testing.T, summary capability.SummaryFunc) (*capability.
 	}); err != nil {
 		t.Fatal(err)
 	}
-	return registry, writeConfig(t, `version: 4
+	return registry, vaulted(t, registry, writeConfig(t, `version: 4
 services:
   fake:
     provider: fake
@@ -54,7 +54,7 @@ connections:
     service: fake
     credential: sender
 defaults: {}
-`)
+`))
 }
 
 func textSummary(arguments json.RawMessage) string {
@@ -76,7 +76,7 @@ func TestConfirmationSummaryOnEverySurface(t *testing.T) {
 		t.Run("cli "+format, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			opts := &Options{Input: strings.NewReader(string(arguments)), Redactor: redactor,
-				Secrets: secret.NewWith(nil, nil, nil, redactor)}
+				Secrets: callSecrets(path, redactor)}
 			args := []string{"invoke", "fake.messages.send", "--connection", "target", "--config", path}
 			if format == "json" {
 				args = append(args, "--output", "json")
@@ -108,7 +108,7 @@ func TestConfirmationSummaryOnEverySurface(t *testing.T) {
 			`,"name":"invoke","arguments":{"operation":"fake.messages.send","connection":"target","arguments":` +
 			string(arguments) + `}}}` + "\n"
 		responses, _ := runMCPWithOptions(t, registry, input, &Options{
-			Config: path, Redactor: redactor, Secrets: secret.NewWith(nil, nil, nil, redactor),
+			Config: path, Redactor: redactor, Secrets: callSecrets(path, redactor),
 		})
 		result := toolResultFrom(t, responses["1"])
 		var detail map[string]string
@@ -139,7 +139,7 @@ func TestConfirmationWithoutSummaryStaysUnchanged(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			opts := &Options{Input: strings.NewReader(`{"text":"x"}`), Redactor: &redact.Redactor{},
-				Secrets: secret.NewWith(nil, nil, nil, nil)}
+				Secrets: callSecrets(path, nil)}
 			run(newRootCommand(opts, registry), opts, []string{
 				"invoke", "fake.messages.send", "--connection", "target", "--config", path,
 			}, &stdout, &stderr)
@@ -151,7 +151,7 @@ func TestConfirmationWithoutSummaryStaysUnchanged(t *testing.T) {
 			input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{` + mcpTestMeta +
 				`,"name":"invoke","arguments":{"operation":"fake.messages.send","connection":"target","arguments":{"text":"x"}}}}` + "\n"
 			responses, _ := runMCPWithOptions(t, registry, input, &Options{
-				Config: path, Redactor: &redact.Redactor{}, Secrets: secret.NewWith(nil, nil, nil, nil),
+				Config: path, Redactor: &redact.Redactor{}, Secrets: callSecrets(path, nil),
 			})
 			result := toolResultFrom(t, responses["1"])
 			if got, want := result.Content[0].Text, "confirmation-required: "+message; got != want {

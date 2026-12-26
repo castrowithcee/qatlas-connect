@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
@@ -41,7 +42,7 @@ var startVaultProcessFn = vaultproc.StartProcess
 // runs no vault process at all, so the caller never has to ask vaultproc.Supported itself. A process already
 // running elsewhere, or none running yet because this platform never starts one, stays silent; any other
 // failure becomes a warning with secret.VaultProcessRemedy, never with a secret value, the same rule
-// manage.Service.SyncVaultProcess and LockVaultProcess already follow.
+// manage.Service.LockVaultProcess already follows.
 func (m *Model) startVaultProcess() tea.Cmd {
 	if !vaultproc.Supported {
 		return nil
@@ -73,7 +74,7 @@ func (m *Model) startVaultProcess() tea.Cmd {
 		} else if errors.Is(err, vaultproc.ErrReplaced) {
 			// Its program was replaced and no successor took over: it is ended, as 'qconnect vault lock'
 			// does, and a new one started with the vault unlocked here.
-			pid, endErr := vaultproc.EndReplaced(context.Background(), client, err)
+			pid, endErr := vaultproc.EndReplaced(context.Background(), client)
 			if endErr != nil {
 				return vaultProcessStartedMsg{err: endErr}
 			}
@@ -88,6 +89,44 @@ func (m *Model) startVaultProcess() tea.Cmd {
 		status, err := startVaultProcessFn(context.Background(), configPath, snap, client)
 		return vaultProcessStartedMsg{err: err, pid: status.PID, ended: ended, rekeyed: rekeyed}
 	}
+}
+
+// handOverVault starts this window's hold on the key it just unlocked or made and hands the vault to a vault
+// process; the vault counts as busy until handleVaultProcessStarted.
+func (m *Model) handOverVault() tea.Cmd {
+	m.vaultProcessUnlocked, m.vaultProcessEndsAt, m.vaultKeptByProcess = false, time.Time{}, false
+	m.beginWindowKey()
+	cmd := m.startVaultProcess()
+	m.vaultBusy = cmd != nil
+	if cmd == nil {
+		m.busy = ""
+	}
+	return cmd
+}
+
+// openNewVaultOffer asks for the passphrase of the vault that the write resume starts creates with its first
+// secret. The outcome of that write hands the vault over (see handOverNewVault).
+func (m *Model) openNewVaultOffer(resume func(offer func(string) (string, error)) tea.Cmd, cancel func() tea.Cmd) {
+	m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
+		func(offer func(string) (string, error)) tea.Cmd {
+			cmd := resume(offer)
+			m.newVault = cmd != nil
+			return cmd
+		}, cancel)
+}
+
+// handOverNewVault adds the hand-off of a vault that a first secret just created to cmd, what the outcome of a
+// write runs next. It waits for a save or vault work still in flight, such as the approval after the save. A
+// write that failed after creating the vault hands it over too; one that failed before leaves nothing to do.
+func (m *Model) handOverNewVault(cmd tea.Cmd) tea.Cmd {
+	if !m.newVault || m.vaultBusy || m.wizard != nil && m.wizard.saving {
+		return cmd
+	}
+	m.newVault = false
+	if manage.VaultMissing(m.secrets.Vault()) {
+		return cmd
+	}
+	return tea.Batch(cmd, m.handOverVault())
 }
 
 // handleVaultProcessStarted reports a failed hand-off as a warning, never blocking anything the unlock
@@ -105,7 +144,7 @@ func (m *Model) handleVaultProcessStarted(msg vaultProcessStartedMsg) tea.Cmd {
 		return nil
 	}
 	warning := tr(tVaultProcessNotStarted, m.redactor.Apply(msg.err.Error()), secret.VaultProcessRemedy(msg.err))
-	m.warn(strings.Join(append(ended, warning), "; "))
+	m.addWarning(strings.Join(append(ended, warning), "; "))
 	return nil
 }
 

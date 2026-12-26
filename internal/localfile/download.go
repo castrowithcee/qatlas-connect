@@ -260,6 +260,10 @@ func (d *Download) commit() error {
 	if err := d.file.Close(); err != nil {
 		return failure("writing", err)
 	}
+	// A large file takes its time until it is on the disk, and the call may have ended meanwhile.
+	if err := d.ctx.Err(); err != nil {
+		return err
+	}
 	if !d.overwrite {
 		return d.commitNew()
 	}

@@ -357,7 +357,7 @@ func (m *Model) askFinding(revert bool) tea.Cmd {
 		m.say(tr(tFindWait, work))
 		return nil
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.planFinding(f, revert) })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.planFinding(f, revert) })
 }
 
 // planFinding asks the core for the dry run of f's action and shows it on the rename screen. approve is true
@@ -412,5 +412,5 @@ func (m *Model) findingsView() string {
 			foot = p.blank() + p.text(styles.hint, m.findingDetail(f)) + p.bottom()
 		}
 	}
-	return m.workList(s.list, head, foot+m.keyHint(m.findingsKeys())+m.notes())
+	return m.workList(s.list, head, foot+m.notes())
 }

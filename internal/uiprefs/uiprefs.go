@@ -4,6 +4,10 @@
 package uiprefs
 
 import (
+	"maps"
+	"os"
+	"slices"
+
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 	kitprefs "github.com/castrowithcee/qatlas-kit/uiprefs"
 )
@@ -53,4 +57,72 @@ func rewrite(raw map[string]any) {
 	if format, _ := raw["format"].(int); raw["icons"] == kitprefs.IconsNone && format < formatVersion {
 		raw["icons"] = kitprefs.IconsUnicode
 	}
+}
+
+// Save writes what next changes from base over the preferences at path and returns what the file then holds, so
+// two windows never undo each other's settings. It reads the file again first; where that is missing or cannot
+// be read, next is written as it is. A key next binds that the file gave to another action meanwhile is a
+// *kittui.BindingError, and nothing is written.
+func Save(path string, base, next kitprefs.Prefs, schema kitprefs.Schema) (kitprefs.Prefs, error) {
+	merged := next
+	if stored, ok := load(path, schema); ok {
+		merged = merge(stored, base, next)
+	}
+	if schema.Keys != nil {
+		if _, errs := schema.Keys.Resolve(merged.Keys); len(errs) > 0 {
+			return kitprefs.Prefs{}, errs[0]
+		}
+	}
+	return merged, kitprefs.Save(path, merged, schema)
+}
+
+// load reads the preferences at path and reports whether there is a file that could be read as a whole.
+func load(path string, schema kitprefs.Schema) (kitprefs.Prefs, bool) {
+	if _, err := os.Stat(path); err != nil {
+		return kitprefs.Prefs{}, false
+	}
+	stored, warnings := kitprefs.LoadWarnings(path, schema)
+	broken := slices.ContainsFunc(warnings, func(w kitprefs.Warning) bool {
+		return w.ID == kittui.TextPrefsUnreadable || w.ID == kittui.TextPrefsUnparsable
+	})
+	return stored, !broken
+}
+
+// merge puts the settings of the General form that next changes from base into stored, the keys one by one. The
+// rest, such as the editor, stays as stored.
+func merge(stored, base, next kitprefs.Prefs) kitprefs.Prefs {
+	for _, f := range []struct {
+		stored     *string
+		base, next string
+	}{
+		{&stored.Theme, base.Theme, next.Theme}, {&stored.Start, base.Start, next.Start},
+		{&stored.Icons, base.Icons, next.Icons}, {&stored.Language, base.Language, next.Language},
+		{&stored.Navigation, base.Navigation, next.Navigation},
+	} {
+		if f.next != f.base {
+			*f.stored = f.next
+		}
+	}
+	if next.MouseEnabled != base.MouseEnabled {
+		stored.MouseEnabled = next.MouseEnabled
+	}
+	keys := maps.Clone(stored.Keys)
+	if keys == nil {
+		keys = map[kittui.ActionID]string{}
+	}
+	for action := range base.Keys {
+		if _, kept := next.Keys[action]; !kept {
+			delete(keys, action)
+		}
+	}
+	for action, key := range next.Keys {
+		if was, bound := base.Keys[action]; !bound || was != key {
+			keys[action] = key
+		}
+	}
+	stored.Keys = keys
+	if len(keys) == 0 {
+		stored.Keys = nil
+	}
+	return stored
 }

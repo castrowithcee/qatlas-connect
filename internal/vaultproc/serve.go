@@ -2,10 +2,15 @@ package vaultproc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"path/filepath"
+	"runtime/debug"
+	"slices"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -84,8 +89,13 @@ type ServeOptions struct {
 	// TrustedKeys verify a release an update installs. Nil leaves the process without a handover, as on a
 	// platform that does not hand over: an update then locks it, and it reports no update setting.
 	TrustedKeys []ssh.PublicKey
+	// Version is the version of the running program. A release older than it, or any release where it is
+	// no release version (a development build), is not handed the vault.
+	Version string
 	// Clock is the time the invocation log entries of the process carry; nil means the system clock.
 	Clock func() time.Time
+	// Execute runs a tool call in the process; nil leaves the process without the operation.
+	Execute Execute
 }
 
 // Serve is the vault process, 'qconnect vault serve', through kitvaultproc.Run. The idle time, the maximum
@@ -102,9 +112,11 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 	}
 	run.Configure = func(key *kitvault.Key, _ kitvaultproc.Config, _ *localipc.Endpoint) (kitvaultproc.Config,
 		*localipc.Endpoint, error) {
-		cfg, err := processConfig(vault.New(filepath.Dir(opts.ConfigPath)).Dir(), key, opts.TrustedKeys,
-			opts.ConfigPath, opts.Clock)
+		cfg, err := processConfig(vault.New(filepath.Dir(opts.ConfigPath)).Dir(), key, opts)
 		return cfg, nil, err
+	}
+	if opts.Execute != nil {
+		debug.SetMemoryLimit(softMemory)
 	}
 	err := kitvaultproc.Run(ctx, run)
 	if errors.Is(err, kitvaultproc.ErrNotStarted) {
@@ -116,9 +128,7 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 // processConfig is the kit configuration of the vault process of the vault in vaultDir, from settings.age
 // read with key, after a file under the former label was taken over (see vault.Vault.Relabel). An untrusted
 // settings.age gives the defaults: the default idle time, no maximum, no log truncation, and lock on an update.
-func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, configPath string,
-	clock func() time.Time) (
-	kitvaultproc.Config, error) {
+func processConfig(vaultDir string, key *kitvault.Key, opts ServeOptions) (kitvaultproc.Config, error) {
 	endpoint, err := Endpoint(vaultDir)
 	if err != nil {
 		return kitvaultproc.Config{}, err
@@ -129,10 +139,10 @@ func processConfig(vaultDir string, key *kitvault.Key, trusted []ssh.PublicKey, 
 	}
 	idle, maxUnlock, retention := processSettings(vaultDir, key)
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: true, retentionDays: retention, tokens: true,
-		update: trusted != nil, clock: clock})
+		update: opts.TrustedKeys != nil, clock: opts.Clock, execute: opts.Execute})
 	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle, maxUnlock: maxUnlock})
-	if trusted != nil {
-		cfg.Handover = p.handover(trusted, configPath)
+	if opts.TrustedKeys != nil {
+		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath, opts.Version)
 	}
 	return cfg, nil
 }
@@ -150,17 +160,38 @@ func processSettings(vaultDir string, key *kitvault.Key) (idle, maxUnlock time.D
 }
 
 // handover is what the process needs to hand the vault over to a successor: the release keys and namespace
-// of a release after the rename, the program's name, the successor contract's arguments, the update setting,
-// and Connect's stricter limit on the archive and the program.
-func (p *process) handover(trusted []ssh.PublicKey, configPath string) *kitvaultproc.HandoverConfig {
+// of a release after the rename, the program's name, the successor contract's arguments, and the update
+// setting. version is the running program's, which a release must not be older than. The kit's limit on the
+// archive and the program applies, the one the updater has.
+func (p *process) handover(trusted []ssh.PublicKey, configPath, version string) *kitvaultproc.HandoverConfig {
 	return &kitvaultproc.HandoverConfig{Namespace: release.Namespace, TrustedKeys: trusted, ProgramName: programName,
-		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver, MaxFileSize: maxHandoverFile}
+		SuccessorArgs: serveArgs(configPath, true), HandsOver: p.handsOver,
+		Older: func(archiveName string) (bool, error) { return olderRelease(archiveName, version) }}
+}
+
+// olderRelease reports whether the release of archiveName is older than the program of version running.
+func olderRelease(archiveName, running string) (bool, error) {
+	name, _, err := release.ParseArchiveName(archiveName)
+	if err != nil {
+		return false, err
+	}
+	offered, err := release.ParseVersion(name)
+	if err != nil {
+		return false, err
+	}
+	current, err := release.ParseVersion(running)
+	if err != nil {
+		return false, err
+	}
+	return offered.Compare(current) < 0, nil
 }
 
 // ServerOptions configure a Server.
 type ServerOptions struct {
-	// IdleTimeout is how long the server holds the vault without a get; zero means DefaultIdleTimeout.
+	// IdleTimeout is how long the server holds the vault without a use of its secrets; zero means DefaultIdleTimeout.
 	IdleTimeout time.Duration
+	// MaxUnlock is the longest the server holds the vault; zero means no limit.
+	MaxUnlock time.Duration
 	// KeepLog makes the server the writer of the vault's invocation log, keeping RetentionDays days.
 	KeepLog       bool
 	RetentionDays int
@@ -170,12 +201,61 @@ type ServerOptions struct {
 	// macOS does; ConfigPath is the configuration a successor is started with.
 	TrustedKeys []ssh.PublicKey
 	ConfigPath  string
+	// Version is as ServeOptions.Version.
+	Version string
+	// Execute runs a tool call in the server, as ServeOptions.Execute does.
+	Execute Execute
+	// OnRequest is told the name of each of Connect's operations but a tool call before it is answered.
+	OnRequest func(op string)
+	// OnSent is told everything the server sends, a piece of a connection at a time. It must not keep the piece.
+	OnSent func(piece []byte)
+}
+
+// toldListener tells sent what its connections send.
+type toldListener struct {
+	net.Listener
+	sent func(piece []byte)
+
+	mu    sync.Mutex
+	conns []net.Conn
+}
+
+func (l *toldListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.conns = append(l.conns, conn)
+	return toldConn{conn, l.sent}, nil
+}
+
+// end closes every connection, as the end of a process does. The kit leaves that of a lock open for it, since it
+// cannot tell from a toldConn that the client is in the server's own process.
+func (l *toldListener) end() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, conn := range l.conns {
+		_ = conn.Close()
+	}
+}
+
+type toldConn struct {
+	net.Conn
+	sent func(piece []byte)
+}
+
+func (c toldConn) Write(piece []byte) (int, error) {
+	c.sent(piece)
+	return c.Conn.Write(piece)
 }
 
 // Server is a vault process served from the calling process, with the configuration a vault process has,
 // for a test that reaches it through a Client.
 type Server struct {
 	kit  *kitvaultproc.Server
+	cfg  kitvaultproc.Config
 	l    net.Listener
 	done chan struct{}
 	err  error
@@ -197,10 +277,18 @@ func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Serve
 		idle = DefaultIdleTimeout
 	}
 	p := newProcess(key, processOptions{vaultDir: vaultDir, keepLog: opts.KeepLog, retentionDays: opts.RetentionDays,
-		tokens: opts.Tokens, update: opts.TrustedKeys != nil})
-	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle})
+		tokens: opts.Tokens, update: opts.TrustedKeys != nil, execute: opts.Execute})
+	cfg := p.config(limits{endpoint: endpoint, idleTimeout: idle, maxUnlock: opts.MaxUnlock})
+	if opts.OnRequest != nil {
+		for op, handler := range cfg.Handlers {
+			cfg.Handlers[op] = func(ctx context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
+				opts.OnRequest(op)
+				return handler(ctx, held, body)
+			}
+		}
+	}
 	if opts.TrustedKeys != nil {
-		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath)
+		cfg.Handover = p.handover(opts.TrustedKeys, opts.ConfigPath, opts.Version)
 	}
 	d := documentOf(snap.Secrets, snap.Bindings)
 	doc, err := d.encode()
@@ -217,9 +305,15 @@ func NewServer(vaultDir string, snap vault.Snapshot, opts ServerOptions) (*Serve
 		_ = server.Close()
 		return nil, err
 	}
-	s := &Server{kit: server, l: l, done: make(chan struct{})}
+	ended := func() {}
+	if opts.OnSent != nil {
+		told := &toldListener{Listener: l, sent: opts.OnSent}
+		l, ended = told, told.end
+	}
+	s := &Server{kit: server, cfg: cfg, l: l, done: make(chan struct{})}
 	go func() {
 		s.err = server.Serve(l)
+		ended()
 		close(s.done)
 	}()
 	return s, nil
@@ -230,6 +324,12 @@ func (s *Server) Close() error {
 	_ = s.kit.Close()
 	<-s.done
 	return s.err
+}
+
+// Operations are the names of everything a client can ask the server for, the kit's own operations included.
+func (s *Server) Operations() []string {
+	return slices.Concat(slices.Collect(maps.Keys(s.cfg.Handlers)), slices.Collect(maps.Keys(s.cfg.LongOperations)),
+		[]string{kitvaultproc.OpStatus, kitvaultproc.OpLock, kitvaultproc.OpHandover})
 }
 
 // Done is closed once the server locked.

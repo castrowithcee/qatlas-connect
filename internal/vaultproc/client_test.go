@@ -26,7 +26,7 @@ func TestClientRefusesAWrongProofLabel(t *testing.T) {
 	asked := false
 	cfg := kitvaultproc.Config{Endpoint: endpointOf(t, tv.vault.Dir()), Version: Version, ProofLabel: "x",
 		IdleTimeout: time.Hour, Handlers: map[string]kitvaultproc.HandlerFunc{
-			opGet: func(context.Context, *kitvaultproc.Held, json.RawMessage) (any, error) {
+			opHolds: func(context.Context, *kitvaultproc.Held, json.RawMessage) (any, error) {
 				asked = true
 				return nil, nil
 			}}}
@@ -42,10 +42,10 @@ func TestClientRefusesAWrongProofLabel(t *testing.T) {
 	go func() { _ = server.Serve(l); close(done) }()
 	t.Cleanup(func() { _ = server.Close(); <-done })
 
-	_, _, err = tv.client(t).Get(withTimeout(t), "wiki", "token", tv.scope)
+	_, err = tv.client(t).Holds(withTimeout(t), "wiki", "token", tv.scope)
 	var peer *PeerError
 	if !errors.Is(err, ErrRefused) || !errors.As(err, &peer) || peer.PID != os.Getpid() {
-		t.Fatalf("Get() = %v, want a refusal naming process %d", err, os.Getpid())
+		t.Fatalf("Holds() = %v, want a refusal naming process %d", err, os.Getpid())
 	}
 	if asked {
 		t.Fatal("the process was asked although it did not prove the vault key")
@@ -69,7 +69,7 @@ func TestLockEndsAProcessThatCannotBeAsked(t *testing.T) {
 			if _, err := client.Status(withTimeout(t)); err == nil {
 				t.Fatal("Status() succeeded")
 			}
-			pid, err := EndReplaced(withTimeout(t), client, nil)
+			pid, err := EndReplaced(withTimeout(t), client)
 			if err != nil || pid != h.pid() {
 				t.Fatalf("EndReplaced() = %d, %v, want the helper %d ended", pid, err, h.pid())
 			}
@@ -139,8 +139,7 @@ func TestClientTellsRefusalsAsBefore(t *testing.T) {
 			[]error{ErrHandover}},
 		"handover-too-large": {answer("handover-too-large"), ErrHandover.Error() + ": it could not verify the release",
 			[]error{ErrHandover}},
-		"handover-busy": {answer("handover-busy"), ErrHandover.Error() + ": no successor took the vault over",
-			[]error{ErrHandover}},
+		"handover-busy": {answer("handover-busy"), ErrHandoverBusy.Error(), []error{ErrHandoverBusy}},
 		"handover-bad-request": {answer("handover-bad-request"), errInvalidRequest.Error(),
 			[]error{errInvalidRequest, kitvaultproc.ErrBadRequest}},
 	} {
@@ -190,8 +189,8 @@ func TestStartProcessTellsAFailedStartAsBefore(t *testing.T) {
 // A process of the previous protocol version and a client of this one refuse each other, in both
 // directions, with ErrVersion.
 func TestProtocolVersionMismatchIsReported(t *testing.T) {
-	if Version != 14 {
-		t.Fatalf("Version = %d, want 14", Version)
+	if Version != 16 {
+		t.Fatalf("Version = %d, want 16", Version)
 	}
 	tv := newTestVault(t)
 	ctx := withTimeout(t)
@@ -209,6 +208,13 @@ func TestProtocolVersionMismatchIsReported(t *testing.T) {
 	go func() { _ = previous.Serve(l); close(done) }()
 	if _, err := tv.client(t).Status(ctx); !errors.Is(err, ErrVersion) {
 		t.Errorf("Status() of a process of version %d = %v, want ErrVersion", Version-1, err)
+	}
+	// Such a process does not read the vault itself, so it is asked for nothing at all.
+	if found, err := tv.client(t).Holds(ctx, "wiki", "token", tv.scope); !errors.Is(err, ErrVersion) || found {
+		t.Errorf("Holds() from a process of version %d = %v, %v, want ErrVersion", Version-1, found, err)
+	}
+	if _, err := tv.client(t).Invoke(ctx, Invocation{}); !errors.Is(err, ErrVersion) {
+		t.Errorf("Invoke() from a process of version %d = %v, want ErrVersion", Version-1, err)
 	}
 	_ = previous.Close()
 	<-done

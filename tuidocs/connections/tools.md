@@ -19,7 +19,7 @@ It opens with {enter} on the row `tools` or the row `blocked` of the form of a c
 - {save} keeps the ticks in the row and closes the picker.
 - {back} closes it without keeping. If you changed ticks, it asks first whether to keep, discard or go on.
 
-Nothing is saved until you save the form itself.
+Nothing is saved until you save the form itself. If the connection offers a tool for a limited time only, the column `TEMPORARY` says for how long. Ticking that tool offers it for good and ends its limit. The row `temporary` sets one, see the page on tools for a limited time.
 
 ## The row access
 

@@ -11,6 +11,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/output"
 )
 
@@ -36,6 +37,7 @@ const (
 	CodeImpersonationDenied   output.Code = "impersonation-denied"
 	CodeServiceAccountUnknown output.Code = "service-account-unknown"
 	CodeRequestBlocked        output.Code = "request-blocked"
+	CodeUpdated               output.Code = "updated"
 )
 
 // AllErrorCodes lists every error code this build can emit: the shared codes of the kit, then the ones above.
@@ -45,6 +47,7 @@ func AllErrorCodes() ([]output.Code, error) {
 		CodeUnsupportedCapability, CodeMissingSecret, CodePolicyDenied, CodeSecretRefNotAllowed,
 		CodeInvalidProviderResult, CodeProviderError, CodeConsentRequired, CodeConsentExpired, CodeScopeMissing,
 		CodeCredentialUnusable, CodeImpersonationDenied, CodeServiceAccountUnknown, CodeRequestBlocked,
+		CodeUpdated,
 	)
 }
 
@@ -333,6 +336,13 @@ func ErrorCode(err error) output.Code {
 		return output.CodeApprovalRequired
 	case errors.As(err, &providerErr):
 		return providerCode(providerErr.Class)
+	}
+	return runtimeCode(err)
+}
+
+func runtimeCode(err error) output.Code {
+	if errors.Is(err, vaultproc.ErrUpdatedDuringCall) || errors.Is(err, vaultproc.ErrUpdatedBeforeCall) {
+		return CodeUpdated
 	}
 	return output.CodeRuntime
 }

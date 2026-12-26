@@ -1,7 +1,6 @@
 // Package selfupdate checks and installs signed qconnect releases with the kit's selfupdate package. What it
-// adds is qconnect's: the repository, the names and the signature of a release by its version, the trusted
-// keys, the installation under <prefix>/bin, the former name qatlas beside the program, the manual pages,
-// and the words of its errors and questions.
+// adds is qconnect's: the repository, the names and the signature of a release, the trusted keys, the
+// installation under <prefix>/bin, the manual pages, and the words of its errors and questions.
 package selfupdate
 
 import (
@@ -29,6 +28,8 @@ const (
 	// which every unlock of a later one does: a rollback to this version or older is refused. It is newer
 	// than v3.8.0, the last release without the transition step the kit runs in the program it installs.
 	LastWithoutHybridVault = "v3.10.0"
+	// bridgeVersion is the oldest release a rollback reaches, the first after LastWithoutHybridVault.
+	bridgeVersion = "v3.11.0"
 	// TransitionCommand is the hidden subcommand that answers the transition step (see TransitionArgs).
 	TransitionCommand = "transition"
 )
@@ -77,9 +78,6 @@ type Result struct {
 	// Signed reports that the installed release carries a valid signature over its checksums: set with
 	// Updated, since nothing unverified is installed.
 	Signed bool
-	// Notice is set with Updated when a step after the replacement failed. The program is installed and the
-	// notice says what is left to do; it carries no secret.
-	Notice string
 }
 
 // Entry is one release a person can choose.
@@ -121,9 +119,8 @@ type Client struct {
 	// old program that has to be stopped while it still passes for this program, such as the vault process,
 	// is stopped there, or prepared for a successor. An error from it ends the update with nothing installed.
 	BeforeReplace func(ctx context.Context, release Release) error
-	// AfterReplace, when set, runs once the program is replaced and the names beside it are in order, with
-	// the same release, whether or not putting those names in order succeeded. The update is done by then,
-	// so it has no error to return.
+	// AfterReplace, when set, runs once the program is replaced and its manual pages are installed, with the
+	// same release. The update is done by then, so it has no error to return.
 	AfterReplace func(ctx context.Context, release Release)
 	// ValidateRollback must check the program of an older release against an isolated copy of the
 	// configuration (see Prepared.ReadsConfig) right before it is installed; without it an older release is
@@ -148,9 +145,8 @@ var prepareTimeout = 30 * time.Minute
 // New returns the production updater for version.
 func New(version string) *Client { return &Client{Version: version, BaseURL: testBaseURL} }
 
-// kit returns the kit client that reads, verifies, and installs the releases of qconnect, with program as
-// the program name of the release.
-func (c *Client) kit(program string) *kitselfupdate.Client {
+// kit returns the kit client that reads, verifies, and installs the releases of qconnect.
+func (c *Client) kit() *kitselfupdate.Client {
 	keys := c.SigningKeys
 	if keys == nil {
 		keys = release.TrustedKeys()
@@ -164,41 +160,27 @@ func (c *Client) kit(program string) *kitselfupdate.Client {
 		CurrentVersion: c.Version,
 		MinimumVersion: MinVersion,
 		TransitionArgs: TransitionArgs,
-		// The version asked for decides the names and the signature, never the files the release offers.
-		ArchiveName: func(version string) string {
-			layout, err := release.LayoutOf(version)
-			if err != nil {
-				return ""
-			}
-			return layout.ArchiveName(version, runtime.GOOS, goarch)
-		},
+		// The version asked for names the archive, never the files the release offers.
+		ArchiveName:    func(version string) string { return release.ArchiveName(version, runtime.GOOS, goarch) },
 		UserAgent:      "qatlas-connect/" + c.Version,
 		HTTPClient:     c.HTTPClient,
 		Token:          c.token(),
 		Namespace:      release.Namespace,
 		SignatureAsset: release.SignatureAsset,
 		TrustedKeys:    keys,
-		PreviousSignature: &kitselfupdate.PreviousSignature{
-			LastVersion: release.LastLegacyVersion, Namespace: release.LegacyNamespace,
-			SignatureAsset: release.LegacySignatureAsset,
-		},
-		ProgramName: program,
-		Progress:    c.Progress,
+		ProgramName:    currentName,
+		Progress:       c.Progress,
 	}
 }
 
-// kitFor is kit for the release version: its program and, except on Windows, its manual page beside it,
-// whose path is left to the installation.
-func (c *Client) kitFor(version string) (*kitselfupdate.Client, release.Layout, error) {
-	layout, err := release.LayoutOf(version)
-	if err != nil {
-		return nil, release.Layout{}, &TargetError{fmt.Sprintf("%q is not a release version: %v", version, err)}
-	}
-	k := c.kit(layout.Program)
+// kitFor is kit for an installation: the program and, except on Windows, its manual page beside it, whose
+// path is left to the installation.
+func (c *Client) kitFor() *kitselfupdate.Client {
+	k := c.kit()
 	if runtime.GOOS != "windows" {
-		k.Companions = []kitselfupdate.Companion{{Entry: layout.ManpageFile()}}
+		k.Companions = []kitselfupdate.Companion{{Entry: release.ManpageFile}}
 	}
-	return k, layout, nil
+	return k
 }
 
 func (c *Client) repository() string {
@@ -231,7 +213,7 @@ func (c *Client) Check(ctx context.Context) (Result, error) {
 	if c.development() {
 		return Result{}, ErrDevelopmentBuild
 	}
-	r, err := c.kit(currentName).Check(ctx)
+	r, err := c.kit().Check(ctx)
 	if err != nil {
 		return Result{}, explain(err)
 	}
@@ -258,7 +240,7 @@ func (c *Client) List(ctx context.Context) ([]Entry, error) {
 	if c.development() {
 		return nil, ErrDevelopmentBuild
 	}
-	entries, err := c.kit(currentName).List(ctx)
+	entries, err := c.kit().List(ctx)
 	entries = slices.DeleteFunc(entries, func(e Entry) bool {
 		return CheckRollback(Target{Version: e.Version, Older: e.Older}) != nil
 	})
@@ -266,12 +248,18 @@ func (c *Client) List(ctx context.Context) ([]Entry, error) {
 }
 
 // Target resolves tag to a release that can be installed. It refuses a tag that is not a signed release
-// from MinVersion on. A version older than the running one is allowed and marked Older.
+// from MinVersion on, and a release under the former name before anything is asked for. A version older than
+// the running one is allowed and marked Older.
 func (c *Client) Target(ctx context.Context, tag string) (Target, error) {
 	if c.development() {
 		return Target{}, ErrDevelopmentBuild
 	}
-	t, err := c.kit(currentName).Target(ctx, tag)
+	if v, err := release.ParseVersion(tag); err == nil && release.BeforeRename(v) {
+		return Target{}, &TargetError{fmt.Sprintf("%s cannot be installed, nothing was changed: releases up to %s "+
+			"carry the former name. The oldest release to go back to is %s: run 'qconnect update --to %s'",
+			tag, release.LastLegacyVersion, bridgeVersion, bridgeVersion)}
+	}
+	t, err := c.kit().Target(ctx, tag)
 	if err != nil {
 		return Target{}, explain(err)
 	}
@@ -318,7 +306,6 @@ func (c *Client) UpdateTo(ctx context.Context, t Target) (Result, error) {
 // installed. A caller can run the program it holds before it replaces anything (see ReadsConfig).
 type Prepared struct {
 	prepared *kitselfupdate.Prepared
-	layout   release.Layout
 	timeout  time.Duration
 }
 
@@ -331,10 +318,7 @@ func (c *Client) Prepare(ctx context.Context, t Target) (*Prepared, error) {
 	if t.Current {
 		return nil, &TargetError{fmt.Sprintf("%s is the running version", t.Version)}
 	}
-	k, layout, err := c.kitFor(t.Version)
-	if err != nil {
-		return nil, err
-	}
+	k := c.kitFor()
 	ctx, cancel := context.WithTimeout(ctx, prepareTimeout)
 	defer cancel()
 	p, err := k.Prepare(ctx, t.target)
@@ -345,7 +329,7 @@ func (c *Client) Prepare(ctx context.Context, t Target) (*Prepared, error) {
 		}
 		return nil, fmt.Errorf("release %s could not be downloaded and verified, nothing was changed: %w", t.Version, err)
 	}
-	return &Prepared{prepared: p, layout: layout, timeout: c.CheckTimeout}, nil
+	return &Prepared{prepared: p, timeout: c.CheckTimeout}, nil
 }
 
 // ReadsConfig reports whether the program of the prepared release reads config, the bytes of a
@@ -364,14 +348,11 @@ func (p *Prepared) ReadsConfig(ctx context.Context, config []byte) (bool, error)
 // InstallPrepared installs a release Prepare returned, with the hooks of c, at the installation of the
 // running program (see installationOf).
 func (c *Client) InstallPrepared(ctx context.Context, p *Prepared) (Result, error) {
-	inst, err := c.installationOf(p.layout)
+	inst, err := c.installationOf()
 	if err != nil {
 		return Result{}, err
 	}
-	k, _, err := c.kitFor(p.Version())
-	if err != nil {
-		return Result{}, err
-	}
+	k := c.kitFor()
 	k.Executable = inst.program
 	for i := range k.Companions {
 		k.Companions[i].Path = inst.manpage
@@ -380,36 +361,26 @@ func (c *Client) InstallPrepared(ctx context.Context, p *Prepared) (Result, erro
 	if c.ValidateRollback != nil {
 		k.ValidateRollback = func(ctx context.Context, _ *kitselfupdate.Prepared) error { return c.ValidateRollback(ctx, p) }
 	}
-	var finishErr error
 	k.AfterReplace = func(ctx context.Context, files Release) {
-		// The program is replaced, so the handover happens whatever the names beside it did.
-		finishErr = inst.finish(files)
+		// Windows releases carry no manual pages.
+		if runtime.GOOS != "windows" {
+			installSubpages(inst.manDir, files.Archive)
+		}
 		if c.AfterReplace != nil {
 			c.AfterReplace(ctx, files)
 		}
-	}
-	undo, err := inst.prepare()
-	if err != nil {
-		return Result{}, err
 	}
 	if kitResult, err := k.InstallPrepared(ctx, p.prepared); err != nil {
 		var step *kitselfupdate.TransitionError
 		if errors.As(err, &step) && kitResult.Updated {
 			// The new program stays installed whenever the kit did not put the previous one back, so the
-			// installation is not undone and the caller must not roll anything else back either.
+			// caller must not roll anything else back either.
 			return Result{Current: c.Version, Latest: p.Version(), UpdateAvailable: true, Updated: true, Signed: true},
 				&TransitionIncompleteError{Version: p.Version(), Previous: c.Version, Err: step}
 		}
-		undo()
 		return Result{}, explain(err)
 	}
-	result := Result{Current: c.Version, Latest: p.Version(), UpdateAvailable: true, Updated: true, Signed: true}
-	if finishErr != nil {
-		result.Notice = fmt.Sprintf("%s is installed, but putting the names beside it in order failed: %v. The program "+
-			"works as installed. Fix the cause, for example free disk space, and make the former name an alias of "+
-			"%s again, or leave it as it is", p.Version(), finishErr, currentName)
-	}
-	return result, nil
+	return Result{Current: c.Version, Latest: p.Version(), UpdateAvailable: true, Updated: true, Signed: true}, nil
 }
 
 // explain words the kit's errors about a release, the installation, or the running build for the person;
@@ -428,8 +399,6 @@ func explain(err error) error {
 	switch target.Reason {
 	case kitselfupdate.TargetInvalidVersion:
 		return &TargetError{fmt.Sprintf("%q is not a release version", target.Version)}
-	case kitselfupdate.TargetBelowMinimum:
-		return &TargetError{fmt.Sprintf("%s is older than %s, the oldest version qconnect installs", target.Version, MinVersion)}
 	case kitselfupdate.TargetNotFound:
 		return &TargetError{fmt.Sprintf("release %s does not exist", target.Version)}
 	case kitselfupdate.TargetRunning:

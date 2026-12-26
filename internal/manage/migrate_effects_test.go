@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -205,7 +204,7 @@ func TestMigratedNarrowedConnectionsCanBeApprovedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, w.v, []string{"broad", "emptied"}); err != nil {
+	if _, err := approval.Approve(cfg, w.v, []string{"broad", "emptied"}); err != nil {
 		t.Fatal(err)
 	}
 	probe, err := w.v.Approvals()

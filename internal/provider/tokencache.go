@@ -34,8 +34,10 @@ var processTokens = NewTokenCache(time.Now)
 type tokenKey struct {
 	provider, credential, credentialID string
 	clientSum, accountKeySum           [sha256.Size]byte
-	procedure                          config.TokenProcedure
-	scopes, serviceAccount             string
+	// callerSum covers the values the caller of a vault process sent, so its token serves no other caller.
+	callerSum              [sha256.Size]byte
+	procedure              config.TokenProcedure
+	scopes, serviceAccount string
 }
 
 func secretSum(value string) [sha256.Size]byte { return sha256.Sum256([]byte(value)) }
@@ -53,6 +55,8 @@ type tokenFlight struct {
 	done  chan struct{}
 	token Token
 	err   error
+	// proxy is what the call that ran the grant went through.
+	proxy callProxy
 	// ended is set when the call that ran the grant ended or panicked first, so its error is no answer for the
 	// others.
 	ended bool
@@ -66,6 +70,7 @@ func (c *TokenCache) get(ctx context.Context, key tokenKey, basis, stale string,
 		c.mu.Lock()
 		entry := c.entries[key]
 		if entry == nil {
+			c.prune()
 			entry = &tokenEntry{}
 			c.entries[key] = entry
 		}
@@ -76,7 +81,8 @@ func (c *TokenCache) get(ctx context.Context, key tokenKey, basis, stale string,
 			case <-ctx.Done():
 				return Token{}, ctx.Err()
 			}
-			if flight.ended {
+			// A proxy only the other call uses may be why its grant failed.
+			if own, _ := callProxyFrom(ctx); flight.ended || flight.err != nil && flight.proxy.settings != own.settings {
 				if err := ctx.Err(); err != nil {
 					return Token{}, err
 				}
@@ -90,9 +96,19 @@ func (c *TokenCache) get(ctx context.Context, key tokenKey, basis, stale string,
 			return token, nil
 		}
 		flight := &tokenFlight{done: make(chan struct{})}
+		flight.proxy, _ = callProxyFrom(ctx)
 		entry.flight = flight
 		c.mu.Unlock()
 		return c.land(ctx, key, basis, entry, flight, fetch)
+	}
+}
+
+// prune forgets what no call can use any more, since the callers of a vault process name any number of keys.
+func (c *TokenCache) prune() {
+	for key, entry := range c.entries {
+		if entry.flight == nil && (entry.token.Access == "" || !c.now().Before(entry.token.Expiry)) {
+			delete(c.entries, key)
+		}
 	}
 }
 

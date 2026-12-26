@@ -48,8 +48,10 @@ type testDoneMsg struct {
 	id    int
 	class provider.Class
 	err   string
-	// server is what stands behind a failed secure connection, nil for any other outcome.
-	server *manage.ServerCheck
+	// note is the tester's own explanation of a failed class.
+	note string
+	// servers is what stands behind a failed secure connection, nil for any other outcome.
+	servers serverFindings
 }
 
 type section int
@@ -262,6 +264,8 @@ type field struct {
 	bound string
 	// pem is the text a fieldCerts row holds.
 	pem string
+	// addr marks a row of an address of a service; see addressrows.go.
+	addr *addressRow
 	// section is the form section the row belongs to ("" in a form without sections); see sections.go.
 	section string
 	// derived marks the provider row of a credential that shows a provider only because its connections
@@ -339,9 +343,6 @@ const (
 	minimumHeight = 15
 	// narrowWidth is the width below which the header and long headings take a second line.
 	narrowWidth = 80
-	// frameCells is what the frame of the workspace takes from each dimension: a border line on both
-	// sides, and a blank column inside each vertical border.
-	frameCells = 4
 )
 
 func (f field) withHint(hint string) field {
@@ -511,6 +512,8 @@ type Model struct {
 	valuePick *valuePicker
 	// pickerShown is the tools the picker of the blocked tools row lists while it is open.
 	pickerShown []string
+	// pickerEdits holds the changes of the temporary row while its picker is open.
+	pickerEdits []string
 	// blockTicks and blockReleased cache, for the open tool picker, the ticked entries and which blocked
 	// entries they release; the next key press clears them.
 	blockTicks    []string
@@ -560,8 +563,8 @@ type Model struct {
 	// requests are the open tool requests, read by refreshRequests, and requestsErr why the queue cannot be
 	// read. requestDetail is the ID of the request whose detail screen is open (it shares screenConfirm),
 	// requestTicks the ticked entries, requestCursor the row under the cursor, requestTop the first line
-	// shown and requestPage the lines in view; requestChoice is the open choice of how to accept on a
-	// connection by effect. See requests.go.
+	// shown and requestPage the lines in view; requestChoice is the open choice of how to accept.
+	// See requests.go.
 	requests      []manage.OpenRequest
 	requestsErr   string
 	requestDetail string
@@ -649,6 +652,8 @@ type Model struct {
 	firstStart bool
 	firstVault *firstVault
 	vaultBusy  bool
+	// newVault is set while a write that may create the vault awaits its hand-off (see handOverNewVault).
+	newVault bool
 	// vaultVisit counts every time a form or a section is left, so a passphrase check started in the vault form
 	// can tell that its form was left meanwhile.
 	vaultVisit int
@@ -661,8 +666,9 @@ type Model struct {
 	adminTimeoutValue time.Duration
 	adminTimeoutRead  bool
 	// keepConfirm holds the vault settings that keep the vault unlocked while the question about it, with its
-	// warning, is open; it is cleared the moment it is answered.
+	// warning, is open; it is cleared the moment it is answered. keepProof is that of the save that asked.
 	keepConfirm *shownSettings
+	keepProof   manage.AdminProof
 	// settingsShown are the vault settings the vault form's rows opened with, nil while they are not
 	// editable. Only a differing form is saved (see saveVault).
 	settingsShown *shownSettings
@@ -688,11 +694,15 @@ type Model struct {
 	// device is the open question whether the server is the person's own device, nil for none; see
 	// devicetrust.go.
 	device *deviceQuestion
+	// round is the pass over the addresses that asked last; the late read of any other one is dropped.
+	round *deviceRound
 
 	// targetPick is the picker of the targets a provider lists while it is open over the add menu; pickSeq
 	// numbers its reads. See targetpick.go.
 	targetPick *targetPick
-	pickSeq    int
+	// listShown is the revision the form showed when its target list or path list was opened from it.
+	listShown config.Revision
+	pickSeq   int
 
 	// wizard is the guided setup while it runs, and nil otherwise.
 	wizard *setup
@@ -763,12 +773,14 @@ type Model struct {
 	drawn, verified bool
 	// tooSmall is set while the workspace is replaced by the size notice, which has nothing to click.
 	tooSmall bool
+	// formTight tells that the rows of the form have less than formMinRows, see formTail.
+	formTight bool
+	// tailCut tells that the notes and warnings below the form are cut to one line, see formTail.
+	tailCut bool
 	// oneFooterRow keeps the footer to one line, see renderFrame.
 	oneFooterRow bool
 	// selection is the text the mouse drags over in the parts of the kit; every key ends it.
 	selection kittui.TextSelection
-	// footerLog, when set, collects the footer lines a dialog draws, to make its keys clickable.
-	footerLog *[]footerLine
 	// screenKeys is the key text of the footer of the current screen, and screenPos the position in its list
 	// at the right end of the footer; layoutWorkspace takes both before the screen is drawn.
 	screenKeys, screenPos string
@@ -822,7 +834,9 @@ type Model struct {
 
 	// settingsTakeover is the open question of the first unlock after the vault settings moved out of
 	// config.yaml (see takeover.go); settingsTakeoverBack is the screen it returns to.
-	settingsTakeover     *manage.SettingsTakeover
+	settingsTakeover *manage.SettingsTakeover
+	// takeoverProof is that of the unlock that asked; it goes with the answer.
+	takeoverProof        manage.AdminProof
 	settingsTakeoverBack screen
 
 	// logs is the state of the Logs section; see logs.go.
@@ -849,7 +863,7 @@ type Model struct {
 	// prefs are the device-local preferences and savePrefs stores them; the latter is nil when they cannot be
 	// saved.
 	prefs     kitprefs.Prefs
-	savePrefs func(kitprefs.Prefs) error
+	savePrefs func(base, next kitprefs.Prefs) (kitprefs.Prefs, error)
 	// start is the area the editor opens on; the Overview is where it already is.
 	start area
 }
@@ -937,7 +951,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, mouse := msg.(tea.MouseMsg); !mouse {
 		m.drawn = false
 	}
-	defer m.keepScrollPosition()
 	// Deferred last, so it runs first: the vault or admin state, and with it the header, may have changed.
 	defer m.afterUpdate(m.movesOnly(msg))
 	// A question is shown before the message, which it takes, and after it, which may have asked it. A list
@@ -969,7 +982,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case placedMsg:
 		return m, m.handlePlaced(msg)
 	case writtenMsg:
-		return m, m.handleWritten(msg)
+		return m, m.handOverNewVault(m.handleWritten(msg))
 	case credentialDeletedMsg:
 		return m, m.handleCredentialDeleted(msg)
 	case vaultActionMsg:
@@ -983,21 +996,21 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case importPlannedMsg:
 		return m, m.handleImportPlanned(msg)
 	case importDoneMsg:
-		return m, m.handleImportDone(msg)
+		return m, m.handOverNewVault(m.handleImportDone(msg))
 	case importApprovedMsg:
 		return m, m.handleImportApproved(msg)
 	case planVaultMigrateMsg:
 		return m, m.handlePlannedVaultMigrate(msg)
 	case vaultMigrateWrittenMsg:
-		return m, m.handleVaultMigrateWritten(msg)
+		return m, m.handOverNewVault(m.handleVaultMigrateWritten(msg))
 	case renameAnswer:
 		return m, msg.apply(m)
 	case setupSavedMsg:
-		return m, m.setupSaved(msg)
+		return m, m.handOverNewVault(m.setupSaved(msg))
 	case payloadSavedMsg:
-		return m, m.handlePayloadSaved(msg)
+		return m, m.handOverNewVault(m.handlePayloadSaved(msg))
 	case approvalSweepMsg:
-		return m, m.handleApprovalSweep(msg)
+		return m, m.handOverNewVault(m.handleApprovalSweep(msg))
 	case approvalActionMsg:
 		return m, m.handleApprovalAction(msg)
 	case loopMsg:
@@ -1392,7 +1405,7 @@ func (m *Model) updateList(key tea.KeyPressMsg) tea.Cmd {
 			// like any other here, gated behind requireAdmin, whose "Unlock vault to continue" dialog
 			// unlocks it and starts the admin session together. The action itself writes nothing: it only
 			// rebuilds the list, now that Pending can read it.
-			return m.requireAdmin(func() tea.Cmd { return m.returnToList("") })
+			return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.returnToList("") })
 		}
 		// On a group row enter folds; on an entry the list names it.
 		open, _ := m.list.Act(actEnter)
@@ -1856,30 +1869,30 @@ func (m *Model) saveAndLeave() tea.Cmd {
 		return m.saveGeneral(true)
 	}
 	if m.section == sectionVault {
-		return m.requireAdmin(m.saveVault)
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.saveVault(proof) })
 	}
 	if m.section == sectionTokens {
 		// A created token opens its own detail screen (see handleTokenAction); a refused one keeps the form.
-		return m.requireAdmin(m.createToken)
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.createToken(proof) })
 	}
 	if m.isPayloadForm() {
 		// The payload secret returns to the list itself once its commit succeeded.
-		return m.requireAdmin(m.savePayload)
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.savePayload(proof) })
 	}
 	// requireAdmin gates the whole save, guards included: a locked vault must be unlocked before
 	// guardVaultTypeChange can even check what it already holds (see requireAdmin's own comment).
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
 			return nil
 		}
-		if cmd := m.guardTypeChange(); cmd != nil {
+		if cmd := m.guardTypeChange(proof); cmd != nil {
 			// This save has to ask the credential stores first and completes, or explains itself, when they
 			// answered; the form stays open until then.
 			return cmd
 		}
-		return m.commitForm()
+		return m.commitForm(proof)
 	})
 }
 
@@ -1906,6 +1919,10 @@ func (m *Model) payloadFormKey(key tea.KeyPressMsg) tea.Cmd {
 func (m *Model) choiceChanged(previous string) tea.Cmd {
 	if m.fields[m.focus].label == profileLabel {
 		m.profileChosen()
+		return nil
+	}
+	if f := m.fields[m.focus]; f.addr != nil {
+		m.addressFormChosen(previous)
 		return nil
 	}
 	if m.refuseKeyring(previous) {
@@ -1940,7 +1957,7 @@ func (m *Model) choiceChanged(previous string) tea.Cmd {
 // openPicker opens the values of the focused choice row over the form: the tools of the tool list and the
 // blocked row in the tool picker, every other row in the value picker.
 func (m *Model) openPicker() {
-	if f := m.fields[m.focus]; f.kind == fieldToolList && (f.label == toolListLabel || f.label == blockedLabel) {
+	if f := m.fields[m.focus]; f.picksTools() {
 		m.openToolPicker()
 		return
 	}
@@ -1953,8 +1970,8 @@ func (m *Model) keepPicker() {
 		return
 	}
 	f := &m.fields[m.focus]
-	if f.label == blockedLabel {
-		m.setBlocked(f, m.blockedFromPicker())
+	if entries, ok := m.pickedEntries(); ok {
+		f.setEntries(entries)
 		return
 	}
 	f.selected = map[string]bool{}
@@ -1970,8 +1987,8 @@ func (m *Model) pickerChanged() bool {
 	if m.pickerMarks == nil {
 		return false
 	}
-	if m.fields[m.focus].label == blockedLabel {
-		return !slices.Equal(m.blockedFromPicker(), m.fields[m.focus].marked())
+	if entries, ok := m.pickedEntries(); ok {
+		return !slices.Equal(entries, m.fields[m.focus].marked())
 	}
 	kept := m.fields[m.focus].selected
 	for choice, marked := range m.pickerMarks {
@@ -2033,6 +2050,7 @@ func (m *Model) providerChosen(previous string) {
 	if strings.TrimSpace(base.text) == "" || base.text == old.DefaultBaseURL {
 		base.text = metadata.DefaultBaseURL
 	}
+	m.rebuildAddressRows()
 	// The note row shows the note of the chosen provider, unless it holds text typed for the previous one.
 	if note := m.field(providerNoteLabel); note != nil && note.text == m.cfg.ProviderNotes[previous] {
 		note.text = oneLine(m.cfg.ProviderNotes[m.fieldValue("provider")])
@@ -2135,9 +2153,11 @@ func (m *Model) connectionProviderChosen() {
 		// Tool IDs carry their provider, so no tick survives a change of provider.
 		list.choices, list.selected = m.toolChoices(provider, nil), map[string]bool{}
 	}
-	if blocked := m.field(blockedLabel); blocked != nil {
-		// Blocked IDs carry their provider as well.
-		m.setBlocked(blocked, nil)
+	for _, label := range []string{blockedLabel, temporaryLabel} {
+		// Their tool IDs carry their provider as well.
+		if row := m.field(label); row != nil {
+			row.setEntries(nil)
+		}
 	}
 	if m.editing == "" {
 		m.applyRecommendedProfile()
@@ -2179,14 +2199,6 @@ func (m *Model) toolChoices(provider string, current []string) []string {
 	return choices
 }
 
-// toolText is how one tool reads in the picker: its title, ID and effect, whether it is offered only when ticked
-// here, and whether the targets set in the form do not reach it, with the reason as text. The same text is
-// what the filter searches. A tool outside the targets stays tickable: the selection is kept and the tool is
-// offered once the targets reach it.
-func (m *Model) toolText(id string) string {
-	return m.toolTextIn(m.newToolIndex(), id)
-}
-
 // toolIndex is the metadata of the form's provider with its tools by ID. ProviderMetadata clones the whole
 // provider, so the picker takes it once instead of once per tool and key press.
 type toolIndex struct {
@@ -2203,6 +2215,10 @@ func (m *Model) newToolIndex() *toolIndex {
 	return &toolIndex{metadata, byID}
 }
 
+// toolTextIn is how one tool reads in the picker: its title, ID and effect, whether it is offered only when
+// ticked here, and whether the targets set in the form do not reach it, with the reason as text. The same text
+// is what the filter searches. A tool outside the targets stays tickable: the selection is kept and the tool is
+// offered once the targets reach it.
 func (m *Model) toolTextIn(index *toolIndex, id string) string {
 	metadata := index.metadata
 	if config.IsToolPrefix(id) {
@@ -2467,7 +2483,7 @@ func (m *Model) updateConfirm(key tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case keyIs(key, actYes):
 			m.approvalDetail, m.screen = "", screenList
-			return m.requireAdmin(func() tea.Cmd { return m.approveOne(name) })
+			return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.approveOne(proof, name) })
 		case keyIs(key, actNo) || keyIs(key, actBack):
 			m.approvalDetail, m.screen = "", screenList
 			m.say(tr(tCancelled))
@@ -2527,7 +2543,7 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 		if yes {
 			m.tokenDetail, m.tokenReveal = "", false
 			m.screen = screenList
-			return m.requireAdmin(func() tea.Cmd { return m.revokeToken(name) })
+			return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.revokeToken(proof, name) })
 		}
 		// The question returns to where it was asked: the detail screen, or the list.
 		if m.tokenDetail == "" {
@@ -2560,11 +2576,11 @@ func (m *Model) answerConfirm(act action) tea.Cmd {
 	// Deleting an entry, or a stored secret, is a managing action: requireAdmin gates the actual removal
 	// behind this window's admin session, run only once the confirmation itself is given.
 	if role != "" {
-		return m.requireAdmin(func() tea.Cmd {
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 			if m.credentialType() == config.CredentialTypeVault {
-				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(m.editing, role) })
+				return m.withVaultPassphrase(func() tea.Cmd { return m.removeVaultSecret(proof, m.editing, role) })
 			}
-			return m.removeSecret(m.editing, role)
+			return m.removeSecret(proof, m.editing, role)
 		})
 	}
 	return m.deleteSelected()
@@ -2599,22 +2615,25 @@ func (m *Model) testConnection(name string) tea.Cmd {
 	m.clearMessages()
 
 	id := m.testID
-	tester, svc := m.tester, m.svc
+	tester, probe := m.tester, m.serverProbe(name, nil)
 	return func() tea.Msg {
 		class, err := tester(ctx, name)
 		msg := testDoneMsg{id: id, class: class}
+		var failed *provider.TestFailure
+		if errors.As(err, &failed) {
+			msg.note, err = failed.Text, nil
+		}
 		if err != nil {
 			msg.err = connectionTestError(err)
 			// A connection that waits for approval never reaches its server; where it trusts certificates,
 			// the server may show why.
 			if manage.NeedsApproval(err) {
-				if check := svc.CheckServer(ctx, name, nil); check.Changed {
-					msg.server = &check
+				if found := probe(ctx); found.trusts() {
+					msg.servers = found
 				}
 			}
 		} else if class == provider.ClassTLS {
-			check := svc.CheckServer(ctx, name, nil)
-			msg.server = &check
+			msg.servers = probe(ctx)
 		}
 		return msg
 	}
@@ -2660,19 +2679,29 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
-	m.testNote = ""
+	m.testNote = m.redactor.Apply(done.note)
 	if done.err != "" {
 		m.failTest(done)
 		return
 	}
-	if done.server != nil {
-		name := m.testName
-		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
+	if done.servers != nil {
+		if m.testScreen() && m.askDevices(m.testRound(), done.servers) {
 			return
 		}
-		m.testNote = m.serverNote(*done.server)
+		m.testNote = m.withServerNote(m.testNote, done.servers.main())
 	}
 	m.testClass = done.class
+}
+
+// withServerNote adds what was read about a certificate to the tester's own explanation, if it has one.
+func (m *Model) withServerNote(own string, f serverFinding) string {
+	switch {
+	case own == "":
+		return m.serverNote(f)
+	case f.check.Finding == provider.CertificateTrusted, f.check.Finding == provider.CertificateUnread:
+		return own
+	}
+	return own + ". " + m.serverNote(f)
 }
 
 // failTest shows why the test could not run. Where the server of a connection that waits for approval was
@@ -2680,21 +2709,26 @@ func (m *Model) finishTest(done testDoneMsg) {
 func (m *Model) failTest(done testDoneMsg) {
 	// Redaction happens before anything reaches the model, including an unexpected provider error.
 	m.fail = tr(tFormConnectionTestCouldNotRun, m.redactor.Apply(done.err))
-	if done.server == nil {
+	if done.servers == nil {
 		return
 	}
-	name := m.testName
-	switch done.server.Finding {
+	if m.testScreen() && m.askDevices(m.testRound(), done.servers) {
+		m.fail = ""
+		return
+	}
+	switch f := done.servers.main(); f.check.Finding {
 	case provider.CertificateUnread:
 	case provider.CertificateTrusted:
-		m.fail = tr(trustedButOpen(*done.server), name)
+		m.fail = tr(trustedButOpen(f.check), m.testName)
 	default:
-		if m.testScreen() && m.askDevice(*done.server, func() tea.Cmd { return m.testConnection(name) }, func() {}) {
-			m.fail = ""
-			return
-		}
-		m.fail = m.serverNote(*done.server)
+		m.fail = m.serverNote(f)
 	}
+}
+
+// testRound asks about the addresses of the tested connection and tests it again.
+func (m *Model) testRound() *deviceRound {
+	name := m.testName
+	return &deviceRound{connection: name, retry: func(manage.AdminProof) tea.Cmd { return m.testConnection(name) }, cancelled: func() {}}
 }
 
 // stopTest abandons a running test. Its result is ignored when it arrives.
@@ -2953,8 +2987,6 @@ func (m *Model) credentialTypeChosen() tea.Cmd {
 	return nil
 }
 
-func (m *Model) buildFields(name string) []field { return m.buildFieldsFrom(name, "") }
-
 // nameField is the name row of an entry form. Where an existing entry can be renamed (see renameKind) the
 // row stays editable and saving a changed name renames it; elsewhere it is locked, and a locked field must
 // not go on describing a free choice, so it says that it is locked.
@@ -2994,10 +3026,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			providerField(m.cfg.Providers(), s.Provider),
 			textField("base url", s.BaseURL, false).withHint(tr(tFormBaseURLHint)).withDetail(tr(tFormBaseURLDetail)),
 			certsField(s.CACertificates))
-		if name == "" && source == "" {
-			metadata, _ := m.cfg.ProviderMetadata(fields[1].value())
-			fields[2].text = metadata.DefaultBaseURL
-		}
+		fields = m.serviceRows(fields, s, name == "" && source == "")
 		// The note belongs to the provider, not to this service; it stands here because a service is
 		// where a provider is set up.
 		fields = append(fields, textField(providerNoteLabel, m.cfg.ProviderNotes[fields[1].value()], false).
@@ -3045,7 +3074,7 @@ func (m *Model) buildFieldsFrom(edit, source string) []field {
 			field{label: profileLabel, kind: fieldChoice, hidden: true},
 		)
 		fields = append(fields, m.accessFields(provider, conn.Effects, conn.Tools)...)
-		fields = append(fields, m.blockedField(conn.BlockedTools))
+		fields = append(fields, m.blockedField(conn.BlockedTools), temporaryField())
 		if m.wantsForwardRow(conn) {
 			fields = append(fields, m.forwardField(conn.ForwardSecrets))
 		}
@@ -3105,49 +3134,49 @@ func (m *Model) submit() tea.Cmd {
 	if m.section == sectionVault {
 		// The vault form has no name field, and its action rows already ran on their own enter, never
 		// deferred to here; F2 saves only the two timeouts (see vaultsettings.go).
-		return m.requireAdmin(m.saveVault)
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.saveVault(proof) })
 	}
 	if m.section == sectionTokens {
 		// A token is written to the vault, not to the configuration.
-		return m.requireAdmin(m.createToken)
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.createToken(proof) })
 	}
 	if m.isPayloadForm() {
-		return m.requireAdmin(m.savePayload)
+		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.savePayload(proof) })
 	}
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd {
 		if reason := m.guardVaultTypeChange(); reason != "" {
 			m.unsay()
 			m.fail = reason
 			return nil
 		}
-		if cmd := m.guardTypeChange(); cmd != nil {
+		if cmd := m.guardTypeChange(proof); cmd != nil {
 			return cmd
 		}
-		return m.commitForm()
+		return m.commitForm(proof)
 	})
 }
 
 // commitForm saves the entry form, after the question about the certificates of a service where one is due.
-func (m *Model) commitForm() tea.Cmd {
+func (m *Model) commitForm(proof manage.AdminProof) tea.Cmd {
 	if m.askCertTrust() {
 		return nil
 	}
-	return m.commitConsented(nil)
+	return m.commitConsented(proof, nil)
 }
 
 // commitConsented saves the entry form with what the person agreed to about certificates, nil for nothing. A
 // changed name of an existing entry first goes through the rename's dry run and confirmation (see
 // askFormRename); otherwise the core owns every rule, including that a name must not be empty.
-func (m *Model) commitConsented(consent *manage.CertificateConsent) tea.Cmd {
+func (m *Model) commitConsented(proof manage.AdminProof, consent *manage.CertificateConsent) tea.Cmd {
 	if to, ok := m.formRename(); ok {
 		return m.askFormRename(to, consent)
 	}
-	return m.save(m.entryKey().value(), consent)
+	return m.save(proof, m.entryKey().value(), consent)
 }
 
 // save applies the form to a copy of the configuration and saves it. The editor keeps the change only when
 // the store accepted it. consent is what the person agreed to about certificates, nil for nothing.
-func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
+func (m *Model) save(proof manage.AdminProof, name string, consent *manage.CertificateConsent) tea.Cmd {
 	credType := m.credentialType()
 	wasNewStorable := m.section == sectionCredentials && m.editing == "" &&
 		(credType == config.CredentialTypeKeyring || credType == config.CredentialTypeVault)
@@ -3162,7 +3191,7 @@ func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 		m.reportSaveError(err, name, true)
 		return nil
 	}
-	logged, err := m.svc.SaveConfig(previous, candidate, m.rev)
+	logged, err := m.svc.SaveConfig(proof, previous, candidate, m.rev)
 	if err != nil {
 		if !m.conflicted(err) {
 			m.reportSaveError(err, name, true)
@@ -3195,25 +3224,28 @@ func (m *Model) save(name string, consent *manage.CertificateConsent) tea.Cmd {
 		}
 		m.done(tr(tFormCredentialSavedStoreItsSecrets, where))
 		m.addWarning(logged)
-		return tea.Batch(cmd, m.autoApprove(before, direct))
+		return tea.Batch(cmd, m.autoApprove(proof, before, direct))
 	}
 	cmd := m.returnToList(name)
 	m.done(tr(tSetupSaved, name))
 	m.addWarning(logged)
 	if consent != nil {
-		m.svc.Agree(*consent)
-		return tea.Batch(cmd, m.approveConsented(before, *consent))
+		return tea.Batch(cmd, m.agreeAndApprove(proof, before, *consent))
 	}
-	return tea.Batch(cmd, m.autoApprove(before, direct))
+	return tea.Batch(cmd, m.autoApprove(proof, before, direct))
 }
 
 func (m *Model) apply(cfg *config.Config, name string) error {
 	switch m.section {
 	case sectionServices:
 		provider, kept := m.fieldValue("provider"), cfg.Services[m.sourceEntry(name)]
-		// No row edits the options and the addresses, so the form keeps those of the entry it started from.
+		addresses, err := m.formAddresses(provider, name, kept)
+		if err != nil {
+			return err
+		}
+		// No row edits the options, so the form keeps those of the entry it started from.
 		if err := cfg.SetService(name, config.Service{Provider: provider, BaseURL: m.fieldValue("base url"),
-			Addresses: kept.AddressesFor(provider), Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
+			Addresses: addresses, Options: maps.Clone(kept.Options), CACertificates: m.certsText(),
 		}); err != nil {
 			return err
 		}
@@ -3252,7 +3284,7 @@ func (m *Model) apply(cfg *config.Config, name string) error {
 		if err != nil {
 			return err
 		}
-		return cfg.SetConnection(name, config.Connection{
+		return m.setConnection(cfg, name, config.Connection{
 			Exclude:        exclude,
 			Service:        m.fieldValue("service"),
 			Credential:     m.fieldValue("credential"),
@@ -3315,17 +3347,17 @@ func (m *Model) deleteSelected() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.delete(name) })
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.delete(proof, name) })
 }
 
-func (m *Model) delete(name string) tea.Cmd {
+func (m *Model) delete(proof manage.AdminProof, name string) tea.Cmd {
 	section := m.section
 	// Captured before the change; a deletion outside Connections cannot open one (the core refuses deleting
 	// a service, credential, or default still in use), but computing it the same way as save keeps the two
 	// paths in step. See approvals.go.
 	before := manage.SnapshotApprovals(m.secrets.Vault(), m.cfg)
 	if section == sectionCredentials && manage.HoldsConsent(m.cfg, name) {
-		return m.deleteConsentCredential(name, before)
+		return m.deleteConsentCredential(proof, name, before)
 	}
 
 	previous := m.cfg
@@ -3336,7 +3368,7 @@ func (m *Model) delete(name string) tea.Cmd {
 		m.screen = screenList
 		return nil
 	}
-	logged, err := m.svc.SaveConfig(previous, candidate, m.rev)
+	logged, err := m.svc.SaveConfig(proof, previous, candidate, m.rev)
 	if err != nil {
 		if !m.conflicted(err) {
 			m.reportSaveError(err, name, false)
@@ -3349,9 +3381,9 @@ func (m *Model) delete(name string) tea.Cmd {
 	m.done(tr(tFormDeleted, name))
 	m.addWarning(logged)
 	if section == sectionConnections {
-		return tea.Batch(cmd, m.revokeApproval(name))
+		return tea.Batch(cmd, m.revokeApproval(proof, name))
 	}
-	return tea.Batch(cmd, m.autoApprove(before, ""))
+	return tea.Batch(cmd, m.autoApprove(proof, before, ""))
 }
 
 func (m *Model) fieldValue(label string) string {
@@ -3658,16 +3690,6 @@ func pathsField(values []string) field {
 	return field{label: pathsLabel, kind: fieldPaths, entries: values}
 }
 
-// targetEntries are the entries of the target list among fields, or none when there is no such row.
-func targetEntries(fields []field) []string {
-	for _, f := range fields {
-		if f.kind == fieldTargets {
-			return f.entries
-		}
-	}
-	return nil
-}
-
 // pathEntries are the entries of the path list among fields, or none when there is no such row.
 func pathEntries(fields []field) []string {
 	for _, f := range fields {
@@ -3748,7 +3770,7 @@ func (m *Model) renderFrame() string {
 	m.syncChoice()
 	m.oneFooterRow = false
 	view := m.drawFrame()
-	if m.tooSmall {
+	if m.tooSmall || m.formTight && m.modal == nil && m.screen == screenForm {
 		m.oneFooterRow = true
 		view = m.drawFrame()
 	}
@@ -3840,8 +3862,8 @@ func (m *Model) editorView() string {
 		if m.editing != "" {
 			what = tr(tFormEdit, noun)
 		} else if m.copyFrom != "" {
-			what = tr(tFormNewFrom, noun, m.copyFrom)
-			if m.termWidth < narrowWidth {
+			what = ansi.Truncate(tr(tFormNewFrom, noun, m.copyFrom), m.usable(0), "…")
+			if m.termWidth < narrowWidth && m.height-3 >= formMinRows {
 				what = tr(tFormNewNfrom, noun, m.copyFrom)
 			}
 		} else if m.section.isPage() {
@@ -3851,8 +3873,10 @@ func (m *Model) editorView() string {
 			b.WriteString(m.setupHeading(false))
 		} else {
 			b.WriteString(m.formTitle(what) + "\n")
-			if m.height > kittui.FooterMinWorkspace {
-				b.WriteString("\n") // the smallest terminal gives the gap up, not a row
+			// The smallest terminal gives the gap up, not a row, and so does a short one for the line that names
+			// who gets the secret.
+			if m.height-3 >= formMinRows && (m.height >= noticeMinHeight || m.secretGoesTo() == "") {
+				b.WriteString("\n")
 			}
 		}
 		b.WriteString(m.otherProblems())
@@ -4215,7 +4239,7 @@ func (m *Model) listFoot(finds []renameFinding, total, drop int) string {
 	if drop < 3 || m.noticeFocused() {
 		notice = m.findingsNotice(finds)
 	}
-	foot := notice + m.keyHint(m.listOrStoreKeys())
+	foot := notice
 	m.noticeAt, m.noticeRows = -1, 0
 	if notice != "" {
 		// The notice starts with the blank line a hint has, so its text is the second line of the foot.
@@ -4366,21 +4390,6 @@ func (m *Model) backToSectionsHint() string {
 	return "{area}/{next} areas"
 }
 
-// keepScrollPosition remembers where the list or the picker is scrolled to, so the next frame keeps it as
-// long as the selection stays on screen instead of jumping to put the selection at an edge.
-func (m *Model) keepScrollPosition() {
-	if m.terminalTooSmall() {
-		return
-	}
-	if m.section == sectionOverview {
-		return
-	}
-	if m.section == sectionLogs && (m.screen == screenNav || m.screen == screenLogs) {
-		// The list of the rows keeps its own scroll position.
-		return
-	}
-}
-
 func (m *Model) terminalTooSmall() bool {
 	return m.termWidth < minimumWidth || m.termHeight < minimumHeight
 }
@@ -4525,6 +4534,9 @@ func (m *Model) fieldHint(f field) string { return m.fieldHintText(f, false) }
 func (m *Model) fieldDetail(f field) string {
 	if f.kind == fieldCerts {
 		return strings.TrimSpace(m.fieldHintText(f, true) + " " + certsDetail(f.pem))
+	}
+	if f.label == temporaryLabel {
+		return m.temporaryDetail(f)
 	}
 	return m.fieldHintText(f, true)
 }
@@ -4676,7 +4688,7 @@ func (m *Model) cells(name string) []string {
 	case sectionServices:
 		s := m.cfg.Services[name]
 		// Masking comes first so that the log text cannot cut a credential in half and leave a part of it.
-		return []string{name, m.logText(config.MaskURL(s.BaseURL))}
+		return []string{name, m.logText(m.serviceWhere(m.cfg, s))}
 	case sectionCredentials:
 		// Where the secrets are kept decides what the credential is, so it is a column rather than
 		// something the reader has to open the form to find out.
@@ -4740,8 +4752,8 @@ func (m *Model) cells(name string) []string {
 		if description == "" && m.needsDescription(name) {
 			description = tr(tFormUndescribedMarker)
 		}
-		return []string{name, connectionStateCell(m.connectionStateOf(name)), conn.Service, strings.Join(effects, ","), tools,
-			targets, description}
+		return []string{name, connectionStateCell(m.withTemporaryCount(m.connectionStateOf(name), conn)), conn.Service,
+			strings.Join(effects, ","), tools, targets, description}
 	case sectionDefaults:
 		return []string{name, m.cfg.Defaults.Connections[name]}
 	case sectionApprovals:
@@ -4781,8 +4793,9 @@ type Options struct {
 	Prefs kitprefs.Prefs
 	// PrefsWarnings are problems found while loading Prefs; the editor shows the first one at start.
 	PrefsWarnings []kitprefs.Warning
-	// SavePrefs stores changed preferences. It may be nil, in which case they cannot be saved.
-	SavePrefs func(kitprefs.Prefs) error
+	// SavePrefs stores what differs between base and next and returns the preferences the file then holds, as
+	// uiprefs.Save does. It may be nil, in which case they cannot be saved.
+	SavePrefs func(base, next kitprefs.Prefs) (kitprefs.Prefs, error)
 	In, Out   *os.File
 }
 

@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"reflect"
 	"testing"
 
@@ -70,7 +69,7 @@ func TestHandRenamesFromNames(t *testing.T) {
 func TestPendingTellsAHandRename(t *testing.T) {
 	cfg, v := fixture(t)
 	cfg.AssignIDs()
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	renamed := cfg.Clone()

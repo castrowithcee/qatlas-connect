@@ -99,6 +99,7 @@ const (
 	CodeInvalidID                    = "invalid-id"
 	CodeDuplicateID                  = "duplicate-id"
 	CodeInvalidActiveUntil           = "invalid-active-until"
+	CodeInvalidTemporaryEnd          = "invalid-temporary-end"
 	CodeUnknownTargetLabel           = "unknown-target-label"
 	CodeEmptyTargetLabel             = "empty-target-label"
 	CodeInvalidTargetLabel           = "invalid-target-label"
@@ -186,6 +187,7 @@ var hints = map[string]string{
 	CodeInvalidRetention:             "Use a positive number of days.",
 	CodeInvalidID:                    "Remove the identifier; a new one is assigned when the file is saved.",
 	CodeInvalidActiveUntil:           "Use a date as YYYY-MM-DD or an RFC 3339 time, or remove the limit.",
+	CodeInvalidTemporaryEnd:          "Give the entry an end as YYYY-MM-DD or an RFC 3339 time, or remove the entry.",
 	CodeUnknownTargetLabel:           "Remove the label, or add its target to the connection.",
 	CodeEmptyTargetLabel:             "Give the label a text, or remove it.",
 	CodeInvalidTargetLabel:           "Shorten the label to a single line within the length limit.",

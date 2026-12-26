@@ -18,7 +18,7 @@ Während er läuft, bricht {back} ihn ab, und nichts wird gemeldet. Ein Test, de
 Das Ergebnis öffnet sich als Meldung unter dem Namen der Connection.
 
 - `[ok]` sagt, dass der Service die Connection angenommen hat.
-- `[fehlgeschlagen]` nennt eine Klasse des Fehlers und erklärt sie in einfachen Worten, etwa dass der Server nicht geantwortet hat, dass er das Credential abgelehnt hat oder dass die sichere Verbindung scheiterte. Bei manchen Fehlern ergänzt die Meldung den Link zur Einrichtungsanleitung des Providers, die sagt, was der Token des Providers braucht.
+- `[fehlgeschlagen]` nennt eine Klasse des Fehlers und erklärt sie in einfachen Worten, etwa dass der Server nicht geantwortet hat, dass er das Credential abgelehnt hat oder dass die sichere Verbindung scheiterte. Nutzt der Provider mehrere Server, kann die Erklärung jeden fehlgeschlagenen mit Grund nennen, immer auf Englisch. Bei manchen Fehlern ergänzt die Meldung den Link zur Einrichtungsanleitung des Providers, die sagt, was der Token des Providers braucht.
 
 {enter} oder {back} schließt die Meldung. Andere Tasten wirken erst, wenn die Meldung geschlossen ist.
 

@@ -404,38 +404,6 @@ func (m *Model) press(key tea.KeyPressMsg) tea.Cmd {
 	return cmd
 }
 
-// pressName is press for a key named as a footer names it.
-func (m *Model) pressName(name string) tea.Cmd {
-	key, ok := keyPress(name)
-	if !ok {
-		return nil
-	}
-	return m.press(key)
-}
-
-// footerSpan is one key group of a footer line: the cells it stands in and the key it names.
-type footerSpan struct {
-	x0, x1 int
-	key    string
-}
-
-// footerLine is a footer line as drawn, and where its key groups stand.
-type footerLine struct {
-	plain string
-	spans []footerSpan
-}
-
-// footerKey is the key a footer group opens with ("y delete" names y). Of alternatives ("n/esc") the first
-// stands for the group. A group that opens with anything else, such as "1-6" or "type to filter", has none.
-func footerKey(group string) string {
-	word, _, _ := strings.Cut(group, " ")
-	word, _, _ = strings.Cut(word, "/")
-	if _, ok := keyPress(word); ok {
-		return word
-	}
-	return ""
-}
-
 // barLeaveSteps bounds the esc presses a click on a bar makes, so a screen whose esc changes nothing cannot
 // loop; the deepest stack of screens is a few levels.
 const barLeaveSteps = 8

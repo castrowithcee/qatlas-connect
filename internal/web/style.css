@@ -148,6 +148,8 @@ h1 + h2 { margin-top: var(--space-4); }
   border-radius: var(--radius);
 }
 
+.table-wrap + form { margin-top: var(--space-4); }
+
 table {
   width: 100%;
   border-collapse: collapse;

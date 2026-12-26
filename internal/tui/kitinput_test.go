@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-kit/i18n"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
@@ -46,7 +47,7 @@ func inputDialogCases() []inputDialogCase {
 	}
 	return []inputDialogCase{
 		{"unlock dialog", locked(func(m *Model) { m.openVaultUnlockPrompt(m.screen) }), tPassphraseEmpty},
-		{"admin dialog", locked(func(m *Model) { m.openAdminPrompt(true, m.screen, func() tea.Cmd { return nil }) }),
+		{"admin dialog", locked(func(m *Model) { m.openAdminPrompt(true, m.screen, func(manage.AdminProof) tea.Cmd { return nil }) }),
 			tPassphraseEmpty},
 		{"secret dialog", func(t *testing.T) *Model {
 			m, _ := startServiceForm(t)

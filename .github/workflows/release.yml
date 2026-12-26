@@ -6,6 +6,7 @@
 # tags nor publishes; the kit workflow then builds the newest commit of the branch. A release vX.Y.Z goes on
 # the commit of its tested prerelease, given as commit, without a new final check.
 name: Release
+run-name: ${{ inputs.dry_run && 'Dry run' || 'Release' }} ${{ inputs.version }}
 
 on:
   workflow_dispatch:

@@ -9,7 +9,7 @@ import (
 )
 
 // The key line of a screen is data before it is drawn: screenKeyText is the text the screen hands to the
-// footer, screenHints the same line as the kit's hints. The views draw from the same functions, so the two
+// footer, keyHints the same line as the kit's hints. The views draw from the same functions, so the two
 // cannot drift apart.
 
 // Key texts that more than one view draws.
@@ -19,6 +19,7 @@ const (
 	keysTokenDetail   = "{reveal} reveal/hide · {delete} revoke · {back} back · {command} cmds · {help} help"
 	keysRequestBody   = "{up}/{down} move · {space} tick · {tickall} all or none · {yes} accept · {decline} decline · {block} block · {back} back · {command} cmds · {help} help"
 	keysRequestChoice = "{up}/{down} choose · {enter} accept · {back} back · {command} cmds · {help} help"
+	keysRequestLimit  = "{enter} accept · {back} back · {command} cmds · {help} help"
 	keysLogDetail     = "{back} back · {area} section · {command} cmds · {help} help"
 
 	keysExportSelect = "{up}/{down} move · {space} tick · {search} filter · {save} or {enter} next · {back} cancel · {command} cmds · {help} help"
@@ -156,7 +157,9 @@ func (m *Model) confirmKeys() string {
 		if _, ok := m.requestByID(m.requestDetail); !ok {
 			return keysBackOnly
 		}
-		if m.requestChoice != nil {
+		if c := m.requestChoice; c != nil && c.limit != "" {
+			return keysRequestLimit
+		} else if c != nil {
 			return keysRequestChoice
 		}
 		if r, _ := m.requestByID(m.requestDetail); removes(r) {
@@ -278,9 +281,6 @@ func (m *Model) keyHints(text string) []kit.Hint {
 func listMove(a action, label string) bool {
 	return (a == actUp && label == tr(kit.TextKeyUp)) || (a == actDown && label == tr(kit.TextKeyDown))
 }
-
-// screenHints is the key line of the current screen as the kit's hints, before anything is drawn.
-func (m *Model) screenHints() []kit.Hint { return m.keyHints(m.screenKeyText()) }
 
 // Ranks of the groups of a key line, lowest stays longest. Groups that match no rule rank by position in the
 // screen's own text, earlier first; every rank below footerOthers is kept ahead of them, every rank above

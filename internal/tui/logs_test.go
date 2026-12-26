@@ -510,9 +510,9 @@ func TestLogsLocalDayAcrossUTCMidnight(t *testing.T) {
 		t.Errorf("spring UTC files = %s..%s", from, to)
 	}
 	// The detail repeats the local timestamp and identifies the UTC source file.
-	for i, row := range m.logs.rows {
+	for _, row := range m.logs.rows {
 		if row.line.Parsed && row.line.Entry.Operation == "local.day.end" {
-			m.logs.detail = i
+			m.logs.detail = row.id
 			m.screen = screenLogDetail
 			detail := m.render()
 			if !strings.Contains(detail, "2026-03-08 23:30:00 -0400") || !strings.Contains(detail, "UTC file") ||

@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -28,7 +27,7 @@ func TestLengtheningALimitIsAnOpenChange(t *testing.T) {
 	t.Cleanup(func() { time.Local = local })
 	cfg, v := fixture(t)
 	setLimit(cfg, "wiki-write", soonText)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	if report, err := Pending(cfg, v); err != nil || len(report.Open) != 0 {
@@ -82,7 +81,7 @@ func TestScopeCarriesTheLimitInOneForm(t *testing.T) {
 func TestExpiredVorbildIsLapsed(t *testing.T) {
 	cfg, v := fixture(t)
 	setLimit(cfg, "wiki-write", soonText)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	token, err := v.CreateToken("agent", []string{"wiki-read", "wiki-write"}, nil)

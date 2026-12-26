@@ -9,6 +9,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
@@ -19,7 +20,7 @@ const vaultProcessPlatform = true
 // 'qconnect vault unlock', or by the TUI's own 'ctrl+l' (see vaultproc.StartProcess); run any other way, it
 // refuses before it reads anything. As a successor it is started by a running vault process from the program
 // an update installed; only a platform that hands the vault over starts one (see vaultHandoverPlatform).
-func runVaultServe(opts *Options, _ *capability.Registry, successor bool) error {
+func runVaultServe(opts *Options, registry *capability.Registry, successor bool) error {
 	byHand := &UsageError{errors.New("'qconnect vault serve' is started by 'qconnect vault unlock'; run that instead")}
 	if !vaultServePrepared {
 		return byHand
@@ -32,8 +33,13 @@ func runVaultServe(opts *Options, _ *capability.Registry, successor bool) error 
 	if vaultHandoverPlatform {
 		keys = releaseKeys()
 	}
-	err = vaultproc.Serve(context.Background(), vaultproc.ServeOptions{ConfigPath: path, Successor: successor,
-		TrustedKeys: keys, Clock: invokeLogClock})
+	serve := vaultproc.ServeOptions{ConfigPath: path, Successor: successor, TrustedKeys: keys, Version: version,
+		Clock: invokeLogClock,
+		Execute: executeInvokes(func(path, home string) (*capability.Registry, *config.Config, error) {
+			cfg, err := config.LoadFor(path, home, registry)
+			return registry, cfg, err
+		}, opts.clock)}
+	err = vaultproc.Serve(context.Background(), serve)
 	if errors.Is(err, vaultproc.ErrNotStarted) {
 		return byHand
 	}

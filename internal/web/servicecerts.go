@@ -17,13 +17,14 @@ import (
 type serviceCertsData struct {
 	Name, CfgVer, CSRF, Notice, Error string
 	Certs                             []config.CACertificate
+	Addresses                         []string
 }
 
 // serviceMux is the router of the server, with the routes of the service pages in place.
 func (s *Server) serviceMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /services/{name}/certificates", s.withSession(s.handleServiceCerts))
-	mux.HandleFunc("POST /services/{name}/certificates", s.withAdminGuard(s.handleSetServiceCerts))
+	mux.HandleFunc("POST /services/{name}/certificates", s.withAdminProof(s.handleSetServiceCerts))
 	return mux
 }
 
@@ -46,7 +47,8 @@ func (s *Server) renderServiceCerts(w http.ResponseWriter, name, notice, errText
 		http.Error(w, "unknown service", http.StatusNotFound)
 		return
 	}
-	data := serviceCertsData{Name: name, CfgVer: string(rev), CSRF: s.csrfValue(), Notice: notice, Error: errText}
+	data := serviceCertsData{Name: name, CfgVer: string(rev), CSRF: s.csrfValue(), Notice: notice, Error: errText,
+		Addresses: ServiceWhere(cfg, service)}
 	if certs, err := config.DescribeCACertificates(service.CACertificates); err == nil {
 		data.Certs = certs
 	} else {
@@ -60,7 +62,7 @@ func (s *Server) renderServiceCerts(w http.ResponseWriter, name, notice, errText
 
 // handleSetServiceCerts sets the certificates to the text of "pem", or removes them for the "remove" button. It
 // never approves anything.
-func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request, grant adminGrant) {
 	if !s.credentialsReady(w) {
 		return
 	}
@@ -83,7 +85,7 @@ func (s *Server) handleSetServiceCerts(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("remove") != "" {
 		pem = ""
 	}
-	saved, err := s.svc.SetServiceCertificates(cfg, rev, name, pem)
+	saved, err := s.svc.SetServiceCertificates(grant.proof, cfg, rev, name, pem)
 	if err != nil {
 		var refused *manage.RefusedCertificatesError
 		if errors.As(err, &refused) {
@@ -114,8 +116,11 @@ const serviceCertsTemplates = `
 {{define "service-certs"}}
 {{template "layout-top" (page "Certificates" "")}}
 <h1>Certificates of {{.Name}}</h1>
-<p>Extra CA certificates trusted for the address of this service, besides the operating system's. A connection with a credential in the encrypted vault trusts nothing else. Setting, changing or removing them needs a new approval of the service's connections.</p>
+<p>Extra CA certificates trusted for every address of this service listed here, besides the operating system's. A connection with a credential in the encrypted vault trusts nothing else. Setting, changing or removing them needs a new approval of the service's connections.</p>
 <p>For a device of your own you need no certificate text: test its connection in <code>qconnect tui</code>, which reads the certificate and asks whether the device is yours.</p>
+<ul>
+{{range .Addresses}}<li>{{.}}</li>
+{{end}}</ul>
 {{if .Notice}}<p class="notice notice-ok" role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
 <section class="section" aria-labelledby="certs-heading">

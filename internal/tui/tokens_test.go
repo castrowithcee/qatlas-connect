@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -29,7 +28,7 @@ func newTokenFixture(t *testing.T) (*config.Store, string, *vault.Vault) {
 	if _, err := v.Unlock(tokenPassphrase); err != nil {
 		t.Fatalf("Unlock() = %v", err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 	return store, dir, v

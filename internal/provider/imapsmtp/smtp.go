@@ -92,7 +92,7 @@ func (s *Service) smtpFailure(op string, err error, step, suffix string) error {
 		var message string
 		switch {
 		case reply.Code == 530 || reply.Code == 534 || reply.Code == 535 || reply.Code == 454:
-			class, message = provider.ClassAuth, s.Name+" rejected the mailbox address or password"
+			class, message = provider.ClassAuth, s.rejectedLogin()
 		case reply.Code == 421:
 			class, message = provider.ClassUnreachable, s.Name+" closed the connection"
 		default:
@@ -113,28 +113,46 @@ func (s *Service) smtpFailure(op string, err error, step, suffix string) error {
 func (c *Client) smtpSend(ctx context.Context, op string, msg *outgoing, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	client, closeSubmission, err := c.submission(ctx, op)
+	if err != nil {
+		return err
+	}
+	defer closeSubmission()
+	return c.smtpTransfer(op, client, msg)
+}
+
+// submission opens the connection to the sending server and logs in. The returned function closes it.
+func (c *Client) submission(ctx context.Context, op string) (*smtp.Client, func(), error) {
 	conn, tlsCfg, err := c.service.dialSMTP(ctx, c.trust)
 	if err != nil {
-		return c.service.smtpFailure(op, provider.TLSError(ctx, c.trust, err), "the connection", notSent)
+		c.dialFault(err)
+		return nil, nil, c.service.smtpFailure(op, provider.TLSError(ctx, c.trust, err), "the connection", notSent)
 	}
-	defer conn.Close()
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	}
-	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	closer := func() {
+		stop()
+		_ = conn.Close()
+	}
 	if tlsCfg == nil {
 		tlsCfg = provider.TLSConfig(ctx, c.trust, c.service.SMTP.Host, c.service.SMTP.Addr())
 	}
-
 	client, err := smtp.NewClient(conn, c.service.SMTP.Host)
 	if err != nil {
-		return c.service.smtpFailure(op, err, "the connection", notSent)
+		closer()
+		return nil, nil, c.service.smtpFailure(op, err, "the connection", notSent)
 	}
-	defer client.Close()
+	closeAll := func() {
+		_ = client.Close()
+		closer()
+	}
 	if err := c.smtpLogin(ctx, op, client, tlsCfg); err != nil {
-		return err
+		closeAll()
+		return nil, nil, err
 	}
-	return c.smtpTransfer(op, client, msg)
+	return client, closeAll, nil
 }
 
 // smtpLogin greets the server, switches to TLS, and logs in. No credential leaves before TLS is verified.
@@ -144,6 +162,7 @@ func (c *Client) smtpLogin(ctx context.Context, op string, client *smtp.Client, 
 	}
 	if _, encrypted := client.TLSConnectionState(); !encrypted {
 		if ok, _ := client.Extension("STARTTLS"); !ok {
+			c.fault = FaultEncryption
 			return provider.Fail(op, c.service.Name+" did not offer STARTTLS, so no credential was sent"+notSent)
 		}
 		if err := client.StartTLS(tlsCfg); err != nil {
@@ -152,15 +171,17 @@ func (c *Client) smtpLogin(ctx context.Context, op string, client *smtp.Client, 
 	}
 	ok, params := client.Extension("AUTH")
 	if !ok {
+		c.fault = FaultLogin
 		return provider.Fail(op, c.service.Name+" offered no authentication"+notSent)
 	}
 	var auth smtp.Auth
 	switch mechanisms := " " + strings.ToUpper(params) + " "; {
 	case strings.Contains(mechanisms, " PLAIN "):
-		auth = smtp.PlainAuth("", c.service.login(c.scope.mailbox), c.password, c.service.SMTP.Host)
+		auth = smtp.PlainAuth("", c.loginName(), c.password, c.service.SMTP.Host)
 	case strings.Contains(mechanisms, " LOGIN "):
-		auth = loginAuth{user: c.service.login(c.scope.mailbox), password: c.password}
+		auth = loginAuth{user: c.loginName(), password: c.password}
 	default:
+		c.fault = FaultLogin
 		return provider.Fail(op, c.service.Name+" offers neither AUTH PLAIN nor AUTH LOGIN"+notSent)
 	}
 	if err := client.Auth(auth); err != nil {

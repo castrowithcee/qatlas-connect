@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/github"
 )
@@ -145,7 +146,7 @@ func TestSecretAndOfferModals(t *testing.T) {
 func TestPassphraseDialogsFitBothSizes(t *testing.T) {
 	for _, size := range []struct{ w, h int }{{minimumWidth, minimumHeight}, {60, 20}} {
 		m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", false)
-		m.openAdminPrompt(true, m.screen, func() tea.Cmd { return nil })
+		m.openAdminPrompt(true, m.screen, func(manage.AdminProof) tea.Cmd { return nil })
 		typeText(t, m, strings.Repeat("x", 90))
 		sizedModel(m, size.w, size.h)
 		m.fail = "wrong passphrase"

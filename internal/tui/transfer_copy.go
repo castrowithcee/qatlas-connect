@@ -54,7 +54,7 @@ func (m *Model) askExportDestination() tea.Cmd {
 // value.
 func (m *Model) previewExport() tea.Cmd {
 	e := m.export
-	res, err := m.svc.ExportConfig(e.selection(), "")
+	res, err := m.svc.PreviewExport(e.selection())
 	if err != nil {
 		m.fail = m.redactor.Apply(err.Error())
 		return nil
@@ -66,8 +66,8 @@ func (m *Model) previewExport() tea.Cmd {
 }
 
 // copiedExport makes the text of an export to copy; opts is nil for one without secrets.
-func copiedExport(svc *manage.Service, sel manage.ExportSelection, opts *manage.SecretExport) exportDoneMsg {
-	text, res, err := svc.ExportConfigText(sel, opts)
+func copiedExport(svc *manage.Service, proof manage.AdminProof, sel manage.ExportSelection, opts *manage.SecretExport) exportDoneMsg {
+	text, res, err := svc.ExportConfigText(proof, sel, opts)
 	return exportDoneMsg{res: res, err: err, text: text}
 }
 

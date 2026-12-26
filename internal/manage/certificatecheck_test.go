@@ -110,7 +110,7 @@ func TestApproveOnEncryptChecksExtraCertificates(t *testing.T) {
 			// b has no extra certificate and is approved whatever becomes of a.
 			cfg := trusting(w.base, "a", tt.address, tt.certificates)
 			widen(cfg, "b")
-			res := ApproveOnEncrypt(context.Background(), w.v, func() (*config.Config, error) { return cfg, nil })
+			res := ApproveOnEncrypt(context.Background(), grantedProof(t), w.v, func() (*config.Config, error) { return cfg, nil })
 			if res.ApproveErr != nil || len(res.Certificates) != 1 || res.Certificates[0].Verdict != tt.want {
 				t.Fatalf("ApproveOnEncrypt() = %+v, want verdict %v", res, tt.want)
 			}
@@ -130,7 +130,7 @@ func TestApproveOnEncryptApprovesNothingForAFailedCheckAlone(t *testing.T) {
 	w := newApprovalWorld(t)
 	_, certificates := ownDevice(t, nil)
 	cfg := trusting(w.base, "a", "https://203.0.113.7", certificates)
-	res := ApproveOnEncrypt(context.Background(), w.v, func() (*config.Config, error) { return cfg, nil })
+	res := ApproveOnEncrypt(context.Background(), grantedProof(t), w.v, func() (*config.Config, error) { return cfg, nil })
 	if len(res.Approved) != 0 || !reflect.DeepEqual(w.open(t, cfg), []string{"a"}) {
 		t.Errorf("ApproveOnEncrypt() = %+v, open %v, want a open", res, w.open(t, cfg))
 	}
@@ -195,7 +195,7 @@ func TestCheckCertificatesOfAPlainAddress(t *testing.T) {
 	w := newApprovalWorld(t)
 	_, certificates := ownDevice(t, nil)
 	cfg := trusting(w.base, "a", "http://a%c2%9b31mred%e2%80%ae.invalid", certificates)
-	res := ApproveOnEncrypt(context.Background(), w.v, func() (*config.Config, error) { return cfg, nil })
+	res := ApproveOnEncrypt(context.Background(), grantedProof(t), w.v, func() (*config.Config, error) { return cfg, nil })
 	if len(res.Certificates) != 1 || res.Certificates[0].Verdict != CertificatesPlainHTTP ||
 		res.Certificates[0].Address != "a?31mred?.invalid" || len(res.Approved) != 0 {
 		t.Errorf("ApproveOnEncrypt() = %+v", res)

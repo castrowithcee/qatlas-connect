@@ -132,12 +132,12 @@ func TestVaultHeaderAdminAbbreviation(t *testing.T) {
 		t.Fatalf("vaultHeaderText() with no session = %q, want it to contain %q", got, "admin off")
 	}
 
-	m.startAdminSession()
+	startAdmin(t, m)
 	if got := m.vaultHeaderText(); !strings.Contains(got, "admin 10m left") {
 		t.Fatalf("vaultHeaderText() with a fresh 10m session = %q, want it to contain %q", got, "admin 10m left")
 	}
 
-	m.admin.Grant(100 * time.Second)
+	grantAdmin(t, m, 100*time.Second)
 	if got := m.vaultHeaderText(); !strings.Contains(got, "admin 2m left") {
 		t.Fatalf("vaultHeaderText() with 100s left = %q, want it rounded to %q", got, "admin 2m left")
 	}
@@ -285,7 +285,7 @@ func TestCtrlLLocksWithConfirmation(t *testing.T) {
 	for _, key := range []string{"n", "esc"} {
 		t.Run("cancel with "+key, func(t *testing.T) {
 			m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
-			m.startAdminSession()
+			startAdmin(t, m)
 			openSectionByName(t, m, sectionServices)
 
 			pump(t, m, "ctrl+l")
@@ -308,7 +308,7 @@ func TestCtrlLLocksWithConfirmation(t *testing.T) {
 
 	t.Run("y locks it", func(t *testing.T) {
 		m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
-		m.startAdminSession()
+		startAdmin(t, m)
 		openSectionByName(t, m, sectionServices)
 
 		pump(t, m, "ctrl+l")
@@ -470,7 +470,7 @@ func TestVaultHeaderFitsAtEveryLayoutBoundary(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			m := tt.build(t)
-			m.startAdminSession()
+			startAdmin(t, m)
 			for _, size := range []struct{ width, height int }{
 				{40, minimumHeight}, {79, 24}, {80, 24}, {120, 28},
 			} {

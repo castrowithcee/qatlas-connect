@@ -236,16 +236,10 @@ func (m *Model) rowIn(room int, active bool, text string) string {
 	return strings.Join(lines, "\n")
 }
 
-// listRow draws one row of a table screen: a section list, the picker, or the provider table. text is
-// already cut to fit beside the marker: long cells are shortened before they ever reach here, never
-// wrapped. The marked row is highlighted the full width of the row, behind a narrow accent mark, which is
-// '>' where colour cannot show the bar, so NO_COLOR or an ASCII terminal still shows which one it is; every
-// other row is plain.
-func (m *Model) listRow(active bool, text string) string {
-	return m.listRowIn(m.usable(0), active, text)
-}
-
-// listRowIn is listRow within the first room cells of the workspace.
+// listRowIn draws one row of a table within the first room cells of the workspace. text is already cut to fit
+// beside the marker: long cells are shortened before they ever reach here, never wrapped. The marked row is
+// highlighted the full width of the row, behind a narrow accent mark, which is '>' where colour cannot show
+// the bar, so NO_COLOR or an ASCII terminal still shows which one it is; every other row is plain.
 func (m *Model) listRowIn(room int, active bool, text string) string {
 	blank, width := m.fitIn(room, "  ")
 	if !active {
@@ -274,16 +268,6 @@ func selectionMark() string {
 // being cut off at its right edge.
 func (m *Model) hint(text string) string { return "\n" + m.wrapped(styles.hint, text) }
 
-// keyHint is the key line of a screen: groups of keys separated by " · ". A screen's keys stand in the footer
-// of the frame, which takes them before the screen is drawn (see screenKeyText), so it returns nothing for the
-// workspace; only while a modal dialog is drawn does it return the line itself (see dialogKeyHint).
-func (m *Model) keyHint(text string) string {
-	if m.footerLog == nil {
-		return ""
-	}
-	return m.dialogKeyHint(m.withInfoKey(text))
-}
-
 // withCopyKeyShown adds the copy group to a key line of the footer where the screen has something to copy.
 func (m *Model) withCopyKeyShown(text string) string {
 	if m.copyKeyShown() {
@@ -298,64 +282,4 @@ func (m *Model) withInfoKey(text string) string {
 		return strings.Replace(text, "{command} cmds", "{info} info · {command} cmds", 1)
 	}
 	return text
-}
-
-// dialogKeyHint is the key line of a modal dialog: groups never split across a wrap, only between groups,
-// and within a group the key (its first word) is bold while the action after it keeps the plain hint style.
-// A single group too wide for the terminal is cut with "…". It stands in the dialog itself, where its
-// keys are buttons.
-func (m *Model) dialogKeyHint(text string) string {
-	if strings.Contains(text, "{info} info") {
-		// The info key is named only where that costs no extra footer line, so no screen needs more rows
-		// for it than it needed before.
-		without := strings.Replace(strings.Replace(text, " · {info} info", "", 1), "{info} info · ", "", 1)
-		if len(m.keyHintLines(text)) > len(m.keyHintLines(without)) {
-			text = without
-		}
-	}
-	return "\n" + strings.Join(m.keyHintLines(text), "\n")
-}
-
-// keyHintLines is the footer text broken into lines of whole groups.
-func (m *Model) keyHintLines(text string) []string {
-	text = m.footerKeys(text)
-	width := m.usable(0)
-	var lines []string
-	var line string
-	lineWidth := 0
-	var current []footerSpan
-	var spanned [][]footerSpan
-	for _, group := range strings.Split(text, " · ") {
-		group = truncateCells(group, width)
-		gw := lipgloss.Width(group)
-		if lineWidth > 0 && lineWidth+lipgloss.Width(" · ")+gw > width {
-			lines, spanned = append(lines, line), append(spanned, current)
-			line, lineWidth, current = "", 0, nil
-		}
-		if lineWidth > 0 {
-			line += styles.hint.Render(" · ")
-			lineWidth += lipgloss.Width(" · ")
-		}
-		current = append(current, footerSpan{lineWidth, lineWidth + gw, footerKey(group)})
-		line += keyHintGroup(group)
-		lineWidth += gw
-	}
-	if lineWidth > 0 || len(lines) == 0 {
-		lines, spanned = append(lines, line), append(spanned, current)
-	}
-	if m.footerLog != nil {
-		for i, l := range lines {
-			*m.footerLog = append(*m.footerLog, footerLine{plain: ansi.Strip(l), spans: spanned[i]})
-		}
-	}
-	return lines
-}
-
-// keyHintGroup styles one "key action" hint: the key (its first word) bold, the action after it faint.
-func keyHintGroup(group string) string {
-	key, action, ok := strings.Cut(group, " ")
-	if !ok {
-		return styles.key.Render(key)
-	}
-	return styles.key.Render(key) + styles.hint.Render(" "+action)
 }

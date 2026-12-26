@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"cmp"
 	"crypto/subtle"
 	"errors"
 	"slices"
@@ -12,7 +13,7 @@ import (
 
 // ErrApprovalRequired reports a connection whose current scope the encrypted vault has not approved for the
 // credential it reads: it was never approved, or something security relevant about it changed since, its
-// endpoint or another address of its service, its permissions, its targets, its tools list, its paths, its local file directories, or the credential entry itself. The
+// endpoint or another address of its service, its permissions, its targets, its tools list, its temporary tools, its paths, its local file directories, or the credential entry itself. The
 // secret is not handed out until a person approves the connection as it is now.
 var ErrApprovalRequired = errors.New("the connection is not approved to read its vault credential")
 
@@ -76,6 +77,18 @@ type Scope struct {
 	// sent there too, so any change needs approval. A service without them keeps the fingerprint it had before
 	// they existed.
 	Addresses []ServiceAddress `json:"addresses,omitempty"`
+	// TemporaryTools are the tools the connection offers until an instant each, on top of Effects and Tools,
+	// expired ones included, so an end that passes changes no fingerprint. Any change of the list needs approval.
+	// A connection without them keeps the fingerprint it had before they existed.
+	TemporaryTools []TemporaryTool `json:"temporary_tools,omitempty"`
+}
+
+// TemporaryTool is one temporary tool of a connection: the tool ID or prefix, its end as RFC 3339 in UTC or as
+// configured where it does not read, and the effects of the tools it covers.
+type TemporaryTool struct {
+	Tool    string   `json:"tool"`
+	Until   string   `json:"until"`
+	Effects []string `json:"effects,omitempty"`
 }
 
 // ForwardSecret is one forward credential a connection releases: its name and the names of the fields whose
@@ -124,6 +137,7 @@ func (s Scope) Normalized() Scope {
 	s.CACertificates = sortedOrNil(s.CACertificates)
 	s.Forward = normalizedForward(s.Forward)
 	s.Addresses = normalizedAddresses(s.Addresses)
+	s.TemporaryTools = normalizedTemporary(s.TemporaryTools)
 	return s
 }
 
@@ -139,6 +153,22 @@ func normalizedForward(forward []ForwardSecret) []ForwardSecret {
 		slices.Sort(out[i].Fields)
 	}
 	slices.SortFunc(out, func(a, b ForwardSecret) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// normalizedTemporary returns a copy of tools sorted by tool and end with every effects list sorted, or nil for an
+// empty list.
+func normalizedTemporary(tools []TemporaryTool) []TemporaryTool {
+	if len(tools) == 0 {
+		return nil
+	}
+	out := make([]TemporaryTool, len(tools))
+	for i, entry := range tools {
+		out[i] = TemporaryTool{Tool: entry.Tool, Until: entry.Until, Effects: sortedOrNil(entry.Effects)}
+	}
+	slices.SortFunc(out, func(a, b TemporaryTool) int {
+		return cmp.Or(strings.Compare(a.Tool, b.Tool), strings.Compare(a.Until, b.Until))
+	})
 	return out
 }
 
@@ -192,7 +222,8 @@ type approvalState struct {
 	ServiceAccount string          `json:"service_account,omitempty"`
 	CACertificates []string        `json:"ca_certificates,omitempty"`
 	// Addresses holds each address with its purpose, so neither passes for another.
-	Addresses []ServiceAddress `json:"addresses,omitempty"`
+	Addresses      []ServiceAddress `json:"addresses,omitempty"`
+	TemporaryTools []TemporaryTool  `json:"temporary_tools,omitempty"`
 }
 
 // stateOf returns the canonical state of scope for the credential entry credentialID.
@@ -200,7 +231,7 @@ func stateOf(scope Scope, credentialID string) approvalState {
 	n := scope.Normalized()
 	return approvalState{credentialID, n.Credential, n.Provider, n.Origin, n.Effects, n.Targets, n.Tools, n.Exclude,
 		n.Paths, n.FilesRead, n.FilesWrite, n.Forward, n.Disabled, n.ActiveUntil, n.ServiceAccount, n.CACertificates,
-		n.Addresses}
+		n.Addresses, n.TemporaryTools}
 }
 
 // scope returns the scope of s for the connection it is approved under.
@@ -209,7 +240,7 @@ func (s approvalState) scope(connection string) Scope {
 		Effects: s.Effects, Targets: s.Targets, Tools: s.Tools, Exclude: s.Exclude, Paths: s.Paths,
 		FilesRead: s.FilesRead, FilesWrite: s.FilesWrite, Forward: s.Forward, Disabled: s.Disabled,
 		ActiveUntil: s.ActiveUntil, ServiceAccount: s.ServiceAccount, CACertificates: s.CACertificates,
-		Addresses: s.Addresses}
+		Addresses: s.Addresses, TemporaryTools: s.TemporaryTools}
 }
 
 func fingerprintWith(label string, scope Scope, credentialID string) string {

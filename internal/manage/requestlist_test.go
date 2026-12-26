@@ -1,11 +1,15 @@
 package manage
 
 import (
+	"errors"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/accessrequest"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
+	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
 
@@ -78,4 +82,65 @@ func redactorOf(values ...string) *redact.Redactor {
 	r := &redact.Redactor{}
 	r.Add(values...)
 	return r
+}
+
+// Listing only hides what lapsed: it can be neither decided nor closed, and the next decision removes and
+// logs it once.
+func TestLapsedRequestsAreHiddenUntilTheNextWriteLogsThem(t *testing.T) {
+	w := newDecisionWorld(t, true)
+	create := w.createRequest("docs", "wiki.pages.get")
+	expired := w.request("listed", "wiki.pages.update")
+	w.saveConnection("docs-mine")
+	later := decisionEpoch.Add(accessrequest.Lifetime)
+	w.svc = w.svc.WithRequests(RequestSource{Queue: w.queue, Tools: w.tools, Now: func() time.Time { return later }})
+	before := treeOf(t, w.dir)
+
+	if got, err := w.svc.OpenRequests(); err != nil || len(got) != 0 {
+		t.Fatalf("OpenRequests() = %v, %v, want none", got, err)
+	}
+	var refused *RequestDecisionError
+	if _, err := w.svc.PreviewRequestDecision(RequestSelection{Request: expired}); !errors.As(err, &refused) ||
+		refused.Code != RequestCodeNotFound {
+		t.Errorf("PreviewRequestDecision() = %v, want not found", err)
+	}
+	if _, err := w.decide(expired, RequestDecline, ""); !errors.As(err, &refused) || refused.Code != RequestCodeNotFound {
+		t.Errorf("DecideRequest() = %v, want not found", err)
+	}
+	if _, err := w.tui().CloseConnectionRequest(w.proof, create, "docs-mine"); !errors.As(err, &refused) ||
+		refused.Code != RequestCodeNotFound {
+		t.Errorf("CloseConnectionRequest() = %v, want not found", err)
+	}
+	if !reflect.DeepEqual(treeOf(t, w.dir), before) {
+		t.Fatal("reading or refusing a lapsed request wrote something")
+	}
+
+	fresh, err := w.queue.Add(accessrequest.Env{Config: w.load(), Tools: w.tools, Now: later}, accessrequest.Input{
+		Connection: "listed", ConnectionID: w.load().Connections["listed"].ID, Tools: []string{"wiki.pages.update"},
+	})
+	if err != nil || len(fresh.Events) != 3 {
+		t.Fatalf("the next request reports %+v, %v, want both lapsed requests once", fresh.Events, err)
+	}
+}
+
+// A decision removes and logs what lapsed beside the decided request, once.
+func TestADecisionLogsWhatLapsedOnce(t *testing.T) {
+	w := newDecisionWorld(t, true)
+	w.createRequest("docs", "wiki.pages.get")
+	kept := w.request("listed", "wiki.pages.update")
+	w.saveConnection("docs")
+	if got, err := w.svc.OpenRequests(); err != nil || len(got) != 1 {
+		t.Fatalf("OpenRequests() = %v, %v, want the obsolete request hidden", got, err)
+	}
+	if strings.Contains(w.log(), invokelog.OperationRequestConnectionDrop) {
+		t.Fatal("listing logged the drop")
+	}
+	if _, err := w.decide(kept, RequestDecline, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.svc.OpenRequests(); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(w.log(), invokelog.OperationRequestConnectionDrop+`"`); n != 1 {
+		t.Fatalf("the drop is logged %d times, want once:\n%s", n, w.log())
+	}
 }

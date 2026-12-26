@@ -65,6 +65,7 @@ func (c *Config) Clone() *Config {
 			copied.Tools = []string{}
 		}
 		copied.BlockedTools = append([]string(nil), conn.BlockedTools...)
+		copied.TemporaryTools = append([]TemporaryTool(nil), conn.TemporaryTools...)
 		copied.Paths = append([]string(nil), conn.Paths...)
 		copied.Files = conn.Files.Clone()
 		copied.ForwardSecrets = append([]string(nil), conn.ForwardSecrets...)

@@ -514,7 +514,7 @@ func (m *Model) addFrame() (string, string) {
 	if m.targetAsExclusion {
 		head.WriteString(p.text(styles.warning, tr(tTargetTakenAsExclusion)))
 	}
-	return head.String(), p.bottom() + m.keyHint(m.addKeys()) + m.notes()
+	return head.String(), p.bottom() + m.notes()
 }
 
 // addKeys is the key text of the add menu and the builder of a target.

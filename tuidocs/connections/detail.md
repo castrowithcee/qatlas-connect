@@ -16,7 +16,7 @@ Where the terminal is wide enough, the lists of connections, services and creden
 - `Details`: longer lists, such as the targets and tools of a connection, or the names of the connections that use a service or a credential.
 - `Raw`: the entry as it stands in your configuration file. It never holds a secret value.
 
-An **effect** is what a tool does to data, such as read or create. On a connection, `Tools` says `all` when the connection offers every tool its effects allow.
+An **effect** is what a tool does to data, such as read or create. On a connection, `Tools` says `all` when the connection offers every tool its effects allow. `Temporary` names the tools it offers only until a set time, each with what is left and its end. Once that has passed the tool is gone from here, while `Raw` may still show it, since the file keeps it until a later save.
 
 ## Keys in the pane
 

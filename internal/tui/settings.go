@@ -1,12 +1,14 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/castrowithcee/qatlas-connect/internal/uiprefs"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
 	kitprefs "github.com/castrowithcee/qatlas-kit/uiprefs"
 )
 
@@ -135,12 +137,22 @@ func (m *Model) generalFields() []field {
 // passphrase: the file is not part of the configuration. leave says the save came from the leave question,
 // which goes on to the tab line afterwards.
 func (m *Model) saveGeneral(leave bool) tea.Cmd {
-	// The preferences the form has no row for, such as the editor, stay as they were.
-	next := m.prefs
+	base := m.prefs
+	if base.Theme == "" {
+		base = defaultPrefs()
+	}
+	next := base
 	next.Theme, next.Start, next.Icons = m.fieldValue(themeLabel), m.fieldValue(startLabel), m.fieldValue(iconsLabel)
 	next.Language, next.MouseEnabled = m.fieldValue(langLabel), m.fieldValue(mouseLabel) != uiprefs.ChoiceMouseOff
 	next.Navigation = m.fieldValue(navLabel)
-	keys, errs := keymap.Resolve(m.keysOfForm())
+	// A key bound to an action without a row stays as it was.
+	bound := m.keysOfForm()
+	for action, key := range base.Keys {
+		if _, row := bound[action]; !row {
+			bound[action] = key
+		}
+	}
+	keys, errs := keymap.Resolve(bound)
 	if len(errs) > 0 {
 		m.unsay()
 		m.fail = errs[0].Error()
@@ -152,8 +164,15 @@ func (m *Model) saveGeneral(leave bool) tea.Cmd {
 		m.fail = tr(tSettingsCannotSaveHere)
 		return nil
 	}
-	if err := m.savePrefs(next); err != nil {
+	// What another window saved meanwhile comes back with next and applies here too.
+	next, err := m.savePrefs(base, next)
+	if err != nil {
 		m.unsay()
+		var taken *kittui.BindingError
+		if errors.As(err, &taken) {
+			m.fail = taken.Error()
+			return nil
+		}
 		m.fail = tr(tSettingsSaveFailed, m.redactor.Apply(err.Error()))
 		return nil
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	kitvaultproc "github.com/castrowithcee/qatlas-kit/vaultproc"
 )
 
 const refreshPassphrase = "synthetic-passphrase-refresh"
@@ -45,7 +46,7 @@ func refreshFixture(t *testing.T) (*Server, *Client, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewServer(v.Dir(), snap, ServerOptions{KeepLog: true, RetentionDays: 90, Tokens: true})
+	s, err := NewServer(v.Dir(), snap, ServerOptions{KeepLog: true, RetentionDays: 90, Tokens: true, Execute: handOut})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,11 +58,17 @@ func refreshFixture(t *testing.T) (*Server, *Client, string) {
 	return s, c, v.Dir()
 }
 
-// storeRefresh sends one store-refresh request and returns the value the process answers with.
-func storeRefresh(c *Client, req storeRefreshRequest) (string, error) {
-	var result getResult
-	err := c.call(context.Background(), opStoreRefresh, req, &result)
-	return result.Value, err
+// storeRefresh stores a rotated refresh token in a call and returns the token the vault holds then.
+func storeRefresh(c *Client, old, rotated string) (string, error) {
+	req := storeRefreshOf(old, rotated)
+	got, err := askHandOut(context.Background(), c, handOutRequest{Store: &req})
+	return got.Value, err
+}
+
+// tellRotated sends the process a rotated refresh token as a predecessor does.
+func tellRotated(c *Client, req storeRefreshRequest) error {
+	_, err := askHandOut(context.Background(), c, handOutRequest{Told: &req})
+	return err
 }
 
 func storeRefreshOf(old, rotated string) storeRefreshRequest {
@@ -97,31 +104,33 @@ func logText(t *testing.T, dir string) string {
 	return text.String()
 }
 
-// The vault process replaces the refresh token on disk and in memory while it holds the old value, answers
-// with what another writer stored otherwise, and logs each write without a value.
+// The vault process replaces the refresh token on disk and in memory while it holds the old value, returns
+// what another writer stored otherwise, and logs each write without a value.
 func TestServerStoresARotatedRefreshToken(t *testing.T) {
 	_, c, dir := refreshFixture(t)
-	ctx := context.Background()
-	stored, err := c.StoreRefreshToken(ctx, "consent-login", refreshScope(), "synthetic-refresh-old",
-		"synthetic-refresh-new")
+	stored, err := storeRefresh(c, "synthetic-refresh-old", "synthetic-refresh-new")
 	if err != nil || stored != "synthetic-refresh-new" {
 		t.Fatalf("StoreRefreshToken() = %q, %v, want the rotated value stored", stored, err)
 	}
 	if got := storedOnDisk(t, dir); got != "synthetic-refresh-new" {
 		t.Fatalf("refresh token on disk = %q, want the rotated one", got)
 	}
-	value, _, err := c.Get(ctx, "consent-login", config.RoleRefreshToken, refreshScope())
+	value, _, err := usedSecret(t, c, "consent-login", config.RoleRefreshToken, refreshScope())
 	if err != nil || value != "synthetic-refresh-new" {
-		t.Fatalf("Get() after the write = %q, %v, want the process to answer with the rotated value", value, err)
+		t.Fatalf("the refresh token after the write = %q, %v, want the process to use the rotated one", value, err)
 	}
 
-	stored, err = c.StoreRefreshToken(ctx, "consent-login", refreshScope(), "synthetic-refresh-old",
-		"synthetic-refresh-late")
+	stored, err = storeRefresh(c, "synthetic-refresh-old", "synthetic-refresh-late")
 	if err != nil || stored != "synthetic-refresh-new" {
 		t.Fatalf("StoreRefreshToken() with a stale old value = %q, %v, want the stored value back", stored, err)
 	}
 	if got := storedOnDisk(t, dir); got != "synthetic-refresh-new" {
 		t.Fatalf("refresh token on disk = %q, want the earlier writer to win", got)
+	}
+
+	err = tellRotated(c, storeRefreshOf("synthetic-refresh-old", "synthetic-refresh-later"))
+	if code := new(kitvaultproc.Error); !errors.As(err, &code) || code.Code != codeRefreshConflict {
+		t.Errorf("a predecessor with a stale old value learns %v, want the conflict", err)
 	}
 
 	log := logText(t, dir)
@@ -141,40 +150,27 @@ func TestServerStoresARotatedRefreshToken(t *testing.T) {
 }
 
 // No other role is written, no connection the vault has not approved as it is now writes, and a connection
-// writes only the credential it reads; a request without the old value reads as a process that cannot
-// store, and a locked process refuses. Every refusal leaves the vault as it was.
+// writes only the credential it reads, whatever a predecessor asks for; a locked process refuses. Every refusal leaves
+// the vault as it was.
 func TestServerRefusesOtherRefreshWrites(t *testing.T) {
 	s, c, dir := refreshFixture(t)
-
-	otherRole := storeRefreshOf("synthetic-client-id", "synthetic-client-forged")
-	otherRole.Role = config.RoleClientID
-	if _, err := storeRefresh(c, otherRole); !errors.Is(err, ErrRoleRefused) {
-		t.Errorf("store-refresh of the client ID = %v, want ErrRoleRefused", err)
+	for name, test := range map[string]struct {
+		change func(*storeRefreshRequest)
+		code   string
+	}{
+		"another role":          {func(r *storeRefreshRequest) { r.Role = config.RoleClientID }, codeRoleRefused},
+		"a changed connection":  {func(r *storeRefreshRequest) { r.Scope.Effects = []string{"read", "delete"} }, codeApproval},
+		"another credential":    {func(r *storeRefreshRequest) { r.Credential = "other-login" }, codeApproval},
+		"no connection":         {func(r *storeRefreshRequest) { r.Scope = nil }, codeApproval},
+		"without the old value": {func(r *storeRefreshRequest) { r.Old = "" }, codeBadRequest},
+	} {
+		req := storeRefreshOf("synthetic-refresh-old", "synthetic-refresh-new")
+		test.change(&req)
+		err := tellRotated(c, req)
+		if want := answerError(&kitvaultproc.Error{Code: test.code}); err == nil || err.Error() != want.Error() {
+			t.Errorf("%s: %v, want %v", name, err, want)
+		}
 	}
-
-	changed := storeRefreshOf("synthetic-refresh-old", "synthetic-refresh-new")
-	changed.Scope.Effects = []string{"read", "delete"}
-	if _, err := storeRefresh(c, changed); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Errorf("store-refresh for a changed connection = %v, want ErrApprovalRequired", err)
-	}
-
-	foreign := storeRefreshOf("synthetic-refresh-old", "synthetic-refresh-new")
-	foreign.Credential = "other-login"
-	if _, err := storeRefresh(c, foreign); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Errorf("store-refresh of a credential the connection does not read = %v, want ErrApprovalRequired", err)
-	}
-
-	unbound := storeRefreshOf("synthetic-refresh-old", "synthetic-refresh-new")
-	unbound.Scope = nil
-	if _, err := storeRefresh(c, unbound); !errors.Is(err, vault.ErrApprovalRequired) {
-		t.Errorf("store-refresh without a connection = %v, want ErrApprovalRequired", err)
-	}
-
-	if _, err := c.StoreRefreshToken(context.Background(), "consent-login", refreshScope(), "",
-		"synthetic-refresh-new"); !errors.Is(err, ErrNoRefreshStore) {
-		t.Errorf("StoreRefreshToken() without the old value = %v, want ErrNoRefreshStore", err)
-	}
-
 	if got := storedOnDisk(t, dir); got != "synthetic-refresh-old" {
 		t.Fatalf("refresh token on disk = %q, want it untouched by every refusal", got)
 	}
@@ -184,13 +180,13 @@ func TestServerRefusesOtherRefreshWrites(t *testing.T) {
 			t.Errorf("log = %s, want %s", log, want)
 		}
 	}
-	if strings.Contains(log, "synthetic-client-forged") || strings.Contains(log, "synthetic-refresh-new") {
+	if strings.Contains(log, "synthetic-refresh") {
 		t.Error("the log holds a value")
 	}
 
 	_ = s.Close()
-	if _, err := storeRefresh(c, storeRefreshOf("synthetic-refresh-old", "synthetic-refresh-new")); !errors.Is(err, ErrNotRunning) {
-		t.Errorf("store-refresh on a locked process = %v, want ErrNotRunning", err)
+	if _, err := storeRefresh(c, "synthetic-refresh-old", "synthetic-refresh-new"); !errors.Is(err, ErrNotRunning) {
+		t.Errorf("a renewal of a locked process = %v, want ErrNotRunning", err)
 	}
 }
 
@@ -206,7 +202,7 @@ func TestServerParallelRefreshWritesOneWins(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			values[i], errs[i] = storeRefresh(c, storeRefreshOf("synthetic-refresh-old", fmt.Sprintf("synthetic-refresh-run-%d", i)))
+			values[i], errs[i] = storeRefresh(c, "synthetic-refresh-old", fmt.Sprintf("synthetic-refresh-run-%d", i))
 		}(i)
 	}
 	wg.Wait()
@@ -219,7 +215,7 @@ func TestServerParallelRefreshWritesOneWins(t *testing.T) {
 			t.Errorf("run %d = %q, %v, want the winner's value %q", i, values[i], errs[i], winner)
 		}
 	}
-	if n := strings.Count(logText(t, dir), `"result":"success"`); n != 1 {
+	if n := strings.Count(logText(t, dir), `"effect":"update","result":"success"`); n != 1 {
 		t.Errorf("successful writes logged = %d, want 1", n)
 	}
 }

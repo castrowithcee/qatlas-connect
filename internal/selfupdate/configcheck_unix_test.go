@@ -21,7 +21,7 @@ import (
 func scriptRelease(t *testing.T, version, script string, timeout time.Duration) *Prepared {
 	t.Helper()
 	signer := releasetest.NewSigner(t)
-	server := selfupdatetest.NewServer(t, published(t, signer, version, programFiles(t, version, script, "page")))
+	server := selfupdatetest.NewServer(t, published(t, signer, version, programFiles(script, "page")))
 	client := clientFor(server, signer, "v9.0.0", "")
 	client.CheckTimeout = timeout
 	target, err := client.Target(context.Background(), version)
@@ -35,23 +35,21 @@ func scriptRelease(t *testing.T, version, script string, timeout time.Duration) 
 	return prepared
 }
 
-// The prepared program runs under the name of its release, with 'config validate' on a copy of the
+// The prepared program runs under its own name, with 'config validate' on a copy of the
 // configuration, and its exit status is the answer.
 func TestReadsConfigRunsTheProgramOfTheRelease(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "seen")
 	script := "#!/bin/sh\necho \"$(basename \"$0\") $1 $3 $4\" > " + out + "\ngrep -q readable \"$2\"\n"
-	for version, name := range map[string]string{"v2.2.0": "qatlas", "v2.1.0": "qatlas", "v3.0.0": "qconnect"} {
-		prepared := scriptRelease(t, version, script, 0)
-		for config, want := range map[string]bool{"readable: yes\n": true, "other\n": false} {
-			reads, err := prepared.ReadsConfig(context.Background(), []byte(config))
-			if err != nil || reads != want {
-				t.Fatalf("%s: ReadsConfig(%q) = %v, %v, want %v", version, config, reads, err, want)
-			}
+	prepared := scriptRelease(t, "v3.0.0", script, 0)
+	for config, want := range map[string]bool{"readable: yes\n": true, "other\n": false} {
+		reads, err := prepared.ReadsConfig(context.Background(), []byte(config))
+		if err != nil || reads != want {
+			t.Fatalf("ReadsConfig(%q) = %v, %v, want %v", config, reads, err, want)
 		}
-		seen, _ := os.ReadFile(out)
-		if got := strings.TrimSpace(string(seen)); got != name+" --config config validate" {
-			t.Errorf("%s ran as %q", version, got)
-		}
+	}
+	seen, _ := os.ReadFile(out)
+	if got := strings.TrimSpace(string(seen)); got != "qconnect --config config validate" {
+		t.Errorf("ran as %q", got)
 	}
 }
 

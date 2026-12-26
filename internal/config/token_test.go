@@ -132,7 +132,7 @@ func TestTokenScopes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := tokenConfig(cred, tt.conn)
-			if got := cfg.TokenScopes("work"); !slices.Equal(got, tt.want) {
+			if got := cfg.TokenScopes("work", clockNow); !slices.Equal(got, tt.want) {
 				t.Fatalf("TokenScopes = %v, want %v", got, tt.want)
 			}
 			resolved, err := cfg.Resolve("work", "")
@@ -144,7 +144,7 @@ func TestTokenScopes(t *testing.T) {
 			}
 		})
 	}
-	if got := optionalConfig(Credential{Provider: "site", Type: CredentialTypeVault}).TokenScopes("site"); got != nil {
+	if got := optionalConfig(Credential{Provider: "site", Type: CredentialTypeVault}).TokenScopes("site", clockNow); got != nil {
 		t.Errorf("TokenScopes of a provider without tokens = %v, want nil", got)
 	}
 }

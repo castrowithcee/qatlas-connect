@@ -11,8 +11,8 @@ import (
 )
 
 // document is what the vault process holds as the kit's document (kitvaultproc.Held.Document): every role
-// of every credential, keyed by credential name and then by role, and the bindings a get is checked
-// against. Its JSON is part of the handover between releases from this one on.
+// of every credential, keyed by credential name and then by role, and the bindings a use of them is
+// checked against. Its JSON is part of the handover between releases from this one on.
 type document struct {
 	Secrets  map[string]map[string][]byte `json:"secrets"`
 	Bindings vault.Bindings               `json:"bindings"`
@@ -20,6 +20,9 @@ type document struct {
 
 // wipe overwrites the values the document holds.
 func (d *document) wipe() {
+	if d == nil {
+		return
+	}
 	for _, roles := range d.Secrets {
 		for _, value := range roles {
 			clear(value)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -27,6 +28,10 @@ var notAFault = map[string]bool{
 	CodeSecretValuesNotAllowed: true, CodeInvalidEnvName: true, CodeEmptySecretRole: true,
 	CodePathsEmpty: true, CodeFilesEmpty: true, CodePermissionsAndEffects: true, CodePermissionsRenamed: true,
 }
+
+// lockless lists the faults that do not lock their connection by themselves: outdated targets lock by their own
+// mark, and a temporary tool without a readable end only offers nothing.
+var lockless = map[string]bool{CodeTargetsOutdated: true, CodeInvalidTemporaryEnd: true}
 
 // IsFault reports whether the problem concerns the content of one service, credential or connection, so that
 // the entry can be kept as it is while the connections that use it stay locked.
@@ -65,7 +70,7 @@ func (c *Config) AdmitFaults(admit func(Problem) bool) error {
 	}
 	for name, conn := range c.Connections {
 		for _, p := range problems {
-			if p.Code != CodeTargetsOutdated && conn.concernedBy(name, p) {
+			if !lockless[p.Code] && conn.concernedBy(name, p) {
 				next.connections[name] = append(next.connections[name], p)
 			}
 		}
@@ -91,7 +96,7 @@ func (c Connection) concernedBy(name string, p Problem) bool {
 	case SectionServices:
 		return p.Name == c.Service
 	case SectionCredentials:
-		return p.Name == c.Credential || contains(c.ForwardSecrets, p.Name)
+		return p.Name == c.Credential || slices.Contains(c.ForwardSecrets, p.Name)
 	}
 	return false
 }

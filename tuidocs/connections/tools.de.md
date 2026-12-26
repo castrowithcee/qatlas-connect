@@ -17,7 +17,7 @@ Sie öffnet sich mit {enter} auf der Zeile `Tools` oder der Zeile `Blockiert` im
 - {save} behält die Haken in der Zeile und schließt die Auswahl.
 - {back} schließt sie ohne Behalten. Hast du Haken geändert, fragt es vorher, ob du behalten, verwerfen oder weitermachen willst.
 
-Gespeichert wird erst, wenn du das Formular selbst speicherst.
+Gespeichert wird erst, wenn du das Formular selbst speicherst. Bietet die Connection ein Tool nur auf Zeit an, sagt die Spalte `AUF ZEIT`, wie lange noch. Hakst du dieses Tool an, wird es dauerhaft angeboten, und die Befristung endet. Eine Befristung setzt du in der Zeile `Auf Zeit`, siehe die Seite über Tools auf Zeit.
 
 ## Die Zeile Zugriff
 

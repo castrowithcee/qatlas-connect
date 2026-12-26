@@ -28,11 +28,11 @@ func (m *Model) copySource() func() string {
 		}
 		return func() string { return id }
 	case m.screen == screenLogDetail:
-		lv := m.logs
-		if lv.detail < 0 || lv.detail >= len(lv.rows) {
+		row := m.logs.row(m.logs.detail)
+		if row == nil {
 			return nil
 		}
-		return func() string { return m.logDetailText(lv.rows[lv.detail]) }
+		return func() string { return m.logDetailText(*row) }
 	case m.screen == screenConfirm && m.approvalDetail != "":
 		return m.approvalDetailText
 	case m.screen == screenPaths:

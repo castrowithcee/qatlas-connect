@@ -3,7 +3,6 @@ package telegram
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/localfile"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -302,7 +302,7 @@ func invokeStickersUploadFileWith(ctx context.Context, resolved *config.Resolved
 	if err != nil {
 		return nil, err
 	}
-	data, err := io.ReadAll(upload)
+	data, err := provider.ReadUpload(ctx, upload)
 	if err != nil {
 		return nil, err
 	}

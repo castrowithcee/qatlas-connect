@@ -105,7 +105,7 @@ func (m *Model) kitHint(id string) string {
 
 // kitMoreBehind reports whether the explanation of f holds more than its hint: a text of its own or a term.
 func (m *Model) kitMoreBehind(f field, hint string) bool {
-	s := infoSubject{long: m.fieldDetail(f)}.withTerm(m.fieldTerm(f))
+	s := infoSubject{long: m.rowDetail(f)}.withTerm(m.fieldTerm(f))
 	long := strings.Join(strings.Fields(s.long), " ")
 	return s.term.ID != "" || (long != "" && long != hint)
 }

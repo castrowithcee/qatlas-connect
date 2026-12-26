@@ -71,9 +71,12 @@ func FormatActiveUntil(at time.Time) string {
 
 // ActiveUntilCanonical is the limit as RFC 3339 in UTC, or the text as read when it does not read, so a
 // malformed value still differs from every valid one. Empty means no limit.
-func (c Connection) ActiveUntilCanonical() string {
-	if at, ok := c.Until(); ok {
+func (c Connection) ActiveUntilCanonical() string { return canonicalExpiry(c.ActiveUntil) }
+
+// canonicalExpiry is text as RFC 3339 in UTC, or as it is when it does not read.
+func canonicalExpiry(text string) string {
+	if at, err := ParseExpiryTime(text); err == nil {
 		return FormatActiveUntil(at)
 	}
-	return c.ActiveUntil
+	return text
 }

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 )
@@ -46,7 +47,8 @@ func fullConfig(t *testing.T, outdated bool) *config.Config {
 		Target: "a", Targets: []string{"a", "b"}, Exclude: []string{"c"}, TargetsOutdated: outdated,
 		Tools: []string{"full.page.get"}, Paths: []string{"~/p"},
 		Files: config.Files{Read: []string{"~/r"}, Write: []string{"~/w"}}, ForwardSecrets: []string{"payload"},
-		Disabled: true, ActiveUntil: "2030-01-02T03:04:05Z", ServiceAccount: "sa@example.test"}
+		TemporaryTools: []config.TemporaryTool{{Tool: "full.page.get", Until: "2030-01-02T03:04:05Z"}},
+		Disabled:       true, ActiveUntil: "2030-01-02T03:04:05Z", ServiceAccount: "sa@example.test"}
 	return cfg
 }
 
@@ -57,6 +59,7 @@ func TestADraftResolvesFieldByFieldAsTheSavedConnection(t *testing.T) {
 	empty := map[string]string{
 		"Name": "a draft is not saved", "ID": "a draft is not saved",
 		"Exclude": "a draft chooses targets only", "Effects": "a draft releases nothing", "Tools": "as Effects",
+		"TemporaryTools": "as Effects", "RunningTools": "as Effects",
 		"Paths": "as Effects", "Files": "as Effects", "ForwardSecrets": "as Effects", "Forward": "as Effects",
 		"TokenScopes": "as Effects", "Disabled": "a draft is being set up", "ActiveUntil": "as Disabled",
 		"ServiceAccount":  "the draft has none",
@@ -71,6 +74,7 @@ func TestADraftResolvesFieldByFieldAsTheSavedConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.ApplyRunningTools(saved, time.Time{})
 	outdated, err := fullConfig(t, true).ResolveForApproval("saved", "")
 	if err != nil {
 		t.Fatal(err)

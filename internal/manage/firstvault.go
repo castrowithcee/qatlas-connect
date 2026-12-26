@@ -20,9 +20,10 @@ func VaultMissing(v *vault.Vault) bool {
 
 // CreateVault makes the empty encrypted vault of a first setup; see vault.Vault.Create. It approves no
 // connection: the new vault holds no secret to read. It derives a key, so a surface runs it off its event loop.
-func CreateVault(v *vault.Vault, passphrase string) error {
+// The new passphrase gives the proof.
+func CreateVault(v *vault.Vault, passphrase string) (AdminProof, error) {
 	if v == nil {
-		return ErrNoVault
+		return AdminProof{}, ErrNoVault
 	}
-	return v.Create(passphrase)
+	return provenBy(v.Create(passphrase))
 }

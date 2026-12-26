@@ -18,13 +18,13 @@ func TestCreateVaultMakesAnEmptyEncryptedVault(t *testing.T) {
 	if !VaultMissing(v) {
 		t.Fatal("VaultMissing() = false without a vault")
 	}
-	if err := CreateVault(v, ""); !errors.Is(err, vault.ErrEmptyPassphrase) {
+	if _, err := CreateVault(v, ""); !errors.Is(err, vault.ErrEmptyPassphrase) {
 		t.Fatalf("CreateVault(\"\") = %v", err)
 	}
 	if !VaultMissing(v) {
 		t.Fatal("an empty passphrase made a vault")
 	}
-	if err := CreateVault(v, firstVaultPassphrase); err != nil {
+	if _, err := CreateVault(v, firstVaultPassphrase); err != nil {
 		t.Fatal(err)
 	}
 	again := vault.New(dir)
@@ -46,11 +46,11 @@ func TestCreateVaultNeverOverwritesAVaultThatAppeared(t *testing.T) {
 	if !VaultMissing(late) {
 		t.Fatal("VaultMissing() = false without a vault")
 	}
-	if err := CreateVault(vault.New(dir), firstVaultPassphrase); err != nil {
+	if _, err := CreateVault(vault.New(dir), firstVaultPassphrase); err != nil {
 		t.Fatal(err)
 	}
 	before := vaultFiles(t, dir)
-	if err := CreateVault(late, "another passphrase"); !errors.Is(err, vault.ErrExists) {
+	if _, err := CreateVault(late, "another passphrase"); !errors.Is(err, vault.ErrExists) {
 		t.Fatalf("CreateVault() = %v, want ErrExists", err)
 	}
 	assertUntouched(t, dir, before)
@@ -84,7 +84,7 @@ func TestAnExistingVaultIsNotMissing(t *testing.T) {
 			v := vault.New(dir)
 			if name == "unreadable" {
 				// Windows reports a file in place of the directory as nothing there, so only the refusal counts.
-				if err := CreateVault(v, firstVaultPassphrase); err == nil {
+				if _, err := CreateVault(v, firstVaultPassphrase); err == nil {
 					t.Fatal("CreateVault() over a file succeeded")
 				}
 				return
@@ -93,7 +93,7 @@ func TestAnExistingVaultIsNotMissing(t *testing.T) {
 			if VaultMissing(v) {
 				t.Error("VaultMissing() = true")
 			}
-			if err := CreateVault(v, firstVaultPassphrase); err == nil {
+			if _, err := CreateVault(v, firstVaultPassphrase); err == nil {
 				t.Error("CreateVault() succeeded")
 			}
 			assertUntouched(t, dir, before)

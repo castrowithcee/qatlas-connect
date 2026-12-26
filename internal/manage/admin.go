@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/castrowithcee/qatlas-connect/internal/application"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -39,6 +40,35 @@ func AdminRequired(v *vault.Vault) (required, locked bool, err error) {
 	return false, false, nil
 }
 
+// AdminProof is the proof of an admin that a managing function of the core demands from its caller (see
+// demandProof). It comes only from a check of this file: a right or newly set passphrase, an open AdminSession,
+// or BeginAdmin where the vault holds no passphrase to prove. Its zero value proves nothing.
+type AdminProof struct{ granted bool }
+
+// Granted reports whether p proves anything.
+func (p AdminProof) Granted() bool { return p.granted }
+
+// provenBy is the proof of a passphrase check that ended with err.
+func provenBy(err error) (AdminProof, error) { return AdminProof{granted: err == nil}, err }
+
+// BeginAdmin is AdminRequired for a surface about to run a managing action: where nothing is required it
+// returns the proof at once, and otherwise none, so the surface has to get one. The proof holds for the whole
+// action, also when the action itself gives the vault its first passphrase.
+func BeginAdmin(v *vault.Vault) (proof AdminProof, locked bool, err error) {
+	required, locked, err := AdminRequired(v)
+	return AdminProof{granted: !required}, locked, err
+}
+
+// demandProof is the one check of a proof in the core, before a function writes anything: for a vault that
+// AdminRequired demands one for, it refuses an empty proof, and for one whose state it cannot read, any proof.
+// The error carries the code admin-required.
+func demandProof(v *vault.Vault, proof AdminProof) error {
+	if required, _, err := AdminRequired(v); err != nil || required && !proof.granted {
+		return &application.AdminRequiredError{Reason: "this needs the vault passphrase first"}
+	}
+	return nil
+}
+
 // AdminTimeout is how long a proven passphrase authorises managing actions on v: the admin session time of
 // its effective settings (see vault.EffectiveSettings), read now because a passphrase proof may just have
 // unlocked the vault. A locked vault, which cannot read its settings.age, and an untrusted settings.age give
@@ -52,22 +82,50 @@ func AdminTimeout(v *vault.Vault) time.Duration {
 // that is already unlocked in this process, without any other side effect. It is the one passphrase rule
 // every surface uses. A vault that is missing, absent or unencrypted has no passphrase to approve and is
 // refused. The error never contains the passphrase.
-func VerifyAdmin(v *vault.Vault, passphrase string) error {
+func VerifyAdmin(v *vault.Vault, passphrase string) (AdminProof, error) {
 	if v == nil {
-		return errNoAdminVault
+		return AdminProof{}, errNoAdminVault
 	}
 	state, err := v.State()
 	if err != nil {
-		return err
+		return AdminProof{}, err
 	}
 	switch state {
 	case vault.StateLocked:
 		_, err = v.Unlock(passphrase)
-		return err
+		return provenBy(err)
 	case vault.StateUnlocked:
-		return v.VerifyPassphrase(passphrase)
+		return VerifyPassphrase(v, passphrase)
 	}
-	return errNoAdminPassphrase
+	return AdminProof{}, errNoAdminPassphrase
+}
+
+// VerifyPassphrase is vault.Vault.VerifyPassphrase with the proof a right passphrase gives.
+func VerifyPassphrase(v *vault.Vault, passphrase string) (AdminProof, error) {
+	return provenBy(v.VerifyPassphrase(passphrase))
+}
+
+// UnlockForVaultProcess is vault.Vault.UnlockForVaultProcess with the proof a right passphrase gives. That
+// unlock takes any passphrase for a vault that is open already, so there the passphrase is verified first.
+func UnlockForVaultProcess(v *vault.Vault, passphrase string) (proof AdminProof, merged int, err error) {
+	if state, err := v.State(); err == nil && state == vault.StateUnlocked {
+		if _, err := VerifyPassphrase(v, passphrase); err != nil {
+			return AdminProof{}, 0, err
+		}
+	}
+	merged, err = v.UnlockForVaultProcess(passphrase)
+	proof, err = provenBy(err)
+	return proof, merged, err
+}
+
+// EncryptVault is vault.Vault.Encrypt with the proof the new passphrase gives.
+func EncryptVault(v *vault.Vault, passphrase string) (AdminProof, error) {
+	return provenBy(v.Encrypt(passphrase))
+}
+
+// ChangePassphrase is vault.Vault.ChangePassphrase with the proof the passphrases give.
+func ChangePassphrase(v *vault.Vault, current, next string) (AdminProof, error) {
+	return provenBy(v.ChangePassphrase(current, next))
 }
 
 // AdminSession is the proof, kept after a passphrase was verified, that a managing surface may keep acting.
@@ -101,8 +159,11 @@ func (s *AdminSession) clock() time.Time {
 
 func (s *AdminSession) timed() bool { return !s.until.IsZero() && s.clock().Before(s.until) }
 
-// Grant starts, or renews, the session after a passphrase just proved it.
-func (s *AdminSession) Grant(timeout time.Duration) {
+// Grant starts, or renews, the session with the proof a passphrase just gave. An empty proof changes nothing.
+func (s *AdminSession) Grant(proof AdminProof, timeout time.Duration) {
+	if !proof.granted {
+		return
+	}
 	if timeout <= 0 {
 		s.once = s.oneShot
 		s.until = time.Time{}
@@ -159,10 +220,6 @@ func (s *AdminSession) Remaining() time.Duration {
 	}
 	return s.until.Sub(s.clock())
 }
-
-// AdminProof is the proof an admin-bound read of the core demands from its caller: it exists only as the
-// result of AdminSession.Authorize, so a surface cannot make one up. Its zero value proves nothing.
-type AdminProof struct{ granted bool }
 
 // Authorize uses the session for one action like Consume and, when it covered the action, returns the proof
 // to hand to the core function. A refused session yields the zero proof.

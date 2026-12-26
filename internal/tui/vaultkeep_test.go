@@ -61,7 +61,7 @@ func TestLockingInTheWindowTakesTheMachineKeyAway(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("no machine key after turning the setting on: %v", err)
 	}
-	m.startAdminSession()
+	startAdmin(t, m)
 	openSectionByName(t, m, sectionServices)
 	pump(t, m, "ctrl+l")
 	pump(t, m, "y")

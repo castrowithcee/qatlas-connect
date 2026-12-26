@@ -1315,3 +1315,12 @@ func markedLogRow(m *Model) int {
 	}
 	return slices.Index(m.logs.list.Shown(), id)
 }
+
+// pressName is press for a key named as a footer names it.
+func (m *Model) pressName(name string) tea.Cmd {
+	key, ok := keyPress(name)
+	if !ok {
+		return nil
+	}
+	return m.press(key)
+}

@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"reflect"
 	"testing"
 
@@ -29,7 +28,7 @@ func TestToolPrefixGrowthOfAnEffectNeedsANewApproval(t *testing.T) {
 	if err := v.Set("key", "token", "synthetic-token", func(string) (string, error) { return passphrase, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	open := func() Report {
@@ -64,7 +63,7 @@ func TestToolPrefixGrowthOfAnEffectNeedsANewApproval(t *testing.T) {
 		t.Errorf("effects change = %+v, want delete added", f)
 	}
 
-	if _, _, err := Approve(context.Background(), cfg, v, []string{"cloud"}); err != nil {
+	if _, err := Approve(cfg, v, []string{"cloud"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := open(); len(got.Open) != 0 {

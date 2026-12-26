@@ -109,14 +109,16 @@ var storeHandles = map[string]map[string]bool{
 
 // Packages a provider may import from the module.
 var providerAllowed = map[string]bool{
-	"internal/provider":           true,
-	"internal/provider/dav":       true,
-	"internal/provider/googleapi": true,
-	"internal/provider/imapsmtp":  true,
-	"internal/capability":         true,
-	"internal/config":             true,
-	"internal/localfile":          true,
-	"internal/secret":             true,
+	"internal/provider":                true,
+	"internal/provider/dav":            true,
+	"internal/provider/googleapi":      true,
+	"internal/provider/imapsmtp":       true,
+	"internal/capability":              true,
+	"internal/config":                  true,
+	"internal/localfile":               true,
+	"internal/localfile/localfiletest": true, // imported by tests only
+	"internal/mailtest":                true, // local servers, imported by tests only
+	"internal/secret":                  true,
 }
 
 // Imports outside the module that a provider must not use. The shared output package was debt before the
@@ -159,7 +161,6 @@ var architectureExceptions = []archException{
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/secret", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vaultmigrate", debtSurface},
-	{ruleSurfaceAccess, "internal/tui/migrate.go", "internal/vaultproc", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/payload.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/restart.go", "internal/vault", debtSurface},
 	{ruleSurfaceAccess, "internal/tui/secrets.go", "internal/secret", debtSurface},

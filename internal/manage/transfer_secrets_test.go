@@ -44,7 +44,7 @@ func secretsWorld(t *testing.T) *transferWorld {
 func exportWithSecrets(t *testing.T, w *transferWorld, opts SecretExport) (string, *ExportResult) {
 	t.Helper()
 	out := filepath.Join(t.TempDir(), "export.yaml")
-	res, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true, Defaults: true}, out, opts)
+	res, err := w.svc.ExportConfigWithSecrets(grantedProof(t), ExportSelection{All: true, Defaults: true}, out, opts)
 	if err != nil {
 		t.Fatalf("ExportConfigWithSecrets() = %v", err)
 	}
@@ -110,7 +110,7 @@ func TestExportWithSecretsContentAndFile(t *testing.T) {
 		}
 	}
 	opts := SecretExport{ExportPassphrase: asking(secExportP)}
-	if _, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, file, opts); err == nil {
+	if _, err := w.svc.ExportConfigWithSecrets(grantedProof(t), ExportSelection{All: true}, file, opts); err == nil {
 		t.Error("an existing file was replaced")
 	}
 }
@@ -153,7 +153,7 @@ func TestExportWithSecretsEncryptedAndImport(t *testing.T) {
 	}
 	noValues(t, "plan %+v", fmt.Sprintf("%+v", plan))
 	noValues(t, "plan %v of value", fmt.Sprintf("%v %#v %+v", *plan, *plan, *plan))
-	if _, err := dst.svc.ApplyImport(plan); err == nil || len(dst.raw()) != 0 {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), plan); err == nil || len(dst.raw()) != 0 {
 		t.Errorf("ApplyImport() = %v, want a refusal that writes nothing", err)
 	}
 }
@@ -204,7 +204,7 @@ func TestExportWithSecretsVaultEncryptedAndMissing(t *testing.T) {
 	// A wrong vault passphrase fails the export and leaves no file.
 	w.secrets.vault = vault.New(w.dir)
 	bad := filepath.Join(t.TempDir(), "bad.yaml")
-	if _, err := w.svc.ExportConfigWithSecrets(ExportSelection{All: true}, bad, SecretExport{ExportPassphrase: asking(secExportP), VaultPassphrase: asking("nope")}); err == nil {
+	if _, err := w.svc.ExportConfigWithSecrets(grantedProof(t), ExportSelection{All: true}, bad, SecretExport{ExportPassphrase: asking(secExportP), VaultPassphrase: asking("nope")}); err == nil {
 		t.Error("a wrong vault passphrase exported")
 	}
 	if _, err := os.Stat(bad); err == nil {
@@ -218,19 +218,19 @@ func TestExportWithSecretsRefusals(t *testing.T) {
 	sel := ExportSelection{All: true}
 	// Reading this keyring fails, so a refusal that names the passphrase came before any secret was read.
 	w.secrets.readErr["api-key"] = errors.New("locked")
-	if _, err := w.svc.ExportConfigWithSecrets(sel, out, SecretExport{}); !errors.Is(err, errNoExportPassphrase) {
+	if _, err := w.svc.ExportConfigWithSecrets(grantedProof(t), sel, out, SecretExport{}); !errors.Is(err, errNoExportPassphrase) {
 		t.Errorf("no passphrase = %v", err)
 	}
 	empty := SecretExport{ExportPassphrase: asking("")}
-	if _, err := w.svc.ExportConfigWithSecrets(sel, out, empty); !errors.Is(err, vault.ErrEmptyExportPassphrase) {
+	if _, err := w.svc.ExportConfigWithSecrets(grantedProof(t), sel, out, empty); !errors.Is(err, vault.ErrEmptyExportPassphrase) {
 		t.Errorf("empty passphrase = %v", err)
 	}
 	opts := SecretExport{ExportPassphrase: asking(secExportP)}
-	if _, err := w.svc.ExportConfigWithSecrets(sel, "", opts); err == nil {
+	if _, err := w.svc.ExportConfigWithSecrets(grantedProof(t), sel, "", opts); err == nil {
 		t.Error("a preview with secrets was accepted")
 	}
 	// A keyring that cannot be read is an error, not a missing secret.
-	if _, err := w.svc.ExportConfigWithSecrets(sel, out, opts); err == nil {
+	if _, err := w.svc.ExportConfigWithSecrets(grantedProof(t), sel, out, opts); err == nil {
 		t.Error("an unreadable keyring exported")
 	}
 	if _, err := os.Stat(out); err == nil {

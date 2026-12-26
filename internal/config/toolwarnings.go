@@ -1,6 +1,9 @@
 package config
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // ToolWarnings names every former provider or tool ID that loading read as its current name, then every
 // tools entry that a provider has removed, one line per entry, removed ones sorted by connection, then every
@@ -13,11 +16,17 @@ func (c *Config) ToolWarnings() []string {
 	for _, name := range sortedKeys(c.Connections) {
 		conn := c.Connections[name]
 		metadata, _ := c.ProviderMetadata(c.Services[conn.Service].Provider)
-		for _, tool := range conn.Tools {
-			if contains(metadata.RemovedTools, tool) {
-				warnings = append(warnings, fmt.Sprintf("connections.%s.tools: tool %q was removed from qconnect "+
-					"and is ignored", name, tool))
+		removed := func(field, tool string) {
+			if slices.Contains(metadata.RemovedTools, tool) {
+				warnings = append(warnings, fmt.Sprintf("connections.%s.%s: tool %q was removed from qconnect "+
+					"and is ignored", name, field, tool))
 			}
+		}
+		for _, tool := range conn.Tools {
+			removed("tools", tool)
+		}
+		for _, entry := range conn.TemporaryTools {
+			removed(temporaryToolsField, entry.Tool)
 		}
 	}
 	return append(warnings, c.defaultKeyWarnings()...)

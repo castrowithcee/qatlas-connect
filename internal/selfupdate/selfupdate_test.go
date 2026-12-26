@@ -133,7 +133,7 @@ func TestUpdateReplacesBinaryAndManpage(t *testing.T) {
 func TestUpdateLeavesInstallationUntouchedOnChecksumMismatch(t *testing.T) {
 	signer := releasetest.NewSigner(t)
 	rel := programRelease(t, signer, "v3.1.0")
-	name, tampered := archiveWith(t, "v3.1.0", programFiles(t, "v3.1.0", "tampered", "tampered"))
+	name, tampered := archiveWith(t, "v3.1.0", programFiles("tampered", "tampered"))
 	rel.Assets[name] = tampered
 	server := selfupdatetest.NewServer(t, rel)
 	prefix, executable := installedPrefix(t)
@@ -182,8 +182,7 @@ func TestCheckSkipsNewerUnsignedRelease(t *testing.T) {
 }
 
 // The hooks see the verified release in a private directory: before, with the installed files untouched,
-// and after, with the new program in place and, where it is a link, its former name an alias of it. The
-// directory is gone once Update returns.
+// and after, with the new program in place. A link under the former name stays as it is. The directory is gone once Update returns.
 func TestUpdateHooksSeeTheVerifiedRelease(t *testing.T) {
 	signer := releasetest.NewSigner(t)
 	rel := programRelease(t, signer, "v3.1.0")
@@ -201,7 +200,7 @@ func TestUpdateHooksSeeTheVerifiedRelease(t *testing.T) {
 	check := func(name string, files Release) {
 		order = append(order, name)
 		seen = files
-		if files.ArchiveName != archiveName(t, "v3.1.0") || files.Rollback || filepath.Base(files.Signature) != "checksums.txt.qconnect.sig" {
+		if files.ArchiveName != archiveName("v3.1.0") || files.Rollback || filepath.Base(files.Signature) != "checksums.txt.qconnect.sig" {
 			t.Errorf("%s: release = %+v", name, files)
 		}
 		for path, asset := range map[string]string{files.Checksums: "checksums.txt", files.Signature: "checksums.txt.qconnect.sig", files.Archive: files.ArchiveName} {
@@ -291,7 +290,7 @@ func TestUpdateReportsArchiveProgress(t *testing.T) {
 	if _, err := client.Update(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if want := int64(len(rel.Assets[archiveName(t, "v3.1.0")])); last != want {
+	if want := int64(len(rel.Assets[archiveName("v3.1.0")])); last != want {
 		t.Fatalf("last progress = %d, want the archive's %d bytes", last, want)
 	}
 }

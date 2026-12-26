@@ -115,29 +115,20 @@ func (e Env) prune(d document) (document, []Event) {
 	return out, events
 }
 
-// Open returns every open request, newest first, after it removed the expired and obsolete ones and
-// persisted that. The events say what was removed. A missing file means no request.
-func (q *Queue) Open(env Env) ([]Request, []Event, error) {
+// Open returns every open request, newest first. It writes nothing: what expired or became obsolete is only
+// left out, and the next change of the queue removes it and returns its events. A missing file means no request.
+func (q *Queue) Open(env Env) ([]Request, error) {
 	doc, _, err := q.store.LoadVersioned()
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, nil, nil
+		return nil, nil
 	case err != nil:
-		return nil, nil, q.invalid(err)
+		return nil, q.invalid(err)
 	}
-	pruned, events := env.prune(doc)
-	if len(events) > 0 {
-		// Persist under the lock, from the file as it is then; the events are those of that run.
-		if _, err := q.store.Update(func(d document) (document, error) {
-			pruned, events = env.prune(d)
-			return pruned, nil
-		}); err != nil {
-			return nil, nil, q.invalid(err)
-		}
-	}
-	requests := slices.Clone(pruned.Requests)
+	pruned, _ := env.prune(doc)
+	requests := pruned.Requests
 	sort.SliceStable(requests, func(i, j int) bool { return requests[i].RequestedAt.After(requests[j].RequestedAt) })
-	return requests, events, nil
+	return requests, nil
 }
 
 // Add judges a request and stores it, merged into the open request of the same connection and kind if
@@ -246,9 +237,9 @@ func (q *Queue) Lookup(env Env, id string) (req Request, gone []string, err erro
 
 // Settle removes the tools in done from the open request with the given ID, because a person decided them,
 // and the tools in drop, because they are no longer requestable, and removes the request once it holds no
-// tool. It first prunes like Open. The events are the pruned tools and the dropped ones that were still
-// there; a decided tool has no event here, the caller logs the decision. A request that is not open is
-// ErrNotOpen.
+// tool. It also removes the expired and obsolete requests. The events are the pruned tools and the dropped
+// ones that were still there; a decided tool has no event here, the caller logs the decision. A request that
+// is not open is ErrNotOpen.
 func (q *Queue) Settle(env Env, id string, done, drop []string) ([]Event, error) {
 	var events []Event
 	_, err := q.store.Update(func(d document) (document, error) {

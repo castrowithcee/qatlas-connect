@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
@@ -76,14 +75,14 @@ func (c *Client) tellIn(ctx context.Context, err error, commit bool) error {
 }
 
 func (c *Client) kit() *kitvaultproc.Client {
-	return &kitvaultproc.Client{Endpoint: c.Endpoint, Recipient: c.Recipient, Version: Version,
+	return &kitvaultproc.Client{Endpoint: c.Endpoint, Recipient: c.Recipient, Version: spokenVersion,
 		ProofLabel: proofLabel, Timeout: c.Timeout}
 }
 
 // Status is what a running vault process reports about itself. It holds no secret and no credential name.
 type Status struct {
 	PID int
-	// LocksAt is when the process locks itself unless a get comes first.
+	// LocksAt is when the process locks itself unless a tool call or a holds comes first.
 	LocksAt time.Time
 	// UnlockEndsAt is the end of the maximum unlock time; zero without a limit.
 	UnlockEndsAt time.Time
@@ -127,16 +126,12 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	return status, nil
 }
 
-// Get returns the secret of one credential role for the connection scope describes. found is false when the
-// process holds nothing for the pair. vault.ErrApprovalRequired means the vault has not approved the
-// connection as scope describes it.
-func (c *Client) Get(ctx context.Context, credential, role string, scope vault.Scope) (string, bool, error) {
-	var result getResult
-	err := c.call(ctx, opGet, secretRequest{Credential: credential, Role: role, Scope: &scope}, &result)
-	if err != nil {
-		return "", false, err
-	}
-	return result.Value, result.Found, nil
+// Holds reports whether the vault process holds a secret for one credential role, which stays there.
+// vault.ErrApprovalRequired means the vault has not approved the connection as scope describes it.
+func (c *Client) Holds(ctx context.Context, credential, role string, scope vault.Scope) (bool, error) {
+	var result heldResult
+	err := c.call(ctx, opHolds, secretRequest{Credential: credential, Role: role, Scope: &scope}, &result)
+	return result.Found, err
 }
 
 // Check reports whether the connection scope describes may read its credential, without reading a secret.
@@ -149,57 +144,8 @@ func (c *Client) CheckCredential(ctx context.Context, scope vault.Scope, credent
 	return c.call(ctx, opCheck, secretRequest{Credential: credential, Scope: &scope}, nil)
 }
 
-// Bind tells the running process that the approvals in the vault changed. The process takes them from the
-// vault on disk, never from bindings. Bindings too large for one request fail with a
-// *TooManyConnectionsError.
-func (c *Client) Bind(ctx context.Context, bindings vault.Bindings) error {
-	return c.callSized(ctx, opBind, bindRequest{Bindings: &bindings}, nil, len(bindings.Approvals))
-}
-
-// Set tells the running process that the vault stored the secret of one credential role. The process takes
-// the secret from the vault on disk, never value; it does not write the vault.
-func (c *Client) Set(ctx context.Context, credential, role, value string) error {
-	return c.call(ctx, opSet, secretRequest{Credential: credential, Role: role, Value: value}, nil)
-}
-
-// StoreRefreshToken replaces the refresh token of credential, the one the connection scope describes reads,
-// with rotated, in the vault on disk and in the process, as long as it still holds old. It returns the
-// refresh token stored afterwards: rotated, or the value an earlier writer stored instead, "" for none.
-// vault.ErrApprovalRequired means the vault has not approved the connection as scope describes it;
-// ErrNotRunning means the vault is not unlocked in a process; ErrNoRefreshStore means a process of an
-// earlier version, which cannot store it.
-func (c *Client) StoreRefreshToken(ctx context.Context, credential string, scope vault.Scope, old,
-	rotated string) (string, error) {
-	var result getResult
-	err := c.call(ctx, opStoreRefresh, storeRefreshRequest{Credential: credential, Role: config.RoleRefreshToken,
-		Old: old, Value: rotated, Scope: &scope}, &result)
-	if errors.Is(err, errInvalidRequest) || errors.Is(err, kitvaultproc.ErrBadRequest) ||
-		errors.Is(err, kitvaultproc.ErrUnknownOperation) {
-		return "", ErrNoRefreshStore
-	}
-	if err != nil {
-		return "", err
-	}
-	return result.Value, nil
-}
-
-// ErrNoRefreshStore reports a running vault process of an earlier version, which cannot store a rotated
-// refresh token. Locking the vault and unlocking it again starts one that can.
-var ErrNoRefreshStore = errors.New("the running vault process is of an earlier version and cannot store a " +
-	"rotated refresh token")
-
-// ErrRoleRefused reports a write of a role the vault process does not let a run write: it writes the refresh
-// token alone.
-var ErrRoleRefused = errors.New("the vault process writes no role but the refresh token")
-
 // errInvalidRequest reports a request the vault process could not read.
 var errInvalidRequest = errors.New("the vault process could not read the request")
-
-// Delete tells the running process that the vault removed the secret of one credential role. A pair the
-// vault does not hold is not an error.
-func (c *Client) Delete(ctx context.Context, credential, role string) error {
-	return c.call(ctx, opDelete, secretRequest{Credential: credential, Role: role}, nil)
-}
 
 // Lock asks the vault process to overwrite its secrets and end. ErrNotRunning means there was none.
 //
@@ -234,11 +180,21 @@ func (c *Client) lock(ctx context.Context) (int, error) {
 }
 
 // Log hands the fields of one completed invoke to the vault process, which checks them, signs them with
-// the log key, and appends them to the invocation log. On any error nothing was written as far as the
-// client can tell, and the caller writes the entry itself.
+// the log key, and appends them to the invocation log. An *invokelog.RetentionError means that the entry was
+// written and an expired day file is left; on any other error nothing was written as far as the client can
+// tell, and the caller writes the entry itself.
 func (c *Client) Log(ctx context.Context, f invokelog.Fields) error {
-	return c.call(ctx, opLog, logRequest{Entry: logEntryOf(f)}, nil)
+	var result logResult
+	if err := c.call(ctx, opLog, logRequest{Entry: logEntryOf(f)}, &result); err != nil {
+		return err
+	}
+	if result.ExpiredLeft {
+		return &invokelog.RetentionError{Err: errExpiredLeft}
+	}
+	return nil
 }
+
+var errExpiredLeft = errors.New("the vault process could not remove an expired day file")
 
 // ApproveWithToken asks the vault process to approve every open connection change the agent token covers,
 // or only those of the connections names lists; see vault.Vault.ApproveWithTokenConnections. unlogged is
@@ -354,8 +310,9 @@ type Handover struct {
 // PrepareHandover asks the vault process to hand the vault over to a successor started from the program an
 // update is about to install. The process verifies the release and reads the update setting itself. It
 // answers vault.UpdateHandover with the Handover to commit once the program is replaced, or vault.UpdateLock
-// once it locked itself as the setting asks. ErrHandover means it refused and locked itself; ErrNotRunning
-// that there is nothing to hand over. The caller closes a Handover it does not commit.
+// once it locked itself as the setting asks. ErrHandover means it refused and locked itself;
+// ErrHandoverBusy that another handover is under way and the vault stays unlocked; ErrNotRunning that there
+// is nothing to hand over. The caller closes a Handover it does not commit.
 func (c *Client) PrepareHandover(ctx context.Context, files ReleaseFiles) (vault.UpdateBehaviour, *Handover, error) {
 	if err := c.check(); err != nil {
 		return "", nil, err
@@ -417,6 +374,7 @@ func answerError(err error) error {
 var appErrors = map[string]error{
 	codeApproval:          vault.ErrApprovalRequired,
 	codeNoLog:             ErrNoLog,
+	codeExpiredLeft:       &invokelog.RetentionError{Err: errExpiredLeft},
 	codeLogFailed:         errors.New("the vault process could not write the invocation log"),
 	codeNoNames:           ErrNoNames,
 	codeNamesFailed:       errors.New("the vault process could not read the names of the vault"),
@@ -426,7 +384,6 @@ var appErrors = map[string]error{
 	codeTokensTampered:    vault.ErrTokensTampered,
 	codeTokenFailed:       errors.New("the vault process could not approve with the agent token"),
 	codeBadRequest:        errInvalidRequest,
-	codeRoleRefused:       ErrRoleRefused,
 	codeStoreFailed:       errors.New("the vault process could not store the refresh token"),
 	codeUnreadable:        ErrUnreadable,
 	codeApprovalsTampered: vault.ErrApprovalsTampered,

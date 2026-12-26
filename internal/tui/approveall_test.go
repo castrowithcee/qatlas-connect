@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,7 +19,7 @@ func approveAllScene(t *testing.T, edit func(cfg *config.Config)) (*Model, strin
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, approveAllPassphrase)
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 	edit(cfg)
@@ -131,7 +130,7 @@ func TestApproveAllApprovesOnlyWhatItShowed(t *testing.T) {
 		t.Fatalf("lines = %q, want none for a known address", got)
 	}
 	// Without the approval of personal the address is no longer a known one.
-	if _, _, err := approval.Revoke(context.Background(), v, []string{"personal"}); err != nil {
+	if _, err := approval.Revoke(v, []string{"personal"}); err != nil {
 		t.Fatalf("Revoke() = %v", err)
 	}
 	press(t, m, "y")

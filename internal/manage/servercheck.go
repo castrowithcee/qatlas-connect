@@ -31,8 +31,10 @@ type ServerCheck struct {
 	Address string
 	// Certificate is what the server shows, zero where none was read.
 	Certificate config.CACertificate
-	// Changed says that the service already trusts certificates, which the shown one would replace, but for those a
-	// person agreed to and another of its addresses may need.
+	// Trusts says that the service already trusts certificates.
+	Trusts bool
+	// Changed says that a yes to the question replaces one of them. Without a question, only a service with one
+	// address says so, since another may be the one they are for.
 	Changed bool
 	// For provider.CertificateTrusted only, as provider.ServerCertificate has them.
 	TrustedWithout, Unneeded bool
@@ -93,7 +95,8 @@ func (s *Service) CheckServerAddress(ctx context.Context, connection string, dra
 	if u, err := url.Parse(addresses[at].Address); err == nil {
 		check.Address = u.Host
 	}
-	check.Changed = len(check.trust.CACertificates) > 0
+	check.Trusts = len(check.trust.CACertificates) > 0
+	check.Changed = check.Trusts && len(addresses) == 1
 	metadata, _ := cfg.ProviderMetadata(service.Provider)
 	request := provider.ServerCertificateRequest{BaseURL: addresses[at].Address,
 		ProviderURL: metadata.DefaultBaseURL, Trusted: service.CACertificates, Lookup: s.lookup}
@@ -101,6 +104,9 @@ func (s *Service) CheckServerAddress(ctx context.Context, connection string, dra
 	check.Finding, check.pem = shown.Finding, shown.PEM
 	if shown.Finding == provider.CertificateUnknown {
 		check.pem = s.neededElsewhere(ctx, check.trust, at, request) + shown.PEM
+		kept := config.CACertificateDigests(check.pem)
+		check.Changed = slices.ContainsFunc(check.trust.CACertificates,
+			func(digest string) bool { return !slices.Contains(kept, digest) })
 	}
 	check.TrustedWithout, check.Unneeded = shown.TrustedWithout, shown.Unneeded
 	if described, err := config.DescribeCACertificates(shown.PEM); err == nil && len(described) == 1 {
@@ -141,7 +147,11 @@ type ServerTrusted struct {
 // cfg, loaded at rev, in place of any the service holds, but for those a person agreed to and another address of it may need. A service that no
 // longer is what the question was about, and a file that changed since rev, are refused with config.ErrConflict
 // and nothing is written. The server is not asked again.
-func (s *Service) TrustServer(cfg *config.Config, rev config.Revision, check ServerCheck) (ServerTrusted, error) {
+func (s *Service) TrustServer(proof AdminProof, cfg *config.Config, rev config.Revision,
+	check ServerCheck) (ServerTrusted, error) {
+	if err := demandProof(s.vault(), proof); err != nil {
+		return ServerTrusted{}, err
+	}
 	service, ok := cfg.Services[check.service]
 	if check.Finding != provider.CertificateUnknown || check.unsaved || !ok ||
 		!sameTrust(trustOf(cfg, service), check.trust) {
@@ -151,11 +161,11 @@ func (s *Service) TrustServer(cfg *config.Config, rev config.Revision, check Ser
 	v := s.vault()
 	res := ServerTrusted{Before: SnapshotApprovals(v, cfg)}
 	var err error
-	if res.ServiceCertsSaved, err = s.SetServiceCertificates(cfg, rev, check.service, check.pem); err != nil {
+	if res.ServiceCertsSaved, err = s.SetServiceCertificates(proof, cfg, rev, check.service, check.pem); err != nil {
 		return ServerTrusted{}, err
 	}
 	res.Consent = CertificateConsentFor(v, cfg, res.Config, check.service)
-	s.Agree(res.Consent)
+	s.agree(res.Consent)
 	return res, nil
 }
 

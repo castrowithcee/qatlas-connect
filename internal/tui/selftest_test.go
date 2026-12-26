@@ -163,6 +163,22 @@ func TestSelftestEscCancelsAndTheScratchDirectoryIsGone(t *testing.T) {
 	}
 }
 
+// A cancelled run that left its scratch directory names it and does not claim it gone.
+func TestSelftestCancelNamesALeftDirectory(t *testing.T) {
+	m := cmdModel(t)
+	m.selftest.scenarios = fakeScenarios("alpha")
+	m.selftest.run = func(ctx context.Context, _ selftest.Options) (*selftest.Report, error) {
+		<-ctx.Done()
+		return nil, errors.Join(ctx.Err(), &selftest.RemoveError{Dir: "/scratch/left", Err: os.ErrPermission})
+	}
+	cmd := startSelftestCommand(t, m, "selftest alpha")
+	press(t, m, "esc")
+	drainSelftest(m, cmd)
+	if screen := screenOf(m); !strings.Contains(screen, "/scratch/left") || strings.Contains(screen, "is removed") {
+		t.Errorf("the left directory is not named alone:\n%s", screen)
+	}
+}
+
 func TestSelftestCtrlCWaitsForTheRunBeforeQuitting(t *testing.T) {
 	m := cmdModel(t)
 	m.selftest.scenarios = fakeScenarios("alpha")

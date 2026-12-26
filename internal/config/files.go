@@ -63,7 +63,7 @@ func (c *Config) localFilesOf(conn Connection, providers ProviderCatalog) LocalF
 // refused whole, so a released directory never rests unused on a connection that cannot use it. Every entry
 // follows the rules of a paths entry and is, on top of that, neither the file system root, the whole home
 // directory, nor a path with '..'. Messages name direction and position, never the path.
-func validateFiles(name string, files Files, support LocalFilesSupport, report func(Problem)) {
+func validateFiles(name string, files Files, home string, support LocalFilesSupport, report func(Problem)) {
 	for _, direction := range []struct {
 		name    string
 		entries []string
@@ -84,7 +84,7 @@ func validateFiles(name string, files Files, support LocalFilesSupport, report f
 		}
 		seen := map[string]bool{}
 		for i, entry := range direction.entries {
-			if err := checkFilesEntry(entry); err != nil {
+			if err := checkFilesEntry(entry, home); err != nil {
 				report(problem(SectionConnections, name, "files."+direction.name, CodeInvalidFilesEntry, "%s", err).at(i))
 				continue
 			}
@@ -100,10 +100,11 @@ func validateFiles(name string, files Files, support LocalFilesSupport, report f
 
 // CheckFilesEntry reports why entry cannot be a files entry, for an editor that checks one entry when it is
 // typed. The message never quotes the entry.
-func CheckFilesEntry(entry string) error { return checkFilesEntry(entry) }
+func CheckFilesEntry(entry string) error { return checkFilesEntry(entry, "") }
 
-// checkFilesEntry checks one files entry: the paths rules, and no root, no home directory, no '..'.
-func checkFilesEntry(entry string) error {
+// checkFilesEntry checks one files entry: the paths rules, and no root, no home directory, no '..'. home is as in
+// LoadFor.
+func checkFilesEntry(entry, home string) error {
 	if err := CheckPath(entry); err != nil {
 		return err
 	}
@@ -113,7 +114,7 @@ func checkFilesEntry(entry string) error {
 		}
 	}
 	clean := filepath.Clean(entry)
-	if clean == "~" || filepath.Dir(clean) == clean || isHomeDir(entry) {
+	if clean == "~" || filepath.Dir(clean) == clean || isHomeDir(entry, home) {
 		return errors.New(filesRule)
 	}
 	return nil
@@ -121,12 +122,15 @@ func checkFilesEntry(entry string) error {
 
 // isHomeDir reports whether the paths entry names the user's home directory, however it is written, also
 // through a link. Without a known home directory it reports false.
-func isHomeDir(entry string) bool {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return false
+func isHomeDir(entry, home string) bool {
+	if home == "" {
+		own, err := os.UserHomeDir()
+		if err != nil {
+			return false
+		}
+		home = own
 	}
-	dir, err := projectpath.Expand(entry)
+	dir, err := expand(entry, home)
 	if err != nil {
 		return false
 	}

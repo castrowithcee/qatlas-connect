@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
-	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/invokelog"
+	"github.com/castrowithcee/qatlas-connect/internal/membudget"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/localipc"
 	kitvault "github.com/castrowithcee/qatlas-kit/vault"
@@ -16,11 +17,10 @@ import (
 
 // Connect's operations, beside the kit's status, lock and handover.
 const (
-	opGet    = "get"
-	opSet    = "set"
-	opDelete = "delete"
-	opCheck  = "check"
-	opBind   = "bind"
+	// opHolds asks whether the vault holds a secret and opCheck whether a connection may read a credential. Neither
+	// answers with a secret, and no other operation does.
+	opHolds = "holds"
+	opCheck = "check"
 	// opLog appends one invocation log entry, signed by the process; opLogCheck checks the check values of
 	// stored log lines. Neither answers with the log key or the vault's key.
 	opLog      = "log"
@@ -32,10 +32,12 @@ const (
 	opNames = "names"
 	// opUpdate asks for the vault's update setting, as the process reads it from settings.age.
 	opUpdate = "update"
-	// opStoreRefresh replaces the rotated refresh token of the credential a connection reads, in the vault on
-	// disk and in the process, only while it still holds the old value the request names, and only for a
-	// connection the vault approved as it is now. It writes no other role.
-	opStoreRefresh = "store-refresh"
+	// opInvoke runs one tool call in the process, as a long operation; see runCall.
+	opInvoke = "invoke"
+	// opWait is opInvoke with the time of 'qconnect wait'.
+	opWait = "invoke-wait"
+	// opCall tells a running tool call something of its client; see tellCall.
+	opCall = "call"
 )
 
 // Connect's answer codes. Fixed words, never built from a request.
@@ -43,6 +45,8 @@ const (
 	codeApproval       = "approval-required"
 	codeNoLog          = "no-log"
 	codeLogFailed      = "log-failed"
+	codeExpiredLeft    = "log-expired-left"
+	codeCallLocked     = "call-locked"
 	codeNoNames        = "no-names"
 	codeNamesFailed    = "names-failed"
 	codeNoTokens       = "no-tokens"
@@ -65,10 +69,10 @@ type (
 	secretRequest struct {
 		Credential string       `json:"credential,omitempty"`
 		Role       string       `json:"role,omitempty"`
-		Value      string       `json:"value,omitempty"`
 		Scope      *vault.Scope `json:"scope,omitempty"`
 	}
-	// storeRefreshRequest is a store-refresh: Old is the value it replaces, and Value its replacement.
+	// storeRefreshRequest replaces a rotated refresh token: Old is the value it replaces, and Value its replacement.
+	// It goes from a process that handed the vault over to its successor alone.
 	storeRefreshRequest struct {
 		Credential string       `json:"credential,omitempty"`
 		Role       string       `json:"role,omitempty"`
@@ -76,15 +80,15 @@ type (
 		Value      string       `json:"value,omitempty"`
 		Scope      *vault.Scope `json:"scope,omitempty"`
 	}
-	getResult struct {
-		Found bool   `json:"found,omitempty"`
-		Value string `json:"value,omitempty"`
-	}
-	bindRequest struct {
-		Bindings *vault.Bindings `json:"bindings"`
+	heldResult struct {
+		Found bool `json:"found,omitempty"`
 	}
 	logRequest struct {
 		Entry *logEntry `json:"entry"`
+	}
+	// logResult says of a written entry that an expired day file is left.
+	logResult struct {
+		ExpiredLeft bool `json:"expired_left,omitempty"`
 	}
 	logCheckRequest struct {
 		Lines [][]byte `json:"lines"`
@@ -157,7 +161,8 @@ const resultAdminRequired = "admin-required"
 var errBadBody = &kitvaultproc.Error{Code: codeBadRequest}
 
 // process is Connect's part of one vault process: what it derived from the vault's key and its directory.
-// The kit runs its handlers and hooks one at a time, so it needs no lock of its own.
+// The kit runs its handlers, its hooks and the vault sections of a tool call one at a time; what a tool call uses
+// outside of a section is guarded here.
 type process struct {
 	// vaultDir is the vault directory the process serves, from its configuration, never from a request.
 	vaultDir string
@@ -168,12 +173,22 @@ type process struct {
 	// logKey signs and checks the invocation log; log writes it, nil where the process keeps none.
 	logKey *invokelog.Key
 	log    *invokelog.Logger
+	// logMu guards log and the use of logKey by it; see appendEntry.
+	logMu sync.Mutex
 	// update says whether the process answers its update setting, which one that hands over does; every
 	// process answers whether the vault is kept unlocked.
 	update bool
 	// verified is set once the release of the handover under way verified, which is when the kit asks for
 	// the update setting; onHandover tells by it in which phase a file was too large.
 	verified bool
+	// execute runs a tool call; nil where the process runs none.
+	execute Execute
+	// memory bounds what the tool calls hold together.
+	memory *membudget.Budget
+	// calls holds the *runningCall of each tool call by its id.
+	calls sync.Map
+	// succession is what the tool calls need where an update hands the vault over; see successor.go.
+	succession *succession
 }
 
 // processOptions say what a process does besides holding the secrets.
@@ -183,12 +198,14 @@ type processOptions struct {
 	keepLog        bool
 	retentionDays  int
 	tokens, update bool
+	execute        Execute
 	clock          func() time.Time // time of the log entries; nil means the system clock
 }
 
 // newProcess derives the process's own state from key.
 func newProcess(key *kitvault.Key, opts processOptions) *process {
-	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update}
+	p := &process{vaultDir: opts.vaultDir, tokens: opts.tokens, update: opts.update, execute: opts.execute,
+		memory: membudget.New(callMemory, largestAnswer), succession: newSuccession()}
 	// A key the log key cannot be derived from leaves the process without one; it then refuses log and
 	// logcheck, and a client writes the entry itself.
 	if logKey, err := invokelog.DeriveKey(key); err == nil {
@@ -210,17 +227,24 @@ type limits struct {
 // config returns the kit configuration of the process, its handlers and hooks.
 func (p *process) config(l limits) kitvaultproc.Config {
 	handlers := map[string]kitvaultproc.HandlerFunc{
-		opGet: p.get, opSet: p.changed, opDelete: p.changed, opCheck: p.check, opBind: p.bind,
+		opHolds: p.holds, opCheck: p.check,
 		opLog: p.appendLog, opLogCheck: p.checkLog, opApproveToken: p.approveToken, opNames: p.names,
-		opStoreRefresh: p.storeRefresh, opUpdate: p.updateSetting,
+		opUpdate: p.updateSetting,
 	}
-	return kitvaultproc.Config{
-		Endpoint: l.endpoint, Version: Version, ProofLabel: proofLabel, IdleTimeout: l.idleTimeout,
+	cfg := kitvaultproc.Config{
+		Endpoint: l.endpoint, Version: spokenVersion, ProofLabel: proofLabel, IdleTimeout: l.idleTimeout,
 		MaxUnlock: l.maxUnlock, Handlers: handlers, OnHandover: p.onHandover, OnLock: p.onLock,
+		Busy: p.succession.busy, OnPredecessorData: p.takeRotated,
 		// A replaced program locks the process at the next refused client, as before the kit, not on the
 		// kit's own watch.
 		ReplacedProgram: kitvaultproc.ReplacedLocksOnClient,
 	}
+	if p.execute != nil {
+		cfg.LongGroups, cfg.LongOperations = p.callOperations()
+		handlers[opCall] = p.tellCall
+		cfg.LongOperations[opTest] = p.testOperation()
+	}
+	return cfg
 }
 
 // heldDocument decodes the document held. The caller wipes it.
@@ -235,35 +259,6 @@ func replace(held *kitvaultproc.Held, d *document) error {
 	defer clear(data)
 	held.Replace(data)
 	return nil
-}
-
-// get answers one role of one credential, only for a connection the vault approved as it is now. A get
-// restarts the idle period, as the only request that does.
-func (p *process) get(_ context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	held.Touch()
-	var req secretRequest
-	if json.Unmarshal(body, &req) != nil || req.Credential == "" || req.Role == "" {
-		return nil, errBadBody
-	}
-	d, err := p.current(held)
-	if err != nil {
-		return nil, err
-	}
-	defer d.wipe()
-	roles, ok := d.Secrets[req.Credential]
-	if !ok {
-		return getResult{}, nil
-	}
-	// A get that names no connection, or another credential than its connection reads, is refused the same
-	// way as one the vault did not approve.
-	if req.Scope == nil || !d.Bindings.AllowsRole(*req.Scope, req.Credential, req.Role) {
-		return nil, &kitvaultproc.Error{Code: codeApproval}
-	}
-	value, ok := roles[req.Role]
-	if !ok {
-		return getResult{}, nil
-	}
-	return getResult{Found: true, Value: string(value)}, nil
 }
 
 // check answers whether a connection may read a credential, its own or a forward one, without a value.
@@ -287,33 +282,11 @@ func (p *process) check(_ context.Context, held *kitvaultproc.Held, body json.Ra
 	if !d.Bindings.Allows(*req.Scope, credential) {
 		return nil, &kitvaultproc.Error{Code: codeApproval}
 	}
-	return getResult{Found: true}, nil
-}
-
-// changed answers set and delete, and bind the bindings: they tell the process that the vault changed. What
-// they carry is only checked for its form and never held, since the vault on disk alone says what the process
-// serves.
-func (p *process) changed(_ context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	var req secretRequest
-	if json.Unmarshal(body, &req) != nil || req.Credential == "" || req.Role == "" {
-		return nil, errBadBody
-	}
-	return nil, p.follow(held)
-}
-
-func (p *process) bind(_ context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	var req bindRequest
-	if json.Unmarshal(body, &req) != nil || req.Bindings == nil {
-		return nil, errBadBody
-	}
-	return nil, p.follow(held)
+	return heldResult{Found: true}, nil
 }
 
 // appendLog validates one entry and appends it, signed, to the invocation log the process keeps.
 func (p *process) appendLog(_ context.Context, _ *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	if p.logKey == nil || p.log == nil {
-		return nil, &kitvaultproc.Error{Code: codeNoLog}
-	}
 	var req logRequest
 	// A duration beyond what Validate accepts is refused before it is converted, where it could overflow.
 	if json.Unmarshal(body, &req) != nil || req.Entry == nil || req.Entry.DurationMS < 0 ||
@@ -324,10 +297,24 @@ func (p *process) appendLog(_ context.Context, _ *kitvaultproc.Held, body json.R
 	if fields.Validate() != nil {
 		return nil, errBadBody
 	}
-	if p.log.Append(fields) != nil {
+	err := p.appendEntry(fields)
+	switch {
+	case errors.Is(err, ErrNoLog):
+		return nil, &kitvaultproc.Error{Code: codeNoLog}
+	case err != nil && invokelog.Flaw(err) == nil:
 		return nil, &kitvaultproc.Error{Code: codeLogFailed}
 	}
-	return nil, nil
+	return logResult{ExpiredLeft: err != nil}, nil
+}
+
+// appendEntry signs and appends one entry; ErrNoLog means that the process keeps no log, or none any more.
+func (p *process) appendEntry(fields invokelog.Fields) error {
+	p.logMu.Lock()
+	defer p.logMu.Unlock()
+	if p.logKey == nil || p.log == nil {
+		return ErrNoLog
+	}
+	return p.log.Append(fields)
 }
 
 // checkLog compares the check values of stored log lines; it writes nothing.
@@ -402,61 +389,17 @@ func (p *process) names(_ context.Context, held *kitvaultproc.Held, _ json.RawMe
 	return namesResult{Names: &p.vault.names}, nil
 }
 
-// storeRefresh replaces the refresh token of the credential the request's connection reads in the vault on
-// disk, opened with the process's key under the vault's write lock, only while it still holds the request's
-// old value. The connection must be one the vault approved as it is now, the same check a get makes, and no role
-// but the refresh token is written. The answer carries the value stored afterwards, which the connection may
-// read anyway; each decision is logged with the connection and the outcome, never a value.
-func (p *process) storeRefresh(_ context.Context, held *kitvaultproc.Held, body json.RawMessage) (any, error) {
-	var req storeRefreshRequest
-	if json.Unmarshal(body, &req) != nil {
-		return nil, errBadBody
-	}
-	fields := invokelog.Fields{Path: "cli", Operation: invokelog.OperationStoreRefreshToken, Effect: "update"}
-	if req.Scope != nil {
-		fields.Connection = req.Scope.Connection
-	}
-	refuse := func(code string) (any, error) {
-		fields.Result = code
-		p.logDecision(fields)
-		return nil, &kitvaultproc.Error{Code: code}
-	}
-	d, err := p.current(held)
-	if err != nil {
-		return nil, err
-	}
-	defer d.wipe()
-	approved := req.Scope != nil && req.Credential != "" && req.Credential == req.Scope.Credential &&
-		d.Bindings.AllowsRole(*req.Scope, req.Credential, req.Role)
-	switch {
-	case req.Role != config.RoleRefreshToken:
-		return refuse(codeRoleRefused)
-	case !approved:
-		return refuse(codeApproval)
-	case req.Old == "" || req.Value == "":
-		return refuse(codeBadRequest)
-	}
-	v, err := vault.OpenWithKey(p.vaultDir, held.Identity())
-	if err != nil {
-		return refuse(codeStoreFailed)
-	}
-	current, replaced, err := v.ReplaceRole(req.Credential, req.Role, req.Old, req.Value)
-	if err != nil {
-		return refuse(codeStoreFailed)
-	}
-	fields.Result = "success"
-	if !replaced {
-		fields.Result = "conflict"
-	}
-	p.logDecision(fields)
-	return getResult{Found: current != "", Value: current}, nil
-}
-
 // handsOver is the kit's HandoverConfig.HandsOver: whether settings.age asks an update to hand over.
 func (p *process) handsOver(key *kitvault.Key) bool {
 	p.verified = true
 	behaviour, _ := vault.ReadUpdateBehaviour(p.vaultDir, key)
-	return behaviour == vault.UpdateHandover
+	if behaviour != vault.UpdateHandover {
+		return false
+	}
+	if p.execute != nil {
+		p.succession.keep(p.vaultDir, key)
+	}
+	return true
 }
 
 // onHandover records the outcome of a handover in the invocation log, as Connect logged it before the kit.
@@ -465,6 +408,9 @@ func (p *process) onHandover(_ *kitvaultproc.Held, result kitvaultproc.HandoverR
 	p.verified = false
 	if logged, ok := handoverResult(result, verified); ok {
 		p.logDecision(invokelog.Fields{Path: "cli", Operation: invokelog.OperationHandover, Result: logged})
+	}
+	if result.HandedOver {
+		p.succession.handedOver()
 	}
 	return nil
 }
@@ -488,6 +434,8 @@ func handoverResult(result kitvaultproc.HandoverResult, verified bool) (string, 
 		return "release-unverified", true
 	case kitvaultproc.HandoverNotVerified:
 		return "release-unverified", true
+	case kitvaultproc.HandoverOlder:
+		return "release-older", true
 	case kitvaultproc.HandoverProgramUnchanged:
 		return "program-unchanged", true
 	case kitvaultproc.HandoverProgramMismatch:
@@ -506,6 +454,9 @@ func (p *process) onLock(_ *kitvaultproc.Held, event kitvaultproc.LockEvent) err
 	if event.Reason == kitvaultproc.LockProgramReplaced && event.Trigger == kitvaultproc.TriggerRefusedClient {
 		p.logDecision(invokelog.Fields{Path: "cli", Operation: invokelog.OperationLock, Result: "program-replaced"})
 	}
+	p.succession.forget()
+	p.logMu.Lock()
+	defer p.logMu.Unlock()
 	p.logKey.Clear()
 	p.logKey, p.log = nil, nil
 	return nil
@@ -513,5 +464,9 @@ func (p *process) onLock(_ *kitvaultproc.Held, event kitvaultproc.LockEvent) err
 
 // logDecision appends one entry the process decided on and reports whether it was written.
 func (p *process) logDecision(fields invokelog.Fields) bool {
-	return p.log != nil && fields.Validate() == nil && p.log.Append(fields) == nil
+	if fields.Validate() != nil {
+		return false
+	}
+	err := p.appendEntry(fields)
+	return err == nil || invokelog.Flaw(err) != nil
 }

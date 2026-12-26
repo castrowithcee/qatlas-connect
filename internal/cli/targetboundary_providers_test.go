@@ -19,7 +19,9 @@ type boundaryProvider struct {
 	// zeros gets the number of the run there.
 	secrets map[string]string
 	baseURL string
-	cases   []boundaryCase
+	// addresses replace the base URL of a provider that has none.
+	addresses map[string]string
+	cases     []boundaryCase
 	// reads matches the requests that only read although their method does not say so.
 	reads *regexp.Regexp
 	// answers are tried in order; a request none of them matches gets an empty object.
@@ -140,6 +142,7 @@ var boundaryProviders = map[string]*boundaryProvider{
 	"infomaniak.drive":          boundaryDrive,
 	"infomaniak.mail":           boundaryMail,
 	"lexware":                   boundaryLexware,
+	"mail":                      boundaryOtherMail,
 	"make":                      boundaryMake,
 	"matomo":                    boundaryMatomo,
 	"n8n":                       boundaryN8n,

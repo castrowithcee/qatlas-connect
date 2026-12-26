@@ -72,11 +72,11 @@ func TestFieldsSelectAlikeOverCLIAndMCP(t *testing.T) {
 	config := bookstackConfig(t, "https://example.invalid")
 	var calls atomic.Int32
 	registry := listRegistry(t, &calls)
+	vaulted(t, registry, config)
 
 	for _, args := range [][]string{{"--fields", "id,name"}, {"--fields", "id", "--fields", "name"}} {
 		var stdout, stderr strings.Builder
-		opts := testOptions(t, nil)
-		opts.Input = strings.NewReader("")
+		opts := &Options{Input: strings.NewReader(""), Secrets: callSecrets(config, nil)}
 		full := append([]string{"invoke", "bookstack.things.list", "--config", config}, args...)
 		if code := run(newRootCommand(opts, registry), opts, full, &stdout, &stderr); code != exitOK {
 			t.Fatalf("%v: exit=%d stderr=%q", args, code, stderr.String())
@@ -155,8 +155,7 @@ func TestFieldsSelectAlikeOverCLIAndMCP(t *testing.T) {
 	}
 
 	var stdout, stderr strings.Builder
-	opts := testOptions(t, nil)
-	opts.Input = strings.NewReader("")
+	opts := &Options{Input: strings.NewReader(""), Secrets: callSecrets(config, nil)}
 	if code := run(newRootCommand(opts, registry), opts,
 		[]string{"invoke", "bookstack.things.read", "--config", config, "--full"}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("--full: exit=%d stderr=%q", code, stderr.String())
@@ -172,8 +171,7 @@ func TestFieldsSelectAlikeOverCLIAndMCP(t *testing.T) {
 		{"bookstack.things.get", "nme", `unknown field "nme"`},
 	} {
 		var stdout, stderr strings.Builder
-		opts := testOptions(t, nil)
-		opts.Input = strings.NewReader("")
+		opts := &Options{Input: strings.NewReader(""), Secrets: callSecrets(config, nil)}
 		code := run(newRootCommand(opts, registry), opts,
 			[]string{"invoke", tc.tool, "--config", config, "--fields", tc.fields}, &stdout, &stderr)
 		if code == exitOK || !strings.Contains(stderr.String(), "invalid-request") || !strings.Contains(stderr.String(), tc.want) {

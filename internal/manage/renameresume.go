@@ -293,12 +293,9 @@ func (s *Service) planRevertVault(plan *RenamePlan, cred config.Credential, appr
 // write: if the configuration still has the revision the plan was based on, it backs up the vault's files and
 // gives the entry its old name again, without a rename mark, with the approvals the plan carries back (see
 // vault.Vault.RenameCredential), the commit point. Then it removes each keyring copy that still holds the
-// very secret of the old key and hands the entry and the approvals to a vault process that holds the vault
-// unlocked; a failure there is returned as a warning.
+// very secret of the old key.
 func (s *Service) revertCredential(ctx context.Context, plan *RenamePlan, v *vault.Vault) (RenameResult, error) {
 	var res RenameResult
-	cred := plan.cfg.Credentials[plan.Old]
-	written := false
 	err := s.store.Transact(plan.base, func(func(*config.Config) error) error {
 		if v == nil || !plan.VaultEntry && plan.PendingWrites == 0 && len(plan.carry) == 0 {
 			s.keepNewestCopies(&res, plan.Kind, nil)
@@ -325,17 +322,11 @@ func (s *Service) revertCredential(ctx context.Context, plan *RenamePlan, v *vau
 			return fmt.Errorf("putting %s back in the vault: %w", plan.Old, err)
 		}
 		s.keepNewestCopies(&res, plan.Kind, copies)
-		written = true
 		return nil
 	})
 	if err != nil {
 		return RenameResult{}, err
 	}
 	res.Warnings = append(res.Warnings, s.removeKeyringCopies(plan)...)
-	if written {
-		if warning := s.syncRenamedEntry(ctx, v, plan.cfg, cred, plan.New, plan.Old); warning != "" {
-			res.Warnings = append(res.Warnings, warning)
-		}
-	}
 	return res, nil
 }

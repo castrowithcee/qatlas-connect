@@ -119,7 +119,7 @@ func (m *Model) infoSubject() infoSubject {
 			return infoSubject{}
 		}
 		f := m.fields[m.focus]
-		s := infoSubject{title: labelText(f.label), long: m.fieldDetail(f)}.withTerm(m.fieldTerm(f))
+		s := infoSubject{title: labelText(f.label), long: m.rowDetail(f)}.withTerm(m.fieldTerm(f))
 		if f.kind == fieldProvider {
 			s.doc = m.docURL(f.value())
 		}
@@ -139,6 +139,19 @@ func (m *Model) infoSubject() infoSubject {
 		return infoSubject{title: m.section.title()}.withTerm(sectionTerms[m.section])
 	}
 	return infoSubject{}
+}
+
+// rowDetail is the explanation of a form row. Where the form cuts the lines below its rows, the warning of the
+// row leads it and the note of a copy ends it.
+func (m *Model) rowDetail(f field) string {
+	long := m.fieldDetail(f)
+	if !m.tailCut {
+		return long
+	}
+	if warning := m.rowWarning(f); warning != "" {
+		long = warningLine(m.logText(warning)) + "\n\n" + long
+	}
+	return strings.TrimSpace(strings.TrimSpace(long) + "\n\n" + m.formCopyNote())
 }
 
 // providerSubject explains the marked provider of the provider table.
@@ -175,7 +188,7 @@ func (m *Model) pickerChoiceSubject(f field, choice string) infoSubject {
 	metadata, _ := m.cfg.ProviderMetadata(m.formProvider())
 	s := infoSubject{title: choiceText(valueText(f.label, choice))}
 	switch {
-	case f.kind == fieldToolList && (f.label == toolListLabel || f.label == blockedLabel):
+	case f.picksTools():
 		for _, tool := range metadata.Tools {
 			if tool.ID == choice {
 				s.title, s.long = tool.ID, tool.Description
@@ -184,6 +197,7 @@ func (m *Model) pickerChoiceSubject(f field, choice string) infoSubject {
 				}
 			}
 		}
+		s.long += m.limitInfo(choice)
 		return s
 	case f.label == profileLabel:
 		if profile, ok := findProfile(metadata, choice); ok {

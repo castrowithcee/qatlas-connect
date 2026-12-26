@@ -6,13 +6,15 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 )
 
 // writeStates starts each kind of work quitting waits for and returns how it ends, failures included.
 var writeStates = map[string]func(*testing.T, *Model) (finish func()){
-	"secret write": func(_ *testing.T, m *Model) func() {
+	"secret write": func(t *testing.T, m *Model) func() {
 		m.screen = screenNav
-		cmd := m.storeSecret("reader", "token", "synthetic-value")
+		cmd := m.storeSecret(managetest.Proof(t), "reader", "token", "synthetic-value")
 		return func() { deliver(m, cmd) }
 	},
 	"payload save": func(t *testing.T, m *Model) func() {

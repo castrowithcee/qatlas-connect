@@ -131,7 +131,7 @@ func TestVaultCacheIsOnlyUsedForItsState(t *testing.T) {
 		"this window's key":         func() { m.beginWindowKey() },
 		"the end of the admin time": func() { m.endAdminSession() },
 	} {
-		m.admin.Grant(1 << 40)
+		grantAdmin(t, m, 1<<40)
 		kept := m.vaultRead()
 		if m.vaultRead() != kept {
 			t.Fatalf("%s: nothing was kept before the change", name)

@@ -136,27 +136,30 @@ func TestUpdateRefusesAnInvalidSignatureWithoutChanges(t *testing.T) {
 	}
 }
 
-// A release after the rename is installed on its current signature only, whatever it offers besides, from
-// the first version after v2.2.0 on: the former signature alone, though validly made by the trusted key,
-// installs nothing, and neither does a signature of the wrong namespace or of another key under the current
-// name. With its current signature beside the former one, the same release installs.
-func TestAReleaseAfterTheRenameNeedsItsCurrentSignature(t *testing.T) {
+// formerSignature is the signature the releases up to v2.2.0 carried.
+var formerSignature = selfupdatetest.Signature{Namespace: "qatlas-release", Asset: "checksums.txt.sig"}
+
+// A release is installed on its current signature only, whatever it offers besides, from the first version
+// after v2.2.0 on: the former signature alone, though validly made by the trusted key, installs nothing, and
+// neither does a signature of the wrong namespace or of another key under the current name. With its current
+// signature beside the former one, the same release installs.
+func TestAReleaseNeedsItsCurrentSignature(t *testing.T) {
 	signer := releasetest.NewSigner(t)
 	stranger := releasetest.NewSigner(t)
 	for _, tag := range []string{"v2.2.1", "v3.1.0"} {
-		files := programFiles(t, tag, newBinary, "new-manpage")
-		wrongNamespace := published(t, signer, tag, files, selfupdatetest.Former)
-		wrongNamespace.Assets[selfupdatetest.Current.Asset] = wrongNamespace.Assets[selfupdatetest.Former.Asset]
+		files := programFiles(newBinary, "new-manpage")
+		wrongNamespace := published(t, signer, tag, files, formerSignature)
+		wrongNamespace.Assets[selfupdatetest.Current.Asset] = wrongNamespace.Assets[formerSignature.Asset]
 		for name, tc := range map[string]struct {
 			release selfupdatetest.Release
 			offered bool
 			cause   string
 		}{
-			"former signature only": {published(t, signer, tag, files, selfupdatetest.Former), false, ""},
+			"former signature only": {published(t, signer, tag, files, formerSignature), false, ""},
 			"no signature": {
 				published(t, signer, tag, files, selfupdatetest.Signature{Namespace: "unused", Asset: "unrelated.sig"}), false, "",
 			},
-			"former namespace under current name": {wrongNamespace, true, `is for namespace "` + selfupdatetest.Former.Namespace + `"`},
+			"former namespace under current name": {wrongNamespace, true, `is for namespace "qatlas-release"`},
 			"another namespace under current name": {
 				published(t, signer, tag, files, selfupdatetest.Signature{Namespace: "file", Asset: selfupdatetest.Current.Asset}), true,
 				`is for namespace "file"`,
@@ -168,7 +171,7 @@ func TestAReleaseAfterTheRenameNeedsItsCurrentSignature(t *testing.T) {
 			})
 		}
 		t.Run(tag+"/both signatures", func(t *testing.T) {
-			server := selfupdatetest.NewServer(t, published(t, signer, tag, files, selfupdatetest.Current, selfupdatetest.Former))
+			server := selfupdatetest.NewServer(t, published(t, signer, tag, files, selfupdatetest.Current, formerSignature))
 			_, executable := installedPrefix(t)
 			if result, err := clientFor(server, signer, "v2.2.0", executable).Update(context.Background()); err != nil || !result.Updated || !result.Signed {
 				t.Fatalf("Update() = %+v, %v", result, err)
@@ -178,29 +181,25 @@ func TestAReleaseAfterTheRenameNeedsItsCurrentSignature(t *testing.T) {
 	}
 }
 
-// A release up to v2.2.0 is verified with the former signature only: a rollback to it with the current
-// signature, or with the former file signed in the current or another namespace, installs nothing.
-func TestAReleaseBeforeTheRenameNeedsTheFormerSignature(t *testing.T) {
+// A release up to v2.2.0 is refused by its version, before anything is asked of the server, whatever it
+// carries, and the refusal names the oldest release a rollback reaches.
+func TestTargetRefusesAReleaseBeforeTheRename(t *testing.T) {
 	signer := releasetest.NewSigner(t)
-	files := programFiles(t, "v2.2.0", newBinary, "new-manpage")
-	for name, tc := range map[string]struct {
-		release selfupdatetest.Release
-		offered bool
-		cause   string
-	}{
-		"current signature only": {published(t, signer, "v2.2.0", files, selfupdatetest.Current), false, ""},
-		"current namespace under former name": {
-			published(t, signer, "v2.2.0", files, selfupdatetest.Signature{Namespace: selfupdatetest.Current.Namespace, Asset: selfupdatetest.Former.Asset}),
-			true, `is for namespace "` + selfupdatetest.Current.Namespace + `"`,
-		},
-		"file namespace under former name": {
-			published(t, signer, "v2.2.0", files, selfupdatetest.Signature{Namespace: "file", Asset: selfupdatetest.Former.Asset}),
-			true, `is for namespace "file"`,
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			refusedRelease(t, tc.release, signer, "v3.0.0", tc.offered, tc.cause)
-		})
+	server := selfupdatetest.NewServer(t, published(t, signer, "v2.2.0", programFiles(newBinary, "new-manpage"),
+		selfupdatetest.Current, formerSignature))
+	for _, tag := range []string{"v2.2.0", "v2.2.0-rc.1", "v2.1.0", "v0.29.0"} {
+		prefix, executable := installedPrefix(t)
+		client := clientFor(server, signer, "v4.0.0", executable)
+		_, err := client.Target(context.Background(), tag)
+		var refusal *TargetError
+		if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "nothing was changed") ||
+			!strings.Contains(err.Error(), "'qconnect update --to v3.11.0'") {
+			t.Errorf("Target(%s) = %v, want it refused with the way to v3.11.0", tag, err)
+		}
+		assertUntouched(t, prefix, executable)
+	}
+	if n := server.Requests(selfupdatetest.RepositoryPath+"/releases/tags/v2.2.0") + server.Requests(selfupdatetest.RepositoryPath+"/releases"); n != 0 {
+		t.Errorf("the server was asked %d times", n)
 	}
 }
 
@@ -219,17 +218,12 @@ func withAsset(rel selfupdatetest.Release, from, to string) selfupdatetest.Relea
 }
 
 // The signed checksums.txt binds each archive by a name that carries its version, so a validly signed
-// release does not pass for another version: its files under another tag, its archive renamed to the
-// other version's name, an archive with the program under the other layout's name, and the former files a
-// later release carries for the updaters before the rename, offered as a release before it, all install
-// nothing.
+// release does not pass for another version: its files under another tag, its archive renamed to the other
+// version's name, and an archive with the program under the former name all install nothing.
 func TestAnArchiveOfAnotherVersionIsRefused(t *testing.T) {
 	signer := releasetest.NewSigner(t)
 	older := programRelease(t, signer, "v3.0.0")
-	olderArchive, newerArchive := archiveName(t, "v3.0.0"), archiveName(t, "v3.1.0")
-	laterFormer := strings.Replace(archiveName(t, "v2.2.0"), "v2.2.0", "v3.1.0", 1)
-	_, laterFormerBody := archiveWith(t, "v2.2.0", programFiles(t, "v2.2.0", newBinary, "new-manpage"))
-	later := selfupdatetest.Signed(t, signer, "v3.1.0", map[string][]byte{laterFormer: laterFormerBody}, selfupdatetest.Current, selfupdatetest.Former)
+	olderArchive, newerArchive := archiveName("v3.0.0"), archiveName("v3.1.0")
 	for name, tc := range map[string]struct {
 		release selfupdatetest.Release
 		offered bool
@@ -238,11 +232,7 @@ func TestAnArchiveOfAnotherVersionIsRefused(t *testing.T) {
 		"another version's files":           {renamed(older, "v3.1.0"), false, ""},
 		"another version's archive renamed": {withAsset(renamed(older, "v3.1.0"), olderArchive, newerArchive), true, "checksum for " + newerArchive + " is missing"},
 		"program under the former name": {
-			published(t, signer, "v3.1.0", programFiles(t, "v2.2.0", newBinary, "new-manpage")), true, "archive does not contain bin/qconnect",
-		},
-		"former files of a later release": {
-			withAsset(renamed(later, "v2.2.0"), laterFormer, archiveName(t, "v2.2.0")), true,
-			"checksum for " + archiveName(t, "v2.2.0") + " is missing",
+			published(t, signer, "v3.1.0", map[string]string{"bin/qatlas" + exe(): newBinary}), true, "archive does not contain bin/qconnect",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

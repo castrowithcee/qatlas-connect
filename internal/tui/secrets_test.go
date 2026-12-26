@@ -267,7 +267,7 @@ func TestVaultCredentialKeepsItsTypeOnAnUnchangedSave(t *testing.T) {
 	m, err := buildModel(store, nil, secrets, nil)
 	mustNoError(t, err)
 
-	m.startAdminSession()
+	startAdmin(t, m)
 	openSectionByName(t, m, sectionCredentials)
 	if view := screenOf(m); !strings.Contains(view, placeVault) {
 		t.Errorf("the list does not show the vault as where the secrets are kept:\n%s", view)

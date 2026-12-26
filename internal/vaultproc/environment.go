@@ -20,7 +20,7 @@ var keptVariables = map[string][]string{
 	"windows": {"SYSTEMROOT", "TZ"},
 }[runtime.GOOS]
 
-// keptPrefix also keeps every variable that starts with it; empty outside a test binary.
+// keptPrefix also keeps every variable that starts with it; empty outside a test binary and a test build.
 var keptPrefix string
 
 // homeDirectory finds the home directory of the user; only a test build replaces it.

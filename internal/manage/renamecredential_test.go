@@ -183,7 +183,7 @@ func TestRenameKeyringCredentialMovesItsKeys(t *testing.T) {
 		t.Errorf("plan = %+v", plan)
 	}
 	secrets.sets = nil
-	res, err := svc.Rename(context.Background(), plan)
+	res, err := svc.Rename(context.Background(), grantedProof(t), plan)
 	if err != nil || len(res.Warnings) != 0 {
 		t.Fatalf("Rename() = %+v, %v", res, err)
 	}
@@ -239,7 +239,7 @@ func TestRenameKeyringCredentialReadsEachKeyBackBeforeTheCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := files(t, w.dir)
-	_, err = svc.Rename(context.Background(), plan)
+	_, err = svc.Rename(context.Background(), grantedProof(t), plan)
 	if err == nil || !strings.Contains(err.Error(), "does not return the secret just stored under mail-cred/api-key") ||
 		strings.Contains(err.Error(), "syn-mail") {
 		t.Fatalf("Rename() = %v, want the failed read-back without the secret", err)
@@ -272,7 +272,7 @@ func TestRenameCredentialRollsBackWhenTheCommitFails(t *testing.T) {
 		}
 		before := files(t, w.dir)
 		approvalsBefore, _ := w.v.Approvals()
-		if _, err := svc.Rename(context.Background(), plan); err == nil || !strings.Contains(err.Error(), "disk full") {
+		if _, err := svc.Rename(context.Background(), grantedProof(t), plan); err == nil || !strings.Contains(err.Error(), "disk full") {
 			t.Fatalf("Rename(%s) = %v, want the write error", c.old, err)
 		}
 		if got := files(t, w.dir); !reflect.DeepEqual(withoutApprovals(got), withoutApprovals(before)) {
@@ -362,7 +362,7 @@ func TestRenameCredentialNeedsAnUnlockedVault(t *testing.T) {
 	if err != nil || !plan.VaultUnread || plan.VaultEntry || len(plan.Readers) != 3 {
 		t.Fatalf("PlanRename() = %+v, %v, want the vault reported unread", plan, err)
 	}
-	if _, err := w.svc.Rename(context.Background(), plan); !errors.Is(err, vault.ErrNotUnlocked) {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); !errors.Is(err, vault.ErrNotUnlocked) {
 		t.Errorf("Rename() = %v, want vault.ErrNotUnlocked", err)
 	}
 	if after := files(t, w.dir); !reflect.DeepEqual(after, before) {

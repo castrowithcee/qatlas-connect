@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -19,13 +18,16 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/selfupdate/selfupdatetest"
 )
 
+// olderTag is the last release of the previous major version.
+const olderTag = "v3.11.0"
+
 // TestUpdateToAnOlderVersionRestoresABackupItReads rolls real binaries back against a local signed test
 // release. The configuration carries a schema version the older program does not know, so it cannot read
 // it: without --restore-backup nothing changes, with it the newest backup the older program reads takes the
 // configuration's place, the current file is kept as a new backup, and the installed program is the older one.
 func TestUpdateToAnOlderVersionRestoresABackupItReads(t *testing.T) {
 	if testing.Short() {
-		t.Skip("the acceptance run builds the binary twice")
+		t.Skip("the acceptance run builds two binaries")
 	}
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "prefix", "bin", "qconnect")
@@ -37,27 +39,16 @@ func TestUpdateToAnOlderVersionRestoresABackupItReads(t *testing.T) {
 	keyLine := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
 	releases := selfupdatetest.NewServer(t)
 
-	build := func(path, version string) {
-		t.Helper()
-		// Stripped like a release build: the updater refuses a program over its size limit.
-		cmd := exec.Command("go", "build", "-tags", "e2e", "-buildvcs=false", "-trimpath", "-ldflags",
-			"-s -w -X github.com/castrowithcee/qatlas-connect/internal/cli.version="+version+
-				" -X 'github.com/castrowithcee/qatlas-connect/internal/release.extraKeyLines="+keyLine+"'"+
-				" -X github.com/castrowithcee/qatlas-connect/internal/selfupdate.testBaseURL="+releases.RepositoryAPI(),
-			"-o", path, ".")
-		cmd.Stderr = os.Stderr
-		if err := cmd.Run(); err != nil {
-			t.Fatalf("building the binary: %v", err)
-		}
-	}
-	build(bin, "v4.1.0")
+	rel := handoverRelease{signer, keyLine, releases}
+	buildHandoverProgram(t, rel, bin, "v4.1.0", "e2e", "")
+	// The older program is the one built from the source of the last release before this one.
 	older := filepath.Join(dir, "older")
-	build(older, "v4.0.0")
+	buildHandoverProgram(t, rel, older, olderTag, "e2e", taggedSource(t, olderTag))
 	program, err := os.ReadFile(older)
 	if err != nil {
 		t.Fatal(err)
 	}
-	releases.Set(selfupdatetest.Program(t, signer, "v4.0.0", "linux", runtime.GOARCH, program))
+	releases.Set(selfupdatetest.Program(t, signer, olderTag, "linux", runtime.GOARCH, program))
 
 	const goodConfig = `version: 4
 services:
@@ -104,7 +95,7 @@ defaults:
 	original := installed()
 
 	// Without the flag the rollback offers the backup and changes nothing.
-	code, _, stderr := c.run(t, "update", "--to", "v4.0.0", "--yes", "--confirm")
+	code, _, stderr := c.run(t, "update", "--to", olderTag, "--yes", "--confirm")
 	if code == 0 || !strings.Contains(stderr, "config-20260201T100000Z-000.yaml") ||
 		!strings.Contains(stderr, "--restore-backup") || !strings.Contains(stderr, "nothing was changed") {
 		t.Fatalf("update without the flag: exit %d, stderr %q", code, stderr)
@@ -119,8 +110,8 @@ defaults:
 		t.Fatalf("the backups changed: %d files", len(entries))
 	}
 
-	code, stdout, stderr := c.run(t, "update", "--to", "v4.0.0", "--yes", "--confirm", "--restore-backup", "--output", "json")
-	if code != 0 || !strings.Contains(stdout, `"updated":true`) || !strings.Contains(stdout, `"latest":"v4.0.0"`) {
+	code, stdout, stderr := c.run(t, "update", "--to", olderTag, "--yes", "--confirm", "--restore-backup", "--output", "json")
+	if code != 0 || !strings.Contains(stdout, `"updated":true`) || !strings.Contains(stdout, `"latest":"`+olderTag+`"`) {
 		t.Fatalf("update with the flag: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	if !bytes.Equal(installed(), program) {

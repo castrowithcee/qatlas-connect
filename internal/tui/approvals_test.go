@@ -125,7 +125,7 @@ func TestSavingAConnectionApprovesItsOwnChange(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, passphrase)
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 	m := openApprovalModel(t, store, dir)
@@ -169,7 +169,7 @@ func TestSavingAConnectionDoesNotApproveAHiddenServiceChange(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, passphrase)
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 
@@ -205,7 +205,7 @@ func TestSavingAConnectionKeepsAnOutsideChangeOpen(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, passphrase)
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 
@@ -251,7 +251,7 @@ func TestExternallyChangedConnectionStaysOpenAfterSavingAnother(t *testing.T) {
 	mustNoError(t, store.Save(cfg))
 
 	// Both connections start approved, as if a previous run had already released them.
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 
@@ -291,7 +291,7 @@ func TestServiceChangeApprovesTheConnectionsItOpens(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, passphrase)
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 
@@ -321,7 +321,7 @@ func TestDeletingAConnectionRevokesItsApproval(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store, cfg, v := newApprovalFixture(t, dir, passphrase)
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 
@@ -366,7 +366,7 @@ func TestBulkApproveRemovesStaleApprovals(t *testing.T) {
 		Service: "wiki", Credential: "reader", Effects: []config.Effect{config.EffectRead},
 	}))
 	mustNoError(t, store.Save(cfg))
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 

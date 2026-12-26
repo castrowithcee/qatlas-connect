@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
@@ -28,7 +29,7 @@ func TestTurningKeepUnlockedOffInTheWindowLocksTheVaultProcess(t *testing.T) {
 	shown := settings
 	m.settingsShown = &shown
 	settings.KeepUnlocked = false
-	m.writeVaultSettings(settings)
+	m.writeVaultSettings(managetest.Proof(t), settings)
 	if m.fail != "" {
 		t.Fatalf("saving reported %q", m.fail)
 	}

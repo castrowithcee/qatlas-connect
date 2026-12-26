@@ -17,9 +17,9 @@ func (w *requestWorld) answerPassphrase() {
 // With an admin session time of 0 each decision takes one passphrase, and the next one asks again.
 func TestRequestDecisionsWithoutAnAdminSession(t *testing.T) {
 	for _, tt := range []struct {
-		name, key, status string
+		name, keys, status string
 	}{
-		{"accept", "y", "Accepted 1 tool(s) for listed"},
+		{"accept", "y enter", "Accepted 1 tool(s) for listed"},
 		{"decline", "x", "Declined 1 tool(s) for listed"},
 		{"block", "b", "Blocked 1 tool(s) for listed"},
 	} {
@@ -28,7 +28,7 @@ func TestRequestDecisionsWithoutAnAdminSession(t *testing.T) {
 			setAdminTimeout(t, w.m, "0s")
 			w.ask("listed", "", "wiki.pages.delete")
 			w.onRequest()
-			pump(t, w.m, tt.key)
+			pump(t, w.m, strings.Fields(tt.keys)...)
 			w.answerPassphrase()
 			if w.m.fail != "" || !strings.Contains(w.m.said(), tt.status) || len(w.openRequests()) != 0 {
 				t.Fatalf("status %q, error %q, open %d, want %q", w.m.said(), w.m.fail, len(w.openRequests()), tt.status)

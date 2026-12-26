@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -90,9 +91,10 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 
 			svc := manage.New(store, secrets, connlog.SurfaceWeb, opts.Redactor).
 				WithTargetSource(targetSource(opts, registry)).
+				WithConnectionCheck(connectionCheck(opts, registry)).
 				WithConsentSource(registry.OAuth)
 			server, err := web.New(func(cfg *config.Config) web.Overview { return buildOverview(registry, cfg) }, secrets.Vault(),
-				svc, secrets, opts.Redactor, web.Tester(connectionTester(store, opts, registry)))
+				svc, secrets, opts.Redactor, svc.TestConnection)
 			if err != nil {
 				return err
 			}
@@ -198,7 +200,8 @@ func buildOverview(registry *capability.Registry, cfg *config.Config) web.Overvi
 	for _, name := range sortedKeys(cfg.Services) {
 		service := cfg.Services[name]
 		overview.Services = append(overview.Services, web.ServiceRow{
-			Name: name, Provider: service.Provider, BaseURL: web.WithFaults(cfg, config.SectionServices, name, config.MaskURL(cfg.ServiceBaseURL(service))),
+			Name: name, Provider: service.Provider, BaseURL: web.WithFaults(cfg, config.SectionServices, name,
+				strings.Join(web.ServiceWhere(cfg, service), ", ")),
 		})
 	}
 	return overview

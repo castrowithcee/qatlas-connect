@@ -28,6 +28,10 @@ type Resolved struct {
 	Effects    []Effect
 	// Tools is the connection's tools list: nil when it has none, an empty list when it offers no tool.
 	Tools []string
+	// TemporaryTools are the connection's temporary tools, expired ones included; they serve the approval scope.
+	// RunningTools are those that run for this call, set by Config.ApplyRunningTools alone.
+	TemporaryTools []TemporaryRelease
+	RunningTools   []string
 	// Paths is the connection's paths list as configured, nil when it applies in every project.
 	Paths []string
 	// Files is the local directories the connection releases, as configured; empty grants no file access.
@@ -37,7 +41,7 @@ type Resolved struct {
 	// Forward holds the entries of those forward credentials, keyed by name. They name fields, never values.
 	Forward map[string]Credential
 	// TokenScopes is what Config.TokenScopes gives for the connection: nil unless its credential issues
-	// access tokens.
+	// access tokens. Those of temporary tools are added by Config.ApplyRunningTools.
 	TokenScopes []string
 	// Disabled is set while the connection is switched off.
 	Disabled bool
@@ -152,9 +156,10 @@ func (c *Config) ResolveForApproval(name, domain string) (*Resolved, error) {
 	resolved.Exclude = conn.ExcludeValues()
 	resolved.Service, resolved.Credential, resolved.Secrets = conn.Service, conn.Credential, cred
 	resolved.Effects, resolved.Tools = c.ConnectionEffects(name), conn.ToolsList()
+	resolved.TemporaryTools = c.temporaryReleases(name)
 	resolved.Paths, resolved.Files = append([]string(nil), conn.Paths...), conn.Files.Clone()
 	resolved.ForwardSecrets = append([]string(nil), conn.ForwardSecrets...)
-	resolved.Forward, resolved.TokenScopes = c.ForwardCredentials(conn), c.TokenScopes(name)
+	resolved.Forward, resolved.TokenScopes = c.ForwardCredentials(conn), c.tokenScopes(name, nil)
 	resolved.Disabled, resolved.ActiveUntil = conn.Disabled, conn.ActiveUntilCanonical()
 	resolved.ServiceAccount = conn.ServiceAccount
 	resolved.Identifiers = c.IdentifierRoles(service.Provider)

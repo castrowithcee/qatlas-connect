@@ -70,6 +70,7 @@ const (
 type Store struct {
 	path      string
 	providers ProviderCatalog
+	home      string // see LoadFor
 	// marshal is a seam so a test can simulate an encoding failure.
 	marshal func(any) ([]byte, error)
 	file    *configfile.Store[*Config]
@@ -101,7 +102,7 @@ func NewStore(path string, providers ...ProviderCatalog) *Store {
 			return data, nil
 		},
 		Decode: func(data []byte) (*Config, error) {
-			cfg, err := decode(bytes.NewReader(data), s.providers)
+			cfg, err := decode(bytes.NewReader(data), "", s.providers)
 			if err != nil {
 				return nil, decodeError{err}
 			}
@@ -200,7 +201,7 @@ func (s *Store) LoadVersioned() (*Config, Revision, error) {
 	if err != nil {
 		return nil, rev, err
 	}
-	cfg, err := decode(bytes.NewReader(data), s.providers)
+	cfg, err := decode(bytes.NewReader(data), s.home, s.providers)
 	if err != nil {
 		return nil, rev, &InvalidError{Path: s.path, Err: err}
 	}

@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
-	"strings"
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // PayloadFieldProblem asks the configuration core whether name is a valid field name of a payload credential,
@@ -52,31 +51,34 @@ type PayloadSave struct {
 
 // PayloadSaved is the outcome of SavePayload.
 type PayloadSaved struct {
-	// Warning chains, in order and joined by "; ", the redacted warnings of the vault process hand-over, the
-	// connection log and the vault process taking the removals; "" for none.
+	// Warning is the redacted warning of the connection log, "" for none.
 	Warning string
-	// Leftover names the removed fields whose stored value could not be removed again.
+	// Leftover holds one redacted warning per removed field whose stored value could not be removed.
 	Leftover []string
 }
 
-// LeftoverNote is the sentence for a removed field of credential whose stored value could not be removed.
-func LeftoverNote(credential, field string) string {
-	return fmt.Sprintf("warning: the stored value of %s could not be removed, remove it with "+
-		"'qconnect credential delete %s %s'", field, credential, field)
+// leftoverNote is the sentence for a removed field whose stored value could not be removed. Only a field of the
+// credential can be deleted, so the way leads through adding it again.
+func leftoverNote(field string, cause error) string {
+	return fmt.Sprintf("warning: the stored value of %s could not be removed: %v; once that is solved, add the "+
+		"field again with a new value, save, and remove the field again", field, cause)
 }
 
 // SavePayload commits the values and the configuration entry together (see CommitSecrets), logs the changed
-// connections, and then removes the stored value of every field the edit dropped, handing a vault removal on
-// to a vault process that holds the vault unlocked. An error from the commit means nothing was changed. The
-// removals run only after a successful commit; one that fails is reported in Leftover, not as an error.
-func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
+// connections, and then removes the stored value of every field the edit dropped. An error from the commit means
+// nothing was changed. The removals run only after a successful commit; one that fails is reported in Leftover,
+// not as an error.
+func (s *Service) SavePayload(proof AdminProof, p PayloadSave) (PayloadSaved, error) {
 	var res PayloadSaved
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	cred := p.Candidate.Credentials[p.Name]
 	toVault := cred.Type == config.CredentialTypeVault
 	var removed []string
 	if p.Editing != "" {
 		for _, old := range p.Previous.Credentials[p.Editing].Fields {
-			if !contains(cred.Fields, old) {
+			if !slices.Contains(cred.Fields, old) {
 				removed = append(removed, old)
 			}
 		}
@@ -84,11 +86,11 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 	if err := newNameClash(p.Previous, p.Candidate); err != nil {
 		return res, err
 	}
-	warning, err := s.CommitSecrets(p.Candidate, p.Base, p.Name, toVault, p.Roles, p.Values, p.Offer)
+	err := s.CommitSecrets(proof, p.Candidate, p.Base, p.Name, toVault, p.Roles, p.Values, p.Offer)
 	if err != nil {
 		return res, err
 	}
-	warnings := []string{warning, s.RecordConnections(p.Previous, p.Candidate)}
+	res.Warning = s.recordConnections(p.Previous, p.Candidate)
 	for _, field := range removed {
 		var rmErr error
 		if toVault {
@@ -97,27 +99,10 @@ func (s *Service) SavePayload(p PayloadSave) (PayloadSaved, error) {
 			_, rmErr = s.secrets.Delete(p.Name, field)
 		}
 		if rmErr != nil && !errors.Is(rmErr, secret.ErrNoEntry) {
-			res.Leftover = append(res.Leftover, field)
-			continue
-		}
-		if toVault {
-			warnings = append(warnings, s.SyncVaultProcess(context.Background(),
-				func(ctx context.Context, c *vaultproc.Client) error { return c.Delete(ctx, p.Name, field) }))
+			res.Leftover = append(res.Leftover, s.redact(leftoverNote(field, rmErr)))
 		}
 	}
-	res.Warning = chainWarnings(warnings...)
 	return res, nil
-}
-
-// chainWarnings joins the non-empty warnings with "; ".
-func chainWarnings(warnings ...string) string {
-	var kept []string
-	for _, w := range warnings {
-		if w != "" {
-			kept = append(kept, w)
-		}
-	}
-	return strings.Join(kept, "; ")
 }
 
 // ForwardChoices are the payload credentials a connection may release, in name order.
@@ -180,7 +165,7 @@ func (s *Service) ForwardOpen(cfg *config.Config, credential string) []string {
 	}
 	var open []string
 	for _, c := range report.Open {
-		if contains(cfg.Connections[c.Connection].ForwardSecrets, credential) {
+		if slices.Contains(cfg.Connections[c.Connection].ForwardSecrets, credential) {
 			open = append(open, c.Connection)
 		}
 	}
@@ -227,9 +212,12 @@ type ReleaseSaved struct {
 // writes the configuration only: a changed release of an approved connection stays open until a person
 // approves it. A list the configuration refuses is a *RefusedReleaseError; a file that changed since rev is a
 // *config.ConflictError. cfg is not changed.
-func (s *Service) SaveForwardRelease(cfg *config.Config, rev config.Revision, name string,
+func (s *Service) SaveForwardRelease(proof AdminProof, cfg *config.Config, rev config.Revision, name string,
 	forward []string) (ReleaseSaved, error) {
 	var res ReleaseSaved
+	if err := demandProof(s.vault(), proof); err != nil {
+		return res, err
+	}
 	conn, ok := cfg.Connections[name]
 	if !ok {
 		return res, &config.NotThereError{Kind: "connection", Name: name}
@@ -242,7 +230,7 @@ func (s *Service) SaveForwardRelease(cfg *config.Config, rev config.Revision, na
 	if err := cand.ValidateChange(); err != nil {
 		return res, &RefusedReleaseError{Err: err}
 	}
-	logged, err := s.SaveConfig(cfg, cand, rev)
+	logged, err := s.SaveConfig(proof, cfg, cand, rev)
 	if err != nil {
 		return res, err
 	}

@@ -5,6 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
+
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -83,7 +85,7 @@ func (m *Model) updateExportMode(key tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	// The secrets are read under this window's admin session, which the vault passphrase proves.
-	return m.requireAdmin(func() tea.Cmd {
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 		m.askExportPassphrase()
 		return nil
 	})

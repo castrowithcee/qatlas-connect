@@ -25,7 +25,8 @@ type releaseJob struct {
 }
 
 type releaseWorkflow struct {
-	On map[string]struct {
+	RunName string `yaml:"run-name"`
+	On      map[string]struct {
 		Inputs map[string]struct {
 			Default any `yaml:"default"`
 		} `yaml:"inputs"`
@@ -81,6 +82,9 @@ func TestReleaseWorkflowTrigger(t *testing.T) {
 	}
 	if got := wf.On["workflow_dispatch"].Inputs["dry_run"].Default; got != true {
 		t.Errorf("dry_run default = %v, want true", got)
+	}
+	if want := "${{ inputs.dry_run && 'Dry run' || 'Release' }} ${{ inputs.version }}"; wf.RunName != want {
+		t.Errorf("run-name = %q, want %q, so that every run names its kind and version", wf.RunName, want)
 	}
 	if len(wf.Permissions) != 0 {
 		t.Errorf("top-level permissions = %v, want none", wf.Permissions)

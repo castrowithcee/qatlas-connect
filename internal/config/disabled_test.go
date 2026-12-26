@@ -61,7 +61,7 @@ func TestDisabledRefusalNamesOnlyWhatWouldBeOffered(t *testing.T) {
 	if got := cfg.ConnectionRefusal("wiki", update, time.Time{}); got != RefusalEffect {
 		t.Errorf("refusal of a tool the selection refuses = %q, want %q", got, RefusalEffect)
 	}
-	if got := cfg.IdleWarning("wiki"); got != "" {
+	if got := cfg.IdleWarning("wiki", clockNow); got != "" {
 		t.Errorf("a disabled connection warns: %s", got)
 	}
 }

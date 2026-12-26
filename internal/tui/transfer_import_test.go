@@ -15,6 +15,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
@@ -31,14 +32,14 @@ func importFixture(t *testing.T, kind exportKind) string {
 	sel := manage.ExportSelection{All: true}
 	if kind == exportWithout {
 		v, _ := plainExportModel(t)
-		_, err := v.m.svc.ExportConfig(sel, path)
+		_, err := v.m.svc.ExportConfig(managetest.Proof(t), sel, path)
 		mustNoError(t, err)
 		return path
 	}
 	v, _ := vaultExportModel(t)
 	opts := manage.SecretExport{VaultPassphrase: func(string) (string, error) { return testExportVaultPass, nil }}
 	opts.ExportPassphrase = func(string) (string, error) { return testExportPass, nil }
-	_, err := v.m.svc.ExportConfigWithSecrets(sel, path, opts)
+	_, err := v.m.svc.ExportConfigWithSecrets(managetest.Proof(t), sel, path, opts)
 	mustNoError(t, err)
 	if kind == fixturePlainSecrets {
 		decryptExport(t, path)

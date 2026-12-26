@@ -60,7 +60,7 @@ func TestTakeoverYes(t *testing.T) {
 		t.Fatalf("Offered = %v, want %v", take.Offered, want)
 	}
 	before := backupCount(t, path)
-	res, err := take.Apply(true)
+	res, err := take.Apply(grantedProof(t), true)
 	if err != nil || res.Warning != "" || res.Backup == "" {
 		t.Fatalf("Apply(true) = %+v, %v, want a backup", res, err)
 	}
@@ -85,7 +85,7 @@ func TestTakeoverYes(t *testing.T) {
 func TestTakeoverNoKeepsSettings(t *testing.T) {
 	svc, v, path := takeoverFixture(t, true)
 	take, _, _ := svc.PrepareSettingsTakeover()
-	res, err := take.Apply(false)
+	res, err := take.Apply(grantedProof(t), false)
 	if err != nil || res.Backup == "" {
 		t.Fatalf("Apply(false) = %+v, %v", res, err)
 	}
@@ -112,7 +112,7 @@ func TestTakeoverKeepsOtherSettingsAndOverridesOnlyPresent(t *testing.T) {
 	if err != nil || take == nil || len(take.Offered) != 1 || take.Offered[0].Field != fieldRetentionDays {
 		t.Fatalf("Prepare = %v, %v, want only the retention", take, err)
 	}
-	if _, err := take.Apply(true); err != nil {
+	if _, err := take.Apply(grantedProof(t), true); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := v.Settings()
@@ -134,7 +134,7 @@ func TestNoQuestionWithoutFields(t *testing.T) {
 func TestNoQuestionAfterTakeoverWarnsOnReappearedFields(t *testing.T) {
 	svc, v, path := takeoverFixture(t, true)
 	take, _, _ := svc.PrepareSettingsTakeover()
-	if _, err := take.Apply(false); err != nil {
+	if _, err := take.Apply(grantedProof(t), false); err != nil {
 		t.Fatal(err)
 	}
 	cfg := configFields(t, path)
@@ -206,7 +206,7 @@ func TestInvalidValueNotOffered(t *testing.T) {
 	if err := svc.store.Save(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := take.Apply(false); err != nil {
+	if _, err := take.Apply(grantedProof(t), false); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := v.Settings(); got != vault.DefaultSettings() {
@@ -224,7 +224,7 @@ func TestTakeoverConfigFailureWarns(t *testing.T) {
 	if err := os.WriteFile(path, []byte("version: [broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err := take.Apply(true)
+	res, err := take.Apply(grantedProof(t), true)
 	if err != nil || res.Warning == "" || res.Backup != "" {
 		t.Fatalf("Apply(true) = %+v, %v, want a warning", res, err)
 	}

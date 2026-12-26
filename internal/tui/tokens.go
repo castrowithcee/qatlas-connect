@@ -249,7 +249,7 @@ func futureExpiryText(at *time.Time, now time.Time) string {
 // newToken is n on the Tokens list: it opens the form of a new agent token in an admin session only, like
 // every other action on a token (adr-0002).
 func (m *Model) newToken() tea.Cmd {
-	return m.requireAdmin(func() tea.Cmd { return m.openForm("") })
+	return m.requireAdmin(func(manage.AdminProof) tea.Cmd { return m.openForm("") })
 }
 
 // parseTokenExpiry reads the expires row through the shared expiry rule, which 'qconnect vault token create
@@ -276,7 +276,7 @@ type tokenActionMsg struct {
 // createToken creates the token the form describes, once requireAdmin proved the admin session. What the
 // form can check itself (the name, at least one model that still reads a vault credential, the expiry) is
 // refused on the form with every input kept; the vault write runs as a command, off the event loop.
-func (m *Model) createToken() tea.Cmd {
+func (m *Model) createToken(proof manage.AdminProof) tea.Cmd {
 	if m.vaultBusy {
 		m.say(tr(tVaultWriteBusy))
 		return nil
@@ -317,13 +317,13 @@ func (m *Model) createToken() tea.Cmd {
 	m.busy = tr(tBusyCreatingToken, name)
 	return func() tea.Msg {
 		// The value the vault returns stays here: the detail screen reads it back only when asked to.
-		_, err := v.CreateToken(name, models, expires)
+		_, err := manage.CreateToken(proof, v, name, models, expires)
 		return tokenActionMsg{created: name, err: err}
 	}
 }
 
 // revokeToken revokes the named token, once requireAdmin proved the admin session, as a command.
-func (m *Model) revokeToken(name string) tea.Cmd {
+func (m *Model) revokeToken(proof manage.AdminProof, name string) tea.Cmd {
 	if m.vaultBusy {
 		m.say(tr(tVaultWriteBusy))
 		return nil
@@ -336,7 +336,7 @@ func (m *Model) revokeToken(name string) tea.Cmd {
 	m.vaultBusy = true
 	m.writes++
 	m.busy = tr(tBusyRevokingToken, name)
-	return func() tea.Msg { return tokenActionMsg{revoked: name, err: v.RevokeToken(name)} }
+	return func() tea.Msg { return tokenActionMsg{revoked: name, err: manage.RevokeToken(proof, v, name)} }
 }
 
 // handleTokenAction applies the outcome of createToken or revokeToken. A refused create keeps the form open
@@ -391,7 +391,7 @@ func (m *Model) updateTokenScreens(key tea.KeyPressMsg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		m.clearMessages()
-		return m.requireAdmin(func() tea.Cmd {
+		return m.requireAdmin(func(manage.AdminProof) tea.Cmd {
 			m.tokenReveal = true
 			return nil
 		}), true
@@ -415,10 +415,10 @@ func (m *Model) tokenDetailView() string {
 	title := m.wrapped(styles.title, heading) + "\n\n"
 	entry, ok, unavailable := m.tokenByName(name)
 	if unavailable != "" {
-		return title + m.wrapped(styles.fail, tr(tNoteError, unavailable)) + m.keyHint(keysBackOnly)
+		return title + m.wrapped(styles.fail, tr(tNoteError, unavailable))
 	}
 	if !ok {
-		return title + m.wrapped(styles.hint, tr(tTokenGone)) + m.keyHint(keysBackOnly)
+		return title + m.wrapped(styles.hint, tr(tTokenGone))
 	}
 	inner, _ := m.detailInner()
 	expired := entry.token.Expired(time.Now())
@@ -472,7 +472,7 @@ func (m *Model) tokenDetailView() string {
 	}
 	facts = append(facts, fact("created", entry.token.Created.Local().Format("2006-01-02 15:04"), lipgloss.NewStyle()))
 	lines := factLinesIn(facts, inner, column, func(s string) string { return s })
-	return m.frameDetail(heading, state, lines) + "\n" + m.keyHint(keysTokenDetail)
+	return m.frameDetail(heading, state, lines) + "\n"
 }
 
 // tokenRevokeAsk is the question asked before a token is revoked.

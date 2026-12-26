@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"crypto/x509"
 	"path/filepath"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
@@ -56,7 +56,7 @@ func TestApproveOnEncryptWithACertificate(t *testing.T) {
 			service.BaseURL, service.CACertificates = tt.address, device.pem()
 			mustNoError(t, cfg.SetService("wiki", service))
 			mustNoError(t, store.Save(cfg))
-			got := approveOnEncrypt(store, v)
+			got := approveOnEncrypt(managetest.Proof(t), store, v)
 			if !strings.Contains(got, tt.want) || strings.ContainsAny(got, "\u009b\u202e") ||
 				isApproved(t, dir, certTrustPassphrase, cfg, "personal") != tt.approved {
 				t.Errorf("approveOnEncrypt() = %q, want %q and approved %v", got, tt.want, tt.approved)
@@ -74,7 +74,7 @@ func TestConnectionTestOfAnOpenConnectionAsksAboutTheDevice(t *testing.T) {
 	if _, err := v.Unlock(certTrustPassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Revoke(context.Background(), v, []string{"personal"}); err != nil {
+	if _, err := approval.Revoke(v, []string{"personal"}); err != nil {
 		t.Fatal(err)
 	}
 	pump(t, w.m, "t")
@@ -100,7 +100,7 @@ func TestConnectionTestOfAnOpenConnectionNamesTheCertificateProblem(t *testing.T
 	if _, err := v.Unlock(certTrustPassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Revoke(context.Background(), v, []string{"personal"}); err != nil {
+	if _, err := approval.Revoke(v, []string{"personal"}); err != nil {
 		t.Fatal(err)
 	}
 	pump(t, w.m, "t")
@@ -124,7 +124,7 @@ func TestConnectionTestNamesACertificateThatHasToGo(t *testing.T) {
 		} {
 			useLanguage(t, lang)
 			m := &Model{testName: "personal", redactor: &redact.Redactor{}}
-			m.failTest(testDoneMsg{err: "approval required", server: &check})
+			m.failTest(testDoneMsg{err: "approval required", servers: serverFindings{{check: check}}})
 			if !strings.Contains(m.fail, want[name]) || !strings.Contains(m.fail, "personal") {
 				t.Errorf("%s %s: fail = %q", lang, name, m.fail)
 			}
@@ -140,7 +140,7 @@ func TestConnectionTestOfAnOpenConnectionWithACertificateBeside(t *testing.T) {
 	if _, err := v.Unlock(certTrustPassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Revoke(context.Background(), v, []string{"personal"}); err != nil {
+	if _, err := approval.Revoke(v, []string{"personal"}); err != nil {
 		t.Fatal(err)
 	}
 	pump(t, w.m, "t")

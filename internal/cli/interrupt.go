@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
+	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 	"github.com/castrowithcee/qatlas-kit/cobracli"
 )
 
@@ -35,8 +36,24 @@ var interruptedEnding = ending{
 	bare: "the call was interrupted", retry: "try again", interrupted: true,
 }
 
-// endedCall explains why an invoke ended early: a signal (sig) or the limit of its context. Any other error,
-// and a nil one, stays as it is.
+// lostEnding is how a call ends whose vault process ended, locked or handed the vault over during it. waits is
+// set for a tool that waits.
+func lostEnding(err error, waits bool) ending {
+	how := ending{bare: "the vault process ended during the call", retry: "try again", interrupted: true}
+	if errors.Is(err, vaultproc.ErrLockedDuringCall) {
+		how.bare = "the vault was locked during the call"
+	}
+	if errors.Is(err, vaultproc.ErrUpdatedDuringCall) {
+		how.bare, how.updated = "an update of qconnect ended the call", true
+		if waits {
+			how.bare, how.retry = "an update of qconnect ended the wait before its result", "start the wait again"
+		}
+	}
+	return how
+}
+
+// endedCall explains why an invoke ended early: a signal (sig), the limit of its context, or the end of the vault
+// process that ran it. Any other error, and a nil one, stays as it is.
 func endedCall(sig, ctx context.Context, limit time.Duration, err error, registry *capability.Registry,
 	operation string) error {
 	switch {
@@ -44,8 +61,13 @@ func endedCall(sig, ctx context.Context, limit time.Duration, err error, registr
 		return nil
 	case sig.Err() != nil:
 		return endedEarly(err, interruptedEnding, registry, operation)
+	case errors.Is(err, vaultproc.ErrBusy) && errors.Is(err, context.DeadlineExceeded):
+		return &deadlineError{err: err} // the call never began, so nothing needs reading before another try
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return pastDeadline(err, limit, registry, operation)
+	case errors.Is(err, vaultproc.ErrOutcomeUnknown):
+		descriptor, _, _ := registry.Lookup(operation)
+		return endedEarly(err, lostEnding(err, descriptor.Waits), registry, operation)
 	}
 	return err
 }

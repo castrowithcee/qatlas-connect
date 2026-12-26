@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"mime/multipart"
 	"net/textproto"
 	"net/url"
@@ -228,7 +227,7 @@ func readVoucherFile(ctx context.Context, op string, resolved *config.Resolved, 
 	if upload.FileSize() == 0 || upload.FileSize() > maxVoucherFileBytes {
 		return nil, argumentError("the file must not be empty or larger than 5 MB")
 	}
-	data, err := io.ReadAll(upload)
+	data, err := provider.ReadUpload(ctx, upload)
 	if err != nil {
 		var pathErr *localfile.PathError
 		if errors.As(err, &pathErr) {

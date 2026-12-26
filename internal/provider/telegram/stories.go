@@ -3,7 +3,6 @@ package telegram
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strconv"
 	"unicode/utf8"
@@ -11,6 +10,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/localfile"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -257,8 +257,8 @@ type storyItem struct {
 	data []byte
 }
 
-func readStoryContent(upload localfile.UploadFile, s storyContent) (storyItem, error) {
-	data, err := io.ReadAll(upload)
+func readStoryContent(ctx context.Context, upload localfile.UploadFile, s storyContent) (storyItem, error) {
+	data, err := provider.ReadUpload(ctx, upload)
 	if err != nil {
 		return storyItem{}, err
 	}
@@ -341,7 +341,7 @@ func invokeStoriesPostWith(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	item, err := readStoryContent(upload, arguments.storyContent)
+	item, err := readStoryContent(ctx, upload, arguments.storyContent)
 	if err != nil {
 		return nil, err
 	}
@@ -448,7 +448,7 @@ func invokeStoriesEditWith(ctx context.Context, resolved *config.Resolved, secre
 	if err != nil {
 		return nil, err
 	}
-	item, err := readStoryContent(upload, arguments.storyContent)
+	item, err := readStoryContent(ctx, upload, arguments.storyContent)
 	if err != nil {
 		return nil, err
 	}

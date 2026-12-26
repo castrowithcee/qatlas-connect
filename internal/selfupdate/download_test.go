@@ -25,7 +25,7 @@ func stallClient(t *testing.T, deliver func(w http.ResponseWriter, r *http.Reque
 	t.Helper()
 	signer := releasetest.NewSigner(t)
 	rel := programRelease(t, signer, "v3.1.0")
-	name := archiveName(t, "v3.1.0")
+	name := archiveName("v3.1.0")
 	server := selfupdatetest.NewServer(t, rel)
 	server.SetDelivery(func(w http.ResponseWriter, r *http.Request, asset string, body []byte) {
 		if asset != name {

@@ -207,7 +207,7 @@ func TestIdleWarningNamesTargetsWhenTheyReachNoTool(t *testing.T) {
 	connection := core.all.Connections["a"]
 	connection.Effects = []config.Effect{config.EffectDelete}
 	core.all.Connections["a"] = connection
-	if warning := core.all.IdleWarning("a"); !strings.Contains(warning, "targets reach none") {
+	if warning := core.all.IdleWarning("a", core.now()); !strings.Contains(warning, "targets reach none") {
 		t.Errorf("warning = %q", warning)
 	}
 }

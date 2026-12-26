@@ -17,3 +17,9 @@ func TestOverviewFooterNamesTheAreaKeysOnce(t *testing.T) {
 		}
 	}
 }
+
+// footerKeys is the footer text of a screen as drawn: the info placeholder names the key that reaches the
+// explanation of the focused row.
+func (m *Model) footerKeys(text string) string {
+	return footerResolve(translator(infoExtraLabel() != "" && !m.infoReachable()), text)
+}

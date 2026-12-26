@@ -27,6 +27,7 @@ var decisionProvider = config.ProviderMetadata{
 		{ID: "wiki.pages.delete", Effect: config.EffectDelete},
 		{ID: "wiki.pages.get", Effect: config.EffectRead},
 		{ID: "wiki.pages.list", Effect: config.EffectRead},
+		{ID: "wiki.pages.purge", Effect: config.EffectDelete, RequiresToolAllowList: true},
 		{ID: "wiki.pages.update", Effect: config.EffectUpdate},
 		{ID: "wiki.spaces.create", Effect: config.EffectCreate},
 		{ID: "wiki.spaces.get", Effect: config.EffectRead},
@@ -98,16 +99,14 @@ func newDecisionWorld(t *testing.T, encrypted bool) *decisionWorld {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := approval.Approve(context.Background(), loaded, w.v, nil); err != nil {
+		if _, err := approval.Approve(loaded, w.v, nil); err != nil {
 			t.Fatal(err)
 		}
 		secrets.vault = w.v
 	}
 	w.svc = New(w.store, secrets, connlog.SurfaceCLI, &redact.Redactor{}).WithVaultProcessSupport(false).
 		WithRequests(RequestSource{Queue: w.queue, Tools: w.tools, Now: func() time.Time { return decisionEpoch }})
-	session := NewAdminSession(true, nil)
-	session.Grant(0)
-	w.proof, _ = session.Authorize(0)
+	w.proof = grantedProof(t)
 	return w
 }
 
@@ -135,7 +134,7 @@ func (w *decisionWorld) request(conn string, tools ...string) string {
 
 func (w *decisionWorld) open() []accessrequest.Request {
 	w.t.Helper()
-	got, _, err := w.queue.Open(accessrequest.Env{Config: w.load(), Tools: w.tools, Now: decisionEpoch})
+	got, err := w.queue.Open(accessrequest.Env{Config: w.load(), Tools: w.tools, Now: decisionEpoch})
 	if err != nil {
 		w.t.Fatal(err)
 	}

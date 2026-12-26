@@ -2,7 +2,6 @@ package web
 
 import (
 	"bytes"
-	"context"
 	"net/http"
 	"net/url"
 	"strings"
@@ -35,7 +34,7 @@ func newFindingFixture(t *testing.T, admin bool) findingFixture {
 	if _, err := v.SetUndoableWithID("shelf-cred", cfg.Credentials["shelf-cred"].ID, "token-id", "shelf-id", nil); err != nil {
 		t.Fatalf("SetUndoableWithID: %v", err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
 	var cookie *http.Cookie

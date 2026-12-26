@@ -123,9 +123,9 @@ type requestClosedMsg struct {
 }
 
 // closeCreated closes the request as accepted under the name the connection was saved with, which the person
-// may have changed. It belongs to the save that has just run through requireAdmin, so it asks for no other proof.
-func (m *Model) closeCreated(request, saved string) tea.Cmd {
-	proof, svc := freshProof(), m.svc
+// may have changed. It belongs to the save that has just run through requireAdmin, so it takes the proof of it.
+func (m *Model) closeCreated(proof manage.AdminProof, request, saved string) tea.Cmd {
+	svc := m.svc
 	return func() tea.Msg {
 		res, err := svc.CloseConnectionRequest(proof, request, saved)
 		return requestClosedMsg{result: res, err: err}

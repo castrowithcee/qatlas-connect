@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -156,7 +155,7 @@ func fileContent(ctx context.Context, resolved *config.Resolved, label, name, pa
 	if upload.FileSize() > remaining {
 		return "", nil, invalidRequest(label + ": the attachments of a draft are limited to 15 MiB together")
 	}
-	content, err := io.ReadAll(upload)
+	content, err := provider.ReadUpload(ctx, upload)
 	if err != nil {
 		return "", nil, err
 	}

@@ -530,6 +530,7 @@ func TestProbeFollowsWhatTheConnectionOffers(t *testing.T) {
 		{"only places", config.Resolved{Tools: []string{"brave.places.search"}}, "brave.places.search"},
 		{"only place details", config.Resolved{Tools: []string{"brave.pois.get", "brave.poi-descriptions.get"}}, ""},
 		{"none", config.Resolved{Tools: []string{}}, ""},
+		{"a temporary tool that runs", config.Resolved{Tools: []string{}, RunningTools: []string{webSearch.ID}}, webSearch.ID},
 	} {
 		got, ok := probeFor(&tc.resolved)
 		if got.tool != tc.want || ok != (tc.want != "") {

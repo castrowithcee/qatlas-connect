@@ -142,3 +142,43 @@ func TestForProjectsKeepsOnlyApplyingConnectionsAndDefaults(t *testing.T) {
 		t.Error("ForProjects changed the configuration it was taken from")
 	}
 }
+
+// The vault process reads a configuration for callers whose "~" may stand for another directory than its own.
+func TestLoadForMeansTheHomeDirectoryOfItsCaller(t *testing.T) {
+	top := t.TempDir()
+	own, caller := filepath.Join(top, "own"), filepath.Join(top, "caller")
+	t.Setenv("HOME", own)
+	t.Setenv("USERPROFILE", own)
+	path := filepath.Join(top, "config.yaml")
+	load := func(home, lines string) *Config {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(withPaths(lines)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := LoadFor(path, home, testProviders)
+		if err != nil {
+			t.Fatalf("LoadFor(%q) = %v", home, err)
+		}
+		return cfg
+	}
+	for home, dir := range map[string]string{"": own, caller: caller} {
+		cfg := load(home, "    paths: [~/work]\n")
+		if !cfg.ConnectionApplies("wiki", []string{filepath.Join(dir, "work", "site")}) {
+			t.Errorf("LoadFor(%q): the connection does not apply below %s", home, dir)
+		}
+		if other := map[string]string{own: caller, caller: own}[dir]; cfg.ConnectionApplies("wiki", []string{filepath.Join(other, "work")}) {
+			t.Errorf("LoadFor(%q): the connection applies below %s", home, other)
+		}
+		if got := cfg.Connections["wiki"].Paths; !reflect.DeepEqual(got, []string{"~/work"}) {
+			t.Errorf("LoadFor(%q): paths = %q, want them as written", home, got)
+		}
+	}
+	for _, tt := range []struct {
+		entry, home string
+		refused     bool
+	}{{own, "", true}, {own, caller, false}, {caller, "", false}, {caller, caller, true}, {"~", caller, true}, {"~/in", caller, false}} {
+		if err := checkFilesEntry(tt.entry, tt.home); (err != nil) != tt.refused {
+			t.Errorf("checkFilesEntry(%q, %q) = %v, want refused %t", tt.entry, tt.home, err, tt.refused)
+		}
+	}
+}

@@ -1,9 +1,9 @@
 // Command releasegate decides whether a release may create its version tag. It reads its inputs from the
 // environment of a GitHub Actions run (VERSION, optionally COMMIT, GITHUB_REF, GITHUB_SHA, GITHUB_REPOSITORY,
 // GITHUB_TOKEN and optionally GITHUB_API_URL) and asks the GitHub REST API for the tag, for whether the commit
-// is on main and for the runs of the final check. An empty COMMIT means GITHUB_SHA, the tip of main the run
-// started on. It writes the reason of a refusal and, on success, the approved version and commit to the file
-// named by GITHUB_OUTPUT.
+// is on main and for the job final-check of the newest final check run. An empty COMMIT means GITHUB_SHA, the
+// tip of main the run started on. It writes the reason of a refusal and, on success, the approved version and
+// commit to the file named by GITHUB_OUTPUT.
 package main
 
 import (
@@ -45,6 +45,7 @@ func run(env func(string) string, out io.Writer, transport http.RoundTripper) er
 				return api.onMain(sha, head)
 			},
 			runs: func() ([]workflowRun, error) { return api.finalCheckRuns(sha) },
+			jobs: api.jobs,
 		})
 	}
 	if err == nil {

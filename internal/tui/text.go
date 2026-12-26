@@ -135,10 +135,14 @@ func trOr(id textID, fallback string) string {
 }
 
 // labelText is how a form row label is drawn.
-func labelText(english string) string { return trOr(labelID(english), english) }
+func labelText(english string) string {
+	english = drawnLabel(english)
+	return trOr(labelID(english), english)
+}
 
 // valueText is how a choice value of the row with the given label is drawn.
 func valueText(rowLabel, choice string) string {
+	rowLabel = drawnLabel(rowLabel)
 	if rowLabel == startLabel {
 		if a, ok := areaByName(choice); ok {
 			return strings.ToLower(a.title())
@@ -164,12 +168,6 @@ func footerResolve(t kit.Translator, text string) string {
 
 // footerKeys is footerResolve for a key line outside a screen's footer.
 func footerKeys(text string) string { return footerResolve(translator(false), text) }
-
-// footerKeys is the footer text of a screen as drawn: the info placeholder names the key that reaches the
-// explanation of the focused row.
-func (m *Model) footerKeys(text string) string {
-	return footerResolve(translator(infoExtraLabel() != "" && !m.infoReachable()), text)
-}
 
 // termText is the explanation of a term, and termName its title.
 func termText(t kithelp.Term) string { return trOr(termID(t.ID), t.Text) }

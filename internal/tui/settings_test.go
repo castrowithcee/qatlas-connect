@@ -27,8 +27,14 @@ func lockedVaultModel(t *testing.T) (*Model, string) {
 	m, _ := newEncryptedVaultModel(t, dir, "hunter2", false)
 	path := kitprefs.Path(dir)
 	m.prefs = defaultPrefs()
-	m.savePrefs = func(p kitprefs.Prefs) error { return kitprefs.Save(path, p, PrefsSchema()) }
+	m.savePrefs = savePrefsTo(path)
 	return m, path
+}
+
+func savePrefsTo(path string) func(base, next kitprefs.Prefs) (kitprefs.Prefs, error) {
+	return func(base, next kitprefs.Prefs) (kitprefs.Prefs, error) {
+		return uiprefs.Save(path, base, next, PrefsSchema())
+	}
 }
 
 func TestGeneralSavesWithoutAdminSession(t *testing.T) {
@@ -134,7 +140,9 @@ func TestGeneralWithThemeFieldFitsSmallTerminal(t *testing.T) {
 
 func TestGeneralSaveFailureIsReportedNotFatal(t *testing.T) {
 	m, _ := lockedVaultModel(t)
-	m.savePrefs = func(kitprefs.Prefs) error { return errors.New("disk full") }
+	m.savePrefs = func(kitprefs.Prefs, kitprefs.Prefs) (kitprefs.Prefs, error) {
+		return kitprefs.Prefs{}, errors.New("disk full")
+	}
 	openSectionByName(t, m, sectionGeneral)
 	stepChoice(t, m, 1)
 	pump(t, m, "f2")

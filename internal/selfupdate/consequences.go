@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	kitselfupdate "github.com/castrowithcee/qatlas-kit/selfupdate"
-
-	releaseverify "github.com/castrowithcee/qatlas-connect/internal/release"
 )
 
 // Question is the question before an installation, the same for the command line and the editor: the
@@ -18,8 +16,7 @@ func Question(latest string) string {
 
 // TargetQuestion is Question for a release chosen by version: it says whether the version is a prerelease
 // and whether it is newer or older than the running one. An older version lacks the fixes made since, and
-// it cannot take over an unlocked vault, so the question says the vault process is locked first. A version
-// before the rename is also told to work on the state from before the migration.
+// it cannot take over an unlocked vault, so the question says the vault process is locked first.
 func TargetQuestion(version string, prerelease, older bool) string {
 	kind := "version"
 	if prerelease {
@@ -27,20 +24,9 @@ func TargetQuestion(version string, prerelease, older bool) string {
 	}
 	if older {
 		return "Install qconnect " + kind + " " + version + " (older than the running version: its fixes of later " +
-			"versions are missing)? " + formerState(version) + consequences(runtime.GOOS, OtherProcesses(), true)
+			"versions are missing)? " + consequences(runtime.GOOS, OtherProcesses(), true)
 	}
 	return "Install qconnect " + kind + " " + version + " (newer than the running version)? " + Consequences()
-}
-
-// formerState is what the question about version says when it is a release before the rename, which keeps
-// the names and the state of that time. Transition until the next major release.
-func formerState(version string) string {
-	if layout, err := releaseverify.LayoutOf(version); err != nil || !layout.Legacy {
-		return ""
-	}
-	return version + " predates the rename: it is installed as qatlas, qconnect is removed, and it works on the " +
-		"state from before the migration, the configuration in ~/.qatlas/cli/ and the keyring service qatlas-cli; " +
-		"changes made since are not there. "
 }
 
 // Consequences is ConsequencesText for this platform and the processes running now.
@@ -96,13 +82,6 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// OtherProcesses counts the qconnect processes of the current user besides this one, under the current and,
-// until the next major release, the former name. It is -1 where they cannot be counted, never an error: the
-// count only informs a question.
-func OtherProcesses() int {
-	current, former := kitselfupdate.OtherProcesses(currentName), kitselfupdate.OtherProcesses(formerName)
-	if current < 0 || former < 0 {
-		return -1
-	}
-	return current + former
-}
+// OtherProcesses counts the qconnect processes of the current user besides this one. It is -1 where they
+// cannot be counted, never an error: the count only informs a question.
+func OtherProcesses() int { return kitselfupdate.OtherProcesses(currentName) }

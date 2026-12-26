@@ -56,6 +56,11 @@ func (e *mcpExchange) classify(message mcpMessage) {
 type mcpCall struct {
 	// core holds the fields the application core logged for an invoke that reached it.
 	core *invokelog.Fields
+	// entry is set where the vault process ran the invoke and writes its entry.
+	entry *application.VaultEntry
+	// session and reqBytes are those of the entry of an invoke.
+	session  string
+	reqBytes int
 	// operation is the tool an invoke named, empty for every other call.
 	operation string
 	// request marks an invoke of the reserved request operation, which logs request events and no invoke.
@@ -75,6 +80,14 @@ func (c *mcpCall) Append(f invokelog.Fields) error {
 	}
 	c.core = &f
 	return nil
+}
+
+// Origin and Take implement application.DelayedLog.
+func (c *mcpCall) Origin() (string, int64) { return c.session, int64(c.reqBytes) }
+
+func (c *mcpCall) Take(f invokelog.Fields, entry *application.VaultEntry) error {
+	c.entry = entry
+	return c.Append(f)
 }
 
 // reply writes a response and logs the exchange it answers, for exchanges that are answered on the reading
@@ -160,7 +173,11 @@ func (s *mcpServer) appendEntry(ex *mcpExchange, call *mcpCall, fields invokelog
 	// The log is appended to without holding any lock of the server but the one that guards the resolver:
 	// an append takes a file lock and may ask the vault process.
 	writer := s.logWriter(dir)
-	if warning := application.InvokeLogWarning(writer.Append(fields)); warning != "" {
+	write := writer.Append
+	if call != nil && call.entry != nil {
+		write = func(f invokelog.Fields) error { return call.entry.Append(f, writer) }
+	}
+	if warning := application.InvokeLogWarning(write(fields)); warning != "" {
 		s.writeAudit([]byte(warning))
 	}
 }

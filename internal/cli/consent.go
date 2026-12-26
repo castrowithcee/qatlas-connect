@@ -75,7 +75,8 @@ func newConsentCommands(opts *Options, reg *capability.Registry) []*cobra.Comman
 }
 
 func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name string) error {
-	if err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	svc, secrets, err := consentService(opts, reg)
@@ -84,7 +85,7 @@ func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name
 	}
 	ctx, stop := signal.NotifyContext(contextOrBackground(c.Context()), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	consent, err := svc.StartConsent(ctx, adminProof(), name)
+	consent, err := svc.StartConsent(ctx, proof, name)
 	if err != nil {
 		return consentFailure(err)
 	}
@@ -114,10 +115,8 @@ func giveConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name
 	if outcome.Replaced {
 		fmt.Fprintf(stderr, "qconnect: note: %s\n", manage.ReplacedConsentNote)
 	}
-	for _, warning := range []string{outcome.ProcessWarning, outcome.LogWarning} {
-		if warning := withQatlasPrefix(warning); warning != "" {
-			fmt.Fprintln(stderr, warning)
-		}
+	if warning := withQatlasPrefix(outcome.LogWarning); warning != "" {
+		fmt.Fprintln(stderr, warning)
 	}
 	for _, role := range []string{config.RoleClientID, config.RoleClientSecret, config.RoleRefreshToken} {
 		if env := secret.DerivedEnvName(name, role); secrets.Lookup(env) {
@@ -152,7 +151,8 @@ func readPastedAddress(ctx context.Context, stderr io.Writer, consent *manage.Co
 }
 
 func revokeConsent(c *cobra.Command, opts *Options, reg *capability.Registry, name string, gate *cobracli.Gate) error {
-	if err := requireAdmin(opts); err != nil {
+	proof, err := requireAdmin(opts)
+	if err != nil {
 		return err
 	}
 	cfg, _, err := storableCredential(opts, reg, name, config.RoleRefreshToken)
@@ -171,22 +171,20 @@ func revokeConsent(c *cobra.Command, opts *Options, reg *capability.Registry, na
 				return nil
 			}
 		}
-		return revokeAndReport(c, opts, reg, cfg, name)
+		return revokeAndReport(c, opts, reg, proof, cfg, name)
 	})
 }
 
 // revokeAndReport revokes the consent of name through the core, which removes its refresh token in any case,
 // and says what happened.
-func revokeAndReport(c *cobra.Command, opts *Options, reg *capability.Registry, cfg *config.Config, name string) error {
+func revokeAndReport(c *cobra.Command, opts *Options, reg *capability.Registry, proof manage.AdminProof,
+	cfg *config.Config, name string) error {
 	svc, secrets, err := consentService(opts, reg)
 	if err != nil {
 		return err
 	}
-	out, err := svc.RevokeConsent(contextOrBackground(c.Context()), adminProof(), name)
+	out, err := svc.RevokeConsent(contextOrBackground(c.Context()), proof, name)
 	stderr := c.ErrOrStderr()
-	if warning := withQatlasPrefix(out.ProcessWarning); warning != "" {
-		fmt.Fprintln(stderr, warning)
-	}
 	var consentErr *manage.ConsentError
 	switch {
 	case errors.As(err, &consentErr) && consentErr.Reason == manage.ConsentMissing:

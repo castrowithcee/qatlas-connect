@@ -26,12 +26,12 @@ import (
 )
 
 // Tester runs the same safe connection test internal/tui's own editor runs, for one saved connection by
-// name. It is injected by the caller (see internal/cli/web.go's own connectionTester), exactly the way
-// internal/tui.Tester is: this package knows no provider and resolves nothing on its own, so the browser's
-// "Test this connection" button can never diverge from the TUI's own test path. A nil Tester leaves the
+// name, and returns a warning when the test could not be logged. It is injected by the caller
+// (manage.Service.TestConnection): this package knows no provider and resolves nothing on its own, so the
+// browser's "Test this connection" button can never diverge from the TUI's own test path. A nil Tester leaves the
 // button unusable, but every earlier route unaffected: a test server built for the overview and the admin
 // guard alone (see New) never has to supply one.
-type Tester func(ctx context.Context, connection string) (provider.Class, error)
+type Tester func(ctx context.Context, connection string) (provider.Class, string, error)
 
 // TokenTTL bounds how long the one-time access token stays valid before it must be discarded and a new
 // run started. It is short: the token only ever has to survive the moment between printing it and a
@@ -178,7 +178,7 @@ type Server struct {
 // never has to build a management service or a resolver of its own.
 //
 // tester runs the connection test the result page's "Test this connection" button offers (see
-// connection.go and internal/cli/web.go's own connectionTester); nil leaves the button unusable without
+// connection.go and Tester); nil leaves the button unusable without
 // affecting anything else this run serves.
 func New(overview OverviewSource, v *vault.Vault, svc *manage.Service,
 	secrets *secret.Resolver, redactor *redact.Redactor, tester Tester) (*Server, error) {
@@ -231,8 +231,8 @@ func (s *Server) parseTemplates() error {
 		return err
 	}
 	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
-		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + storageTemplates +
-			findingTemplates + consentTemplates + firstVaultTemplates)
+		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + storageTemplates + addressTemplates +
+			findingTemplates + consentTemplates + firstVaultTemplates + temporaryTemplates)
 	return err
 }
 
@@ -352,25 +352,26 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("GET "+firstVaultPath, s.withSession(s.handleFirstVaultForm))
 	mux.HandleFunc("POST "+firstVaultPath, s.withSessionGuard(s.handleCreateFirstVault))
 	mux.HandleFunc("GET /credentials/new", s.withSession(s.handleNewCredentialForm))
-	mux.HandleFunc("POST /credentials/new", s.withAdminGuard(s.handleCreateCredential))
+	mux.HandleFunc("POST /credentials/new", s.withAdminProof(s.handleCreateCredential))
 	mux.HandleFunc("GET /credentials/new/payload", s.withSession(s.handleNewPayloadForm))
-	mux.HandleFunc("POST /credentials/new/payload", s.withAdminGuard(s.handleCreatePayload))
+	mux.HandleFunc("POST /credentials/new/payload", s.withAdminProof(s.handleCreatePayload))
 	mux.HandleFunc("GET /credentials/{name}", s.withSession(s.handleCredentialForm))
-	mux.HandleFunc("POST /credentials/{name}/payload", s.withAdminGuard(s.handleSavePayload))
-	mux.HandleFunc("POST /credentials/{name}/role", s.withAdminGuard(s.handleReplaceRole))
+	mux.HandleFunc("POST /credentials/{name}/payload", s.withAdminProof(s.handleSavePayload))
+	mux.HandleFunc("POST /credentials/{name}/role", s.withAdminProof(s.handleReplaceRole))
 	mux.HandleFunc("POST /credentials/{name}/consent", s.withAdminProof(s.handleStartConsent))
 	mux.HandleFunc("POST /credentials/{name}/revoke", s.withAdminProof(s.handleRevokeConsent))
 	mux.HandleFunc("GET /credentials/{name}/rename", s.withSession(s.handleRenameCredentialPlan))
-	mux.HandleFunc("POST /credentials/{name}/rename", s.withAdminGuard(s.handleRenameCredentialConfirm))
+	mux.HandleFunc("POST /credentials/{name}/rename", s.withAdminProof(s.handleRenameCredentialConfirm))
 	mux.HandleFunc("GET /connections/new", s.withSession(s.handleConnectionsNew))
 	mux.HandleFunc("GET /connections/new/review", s.withSession(s.handleConnectionReview))
-	mux.HandleFunc("POST /connections/new/review", s.withAdminGuard(s.handleCreateConnection))
+	mux.HandleFunc("POST /connections/new/review", s.withAdminProof(s.handleCreateConnection))
 	mux.HandleFunc("GET /connections/{name}", s.withSession(s.handleConnectionResult))
-	mux.HandleFunc("POST /connections/{name}/forward", s.withAdminGuard(s.handleSetForward))
+	mux.HandleFunc("POST /connections/{name}/forward", s.withAdminProof(s.handleSetForward))
+	mux.HandleFunc("POST /connections/{name}/temporary", s.withAdminProof(s.handleSetTemporary))
 	mux.HandleFunc("GET /connections/{name}/rename", s.withSession(s.handleRenameConnectionPlan))
-	mux.HandleFunc("POST /connections/{name}/rename", s.withAdminGuard(s.handleRenameConnectionConfirm))
+	mux.HandleFunc("POST /connections/{name}/rename", s.withAdminProof(s.handleRenameConnectionConfirm))
 	mux.HandleFunc("GET "+findingPlanPath, s.withSession(s.handleFindingPlan))
-	mux.HandleFunc("POST "+findingRunPath, s.withAdminGuard(s.handleFindingRun))
+	mux.HandleFunc("POST "+findingRunPath, s.withAdminProof(s.handleFindingRun))
 	mux.HandleFunc("POST /connections/{name}/test", s.withSessionGuard(s.handleTestConnection))
 	return s.withSecurityHeaders(s.withLocalBoundary(s.withVaultRule(s.belowRunPath(mux))))
 }

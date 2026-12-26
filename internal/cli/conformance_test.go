@@ -814,6 +814,9 @@ func newConformanceHarness(metadata config.ProviderMetadata, descriptors []capab
 		cfg.Connections[name] = connection
 	}
 	redactor := &redact.Redactor{}
+	if callsInVault {
+		return harness, harness.useVault(registry, cfg, redactor)
+	}
 	lookup := func(string) string {
 		harness.secretReads.Add(1)
 		return ""

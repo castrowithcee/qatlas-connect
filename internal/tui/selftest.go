@@ -288,11 +288,8 @@ func (m *Model) selftestBody(p dialogPanel) []string {
 	}
 	var body []string
 	switch {
-	case st.cancelled:
+	case st.cancelled && st.failure == "":
 		body = wrap(styles.warning, tr(tSelftestCancelled))
-		if st.failure != "" {
-			body = append(body, wrap(styles.fail, tr(tNoteError, st.failure))...)
-		}
 	case st.failure != "":
 		body = wrap(styles.fail, tr(tNoteError, st.failure))
 	default:
@@ -367,7 +364,7 @@ func (m *Model) selftestFrame(note string) (head, foot string, room int) {
 	} else {
 		head = m.wrapped(styles.title, title) + "  " + statusMark(kind, word) + "\n\n"
 	}
-	foot = p.bottom() + m.keyHint(m.selftestKeys())
+	foot = p.bottom()
 	return head, foot, max(m.height-strings.Count(head, "\n")-strings.Count(foot, "\n")-1, 1)
 }
 

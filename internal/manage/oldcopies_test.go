@@ -212,7 +212,7 @@ func TestOnlyTheCopiesOfTheLastRenameStay(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				return w.svc.Rename(context.Background(), plan)
+				return w.svc.Rename(context.Background(), grantedProof(t), plan)
 			}
 			first, err := rename(old, old+"-a")
 			if err != nil || len(first.VaultCopies) == 0 || first.DeletedCopies != 1 {

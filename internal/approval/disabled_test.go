@@ -1,7 +1,6 @@
 package approval
 
 import (
-	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -21,7 +20,7 @@ func setDisabled(cfg *config.Config, name string, disabled bool) {
 func TestStateChangeIsAnOpenChange(t *testing.T) {
 	cfg, v := fixture(t)
 	setDisabled(cfg, "wiki-write", true)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -41,7 +40,7 @@ func TestStateChangeIsAnOpenChange(t *testing.T) {
 		t.Error("a change of the state alone is not directly approvable")
 	}
 
-	if _, _, err := Approve(context.Background(), cfg, v, []string{"wiki-write"}); err != nil {
+	if _, err := Approve(cfg, v, []string{"wiki-write"}); err != nil {
 		t.Fatal(err)
 	}
 	setDisabled(cfg, "wiki-write", true)
@@ -58,7 +57,7 @@ func TestStateChangeIsAnOpenChange(t *testing.T) {
 // An approval given before the state existed stays valid for an active connection.
 func TestActiveConnectionKeepsItsApproval(t *testing.T) {
 	cfg, v := fixture(t)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	resolved, err := cfg.Resolve("wiki-read", "")
@@ -75,7 +74,7 @@ func TestActiveConnectionKeepsItsApproval(t *testing.T) {
 
 func TestDisabledVorbildIsLapsed(t *testing.T) {
 	cfg, v := fixture(t)
-	if _, _, err := Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	token, err := v.CreateToken("agent", []string{"wiki-read", "wiki-write"}, nil)
@@ -91,7 +90,7 @@ func TestDisabledVorbildIsLapsed(t *testing.T) {
 		t.Fatalf("LapsedModels() = %v, %v, want the disabled vorbild", got, err)
 	}
 	// Disabled and approved so.
-	if _, _, err := Approve(context.Background(), cfg, v, []string{"wiki-write"}); err != nil {
+	if _, err := Approve(cfg, v, []string{"wiki-write"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := LapsedModels(cfg, v, token, time.Time{}); err != nil || !reflect.DeepEqual(got, []string{"wiki-write"}) {

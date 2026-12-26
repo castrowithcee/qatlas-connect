@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -65,7 +64,7 @@ func vaultScaleModel(tb testing.TB, credentials, connections, tokens int) (*Mode
 	for i := 0; i < connections; i += 2 {
 		approved = append(approved, fmt.Sprintf("conn-%03d", i))
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, approved); err != nil {
+	if _, err := approval.Approve(cfg, v, approved); err != nil {
 		tb.Fatal(err)
 	}
 	for i := range tokens {

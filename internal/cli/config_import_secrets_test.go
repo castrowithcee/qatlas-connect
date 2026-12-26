@@ -17,6 +17,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/connlog"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-kit/redact"
@@ -58,7 +59,7 @@ func secretExport(t *testing.T, encrypt bool) string {
 	secrets := secret.NewWith(os.Getenv, secret.NewMemoryStore(), secret.NewFile(filepath.Join(dir, secret.FileName)), red).WithVault(v, nil)
 	svc := manage.New(config.NewStore(configIn(dir), sharedRegistry()), secrets, connlog.SurfaceCLI, red)
 	file := filepath.Join(t.TempDir(), "secrets.yaml")
-	res, err := svc.ExportConfigWithSecrets(manage.ExportSelection{All: true, Defaults: true}, file,
+	res, err := svc.ExportConfigWithSecrets(managetest.Proof(t), manage.ExportSelection{All: true, Defaults: true}, file,
 		manage.SecretExport{ExportPassphrase: offeringPassphrase(exportPass)})
 	if err != nil || len(res.SecretsIncluded) != 1 {
 		t.Fatalf("ExportConfigWithSecrets() = %+v, %v", res, err)

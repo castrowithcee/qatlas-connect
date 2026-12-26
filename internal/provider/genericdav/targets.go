@@ -38,6 +38,8 @@ var toolKinds = map[string]string{
 	addressbooksList.ID: "addressbook", contactsList.ID: "addressbook", contactsGet.ID: "addressbook",
 	eventsCreate.ID: "calendar", eventsUpdate.ID: "calendar", eventsDelete.ID: "calendar",
 	tasksCreate.ID: "calendar", tasksUpdate.ID: "calendar", tasksDelete.ID: "calendar",
+	calendarsCreate.ID: "calendar", calendarsUpdate.ID: "calendar", calendarsDelete.ID: "calendar",
+	addressbooksCreate.ID: "addressbook", addressbooksUpdate.ID: "addressbook", addressbooksDelete.ID: "addressbook",
 	contactsCreate.ID: "addressbook", contactsUpdate.ID: "addressbook", contactsDelete.ID: "addressbook",
 }
 

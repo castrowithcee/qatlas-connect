@@ -68,6 +68,8 @@ func (msg renamePlannedMsg) apply(m *Model) tea.Cmd {
 
 // renamedMsg is the outcome of carrying out a confirmed plan.
 type renamedMsg struct {
+	// proof is that of the confirmation; a rename asked from a form saves the rest of it with it.
+	proof manage.AdminProof
 	state *renameState
 	res   manage.RenameResult
 	err   error
@@ -75,7 +77,7 @@ type renamedMsg struct {
 
 // runRename carries out the confirmed plan. The core refuses it when the configuration changed since the dry
 // run. The dry run stays on screen until the answer, unless the person leaves it.
-func (m *Model) runRename() tea.Cmd {
+func (m *Model) runRename(proof manage.AdminProof) tea.Cmd {
 	if work := m.updateBlocker(); work != "" {
 		m.say(tr(tChangeWait, work))
 		return nil
@@ -89,8 +91,8 @@ func (m *Model) runRename() tea.Cmd {
 		m.busy = tr(tBusyRenaming, m.redactor.Apply(r.plan.New), m.redactor.Apply(r.plan.Old))
 	}
 	return func() tea.Msg {
-		res, err := svc.Rename(context.Background(), r.plan)
-		return renamedMsg{state: r, res: res, err: err}
+		res, err := svc.Rename(context.Background(), proof, r.plan)
+		return renamedMsg{proof: proof, state: r, res: res, err: err}
 	}
 }
 
@@ -127,7 +129,7 @@ func (msg renamedMsg) apply(m *Model) tea.Cmd {
 		return nil
 	}
 	if waiting {
-		return m.finishRename(r, msg.res)
+		return m.finishRename(msg.proof, r, msg.res)
 	}
 	m.sayRenamed(r, msg.res)
 	m.retargetForm(r)
@@ -165,7 +167,7 @@ func (m *Model) retargetForm(r *renameState) {
 
 // finishRename shows the result where the rename was asked from. Asked from a form, it then saves the other
 // changes of that form under the new name.
-func (m *Model) finishRename(r *renameState, res manage.RenameResult) tea.Cmd {
+func (m *Model) finishRename(proof manage.AdminProof, r *renameState, res manage.RenameResult) tea.Cmd {
 	name := renamedName(r)
 	if r.back != screenForm || !r.rest {
 		cmd := m.returnToList(name)
@@ -178,13 +180,13 @@ func (m *Model) finishRename(r *renameState, res manage.RenameResult) tea.Cmd {
 	m.renamePristine(label, name)
 	var cmd tea.Cmd
 	if m.isPayloadForm() {
-		cmd = m.savePayload()
+		cmd = m.savePayload(proof)
 		if m.fail != "" || m.payloadSaving {
 			m.sayRenamed(r, res)
 		}
 		return cmd
 	}
-	cmd = m.save(name, r.consent)
+	cmd = m.save(proof, name, r.consent)
 	switch saved, warned := m.said(), m.warning != ""; {
 	case m.fail != "":
 		// The rename stands even though the rest was refused.

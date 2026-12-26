@@ -126,7 +126,7 @@ func exported(t *testing.T, sel ExportSelection) (string, *ExportResult) {
 	t.Helper()
 	src := newTransferWorld(t, transferSource)
 	out := filepath.Join(t.TempDir(), "export.yaml")
-	res, err := src.svc.ExportConfig(sel, out)
+	res, err := src.svc.ExportConfig(grantedProof(t), sel, out)
 	if err != nil {
 		t.Fatalf("ExportConfig() = %v", err)
 	}
@@ -228,15 +228,15 @@ func TestExportDefaultsLimitedToSelectedConnections(t *testing.T) {
 
 func TestExportUnknownNamesAndEmptySelection(t *testing.T) {
 	src := newTransferWorld(t, transferSource)
-	_, err := src.svc.ExportConfig(ExportSelection{Connections: []string{"nope"}, Services: []string{"also-nope"}}, "")
+	_, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{Connections: []string{"nope"}, Services: []string{"also-nope"}}, "")
 	var nt *config.NotThereError
 	if !errors.As(err, &nt) || !strings.Contains(err.Error(), `"nope"`) || !strings.Contains(err.Error(), `"also-nope"`) {
 		t.Errorf("unknown names = %v, want both named", err)
 	}
-	if _, err := src.svc.ExportConfig(ExportSelection{}, ""); err == nil {
+	if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{}, ""); err == nil {
 		t.Error("an empty selection was accepted")
 	}
-	if _, err := src.svc.ExportConfig(ExportSelection{All: true, Services: []string{"wiki"}}, ""); err == nil {
+	if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{All: true, Services: []string{"wiki"}}, ""); err == nil {
 		t.Error("all together with names was accepted")
 	}
 }
@@ -244,7 +244,7 @@ func TestExportUnknownNamesAndEmptySelection(t *testing.T) {
 func TestExportPreviewWritesNothing(t *testing.T) {
 	src := newTransferWorld(t, transferSource)
 	before := src.raw()
-	if _, err := src.svc.ExportConfig(ExportSelection{All: true}, ""); err != nil {
+	if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(before, src.raw()) {
@@ -261,7 +261,7 @@ func TestExportPreviewWritesNothing(t *testing.T) {
 func TestExportFileModeAndNoOverwrite(t *testing.T) {
 	src := newTransferWorld(t, transferSource)
 	out := filepath.Join(t.TempDir(), "export.yaml")
-	if _, err := src.svc.ExportConfig(ExportSelection{All: true}, out); err != nil {
+	if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, out); err != nil {
 		t.Fatal(err)
 	}
 	if runtime.GOOS != "windows" {
@@ -274,7 +274,7 @@ func TestExportFileModeAndNoOverwrite(t *testing.T) {
 		}
 	}
 	first, _ := os.ReadFile(out)
-	_, err := src.svc.ExportConfig(ExportSelection{Connections: []string{"mail"}}, out)
+	_, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{Connections: []string{"mail"}}, out)
 	if !errors.Is(err, fs.ErrExist) {
 		t.Errorf("second export = %v, want an existing-file error", err)
 	}
@@ -284,7 +284,7 @@ func TestExportFileModeAndNoOverwrite(t *testing.T) {
 	// A dangling link is no free name either.
 	link := filepath.Join(t.TempDir(), "link.yaml")
 	if err := os.Symlink(filepath.Join(t.TempDir(), "missing"), link); err == nil {
-		if _, err := src.svc.ExportConfig(ExportSelection{All: true}, link); !errors.Is(err, fs.ErrExist) {
+		if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, link); !errors.Is(err, fs.ErrExist) {
 			t.Errorf("export through a link = %v, want an existing-file error", err)
 		}
 	}
@@ -315,7 +315,7 @@ func TestExportHoldsNoSecretValues(t *testing.T) {
 	t.Setenv("WIKI_KEY_SECRET", "env-secret-value-key-3c4d")
 
 	out := filepath.Join(t.TempDir(), "export.yaml")
-	if _, err := src.svc.ExportConfig(ExportSelection{All: true, Defaults: true, ProviderNotes: true}, out); err != nil {
+	if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{All: true, Defaults: true, ProviderNotes: true}, out); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(out)
@@ -340,7 +340,7 @@ func TestRoundTripIntoEmptyInstallation(t *testing.T) {
 			if created != 13 || replaced != 0 || skipped != 0 {
 				t.Errorf("Count() = %d %d %d, want 13 0 0 (%+v)", created, replaced, skipped, plan.Entries)
 			}
-			res, err := dst.svc.ApplyImport(plan)
+			res, err := dst.svc.ApplyImport(grantedProof(t), plan)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -438,7 +438,7 @@ func TestImportMergeSkipsExistingAndUsesTargetEntries(t *testing.T) {
 	if e := entry(plan, ImportDefaults, "docs"); e.Action != ImportActionCreate {
 		t.Errorf("default docs = %+v, want create", e)
 	}
-	if _, err := dst.svc.ApplyImport(plan); err != nil {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	got := dst.load()
@@ -459,7 +459,7 @@ func TestImportMergeLocksAConnectionThatDoesNotFitTheTarget(t *testing.T) {
 	text := strings.Replace(targetConfig, "provider: docs\n        base_url: https://target-wiki.example.test", "provider: mail\n        base_url: https://target-wiki.example.test", 1)
 	dst := newTransferWorld(t, text)
 	plan := mustPlan(t, dst, path, ImportModeMerge)
-	if _, err := dst.svc.ApplyImport(plan); err != nil {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	if faults := dst.load().ConnectionFaults("wiki"); len(faults) == 0 || faults[0].Code != config.CodeProviderMismatch {
@@ -482,7 +482,7 @@ func TestImportOverwriteReplacesAndKeepsTargetIDs(t *testing.T) {
 	if !reflect.DeepEqual(plan.CredentialsKeepSecret, []string{"wiki-env"}) {
 		t.Errorf("CredentialsKeepSecret = %v", plan.CredentialsKeepSecret)
 	}
-	if _, err := dst.svc.ApplyImport(plan); err != nil {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	got := dst.load()
@@ -540,7 +540,7 @@ credentials:
 	if noID := entry(plan, ImportServices, "mail-svc"); !noID.NewID || len(noID.ID) != 32 {
 		t.Errorf("service without id = %+v, want an assigned id", noID)
 	}
-	if _, err := dst.svc.ApplyImport(plan); err != nil {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	got := dst.load()
@@ -590,7 +590,7 @@ func TestApplyAfterParallelChangeConflicts(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := dst.raw()
-			_, err := dst.svc.ApplyImport(plan)
+			_, err := dst.svc.ApplyImport(grantedProof(t), plan)
 			if !errors.Is(err, config.ErrConflict) {
 				t.Fatalf("ApplyImport() = %v, want a conflict", err)
 			}
@@ -598,7 +598,7 @@ func TestApplyAfterParallelChangeConflicts(t *testing.T) {
 				t.Error("a conflict changed the configuration")
 			}
 			// A new plan on the changed state goes through.
-			if _, err := dst.svc.ApplyImport(mustPlan(t, dst, path, ImportModeMerge)); err != nil {
+			if _, err := dst.svc.ApplyImport(grantedProof(t), mustPlan(t, dst, path, ImportModeMerge)); err != nil {
 				t.Errorf("ApplyImport(new plan) = %v", err)
 			}
 			if _, ok := dst.load().Credentials["parallel"]; !ok {
@@ -616,7 +616,7 @@ func TestApplyWithoutChangeWritesNothing(t *testing.T) {
 	if c, r, _ := plan.Count(); c+r != 0 {
 		t.Fatalf("plan = %+v", plan.Entries)
 	}
-	if _, err := dst.svc.ApplyImport(plan); err != nil {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), plan); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(before, dst.raw()) {

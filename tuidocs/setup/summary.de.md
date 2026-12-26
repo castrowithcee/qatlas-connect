@@ -7,6 +7,7 @@ keywords: [Zusammenfassung, speichern, Test, Verbindungstest, gespeichert, prüf
 Dieser Schritt zeigt, was die Einrichtung schreiben wird. Bevor du hier speicherst, wird nichts geschrieben.
 
 - Jede Zeile nennt eine Entscheidung: den Provider, den Service, das Credential, die Connection, ihre Targets, etwaige Ausschlüsse (Teile, die nicht erreichbar sein sollen), ihre Beschreibung und ihren Zugriff. Ein Service oder Credential ist als `neu` oder `vorhanden, unverändert` gekennzeichnet.
+- Ein Service mit Serveradressen nennt jede mit Bezeichnung, Server, Port und Verschlüsselung.
 - Bei Secrets nennt die Zusammenfassung, wohin jedes kommt. Einen Wert zeigt sie nie.
 - Wo der Bildschirm Platz hat, verweist ein Link auf die Anleitung des Providers, die sagt, welche Rechte sein Token braucht.
 

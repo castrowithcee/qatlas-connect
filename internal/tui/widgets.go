@@ -138,23 +138,6 @@ func afterResets(text, set string) string {
 // warnMark leads a warning.
 const warnMark = "⚠"
 
-// surfaceRow draws a finished input row as a field: cut or padded to width cells on the surface colour.
-// Without a colour the row is only padded.
-func surfaceRow(text string, width int) string {
-	text = padLine(clipCells(text, width), width)
-	if styles.Palette().Surface == "" {
-		return text
-	}
-	return lipgloss.NewStyle().Background(lip(styles.Palette().Surface)).Render(keepBackground(text, styles.Palette().Surface))
-}
-
-// card is a bordered figure: the label dimmed above a large value. Width is the total width in cells.
-func card(label, value string, width int) []string {
-	inner := max(width-4, 0)
-	lines := []string{styles.hint.Render(truncateCells(label, inner)), styles.title.Render(truncateCells(value, inner))}
-	return panel("", lines, inner, 2, panelOpts{})
-}
-
 type statusKind int
 
 const (

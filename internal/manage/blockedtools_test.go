@@ -22,7 +22,7 @@ func TestSaveConfigReleasesBlocksTheToolsListCovers(t *testing.T) {
 	conn.Effects = nil
 	conn.Tools = []string{"docs.read", "docs.write"}
 	after.Connections["wiki"] = conn
-	if _, err := w.svc.SaveConfig(before, after, rev); err != nil {
+	if _, err := w.svc.SaveConfig(grantedProof(t), before, after, rev); err != nil {
 		t.Fatalf("SaveConfig() = %v", err)
 	}
 	if got := w.load().Connections["wiki"].BlockedTools; !reflect.DeepEqual(got, []string{"docs.fetch"}) {
@@ -35,11 +35,11 @@ func TestExportAndImportCarryBlockedTools(t *testing.T) {
 		"        effects:\n            - read\n        blocked_tools:\n            - docs.write\n        forward_secrets", 1)
 	src := newTransferWorld(t, text)
 	out := t.TempDir() + "/export.yaml"
-	if _, err := src.svc.ExportConfig(ExportSelection{All: true}, out); err != nil {
+	if _, err := src.svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, out); err != nil {
 		t.Fatal(err)
 	}
 	dst := newTransferWorld(t, "")
-	if _, err := dst.svc.ApplyImport(mustPlan(t, dst, out, ImportModeCreate)); err != nil {
+	if _, err := dst.svc.ApplyImport(grantedProof(t), mustPlan(t, dst, out, ImportModeCreate)); err != nil {
 		t.Fatal(err)
 	}
 	if got := dst.load().Connections["wiki"].BlockedTools; !reflect.DeepEqual(got, []string{"docs.write"}) {

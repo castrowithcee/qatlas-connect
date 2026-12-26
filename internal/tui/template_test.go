@@ -491,3 +491,13 @@ func TestTemplatePickerIsGroupedWithTheColumnsOfTheList(t *testing.T) {
 		}
 	}
 }
+
+// targetEntries are the entries of the target list among fields, or none when there is no such row.
+func targetEntries(fields []field) []string {
+	for _, f := range fields {
+		if f.kind == fieldTargets {
+			return f.entries
+		}
+	}
+	return nil
+}

@@ -37,7 +37,6 @@ func TestWidgetsCloseTheirFrameAtEveryWidth(t *testing.T) {
 			blocks := map[string][]string{
 				"panel":   panel("a long title "+long, []string{long, "", "x"}, w-4, 4, panelOpts{}),
 				"focused": panel("t", []string{long}, w-4, 2, panelOpts{focused: true}),
-				"card":    card("Services "+long, "10"+long, w),
 			}
 			for name, lines := range blocks {
 				for i, l := range lines {
@@ -87,12 +86,9 @@ func TestPanelAndFieldCarrySurfaces(t *testing.T) {
 	if !strings.Contains(lines[1], "\x1b[m"+panelBG+" tail") {
 		t.Fatalf("panel colour lost after a styled run: %q", lines[1])
 	}
-	if f := surfaceRow("name", 10); !strings.Contains(f, fieldBG) || strings.Contains(f, panelBG) {
-		t.Fatalf("field row not on the field surface: %q", f)
-	}
 
 	withTheme(t, noColorTheme())
-	for _, l := range append(panel("t", []string{"x"}, 10, 1, panelOpts{}), surfaceRow("x", 10)) {
+	for _, l := range panel("t", []string{"x"}, 10, 1, panelOpts{}) {
 		if strings.Contains(l, "48;") || strings.Contains(l, "\x1b[4") {
 			t.Fatalf("background colour without colour: %q", l)
 		}

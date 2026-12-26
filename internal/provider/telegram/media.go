@@ -3,7 +3,6 @@ package telegram
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/capability"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/localfile"
+	"github.com/castrowithcee/qatlas-connect/internal/provider"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-kit/redact"
 )
@@ -339,7 +339,7 @@ func prepareSources(ctx context.Context, resolved *config.Resolved, op, binding 
 }
 
 // load reads the content of every local file and resolves the references once the client exists.
-func (c *Client) load(op string, prepared []preparedSource) ([]mediaItem, error) {
+func (c *Client) load(ctx context.Context, op string, prepared []preparedSource) ([]mediaItem, error) {
 	items := make([]mediaItem, len(prepared))
 	for i, p := range prepared {
 		if p.hasRef {
@@ -350,7 +350,7 @@ func (c *Client) load(op string, prepared []preparedSource) ([]mediaItem, error)
 			items[i] = mediaItem{kind: p.kind, fileID: id}
 			continue
 		}
-		data, err := io.ReadAll(p.local)
+		data, err := provider.ReadUpload(ctx, p.local)
 		if err != nil {
 			return nil, err
 		}
@@ -465,7 +465,7 @@ func invokeLivePhotosSendWith(ctx context.Context, resolved *config.Resolved, se
 	if err != nil {
 		return nil, err
 	}
-	items, err := client.load(op, prepared)
+	items, err := client.load(ctx, op, prepared)
 	if err != nil {
 		return nil, err
 	}
@@ -516,7 +516,7 @@ func invokeSingleSend(ctx context.Context, resolved *config.Resolved, secrets *s
 	if err != nil {
 		return nil, err
 	}
-	items, err := client.loadMedia(op, prepared)
+	items, err := client.loadMedia(ctx, op, prepared)
 	if err != nil {
 		return nil, err
 	}
@@ -579,7 +579,7 @@ func invokeMediaGroupsSendWith(ctx context.Context, resolved *config.Resolved, s
 	if err != nil {
 		return nil, err
 	}
-	items, err := client.loadAlbum(op, prepared, arguments.Items)
+	items, err := client.loadAlbum(ctx, op, prepared, arguments.Items)
 	if err != nil {
 		return nil, err
 	}

@@ -22,26 +22,23 @@ func (m *Model) startSetupSave() tea.Cmd {
 	return m.requireAdmin(m.finishSetupSave)
 }
 
-func (m *Model) finishSetupSave() tea.Cmd {
+func (m *Model) finishSetupSave(proof manage.AdminProof) tea.Cmd {
 	// Captured now, once requireAdmin has run: a locked vault is unlocked by then, so this sees it as it
 	// really is instead of failing closed on a state that no longer holds; m.cfg still holds what was
 	// loaded, exactly what this function's own candidate is built from (see setupCandidate).
 	m.wizard.before = manage.SnapshotApprovals(m.secrets.Vault(), m.cfg)
 	plan := m.wizard.plan
 	if !plan.newCredential || storageType(plan.storage) != config.CredentialTypeVault {
-		return m.saveSetup(nil)
+		return m.saveSetup(proof, nil)
 	}
 	if m.vaultUnencrypted() {
-		return m.withVaultPassphrase(m.finishSetupSave)
+		return m.withVaultPassphrase(func() tea.Cmd { return m.finishSetupSave(proof) })
 	}
 	if offerNeeded, err := manage.NeedsPassphraseOffer(m.secrets.Vault()); err != nil || !offerNeeded {
-		return m.saveSetup(nil)
+		return m.saveSetup(proof, nil)
 	}
-	m.openVaultOffer(
-		tVaultOfferTitle,
-		vaultFirstSecretHint(),
-		true,
-		func(offer vault.PassphraseFunc) tea.Cmd { return m.saveSetup(offer) },
+	m.openNewVaultOffer(
+		func(offer func(string) (string, error)) tea.Cmd { return m.saveSetup(proof, offer) },
 		func() tea.Cmd { m.screen = screenSummary; m.say(tr(tCancelled)); return nil },
 	)
 	return nil
@@ -49,7 +46,7 @@ func (m *Model) finishSetupSave() tea.Cmd {
 
 // saveSetup writes what the steps decided. The store may take its time, so the write runs as a command.
 // offer is asked for a passphrase only when the new credential's secret would be the vault's very first.
-func (m *Model) saveSetup(offer vault.PassphraseFunc) tea.Cmd {
+func (m *Model) saveSetup(proof manage.AdminProof, offer vault.PassphraseFunc) tea.Cmd {
 	w := m.wizard
 	candidate, built, plan, base := w.candidate, w.built, w.plan, w.base
 	w.saving = true
@@ -58,15 +55,8 @@ func (m *Model) saveSetup(offer vault.PassphraseFunc) tea.Cmd {
 	m.busy = tr(tPayloadSaving, plan.connection)
 	svc, previous := m.svc, m.cfg
 	return func() tea.Msg {
-		res, err := svc.SaveConnectionSetup(previous, built, base, plan.secrets, offer)
-		warning := res.Warning
-		if err == nil && res.Logged != "" {
-			if warning != "" {
-				warning += "; "
-			}
-			warning += res.Logged
-		}
-		return setupSavedMsg{cfg: candidate, name: plan.connection, err: err, warning: warning}
+		res, err := svc.SaveConnectionSetup(proof, previous, built, base, plan.secrets, offer)
+		return setupSavedMsg{proof: proof, cfg: candidate, name: plan.connection, err: err, warning: res.Logged}
 	}
 }
 
@@ -102,14 +92,14 @@ func (m *Model) setupSaved(msg setupSavedMsg) tea.Cmd {
 	// The new connection is approved unless its service trusts certificates nobody agreed to (see
 	// autoApprove); any other connection the same save newly opened, such as one sharing the service or
 	// credential just created, is approved alongside it.
-	sweep := m.autoApprove(w.before, msg.name)
+	sweep := m.autoApprove(msg.proof, w.before, msg.name)
 	if m.tester != nil {
 		m.addSaid(tr(tSetupPressTToTestIt))
 	}
 	// Where the secrets of a new credential now resolve from is what the lists and the next setup name.
 	cmds := []tea.Cmd{sweep, m.refreshSources(m.keyringQueries())}
 	if w.request != "" {
-		cmds = append(cmds, m.closeCreated(w.request, msg.name))
+		cmds = append(cmds, m.closeCreated(msg.proof, w.request, msg.name))
 	}
 	return tea.Batch(cmds...)
 }

@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -19,6 +18,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
@@ -51,7 +51,7 @@ func newCertWorld(t *testing.T, certs string) certWorld {
 	service.CACertificates = certs
 	mustNoError(t, cfg.SetService("wiki", service))
 	mustNoError(t, store.Save(cfg))
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	return certWorld{m: openApprovalModel(t, store, dir), store: store, dir: dir}
@@ -301,7 +301,7 @@ func TestCertificatesOfAServiceWithoutConnectionsAreAsked(t *testing.T) {
 		Effects: []config.Effect{config.EffectRead}}))
 	mustNoError(t, w.store.Save(cfg))
 	mustNoError(t, w.m.reloadConfig())
-	deliver(w.m, w.m.autoApprove(before, "first"))
+	deliver(w.m, w.m.autoApprove(managetest.Proof(t), before, "first"))
 	saved, _ := w.saved(t)
 	if saved.Services["nas"].CACertificates != certs || !isApproved(t, w.dir, certTrustPassphrase, saved, "first") {
 		t.Errorf("service %+v, status %q, want the first connection approved", saved.Services["nas"], w.m.said())

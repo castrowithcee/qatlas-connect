@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/castrowithcee/qatlas-connect/internal/manage/managetest"
 	"github.com/castrowithcee/qatlas-connect/internal/vault/vaulttest"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -342,7 +343,7 @@ func unlockedSettingsModel(t *testing.T) (*Model, *config.Store) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	mustNoError(t, newTestStore(t, filepath.Join(dir, "config.yaml")).Save(newTestConfig(t)))
 	m, store := newEncryptedVaultModel(t, dir, "hunter2", true)
-	m.startAdminSession()
+	startAdmin(t, m)
 	return m, store
 }
 
@@ -702,13 +703,13 @@ func TestApproveOnEncryptWarnsWhenTheConfigurationCannotBeRead(t *testing.T) {
 	store := newTestStore(t, path)
 	v := vault.New(dir)
 
-	if got := approveOnEncrypt(store, v); got != "" {
+	if got := approveOnEncrypt(managetest.Proof(t), store, v); got != "" {
 		t.Errorf("approveOnEncrypt() without a configuration = %q, want nothing", got)
 	}
 
 	mustNoError(t, os.MkdirAll(dir, 0o700))
 	mustNoError(t, os.WriteFile(path, []byte("connections: [unterminated"), 0o600))
-	got := approveOnEncrypt(store, v)
+	got := approveOnEncrypt(managetest.Proof(t), store, v)
 	if !strings.HasPrefix(got, "warning: no connection was approved") ||
 		!strings.Contains(got, "the configuration cannot be read") {
 		t.Errorf("approveOnEncrypt() = %q, want a warning that the configuration cannot be read", got)

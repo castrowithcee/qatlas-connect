@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -15,10 +16,9 @@ import (
 const connectionTestTimeout = 30 * time.Second
 
 // handleTestConnection runs this run's injected Tester (see New) for one saved connection, over the same
-// path internal/tui's own Connections section runs it: cfg.Resolve, the run's own resolver, and
-// Registry.TestConnection, all inside the Tester this package never builds itself (see
-// internal/cli/web.go's own connectionTester). It writes nothing, so it needs only withSessionGuard, not
-// withAdminGuard: an encrypted vault's admin approval protects what a mutation may do, not a read-only
+// path internal/tui's own Connections section runs it (manage.Service.TestConnection), which this package
+// gets as its Tester. It changes nothing but the invocation log, so it needs only withSessionGuard, not
+// withAdminProof: an encrypted vault's admin approval protects what a mutation may do, not a read-only
 // probe of a connection already saved. No retry is automatic; a person presses the button again for that.
 func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	if !s.credentialsReady(w) {
@@ -42,18 +42,26 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), connectionTestTimeout)
 	defer cancel()
-	class, err := s.tester(ctx, name)
+	class, warning, err := s.tester(ctx, name)
 	providerName := "the provider"
 	if metadata, found := cfg.ProviderMetadata(cfg.Services[conn.Service].Provider); found {
 		providerName = metadata.Name
 	}
-	s.renderConnectionResult(w, cfg, name, conn, "", testResultText(class, err, providerName, s.redact))
+	result := testResultText(class, err, providerName, s.redact)
+	if warning != "" {
+		result += " (" + warning + ")"
+	}
+	s.renderConnectionResult(w, cfg, name, conn, "", result)
 }
 
 // testResultText turns a Tester's own outcome into the one line the result page shows, redacted exactly
 // the way every other error this package displays is (see s.redact): never a secret, whatever the provider
 // answered with. The explanation of a failed class is provider.Explain, the same text internal/tui shows.
 func testResultText(class provider.Class, err error, providerName string, redact func(string) string) string {
+	var failed *provider.TestFailure
+	if errors.As(err, &failed) {
+		return fmt.Sprintf("Test failed (%s): %s", class, redact(failed.Text))
+	}
 	if err != nil {
 		return "Connection test could not run: " + redact(err.Error())
 	}

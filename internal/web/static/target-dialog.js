@@ -149,11 +149,12 @@
       if (!f.name || (f.type === "radio" && !f.checked)) {
         return;
       }
-      if (draftFields.indexOf(f.name) >= 0 || f.name.indexOf("envname_") === 0) {
+      if (draftFields.indexOf(f.name) >= 0 || f.name.indexOf("envname_") === 0 || f.name.indexOf("addr_") === 0) {
         p.append(f.name, f.value);
       }
     });
     p.append("csrf", csrf);
+    p.append("cfgver", root.dataset.cfgver || "");
     return p;
   }
 
@@ -189,6 +190,8 @@
       a.rel = "noopener";
       message.appendChild(a);
       message.appendChild(document.createTextNode(" or at the terminal, then try again."));
+    } else if (err.code === "configuration-changed") {
+      message.appendChild(document.createTextNode(" Reload the page."));
     } else if (err.code === "unsaved-secret") {
       message.appendChild(document.createTextNode(
         " Save the credential first and set up the connection with it, or type the " + noun + " in the field below."));

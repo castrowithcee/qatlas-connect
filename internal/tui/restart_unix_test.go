@@ -240,23 +240,6 @@ func TestUnsavedInputBlocksTheRestartUntilItIsDiscarded(t *testing.T) {
 	}
 }
 
-// An update whose later step failed keeps the editor open, so that its hint with the notice can be read.
-func TestAnUpdateWithANoticeDoesNotRestart(t *testing.T) {
-	m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
-	m.updater = newerRelease()
-	r := withRestart(t, m, true)
-	result := newerRelease().update
-	result.Notice = "a later step failed"
-	_, cmd := m.Update(updateDoneMsg{result: result})
-	deliver(m, cmd)
-	if r.command != nil {
-		t.Error("the editor restarted although the update left a notice")
-	}
-	if m.said() != m.restartHint() {
-		t.Errorf("status = %q, want the restart hint", m.said())
-	}
-}
-
 func TestTheRestartAfterAnUpdateWaitsForASelftest(t *testing.T) {
 	m, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
 	m.updater = newerRelease()

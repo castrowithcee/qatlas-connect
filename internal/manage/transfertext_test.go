@@ -8,7 +8,7 @@ import (
 
 func exportText(t *testing.T, w *transferWorld, opts *SecretExport) string {
 	t.Helper()
-	text, res, err := w.svc.ExportConfigText(ExportSelection{All: true, Defaults: true}, opts)
+	text, res, err := w.svc.ExportConfigText(grantedProof(t), ExportSelection{All: true, Defaults: true}, opts)
 	if err != nil || res.Path != "" {
 		t.Fatalf("ExportConfigText() = path %q, %v", res.Path, err)
 	}
@@ -74,7 +74,7 @@ func TestTextThatIsCutOffOrForeignIsRefused(t *testing.T) {
 func TestTextNeverHoldsPlainSecrets(t *testing.T) {
 	w := secretsWorld(t)
 	for _, opts := range []SecretExport{{}, {ExportPassphrase: asking("")}} {
-		if text, _, err := w.svc.ExportConfigText(ExportSelection{All: true}, &opts); err == nil || text != "" {
+		if text, _, err := w.svc.ExportConfigText(grantedProof(t), ExportSelection{All: true}, &opts); err == nil || text != "" {
 			t.Errorf("ExportConfigText() = %d characters, %v, want a refusal", len(text), err)
 		}
 	}

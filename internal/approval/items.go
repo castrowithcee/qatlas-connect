@@ -17,6 +17,8 @@ func ListItems(field string, s *vault.Scope) []string {
 		return s.Exclude
 	case FieldTools:
 		return s.Tools
+	case FieldTemporaryTools:
+		return TemporaryItems(s.TemporaryTools)
 	case FieldPaths:
 		return s.Paths
 	case FieldFiles:

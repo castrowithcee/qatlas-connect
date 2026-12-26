@@ -57,10 +57,11 @@ func (s *Service) priorApproval(d *decisionState, asked bool) PriorApproval {
 	return PriorClosed
 }
 
-// approveAccepted approves the accepted connection in the same step, unless prior says it was open. A
-// failure is no error of the decision: the connection then stays open under Approvals.
-func (s *Service) approveAccepted(ctx context.Context, saved *config.Config, name string, prior PriorApproval,
-	result *RequestDecisionResult) {
+// approveAccepted approves the accepted connection in the same step, unless prior or before, taken from the
+// configuration the decision started from, says it was open. A failure is no error of the decision: the connection
+// then stays open under Approvals.
+func (s *Service) approveAccepted(ctx context.Context, proof AdminProof, before ApprovalSnapshot,
+	saved *config.Config, name string, prior PriorApproval, result *RequestDecisionResult) {
 	if !s.encryptedVaultCredential(saved, name) {
 		return
 	}
@@ -73,22 +74,22 @@ func (s *Service) approveAccepted(ctx context.Context, saved *config.Config, nam
 		result.Approval = RequestApproval{State: ApprovalStaysOpen, Detail: "the vault is not unlocked here"}
 		return
 	}
-	res := ApproveAfterChange(ctx, s.vault(), ApprovalSnapshot{}, saved, name, ApprovalDirectOnly)
-	if res.Warning != "" {
-		result.Warnings = append(result.Warnings, s.redact(res.Warning))
-	}
+	res := ApproveAfterChange(proof, s.vault(), before, saved, name, ApprovalDirectNewlyOpened)
 	if slices.Contains(res.Approved, name) {
 		result.Approval = RequestApproval{State: ApprovalGranted}
 		return
 	}
 	detail := "the vault is not unlocked here"
 	switch {
+	case res.DirectNotOpen:
+		// Such as a credential with no secret in the vault yet: there is nothing an approval could release.
+		return
 	case res.CheckErr != nil:
 		detail = "the open approvals could not be read: " + res.CheckErr.Error()
 	case res.ApproveErr != nil:
 		detail = "approving failed: " + res.ApproveErr.Error()
 	case res.StayedOpen != "":
-		detail = res.StayReason
+		detail = res.StayReason.String()
 	}
 	result.Approval = RequestApproval{State: ApprovalStaysOpen, Detail: s.redact(detail)}
 }

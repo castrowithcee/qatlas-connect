@@ -217,7 +217,7 @@ defaults: {}
 	var stdout, stderr bytes.Buffer
 	opts := &Options{Input: strings.NewReader(`{"text":"private message"}`), Redactor: &redact.Redactor{}}
 	code := run(newRootCommand(opts, registry), opts,
-		[]string{"invoke", "fake.messages.send", "--connection", "alerts", "--confirm", "--config", cfg},
+		[]string{"invoke", "fake.messages.send", "--connection", "alerts", "--confirm", "--config", vaulted(t, registry, cfg)},
 		&stdout, &stderr)
 	if code != exitOK {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
@@ -292,7 +292,7 @@ defaults: {}
 	redactor.Add(canary)
 	opts := &Options{Input: strings.NewReader(`{"text":"private message"}`), Redactor: redactor}
 	code := run(newRootCommand(opts, registry), opts,
-		[]string{"invoke", "fake.messages.send", "--connection", "alerts", "--confirm", "--config", cfg},
+		[]string{"invoke", "fake.messages.send", "--connection", "alerts", "--confirm", "--config", vaulted(t, registry, cfg)},
 		&stdout, &stderr)
 	if code != exitRuntime || stdout.Len() != 0 {
 		t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
@@ -535,7 +535,8 @@ func TestOnlyATerminalCountsAsInteractive(t *testing.T) {
 
 // A provider that does not answer ends with the invoke's limit, as a timeout with the next step.
 func TestInvokeEndsAtItsLimitWithTheNextStep(t *testing.T) {
-	shortenInvokeTimeout(t, 50*time.Millisecond)
+	limit := callLimit(50 * time.Millisecond)
+	shortenInvokeTimeout(t, limit)
 	for name, tt := range map[string]struct {
 		fail func(ctx context.Context) error
 		want string
@@ -554,7 +555,7 @@ func TestInvokeEndsAtItsLimitWithTheNextStep(t *testing.T) {
 		},
 		"a bare context error": {
 			fail: func(ctx context.Context) error { return ctx.Err() },
-			want: "qconnect: timeout: the request did not finish within 50ms; check that the service answers, " +
+			want: "qconnect: timeout: the request did not finish within " + limit.String() + "; check that the service answers, " +
 				"then try again\n" + fallbackStep + "\n",
 		},
 	} {
@@ -566,7 +567,7 @@ func TestInvokeEndsAtItsLimitWithTheNextStep(t *testing.T) {
 			})
 			var stdout, stderr bytes.Buffer
 			opts := &Options{Input: strings.NewReader(""), Redactor: &redact.Redactor{},
-				Secrets: secret.NewWith(nil, nil, nil, nil)}
+				Secrets: callSecrets(path, nil)}
 			code := run(newRootCommand(opts, registry), opts,
 				[]string{"invoke", "fake.pages.get", "--connection", "primary", "--config", path}, &stdout, &stderr)
 

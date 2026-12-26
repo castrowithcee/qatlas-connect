@@ -52,7 +52,7 @@ func TestConnectionIsActiveUntilItsLimitAndRefusesAfterwards(t *testing.T) {
 	if only, err := core.Search(SearchRequest{Connection: "timed"}); err != nil || len(only.Operations) != 0 {
 		t.Errorf("Search(timed) = %+v, %v, want no tool", only, err)
 	}
-	if got := core.config.IdleWarning("timed"); got != "" {
+	if got := core.config.IdleWarning("timed", core.now()); got != "" {
 		t.Errorf("an expired connection warns: %s", got)
 	}
 }

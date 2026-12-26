@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,7 +37,7 @@ func newFindScene(t *testing.T) *findScene {
 	if _, err := v.SetUndoableWithID("reader", id, "token-id", "canary-token-id-71ac", nil); err != nil {
 		t.Fatalf("SetUndoableWithID() = %v", err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatalf("Approve() = %v", err)
 	}
 	return &findScene{store: store, dir: dir, cfg: cfg, v: v}

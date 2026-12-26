@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -81,10 +80,10 @@ type approvalSweepMsg struct {
 // once the write lands, and never carries a secret value.
 //
 // A certificate the person agreed to in this window counts for direct (see manage.Service.Agree).
-func (m *Model) autoApprove(before manage.ApprovalSnapshot, direct string) tea.Cmd {
+func (m *Model) autoApprove(proof manage.AdminProof, before manage.ApprovalSnapshot, direct string) tea.Cmd {
 	svc, v, cfg := m.svc, m.secrets.Vault(), m.cfg
 	return m.sweep(before, func() manage.ApprovalResult {
-		return svc.ApproveSaved(context.Background(), v, before, cfg, direct)
+		return svc.ApproveSaved(proof, v, before, cfg, direct)
 	})
 }
 
@@ -144,8 +143,6 @@ func approvalNote(res manage.ApprovalResult, redactor *redact.Redactor) approval
 	switch {
 	case res.ApproveErr != nil:
 		return approvalSweep{note + tr(tNoteApproveFailed, redactor.Apply(res.ApproveErr.Error())), true}
-	case res.Warning != "":
-		return approvalSweep{note + tr(tNoteWarning, res.Warning), true}
 	case len(res.Approved) > 0:
 		return approvalSweep{note + tr(tNoteApproved, len(res.Approved), strings.Join(res.Approved, ", ")), note != ""}
 	}

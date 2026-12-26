@@ -51,7 +51,7 @@ var updateSurfaces = map[string]func(t *testing.T, dir string, updater *selfupda
 func handoverServer(t *testing.T, dir string, key ssh.PublicKey) *vaultproc.Client {
 	t.Helper()
 	_, client := serveVaultInProcessWith(t, dir, vaultproc.ServerOptions{TrustedKeys: []ssh.PublicKey{key},
-		ConfigPath: configIn(dir)})
+		ConfigPath: configIn(dir), Version: "v3.0.0"})
 	return client
 }
 
@@ -107,6 +107,35 @@ func TestUpdatePreparesTheHandoverBeforeAndCommitsAfterTheReplacement(t *testing
 			}
 			if running(client) {
 				t.Error("the vault process still runs although its handover failed")
+			}
+		})
+	}
+}
+
+// An update that meets another one's prepared handover ends before it replaces the program, says so, and leaves
+// the vault process unlocked.
+func TestUpdateDuringAnotherOneChangesNothing(t *testing.T) {
+	for surface := range updateSurfaces {
+		t.Run(surface, func(t *testing.T) {
+			dir := encryptedVaultFixture(t, "")
+			signer := releasetest.NewSigner(t)
+			client := handoverServer(t, dir, signer.PublicKey())
+			other := signedReleaseUpdater(t, installedProgram(t), signer, signer.PublicKey(), func() {
+				run := runHandoverUpdate(t, surface, dir, signer, signer.PublicKey(), client)
+				if run.err == nil || run.updated || run.ranBefore || run.program != "old-program" {
+					t.Fatalf("run = %+v", run)
+				}
+				said := run.err.Error() + run.note
+				if !strings.Contains(said, "another update is already running") || !strings.Contains(said, "stays unlocked") ||
+					strings.Contains(said, "locked itself") {
+					t.Errorf("the update says %q", said)
+				}
+				if !running(client) {
+					t.Error("the vault process was locked")
+				}
+			})
+			if _, _, err := updateSurfaces[surface](t, dir, other); err != nil {
+				t.Fatal(err)
 			}
 		})
 	}

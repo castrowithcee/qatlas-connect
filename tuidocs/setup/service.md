@@ -13,6 +13,7 @@ A **service** is one instance of a system, for example the Nextcloud that runs o
 - With `(new service)`, two more rows appear:
   - `name`: a short name you choose, without spaces, such as `nas`. Other places refer to the service by it.
   - `base url`: the root address of the instance, with http or https and without /api, such as `https://nas.local`. If the provider has a usual address, it is filled in.
+  - A provider with server addresses adds, for each one, the server name, `port` and, where there is a choice, `encryption`. Type the name and port as your provider states them, never a whole address with `://`. A provider without a base url does not show that row.
 
 {save} checks the step and goes on to step 3. A name that exists already is refused, with the hint to choose that service in the first row instead. {back} returns to step 1.
 

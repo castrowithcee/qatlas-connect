@@ -53,7 +53,7 @@ func TestTUISecretsNeverAsksForTheVaultPassphrase(t *testing.T) {
 		t.Fatal("the vault passphrase was asked on this process's terminal")
 	}
 
-	// A second call to opts.resolver(), the way connectionTester reaches it from inside the editor's own
+	// A second call to opts.resolver(), the way connectionCheck reaches it from inside the editor's own
 	// test command, returns the very same instance: it stays free of the ask too.
 	again, err := opts.resolver()
 	if err != nil {

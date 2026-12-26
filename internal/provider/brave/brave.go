@@ -85,14 +85,11 @@ var probes = []probe{
 }
 
 // probeFor returns the probe of the first tool the connection offers: by its tools list when it has one,
-// otherwise by its read effect.
+// otherwise by its read effect, and in both cases by a temporary tool that runs.
 func probeFor(resolved *config.Resolved) (probe, bool) {
 	for _, candidate := range probes {
-		if resolved.Tools != nil {
-			if slices.Contains(resolved.Tools, candidate.tool) {
-				return candidate, true
-			}
-		} else if slices.Contains(resolved.Effects, config.EffectRead) {
+		if slices.Contains(resolved.ListedTools(), candidate.tool) ||
+			resolved.Tools == nil && slices.Contains(resolved.Effects, config.EffectRead) {
 			return candidate, true
 		}
 	}

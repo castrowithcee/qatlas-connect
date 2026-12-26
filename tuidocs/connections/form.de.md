@@ -18,7 +18,7 @@ Dieses Formular bearbeitet eine Connection. Eine **Connection** verbindet einen 
 - Service und Credential: wähle aus denen, die du hast.
 - Targets: `Targets` und `Pfade`, siehe die Seiten zu Targets und Pfaden.
 - Tools: `Profil` und `Tools`, siehe die Seite zu den Tools.
-- Zugriff: `Zugriff`, `Effects` und `Blockiert`, siehe die Seite zu den Tools.
+- Zugriff: `Zugriff`, `Effects` und `Blockiert`, siehe die Seite zu den Tools, und `Auf Zeit`, siehe die Seite über Tools auf Zeit.
 - Erweitert: `Uploads` und `Downloads` nennen lokale Verzeichnisse, deren Dateien die Tools lesen oder schreiben dürfen, und `Weitergabe` listet die Payload-Secrets, die ihre Tools weitergeben dürfen. Er bleibt zu, solange er nichts enthält.
 
 ## Einen geänderten Namen speichern

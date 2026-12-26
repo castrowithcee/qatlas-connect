@@ -3,6 +3,7 @@ package tui
 import (
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
@@ -24,8 +25,8 @@ func keepUnlockedField(on bool) field {
 
 // askKeepUnlocked opens the question with the warning before the setting that keeps the vault unlocked is
 // written: turning it on writes nothing until it is answered yes.
-func (m *Model) askKeepUnlocked(next shownSettings) tea.Cmd {
-	m.keepConfirm = &next
+func (m *Model) askKeepUnlocked(proof manage.AdminProof, next shownSettings) tea.Cmd {
+	m.keepConfirm, m.keepProof = &next, proof
 	m.screen = screenConfirm
 	m.clearMessages()
 	return nil
@@ -55,10 +56,11 @@ func (m *Model) answerConfirmQuestion(act action) tea.Cmd {
 	if next == nil {
 		return m.answerConfirm(act)
 	}
-	m.keepConfirm, m.screen = nil, screenForm
+	proof := m.keepProof
+	m.keepConfirm, m.keepProof, m.screen = nil, manage.AdminProof{}, screenForm
 	if act != actYes {
 		m.say(tr(tCancelled))
 		return nil
 	}
-	return m.writeVaultSettings(*next)
+	return m.writeVaultSettings(proof, *next)
 }

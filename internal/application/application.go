@@ -57,14 +57,15 @@ type Core struct {
 	invokeClient *invokelog.ClientInfo
 	requests     *accessrequest.Queue
 	late         lateWrites
+	delegation   delegation
 
-	// clock supplies the time a connection's active_until is judged at; time.Now unless a test replaces it.
+	// clock supplies the time active_until and temporary tools are judged at; time.Now unless a test replaces it.
 	clock func() time.Time
 	// forwardCheck is what discovery asks about a released forward credential; nil asks secrets.
 	forwardCheck ForwardCheck
 }
 
-// now is the time the connections' active_until limits are judged at.
+// now is the time active_until limits and temporary tools are judged at.
 func (c *Core) now() time.Time {
 	if c.clock == nil {
 		return time.Now()
@@ -72,7 +73,7 @@ func (c *Core) now() time.Time {
 	return c.clock()
 }
 
-// SetClock replaces the clock the core judges a connection's active_until by; nil restores the system clock.
+// SetClock replaces the clock the core judges active_until and temporary tools by; nil restores the system clock.
 func (c *Core) SetClock(clock func() time.Time) { c.clock = clock }
 
 // New returns an application core over one validated configuration. Until SetProjects names the projects
@@ -618,9 +619,10 @@ const (
 	// ToolsAllPermitted: no tools list; every tool of the connection's effects, except a tool that
 	// requires an allow-list.
 	ToolsAllPermitted = "all-permitted"
-	// ToolsListed: a tools list; only the tools it names by ID or covers by prefix.
+	// ToolsListed: a tools list; only the tools it names by ID or covers by prefix, or an empty one while a
+	// temporary tool runs.
 	ToolsListed = "listed"
-	// ToolsNone: an explicitly empty tools list; no tool at all.
+	// ToolsNone: an explicitly empty tools list and no temporary tool; no tool at all.
 	ToolsNone = "none"
 )
 
@@ -653,6 +655,9 @@ type ConnectionSummary struct {
 	State string `json:"state,omitempty"`
 	// ActiveUntil is the instant the connection stops being active, as RFC 3339 in UTC; absent without a limit.
 	ActiveUntil string `json:"active_until,omitempty"`
+	// TemporaryTools are the tools the connection offers only until an end, on top of Effects and Tools; absent
+	// while none runs.
+	TemporaryTools []TemporaryToolRef `json:"temporary_tools,omitempty"`
 	// Files names the local directories the connection releases, per direction; absent when none.
 	Files *FilesRef `json:"files,omitempty"`
 	// ForwardSecrets lists the forward credentials the connection releases as reference arguments, never
@@ -752,22 +757,16 @@ func (c *Core) Connections(provider string, unusable func(*config.Resolved) erro
 				effects = append(effects, string(permission))
 			}
 		}
-		tools := ToolsAllPermitted
-		switch {
-		case connection.Tools != nil && len(connection.Tools) == 0:
-			tools = ToolsNone
-		case connection.Tools != nil:
-			tools = ToolsListed
-		}
+		temporary := temporaryRefs(connection, now)
 		summary := ConnectionSummary{
 			Name: name, ID: connection.ID, Provider: owner, Description: connection.Description,
-			Effects: strings.Join(effects, " "), Tools: tools, Files: filesRef(connection.Files),
+			Effects: strings.Join(effects, " "), Tools: toolsShape(connection, temporary), Files: filesRef(connection.Files),
 			ForwardSecrets: c.forwardRefs(name, unusable != nil),
 		}
 		if summary.State = c.connectionState(name, now); summary.State == StateInvalid {
-			summary.Description = ""
+			summary.Description, temporary = "", nil
 		}
-		summary.ActiveUntil = connection.ActiveUntilCanonical()
+		summary.ActiveUntil, summary.TemporaryTools = connection.ActiveUntilCanonical(), temporary
 		if len(reasons) > 0 {
 			reason := reasons[name]
 			summary.Unusable = &reason
@@ -1121,6 +1120,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 	start := time.Now()
 	// Measured before an empty argument object is filled in below, so the log counts what the caller sent.
 	reqBytes := int64(len(request.Arguments))
+	c.delegation.reqBytes = reqBytes
 	var descriptor capability.Descriptor
 	var resolved *config.Resolved
 	defer func() { c.logInvoke(request, reqBytes, response, descriptor, resolved, start, err) }()
@@ -1196,10 +1196,12 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 			c.lateReplacedAudit(requestID, descriptor.ID, resolved.Name)
 		})
 	}
-	value, err := c.callHandler(secret.WithoutPassphrasePrompt(handlerCtx), handler, resolved, request.Arguments)
-	if err != nil {
-		return InvokeResponse{}, mapLocalFileError(descriptor, err)
-	}
+	return c.dispatch(secret.WithoutPassphrasePrompt(handlerCtx), handler, descriptor, resolved, request, secretRefs)
+}
+
+// respond makes the response of a call from what its handler returned.
+func (c *Core) respond(descriptor capability.Descriptor, resolved *config.Resolved, request InvokeRequest,
+	value any) (InvokeResponse, error) {
 	normalized, err := normalize(value)
 	if err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)
@@ -1230,6 +1232,7 @@ func (c *Core) Invoke(ctx context.Context, request InvokeRequest) (response Invo
 func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeResponse,
 	descriptor capability.Descriptor, resolved *config.Resolved, start time.Time, err error) {
 	if c.invokeLog == nil {
+		c.dropAnswer()
 		return
 	}
 	fields := requestedNames(request)
@@ -1247,21 +1250,26 @@ func (c *Core) logInvoke(request InvokeRequest, reqBytes int64, response InvokeR
 	if resolved != nil {
 		fields.Connection, fields.ConnectionID = resolved.Name, resolved.ID
 	}
-	if warning := InvokeLogWarning(c.invokeLog.Append(fields)); warning != "" {
+	if warning := InvokeLogWarning(c.appendEntry(fields)); warning != "" {
 		c.writeAuditText(warning)
 	}
 }
 
 // InvokeLogWarning is the warning line for the error of an invocation log Append, or "" where it succeeded.
-// An *invokelog.UnsignedError means the entry was written without a check value.
+// An *invokelog.UnsignedError means the entry was written without a check value, an *invokelog.RetentionError
+// that it was written and an expired day file is left.
 func InvokeLogWarning(err error) string {
 	var unsigned *invokelog.UnsignedError
+	var retention *invokelog.RetentionError
 	switch {
 	case err == nil:
 		return ""
 	case errors.As(err, &unsigned):
 		return fmt.Sprintf("qconnect: warning: the invocation log entry was written without a check value: %v",
 			unsigned.Err)
+	case errors.As(err, &retention):
+		return fmt.Sprintf("qconnect: warning: the invocation log entry was written, but expired log files could "+
+			"not be removed: %v", retention.Err)
 	}
 	return fmt.Sprintf("qconnect: warning: could not write the invocation log: %v", err)
 }
@@ -1339,8 +1347,12 @@ func newRequestID() (string, error) {
 	return hex.EncodeToString(value[:]), nil
 }
 
-// writeOutcome completes event with how the call ended and writes it.
+// writeOutcome completes event with how the call ended and writes it, unless the vault process, which ran the
+// call, already did.
 func (c *Core) writeOutcome(event auditEvent, err *error) {
+	if c.delegation.told {
+		return
+	}
 	event.Result, event.Time = auditResult(*err), time.Now().UTC()
 	c.writeAudit(event)
 }
@@ -1495,7 +1507,11 @@ func (c *Core) connection(name string) (*config.Resolved, error) {
 	if _, ok := c.config.Connections[name]; !ok {
 		return nil, c.unknownConnection(name)
 	}
-	return c.config.ResolveForApproval(name, "")
+	resolved, err := c.config.ResolveForApproval(name, "")
+	if err == nil {
+		c.config.ApplyRunningTools(resolved, c.now())
+	}
+	return resolved, err
 }
 
 // connectionRefs is the described form of connectionNames: the same routes in the same order, each with

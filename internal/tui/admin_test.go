@@ -238,7 +238,7 @@ func TestAdminSessionIdlesOutAndKeysRenewIt(t *testing.T) {
 
 	// A key press while the session is active renews its idle deadline: simulate it having almost expired,
 	// then press an unrelated key and confirm it is back to nearly the full timeout.
-	m.admin.Grant(2 * time.Second)
+	grantAdmin(t, m, 2*time.Second)
 	press(t, m, "down")
 	if remaining := m.AdminSessionRemaining(); remaining < 5*time.Minute {
 		t.Fatalf("AdminSessionRemaining() = %v after a key press, want it renewed close to the full timeout",
@@ -561,8 +561,9 @@ func TestAdminTimeoutLockedUntilProofThenStored(t *testing.T) {
 		t.Fatalf("admin timeout of a locked vault before the proof = %v, want 0", got)
 	}
 
-	mustNoError(t, manage.VerifyAdmin(m.secrets.Vault(), "hunter2"))
-	m.handleAdminVerified(adminVerifiedMsg{back: m.screen, action: func() tea.Cmd { return nil }})
+	proof, err := manage.VerifyAdmin(m.secrets.Vault(), "hunter2")
+	mustNoError(t, err)
+	m.handleAdminVerified(adminVerifiedMsg{proof: proof, back: m.screen, action: func(manage.AdminProof) tea.Cmd { return nil }})
 	if got := m.adminTimeout(); got != 7*time.Minute {
 		t.Fatalf("admin timeout after the proof = %v, want the stored 7m, not the configured 1h", got)
 	}

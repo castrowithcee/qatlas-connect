@@ -99,7 +99,7 @@ func newRenameWorldWith(t *testing.T, text string) renameWorld {
 	if _, err := v.Unlock(renamePassphrase); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := approval.Approve(context.Background(), cfg, v, nil); err != nil {
+	if _, err := approval.Approve(cfg, v, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := v.CreateToken("helper", []string{"vault-wiki"}, nil); err != nil {
@@ -130,7 +130,7 @@ func (w renameWorld) rename(t *testing.T, kind, old, name string, approve bool) 
 	if err != nil {
 		t.Fatalf("PlanRename() = %v", err)
 	}
-	res, err := w.svc.Rename(context.Background(), plan)
+	res, err := w.svc.Rename(context.Background(), grantedProof(t), plan)
 	if err != nil {
 		t.Fatalf("Rename() = %v", err)
 	}
@@ -396,7 +396,7 @@ func TestRenameRollsTheVaultBackWhenTheCommitFails(t *testing.T) {
 				}
 				return save(cfg)
 			}
-			_, err = w.svc.Rename(context.Background(), plan)
+			_, err = w.svc.Rename(context.Background(), grantedProof(t), plan)
 			switch failure {
 			case "write error":
 				if err == nil || !strings.Contains(err.Error(), "disk full") {
@@ -475,14 +475,14 @@ func TestRenameNeedsAnUnlockedVault(t *testing.T) {
 	if err != nil || !plan.VaultUnread || plan.Approval != "" {
 		t.Fatalf("PlanRename() = %+v, %v, want the vault reported unread", plan, err)
 	}
-	if _, err := w.svc.Rename(context.Background(), plan); !errors.Is(err, vault.ErrNotUnlocked) {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); !errors.Is(err, vault.ErrNotUnlocked) {
 		t.Errorf("Rename() = %v, want vault.ErrNotUnlocked", err)
 	}
 	plan, err = w.svc.PlanRename(RenameService, "wiki", "wiki-eu", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.svc.Rename(context.Background(), plan); !errors.Is(err, vault.ErrNotUnlocked) {
+	if _, err := w.svc.Rename(context.Background(), grantedProof(t), plan); !errors.Is(err, vault.ErrNotUnlocked) {
 		t.Errorf("Rename(service) = %v, want vault.ErrNotUnlocked", err)
 	}
 	if after := files(t, w.dir); !reflect.DeepEqual(after, before) {

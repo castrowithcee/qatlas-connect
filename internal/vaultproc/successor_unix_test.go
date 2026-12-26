@@ -25,7 +25,8 @@ func runSuccessorHelper(spec helperSpec) int {
 	if err != nil {
 		return 2
 	}
-	opts := ServeOptions{ConfigPath: spec.ConfigPath, Successor: true, TrustedKeys: []ssh.PublicKey{key}}
+	opts := ServeOptions{ConfigPath: spec.ConfigPath, Successor: true, TrustedKeys: []ssh.PublicKey{key},
+		Execute: handOut}
 	if err := Serve(context.Background(), opts); err != nil {
 		return 1
 	}
@@ -123,9 +124,9 @@ func TestSuccessorTakesTheVaultOverFromAnEarlierFormat(t *testing.T) {
 	if status.Update != vault.UpdateHandover {
 		t.Errorf("the successor reports the update setting %q, want handover", status.Update)
 	}
-	value, found, err := client.Get(ctx, "wiki", "token", tv.scope)
+	value, found, err := usedSecret(t, client, "wiki", "token", tv.scope)
 	if err != nil || !found || value != testSecret {
-		t.Fatalf("Get() from the successor = %q, %v, %v", value, found, err)
+		t.Fatalf("the secret of the successor = %q, %v, %v", value, found, err)
 	}
 	if err := client.Lock(ctx); err != nil {
 		t.Fatalf("Lock() = %v", err)

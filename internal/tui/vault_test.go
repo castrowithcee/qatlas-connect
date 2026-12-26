@@ -285,7 +285,7 @@ func TestVaultWriteIsAsyncAndNotDoubleTriggered(t *testing.T) {
 
 	m, err := buildModel(store, nil, blocking, nil)
 	mustNoError(t, err)
-	m.startAdminSession()
+	startAdmin(t, m)
 	addVaultCredential(t, m, "reader")
 	openSectionByName(t, m, sectionCredentials)
 	press(t, m, "enter")

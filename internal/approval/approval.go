@@ -1,16 +1,15 @@
 // Package approval decides which connections an encrypted vault hands a vault credential's secret to. A
 // connection is approved for its scope as it is configured at that moment (see vault.Scope); any later
-// change of its endpoint, further addresses, provider, effects, targets, tools list, paths, files, forward credentials with
+// change of its endpoint, further addresses, provider, effects, targets, tools list, temporary tools, paths, files, forward credentials with
 // their fields, state, or credential entry leaves it
 // open until a person approves it again. The approvals themselves live inside the encrypted vault.
 //
 // Every function here reads or writes the approvals of a vault unlocked in this process and never asks for
 // a passphrase: making sure the person at hand may approve at all, and unlocking the vault for it, is up to
-// the caller. Every change is handed to a running vault process, the way every other vault change is.
+// the caller.
 package approval
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -22,7 +21,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // The fields of a scope, as a FieldChange names them.
@@ -39,6 +37,8 @@ const (
 	FieldForward     = "forward"
 	FieldState       = "state"
 	FieldActiveUntil = "active until"
+	// FieldTemporaryTools lists the temporary tools with their ends (see TemporaryItems).
+	FieldTemporaryTools = "temporary tools"
 	// FieldCACertificates lists the SHA-256 digests of the service's extra CA certificates.
 	FieldCACertificates = "certificates"
 	// FieldServiceAccount is the service account a token credential impersonates. No form shows it, so a
@@ -100,7 +100,7 @@ func Printable(s string) string {
 // FieldChange is one field of a connection's scope that differs from what was approved, each side written as
 // a person reads it. It never holds a secret.
 //
-// A list field (effects, targets, tools, paths, files, forward) that stays a list on both sides also
+// A list field (effects, targets, tools, temporary tools, paths, files, forward) that stays a list on both sides also
 // carries what the change means: Added is what is newly asked for, Removed what falls away, and Kept what
 // stays, each sorted. A change between a mode and a list - tools "(every tool of its effects)" and a
 // list, paths "(every project)" and a list, files "(no local files)" and a list - and every single-value
@@ -492,11 +492,18 @@ func DirectApprovable(change Change) bool {
 		return false
 	}
 	if change.New {
-		return true
+		// Nothing here tells an entry a person just set from one that was in the file already.
+		return len(change.After.TemporaryTools) == 0
 	}
 	for _, f := range change.Fields {
 		switch f.Field {
 		case FieldEffects, FieldTargets, FieldExclude, FieldTools, FieldState, FieldActiveUntil:
+		case FieldTemporaryTools:
+			// A save drops expired entries by itself. More may have come into the file unseen: only a caller that
+			// knows what was open before the save can release it.
+			if len(f.Added) > 0 {
+				return false
+			}
 		case FieldCredential:
 			if strings.HasSuffix(f.After, " (stored anew)") {
 				return false
@@ -513,20 +520,18 @@ func DirectApprovable(change Change) bool {
 var ErrUnknownConnection = errors.New("the connection does not read a secret stored in the vault")
 
 // Approve approves the named connections of cfg as they are configured now, or every open one when names is
-// empty, in the vault unlocked in this process, and hands the new approvals to a running vault process. It
-// returns the names it approved, sorted, and a warning for a vault process that could not take them, "" when
-// there is none to tell. A name that does not read a vault credential the vault holds an entry for fails
-// with ErrUnknownConnection, before anything is written.
-func Approve(ctx context.Context, cfg *config.Config, v *vault.Vault, names []string) (approved []string,
-	warning string, err error) {
+// empty, in the vault unlocked in this process. It returns the names it approved, sorted. A name that does not
+// read a vault credential the vault holds an entry for fails with ErrUnknownConnection, before anything is
+// written.
+func Approve(cfg *config.Config, v *vault.Vault, names []string) (approved []string, err error) {
 	current, err := candidates(cfg, v)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if len(names) == 0 {
 		report, err := Pending(cfg, v)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		for _, change := range report.Open {
 			names = append(names, change.Connection)
@@ -537,7 +542,7 @@ func Approve(ctx context.Context, cfg *config.Config, v *vault.Vault, names []st
 	for _, name := range names {
 		c, ok := current[name]
 		if !ok {
-			return nil, "", fmt.Errorf("connection %s: %w", name, ErrUnknownConnection)
+			return nil, fmt.Errorf("connection %s: %w", name, ErrUnknownConnection)
 		}
 		if seen[name] {
 			continue
@@ -547,46 +552,19 @@ func Approve(ctx context.Context, cfg *config.Config, v *vault.Vault, names []st
 		approved = append(approved, name)
 	}
 	if len(scopes) == 0 {
-		return nil, "", nil
+		return nil, nil
 	}
 	if err := v.ApproveConnections(scopes, ConnectionIDs(cfg)); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	sort.Strings(approved)
-	return approved, Sync(ctx, v), nil
+	return approved, nil
 }
 
 // Revoke removes the approvals of the named connections, most often the stale ones Pending reports, from the
-// vault unlocked in this process, and hands the change to a running vault process. It returns how many it
-// removed and a warning as Approve does.
-func Revoke(ctx context.Context, v *vault.Vault, names []string) (removed int, warning string, err error) {
-	removed, err = v.Revoke(names)
-	if err != nil || removed == 0 {
-		return removed, "", err
-	}
-	return removed, Sync(ctx, v), nil
-}
-
-// Sync hands the approvals of the vault unlocked in this process to the vault process that holds it
-// unlocked, so it checks every later access against them. A platform without a vault process, or none
-// running, needs nothing said and returns "". Any other failure returns a warning that names the way out and
-// never a secret: the vault itself already holds the change.
-func Sync(ctx context.Context, v *vault.Vault) string {
-	if !vaultproc.Supported || v == nil {
-		return ""
-	}
-	bindings, err := v.Bindings()
-	if err != nil {
-		return ""
-	}
-	err = vaultproc.SyncChange(ctx, v, func(ctx context.Context, client *vaultproc.Client) error {
-		return client.Bind(ctx, bindings)
-	})
-	if err == nil {
-		return ""
-	}
-	return fmt.Sprintf("the vault holds the approvals, but the vault process that holds it unlocked could not "+
-		"take them and still checks with the approvals it held before: %s; %s", err, secret.VaultProcessRemedy(err))
+// vault unlocked in this process. It returns how many it removed.
+func Revoke(v *vault.Vault, names []string) (removed int, err error) {
+	return v.Revoke(names)
 }
 
 func sortedKeys[V any](m map[string]V) []string {

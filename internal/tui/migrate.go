@@ -6,7 +6,6 @@
 package tui
 
 import (
-	"context"
 	"errors"
 	"os"
 	"sort"
@@ -21,7 +20,6 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/secret"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 	"github.com/castrowithcee/qatlas-connect/internal/vaultmigrate"
-	"github.com/castrowithcee/qatlas-connect/internal/vaultproc"
 )
 
 // vaultActionMigrate is the vault form's action that carries credentials.yaml into the vault; see
@@ -32,6 +30,8 @@ const vaultActionMigrate = "migrate"
 // screens ask about it: an overview to confirm before anything is written, and afterwards whether to delete
 // the file. Nothing in it is a secret value: only credential and role names ever reach a screen.
 type migratePlan struct {
+	// proof is that of the check the plan was made after.
+	proof          manage.AdminProof
 	file           *secret.File
 	plan           []vaultmigrate.Entry
 	switched       []string
@@ -92,16 +92,17 @@ func (m *Model) startVaultMigrate() tea.Cmd {
 		return m.startVaultCurrentPassphrase(
 			tMigratePassphraseTitle,
 			tr(tMigratePassphraseHint),
-			func(current string) tea.Cmd {
-				return m.planVaultMigrate(entries, func(string) (string, error) { return current, nil })
+			func(proof manage.AdminProof, current string) tea.Cmd {
+				return m.planVaultMigrate(proof, entries, func(string) (string, error) { return current, nil })
 			},
 		)
 	}
-	return m.requireAdmin(func() tea.Cmd { return m.planVaultMigrate(entries, nil) })
+	return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.planVaultMigrate(proof, entries, nil) })
 }
 
 // planVaultMigrateMsg carries vaultmigrate.Plan's outcome back into the event loop.
 type planVaultMigrateMsg struct {
+	proof manage.AdminProof
 	// visit is the visit of the vault form the plan was started from (see Model.vaultVisit).
 	visit          int
 	plan           []vaultmigrate.Entry
@@ -113,7 +114,7 @@ type planVaultMigrateMsg struct {
 // planVaultMigrate runs vaultmigrate.Plan as a command: resolving a switched credential's keyring role may
 // reach the platform store, and reading what the vault already holds may have to decrypt it, neither of
 // which belongs on the event loop.
-func (m *Model) planVaultMigrate(entries map[string]map[string]string, readCurrent vault.PassphraseFunc) tea.Cmd {
+func (m *Model) planVaultMigrate(proof manage.AdminProof, entries map[string]map[string]string, readCurrent vault.PassphraseFunc) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		m.fail = tr(tVaultNone)
@@ -126,7 +127,7 @@ func (m *Model) planVaultMigrate(entries map[string]map[string]string, readCurre
 	m.screen = screenForm
 	return func() tea.Msg {
 		plan, switched, storeUnsureFor, err := vaultmigrate.Plan(cfg, secrets, v, entries, readCurrent)
-		return planVaultMigrateMsg{visit: visit, plan: plan, switched: switched, storeUnsureFor: storeUnsureFor,
+		return planVaultMigrateMsg{proof: proof, visit: visit, plan: plan, switched: switched, storeUnsureFor: storeUnsureFor,
 			err: err}
 	}
 }
@@ -149,7 +150,7 @@ func (m *Model) handlePlannedVaultMigrate(msg planVaultMigrateMsg) tea.Cmd {
 		}
 		return nil
 	}
-	m.migrate = &migratePlan{file: m.secrets.Plaintext(), plan: msg.plan, switched: msg.switched,
+	m.migrate = &migratePlan{proof: msg.proof, file: m.secrets.Plaintext(), plan: msg.plan, switched: msg.switched,
 		storeUnsureFor: msg.storeUnsureFor}
 	m.migratePlanConfirm = true
 	m.screen = screenConfirm
@@ -211,11 +212,8 @@ func (m *Model) beginVaultMigrateWrite() tea.Cmd {
 	if state != vault.StateAbsent {
 		return m.runVaultMigrateWrite(nil)
 	}
-	m.openVaultOffer(
-		tVaultOfferTitle,
-		vaultFirstSecretHint(),
-		true,
-		func(offer vault.PassphraseFunc) tea.Cmd {
+	m.openNewVaultOffer(
+		func(offer func(string) (string, error)) tea.Cmd {
 			m.screen = screenForm
 			return m.runVaultMigrateWrite(offer)
 		},
@@ -237,11 +235,10 @@ type vaultMigrateWrittenMsg struct {
 	err     error
 }
 
-// runVaultMigrateWrite writes the confirmed plan into the vault, hands it on to a vault process where one
-// runs, verifies it back, and switches every affected credential to type vault in a clone of the current
-// configuration: exactly what package vaultmigrate does for 'qconnect vault migrate' too. It runs as a
-// command: writing may do the scrypt work of the vault's very first secret, and verifying may have to read
-// it back.
+// runVaultMigrateWrite writes the confirmed plan into the vault, verifies it back, and switches every
+// affected credential to type vault in a clone of the current configuration: exactly what package vaultmigrate
+// does for 'qconnect vault migrate' too. It runs as a command: writing may do the scrypt work of the vault's very
+// first secret, and verifying may have to read it back.
 func (m *Model) runVaultMigrateWrite(offer vault.PassphraseFunc) tea.Cmd {
 	p := m.migrate
 	v := m.secrets.Vault()
@@ -254,41 +251,21 @@ func (m *Model) runVaultMigrateWrite(offer vault.PassphraseFunc) tea.Cmd {
 	m.screen = screenForm
 	return func() tea.Msg {
 		var warning string
-		err := vaultmigrate.Write(v, cfg, p.plan, offer, vaultMigrateSync(svc, &warning))
+		err := manage.WriteMigration(p.proof, v, cfg, p.plan, offer)
 		if err == nil {
 			err = vaultmigrate.Verify(v, p.plan)
 		}
 		if err == nil {
-			err = vaultmigrate.SwitchCredentials(store, cfg, base, p.switched)
+			err = manage.SwitchMigrated(p.proof, v, store, cfg, base, p.switched)
 			if err == nil {
-				if logged := svc.RecordConnections(previous, cfg); logged != "" {
-					if warning != "" {
-						warning += "; "
-					}
-					warning += logged
+				var logErr error
+				if warning, logErr = svc.RecordConnections(p.proof, previous, cfg); logErr != nil {
+					// The migration is written; what keeps the log from being written is only a warning.
+					warning = "warning: " + logErr.Error()
 				}
 			}
 		}
 		return vaultMigrateWrittenMsg{cfg: cfg, warning: warning, err: err}
-	}
-}
-
-// vaultMigrateSync hands the entries a migrate action just wrote on to a vault process that holds the
-// vault unlocked outside this run, exactly the way 'qconnect vault migrate' does for the same plan, through the
-// same manage.Service.SyncVaultProcess every other vault write in this editor uses: a process that
-// cannot be reached at all, is not running, or this platform runs none, needs nothing said. Any other
-// failure is worth a warning, written to *warning rather than printed, since this editor has no terminal of
-// its own to print to: the vault already holds the change and keeps it.
-func vaultMigrateSync(svc *manage.Service, warning *string) vaultmigrate.Sync {
-	return func(plan []vaultmigrate.Entry) {
-		*warning = svc.SyncVaultProcess(context.Background(), func(ctx context.Context, client *vaultproc.Client) error {
-			for _, p := range plan {
-				if err := client.Set(ctx, p.Name, p.Role, p.Value); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
 	}
 }
 

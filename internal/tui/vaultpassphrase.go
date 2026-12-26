@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
 )
 
@@ -17,7 +18,7 @@ func (m *Model) startVaultChangePassphrase() tea.Cmd {
 	return m.startVaultCurrentPassphrase(
 		tVaultCurrentTitle,
 		tr(tVaultCurrentHintNew),
-		m.startVaultNewPassphrase,
+		func(_ manage.AdminProof, current string) tea.Cmd { return m.startVaultNewPassphrase(current) },
 	)
 }
 
@@ -27,17 +28,18 @@ type vaultPassphraseVerifiedMsg struct {
 	// visit is the visit of the vault form the passphrase was typed in (see Model.vaultVisit).
 	visit      int
 	passphrase string
+	proof      manage.AdminProof
 	err        error
 	title      textID
 	hint       string
-	next       func(passphrase string) tea.Cmd
+	next       func(manage.AdminProof, string) tea.Cmd
 }
 
 // startVaultCurrentPassphrase asks for the vault's current passphrase and verifies it asynchronously, since
 // that decrypts key.age, before calling next with it. A wrong passphrase reopens this very prompt with the
 // error shown, instead of moving on to ask for a new passphrase that would only be typed for nothing; esc
 // still cancels back to the vault form, unchanged, at any point. It is how 'change passphrase' starts.
-func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func(string) tea.Cmd) tea.Cmd {
+func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func(manage.AdminProof, string) tea.Cmd) tea.Cmd {
 	m.openVaultOffer(title, hint, false,
 		func(offer vault.PassphraseFunc) tea.Cmd {
 			current, _ := offer("")
@@ -54,7 +56,7 @@ func (m *Model) startVaultCurrentPassphrase(title textID, hint string, next func
 // verifyVaultPassphrase checks current against the vault's key.age, without unlocking or changing anything
 // else (see vault.Vault.VerifyPassphrase), as a command so the scrypt work it does never runs on the event
 // loop; vaultBusy blocks a second vault write, or another such offer, from starting before it is done.
-func (m *Model) verifyVaultPassphrase(current string, title textID, hint string, next func(string) tea.Cmd) tea.Cmd {
+func (m *Model) verifyVaultPassphrase(current string, title textID, hint string, next func(manage.AdminProof, string) tea.Cmd) tea.Cmd {
 	v := m.secrets.Vault()
 	if v == nil {
 		m.fail = tr(tVaultNone)
@@ -64,7 +66,8 @@ func (m *Model) verifyVaultPassphrase(current string, title textID, hint string,
 	m.busy = tr(tBusyVerifying)
 	visit := m.vaultVisit
 	return func() tea.Msg {
-		return vaultPassphraseVerifiedMsg{visit: visit, passphrase: current, err: v.VerifyPassphrase(current),
+		proof, err := manage.VerifyPassphrase(v, current)
+		return vaultPassphraseVerifiedMsg{visit: visit, passphrase: current, proof: proof, err: err,
 			title: title, hint: hint, next: next}
 	}
 }
@@ -91,8 +94,8 @@ func (m *Model) handleVaultPassphraseVerified(msg vaultPassphraseVerifiedMsg) te
 		m.fail = m.redactor.Apply(msg.err.Error())
 		return nil
 	}
-	m.startAdminSession()
-	return msg.next(msg.passphrase)
+	m.startAdminSession(msg.proof)
+	return msg.next(msg.proof, msg.passphrase)
 }
 
 func (m *Model) startVaultNewPassphrase(current string) tea.Cmd {
@@ -126,8 +129,7 @@ func (m *Model) runVaultChangePassphrase(current, newPassphrase string) tea.Cmd 
 		// unlocked with it would keep the vault open regardless, so it is locked first, the way 'qconnect
 		// vault passphrase' already does.
 		note := svc.LockVaultProcess(context.Background(), "", unlockAgain)
-		return vaultActionMsg{
-			action: vaultActionPassphrase, err: v.ChangePassphrase(current, newPassphrase), procNote: note,
-		}
+		proof, err := manage.ChangePassphrase(v, current, newPassphrase)
+		return vaultActionMsg{action: vaultActionPassphrase, proof: proof, err: err, procNote: note}
 	}
 }

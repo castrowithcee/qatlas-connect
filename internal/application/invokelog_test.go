@@ -118,6 +118,23 @@ func TestInvokeLogFailureDoesNotChangeTheOutcome(t *testing.T) {
 	}
 }
 
+func TestInvokeLogWarningSaysWhetherTheEntryWasWritten(t *testing.T) {
+	cause := errors.New("cause")
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{nil, ""},
+		{cause, "could not write the invocation log: cause"},
+		{&invokelog.UnsignedError{Err: cause}, "was written without a check value: cause"},
+		{&invokelog.RetentionError{Err: cause}, "was written, but expired log files could not be removed: cause"},
+	} {
+		if got := InvokeLogWarning(tc.err); !strings.HasSuffix(got, tc.want) || (got == "") != (tc.want == "") {
+			t.Errorf("InvokeLogWarning(%v) = %q, want it to end with %q", tc.err, got, tc.want)
+		}
+	}
+}
+
 // TestInvokeLogsMCPClientInfo confirms the MCP client's name and version, once installed with
 // SetInvokeLog, reach the entry.
 func TestInvokeLogsMCPClientInfo(t *testing.T) {

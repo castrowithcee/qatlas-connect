@@ -87,7 +87,7 @@ func TestEndReplacedLeavesNoSocketOfTheReplacedVaultProcess(t *testing.T) {
 	}
 	replaced := vaultproctest.Start(t, dir, "", vaultproctest.Answer("replaced"))
 
-	if pid, err := vaultproc.EndReplaced(t.Context(), client, vaultproc.ErrReplaced); err != nil || pid != replaced.PID {
+	if pid, err := vaultproc.EndReplaced(t.Context(), client); err != nil || pid != replaced.PID {
 		t.Fatalf("EndReplaced() = %d, %v, want %d", pid, err, replaced.PID)
 	}
 	if _, err := os.Lstat(client.Path()); !errors.Is(err, fs.ErrNotExist) {

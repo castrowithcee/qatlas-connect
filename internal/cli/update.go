@@ -35,9 +35,6 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 			"It also refreshes qconnect.1 in the same prefix. On Windows the installation is\n" +
 			"<prefix>\\bin\\qconnect.exe: the running file is renamed to qconnect.exe.old, the new one takes its place\n" +
 			"(the old one is put back should that fail), and qconnect.exe.old is removed at the next start or update.\n" +
-			"Until the next major release the former name qatlas stays an alias beside qconnect, a link on Linux\n" +
-			"and macOS and a copy on Windows, and is replaced along with it; an installation still called qatlas\n" +
-			"gets qconnect beside it, at its first start or update.\n" +
 			"Running 'qconnect mcp', 'qconnect tui' and 'qconnect web' keep running the old version until they are\n" +
 			"restarted or reconnected.\n" +
 			"At a terminal, update shows how much of the archive has downloaded. A slow download goes on as\n" +
@@ -250,7 +247,7 @@ func rollbackTo(c *cobra.Command, opts *Options, reg *capability.Registry, updat
 		}
 	}
 	result, err := svc.Rollback(c.Context(), client, prepared, check, restore)
-	printNote(c, noteWithNotice(replacement.finish(), result))
+	printNote(c, replacement.finish())
 	if result.Updated && restore {
 		fmt.Fprintf(c.ErrOrStderr(), "qconnect: the configuration was restored from the backup %s; the configuration "+
 			"it replaced is saved in the backups directory\n", check.Offer.Name)
@@ -288,7 +285,7 @@ func replaceProgram(c *cobra.Command, opts *Options, updater *selfupdate.Client,
 	}
 	result, err := install(client)
 	endProgress()
-	printNote(c, noteWithNotice(replacement.finish(), result))
+	printNote(c, replacement.finish())
 	return result, err
 }
 
@@ -334,7 +331,9 @@ type vaultReplacement struct {
 func (r *vaultReplacement) hooked(base *selfupdate.Client) *selfupdate.Client {
 	c := *base
 	c.BeforeReplace = func(ctx context.Context, release selfupdate.Release) error {
-		r.before(ctx, release)
+		if err := r.before(ctx, release); err != nil {
+			return err
+		}
 		if base.BeforeReplace != nil {
 			return base.BeforeReplace(ctx, release)
 		}
@@ -349,19 +348,24 @@ func (r *vaultReplacement) hooked(base *selfupdate.Client) *selfupdate.Client {
 	return &c
 }
 
+// errUpdateRunning ends an update that meets another one between its preparation and its handover. Going on
+// could put another program in place than the one the vault process verified, which would lock the vault.
+var errUpdateRunning = errors.New("another update is already running, this one changed nothing; the vault stays " +
+	"unlocked")
+
 const unlockAgain = "run 'qconnect vault unlock' to unlock the vault again"
 
 // before prepares the handover, or locks the vault process. The update behaviour lock and a rollback take
 // the machine key away as 'qconnect vault lock' does; a lock only because no handover is possible keeps it,
-// so the next call opens the vault again.
-func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Release) {
+// so the next call opens the vault again. Its only error is errUpdateRunning, which ends the update.
+func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Release) error {
 	r.note, r.handover = "", nil
 	if !vaultProcessSupported {
-		return
+		return nil
 	}
 	v, err := vaultOf(r.opts)
 	if err != nil || v == nil {
-		return
+		return nil
 	}
 	why, keyNote := "before qconnect was replaced", ""
 	if r.lock || release.Rollback {
@@ -379,21 +383,24 @@ func (r *vaultReplacement) before(ctx context.Context, release selfupdate.Releas
 		})
 		switch {
 		case errors.Is(err, vaultproc.ErrNotRunning):
-			return
+			return nil
+		case errors.Is(err, vaultproc.ErrHandoverBusy):
+			return errUpdateRunning
 		case errors.Is(err, vaultproc.ErrHandover):
 			r.note = "qconnect: the vault process did not hand the vault over and locked itself; " + unlockAgain
-			return
+			return nil
 		case err == nil && behaviour == vault.UpdateHandover:
 			r.handover = handover
-			return
+			return nil
 		case err == nil:
 			// The vault process locked itself, as the update behaviour lock says.
 			r.note = joinNotes("qconnect: the vault process was locked as the update behaviour says, before "+
 				"qconnect was replaced; "+unlockAgain, removeMachineKeyAfterLock(ctx, v, client))
-			return
+			return nil
 		}
 	}
 	r.note = joinNotes(lockVaultProcess(ctx, r.opts, v, why, unlockAgain), keyNote)
+	return nil
 }
 
 // after hands the vault over once the program is replaced.
@@ -422,14 +429,6 @@ func (r *vaultReplacement) finish() string {
 		r.note = "qconnect: the vault process locked itself because the new program did not take the vault over; " + unlockAgain
 	}
 	return r.note
-}
-
-// noteWithNotice adds the notice of an installation whose later steps failed to what the replacement said.
-func noteWithNotice(note string, result selfupdate.Result) string {
-	if result.Notice == "" {
-		return note
-	}
-	return joinNotes(note, "qconnect: "+result.Notice)
 }
 
 // confirmUpdate asks whether to install latest, naming what it does to running processes. A failure to

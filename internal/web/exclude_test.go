@@ -164,7 +164,7 @@ func TestTargetListMarksExcludableEntries(t *testing.T) {
 	src := bookTargetSource(entries, nil)
 	src.Browses = func(id string) bool { return id == "excluder" }
 	s.svc = s.svc.WithTargetSource(src)
-	form := excludeForm("excluder", "ex.read", url.Values{"kind": {"repo"}})
+	form := excludeForm("excluder", "ex.read", url.Values{"kind": {"repo"}, "cfgver": draftForm(s)["cfgver"]})
 	rec := s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, form)
 	var got targetListResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
@@ -179,7 +179,7 @@ func TestTargetListMarksExcludableEntries(t *testing.T) {
 	}
 	// A provider that declares no exclusions marks nothing.
 	s.svc = s.svc.WithTargetSource(bookTargetSource([]config.TargetEntry{{Target: "shelf/a", Name: "A", Kind: "shelf"}}, nil))
-	rec = s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, draftForm())
+	rec = s.postForm(t, targetListPath, s.addr, cookie, "http://"+s.addr, csrf, draftForm(s))
 	got = targetListResponse{}
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got.Entries) != 1 || got.Entries[0].Excludable {
 		t.Fatalf("book entries = %+v (%v), want none excludable", got.Entries, err)

@@ -24,7 +24,7 @@ func outdatedExport(t *testing.T, targets []string) string {
 		t.Fatal(err)
 	}
 	out := filepath.Join(t.TempDir(), "outdated.yaml")
-	if _, err := newTransferWorld(t, string(text)).svc.ExportConfig(ExportSelection{All: true}, out); err != nil {
+	if _, err := newTransferWorld(t, string(text)).svc.ExportConfig(grantedProof(t), ExportSelection{All: true}, out); err != nil {
 		t.Fatalf("ExportConfig() = %v", err)
 	}
 	return out
@@ -42,7 +42,7 @@ func TestImportKeepsTheMarkOfOutdatedTargets(t *testing.T) {
 			if e := entry(plan, ImportConnections, "wiki"); !outdated(e.Faults) {
 				t.Errorf("faults of the plan = %v, want %s", e.Faults, config.CodeTargetsOutdated)
 			}
-			if _, err := dst.svc.ApplyImport(plan); err != nil {
+			if _, err := dst.svc.ApplyImport(grantedProof(t), plan); err != nil {
 				t.Fatalf("ApplyImport() = %v", err)
 			}
 			got := dst.load()

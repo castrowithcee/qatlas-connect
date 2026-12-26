@@ -3,6 +3,7 @@ package imapsmtp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"sort"
 	"strings"
@@ -20,11 +21,15 @@ const (
 	maxAttributeText = 32
 )
 
+// maxStatusFolders bounds the STATUS requests of a listing on a server without LIST-STATUS.
+const maxStatusFolders = 50
+
 // Folder is one folder of the bound mailbox.
 type Folder struct {
 	Name       string   `json:"name"`
 	Delimiter  string   `json:"delimiter,omitempty"`
 	Attributes []string `json:"attributes,omitempty"`
+	Messages   *uint32  `json:"messages,omitempty"` // only with Variant.ManageFolders
 }
 
 // FoldersPage is the folder listing of the bound mailbox.
@@ -43,10 +48,24 @@ func (s *Service) InvokeFoldersList(ctx context.Context, resolved *config.Resolv
 	return client.ListFolders(ctx)
 }
 
+// InvokeFoldersListCounted is InvokeFoldersList with the number of messages of each folder.
+func (s *Service) InvokeFoldersListCounted(ctx context.Context, resolved *config.Resolved, secrets *secret.Resolver,
+	red *redact.Redactor, _ json.RawMessage) (any, error) {
+	client, err := s.Open(ctx, resolved, secrets, red)
+	if err != nil {
+		return nil, err
+	}
+	return client.listFolders(ctx, true)
+}
+
 // ListFolders runs IMAP LIST and keeps only folders the connection's scope allows. With a folder allow-list
 // each listed name is asked for by itself and then its subfolders, so no other folder name is requested from
 // the server; every answer is filtered locally again.
 func (c *Client) ListFolders(ctx context.Context) (*FoldersPage, error) {
+	return c.listFolders(ctx, false)
+}
+
+func (c *Client) listFolders(ctx context.Context, counted bool) (*FoldersPage, error) {
 	const op = "list folders"
 	conn, err := c.connect(ctx, op)
 	if err != nil {
@@ -54,7 +73,11 @@ func (c *Client) ListFolders(ctx context.Context) (*FoldersPage, error) {
 	}
 	defer conn.close()
 
-	all, err := c.listScope(conn, op)
+	var options *imap.ListOptions
+	if counted && conn.client.Caps().Has(imap.CapListStatus) {
+		options = &imap.ListOptions{ReturnStatus: &imap.StatusOptions{NumMessages: true}}
+	}
+	all, err := c.listScope(conn, op, options)
 	if err != nil {
 		return nil, err
 	}
@@ -76,17 +99,48 @@ func (c *Client) ListFolders(ctx context.Context) (*FoldersPage, error) {
 		page.Folders = append(page.Folders, byName[name])
 	}
 	page.Count = len(page.Folders)
+	if counted && options == nil {
+		if err := c.countFolders(conn, op, page.Folders); err != nil {
+			return nil, err
+		}
+	}
 	return page, nil
 }
 
+// countFolders asks STATUS for the first selectable folders. A folder the server does not count stays without.
+func (c *Client) countFolders(conn *session, op string, folders []Folder) error {
+	asked := 0
+	for i, folder := range folders {
+		if asked >= maxStatusFolders {
+			break
+		}
+		if slices.ContainsFunc(folder.Attributes, func(attr string) bool {
+			return strings.EqualFold(attr, string(imap.MailboxAttrNoSelect))
+		}) {
+			continue
+		}
+		asked++
+		status, err := conn.client.Status(folder.Name, &imap.StatusOptions{NumMessages: true}).Wait()
+		var refused *imap.Error
+		if errors.As(err, &refused) && refused.Type == imap.StatusResponseTypeNo {
+			continue
+		}
+		if err != nil {
+			return c.service.failure(op, err)
+		}
+		folders[i].Messages = status.NumMessages
+	}
+	return nil
+}
+
 // listScope asks the server for every folder, or for each folder target and its subfolders.
-func (c *Client) listScope(conn *session, op string) ([]*imap.ListData, error) {
+func (c *Client) listScope(conn *session, op string, options *imap.ListOptions) ([]*imap.ListData, error) {
 	patterns := []string{"*"}
 	if !c.scope.unrestricted() {
 		patterns = append(slices.Clone(c.scope.folders), c.scope.children...)
 	}
 	collect := func(pattern string) ([]*imap.ListData, error) {
-		listed, err := conn.client.List("", pattern, nil).Collect()
+		listed, err := conn.client.List("", pattern, options).Collect()
 		if err != nil {
 			return nil, c.service.failure(op, err)
 		}
@@ -128,6 +182,9 @@ func (c *Client) visibleFolders(all []*imap.ListData) map[string]Folder {
 			continue
 		}
 		folder := Folder{Name: name}
+		if data.Status != nil {
+			folder.Messages = data.Status.NumMessages
+		}
 		if data.Delim != 0 {
 			folder.Delimiter = clean(string(data.Delim), 1)
 		}
