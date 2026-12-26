@@ -532,7 +532,12 @@ func TestTheCredentialStepNamesTheRecipientInSight(t *testing.T) {
 	if m.wizard.step != stepCredential {
 		t.Fatalf("step %d, want the credential", m.wizard.step)
 	}
+	focusField(t, m, "credential")
+	selectChoice(t, m, newCredential)
 	spec, _ := m.kitFormSpec()
+	if !slices.ContainsFunc(spec.Fields, func(f kittui.FormField) bool { return f.Section == kittui.SectionID(secAdvanced) }) {
+		t.Fatal("the step for a new credential has no advanced section")
+	}
 	var found []kittui.FormField
 	for _, f := range spec.Fields {
 		if f.ID == kitRecipientID || f.ID == kitRecipientFirstID {
