@@ -17,8 +17,8 @@ func (v *Vault) ReadBack() error {
 // PlainFileName is the file that holds the secrets of a vault without a passphrase.
 const PlainFileName = plainFile
 
-// EncryptedFileNames are the other files a vault keeps at the top of its directory, the key file of the
-// machine key apart.
+// EncryptedFileNames are the other files a vault keeps at the top of its directory, the key files of the
+// machine key and the recovery key apart.
 func EncryptedFileNames() []string {
 	return []string{secretsFile, keyFile, recipientFile, bridgeFile, previousFile, approvalsFile, tokensFile,
 		settingsFile}

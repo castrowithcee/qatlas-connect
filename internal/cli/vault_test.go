@@ -508,7 +508,7 @@ func TestVaultMigrateCLI(t *testing.T) {
 	if !strings.Contains(stdout, "migrated 2 entries") || !strings.Contains(stdout, "removed") {
 		t.Errorf("stdout = %q, want the outcome reported", stdout)
 	}
-	if stderr != "" {
+	if stderr != noRecoveryKeyNote+"\n" {
 		t.Errorf("stderr = %q, want no keyring warning: the store held nothing", stderr)
 	}
 
@@ -809,7 +809,7 @@ func TestVaultMigrateCarriesOverAKeyringOnlyRole(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
 	}
-	if stderr != "" {
+	if stderr != noRecoveryKeyNote+"\n" {
 		t.Errorf("stderr = %q, want no warning: the store answered", stderr)
 	}
 	if !strings.Contains(stdout, "migrated 2 entries") {
@@ -839,7 +839,7 @@ func TestVaultMigrateKeyringWinsOverPlaintextForTheSameRole(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, exitOK, stderr)
 	}
-	if stderr != "" {
+	if stderr != noRecoveryKeyNote+"\n" {
 		t.Errorf("stderr = %q, want no warning: the store answered", stderr)
 	}
 	if !strings.Contains(stdout, "migrated 2 entries") {
@@ -1471,11 +1471,11 @@ func TestVaultStatusObjectStateAndFieldsForEachProcessCase(t *testing.T) {
 		wantFields []string
 	}{
 		{"locked", vault.Status{State: vault.StateLocked, Entries: -1}, vaultProcessState{State: "none"},
-			"locked", []string{"state", "entries", "pending", "process"}},
+			"locked", []string{"state", "entries", "pending", "recovery_key", "process"}},
 		{"locked with a running vault process", vault.Status{State: vault.StateLocked, Entries: -1}, running,
-			"unlocked", []string{"state", "entries", "pending", "process", "pid", "locks_at"}},
+			"unlocked", []string{"state", "entries", "pending", "recovery_key", "process", "pid", "locks_at"}},
 		{"unlocked", vault.Status{State: vault.StateUnlocked, Entries: 2}, vaultProcessState{State: "none"},
-			"unlocked", []string{"state", "entries", "pending", "process"}},
+			"unlocked", []string{"state", "entries", "pending", "recovery_key", "process"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
