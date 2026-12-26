@@ -1,7 +1,7 @@
 ---
 title: Vault
 order: 6
-keywords: [vault, passphrase, encrypt, lock, unlock, state, secrets, protection, vault process]
+keywords: [vault, passphrase, recovery key, encrypt, lock, unlock, state, secrets, protection, vault process]
 screens: [settings/vault]
 ---
 # Vault
@@ -25,6 +25,7 @@ The **vault** is a folder beside the configuration that holds your **secrets**, 
 
 - `encrypt`: sets the missing passphrase and keeps every secret.
 - `change passphrase`: asks for the current one, then for a new one.
+- `create recovery key`, `replace recovery key`, `remove recovery key`: manage the key for a forgotten passphrase. The row above shows whether there is one.
 - `migrate credentials.yaml`: moves secrets out of the readable file of an earlier version. The row appears only when there is such a file. No secret is read from that file, so the Overview names this step while the file holds entries.
 
 The rows below are the settings, explained on the next page.

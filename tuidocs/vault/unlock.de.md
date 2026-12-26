@@ -13,7 +13,7 @@ Tippe die Passphrase des Tresors. Angezeigt wird davon nichts.
 - {enter} entsperrt den Tresor. Ab dann können Agents jede Connection nutzen, die du freigegeben hast, ohne dich zu fragen, bis der Tresor wieder gesperrt ist. Außerdem beginnt die **Admin-Sitzung**: Eine Zeit lang kannst du in diesem Fenster ändern, ohne die Passphrase erneut einzugeben.
 - {back} bricht ab. Der Tresor bleibt gesperrt.
 
-Eine falsche Passphrase ändert nichts, und du kannst sie erneut tippen. Du kannst es beliebig oft versuchen, aber die Passphrase lässt sich nicht zurücksetzen.
+Eine falsche Passphrase ändert nichts, und du kannst sie erneut tippen. Du kannst es beliebig oft versuchen. Hast du sie vergessen, legst du mit {next} und deinem Wiederherstellungsschlüssel eine neue fest. Ohne diesen Schlüssel bietet die Frage keinen Ausweg.
 
 Brich ab, wenn du dich nur umsehen willst oder nichts änderst, was ein Secret braucht. Die meisten Bildschirme gehen auch bei gesperrtem Tresor.
 

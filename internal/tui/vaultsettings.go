@@ -41,6 +41,8 @@ func vaultActionDone(action string) string {
 		return tr(tVaultDonePassphrase)
 	case vaultActionCreate:
 		return tr(tVaultDoneCreate)
+	case vaultActionRemoveKey:
+		return tr(tRecoveryRemoved)
 	}
 	return ""
 }
@@ -100,6 +102,7 @@ func (m *Model) vaultFields() []field {
 	case vault.StateLocked, vault.StateUnlocked:
 		fields = append(fields,
 			vaultActionField(vaultActionPassphrase, "change passphrase", tr(tVaultPassphraseHint), tr(tVaultPassphraseDetail)))
+		fields = append(fields, m.recoveryKeyFields()...)
 	}
 
 	if len(m.legacyEntries()) > 0 {
@@ -309,6 +312,8 @@ func (m *Model) runVaultActionField(action string) tea.Cmd {
 		return m.startVaultEncrypt()
 	case vaultActionPassphrase:
 		return m.startVaultChangePassphrase()
+	case vaultActionMakeKey, vaultActionReplaceKey, vaultActionRemoveKey:
+		return m.startRecoveryKeyAction(action)
 	case vaultActionMigrate:
 		return m.startVaultMigrate()
 	}
@@ -382,6 +387,8 @@ func (m *Model) handleVaultAction(msg vaultActionMsg) tea.Cmd {
 		m.busy = ""
 	}
 
+	// The action may have unlocked the vault in this window.
+	m.noteWindowKey()
 	// Encrypting changes which settings apply, whether or not the action then proves admin.
 	m.RefreshAdminTimeout()
 	if msg.err != nil {

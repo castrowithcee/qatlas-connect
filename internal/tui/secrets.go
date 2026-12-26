@@ -417,7 +417,7 @@ func (m *Model) openVaultOffer(title textID, hint string, twice bool,
 	m.dropQuestion()
 	m.vaultOffer = &vaultOffer{twice: twice, title: title, hint: hint,
 		resume: resume, cancel: cancel}
-	m.screen = screenVaultOffer
+	m.screen, m.canReset = screenVaultOffer, !twice && m.hasRecoveryKey()
 	m.clearMessages()
 }
 
@@ -440,6 +440,8 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 		o.first = ""
 		m.vaultOffer = nil
 		return cancel()
+	case actNext:
+		return m.openReset()
 	case actEnter:
 		typed := m.takeInput()
 		m.clearMessages()
@@ -560,7 +562,7 @@ func (m *Model) vaultOfferAsk() ask {
 	if o.confirming {
 		q.title, q.question = tVaultConfirmTitle, tr(tVaultConfirmHint)
 	}
-	return q
+	return m.withReset(q)
 }
 
 func joinSources(sources []secret.Source) string {

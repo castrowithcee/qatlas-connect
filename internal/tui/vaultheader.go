@@ -251,7 +251,7 @@ type vaultUnlockPrompt struct {
 func (m *Model) openVaultUnlockPrompt(back screen) {
 	m.dropQuestion()
 	m.vaultUnlock = &vaultUnlockPrompt{back: back}
-	m.screen = screenVaultUnlock
+	m.screen, m.canReset = screenVaultUnlock, m.hasRecoveryKey()
 	m.clearMessages()
 }
 
@@ -263,6 +263,8 @@ func (m *Model) answerVaultUnlock(act action) tea.Cmd {
 		m.vaultUnlock = nil
 		m.screen = u.back
 		m.say(tr(tCancelled))
+	case actNext:
+		return m.openReset()
 	case actEnter:
 		if m.vaultBusy {
 			// The scrypt work of an earlier attempt on this very dialog is still running.
@@ -290,7 +292,7 @@ func (m *Model) vaultUnlockAsk() ask {
 	if m.vaultUnlock.note != "" {
 		q.details = []kittui.DialogLine{{Text: m.vaultUnlock.note}}
 	}
-	return q
+	return m.withReset(q)
 }
 
 // vaultUnlockHint explains what answering the 'ctrl+l' unlock dialog does besides unlocking the vault

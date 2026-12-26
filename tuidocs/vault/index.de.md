@@ -1,6 +1,6 @@
 ---
 title: Tresor
-keywords: [Tresor, Passphrase, verschlüsseln, sperren, entsperren, Zustand, Secrets, Schutz, Tresor-Prozess]
+keywords: [Tresor, Passphrase, Wiederherstellungsschlüssel, verschlüsseln, sperren, entsperren, Zustand, Secrets, Schutz, Tresor-Prozess]
 ---
 # Tresor
 
@@ -23,6 +23,7 @@ Der **Tresor** ist ein Ordner neben der Konfiguration, der deine **Secrets** ent
 
 - `Verschlüsseln`: setzt die fehlende Passphrase und behält alle Secrets.
 - `Passphrase ändern`: fragt nach der aktuellen und dann nach einer neuen.
+- `Schlüssel anlegen`, `Schlüssel ersetzen`, `Schlüssel entfernen`: verwalten den Wiederherstellungsschlüssel für eine vergessene Passphrase. Die Zeile darüber zeigt, ob es einen gibt.
 - `credentials.yaml migrieren`: holt Secrets aus der lesbaren Datei einer früheren Version. Die Zeile gibt es nur, wenn eine solche Datei da ist. Aus dieser Datei wird kein Secret gelesen. Solange sie Einträge hat, nennt die Übersicht diesen Schritt.
 
 Die Zeilen darunter sind die Einstellungen, erklärt auf der nächsten Seite.
