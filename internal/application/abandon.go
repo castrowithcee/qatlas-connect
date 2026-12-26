@@ -74,9 +74,13 @@ func (c *Core) run(ctx context.Context, handler capability.Handler, resolved *co
 		}
 	}()
 	ctx, bodyPanicked := provider.WatchBodies(ctx)
+	ctx, proxyIgnored := provider.WatchIgnoredProxy(ctx)
 	value, err := handler(ctx, resolved, c.secrets, c.redactor, arguments)
 	if bodyPanicked() {
 		return handled{err: provider.ErrPanicked}
+	}
+	if proxyIgnored() {
+		err = provider.NameIgnoredProxy(err)
 	}
 	return handled{value, err}
 }

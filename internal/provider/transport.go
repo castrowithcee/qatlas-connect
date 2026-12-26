@@ -64,14 +64,15 @@ func roundTripper(rt http.RoundTripper, trust Trust) http.RoundTripper {
 
 // trustTransport decides per request whom it trusts. A request that may carry a secret of an encrypted
 // vault trusts the operating system's certificates, never one SSL_CERT_FILE or SSL_CERT_DIR names, and as
-// http it never goes through a proxy (see proxyFor). The CA certificates of a service count only for
-// requests to an address of that service. Every other request goes through Go's default transport, but one of a
-// call with proxy settings of its own (see WithProxy) never does.
+// http it never goes through a proxy; for https the settings of the vault may decide which (see proxyFor). The CA
+// certificates of a service count only for requests to an address of that service. Every other request goes through
+// Go's default transport, but one of a call with proxy settings of its own (see WithProxy) never does.
 type trustTransport struct{ sealed bool }
 
 func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = guardBody(req)
 	sealed, roots := trustFor(req.Context(), Trust{Sealed: t.sealed}, req.URL)
+	req, failure := watchProxy(req, sealed)
 	rt, err := transportFor(req, sealed, roots)
 	if err != nil {
 		if req.Body != nil {
@@ -80,7 +81,7 @@ func (t trustTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	resp, err := membudget.RoundTrip(req, rt)
-	return resp, markIgnored(req.Context(), sealed, err)
+	return resp, markIgnored(req.Context(), sealed, failure(err))
 }
 
 func transportFor(req *http.Request, sealed bool, roots []*x509.Certificate) (http.RoundTripper, error) {

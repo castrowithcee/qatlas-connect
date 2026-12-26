@@ -59,16 +59,15 @@ func newVaultSettingsCommand(opts *Options) *cobra.Command {
 	cmd.Flags().Int("retention-days", 0, "days of the invocation log to keep")
 	cmd.Flags().Bool("keep-unlocked", false, "open the vault with a machine key after a restart until it is locked; "+
 		"--keep-unlocked=false turns it off")
+	addProxyFlags(cmd)
 	return cmd
 }
 
 func runVaultSettings(c *cobra.Command, opts *Options) error {
 	flags := c.Flags()
-	probe := vault.DefaultSettings()
-	setting := applySettingFlags(flags, &probe)
-	// Invalid values are refused before the passphrase is asked for.
-	if err := probe.Validate(); setting && err != nil {
-		return &UsageError{err}
+	setting, err := checkSettingFlags(flags)
+	if err != nil {
+		return err
 	}
 	proof, err := requireAdmin(opts)
 	if err != nil {
@@ -106,8 +105,8 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 	}
 	shown := current
 	applySettingFlags(flags, &current)
-	if current.KeepUnlocked && !shown.KeepUnlocked && !confirmKeepUnlocked(c) {
-		return &UsageError{errKeepUnlockedDeclined}
+	if err := acceptSettings(c, shown, current); err != nil {
+		return err
 	}
 	note, err := vaultService(opts, nil, v).SetVaultSettings(contextOrBackground(c.Context()), proof, v, shown, current,
 		"because the vault is no longer kept unlocked",
@@ -123,9 +122,39 @@ func runVaultSettings(c *cobra.Command, opts *Options) error {
 	return nil
 }
 
+// checkSettingFlags reports whether a setting flag was given and refuses, before the passphrase is asked for,
+// a flag this system does not have and a value that is invalid on its own.
+func checkSettingFlags(flags *pflag.FlagSet) (bool, error) {
+	if err := refuseProxyFlags(flags); err != nil {
+		return false, err
+	}
+	probe := vault.DefaultSettings()
+	setting := applySettingFlags(flags, &probe)
+	// Exceptions given alone belong to the proxy the vault already holds, unknown until it is read.
+	if flags.Changed("proxy-exceptions") && !flags.Changed("proxy") {
+		probe.Proxy = "http://proxy.invalid"
+	}
+	if err := probe.Validate(); setting && err != nil {
+		return false, &UsageError{err}
+	}
+	return setting, nil
+}
+
+// acceptSettings refuses a combination of values that cannot be stored and asks before the vault is newly kept
+// unlocked.
+func acceptSettings(c *cobra.Command, shown, next vault.Settings) error {
+	if err := next.Validate(); err != nil {
+		return &UsageError{err}
+	}
+	if next.KeepUnlocked && !shown.KeepUnlocked && !confirmKeepUnlocked(c) {
+		return &UsageError{errKeepUnlockedDeclined}
+	}
+	return nil
+}
+
 // applySettingFlags sets in s every setting a flag was given for and reports whether there was one.
 func applySettingFlags(flags *pflag.FlagSet, s *vault.Settings) bool {
-	set := false
+	set := applyProxyFlags(flags, s)
 	for _, name := range []string{"idle-timeout", "max-unlock", "admin-timeout", "retention-days", "keep-unlocked"} {
 		if !flags.Changed(name) {
 			continue
@@ -151,4 +180,5 @@ func printSettings(c *cobra.Command, s vault.Settings) {
 	fmt.Fprintf(c.OutOrStdout(), "idle timeout: %s\nmax unlock: %s\nadmin timeout: %s\nretention days: %d\n"+
 		"keep unlocked: %s\n", vault.FormatTimeout(s.IdleTimeout), vault.FormatTimeout(s.MaxUnlock),
 		vault.FormatTimeout(s.AdminTimeout), s.RetentionDays, keepUnlockedText(s.KeepUnlocked))
+	printProxySettings(c, s)
 }

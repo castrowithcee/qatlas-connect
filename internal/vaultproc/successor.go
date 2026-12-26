@@ -58,6 +58,8 @@ type succession struct {
 	// whole is the vault as a handover found it, for the calls that take their secrets only after it. It is dropped
 	// once the successor serves and no such call is left.
 	whole *document
+	// settings are those of the vault as whole is it, for the same calls (see CallSecrets.RequestSettings).
+	settings vault.Settings
 	// renewals holds, by the name of a credential, who may renew it.
 	renewals map[string]*renewal
 }
@@ -105,7 +107,7 @@ func (s *succession) take(call *CallSecrets, d *document, name string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if d == nil {
-		d = s.whole
+		d, call.settings = s.whole, s.settings
 	}
 	c := s.calls[call]
 	if c == nil || c.taken || d == nil {
@@ -139,7 +141,7 @@ func (s *succession) dropWhole() {
 		}
 	}
 	s.whole.wipe()
-	s.whole = nil
+	s.whole, s.settings = nil, vault.Settings{}
 }
 
 // reading runs fn with what the call kept. A call that kept nothing found a vault it could not read.
@@ -233,6 +235,7 @@ func (s *succession) busy(name string) (bool, error) {
 
 // keep reads the vault for the calls that take their secrets only after the handover that begins now.
 func (s *succession) keep(vaultDir string, key *kitvault.Key) {
+	settings := requestSettings(vaultDir, key)
 	for range 3 {
 		contents, state, err := vault.ReadContents(vaultDir, key)
 		if err != nil {
@@ -240,7 +243,7 @@ func (s *succession) keep(vaultDir string, key *kitvault.Key) {
 		}
 		s.mu.Lock()
 		s.whole.wipe()
-		s.whole = documentOf(contents.Secrets, contents.Bindings)
+		s.whole, s.settings = documentOf(contents.Secrets, contents.Bindings), settings
 		s.mu.Unlock()
 		// A refresh token stored meanwhile may have missed whole.
 		if now, err := vault.FilesStateOf(vaultDir); err == nil && now == state {
@@ -255,7 +258,7 @@ func (s *succession) forget() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.whole.wipe()
-	s.whole = nil
+	s.whole, s.settings = nil, vault.Settings{}
 }
 
 // handedOver ends the waits, since a successor serves the vault now.
@@ -293,6 +296,7 @@ func (s *CallSecrets) Take(renewal string) error {
 	}
 	calls := s.process.succession
 	err := s.session.Vault(func(held *kitvaultproc.Held) error {
+		s.settings = requestSettings(s.process.vaultDir, held.Identity())
 		d, err := s.process.current(held)
 		if err != nil {
 			return err

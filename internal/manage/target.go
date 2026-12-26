@@ -357,7 +357,7 @@ func (s *Service) draftSecrets(cfg *config.Config, newCredential bool,
 	// it answers nothing else, a forward credential included. They are sent as secrets of the encrypted
 	// vault they come from.
 	return secret.NewWith(func(name string) string { return values[name] }, nil, nil, s.redactor).
-		FromEncryptedVault(), nil
+		FromEncryptedVault(v), nil
 }
 
 // draftValues reads the secrets of the credential's roles from v, by the variable name the resolver asks for.
