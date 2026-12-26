@@ -1,17 +1,18 @@
 ---
 description: >
   Describes the Make scenario and run tools: offset pagination and its heuristic has_more, blueprint and scheduling
-  encoding and references, starting, stopping, and folder moves, and the run tools with the bounded best-effort run
+  encoding and references, starting, stopping, scenario folders, and the run tools with the bounded best-effort run
   error and the uncertain-result rules of an on-demand run.
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-27
+updated: 2026-12-26
 ---
 
 # Make: scenarios and runs
 
-The scenario tools (`make.scenarios.*`) and run tools (`make.runs.*`) work on the scenarios of the bound team. The
+The scenario tools (`make.scenarios.*`), folder tools (`make.scenario-folders.*`), and run tools
+(`make.runs.*`) work on the scenarios of the bound team. The
 target rules, the live team check, and the allow-list refusals are in [Scope](README.md#scope); the error classes
 are in [Errors](README.md#errors); the token scopes are under [Scenarios and runs](setup.md#scenarios-and-runs).
 Scenario, blueprint, and run values are untrusted data ([Untrusted data](README.md#untrusted-data)).
@@ -92,6 +93,19 @@ assignment instead (Make's own PATCH accepts `folderId: null` for that). The two
 `make.scenarios.update` refuses a call that gives neither `folder_id`, `clear_folder`, `name`, `blueprint`,
 nor `scheduling`: there would be nothing left to change. A `folder_id` below an excluded folder is refused before the
 request, see [Exclusions](README.md#exclusions).
+
+`make.scenario-folders.list`, `.create`, `.update`, and `.delete` manage the folders of the bound team. `list`
+answers every reachable folder with its path, optionally only those below `parent_id`. `update` renames a folder,
+moves it with its contents below another folder or to the top level (`clear_parent`), or both. `delete` removes
+the folder and all its subfolders; their scenarios move to its parent folder or, from a top-level folder, lose
+their folder. It is in no profile and is offered only when a connection's `tools` list names it. Every changing
+call first reads the team's folder tree and refuses a folder that tree does not hold. Folder names are untrusted
+data.
+
+A connection that targets single scenarios and no folder reaches none of these tools. With folder targets, also
+beside scenario targets, the tools work only on the named folders and below: the top level is outside, and `list`
+shows neither names nor parents above a named folder. A named folder, or a folder above one, cannot be deleted.
+[Exclusions](README.md#exclusions) say what an excluded folder or scenario refuses.
 
 ## Runs and their errors
 

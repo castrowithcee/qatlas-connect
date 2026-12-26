@@ -4,7 +4,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-12-26
 ---
 
 # Set up Make
@@ -93,8 +93,10 @@ says more. Which tools a connection can reach at all depends on its mode and tar
 | List and read scenarios, read a blueprint, list and read runs | `scenarios:read` |
 | Create, update, start, stop a scenario | `scenarios:read`, `scenarios:write`; `templates:read` as well to create one with a `template_id` |
 | Run a scenario on demand | `scenarios:read`, `scenarios:write`, `scenarios:run` |
+| List scenario folders | `scenarios:read` |
+| Create, rename, move, delete a scenario folder | `scenarios:read`, `scenarios:write` |
 
-Create, update, start, and stop also read the scenario they change; the connection test itself needs
+Create, update, start, and stop also read the scenario they change, and folder changes read the folders; the connection test itself needs
 `scenarios:read`. See [Scenarios and runs](scenarios.md).
 
 ### Team and organization
