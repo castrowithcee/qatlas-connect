@@ -41,13 +41,13 @@ func (m *Model) pickRead(lv *pickLevel, cursor string, proof manage.AdminProof, 
 	return func() tea.Msg {
 		switch {
 		case rawURL != "" && draft != nil:
-			msg.page.Entries, _, msg.err = svc.ResolveDraftTargetURL(ctx, proof, *draft, rawURL)
+			msg.page.Entries, msg.warning, msg.err = svc.ResolveDraftTargetURL(ctx, proof, *draft, rawURL)
 		case rawURL != "":
-			msg.page.Entries, _, msg.err = svc.ResolveTargetURL(ctx, proof, connection, rawURL)
+			msg.page.Entries, msg.warning, msg.err = svc.ResolveTargetURL(ctx, proof, connection, rawURL)
 		case draft != nil:
-			msg.page, _, msg.err = svc.ListDraftTargets(ctx, proof, *draft, req)
+			msg.page, msg.warning, msg.err = svc.ListDraftTargets(ctx, proof, *draft, req)
 		default:
-			msg.page, _, msg.err = svc.ListTargets(ctx, proof, connection, req)
+			msg.page, msg.warning, msg.err = svc.ListTargets(ctx, proof, connection, req)
 		}
 		if targetErrorCode(msg.err) == string(provider.ClassTLS) {
 			msg.servers = probe(ctx)

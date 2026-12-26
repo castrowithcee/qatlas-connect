@@ -40,9 +40,10 @@ func (m *Model) addSaid(text string) {
 // addWarned adds a warning to what was said last, all of which stays then.
 func (m *Model) addWarned(text string) { m.warn(strings.TrimPrefix(m.said()+text, "; ")) }
 
-// addWarning adds a warning from the connection log (see manage.Service.RecordConnections) to what was said last.
+// addWarning adds a warning from the connection log (see manage.Service.RecordConnections) to what was said last,
+// once where several actions in a row report the same.
 func (m *Model) addWarning(warning string) {
-	if warning != "" {
+	if warning != "" && !strings.Contains(m.said(), warning) {
 		m.addWarned("; " + warning)
 	}
 }

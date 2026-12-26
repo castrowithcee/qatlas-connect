@@ -18,7 +18,7 @@ import (
 )
 
 // newTestableModel builds an editor with one configured connection and an injected tester.
-func newTestableModel(t *testing.T, tester Tester, red *redact.Redactor) *Model {
+func newTestableModel(t *testing.T, tester classTester, red *redact.Redactor) *Model {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	store := newTestStore(t, filepath.Join(dir, "config.yaml"))
@@ -365,10 +365,10 @@ func TestConnectionTestFromTheEditorIsLogged(t *testing.T) {
 	svc := m.svc.WithConnectionCheck(func(context.Context, *config.Resolved) (provider.Class, error) {
 		return class, nil
 	})
-	m.tester = func(ctx context.Context, name string) (provider.Class, error) {
+	m.tester = logged(func(ctx context.Context, name string) (provider.Class, error) {
 		got, _, err := svc.TestConnection(ctx, name)
 		return got, err
-	}
+	})
 	runTest(t, m)
 	class = provider.ClassAuth
 	pump(t, m, "esc")

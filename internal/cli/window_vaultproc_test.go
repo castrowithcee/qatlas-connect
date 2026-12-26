@@ -170,8 +170,8 @@ func (f *windowFixture) serve(t *testing.T, v *vault.Vault) {
 
 // tester is the connection test of the editor.
 func (f *windowFixture) tester() tui.Tester {
-	return editorTester(manage.New(f.store, nil, connlog.SurfaceTUI, f.opts.Redactor).
-		WithConnectionCheck(connectionCheck(f.opts, f.registry)))
+	return manage.New(f.store, nil, connlog.SurfaceTUI, f.opts.Redactor).
+		WithConnectionCheck(connectionCheck(f.opts, f.registry)).TestConnection
 }
 
 // editor is the TUI of 'qconnect tui' on the Connections list, with a function that presses a key and returns
@@ -184,7 +184,7 @@ func (f *windowFixture) editor(t *testing.T) (*tui.Model, func(string) tea.Cmd) 
 	}
 	svc := manage.New(f.store, secrets, connlog.SurfaceTUI, f.opts.Redactor).
 		WithConnectionCheck(connectionCheck(f.opts, f.registry))
-	m, err := tui.New(svc, f.store, editorTester(svc), secrets, f.opts.Redactor)
+	m, err := tui.New(svc, f.store, svc.TestConnection, secrets, f.opts.Redactor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestAWindowEndsItsConnectionTest(t *testing.T) {
 	defer cancel()
 	result := make(chan error, 1)
 	test := f.tester()
-	go func() { _, err := test(ctx, "kept"); result <- err }()
+	go func() { _, _, err := test(ctx, "kept"); result <- err }()
 	receive(t, "the test in the process", started)
 	cancel()
 	receive(t, "the end of the tester", ended)
@@ -351,7 +351,7 @@ func TestTheConnectionTestCarriesItsFailureAndNeedsApproval(t *testing.T) {
 		seen = value
 		return provider.ClassAuth, &provider.TestFailure{Class: provider.ClassAuth, Text: "the key is refused"}
 	}
-	class, err := test(context.Background(), "kept")
+	class, _, err := test(context.Background(), "kept")
 	var failed *provider.TestFailure
 	if class != provider.ClassAuth || !errors.As(err, &failed) || failed.Class != provider.ClassAuth ||
 		failed.Text != "the key is refused" || seen != canaryVault {
@@ -368,7 +368,7 @@ func TestTheConnectionTestCarriesItsFailureAndNeedsApproval(t *testing.T) {
 	}
 	f.tested.Store(0)
 	var approval *secret.ApprovalRequiredError
-	if _, err := test(context.Background(), "kept"); !errors.As(err, &approval) || f.tested.Load() != 0 {
+	if _, _, err := test(context.Background(), "kept"); !errors.As(err, &approval) || f.tested.Load() != 0 {
 		t.Errorf("test of a changed connection = %v, provider asked %d times", err, f.tested.Load())
 	}
 }
@@ -404,7 +404,7 @@ func TestTheVaultProcessTestsWithTheRunningTools(t *testing.T) {
 	}
 	approveFixture(t, v, f.registry, f.path)
 	before := vaultCalls.Load()
-	class, err := f.tester()(context.Background(), "kept")
+	class, _, err := f.tester()(context.Background(), "kept")
 	if class != provider.ClassOK || err != nil || vaultCalls.Load() == before ||
 		!slices.Equal(f.running, []string{"echo.pages.list"}) {
 		t.Errorf("test = %q, %v with the running tools %v, want the one that runs, in the process", class, err, f.running)
@@ -422,7 +422,7 @@ func TestAnUnlockedWindowTestsItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := vaultCalls.Load()
-	class, err := f.tester()(context.Background(), "kept")
+	class, _, err := f.tester()(context.Background(), "kept")
 	if class != provider.ClassOK || err != nil || f.tested.Load() != 1 || vaultCalls.Load() != before {
 		t.Errorf("test = %q, %v, tested %d times, %d calls in the process", class, err, f.tested.Load(),
 			vaultCalls.Load()-before)
