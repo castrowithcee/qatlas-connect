@@ -181,6 +181,7 @@ type WorkflowRead struct {
 	Settings         *WorkflowSettings `json:"settings,omitempty"`
 	Meta             *WorkflowMeta     `json:"meta,omitempty"`
 	Shared           []SharedWorkflow  `json:"shared,omitempty"`
+	ParentFolder     *WorkflowFolder   `json:"parent_folder,omitempty"`
 	ActiveVersion    *ActiveVersion    `json:"active_version,omitempty"`
 }
 
@@ -319,7 +320,8 @@ func readOf(w workflowJSON, s scope) WorkflowRead {
 		VersionCounter: w.VersionCounter, SourceWorkflowID: bounded(w.SourceWorkflowID), Tags: tags,
 		Nodes: nodesReadOf(w.Nodes), Connections: connectionsOf(w.Connections), NodeGroups: nodeGroupsOf(w.NodeGroups),
 		Settings: settingsOf(w.Settings), Meta: metaOf(w.Meta), Shared: sharedOf(w.Shared, s),
-		ActiveVersion: activeVersionOf(w.ActiveVersion)}
+		ActiveVersion: activeVersionOf(w.ActiveVersion),
+		ParentFolder:  visibleFolder(w, s)}
 }
 
 var telemetryTagsSchema = `{"type":"array","maxItems":` + strconv.Itoa(maxProjectTelemetryTags) + `,"items":{"type":"object","properties":{` +
@@ -379,11 +381,11 @@ var workflowReadSchema = `{"type":"object","properties":{` +
 	`"nodes":{"type":"array","items":` + readNodeSchema + `},"connections":{"type":"object"},` +
 	`"node_groups":{"type":"array","items":` + nodeGroupSchema + `},` +
 	`"settings":` + workflowSettingsSchema + `,"meta":` + workflowMetaSchema + `,` +
-	`"shared":{"type":"array","items":` + sharedWorkflowSchema + `},"active_version":` + activeVersionSchema + `},` +
+	`"parent_folder":` + workflowFolderSchema + `,"shared":{"type":"array","items":` + sharedWorkflowSchema + `},"active_version":` + activeVersionSchema + `},` +
 	`"required":["id","name","active","is_archived","created_at","updated_at","trigger_count","node_count",` +
 	`"tags","project_ids","nodes","connections"],"additionalProperties":false}`
 
-var workflowReadFields = append(append([]capability.Field{}, workflowDetailFields...),
+var workflowReadFields = append(append(append([]capability.Field{}, workflowDetailFields...), workflowFolderFields...),
 	capability.Field{Name: "description", Description: "Description, untrusted data, capped; also the description " +
 		"of a node group or of the active version"},
 	capability.Field{Name: "active_version_id", Description: "Identifier of the active (published) version"},

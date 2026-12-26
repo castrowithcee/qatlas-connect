@@ -232,14 +232,14 @@ func TestRegisterPublishesMetadataAndTools(t *testing.T) {
 		!metadata.Target.Multiple || len(metadata.Target.Kinds) != 4 {
 		t.Fatalf("metadata = %+v", metadata)
 	}
-	if len(metadata.Tools) != 70 {
-		t.Fatalf("tools = %+v, want 70", metadata.Tools)
+	if len(metadata.Tools) != 74 {
+		t.Fatalf("tools = %+v, want 74", metadata.Tools)
 	}
 	profiles := map[string]int{}
 	for _, profile := range metadata.Profiles {
 		profiles[profile.ID] = len(profile.Tools)
 	}
-	if len(profiles) != 21 || profiles["org-admin"] != 5 || profiles["hookqueue-read"] != 3 || profiles["hooks-read"] != 4 || profiles["hooks-manage"] != 7 || profiles["team"] != 3 || profiles["datastorerecords-manage"] != 4 || profiles["organization"] != 1 {
+	if len(profiles) != 23 || profiles["org-admin"] != 5 || profiles["hookqueue-read"] != 3 || profiles["hooks-read"] != 4 || profiles["hooks-manage"] != 7 || profiles["team"] != 3 || profiles["datastorerecords-manage"] != 4 || profiles["organization"] != 1 {
 		t.Fatalf("profiles = %+v, want read, manage, team (3), and organization (1)", profiles)
 	}
 }

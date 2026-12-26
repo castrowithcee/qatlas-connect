@@ -203,7 +203,7 @@ func (c *Core) delegate(ctx context.Context, descriptor capability.Descriptor, r
 	if outcome.Err != nil {
 		return InvokeResponse{}, outcome.Err
 	}
-	if outcome.Response.Result, err = c.redactAgain(outcome.Response.Result); err != nil {
+	if outcome.Response.Result, err = c.redactAgain(descriptor.OutputSchema, outcome.Response.Result); err != nil {
 		return InvokeResponse{}, invalidProviderResponse(descriptor)
 	}
 	return outcome.Response, nil
@@ -229,7 +229,7 @@ func callerValues(ctx context.Context, resolved *config.Resolved, secrets *secre
 
 // redactAgain replaces in a result of the vault process the secrets this process knows from its own calls. That
 // process already replaced those of the call.
-func (c *Core) redactAgain(result json.RawMessage) (json.RawMessage, error) {
+func (c *Core) redactAgain(schema, result json.RawMessage) (json.RawMessage, error) {
 	if c.redactor == nil || c.redactor.Apply(string(result)) == string(result) {
 		return result, nil
 	}
@@ -237,7 +237,7 @@ func (c *Core) redactAgain(result json.RawMessage) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	return EncodeJSON(redactValue(c.redactor, value))
+	return EncodeJSON(redactResult(c.redactor, schema, value))
 }
 
 // ServeInvoke runs, in the vault process, the call a caller handed over. open builds the core for the configuration

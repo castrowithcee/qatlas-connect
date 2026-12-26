@@ -192,7 +192,8 @@ func TestReachesFollowsWhatTheCallRefuses(t *testing.T) {
 		"n8n.data-columns.update", "n8n.data-columns.delete", "n8n.data-rows.list", "n8n.data-rows.insert",
 		"n8n.data-rows.update", "n8n.data-rows.upsert", "n8n.data-rows.delete", "n8n.project-members.list",
 		"n8n.project-members.add", "n8n.project-members.set-role", "n8n.project-members.remove",
-		"n8n.projects.update", "n8n.projects.delete", "n8n.workflows.create"}
+		"n8n.projects.update", "n8n.projects.delete", "n8n.workflows.create", "n8n.folders.list", "n8n.folders.get",
+		"n8n.folders.create", "n8n.folders.update", "n8n.folders.delete"}
 	always := []string{"n8n.workflows.list", "n8n.workflows.get", "n8n.workflows.update", "n8n.workflows.activate",
 		"n8n.workflows.deactivate", "n8n.executions.list", "n8n.executions.get", "n8n.executions.retry",
 		"n8n.executions.stop", "n8n.projects.list"}

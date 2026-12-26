@@ -36,9 +36,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Tester checks one configured connection and reports the stable outcome class. The editor holds no
-// provider knowledge of its own; the caller supplies this function.
-type Tester func(ctx context.Context, connection string) (provider.Class, error)
+// Tester checks one configured connection and reports the stable outcome class and the warning of the log, ""
+// for none. The editor holds no provider knowledge of its own; the caller supplies this function.
+type Tester func(ctx context.Context, connection string) (class provider.Class, warning string, err error)
 
 // loopMsg is the outcome of a command that applies itself in the event loop.
 type loopMsg interface{ apply(*Model) tea.Cmd }
@@ -50,6 +50,8 @@ type testDoneMsg struct {
 	err   string
 	// note is the tester's own explanation of a failed class.
 	note string
+	// warning says that the test is missing in the log.
+	warning string
 	// servers is what stands behind a failed secure connection, nil for any other outcome.
 	servers serverFindings
 }
@@ -2617,8 +2619,8 @@ func (m *Model) testConnection(name string) tea.Cmd {
 	id := m.testID
 	tester, probe := m.tester, m.serverProbe(name, nil)
 	return func() tea.Msg {
-		class, err := tester(ctx, name)
-		msg := testDoneMsg{id: id, class: class}
+		class, warning, err := tester(ctx, name)
+		msg := testDoneMsg{id: id, class: class, warning: warning}
 		var failed *provider.TestFailure
 		if errors.As(err, &failed) {
 			msg.note, err = failed.Text, nil
@@ -2679,6 +2681,7 @@ func (m *Model) finishTest(done testDoneMsg) {
 		m.cancelTest()
 		m.cancelTest = nil
 	}
+	m.addWarning(m.redactor.Apply(done.warning))
 	m.testNote = m.redactor.Apply(done.note)
 	if done.err != "" {
 		m.failTest(done)

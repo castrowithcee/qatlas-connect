@@ -7,7 +7,8 @@
 // no user management; those are deliberately left
 // to a later milestone, which this package's Client, error classes, and target model are built to extend
 // without a rewrite. Projects themselves are listed, created, renamed, and deleted (projects.go); see there
-// for the allow-list rules and for what deleting a project does. The members of a project are listed, added,
+// for the allow-list rules and for what deleting a project does. The folders of a project are listed, read,
+// created, renamed, moved, and deleted (folders.go). The members of a project are listed, added,
 // re-roled, and removed (members.go). Data tables are listed, read (columns, never rows), created without
 // columns, renamed, and deleted (datatables.go); their columns are listed, added, renamed or moved, and
 // deleted (datacolumns.go); their rows are listed, inserted, updated, upserted, and deleted by a
@@ -435,7 +436,7 @@ func Register(reg *capability.Registry) error {
 		ID: Provider, Name: "n8n", DefaultEffects: []config.Effect{config.EffectRead},
 		RemovedTools: []string{"n8n.users.invite"},
 		Description: "Workflow automation platform, self-hosted or n8n Cloud, read and confirmed changes " +
-			"of workflows, executions, and projects through its Public API",
+			"of workflows, executions, projects, and folders through its Public API",
 		SecretRoles: []config.SecretRole{{
 			Name: roleAPIKey,
 			Description: "n8n Public API key, created under Settings, n8n API, Create an API key; on an " +
@@ -474,7 +475,7 @@ func Register(reg *capability.Registry) error {
 			Validate:    validateTarget,
 			ValidateSet: func(values []string) error { _, err := parseScope(values); return err },
 		},
-		Profiles: []config.ToolProfile{{
+		Profiles: append([]config.ToolProfile{{
 			ID: "read", Title: "Read workflows and executions", Recommended: true,
 			Description: "lists and reads workflows, and lists and reads executions including a bounded " +
 				"view of a failed execution's error; changes nothing and starts nothing",
@@ -596,7 +597,7 @@ func Register(reg *capability.Registry) error {
 				"service; every test needs its own confirmation and is sent once. Separate from the read " +
 				"profile so it can be granted on its own",
 			Tools: []string{credentialsTest.ID},
-		}},
+		}}, folderProfiles...),
 	}, TestConnection); err != nil {
 		return err
 	}
@@ -619,6 +620,11 @@ func Register(reg *capability.Registry) error {
 		capability.Operation{Descriptor: projectsCreate, Handler: capability.Handler(invokeProjectsCreate)},
 		capability.Operation{Descriptor: projectsUpdate, Handler: capability.Handler(invokeProjectsUpdate)},
 		capability.Operation{Descriptor: projectsDelete, Handler: capability.Handler(invokeProjectsDelete)},
+		capability.Operation{Descriptor: foldersList, Handler: capability.Handler(invokeFoldersList)},
+		capability.Operation{Descriptor: foldersGet, Handler: capability.Handler(invokeFoldersGet)},
+		capability.Operation{Descriptor: foldersCreate, Handler: capability.Handler(invokeFoldersCreate)},
+		capability.Operation{Descriptor: foldersUpdate, Handler: capability.Handler(invokeFoldersUpdate)},
+		capability.Operation{Descriptor: foldersDelete, Handler: capability.Handler(invokeFoldersDelete)},
 		capability.Operation{Descriptor: membersList, Handler: capability.Handler(invokeMembersList)},
 		capability.Operation{Descriptor: membersAdd, Handler: capability.Handler(invokeMembersAdd)},
 		capability.Operation{Descriptor: membersSetRole, Handler: capability.Handler(invokeMembersSetRole)},

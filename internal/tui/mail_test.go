@@ -60,7 +60,7 @@ func setUpMailbox(t *testing.T, servers *mailtest.Servers) *Model {
 	mustNoError(t, err)
 	// The test editor resolves only its own stubs; the certificates of the local servers need the real lookup.
 	m.svc = m.svc.WithServerLookup(nil)
-	m.tester = func(ctx context.Context, connection string) (provider.Class, error) {
+	m.tester = logged(func(ctx context.Context, connection string) (provider.Class, error) {
 		cfg, err := store.Load()
 		if err != nil {
 			return "", err
@@ -70,7 +70,7 @@ func setUpMailbox(t *testing.T, servers *mailtest.Servers) *Model {
 			return "", err
 		}
 		return reg.TestConnection(ctx, resolved, secrets, m.redactor)
-	}
+	})
 	m.screen = screenNav
 	press(t, m, "g", "enter")
 	press(t, m, "tab")

@@ -75,7 +75,7 @@ func TestWorkflowCreateRefusesInvalidDetailsBeforeAnySecretOrRequest(t *testing.
 // These details are offered by create alone.
 func TestWorkflowUpdateDoesNotTakeTheCreateDetails(t *testing.T) {
 	for _, tt := range []struct{ top string }{
-		{top: `,"description":"d"`}, {top: `,"parent_folder_id":"F1"`}, {top: `,"static_data":{}`},
+		{top: `,"description":"d"`}, {top: `,"static_data":{}`},
 		{top: `,"pin_data":{}`},
 	} {
 		env, calls := createServer(t)

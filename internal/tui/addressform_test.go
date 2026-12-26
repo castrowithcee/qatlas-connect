@@ -232,7 +232,7 @@ func mailDeviceWorld(t *testing.T, d mailDevices) certWorld {
 	_, err := approval.Approve(cfg, secrets.Vault(), nil)
 	mustNoError(t, err)
 	m := openApprovalModel(t, store, dir)
-	m.tester = func(context.Context, string) (provider.Class, error) {
+	m.tester = logged(func(context.Context, string) (provider.Class, error) {
 		cfg, err := store.Load()
 		if err != nil {
 			return "", err
@@ -242,7 +242,7 @@ func mailDeviceWorld(t *testing.T, d mailDevices) certWorld {
 			return provider.ClassOK, nil
 		}
 		return provider.ClassTLS, nil
-	}
+	})
 	m.requireAdmin(func(manage.AdminProof) tea.Cmd { return nil })
 	unlockWithAdminPassphrase(t, m, certTrustPassphrase)
 	openSectionByName(t, m, sectionConnections)

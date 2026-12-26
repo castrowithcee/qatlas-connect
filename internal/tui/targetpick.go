@@ -50,6 +50,8 @@ type pickLoadedMsg struct {
 	err     error
 	// servers is what stands behind a failed secure connection, nil for any other outcome.
 	servers serverFindings
+	// warning says that the read is missing in the log.
+	warning string
 }
 
 // pickSearchMsg is the pause after the last key of a search text of a level.
@@ -265,6 +267,8 @@ func (m *Model) pickLoaded(msg pickLoadedMsg) tea.Cmd {
 		lv.cancel()
 		lv.cancel = nil
 	}
+	// Added last, because what follows may replace what was said.
+	defer m.addWarning(m.redactor.Apply(msg.warning))
 	if msg.err != nil {
 		return m.pickFailed(lv, msg)
 	}

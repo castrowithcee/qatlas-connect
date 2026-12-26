@@ -657,7 +657,7 @@ func Register(reg *capability.Registry) error {
 		ID: Provider, Name: "Make", DefaultEffects: []config.Effect{config.EffectRead},
 		RemovedTools: []string{"make.hooks.create", "make.organization.invite"},
 		Description: "Visual automation platform, scenarios and their run history read, created, changed, " +
-			"started, stopped, and run through its zone-scoped REST API",
+			"started, stopped, and run, and scenario folders managed through its zone-scoped REST API",
 		ValidateBaseURL: func(raw string) error {
 			_, err := parseInstance(raw)
 			return err
@@ -666,7 +666,7 @@ func Register(reg *capability.Registry) error {
 			Name: roleAPIToken,
 			Description: "Make API token, created in Make under the profile avatar, Profile, API, Add token; " +
 				"scenarios:read for the read profile, plus scenarios:write for the manage profile's create, " +
-				"update, start, and stop tools, plus templates:read to name a template on create, plus scenarios:run for its run tool, plus teams:read for the team " +
+				"update, start, and stop tools and the scenario folder tools (scenarios:read for their list), plus templates:read to name a template on create, plus scenarios:run for its run tool, plus teams:read for the team " +
 				"profile and organizations:read for the organization profile, plus connections:read for the " +
 				"connections-read profile and connections:write for its test tool, plus hooks:read for the " +
 				"hooks-read and hookqueue-read profiles and hooks:write for the hooks-manage profile's " +
@@ -737,7 +737,7 @@ func Register(reg *capability.Registry) error {
 			Validate:    validateTarget,
 			ValidateSet: func(values []string) error { _, err := parseScope(values); return err },
 		},
-		Profiles: []config.ToolProfile{{
+		Profiles: append([]config.ToolProfile{{
 			ID: "read", Title: "Read scenarios and runs", Recommended: true,
 			Description: "lists and reads the scenarios of the bound team, reads a scenario's blueprint, " +
 				"and lists and reads its run history; changes nothing and starts nothing",
@@ -871,7 +871,7 @@ func Register(reg *capability.Registry) error {
 				"links; financial data, kept apart from org-admin; changes nothing and needs the " +
 				"organizations:read scope",
 			Tools: []string{organizationSubscription.ID, organizationUsage.ID, organizationPayments.ID},
-		}},
+		}}, scenarioFolderProfiles()...),
 	}, TestConnection); err != nil {
 		return err
 	}
@@ -950,7 +950,7 @@ func Register(reg *capability.Registry) error {
 	); err != nil {
 		return err
 	}
-	return reg.RegisterTargetBrowser(Provider, targetBrowser())
+	return errors.Join(registerScenarioFolders(reg), reg.RegisterTargetBrowser(Provider, targetBrowser()))
 }
 
 // readTools are the five tools of Milestone A. The manage profile reuses this list instead of repeating it.
