@@ -260,12 +260,11 @@ func (v *Vault) create(passphrase, name, credentialID, role, value string) (func
 	}
 	defer clear(data)
 	var kitUndo func() error
-	if err := v.finishingMove(func() (err error) {
+	if err := v.finishingMove(passphrase, func() (err error) {
 		kitUndo, err = v.kv.CreateWithUndo(passphrase, data)
 		return err
 	}); err != nil {
 		return nil, mapDocumentErr(err)
 	}
-	v.authorize(passphrase)
 	return func() error { return mapDocumentErr(kitUndo()) }, nil
 }

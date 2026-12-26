@@ -32,8 +32,9 @@ func (v *Vault) addPending(name, credentialID string, roles map[string]string) (
 		return "", fmt.Errorf("cannot encode the pending entry for %s: %w", name, err)
 	}
 	defer clear(plain)
-	// The kit adds an entry without the lock; one written while the vault is moved aside would reach the next vault.
-	unlock, err := v.lockFile(writeLockFile)
+	// The kit adds an entry without a lock; one written while the vault is moved aside would reach the next vault.
+	// Every move holds this lock throughout. The write lock is no choice: the kit takes it after its own mutex.
+	unlock, err := v.lockApprovals()
 	if err != nil {
 		return "", err
 	}

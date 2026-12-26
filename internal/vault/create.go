@@ -46,9 +46,5 @@ func (v *Vault) createEmpty(passphrase string) error {
 	if err != nil {
 		return err
 	}
-	if err := v.finishingMove(func() error { return v.kv.Create(passphrase, data) }); err != nil {
-		return err
-	}
-	v.authorize(passphrase)
-	return nil
+	return v.finishingMove(passphrase, func() error { return v.kv.Create(passphrase, data) })
 }

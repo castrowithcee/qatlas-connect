@@ -63,17 +63,12 @@ func (s *Service) StartOver(ctx context.Context, newPassphrase string) (StartedO
 		}
 		return nil
 	}
-	// Ended before the vault's locks are taken, since a call the process runs may wait for them, and looked at
-	// again under them, since a call may just have opened the vault with its machine key.
-	if err := stopped(); err != nil {
-		return StartedOver{}, err
-	}
 	folders, err := v.StartOver(newPassphrase, stopped)
 	if err != nil {
 		return StartedOver{}, err
 	}
 	done := StartedOver{Proof: AdminProof{granted: true}, Folders: folders}
-	// Such a call may start its process as late as now. It holds only the earlier key, which opens nothing here.
+	// A call that opened the vault with its machine key may start the process as late as now. It holds only the earlier key, which opens nothing here.
 	if err := end(); err != nil {
 		done.Warning = s.redact(fmt.Sprintf("warning: a vault process with the earlier key could not be ended; %s: %v",
 			secret.EndVaultProcess(err), err))
@@ -85,8 +80,7 @@ func (s *Service) StartOver(ctx context.Context, newPassphrase string) (StartedO
 // vaultProcessEnd returns what ends the vault process of v as it is on disk now, also once its files moved.
 func (s *Service) vaultProcessEnd(ctx context.Context, v *vault.Vault) func() error {
 	// v itself may hold the vault open.
-	disk := vault.New(filepath.Dir(v.Dir()))
-	recipient, err := disk.Recipient()
+	recipient, err := vault.New(filepath.Dir(v.Dir())).Recipient()
 	if err != nil {
 		recipient = ""
 	}
@@ -94,8 +88,6 @@ func (s *Service) vaultProcessEnd(ctx context.Context, v *vault.Vault) func() er
 		if !s.processOK {
 			return nil
 		}
-		// Without it no call opens the vault again meanwhile. The move removes it too and tells a failure.
-		_ = disk.RemoveMachineKey()
 		return vaultproc.End(ctx, v.Dir(), recipient)
 	}
 }

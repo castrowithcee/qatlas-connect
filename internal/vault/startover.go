@@ -13,6 +13,11 @@ var (
 	// ErrStartOverInterrupted reports a vault a StartOver that was cut short moved only in part.
 	ErrStartOverInterrupted = errors.New("starting over with an empty vault was interrupted, so the vault cannot be " +
 		"opened; a person finishes it with 'qconnect vault start-over', and nothing is lost")
+	// ErrVaultReplaced reports a StartOver that found another vault once it was its turn.
+	ErrVaultReplaced = errors.New("another program replaced the vault meanwhile, perhaps by starting over as well; " +
+		"the vault there is now stays as it is")
+	errKeyGone = errors.New("the vault was replaced since it was unlocked here, so nothing was changed; lock it and " +
+		"unlock it again")
 )
 
 // CanStartOver returns nil where StartOver has an encrypted vault to set aside or an interrupted move to finish,
@@ -28,7 +33,7 @@ func (v *Vault) CanStartOver() error {
 	case state == StateUnencrypted:
 		return ErrNoPassphrase
 	case state == StateLocked:
-		return nil
+		return disk.checkMovable()
 	}
 	missing, err := disk.Missing()
 	if err != nil {
@@ -44,8 +49,10 @@ func (v *Vault) CanStartOver() error {
 // EarlierVaults) and makes an empty one with passphrase, held unlocked. It asks for no proof: it opens nothing, and
 // the new vault holds no secret, approval, token or setting of the earlier one. Only the machine key is removed.
 //
-// ended is called with every writer of the vault locked out, before the first file moves; an error keeps the vault
-// where it is. The caller makes sure there that no vault process holds the vault.
+// ended makes sure that no vault process holds the vault; its error keeps the vault where it is. It is called twice:
+// before the locks are taken, since a call the process runs may wait for them, and with every writer locked out just
+// before the first file moves, since a call may have opened the vault with its machine key meanwhile. A vault another
+// program made in between fails with ErrVaultReplaced.
 //
 // The files move first, the new vault is made next and the directory gets its lasting name last. Cut short
 // anywhere, the earlier vault is in place, or whole or in part in the directory earlierPart, and the next StartOver
@@ -62,6 +69,10 @@ func (v *Vault) StartOver(passphrase string, ended func() error) (folders []stri
 	if err != nil {
 		return nil, err
 	}
+	found := v.recipientOnDisk()
+	if err := ended(); err != nil {
+		return nil, err
+	}
 	unlock, err := v.lockApprovals()
 	if err != nil {
 		return nil, err
@@ -69,6 +80,9 @@ func (v *Vault) StartOver(passphrase string, ended func() error) (folders []stri
 	defer unlock()
 	before := v.EarlierVaults()
 	if err := v.moveWhen(func() error {
+		if v.recipientOnDisk() != found {
+			return ErrVaultReplaced
+		}
 		if err := v.CanStartOver(); err != nil {
 			return err
 		}
@@ -94,6 +108,24 @@ func (v *Vault) StartOver(passphrase string, ended func() error) (folders []stri
 	return folders, nil
 }
 
+// recipientOnDisk tells vaults apart; it is "" where none can be read, as while one is moved only in part.
+func (v *Vault) recipientOnDisk() string {
+	recipient, err := newAt(v.dir).Recipient()
+	if err != nil {
+		return ""
+	}
+	return recipient
+}
+
+// checkKeyOnDisk refuses to seal a file for the key this value holds once the vault on disk has another one, such as
+// after another process started over. The caller holds the lock of lockApprovals.
+func (v *Vault) checkKeyOnDisk() error {
+	if held, err := v.Recipient(); err != nil || held != v.recipientOnDisk() {
+		return errors.Join(err, errKeyGone)
+	}
+	return nil
+}
+
 // moveWhen runs moveEarlier under the write lock once ready agrees.
 func (v *Vault) moveWhen(ready func() error) error {
 	unlock, err := v.lockFile(writeLockFile)
@@ -107,11 +139,15 @@ func (v *Vault) moveWhen(ready func() error) error {
 	return v.moveEarlier()
 }
 
-// finishingMove runs create, which makes a vault where there is none. Where a StartOver was cut short after its
-// move it finishes that too, so the earlier vault gets its directory and nothing of it is written over.
-func (v *Vault) finishingMove(create func() error) error {
+// finishingMove runs create, which makes a vault with passphrase where there is none. Where a StartOver was cut short
+// after its move it finishes that too, so the earlier vault gets its directory and nothing of it is written over.
+func (v *Vault) finishingMove(passphrase string, create func() error) error {
 	if !exists(v.dir, earlierPartDir) {
-		return create()
+		if err := create(); err != nil {
+			return err
+		}
+		v.authorize(passphrase)
+		return nil
 	}
 	unlock, err := v.lockApprovals()
 	if err != nil {
@@ -131,6 +167,8 @@ func (v *Vault) finishingMove(create func() error) error {
 	if err := create(); err != nil {
 		return err
 	}
+	v.authorize(passphrase)
+	v.proven.Store(false) // as in StartOver
 	// The vault is made; a directory that keeps its temporary name gets the lasting one from the next move.
 	_ = v.keepEarlierPart(v.earlierPart())
 	return nil

@@ -75,22 +75,40 @@ func (v *Vault) earlierPart() string { return filepath.Join(v.dir, earlierPartDi
 // moveEarlier moves every file of an earlier key into the directory earlierPart, which keepEarlierPart then names.
 // The caller holds the write lock.
 func (v *Vault) moveEarlier() error {
+	if err := v.checkMovable(); err != nil {
+		return err
+	}
 	part := v.earlierPart()
 	names, err := v.earlierHere(part)
 	if err != nil || len(names) == 0 {
-		return err
-	}
-	// The machine key goes as on a lock: the vault set aside opens for a person alone. A value that holds the
-	// vault open would take the write lock a second time.
-	if err := newAt(v.dir).RemoveMachineKey(); err != nil && !errors.Is(err, errMachineKeyPlace) {
 		return err
 	}
 	if err := makeEarlierPart(part); err != nil {
 		return err
 	}
 	for _, name := range names {
+		if name == machineKeyFile {
+			// The machine key goes as on a lock: the vault set aside opens for a person alone. Until the recipient
+			// moved, it may be the last key that opens the vault. A value that holds the vault open would take the
+			// write lock a second time.
+			if err := newAt(v.dir).RemoveMachineKey(); err != nil && !errors.Is(err, errMachineKeyPlace) {
+				return err
+			}
+		}
 		if err := renameFile(filepath.Join(v.dir, name), filepath.Join(part, name)); err != nil {
 			return fmt.Errorf("cannot move %s aside: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// checkMovable refuses a relative link among the files to move, which would lead nowhere from another directory.
+func (v *Vault) checkMovable() error {
+	for _, name := range earlierNames() {
+		path := filepath.Join(v.dir, name)
+		if target, err := os.Readlink(path); err == nil && !filepath.IsAbs(target) {
+			return fmt.Errorf("%s is a relative link, which would lead nowhere once it moves, so the vault stays where it "+
+				"is; replace it with the file itself or an absolute link", path)
 		}
 	}
 	return nil

@@ -38,3 +38,26 @@ func TestStartOverEndsTheVaultProcessFirst(t *testing.T) {
 		t.Errorf("the vault was moved to %v", folders)
 	}
 }
+
+// Where the vault process does not end, the machine key still opens the vault: it may be the last way in.
+func TestStartOverKeepsTheMachineKeyWhileTheProcessRuns(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	f, _ := processFixture(t, true)
+	dir := filepath.Dir(f.path)
+	v := vault.New(dir)
+	if _, err := v.Unlock("hunter2-phrase"); err != nil {
+		t.Fatal(err)
+	}
+	settings := vault.DefaultSettings()
+	settings.KeepUnlocked = true
+	if err := v.SetSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.StartOver(t.Context(), nextPassphrase); err == nil {
+		t.Fatal("StartOver() succeeded beside a process that does not end")
+	}
+	if opened, err := vault.New(dir).UnlockWithMachineKey(); err != nil || !opened {
+		t.Errorf("UnlockWithMachineKey() = %v, %v, want the vault open", opened, err)
+	}
+}

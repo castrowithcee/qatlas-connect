@@ -104,7 +104,7 @@ func TestStartOver(t *testing.T) {
 		}
 		return nil
 	})
-	if err != nil || len(folders) != 1 || ended != 1 {
+	if err != nil || len(folders) != 1 || ended != 2 {
 		t.Fatalf("StartOver() = %v, %v, asked %d times", folders, err, ended)
 	}
 	if v.PassphraseProven() {
@@ -263,6 +263,9 @@ func TestAMovedVaultIsKeptByWhateverMakesTheNext(t *testing.T) {
 				}
 				if err := make(v); err != nil {
 					t.Fatal(err)
+				}
+				if v.PassphraseProven() {
+					t.Error("the new passphrase would delete the copies of the earlier vault")
 				}
 				wantEmpty(t, v)
 				opensAsLost(t, wantSetAside(t, v, want), passphrase, want)
