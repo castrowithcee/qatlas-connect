@@ -8,7 +8,9 @@ screens: [dialog:ResetTitle]
 
 **With your recovery key you set a new passphrase, and everything in the vault is kept.** You wrote the key down when the vault got its passphrase, or later in the vault settings. It starts with `AGE-SECRET-KEY-`.
 
-You get here with {next} from every question for the passphrase of the vault. The question shows `forgot it?` only when the vault has a recovery key.
+You get here with {next} from every question for the passphrase of the vault. If the vault has no recovery key, {next} asks there whether to start over with an empty vault instead.
+
+**You lost the key too?** Press {next} once more. You then start over with an empty vault, and the old one is kept.
 
 ## The steps
 
@@ -28,7 +30,7 @@ After that the question you came from is open again. Enter the new passphrase th
 ## If it does not work
 
 - `wrong recovery key`: nothing changed, and you can try again as often as you like. Compare the key with your note, letter by letter. If you made a newer key later, only that one works.
-- `the vault has no recovery key any more`: it was removed meanwhile in another window or a terminal. Now only the passphrase opens the vault.
+- `the vault has no recovery key any more`: it was removed meanwhile in another window or a terminal. Now only the passphrase opens the vault. Without it you start over with an empty one.
 
 In a terminal, `qconnect vault passphrase --recovery-key` does the same.
 

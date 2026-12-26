@@ -417,8 +417,11 @@ func (m *Model) openVaultOffer(title textID, hint string, twice bool,
 	m.dropQuestion()
 	m.vaultOffer = &vaultOffer{twice: twice, title: title, hint: hint,
 		resume: resume, cancel: cancel}
-	m.screen, m.canReset = screenVaultOffer, !twice && m.hasRecoveryKey()
+	m.screen, m.wayOut = screenVaultOffer, false
 	m.clearMessages()
+	if !twice {
+		m.offerWayOut()
+	}
 }
 
 // openVaultOfferFor is openVaultOffer for a caller that may not name the vault package: resume gets the offer
@@ -441,7 +444,7 @@ func (m *Model) answerVaultOffer(act action) tea.Cmd {
 		m.vaultOffer = nil
 		return cancel()
 	case actNext:
-		return m.openReset()
+		return m.openWayOut()
 	case actEnter:
 		typed := m.takeInput()
 		m.clearMessages()
@@ -562,7 +565,7 @@ func (m *Model) vaultOfferAsk() ask {
 	if o.confirming {
 		q.title, q.question = tVaultConfirmTitle, tr(tVaultConfirmHint)
 	}
-	return m.withReset(q)
+	return m.withWayOut(q)
 }
 
 func joinSources(sources []secret.Source) string {

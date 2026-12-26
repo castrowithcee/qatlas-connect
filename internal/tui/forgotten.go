@@ -1,5 +1,5 @@
 // The way out of a forgotten passphrase: every prompt for the passphrase of the vault leads to a new one, which its
-// recovery key sets.
+// recovery key sets, or without that key to an empty vault (see startover.go).
 package tui
 
 import (
@@ -49,34 +49,45 @@ func (m *Model) hasRecoveryKey() bool {
 	return v != nil && v.HasRecoveryKey()
 }
 
-// withReset adds the way over the recovery key to the prompt q. Whether there is one is read as the prompt opens (see
-// canReset), since a dialog built anew loses what is typed.
-func (m *Model) withReset(q ask) ask {
-	if m.canReset {
+// offerWayOut reads, as a prompt for the passphrase of the vault opens, whether it offers a way out. Where starting
+// over was cut short, no passphrase opens the vault, so it asks at once to finish that.
+func (m *Model) offerWayOut() {
+	m.wayOut = m.hasRecoveryKey() || m.canStartOver()
+	if m.startOverInterrupted() {
+		m.openStartOver()
+	}
+}
+
+// withWayOut adds that way to the prompt q. It is not read here, since a dialog built anew loses what is typed.
+func (m *Model) withWayOut(q ask) ask {
+	if m.wayOut {
 		q.answers = slices.Insert(q.answers, 1, kittui.Answer{Action: actNext, Label: hintLabelID("{next} forgotten")})
 	}
 	return q
 }
 
-// openReset asks for the recovery key over the open passphrase prompt.
-func (m *Model) openReset() tea.Cmd {
+// openWayOut asks over the open passphrase prompt for the recovery key. Where the vault has none, or starting over was
+// cut short, which no key helps out of, it asks whether to start over.
+func (m *Model) openWayOut() tea.Cmd {
 	if m.vaultBusy {
 		return nil
 	}
-	m.clearMessages()
-	if m.canReset = m.hasRecoveryKey(); !m.canReset {
-		m.fail = tr(tResetGone)
-		return nil
+	if !m.hasRecoveryKey() || m.startOverInterrupted() {
+		return m.openStartOver()
 	}
+	m.clearMessages()
 	m.reset = &passphraseReset{}
 	return nil
 }
 
-// overlayAsk is the question that stands over whatever screen is open: a new recovery key, or a step of the reset.
+// overlayAsk is the question that stands over whatever screen is open: a new recovery key, a step of starting over, or
+// one of the reset.
 func (m *Model) overlayAsk() (ask, bool) {
 	switch {
 	case m.recovery != nil:
 		return m.recoveryAsk(), true
+	case m.startOver != nil:
+		return m.startOverAsk(), true
 	case m.reset != nil:
 		return m.resetAsk(), true
 	}
@@ -87,6 +98,8 @@ func (m *Model) answerOverlay(act action) (cmd tea.Cmd, open bool) {
 	switch {
 	case m.recovery != nil:
 		return m.answerRecovery(act), true
+	case m.startOver != nil:
+		return m.answerStartOver(act), true
 	case m.reset != nil:
 		return m.answerReset(act), true
 	}
@@ -102,6 +115,8 @@ func (m *Model) resetAsk() ask {
 		answers: []kittui.Answer{{Action: actEnter, Label: hintLabelID("{enter} ok")},
 			{Action: actBack, Label: hintLabelID("{back} to the passphrase")}}}
 	switch r.step {
+	case resetKey:
+		q.answers = slices.Insert(q.answers, 1, kittui.Answer{Action: actNext, Label: hintLabelID("{next} key lost")})
 	case resetNew:
 		q.title, q.question = tVaultNewTitle, tr(tVaultNewHint)
 	case resetConfirm, resetRunning:
@@ -150,6 +165,8 @@ func (m *Model) answerReset(act action) tea.Cmd {
 			return m.finishReset()
 		}
 		return nil
+	case act == actNext:
+		return m.openStartOver()
 	case act == actEnter:
 		return m.enterReset(m.takeInput())
 	}
@@ -219,7 +236,7 @@ func (msg passphraseResetMsg) apply(m *Model) tea.Cmd {
 // change of the passphrase closes, since nothing is left to change.
 func (m *Model) finishReset() tea.Cmd {
 	changed := m.reset.step == resetDone
-	m.reset, m.canReset = nil, m.hasRecoveryKey()
+	m.reset = nil
 	if !changed || m.vaultOffer == nil || m.vaultOffer.title != tVaultCurrentTitle {
 		return nil
 	}

@@ -660,10 +660,11 @@ type Model struct {
 	firstSecret manage.FirstSecret
 	// recovery is the open view of a new recovery key, nil for none.
 	recovery *recoveryView
-	// reset is the open way out of a forgotten passphrase, nil for none; canReset says that the open passphrase prompt
-	// offers it.
-	reset    *passphraseReset
-	canReset bool
+	// reset and startOver are the open ways out of a forgotten passphrase, nil for none; wayOut says that the open
+	// passphrase prompt offers one.
+	reset     *passphraseReset
+	startOver *vaultStartOver
+	wayOut    bool
 	// vaultVisit counts every time a form or a section is left, so a passphrase check started in the vault form
 	// can tell that its form was left meanwhile.
 	vaultVisit int

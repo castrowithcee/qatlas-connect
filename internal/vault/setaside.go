@@ -92,7 +92,8 @@ func (v *Vault) moveEarlier() error {
 			// moved, it may be the last key that opens the vault. A value that holds the vault open would take the
 			// write lock a second time.
 			if err := newAt(v.dir).RemoveMachineKey(); err != nil && !errors.Is(err, errMachineKeyPlace) {
-				return err
+				path, _ := MachineKeyPath(v.dir)
+				return fmt.Errorf("%w; delete %s yourself, then try again", err, path)
 			}
 		}
 		if err := renameFile(filepath.Join(v.dir, name), filepath.Join(part, name)); err != nil {

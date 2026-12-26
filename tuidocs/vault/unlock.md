@@ -15,7 +15,7 @@ Type the passphrase of the vault. Nothing of it is shown.
 - {enter} unlocks the vault. From then on agents can use every connection you approved, without asking you, until the vault locks again. It also starts the **admin session**: for a while you can make changes in this window without entering the passphrase again.
 - {back} cancels. The vault stays locked.
 
-A wrong passphrase changes nothing, and you can type again. You can try as often as you like. If you forgot it, {next} sets a new one with your recovery key. Without that key the question offers no way out.
+A wrong passphrase changes nothing, and you can type again. You can try as often as you like. If you forgot it, {next} sets a new one with your recovery key. Without that key, {next} leads to an empty vault: you enter your secrets again, and the old vault is kept.
 
 Cancel when you only want to look around or change nothing that needs a secret. Most screens work with a locked vault too.
 

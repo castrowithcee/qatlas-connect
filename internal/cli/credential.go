@@ -135,7 +135,7 @@ func setCredential(c *cobra.Command, opts *Options, reg *capability.Registry, na
 
 	defer hintRecoveryKey(c, secrets.Vault())()
 	_, err = credentialService(opts, secrets).SetSecret(contextOrBackground(c.Context()), proof, cfg, manage.SecretWrite{
-		Name: name, Entry: cred, Role: role, Value: value, Offer: offerVaultPassphrase,
+		Name: name, Entry: cred, Role: role, Value: value, Offer: offerVaultPassphrase(secrets.Vault()),
 		Approval: manage.ApprovalNone,
 	})
 	if err != nil {
@@ -170,14 +170,20 @@ func credentialService(opts *Options, secrets *secret.Resolver) *manage.Service 
 	return manage.New(nil, secrets, connlog.SurfaceCLI, opts.Redactor).WithVaultProcessSupport(vaultProcessSupported)
 }
 
-// offerVaultPassphrase asks for the passphrase a new vault is created with, typed twice. Without a terminal
-// to ask on it answers none, which the vault refuses before it writes anything.
-func offerVaultPassphrase(prompt string) (string, error) {
-	passphrase, err := askNewPassphrase(prompt)
-	if errors.Is(err, vault.ErrNoTerminal) {
-		return "", nil
+// offerVaultPassphrase asks for the passphrase v is created with, typed twice. Without a terminal to ask on it answers
+// none, which the vault refuses before it writes anything. Where starting over was cut short it refuses: only 'vault
+// start-over' tells what became of the earlier vault.
+func offerVaultPassphrase(v *vault.Vault) vault.PassphraseFunc {
+	return func(prompt string) (string, error) {
+		if manage.StartOverInterrupted(v) {
+			return "", vault.ErrStartOverInterrupted
+		}
+		passphrase, err := askNewPassphrase(prompt)
+		if errors.Is(err, vault.ErrNoTerminal) {
+			return "", nil
+		}
+		return passphrase, err
 	}
-	return passphrase, err
 }
 
 func deleteCredential(c *cobra.Command, opts *Options, reg *capability.Registry, name, role string, gate *cobracli.Gate) error {

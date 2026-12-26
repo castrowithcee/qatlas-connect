@@ -6,7 +6,7 @@ screens: [dialog:FirstVaultTitle, dialog:FirstPassphraseTitle]
 ---
 # Set up the vault
 
-**If you lose the passphrase and the recovery key, you can no longer get at the contents of the vault.** What you no longer have, you would have to get anew from its service. Keep both in a safe place outside this device.
+**If you lose the passphrase and the recovery key, you can no longer get at the contents of the vault.** You then start with an empty vault and enter your logins again. What you no longer have, you would have to get anew from its service. Keep both in a safe place outside this device.
 
 This comes when the program starts and there is no vault yet. The **vault** is a protected folder on this device that keeps your logins, such as passwords and keys, **encrypted**: without the passphrase nobody can read them. A **passphrase** is a long password that you choose. Several unrelated words are easy to remember and hard to guess.
 

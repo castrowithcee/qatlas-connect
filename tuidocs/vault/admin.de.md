@@ -14,7 +14,7 @@ Bei einem verschlüsselten Tresor braucht jede Änderung seine Passphrase: einen
 - {enter} prüft die Passphrase. Stimmt sie, läuft die begonnene Aktion sofort, und die **Admin-Sitzung** beginnt: Weitere Änderungen in diesem Fenster laufen ohne diese Frage, bis du eine Weile keine Taste drückst, üblich sind 10 Minuten. Andere Fenster fragen selbst.
 - {back} bricht ab. Nichts wird gespeichert, und deine Eingaben im Formular sind noch da.
 
-Eine falsche Passphrase ändert nichts. Du kannst sie erneut tippen. Hast du sie vergessen, legst du mit {next} und deinem Wiederherstellungsschlüssel eine neue fest, und diese Frage will danach die neue.
+Eine falsche Passphrase ändert nichts. Du kannst sie erneut tippen. Hast du sie vergessen, legst du mit {next} und deinem Wiederherstellungsschlüssel eine neue fest, und diese Frage will danach die neue. Ohne diesen Schlüssel führt {next} zu einem leeren Tresor. Die begonnene Änderung läuft dann nicht weiter.
 
 Steht `Admin-Leerlauf` in den Tresor-Einstellungen auf 0, kommt die Frage vor jeder Änderung.
 

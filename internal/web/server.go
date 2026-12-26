@@ -126,6 +126,8 @@ type Server struct {
 	// recoveryKey is the recovery key that waits for its confirmation, nil for none (see recoverykey.go).
 	recoveryKey     *waitingRecoveryKey
 	recoveryKeyLost bool
+	// startOver is the way to an empty vault (see startover.go).
+	startOver startOverState
 	// consent is the one consent this run waits for, started by the coupled session (see consent.go).
 	consent *pendingConsent
 
@@ -235,7 +237,7 @@ func (s *Server) parseTemplates() error {
 	}
 	s.credTmpl, err = template.New("credentials").Funcs(layoutFuncs).Funcs(s.templateFuncs()).
 		Parse(layoutTemplates + credentialTemplates + payloadTemplates + renameTemplates + serviceCertsTemplates + storageTemplates + addressTemplates +
-			findingTemplates + consentTemplates + firstVaultTemplates + recoveryKeyTemplates + temporaryTemplates)
+			findingTemplates + consentTemplates + firstVaultTemplates + recoveryKeyTemplates + temporaryTemplates + startOverTemplates)
 	return err
 }
 
@@ -315,7 +317,10 @@ func (s *Server) stop() {
 	s.csrf = ""
 	s.admin.End()
 	s.recoveryKeyLost = s.recoveryKey != nil && s.recoveryKey.key != ""
-	s.notices, s.pendingNotice, s.recoveryKey = nil, "", nil
+	s.notices, s.pendingNotice, s.recoveryKey, s.startOver.agreed = nil, "", nil, ""
+	if s.startOver.told != nil {
+		s.startOver.told.passphrase = "" // the rest is for StartedOverUnread
+	}
 	consent := s.consent
 	s.consent = nil
 	s.mu.Unlock()
@@ -357,6 +362,10 @@ func (s *Server) mux() http.Handler {
 	mux.HandleFunc("POST "+firstVaultPath, s.withSessionGuard(s.handleCreateFirstVault))
 	mux.HandleFunc("GET "+recoveryKeyPath, s.withSession(s.handleRecoveryKey))
 	mux.HandleFunc("POST "+recoveryKeyPath, s.withSessionGuard(s.handleRecoveryKeyKept))
+	mux.HandleFunc("GET "+startOverPath, s.withSession(s.handleStartOver))
+	mux.HandleFunc("POST "+startOverPath, s.withSessionGuard(s.handleStartOverAgreed))
+	mux.HandleFunc("POST "+startOverPassphrasePath, s.withSessionGuard(s.handleStartOverPassphrase))
+	mux.HandleFunc("POST "+startOverGoOnPath, s.withSessionGuard(s.handleStartOverGoOn))
 	mux.HandleFunc("GET /credentials/new", s.withPage(s.handleNewCredentialForm))
 	mux.HandleFunc("POST /credentials/new", s.withAdminProof(s.handleCreateCredential))
 	mux.HandleFunc("GET /credentials/new/payload", s.withPage(s.handleNewPayloadForm))
@@ -443,8 +452,8 @@ func (s *Server) withLocalBoundary(next http.Handler) http.Handler {
 func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && s.validSession(cookie.Value) {
 		s.touchAdminIfActive()
-		if s.recoveryKeyWaits() {
-			s.redirect(w, r, recoveryKeyPath)
+		if page := s.waitingPage(); page != "" {
+			s.redirect(w, r, page)
 			return
 		}
 		if s.takeFirstVaultOffer() && manage.VaultMissing(s.vault) {
@@ -590,6 +599,8 @@ func (s *Server) renderOverview(w http.ResponseWriter, r *http.Request, adminErr
 		AdminRemainingText: remaining,
 		AdminError:         adminError,
 		HasRecoveryKey:     s.vault != nil && s.vault.HasRecoveryKey(),
+		CanStartOver:       s.canStartOver(),
+		Interrupted:        s.startOverInterrupted(),
 		Notice:             s.takeNotice(r),
 		CSRF:               csrf,
 		CredentialsUsable:  s.svc != nil && s.secrets != nil,
