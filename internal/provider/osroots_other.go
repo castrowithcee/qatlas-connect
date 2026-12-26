@@ -8,5 +8,5 @@ import "crypto/x509"
 // environment names, so its system pool is the operating system's.
 func osRoots() (*x509.CertPool, error) { return x509.SystemCertPool() }
 
-// envRootsSet is false: outside Linux the environment names no certificate crypto/x509 trusts.
-func envRootsSet() bool { return false }
+// EnvRootsSet is false: outside Linux the environment names no certificate crypto/x509 trusts.
+func EnvRootsSet() bool { return false }
