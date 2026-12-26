@@ -6,8 +6,11 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/castrowithcee/qatlas-connect/internal/config"
@@ -79,7 +82,7 @@ func TestFirstVaultShowsTheRecoveryKeyOnce(t *testing.T) {
 		t.Error("the key stands in a form field")
 	}
 
-	for _, target := range []string{"/", "/credentials/new", "/connections/new", firstVaultPath} {
+	for _, target := range []string{"/", "/credentials/new", "/connections/new", "/services/book/certificates", firstVaultPath} {
 		if got := s.request(t, http.MethodGet, target, s.addr, cookie, nil).Header().Get("Location"); got != s.path(recoveryKeyPath) {
 			t.Errorf("%s leads to %q before the confirmation, want the recovery key", target, got)
 		}
@@ -273,5 +276,46 @@ func TestAWrongPassphraseNamesTheRecoveryKey(t *testing.T) {
 	}
 	if strings.Contains(s.request(t, http.MethodGet, "/", s.addr, cookie, nil).Body.String(), command) {
 		t.Error("the overview names the way out before a wrong passphrase")
+	}
+}
+
+// A file an earlier vault left behind does not take the recovery key of the new one away.
+func TestAFirstSecretBesideALeftOverFileShowsTheRecoveryKey(t *testing.T) {
+	v := vaultAbsent(t)
+	s, cookie, csrf := firstSecretServer(t, v)
+	if err := errors.Join(os.MkdirAll(v.Dir(), 0o700),
+		os.WriteFile(filepath.Join(v.Dir(), "secrets.age"), []byte("left over"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	tt := firstSecretForms[0]
+	rec := s.postForm(t, tt.target, s.addr, cookie, "http://"+s.addr, csrf, withFirstPassphrase(tt.form(t, s, cookie)))
+	key, _ := keepRecoveryKey(t, s, cookie, csrf, rec.Header())
+	wantReset(t, v, key)
+}
+
+// The form of the first start sent twice at once leads to the one key both times.
+func TestTheFirstVaultFormSentTwiceLeadsToTheKey(t *testing.T) {
+	s, _, _, _ := newConnectionTestServer(t, vaultAbsent(t))
+	cookie, csrf := coupleAndApprove(t, s, nil)
+	locations := make([]string, 2)
+	var sent sync.WaitGroup
+	for i := range locations {
+		sent.Go(func() {
+			locations[i] = s.postForm(t, firstVaultPath, s.addr, cookie, "http://"+s.addr, csrf,
+				firstVaultForm(syntheticPassphrase, syntheticPassphrase)).Header().Get("Location")
+		})
+	}
+	sent.Wait()
+	for _, got := range locations {
+		if got != s.path(recoveryKeyPath) {
+			t.Errorf("a form leads to %q, want the recovery key", got)
+		}
+	}
+	if s.RecoveryKeyLost() {
+		t.Error("the key counts as lost during the run")
+	}
+	s.close()
+	if !s.RecoveryKeyLost() {
+		t.Error("the ended run does not tell that the key was not confirmed")
 	}
 }

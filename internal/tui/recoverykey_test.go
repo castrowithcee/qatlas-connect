@@ -222,3 +222,54 @@ func TestAFailedRecoveryKeyLeavesTheVault(t *testing.T) {
 	}
 	unlockedVault(t, dir)
 }
+
+// Another program that made the vault and its key while the prompt was open keeps its key, whether its passphrase
+// is the one typed here or not.
+func TestTheKeyOfAnotherProgramStays(t *testing.T) {
+	for name, passphrase := range map[string]string{"same passphrase": firstSecretPassphrase, "another": "another-passphrase"} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "qconnect")
+			store := newTestStore(t, filepath.Join(dir, "config.yaml"))
+			mustNoError(t, store.Save(newTestConfig(t)))
+			secrets, _ := newVaultResolver(t, dir)
+			m, err := buildModel(store, nil, secrets, nil)
+			mustNoError(t, err)
+			addVaultCredential(t, m, "reader")
+			focusRole(t, m, "token-id")
+			press(t, m, "enter")
+			typeText(t, m, "synthetic-first")
+			pump(t, m, "enter")
+			other := vault.New(dir)
+			mustNoError(t, other.Create(passphrase))
+			key, err := other.NewRecoveryKey(passphrase)
+			mustNoError(t, err)
+			for range 2 {
+				typeText(t, m, firstSecretPassphrase)
+				pump(t, m, "enter")
+			}
+			if m.recovery != nil {
+				t.Error("a view of a recovery key opened")
+			}
+			if !resets(t, dir, key) {
+				t.Error("the key of the other program opens nothing any more")
+			}
+		})
+	}
+}
+
+// A ctrl+c pressed while the key is made does not turn the next one, on the view, into quitting.
+func TestCtrlCWhileTheKeyIsMadeDoesNotCountForTheView(t *testing.T) {
+	m := startFirst(t, filepath.Join(t.TempDir(), "qconnect"))
+	pump(t, m, "enter")
+	typeText(t, m, firstSecretPassphrase)
+	pump(t, m, "enter")
+	typeText(t, m, firstSecretPassphrase)
+	_, create := m.Update(keyMsg("enter"))
+	_, making := m.Update(create())
+	m.Update(keyMsg("ctrl+c"))
+	deliver(m, making)
+	pump(t, m, "ctrl+c")
+	if m.recovery == nil || m.quitting {
+		t.Fatal("one ctrl+c on the view quits")
+	}
+}

@@ -107,11 +107,13 @@ func (m *Model) handOverVault() tea.Cmd {
 // openNewVaultOffer asks for the passphrase of the vault that the write resume starts creates with its first
 // secret. The outcome of that write hands the vault over (see handOverNewVault).
 func (m *Model) openNewVaultOffer(resume func(offer func(string) (string, error)) tea.Cmd, cancel func() tea.Cmd) {
+	first := manage.BeforeFirstSecret(m.secrets.Vault())
 	m.openVaultOfferFor(tVaultOfferTitle, vaultFirstSecretHint(), true,
 		func(offer func(string) (string, error)) tea.Cmd {
 			cmd := resume(offer)
 			if cmd != nil {
 				m.newVault, _ = offer("")
+				m.firstSecret = first
 			}
 			return cmd
 		}, cancel)
@@ -127,8 +129,11 @@ func (m *Model) handOverNewVault(cmd tea.Cmd) tea.Cmd {
 	}
 	passphrase := m.newVault
 	m.newVault = ""
-	if manage.VaultMissing(m.secrets.Vault()) {
+	switch made, needsKey := m.firstSecret.Made(); {
+	case !made:
 		return cmd
+	case !needsKey:
+		return tea.Batch(cmd, m.handOverVault())
 	}
 	return tea.Batch(cmd, m.makeRecoveryKey(passphrase, m.handOverVault, nil))
 }

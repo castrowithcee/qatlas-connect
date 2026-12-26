@@ -117,9 +117,19 @@ func newWebCommand(opts *Options, registry *capability.Registry) *cobra.Command 
 
 			go runTerminalAdmin(ctx, c.InOrStdin(), c.ErrOrStderr(), server, secrets.Vault())
 
-			return server.Run(ctx)
+			return runWebServer(ctx, server, c.ErrOrStderr())
 		},
 	}
+}
+
+// runWebServer serves until ctx ends and names a recovery key nobody confirmed.
+func runWebServer(ctx context.Context, server *web.Server, stderr io.Writer) error {
+	err := server.Run(ctx)
+	if server.RecoveryKeyLost() {
+		fmt.Fprintln(stderr, "qconnect: the recovery key of the vault was not confirmed; if you did not write it down, "+
+			"run 'qconnect vault recovery-key create' for a new one")
+	}
+	return err
 }
 
 // webSecrets returns the resolver 'qconnect web' reads its vault through. Like tuiSecrets (see

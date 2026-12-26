@@ -49,6 +49,8 @@ func (msg recoveryKeyMsg) apply(m *Model) tea.Cmd {
 	if m.writes == 0 {
 		m.busy = ""
 	}
+	// A ctrl+c pressed while the key was made does not count for the view.
+	m.settleQuit()
 	m.recovery = &recoveryView{key: msg.key, next: msg.next}
 	if msg.err != nil {
 		m.recovery = &recoveryView{problem: msg.err.Error(), next: msg.next}

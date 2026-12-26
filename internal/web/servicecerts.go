@@ -23,7 +23,7 @@ type serviceCertsData struct {
 // serviceMux is the router of the server, with the routes of the service pages in place.
 func (s *Server) serviceMux() *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /services/{name}/certificates", s.withSession(s.handleServiceCerts))
+	mux.HandleFunc("GET /services/{name}/certificates", s.withPage(s.handleServiceCerts))
 	mux.HandleFunc("POST /services/{name}/certificates", s.withAdminProof(s.handleSetServiceCerts))
 	return mux
 }

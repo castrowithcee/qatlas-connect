@@ -46,6 +46,9 @@ func (s *Server) handleCreateFirstVault(w http.ResponseWriter, r *http.Request) 
 		s.renderFirstVault(w, firstVaultData{Error: "The two passphrases did not match. No vault was set up."})
 		return
 	}
+	// Held until the key waits for its page, so a form sent twice finds it.
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	switch err := s.createFirstVault(passphrase); {
 	case errors.Is(err, manage.ErrEmptyPassphrase):
 		s.renderFirstVault(w, firstVaultData{Error: "Type a passphrase twice. No vault was set up."})
@@ -57,21 +60,17 @@ func (s *Server) handleCreateFirstVault(w http.ResponseWriter, r *http.Request) 
 		s.renderFirstVault(w, firstVaultData{Error: "The vault could not be set up: " + s.redact(err.Error())})
 	default:
 		target := "/connections/new"
-		if s.VerifyAndGrantAdmin(passphrase) != nil {
+		if s.grantAdmin(passphrase) != nil {
 			target = "/" // the overview asks for the passphrase again
 		}
 		answer := &heldAnswer{header: http.Header{}}
 		s.redirect(answer, r, target)
-		s.writeMu.Lock()
-		defer s.writeMu.Unlock()
 		s.showRecoveryKey(w, r, passphrase, answer)
 	}
 }
 
-// createFirstVault makes the vault and hands it to a vault process.
+// createFirstVault makes the vault and hands it to a vault process. Callers must hold s.writeMu.
 func (s *Server) createFirstVault(passphrase string) error {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
 	defer s.key.Begin()()
 	if _, err := manage.CreateVault(s.vault, passphrase); err != nil {
 		return err

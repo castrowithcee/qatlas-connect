@@ -124,7 +124,8 @@ type Server struct {
 	// offerFirstVault is set at coupling and spent by the first view (see firstvault.go).
 	offerFirstVault bool
 	// recoveryKey is the recovery key that waits for its confirmation, nil for none (see recoverykey.go).
-	recoveryKey *waitingRecoveryKey
+	recoveryKey     *waitingRecoveryKey
+	recoveryKeyLost bool
 	// consent is the one consent this run waits for, started by the coupled session (see consent.go).
 	consent *pendingConsent
 
@@ -313,6 +314,7 @@ func (s *Server) stop() {
 	s.session = ""
 	s.csrf = ""
 	s.admin.End()
+	s.recoveryKeyLost = s.recoveryKey != nil && s.recoveryKey.key != ""
 	s.notices, s.pendingNotice, s.recoveryKey = nil, "", nil
 	consent := s.consent
 	s.consent = nil

@@ -63,19 +63,23 @@ type recoveryKeyData struct {
 // page of the new recovery key comes before the answer of save, also where save failed after it made the vault.
 // Callers must hold s.writeMu.
 func (s *Server) withNewVault(w http.ResponseWriter, r *http.Request, save func(http.ResponseWriter)) {
-	if !manage.VaultMissing(s.vault) {
+	first := manage.BeforeFirstSecret(s.vault)
+	if !first.Expected() {
 		save(w)
 		return
 	}
 	answer := &heldAnswer{header: http.Header{}}
 	save(answer)
-	if manage.VaultMissing(s.vault) {
+	made, needsKey := first.Made()
+	if needsKey {
+		passphrase, _ := vaultOfferFromForm(r)("")
+		s.showRecoveryKey(w, r, passphrase, answer)
+	} else {
 		answer.send(w)
-		return
 	}
-	passphrase, _ := vaultOfferFromForm(r)("")
-	s.showRecoveryKey(w, r, passphrase, answer)
-	s.handOverNewVault()
+	if made {
+		s.handOverNewVault()
+	}
 }
 
 // showRecoveryKey makes the recovery key of the vault this run just created with passphrase and leads to its
@@ -106,6 +110,14 @@ func (s *Server) makeRecoveryKey(passphrase string, answer *heldAnswer) bool {
 	s.recoveryKey = waiting
 	s.mu.Unlock()
 	return true
+}
+
+// RecoveryKeyLost reports that the run ended while a recovery key waited for its confirmation, so the vault has
+// one that perhaps nobody wrote down.
+func (s *Server) RecoveryKeyLost() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.recoveryKeyLost
 }
 
 // recoveryKeyWaits reports whether a recovery key waits for its confirmation, which every page of the coupled

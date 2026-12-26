@@ -656,7 +656,8 @@ type Model struct {
 	vaultBusy  bool
 	// newVault is the passphrase of the vault a write in flight may create, for its recovery key and its hand-off
 	// (see handOverNewVault); empty for none.
-	newVault string
+	newVault    string
+	firstSecret manage.FirstSecret
 	// recovery is the open view of a new recovery key, nil for none.
 	recovery *recoveryView
 	// vaultVisit counts every time a form or a section is left, so a passphrase check started in the vault form
