@@ -153,6 +153,17 @@ func (c *Client) requireFolders(ctx context.Context, op, projectID string, argum
 	return nil
 }
 
+// requireFolderMove refuses to move a workflow within a project the connection does not reach: the folder and the
+// top level belong to the owning project, while the workflow is reachable through any project it is shared into.
+// An empty folderID asks for no move.
+func (c *Client) requireFolderMove(ctx context.Context, op string, w workflowJSON, folderID string) error {
+	owner := w.ownerProjectID()
+	if folderID != "" && c.scope.restrictsProjects() && (owner == "" || !c.scope.reachesProject(owner)) {
+		return invalidRequest("parent_folder_id is outside the targets of this connection")
+	}
+	return c.requireFolders(ctx, op, owner, folderArgument{"parent_folder_id", folderID})
+}
+
 // inFolderScope decides the folder part of the boundary for a workflow that passed allowsWorkflow. The folder
 // list is read only when the workflow lies in a folder and that folder decides.
 func (c *Client) inFolderScope(ctx context.Context, op string, w workflowJSON) (bool, error) {
