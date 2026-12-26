@@ -6,7 +6,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-09-27
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # n8n workflows and executions
@@ -32,6 +32,12 @@ information. The project of a share that is not reachable (outside the connectio
 excluded) is reported by its identifier only; a workflow shared into a reachable project stays readable, see
 [Exclusions](README.md#exclusions).
 
+`parent_folder` is the folder of a workflow: `id` and `name` (untrusted data), or `top_level`. It is absent when
+n8n reports none, as older instances do. `get` reports it whenever n8n does; `list` asks for it only with
+`include_folder`, so that a call without it also works on an older instance. A folder belongs to the owning
+project: on a project-restricted connection its `name` is given out only when that project is known to be
+reachable.
+
 ## Changes and their retry contract
 
 Every change tool of every group needs its own confirmation and sends exactly one request that can change
@@ -41,7 +47,10 @@ before repeating it" instead of being retried; Qatlas never repeats a changing r
 before that request is sent is classified `auth` or `permission` the same way every read is.
 
 `workflows.update` is a full `PUT` replacement of `name`, `nodes`, `connections`, and `settings`, exactly as
-n8n's own `updateWorkflow` endpoint is: a field left out is not kept, it is cleared. It never changes the
+n8n's own `updateWorkflow` endpoint is: a field left out is not kept, it is cleared. The folder is the
+exception: without `parent_folder_id` none is sent and the workflow stays where it is; a folder ID moves it and
+`null` moves it to the top level. An answer naming another folder is reported as an effect that may have taken
+place. An answer naming no folder carries `folder_notice`: the move is not confirmed. It never changes the
 `active` state; `workflows.activate` and `workflows.deactivate` own that instead. When the workflow being
 updated is currently active, n8n republishes the new content live unless `publish_if_active` is set to
 `false`, in which case the change is saved as a draft on the still-live version; either way the `active`
@@ -71,8 +80,9 @@ omitted or `null` means the project root), `static_data` (an object, or a string
 (an object keyed by node name, or `null`). `static_data` and `pin_data` count towards the 4 MiB limit of the
 whole definition, may hold confidential data, and no error quotes them; put no secret into them.
 
-`workflows.update` takes none of these, and `workflows.get` does not report `parent_folder_id`, `static_data`,
-or `pin_data`.
+Of these, `workflows.update` takes only `parent_folder_id`, see
+[Changes and their retry contract](#changes-and-their-retry-contract), and `workflows.get` reports neither
+`static_data` nor `pin_data`.
 
 ### Withheld node parameters
 
