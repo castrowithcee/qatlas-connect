@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -373,7 +374,7 @@ func shownView(m *Model) string {
 	return strings.Join(strings.Fields(ansi.Strip(m.View().Content)), " ")
 }
 
-// Saving a connection may approve it, so its form says where the secret goes whichever row has the focus, and
+// Saving a connection may approve it, so its form says where the secret goes, scrolling with its rows, and
 // follows the chosen service.
 func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 	d := mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)}
@@ -391,8 +392,23 @@ func TestTheConnectionFormNamesWhereTheSecretGoes(t *testing.T) {
 		for _, size := range []tea.WindowSizeMsg{{Width: 120, Height: 40}, {Width: 80, Height: 24}, {Width: 40, Height: 24}} {
 			w.m.Update(size)
 			assertViewFits(t, w.m.render(), size.Width, size.Height)
-			if view := shownView(w.m); w.m.fields[w.m.focus].label != "name" || !strings.Contains(view, "127.0.0.1") {
-				t.Errorf("%s %v: the opened form does not say where the secret goes:\n%s", lang, size, view)
+			if w.m.fields[w.m.focus].label != "name" {
+				t.Errorf("%s %v: the opened form focuses %q", lang, size, w.m.fields[w.m.focus].label)
+			}
+			for range len(w.m.fields) {
+				if strings.Contains(shownView(w.m), "127.0.0.1") {
+					break
+				}
+				press(t, w.m, "down")
+			}
+			if view := shownView(w.m); !strings.Contains(view, "127.0.0.1") {
+				t.Errorf("%s %v: the form does not say where the secret goes:\n%s", lang, size, view)
+			}
+			for range len(w.m.fields) {
+				if w.m.fields[w.m.focus].label == "name" {
+					break
+				}
+				press(t, w.m, "up")
 			}
 		}
 		w.m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
@@ -471,7 +487,8 @@ func TestASavedConnectionIsApprovedForItsAddresses(t *testing.T) {
 	}
 }
 
-// On a short terminal every row of a form stays usable and the address the secret goes to stays on screen.
+// On a short terminal every row of a form stays usable and the addresses the secret goes to can be scrolled
+// into view whole.
 func TestShortFormsKeepNamingTheAddressOnEveryRow(t *testing.T) {
 	fixtures, err := filepath.Abs(visualDir)
 	mustNoError(t, err)
@@ -484,13 +501,70 @@ func TestShortFormsKeepNamingTheAddressOnEveryRow(t *testing.T) {
 			m := visualModel(t, fixtures, width, minimumHeight, uiprefs.ThemeQatlasDark)
 			form.open(t, m)
 			m.Update(tea.WindowSizeMsg{Width: width, Height: minimumHeight})
-			for range len(m.fields) + 2 {
-				view := ansi.Strip(m.render())
-				if strings.Contains(view, "Resize terminal") || !strings.Contains(view, "wiki.example.invalid") {
-					t.Errorf("%s %d at %q:\n%s", form.name, width, m.fields[m.focus].label, view)
-				}
-				press(t, m, "down")
+			walkShortForm(t, m, fmt.Sprintf("%s %d", form.name, width), "wiki.example.invalid")
+		}
+	}
+	hosts := []string{"receive.a-long-server-name.example.test", "send.a-long-server-name.example.test"}
+	for _, setup := range []bool{false, true} {
+		for _, height := range []int{15, 16} {
+			w := mailDeviceWorld(t, mailDevices{newOwnDevice(t, nil), newOwnDevice(t, nil)})
+			cfg, err := w.store.Load()
+			mustNoError(t, err)
+			cfg.Services["mail"].Addresses["receive"] = "imaps://" + hosts[0] + ":993"
+			cfg.Services["mail"].Addresses["send"] = "smtps://" + hosts[1] + ":465"
+			mustNoError(t, w.store.Save(cfg))
+			mustNoError(t, w.m.reloadConfig())
+			if setup {
+				w.m.screen = screenNav
+				press(t, w.m, "g")
+				press(t, w.m, "enter", "down", "enter")
+			} else {
+				pressNew(t, w.m)
 			}
+			w.m.Update(tea.WindowSizeMsg{Width: 40, Height: height})
+			walkShortForm(t, w.m, fmt.Sprintf("two addresses, setup %v, height %d", setup, height),
+				hosts[0]+":993", hosts[1]+":465")
+		}
+	}
+}
+
+// valueColumn is what stands in the value boxes of a view without the focus, joined across the wrapped lines.
+func valueColumn(view string) string {
+	var values strings.Builder
+	for _, line := range strings.Split(view, "\n") {
+		if parts := strings.Split(line, "│"); len(parts) > 2 {
+			values.WriteString(strings.ReplaceAll(parts[1], " ", ""))
+		}
+	}
+	return values.String()
+}
+
+// walkShortForm goes through the open form from its top: it never asks for a larger terminal, every row that
+// gets the focus shows on screen, and each wanted text comes whole into the value column of one view.
+func walkShortForm(t *testing.T, m *Model, name string, want ...string) {
+	t.Helper()
+	for range 3 * len(m.fields) {
+		press(t, m, "up")
+	}
+	shown, values := map[string]bool{}, ""
+	for range 3 * len(m.fields) {
+		view := ansi.Strip(m.render())
+		if strings.Contains(view, "Resize terminal") {
+			t.Fatalf("%s at %q:\n%s", name, m.fields[m.focus].label, view)
+		}
+		label := m.fields[m.focus].label
+		shown[label] = shown[label] || strings.Contains(view, "> "+strings.Fields(labelText(label))[0])
+		values += "\n" + valueColumn(view)
+		press(t, m, "down")
+	}
+	for label, ok := range shown {
+		if !ok {
+			t.Errorf("%s: row %q never had the focus on screen", name, label)
+		}
+	}
+	for _, w := range want {
+		if !strings.Contains(values, w) {
+			t.Errorf("%s: %s never came into view whole", name, w)
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
 	"github.com/castrowithcee/qatlas-kit/i18n"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 // The rows of the addresses of a service: server name, port and encryption for each address its provider
@@ -319,8 +320,7 @@ func draftAddresses(page []field) map[string]string {
 
 // secretGoesTo is the line of the connection form and of the guided setup that names every address the chosen
 // service sends the secret to, "" where there is none. Saving may approve the connection and the target choice
-// reads the secret, so it is made from the loaded configuration each time it is drawn. A short terminal drops
-// the words around the addresses, so that the form keeps its rows.
+// reads the secret, so it is made from the loaded configuration each time the form is brought in line.
 func (m *Model) secretGoesTo() string {
 	name := ""
 	switch {
@@ -336,8 +336,23 @@ func (m *Model) secretGoesTo() string {
 		return ""
 	}
 	service.BaseURL = m.cfg.ServiceBaseURL(service)
-	if m.height < noticeMinHeight {
-		return tr(tAddressSecretShort, m.serviceWhere(m.cfg, service))
-	}
 	return tr(tAddressSecretGoes, name, m.serviceWhere(m.cfg, service))
+}
+
+// kitRecipientID is the ID of the field that names the recipient of the secret; no row has an ID like it.
+const kitRecipientID = kitRowPrefix + "recipient"
+
+// addRecipientField puts where the secret goes behind the service row, or at the end of a form without one. It
+// is no row, so it is never edited, saved or counted as a change.
+func (m *Model) addRecipientField(spec *kittui.FormSpec) {
+	where := m.secretGoesTo()
+	if where == "" || len(spec.Fields) == 0 {
+		return
+	}
+	at := slices.IndexFunc(spec.Fields, func(f kittui.FormField) bool { return f.ID == serviceLabel })
+	if at < 0 {
+		at = len(spec.Fields) - 1
+	}
+	spec.Fields = slices.Insert(spec.Fields, at+1, kittui.FormField{ID: kitRecipientID, Section: spec.Fields[at].Section,
+		Label: tAddressSecretLabel, Kind: kittui.FieldReadOnly, Value: kittui.FormValue{Text: m.safeText(where)}})
 }

@@ -25,21 +25,16 @@ func (m *Model) formArea(tail string) string {
 // formMinRows is the room the rows of a form need with the save bar below them.
 const formMinRows = 8
 
-// formTail is what the form screen shows below its rows: the note of a copy, the question of a payload field,
-// where the secret of a connection goes, and the warnings. Where the note and the warnings would leave the rows
-// less than formMinRows, one line of them stays, and the explanation of a row then holds them whole, see
-// rowDetail. Where the secret goes is never cut.
+// formTail is what the form screen shows below its rows: the note of a copy, the question of a payload field
+// and the warnings. Where the note and the warnings would leave the rows less than formMinRows, one line of them
+// stays, and the explanation of a row then holds them whole, see rowDetail.
 func (m *Model) formTail() string {
 	copied, warnings := m.formCopyNote(), m.kitFormWarnings()
 	ask := ""
 	if m.payloadRemoveAsk {
 		ask = "\n" + m.wrapped(styles.warning, tr(tFormRemoveTheField, m.shownLabel(m.fields[m.focus].label))) + "\n"
 	}
-	var kept, lines []string
-	if where := m.secretGoesTo(); where != "" && m.kitFormUsed() {
-		kept = append(kept, m.wrapped(styles.hint, where))
-	}
-	lines = slices.Clone(kept)
+	var lines []string
 	for _, w := range warnings {
 		lines = append(lines, m.wrapped(styles.warning, w.text))
 	}
@@ -48,12 +43,7 @@ func (m *Model) formTail() string {
 		b.WriteString("\n" + m.wrapped(styles.hint, copied) + "\n")
 	}
 	b.WriteString(ask)
-	switch below := strings.Join(lines, "\n"); {
-	case below == "":
-	case m.height < noticeMinHeight:
-		// Short terminals keep the lines without the free ones around them, which the form needs.
-		b.WriteString(below)
-	default:
+	if below := strings.Join(lines, "\n"); below != "" {
 		b.WriteString("\n" + below + "\n")
 	}
 	above := m.formTop - m.workspaceTop()
@@ -67,8 +57,7 @@ func (m *Model) formTail() string {
 		at := max(slices.IndexFunc(warnings, func(w formWarning) bool { return w.row == m.focus }), 0)
 		style, text = styles.warning, warnings[at].text
 	}
-	kept = append(kept, style.Render(ansi.Truncate(text, m.usable(0), "…")))
-	return ask + strings.Join(kept, "\n")
+	return ask + style.Render(ansi.Truncate(text, m.usable(0), "…"))
 }
 
 // formCopyNote is the note of a copy that the open form shows below its rows, empty for every other form.

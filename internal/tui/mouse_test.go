@@ -493,7 +493,7 @@ func TestClickOnAChoiceRowOpensItsChoices(t *testing.T) {
 // A click on a section of the connection form, in the list beside the fields or as a heading above them,
 // moves the focus into that section.
 func TestClickOnASectionOfAFormMovesTheFocus(t *testing.T) {
-	for _, size := range []struct{ w, h int }{{100, 40}, {90, 60}, {60, 40}} {
+	for _, size := range []struct{ w, h int }{{100, 40}, {90, 60}, {60, 44}} {
 		m := sizedModel(groupModel(t), size.w, size.h)
 		openSectionByName(t, m, sectionConnections)
 		doubleClick(t, func() { clickOnRow(t, m, "wiki-docs") })
