@@ -9,31 +9,35 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/provider"
 )
 
-// The two target kinds a connection may combine, both optional and independent of each other. An n8n
-// identifier, project or workflow, is the nanoid-style alphabet n8n's own generator produces today
-// (letters, digits, hyphen, underscore) or a legacy numeric string from an instance that predates it; both
-// are accepted as one opaque path segment, never interpreted further.
+// The three target kinds a connection may combine, all optional. An n8n identifier, project, folder, or
+// workflow, is the nanoid-style alphabet n8n's own generator produces today (letters, digits, hyphen,
+// underscore) or a legacy numeric string from an instance that predates it; both are accepted as one opaque
+// path segment, never interpreted further.
 const (
 	projectPrefix  = "project/"
 	workflowPrefix = "workflow/"
+	folderPrefix   = "folder/"
 	// maxTargetIDLength bounds a configured or argument identifier well above any real n8n project or
 	// workflow ID, so a malformed value fails fast instead of becoming an oversized path segment.
 	maxTargetIDLength = 64
 )
 
-// scope is the project and workflow boundary of one connection: independently, either every project of the
-// bound instance (an empty project allow-list) or only the projects explicitly listed, and either every
-// workflow or only the workflows explicitly listed. The exclusions are kept apart from the targets: they
-// remove objects but never change which tools are offered, so instanceWide, requireInstanceScope, reaches
-// and the gates that read projects or workflows read the targets only. A reachable project is one the
-// targets allow and the exclusions do not name.
+// scope is the project, workflow, and folder boundary of one connection: independently, either every
+// project of the bound instance (an empty project allow-list) or only the projects explicitly listed, and
+// either every workflow or only the union of the workflows explicitly listed and those in a listed folder
+// or below it. The exclusions are kept apart from the targets: they remove objects but never change which
+// tools are offered, so instanceWide, requireInstanceScope, reaches and the gates that read projects or
+// workflows read the targets only. A reachable project is one the targets allow and the exclusions do not
+// name.
 type scope struct {
 	projects  []string
 	workflows []string
+	folders   []string
 	// excluded* win over every target: an excluded workflow is out even when it is shared into a reachable
 	// project.
 	excludedProjects  []string
 	excludedWorkflows []string
+	excludedFolders   []string
 }
 
 // excludesProject and excludesWorkflow report a configured exclusion of exactly that ID.
@@ -46,9 +50,9 @@ func (s scope) excludesWorkflow(workflowID string) bool {
 // It decides where project membership must be proven; the target-only gates keep reading len(projects).
 func (s scope) restrictsProjects() bool { return len(s.projects) > 0 || len(s.excludedProjects) > 0 }
 
-// hasExclusions reports whether the connection excludes any project or workflow.
+// hasExclusions reports whether the connection excludes any project, workflow, or folder.
 func (s scope) hasExclusions() bool {
-	return len(s.excludedProjects) > 0 || len(s.excludedWorkflows) > 0
+	return len(s.excludedProjects) > 0 || len(s.excludedWorkflows) > 0 || len(s.excludedFolders) > 0
 }
 
 // reachesProject reports whether a project ID is allowed by the targets and not excluded. It does not
@@ -58,15 +62,16 @@ func (s scope) reachesProject(projectID string) bool {
 }
 
 // allowsWorkflow reports whether a workflow belongs to this connection's local workflow boundary. It says
-// nothing about a project allow-list; that is checked separately, live, against the instance's own report of
-// project membership, see (*Client).verifyWorkflowScope.
+// nothing about projects and folders; those are checked separately, live, against the instance's own report,
+// see (*Client).verifyWorkflowScope.
 func (s scope) allowsWorkflow(workflowID string) bool {
 	return !s.excludesWorkflow(workflowID) && s.targetsWorkflow(workflowID)
 }
 
-// targetsWorkflow is the targets-only part of allowsWorkflow.
+// targetsWorkflow is the targets-only part of allowsWorkflow. With a folder target the ID alone cannot refuse a
+// workflow; its folder decides once it was read, see (*Client).inFolderScope.
 func (s scope) targetsWorkflow(workflowID string) bool {
-	return len(s.workflows) == 0 || contains(s.workflows, workflowID)
+	return len(s.workflows) == 0 || len(s.folders) > 0 || contains(s.workflows, workflowID)
 }
 
 // allowsProject reports whether a single project ID belongs to this connection's local project boundary. It
@@ -109,13 +114,12 @@ func scopeOf(resolved *config.Resolved) (scope, error) {
 	return parseScope(provider.TargetsOf(resolved), provider.ExcludesOf(resolved)...)
 }
 
-// parseScope reads the configured targets of one connection: zero or more project/PROJECT_ID entries and
-// zero or more workflow/WORKFLOW_ID entries, none named twice within its own kind. The optional exclusions
-// use the same two forms, each named once and never equal to a target; the checks do not rely on the core
-// validation, so an invalid exclusion fails closed here too. No error ever quotes a configured value.
+// parseScope reads the configured targets of one connection: zero or more project/PROJECT_ID,
+// workflow/WORKFLOW_ID, and folder/FOLDER_ID entries, none named twice. The optional exclusions use the
+// same forms, each named once and never equal to a target; the checks do not rely on the core validation,
+// so an invalid exclusion fails closed here too. No error ever quotes a configured value.
 func parseScope(values []string, excludes ...string) (scope, error) {
 	var bound scope
-	seenProjects, seenWorkflows := map[string]bool{}, map[string]bool{}
 	for _, raw := range values {
 		kind, id, err := parseTarget(strings.TrimSpace(raw))
 		if err != nil {
@@ -123,17 +127,20 @@ func parseScope(values []string, excludes ...string) (scope, error) {
 		}
 		switch kind {
 		case "project":
-			if seenProjects[id] {
+			if contains(bound.projects, id) {
 				return scope{}, errors.New("the n8n project target list names a project more than once")
 			}
-			seenProjects[id] = true
 			bound.projects = append(bound.projects, id)
 		case "workflow":
-			if seenWorkflows[id] {
+			if contains(bound.workflows, id) {
 				return scope{}, errors.New("the n8n workflow target list names a workflow more than once")
 			}
-			seenWorkflows[id] = true
 			bound.workflows = append(bound.workflows, id)
+		case "folder":
+			if contains(bound.folders, id) {
+				return scope{}, errors.New("the n8n folder target list names a folder more than once")
+			}
+			bound.folders = append(bound.folders, id)
 		}
 	}
 	if err := bound.parseExcludes(excludes); err != nil {
@@ -144,16 +151,19 @@ func parseScope(values []string, excludes ...string) (scope, error) {
 
 // parseExcludes reads the exclusions into the scope, which already holds the targets.
 func (s *scope) parseExcludes(excludes []string) error {
-	invalid := errors.New("an n8n exclusion must be project/PROJECT_ID or workflow/WORKFLOW_ID, named once " +
-		"and different from every target")
+	invalid := errors.New("an n8n exclusion must be project/PROJECT_ID, folder/FOLDER_ID, or " +
+		"workflow/WORKFLOW_ID, named once and different from every target")
 	for _, raw := range excludes {
 		kind, id, err := parseTarget(strings.TrimSpace(raw))
 		if err != nil {
 			return invalid
 		}
 		excluded, targets := &s.excludedProjects, s.projects
-		if kind == "workflow" {
+		switch kind {
+		case "workflow":
 			excluded, targets = &s.excludedWorkflows, s.workflows
+		case "folder":
+			excluded, targets = &s.excludedFolders, s.folders
 		}
 		if contains(*excluded, id) || contains(targets, id) {
 			return invalid
@@ -170,15 +180,21 @@ func validateTarget(raw string) error {
 	return err
 }
 
-// parseTarget reads one configured target as project/PROJECT_ID or workflow/WORKFLOW_ID.
+// parseTarget reads one configured target as project/PROJECT_ID, folder/FOLDER_ID, or workflow/WORKFLOW_ID. The
+// top level is no folder: an entry naming it would match nothing.
 func parseTarget(raw string) (kind, id string, err error) {
 	switch {
 	case strings.HasPrefix(raw, projectPrefix):
 		kind, id = "project", strings.TrimPrefix(raw, projectPrefix)
 	case strings.HasPrefix(raw, workflowPrefix):
 		kind, id = "workflow", strings.TrimPrefix(raw, workflowPrefix)
+	case strings.HasPrefix(raw, folderPrefix):
+		kind, id = "folder", strings.TrimPrefix(raw, folderPrefix)
 	default:
-		return "", "", errors.New("an n8n target must be project/PROJECT_ID or workflow/WORKFLOW_ID")
+		return "", "", errors.New("an n8n target must be project/PROJECT_ID, folder/FOLDER_ID, or workflow/WORKFLOW_ID")
+	}
+	if kind == "folder" && id == rootFolderID {
+		return "", "", errors.New("an n8n folder target must name a folder, not the top level of a project")
 	}
 	if !validTargetID(id) {
 		return "", "", errors.New("an n8n target ID must be letters, digits, '-' or '_', 1 to " +
@@ -222,7 +238,7 @@ func boundScope(resolved *config.Resolved) (scope, error) {
 // exclusions before any secret is resolved and before any request is sent. A workflow outside a configured
 // allow-list, or an excluded one, is refused as an invalid request, never as a provider failure, because
 // the connection's own configuration decided against it; the message names neither. Whether the workflow
-// also belongs to a reachable project is checked separately, live, see (*Client).verifyWorkflowScope.
+// also lies in a reachable project and folder is checked separately, live, see (*Client).verifyWorkflowScope.
 func selectWorkflow(resolved *config.Resolved, workflowID string) error {
 	excluded, err := selectWorkflowFilter(resolved, workflowID)
 	if err != nil {
@@ -293,14 +309,14 @@ func (s scope) requireProjectID(projectID string) error {
 	return nil
 }
 
-// instanceWide reports whether the connection carries neither a project nor a workflow target, which is
+// instanceWide reports whether the connection carries no target, which is
 // what an instance-wide tool requires: such a tool acts on objects no target can bound.
 func (s scope) instanceWide() bool {
-	return len(s.projects) == 0 && len(s.workflows) == 0
+	return len(s.projects) == 0 && !s.restrictsWorkflows()
 }
 
 // requireInstanceScope is the local gate of every instance-wide tool. It admits only a connection without
-// project and workflow targets and refuses any other one, before a secret is resolved and before any
+// targets and refuses any other one, before a secret is resolved and before any
 // request is sent. what names the refused capability in the message, never a configured target.
 func requireInstanceScope(resolved *config.Resolved, what string) error {
 	bound, err := boundScope(resolved)
@@ -308,18 +324,18 @@ func requireInstanceScope(resolved *config.Resolved, what string) error {
 		return err
 	}
 	if !bound.instanceWide() {
-		return invalidRequest("this connection has project or workflow targets, so it cannot use " + what +
+		return invalidRequest("this connection has targets, so it cannot use " + what +
 			": it is instance-wide and only available on a connection without targets")
 	}
 	return nil
 }
 
-// reaches says whether a binding reaches a tool, mirroring what the call itself refuses. Instance-wide tools
-// (requireInstanceScope) and project creation are refused by any project or workflow target and no target
-// form reaches them. Credentials, variables, data tables, columns, rows, project changes, project members,
-// folders, and workflow creation are refused by any workflow target; a project target alone reaches them. A
-// connection without targets, or whose targets do not parse, reaches everything; the checks at the call stay
-// in force.
+// reaches says whether a binding reaches a tool, mirroring what the call itself refuses. Instance-wide
+// tools (requireInstanceScope) and project creation are refused by any target and no target form reaches
+// them. Credentials, variables, data tables, columns, rows, project changes, and project members are
+// refused by any workflow or folder target; a project target alone reaches them. Folders and workflow
+// creation are refused by workflow targets without a folder target. A connection without targets, or whose
+// targets do not parse, reaches everything; the checks at the call stay in force.
 func reaches(tool string, targets []string) (bool, []string) {
 	bound, err := parseScope(targets)
 	if err != nil || bound.instanceWide() {
@@ -330,12 +346,19 @@ func reaches(tool string, targets []string) (bool, []string) {
 		strings.HasPrefix(tool, Provider+".source-control."), tool == Provider+".audit.generate",
 		tool == projectsCreate.ID:
 		return false, nil
-	case len(bound.workflows) == 0:
+	case !bound.restrictsWorkflows():
 		return true, nil
+	case strings.HasPrefix(tool, Provider+".folders."), tool == workflowsCreate.ID:
+		switch {
+		case len(bound.folders) > 0:
+			return true, nil
+		case len(bound.projects) > 0:
+			return false, []string{"folder/FOLDER_ID"}
+		}
+		return false, []string{"project/PROJECT_ID", "folder/FOLDER_ID"}
 	case strings.HasPrefix(tool, Provider+".credentials."), strings.HasPrefix(tool, Provider+".variables."),
-		strings.HasPrefix(tool, Provider+".folders."),
 		strings.HasPrefix(tool, Provider+".data-"), strings.HasPrefix(tool, Provider+".project-members."),
-		tool == projectsUpdate.ID, tool == projectsDelete.ID, tool == workflowsCreate.ID:
+		tool == projectsUpdate.ID, tool == projectsDelete.ID:
 		if len(bound.projects) > 0 {
 			return false, nil
 		}

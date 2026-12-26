@@ -5,7 +5,7 @@ description: >
 type: knowledge
 edit: shared
 created: 2026-10-22
-updated: 2026-10-28
+updated: 2026-12-26
 ---
 
 # n8n source control
@@ -14,7 +14,7 @@ Configuration, targets, error classes, and cross-group limits are in [README.md]
 contract of every change is in [workflows.md](workflows.md#changes-and-their-retry-contract).
 
 The tools never set up or change the connection to the repository, and do not touch environments or
-promotions. They are instance-wide (refused locally on a connection with any `project/` or `workflow/` target,
+promotions. They are instance-wide (refused locally on a connection with any `project/`, `folder/`, or `workflow/` target,
 before a secret is read). The rights are in [rights per tool group](setup.md#rights-per-tool-group).
 
 Profile `sourcecontrol-read` holds `n8n.source-control.status`, in none of the other profiles.
@@ -45,20 +45,32 @@ Profile `sourcecontrol-read` holds `n8n.source-control.status`, in none of the o
 
 ## Exclusions
 
-Where the connection excludes projects or workflows (see [README.md](README.md#exclusions)), a status file
-belongs to the excluded part when it is an excluded workflow or project, or a workflow, credential, data table
-or folder whose reported owner project is excluded. Where a project is excluded, such a file without a reported
-owner cannot be placed and counts as excluded, as does a file of any other type; `tags` and `variables` are
-never excluded, because n8n exports only global variables into the variables file (project variables are
-stubs inside the project file).
+Where the connection excludes projects, folders, or workflows (see [README.md](README.md#exclusions)), a status
+file belongs to the excluded part when it is an excluded workflow or project, or a workflow, credential, data
+table or folder whose reported owner project is excluded. Where a project is excluded, such a file without a
+reported owner cannot be placed and counts as excluded, as does a file of any other type; `tags` and
+`variables` are never excluded, because n8n exports only global variables into the variables file (project
+variables are stubs inside the project file).
 
-- **Status** leaves those files out and counts the rest.
+A folder exclusion is handled like an excluded project; credentials and data tables lie in no folder.
+
+- Every `folders` file counts as excluded.
+- A `workflow` file is excluded unless both the folder the status reports for it and the folder of the workflow
+  in the instance, when it holds one, lie outside the exclusion. A status without a folder field, a folder the
+  instance cannot place (a new remote folder, for example), and an unreadable workflow count as excluded.
+- A `project` file is excluded when the project holds an excluded folder or its folders cannot be read, which
+  includes a project the instance does not hold yet.
+
+This costs one workflow read per workflow file.
+
+- **Status** leaves excluded files out and counts the rest. With a folder exclusion it also leaves out
+  `folder_path` and `remote_folder_path`, whose names can come from Git and cannot be checked.
 - **Pull** first reads the status for `pull`; if it contains such a file the pull is refused, before the pull
   request. Preview and pull are two requests, so what changes in the repository or the instance between them
   is not covered.
-- **Push** refuses a named excluded object. The owner of a `workflow`, `credential` or `datatable` comes from
-  the status for `push`, which is read only where a project is excluded; an object it does not list cannot be
-  placed and is refused. `folders` is refused where a project is excluded, since the folder file spans every
-  project. `tags` and `variables` are allowed.
+- **Push** refuses a named excluded object. The owner and folder of a `workflow`, `credential` or `datatable`
+  come from the status for `push`, which is read only where an exclusion needs them; an object it does not list
+  cannot be placed and is refused. `folders` is refused where a project or folder is excluded, since the folder
+  file spans every project. `tags` and `variables` are allowed.
 
 The refusals name neither the object nor the exclusion.

@@ -96,8 +96,8 @@ var sourceControlStatus = capability.Descriptor{
 	ID: Provider + ".source-control.status", Version: 1, Title: "Preview n8n source control changes",
 	Description: "Preview the pending changes between the bound n8n instance and its connected Git branch in " +
 		"one direction: push (local changes not yet in Git) or pull (remote changes not yet imported). It " +
-		"changes nothing. Where the connection excludes projects or workflows, files of excluded objects " +
-		"are left out, and so are files whose owning project cannot be placed. " + sourceControlInstanceNote,
+		"changes nothing. Where the connection excludes projects, folders, or workflows, files of excluded objects " +
+		"are left out, and so are files that cannot be placed. " + sourceControlInstanceNote,
 	Tags: []string{"n8n", "sourcecontrol", "status", "automation"}, Risk: sourceControlStatusRisk,
 	Provider: Provider,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{"direction":{"type":"string",` +
@@ -149,7 +149,7 @@ var sourceControlPull = capability.Descriptor{
 		"none (the default) publishes nothing by itself. When n8n refuses with a conflict, the result has " +
 		"outcome conflict and lists the conflicting files; nothing was imported and Qatlas Connect does not retry. " +
 		"The request is sent once and never repeated after an unclear result. Where the connection excludes " +
-		"projects or workflows, the pull is refused when a preview of it, read just before, touches an " +
+		"projects, folders, or workflows, the pull is refused when a preview of it, read just before, touches an " +
 		"excluded object or one that cannot be placed; changes made between that preview and the pull are " +
 		"not covered. " + sourceControlInstanceNote,
 	Tags: []string{"n8n", "sourcecontrol", "pull", "automation"}, Risk: sourceControlChangeRisk,
@@ -174,8 +174,8 @@ var sourceControlPush = capability.Descriptor{
 		"project, datatable). force: true pushes even objects with unresolved conflicts. When n8n refuses " +
 		"with a conflict, the result has outcome conflict and lists the conflicting files; nothing was " +
 		"pushed and Qatlas Connect does not retry. The request is sent once and never repeated after an unclear " +
-		"result. Where the connection excludes projects or workflows, naming an excluded object, or one " +
-		"whose owning project cannot be placed, is refused, and so is folders where a project is excluded. " +
+		"result. Where the connection excludes projects, folders, or workflows, naming an excluded object, or one " +
+		"that cannot be placed, is refused, and so is folders where a project or folder is excluded. " +
 		sourceControlInstanceNote,
 	Tags: []string{"n8n", "sourcecontrol", "push", "automation"}, Risk: sourceControlChangeRisk,
 	Provider: Provider, RequiresToolAllowList: true,
@@ -224,14 +224,14 @@ type sourceControlFileJSON struct {
 		CheckErrors []json.RawMessage `json:"checkErrors"`
 	} `json:"contentImportPolicy"`
 	// The members below are read by the status preview only.
-	File             string   `json:"file"`
-	UpdatedAt        string   `json:"updatedAt"`
-	Pushed           *bool    `json:"pushed"`
-	IsLocalPublished *bool    `json:"isLocalPublished"`
-	IsRemoteArchived *bool    `json:"isRemoteArchived"`
-	ParentFolderID   *string  `json:"parentFolderId"`
-	FolderPath       []string `json:"folderPath"`
-	RemoteFolderPath []string `json:"remoteFolderPath"`
+	File             string          `json:"file"`
+	UpdatedAt        string          `json:"updatedAt"`
+	Pushed           *bool           `json:"pushed"`
+	IsLocalPublished *bool           `json:"isLocalPublished"`
+	IsRemoteArchived *bool           `json:"isRemoteArchived"`
+	ParentFolderID   json.RawMessage `json:"parentFolderId"`
+	FolderPath       []string        `json:"folderPath"`
+	RemoteFolderPath []string        `json:"remoteFolderPath"`
 	Owner            *struct {
 		Type        string `json:"type"`
 		ProjectID   string `json:"projectId"`
@@ -331,9 +331,8 @@ func summarizeStatusFiles(files []sourceControlFileJSON) []SourceControlStatusFi
 			UpdatedAt: bounded(f.UpdatedAt), Pushed: f.Pushed, IsLocalPublished: f.IsLocalPublished,
 			IsRemoteArchived: f.IsRemoteArchived, FolderPath: cappedPath(f.FolderPath),
 			RemoteFolderPath: cappedPath(f.RemoteFolderPath)}
-		if f.ParentFolderID != nil {
-			status.ParentFolderID = bounded(*f.ParentFolderID)
-		}
+		_ = json.Unmarshal(f.ParentFolderID, &status.ParentFolderID) // absent, null, or a text
+		status.ParentFolderID = bounded(status.ParentFolderID)
 		if o := f.Owner; o != nil && (o.Type != "" || o.ProjectID != "" || o.ProjectName != "") {
 			status.Owner = &SourceControlOwner{Type: bounded(o.Type), ProjectID: bounded(o.ProjectID),
 				ProjectName: cappedText(o.ProjectName)}
@@ -456,11 +455,9 @@ func invokeSourceControlStatus(ctx context.Context, resolved *config.Resolved, s
 	if err != nil {
 		return nil, err
 	}
-	files := all[:0:0]
-	for _, f := range all {
-		if !client.scope.excludesSourceFile(f) {
-			files = append(files, f)
-		}
+	files, err := client.reachableSourceFiles(ctx, op, all)
+	if err != nil {
+		return nil, err
 	}
 	return &SourceControlStatus{Direction: input.Direction, Files: summarizeStatusFiles(files),
 		Count: len(files), Truncated: len(files) > maxSourceControlFiles}, nil

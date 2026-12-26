@@ -1,7 +1,7 @@
 ---
 description: >
-  Describes the n8n folder tools: their profiles, the project binding, what deleting a folder does, the
-  refusal to delete a folder that holds an excluded workflow, and the routes they call.
+  Describes the n8n folder tools: their profiles, the project and folder binding, what deleting a folder
+  does, the refusal to delete a folder that holds something excluded, and the routes they call.
 type: knowledge
 edit: shared
 created: 2026-12-26
@@ -30,12 +30,15 @@ owner.
 
 - With a project allow-list, `project_id` must be on it. An excluded project is refused.
 - `personal` cannot be compared with a project target or exclusion, so a connection with either refuses it.
-- A connection with a **workflow** allow-list refuses every folder tool: a folder reaches workflows beyond that
-  list.
+- A connection with a **workflow** allow-list and no folder target refuses every folder tool: a folder reaches
+  workflows beyond that list.
+- A folder target or exclusion binds every folder argument and listed folder, see
+  [Folders](README.md#folders). A listed `path` starts at the first folder inside the targets.
 - A workflow exclusion restricts only `delete`. Folder names, paths, and counts can reflect excluded
   workflows.
 
-All refusals are invalid requests, made before a secret is read and before any request is sent.
+Refusals are invalid requests; the project checks happen before a secret is read and before any request, the
+folder checks before the changing request.
 
 ## Tools
 
@@ -56,12 +59,10 @@ With `transfer_to_folder_id` (a folder of the same project, or `null` for the to
 workflows and subfolders there and then removes the folder. Without it, n8n moves all workflows below the
 folder to the top level of the project and **archives** them, and deletes all subfolders.
 
-On a connection that excludes workflows, `delete` is refused when the folder or a subfolder holds one of them,
-with or without a transfer target. Qatlas reads each excluded workflow and, if one lies in a folder, all
-folders of the project. It also refuses when this cannot be established: an instance that does not report a
-workflow's folder, a folder list that is incomplete, inconsistent, or longer than 5000 folders. A workflow
-that n8n no longer knows lies nowhere. The check and the deletion are separate requests, so a workflow moved
-in between is not seen.
+On a connection that excludes folders or workflows, `delete` is refused when the folder or a subfolder is or
+holds one of them, with or without a transfer target. Qatlas reads each excluded workflow and, if anything is
+to be placed, all folders of the project. It also refuses when this cannot be established, see
+[Folders](README.md#folders). A workflow that n8n no longer knows lies nowhere.
 
 ## Routes
 

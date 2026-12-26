@@ -1,8 +1,8 @@
 ---
 description: >
   Describes the n8n workflow and execution tools: their profiles, the retry contract every changing tool
-  follows, what a workflow update replaces and accepts, workflow creation under a project or workflow
-  restriction, pagination and cursors, and the bounded error of a failed execution.
+  follows, what a workflow update replaces and accepts, workflow creation under a project, folder, or
+  workflow restriction, pagination and cursors, and the bounded error of a failed execution.
 type: knowledge
 edit: shared
 created: 2026-09-27
@@ -35,8 +35,8 @@ excluded) is reported by its identifier only; a workflow shared into a reachable
 `parent_folder` is the folder of a workflow: `id` and `name` (untrusted data), or `top_level`. It is absent when
 n8n reports none, as older instances do. `get` reports it whenever n8n does; `list` asks for it only with
 `include_folder`, so that a call without it also works on an older instance. A folder belongs to the owning
-project: on a project-restricted connection its `name` is given out only when that project is known to be
-reachable.
+project: its `name` is given out only when that project is known to be reachable and the folder lies inside the
+[folder boundary](README.md#folders); otherwise only the `id`.
 
 ## Changes and their retry contract
 
@@ -99,10 +99,11 @@ a placeholder it cannot match to that read, and a change that would no longer wi
 `n8n.workflows.get`, `activate`, and `deactivate` are at version 2, `create` and `update` at version 3:
 webhook paths and recognised credentials in `parameters` appear as `__qatlas_withheld__` and webhook ids are left out.
 
-### `workflows.create` under a project or workflow restriction
+### `workflows.create` under a project, folder, or workflow restriction
 
 `workflows.create` refuses outright, before any request, on a connection restricted by a **workflow**
-allow-list: a workflow that does not exist yet can never already be on that list. On a connection restricted
+allow-list without a folder target: a workflow that does not exist yet can never already be on that list. With
+a folder target it is created inside that folder, see [Folders](README.md#folders). On a connection restricted
 by a **project** allow-list, n8n's own `createWorkflow` schema does let a caller steer the target project
 through `project_id` (`projectId` on the wire), so this provider requires it explicitly, checks it against
 the allow-list locally, and forwards it; a connection without a project restriction may still name any
@@ -131,8 +132,8 @@ allow-list, `project_id` must be on it and `workflow_id` stays required. Its `st
 with a cursor must pass the same filter values. Every returned page is still defensively re-filtered against
 this connection's own allow-lists and exclusions after n8n answers, whether or not a matching filter
 argument was given. On a connection that excludes a project but has no project target, `n8n.executions.list`
-does not require `workflow_id`; it places each row through its workflow instead, see
-[Exclusions](README.md#exclusions).
+does not require `workflow_id`; it places each row through its workflow instead, as it does with a folder
+target or exclusion, see [Exclusions](README.md#exclusions) and [Folders](README.md#folders).
 
 ## Executions and their errors
 

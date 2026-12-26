@@ -1,7 +1,7 @@
 ---
 description: >
-  Describes the n8n provider as a whole: configuration, the project and workflow allow-lists and their
-  live project-membership check, target choosing, the rules every tool group shares (profiles, tool-list-only
+  Describes the n8n provider as a whole: configuration, the project, folder, and workflow allow-lists and their
+  live membership checks, target choosing, the rules every tool group shares (profiles, tool-list-only
   tools), version and plan boundaries, error classes, untrusted data, and what the provider does not do.
   Tool groups have their own pages.
 type: knowledge
@@ -53,12 +53,13 @@ credentials:
 
 ## Scope
 
-A connection binds one instance, through its base URL and API key, and, independently, two optional
+A connection binds one instance, through its base URL and API key, and, independently, optional
 allow-lists:
 
 | Target | Binds |
 | --- | --- |
 | `project/PROJECT_ID` | one project (n8n's Enterprise Projects feature) of the bound instance; optional, repeatable |
+| `folder/FOLDER_ID` | one folder of the bound instance with everything below it; optional, repeatable |
 | `workflow/WORKFLOW_ID` | one workflow of the bound instance; optional, repeatable |
 
 ```yaml
@@ -69,7 +70,7 @@ connections:
     targets: [project/VmwOO9HeTEj20kxM]
 ```
 
-Neither allow-list is required. Named connections already separate customer instances by `base_url` and API
+No allow-list is required. Named connections already separate customer instances by `base_url` and API
 key; unlike the Infomaniak kDrive and kChat providers, one n8n API key cannot reach a second instance. The
 allow-lists exist for the narrower case the same instance still spans more than one connection should show:
 n8n's Projects feature can hold several customers' or teams' workflows under one instance and one
@@ -77,7 +78,7 @@ administrative key, which is exactly the situation a service provider holding se
 needs to keep apart even when, for once, they share one n8n installation.
 
 A `workflow_id` argument outside a configured workflow allow-list is refused locally, as an invalid request,
-before any request is sent. A configured project allow-list is checked live, against the instance's own
+before any request is sent, unless a folder target could still cover it. A configured project allow-list is checked live, against the instance's own
 answer, never against local configuration alone:
 
 - `n8n.workflows.list` reads a workflow's project membership from the same `shared` array n8n's response to
@@ -98,16 +99,40 @@ instance without the Projects feature, cannot prove a workflow's project. A proj
 then fails the check closed instead of guessing, and the refusal says so.
 
 `workflows.create` applies the same boundary to a workflow that does not exist yet, see
-[workflows.md](workflows.md#workflowscreate-under-a-project-or-workflow-restriction).
+[workflows.md](workflows.md#workflowscreate-under-a-project-folder-or-workflow-restriction).
+
+### Folders
+
+Folder and workflow targets form one list: a workflow is reachable when it is named or lies in a listed folder
+or below it. Project targets narrow that list further, and an exclusion always wins. The top level of a project
+lies in no folder. The boundary applies to every tool that names or lists a workflow, execution, or folder.
+
+With a folder target or exclusion, Qatlas proves where a workflow lies from the folder n8n reports for it and
+from the folder list of its project, read at most once per call. Whatever cannot be placed up to the top level
+is outside a folder target and inside a folder exclusion. That happens when n8n reports no folder for a
+workflow (older versions do not), when the project's folder list cannot be read, is incomplete or
+inconsistent, or holds more than 5000 folders, and when a chain runs in a circle. So every workflow in a folder
+needs the whole folder list, and the key the `folder:list` scope, see
+[rights per tool group](setup.md#rights-per-tool-group).
+
+- `workflows.create` and `folders.create` with a folder target need `parent_folder_id`, a folder inside the
+  targets; `folders.delete` needs `transfer_to_folder_id` in the same way. A move must end inside the boundary.
+- A folder outside the boundary is shown by its ID only, without its name.
+- Totals and counts n8n reports include objects outside the boundary; a listed page can hold fewer entries than
+  asked for, and `next_skip` of `folders.list` counts every row n8n sent.
+- The check and the change are separate requests, so what moves in between is not seen.
+- Only folders of workflows count. A folder n8n's folder list does not hold, such as one of agents, matches
+  nothing as a target or exclusion.
 
 ### Exclusions
 
-`exclude` takes projects and workflows out of what the targets reach. Its entries are spelled like targets but
-stand apart from them: `project/PROJECT_ID` and `workflow/WORKFLOW_ID`. A repeated entry, an entry equal to a
+`exclude` takes projects, folders, and workflows out of what the targets reach. Its entries are spelled like
+targets but stand apart from them: `project/PROJECT_ID`, `folder/FOLDER_ID` (with everything below it), and
+`workflow/WORKFLOW_ID`. A repeated entry, an entry equal to a
 target, and any other form are invalid; the provider checks the list on every call, before a secret is read, and
 never quotes a value. An exclusion is no target: it restricts no tool, changes which tools a binding reaches in
 no way, and wins over every target. A tool that needs a connection without project or workflow targets stays
-available on a connection that only excludes.
+available on a connection that only excludes. How a folder is proven is described in [Folders](#folders).
 
 A reachable project is one the targets allow and the exclusions do not name. An excluded project behaves like
 a project the key owner has no relation to; an excluded workflow is excluded even when it is shared into a
@@ -126,12 +151,14 @@ changed, transferred or deleted only when its owning project is reachable.
   n8n would use the key owner's personal project, which the Public API does not name; on a connection that
   excludes a project, `workflows.create`, `credentials.create` and `data-tables.create` therefore require
   `project_id`.
-- `projects.delete` of a reachable project that owns an excluded workflow is refused, because the tool moves
-  nothing elsewhere and the deletion would remove the workflow.
-- `folders.delete` of a folder that holds an excluded workflow is refused, see
+- `projects.delete` of a reachable project that owns an excluded workflow or holds an excluded folder, or whose
+  folders cannot be read, is refused, because the tool moves nothing elsewhere and the deletion would remove
+  them.
+- `folders.delete` of a folder that holds an excluded folder or workflow is refused, see
   [folders.md](folders.md#deleting-a-folder).
 - The instance-wide tools filter or refuse single calls: `users.delete`, `audit.generate` and
-  `source-control.*` are described in [users-and-audit.md](users-and-audit.md#exclusions-for-user-deletion) and
+  `source-control.*` are described in [users-and-audit.md](users-and-audit.md#exclusions-for-user-deletion),
+  [its audit section](users-and-audit.md#exclusions-for-the-audit), and
   [source-control.md](source-control.md#exclusions). Totals that n8n computes over the whole instance still
   count excluded objects.
 - Global variables, `n8n.tags.*` (names and counts can come from excluded workflows) and a node parameter that
@@ -139,24 +166,31 @@ changed, transferred or deleted only when its owning project is reachable.
 
 ## Choosing targets
 
-A person chooses the targets of a connection level by level: the projects of the instance, then the workflows of
-a project. Projects page by n8n's own cursor; workflows are listed with the server filters `projectId` and
+A person chooses the targets of a connection level by level: the projects of the instance, then the folders and
+workflows of a project, then the folders of a folder. The folders of the key owner's personal project are also
+listed at the top, which is where they are found without the Projects feature. Projects page by n8n's own
+cursor; workflows are listed with the server filters `projectId` and
 `name`, so they can be searched at n8n. The connection's own targets neither filter nor narrow what is offered.
 Choosing only reads, through no tool and for no agent. Names are untrusted data and are shortened.
 
+A folder ID names no project, so listing below a folder looks through the personal project and then the
+listed projects. An instance without the folder endpoints or right fails only the folder list.
+
 A workflow is offered only below a project. On an instance without the Projects feature no project can be
-listed, so such a workflow is chosen by its ID or by a pasted URL. The chosen targets keep their meaning:
-`project` and `workflow` stay independent allow-lists.
+listed, so such a workflow is chosen by its ID or by a pasted URL. The chosen targets mean what
+[Scope](#scope) says.
 
 A URL of the instance's own editor, below its base URL including a path prefix, names a target without a
-request: `/workflow/WORKFLOW_ID` a workflow, `/projects/PROJECT_ID/...` a project. A URL of another origin
+request: `/workflow/WORKFLOW_ID` a workflow, `/projects/PROJECT_ID/folders/FOLDER_ID/...` a folder, any other
+`/projects/PROJECT_ID/...` a project. A URL of another origin
 names nothing.
 
-Which tools a binding reaches follows what the call refuses. Any project or workflow target reaches no
+Which tools a binding reaches follows what the call refuses. Any project, folder, or workflow target reaches no
 instance-wide tool (`n8n.tags.*`, `n8n.users.*`, `n8n.audit.generate`, `n8n.source-control.*`) and no
-`n8n.projects.create`; no target form reaches them. A workflow target reaches no credential, variable, data
-table, column, row, project-member or folder tool, no `n8n.projects.update` or `.delete` and no `n8n.workflows.create`;
-a project target alone reaches them.
+`n8n.projects.create`; no target form reaches them. A workflow or folder target reaches no credential,
+variable, data table, column, row, or project-member tool and no `n8n.projects.update` or `.delete`. A folder
+target reaches the folder tools and `n8n.workflows.create`; a workflow target without one reaches neither. A
+project target alone reaches all of these.
 
 ## Profiles and tool lists
 
@@ -205,12 +239,12 @@ travels apart from it in the `provider` field of the error detail, marked untrus
 | `invalid-provider-response` | the answer was unreadable, too large, or named a different resource than the one requested |
 | `provider-error` | every other rejection, including a redirect on an endpoint that must not answer with one, and a create or update n8n placed outside this connection's allowed projects after its one changing request already reached n8n |
 
-A `workflow_id` or `project_id` outside the connection's allow-list, and a workflow the live project check
+A `workflow_id`, `project_id`, or folder outside the connection's boundary, and a workflow the live project check
 finds outside an allowed project (including one whose instance or Public API version reports no project at
 all while the connection restricts by project), are invalid requests, never provider errors, so a scope
 refusal is never mistaken for a missing workflow. The one exception is a `workflows.create` or
 `workflows.update` whose one changing request has already reached n8n before the mismatch is found; see
-[workflows.md](workflows.md#workflowscreate-under-a-project-or-workflow-restriction).
+[workflows.md](workflows.md#workflowscreate-under-a-project-folder-or-workflow-restriction).
 
 How a changing request that may have reached n8n is reported is the retry contract in
 [workflows.md](workflows.md#changes-and-their-retry-contract), valid for every group.

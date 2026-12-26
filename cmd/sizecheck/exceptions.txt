@@ -2778,8 +2778,6 @@ internal/provider/matomo/users_rights_test.go:TestRightsErrorsAndUnclearResults 
 internal/provider/matomo/users_rights_test.go:TestRightsToolsSendOneFixedRequest 41 26
 internal/provider/n8n/audit.go 536
 internal/provider/n8n/audit.go:invokeAuditGenerate 54 16
-internal/provider/n8n/browse.go:listTargets 67 20
-internal/provider/n8n/browse.go:resolveTargetURL 40 17
 internal/provider/n8n/changes_test.go:TestExecutionsRetryAndStopVerifyScopeBeforeTheirOnePOST 85 25
 internal/provider/n8n/credentialchanges.go:invokeCredentialsCreate 57 17
 internal/provider/n8n/credentialchanges.go:invokeCredentialsUpdate 50 17
@@ -2806,10 +2804,8 @@ internal/provider/n8n/outputfields_test.go:assertOutputDeclared 93 27
 internal/provider/n8n/projects.go 551
 internal/provider/n8n/projects_test.go:TestProjectCreateUpdateDeleteSendOneRequestEach 42 19
 internal/provider/n8n/sourcecontrol.go 584
-internal/provider/n8n/sourcecontrol.go:summarizeStatusFiles 50 16
 internal/provider/n8n/sourcecontrol_test.go:TestSourceControlToolsSendTheDocumentedRequests 55 32
 internal/provider/n8n/tags_test.go:TestTagDeleteIsOnlyOfferedByAToolsListAndProfilesAreOwn 30 18
-internal/provider/n8n/users.go 513
 internal/provider/n8n/users.go:invokeUsersDelete 49 17
 internal/provider/n8n/users_test.go:TestUserDeleteIsOnlyOfferedByAToolsListAndProfilesAreOwn 31 19
 internal/provider/n8n/users_test.go:TestUserToolsSendTheDocumentedRequests 35 19
@@ -3504,5 +3500,3 @@ internal/web/payload_test.go:TestConnectionOffersOnlyPayloadCredentialsAndSavesT
 internal/web/renamefind_test.go:TestHandRenamedConnectionIsNoticedAndAdopted 56 17
 internal/web/server.go 653
 internal/web/server_test.go:TestCouplingThenOverview 51 18
-scripts/install_test.go:TestInstallFreshAndReinstall 50 17
-scripts/release_test.go:TestReleaseScriptBuildsBothAssetSets 137 36
