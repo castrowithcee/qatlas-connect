@@ -221,13 +221,14 @@ func TestConfigImportWritesNothingWithoutConfirmation(t *testing.T) {
 		!strings.Contains(stdout, "create   services wiki") {
 		t.Errorf("declined: exit %d, asked %d, stdout %q, stderr %q", code, asked, stdout, stderr)
 	}
-	// --yes alone answers the question but does not confirm the change.
-	code, _, stderr = runTransfer(t, target, "config", "import", file, "--yes")
-	if code != exitUsage || asked != 1 || !strings.Contains(stderr, "confirmation-required") {
+	// --yes alone does not confirm the change: a person is asked all the same, and reads the plan before.
+	code, _, stderr = runTransfer(t, target, "config", "import", file, "--yes", "--output", "json")
+	if code != exitOK || asked != 2 || !strings.Contains(stderr, "cancelled, nothing was changed") ||
+		!strings.Contains(stderr, "create   services wiki") {
 		t.Errorf("--yes without --confirm: exit %d, asked %d, stderr %q", code, asked, stderr)
 	}
 	code, stdout, _ = runTransfer(t, target, "config", "import", file, "--dry-run")
-	if code != exitOK || asked != 1 || !strings.Contains(stdout, "dry run: nothing was changed") {
+	if code != exitOK || asked != 2 || !strings.Contains(stdout, "dry run: nothing was changed") {
 		t.Errorf("dry run: exit %d, asked %d, stdout %q", code, asked, stdout)
 	}
 	if readFile(t, configIn(target)) != before {

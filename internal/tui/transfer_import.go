@@ -197,13 +197,13 @@ func (m *Model) updateImport(key tea.KeyPressMsg) tea.Cmd {
 	if keyIs(key, actSave) {
 		switch e.step {
 		case importFile, importPassphrase, importMode, importResult:
-			// F2 goes on like enter, which also confirms the one-line dialogs.
+			// ctrl+s goes on like enter, which also confirms the one-line dialogs.
 			key = tea.KeyPressMsg{Code: tea.KeyEnter}
 		}
 	}
 	switch e.step {
 	case importFile, importPassphrase:
-		// Only F2 of the leave question reaches a one-line step here; its dialog takes every key itself.
+		// Only ctrl+s of the leave question reaches a one-line step here; its dialog takes every key itself.
 		if keyIs(key, actEnter) {
 			return m.answerTransfer(actEnter)
 		}
@@ -240,7 +240,7 @@ func (m *Model) updateImport(key tea.KeyPressMsg) tea.Cmd {
 }
 
 // importBack is esc: one step back, and on the first step the way out, asking first once a file name is
-// typed. Nothing is written before F2 on the preview; after the write esc answers the questions with no.
+// typed. Nothing is written before ctrl+s on the preview; after the write esc answers the questions with no.
 func (m *Model) importBack() tea.Cmd {
 	e := m.imp
 	m.clearMessages()
@@ -273,7 +273,7 @@ func (m *Model) importBack() tea.Cmd {
 }
 
 // importFileAsk is the dialog of the file the import reads, with the files and directories that complete it;
-// F2 goes on like enter.
+// ctrl+s goes on like enter.
 func (m *Model) importFileAsk() ask {
 	return ask{title: tImportFileTitle, question: tr(tImportFileHint), input: true, value: m.imp.path,
 		suggest: projectpath.Files, saveEnters: true, keep: actEnter,
@@ -305,7 +305,7 @@ func (m *Model) answerImportFile(act action) tea.Cmd {
 	return m.planImport(manage.ImportModeCreate, planProbe)
 }
 
-// importPassphraseAsk is the masked dialog of the export passphrase of an encrypted file; F2 goes on like
+// importPassphraseAsk is the masked dialog of the export passphrase of an encrypted file; ctrl+s goes on like
 // enter.
 func (m *Model) importPassphraseAsk() ask {
 	return ask{title: tExportPassTitle, question: tr(tImportPassHint), input: true, masked: true, keep: actEnter,
@@ -458,7 +458,7 @@ func (m *Model) importPlanLines(plan *manage.ImportPlan, store string, overSSH b
 	return lines
 }
 
-// beginImportWrite runs after the admin check of the preview's F2. A vault that would get its very first
+// beginImportWrite runs after the admin check of the preview's ctrl+s. A vault that would get its very first
 // secret asks for a passphrase first, in the dialog every other first secret uses, and esc leaves the preview as it was.
 func (m *Model) beginImportWrite(proof manage.AdminProof) tea.Cmd {
 	e := m.imp

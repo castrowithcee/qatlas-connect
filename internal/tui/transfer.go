@@ -233,7 +233,7 @@ func (m *Model) updateExport(key tea.KeyPressMsg) tea.Cmd {
 	if keyIs(key, actSave) {
 		switch e.step {
 		case exportSelect, exportMode, exportPassphrase, exportTarget:
-			// F2 goes on like enter, which also confirms the one-line dialogs.
+			// ctrl+s goes on like enter, which also confirms the one-line dialogs.
 			key = tea.KeyPressMsg{Code: tea.KeyEnter}
 		case exportResult:
 			key = tea.KeyPressMsg{Code: tea.KeyEnter}
@@ -245,7 +245,7 @@ func (m *Model) updateExport(key tea.KeyPressMsg) tea.Cmd {
 	case exportMode:
 		return m.updateExportMode(key)
 	case exportPassphrase, exportTarget:
-		// Only F2 of the leave question reaches a one-line step here; its dialog takes every key itself.
+		// Only ctrl+s of the leave question reaches a one-line step here; its dialog takes every key itself.
 		if keyIs(key, actEnter) {
 			return m.answerTransfer(actEnter)
 		}
@@ -317,7 +317,7 @@ func (e *exportState) dirty() bool {
 }
 
 // exportBack is esc: one step back, and on the first step the way out, asking first once something is
-// ticked. Nothing is written before F2 on the preview.
+// ticked. Nothing is written before ctrl+s on the preview.
 func (m *Model) exportBack() tea.Cmd {
 	e := m.export
 	m.clearMessages()
@@ -388,7 +388,7 @@ func (m *Model) answerTransfer(act action) tea.Cmd {
 	return m.answerExportPassphrase(act)
 }
 
-// exportPassphraseAsk is the masked dialog of the export passphrase, typed twice; F2 goes on like enter.
+// exportPassphraseAsk is the masked dialog of the export passphrase, typed twice; ctrl+s goes on like enter.
 func (m *Model) exportPassphraseAsk() ask {
 	q := ask{title: tExportPassTitle, question: tr(tExportPassHint), input: true, masked: true, keep: actEnter,
 		answers: []kittui.Answer{{Action: actEnter, Label: hintLabelID("{save} or {enter} ok")},
@@ -438,7 +438,7 @@ func (m *Model) askExportTarget() {
 }
 
 // exportTargetAsk is the dialog of the file the export writes, with the files and directories that complete
-// it; F2 goes on like enter.
+// it; ctrl+s goes on like enter.
 func (m *Model) exportTargetAsk() ask {
 	return ask{title: tExportFileTitle, question: tr(tExportFileHint), input: true, value: m.export.target,
 		suggest: projectpath.Files, saveEnters: true, keep: actEnter,

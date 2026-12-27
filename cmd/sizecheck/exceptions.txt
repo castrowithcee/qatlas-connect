@@ -194,7 +194,6 @@ internal/cli/vaultsettings_test.go:TestVaultSettingsCommandNeedsAdminAndEncrypti
 internal/cli/vaulttoken.go:newVaultTokenCommand 93 1
 internal/cli/vaulttoken.go:runVaultApproveWithToken 103 29
 internal/cli/vaulttoken_test.go:TestVaultTokenCommands 55 19
-internal/cli/vaulttoken_test.go:TestVaultTokenRevokeConfirmation 53 17
 internal/cli/vaulttoken_unix_test.go:TestVaultApproveWithAnAgentToken 80 21
 internal/cli/web.go:newWebCommand 101 10
 internal/cli/web_test.go:TestWebCommandAdminApprovalBrowserAndTerminal 99 19
@@ -3287,7 +3286,6 @@ internal/tui/detail.go 556
 internal/tui/detail.go:(*Model).detailFacts 84 15
 internal/tui/detailtabs_test.go:TestDetailFocusCycleAndTabs 49 19
 internal/tui/files_test.go:TestFilesListsAreEditedAndSaved 71 18
-internal/tui/frame_test.go:TestHeaderNamesEveryStateAndTheHeightFollows 51 17
 internal/tui/german_forms_test.go:(*viewSet).forms 100 5
 internal/tui/german_forms_test.go:(*viewSet).targetsAndPaths 70 4
 internal/tui/german_manage_test.go:logsGermanScreens 113 3
@@ -3308,9 +3306,7 @@ internal/tui/keyclick_test.go:clickScreens 131 1
 internal/tui/keyclick_test.go:questionCases 99 15
 internal/tui/keyline.go:(*Model).keyHints 54 18
 internal/tui/keyline.go:(*Model).workspaceKeys 57 22
-internal/tui/keyline.go:footerGroupRank 26 18
 internal/tui/keyline_test.go:assertSameGroups 52 21
-internal/tui/keymap_test.go:TestRebindingChangesFooterAndDispatchTogether 49 16
 internal/tui/keys.go:(*Model).typing 34 24
 internal/tui/kitdialog.go:(*Model).currentAsk 48 23
 internal/tui/kitinput_test.go:inputDialogCases 68 4
@@ -3319,7 +3315,6 @@ internal/tui/kitlistbar.go:(*Model).updateBar 27 18
 internal/tui/kitworklist.go:(*Model).workspaceList 18 20
 internal/tui/leave_test.go:TestATypedTargetOrPathAsksBeforeItIsDropped 57 23
 internal/tui/leave_test.go:TestCtrlCAsksWhenSomethingIsUnsaved 79 25
-internal/tui/letters_test.go:TestChangedFootersFitTheSmallestTerminalInBothLanguages 63 6
 internal/tui/list_test.go:TestEmptyListNoMatchesAndEscape 61 20
 internal/tui/list_test.go:TestFilterIgnoresCaseAndLeavesTheConfigurationAlone 59 16
 internal/tui/listbar_test.go:TestFilterBarButtonAndModalOnANarrowTerminal 43 21
@@ -3449,7 +3444,6 @@ internal/tui/tui_test.go:TestResizePreservesState 52 19
 internal/tui/tui_test.go:TestTheScreenReadsWithoutColour 66 14
 internal/tui/tui_test.go:TestTinyTerminalIsBoundedAndResizePreservesState 55 17
 internal/tui/tui_test.go:formLines 38 18
-internal/tui/tui_test.go:keyMsg 43 22
 internal/tui/uniformkeys_test.go:TestQuestionMarkOpensTheHelpWhereNothingIsTyped 143 26
 internal/tui/update_test.go:TestUAsksBeforeItInstalls 52 20
 internal/tui/vault_test.go:TestStoragePreselectsTheConfiguredDefault 67 13

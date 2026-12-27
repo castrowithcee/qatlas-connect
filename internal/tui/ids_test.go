@@ -39,11 +39,11 @@ func TestSavingKeepsStableIDs(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, "description")
 	typeText(t, m, "route")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	openEntryForm(t, m, sectionServices, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	openEntryForm(t, m, sectionCredentials, "reader")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
 	}

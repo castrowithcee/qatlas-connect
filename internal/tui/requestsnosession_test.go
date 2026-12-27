@@ -50,8 +50,8 @@ func TestRequestCreateClosesWithoutAnAdminSession(t *testing.T) {
 	w.askCreate("wiki-admin", "", "wiki.pages.get")
 	w.onRequest()
 	w.walkRequestSetup("")
-	press(t, w.m, "f2") // rights -> summary
-	pump(t, w.m, "f2")  // save
+	press(t, w.m, "ctrl+s") // rights -> summary
+	pump(t, w.m, "ctrl+s")  // save
 	w.answerPassphrase()
 	if _, ok := w.config().Connections["wiki-admin"]; !ok {
 		t.Fatalf("the connection was not saved: status %q, error %q", w.m.said(), w.m.fail)

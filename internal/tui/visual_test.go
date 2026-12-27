@@ -739,7 +739,7 @@ func visualSetupSummary(t *testing.T, m *Model) {
 	visualSetupTo(t, m, func() bool { return m.screen == screenSummary })
 }
 
-// visualSetupTo starts the guided setup from Connections and goes on with F2 until done reports true.
+// visualSetupTo starts the guided setup from Connections and goes on with ctrl+s until done reports true.
 func visualSetupTo(t *testing.T, m *Model, done func() bool) {
 	t.Helper()
 	openSectionByName(t, m, sectionConnections)
@@ -747,7 +747,7 @@ func visualSetupTo(t *testing.T, m *Model, done func() bool) {
 	pump(t, m, "enter")
 	for !done() {
 		before := m.wizard.step
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.wizard.step == before && m.screen != screenSummary {
 			t.Fatalf("the setup stays on step %d:\n%s", before, screenOf(m))
 		}

@@ -332,7 +332,7 @@ func TestTheConnectionFormLeadsWithTheProvider(t *testing.T) {
 		selectChoice(t, m, "wiki")
 		focusField(t, m, "credential")
 		selectChoice(t, m, "reader")
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.fail != "" {
 			t.Fatalf("save failed: %s", m.fail)
 		}

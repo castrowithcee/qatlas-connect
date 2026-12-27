@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -86,19 +87,6 @@ func markedVersion(m *Model) string {
 		return m.versions.entries[i].Version
 	}
 	return ""
-}
-
-// clickButton clicks the middle of the button of act of the open list modal.
-func clickButton(t *testing.T, m *Model, act action) {
-	t.Helper()
-	m.render()
-	for _, target := range m.modalTargets {
-		if target.Action == act && strings.HasPrefix(target.Item, "\x00B") {
-			clickAt(t, m, target.Rect.X+(target.Rect.Width-1)/2, target.Rect.Y)
-			return
-		}
-	}
-	t.Fatalf("the list has no button %q: %+v", act, m.modalTargets)
 }
 
 // choiceState is what a list may not change before it is answered: the screen under it, the form, the
@@ -247,7 +235,7 @@ func TestEveryChoiceListFitsEverySize(t *testing.T) {
 				assertViewFits(t, view, size[0], size[1])
 				plain := ansi.Strip(view)
 				if !choiceOpen(m, list.screen) || strings.Contains(plain, "Resize terminal") ||
-					!strings.Contains(plain, "enter") || !strings.Contains(plain, "esc") {
+					!slices.ContainsFunc(m.modalTargets, func(t kittui.Target) bool { return t.Action == actBack }) {
 					t.Errorf("the list at %dx%d:\n%s", size[0], size[1], plain)
 				}
 				if it, ok := shownList(m).Current(); !ok || !strings.Contains(plain, it.Cells[0]) {

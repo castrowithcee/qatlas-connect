@@ -8,7 +8,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 )
 
-// Saving from the leave question does what F2 does: the change is approved, and the editor is not left busy.
+// Saving from the leave question does what ctrl+s does: the change is approved, and the editor is not left busy.
 func TestSavingFromTheLeaveQuestionApprovesTheConnection(t *testing.T) {
 	const passphrase = "correct horse battery staple"
 	dir := filepath.Join(t.TempDir(), "qconnect")
@@ -26,7 +26,7 @@ func TestSavingFromTheLeaveQuestionApprovesTheConnection(t *testing.T) {
 	if m.screen != screenLeave {
 		t.Fatalf("screen %v, want the leave question", m.screen)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	if m.fail != "" || m.screen != screenList || !strings.Contains(m.said(), "approved") {

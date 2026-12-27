@@ -85,7 +85,7 @@ func TestF9OpensThePageOfWhatStandsOnTheScreen(t *testing.T) {
 	t.Run("delete question", func(t *testing.T) {
 		m := sizedModel(groupModel(t), 140, 40)
 		openSectionByName(t, m, sectionCredentials)
-		press(t, m, keyLabel(actDelete))
+		press(t, m, firstKey(t, actDelete))
 		m.render()
 		if topic, page := f9RoundTrip(t, m); topic != "common" || page != "delete" {
 			t.Errorf("page %s/%s, want common/delete", topic, page)
@@ -279,7 +279,7 @@ func containsString(list []string, s string) bool { return slices.Contains(list,
 func TestTheHelpLeadsToTheActionOverviewOverAQuestion(t *testing.T) {
 	m := sizedModel(groupModel(t), 140, 40)
 	openSectionByName(t, m, sectionCredentials)
-	press(t, m, keyLabel(actDelete))
+	press(t, m, firstKey(t, actDelete))
 	m.render()
 	question := m.modal
 	press(t, m, "f9")

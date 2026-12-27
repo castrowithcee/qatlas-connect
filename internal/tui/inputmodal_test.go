@@ -36,7 +36,7 @@ func TestAdminPassphraseModal(t *testing.T) {
 	typeText(t, m, "wiki-primary")
 	press(t, m, "tab", "tab")
 	typeText(t, m, "https://wiki.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth {
 		t.Fatalf("screen = %v, want the admin dialog", m.screen)
 	}
@@ -74,7 +74,7 @@ func TestAdminPassphraseModal(t *testing.T) {
 	}
 
 	// The action carries on after the right passphrase.
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	typeText(t, m, right)
 	pump(t, m, "enter")
 	loaded, err := store.Load()
@@ -155,7 +155,7 @@ func TestPassphraseDialogsFitBothSizes(t *testing.T) {
 		if strings.Contains(view, "xxx") {
 			t.Errorf("%dx%d shows the typed text:\n%s", size.w, size.h, view)
 		}
-		if !strings.Contains(view, "wrong passphrase") || !strings.Contains(view, "esc cancel") {
+		if !strings.Contains(view, "wrong passphrase") || !answersWith(m, "cancel, nothing saved") {
 			t.Errorf("%dx%d lacks the error or the esc hint:\n%s", size.w, size.h, view)
 		}
 		if modal := strings.Contains(roundFrame(view), "╭"); modal != (size.w-8 >= 36) {
@@ -247,7 +247,7 @@ func TestTransferDialogsAreModals(t *testing.T) {
 	sizedModel(p.m, 100, 30)
 	p.startExport("")
 	p.advance(exportTarget, exportWithout, "")
-	if view := p.m.render(); !inModal(view, "Export: file") || !inModal(view, "esc back") {
+	if view := p.m.render(); !inModal(view, "Export: file") || !strings.Contains(dialogButtons(p.m), "esc back") {
 		t.Fatalf("the export file prompt is no modal:\n%s", view)
 	}
 

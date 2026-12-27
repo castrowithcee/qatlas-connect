@@ -6,7 +6,7 @@ keywords: [Tasten, eigene Tasten, belegen, Speichertaste, Hilfetaste, Befehlstas
 
 Unter Allgemein kannst du fünf Aktionen eine eigene Taste geben, etwa wenn dein Terminal eine davon selbst nutzt.
 
-- `Speichertaste`: speichert ein Formular. Es muss eine Funktionstaste sein, also eine der Tasten ab F1.
+- `Speichertaste`: speichert ein Formular. Es kann eine Funktionstaste oder eine Taste mit Ctrl sein, aber kein Zeichen.
 - `Hilfetaste`: öffnet diese Hilfe. F9 öffnet sie auch, egal was du wählst.
 - `Befehlstaste`: öffnet die Befehlszeile.
 - `Sperrtaste`: sperrt oder entsperrt den Tresor, die geschützte Ablage für deine Secrets.
@@ -25,6 +25,6 @@ Die Zeile zeigt die Taste, die jetzt gilt. `(Standard)` heißt, dass sie nicht g
 
 Solange eine Zeile wartet, ist die nächste gedrückte Taste die neue. Die Hilfe öffnet sich erst wieder, wenn die Zeile nicht mehr wartet.
 
-Die Hilfe und die Tastenzeile am unteren Rand jedes Bildschirms nennen immer deine eigenen Tasten. Alles andere behält seine Taste. {keys} listet alle Tasten des Bildschirms, auf dem du bist.
+Die Schaltflächen zeigen keine Tasten. Die Aktionsübersicht, die {keys} öffnet, nennt die Tasten, die auf dem aktuellen Bildschirm gelten, auch deine eigenen. Alles andere behält seine Taste.
 
 Mehr dazu: `qconnect help keys`.

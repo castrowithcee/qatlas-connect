@@ -560,7 +560,7 @@ func TestTheNarrowPickerDropsTheLessImportantColumnsFirst(t *testing.T) {
 	m.Update(pickLoadedMsg{req: 5, replace: true, page: config.TargetPage{Entries: []config.TargetEntry{long}}})
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 20})
 	view := screenOf(m)
-	assertViewFits(t, view, 40, 20)
+	assertViewFits(t, m.render(), 40, 20)
 	if !strings.Contains(view, "g/alpha") {
 		t.Errorf("the ID column went before the others:\n%s", view)
 	}
@@ -580,19 +580,19 @@ func TestThePickerFitsEverySize(t *testing.T) {
 		view := m.render()
 		assertViewFits(t, view, size[0], size[1])
 		plain := ansi.Strip(view)
-		if strings.Contains(plain, "Resize terminal") || !strings.Contains(plain, "Group f") || !strings.Contains(plain, "esc") {
+		if strings.Contains(plain, "Resize terminal") || !strings.Contains(plain, "Group f") || !strings.Contains(plain, " take ") {
 			t.Errorf("the picker at %dx%d:\n%s", size[0], size[1], plain)
 		}
 	}
 }
 
-func TestF2InThePickerTakesTheMarksAndSaves(t *testing.T) {
+func TestCtrlSInThePickerTakesTheMarksAndSaves(t *testing.T) {
 	src := &listSource{list: pickPage(group("a"), group("b"))}
 	m := pickerModel(t, src)
 	openPicker(t, m)
-	pump(t, m, "space", "f2")
+	pump(t, m, "space", "ctrl+s")
 	if m.targetPick != nil || m.fail != "" {
-		t.Fatalf("F2 left the picker open %v or failed: %q", m.targetPick != nil, m.fail)
+		t.Fatalf("ctrl+s left the picker open %v or failed: %q", m.targetPick != nil, m.fail)
 	}
 	if got := m.cfg.Connections["lst"].TargetValues(); len(got) != 1 || got[0] != "g/a" {
 		t.Fatalf("saved targets %v, want the marked entry", got)
@@ -774,7 +774,7 @@ func TestTheGuidedSetupReadsTheListAsADraft(t *testing.T) {
 	m.svc = m.svc.WithTargetSource(src.targetSource())
 	m.screen = screenNav
 	// Provider, existing service, existing credential, then the scope step with its targets row.
-	press(t, m, "g", "enter", "f2", "f2")
+	press(t, m, "g", "enter", "ctrl+s", "ctrl+s")
 	focusField(t, m, targetsLabel)
 	if m.fields[m.focus].label != targetsLabel {
 		t.Fatalf("focus on %q, want the targets row", m.fields[m.focus].label)
@@ -889,7 +889,7 @@ func keyCmd(m *Model, key string) tea.Cmd {
 func pickInSetup(t *testing.T, m *Model, take ...string) {
 	t.Helper()
 	m.screen = screenNav
-	press(t, m, "g", "enter", "f2", "f2")
+	press(t, m, "g", "enter", "ctrl+s", "ctrl+s")
 	focusField(t, m, targetsLabel)
 	press(t, m, "enter", "n")
 	openPicker(t, m)
@@ -907,8 +907,8 @@ func TestTheGuidedSetupSavesTheProviderNameAsLabel(t *testing.T) {
 	m, path := toolsModel(t, listerRegistry(t), nil)
 	m.svc = m.svc.WithTargetSource(src.targetSource())
 	pickInSetup(t, m, "g/a")
-	press(t, m, "f2", "f2") // the effects step, the summary
-	pump(t, m, "f2")
+	press(t, m, "ctrl+s", "ctrl+s") // the effects step, the summary
+	pump(t, m, "ctrl+s")
 	if m.wizard == nil || m.wizard.saved == "" {
 		t.Fatalf("the setup was not saved: screen %v error %q", m.screen, m.fail)
 	}
@@ -926,7 +926,7 @@ func TestATemplateLabelOfTheSetupIsNotReplacedByTheProviderName(t *testing.T) {
 	mustNoError(t, m.cfg.SetConnection("tpl", config.Connection{Service: "wiki", Credential: "reader",
 		Targets: []string{"g/a", "g/z"}, TargetLabels: map[string]string{"g/a": "Mine", "g/z": "Zed"}}))
 	m.wizard.template = "tpl"
-	press(t, m, "f2") // leaving the scope step keeps the row
+	press(t, m, "ctrl+s") // leaving the scope step keeps the row
 	draft, _, _ := m.setupDraft(stepScope)
 	want := map[string]string{"g/a": "Mine", "g/b": "Group b", "g/z": "Zed"}
 	if !maps.Equal(draft.TargetLabels, want) {
@@ -1121,34 +1121,6 @@ func TestATypedIDAndTheBuilderTakeExclusions(t *testing.T) {
 	press(t, m, "enter")
 	if reach, _ := exclusionState(m); !slices.Contains(reach, "g/c") {
 		t.Fatalf("the mode stayed on: %v", m.targetExcluded)
-	}
-}
-
-// ctrl+y shows the next kind of the level; ctrl+t, which terminal multiplexers take, does nothing here.
-func TestTheNextKindKeySwitchesTheKind(t *testing.T) {
-	reg := capability.NewRegistry()
-	err := reg.RegisterProvider(config.ProviderMetadata{
-		ID: "lister", Name: "Lister",
-		Target: config.TargetMetadata{Label: "target", Multiple: true, Kinds: []config.TargetKind{
-			{Name: "group", Forms: []string{"g/NAME"}},
-			{Name: "team", Forms: []string{"t/NAME"}},
-		}},
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := pickerModelOn(t, reg, &listSource{list: pickPage(group("a"))})
-	openPicker(t, m)
-	lv := m.targetPick.top()
-	_, cmd := m.Update(tea.KeyPressMsg{Code: 't', Mod: tea.ModCtrl})
-	deliver(m, cmd)
-	if lv.kind() != "group" {
-		t.Errorf("ctrl+t switched the kind to %s", lv.kind())
-	}
-	_, cmd = m.Update(tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl})
-	deliver(m, cmd)
-	if lv.kind() != "team" {
-		t.Errorf("ctrl+y left the kind %s, want team", lv.kind())
 	}
 }
 

@@ -46,7 +46,7 @@ func TestLogDateFormEnterOpensTheCalendarAndTheSaveKeyApplies(t *testing.T) {
 		m.logs.day != today || m.logs.loadID != loads {
 		t.Fatalf("the calendar did not take the day into the field alone: day %s", m.logs.day)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.modal != nil || m.logs.day != yesterday || m.logs.loadID == loads {
 		t.Fatalf("the save key did not apply and load the day: modal %v, day %s", m.modal != nil, m.logs.day)
 	}
@@ -61,12 +61,12 @@ func TestLogDateFormNeverLoadsAWrongPeriod(t *testing.T) {
 	openLogDates(t, m)
 	loads := m.logs.loadID
 	clearField(t, m)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if form := logDateForm(m); form == nil || form.Focused() != logFieldFrom || !strings.Contains(m.render(), "not a date") {
 		t.Fatalf("an empty from was taken:\n%s", m.render())
 	}
 	typeText(t, m, "2099-01-01")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if form := logDateForm(m); form == nil || form.Focused() != logFieldTo || !strings.Contains(m.render(), tr(tLogDateOrder)) {
 		t.Fatalf("a range ending before it starts was taken:\n%s", m.render())
 	}
@@ -89,7 +89,7 @@ func TestLogDateFormClosesOnBackAndAClickOutside(t *testing.T) {
 		t.Fatalf("esc did not close the form unchanged: screen %v day %s", m.screen, m.logs.day)
 	}
 	openLogDates(t, m)
-	clickOn(t, m, "esc back")
+	clickButton(t, m, actBack)
 	if m.modal != nil {
 		t.Fatal("the back button did not close the form")
 	}

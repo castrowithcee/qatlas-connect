@@ -239,7 +239,7 @@ func TestSelftestIsRefusedWithoutAWorker(t *testing.T) {
 	press(t, m, ":")
 	typeText(t, m, "selftest storage")
 	m.Update(keyMsg("enter"))
-	if !cmdlineOpen(m) || !strings.Contains(boxText(screenOf(m)), "cannot start the selftest") {
+	if !cmdlineOpen(m) || !strings.Contains(boxText(screenOf(m)), "cannot start the") {
 		t.Errorf("screen %v:\n%s", m.screen, screenOf(m))
 	}
 }

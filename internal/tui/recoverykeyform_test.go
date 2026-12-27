@@ -185,7 +185,7 @@ func TestTheRecoveryKeyRowsFitTheSmallestTerminal(t *testing.T) {
 			}
 			startRecoveryRow(t, m, label, consequence)
 			assertViewFits(t, m.render(), minimumWidth, minimumHeight)
-			if !strings.Contains(ansi.Strip(m.render()), tr(hintLabelID("{next} forgotten"))) {
+			if !answersWith(m, tr(hintLabelID("{next} forgotten"))) {
 				t.Errorf("the prompt does not show the way over the recovery key:\n%s", ansi.Strip(m.render()))
 			}
 			pump(t, m, "esc")

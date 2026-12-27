@@ -175,7 +175,7 @@ func TestAFormKeepsItsInputThroughALockElsewhere(t *testing.T) {
 		t.Fatalf("the form lost its input:\n%s", view)
 	}
 
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth || m.adminAuth == nil || !m.adminAuth.locked {
 		t.Fatalf("saving after the lock = screen %v, want the passphrase for the locked vault", m.screen)
 	}
@@ -258,7 +258,7 @@ func TestALockOutsideTheWindowTurnsAnOpenAdminDialogIntoAnUnlock(t *testing.T) {
 	typeText(t, m, "wiki-primary")
 	press(t, m, "tab", "tab")
 	typeText(t, m, "https://wiki.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth || m.adminAuth == nil || m.adminAuth.locked {
 		t.Fatalf("saving without a session = screen %v, want the admin dialog", m.screen)
 	}

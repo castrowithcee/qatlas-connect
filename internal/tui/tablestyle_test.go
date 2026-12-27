@@ -80,7 +80,7 @@ func TestTableScreensFitTheSmallestTerminalWithAndWithoutColour(t *testing.T) {
 				setProfile(profile)
 				openSectionByName(t, m, s)
 				view := screenOf(m)
-				assertViewFits(t, view, size[0], size[1])
+				assertViewFits(t, m.render(), size[0], size[1])
 				if profile == kittui.ProfileNone && strings.Contains(view, "\x1b") {
 					t.Errorf("%dx%d %s: NO_COLOR still emits styles:\n%s", size[0], size[1], s.title(), view)
 				}
@@ -105,8 +105,8 @@ func TestPickerAndProviderTableFitTheSmallestTerminal(t *testing.T) {
 	openTickRow(t, m, true, numberedConnections(30)...)
 	press(t, m, "enter")
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: smallestListHeight})
-	view := screenOf(m)
-	assertViewFits(t, view, 40, smallestListHeight+1)
+	view := m.render()
+	assertViewFits(t, view, 40, smallestListHeight)
 	if !valuePickerOpen(m) || !strings.Contains(view, "> [ ] conn-000") {
 		t.Errorf("the picker at 40x%d:\n%s", smallestListHeight, view)
 	}
@@ -115,8 +115,8 @@ func TestPickerAndProviderTableFitTheSmallestTerminal(t *testing.T) {
 	openProviderRow(t, pm, sectionServices)
 	press(t, pm, "enter")
 	pm.Update(tea.WindowSizeMsg{Width: 40, Height: smallestListHeight})
-	view = screenOf(pm)
-	assertViewFits(t, view, 40, smallestListHeight+1)
+	view = pm.render()
+	assertViewFits(t, view, 40, smallestListHeight)
 	if !choiceOpen(pm, screenProviders) || !strings.Contains(view, "> Provider 000") {
 		t.Errorf("the provider table at 40x%d:\n%s", smallestListHeight, view)
 	}

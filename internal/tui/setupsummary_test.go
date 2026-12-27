@@ -21,7 +21,7 @@ func summaryFrom(t *testing.T, paths []string, files config.Files) *Model {
 	mustNoError(t, m.store.Save(m.cfg))
 	syncRevision(t, m)
 	m.screen = screenNav
-	press(t, m, "g", "down", "enter", "enter", "f2", "f2", "f2", "f2")
+	press(t, m, "g", "down", "enter", "enter", "ctrl+s", "ctrl+s", "ctrl+s", "ctrl+s")
 	if m.screen != screenSummary {
 		t.Fatalf("screen %v fail %q, want the summary", m.screen, m.fail)
 	}

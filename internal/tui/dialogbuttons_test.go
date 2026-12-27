@@ -27,10 +27,10 @@ func openDeleteQuestion(t *testing.T) *Model {
 
 func TestClickOnDeleteConfirmsTheQuestion(t *testing.T) {
 	m := openDeleteQuestion(t)
-	if view := ansi.Strip(m.render()); !strings.Contains(view, " y remove ") || !strings.Contains(view, " n/enter/esc keep ") {
-		t.Fatalf("the question shows no buttons:\n%s", view)
+	if buttons := dialogButtons(m); buttons != "n keep  y remove" {
+		t.Fatalf("the question shows the buttons %q:\n%s", buttons, ansi.Strip(m.render()))
 	}
-	clickOn(t, m, "y remove")
+	clickButton(t, m, actYes)
 	if _, ok := m.cfg.Connections["docs"]; ok || m.screen == screenConfirm {
 		t.Fatalf("the click on remove left the connection (screen %v)", m.screen)
 	}
@@ -38,7 +38,7 @@ func TestClickOnDeleteConfirmsTheQuestion(t *testing.T) {
 
 func TestClickOnCancelCancelsTheQuestion(t *testing.T) {
 	m := openDeleteQuestion(t)
-	clickOn(t, m, "esc keep")
+	clickButton(t, m, actNo)
 	if m.screen != screenList || m.said() != tr(tCancelled) {
 		t.Fatalf("screen %v status %q after the click on keep", m.screen, m.said())
 	}
@@ -88,7 +88,7 @@ func TestDialogsReadWithoutColour(t *testing.T) {
 		if name == "question" && !strings.Contains(plain, " remove ") {
 			t.Errorf("the question lacks its buttons:\n%s", plain)
 		}
-		if name == "input" && (!strings.Contains(plain, " enter store ") || strings.Contains(plain, "canary-secret")) {
+		if name == "input" && (!strings.Contains(plain, "> store ") || strings.Contains(plain, "canary-secret")) {
 			t.Errorf("the input dialog lacks its focused button or shows the secret:\n%s", plain)
 		}
 	}

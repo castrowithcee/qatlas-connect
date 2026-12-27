@@ -1,6 +1,7 @@
 [1mQatlas Connect[m  [2m1.2.3[m                                [1mo[m vault unlocked  [2madmin off[m
   [2m Overview [m [2m Library [m [1;7m[Connections][m [2m Activity [m [2m Access [m [2m Settings [m             
 [2m--------------------------------------------------------------------------------[m
+[7m open [m[7m*[m[7m search [m[7m*[m[7m new [m[7m*[m[7m clone [m[7m*[m[7m edit [m[7m*[m[7m rename [m[7m*[m[7m delete [m[7m*[m[7m test [m[7m   [m[7m actions [m[7m*[m[7m help [m
 [1mConnections (7)[m                                                              [2m1/7[m
                                                                                 
 #=[1m[m=============================================================================#
@@ -16,9 +17,8 @@
 #   [2mv[m # [1mseatable.base[m[2m (1)[m                                                    # #
 #       tables-ops      [1mactive[m  tables   [2mread[m                Operations tabl~# #
 #   [2mv[m # [1mtelegram[m[2m (1)[m                                                         # #
-#       alerts-bot      [1mactive[m  alerts   [2mread,create,update[m  Notification ch~[2m|[m #
-#   [2mv[m # [1mtodoist[m[2m (1)[m                                                          [2m|[m #
+#       alerts-bot      [1mactive[m  alerts   [2mread,create,update[m  Notification ch~# #
+#   [2mv[m # [1mtodoist[m[2m (1)[m                                                          # #
+#       tasks-personal  [1mactive[m  tasks    [2mread,create,update[m  Personal task l~# #
+#   [2mv[m # [1mtwenty-crm[m[2m (1)[m                                                       [2m|[m #
 #==============================================================================#
-[2m--------------------------------------------------------------------------------[m
-[7m  [m[1;7menter[m[7m open  [m [7m  [m[1;7m/[m[7m search  [m [7m  [m[1;7mesc[m[7m back  [m [7m  [m[1;7mn[m[7m new  [m [7m  [m[1;7md[m[7m delete  [m [7m  [m[1;7m1-6[m[7m areas  [m   
-[7m  [m[1;7mctrl+l[m[7m lock vault  [m [7m  [m[1;7m:[m[7m cmds  [m [7m  [m[1;7m?[m[7m help  [m [7m  [m[1;7mq[m[7m quit  [m [7m  [m[1;7mk[m[7m actions  [m            

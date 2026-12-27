@@ -28,7 +28,7 @@ func TestServiceFormKeepsTheCACertificates(t *testing.T) {
 		press(t, m, "tab")
 	}
 	typeText(t, m, "/next")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	cfg, err := store.Load()
 	if err != nil || m.fail != "" {
 		t.Fatalf("Load() = %v, editor reported %q", err, m.fail)
@@ -77,7 +77,7 @@ func TestServiceFormSetsPastedCertificates(t *testing.T) {
 	if got := certsCount(m.certsText()); !strings.Contains(got, "1") {
 		t.Errorf("summary = %q, want one certificate", got)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	cfg, err := store.Load()
 	if err != nil || m.fail != "" {
 		t.Fatalf("Load() = %v, editor reported %q", err, m.fail)
@@ -119,7 +119,7 @@ func TestServiceFormLoadsAndRemovesCertificates(t *testing.T) {
 	if m.certsText() != certs {
 		t.Fatalf("certificates = %q, fail = %q, want the file's text", m.certsText(), m.fail)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	press(t, m, "enter")
 	for i := 0; i < len(m.fields) && m.fields[m.focus].label != certsLabel; i++ {
@@ -129,7 +129,7 @@ func TestServiceFormLoadsAndRemovesCertificates(t *testing.T) {
 		t.Fatal("the form does not show the saved certificates")
 	}
 	press(t, m, "d")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	cfg, err := store.Load()
 	if err != nil || cfg.Services["wiki"].CACertificates != "" {
 		t.Errorf("Load() = %v, certificates = %q, want them removed", err, cfg.Services["wiki"].CACertificates)

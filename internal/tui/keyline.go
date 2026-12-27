@@ -8,8 +8,8 @@ import (
 	kit "github.com/castrowithcee/qatlas-kit/tui"
 )
 
-// The key line of a screen is data before it is drawn: screenKeyText is the text the screen hands to the
-// footer, keyHints the same line as the kit's hints. The views draw from the same functions, so the two
+// The key line of a screen is data before it is drawn: screenKeyText is the text that names what the screen
+// does, keyHints the same line as the kit's hints, which the frame draws as the action bar. The views draw from the same functions, so the two
 // cannot drift apart.
 
 // Key texts that more than one view draws.
@@ -46,7 +46,7 @@ const (
 
 const keysRequestRemoveBody = "{up}/{down} move · {space} tick · {tickall} all or none · {yes} accept · {decline} decline · {back} back · {command} cmds · {help} help"
 
-// screenKeyText is the key text the current screen puts in the footer, known before anything is drawn. A
+// screenKeyText is the key text the current screen puts in the action bar, known before anything is drawn. A
 // screen that a modal dialog covers draws its keys in the dialog, so this is the line of the workspace form.
 func (m *Model) screenKeyText() string {
 	var text string
@@ -217,9 +217,10 @@ func hintParts(raw string) (actions []action, label string) {
 // hintLabelID is the ID of the label of a footer group of the catalog: the text of the group without its keys.
 func hintLabelID(group string) textID { return textID("hint." + group) }
 
-// keyHints is a key text as the kit's hints. The groups keep their order: a group of several keys becomes
-// one hint per key, which Keymap.Hints folds into one group again by their shared label. The help group
-// stays at every width; navigation stands in the action overview and the help alone, which the kit sees to. A screen
+// keyHints is a key text as the kit's hints: a group with a key is a button of the action bar, one without is
+// text of the footer. A group of several keys becomes one hint per key, which Keymap.Hints folds into one button
+// again by their shared label. The help group stays at every width; navigation is no button and stands in the
+// action overview and the help alone, which the kit sees to. A screen
 // that reads text names only keys it acts on before the text, so its hints name them while it types; the
 // help, command and info keys follow their own reach.
 func (m *Model) keyHints(text string) []kit.Hint {
@@ -251,16 +252,16 @@ func (m *Model) keyHints(text string) []kit.Hint {
 		if inCatalog && label != "" {
 			labelID = hintLabelID(group)
 		}
-		rank, right := footerGroupRank(resolved[i], i)
+		rank, moves := hintRank(actions, i)
 		if len(actions) == 1 && listMove(actions[0], label) {
 			// The up and down keys of a list stand apart, each with the kit's label, and move.
-			rank, right = footerNavigate+i, true
+			rank, moves = footerNavigate+i, true
 		}
 		kind := kit.HintNormal
 		switch {
 		case rank == footerHelp:
 			kind = kit.HintAlways
-		case right:
+		case moves:
 			kind = kit.HintNavigation
 		}
 		if len(actions) == 0 {
@@ -282,63 +283,87 @@ func listMove(a action, label string) bool {
 	return (a == actUp && label == tr(kit.TextKeyUp)) || (a == actDown && label == tr(kit.TextKeyDown))
 }
 
-// Ranks of the groups of a key line, lowest stays longest. Groups that match no rule rank by position in the
-// screen's own text, earlier first; every rank below footerOthers is kept ahead of them, every rank above
-// is dropped before them.
+// Ranks of the groups of a key line: the lower, the further left its button stands in the action bar and the
+// longer it stays where the bar runs short. The groups of a screen itself keep the order of its text; what acts
+// on many screens comes after them.
 const (
 	footerHelp     = 0 // never dropped
-	footerBack     = 1
-	footerLock     = 2 // the only way to learn the lock key
-	footerPrimary  = 3 // enter, y, n, the delete key, the digits of the areas and the filter key
-	footerSave     = 4
-	footerCommand  = 5
-	footerQuit     = 6
+	footerPrimary  = 1 // enter and y
+	footerSave     = 2
+	footerBack     = 3 // also n
 	footerOthers   = 10
+	footerUpdate   = 600
+	footerLock     = 610
+	footerCommand  = 620
 	footerInfo     = 700
-	footerCopy     = 710  // goes before the info key does
-	footerNavigate = 1000 // navigation, which no line shows
+	footerCopy     = 710
+	footerMenu     = 720
+	footerQuit     = 730
+	footerNavigate = 1000 // no button
 )
 
-// footerGroupRank is the rank of a group. Order of the rules is the order of importance.
-func footerGroupRank(group string, index int) (rank int, right bool) {
-	key, _, _ := strings.Cut(group, " ")
-	switch {
-	case key == keyLabel(actHelp) && key != "":
-		return footerHelp, false
-	case isNavigation(key):
+// actionRanks are the ranks of the actions that do not keep the place their screen gives them.
+var actionRanks = map[action]int{
+	actHelp: footerHelp, actEnter: footerPrimary, actYes: footerPrimary, actSave: footerSave, actBack: footerBack,
+	actNo: footerBack, actUpdate: footerUpdate, actLock: footerLock, actCommand: footerCommand, actInfo: footerInfo,
+	actCopy: footerCopy, actMenu: footerMenu, actQuit: footerQuit,
+}
+
+// hintRank is the rank of a group of actions, the lowest of its actions, and whether it only moves through the
+// screen or to another area, which is no button.
+func hintRank(actions []action, index int) (rank int, moves bool) {
+	if movesFocus(actions) {
 		return footerNavigate + index, true
-	case slices.Contains(strings.Split(key, "/"), keyLabel(actBack)):
-		return footerBack, false
-	case key == keyLabel(actSave):
-		return footerSave, false
-	case key == keyLabel(actQuit):
-		return footerQuit, false
-	case slices.Contains(strings.Split(key, "/"), keyLabel(actEnter)) || key == keyLabel(actYes) || key == keyLabel(actNo) || key == keyLabel(actFilter) || key == keyLabel(actDelete) || isSectionRange(key):
-		return footerPrimary, false
-	case slices.Contains([]string{keyLabel(actLock), keyLabel(actUpdate)}, key):
-		return footerLock, false
-	case key == keyLabel(actCommand):
-		return footerCommand, false
-	case key == keyLabel(actInfo) || key == tableKey(actInfo):
-		return footerInfo, false
-	case key == keyLabel(actCopy):
-		return footerCopy, false
 	}
-	return footerOthers + index, false
+	if len(actions) == 0 {
+		return footerOthers + index, false
+	}
+	rank = footerNavigate
+	for _, a := range actions {
+		r, ok := actionRanks[a]
+		if !ok {
+			r = footerOthers + index
+		}
+		rank = min(rank, r)
+	}
+	return rank, false
 }
 
-// isSectionRange reports whether a key is a digit range ("1-6"), which opens an area.
-func isSectionRange(key string) bool {
-	return len(key) >= 3 && key[0] >= '0' && key[0] <= '9' && key[1] == '-'
-}
-
-// isNavigation reports whether the first word of a group names moving through the screen rather than
-// acting on it.
-func isNavigation(key string) bool {
-	for _, pair := range [][2]action{{actUp, actDown}, {actLeft, actRight}, {actPageUp, actPageDown}, {actHome, actEnd}} {
-		if key == keyLabel(pair[0])+"/"+keyLabel(pair[1]) {
+// movesFocus reports whether a group of actions names moving through the screen: a pair of arrows or of page
+// keys, or a key that leads to another field or area, whatever else stands beside it.
+func movesFocus(actions []action) bool {
+	if slices.ContainsFunc(actions, func(a action) bool { return a == actNext || a == actPrev || a == actArea }) {
+		return true
+	}
+	for _, pair := range [][]action{{actUp, actDown}, {actLeft, actRight}, {actPageUp, actPageDown}, {actHome, actEnd}} {
+		if len(actions) >= 2 && slices.Equal(actions[:2], pair) {
 			return true
 		}
 	}
-	return key == keyLabel(actNext)
+	return false
+}
+
+// rareActions stand in the action overview alone: what they do reaches far or is seldom wanted.
+var rareActions = []action{actReveal, actRevert, actSessions}
+
+// barHintsOf are the hints of a key text the frame draws: the buttons of the action bar and the text of the footer.
+func (m *Model) barHintsOf(text string) []kit.Hint {
+	return slices.DeleteFunc(m.keyHints(text), func(h kit.Hint) bool {
+		return slices.Contains(rareActions, h.Action) || h.Action == actBack && m.backToTabs(h.Label)
+	})
+}
+
+// backToTabs reports whether the back hint with label only leads from the rows of an area to its tab line, which
+// is one click away and no way back.
+func (m *Model) backToTabs(label textID) bool {
+	if tr(label) != tr(kit.TextKeyBack) {
+		return false
+	}
+	switch m.screen {
+	case screenNav, screenList:
+		return m.list.Query() == ""
+	case screenLogs:
+		return m.logs.list.Query() == ""
+	}
+	return false
 }

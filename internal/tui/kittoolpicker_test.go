@@ -385,7 +385,7 @@ func TestTheToolPickerSavesTheSameListAsTheFlatOrder(t *testing.T) {
 		press(t, m, "backspace")
 	}
 	cursorTo(t, m, "group:Actions")
-	press(t, m, " ", "f2")
+	press(t, m, " ", "ctrl+s")
 	want := map[string]bool{"github.issues.get": true}
 	metadata, _ := m.cfg.ProviderMetadata("github")
 	grouping := config.GroupTools(metadata, githubToolIDs(t, m), "")
@@ -399,7 +399,7 @@ func TestTheToolPickerSavesTheSameListAsTheFlatOrder(t *testing.T) {
 	if m.modal != nil {
 		t.Fatal("the save key did not keep the ticks")
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -439,12 +439,12 @@ func TestTheToolsRowSummarisesCountAndEffects(t *testing.T) {
 	cursorTo(t, m, "effect:read")
 	press(t, m, " ")
 	cursorTo(t, m, "effect:create")
-	press(t, m, " ", "f2")
+	press(t, m, " ", "ctrl+s")
 	want := fmt.Sprintf("%d of %d · read, create", len(open)+len(openCreate), len(githubToolIDs(t, m)))
 	if view := sectionViews(m); !strings.Contains(view, want) {
 		t.Fatalf("form lacks %q:\n%s", want, view)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -529,7 +529,7 @@ func TestTheToolPickerFitsEverySize(t *testing.T) {
 			m := build(t)
 			m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 			view := screenOf(m)
-			assertViewFits(t, view, size[0], size[1])
+			assertViewFits(t, m.render(), size[0], size[1])
 			if !toolPickerOpen(m) || !strings.Contains(view, "esc cancel") || strings.Contains(view, "Resize terminal") || m.fail != "" {
 				t.Errorf("%s at %dx%d (%q):\n%s", name, size[0], size[1], m.fail, view)
 			}

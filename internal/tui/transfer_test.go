@@ -189,7 +189,7 @@ func TestExportWithoutSecretsWritesTheFileAfterThePreview(t *testing.T) {
 	v.typePath(path)
 	v.pump("enter")
 	view := screenOf(m)
-	for _, want := range []string{"Export preview", "connections docs", "services", "credentials", "F2 write"} {
+	for _, want := range []string{"Export preview", "connections docs", "services", "credentials", "ctrl+s write"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the preview does not show %q:\n%s", want, view)
 		}
@@ -203,7 +203,7 @@ func TestExportWithoutSecretsWritesTheFileAfterThePreview(t *testing.T) {
 	if _, err := os.Stat(path); err == nil {
 		t.Fatal("the preview wrote the file")
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.fail != "" || m.export == nil || m.export.step != exportResult {
 		t.Fatalf("f2 = fail %q export %+v, want the result", m.fail, m.export)
 	}
@@ -257,7 +257,7 @@ func TestExportWithSecretsIsEncryptedAndAsksTheExportPassphraseTwice(t *testing.
 	if view := screenOf(m); !strings.Contains(view, "encrypted with the export passphrase") {
 		t.Errorf("the preview does not say the file is encrypted:\n%s", view)
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.fail != "" || m.export == nil || m.export.step != exportResult {
 		t.Fatalf("f2 = fail %q, want the result", m.fail)
 	}
@@ -350,13 +350,13 @@ func TestEscOnTheFirstStepWithoutTicksCancelsAtOnce(t *testing.T) {
 	}
 }
 
-func TestExportLeaveQuestionF2GoesOnAndCtrlCAsksOnADirtyExport(t *testing.T) {
+func TestExportLeaveQuestionCtrlSGoesOnAndCtrlCAsksOnADirtyExport(t *testing.T) {
 	v, path := plainExportModel(t)
 	m := v.m
 	v.startExport("")
-	v.pump("up", " ", "esc", "f2")
+	v.pump("up", " ", "esc", "ctrl+s")
 	if m.screen != screenTransfer || m.export.step != exportMode {
-		t.Fatalf("F2 on the question = screen %v, want the next step", m.screen)
+		t.Fatalf("ctrl+s on the question = screen %v, want the next step", m.screen)
 	}
 	v.pump("enter")
 	v.typePath(path)
@@ -374,7 +374,7 @@ func TestExportLeaveQuestionF2GoesOnAndCtrlCAsksOnADirtyExport(t *testing.T) {
 		t.Fatalf("ctrl+c while writing = screen %v status %q, want it ignored", m.screen, m.said())
 	}
 	m.export.writing = false
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.export.step != exportResult {
 		t.Fatalf("f2 = step %v, want the result", m.export.step)
 	}
@@ -383,23 +383,23 @@ func TestExportLeaveQuestionF2GoesOnAndCtrlCAsksOnADirtyExport(t *testing.T) {
 	}
 }
 
-func TestF2GoesOnLikeEnterOnEveryStepAndEnterConfirmsTheOneLineDialogs(t *testing.T) {
+func TestCtrlSGoesOnLikeEnterOnEveryStepAndEnterConfirmsTheOneLineDialogs(t *testing.T) {
 	v, path := vaultExportModel(t)
 	m := v.m
 	v.startExport(testExportVaultPass)
-	v.pump("up", " ", "f2", "down", "f2")
+	v.pump("up", " ", "ctrl+s", "down", "ctrl+s")
 	if m.export.step != exportPassphrase {
 		t.Fatalf("step = %v, want the passphrase", m.export.step)
 	}
 	v.type_(testExportPass)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.type_(testExportPass)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.export.step != exportTarget {
 		t.Fatalf("step = %v, want the file", m.export.step)
 	}
 	v.typePath(path)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.export.step != exportPreview {
 		t.Fatalf("step = %v, want the preview", m.export.step)
 	}
@@ -410,11 +410,11 @@ func TestF2GoesOnLikeEnterOnEveryStepAndEnterConfirmsTheOneLineDialogs(t *testin
 	if _, err := os.Stat(path); err == nil {
 		t.Fatal("enter wrote the file")
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.export.step != exportResult {
 		t.Fatalf("f2 = step %v, want the result", m.export.step)
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.screen != screenList || m.export != nil {
 		t.Fatalf("f2 on the result = screen %v, want the list", m.screen)
 	}
@@ -475,7 +475,7 @@ func TestExportNeverReplacesAnExistingFile(t *testing.T) {
 	mustNoError(t, os.WriteFile(path, []byte("keep"), 0o600))
 	v.startExport("")
 	v.advance(exportPreview, exportWithout, path)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.export == nil || m.export.step != exportTarget || !strings.Contains(m.fail, "already exists") {
 		t.Fatalf("f2 on an existing file = fail %q, want it refused at the file question", m.fail)
 	}
@@ -484,7 +484,7 @@ func TestExportNeverReplacesAnExistingFile(t *testing.T) {
 	}
 	other := filepath.Join(filepath.Dir(path), "other.yaml")
 	v.typePath(other)
-	v.pump("enter", "f2")
+	v.pump("enter", "ctrl+s")
 	if m.export.step != exportResult {
 		t.Fatalf("another name = step %v fail %q, want the result", m.export.step, m.fail)
 	}
@@ -546,7 +546,7 @@ func TestExportWithSecretsNeedsAVaultPassphraseAndTheAdminSession(t *testing.T) 
 		v.startExport(testExportVaultPass)
 		v.advance(exportPreview, exportEncrypted, path)
 		m.endAdminSession()
-		v.pump("f2")
+		v.pump("ctrl+s")
 		if m.screen != screenAdminAuth {
 			t.Fatalf("f2 without a session = screen %v, want the admin dialog", m.screen)
 		}
@@ -603,7 +603,7 @@ func TestExportToAHomePathLandsInTheHomeDirectory(t *testing.T) {
 	if want := filepath.Join(home, "home-export.yaml"); m.export.target != want {
 		t.Fatalf("target = %q, want %q", m.export.target, want)
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.fail != "" || m.export == nil || m.export.step != exportResult {
 		t.Fatalf("f2 = fail %q, want the result", m.fail)
 	}

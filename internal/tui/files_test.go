@@ -149,11 +149,11 @@ func TestFilesListsAreEditedAndSaved(t *testing.T) {
 		}
 		press(t, m, "esc", "d")
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	openConnection(t, m, "wiki")
 	openFilesList(t, m, filesWriteLabel)
 	addPath(t, m, out)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	openConnection(t, m, "wiki")
 	// Edit the second upload directory and remove the first.
 	openFilesList(t, m, filesReadLabel)
@@ -161,7 +161,7 @@ func TestFilesListsAreEditedAndSaved(t *testing.T) {
 	clearField(t, m)
 	typeText(t, m, more+"2")
 	press(t, m, "enter", "up", "d", "y")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -174,11 +174,11 @@ func TestFilesListsAreEditedAndSaved(t *testing.T) {
 	openConnection(t, m, "wiki")
 	openFilesList(t, m, filesReadLabel)
 	press(t, m, "d", "y")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	openConnection(t, m, "wiki")
 	openFilesList(t, m, filesWriteLabel)
 	press(t, m, "d", "y")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving no files failed: %s", m.fail)
 	}
@@ -199,7 +199,7 @@ func TestSavingAConnectionKeepsItsFiles(t *testing.T) {
 	if got := m.field(filesReadLabel).entries; !reflect.DeepEqual(got, []string{dir}) {
 		t.Fatalf("the uploads row holds %v, want %v", got, []string{dir})
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -216,7 +216,7 @@ func TestSavingFilesWithoutADirectionIsRefused(t *testing.T) {
 	openConnection(t, m, "wiki")
 	f := m.field(filesWriteLabel)
 	f.hidden, f.entries = false, []string{"/srv/private-out"}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if len(m.problems.rows[filesWriteLabel]) != 1 {
 		t.Fatalf("save was not refused under the write direction: %v", m.problems)
 	}

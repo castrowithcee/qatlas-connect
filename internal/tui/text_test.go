@@ -155,7 +155,7 @@ func TestChoosingTheLanguageRebuildsTheScreen(t *testing.T) {
 		t.Fatalf("the English screen lacks its words:\n%s", view)
 	}
 	stepChoice(t, m, 1) // deutsch
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" || m.screen != screenForm {
 		t.Fatalf("saving: fail %q screen %v", m.fail, m.screen)
 	}
@@ -174,7 +174,7 @@ func TestChoosingTheLanguageRebuildsTheScreen(t *testing.T) {
 	// Back to English.
 	focusField(t, m, langLabel)
 	stepChoice(t, m, -1)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if view := m.render(); !strings.Contains(view, "General settings") || strings.Contains(view, "Einstellungen") {
 		t.Errorf("English did not come back:\n%s", view)
 	}
@@ -267,7 +267,7 @@ func TestGermanKeyRows(t *testing.T) {
 	openSectionByName(t, m, sectionGeneral)
 	m.enterSection(secKeys)
 	view := m.render()
-	for _, want := range []string{"Speichertaste", "Hilfetaste", "Befehlstaste", "Sperrtaste", "Info-Taste", "F2 (Standard)", "nur i (keine zweite Taste)"} {
+	for _, want := range []string{"Speichertaste", "Hilfetaste", "Befehlstaste", "Sperrtaste", "Info-Taste", "ctrl+s (Standard)", "nur i (keine zweite Taste)"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the key rows lack %q:\n%s", want, view)
 		}
@@ -277,7 +277,7 @@ func TestGermanKeyRows(t *testing.T) {
 	}
 	focusField(t, m, "help key")
 	view = m.render()
-	if !strings.Contains(view, "öffnet die Hilfe; enter belegt neu") || !strings.Contains(view, "d Standard") {
+	if !strings.Contains(view, "öffnet die Hilfe; enter belegt neu") || !hasButton(m, actDelete, "Standard") {
 		t.Errorf("the focused key row lacks its hint or footer:\n%s", view)
 	}
 	press(t, m, "enter")

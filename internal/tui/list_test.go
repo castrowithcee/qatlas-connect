@@ -64,7 +64,7 @@ func TestALongListScrollsInsideTheTerminal(t *testing.T) {
 				if strings.Contains(view, "Resize terminal") {
 					t.Fatalf("the list was replaced by the resize notice:\n%s", view)
 				}
-				assertViewFits(t, view, size.width, size.height)
+				assertViewFits(t, m.render(), size.width, size.height)
 				if got := selectedName(t, m); got != want {
 					t.Fatalf("selected %q, want %q", got, want)
 				}
@@ -210,7 +210,7 @@ func TestActionsFollowTheFilteredSelection(t *testing.T) {
 	typeText(t, m, "wiki-c")
 	press(t, m, "tab", "tab")
 	typeText(t, m, "https://wiki-c.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("creating reported %q", m.fail)
 	}
@@ -262,7 +262,7 @@ func TestResizeKeepsTheFilterAndTheSelection(t *testing.T) {
 			t.Fatalf("%dx%d: selected %q with filter %q, want %q with svc-1",
 				size.width, size.height, got, m.list.Query(), want)
 		}
-		view := screenOf(m)
+		view := m.render()
 		assertViewFits(t, view, size.width, size.height)
 		if !m.terminalTooSmall() && !strings.Contains(view, want) {
 			t.Errorf("%dx%d: the selection is not on screen:\n%s", size.width, size.height, view)

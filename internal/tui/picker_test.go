@@ -225,7 +225,7 @@ func TestThePickerFitsASmallTerminal(t *testing.T) {
 		if strings.Contains(view, "Resize terminal") {
 			t.Fatalf("the picker was replaced by the resize notice:\n%s", view)
 		}
-		assertViewFits(t, view, 40, minimumHeight)
+		assertViewFits(t, m.render(), 40, minimumHeight)
 		if !strings.Contains(view, "> [ ] "+want) {
 			t.Fatalf("the selection %q is not on screen:\n%s", want, view)
 		}
@@ -346,8 +346,8 @@ func assertSlashStays(t *testing.T, m *Model, label string) {
 	}
 }
 
-// F2 saves from a choice row, where space ticks the values instead.
-func TestF2SavesFromAChoiceRow(t *testing.T) {
+// ctrl+s saves from a choice row, where space ticks the values instead.
+func TestCtrlSSavesFromAChoiceRow(t *testing.T) {
 	reg := wikiRegistry(t)
 	m, path := toolsModel(t, reg, nil)
 	openSectionByName(t, m, sectionConnections)
@@ -355,15 +355,15 @@ func TestF2SavesFromAChoiceRow(t *testing.T) {
 	typeText(t, m, "fresh")
 	selectAccess(t, m, accessEffects)
 	focusField(t, m, effectsLabel)
-	if view := screenOf(m); !strings.Contains(flatText(view), "space tick F2 save") && strings.Contains(view, "tab next field") {
+	if view := screenOf(m); !strings.Contains(flatText(view), "space tick") || !strings.Contains(view, " save ") {
 		t.Errorf("the key line of a multiselect row does not name its keys:\n%s", view)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
-		t.Fatalf("F2 reported %q", m.fail)
+		t.Fatalf("ctrl+s reported %q", m.fail)
 	}
 	if got := savedConnection(t, path, reg, "fresh"); got.Service != "wiki" {
-		t.Fatalf("F2 saved %+v, want the new connection", got)
+		t.Fatalf("ctrl+s saved %+v, want the new connection", got)
 	}
 }
 
@@ -394,7 +394,7 @@ func TestPickerRowsAreHighlightedFullWidthReadWithoutColourAndSearchByTyping(t *
 
 		setProfile(kittui.ProfileANSI16)
 		coloured := screenOf(m)
-		assertViewFits(t, coloured, width, m.termHeight)
+		assertViewFits(t, m.render(), width, m.termHeight)
 		if row := findRow(coloured, marked); !strings.Contains(row, "\x1b[") {
 			t.Errorf("width %d: the marked picker row shows no colour: %q\n%s", width, row, coloured)
 		}
@@ -404,7 +404,7 @@ func TestPickerRowsAreHighlightedFullWidthReadWithoutColourAndSearchByTyping(t *
 
 		setProfile(kittui.ProfileNone)
 		plain := screenOf(m)
-		assertViewFits(t, plain, width, m.termHeight)
+		assertViewFits(t, m.render(), width, m.termHeight)
 		if strings.Contains(plain, "\x1b") {
 			t.Errorf("width %d: NO_COLOR still emits escape sequences in the picker:\n%s", width, plain)
 		}

@@ -108,7 +108,7 @@ func TestGuidedSetupOfAListedOnlyProviderStartsWithoutTools(t *testing.T) {
 	if got := m.fieldValue(accessLabel); got == accessTools {
 		t.Errorf("access = %q, want the default access", got)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" || m.screen != screenSummary {
 		t.Fatalf("screen = %v, error %q, want the summary", m.screen, m.fail)
 	}

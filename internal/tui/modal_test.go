@@ -58,7 +58,7 @@ func TestQuestionIsCentredOverItsBackground(t *testing.T) {
 
 	view := roundFrame(m.render())
 	assertViewFits(t, view, 100, 30)
-	if !strings.Contains(view, `Delete "wiki"?`) || !strings.Contains(view, "y remove") {
+	if !strings.Contains(view, `Delete "wiki"?`) || !strings.Contains(dialogButtons(m), "y remove") {
 		t.Fatalf("the question or its keys are missing:\n%s", view)
 	}
 	top, bottom, left, ok := dialogRows(view)
@@ -130,7 +130,7 @@ func TestQuestionTakesTheWholeWorkspaceBelowTheModalSize(t *testing.T) {
 		if _, _, _, ok := dialogRows(view); ok {
 			t.Errorf("%dx%d shows a modal:\n%s", size.width, size.height, view)
 		}
-		if !strings.Contains(view, `Delete "wiki"?`) || !strings.Contains(view, "y remove") {
+		if !strings.Contains(view, `Delete "wiki"?`) || !strings.Contains(dialogButtons(m), "y remove") {
 			t.Errorf("%dx%d lacks the question:\n%s", size.width, size.height, view)
 		}
 	}
@@ -209,13 +209,13 @@ func TestQuestionsReadQuestionConsequenceKeys(t *testing.T) {
 			over(func(m *Model) { m.tokenRevoke = "agent" })},
 		{"profile", "Replace the access and tool ticks with profile", "every tick stays changeable", "y replace",
 			over(func(m *Model) { m.pendingProfile = "custom-profile" })},
-		{"leave", "Leave New service without saving?", "Leaving for the Services list would lose them.", "F2 save",
+		{"leave", "Leave New service without saving?", "Leaving for the Services list would lose them.", "ctrl+s save",
 			func(t *testing.T) *Model {
 				m, _ := startServiceForm(t)
 				press(t, m, "esc")
 				return m
 			}},
-		{"leave export", "Leave the export?", "Leaving drops the ticks", "F2 write", func(t *testing.T) *Model {
+		{"leave export", "Leave the export?", "Leaving drops the ticks", "ctrl+s write", func(t *testing.T) *Model {
 			m, _, _ := newModel(t)
 			m.export = &exportState{step: exportPreview, from: screenList}
 			m.screen, m.leaveFrom = screenLeave, screenTransfer
@@ -231,7 +231,7 @@ func TestQuestionsReadQuestionConsequenceKeys(t *testing.T) {
 			m, _, _ := newModel(t)
 			seedConnections(t, m, "docs")
 			startRename(t, m, sectionServices, "wiki", "handbook")
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			return m
 		}},
 		{"restart", "Restart qconnect tui into v2.0.0?", "Restarting replaces this editor", "y restart", func(t *testing.T) *Model {
@@ -261,21 +261,14 @@ func TestQuestionsReadQuestionConsequenceKeys(t *testing.T) {
 				sizedModel(m, size[0], size[1])
 				view := ansi.Strip(m.render())
 				rows := strings.Split(view, "\n")
-				find := func(needle string, from int) int {
-					for i := max(from, 0); i < len(rows); i++ {
-						if strings.Contains(rows[i], needle) {
-							return i
-						}
-					}
-					return -1
-				}
 				// The question is searched from its own row on: the background has key lines too.
-				q := find(tc.title[:min(len(tc.title), 16)], 0)
-				c := find(tc.consequence[:min(len(tc.consequence), 16)], q)
-				k := find(tc.key, c)
-				if q < 0 || c < 0 || k < 0 || q >= c || c >= k {
-					t.Errorf("%s: question row %d, consequence row %d, keys row %d, want ascending:\n%s",
-						name, q, c, k, view)
+				q := rowOf(rows, tc.title[:min(len(tc.title), 16)], 0)
+				c := rowOf(rows, tc.consequence[:min(len(tc.consequence), 16)], q)
+				if q < 0 || c < 0 || q >= c {
+					t.Errorf("%s: question row %d, consequence row %d, want ascending:\n%s", name, q, c, view)
+				}
+				if k := answerRow(m, tc.key); k <= c {
+					t.Errorf("%s: the answer %q stands in row %d, the consequence in row %d:\n%s", name, tc.key, k, c, view)
 				}
 				if _, _, _, boxed := dialogRows(view); name == "modal" && !boxed {
 					t.Errorf("%s: no modal frame:\n%s", name, view)
@@ -293,7 +286,7 @@ func TestLongRenamePlanScrollsInsideTheModal(t *testing.T) {
 		seedConnections(t, m, "docs")
 		sizedModel(m, 100, 30)
 		startRename(t, m, sectionServices, "wiki", "handbook")
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		for i := 0; i < 60; i++ {
 			m.rename.plan.References = append(m.rename.plan.References, fmt.Sprintf("connections.c%02d.service", i))
 		}
@@ -310,8 +303,8 @@ func TestLongRenamePlanScrollsInsideTheModal(t *testing.T) {
 		strings.Contains(view, "connections.c59.service") {
 		t.Fatalf("the modal does not start at the first line under the question:\n%s", view)
 	}
-	for _, keys := range []string{"y rename", "n/enter/esc cancel", "▐"} {
-		if !strings.Contains(view, keys) {
+	for _, keys := range []string{"y rename", "n cancel", "▐"} {
+		if !strings.Contains(view+dialogButtons(m), keys) {
 			t.Errorf("the question lacks %q:\n%s", keys, view)
 		}
 	}

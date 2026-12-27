@@ -173,7 +173,7 @@ func TestPrefsWarningsAreInTheLanguageOfTheEditor(t *testing.T) {
 		{"theme: purple\n", `theme "purple" is not one of`, `theme "purple" ist keiner von`},
 		{"start: nowhere\n", `start "nowhere" is not one of`, `start "nowhere" ist keiner von`},
 		{"start: Library\n", `start "Library" is not one of`, `start "Library" ist keiner von`},
-		{"keys:\n  save: x\n", "keys.save x: already the key of decline, using F2", "keys.save x: already the key of decline, verwendet wird F2"},
+		{"keys:\n  save: x\n", "keys.save x: already the key of decline, using ctrl+s", "keys.save x: already the key of decline, verwendet wird ctrl+s"},
 	} {
 		path := writePrefs(t, tc.file)
 		_, warnings := kitprefs.LoadWarnings(path, PrefsSchema())

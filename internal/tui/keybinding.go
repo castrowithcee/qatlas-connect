@@ -116,7 +116,7 @@ func (m *Model) removeKeyRowBinding(key tea.KeyPressMsg) bool {
 }
 
 // captureKey takes the next key press as the binding of the focused key row. It runs ahead of every global
-// key, so ?, :, F2, and ctrl+l can be bound too; only a rule keeps a key from being taken, and the refusal
+// key, so ?, :, ctrl+s, and ctrl+l can be bound too; only a rule keeps a key from being taken, and the refusal
 // names it. The kit form ends the capture; the row shows what it holds afterwards, the new key or the old one.
 func (m *Model) captureKey(key tea.KeyPressMsg) tea.Cmd {
 	if _, ok := pasted(key); ok {

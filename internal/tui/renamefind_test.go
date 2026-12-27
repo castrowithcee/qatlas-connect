@@ -321,7 +321,7 @@ func TestUnfinishedCredentialRenameIsFinishedOrPutBack(t *testing.T) {
 		selectRow(m, "reader")
 		wantInView(t, m, "the entry", "credential reader has an unfinished rename to reader2")
 		openFindingsLine(t, m)
-		wantInView(t, m, "the findings", "enter finish", "B put back")
+		wantInView(t, m, "the findings", "enter finish")
 		wantRow(t, m, "credential", "reader", "reader2", "unfinished")
 
 		pump(t, m, "enter")

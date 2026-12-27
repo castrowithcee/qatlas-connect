@@ -23,7 +23,7 @@ func timedModel(t *testing.T, conn config.Connection) (*Model, string) {
 
 func saveForm(t *testing.T, m *Model, path string) config.Connection {
 	t.Helper()
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -138,7 +138,7 @@ func TestCopyKeepsTheInstantOfItsOriginal(t *testing.T) {
 	if m.copyFrom != "wiki" || m.fieldValue(activeForLabel) != "5h0m left" {
 		t.Fatalf("copy form: from %q, row %q, want wiki and 5h0m left", m.copyFrom, m.fieldValue(activeForLabel))
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatal(m.fail)
 	}
@@ -200,7 +200,7 @@ func TestCustomDurationRefusesInvalidInput(t *testing.T) {
 	stepChoice(t, m, -1)
 	focusField(t, m, customDurationLabel)
 	typeText(t, m, "soon")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail == "" || savedConfig(t, path).Connections["wiki"].ActiveUntil != "" {
 		t.Fatalf("fail = %q, want a refusal that saves nothing", m.fail)
 	}

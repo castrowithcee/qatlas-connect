@@ -183,7 +183,7 @@ func TestNarrowTablesCutTheLongTextsButNeverTheName(t *testing.T) {
 		m := newTableModel(t, width)
 		for s := sectionServices; s <= sectionDefaults; s++ {
 			openSectionByName(t, m, s)
-			assertViewFits(t, screenOf(m), m.width, m.height)
+			assertViewFits(t, m.render(), m.termWidth, m.termHeight)
 			header, rows := tableLines(t, m)
 			for i, row := range rows {
 				name := shownEntries(m)[i]
@@ -294,7 +294,7 @@ func TestTheColumnNamesDoNotScrollAway(t *testing.T) {
 	if !strings.Contains(screenOf(m), ">     tracker-main") {
 		t.Errorf("the last entry is not selected and shown:\n%s", screenOf(m))
 	}
-	assertViewFits(t, screenOf(m), m.width, m.height+footerRows(m))
+	assertViewFits(t, m.render(), m.termWidth, m.termHeight)
 }
 
 // An empty section keeps its help text and draws no column names over nothing.
@@ -377,7 +377,7 @@ func TestListRowsAreHighlightedFullWidthAndReadWithoutColour(t *testing.T) {
 
 		lookOf(kittui.ProfileANSI16)
 		coloured := screenOf(m)
-		assertViewFits(t, coloured, width, m.height)
+		assertViewFits(t, m.render(), m.termWidth, m.termHeight)
 		if row := findRow(coloured, marked); !hasBackground(row) || !strings.Contains(row, "▌") {
 			t.Errorf("width %d: the marked row shows no bar and accent mark: %q\n%s", width, row, coloured)
 		}
@@ -387,7 +387,7 @@ func TestListRowsAreHighlightedFullWidthAndReadWithoutColour(t *testing.T) {
 
 		lookOf(kittui.ProfileNone)
 		plain := screenOf(m)
-		assertViewFits(t, plain, width, m.height)
+		assertViewFits(t, m.render(), m.termWidth, m.termHeight)
 		if strings.Contains(plain, "\x1b") {
 			t.Errorf("width %d: NO_COLOR still emits escape sequences:\n%s", width, plain)
 		}

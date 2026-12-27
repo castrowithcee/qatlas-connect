@@ -176,7 +176,7 @@ func (m *Model) chooseMenu(c kit.PathChoice) tea.Cmd {
 }
 
 // menuView draws the open overlay over the screen, which takes no click then. Where the terminal is too
-// narrow for the modal, the overlay fills the workspace and its keys the footer.
+// narrow for the modal, the overlay fills the workspace and its keys the action bar.
 func (m *Model) menuView() string {
 	m.backdrop = true
 	background := m.frame(m.workspaceView())
@@ -201,7 +201,7 @@ func (m *Model) menuView() string {
 	view, targets = frame.Render(styles.Styles, spec)
 	m.menuTargets = kit.OffsetTargets(bodyTargets, room.X, room.Y)
 	for _, t := range targets {
-		if t.Rect.Y >= room.Y+room.Height {
+		if t.Rect.Y == room.Y-1 || t.Rect.Y >= room.Y+room.Height {
 			m.menuTargets = append(m.menuTargets, t)
 		}
 	}

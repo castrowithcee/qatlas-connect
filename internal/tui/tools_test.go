@@ -108,7 +108,7 @@ func TestAConnectionWithoutToolsIsSavedWithoutTools(t *testing.T) {
 	if !m.field(toolListLabel).hidden || m.field(effectsLabel).hidden {
 		t.Fatal("the rows do not follow the access mode by effect")
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -122,7 +122,7 @@ func TestAConnectionWithoutToolsIsSavedWithoutTools(t *testing.T) {
 
 	pressNew(t, m)
 	typeText(t, m, "fresh")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -171,7 +171,7 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 	if got := m.fieldValue(toolListLabel); got != "bookstack.pages.get" {
 		t.Fatalf("tool list = %q, want bookstack.pages.get", got)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -185,11 +185,11 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 	}
 	focusField(t, m, toolListLabel)
 	// The grouped picker starts on its row of all: the first space ticks everything, the second clears it.
-	press(t, m, "enter", " ", " ", "f2")
+	press(t, m, "enter", " ", " ", "ctrl+s")
 	if !strings.Contains(screenOf(m), "none: no tool is offered") {
 		t.Fatalf("an empty selection does not say that it closes the route:\n%s", screenOf(m))
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if got := savedTools(t, path, reg, "wiki"); got == nil || len(got) != 0 {
 		t.Fatalf("saved tools = %#v, want the explicit empty list", got)
 	}
@@ -197,7 +197,7 @@ func TestToolsArePickedTickedAndSaved(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, accessLabel)
 	selectChoice(t, m, accessEffects)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if got := savedTools(t, path, reg, "wiki"); got != nil {
 		t.Fatalf("saved tools = %#v, want no tools list", got)
 	}
@@ -234,7 +234,7 @@ func TestSelectedToolsAreSavedWithoutTheEffects(t *testing.T) {
 	typeText(t, m, "delete")
 	cursorTo(t, m, "bookstack.pages.delete")
 	press(t, m, " ", "enter")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("fail = %q, want the save to pass", m.fail)
 	}
@@ -291,7 +291,7 @@ func TestManyToolsStayPickableInASmallTerminal(t *testing.T) {
 		if strings.Contains(view, "Resize terminal") {
 			t.Fatalf("the picker was replaced by the resize notice:\n%s", view)
 		}
-		assertViewFits(t, view, 40, minimumHeight)
+		assertViewFits(t, m.render(), 40, minimumHeight)
 		if !strings.Contains(strings.Join(strings.Fields(view), " "), want) {
 			t.Fatalf("%q is not on screen:\n%s", want, view)
 		}
@@ -310,7 +310,7 @@ func TestManyToolsStayPickableInASmallTerminal(t *testing.T) {
 	if got := m.fieldValue(toolListLabel); got != "fake.thing.object42, fake.thing.object59" {
 		t.Fatalf("tool list = %q", got)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}

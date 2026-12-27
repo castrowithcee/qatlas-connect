@@ -33,7 +33,7 @@ func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 		m.render()
 		switch way {
 		case "cancel":
-			clickOn(t, m, "esc cancel")
+			clickButton(t, m, actBack)
 		case "esc":
 			press(t, m, "esc")
 		case "beside":
@@ -48,17 +48,19 @@ func TestEveryWayOutOfThePickerLeavesTheRow(t *testing.T) {
 	}
 }
 
-// Ctrl+c with changed ticks asks the leave question about them, and keeping on editing returns to the picker
-// with the ticks.
-func TestCtrlCAsksForTheChangedTicksOfThePicker(t *testing.T) {
+// The picker always takes the search, so ctrl+c neither quits nor drops the changed ticks there; esc asks about them.
+func TestCtrlCKeepsTheChangedTicksOfThePicker(t *testing.T) {
 	m := tickForm(t, 100)
 	press(t, m, "enter")
 	typeText(t, m, "create")
 	press(t, m, " ")
-	_, cmd := m.Update(keyMsg("ctrl+c"))
-	deliver(m, cmd)
-	if view := screenOf(m); m.quitting || m.screen != screenLeave || !strings.Contains(view, "the ticks changed") {
-		t.Fatalf("ctrl+c on changed ticks: quitting %v screen %v\n%s", m.quitting, m.screen, view)
+	pump(t, m, "ctrl+c")
+	if m.quitting || !valuePickerOpen(m) || !m.pickerMarks["create"] {
+		t.Fatalf("ctrl+c on changed ticks: quitting %v screen %v ticks %v", m.quitting, m.screen, m.pickerMarks)
+	}
+	press(t, m, "esc", "esc")
+	if view := screenOf(m); m.screen != screenLeave || !strings.Contains(view, "the ticks changed") {
+		t.Fatalf("esc on changed ticks: screen %v\n%s", m.screen, view)
 	}
 	if m.modal == nil || m.modal != kittui.Modal(m.question) || len(m.modalsUnder) != 0 || m.baseScreen() != screenForm {
 		t.Fatalf("the question is not the one dialog over the form: base %v", m.baseScreen())
@@ -114,7 +116,7 @@ func TestTheValuePickerFitsEverySize(t *testing.T) {
 		press(t, m, "enter")
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 		view := screenOf(m)
-		assertViewFits(t, view, size[0], size[1])
+		assertViewFits(t, m.render(), size[0], size[1])
 		if !valuePickerOpen(m) || !strings.Contains(view, "> [ ] conn-000") || !strings.Contains(view, "esc cancel") ||
 			strings.Contains(view, "Resize terminal") {
 			t.Errorf("the picker at %dx%d:\n%s", size[0], size[1], view)

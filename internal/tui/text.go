@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/castrowithcee/qatlas-connect/internal/helptopics"
 	kithelp "github.com/castrowithcee/qatlas-kit/helptopics"
@@ -83,21 +85,23 @@ func init() {
 		textEN[termID(t.ID)] = t.Text
 		textEN[termTitleID(t.ID)] = t.Title
 	}
-	// The label of a key group is the group's text without its keys, for the kit's hints, which name keys and
-	// label apart.
+	// The label of a key group is the group's text without its keys, for the kit's hints and buttons, which name
+	// keys and label apart. Alone it begins as the kit's own German labels do, with a capital.
 	for id, group := range textEN {
 		name, ok := strings.CutPrefix(string(id), "footer.")
 		if !ok {
 			continue
 		}
-		for _, catalog := range []map[textID]string{textEN, textDE} {
-			text := catalog[id]
-			if text == "" {
-				text = group
-			}
-			if _, label := hintParts(text); label != "" {
-				catalog[hintLabelID(name)] = label
-			}
+		if _, label := hintParts(group); label != "" {
+			textEN[hintLabelID(name)] = label
+		}
+		text := textDE[id]
+		if text == "" {
+			text = group
+		}
+		if _, label := hintParts(text); label != "" {
+			first, size := utf8.DecodeRuneInString(label)
+			textDE[hintLabelID(name)] = string(unicode.ToUpper(first)) + label[size:]
 		}
 	}
 }

@@ -176,14 +176,14 @@ func transferGermanScreens() []germanScreen {
 		{"export result", func(t *testing.T) *Model {
 			v, path := plainExport(t)
 			v.advance(exportPreview, exportWithout, path)
-			v.pump("f2")
+			v.pump("ctrl+s")
 			return v.m
 		}},
 		{"export file exists", func(t *testing.T) *Model {
 			v, path := plainExport(t)
 			v.advance(exportPreview, exportWithout, path)
 			mustNoError(t, os.WriteFile(path, []byte("x"), 0o600))
-			v.pump("f2")
+			v.pump("ctrl+s")
 			return v.m
 		}},
 		{"export leave question", func(t *testing.T) *Model {
@@ -220,7 +220,7 @@ func transferGermanScreens() []germanScreen {
 		{"export encrypted result", func(t *testing.T) *Model {
 			v, path := vaultExport(t)
 			v.advance(exportPreview, exportEncrypted, path)
-			v.pump("f2")
+			v.pump("ctrl+s")
 			return v.m
 		}},
 		{"import file", func(t *testing.T) *Model { v, _ := plainImport(t, exportWithout); return v.m }},
@@ -265,7 +265,7 @@ func transferGermanScreens() []germanScreen {
 		{"import result", func(t *testing.T) *Model {
 			v, path := plainImport(t, exportWithout)
 			v.importTo(importPreview, path, false, 0)
-			v.pump("f2")
+			v.pump("ctrl+s")
 			return v.m
 		}},
 		{"import conflict", func(t *testing.T) *Model {
@@ -274,7 +274,7 @@ func transferGermanScreens() []germanScreen {
 			other := newTestConfig(t)
 			mustNoError(t, other.SetService("other", config.Service{Provider: "bookstack", BaseURL: "https://other.example.invalid"}))
 			mustNoError(t, v.m.store.Save(other))
-			v.pump("f2")
+			v.pump("ctrl+s")
 			return v.m
 		}},
 		{"import passphrase", func(t *testing.T) *Model {
@@ -299,7 +299,7 @@ func transferGermanScreens() []germanScreen {
 		{"import encrypted result", func(t *testing.T) *Model {
 			v, path := plainImport(t, exportEncrypted)
 			v.importTo(importPreview, path, true, 0)
-			v.pump("f2")
+			v.pump("ctrl+s")
 			return v.m
 		}},
 		{"import plain secrets preview", func(t *testing.T) *Model {
@@ -310,43 +310,43 @@ func transferGermanScreens() []germanScreen {
 		{"import delete question", func(t *testing.T) *Model {
 			v, path := plainImport(t, fixturePlainSecrets)
 			v.importTo(importPreview, path, false, 0)
-			v.pump("f2", "enter")
+			v.pump("ctrl+s", "enter")
 			return v.m
 		}},
 		{"import file kept", func(t *testing.T) *Model {
 			v, path := plainImport(t, fixturePlainSecrets)
 			v.importTo(importPreview, path, false, 0)
-			v.pump("f2", "enter", "n")
+			v.pump("ctrl+s", "enter", "n")
 			return v.m
 		}},
 		{"import file deleted", func(t *testing.T) *Model {
 			v, path := plainImport(t, fixturePlainSecrets)
 			v.importTo(importPreview, path, false, 0)
-			v.pump("f2", "enter", "y")
+			v.pump("ctrl+s", "enter", "y")
 			return v.m
 		}},
 		{"import approve question", func(t *testing.T) *Model {
 			v, path := vaultImport(t)
 			v.importTo(importPreview, path, true, 0)
-			v.pump("f2", "enter")
+			v.pump("ctrl+s", "enter")
 			return v.m
 		}},
 		{"import approved", func(t *testing.T) *Model {
 			v, path := vaultImport(t)
 			v.importTo(importPreview, path, true, 0)
-			v.pump("f2", "enter", "y")
+			v.pump("ctrl+s", "enter", "y")
 			return v.m
 		}},
 		{"import left open", func(t *testing.T) *Model {
 			v, path := vaultImport(t)
 			v.importTo(importPreview, path, true, 0)
-			v.pump("f2", "enter", "n")
+			v.pump("ctrl+s", "enter", "n")
 			return v.m
 		}},
 		{"import without vault approval", func(t *testing.T) *Model {
 			v, path := plainImport(t, exportWithout)
 			v.importTo(importPreview, path, false, 0)
-			v.pump("f2")
+			v.pump("ctrl+s")
 			return v.m
 		}},
 	}

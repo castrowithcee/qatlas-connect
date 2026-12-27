@@ -97,7 +97,7 @@ func longInputCases() []longInputCase {
 				typeText(t, m, "wiki")
 				press(t, m, "tab", "tab")
 				typeText(t, m, "https://wiki.example.invalid")
-				press(t, m, "f2")
+				press(t, m, "ctrl+s")
 				if m.screen != screenAdminAuth {
 					t.Fatalf("screen = %v, want the admin prompt", m.screen)
 				}

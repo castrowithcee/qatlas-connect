@@ -167,7 +167,7 @@ func (m *Model) vaultSettingFields() []field {
 	return rows
 }
 
-// vaultActionField is one action row of the vault form: it runs at once on enter, never deferred to F2.
+// vaultActionField is one action row of the vault form: it runs at once on enter, never deferred to ctrl+s.
 func vaultActionField(action, label, hint, detail string) field {
 	return field{label: label, kind: fieldVaultAction, action: action, hint: hint, detail: detail}
 }
@@ -232,7 +232,7 @@ func (m *Model) vaultStateWarning() string {
 	return tr(tVaultStateWarning)
 }
 
-// saveVault writes the vault settings of the form into settings.age with one write, the only rows F2
+// saveVault writes the vault settings of the form into settings.age with one write, the only rows ctrl+s
 // saves on this form, and never touches config.yaml; every action row already ran on its own enter (see
 // runVaultActionField). Both callers reach it through requireAdmin, so it runs only inside a proven admin
 // session. Nothing is written for a value that does not parse or validate, or when nothing differs.

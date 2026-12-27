@@ -21,13 +21,13 @@ func TestRebindingAKeyWritesTheSameFileForEveryVersion(t *testing.T) {
 	t.Cleanup(func() { setLanguage(kitprefs.LanguageEnglish) })
 	for _, tc := range []struct{ name, file, want string }{
 		{"v2.0.0", "theme: dark\nstart: library\nicons: none\nlanguage: english\nmouse: true\n",
-			"theme: qatlas dark\nstart: library\nicons: unicode\nlanguage: english\nmouse: true\nnavigation: tabs\nkeys:\n  help: f6\nformat: 2\n"},
+			"theme: qatlas dark\nstart: library\nicons: unicode\nlanguage: english\nmouse: true\nnavigation: tabs\nkeys:\n  help: f13\nformat: 2\n"},
 		{"v2.2.0", "theme: qatlas dark\nstart: overview\nicons: nerdfont\nlanguage: deutsch\nmouse: false\nformat: 2\n" +
 			"keys:\n  info: f3\n  save: f7\n",
 			"theme: qatlas dark\nstart: overview\nicons: nerdfont\nlanguage: deutsch\nmouse: false\nnavigation: tabs\n" +
-				"keys:\n  help: f6\n  info: f3\n  save: f7\nformat: 2\n"},
+				"keys:\n  help: f13\n  info: f3\n  save: f7\nformat: 2\n"},
 		{"current", "",
-			"theme: terminal\nstart: overview\nicons: unicode\nlanguage: english\nmouse: true\nnavigation: tabs\nkeys:\n  help: f6\nformat: 2\n"},
+			"theme: terminal\nstart: overview\nicons: unicode\nlanguage: english\nmouse: true\nnavigation: tabs\nkeys:\n  help: f13\nformat: 2\n"},
 	} {
 		m, path := lockedVaultModel(t)
 		if tc.file != "" {
@@ -40,7 +40,7 @@ func TestRebindingAKeyWritesTheSameFileForEveryVersion(t *testing.T) {
 		applyKeys(m.prefs.Keys)
 		setLanguage(kitprefs.LanguageEnglish)
 		openSectionByName(t, m, sectionGeneral)
-		bindKey(t, m, "help key", "f6")
+		bindKey(t, m, "help key", "f13")
 		if m.fail != "" {
 			t.Fatalf("%s: the key was refused: %s", tc.name, m.fail)
 		}
@@ -51,7 +51,7 @@ func TestRebindingAKeyWritesTheSameFileForEveryVersion(t *testing.T) {
 			t.Errorf("%s: tui.yaml =\n%q\nwant\n%q (status %q fail %q)", tc.name, data, tc.want, m.said(), m.fail)
 		}
 		again, warnings := kitprefs.LoadWarnings(path, PrefsSchema())
-		if !reflect.DeepEqual(again, m.prefs) || len(warnings) != 0 || again.Keys[actHelp] != "f6" {
+		if !reflect.DeepEqual(again, m.prefs) || len(warnings) != 0 || again.Keys[actHelp] != "f13" {
 			t.Errorf("%s: a restart reads %+v %v, saved %+v", tc.name, again, warnings, m.prefs)
 		}
 		applyKeys(nil)
@@ -107,12 +107,12 @@ func TestSettingsFormsRunOnTheKitForm(t *testing.T) {
 			t.Fatalf("%s: the form does not run on the kit form", s.key())
 		}
 		// The form of a new entry shows its save bar from the start, a page of settings once something changed.
-		if save := strings.Contains(plain, " F2 save "); save != (s == sectionDefaults) || !strings.Contains(plain, "esc ") {
+		if save := strings.Contains(plain, " discard "); save != (s == sectionDefaults) || !save && !hasButton(m, actBack, "leave") {
 			t.Errorf("%s: the buttons or the way out do not fit the page:\n%s", s.key(), plain)
 		}
 		if s == sectionGeneral {
 			stepChoice(t, m, 1)
-			if plain = ansi.Strip(m.render()); !strings.Contains(plain, " F2 save ") || !strings.Contains(plain, " esc discard ") {
+			if plain = ansi.Strip(m.render()); !strings.Contains(plain, " discard ") {
 				t.Errorf("a changed page shows no save bar:\n%s", plain)
 			}
 		}
@@ -221,7 +221,7 @@ func TestVaultActionClicksAskFirstAndLeakNoPassphrase(t *testing.T) {
 	}
 }
 
-// Saving the vault settings with a click on the save button asks for the admin session first, as F2 does.
+// Saving the vault settings with a click on the save button asks for the admin session first, as ctrl+s does.
 func TestVaultSettingsSaveButtonNeedsTheAdminSession(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	mustNoError(t, newTestStore(t, filepath.Join(dir, "config.yaml")).Save(newTestConfig(t)))

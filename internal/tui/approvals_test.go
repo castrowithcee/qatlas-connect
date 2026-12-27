@@ -109,7 +109,7 @@ func TestSavingAConnectionAddedOutsideKeepsItOpen(t *testing.T) {
 	m := openApprovalModel(t, store, dir)
 
 	openEntryForm(t, m, sectionConnections, "personal")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	if !strings.Contains(m.said(), "outside this form") || !strings.Contains(m.said(), "Approvals") {
@@ -132,7 +132,7 @@ func TestSavingAConnectionApprovesItsOwnChange(t *testing.T) {
 
 	openEntryForm(t, m, sectionConnections, "personal")
 	m.field(pathsLabel).entries = []string{t.TempDir()}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	if len(m.cfg.Connections["personal"].Paths) != 1 {
@@ -185,7 +185,7 @@ func TestSavingAConnectionDoesNotApproveAHiddenServiceChange(t *testing.T) {
 	}
 
 	openEntryForm(t, m, sectionConnections, "personal")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	if m.fail != "" {
@@ -224,7 +224,7 @@ func TestSavingAConnectionKeepsAnOutsideChangeOpen(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "personal")
 	focusField(t, m, "description")
 	typeText(t, m, "handbook")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	if got := m.cfg.Connections["personal"].Description; got != "handbook" {
@@ -273,7 +273,7 @@ func TestExternallyChangedConnectionStaysOpenAfterSavingAnother(t *testing.T) {
 	}
 
 	openEntryForm(t, m, sectionConnections, "other")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	if isApproved(t, dir, passphrase, m.cfg, "personal") {
@@ -304,7 +304,7 @@ func TestServiceChangeApprovesTheConnectionsItOpens(t *testing.T) {
 	focusField(t, m, "base url")
 	clearField(t, m)
 	typeText(t, m, "https://wiki.example.invalid/moved")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	if !strings.Contains(m.said(), "approved") {
@@ -379,7 +379,7 @@ func TestBulkApproveRemovesStaleApprovals(t *testing.T) {
 	m := openApprovalModel(t, store, dir)
 	// Unlocks the vault and starts the admin session; "personal" stays approved, so nothing is open.
 	openEntryForm(t, m, sectionServices, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	openSectionByName(t, m, sectionApprovals)
@@ -482,7 +482,7 @@ func TestApprovalsSectionListsDetailsAndApproves(t *testing.T) {
 	// Approvals cannot list a locked vault (see TestApprovalsSectionWhileLocked); an unrelated managing
 	// action unlocks it first here, exactly as well suited as ctrl+l would be for this fixture.
 	openEntryForm(t, m, sectionServices, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 
 	openSectionByName(t, m, sectionApprovals)
@@ -760,7 +760,7 @@ func openApprovalDetail(t *testing.T, dir, passphrase string, store *config.Stor
 	t.Helper()
 	m := openApprovalModel(t, store, dir)
 	openEntryForm(t, m, sectionServices, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 	openSectionByName(t, m, sectionApprovals)
 	selectRow(m, "personal")

@@ -133,9 +133,9 @@ func toolListSpec(limits bool) kittui.ListSpec {
 		Keys: listKeys(actSpace), Search: kittui.SearchAsTyped, Wrap: true, Empty: tPickNoValue,
 		NoGroup: tToolGroupNotRegistered, Title: listTitle, CloseOutside: true, Ticks: true, AllRow: true,
 		TickWhileTyping: true, Buttons: []kittui.FormButton{
+			{Action: actBack, Label: hintLabelID("{back} cancel")},
 			// Enter folds a group row and does nothing on the row of all or a tick row, so the save key keeps.
-			{Action: actSave, Label: hintLabelID("{save} keep"), Primary: true},
-			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
+			{Action: actSave, Label: hintLabelID("{save} keep"), Primary: true}}}
 }
 
 // registerGroups records the groups and the row of each tool in t and returns the list's groups.

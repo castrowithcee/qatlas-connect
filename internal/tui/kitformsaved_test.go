@@ -17,18 +17,18 @@ func TestTheSaveBarFollowsTheLastSavedRows(t *testing.T) {
 	sizedModel(m, 140, 40)
 	openEntryForm(t, m, sectionConnections, "wiki")
 	view := func() string { return ansi.Strip(m.render()) }
-	if strings.Contains(view(), " F2 save ") {
+	if strings.Contains(view(), " save ") {
 		t.Fatalf("an unchanged form shows the save bar:\n%s", view())
 	}
 	focusField(t, m, "description")
 	clearField(t, m)
 	typeText(t, m, "after")
-	if got := view(); !strings.Contains(got, " F2 save ") || !strings.Contains(got, "before") {
+	if got := view(); !strings.Contains(got, " save ") || !strings.Contains(got, "before") {
 		t.Fatalf("a changed row lacks the save bar or its last saved value:\n%s", got)
 	}
 	saveForm(t, m, path)
 	openEntryForm(t, m, sectionConnections, "wiki")
-	if got := view(); strings.Contains(got, " F2 save ") || strings.Contains(got, "before") {
+	if got := view(); strings.Contains(got, " save ") || strings.Contains(got, "before") {
 		t.Fatalf("the saved form still counts as changed:\n%s", got)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/castrowithcee/qatlas-connect/internal/approval"
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/vault"
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
 )
 
 const tokenPassphrase = "correct horse battery staple"
@@ -112,7 +113,7 @@ func TestTokensWhileLocked(t *testing.T) {
 	if !strings.Contains(view, "The vault is locked") || !strings.Contains(view, "enter unlock") {
 		t.Errorf("the section does not explain the locked vault with enter as the way out:\n%s", view)
 	}
-	if strings.Contains(view, "kunde-a-ci") || strings.Contains(view, "d revoke") {
+	if strings.Contains(view, "kunde-a-ci") || strings.Contains(view, "revoke") {
 		t.Errorf("the locked section lists a token or offers to revoke one:\n%s", view)
 	}
 
@@ -122,7 +123,7 @@ func TestTokensWhileLocked(t *testing.T) {
 		t.Fatalf("Tokens lists %v after unlocking, want kunde-a-ci", m.names)
 	}
 	view = m.render()
-	for _, want := range []string{"kunde-a-ci", "personal", "no expiry", "n new", "d revoke"} {
+	for _, want := range []string{"kunde-a-ci", "personal", "no expiry", " new ", " revoke "} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the unlocked list does not show %q:\n%s", want, view)
 		}
@@ -146,7 +147,7 @@ func TestCreatingATokenInTheTUI(t *testing.T) {
 		t.Fatalf("screen after n and the passphrase = %v, want the token form", m.screen)
 	}
 	view := screenOf(m)
-	for _, want := range []string{"New agent token", "models", "expires", "F2 create"} {
+	for _, want := range []string{"New agent token", "models", "expires", "create"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the token form does not show %q:\n%s", want, view)
 		}
@@ -154,7 +155,7 @@ func TestCreatingATokenInTheTUI(t *testing.T) {
 
 	typeText(t, m, "kunde-a-ci")
 	press(t, m, "tab")
-	if view := screenOf(m); !strings.Contains(view, "enter open") || !strings.Contains(view, "F2 create") {
+	if view := screenOf(m); !strings.Contains(view, "enter open") || !strings.Contains(view, "create") {
 		t.Errorf("the models row does not name its keys:\n%s", view)
 	}
 	press(t, m, "enter")
@@ -167,7 +168,7 @@ func TestCreatingATokenInTheTUI(t *testing.T) {
 	}
 	press(t, m, "tab")
 	typeText(t, m, "2099-12-01")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 
 	if m.fail != "" {
 		t.Fatalf("creating the token reported %q", m.fail)
@@ -212,9 +213,9 @@ func TestTokenFormRefusesWhatCannotWork(t *testing.T) {
 
 	refused := func(want string) {
 		t.Helper()
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.screen != screenForm || !strings.Contains(m.fail, want) {
-			t.Errorf("F2 = screen %v error %q, want the form kept and %q", m.screen, m.fail, want)
+			t.Errorf("ctrl+s = screen %v error %q, want the form kept and %q", m.screen, m.fail, want)
 		}
 	}
 	refused("agent token name must")
@@ -261,7 +262,7 @@ func TestTokenValueIsShownOnlyOnRequest(t *testing.T) {
 	}
 	view := screenOf(m)
 	if strings.Contains(view, token.Value) || !strings.Contains(view, "●●●●") ||
-		!strings.Contains(view, "V reveal/hide") {
+		!slices.ContainsFunc(m.actionHints(), func(h kittui.Hint) bool { return h.Action == actReveal }) {
 		t.Errorf("the detail does not mask the value behind v:\n%s", view)
 	}
 

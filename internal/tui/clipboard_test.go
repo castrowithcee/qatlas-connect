@@ -76,7 +76,7 @@ func TestCopyStatusIsAHandOverInBothLanguages(t *testing.T) {
 		if strings.Contains(low, "copied") || strings.Contains(low, "kopiert") {
 			t.Errorf("%s: status %q claims the text was copied", lang, m.said())
 		}
-		if foot := withFooter(m, screenOf(m)); !strings.Contains(foot, map[string]string{kitprefs.LanguageEnglish: "c copy", kitprefs.LanguageGerman: "c kopieren"}[lang]) {
+		if foot := withFooter(m, screenOf(m)); !strings.Contains(foot, map[string]string{kitprefs.LanguageEnglish: "c copy", kitprefs.LanguageGerman: "c Kopieren"}[lang]) {
 			t.Errorf("%s: the footer does not name c:\n%s", lang, foot)
 		}
 	}
@@ -199,7 +199,7 @@ func TestCopyApprovalDetail(t *testing.T) {
 	store, _, _ := newApprovalFixture(t, dir, passphrase)
 	m := openApprovalModel(t, store, dir)
 	openEntryForm(t, m, sectionServices, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 	openSectionByName(t, m, sectionApprovals)
 	if len(m.names) == 0 {

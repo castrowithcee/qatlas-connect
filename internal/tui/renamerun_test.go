@@ -25,14 +25,14 @@ func renamingService(t *testing.T) (*Model, string) {
 // planInBackground presses f2 and checks that the editor stays usable while the dry run is worked out.
 func planInBackground(t *testing.T, m *Model) {
 	t.Helper()
-	plan := sendKey(m, "f2")
+	plan := sendKey(m, "ctrl+s")
 	if plan == nil || m.screen != screenForm || m.rename != nil || m.busy == "" {
 		t.Fatalf("f2 = screen %v busy %q, want the form and a plan still running", m.screen, m.busy)
 	}
 	if view := screenOf(m); !strings.Contains(view, m.busy) {
 		t.Errorf("the screen does not say what runs:\n%s", view)
 	}
-	if again := sendKey(m, "f2"); again != nil || m.said() == "" {
+	if again := sendKey(m, "ctrl+s"); again != nil || m.said() == "" {
 		t.Fatalf("a second rename started while planning: status %q", m.said())
 	}
 	deliver(m, plan)
@@ -67,7 +67,7 @@ func TestRenamePlansAndWritesInTheBackground(t *testing.T) {
 func TestALateRenamePlanIsDropped(t *testing.T) {
 	m, _ := renamingService(t)
 
-	plan := sendKey(m, "f2")
+	plan := sendKey(m, "ctrl+s")
 	pump(t, m, "esc", "d")
 	if m.screen != screenList {
 		t.Fatalf("leaving = screen %v", m.screen)
@@ -82,13 +82,13 @@ func TestALateRenamePlanIsDropped(t *testing.T) {
 func TestARenameAnsweredAfterLeavingKeepsTheScreen(t *testing.T) {
 	m, path := renamingService(t)
 
-	deliver(m, sendKey(m, "f2"))
+	deliver(m, sendKey(m, "ctrl+s"))
 	write := sendKey(m, "y")
 	pump(t, m, "esc")
 	if m.screen != screenForm || m.said() != "" {
 		t.Fatalf("leaving the write = screen %v status %q, want the form and no word of a cancel", m.screen, m.said())
 	}
-	if sendKey(m, "f2"); m.busy == "" || m.writes != 1 {
+	if sendKey(m, "ctrl+s"); m.busy == "" || m.writes != 1 {
 		t.Fatalf("saving while the rename is written: busy %q writes %d", m.busy, m.writes)
 	}
 	deliver(m, write)
@@ -98,7 +98,7 @@ func TestARenameAnsweredAfterLeavingKeepsTheScreen(t *testing.T) {
 	if _, ok := m.cfg.Services["handbook"]; !ok || !strings.Contains(m.said(), "Renamed service wiki to handbook") {
 		t.Errorf("services %v status %q, want the loaded state renamed", m.cfg.Services, m.said())
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" || storedConfig(t, path).Services["handbook"].Provider == "" {
 		t.Errorf("saving the form afterwards = %q", m.fail)
 	}
@@ -107,7 +107,7 @@ func TestARenameAnsweredAfterLeavingKeepsTheScreen(t *testing.T) {
 func TestAFailedRenameGivesBackTheWrite(t *testing.T) {
 	m, path := renamingService(t)
 
-	deliver(m, sendKey(m, "f2"))
+	deliver(m, sendKey(m, "ctrl+s"))
 	foreignWriters[0].write(t, newTestStore(t, path), "theirs")
 	pump(t, m, "y")
 	if m.fail == "" || m.screen != screenForm || m.writes != 0 || m.busy != "" || m.vaultBusy {

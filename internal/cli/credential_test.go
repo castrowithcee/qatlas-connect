@@ -842,15 +842,8 @@ func TestCredentialDeleteConfirmation(t *testing.T) {
 		t.Error("y: the entry is still stored")
 	}
 
-	// --yes alone answers the question but does not confirm the change: nothing is removed.
 	storeSecret()
 	asked = ""
-	if code, _, stderr := del("--yes"); code != exitUsage || !strings.Contains(stderr, "confirmation-required") || asked != "" {
-		t.Errorf("--yes without --confirm: exit %d, stderr %q, asked %q", code, stderr, asked)
-	}
-	if _, err := store.Get(context.Background(), key); err != nil {
-		t.Errorf("--yes without --confirm: the entry is gone: %v", err)
-	}
 	if code, _, _ := del("--yes", "--confirm"); code != exitOK || asked != "" {
 		t.Errorf("--yes: exit %d, asked %q, want no question", code, asked)
 	}

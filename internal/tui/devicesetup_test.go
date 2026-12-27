@@ -57,7 +57,7 @@ func scopeWorld(t *testing.T, device *ownDevice, address string, saved bool) cer
 		press(t, m, "tab")
 		typeText(t, m, address)
 	}
-	press(t, m, "f2", "f2")
+	press(t, m, "ctrl+s", "ctrl+s")
 	if m.wizard == nil || m.wizard.step != stepScope {
 		t.Fatalf("setup = %+v, fail %q, want its scope", m.wizard, m.fail)
 	}
@@ -83,7 +83,7 @@ func TestOwnDeviceAfterTheSetup(t *testing.T) {
 	focusField(t, w.m, targetsLabel)
 	openTargetList(t, w.m)
 	addTarget(t, w.m, "g/a")
-	pump(t, w.m, "esc", "f2", "f2", "f2")
+	pump(t, w.m, "esc", "ctrl+s", "ctrl+s", "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 	if w.m.wizard.saved != "lister" {
 		t.Fatalf("the setup is not saved: step %v, screen %v, fail %q", w.m.wizard.step, w.m.screen, w.m.fail)
@@ -118,7 +118,7 @@ func TestOwnDeviceDuringTheSetup(t *testing.T) {
 		if cfg, err := w.store.Load(); err != nil || (cfg.Services["nas"].CACertificates != "") != saved {
 			t.Errorf("saved %v: the file holds %+v, %v before the setup is saved", saved, cfg.Services["nas"], err)
 		}
-		pump(t, w.m, "enter", "esc", "f2", "f2", "f2")
+		pump(t, w.m, "enter", "esc", "ctrl+s", "ctrl+s", "ctrl+s")
 		if w.m.wizard.saved != "lister" {
 			t.Fatalf("saved %v: the setup is not saved: step %v, screen %v, fail %q", saved, w.m.wizard.step, w.m.screen, w.m.fail)
 		}

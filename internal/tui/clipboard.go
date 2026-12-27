@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// The copy key and a drag over selectable text hand text to the terminal as an OSC 52 sequence, which also
+// The copy key, a drag over selectable text and ctrl+c hand text to the terminal as an OSC 52 sequence, which also
 // reaches the local clipboard over SSH. The terminal never confirms it, so the editor only says that it handed
 // the text over. What is handed over is built from the same safe text the screen draws, never from the raw data
 // behind it.
@@ -106,7 +106,18 @@ func (m *Model) copyText(text string) tea.Cmd {
 	}
 	m.clearMessages()
 	m.done(tr(tCopyHandedOver))
+	keymap.KeepCopy(text)
 	return tea.SetClipboard(text)
+}
+
+// fieldCopy hands what a text field of the kit copied or cut by the last key to the terminal; a masked field
+// copies nothing.
+func (m *Model) fieldCopy() tea.Cmd {
+	text, copied := keymap.TakeCopy()
+	if !copied {
+		return nil
+	}
+	return m.copyText(text)
 }
 
 // copyClean makes text safe to hand over: no escape sequence, no registered secret, no invalid UTF-8 and no

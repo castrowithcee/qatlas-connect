@@ -138,7 +138,7 @@ func TestPayloadSecretWithTwoFieldsIsStored(t *testing.T) {
 			h.startPayload(t, "billing", tt.storage, "login of the billing portal")
 			h.addField(t, "username", canaryPayload)
 			h.addField(t, "password", canaryPayload2)
-			h.press(t, "f2")
+			h.press(t, "ctrl+s")
 			if tt.withVault {
 				// The vault's very first secret asks for its passphrase, typed twice.
 				if h.m.screen != screenVaultOffer {
@@ -199,7 +199,7 @@ func TestPayloadValueUnderFourCharactersIsRefusedWithoutShowingIt(t *testing.T) 
 	h := newPayloadHarness(t, false)
 	h.startPayload(t, "pin-code", storageKeyring, "")
 	h.addField(t, "pin", "zq9")
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if !strings.Contains(h.m.fail, "shorter than") {
 		t.Fatalf("fail = %q, want the length rule", h.m.fail)
 	}
@@ -220,7 +220,7 @@ func TestPayloadFieldWithoutAValueIsRefused(t *testing.T) {
 	h.startPayload(t, "billing", storageKeyring, "")
 	h.typeText(t, "username")
 	h.press(t, "enter")
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if !strings.Contains(h.m.fail, `"username" needs a value`) {
 		t.Fatalf("fail = %q", h.m.fail)
 	}
@@ -266,7 +266,7 @@ func TestPayloadFieldsAreAddedAndRemoved(t *testing.T) {
 	if got := len(h.m.payloadRows()); got != 2 {
 		t.Fatalf("F8 removed the field without asking: rows %v", h.m.payloadRows())
 	}
-	if !strings.Contains(strings.Join(strings.Fields(h.m.render()), " "), "y remove n/esc keep") {
+	if !strings.Contains(buttonText(barButtons(h.m)), "y remove  n keep") {
 		t.Fatalf("the question is not shown:\n%s", h.m.render())
 	}
 	h.m.Update(keyF8())
@@ -284,7 +284,7 @@ func TestPayloadFieldsAreAddedAndRemoved(t *testing.T) {
 	if got := len(h.m.payloadRows()); got != 1 || h.m.fields[h.m.payloadRows()[0]].label != "username" {
 		t.Fatalf("after F8 the value rows are %v", h.m.payloadRows())
 	}
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if h.m.fail != "" {
 		t.Fatalf("saving reported %q", h.m.fail)
 	}
@@ -325,7 +325,7 @@ func TestEditingAPayloadSecretKeepsEmptyValuesAndDeletesRemovedFields(t *testing
 	h.press(t, "tab")
 	h.m.Update(keyF8())
 	h.press(t, "y")
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if h.m.fail != "" {
 		t.Fatalf("saving reported %q", h.m.fail)
 	}
@@ -339,7 +339,7 @@ func TestEditingAPayloadSecretKeepsEmptyValuesAndDeletesRemovedFields(t *testing
 
 	// Saving again with every row empty keeps what is stored.
 	openEntryForm(t, h.m, sectionCredentials, "billing")
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if got, _ := h.mem.Get(context.Background(), secret.StoreKey("billing", "username")); got != canaryPayload {
 		t.Error("an empty row replaced or removed the stored value")
 	}
@@ -364,9 +364,9 @@ func TestRenamingAPayloadSecretInItsFormMovesItsValuesAndSavesTheRest(t *testing
 		h.press(t, "tab")
 	}
 	h.typeText(t, canaryPayload)
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if h.m.screen != screenRename || h.m.rename == nil || h.m.rename.plan == nil {
-		t.Fatalf("F2 = screen %v fail %q, want the dry run", h.m.screen, h.m.fail)
+		t.Fatalf("ctrl+s = screen %v fail %q, want the dry run", h.m.screen, h.m.fail)
 	}
 	if loaded, err := loadTestConfig(t, h.path); err != nil || len(loaded.Credentials) != 1 || loaded.Credentials["billing"].Type == "" {
 		t.Fatalf("the dry run changed the configuration: %+v, %v", loaded.Credentials, err)
@@ -405,7 +405,7 @@ func TestPayloadSecretIsNotSavedWithoutTheAdminSession(t *testing.T) {
 	typeText(t, m, "username")
 	pump(t, m, "enter")
 	typeText(t, m, canaryPayload)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth {
 		t.Fatalf("saving without an admin session = screen %v, want the admin dialog", m.screen)
 	}
@@ -426,7 +426,7 @@ func TestPayloadSecretIsNotSavedWithoutTheAdminSession(t *testing.T) {
 		t.Error("the weak-binding note shows although the vault is encrypted")
 	}
 
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 	if m.fail != "" || m.screen != screenList {
 		t.Fatalf("saving in the admin session: fail %q screen %v", m.fail, m.screen)
@@ -479,7 +479,7 @@ func TestConnectionFormOffersOnlyPayloadSecretsAndSavesTheList(t *testing.T) {
 	if got := h.m.field(forwardLabel).marked(); !slices.Equal(got, []string{"crm"}) {
 		t.Fatalf("ticked = %v", got)
 	}
-	pump(t, h.m, "f2")
+	pump(t, h.m, "ctrl+s")
 	if h.m.fail != "" {
 		t.Fatalf("saving reported %q", h.m.fail)
 	}
@@ -490,7 +490,7 @@ func TestConnectionFormOffersOnlyPayloadSecretsAndSavesTheList(t *testing.T) {
 
 	// An untouched save keeps the list.
 	openEntryForm(t, h.m, sectionConnections, "personal")
-	pump(t, h.m, "f2")
+	pump(t, h.m, "ctrl+s")
 	loaded, _ = loadTestConfig(t, h.path)
 	if !slices.Equal(loaded.Connections["personal"].ForwardSecrets, []string{"crm"}) {
 		t.Fatalf("an untouched save changed forward_secrets to %v", loaded.Connections["personal"].ForwardSecrets)
@@ -571,7 +571,7 @@ func TestSavingAConnectionNeverApprovesAChangedRelease(t *testing.T) {
 		}
 	}
 	press(t, m, "enter", " ", "enter")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 	if m.fail != "" {
 		t.Fatalf("saving reported %q", m.fail)
@@ -610,7 +610,7 @@ func TestSavingAPayloadSecretLeavesItsConnectionsOpen(t *testing.T) {
 	typeText(t, m, "password")
 	pump(t, m, "enter")
 	typeText(t, m, canaryPayload)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 	if m.fail != "" {
 		t.Fatalf("saving reported %q", m.fail)

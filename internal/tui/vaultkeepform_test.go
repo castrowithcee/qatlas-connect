@@ -33,7 +33,7 @@ func TestKeepUnlockedRowAsksWithTheWarningBeforeItWrites(t *testing.T) {
 
 	focusRole(t, m, keepUnlockedLabel)
 	stepChoice(t, m, 1)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenConfirm || m.keepConfirm == nil {
 		t.Fatalf("screen %v, keepConfirm %v after saving, want the question", m.screen, m.keepConfirm)
 	}
@@ -60,7 +60,7 @@ func TestKeepUnlockedYesTurnsItOnAndTheHeaderSaysSo(t *testing.T) {
 	m, keyPath := keepUnlockedModel(t)
 	focusRole(t, m, keepUnlockedLabel)
 	stepChoice(t, m, 1)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	press(t, m, "y")
 	if m.fail != "" || m.screen != screenForm {
 		t.Fatalf("yes: fail %q, screen %v", m.fail, m.screen)

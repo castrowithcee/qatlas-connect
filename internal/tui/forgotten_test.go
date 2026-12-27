@@ -242,9 +242,15 @@ func TestLeavingTheResetForgetsWhatWasTyped(t *testing.T) {
 	openVaultSection(t, m)
 	focusRole(t, m, idleTimeoutLabel)
 	typeText(t, m, "1")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	pump(t, m, "tab")
 	enterText(t, m, key)
+	pump(t, m, "ctrl+c")
+	if m.reset == nil || m.screen == screenLeave {
+		t.Fatalf("ctrl+c while a line is typed: reset %v, screen %v, want nothing to happen", m.reset != nil, m.screen)
+	}
+	pump(t, m, "esc", "esc")
+	offText(t, m)
 	pump(t, m, "ctrl+c")
 	if m.reset != nil || m.screen != screenLeave || m.leaveFrom != screenForm {
 		t.Errorf("ctrl+c: reset %v, screen %v from %v, want the question on the form", m.reset != nil, m.screen, m.leaveFrom)
@@ -292,7 +298,7 @@ func TestTheResetFitsTheSmallestTerminal(t *testing.T) {
 			assertViewFits(t, view, minimumWidth, minimumHeight)
 			flat := glued(screenText(m))
 			for _, text := range texts {
-				if !strings.Contains(flat, glued(text)) {
+				if !strings.Contains(flat, glued(text)) && !answersWith(m, text) {
 					t.Errorf("the view does not show %q:\n%s", text, ansi.Strip(view))
 				}
 			}

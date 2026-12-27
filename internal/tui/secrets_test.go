@@ -127,7 +127,7 @@ func TestKeyringSetupHappensEntirelyInTheEditor(t *testing.T) {
 	typeText(t, m, "knowledge")
 	press(t, m, "tab")
 	selectChoice(t, m, "wiki")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("the editor reported %q", m.fail)
 	}
@@ -373,7 +373,7 @@ func TestTypeChangeIsRefusedWhileASecretIsStored(t *testing.T) {
 	editEntry(t, m, "reader")
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageEnv)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 
 	if !strings.Contains(m.fail, "token-secret") || !strings.Contains(m.fail, "still stored") {
 		t.Fatalf("error = %q, want it to name the stored role", m.fail)
@@ -406,7 +406,7 @@ func TestTypeChangeIsRefusedWhileASecretIsStored(t *testing.T) {
 	selectChoice(t, m, storageEnv)
 	focusRole(t, m, "token-id")
 	typeText(t, m, "WIKI_ID")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 
 	if m.fail != "" {
 		t.Fatalf("the type change still fails: %q", m.fail)
@@ -694,7 +694,7 @@ func TestSlowStoreDoesNotBlockTheEditor(t *testing.T) {
 	typeText(t, m, "reader")
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("creating the credential reported %q", m.fail)
 	}
@@ -757,7 +757,7 @@ func TestSlowStatusQueryDoesNotBlockTheEditor(t *testing.T) {
 	typeText(t, m, "reader")
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	// Opening the list asks the store where every keyring role resolves from.
 	m.screen = screenNav
@@ -811,11 +811,11 @@ func TestLongMessagesStayReadable(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 80})
 		// Leaving a screen clears its message, so the failure is produced again at every width.
 		setSecret(t, m, "token-id", "canary-wrapped-9e21")
-		views := map[string]string{"form": screenOf(m)}
+		views := map[string]string{"form": m.render()}
 		press(t, m, "esc")
-		views["list"] = screenOf(m)
+		views["list"] = m.render()
 		press(t, m, "esc")
-		views["tab line"] = screenOf(m)
+		views["tab line"] = m.render()
 		editEntry(t, m, "reader")
 
 		for name, view := range views {
@@ -884,7 +884,7 @@ func attemptTypeChange(t *testing.T, m *Model) {
 	typeText(t, m, "WIKI_ID")
 	focusRole(t, m, "token-secret")
 	typeText(t, m, "WIKI_SECRET")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 }
 
 // D1 and D2: the guard must ask what lies somewhere, not what the cascade would deliver. Each case here
@@ -1127,7 +1127,7 @@ func TestAWaitingTypeChangeSurvivesADisplayRefresh(t *testing.T) {
 	selectChoice(t, m, storageEnv)
 	focusRole(t, m, "token-id")
 	typeText(t, m, "WIKI_ID")
-	_, guard := m.Update(keyMsg("f2"))
+	_, guard := m.Update(keyMsg("ctrl+s"))
 	if guard == nil {
 		t.Fatal("the type change asked nothing")
 	}
@@ -1297,7 +1297,7 @@ func TestQuittingDropsAWaitingTypeChange(t *testing.T) {
 	selectChoice(t, m, storageEnv)
 	focusRole(t, m, "token-id")
 	typeText(t, m, "WIKI_ID")
-	_, guard := m.Update(keyMsg("f2"))
+	_, guard := m.Update(keyMsg("ctrl+s"))
 	if guard == nil {
 		t.Fatal("the type change asked nothing")
 	}
@@ -1305,7 +1305,8 @@ func TestQuittingDropsAWaitingTypeChange(t *testing.T) {
 	go func() { answered <- guard() }()
 
 	// The changed form asks before it is lost; discarding it ends the editor while the check still waits.
-	m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	offText(t, m)
+	press(t, m, "ctrl+c")
 	if m.quitting || m.screen != screenLeave {
 		t.Fatalf("ctrl+c on a changed form did not ask: screen %v", m.screen)
 	}

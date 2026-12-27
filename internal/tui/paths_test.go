@@ -44,7 +44,7 @@ func TestSavingAConnectionKeepsItsPaths(t *testing.T) {
 	if got := m.field(pathsLabel).entries; !reflect.DeepEqual(got, []string{dir}) {
 		t.Fatalf("the paths row holds %v, want %v", got, []string{dir})
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -96,7 +96,7 @@ func TestThePathListIsEditedEntryByEntry(t *testing.T) {
 	if view := screenOf(m); !strings.Contains(view, "the path list changed") {
 		t.Fatalf("closing a changed list does not ask:\n%s", view)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" || m.screen != screenList {
 		t.Fatalf("saving from the question left screen %v, error %q", m.screen, m.fail)
 	}
@@ -136,7 +136,7 @@ func TestThePathListIsEditedEntryByEntry(t *testing.T) {
 		t.Fatalf("n removed a path: %v", m.pathList.all)
 	}
 	press(t, m, "d", "y")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -148,7 +148,7 @@ func TestThePathListIsEditedEntryByEntry(t *testing.T) {
 	openConnection(t, m, "gh")
 	openPathList(t, m)
 	press(t, m, "d", "y")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving no paths failed: %s", m.fail)
 	}
@@ -182,7 +182,7 @@ func TestAChangedPathListAsksBeforeLeaving(t *testing.T) {
 }
 
 // A path that names no directory yet is taken and saved: it is only resolved when a call runs, and config
-// validate warns about it. F2 takes the path still being typed before it saves.
+// validate warns about it. ctrl+s takes the path still being typed before it saves.
 func TestAPathThatDoesNotExistIsSaved(t *testing.T) {
 	reg := wikiRegistry(t)
 	m, path := toolsModel(t, reg, map[string]config.Connection{"wiki": {Service: "wiki", Credential: "reader"}})
@@ -191,7 +191,7 @@ func TestAPathThatDoesNotExistIsSaved(t *testing.T) {
 	openPathList(t, m)
 	press(t, m, "n")
 	typeText(t, m, missing)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -246,7 +246,7 @@ func TestTabCompletesDirectoriesOnly(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("taking the completed path reported %q", m.fail)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	want := []string{filepath.Join(root, "alpine")}
 	if got := savedConnection(t, path, reg, "wiki").Paths; !reflect.DeepEqual(got, want) {
 		t.Fatalf("saved %v, want the completed directory without its trailing separator", got)

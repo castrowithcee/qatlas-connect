@@ -37,7 +37,7 @@ func TestLogsOpenOnTheDayItIsUnlessOneWasChosen(t *testing.T) {
 	expect("after the heatmap", logModeDay, "2030-01-04", "2030-01-04")
 
 	m.openLogDateDialog()
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	reopen(1)
 	expect("with a day chosen", logModeDay, "2030-01-04", "2030-01-04")
 

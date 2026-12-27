@@ -20,7 +20,7 @@ func TestSavingADisabledConnectionKeepsItsStateAndSelection(t *testing.T) {
 		Tools: []string{"bookstack.pages.list"}, Paths: []string{"~/work/kunde"},
 	}})
 	openEntryForm(t, m, sectionConnections, "wiki")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -37,7 +37,7 @@ func TestSavingADisabledConnectionKeepsItsStateAndSelection(t *testing.T) {
 	if m.copyFrom != "wiki" {
 		t.Fatalf("C: copyFrom %q, want wiki", m.copyFrom)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving the copy failed: %s", m.fail)
 	}
@@ -65,7 +65,7 @@ func TestStateRowSwitchesAndSaves(t *testing.T) {
 		t.Fatalf("state row after right = %q, want %q", got, stateDisabled)
 	}
 	stepChoice(t, m, -1)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -77,7 +77,7 @@ func TestStateRowSwitchesAndSaves(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, stateLabel)
 	stepChoice(t, m, 1)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if !savedConfig(t, path).Connections["wiki"].Disabled {
 		t.Fatalf("switching the row to disabled and saving did not disable the connection")
 	}
@@ -125,7 +125,7 @@ func TestNewConnectionAndSetupStartActive(t *testing.T) {
 	}
 	sm.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // no vault in this resolver
 	walkSetup(t, sm, stepSummary)
-	pump(t, sm, "f2")
+	pump(t, sm, "ctrl+s")
 	if sm.fail != "" {
 		t.Fatalf("setup save failed: %q", sm.fail)
 	}

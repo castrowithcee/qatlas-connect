@@ -39,7 +39,7 @@ func TestRenamingAServiceShowsTheDryRunAndNeedsConfirmation(t *testing.T) {
 	seedConnections(t, m, "docs")
 
 	startRename(t, m, sectionServices, "wiki", "handbook")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	view := screenOf(m)
 	for _, want := range []string{"Rename service wiki to handbook?", "services.wiki -> services.handbook",
 		"rewrites", "outside", "Dry run", "y rename"} {
@@ -60,7 +60,7 @@ func TestRenamingAServiceShowsTheDryRunAndNeedsConfirmation(t *testing.T) {
 		t.Fatalf("cancelling changed the services: %v", cfg.Services)
 	}
 
-	pump(t, m, "f2", "y")
+	pump(t, m, "ctrl+s", "y")
 	if m.fail != "" || m.screen != screenList {
 		t.Fatalf("confirming = screen %v fail %q", m.screen, m.fail)
 	}
@@ -79,7 +79,7 @@ func TestRenamingACredentialListsItsSecretsAndEnvironment(t *testing.T) {
 	seedConnections(t, m, "docs")
 
 	startRename(t, m, sectionCredentials, "reader", "viewer")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	view := screenOf(m)
 	for _, want := range []string{"Rename credential reader to viewer?", "credentials.reader -> credentials.viewer",
 		"env QCONNECT_READER", "reader    docs", "outside"} {
@@ -92,7 +92,7 @@ func TestRenamingACredentialListsItsSecretsAndEnvironment(t *testing.T) {
 		t.Fatalf("cancelling: status %q, credentials %v", m.said(), storedConfig(t, path).Credentials)
 	}
 
-	pump(t, m, "f2", "y")
+	pump(t, m, "ctrl+s", "y")
 	if m.fail != "" {
 		t.Fatalf("renaming reported %q", m.fail)
 	}
@@ -118,7 +118,7 @@ func TestRenamingAConnectionWarnsOfTokensAndKeepsItsApproval(t *testing.T) {
 	}
 	clearField(t, m)
 	typeText(t, m, "private")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, tokenPassphrase)
 	if m.screen != screenRename || m.rename == nil || m.rename.plan == nil {
 		t.Fatalf("screen after the passphrase = %v, want the dry run", m.screen)
@@ -155,7 +155,7 @@ func TestARenameRefusedByTheCoreIsShownAndChangesNothing(t *testing.T) {
 	seedConnections(t, m, "docs", "notes")
 
 	startRename(t, m, sectionConnections, "docs", "notes")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenForm || m.rename != nil || m.fail == "" {
 		t.Fatalf("a taken name: screen %v rename %v fail %q, want the form with the error", m.screen, m.rename, m.fail)
 	}
@@ -176,9 +176,9 @@ func TestARenameWithoutAnAdminSessionIsRefused(t *testing.T) {
 	pump(t, m, "r")
 	clearField(t, m)
 	typeText(t, m, "private")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth || m.rename != nil {
-		t.Fatalf("F2 without a session = screen %v rename %v, want the admin dialog only", m.screen, m.rename)
+		t.Fatalf("ctrl+s without a session = screen %v rename %v, want the admin dialog only", m.screen, m.rename)
 	}
 	pump(t, m, "esc")
 	if m.screen != screenForm || m.rename != nil {
@@ -229,9 +229,9 @@ func TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer(t *testing.T) {
 	focusField(t, m, "base url")
 	clearField(t, m)
 	typeText(t, m, "https://handbook.example.invalid")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenRename || m.rename == nil || m.rename.plan == nil || !m.rename.rest {
-		t.Fatalf("F2 = screen %v rename %+v, want the dry run", m.screen, m.rename)
+		t.Fatalf("ctrl+s = screen %v rename %+v, want the dry run", m.screen, m.rename)
 	}
 	pump(t, m, "n")
 	cfg := storedConfig(t, path)
@@ -242,7 +242,7 @@ func TestRenameAndAnotherRowAreSavedTogetherAfterTheAnswer(t *testing.T) {
 		t.Fatalf("cancelling = screen %v, want the form with both typed values", m.screen)
 	}
 
-	pump(t, m, "f2", "y")
+	pump(t, m, "ctrl+s", "y")
 	if m.fail != "" || m.screen != screenList {
 		t.Fatalf("confirming = screen %v fail %q", m.screen, m.fail)
 	}
@@ -266,9 +266,9 @@ func TestRenameWithARefusedRowAsksForNoDryRun(t *testing.T) {
 	focusField(t, m, "base url")
 	clearField(t, m)
 	typeText(t, m, "not a url")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenForm || m.rename != nil || m.fail == "" {
-		t.Fatalf("F2 = screen %v rename %v fail %q, want the form with the refusal", m.screen, m.rename, m.fail)
+		t.Fatalf("ctrl+s = screen %v rename %v fail %q, want the form with the refusal", m.screen, m.rename, m.fail)
 	}
 	if _, ok := storedConfig(t, path).Services["wiki"]; !ok {
 		t.Error("the service was renamed")
@@ -287,9 +287,9 @@ func TestSavingWithoutANewNameIsNoRename(t *testing.T) {
 	focusField(t, m, "base url")
 	clearField(t, m)
 	typeText(t, m, "https://other.example.invalid")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenList || m.rename != nil || m.fail != "" {
-		t.Fatalf("F2 = screen %v rename %v fail %q, want the list", m.screen, m.rename, m.fail)
+		t.Fatalf("ctrl+s = screen %v rename %v fail %q, want the list", m.screen, m.rename, m.fail)
 	}
 	if got := storedConfig(t, path).Services["wiki"].BaseURL; got != "https://other.example.invalid" {
 		t.Errorf("base url = %q", got)

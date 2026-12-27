@@ -71,7 +71,7 @@ func lookScreens() []lookScreen {
 		{"setup summary", [][2]int{{99, 18}, {100, 20}, {60, 24}, {40, 30}, {150, 42}}, func(t *testing.T) *Model {
 			m, _ := templateModel(t)
 			m.screen = screenNav
-			press(t, m, "g", "down", "enter", "enter", "f2", "f2", "f2", "f2")
+			press(t, m, "g", "down", "enter", "enter", "ctrl+s", "ctrl+s", "ctrl+s", "ctrl+s")
 			if m.screen != screenSummary {
 				t.Fatalf("screen %v, want the summary", m.screen)
 			}
@@ -80,7 +80,7 @@ func lookScreens() []lookScreen {
 		{"setup step", nil, func(t *testing.T) *Model {
 			m, _ := templateModel(t)
 			m.screen = screenNav
-			press(t, m, "g", "down", "enter", "enter", "f2", "f2")
+			press(t, m, "g", "down", "enter", "enter", "ctrl+s", "ctrl+s")
 			return m
 		}},
 	}
@@ -109,7 +109,7 @@ func TestPickerAndSetupScreensFitEverySizeAndReadWithoutColour(t *testing.T) {
 					if strings.Contains(view, "Resize terminal") {
 						t.Fatalf("the screen is replaced by the resize notice:\n%s", view)
 					}
-					assertViewFits(t, view, size[0], size[1])
+					assertViewFits(t, m.render(), size[0], size[1])
 					if profile == kittui.ProfileNone {
 						if strings.Contains(view, "\x1b") {
 							t.Errorf("without colour the screen still emits escape sequences:\n%s", view)

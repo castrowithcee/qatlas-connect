@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	kittui "github.com/castrowithcee/qatlas-kit/tui"
+
 	"github.com/castrowithcee/qatlas-connect/internal/config"
 	"github.com/castrowithcee/qatlas-connect/internal/provider/github"
 )
@@ -110,9 +112,9 @@ func TestATypedTargetOrPathAsksBeforeItIsDropped(t *testing.T) {
 	}
 	press(t, m, "n")
 	typeText(t, m, "repos/octo/b")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" || m.screen != screenList {
-		t.Fatalf("F2 on the typed line did not take and save the target: screen %v, error %q", m.screen, m.fail)
+		t.Fatalf("ctrl+s on the typed line did not take and save the target: screen %v, error %q", m.screen, m.fail)
 	}
 	if saved := savedConnection(t, m.store.Path(), reg, "gh"); len(saved.Targets) != 2 {
 		t.Fatalf("saved %q / %v, want both targets", saved.Target, saved.Targets)
@@ -145,7 +147,7 @@ func TestTicksAndAHalfBuiltTargetAskTheSameQuestion(t *testing.T) {
 	// The first esc clears the filter.
 	press(t, m, " ", "esc", "esc")
 	if view := screenOf(m); m.screen != screenLeave ||
-		!strings.Contains(flatText(view), "F2 save ! d discard esc/enter keep editing") {
+		!namesTheLeaveAnswers(view) {
 		t.Fatalf("changed ticks did not ask the common question: screen %v\n%s", m.screen, view)
 	}
 	if m.question == nil || len(m.modalsUnder) != 0 || m.baseScreen() != screenForm {
@@ -165,49 +167,68 @@ func TestTicksAndAHalfBuiltTargetAskTheSameQuestion(t *testing.T) {
 	pickRow(t, m, "new repository")
 	press(t, m, "enter", "esc")
 	if view := screenOf(m); m.screen != screenLeave ||
-		!strings.Contains(flatText(view), "F2 save ! d discard esc/enter keep editing") {
+		!namesTheLeaveAnswers(view) {
 		t.Fatalf("a half-built target did not ask the common question: screen %v\n%s", m.screen, view)
 	}
 }
 
-// A changed form, and the guided setup, ask the common question; F2 saves a form, d drops it, esc stays.
+// namesTheLeaveAnswers reports whether view, the text of screenOf, holds the three answers of the leave question.
+func namesTheLeaveAnswers(view string) bool {
+	flat := flatText(view)
+	return strings.Contains(flat, "ctrl+s save") && strings.Contains(flat, "d discard") && strings.Contains(flat, "esc keep editing")
+}
+
+// A changed form, and the guided setup, ask the common question; ctrl+s saves a form, d drops it, esc stays.
 func TestTheFormQuestionHasOneSetOfKeys(t *testing.T) {
 	m, path := startServiceForm(t)
 	press(t, m, "esc")
 	view := screenOf(m)
-	if m.screen != screenLeave || !strings.Contains(flatText(view), "F2 save ! d discard esc/enter keep editing") {
+	if m.screen != screenLeave || !namesTheLeaveAnswers(view) {
 		t.Fatalf("esc on a changed form: screen %v\n%s", m.screen, view)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" || m.screen != screenList {
-		t.Fatalf("F2 in the question: screen %v, error %q", m.screen, m.fail)
+		t.Fatalf("ctrl+s in the question: screen %v, error %q", m.screen, m.fail)
 	}
 	if _, ok := m.cfg.Services["wiki"]; !ok {
-		t.Error("F2 in the question did not save the service")
+		t.Error("ctrl+s in the question did not save the service")
 	}
 	if _, err := m.store.Load(); err != nil {
 		t.Errorf("the saved file is unreadable: %v (%s)", err, path)
 	}
 }
 
-// ctrl+c ends the editor at once while nothing is unsaved, on every kind of screen.
+// ctrl+c ends the editor at once while nothing is unsaved, on every kind of screen, but not while text is typed:
+// there it copies, so a person used to that loses nothing.
 func TestCtrlCQuitsAtOnceWithoutChanges(t *testing.T) {
-	for name, setup := range map[string]func(*testing.T, *Model){
-		"tab line": func(t *testing.T, m *Model) { m.screen = screenNav },
-		"list":     func(t *testing.T, m *Model) { openSectionByName(t, m, sectionServices) },
-		"help":     func(t *testing.T, m *Model) { openSectionByName(t, m, sectionServices); press(t, m, "?") },
-		"unchanged form": func(t *testing.T, m *Model) {
+	for _, c := range []struct {
+		name  string
+		setup func(*testing.T, *Model)
+		// leaves are the keys that leave the text the screen opens on, none where nothing is typed.
+		leaves []string
+	}{
+		{"tab line", func(t *testing.T, m *Model) { m.screen = screenNav }, nil},
+		{"list", func(t *testing.T, m *Model) { openSectionByName(t, m, sectionServices) }, nil},
+		{"help", func(t *testing.T, m *Model) { openSectionByName(t, m, sectionServices); press(t, m, "?") }, nil},
+		{"unchanged form", func(t *testing.T, m *Model) {
 			openSectionByName(t, m, sectionServices)
 			pressNew(t, m)
-		},
-		"setup before a provider is chosen": func(t *testing.T, m *Model) {
+		}, []string{"tab"}},
+		{"setup before a provider is chosen", func(t *testing.T, m *Model) {
 			m.screen = screenNav
 			press(t, m, "g")
-		},
+		}, []string{"esc"}},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(c.name, func(t *testing.T) {
 			m, _, _ := newModel(t)
-			setup(t, m)
+			c.setup(t, m)
+			if c.leaves != nil {
+				press(t, m, "ctrl+c", "ctrl+c")
+				if m.quitting {
+					t.Fatal("ctrl+c ended the editor while text is typed")
+				}
+				press(t, m, c.leaves...)
+			}
 			press(t, m, "ctrl+c")
 			if !m.quitting {
 				t.Fatalf("ctrl+c did not end the editor: screen %v", m.screen)
@@ -216,10 +237,75 @@ func TestCtrlCQuitsAtOnceWithoutChanges(t *testing.T) {
 	}
 }
 
+// offText moves the focus of a form to a row that takes no text, where ctrl+c quits.
+func offText(t *testing.T, m *Model) {
+	t.Helper()
+	for i := 0; m.actionFocus() == kittui.InputText; i++ {
+		if i > len(m.fields) {
+			t.Fatal("every row of the form takes text")
+		}
+		press(t, m, "tab")
+	}
+}
+
+// ctrl+c over an input of a dialog keeps it open with what is typed; the question about the form behind it comes
+// once the text is left.
+func TestCtrlCKeepsAMaskedDialogOverAChangedForm(t *testing.T) {
+	m, _ := startServiceForm(t)
+	m.askSecret("token")
+	typeText(t, m, "canary")
+	press(t, m, "ctrl+c")
+	if m.quitting || m.screen != screenSecret || typedInput(m) != "canary" {
+		t.Fatalf("ctrl+c in the dialog: quitting %v, screen %v", m.quitting, m.screen)
+	}
+	press(t, m, "esc")
+	offText(t, m)
+	press(t, m, "ctrl+c")
+	if m.quitting || m.screen != screenLeave || m.leaveFrom != screenForm {
+		t.Fatalf("ctrl+c after the dialog: quitting %v, screen %v from %v", m.quitting, m.screen, m.leaveFrom)
+	}
+}
+
+// ctrl+c while a target is typed keeps the line; on a changed list it asks, and on an unchanged one it quits.
+func TestCtrlCOnTheTargetListAsksOnlyForChanges(t *testing.T) {
+	reg := targetsRegistry(t, github.Register)
+	m, _ := toolsModel(t, reg, map[string]config.Connection{
+		"gh": {Service: "wiki", Credential: "reader", Target: "repos/octo/a"}})
+	openConnection(t, m, "gh")
+	openTargetList(t, m)
+	press(t, m, "ctrl+c")
+	if !m.quitting {
+		t.Fatal("ctrl+c on an unchanged list asked")
+	}
+	m, _ = toolsModel(t, reg, map[string]config.Connection{
+		"gh": {Service: "wiki", Credential: "reader", Target: "repos/octo/a"}})
+	openConnection(t, m, "gh")
+	openTargetList(t, m)
+	press(t, m, "n")
+	typeText(t, m, "repos/octo/b")
+	press(t, m, "ctrl+c")
+	if m.quitting || m.screen == screenLeave {
+		t.Fatalf("ctrl+c while a target is typed: quitting %v, screen %v", m.quitting, m.screen)
+	}
+	press(t, m, "enter", "ctrl+c")
+	if m.quitting || m.screen != screenLeave {
+		t.Fatalf("ctrl+c on a typed target: quitting %v, screen %v", m.quitting, m.screen)
+	}
+	press(t, m, "d")
+	if !m.quitting {
+		t.Fatal("d did not end the editor")
+	}
+}
+
 // ctrl+c asks the common question whenever something unsaved would be lost, and d then ends the editor.
 func TestCtrlCAsksWhenSomethingIsUnsaved(t *testing.T) {
 	t.Run("form", func(t *testing.T) {
 		m, path := startServiceForm(t)
+		press(t, m, "ctrl+c")
+		if m.quitting || m.screen != screenForm {
+			t.Fatalf("ctrl+c while text is typed: quitting %v, screen %v", m.quitting, m.screen)
+		}
+		offText(t, m)
 		press(t, m, "ctrl+c")
 		if m.quitting || m.screen != screenLeave || !strings.Contains(screenOf(m), "d discard and quit") {
 			t.Fatalf("ctrl+c on a changed form: quitting %v, screen %v\n%s", m.quitting, m.screen, screenOf(m))
@@ -236,48 +322,19 @@ func TestCtrlCAsksWhenSomethingIsUnsaved(t *testing.T) {
 			t.Errorf("discarding wrote %s", path)
 		}
 	})
-	t.Run("F2 saves instead of quitting", func(t *testing.T) {
+	t.Run("ctrl+s saves instead of quitting", func(t *testing.T) {
 		m, _ := startServiceForm(t)
+		offText(t, m)
 		press(t, m, "ctrl+c")
-		pump(t, m, "f2")
+		if m.screen != screenLeave {
+			t.Fatalf("ctrl+c on a changed form: screen %v", m.screen)
+		}
+		pump(t, m, "ctrl+s")
 		if m.quitting || m.fail != "" || m.screen != screenList {
-			t.Fatalf("F2: quitting %v, screen %v, error %q", m.quitting, m.screen, m.fail)
+			t.Fatalf("ctrl+s: quitting %v, screen %v, error %q", m.quitting, m.screen, m.fail)
 		}
 		if _, ok := m.cfg.Services["wiki"]; !ok {
-			t.Error("F2 did not save the service")
-		}
-	})
-	t.Run("masked dialog over a changed form", func(t *testing.T) {
-		m, _ := startServiceForm(t)
-		m.askSecret("token")
-		press(t, m, "ctrl+c")
-		if m.quitting || m.screen != screenLeave || m.leaveFrom != screenForm {
-			t.Fatalf("ctrl+c in the dialog: quitting %v, screen %v from %v", m.quitting, m.screen, m.leaveFrom)
-		}
-	})
-	t.Run("typed target and changed list", func(t *testing.T) {
-		reg := targetsRegistry(t, github.Register)
-		m, _ := toolsModel(t, reg, map[string]config.Connection{
-			"gh": {Service: "wiki", Credential: "reader", Target: "repos/octo/a"}})
-		openConnection(t, m, "gh")
-		openTargetList(t, m)
-		press(t, m, "ctrl+c")
-		if !m.quitting {
-			t.Fatal("ctrl+c on an unchanged list asked")
-		}
-		m, _ = toolsModel(t, reg, map[string]config.Connection{
-			"gh": {Service: "wiki", Credential: "reader", Target: "repos/octo/a"}})
-		openConnection(t, m, "gh")
-		openTargetList(t, m)
-		press(t, m, "n")
-		typeText(t, m, "repos/octo/b")
-		press(t, m, "ctrl+c")
-		if m.quitting || m.screen != screenLeave {
-			t.Fatalf("ctrl+c on a typed target: quitting %v, screen %v", m.quitting, m.screen)
-		}
-		press(t, m, "d")
-		if !m.quitting {
-			t.Fatal("d did not end the editor")
+			t.Error("ctrl+s did not save the service")
 		}
 	})
 	t.Run("guided setup", func(t *testing.T) {
@@ -337,8 +394,8 @@ func TestLogDetailAndDialogsGoBackOnlyWithEsc(t *testing.T) {
 	if m.screen != screenLogs {
 		t.Fatalf("esc = screen %v, want the Logs screen", m.screen)
 	}
-	if !strings.Contains(m.render(), "q quit") {
-		t.Errorf("the Logs footer does not name q:\n%s", m.render())
+	if !hasButton(m, actQuit, "quit") {
+		t.Errorf("the action bar of the Logs does not quit:\n%s", m.render())
 	}
 
 	press(t, m, "/")

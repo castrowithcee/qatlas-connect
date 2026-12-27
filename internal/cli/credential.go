@@ -195,8 +195,7 @@ func deleteCredential(c *cobra.Command, opts *Options, reg *capability.Registry,
 	if err != nil {
 		return err
 	}
-	yes, _ := c.Flags().GetBool("yes")
-	confirmed, err := confirmChange(opts, gate, yes, fmt.Sprintf("delete the secret of %s %s?", name, role))
+	confirmed, err := confirmChange(gate, fmt.Sprintf("delete the secret of %s %s?", name, role))
 	if err != nil {
 		return err
 	}

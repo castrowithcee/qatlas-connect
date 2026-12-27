@@ -33,7 +33,7 @@ func storeImportTarget(t *testing.T, keyringErr error) *exportViews {
 // where the secrets ended up.
 func (v *exportViews) writeToNewVault() {
 	v.t.Helper()
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if v.m.screen != screenVaultOffer {
 		v.t.Fatalf("f2 = screen %v fail %q, want the vault passphrase offer", v.m.screen, v.m.fail)
 	}

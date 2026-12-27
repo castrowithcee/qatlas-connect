@@ -100,7 +100,7 @@ func (v *viewSet) forms() {
 	v.see(m)
 	focusField(t, m, activeForLabel)
 	v.see(m)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	v.see(m)
 	// An existing connection: tools, profile and access rows.
 	m = formsBase(t, navWidth, navHeight)
@@ -132,7 +132,7 @@ func (v *viewSet) forms() {
 		openSectionByName(t, m, s)
 		pressNew(t, m)
 		v.walkRows(m)
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		v.see(m)
 		press(t, m, "esc")
 		v.see(m)
@@ -223,7 +223,7 @@ func (v *viewSet) setup() {
 			v.walkRows(m)
 		}
 		if until == stepSummary {
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			v.see(m)
 			press(t, m, "t")
 			v.see(m)
@@ -317,7 +317,7 @@ func (v *viewSet) targetsAndPaths() {
 	v.see(m)
 	press(t, m, "enter")
 	v.see(m)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	v.see(m)
 	closeAdd(t, m)
 	press(t, m, "n")

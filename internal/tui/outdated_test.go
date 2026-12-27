@@ -73,7 +73,7 @@ func TestSavingTheSameTargetsKeepsTheOutdatedMark(t *testing.T) {
 	m, path := outdatedModel(t)
 	before := scopeOfSaved(t, path, "old")
 	openConnection(t, m, "old")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -93,7 +93,7 @@ func TestChoosingTheTargetsAgainClearsTheMarkAndOpensTheApproval(t *testing.T) {
 	press(t, m, "d", "y")
 	addTarget(t, m, "repos/octo/new")
 	press(t, m, "esc")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}

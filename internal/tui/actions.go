@@ -25,13 +25,18 @@ func (m *Model) actionsPressed(key tea.KeyPressMsg) bool {
 		(keyIs(key, actActions) || keyIs(key, actActionsF4)) && !m.typing()
 }
 
-// modalPress gives a key press to the open modal, or opens the action overview over it where the key is its key.
+// modalPress gives a key press to the open modal, or opens the action overview or the help over it where the key
+// is theirs. f9 opens the help over every modal; the screen under it keeps what is typed and chosen.
 func (m *Model) modalPress(msg tea.KeyPressMsg) tea.Cmd {
-	if m.modalOpensActions(msg) {
+	switch {
+	case m.modalOpensActions(msg):
 		m.openActions()
-		return nil
+	case m.helpF9Pressed(msg) && !m.helpShown():
+		m.openHelp()
+	default:
+		return m.modalKey(msg)
 	}
-	return m.modalKey(msg)
+	return nil
 }
 
 // modalOpensActions reports whether the key press opens the action overview over the open modal, which names
@@ -61,26 +66,34 @@ func (m *Model) modalLeavesActions() bool {
 	return true
 }
 
-// screenActionRows are the rows of "This screen": the actions of the key line of the screen, or of the open
-// modal, each once, in the order of the line, that act under its input focus.
-func (m *Model) screenActionRows() []kit.ActionOverviewRow {
-	labels := keymap.Labels(m.actionFocus())
-	hints := m.keyHints(m.screenKeys)
+// actionHints are the hints of the key line of the screen, or of the open modal.
+func (m *Model) actionHints() []kit.Hint {
 	if m.modal != nil {
-		hints = m.modal.Hints()
+		return m.modal.Hints()
 	}
+	return m.keyHints(m.screenKeys)
+}
+
+// screenActionRows are the rows of "This screen": the actions of hints, each once, in their order, that act
+// under the input focus. What is a button is named as the button is, so its key is found here.
+func (m *Model) screenActionRows(hints []kit.Hint) []kit.ActionOverviewRow {
+	labels := keymap.Labels(m.actionFocus())
 	var rows []kit.ActionOverviewRow
 	for _, h := range hints {
 		a := h.Action
 		// A hint of a screen that acts on its keys before it reads text names them while it types.
-		if label, ok := labels.KeyLabel(a); !h.WhileTyping && (!ok || label == "") || slices.Contains(everywhereActions, a) ||
+		if label, ok := labels.KeyLabel(a); !h.WhileTyping && (!ok || label == "") || a != actSave && slices.Contains(everywhereActions, a) ||
 			slices.ContainsFunc(rows, func(r kit.ActionOverviewRow) bool { return r.Action == a }) {
 			continue
 		}
 		if i := slices.IndexFunc(keymap.Actions(), func(e kit.Action) bool { return e.ID == a }); i < 0 || keymap.Actions()[i].SecondWayOf != "" {
 			continue
 		}
-		rows = append(rows, kit.ActionOverviewRow{Action: a})
+		row := kit.ActionOverviewRow{Action: a}
+		if h.Kind != kit.HintNavigation {
+			row.Name = h.Label
+		}
+		rows = append(rows, row)
 	}
 	return rows
 }
@@ -88,16 +101,19 @@ func (m *Model) screenActionRows() []kit.ActionOverviewRow {
 // openActions opens the action overview over the current screen: the actions of the screen and those that
 // act everywhere, as they are bound now.
 func (m *Model) openActions() {
+	hints := m.actionHints()
+	screen := m.screenActionRows(hints)
 	var everywhere []action
 	for _, a := range everywhereActions {
-		if label, ok := keymap.Labels(m.actionFocus()).KeyLabel(a); ok && label != "" {
+		listed := slices.ContainsFunc(screen, func(r kit.ActionOverviewRow) bool { return r.Action == a })
+		if label, ok := keymap.Labels(m.actionFocus()).KeyLabel(a); ok && label != "" && !listed {
 			everywhere = append(everywhere, a)
 		}
 	}
 	o, err := kit.NewActionOverview(kit.ActionOverviewSpec{
 		Keys: kit.ActionOverviewKeys{Up: actUp, Down: actDown, PageUp: actPageUp, PageDown: actPageDown,
 			First: actHome, Last: actEnd, Enter: actEnter, Search: actSearch, Back: actBack, Overview: actActions},
-		Screen: m.screenActionRows(), Everywhere: everywhere, CloseOutside: true,
+		Screen: screen, Everywhere: everywhere, Hints: hints, CloseOutside: true,
 	}, keymap, translator(infoExtraLabel() != "" && !m.infoReachable()))
 	if err != nil {
 		m.fail = err.Error()
@@ -106,7 +122,7 @@ func (m *Model) openActions() {
 	m.clearMessages()
 	m.showModal(o, func(act action) tea.Cmd {
 		m.closeModal()
-		if act == actBack || act == actActions {
+		if act == actBack && !o.Chosen() || act == actActions {
 			return nil
 		}
 		// A row runs as its key does on the screen.

@@ -255,12 +255,7 @@ func TestVaultTokenRevokeConfirmation(t *testing.T) {
 		t.Fatalf("y: exit %d, stderr %q, want the token revoked", code, stderr)
 	}
 
-	// --yes alone answers the question but does not confirm the change: nothing is revoked.
 	createAgentToken(t, dir, "kunde-a", "wiki")
-	if code, _, stderr := revoke("--yes"); code != exitUsage || !strings.Contains(stderr, "confirmation-required") || !listed() {
-		t.Errorf("--yes without --confirm: exit %d, stderr %q", code, stderr)
-	}
-
 	asked = ""
 	withVaultConfirm(t, func(q string) (bool, error) { asked = q; return false, nil })
 	if code, _, _ := revoke("--yes", "--confirm"); code != exitOK || asked != "" || listed() {

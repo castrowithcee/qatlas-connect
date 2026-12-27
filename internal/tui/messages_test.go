@@ -63,7 +63,7 @@ func TestAToastStandsOverEverythingAndAClickClosesIt(t *testing.T) {
 		if !strings.Contains(view, "canary toast") {
 			t.Fatalf("%s: the toast is not shown:\n%s", name, view)
 		}
-		if name == "form" && !strings.Contains(view, " F2 save ") {
+		if name == "form" && !strings.Contains(view, " save ") {
 			t.Errorf("the toast covers the save bar:\n%s", view)
 		}
 		clickOn(t, m, "canary toast")

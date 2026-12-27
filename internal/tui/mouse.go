@@ -60,10 +60,11 @@ func (m *Model) hitRows(top, width, start, end int, row func(i int) string, act 
 // mouseEnabled reports whether the editor takes mouse input.
 func (m *Model) mouseEnabled() bool { return m.prefs.MouseEnabled }
 
-// mouseMode is the mouse mode the view asks the terminal for: cell motion while the editor takes the mouse.
+// mouseMode is the mouse mode the view asks the terminal for: every motion while the editor takes the mouse,
+// for the highlight under the pointer.
 func (m *Model) mouseMode() tea.MouseMode {
 	if m.mouseEnabled() {
-		return tea.MouseModeCellMotion
+		return m.hover.mark.MouseMode()
 	}
 	return tea.MouseModeNone
 }
@@ -96,6 +97,9 @@ func (m *Model) updateMouse(msg tea.MouseMsg) tea.Cmd {
 	// click as the key or the tab click it stands for.
 	targets, acts := m.shownTargets()
 	frame := kittui.NewMouseMap(slices.Concat(targets, m.toastTargets), true, &m.clicks)
+	if m.movePointer(frame, msg) {
+		return nil
+	}
 	if click, ok := msg.(tea.MouseClickMsg); ok && click.Button == tea.MouseLeft && m.toast.Click(frame.Hit(click.X, click.Y)) {
 		m.drawn = false
 		return nil

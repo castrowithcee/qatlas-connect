@@ -126,7 +126,7 @@ func vaultGermanScreens() []germanScreen {
 			vaultForm(t, m)
 			focusField(t, m, "idle timeout")
 			typeText(t, m, "1")
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			return m
 		}},
 		{"passphrase offer", func(t *testing.T) *Model {
@@ -192,7 +192,7 @@ func accessGermanScreens() []germanScreen {
 		{"token form refused", func(t *testing.T) *Model {
 			m, _ := tokens(t)
 			newTokenForm(t, m)
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			return m
 		}},
 		{"token detail", func(t *testing.T) *Model {
@@ -207,7 +207,7 @@ func accessGermanScreens() []germanScreen {
 		}},
 		{"token revoke question", func(t *testing.T) *Model {
 			m, _ := tokens(t)
-			pump(t, m, keyLabel(actDelete))
+			pump(t, m, firstKey(t, actDelete))
 			return m
 		}},
 		{"approvals locked", func(t *testing.T) *Model {
@@ -239,21 +239,21 @@ func accessGermanScreens() []germanScreen {
 			m, _, _ := newModel(t)
 			seedConnections(t, m, "docs")
 			startRename(t, m, sectionServices, "wiki", "handbook")
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			return m
 		}},
 		{"rename credential dry run", func(t *testing.T) *Model {
 			m, _, _ := newModel(t)
 			seedConnections(t, m, "docs")
 			startRename(t, m, sectionCredentials, "reader", "keyholder")
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			return m
 		}},
 		{"rename connection dry run", func(t *testing.T) *Model {
 			m, _, _ := newModel(t)
 			seedConnections(t, m, "docs")
 			startRename(t, m, sectionConnections, "docs", "manual")
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			return m
 		}},
 		{"renames found list", func(t *testing.T) *Model {

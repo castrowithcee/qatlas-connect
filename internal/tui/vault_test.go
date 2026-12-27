@@ -65,7 +65,7 @@ func TestStoragePreselectsTheConfiguredDefault(t *testing.T) {
 					typeText(t, m, "wiki")
 					press(t, m, "tab")
 					typeText(t, m, "https://wiki.example.invalid")
-					press(t, m, "f2")
+					press(t, m, "ctrl+s")
 				},
 			}
 			for _, step := range steps {
