@@ -195,14 +195,25 @@ func (v *Vault) Forget() {
 // changed it since, so a value another process stored meanwhile stays, and so does a rotation through
 // ReplaceRole of this Vault. A checkpoint across the creation of the vault puts the bytes back. restore needs
 // no passphrase. Approvals, which RevokeUndoable takes back on its own, agent tokens and settings are not
-// covered. An unencrypted vault fails with ErrNoPassphrase, so restore never writes its plaintext back.
+// covered. An unencrypted vault fails with ErrNoPassphrase, so restore never writes its plaintext back. Where
+// another process replaced the vault meanwhile, restore fails with ErrVaultReplaced and writes nothing.
 func (v *Vault) Checkpoint() (restore func() error, err error) {
 	if state, err := v.kv.State(); err != nil {
 		return nil, err
 	} else if state == StateUnencrypted {
 		return nil, ErrNoPassphrase
 	}
-	return v.kv.Checkpoint()
+	putBack, err := v.kv.Checkpoint()
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		err := putBack()
+		if errors.Is(err, kitvault.ErrConflict) || errors.Is(err, kitvault.ErrSwitched) {
+			return ErrVaultReplaced
+		}
+		return err
+	}, nil
 }
 
 // load returns the document of a vault unlocked in this process, as it is on disk now. An unencrypted one

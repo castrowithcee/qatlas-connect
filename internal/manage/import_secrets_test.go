@@ -298,6 +298,53 @@ func TestImportSecretsRollsBackEverySecret(t *testing.T) {
 	}
 }
 
+// A failed import leaves the vault alone that another program started over with meanwhile, whether the import had
+// made the earlier vault itself or found it, and does not ask to remove a secret from it.
+func TestAFailedImportKeepsAVaultStartedOverMeanwhile(t *testing.T) {
+	plain := plainSecretsExport(t)
+	for _, existing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("existing vault %v", existing), func(t *testing.T) {
+			dst := newImportWorld(t, targetConfig)
+			if existing {
+				if err := dst.v.Set("spare-key", "api-key", secOldVault, asking(secVaultPP)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			plan, err := dst.svc.PlanImportFile(ImportSource{Path: plain}, ImportModeMerge, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			other := vault.New(dst.dir)
+			var files map[string]string
+			dst.sec.onWrite = func() {
+				dst.sec.onWrite = nil
+				if _, err := other.StartOver(approvalPassphrase, func() error { return nil }); err != nil {
+					t.Fatal(err)
+				}
+				if err := other.Set("mail-key", "api-key", secNewMail, nil); err != nil {
+					t.Fatal(err)
+				}
+				files = treeOf(t, dst.v.Dir())
+			}
+			_, err = dst.svc.ApplyImportWith(grantedProof(t), plan, ImportOptions{SecretStore: config.CredentialTypeVault, Offer: asking(secExportP)})
+			if !errors.Is(err, vault.ErrVaultReplaced) {
+				t.Fatalf("ApplyImportWith() = %v, want ErrVaultReplaced", err)
+			}
+			if !strings.Contains(err.Error(), "was not taken back") || strings.Contains(err.Error(), "credential delete") ||
+				strings.Contains(err.Error(), "could not be put back") {
+				t.Errorf("err = %v, want it to say that nothing was taken back and to ask for nothing", err)
+			}
+			noValues(t, "the error", err.Error())
+			if got := treeOf(t, dst.v.Dir()); !reflect.DeepEqual(got, files) {
+				t.Errorf("the other vault changed: %d files now, %d before", len(got), len(files))
+			}
+			if got, found, _, err := other.Get("mail-key", "api-key", nil); err != nil || !found || got != secNewMail {
+				t.Errorf("the secret of the other vault: found %v, %v", found, err)
+			}
+		})
+	}
+}
+
 // A rollback that cannot remove a secret it wrote names the credential and role, never a value.
 func TestImportSecretsRollbackNamesWhatStays(t *testing.T) {
 	dst := newImportWorld(t, targetConfig)
