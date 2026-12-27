@@ -13,8 +13,9 @@ var (
 	// ErrStartOverInterrupted reports a vault a StartOver that was cut short moved only in part.
 	ErrStartOverInterrupted = errors.New("starting over with an empty vault was interrupted, so the vault cannot be " +
 		"opened; a person finishes it with 'qconnect vault start-over', and nothing is lost")
-	// ErrVaultReplaced reports a StartOver that found another vault once it was its turn.
-	ErrVaultReplaced = errors.New("another program replaced the vault meanwhile, perhaps by starting over as well; " +
+	// ErrVaultReplaced reports a StartOver, or the restore of a Checkpoint, that found another vault once it was its
+	// turn.
+	ErrVaultReplaced = errors.New("another program replaced the vault meanwhile, perhaps by starting over; " +
 		"the vault there is now stays as it is")
 	errKeyGone = errors.New("the vault was replaced since it was unlocked here, so nothing was changed; lock it and " +
 		"unlock it again")

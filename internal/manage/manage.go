@@ -343,21 +343,14 @@ type undoStep struct {
 
 // rollback runs the undo of every role a failed commit wrote and says which ones, if any, could not be put
 // back, so nothing is silently left behind. With restoreVault the vault is put back as a whole instead of
-// role by role, and only if that fails is each of its roles undone.
+// role by role, and only if that fails is each of its roles undone. A vault another program put in its place
+// meanwhile is left alone.
 func rollback(steps []undoStep, restoreVault func() error, cause error) error {
-	vaultBack := false
-	if restoreVault != nil {
-		if err := restoreVault(); err != nil {
-			cause = fmt.Errorf("%w; the vault could not be put back as it was before (%v), so each secret written "+
-				"to it was undone on its own", cause, err)
-		} else {
-			vaultBack = true
-		}
-	}
+	vaultDone, cause := putVaultBack(restoreVault, cause)
 	var order []string
 	notRemoved, notRestored := map[string][]string{}, map[string][]string{}
 	for _, step := range steps {
-		if (step.vault && vaultBack) || step.undo == nil || step.undo() == nil {
+		if (step.vault && vaultDone) || step.undo == nil || step.undo() == nil {
 			continue
 		}
 		if len(notRemoved[step.credential]) == 0 && len(notRestored[step.credential]) == 0 {
@@ -383,6 +376,23 @@ func rollback(steps []undoStep, restoreVault func() error, cause error) error {
 		}
 	}
 	return cause
+}
+
+// putVaultBack runs restore, which may be nil, and adds to cause what it could not take back. done is false where the
+// secrets written to the vault are still to be undone one by one.
+func putVaultBack(restore func() error, cause error) (done bool, _ error) {
+	if restore == nil {
+		return false, cause
+	}
+	err := restore()
+	switch {
+	case err == nil:
+		return true, cause
+	case errors.Is(err, vault.ErrVaultReplaced):
+		return true, fmt.Errorf("%w; what was already stored in the vault was not taken back: %w", cause, err)
+	}
+	return false, fmt.Errorf("%w; the vault could not be put back as it was before (%v), so each secret written "+
+		"to it was undone on its own", cause, err)
 }
 
 // LockVaultProcess locks the vault process that holds the vault unlocked, ahead of a change after which it
