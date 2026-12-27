@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	kit "github.com/castrowithcee/qatlas-kit/tui"
 	"github.com/charmbracelet/x/ansi"
 )
 
-// namesHelp reports whether text names the help key.
+// namesHelp reports whether text names the help by a key that opens it.
 func namesHelp(text string) bool {
-	return strings.Contains(text, keyLabel(actHelp)+" "+tr(tHeaderHelp))
+	return strings.Contains(text, keyLabel(actHelp)+" "+tr(kit.TextKeyHelp)) || strings.Contains(text, keyLabel(actHelpF9)+" "+tr(kit.TextKeyHelp))
 }
 
 // Where the footer has to give up groups of keys, the help key stays.
@@ -170,7 +171,7 @@ func TestF9OpensTheHelpAlsoFromATextLine(t *testing.T) {
 func TestF9OpensTheHelpOverAQuestion(t *testing.T) {
 	m := sizedModel(groupModel(t), 140, 40)
 	openSectionByName(t, m, sectionCredentials)
-	press(t, m, keyLabel(actDelete))
+	press(t, m, firstKey(t, actDelete))
 	m.render()
 	press(t, m, "f9")
 	if !helpOpen(m) {

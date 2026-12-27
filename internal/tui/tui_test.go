@@ -164,7 +164,7 @@ func addVaultCredential(t *testing.T, m *Model, name string) {
 	typeText(t, m, name)
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageVault)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("creating the vault credential reported %q", m.fail)
 	}
@@ -172,47 +172,25 @@ func addVaultCredential(t *testing.T, m *Model, name string) {
 
 // keyMsg is the event a terminal sends for one key.
 func keyMsg(k string) tea.KeyPressMsg {
-	switch k {
-	case "enter":
-		return tea.KeyPressMsg{Code: tea.KeyEnter}
-	case "tab":
-		return tea.KeyPressMsg{Code: tea.KeyTab}
-	case "shift+tab":
-		return tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
-	case "esc":
-		return tea.KeyPressMsg{Code: tea.KeyEscape}
-	case "space":
-		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
-	case "ctrl+l":
-		return tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl}
-	case "ctrl+c":
-		return tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
-	case "up":
-		return tea.KeyPressMsg{Code: tea.KeyUp}
-	case "down":
-		return tea.KeyPressMsg{Code: tea.KeyDown}
-	case "left":
-		return tea.KeyPressMsg{Code: tea.KeyLeft}
-	case "right":
-		return tea.KeyPressMsg{Code: tea.KeyRight}
-	case "pgup":
-		return tea.KeyPressMsg{Code: tea.KeyPgUp}
-	case "pgdown":
-		return tea.KeyPressMsg{Code: tea.KeyPgDown}
-	case "home":
-		return tea.KeyPressMsg{Code: tea.KeyHome}
-	case "end":
-		return tea.KeyPressMsg{Code: tea.KeyEnd}
-	default:
-		// A function key or a control key carries no text, as a terminal reports it.
-		if n, err := strconv.Atoi(strings.TrimPrefix(k, "f")); err == nil && strings.HasPrefix(k, "f") && n >= 1 && n <= 20 {
-			return tea.KeyPressMsg{Code: tea.KeyF1 + rune(n-1)}
-		}
-		if letter, ok := strings.CutPrefix(k, "ctrl+"); ok && len(letter) == 1 {
-			return tea.KeyPressMsg{Code: rune(letter[0]), Mod: tea.ModCtrl}
-		}
-		return textKey(k)
+	if msg, ok := namedKeys[k]; ok {
+		return msg
 	}
+	// A function key or a control key carries no text, as a terminal reports it.
+	if n, err := strconv.Atoi(strings.TrimPrefix(k, "f")); err == nil && strings.HasPrefix(k, "f") && n >= 1 && n <= 20 {
+		return tea.KeyPressMsg{Code: tea.KeyF1 + rune(n-1)}
+	}
+	if letter, ok := strings.CutPrefix(k, "ctrl+"); ok && len(letter) == 1 {
+		return tea.KeyPressMsg{Code: rune(letter[0]), Mod: tea.ModCtrl}
+	}
+	return textKey(k)
+}
+
+var namedKeys = map[string]tea.KeyPressMsg{
+	"enter": {Code: tea.KeyEnter}, "esc": {Code: tea.KeyEscape}, "space": {Code: tea.KeySpace, Text: " "},
+	"tab": {Code: tea.KeyTab}, "shift+tab": {Code: tea.KeyTab, Mod: tea.ModShift}, "delete": {Code: tea.KeyDelete},
+	"up": {Code: tea.KeyUp}, "down": {Code: tea.KeyDown}, "left": {Code: tea.KeyLeft}, "right": {Code: tea.KeyRight},
+	"shift+left": {Code: tea.KeyLeft, Mod: tea.ModShift}, "shift+down": {Code: tea.KeyDown, Mod: tea.ModShift},
+	"pgup": {Code: tea.KeyPgUp}, "pgdown": {Code: tea.KeyPgDown}, "home": {Code: tea.KeyHome}, "end": {Code: tea.KeyEnd},
 }
 
 // press sends key events the way a terminal would.
@@ -286,7 +264,7 @@ func addService(t *testing.T, m *Model, name, baseURL string) {
 	press(t, m, "tab") // provider, the only choice is preselected
 	press(t, m, "tab")
 	typeText(t, m, baseURL)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 }
 
 // addCredential walks the real key sequence for a credential of type env: name, type, one variable name
@@ -310,7 +288,7 @@ func addCredential(t *testing.T, m *Model, name string, envNames ...string) {
 		focusField(t, m, roles[i])
 		typeText(t, m, env)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 }
 
 // addKeyringCredential creates a credential whose secrets live in the credential store. It names nothing:
@@ -322,7 +300,7 @@ func addKeyringCredential(t *testing.T, m *Model, name string) {
 	typeText(t, m, name)
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("creating the keyring credential reported %q", m.fail)
 	}
@@ -341,7 +319,7 @@ func addConnection(t *testing.T, m *Model, name, service, credential string) {
 	selectChoice(t, m, service)
 	focusField(t, m, "credential")
 	selectChoice(t, m, credential)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 }
 
 func selectChoice(t *testing.T, m *Model, want string) {
@@ -403,7 +381,7 @@ func TestFullConfigurationFlow(t *testing.T) {
 	typeText(t, m, "knowledge")
 	press(t, m, "tab")
 	selectChoice(t, m, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
@@ -558,8 +536,9 @@ func TestNarrowListFocus(t *testing.T) {
 			setNames(m, "a", "b", "c")
 			m.screen = screenList
 
-			if !strings.Contains(m.render(), "tab areas") {
-				t.Errorf("footer does not name tab:\n%s", m.render())
+			m.render()
+			if !slices.ContainsFunc(m.actionHints(), func(h kittui.Hint) bool { return tr(h.Label) == "areas" }) {
+				t.Error("the action overview does not name tab")
 			}
 
 			// The Defaults section has the line of the default store above its rows.
@@ -807,7 +786,7 @@ func TestRebuildWithoutADashboard(t *testing.T) {
 	typeText(t, m, "wiki")
 	step("tab", "tab")
 	typeText(t, m, "https://wiki.example.invalid")
-	step("f2", ":")
+	step("ctrl+s", ":")
 	typeText(t, m, "go credentials")
 	step("enter", "n", "enter")
 	typeText(t, m, "reader")
@@ -818,10 +797,10 @@ func TestRebuildWithoutADashboard(t *testing.T) {
 	step("tab")
 	typeText(t, m, "WIKI_SECRET")
 	// g in Connections is the guided setup; it reuses the service and the credential made above.
-	step("f2", "3", "g", "enter", "f2", "f2")
+	step("ctrl+s", "3", "g", "enter", "ctrl+s", "ctrl+s")
 	clearField(t, m)
 	typeText(t, m, "wiki")
-	step("f2", "f2", "f2")
+	step("ctrl+s", "ctrl+s", "ctrl+s")
 	if m.wizard == nil || m.wizard.saved != "wiki" {
 		t.Fatalf("the setup did not save the connection: fail %q", m.fail)
 	}
@@ -867,9 +846,9 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if m.screen != screenLeave {
 			t.Fatalf("esc on a changed form = screen %v, want the leave question", m.screen)
 		}
-		view := m.render()
+		view := m.render() + dialogButtons(m)
 		for _, want := range []string{
-			"warning: unsaved changes", "F2 save", "d discard", "keep editing", "the Services list",
+			"warning: unsaved changes", "ctrl+s save", "d discard", "keep editing", "the Services list",
 		} {
 			if !strings.Contains(view, want) {
 				t.Errorf("the leave question does not say %q:\n%s", want, view)
@@ -911,7 +890,7 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 	t.Run("save writes through the core and goes on", func(t *testing.T) {
 		m, _ := startForm(t)
 		press(t, m, "esc")
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.fail != "" || m.screen != screenList || m.section != sectionServices {
 			t.Fatalf("save = screen %v section %v error %q", m.screen, m.section, m.fail)
 		}
@@ -925,7 +904,7 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		press(t, m, "shift+tab", "shift+tab")
 		clearField(t, m)
 		press(t, m, "esc")
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.screen != screenForm || m.section != sectionServices || m.fail == "" {
 			t.Fatalf("a refused save = screen %v section %v error %q", m.screen, m.section, m.fail)
 		}
@@ -949,7 +928,7 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if m.screen != screenLeave {
 			t.Fatalf("esc on the first step = screen %v, want the leave question", m.screen)
 		}
-		if view := m.render(); !strings.Contains(view, "F2 next step") || !strings.Contains(view, "d discard") {
+		if view := m.render() + dialogButtons(m); !strings.Contains(view, "ctrl+s next step") || !strings.Contains(view, "d discard") {
 			t.Errorf("the setup question offers the wrong answers:\n%s", view)
 		}
 		press(t, m, "s", "z")
@@ -960,13 +939,13 @@ func TestLeavingAChangedFormAsksFirst(t *testing.T) {
 		if m.wizard == nil || m.screen != screenProviders {
 			t.Fatalf("staying dropped the setup: screen %v", m.screen)
 		}
-		// F2 in the question goes on like F2 in the setup and saves nothing.
-		press(t, m, "esc", "f2")
+		// ctrl+s in the question goes on like ctrl+s in the setup and saves nothing.
+		press(t, m, "esc", "ctrl+s")
 		if m.wizard == nil || m.wizard.step != stepService || m.screen != screenForm {
-			t.Fatalf("F2 in the question did not go on: screen %v", m.screen)
+			t.Fatalf("ctrl+s in the question did not go on: screen %v", m.screen)
 		}
 		if _, err := os.Stat(path); err == nil {
-			t.Error("F2 in the setup question wrote the file")
+			t.Error("ctrl+s in the setup question wrote the file")
 		}
 		press(t, m, "esc", "esc", "d")
 		if m.wizard != nil || m.screen != screenList || m.section != sectionServices {
@@ -1161,8 +1140,11 @@ func TestTinyTerminalIsBoundedAndResizePreservesState(t *testing.T) {
 // and rule above it, as the terminal of the current colour profile is sent it. The frame itself is tested on
 // its own, through View.
 func screenOf(m *Model) string {
-	if m.quitting || m.terminalTooSmall() || m.modal != nil {
+	if m.quitting || m.terminalTooSmall() {
 		return m.render()
+	}
+	if m.modal != nil {
+		return m.render() + "\n" + dialogButtons(m)
 	}
 	m.screenKeys, m.screenPos = "", ""
 	view := leftOfPane(m, m.workspaceView())
@@ -1261,7 +1243,7 @@ func TestValidationErrorsAreShown(t *testing.T) {
 			build: func(t *testing.T, m *Model) {
 				openSectionByName(t, m, sectionServices)
 				pressNew(t, m)
-				press(t, m, "f2")
+				press(t, m, "ctrl+s")
 			},
 			wantIn: "name must not be empty",
 		},
@@ -1271,7 +1253,7 @@ func TestValidationErrorsAreShown(t *testing.T) {
 				openSectionByName(t, m, sectionServices)
 				pressNew(t, m)
 				typeText(t, m, "wiki")
-				press(t, m, "f2")
+				press(t, m, "ctrl+s")
 			},
 			wantIn: "must not be empty",
 		},
@@ -1399,9 +1381,9 @@ func TestChangedNameOfAnExistingEntryIsARenameNotACopy(t *testing.T) {
 	focusField(t, m, "name")
 	clearField(t, m)
 	typeText(t, m, "renamed")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenRename || m.rename == nil || m.rename.plan == nil {
-		t.Fatalf("F2 = screen %v, want the dry run", m.screen)
+		t.Fatalf("ctrl+s = screen %v, want the dry run", m.screen)
 	}
 	saved, err := store.Load()
 	if err != nil {
@@ -1636,7 +1618,7 @@ func TestConnectionDescriptionIsEditedThroughTheForm(t *testing.T) {
 		focusField(t, m, "description")
 		clearField(t, m)
 		typeText(t, m, step.typed)
-		press(t, m, "f2")
+		press(t, m, "ctrl+s")
 		if m.fail != "" {
 			t.Fatalf("editor reported %q", m.fail)
 		}
@@ -1680,7 +1662,7 @@ func TestATooLongConnectionDescriptionIsRefused(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, "description")
 	typeText(t, m, strings.Repeat("a", 201))
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	if shown := refusal(m); m.fail == "" || !strings.Contains(shown, "201 characters") {
 		t.Errorf("refusal = %q, want the reason the core gave", shown)
@@ -1736,7 +1718,7 @@ func TestAnUndescribedConnectionBesideAnotherOfItsProviderIsMarked(t *testing.T)
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, "description")
 	typeText(t, m, "the live team wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
 	}
@@ -1769,7 +1751,7 @@ func TestSpacesAtTheEdgesAreTrimmedVisibly(t *testing.T) {
 
 	press(t, m, "tab")
 	typeText(t, m, " https://wiki.example.invalid ")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
@@ -1817,7 +1799,7 @@ func TestServiceFormEditsTheProviderNote(t *testing.T) {
 		t.Errorf("the note row does not warn that discovery publishes it: %q", hint)
 	}
 	typeText(t, m, " Wiki ")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if got := saved().ProviderNotes[provider]; got != "Wiki" {
 		t.Fatalf("saved note = %q, want Wiki", got)
 	}
@@ -1831,7 +1813,7 @@ func TestServiceFormEditsTheProviderNote(t *testing.T) {
 		t.Errorf("the reopened form shows the note %q, want Wiki", got)
 	}
 	typeText(t, m, "/next")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if cfg := saved(); cfg.ProviderNotes[provider] != "Wiki" ||
 		cfg.Services["wiki"].BaseURL != "https://wiki.example.invalid/next" {
 		t.Errorf("after a base url change: note %q, base url %q", cfg.ProviderNotes[provider],
@@ -1840,7 +1822,7 @@ func TestServiceFormEditsTheProviderNote(t *testing.T) {
 
 	focusNote()
 	clearField(t, m)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if notes := saved().ProviderNotes; notes != nil {
 		t.Errorf("notes = %#v, want none after clearing the row", notes)
 	}
@@ -1879,7 +1861,7 @@ func TestStartsWithoutAConfigurationFile(t *testing.T) {
 		t.Errorf("the header names the config path: %q", row)
 	}
 	for _, want := range []string{
-		"g setup",
+		" setup ",
 		"Overview",
 		"Library",
 		"Connections",
@@ -1962,7 +1944,7 @@ func TestNewKeyringCredentialContinuesWithItsSecrets(t *testing.T) {
 		!strings.Contains(detail, "not a name you choose") {
 		t.Errorf("new credential does not explain token-id:\n%s\n%s", before, detail)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	if m.screen != screenForm || m.editing != "wiki-reader" {
 		t.Fatalf("screen = %v editing = %q, want the saved credential form", m.screen, m.editing)
@@ -2090,7 +2072,7 @@ func TestALockedNameSaysSoAndTakesNoEditingFocus(t *testing.T) {
 	typeText(t, m, "wiki.example.invalid")
 	press(t, m, "tab")
 	selectChoice(t, m, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
 	}
@@ -2118,7 +2100,7 @@ func TestALockedNameSaysSoAndTakesNoEditingFocus(t *testing.T) {
 	// The form is not a trap: it still saves, under the name that could not be changed.
 	focusField(t, m, "connection")
 	selectChoice(t, m, "other")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
@@ -2145,7 +2127,7 @@ func TestALockedFieldDoesNotSwallowTheOpeningFocus(t *testing.T) {
 	typeText(t, m, "wiki.example.invalid")
 	press(t, m, "tab")
 	selectChoice(t, m, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
 	}
@@ -2344,7 +2326,7 @@ func TestReturningToASetupStepShowsOnlyTheFocusedHint(t *testing.T) {
 		t.Fatalf("the permissions step shows %d hint blocks, want exactly 1:\n%s", len(blocks), screenOf(m))
 	}
 
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.wizard.step != stepSummary {
 		t.Fatalf("f2 did not reach the summary: step %d, error %q", m.wizard.step, m.fail)
 	}
@@ -2406,7 +2388,7 @@ func TestNamingTheProviderKeepsTheRestOfTheCredential(t *testing.T) {
 		t.Fatalf("type after choosing the provider = %q, want the keyring it was created as", got)
 	}
 	press(t, m, "tab")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving reported %q", m.fail)
 	}

@@ -41,7 +41,7 @@ func walkSetupFrom(t *testing.T, m *Model, key string, until int) {
 			typeText(t, m, "wiki")
 			press(t, m, "tab")
 			typeText(t, m, "https://wiki.example.invalid")
-			press(t, m, "f2")
+			press(t, m, "ctrl+s")
 		},
 		func() {
 			press(t, m, "tab")
@@ -50,16 +50,16 @@ func walkSetupFrom(t *testing.T, m *Model, key string, until int) {
 			typeText(t, m, canaryID)
 			press(t, m, "tab")
 			typeText(t, m, canarySecret)
-			press(t, m, "f2")
+			press(t, m, "ctrl+s")
 		},
 		func() {
 			clearField(t, m)
 			typeText(t, m, "personal")
 			press(t, m, "tab", "tab")
 			typeText(t, m, "team wiki, read only")
-			press(t, m, "f2")
+			press(t, m, "ctrl+s")
 		},
-		func() { press(t, m, "f2") },
+		func() { press(t, m, "ctrl+s") },
 	}
 	for step := 0; step < until; step++ {
 		steps[step]()
@@ -117,7 +117,7 @@ func TestGuidedSetupFromAnEmptyConfiguration(t *testing.T) {
 	press(t, m, "tab")
 	typeText(t, m, canarySecret)
 	record()
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	record()
 	if m.wizard.step != stepScope {
 		t.Fatalf("credential step did not advance: %q", m.fail)
@@ -125,9 +125,9 @@ func TestGuidedSetupFromAnEmptyConfiguration(t *testing.T) {
 	if m.fieldValue("name") != "bookstack" {
 		t.Errorf("the connection name is not suggested: %q", m.fieldValue("name"))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	record()
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	record()
 	if m.screen != screenSummary {
 		t.Fatalf("screen = %v, want the summary", m.screen)
@@ -144,7 +144,7 @@ func TestGuidedSetupFromAnEmptyConfiguration(t *testing.T) {
 	}
 	assertNoStoredSecret(t, mem, filepath.Dir(path))
 
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	record()
 	if m.fail != "" || m.wizard.saved != "bookstack" {
 		t.Fatalf("save failed: %q", m.fail)
@@ -193,7 +193,7 @@ func TestGuidedSetupReusesAServiceAndACredential(t *testing.T) {
 	if m.fieldValue("service") != "wiki" || !m.field("name").hidden {
 		t.Fatalf("service step does not offer the configured service first: %q", m.fieldValue("service"))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fieldValue("credential") != "reader" {
 		t.Fatalf("credential step does not offer the configured credential first: %q",
 			m.fieldValue("credential"))
@@ -203,11 +203,11 @@ func TestGuidedSetupReusesAServiceAndACredential(t *testing.T) {
 			t.Errorf("row %q of a new credential is shown while one is reused", f.label)
 		}
 	}
-	press(t, m, "f2", "f2", "f2")
+	press(t, m, "ctrl+s", "ctrl+s", "ctrl+s")
 	if !strings.Contains(screenOf(m), "reader ● existing, unchanged") {
 		t.Errorf("summary does not say the credential is reused:\n%s", screenOf(m))
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %q", m.fail)
 	}
@@ -272,7 +272,7 @@ func TestARefusedStepKeepsItsInput(t *testing.T) {
 	typeText(t, m, "wiki")
 	press(t, m, "tab")
 	typeText(t, m, "https://archive.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepService || !strings.Contains(m.fail, "already exists") {
 		t.Fatalf("a second service named wiki was accepted: step %d, error %q", m.wizard.step, m.fail)
 	}
@@ -282,7 +282,7 @@ func TestARefusedStepKeepsItsInput(t *testing.T) {
 	press(t, m, "tab")
 	clearField(t, m)
 	typeText(t, m, "ftp://archive.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepService || m.fail != "1 problem; nothing was saved" ||
 		len(m.problems.rows["base url"]) != 1 {
 		t.Fatalf("the core did not refuse the base url in its step: step %d, error %q", m.wizard.step, m.fail)
@@ -293,7 +293,7 @@ func TestARefusedStepKeepsItsInput(t *testing.T) {
 	}
 	clearField(t, m)
 	typeText(t, m, "https://archive.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	// A new keyring credential needs every secret of its provider.
 	selectChoice(t, m, newCredential)
@@ -301,7 +301,7 @@ func TestARefusedStepKeepsItsInput(t *testing.T) {
 	typeText(t, m, "reader")
 	press(t, m, "tab")
 	typeText(t, m, canaryID)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepCredential || !strings.Contains(m.fail, "token-secret is empty") {
 		t.Fatalf("a missing secret was accepted: step %d, error %q", m.wizard.step, m.fail)
 	}
@@ -317,7 +317,7 @@ func TestARefusedStepKeepsItsInput(t *testing.T) {
 		m.fieldValue("name") != "archive" || m.fieldValue("base url") != "https://archive.example.invalid" {
 		t.Fatalf("going back lost the service step: step %d name %q", m.wizard.step, m.fieldValue("name"))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepCredential || m.fieldValue("name") != "reader" || m.fieldValue("token-id") != canaryID {
 		t.Fatalf("coming forward lost the credential step")
 	}
@@ -338,7 +338,7 @@ func TestAFailedSaveLeavesNothingBehind(t *testing.T) {
 		m, _, path, _, mem := newStoreModel(t)
 		walkSetup(t, m, stepSummary)
 		mem.Fail(secret.ErrUnavailable)
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		mem.Fail(nil)
 		if m.wizard.saved != "" || !strings.Contains(m.fail, "esc") {
 			t.Fatalf("a failed keyring did not say how to go on: %q", m.fail)
@@ -356,7 +356,7 @@ func TestAFailedSaveLeavesNothingBehind(t *testing.T) {
 		if err := os.MkdirAll(path, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.wizard.saved != "" || m.fail == "" {
 			t.Fatalf("a failed write was not reported: %q", m.fail)
 		}
@@ -366,7 +366,7 @@ func TestAFailedSaveLeavesNothingBehind(t *testing.T) {
 		if err := os.Remove(path); err != nil {
 			t.Fatal(err)
 		}
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.fail != "" || m.wizard.saved != "personal" {
 			t.Fatalf("retry failed: %q", m.fail)
 		}
@@ -392,8 +392,8 @@ func TestGuidedSetupOtherSecretSources(t *testing.T) {
 		typeText(t, m, "WIKI_ID")
 		focusField(t, m, "token-secret")
 		typeText(t, m, "WIKI_SECRET")
-		press(t, m, "f2", "f2", "f2")
-		pump(t, m, "f2")
+		press(t, m, "ctrl+s", "ctrl+s", "ctrl+s")
+		pump(t, m, "ctrl+s")
 		if m.fail != "" {
 			t.Fatalf("save failed: %q", m.fail)
 		}
@@ -426,7 +426,7 @@ func TestGuidedSetupTestsWithTheSameTester(t *testing.T) {
 	}
 	m.cfg.Defaults.SecretStore = config.CredentialTypeKeyring // no vault in this resolver
 	walkSetup(t, m, stepSummary)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %q", m.fail)
 	}
@@ -507,7 +507,7 @@ func TestStorageScreensSayWhereNotTheType(t *testing.T) {
 			t.Fatalf("New() = %v", err)
 		}
 		m.screen = screenNav
-		press(t, m, "g", "enter", "f2")
+		press(t, m, "g", "enter", "ctrl+s")
 		selectChoice(t, m, credential)
 		view := screenOf(m)
 		assertNoRawStorageTerm(t, "the setup reusing "+credential, view)
@@ -515,7 +515,7 @@ func TestStorageScreensSayWhereNotTheType(t *testing.T) {
 		if words := strings.Join(strings.Fields(m.fieldDetail(m.fields[0])), " "); !strings.Contains(words, "("+want+") unchanged") {
 			t.Errorf("reusing %s does not say %q:\n%s", credential, want, view)
 		}
-		press(t, m, "f2", "f2", "f2")
+		press(t, m, "ctrl+s", "ctrl+s", "ctrl+s")
 		if m.screen != screenSummary {
 			t.Fatalf("screen = %v, want the summary: %q", m.screen, m.fail)
 		}
@@ -588,9 +588,9 @@ func TestSetupAndEditorStoreAlike(t *testing.T) {
 				focusField(t, m, role)
 				typeText(t, m, values(choice)[i])
 			}
-			press(t, m, "f2")
-			press(t, m, "f2", "f2")
-			pump(t, m, "f2")
+			press(t, m, "ctrl+s")
+			press(t, m, "ctrl+s", "ctrl+s")
+			pump(t, m, "ctrl+s")
 			if m.fail != "" {
 				t.Fatalf("the setup reported %q", m.fail)
 			}
@@ -610,9 +610,9 @@ func TestSetupAndEditorStoreAlike(t *testing.T) {
 					focusRole(t, e, role)
 					typeText(t, e, values(choice)[i])
 				}
-				pump(t, e, "f2")
+				pump(t, e, "ctrl+s")
 			} else {
-				pump(t, e, "f2")
+				pump(t, e, "ctrl+s")
 				if got := e.fieldValue(storageLabel); got != choice {
 					t.Fatalf("the saved credential reopened on %q, want %q", got, choice)
 				}
@@ -655,7 +655,7 @@ func TestGuidedSetupInConnectionsAddsServiceAndCredential(t *testing.T) {
 		t.Fatal("the configuration was written before the summary's save")
 	}
 	assertNoStoredSecret(t, mem, filepath.Dir(path))
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" || m.wizard.saved != "personal" {
 		t.Fatalf("save failed: %q", m.fail)
 	}
@@ -820,8 +820,8 @@ func TestGuidedSetupInConnectionsReusesAConfiguredService(t *testing.T) {
 	if m.fieldValue("service") != "wiki" {
 		t.Fatalf("service = %q, want the configured one first", m.fieldValue("service"))
 	}
-	press(t, m, "f2", "f2", "f2", "f2")
-	pump(t, m, "f2")
+	press(t, m, "ctrl+s", "ctrl+s", "ctrl+s", "ctrl+s")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %q", m.fail)
 	}

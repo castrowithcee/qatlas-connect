@@ -317,8 +317,7 @@ func runVaultTokenRevoke(c *cobra.Command, opts *Options, name string, gate *cob
 	if err != nil {
 		return err
 	}
-	yes, _ := c.Flags().GetBool("yes")
-	confirmed, err := confirmChange(opts, gate, yes, fmt.Sprintf("revoke agent token %s?", name))
+	confirmed, err := confirmChange(gate, fmt.Sprintf("revoke agent token %s?", name))
 	if err != nil {
 		return err
 	}

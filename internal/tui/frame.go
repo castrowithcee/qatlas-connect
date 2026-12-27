@@ -8,7 +8,7 @@ import (
 )
 
 // Every screen stands in the kit's frame: the header, the tab line, the sub-tabs of the active area, a rule,
-// the workspace and the footer. frameSpec is what the frame draws around the workspace; the workspace takes
+// the action bar, the workspace and the footer. frameSpec is what the frame draws around the workspace; the workspace takes
 // the room the frame leaves, and the frame's click targets go into the mouse map.
 
 // kitFrame is the frame of the key table and the texts in force.
@@ -16,8 +16,8 @@ func (m *Model) kitFrame() *kit.Frame {
 	return kit.NewFrame(keymap, translator(infoExtraLabel() != "" && !m.infoReachable()))
 }
 
-// frameSpec is the frame of the current screen without its workspace. Its footer is the key line the screen
-// knows before it draws.
+// frameSpec is the frame of the current screen without its workspace. Its action bar and its footer come from the
+// key line the screen knows before it draws.
 func (m *Model) frameSpec() kit.FrameSpec {
 	active, tab, mode := m.kitActive()
 	footerRows := m.prefs.FooterRows
@@ -31,7 +31,7 @@ func (m *Model) frameSpec() kit.FrameSpec {
 		Areas: m.kitAreas(), ActiveArea: active, ActiveTab: tab, ModeTab: mode,
 		Nav: m.navForm(), PathFocusArea: m.pathArea,
 		Focus: m.navFocus(), Input: m.inputFocus(),
-		Footer:   m.keyHints(m.screenKeys),
+		Footer:   m.barHintsOf(m.screenKeys),
 		Position: m.screenPos, FooterRows: footerRows,
 	}
 }
@@ -104,12 +104,15 @@ func (m *Model) layoutWorkspace() {
 func (m *Model) workspaceTop() int { return m.top }
 
 // frame draws the workspace in the frame of the current screen and keeps the frame's click targets. Behind a
-// modal the frame names no keys and takes no click but on its tabs, whose click asks leaveForBar first.
+// modal the action bar stands as before, and the frame takes no click but on its tabs, whose click asks
+// leaveForBar first.
 func (m *Model) frame(workspace string) string {
 	spec := m.spec
 	if m.backdrop {
-		// The screen behind the modal keeps the focus it had.
-		spec.Footer, spec.Focus = m.keyHints(""), m.navFocus()
+		// The screen behind the modal keeps its actions and the focus it had. The footer stays empty, so the
+		// workspace has the room it was drawn for.
+		spec.Input, spec.Focus = m.inputFocus(), m.navFocus()
+		spec.Footer = slices.DeleteFunc(m.barHintsOf(m.screenKeyText()), func(h kit.Hint) bool { return h.Action == "" })
 	}
 	m.shownSpec = spec
 	spec.Workspace = workspace

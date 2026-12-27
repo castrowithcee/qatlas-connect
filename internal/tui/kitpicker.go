@@ -45,8 +45,8 @@ func (m *Model) openValuePicker() {
 	spec := kittui.ListSpec{Columns: []kittui.Column{{Title: columnID("value")}}, Keys: listKeys(""),
 		Search: kittui.SearchAsTyped, Wrap: true, Empty: tPickNoValue, Title: listTitle, CloseOutside: true,
 		Ticks: true, TickWhileTyping: !spaced, Buttons: []kittui.FormButton{
-			{Action: actEnter, Label: hintLabelID("{enter} keep"), Primary: true},
-			{Action: actBack, Label: hintLabelID("{back} cancel")}}}
+			{Action: actBack, Label: hintLabelID("{back} cancel")},
+			{Action: actEnter, Label: hintLabelID("{enter} keep"), Primary: true}}}
 	spec.Keys.Toggle = actSpace
 	list, err := kittui.NewList(spec, keymap, titled{translator(false), tr(tFormChooseRow, m.shownLabel(f.label))})
 	if err == nil {

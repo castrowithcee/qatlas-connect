@@ -20,7 +20,7 @@ func TestAnImportedFaultIsShownAndCorrected(t *testing.T) {
 	v.startImport("")
 	v.importTo(importPreview, path, false, 0)
 	v.wantContains("faulty, locked until corrected: connection docs", "3 to create")
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importResult)
 	v.wantContains("faulty, locked until corrected: docs")
 	v.pump("enter")

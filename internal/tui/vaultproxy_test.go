@@ -44,7 +44,7 @@ func TestVaultSettingsProxyRowsSaveAndMaskThePassword(t *testing.T) {
 	}
 	focusRole(t, m, proxyExceptionsLabel)
 	typeText(t, m, ".intern.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	got, err := m.secrets.Vault().Settings()
 	mustNoError(t, err)
 	if m.fail != "" || got.Proxy != address || got.ProxyExceptions != ".intern.invalid" {
@@ -53,7 +53,7 @@ func TestVaultSettingsProxyRowsSaveAndMaskThePassword(t *testing.T) {
 
 	focusRole(t, m, environmentProxyLabel)
 	stepChoice(t, m, 1)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if !strings.Contains(m.fail, "exclude each other") || strings.Contains(m.fail, password) {
 		t.Fatalf("fail = %q, want the two refused together", m.fail)
 	}

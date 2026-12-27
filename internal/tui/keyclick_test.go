@@ -260,7 +260,7 @@ func clickDialogs() []struct {
 		{"delete question", func(t *testing.T) *Model {
 			m := groupModel(t)
 			openSectionByName(t, m, sectionCredentials)
-			press(t, m, keyLabel(actDelete))
+			press(t, m, firstKey(t, actDelete))
 			if m.screen != screenConfirm {
 				t.Fatalf("screen %v, want the delete question", m.screen)
 			}
@@ -361,7 +361,7 @@ func questionCases() []struct {
 			// few entries keep the suggestions quick.
 			root := filepath.VolumeName(os.TempDir()) + string(filepath.Separator)
 			addPath(t, m, filepath.Join(root, "qconnect-click-path"))
-			press(t, m, keyLabel(actDelete))
+			press(t, m, firstKey(t, actDelete))
 			if m.screen != screenPaths || !m.pathRemove {
 				t.Fatalf("screen %v, want the remove question of the path list", m.screen)
 			}
@@ -371,7 +371,7 @@ func questionCases() []struct {
 			m, _, _ := plainTargetsModel(t)
 			openConnection(t, m, "gh")
 			openTargetList(t, m)
-			press(t, m, keyLabel(actDelete))
+			press(t, m, firstKey(t, actDelete))
 			if m.screen != screenTargets || !m.targetRemove {
 				t.Fatalf("screen %v, want the remove question of the target list", m.screen)
 			}
@@ -422,7 +422,7 @@ func assertDialogTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 		switch {
 		case target.Action != "":
 			keys = append(keys, target.Action)
-			assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
+			assertClickActsAsKey(t, build, x, y, modalKeyName(t, target.Action))
 		case target.Zone == kittui.ZoneOutside:
 			outside = true
 			assertClickActsAsKey(t, build, x, y+target.Rect.Height/2, firstKey(t, actBack))
@@ -436,11 +436,10 @@ func assertDialogTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 			}
 		}
 	}
-	// The hints of the command line and the help give way before the answers on a short line.
-	plain := ansi.Strip(base.render())
-	for _, a := range append([]action{actEnter}, answerActions(asked)...) {
-		if !slices.Contains(keys, a) && !sharesAButton(plain, a) {
-			t.Errorf("the key %q of the question is no target; targets: %q", a, keys)
+	// Answers that share a label share a button.
+	for _, a := range asked.answers {
+		if !slices.ContainsFunc(asked.answers, func(b kittui.Answer) bool { return b.Label == a.Label && slices.Contains(keys, b.Action) }) {
+			t.Errorf("the answer %q of the question is no target; targets: %q", a.Action, keys)
 		}
 	}
 	if popup := base.termWidth-8 >= 36; popup {
@@ -453,20 +452,6 @@ func assertDialogTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 			assertClickActsAsKey(t, build, 2, 1)
 		}
 	}
-}
-
-// sharesAButton reports whether a button of the dialog names the key of a beside another one, which it is drawn for.
-func sharesAButton(plain string, a action) bool {
-	return strings.Contains(plain, "/"+keyLabel(a)) || strings.Contains(plain, keyLabel(a)+"/")
-}
-
-// answerActions are the actions of the answers of q.
-func answerActions(q ask) []action {
-	var out []action
-	for _, a := range q.answers {
-		out = append(out, a.Action)
-	}
-	return out
 }
 
 // Every control of the frame is a target, and a click in its middle acts as the first key bound to its action,
@@ -1105,7 +1090,7 @@ func assertLogBarTargetsClickAsKeys(t *testing.T, build func(t *testing.T) *Mode
 			from := slices.IndexFunc(f.Options, func(c kittui.Choice) bool { return c.ID == f.Selected })
 			keys = append(repeat(down, j-from), enter)
 		case target.Action != "":
-			keys = []string{firstKey(t, target.Action)}
+			keys = []string{modalKeyName(t, target.Action)}
 		case item == "":
 			// The free area of the bar, at its right end beside the fields.
 			x, keys = target.Rect.X+target.Rect.Width-1, []string{filter}
@@ -1290,7 +1275,7 @@ func assertPickerTargetsClickAsKeys(t *testing.T, form string, width, height int
 			assertClickActsAsKey(t, build, x, y, keys...)
 		case target.Action != "":
 			seen[string(target.Action)] = true
-			assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
+			assertClickActsAsKey(t, build, x, y, modalKeyName(t, target.Action))
 		}
 	}
 	for _, want := range pickerTargetNames(width) {
@@ -1576,7 +1561,7 @@ func assertChoiceTargetsClickAsKeys(t *testing.T, open func(t *testing.T) *Model
 			assertClickActsAsKey(t, build, x, y, keys...)
 		case target.Action != "":
 			seen[string(target.Action)] = true
-			assertClickActsAsKey(t, build, x, y, firstKey(t, target.Action))
+			assertClickActsAsKey(t, build, x, y, modalKeyName(t, target.Action))
 		}
 	}
 	want := []string{"row", string(actEnter), string(actBack)}
@@ -1791,7 +1776,7 @@ func clickLogDetails(form string) []struct {
 			f.append("cli", "client", "wiki.pages.read", "wiki", "success")
 			m := f.model(false, f.localToday())
 			m.prefs.Navigation = form
-			m = sizedModel(m, 100, 30)
+			m = sizedModel(m, 120, 30)
 			press(t, m, "down", "enter")
 			if search != "" {
 				press(t, m, "/")

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -313,8 +314,9 @@ func TestEveryFooterWithoutTextEntryNamesTheCommandLine(t *testing.T) {
 	seedServices(t, m, "a-one")
 	for _, s := range []screen{screenNav, screenList} {
 		m.screen = s
-		if flat := strings.Join(strings.Fields(screenOf(m)), " "); !strings.Contains(flat, ": cmds") {
-			t.Errorf("screen %v footer lacks ': cmds':\n%s", s, screenOf(m))
+		// A narrow bar drops the button; the action overview names the key at every width.
+		if !slices.ContainsFunc(m.actionHints(), func(h kittui.Hint) bool { return h.Action == actCommand }) {
+			t.Errorf("screen %v does not name the command line:\n%s", s, screenOf(m))
 		}
 	}
 }

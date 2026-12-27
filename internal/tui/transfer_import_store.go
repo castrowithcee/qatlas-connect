@@ -49,7 +49,7 @@ func (m *Model) setImportStore(store string) {
 	e.lines = m.importPlanLines(e.plan, store, overSSH)
 }
 
-// updateImportPreview handles a key on the preview: F2 writes, space changes the store.
+// updateImportPreview handles a key on the preview: ctrl+s writes, space changes the store.
 func (m *Model) updateImportPreview(key tea.KeyPressMsg) tea.Cmd {
 	e := m.imp
 	switch {

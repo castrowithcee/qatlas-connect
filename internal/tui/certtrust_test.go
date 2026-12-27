@@ -84,7 +84,7 @@ func TestSavingCertificatesAsksAndApproves(t *testing.T) {
 	certs := devicePEM(t, "my-nas")
 	openEntryForm(t, w.m, sectionServices, "wiki")
 	w.pasteCerts(t, certs)
-	press(t, w.m, "f2")
+	press(t, w.m, "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 
 	if w.m.screen != screenCertTrust {
@@ -107,7 +107,7 @@ func TestSavingCertificatesAsksAndApproves(t *testing.T) {
 		t.Error("the form lost the typed certificates")
 	}
 
-	pump(t, w.m, "f2")
+	pump(t, w.m, "ctrl+s")
 	pump(t, w.m, "y")
 	if cfg, approved = w.saved(t); cfg.Services["wiki"].CACertificates != certs || !approved {
 		t.Errorf("after yes: certificates %q, approved %v, status %q, fail %q", cfg.Services["wiki"].CACertificates,
@@ -128,7 +128,7 @@ func TestSavingAnotherAddressAsksForTheCertificates(t *testing.T) {
 		focusField(t, w.m, "base url")
 		clearField(t, w.m)
 		typeText(t, w.m, "https://nas.example.invalid")
-		press(t, w.m, "f2")
+		press(t, w.m, "ctrl+s")
 		unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 		if w.m.screen != screenCertTrust || w.m.certTrust.Address != "https://nas.example.invalid" {
 			t.Fatalf("screen %v, question %+v, want the new address", w.m.screen, w.m.certTrust)
@@ -151,7 +151,7 @@ func TestCertificateConsentLeavesOtherOpenConnections(t *testing.T) {
 
 	openEntryForm(t, w.m, sectionServices, "wiki")
 	w.pasteCerts(t, devicePEM(t, "my-nas"))
-	press(t, w.m, "f2")
+	press(t, w.m, "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 	if got := w.m.certTrust.Connections; len(got) != 1 || got[0] != "personal" {
 		t.Fatalf("the question names %v, want personal only", got)
@@ -168,7 +168,7 @@ func TestRemovingCertificatesStaysOpen(t *testing.T) {
 	w := newCertWorld(t, devicePEM(t, "my-nas"))
 	openEntryForm(t, w.m, sectionServices, "wiki")
 	focusField(t, w.m, certsLabel)
-	press(t, w.m, "d", "f2")
+	press(t, w.m, "d", "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 	cfg, approved := w.saved(t)
 	if cfg.Services["wiki"].CACertificates != "" || approved || !strings.Contains(w.m.said(), "Approvals") {
@@ -186,13 +186,13 @@ func TestRenamingWithCertificatesAsksFirst(t *testing.T) {
 	focusField(t, w.m, "name")
 	clearField(t, w.m)
 	typeText(t, w.m, "nas")
-	press(t, w.m, "f2")
+	press(t, w.m, "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 	pump(t, w.m, "esc")
 	if cfg, approved := w.saved(t); cfg.Services["wiki"].Provider == "" || !approved {
 		t.Fatal("cancelling the question renamed the service or opened its connection")
 	}
-	pump(t, w.m, "f2", "y")
+	pump(t, w.m, "ctrl+s", "y")
 	if w.m.screen != screenRename {
 		t.Fatalf("screen = %v, fail %q, want the dry run of the rename", w.m.screen, w.m.fail)
 	}
@@ -208,7 +208,7 @@ func TestCertificateConsentEndsWithAConflict(t *testing.T) {
 	w := newCertWorld(t, "")
 	openEntryForm(t, w.m, sectionServices, "wiki")
 	w.pasteCerts(t, devicePEM(t, "my-nas"))
-	press(t, w.m, "f2")
+	press(t, w.m, "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 
 	other := w.m.cfg.Clone()
@@ -221,18 +221,18 @@ func TestCertificateConsentEndsWithAConflict(t *testing.T) {
 	if cfg.Services["wiki"].CACertificates != service.CACertificates || approved || w.m.fail == "" {
 		t.Fatalf("approved %v, fail %q, want the conflict reported and nothing approved", approved, w.m.fail)
 	}
-	pump(t, w.m, "f2")
+	pump(t, w.m, "ctrl+s")
 	if w.m.screen != screenCertTrust {
 		t.Errorf("screen = %v, want the question again", w.m.screen)
 	}
 }
 
-// Saving on the way out of the form asks as F2 does.
+// Saving on the way out of the form asks as ctrl+s does.
 func TestSaveAndLeaveAsksForCertificates(t *testing.T) {
 	w := newCertWorld(t, "")
 	openEntryForm(t, w.m, sectionServices, "wiki")
 	w.pasteCerts(t, devicePEM(t, "my-nas"))
-	press(t, w.m, "esc", "f2")
+	press(t, w.m, "esc", "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 	if w.m.screen != screenCertTrust {
 		t.Fatalf("screen = %v, want the question", w.m.screen)
@@ -289,7 +289,7 @@ func TestCertificatesOfAServiceWithoutConnectionsAreAsked(t *testing.T) {
 	clearField(t, w.m)
 	typeText(t, w.m, "https://nas.example.invalid")
 	w.pasteCerts(t, certs)
-	press(t, w.m, "f2")
+	press(t, w.m, "ctrl+s")
 	unlockWithAdminPassphrase(t, w.m, certTrustPassphrase)
 	if w.m.screen != screenCertTrust || !strings.Contains(strings.Join(strings.Fields(askedText(w.m)), " "), "connections you set up next") {
 		t.Fatalf("screen %v, question:\n%s", w.m.screen, askedText(w.m))

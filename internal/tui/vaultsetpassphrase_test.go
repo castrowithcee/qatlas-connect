@@ -203,13 +203,13 @@ func TestSavesWithSecretsAskForTheMissingPassphrase(t *testing.T) {
 			openSectionByName(t, l.m, sectionConnections)
 			l.m.screen = screenList
 			walkSetupFrom(t, l.m, "g", setupSteps-1)
-			pump(t, l.m, "f2")
+			pump(t, l.m, "ctrl+s")
 		}, func(cfg *config.Config) bool { return cfg.Connections["personal"].Service != "" }},
 		"payload secret": {func(t *testing.T, l *leftOverVault) {
 			h := &payloadHarness{m: l.m, store: l.m.store, secrets: l.secrets}
 			h.startPayload(t, "billing", storageVault, "login")
 			h.addField(t, "username", canaryPayload)
-			h.press(t, "f2")
+			h.press(t, "ctrl+s")
 		}, func(cfg *config.Config) bool { return cfg.Credentials["billing"].Forward }},
 		"import": {func(t *testing.T, l *leftOverVault) {
 			path := importFixture(t, exportEncrypted)
@@ -217,7 +217,7 @@ func TestSavesWithSecretsAskForTheMissingPassphrase(t *testing.T) {
 			v := &exportViews{t: t, m: l.m}
 			v.startImport("")
 			v.importTo(importPreview, path, true, 0)
-			v.pump("f2")
+			v.pump("ctrl+s")
 		}, func(cfg *config.Config) bool { return cfg.Connections["docs"].Service != "" }},
 	} {
 		t.Run(name, func(t *testing.T) {

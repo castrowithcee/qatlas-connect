@@ -179,7 +179,7 @@ func TestOverviewNamesOpenApprovalsAndEnterOpensThem(t *testing.T) {
 	store, _, _ := newApprovalFixture(t, dir, passphrase)
 	m := openApprovalModel(t, store, dir)
 	openEntryForm(t, m, sectionServices, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, passphrase)
 	overviewModel(t, m)
 

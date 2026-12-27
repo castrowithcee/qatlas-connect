@@ -85,7 +85,7 @@ func TestAccessModeSavesOnlyItsOwnField(t *testing.T) {
 	m.field(toolListLabel).selected = map[string]bool{"bookstack.pages.list": true}
 
 	selectAccess(t, m, accessEffects)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -97,7 +97,7 @@ func TestAccessModeSavesOnlyItsOwnField(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "wiki")
 	m.field(toolListLabel).selected = map[string]bool{"bookstack.pages.list": true}
 	selectAccess(t, m, accessTools)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}

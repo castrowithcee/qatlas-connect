@@ -85,7 +85,7 @@ func TestTabClickDoesNothingWhileAsked(t *testing.T) {
 	typeText(t, m, "wiki-primary")
 	press(t, m, "tab", "tab")
 	typeText(t, m, "https://wiki.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth {
 		t.Fatalf("saving did not ask for the passphrase: screen %v", m.screen)
 	}
@@ -202,17 +202,13 @@ func TestClicksBesideTheHelpCloseItAndRunNothing(t *testing.T) {
 	if inside == 0 || outside == 0 {
 		t.Errorf("%d tabs under and %d beside the frame of the help: the test reaches no case", inside, outside)
 	}
-	for _, text := range []string{"k actions"} {
+	for _, label := range []string{"actions", "help"} {
 		m := open(t, 160, 40)
-		clickOn(t, m, text)
-		unchanged(t, m, "a click on the footer hint "+text, false)
+		clickAt(t, m, cellInRow(t, m, m.top-1, label), m.top-1)
+		unchanged(t, m, "a click on the button "+label+" of the action bar", false)
 	}
-	m := open(t, 160, 40)
-	lines := frameLines(m)
-	clickAt(t, m, ansi.StringWidth(lines[len(lines)-1][:strings.Index(lines[len(lines)-1], "? help")]), len(lines)-1)
-	unchanged(t, m, "a click on the footer", false)
 
-	m = open(t, 160, 40)
+	m := open(t, 160, 40)
 	box := helpBox(t, m)
 	clickAt(t, m, box.X+box.Width-2, box.Y+box.Height-3)
 	unchanged(t, m, "a click inside the frame beside its targets", true)
@@ -274,17 +270,13 @@ func TestClicksBesideTheCommandLineCloseItAndRunNothing(t *testing.T) {
 	if inside == 0 || outside == 0 {
 		t.Errorf("%d tabs under and %d beside the frame of the command line: the test reaches no case", inside, outside)
 	}
-	for _, text := range []string{"k actions"} {
+	for _, label := range []string{"actions", "help"} {
 		m := open(t, 160, 40)
-		clickOn(t, m, text)
-		unchanged(t, m, "a click on the footer hint "+text, false)
+		clickAt(t, m, cellInRow(t, m, m.top-1, label), m.top-1)
+		unchanged(t, m, "a click on the button "+label+" of the action bar", false)
 	}
-	m := open(t, 160, 40)
-	lines := frameLines(m)
-	clickAt(t, m, ansi.StringWidth(lines[len(lines)-1][:strings.Index(lines[len(lines)-1], "? help")]), len(lines)-1)
-	unchanged(t, m, "a click on the footer", false)
 
-	m = open(t, 160, 40)
+	m := open(t, 160, 40)
 	clickAt(t, m, box.X+box.Width-2, box.Y+1)
 	unchanged(t, m, "a click inside the frame beside its targets", true)
 	clickAt(t, m, box.X+box.Width+2, box.Y+box.Height/2)
@@ -334,17 +326,13 @@ func TestClicksBesideTheExplanationCloseItAndRunNothing(t *testing.T) {
 		clickAt(t, m, tab.Rect.X+(tab.Rect.Width-1)/2, tab.Rect.Y)
 		unchanged(t, m, fmt.Sprintf("a click on the tab %s/%s", tab.Area, tab.Tab), false)
 	}
-	for _, text := range []string{"k actions"} {
+	for _, label := range []string{"actions", "help"} {
 		m := open(t)
-		clickOn(t, m, text)
-		unchanged(t, m, "a click on the footer hint "+text, false)
+		clickAt(t, m, cellInRow(t, m, m.top-1, label), m.top-1)
+		unchanged(t, m, "a click on the button "+label+" of the action bar", false)
 	}
-	m := open(t)
-	lines := frameLines(m)
-	clickAt(t, m, ansi.StringWidth(lines[len(lines)-1][:strings.Index(lines[len(lines)-1], "? help")]), len(lines)-1)
-	unchanged(t, m, "a click on the footer", false)
 
-	m = open(t)
+	m := open(t)
 	box := modalBox(t, m, title)
 	clickAt(t, m, box.X+box.Width+2, box.Y+box.Height/2)
 	unchanged(t, m, "a click beside the frame", false)
@@ -405,7 +393,7 @@ func TestTabClickInTheGuidedSetup(t *testing.T) {
 	m.wizard.saving = false
 
 	// A saved setup is finished first, and the click goes on.
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.wizard == nil || m.wizard.saved == "" {
 		t.Fatalf("the setup was not saved: %q", m.fail)
 	}

@@ -28,7 +28,7 @@ type ask struct {
 	keep action
 	// danger is the answer that destroys, if any; a click beside such a question answers nothing.
 	danger action
-	// save leaves F2 to the screen under the question, which saves from there as it does without it.
+	// save leaves ctrl+s to the screen under the question, which saves from there as it does without it.
 	save bool
 	// input gives the dialog an input line, which masked hides; the answers read it with takeInput. The dialog
 	// stays open over its answer and closes once the screen asks it no more.
@@ -37,7 +37,7 @@ type ask struct {
 	value string
 	// suggest offers the paths of this mode under the input, none where it is zero.
 	suggest projectpath.Mode
-	// saveEnters makes F2 go on as enter does, a marked suggestion included.
+	// saveEnters makes ctrl+s go on as enter does, a marked suggestion included.
 	saveEnters bool
 	// notice makes the dialog a calm message, which a click beside it closes as enter does.
 	notice bool

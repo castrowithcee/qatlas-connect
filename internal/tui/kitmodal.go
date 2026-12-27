@@ -44,13 +44,14 @@ type openModal struct {
 }
 
 // dialogExtras are the actions a dialog leaves to its opener: the hints behind its answers that open the
-// command line and the help over it, and F2, which a question may leave to the screen under it.
+// command line and the help over it, and the save key, which a question may leave to the screen under it.
 var dialogExtras = []action{actCommand, actHelp, actSave}
 
-// modalKey gives a key to the open modal, and a paste whole to a modal that takes one; ctrl+c still quits.
+// modalKey gives a key to the open modal, and a paste whole to a modal that takes one; ctrl+c still quits where
+// the modal takes no text.
 // Editing the input of a dialog drops the last error, as the dialog drops its own.
 func (m *Model) modalKey(msg tea.KeyPressMsg) tea.Cmd {
-	if keyIs(msg, actForceQuit) {
+	if m.quitPressed(msg) {
 		return m.interrupt()
 	}
 	if q, ok := m.currentAsk(); ok && q.saveEnters && m.modal == m.question && keyIs(msg, actSave) {
@@ -113,9 +114,16 @@ func (m *Model) modalWheel(r kittui.MouseResult) {
 }
 
 func (m *Model) modalClick(r kittui.MouseResult) tea.Cmd {
-	if r.Item == "" && (r.Action == actActions || r.Action == actActionsF4) && m.modalLeavesActions() {
-		m.openActions()
-		return nil
+	if r.Item == "" && m.modalLeavesActions() {
+		// The two buttons at the end of the action bar, which a modal without room for its window stands under.
+		switch r.Action {
+		case actActions, actActionsF4:
+			m.openActions()
+			return nil
+		case actHelp, actHelpF9:
+			m.openHelp()
+			return nil
+		}
 	}
 	if f, form := m.modal.(*kittui.Form); form && r.Item == "" && r.Action != "" {
 		// A form leaves the keys of its key line and of the footer to the application, as the kit's log view does.
@@ -156,8 +164,8 @@ func (m *Model) modalAct(act action) tea.Cmd {
 }
 
 // modalFrame draws the open modal over the dimmed current screen, or the screen a question stands over, where
-// it fits, else in the workspace with its keys in the footer, and keeps its targets: in the second case those
-// of the footer too, while header and tabs take no click.
+// it fits, else in the workspace with its actions in the action bar, and keeps its targets: in the second case
+// those of the bar too, while header and tabs take no click.
 func (m *Model) modalFrame() string {
 	m.refreshLimits()
 	base := m.underScreen()
@@ -205,7 +213,7 @@ func (m *Model) modalFrame() string {
 		view, all = frame.Render(styles.Styles, spec)
 		targets = kittui.OffsetTargets(body, room.X, room.Y)
 		for _, t := range all {
-			if t.Rect.Y >= room.Y+room.Height {
+			if t.Rect.Y == room.Y-1 {
 				targets = append(targets, t)
 			}
 		}

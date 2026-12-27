@@ -195,7 +195,7 @@ func TestNoFormRowOfAnyProviderBlocksTheFormAtUsualSizes(t *testing.T) {
 					where, w, h, m.fields[i].label, view)
 				continue
 			}
-			if !strings.Contains(view, "esc") || !strings.Contains(view, m.fields[i].label) {
+			if !strings.Contains(view, " help") || !strings.Contains(view, m.fields[i].label) {
 				t.Errorf("%s %dx%d row %q: the focused row or the keys are missing:\n%s",
 					where, w, h, m.fields[i].label, view)
 			}

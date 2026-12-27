@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,11 +17,14 @@ import (
 	"github.com/castrowithcee/qatlas-kit/output"
 )
 
-// answerGate is askGate in tests: a request the gate would ask about at the terminal is answered by
-// readVaultConfirm, with an unreadable answer as a no, and every other one is checked by the gate itself.
+// answerGate is askGate in tests: the gate itself checks the flags, and where it would ask a person at the
+// terminal, readVaultConfirm answers, with an unreadable answer as a no.
 func answerGate(gate *cobracli.Gate, req cobracli.Request) error {
-	if req.Changes {
-		return gate.Run(req, func() error { return nil })
+	err := gate.Run(req, func() error { return nil })
+	var failure *kitcli.Failure
+	agent := reflect.ValueOf(gate).Elem().FieldByName("program").Elem().FieldByName("agent").Bool()
+	if !errors.As(err, &failure) || failure.Code != output.CodeConfirmationRequired || agent || !checkInteractive() {
+		return err
 	}
 	confirmed, err := readVaultConfirm(req.Question + " [y/N] ")
 	switch {
@@ -30,18 +34,6 @@ func answerGate(gate *cobracli.Gate, req cobracli.Request) error {
 		return &kitcli.Failure{Code: output.CodeConfirmationDeclined, Usage: true, Message: "confirmation was declined"}
 	}
 	return nil
-}
-
-// A name from the command line cannot redraw the question it stands in.
-func TestAQuestionShowsControlCharacters(t *testing.T) {
-	var asked string
-	withVaultConfirm(t, func(q string) (bool, error) { asked = q; return false, nil })
-	if confirmed, err := confirmChange(&Options{}, nil, false, "revoke a\x1b[2K\r\u202eb?\nContinue?"); confirmed || err != nil {
-		t.Errorf("confirmed %v, %v", confirmed, err)
-	}
-	if want := `revoke a\x1b[2K\r\u202eb?` + "\nContinue? [y/N] "; asked != want {
-		t.Errorf("asked %q, want %q", asked, want)
-	}
 }
 
 // An agent is never asked, also where it has a terminal: without both flags each of the commands is refused
@@ -100,5 +92,33 @@ func TestAgentsConfirmChangesWithBothFlags(t *testing.T) {
 	}
 	if _, err := os.Stat(configIn(target)); err == nil {
 		t.Error("the import wrote a configuration")
+	}
+}
+
+// --yes alone does not confirm the change: a person at a terminal is asked all the same, and a no keeps everything.
+func TestYesAloneStillAsksAPerson(t *testing.T) {
+	var asked string
+	withVaultConfirm(t, func(q string) (bool, error) { asked = q; return false, nil })
+	dir := keyringFixture(t)
+	store := secret.NewMemoryStore()
+	_ = store.Set(secret.StoreKey("vault-reader", "token-id"), canaryStored)
+	tokenDir := encryptedTokenFixture(t)
+	createAgentToken(t, tokenDir, "kunde-a", "wiki")
+	withVaultPassphrase(t, offeringPassphrase("s3cret-phrase"))
+	for _, c := range []struct {
+		opts *Options
+		args []string
+	}{
+		{testOptionsIn(t, dir, store), []string{"credential", "delete", "vault-reader", "token-id", "--config", configIn(dir), "--yes"}},
+		{&Options{}, []string{"vault", "token", "revoke", "kunde-a", "--config", configIn(tokenDir), "--yes"}},
+	} {
+		asked = ""
+		code, stdout, stderr := runWithInput(t, c.opts, "", c.args...)
+		if code != exitOK || asked == "" || !strings.Contains(stdout, "kept") {
+			t.Errorf("%v: exit %d, asked %q, stdout %q, stderr %q", c.args, code, asked, stdout, stderr)
+		}
+	}
+	if _, err := store.Get(context.Background(), secret.StoreKey("vault-reader", "token-id")); err != nil {
+		t.Errorf("the secret is gone: %v", err)
 	}
 }

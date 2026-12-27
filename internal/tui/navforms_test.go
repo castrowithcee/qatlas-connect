@@ -47,7 +47,7 @@ func TestNavigationAreasPassTheKitChecks(t *testing.T) {
 func TestMenuKeyOpensTheOverviewOnlyInTheFormsWithOne(t *testing.T) {
 	for _, form := range PrefsSchema().Navigations {
 		m := navModel(t, form, 150, 42)
-		hinted := strings.Contains(frameLines(m)[41], "m menu")
+		hinted := hasButton(m, actMenu, "menu")
 		pump(t, m, "m")
 		if want := form != kitprefs.NavigationTabs; (m.menu != nil) != want || hinted != want {
 			t.Errorf("%s: m opens %v, hinted %v; want %v", form, m.menu != nil, hinted, want)
@@ -66,10 +66,8 @@ func TestOpenOverlayLocksTheScreenBehindIt(t *testing.T) {
 	for _, form := range overlayForms {
 		m := navModel(t, form, 150, 42)
 		pump(t, m, "m")
-		lines := frameLines(m)
-		last := lines[len(lines)-1]
 		pump(t, m, "q", "3", keyLabel(actHelp))
-		clickAt(t, m, ansi.StringWidth(last[:strings.Index(last, "k actions")])+1, len(lines)-1)
+		clickAt(t, m, m.termWidth-2, m.top-1) // the help button of the action bar
 		if m.menu == nil || m.quitting || m.section != sectionCredentials || m.screen != screenNav {
 			t.Fatalf("%s: behind the overlay: menu %v quit %v section %v screen %v", form, m.menu != nil, m.quitting, m.section, m.screen)
 		}
@@ -195,7 +193,7 @@ func TestGeneralNavigationRowAppliesOnSave(t *testing.T) {
 	openSectionByName(t, m, sectionGeneral)
 	focusField(t, m, navLabel)
 	stepChoice(t, m, 1)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	got, _ := kitprefs.Load(path, PrefsSchema())
 	if m.prefs.Navigation != kitprefs.NavigationPathLine || got.Navigation != kitprefs.NavigationPathLine {
 		t.Fatalf("navigation = %q, stored %q; want pathline", m.prefs.Navigation, got.Navigation)

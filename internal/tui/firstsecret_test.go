@@ -123,7 +123,7 @@ func TestSwitchingAConnectionToTheVaultLeavesItOpen(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "personal")
 	focusField(t, m, "credential")
 	selectChoice(t, m, "reader")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, firstSecretPassphrase)
 
 	if m.fail != "" || m.cfg.Connections["personal"].Credential != "reader" {
@@ -158,8 +158,8 @@ func TestGuidedSetupStillApprovesTheNewConnection(t *testing.T) {
 	selectChoice(t, m, storageVault)
 	focusField(t, m, "token")
 	typeText(t, m, canarySiteToken)
-	press(t, m, "f2", "f2", "f2")
-	pump(t, m, "f2")
+	press(t, m, "ctrl+s", "ctrl+s", "ctrl+s")
+	pump(t, m, "ctrl+s")
 	unlockWithAdminPassphrase(t, m, firstSecretPassphrase)
 	if m.fail != "" || m.wizard.saved != "site" {
 		t.Fatalf("the setup is not saved: fail %q, saved %q", m.fail, m.wizard.saved)

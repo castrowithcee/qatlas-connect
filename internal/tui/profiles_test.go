@@ -104,7 +104,7 @@ func TestANewConnectionStartsOnTheRecommendedProfile(t *testing.T) {
 		toggleTool(t, m, descriptor.ID)
 		every = append(every, descriptor.ID)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -227,7 +227,7 @@ func TestASavedConnectionIsNotChangedByProfiles(t *testing.T) {
 	}
 	stepChoice(t, m, 1)
 	press(t, m, "y")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	saved := savedConnection(t, path, reg, "all")
 	if !reflect.DeepEqual(saved.Tools, strings.Split("bookstack.attachments.get, bookstack.attachments.list, bookstack.books.get, bookstack.books.list, bookstack.chapters.get, bookstack.chapters.list, bookstack.comments.get, bookstack.comments.list, bookstack.content.export, bookstack.content.search, bookstack.images.get, bookstack.images.list, bookstack.pages.get, bookstack.pages.list, bookstack.shelves.get, bookstack.shelves.list, bookstack.system.get, bookstack.tags.list, bookstack.tags.values", ", ")) ||
 		saved.Effects != nil {
@@ -260,7 +260,7 @@ func TestALaterToolJoinsNoSavedConnection(t *testing.T) {
 		list.selected["bookstack.shelves.list"] {
 		t.Fatalf("the later tool is not offered unticked: %v %v", list.choices, list.selected)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if got := savedTools(t, path, reg, "wiki"); !reflect.DeepEqual(got, []string{"bookstack.pages.list"}) {
 		t.Fatalf("saved tools = %#v, want the listed tool only", got)
 	}
@@ -297,7 +297,7 @@ func TestGuidedSetupStartsOnTheRecommendedProfile(t *testing.T) {
 	if m.fieldValue(profileLabel) != profileCustom {
 		t.Fatalf("profile = %q after a change by hand", m.fieldValue(profileLabel))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenSummary {
 		t.Fatalf("screen = %v, error %q, want the summary", m.screen, m.fail)
 	}
@@ -306,7 +306,7 @@ func TestGuidedSetupStartsOnTheRecommendedProfile(t *testing.T) {
 			t.Fatalf("summary lacks %q:\n%s", want, screenOf(m))
 		}
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}

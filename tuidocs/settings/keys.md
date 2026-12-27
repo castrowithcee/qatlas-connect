@@ -7,7 +7,7 @@ keywords: [keys, own keys, rebind, save key, help key, command key, lock key, in
 
 In General you can give five actions a key of your own, for example when your terminal uses one of them itself.
 
-- `save key`: saves a form. It has to be a function key, one of the keys from F1 on.
+- `save key`: saves a form. It can be a function key or a key with Ctrl, but not a character.
 - `help key`: opens this help. F9 opens it as well, whatever you choose.
 - `command key`: opens the command line.
 - `lock key`: locks or unlocks the vault, the protected store for your secrets.
@@ -26,6 +26,6 @@ The row shows the key that counts now. `(standard)` means that it is not changed
 
 While a row waits, the next key you press is the new one. The help opens again when the row no longer waits.
 
-The help and the line of keys at the foot of each screen always name your own keys. Everything else keeps its key. {keys} lists all keys of the screen you are on.
+The buttons show no keys. The action overview, opened with {keys}, lists the keys that count on the screen you are on, your own ones included. Everything else keeps its key.
 
 More on this: `qconnect help keys`.

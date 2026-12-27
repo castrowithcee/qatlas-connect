@@ -80,7 +80,7 @@ func kitFormScreens() []struct {
 		{"service form", func(t *testing.T) *Model { return kitServiceForm(t, 140, 40) }},
 		{"service form on its save button", func(t *testing.T) *Model {
 			m := kitServiceForm(t, 140, 40)
-			press(t, m, "shift+tab", "shift+tab")
+			press(t, m, "shift+tab")
 			return m
 		}},
 		{"form with sections beside the pane", choice(140, 40)},
@@ -163,7 +163,7 @@ func tabsTo(t *testing.T, m *Model, label string) []string {
 	at := slices.Index(stops, m.fields[m.focus].label)
 	if act, ok := m.kf.form.FocusedButton(); ok {
 		at = len(stops)
-		if act != actSave {
+		if act == actSave {
 			at++
 		}
 	}
@@ -298,7 +298,7 @@ func TestKitFormScreensDrawEveryKindOfTarget(t *testing.T) {
 func TestTheServiceFormDrawsItsRowsAndButtons(t *testing.T) {
 	m := kitServiceForm(t, 140, 40)
 	plain := ansi.Strip(m.render())
-	for _, want := range []string{"> " + labelText("name"), "╭", " F2 save ", " esc discard "} {
+	for _, want := range []string{"> " + labelText("name"), "╭", " save ", " discard "} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("the service form lacks %q:\n%s", want, plain)
 		}
@@ -317,16 +317,20 @@ func TestKitFormKeysCycleWithTabAndStopWithTheArrows(t *testing.T) {
 		t.Fatalf("up on the first row moved to %q", label)
 	}
 	press(t, m, "tab", "tab", "tab", "tab", "tab")
-	if act, ok := m.kf.form.FocusedButton(); !ok || act != actSave {
-		t.Fatalf("five tabs from the name: button %q %v, want the save button", act, ok)
+	if act, ok := m.kf.form.FocusedButton(); !ok || act != actBack {
+		t.Fatalf("five tabs from the name: button %q %v, want the discard button, which stands first", act, ok)
 	}
-	press(t, m, "tab", "tab")
+	press(t, m, "tab")
+	if act, ok := m.kf.form.FocusedButton(); !ok || act != actSave {
+		t.Fatalf("six tabs from the name: button %q %v, want the save button", act, ok)
+	}
+	press(t, m, "tab")
 	if m.fields[m.focus].label != "name" || m.formButtonFocused() {
 		t.Fatalf("tab from the last button reached %q, want the first row", m.fields[m.focus].label)
 	}
 	press(t, m, "shift+tab")
-	if act, ok := m.kf.form.FocusedButton(); !ok || act != actBack {
-		t.Fatalf("shift+tab from the first row: button %q %v, want the back button", act, ok)
+	if act, ok := m.kf.form.FocusedButton(); !ok || act != actSave {
+		t.Fatalf("shift+tab from the first row: button %q %v, want the save button", act, ok)
 	}
 	focusField(t, m, providerNoteLabel)
 	press(t, m, "down", "enter")

@@ -276,13 +276,13 @@ func TestLogsModeRangeAllAndAnEmptyDay(t *testing.T) {
 	press(t, m, "tab")
 	clearField(t, m)
 	typeText(t, m, "2019-12-31")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if d := logDateForm(m); d == nil || d.Focused() != logFieldTo || !strings.Contains(m.render(), tr(tLogDateOrder)) {
 		t.Fatalf("a range ending before it starts was taken:\n%s", m.render())
 	}
 	clearField(t, m)
 	typeText(t, m, today)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	view := m.render()
 	if logDateForm(m) != nil || !strings.Contains(view, "Range: 2020-01-01.."+today+" ▾") ||
 		!strings.Contains(view, today+" ") || !strings.Contains(view, "op.old") || !strings.Contains(view, "op.new") {
@@ -300,13 +300,13 @@ func TestLogsModeRangeAllAndAnEmptyDay(t *testing.T) {
 	press(t, m, "tab", "enter")
 	clearField(t, m)
 	typeText(t, m, "20-1-1")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if logDateForm(m) == nil || !strings.Contains(m.render(), "YYYY-MM-DD") || m.logs.day == "20-1-1" {
 		t.Fatalf("a malformed date was taken:\n%s", m.render())
 	}
 	clearField(t, m)
 	typeText(t, m, "2021-05-05")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	view = m.render()
 	for _, want := range []string{"Date: 2021-05-05 ▾", "No entries for 2021-05-05.", "✓ verified"} {
 		if !strings.Contains(view, want) {
@@ -754,8 +754,8 @@ func TestLogsSummaryFollowsFiltersAndShowsApproximations(t *testing.T) {
 		!strings.Contains(line, "10500") {
 		t.Errorf("wiki row lacks calls, ~tok total, or bytes: %q", line)
 	}
-	if !strings.Contains(view, "s/esc back to the rows") {
-		t.Errorf("the key line does not name s:\n%s", view)
+	if !hasButton(m, actSummary, "back to the rows") {
+		t.Errorf("no button leads back to the rows:\n%s", view)
 	}
 
 	// A filter narrows the summary; the filter logic itself is the rows' own. Mode, date, way, client, tool,
@@ -832,7 +832,7 @@ func TestLogsSessionSummaryShowsAreasToolsAndEstimates(t *testing.T) {
 	// The panel wraps the note, so the words are compared without its frame and line breaks.
 	flat := strings.Join(strings.Fields(strings.NewReplacer("│", " ", "║", " ").Replace(view)), " ")
 	for _, want := range []string{"~tokens", "estimate", "system prompt and thinking", "session " + sessionNew,
-		"M/s/esc back to the rows"} {
+		"back to the rows"} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("the session summary lacks %q:\n%s", want, view)
 		}

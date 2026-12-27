@@ -336,7 +336,7 @@ func TestTheProviderTableFitsASmallTerminal(t *testing.T) {
 
 	check := func(want string) {
 		t.Helper()
-		view := screenOf(m)
+		view := m.render()
 		if strings.Contains(view, "Resize terminal") {
 			t.Fatalf("the table was replaced by the resize notice:\n%s", view)
 		}
@@ -360,7 +360,7 @@ func TestTheProviderTableFitsASmallTerminal(t *testing.T) {
 	check(markedProvider(m))
 	typeText(t, m, "p05")
 	check("p050")
-	press(t, m, "home", "down", "enter")
+	press(t, m, "pgup", "down", "enter")
 	if got := m.fieldValue(providerLabel); got != "p051" {
 		t.Errorf("provider = %q, want the marked p051", got)
 	}
@@ -517,7 +517,7 @@ func TestProviderTableRowsAreHighlightedFullWidthReadWithoutColourAndSearchByTyp
 
 		lookOf(kittui.ProfileANSI16)
 		coloured := screenOf(m)
-		assertViewFits(t, coloured, width, m.termHeight)
+		assertViewFits(t, m.render(), width, m.termHeight)
 		if row := findRow(coloured, marked); !hasBackground(row) {
 			t.Errorf("width %d: the marked provider row shows no colour: %q\n%s", width, row, coloured)
 		}
@@ -527,7 +527,7 @@ func TestProviderTableRowsAreHighlightedFullWidthReadWithoutColourAndSearchByTyp
 
 		lookOf(kittui.ProfileNone)
 		plain := screenOf(m)
-		assertViewFits(t, plain, width, m.termHeight)
+		assertViewFits(t, m.render(), width, m.termHeight)
 		if strings.Contains(plain, "\x1b") {
 			t.Errorf("width %d: NO_COLOR still emits escape sequences in the provider table:\n%s", width, plain)
 		}

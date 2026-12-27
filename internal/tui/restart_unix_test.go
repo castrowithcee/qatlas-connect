@@ -146,7 +146,7 @@ func TestAFailedExecKeepsTheEditorRunning(t *testing.T) {
 	if cmd != nil {
 		t.Errorf("a failed restart sends %v", cmd)
 	}
-	if mode := m.View().MouseMode; mode != tea.MouseModeCellMotion {
+	if mode := m.View().MouseMode; mode != tea.MouseModeAllMotion {
 		t.Errorf("after a failed restart the view asks for mouse mode %v", mode)
 	}
 	if m.said() != "Updated to v0.5.0. Restart qconnect tui to use it." || m.fail != "restart failed: exec format error" {

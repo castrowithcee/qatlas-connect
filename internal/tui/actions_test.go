@@ -75,7 +75,7 @@ func TestPrefsKeyBindingOnKIsReportedAndDoesNotStopTheStart(t *testing.T) {
 		t.Errorf("the warning does not name the binding: %q", line)
 	}
 	applyKeys(got.Keys)
-	if keyLabel(actSave) != "F2" || keyLabel(actActions) != "k" {
+	if keyLabel(actSave) != "ctrl+s" || keyLabel(actActions) != "k" {
 		t.Errorf("save %q, actions %q after the fallback", keyLabel(actSave), keyLabel(actActions))
 	}
 }

@@ -61,13 +61,13 @@ func TestLogDetailScrollsALongResult(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 18})
 	open("op.long")
 	view := screenOf(m)
-	assertViewFits(t, view, 80, 18)
+	assertViewFits(t, m.render(), 80, 18)
 	if !hasPosition(view) || strings.Contains(view, "response") {
 		t.Fatalf("a long entry does not offer to scroll:\n%s", view)
 	}
 	press(t, m, "end")
 	view = screenOf(m)
-	assertViewFits(t, view, 80, 18)
+	assertViewFits(t, m.render(), 80, 18)
 	if !strings.Contains(view, "response") {
 		t.Fatalf("end does not reach the last line:\n%s", view)
 	}

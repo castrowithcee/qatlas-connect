@@ -56,7 +56,7 @@ func TestTickingABlockedToolEndsItsBlockOnSave(t *testing.T) {
 	typeText(t, m, "pages.list")
 	moveTo(t, m, isToolRow)
 	press(t, m, " ", "enter")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -89,7 +89,7 @@ func TestBlockingToolsInBothModes(t *testing.T) {
 			if view := screenOf(m); !strings.Contains(view, "1 blocked: bookstack.pages.create") {
 				t.Fatalf("the row does not list the blocked tool:\n%s", view)
 			}
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			if m.fail != "" {
 				t.Fatalf("save failed: %s", m.fail)
 			}
@@ -106,7 +106,7 @@ func TestBlockingToolsInBothModes(t *testing.T) {
 				t.Fatalf("a blocked tool is not ticked in the picker:\n%s", view)
 			}
 			press(t, m, " ", "enter")
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			if got := savedBlocked(t, path, "wiki"); len(got) != 0 {
 				t.Fatalf("blocked_tools after unblocking = %v", got)
 			}
@@ -139,19 +139,19 @@ func TestBlockedPickerListsNotOfferedToolsAndStoresGroupsAsPrefix(t *testing.T) 
 	if m.pickerMarks["bookstack.pages.get"] {
 		press(t, m, " ")
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	focusField(t, m, blockedLabel)
 	press(t, m, "enter")
 	typeText(t, m, "bookstack.pages.")
 	moveTo(t, m, func(c string) bool { return strings.HasPrefix(c, "group:") })
-	press(t, m, " ", "f2")
+	press(t, m, " ", "ctrl+s")
 	if got := m.field(blockedLabel).marked(); !reflect.DeepEqual(got, []string{"bookstack.pages.*"}) {
 		t.Fatalf("blocked entries = %v, want the group as one prefix", got)
 	}
 	if view := screenOf(m); !strings.Contains(view, "prefix, tools today") {
 		t.Fatalf("the row does not say what the prefix covers:\n%s", view)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}

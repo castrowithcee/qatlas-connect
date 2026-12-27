@@ -69,7 +69,7 @@ func TestSaveConflictKeepsTheOtherChangeAndRepeatSucceeds(t *testing.T) {
 
 			writer.write(t, store, "theirs")
 
-			press(t, m, "f2")
+			press(t, m, "ctrl+s")
 			if m.screen != screenForm || !strings.Contains(m.fail, "changed outside this editor") {
 				t.Fatalf("screen %v fail %q, want the form kept with a conflict message", m.screen, m.fail)
 			}
@@ -90,7 +90,7 @@ func TestSaveConflictKeepsTheOtherChangeAndRepeatSucceeds(t *testing.T) {
 				t.Errorf("the form lost its input: name = %q", got)
 			}
 
-			press(t, m, "f2")
+			press(t, m, "ctrl+s")
 			if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
 				t.Fatalf("repeating failed: fail %q status %q", m.fail, m.said())
 			}
@@ -116,7 +116,7 @@ func TestTwoEditorsSavingConflictAndTheSecondRepeats(t *testing.T) {
 	if _, ok := saved.Services["first"]; !ok || len(saved.Services) != 1 {
 		t.Fatalf("services = %v, want only the first editor's", saved.Services)
 	}
-	press(t, m2, "f2")
+	press(t, m2, "ctrl+s")
 	if m2.fail != "" {
 		t.Fatalf("repeating reported %q", m2.fail)
 	}
@@ -170,14 +170,14 @@ func TestPayloadSaveConflictStoresNothingAndRepeatSucceeds(t *testing.T) {
 	h.startPayload(t, "billing", storageKeyring, "")
 	h.addField(t, "username", canaryPayload)
 	foreignWriters[0].write(t, h.store, "theirs")
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if h.m.screen != screenForm || !strings.Contains(h.m.fail, "changed outside this editor") {
 		t.Fatalf("screen %v fail %q, want the form kept with a conflict message", h.m.screen, h.m.fail)
 	}
 	if _, err := h.mem.Get(context.Background(), secret.StoreKey("billing", "username")); err == nil {
 		t.Fatal("a secret was stored although the configuration conflicted")
 	}
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 	if h.m.fail != "" {
 		t.Fatalf("repeating reported %q", h.m.fail)
 	}
@@ -201,7 +201,7 @@ func TestSetupConflictStoresNothingRebasesAndRepeatSucceeds(t *testing.T) {
 	m, store, path, _, mem := newStoreModel(t)
 	walkSetup(t, m, stepSummary)
 	foreignWriters[0].write(t, store, "theirs")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.wizard.saved != "" || !strings.Contains(m.fail, "changed outside this editor") {
 		t.Fatalf("saved %q fail %q, want a conflict", m.wizard.saved, m.fail)
 	}
@@ -209,7 +209,7 @@ func TestSetupConflictStoresNothingRebasesAndRepeatSucceeds(t *testing.T) {
 	if _, ok := savedConfig(t, path).Services["theirs"]; !ok {
 		t.Fatal("the other change was lost")
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" || m.wizard.saved == "" {
 		t.Fatalf("repeating failed: %q", m.fail)
 	}

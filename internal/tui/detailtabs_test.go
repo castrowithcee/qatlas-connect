@@ -231,19 +231,19 @@ func TestDetailPaneReadsWithoutColourAtItsSmallestSize(t *testing.T) {
 			selectRow(m, shownEntries(m)[0])
 			m.render()
 			view := screenOf(m)
-			assertViewFits(t, view, size.w, size.h)
+			assertViewFits(t, m.render(), size.w, size.h)
 			if !strings.Contains(view, "[Overview]") || strings.Contains(view, "\x1b") {
 				t.Errorf("%v %dx%d: the tabs do not read without colour:\n%s", s, size.w, size.h, view)
 			}
 			press(t, m, "tab")
 			press(t, m, "right")
 			view = screenOf(m)
-			assertViewFits(t, view, size.w, size.h)
+			assertViewFits(t, m.render(), size.w, size.h)
 			if !strings.Contains(view, "[Details]") || !strings.Contains(view, "╔") {
 				t.Errorf("%v %dx%d: the focused pane shows no double frame or tab:\n%s", s, size.w, size.h, view)
 			}
 			press(t, m, "right")
-			assertViewFits(t, screenOf(m), size.w, size.h)
+			assertViewFits(t, m.render(), size.w, size.h)
 			press(t, m, "esc")
 		}
 	}

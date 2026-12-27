@@ -633,7 +633,7 @@ func TestMouseEventsMakeNoCharacters(t *testing.T) {
 		t.Errorf("a letter reached the passphrase: %q", typedInput(m))
 	}
 	// The cancel button is a key that makes no character, and works.
-	clickOn(t, m, "esc")
+	clickButton(t, m, actBack)
 	if m.screen == screenVaultUnlock {
 		t.Errorf("the esc button did not close the prompt")
 	}
@@ -713,8 +713,8 @@ func TestSwitchedOffMouseDoesNothing(t *testing.T) {
 		t.Errorf("the view asks for mouse mode %v with the mouse off, want none", mode)
 	}
 	m.prefs.MouseEnabled = true
-	if mode := m.View().MouseMode; mode != tea.MouseModeCellMotion {
-		t.Errorf("the view asks for mouse mode %v with the mouse on, want cell motion", mode)
+	if mode := m.View().MouseMode; mode != tea.MouseModeAllMotion {
+		t.Errorf("the view asks for mouse mode %v with the mouse on, want all motion", mode)
 	}
 }
 
@@ -725,7 +725,7 @@ func TestTheMouseSettingAppliesAtOnce(t *testing.T) {
 	openSectionByName(t, m, sectionGeneral)
 	focusField(t, m, mouseLabel)
 	stepChoice(t, m, 1)
-	_, cmd := m.Update(keyMsg("f2"))
+	_, cmd := m.Update(keyMsg("ctrl+s"))
 	if m.fail != "" {
 		t.Fatalf("saving failed: %q", m.fail)
 	}
@@ -750,7 +750,7 @@ func TestTheMouseSettingAppliesAtOnce(t *testing.T) {
 func TestAFailedRestartKeepsTheMouseModeOfThePreference(t *testing.T) {
 	m := sizedModel(groupModel(t), 100, 40)
 	m.Update(restartFailedMsg{})
-	if mode := m.View().MouseMode; mode != tea.MouseModeCellMotion {
+	if mode := m.View().MouseMode; mode != tea.MouseModeAllMotion {
 		t.Errorf("after a failed restart with the mouse on the view asks for mouse mode %v", mode)
 	}
 	m.prefs.MouseEnabled = false
@@ -852,7 +852,7 @@ func TestDialogButtonsWorkInTheFullScreenFallback(t *testing.T) {
 		t.Fatalf("keep editing: screen %v name %q", m.screen, m.fields[0].value())
 	}
 	press(t, m, "esc")
-	clickOn(t, m, "d dis")
+	clickButton(t, m, actDiscard)
 	if m.screen == screenLeave || m.screen == screenForm {
 		t.Fatalf("discard left screen %v", m.screen)
 	}
@@ -956,12 +956,12 @@ func TestTheWheelScrollsATextAreaByThreeLines(t *testing.T) {
 	}
 }
 
-// backCell is where a button of the footer or of the save bar names esc.
+// backCell is where a button of the action bar or of the save bar stands that acts as esc.
 func backCell(m *Model) (x, y int, ok bool) {
-	lines := frameLines(m)
-	for y := len(lines) - 1; y > m.workspaceTop(); y-- {
-		if at := strings.LastIndex(lines[y], " "+keyLabel(actBack)+" "); at >= 0 {
-			return ansi.StringWidth(lines[y][:at]) + 1, y, true
+	view := m.render()
+	for _, b := range buttonsIn(view, slices.Concat(m.frameKeys, m.listTargets), m.inputFocus()) {
+		if b.Action == actBack && b.label != "" {
+			return b.Rect.X + 1, b.Rect.Y, true
 		}
 	}
 	return 0, 0, false
@@ -1062,7 +1062,7 @@ func targetsScreen(t *testing.T) *Model {
 	return m
 }
 
-// Wherever esc leads one level back, a button of the footer or the save bar names it at every width.
+// Wherever esc leads one level back, a button of the action bar or the save bar does so at every width.
 func TestBackButtonStandsWhereEscGoesOneLevelBack(t *testing.T) {
 	for _, c := range backCases() {
 		m := c.open(t)

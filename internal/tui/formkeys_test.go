@@ -38,8 +38,8 @@ func TestEnterOnATextRowGoesOnAndNeverSaves(t *testing.T) {
 	}
 }
 
-// F2 saves from a text row, a choice row, and an action row alike.
-func TestF2SavesFromTextAndChoiceRows(t *testing.T) {
+// ctrl+s saves from a text row, a choice row, and an action row alike.
+func TestCtrlSSavesFromTextAndChoiceRows(t *testing.T) {
 	for _, row := range []string{"name", providerLabel} {
 		m, _, path := newModel(t)
 		openSectionByName(t, m, sectionServices)
@@ -49,35 +49,35 @@ func TestF2SavesFromTextAndChoiceRows(t *testing.T) {
 		press(t, m, "tab")
 		typeText(t, m, "https://wiki.example.invalid")
 		focusField(t, m, row)
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
-			t.Errorf("F2 on the %s row: fail %q status %q, want it saved", row, m.fail, m.said())
+			t.Errorf("ctrl+s on the %s row: fail %q status %q, want it saved", row, m.fail, m.said())
 		}
 		if _, err := os.Stat(path); err != nil {
-			t.Errorf("F2 on the %s row wrote no configuration: %v", row, err)
+			t.Errorf("ctrl+s on the %s row wrote no configuration: %v", row, err)
 		}
 	}
 }
 
-// On the service form, which runs on the kit form, F2 saves from either button too.
-func TestF2SavesFromAButtonOfTheServiceForm(t *testing.T) {
+// On the service form, which runs on the kit form, ctrl+s saves from either button too.
+func TestCtrlSSavesFromAButtonOfTheServiceForm(t *testing.T) {
 	for _, steps := range [][]string{{"tab", "tab", "tab"}, {"tab", "tab", "tab", "tab"}} {
 		m, path := pasteServiceForm(t)
 		press(t, m, steps...)
 		if !m.formButtonFocused() {
 			t.Fatalf("%q from the base url left no button focused", steps)
 		}
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
-			t.Errorf("F2 on a button after %q: fail %q status %q, want it saved", steps, m.fail, m.said())
+			t.Errorf("ctrl+s on a button after %q: fail %q status %q, want it saved", steps, m.fail, m.said())
 		}
 		if _, err := os.Stat(path); err != nil {
-			t.Errorf("F2 on a button wrote no configuration: %v", err)
+			t.Errorf("ctrl+s on a button wrote no configuration: %v", err)
 		}
 	}
 }
 
-func TestF2SavesFromAnActionRow(t *testing.T) {
+func TestCtrlSSavesFromAnActionRow(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	mustNoError(t, newTestStore(t, filepath.Join(dir, "config.yaml")).Save(newTestConfig(t)))
 	m, _ := newEncryptedVaultModel(t, dir, "hunter2", true)
@@ -91,18 +91,18 @@ func TestF2SavesFromAnActionRow(t *testing.T) {
 	if m.fields[m.focus].kind != fieldVaultAction {
 		t.Fatal("the vault form has no action row")
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth {
-		t.Errorf("F2 on an action row = screen %v, want the save to ask for the admin session", m.screen)
+		t.Errorf("ctrl+s on an action row = screen %v, want the save to ask for the admin session", m.screen)
 	}
 }
 
-// The guided setup saves its summary with F2; enter does nothing there.
-func TestSetupSummarySavesWithF2NotEnter(t *testing.T) {
+// The guided setup saves its summary with ctrl+s; enter does nothing there.
+func TestSetupSummarySavesWithCtrlSNotEnter(t *testing.T) {
 	m, _, path, _, _ := newStoreModel(t)
 	walkSetup(t, m, stepSummary)
-	if !strings.Contains(screenOf(m), "F2 save") || strings.Contains(screenOf(m), "enter") {
-		t.Errorf("the summary does not name F2 as its save key:\n%s", screenOf(m))
+	if !strings.Contains(screenOf(m), "ctrl+s save") || strings.Contains(screenOf(m), "enter") {
+		t.Errorf("the summary does not name ctrl+s as its save key:\n%s", screenOf(m))
 	}
 	press(t, m, "enter")
 	if m.wizard == nil || m.wizard.saved != "" || m.wizard.saving {
@@ -111,9 +111,9 @@ func TestSetupSummarySavesWithF2NotEnter(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("enter on the summary wrote the configuration: %v", err)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.wizard == nil || m.wizard.saved == "" {
-		t.Fatalf("F2 did not save the setup: fail %q", m.fail)
+		t.Fatalf("ctrl+s did not save the setup: fail %q", m.fail)
 	}
 	view := screenOf(m)
 	if !strings.Contains(view, "t test connection") || !strings.Contains(view, "esc connections list") {

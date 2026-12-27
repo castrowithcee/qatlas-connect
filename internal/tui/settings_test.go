@@ -55,7 +55,7 @@ func TestGeneralSavesWithoutAdminSession(t *testing.T) {
 	stepChoice(t, m, 1)
 	press(t, m, "tab")
 	stepChoice(t, m, 1) // icons: nerdfont
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen == screenAdminAuth || m.adminAuth != nil {
 		t.Fatalf("saving the preferences asked for the admin session (screen %v)", m.screen)
 	}
@@ -145,7 +145,7 @@ func TestGeneralSaveFailureIsReportedNotFatal(t *testing.T) {
 	}
 	openSectionByName(t, m, sectionGeneral)
 	stepChoice(t, m, 1)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if !strings.Contains(m.fail, "disk full") || m.screen != screenForm {
 		t.Errorf("fail %q screen %v, want the error shown on the form", m.fail, m.screen)
 	}
@@ -162,7 +162,7 @@ func TestGeneralLeaveQuestionSavesWithoutAdminSession(t *testing.T) {
 	if m.screen != screenLeave {
 		t.Fatalf("esc on a changed form = screen %v, want the leave question", m.screen)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenNav || m.screen == screenAdminAuth {
 		t.Fatalf("after saving from the leave question: screen %v, want the tab line", m.screen)
 	}

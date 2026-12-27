@@ -12,7 +12,7 @@ You get this question when you quit while a form or another screen holds input t
 - {save} saves it first.
 - {back} keeps editing, and {enter} gives the same answer.
 
-Without unsaved input nothing is asked. {quit} quits at once from the tab line, a list and the Logs screen. Where you type text, {quit} is only a letter, so leave the field first. {forcequit} quits from anywhere and asks this question too when something unsaved would be lost.
+Without unsaved input nothing is asked. {quit} quits at once from the tab line, a list and the Logs screen. Where you type text, {quit} is only a letter, so leave the field first. {forcequit} copies marked text. Without a mark it does nothing while you type, and quits only where no text is entered. It asks this question too when something unsaved would be lost.
 
 A connection test that is still running is abandoned when you quit, and its result is dropped.
 

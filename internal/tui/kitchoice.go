@@ -20,8 +20,8 @@ type choiceModal struct{ listModal }
 // a shown value may hold what an ID may not.
 func newChoice(spec kittui.ListSpec, title string, items []kittui.ListItem, selected int, enter, back string) (*kittui.List, error) {
 	spec.Keys, spec.Title, spec.CloseOutside = listKeys(""), listTitle, true
-	spec.Buttons = []kittui.FormButton{{Action: actEnter, Label: hintLabelID(enter), Primary: true},
-		{Action: actBack, Label: hintLabelID(back)}}
+	spec.Buttons = []kittui.FormButton{{Action: actBack, Label: hintLabelID(back)},
+		{Action: actEnter, Label: hintLabelID(enter), Primary: true}}
 	list, err := kittui.NewList(spec, keymap, titled{translator(false), title})
 	if err == nil {
 		err = list.SetItems(items)

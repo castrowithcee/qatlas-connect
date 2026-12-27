@@ -197,7 +197,7 @@ func (s *formScene) editAndClone(sec section, name string) {
 	pump(s.t, s.m, "C")
 	s.opened("clone " + name)
 	s.walkRows()
-	s.press("f2")
+	s.press("ctrl+s")
 	s.at("save the clone")
 }
 
@@ -209,7 +209,7 @@ func (s *formScene) newEntry(sec section) {
 	s.opened("new")
 	s.walkRows()
 	s.walkTabs()
-	s.press("f2")
+	s.press("ctrl+s")
 	s.at("save empty")
 }
 
@@ -329,7 +329,7 @@ func credentialStates() []formCase {
 						selectChoice(s.t, s.m, place)
 						s.at("storage " + place)
 					}
-					s.press("f2")
+					s.press("ctrl+s")
 					s.at("saved " + place)
 					if s.m.screen == screenForm {
 						s.walkTabs()
@@ -378,7 +378,7 @@ func (s *formScene) payloadWithFields(names ...string) {
 	s.at("remove question")
 	s.press("y")
 	s.walkTabs()
-	s.press("f2")
+	s.press("ctrl+s")
 	s.at("save")
 }
 
@@ -426,7 +426,7 @@ func generalKeyStates() []formCase {
 		s.opened("open")
 		focusKeyRow(s.t, s.m, "help key")
 		s.press("enter")
-		s.press("f6")
+		s.press("f13")
 		s.press("enter", "esc")
 	}}}
 }
@@ -483,7 +483,7 @@ func (s *formScene) setupSteps(reuse bool, place string) {
 		s.walkRows()
 		s.setupStep(step, reuse, place)
 		s.walkTabs()
-		s.press("f2")
+		s.press("ctrl+s")
 		if s.m.wizard.step == step {
 			s.refuse("the setup stays on step " + wordText(setupTitles[step]) + ": " + s.m.fail)
 			return

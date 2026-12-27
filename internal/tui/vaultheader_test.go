@@ -381,9 +381,9 @@ func TestVaultUnlockPromptExplainsTheAdminSession(t *testing.T) {
 	}
 }
 
-// The key line of the tab line and the lists names ctrl+l for an encrypted vault, at every width, and leaves
-// it out where there is nothing to lock.
-func TestKeyLineNamesTheLockKey(t *testing.T) {
+// The tab line and the lists have a button to lock or unlock an encrypted vault, which a narrow terminal leaves to
+// the action overview, and none where there is nothing to lock.
+func TestTheTabLineAndTheListsLockTheVault(t *testing.T) {
 	locked, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", false)
 	unlocked, _ := newEncryptedVaultModel(t, filepath.Join(t.TempDir(), "qconnect"), "hunter2", true)
 	for _, width := range []int{40, 80, 160} {
@@ -392,23 +392,25 @@ func TestKeyLineNamesTheLockKey(t *testing.T) {
 			m    *Model
 			want string
 		}{
-			{"locked", locked, "ctrl+l unlock vault"},
-			{"unlocked", unlocked, "ctrl+l lock vault"},
+			{"locked", locked, "unlock vault"},
+			{"unlocked", unlocked, "lock vault"},
 			{"unencrypted", unencryptedVaultModel(t), ""},
 		} {
 			tt.m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
 			for _, scr := range []screen{screenNav, screenList} {
-				if width < 80 && scr == screenList && tt.want != "" {
-					// One line of 40 cells holds the way back and the help key; the lock key stays on the tab line.
-					continue
-				}
 				tt.m.screen = scr
-				view := strings.Join(strings.Fields(tt.m.render()), " ")
-				if tt.want == "" && strings.Contains(view, "ctrl+l") {
-					t.Errorf("%s at %d columns names ctrl+l:\n%s", tt.name, width, view)
+				tt.m.render()
+				var listed string
+				for _, h := range tt.m.actionHints() {
+					if h.Action == actLock {
+						listed = tr(h.Label)
+					}
 				}
-				if tt.want != "" && !strings.Contains(view, tt.want) {
-					t.Errorf("%s at %d columns, screen %v: no %q in\n%s", tt.name, width, scr, tt.want, view)
+				if listed != tt.want {
+					t.Errorf("%s at %d columns, screen %v: the overview names %q, want %q", tt.name, width, scr, listed, tt.want)
+				}
+				if width == 160 && hasButton(tt.m, actLock, tt.want) != (tt.want != "") {
+					t.Errorf("%s, screen %v: buttons %s", tt.name, scr, buttonText(barButtons(tt.m)))
 				}
 			}
 		}
@@ -441,7 +443,7 @@ func TestCtrlLIsHarmlessDuringOtherDialogs(t *testing.T) {
 	press(t, m, "tab")
 	press(t, m, "tab")
 	typeText(t, m, "https://wiki.example.invalid")
-	pump(t, m, "f2") // saving asks for the vault's passphrase: screenAdminAuth
+	pump(t, m, "ctrl+s") // saving asks for the vault's passphrase: screenAdminAuth
 	if m.screen != screenAdminAuth {
 		t.Fatalf("saving a form on a locked vault = screen %v, want the admin dialog", m.screen)
 	}

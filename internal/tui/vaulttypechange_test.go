@@ -34,7 +34,7 @@ func TestVaultTypeChangeRefusedWhileASecretIsStored(t *testing.T) {
 			editEntry(t, m, "reader")
 			focusField(t, m, storageLabel)
 			selectChoice(t, m, newStorage)
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 
 			if !strings.Contains(m.fail, "token-secret") || !strings.Contains(m.fail, "still stored in the vault") {
 				t.Fatalf("error = %q, want it to name the stored role", m.fail)
@@ -64,7 +64,7 @@ func TestVaultTypeChangeRefusedWhileASecretIsStored(t *testing.T) {
 				focusRole(t, m, "token-id")
 				typeText(t, m, "WIKI_ID")
 			}
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			if m.fail != "" {
 				t.Fatalf("the type change still fails once the vault secret is removed: %q", m.fail)
 			}
@@ -109,7 +109,7 @@ func TestVaultTypeChangeUnlocksThenAppliesTheSameGuard(t *testing.T) {
 	editEntry(t, m, "reader")
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth || m.adminAuth == nil || !m.adminAuth.locked {
 		t.Fatalf("f2 on a locked vault did not open the unlock dialog: screen %v", m.screen)
 	}
@@ -154,7 +154,7 @@ func TestVaultTypeChangeAllowedWithNothingStoredYet(t *testing.T) {
 	editEntry(t, m, "reader")
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 
 	if m.fail != "" {
 		t.Fatalf("switching an empty vault credential's storage reported %q", m.fail)

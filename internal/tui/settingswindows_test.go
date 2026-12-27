@@ -53,7 +53,7 @@ func TestTwoWindowsKeepEachOthersSettings(t *testing.T) {
 	first, second, path := twoGeneralWindows(t)
 	setGeneral(t, first, themeLabel, uiprefs.ThemeQatlasLight)
 	setGeneral(t, first, mouseLabel, uiprefs.ChoiceMouseOff)
-	bindGeneral(t, first, "help key", "f6")
+	bindGeneral(t, first, "help key", "f13")
 	first.saveGeneral(false)
 	setGeneral(t, second, langLabel, kitprefs.LanguageGerman)
 	bindGeneral(t, second, "lock key", "f7")
@@ -64,7 +64,7 @@ func TestTwoWindowsKeepEachOthersSettings(t *testing.T) {
 
 	want := kitprefs.Prefs{Theme: uiprefs.ThemeQatlasLight, Start: uiprefs.DefaultStart, Icons: kitprefs.IconsUnicode,
 		Language: kitprefs.LanguageGerman, Navigation: kitprefs.NavigationTabs, Editor: "vim", FooterRows: 1,
-		Keys: map[action]string{actHelp: "f6", actLock: "f7", kittui.ActionActions: "f3"}}
+		Keys: map[action]string{actHelp: "f13", actLock: "f7", kittui.ActionActions: "f3"}}
 	storedPrefs(t, path, want)
 	// The second window goes on from what the file holds, and taking the key of the first back works from there.
 	if !reflect.DeepEqual(second.prefs, want) {
@@ -106,14 +106,14 @@ func TestASaveWithoutAUsableFileWritesTheWindow(t *testing.T) {
 // A key the other window gave to another action meanwhile is refused as in the form, and nothing is saved.
 func TestAKeyTakenInTheOtherWindowIsRefused(t *testing.T) {
 	first, second, path := twoGeneralWindows(t)
-	bindGeneral(t, first, "help key", "f6")
+	bindGeneral(t, first, "help key", "f13")
 	first.saveGeneral(false)
 	before, err := os.ReadFile(path)
 	mustNoError(t, err)
 	setGeneral(t, second, langLabel, kitprefs.LanguageGerman)
-	bindGeneral(t, second, "lock key", "f6")
+	bindGeneral(t, second, "lock key", "f13")
 	second.saveGeneral(false)
-	if !strings.Contains(second.fail, "f6: already the key of") {
+	if !strings.Contains(second.fail, "f13: already the key of") {
 		t.Errorf("fail = %q, want the key named as taken", second.fail)
 	}
 	if after, _ := os.ReadFile(path); string(after) != string(before) {

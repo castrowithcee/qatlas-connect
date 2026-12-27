@@ -183,7 +183,7 @@ func TestRequestsShowForEveryStateOfTheVault(t *testing.T) {
 				t.Errorf("note about the connection approvals shown = %v, want %v:\n%s", got, tt.note != "", view)
 			}
 			// The list's enter opens the request; it is not the unlock key of the empty list.
-			if tt.state == "locked" && (!strings.Contains(view, "enter open") || strings.Contains(view, "enter unlock")) {
+			if tt.state == "locked" && (!hasButton(w.m, actEnter, "open") || hasButton(w.m, actEnter, "unlock")) {
 				t.Errorf("a locked vault does not take enter away from the request:\n%s", view)
 			}
 		})
@@ -439,7 +439,7 @@ func TestRequestDetailInGerman(t *testing.T) {
 	useLanguage(t, i18n.German)
 	w.onRequest()
 	view := flatText(w.m.render())
-	for _, want := range []string{"Tool-Anfrage für reader", "nicht geprüft", "alle/keine", "ablehnen", "blockieren", "annehmen"} {
+	for _, want := range []string{"Tool-Anfrage für reader", "nicht geprüft", "Alle/keine", "Ablehnen", "Blockieren", "Annehmen"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the German detail lacks %q:\n%s", want, view)
 		}

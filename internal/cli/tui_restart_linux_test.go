@@ -30,8 +30,8 @@ import (
 
 var ansiSequence = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07]*\x07)`)
 
-// mouseOn is the sequence that turns on the cell motion mouse mode of the terminal.
-const mouseOn = "\x1b[?1002h"
+// mouseOn is the sequence that turns on the mouse mode of the terminal that reports every motion.
+const mouseOn = "\x1b[?1003h"
 
 // altScreenOn and altScreenOff switch the terminal to and from its alternate screen.
 const (

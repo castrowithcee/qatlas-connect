@@ -209,7 +209,7 @@ const (
 	// no value of its own: kitField reads it live from the vault each time the form is brought in line.
 	fieldVaultState
 	// fieldVaultAction is a row of the vault form that runs a vault action (turning encryption on or off, or
-	// changing the passphrase) at once on enter or a click, instead of saving with F2 like every other row. See
+	// changing the passphrase) at once on enter or a click, instead of saving with ctrl+s like every other row. See
 	// vaultsettings.go.
 	fieldVaultAction
 	// fieldPayloadNew is the row of a payload secret that takes the name of a field to add; enter turns the
@@ -762,6 +762,8 @@ type Model struct {
 	backdrop bool
 	// clicks tells a double click from two single ones and holds a dragged scroll bar, over every frame.
 	clicks kittui.Clicks
+	// hover highlights what a click would hit; see hover.go.
+	hover hoverState
 	// shownSpec is the frame drawn last, toastTargets the click target of the toast on it, and toastClearance
 	// the rows at the bottom of the workspace the toast leaves free.
 	shownSpec      kittui.FrameSpec
@@ -1090,111 +1092,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.layoutWorkspace()
 		return m, nil
 	case tea.KeyPressMsg:
-		m.selection.Clear()
-		msg = legacyKey(msg)
-		if m.menu != nil && !m.terminalTooSmall() {
-			if keyIs(msg, actForceQuit) {
-				return m, m.interrupt()
-			}
-			return m, m.updateMenu(msg)
-		}
-		if !fits && m.activeScreenTooSmall() {
-			switch {
-			case keyIs(msg, actForceQuit):
-				return m, m.interrupt()
-			case keyIs(msg, actQuit):
-				// q is a letter in a form, so it quits only where nothing typed can be lost.
-				if m.screen == screenNav || m.screen == screenList || m.screen == screenLogs {
-					return m, m.quit()
-				}
-			case keyIs(msg, actBack):
-				if m.modal != nil {
-					return m, m.modalKey(msg)
-				}
-				// Leaving is what makes this a notice instead of a trap: a screen too large for the
-				// terminal must not be the only way out of the editor.
-				return m, m.leaveScreen()
-			}
-			return m, nil
-		}
-		// Every key is activity for this window's admin session, whichever screen it lands on; the dialog
-		// that starts one runs its own check on "enter" instead, never through this.
-		m.touchAdminSessionIfActive()
-		// 'ctrl+l' is global, ahead of every screen's own keys (see vaultheader.go): it never reaches a
-		// screen that already asks its own question, and is a no-op while vaultBusy, so it can never step on
-		// a passphrase dialog, a confirmation, or vault work already running.
-		if m.keyCapture() {
-			if !keyIs(msg, actForceQuit) {
-				return m, m.captureKey(msg)
-			}
-			// ctrl+c ends the editor everywhere, so it ends the capture first and then acts as usual.
-			m.endKeyCapture()
-		}
-		if m.modal != nil {
-			// f9 opens the help over every modal; the screen under it keeps what is typed and chosen.
-			if m.helpF9Pressed(msg) && !m.helpShown() {
-				m.openHelp()
-				return m, nil
-			}
-			return m, m.modalPress(msg)
-		}
-		if keyIs(msg, actLock) && m.vaultLockKeyAllowed() {
-			return m, m.handleVaultLockKey()
-		}
-		if keyIs(msg, actForceQuit) {
-			return m, m.interrupt()
-		}
-		if m.barOpen() && !m.actionsPressed(msg) && !m.helpF9Pressed(msg) {
-			return m, m.updateOpenBar(msg)
-		}
-		if m.openOverlayKey(msg) {
-			return m, nil
-		}
-		if m.infoPressed(msg) && m.openInfo() {
-			return m, nil
-		}
-		if keyIs(msg, actMenu) && m.menuReachable() {
-			m.openMenu((*kittui.PathNav).OpenOverview)
-			return m, nil
-		}
-		// Like the other letters, c is text wherever text is typed.
-		if keyIs(msg, actCopy) && (m.letterReachable() || m.copyableFocused()) {
-			if cmd := m.copyCurrent(); cmd != nil {
-				return m, cmd
-			}
-		}
-		var cmd tea.Cmd
-		switch m.screen {
-		case screenNav:
-			cmd = m.updateNav(msg)
-		case screenList:
-			cmd = m.updateList(msg)
-		case screenForm:
-			cmd = m.formKey(msg)
-		case screenConfirm:
-			cmd = m.updateConfirm(msg)
-		case screenSummary:
-			cmd = m.updateSummary(msg)
-		case screenTargets:
-			cmd = m.updateTargets(msg)
-		case screenPaths:
-			cmd = m.updatePaths(msg)
-		case screenLogs:
-			cmd = m.updateLogs(msg)
-		case screenLogDetail:
-			cmd = m.updateLogDetail(msg)
-		case screenFindings:
-			cmd = m.updateFindings(msg)
-		case screenSelftest:
-			cmd = m.updateSelftest(msg)
-		case screenTransfer:
-			cmd = m.updateTransfer(msg)
-		}
-		// Whatever a key changed, the profile row shows what the ticks now are.
-		if m.screen == screenForm {
-			m.syncProfile()
-		}
-		return m, cmd
+		return m, tea.Batch(m.updateKey(msg, fits), m.fieldCopy())
 	}
 	return m, nil
 }
@@ -1775,7 +1673,7 @@ func (m *Model) formState() string {
 	return b.String()
 }
 
-// answerLeave answers the leave question. F2 saves, or goes on in the guided setup, d drops the input and
+// answerLeave answers the leave question. ctrl+s saves, or goes on in the guided setup, d drops the input and
 // goes on, or ends the program after ctrl+c, and esc returns to where it came from unchanged. Nothing else
 // answers it, not even y or n, whose meaning would be a guess, so a stray key neither saves nor discards.
 func (m *Model) answerLeave(act action) tea.Cmd {
@@ -1792,7 +1690,7 @@ func (m *Model) answerLeave(act action) tea.Cmd {
 		return m.discard()
 	case actSave:
 		m.leaveQuit = false
-		// The screen it came from saves as its own F2 does.
+		// The screen it came from saves as its own ctrl+s does.
 		save, _ := keyOf(actSave)
 		switch from {
 		case screenTargets:
@@ -1871,7 +1769,7 @@ func (m *Model) discard() tea.Cmd {
 	return cmd
 }
 
-// saveAndLeave saves the form like F2 does and leaves it only when the save went through; a new credential then
+// saveAndLeave saves the form like ctrl+s does and leaves it only when the save went through; a new credential then
 // opens again for its secrets. A refused save keeps the form open with every input and the reason.
 func (m *Model) saveAndLeave() tea.Cmd {
 	m.screen = m.leaveFrom
@@ -3145,7 +3043,7 @@ func (m *Model) submit() tea.Cmd {
 	}
 	if m.section == sectionVault {
 		// The vault form has no name field, and its action rows already ran on their own enter, never
-		// deferred to here; F2 saves only the two timeouts (see vaultsettings.go).
+		// deferred to here; ctrl+s saves only the two timeouts (see vaultsettings.go).
 		return m.requireAdmin(func(proof manage.AdminProof) tea.Cmd { return m.saveVault(proof) })
 	}
 	if m.section == sectionTokens {
@@ -3755,7 +3653,7 @@ func sectionShortcut(key string) (section, bool) {
 // View is the Bubble Tea entry point; all drawing lives in render. The alternate screen is requested in every
 // view, also while quitting, so the renderer never switches back mid-run.
 func (m *Model) View() tea.View {
-	v := tea.NewView(m.render())
+	v := tea.NewView(m.view())
 	v.AltScreen = true
 	v.Cursor = m.cursor
 	v.MouseMode = m.mouseMode()
@@ -3770,7 +3668,8 @@ func (m *Model) render() string {
 	if styles.filled && view != "" {
 		view = styles.Paint(view, m.termWidth, m.termHeight)
 	}
-	return shown(view)
+	m.hover.finished, m.hover.bare = view, false
+	return shown(m.highlighted(view))
 }
 
 // renderFrame is the frame before the base colour of the theme is applied. Where the screen does not fit beside a
@@ -4581,9 +4480,9 @@ func (m *Model) fieldHintText(f field, full bool) string {
 func (m *Model) newSecretRowHint(f field, full bool) string {
 	parts := m.roleDescription(m.formProvider(), f.label, full)
 	if f.roleLead && (full || len(parts) == 0) {
-		lead := tr(tFormSaveTheCredentialWithF2)
+		lead := tr(tFormSaveTheCredentialFirst)
 		if full {
-			lead = tr(tFormSaveThisCredentialWithF2)
+			lead = tr(tFormSaveThisCredentialFirst)
 		}
 		parts = append(parts, lead)
 	}

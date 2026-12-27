@@ -90,7 +90,7 @@ func TestServiceFormEntersAddressesInParts(t *testing.T) {
 	if got := addressField(t, m, "send", addrPort).text; got != "2465" {
 		t.Errorf("a changed port became %q", got)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	want := map[string]string{"receive": "imap+starttls://a.example.test:143", "send": "smtp+starttls://b.example.test:2465"}
 	if got := savedAddresses(t, store); !maps.Equal(got, want) || m.fail != "" {
 		t.Fatalf("saved %v, fail %q, want %v", got, m.fail, want)
@@ -135,7 +135,7 @@ func TestServiceFormRefusesAddresses(t *testing.T) {
 		enterAddress(t, m, "receive", addrHost, "a.example.test")
 		enterAddress(t, m, "send", addrHost, "b.example.test")
 		enterAddress(t, m, "receive", c.part, c.value)
-		press(t, m, "f2")
+		press(t, m, "ctrl+s")
 		row := addressField(t, m, "receive", c.part)
 		problems := strings.Join(m.fieldProblems(row), " ")
 		if !strings.Contains(problems, c.want) || strings.Contains(problems+m.fail+m.said(), marker) ||
@@ -323,19 +323,19 @@ func TestGuidedSetupWithAddresses(t *testing.T) {
 	typeText(t, m, "mail")
 	enterAddress(t, m, "receive", addrHost, "imaps://a.example.test")
 	enterAddress(t, m, "send", addrHost, "b.example.test")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepService || len(m.fieldProblems(addressField(t, m, "receive", addrHost))) == 0 {
 		t.Fatalf("step %d, fail %q, want the address refused at its row", m.wizard.step, m.fail)
 	}
 	enterAddress(t, m, "receive", addrHost, "a.example.test")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	press(t, m, "tab")
 	typeText(t, m, "reader")
 	focusField(t, m, "token")
 	typeText(t, m, canaryID)
 	focusField(t, m, storageLabel)
 	selectChoice(t, m, storageKeyring)
-	press(t, m, "f2", "f2", "f2")
+	press(t, m, "ctrl+s", "ctrl+s", "ctrl+s")
 	if m.wizard.step != stepSummary {
 		t.Fatalf("step %d, fail %q, want the summary", m.wizard.step, m.fail)
 	}
@@ -346,7 +346,7 @@ func TestGuidedSetupWithAddresses(t *testing.T) {
 			t.Errorf("summary lacks %q:\n%s", want, view)
 		}
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	want := map[string]string{"receive": "imaps://a.example.test:993", "send": "smtps://b.example.test:465"}
 	if got := savedAddresses(t, store); !maps.Equal(got, want) {
 		t.Fatalf("saved %v, fail %q, want %v", got, m.fail, want)
@@ -490,7 +490,7 @@ func TestTheConnectionFormNamesAnAddressChangedMeanwhile(t *testing.T) {
 	mustNoError(t, err)
 	cfg.Services["mail"].Addresses["send"] = "smtps://b.example.test:465"
 	mustNoError(t, w.store.Save(cfg))
-	pump(t, w.m, "f2")
+	pump(t, w.m, "ctrl+s")
 	if after, err := w.store.Load(); err != nil || after.Connections["second"].Service != "" {
 		t.Fatalf("the first save wrote over the change: %v", err)
 	}
@@ -513,7 +513,7 @@ func TestGuidedSetupKeepsNamingTheAddresses(t *testing.T) {
 	mustNoError(t, err)
 	cfg.Services["mail"].Addresses["send"] = "smtps://b.example.test:465"
 	mustNoError(t, w.store.Save(cfg))
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	mustNoError(t, m.reloadConfig())
 	if m.wizard.step <= stepService || !strings.Contains(shownView(m), "b.example.test:465") {
 		t.Errorf("step %d does not name the changed address:\n%s", m.wizard.step, shownView(m))
@@ -528,7 +528,7 @@ func TestTheCredentialStepNamesTheRecipientInSight(t *testing.T) {
 	m.screen = screenNav
 	press(t, m, "g")
 	press(t, m, "enter", "down", "enter")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepCredential {
 		t.Fatalf("step %d, want the credential", m.wizard.step)
 	}
@@ -556,7 +556,7 @@ func TestASavedConnectionIsApprovedForItsAddresses(t *testing.T) {
 	w := mailDeviceWorld(t, d)
 	pressNew(t, w.m)
 	typeText(t, w.m, "second")
-	pump(t, w.m, "f2")
+	pump(t, w.m, "ctrl+s")
 	cfg, err := w.store.Load()
 	mustNoError(t, err)
 	if !isApproved(t, w.dir, certTrustPassphrase, cfg, "second") {
@@ -771,7 +771,7 @@ func TestSavingFromATargetListOpenedBeforeAReloadSavesNothing(t *testing.T) {
 	m.targetList.all = []string{"g/a"}
 	changeWiki(t, m)
 	mustNoError(t, m.reloadConfig())
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	cfg, err := m.store.Load()
 	mustNoError(t, err)
 	if len(cfg.Connections["lst"].TargetValues()) != 0 || m.screen != screenForm ||
@@ -795,7 +795,7 @@ func TestSavingFromAPathListOpenedBeforeAReloadSavesNothing(t *testing.T) {
 		addPath(t, m, dir)
 		changeWiki(t, m)
 		mustNoError(t, m.reloadConfig())
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		cfg, err := m.store.Load()
 		mustNoError(t, err)
 		if len(cfg.Connections) != 0 || m.screen != screenForm || !strings.Contains(m.fail, "changed outside this editor") {

@@ -506,8 +506,8 @@ func TestStartOverFitsTheSmallestTerminal(t *testing.T) {
 			view := m.render()
 			assertViewFits(t, view, minimumWidth, minimumHeight)
 			for _, label := range labels {
-				if !strings.Contains(glued(screenText(m)), glued(tr(hintLabelID(label)))) {
-					t.Errorf("the view does not show %q:\n%s", tr(hintLabelID(label)), ansi.Strip(view))
+				if !answersWith(m, tr(hintLabelID(label))) {
+					t.Errorf("the view does not offer %q:\n%s", tr(hintLabelID(label)), ansi.Strip(view))
 				}
 			}
 		}

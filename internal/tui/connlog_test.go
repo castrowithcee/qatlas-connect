@@ -76,7 +76,7 @@ func TestEditorLogsOneEntryPerChangedConnection(t *testing.T) {
 	openEntryForm(t, m, sectionConnections, "wiki")
 	focusField(t, m, "description")
 	typeText(t, m, "audit")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	entries = connectionEntries(t, path)
 	if len(entries) != 2 {
 		t.Fatalf("changing logged %d entries in total, want 2", len(entries))
@@ -116,7 +116,7 @@ func TestAConflictLogsNoConnectionChange(t *testing.T) {
 	selectChoice(t, m, "reader")
 
 	foreignWriters[0].write(t, store, "theirs")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if !strings.Contains(m.fail, "changed outside this editor") {
 		t.Fatalf("fail = %q, want a conflict", m.fail)
 	}
@@ -185,7 +185,7 @@ func TestALogFailureWarningIsRedactedInTheStatusLine(t *testing.T) {
 func TestGuidedSetupLogsTheNewConnection(t *testing.T) {
 	m, _, path, _, _ := newStoreModel(t)
 	walkSetup(t, m, stepSummary)
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" || m.wizard.saved == "" {
 		t.Fatalf("save failed: %q", m.fail)
 	}
@@ -202,7 +202,7 @@ func TestAFailedSetupSaveLogsNothing(t *testing.T) {
 	if err := os.MkdirAll(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.wizard.saved != "" {
 		t.Fatalf("the save did not fail")
 	}
@@ -243,7 +243,7 @@ func TestServiceChangeLogsTheConnectionsItReaches(t *testing.T) {
 	focusField(t, m, "base url")
 	clearField(t, m)
 	typeText(t, m, "https://moved.example.invalid")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("editor reported %q", m.fail)
 	}
@@ -260,7 +260,7 @@ func TestServiceChangeLogsTheConnectionsItReaches(t *testing.T) {
 	// A description of the service reaches no scope: nothing is logged.
 	before = len(connectionEntries(t, path))
 	openEntryForm(t, m, sectionServices, "wiki")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if got := len(connectionEntries(t, path)); got != before {
 		t.Errorf("an unchanged service logged %d entries", got-before)
 	}

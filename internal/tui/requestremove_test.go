@@ -191,12 +191,12 @@ func TestRequestRemoveInGerman(t *testing.T) {
 	useLanguage(t, i18n.German)
 	w.onRequest()
 	view := flatText(w.m.render())
-	for _, want := range []string{"Anfrage, Tools aus reader zu entfernen", "ablehnen", "annehmen"} {
+	for _, want := range []string{"Anfrage, Tools aus reader zu entfernen", "Ablehnen", "Annehmen"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the German detail lacks %q:\n%s", want, view)
 		}
 	}
-	if strings.Contains(view, "blockieren") {
+	if strings.Contains(strings.ToLower(view), "blockieren") {
 		t.Errorf("the German key line offers blocking:\n%s", view)
 	}
 	press(t, w.m, "y")

@@ -31,8 +31,8 @@ func (w *requestWorld) walkRequestSetup(rename string) {
 	if w.m.wizard == nil || w.m.wizard.step != stepService || w.m.wizard.create == nil {
 		w.t.Fatalf("accepting did not open the setup past its provider: wizard %+v, screen %v, fail %q", w.m.wizard, w.m.screen, w.m.fail)
 	}
-	press(w.t, w.m, "f2") // service: the configured one
-	press(w.t, w.m, "f2") // credential: the configured one
+	press(w.t, w.m, "ctrl+s") // service: the configured one
+	press(w.t, w.m, "ctrl+s") // credential: the configured one
 	if got := w.m.fieldValue("name"); got != w.m.wizard.create.Name {
 		w.t.Fatalf("the name row = %q, want the requested %q", got, w.m.wizard.create.Name)
 	}
@@ -40,7 +40,7 @@ func (w *requestWorld) walkRequestSetup(rename string) {
 		clearField(w.t, w.m)
 		typeText(w.t, w.m, rename)
 	}
-	press(w.t, w.m, "f2") // scope
+	press(w.t, w.m, "ctrl+s") // scope
 	if w.m.fail != "" || w.m.wizard.step != stepEffects {
 		w.t.Fatalf("scope did not advance: step %d, fail %q", w.m.wizard.step, w.m.fail)
 	}
@@ -84,7 +84,7 @@ func TestRequestCreateDetailInGerman(t *testing.T) {
 	useLanguage(t, i18n.German)
 	w.onRequest()
 	view := flatText(w.m.render())
-	for _, want := range []string{"Anfrage, die Connection wiki-admin anzulegen", "gewünschter Name", "Gewünschte Tools: 1", "annehmen", "ablehnen"} {
+	for _, want := range []string{"Anfrage, die Connection wiki-admin anzulegen", "gewünschter Name", "Gewünschte Tools: 1", "Annehmen", "Ablehnen"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the German detail lacks %q:\n%s", want, view)
 		}
@@ -129,8 +129,8 @@ func TestRequestCreateAcceptOpensTheSetupPrefilledAndSavingClosesIt(t *testing.T
 				t.Fatalf("connection %q exists before saving", name)
 			}
 		}
-		press(t, w.m, "f2") // rights -> summary
-		pump(t, w.m, "f2")  // save
+		press(t, w.m, "ctrl+s") // rights -> summary
+		pump(t, w.m, "ctrl+s")  // save
 		saved := "wiki-admin"
 		if rename != "" {
 			saved = rename
@@ -193,7 +193,7 @@ func TestSetupFromARequestFillsTheTargets(t *testing.T) {
 	w.m.startSetupFromRequest("req", manage.ConnectionPrefill{
 		Provider: "wiki", Name: "wiki-admin", Targets: []string{"space-a", "space-b"}, Tools: []string{"wiki.pages.get"},
 	})
-	press(t, w.m, "f2", "f2")
+	press(t, w.m, "ctrl+s", "ctrl+s")
 	row := targetRowOf(w.m.fields)
 	if row == nil || !slices.Equal(row.entries, []string{"space-a", "space-b"}) {
 		t.Errorf("target row = %+v", row)

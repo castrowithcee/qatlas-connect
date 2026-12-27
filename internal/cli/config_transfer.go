@@ -150,6 +150,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 		},
 		RunE: func(c *cobra.Command, args []string) error {
 			yes, _ := c.Flags().GetBool("yes")
+			confirm, _ := c.Flags().GetBool("confirm")
 			mode, err := manage.ParseImportMode(modeText)
 			if err != nil {
 				return newSyntaxError(err)
@@ -182,7 +183,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			// A structured document only reaches stdout at the end, so a person asked to confirm reads the
 			// plan on stderr instead.
 			planOut := out
-			if structured && !dryRun && !yes {
+			if structured && !dryRun && (!yes || !confirm) {
 				planOut = c.ErrOrStderr()
 			}
 			writeImportPlan(planOut, opts, plan, store, overSSH)
@@ -200,7 +201,7 @@ func newConfigImportCommand(opts *Options, reg *capability.Registry) *cobra.Comm
 			if hasSecrets {
 				question += fmt.Sprintf("; secrets of %d credentials go to the %s", len(plan.SecretRoles), store)
 			}
-			confirmed, err := confirmChange(opts, gate, yes, question+")?")
+			confirmed, err := confirmChange(gate, question+")?")
 			if err != nil {
 				return err
 			}

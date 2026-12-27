@@ -223,7 +223,7 @@ func (m *Model) rowKeyLeft(key tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// kitFormAct runs what the kit form answered a key or a click with: F2 saves from any row and back leaves,
+// kitFormAct runs what the kit form answered a key or a click with: ctrl+s saves from any row and back leaves,
 // both with every question the keys ask; in the guided setup they go to the next and the previous step.
 // Enter on a list row opens its editor.
 func (m *Model) kitFormAct(act action) tea.Cmd {

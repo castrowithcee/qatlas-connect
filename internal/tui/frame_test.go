@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,22 +52,23 @@ func headerLine(m *Model) string { return drawnFrame(m)[0] }
 func tabLine(m *Model) string    { return drawnFrame(m)[1] }
 func subTabLine(m *Model) string { return drawnFrame(m)[2] }
 
-// footerText is the key lines of the footer without the rule above them.
+// footerText is what the frame says about the screen: the buttons of the action bar, each behind the key of its
+// action, and the text of the footer.
 func footerText(m *Model) string {
 	lines := drawnFrame(m)
 	footer := lines[m.top+m.height:]
 	if len(footer) > 1 && strings.Trim(ansi.Strip(footer[0]), "─-") == "" {
 		footer = footer[1:]
 	}
-	return strings.Join(footer, "\n")
+	return strings.Join(append([]string{buttonText(barButtons(m))}, footer...), "\n")
 }
 
-// footerRows is the number of rows below the workspace, which the footer takes: the rule and one or two lines.
+// footerRows is the number of rows below the workspace, which the footer takes: none where every key is a button.
 func footerRows(m *Model) int { return m.termHeight - m.top - m.height }
 
-// The footer takes the last line of the screen, or the last two, at every size and in every vault state, and
-// it names the help key; the workspace takes the rows between the frame's lines.
-func TestFooterIsTheLastLineAtEverySize(t *testing.T) {
+// The action bar under the tab line has a help button at every size and in every vault state; the workspace takes
+// the rows between it and the footer.
+func TestTheActionBarHasHelpAtEverySize(t *testing.T) {
 	sizes := []struct{ width, height int }{{minimumWidth, minimumHeight}, {79, 24}, {150, 42}}
 	for _, vc := range vaultCases(t) {
 		for _, size := range sizes {
@@ -81,12 +83,11 @@ func TestFooterIsTheLastLineAtEverySize(t *testing.T) {
 					if len(lines) != size.height {
 						t.Fatalf("view has %d lines, want %d:\n%s", len(lines), size.height, view)
 					}
-					rows := footerRows(m)
-					if rows < 1 || rows > 3 {
+					if rows := footerRows(m); rows > 3 {
 						t.Fatalf("the footer takes %d rows", rows)
 					}
-					if foot := strings.Join(lines[len(lines)-rows:], "\n"); !namesHelp(foot) {
-						t.Errorf("the footer %q does not name the help key:\n%s", foot, view)
+					if !hasButton(m, actHelp, "help") {
+						t.Errorf("the action bar %q has no help button:\n%s", buttonText(barButtons(m)), view)
 					}
 				})
 			}
@@ -146,7 +147,7 @@ func TestHeaderNamesEveryStateAndTheHeightFollows(t *testing.T) {
 				if !strings.Contains(header, "Qatlas") {
 					t.Errorf("header %q lacks the name", header)
 				}
-				if rows := footerRows(m); rows < 1 || rows > 3 {
+				if rows := footerRows(m); rows > 3 {
 					t.Errorf("workspace height %d leaves %d rows for the footer", m.height, rows)
 				}
 			})
@@ -175,43 +176,37 @@ func TestHeaderNamesEveryStateAndTheHeightFollows(t *testing.T) {
 			}
 			view := unlocked.render()
 			lines := strings.Split(view, "\n")
-			if rows := footerRows(unlocked); len(lines) != 30 || rows < 1 || rows > 3 || !namesHelp(strings.Join(lines[30-rows:], "\n")) {
-				t.Errorf("width %d, %s: the footer is not at the end:\n%s", width, step.name, view)
+			if rows := footerRows(unlocked); len(lines) != 30 || rows > 3 || !hasButton(unlocked, actHelp, "help") {
+				t.Errorf("width %d, %s: the frame does not fit or lacks its help button:\n%s", width, step.name, view)
 			}
 		}
 		unlocked.RefreshAdminTimeout()
 	}
 }
 
-// The footer takes a second row before it gives up groups, then gives them up navigation first, never the
-// help key, and never exceeds the width.
-func TestFooterGivesUpGroupsByRankAndKeepsHelp(t *testing.T) {
+// A narrow action bar gives up buttons from the end of their order, navigation is none of them, and the way to all
+// actions and the help stay.
+func TestTheActionBarGivesUpButtonsByRankAndKeepsHelp(t *testing.T) {
 	m, _, _ := newModel(t)
 	text := "{up}/{down} move · {enter} edit · {new} new · {filter} filter · {back} back · {command} cmds · {help} help · {quit} quit"
-	for width := 120; width >= 8; width-- {
+	order := []string{"edit", "back", "new", "filter", "cmds", "quit"}
+	for width := 120; width >= minimumWidth; width-- {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
 		spec := m.spec
 		spec.Footer = m.keyHints(text)
-		view, _ := m.kitFrame().Render(styles.Styles, spec)
-		lines := strings.Split(ansi.Strip(view), "\n")
-		foot := strings.Join(lines[len(lines)-2:], "\n")
-		for _, line := range lines[len(lines)-2:] {
-			if w := lipgloss.Width(line); w > width {
-				t.Fatalf("width %d: footer is %d cells: %q", width, w, line)
+		view, targets := m.kitFrame().Render(styles.Styles, spec)
+		assertViewFits(t, view, width, 30)
+		var labels []string
+		for _, b := range buttonsIn(view, targets, spec.Input) {
+			if b.Rect.Y == m.top-1 {
+				labels = append(labels, b.label)
 			}
 		}
-		if !namesHelp(foot) {
-			t.Fatalf("width %d: footer %q lost the help key", width, foot)
+		if len(labels) < 2 || !slices.Equal(labels[len(labels)-2:], []string{"actions", "help"}) {
+			t.Fatalf("width %d: the bar %q lost the actions or the help", width, labels)
 		}
-		if strings.Contains(foot, "↑/↓ move") {
-			for _, group := range []string{"enter edit", "n new", "f filter", "esc back", ": cmds", "q quit"} {
-				if !strings.Contains(foot, group) {
-					t.Errorf("width %d: footer %q keeps navigation and gave up %q", width, foot, group)
-				}
-			}
-		}
-		if width == 40 && !strings.Contains(foot, "esc back") {
-			t.Errorf("40 cells: footer %q lost esc back", foot)
+		if own := labels[:len(labels)-2]; len(own) == 0 || !slices.Equal(own, order[:len(own)]) {
+			t.Errorf("width %d: the bar shows %q, want the first of %q", width, own, order)
 		}
 	}
 }
@@ -232,8 +227,8 @@ func TestStatusAndErrorStayVisible(t *testing.T) {
 		if flat := flatText(view); !strings.Contains(flat, "something failed") {
 			t.Errorf("%dx%d: the error is gone:\n%s", size.width, size.height, view)
 		}
-		if lines := strings.Split(view, "\n"); !namesHelp(strings.Join(lines[len(lines)-footerRows(m):], "\n")) {
-			t.Errorf("%dx%d: the footer is gone under the error:\n%s", size.width, size.height, view)
+		if !hasButton(m, actHelp, "help") {
+			t.Errorf("%dx%d: the action bar is gone beside the error:\n%s", size.width, size.height, view)
 		}
 	}
 }
@@ -252,8 +247,8 @@ func hasColour(text string) bool {
 	return false
 }
 
-// Without colour the header, the tab line and the footer read as text: the active tab stays marked, the
-// vault state keeps its word, and the keys keep their names.
+// Without colour the header, the tab line and the action bar read as text: the active tab stays marked, the
+// vault state keeps its word, and the buttons keep their labels.
 func TestFrameReadsWithoutColour(t *testing.T) {
 	before := currentProfile()
 	prior := styles
@@ -266,8 +261,8 @@ func TestFrameReadsWithoutColour(t *testing.T) {
 	m.section, m.screen = sectionServices, screenList
 	view := m.render()
 	lines := strings.Split(view, "\n")
-	header, tabs, footer := lines[0], lines[1], strings.Join(lines[len(lines)-footerRows(m):], "\n")
-	for name, line := range map[string]string{"header": header, "tab line": tabs, "footer": footer} {
+	header, tabs, bar := lines[0], lines[1], lines[m.top-1]
+	for name, line := range map[string]string{"header": header, "tab line": tabs, "action bar": bar} {
 		if hasColour(line) {
 			t.Errorf("%s carries a colour under NO_COLOR: %q", name, line)
 		}
@@ -281,8 +276,8 @@ func TestFrameReadsWithoutColour(t *testing.T) {
 		t.Errorf("tab line %q does not mark the active tab", tabs)
 	}
 	// The list of services is empty, so its search key, which stands in the filter bar of the list, is left out.
-	if plain := ansi.Strip(footer); !strings.Contains(plain, "? help") || !strings.Contains(plain, "k actions") || !strings.Contains(plain, "n new") || strings.Contains(plain, "/ search") {
-		t.Errorf("footer %q lacks its keys", footer)
+	if plain := ansi.Strip(bar); !strings.Contains(plain, " help ") || !strings.Contains(plain, " actions ") || !strings.Contains(plain, " new ") || strings.Contains(plain, " search ") {
+		t.Errorf("the action bar %q lacks its buttons", bar)
 	}
 	if !strings.Contains(ansi.Strip(header), "●") {
 		t.Errorf("header %q has no status mark", header)

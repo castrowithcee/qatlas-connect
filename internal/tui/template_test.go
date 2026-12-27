@@ -123,7 +123,7 @@ func TestDuplicateServiceFromTheList(t *testing.T) {
 			t.Errorf("the copied form does not show %q:\n%s", want, view)
 		}
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving the copy reported %q", m.fail)
 	}
@@ -165,7 +165,7 @@ func TestDuplicateCredentialCopiesNoSecret(t *testing.T) {
 	if view := screenOf(m); !strings.Contains(view, "never a secret value") || strings.Contains(view, "canary-") {
 		t.Errorf("the copied credential form must say no value is copied and show none:\n%s", view)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving the copy reported %q", m.fail)
 	}
@@ -209,7 +209,7 @@ func TestDuplicateConnectionKeepsToolsAndPaths(t *testing.T) {
 	}
 	clearField(t, m)
 	typeText(t, m, "kunde-b")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving the copy reported %q", m.fail)
 	}
@@ -249,7 +249,7 @@ func TestDuplicateSavesOnlyInAnAdminSession(t *testing.T) {
 	if m.screen != screenForm {
 		t.Fatalf("C: screen %v, want the form; opening a copy is reading", m.screen)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth {
 		t.Fatalf("saving the copy: screen %v, want the admin dialog", m.screen)
 	}
@@ -358,7 +358,7 @@ func TestDuplicateTokenTakesVorbilderAndFutureExpiry(t *testing.T) {
 		t.Errorf("form = %q %q %q, want kunde-a-copy, personal, 2099-12-01", m.fieldValue("name"),
 			m.fieldValue(vorbilderLabel), m.fieldValue(expiresLabel))
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("creating the copy reported %q", m.fail)
 	}
@@ -406,18 +406,18 @@ func TestSetupStartsFromAnExistingConnection(t *testing.T) {
 	if m.wizard.provider != "bookstack" || m.fieldValue("service") != "wiki" {
 		t.Fatalf("provider %q service %q, want bookstack and wiki", m.wizard.provider, m.fieldValue("service"))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepCredential || m.fieldValue("credential") != "reader" {
 		t.Fatalf("step %d credential %q fail %q, want reader", m.wizard.step, m.fieldValue("credential"), m.fail)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepScope || m.fieldValue("name") != "github-ops-copy" ||
 		m.fieldValue("description") != "wiki for customer A" ||
 		!slices.Equal(targetEntries(m.fields), []string{"book/12"}) {
 		t.Fatalf("scope step: name %q description %q targets %v", m.fieldValue("name"),
 			m.fieldValue("description"), targetEntries(m.fields))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.wizard.step != stepEffects {
 		t.Fatalf("step %d fail %q, want permissions", m.wizard.step, m.fail)
 	}
@@ -426,11 +426,11 @@ func TestSetupStartsFromAnExistingConnection(t *testing.T) {
 		t.Fatalf("permissions %q tools mode %q tools %q, want those of the original (no recommended profile)",
 			m.fieldValue(effectsLabel), m.fieldValue(accessLabel), m.fieldValue(toolListLabel))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenSummary {
 		t.Fatalf("screen %v fail %q, want the summary", m.screen, m.fail)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" || m.wizard == nil || m.wizard.saved != "github-ops-copy" {
 		t.Fatalf("saving failed: fail %q", m.fail)
 	}
@@ -460,19 +460,19 @@ func TestTemplateScreensFitANarrowTerminal(t *testing.T) {
 
 	press(t, m, "g")
 	view := screenOf(m)
-	assertViewFits(t, view, 60, 30)
+	assertViewFits(t, m.render(), 60, 30)
 	if !strings.Contains(view, "from existing") || !strings.Contains(view, "esc cancel") {
 		t.Errorf("the narrow question is incomplete:\n%s", view)
 	}
 	press(t, m, "down", "enter")
 	view = screenOf(m)
-	assertViewFits(t, view, 60, 30)
+	assertViewFits(t, m.render(), 60, 30)
 	if !strings.Contains(view, "github-ops") {
 		t.Errorf("the narrow picker does not list the connection:\n%s", view)
 	}
 	press(t, m, "enter")
 	view = screenOf(m)
-	assertViewFits(t, view, 60, 30)
+	assertViewFits(t, m.render(), 60, 30)
 	if m.wizard == nil || m.wizard.template != "github-ops" {
 		t.Errorf("the narrow picker did not start the setup from github-ops:\n%s", view)
 	}

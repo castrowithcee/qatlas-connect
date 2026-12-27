@@ -45,7 +45,7 @@ func TestSavingACredentialLeavesADerivedProviderOut(t *testing.T) {
 	}
 	focusField(t, m, "token-id")
 	typeText(t, m, "2")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	cfg, err := loadTestConfig(t, path)
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestSavingACredentialKeepsTheChosenProvider(t *testing.T) {
 	if m.formState() == before {
 		t.Error("choosing the derived provider is no change to save")
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	cfg, err := loadTestConfig(t, path)
 	if err != nil {
 		t.Fatal(err)

@@ -23,7 +23,7 @@ func TestTheFormKeepsTemporaryToolsAndACopyHasNone(t *testing.T) {
 
 	m.screen = screenList
 	selectRow(m, "wiki")
-	pump(t, m, "C", "f2")
+	pump(t, m, "C", "ctrl+s")
 	if copied, ok := savedConfig(t, path).Connections["wiki-copy"]; m.fail != "" || !ok || copied.TemporaryTools != nil {
 		t.Errorf("copy = %+v, %v, %s, want one without temporary tools", copied, ok, m.fail)
 	}

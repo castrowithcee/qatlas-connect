@@ -43,7 +43,7 @@ func TestAProviderWithoutTargetsSavesWithoutThem(t *testing.T) {
 	}
 	// Discarding the typed target leaves the list; the connection itself is still open.
 	press(t, m, "esc", "d")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if !hasConnection(t, path, reg, "search") {
 		t.Fatalf("the connection was not saved: error %q\n%s", m.fail, screenOf(m))
 	}

@@ -106,11 +106,12 @@ var keyTable = slices.Concat(kit.StandardActions(), suggestedActions(), detailAc
 	row(actTest, kit.LevelLetter, tKeyHelpTest, "t"),
 	row(actWrite, kit.LevelLetter, tKeyHelpWrite, "W"),
 
-	// The control keys of text lines and F8 of the payload form. None can be rebound to a global action.
+	// The control keys of text lines and the function keys of single screens. None can be rebound to a global
+	// action.
 	row(actRemoveField, kit.LevelCtrl, tKeyHelpRemoveField, "f8"),
 	secondWayOf(row(actSuggestPrev, kit.LevelCtrl, tKeyHelpSuggestPrev, "ctrl+p"), actUp),
 	secondWayOf(row(actSuggestNext, kit.LevelCtrl, tKeyHelpSuggestNext, "ctrl+n"), actDown),
-	row(actNextKind, kit.LevelCtrl, tKeyHelpNextKind, "ctrl+y"),
+	row(actNextKind, kit.LevelCtrl, tKeyHelpNextKind, "f6"),
 
 	row(actUp, kit.LevelMove, tKeyHelpUp, "up"),
 	row(actDown, kit.LevelMove, tKeyHelpDown, "down"),

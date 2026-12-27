@@ -22,6 +22,7 @@ Die Übersicht zählt deine Connections, Services, Credentials, Agent-Tokens, An
 ## Zurechtfinden
 
 - {left} und {right} wählen auf der Reiterzeile einen Bereich. {area} öffnet einen direkt.
+- Die Leiste oben auf einem Bildschirm hat eine Schaltfläche für das, was du dort tun kannst. Die übrigen und ihre Tasten stehen unter {keys}.
 - Mit der Maus markiert ein Klick eine Zeile, ein Doppelklick öffnet sie. Eine Zeile der Übersicht öffnet schon ein Klick.
 - Ein geändertes Formular und jeder neue Eintrag haben unten eine Leiste zum Speichern mit {save} oder Verwerfen mit {back}.
 - Eine Meldung unten rechts verschwindet von selbst oder mit einem Klick. Fehler und Warnungen bleiben bis zur nächsten Aktion.

@@ -1,6 +1,7 @@
 [1m🌐 Qatlas Connect[m  [2m1.2.3[m                                                                                                   [1m●[m vault unlocked  [2madmin off[m
   [2m 🏠 Overview [m [2m 📚 Library [m [2m 🔗 Connections [m [1;7m[📈 Activity][m [2m 🔑 Access [m [2m 🔧 Settings [m                                                                 
 [2m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+[7m open [m[7m•[m[7m summary [m[7m•[m[7m search [m[7m•[m[7m cmds [m[7m•[m[7m quit [m[7m                                                                                               [m[7m actions [m[7m•[m[7m help [m
 [1mLogs[m                                                                                                                                                  
                                                                                                                                                       
 ╔═[1m[m═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
@@ -12,7 +13,7 @@
 ║   [2m? unverified[m  [2m2026-02-07 10:52+00[m  [2mMCP[m  -       bookstack.pages.update  wiki-main       [1mok[m               [2m-[m      314ms                          ▐ ║
 ║   [2m? unverified[m  [2m2026-02-07 12:05+00[m  [2mMCP[m  -       seatable.rows.list      tables-ops      [1mok[m               [2m-[m      345ms                          ▐ ║
 ║   [2m? unverified[m  [2m2026-02-07 14:18+00[m  [2mCLI[m  -       bookstack.pages.list    wiki-main       [1mok[m               [2m-[m      376ms                          ▐ ║
-║   [2m? unverified[m  [2m2026-02-07 16:31+00[m  [2mMCP[m  -       nextcloud.files.list    cloud-files     [1mok[m               [2m-[m      407ms                          ▐ ║
+║   [2m? unverified[m  [2m2026-02-07 16:31+00[m  [2mMCP[m  -       nextcloud.files.list    cloud-files     [1mok[m               [2m-[m      407ms                          [2m▕[m ║
 ║   [2m? unverified[m  [2m2026-02-07 08:44+00[m  [2mMCP[m  -       todoist.tasks.create    tasks-personal  [1mok[m               [2m-[m       38ms                          [2m▕[m ║
 ║   [2m? unverified[m  [2m2026-02-07 10:57+00[m  [2mCLI[m  -       github.issues.list      code-planning   [1mnot-found[m        [2m-[m       69ms                          [2m▕[m ║
 ║   [2m? unverified[m  [2m2026-02-08 08:38+00[m  [2mMCP[m  -       nextcloud.files.upload  cloud-files     [1mnot-found[m        [2m-[m      266ms                          [2m▕[m ║
@@ -36,7 +37,6 @@
 ║   [2m? unverified[m  [2m2026-02-11 10:48+00[m  [2mCLI[m  -       bookstack.pages.update  wiki-main       [1mok[m               [2m-[m      246ms                          [2m▕[m ║
 ║   [2m? unverified[m  [2m2026-02-11 12:01+00[m  [2mMCP[m  -       seatable.rows.list      tables-ops      [1mok[m               [2m-[m      277ms                          [2m▕[m ║
 ║   [2m? unverified[m  [2m2026-02-11 14:14+00[m  [2mMCP[m  -       bookstack.pages.list    wiki-main       [1mnot-found[m        [2m-[m      308ms                          [2m▕[m ║
-║   [2m? unverified[m  [2m2026-02-11 16:27+00[m  [2mCLI[m  -       nextcloud.files.list    cloud-files     [1mok[m               [2m-[m      339ms                          [2m▕[m ║
 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
 [2m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
-[7m  [m[1;7menter[m[7m open  [m [7m  [m[1;7ms[m[7m summary  [m [7m  [m[1;7mM[m[7m MCP sessions  [m [7m  [m[1;7m/[m[7m search  [m [7m  [m[1;7m1-6[m[7m section  [m [7m  [m[1;7mesc[m[7m back  [m [7m  [m[1;7m:[m[7m cmds  [m [7m  [m[1;7m?[m[7m help  [m [7m  [m[1;7mq[m[7m quit  [m [7m  [m[1;7mk[m[7m actions  [m         [2m1/180[m
+                                                                                                                                                 [2m1/180[m

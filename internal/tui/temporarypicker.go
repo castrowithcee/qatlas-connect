@@ -31,8 +31,8 @@ type durationModal struct{ listModal }
 func temporaryListSpec() kittui.ListSpec {
 	return kittui.ListSpec{Columns: toolColumns(true), Keys: listKeys(""), Search: kittui.SearchAsTyped, Wrap: true,
 		Empty: tPickNoValue, NoGroup: tToolGroupNotRegistered, Title: listTitle, CloseOutside: true,
-		Buttons: []kittui.FormButton{{Action: actEnter, Label: hintLabelID("{enter} choose"), Primary: true},
-			{Action: actSave, Label: hintLabelID("{save} keep")}, {Action: actBack, Label: hintLabelID("{back} cancel")}}}
+		Buttons: []kittui.FormButton{{Action: actBack, Label: hintLabelID("{back} cancel")},
+			{Action: actSave, Label: hintLabelID("{save} keep")}, {Action: actEnter, Label: hintLabelID("{enter} choose"), Primary: true}}}
 }
 
 // temporaryChoices are the tools of the provider, then the running entries that cover none of them.

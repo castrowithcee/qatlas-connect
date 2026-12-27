@@ -188,7 +188,7 @@ func TestPayloadFormShowsProblemUnderItsRow(t *testing.T) {
 	h := newPayloadHarness(t, false)
 	h.startPayload(t, "bad name", storageKeyring, "")
 	h.addField(t, "pin", "zq9-valid-value")
-	h.press(t, "f2")
+	h.press(t, "ctrl+s")
 
 	if h.m.fail != "1 problem; nothing was saved" || h.m.screen != screenForm {
 		t.Fatalf("status = %q, screen %v", h.m.fail, h.m.screen)

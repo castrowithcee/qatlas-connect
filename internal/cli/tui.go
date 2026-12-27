@@ -83,11 +83,12 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"value.\n\n" +
 			"Nothing unsaved is dropped silently, and one question asks about all of it: a changed form, a\n" +
 			"changed list of targets or paths, a target or path typed but not yet taken, a half-built target,\n" +
-			"a multiple choice with changed ticks, and an unfinished guided setup. F2 saves through the same\n" +
+			"a multiple choice with changed ticks, and an unfinished guided setup. ctrl+s saves through the same\n" +
 			"checks as on the screen itself and goes on only when that succeeds (in the guided setup it goes\n" +
 			"on to the next step instead), d discards what the screen holds, and esc keeps editing with every\n" +
-			"input intact. Unchanged input closes at once. ctrl+c quits at once, and asks the same question\n" +
-			"when something unsaved would be lost; d then discards it and quits. A single-line dialog, such as\n" +
+			"input intact. Unchanged input closes at once. ctrl+c hands selected text to the clipboard, does\n" +
+			"nothing else while text is typed, and elsewhere quits at once, asking the same question when\n" +
+			"something unsaved would be lost; d then discards it and quits. A single-line dialog, such as\n" +
 			"a passphrase, a secret, a search, or the date of the Logs, is closed by esc without a question.\n\n" +
 			"Focus and state read without colour. The active section is in brackets, and > in front of the\n" +
 			"tab line says it has the focus; the selected entry or field is marked >. A connection test reports [ok] or [failed], other messages\n" +
@@ -181,7 +182,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"default, or off; it applies at once: a click marks a row or does what its key does, a double click\n" +
 			"opens the row, the wheel scrolls, a drag over the help, an explanation, a dialog, or a list copies its text, and elsewhere, with it on, text is\n" +
 			"selected with Shift held, in macOS Terminal with fn, in iTerm2 with Option, in VS Code on macOS with\n" +
-			"Option-click). They are chosen from lists and saved with F2, with\n" +
+			"Option-click). They are chosen from lists and saved with ctrl+s, with\n" +
 			"no admin session. General also binds the keys of save, help, command line, lock, and info (info may\n" +
 			"take a second key besides i): enter on a row, then press the new key; a taken key, ctrl+c, esc, tab,\n" +
 			"a digit, a letter, or a character for save, lock, or the extra info key is refused with its\n" +
@@ -204,7 +205,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"question asks whether to delete credentials.yaml, kept on no. The form also edits\n" +
 			"the vault's idle timeout, maximum unlock time (off by default), admin session timeout, and log\n" +
 			"retention, editable while the vault is\n" +
-			"unlocked and saved with F2 into the encrypted vault as settings.age, never into config.yaml, like\n" +
+			"unlocked and saved with ctrl+s into the encrypted vault as settings.age, never into config.yaml, like\n" +
 			"'qconnect vault settings'; the admin session timeout sets how long this window's own admin session\n" +
 			"above stays open (see the read-only paragraph further up), 0s asking for the passphrase on every\n" +
 			"managing action instead.\n\n" +
@@ -228,7 +229,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"or one of the values the shown days hold. f or tab moves the focus into the bar, tab runs through\n" +
 			"its fields, left/right change a value, and enter opens the list of values with a search; enter on\n" +
 			"the date opens a form that takes one date, or from and to, as YYYY-MM-DD, where enter opens a\n" +
-			"calendar and F2 applies. A terminal too narrow for the bar shows a Filter (n) button that opens\n" +
+			"calendar and ctrl+s applies. A terminal too narrow for the bar shows a Filter (n) button that opens\n" +
 			"every field. / searches the text of the rows, enter keeps the search, and esc clears it. The table\n" +
 			"shows status, time, way, client, tool, connection, result, and duration, leaving out the\n" +
 			"duration, then the connection, then the client where the terminal is narrow; enter opens every\n" +
@@ -292,10 +293,10 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"the form shows how many tools are ticked and their effects.\n\n" +
 			"The targets row of a connection, in its form and in the scope step of the guided setup alike,\n" +
 			"holds a list. enter or / opens it: a adds a target, enter edits the selected one, and\n" +
-			"d removes it after asking. F2 keeps the list and saves the connection in one step, taking a\n" +
+			"d removes it after asking. ctrl+s keeps the list and saves the connection in one step, taking a\n" +
 			"target that is still being typed first; in the guided setup it goes on to the next step instead,\n" +
 			"since the setup saves only from its summary. esc closes an unchanged list; after a change, or with\n" +
-			"a target typed but not taken, it asks the question above, and F2 then keeps the list and saves.\n\n" +
+			"a target typed but not taken, it asks the question above, and ctrl+s then keeps the list and saves.\n\n" +
 			"a opens a menu whenever there is more to offer than typing: the targets other connections of the\n" +
 			"same service use, marked with those connections, and for a provider that names kinds of targets,\n" +
 			"such as GitHub's repository, project, and owner, a builder for a new one. Typing filters the menu,\n" +
@@ -304,7 +305,7 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"number, suggests the values the same service already uses there, offers * as all, and writes the\n" +
 			"usual path such as repos/OWNER/REPO; esc steps back one part, and on the first part leaves the\n" +
 			"builder after the question above. * is never selected when a step opens, so a pattern is added\n" +
-			"only when it is chosen with enter or typed. F2 takes a typed line, or a typed value that completes\n" +
+			"only when it is chosen with enter or typed. ctrl+s takes a typed line, or a typed value that completes\n" +
 			"a build, never a row that is merely selected, and says what is missing otherwise. Every target,\n" +
 			"however it was added, is checked by the provider when it is taken; a refused one stays typed with\n" +
 			"the reason, and one the list holds already is refused. enter on a target edits it as typed text.\n\n" +
@@ -316,14 +317,14 @@ func newTUICommand(opts *Options, reg *capability.Registry, buildVersion string)
 			"The paths row of a connection form holds the directories the connection is bound to, each\n" +
 			"absolute or starting with ~/; without paths the connection applies in every project. The row\n" +
 			"opens its list like the targets row, with the same keys: a adds a path, enter or e edits the\n" +
-			"selected one, d removes it after asking, F2 keeps the list and saves the connection, and\n" +
+			"selected one, d removes it after asking, ctrl+s keeps the list and saves the connection, and\n" +
 			"esc asks before it drops a changed list or a typed path. While a path is typed, tab takes the\n" +
 			"suggested directory and up/down switch between several; only directories are suggested, and with nothing\n" +
 			"typed the directory the TUI was started in. A path that does not exist yet is taken as typed,\n" +
 			"and qconnect config validate warns about it.\n\n" +
 			"enter on a text row goes on to the next row, and on the last one does nothing; it never saves.\n" +
-			"F2 saves the form from every row, or goes on to the next step of the guided setup; the summary of\n" +
-			"the guided setup saves with F2 too. The hint under the focused row stands in full, wrapped.\n\n" +
+			"ctrl+s saves the form from every row, or goes on to the next step of the guided setup; the summary of\n" +
+			"the guided setup saves with ctrl+s too. The hint under the focused row stands in full, wrapped.\n\n" +
 			"A connection's access row decides between by effect and selected tools, and only the row of the\n" +
 			"chosen mode is shown and saved. By effect offers every tool of the ticked effects, and also a tool\n" +
 			"a later version adds; a tool marked listed only, such as a high-risk administration tool, is never\n" +

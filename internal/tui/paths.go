@@ -15,7 +15,7 @@ import (
 )
 
 // The path list of a connection is edited in a screen of its own, opened from its row like the target list:
-// a adds a path, enter or e edits the selected one, and d removes it after asking. F2 keeps the list and
+// a adds a path, enter or e edits the selected one, and d removes it after asking. ctrl+s keeps the list and
 // saves the form in one step, from every state of the screen, the typed path included. esc is one level back:
 // it closes an unchanged list, cancels an unchanged entry, and asks about a changed list or a typed entry,
 // so no change is dropped silently.
@@ -85,10 +85,10 @@ func (m *Model) openPaths() {
 	m.clearMessages()
 }
 
-// savePaths is F2 on the path list: it takes what is typed, keeps the list and saves the form, unless the
+// savePaths is ctrl+s on the path list: it takes what is typed, keeps the list and saves the form, unless the
 // file changed since the list was opened, which leads back to the form instead.
 func (m *Model) savePaths() tea.Cmd {
-	// F2 saves from every state of the list, the way it does from every row of the form. A typed path is
+	// ctrl+s saves from every state of the list, the way it does from every row of the form. A typed path is
 	// taken first; one the rules refuse stays typed with the reason, and nothing is saved.
 	if m.pathEdit >= 0 {
 		m.takePath()
@@ -227,7 +227,7 @@ func (m *Model) pathRemoveAsk() ask {
 		answers: yesNo("{yes} remove", "{no}/{back} keep"), keep: actNo, danger: actYes, save: true}
 }
 
-// answerPathRemove answers the remove question: y takes the path out of the list, n and esc keep it, and F2
+// answerPathRemove answers the remove question: y takes the path out of the list, n and esc keep it, and ctrl+s
 // keeps it and saves as from the list.
 func (m *Model) answerPathRemove(act action) tea.Cmd {
 	switch act {
@@ -335,7 +335,7 @@ func (m *Model) pathAsk() ask {
 			{Action: actBack, Label: hintLabelID("{back} cancel entry")}}}
 }
 
-// answerPath answers the dialog of the typed path: enter takes it into the list, F2 takes it and saves as from
+// answerPath answers the dialog of the typed path: enter takes it into the list, ctrl+s takes it and saves as from
 // the list, and esc cancels the entry, asking first once something was typed. A path the rules refuse stays
 // typed with the reason.
 func (m *Model) answerPath(act action) tea.Cmd {

@@ -106,7 +106,7 @@ func newUpdateCommand(opts *Options, reg *capability.Registry, buildVersion stri
 				result, err = updater.Check(c.Context())
 				if err == nil && !check && result.UpdateAvailable {
 					var confirmed bool
-					confirmed, err = confirmUpdate(c, opts, gate, yes, selfupdate.Question(result.Latest))
+					confirmed, err = confirmUpdate(c, gate, selfupdate.Question(result.Latest))
 					if confirmed {
 						result, err = replaceProgram(c, opts, updater, func(client *selfupdate.Client) (selfupdate.Result, error) {
 							return client.Update(c.Context())
@@ -175,7 +175,7 @@ func updateTo(c *cobra.Command, opts *Options, reg *capability.Registry, updater
 	if !yes && (opts.Agent || !checkInteractive()) {
 		return selfupdate.Result{}, &UsageError{errors.New(refusal)}
 	}
-	confirmed, err := confirmUpdate(c, opts, gate, yes, selfupdate.TargetQuestion(target.Version, target.Prerelease, target.Older))
+	confirmed, err := confirmUpdate(c, gate, selfupdate.TargetQuestion(target.Version, target.Prerelease, target.Older))
 	switch {
 	case err != nil:
 		return selfupdate.Result{}, err
@@ -419,8 +419,8 @@ func (r *vaultReplacement) finish() string {
 
 // confirmUpdate asks whether to install a release, naming in effects what that does to running processes, and
 // says so where the answer is no.
-func confirmUpdate(c *cobra.Command, opts *Options, gate *cobracli.Gate, yes bool, effects string) (bool, error) {
-	confirmed, err := confirmChange(opts, gate, yes, effects+"\nContinue?")
+func confirmUpdate(c *cobra.Command, gate *cobracli.Gate, effects string) (bool, error) {
+	confirmed, err := confirmChange(gate, effects+"\nContinue?")
 	if err == nil && !confirmed {
 		fmt.Fprintln(c.ErrOrStderr(), "qconnect: update cancelled, nothing was changed")
 	}

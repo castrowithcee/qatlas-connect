@@ -158,8 +158,7 @@ func revokeConsent(c *cobra.Command, opts *Options, reg *capability.Registry, na
 	if err != nil {
 		return err
 	}
-	yes, _ := c.Flags().GetBool("yes")
-	confirmed, err := confirmChange(opts, gate, yes, fmt.Sprintf("revoke the consent of %s?", name))
+	confirmed, err := confirmChange(gate, fmt.Sprintf("revoke the consent of %s?", name))
 	if err != nil {
 		return err
 	}

@@ -209,7 +209,7 @@ func TestImportCreateWritesOnlyAfterThePreview(t *testing.T) {
 	v.wantImportStep(importPreview)
 	view := screenOf(m)
 	for _, want := range []string{"Import preview", "mode      create", "create    connections docs", "(id ", "services wiki",
-		"credentials reader", "3 to create, 0 to replace, 0 to skip", "F2 write"} {
+		"credentials reader", "3 to create, 0 to replace, 0 to skip", "ctrl+s write"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the preview does not show %q:\n%s", want, view)
 		}
@@ -225,7 +225,7 @@ func TestImportCreateWritesOnlyAfterThePreview(t *testing.T) {
 	if importedConnection(t, m, "docs") {
 		t.Fatal("enter on the preview wrote")
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importResult)
 	v.wantContains("Import written", "created 3, replaced 0, skipped 0")
 	if !importedConnection(t, m, "docs") {
@@ -273,7 +273,7 @@ func TestImportModesAgainstATargetThatHasTheNames(t *testing.T) {
 		if importedConnection(t, m, "docs") {
 			t.Fatal("the preview wrote")
 		}
-		v.pump("f2")
+		v.pump("ctrl+s")
 		v.wantImportStep(importResult)
 		if svc, _ := importedService(t, m, "wiki"); svc.BaseURL != "https://target.example.invalid" || !importedConnection(t, m, "docs") {
 			t.Fatalf("merge result: service %+v, connection docs %v; want the target's service kept and the connection added",
@@ -292,7 +292,7 @@ func TestImportModesAgainstATargetThatHasTheNames(t *testing.T) {
 		if svc, _ := importedService(t, m, "wiki"); svc.BaseURL != "https://target.example.invalid" {
 			t.Fatal("the preview wrote")
 		}
-		v.pump("f2")
+		v.pump("ctrl+s")
 		v.wantImportStep(importResult)
 		if svc, _ := importedService(t, m, "wiki"); svc.BaseURL != "https://wiki.example.invalid" {
 			t.Fatalf("service = %+v, want the file's", svc)
@@ -304,7 +304,7 @@ func TestImportModesAgainstATargetThatHasTheNames(t *testing.T) {
 		m := v.m
 		v.startImport("")
 		v.typePath(path)
-		v.pump("enter", "enter", "f2", "enter")
+		v.pump("enter", "enter", "ctrl+s", "enter")
 		// The file is now in the target, so merge has nothing to add.
 		if m.screen != screenList || !importedConnection(t, m, "docs") {
 			t.Fatalf("the first import did not finish: screen %v fail %q", m.screen, m.fail)
@@ -314,11 +314,11 @@ func TestImportModesAgainstATargetThatHasTheNames(t *testing.T) {
 		v.pump("enter", "down", "enter")
 		v.wantImportStep(importPreview)
 		v.wantContains("nothing to import")
-		if strings.Contains(screenOf(m), "F2 write") {
-			t.Error("the footer offers F2 although there is nothing to write")
+		if strings.Contains(screenOf(m), "ctrl+s write") {
+			t.Error("the footer offers ctrl+s although there is nothing to write")
 		}
 		before, _, _ := m.svc.Load()
-		v.pump("f2")
+		v.pump("ctrl+s")
 		after, _, _ := m.svc.Load()
 		if m.fail == "" || m.imp.step != importPreview || len(before.Connections) != len(after.Connections) {
 			t.Fatalf("f2 with nothing to import = step %v fail %q", m.imp.step, m.fail)
@@ -359,7 +359,7 @@ func TestImportEncryptedFileAsksTheExportPassphrase(t *testing.T) {
 	if strings.Contains(screenOf(m), "warning   the file holds secrets in plain text") {
 		t.Error("an encrypted file is warned about as plain text")
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importResult)
 	v.wantContains("secrets   written to the keyring for: reader")
 	if !importedConnection(t, m, "docs") {
@@ -390,7 +390,7 @@ func TestImportUnencryptedSecretsWarnAndOfferToDeleteTheFile(t *testing.T) {
 			v.startImport("")
 			v.importTo(importPreview, path, false, 0)
 			v.wantContains("warning   the file holds secrets in plain text; its secrets go to the keyring")
-			v.pump("f2")
+			v.pump("ctrl+s")
 			v.wantImportStep(importResult)
 			if _, err := os.Stat(path); err != nil {
 				t.Fatalf("the file is gone before the question: %v", err)
@@ -398,7 +398,7 @@ func TestImportUnencryptedSecretsWarnAndOfferToDeleteTheFile(t *testing.T) {
 			v.pump("enter")
 			v.wantImportStep(importDelete)
 			v.wantContains("which holds secrets in plain text?", "y delete the file")
-			v.pump("enter", "f2", " ")
+			v.pump("enter", "ctrl+s", " ")
 			v.wantImportStep(importDelete)
 			if _, err := os.Stat(path); err != nil {
 				t.Fatalf("a key other than y deleted the file: %v", err)
@@ -425,12 +425,12 @@ func TestImportApprovalQuestion(t *testing.T) {
 		m := v.m
 		v.startImport(testExportVaultPass)
 		v.importTo(importPreview, path, true, 0)
-		v.pump("f2")
+		v.pump("ctrl+s")
 		v.wantImportStep(importResult)
 		v.pump("enter")
 		v.wantImportStep(importApprove)
 		v.wantContains("to approve: docs", "Approve the imported connections now?", "y approve")
-		v.pump("enter", "f2")
+		v.pump("enter", "ctrl+s")
 		v.wantImportStep(importApprove)
 		v.pump("y")
 		v.wantImportStep(importResult)
@@ -449,7 +449,7 @@ func TestImportApprovalQuestion(t *testing.T) {
 			m := v.m
 			v.startImport(testExportVaultPass)
 			v.importTo(importPreview, path, true, 0)
-			v.pump("f2", "enter")
+			v.pump("ctrl+s", "enter")
 			v.wantImportStep(importApprove)
 			v.pump(answer)
 			v.wantImportStep(importResult)
@@ -469,7 +469,7 @@ func TestImportApprovalQuestion(t *testing.T) {
 		v := plainImportTarget(t)
 		v.startImport("")
 		v.importTo(importPreview, importFixture(t, exportWithout), false, 0)
-		v.pump("f2")
+		v.pump("ctrl+s")
 		v.wantContains("new connections need the usual release")
 		v.pump("enter")
 		if v.m.screen != screenList {
@@ -534,17 +534,17 @@ func TestImportEscOnAnEmptyFileQuestionCancelsAtOnce(t *testing.T) {
 	}
 }
 
-func TestImportLeaveQuestionF2GoesOnAndCtrlCHoldsWhileWriting(t *testing.T) {
+func TestImportLeaveQuestionCtrlSGoesOnAndCtrlCHoldsWhileWriting(t *testing.T) {
 	path := importFixture(t, exportWithout)
 	v := plainImportTarget(t)
 	m := v.m
 	v.startImport("")
 	v.typePath(path)
-	v.pump("esc", "f2")
+	v.pump("esc", "ctrl+s")
 	v.wantImportStep(importMode)
 	v.pump("enter", "ctrl+c")
 	if m.screen != screenLeave || !m.leaveQuit || !strings.Contains(screenOf(m), "d discard and quit") ||
-		!strings.Contains(screenOf(m), "F2 write") {
+		!strings.Contains(screenOf(m), "ctrl+s write") {
 		t.Fatalf("ctrl+c on a preview = screen %v, want the question that quits:\n%s", m.screen, screenOf(m))
 	}
 	v.pump("esc")
@@ -560,25 +560,25 @@ func TestImportLeaveQuestionF2GoesOnAndCtrlCHoldsWhileWriting(t *testing.T) {
 		t.Fatalf("ctrl+c while reading = screen %v, want it held", m.screen)
 	}
 	m.imp.working = ""
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importResult)
 	if m.unsaved() {
 		t.Error("a written import counts as unsaved")
 	}
 }
 
-func TestImportF2GoesOnLikeEnterAndEnterDoesNotWrite(t *testing.T) {
+func TestImportCtrlSGoesOnLikeEnterAndEnterDoesNotWrite(t *testing.T) {
 	path := importFixture(t, exportEncrypted)
 	v := plainImportTarget(t)
 	m := v.m
 	v.startImport("")
 	v.typePath(path)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importPassphrase)
 	v.type_(testExportPass)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importMode)
-	v.pump("down", "f2")
+	v.pump("down", "ctrl+s")
 	v.wantImportStep(importPreview)
 	v.wantContains("mode      merge")
 	v.pump("enter")
@@ -586,9 +586,9 @@ func TestImportF2GoesOnLikeEnterAndEnterDoesNotWrite(t *testing.T) {
 	if importedConnection(t, m, "docs") {
 		t.Fatal("enter wrote")
 	}
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importResult)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.screen != screenList || m.imp != nil {
 		t.Fatalf("f2 on the result = screen %v, want the list", m.screen)
 	}
@@ -623,7 +623,7 @@ func TestImportNeedsTheAdminSession(t *testing.T) {
 		v.startImport(testExportVaultPass)
 		v.importTo(importPreview, path, false, 0)
 		m.endAdminSession()
-		v.pump("f2")
+		v.pump("ctrl+s")
 		if m.screen != screenAdminAuth {
 			t.Fatalf("f2 without a session = screen %v, want the admin dialog", m.screen)
 		}
@@ -632,7 +632,7 @@ func TestImportNeedsTheAdminSession(t *testing.T) {
 		}
 		v.pump("esc")
 		v.wantImportStep(importPreview)
-		v.pump("f2")
+		v.pump("ctrl+s")
 		v.type_(testExportVaultPass)
 		v.pump("enter")
 		v.wantImportStep(importResult)
@@ -652,7 +652,7 @@ func TestImportConflictWritesNothingAndPlansAgain(t *testing.T) {
 	other := newTestConfig(t)
 	mustNoError(t, other.SetService("other", config.Service{Provider: "bookstack", BaseURL: "https://other.example.invalid"}))
 	mustNoError(t, m.store.Save(other))
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importMode)
 	if !strings.Contains(m.fail, "nothing was written") || !strings.Contains(m.fail, "plan the import again") {
 		t.Fatalf("fail = %q, want nothing written and plan again", m.fail)
@@ -660,7 +660,7 @@ func TestImportConflictWritesNothingAndPlansAgain(t *testing.T) {
 	if importedConnection(t, m, "docs") {
 		t.Fatal("a conflicting import wrote")
 	}
-	v.pump("enter", "f2")
+	v.pump("enter", "ctrl+s")
 	v.wantImportStep(importResult)
 	if !importedConnection(t, m, "docs") {
 		t.Fatal("planning again did not write")
@@ -686,7 +686,7 @@ func TestImportOffersAVaultPassphraseForTheFirstSecret(t *testing.T) {
 	v.startImport("")
 	v.importTo(importPreview, path, true, 0)
 	v.wantContains("its secrets go to the vault")
-	v.pump("f2")
+	v.pump("ctrl+s")
 	if m.screen != screenVaultOffer {
 		t.Fatalf("f2 = screen %v fail %q, want the vault passphrase offer", m.screen, m.fail)
 	}
@@ -702,7 +702,7 @@ func TestImportOffersAVaultPassphraseForTheFirstSecret(t *testing.T) {
 	}
 	v.pump("esc")
 	v.wantImportStep(importPreview)
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.type_("first-vault-pass")
 	v.pump("enter")
 	v.type_("first-vault-pass")
@@ -766,7 +766,7 @@ func TestImportFooterNamesHelpAndCommandsOnlyWhereTheyWork(t *testing.T) {
 		m := v.m
 		v.startImport(testExportVaultPass)
 		v.importTo(importPreview, plain, false, 0)
-		v.pump("f2")
+		v.pump("ctrl+s")
 		for _, step := range []importStep{importResult, importApprove, importDelete} {
 			v.wantImportStep(step)
 			if view := screenOf(m); !strings.Contains(view, "? help") || !strings.Contains(view, ": cmds") || !m.helpReachable() {
@@ -797,7 +797,7 @@ func TestImportViewsNeverShowASecretOrAPassphrase(t *testing.T) {
 			v.type_(testExportPass)
 			v.pump("enter")
 		}
-		v.pump("enter", "down", "up", "f2")
+		v.pump("enter", "down", "up", "ctrl+s")
 		for i := 0; i < 4 && m.imp != nil; i++ {
 			v.pump("y")
 			v.pump("enter")

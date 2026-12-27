@@ -53,13 +53,13 @@ var firstSecretRoutes = map[string]func(t *testing.T, dir string) *Model{
 		h := &payloadHarness{m: newVaultModel(t, dir, newTestConfig(t))}
 		h.startPayload(t, "billing", storageVault, "login")
 		h.addField(t, "username", canaryPayload)
-		h.press(t, "f2")
+		h.press(t, "ctrl+s")
 		return h.m
 	},
 	"setup": func(t *testing.T, dir string) *Model {
 		m := newVaultModel(t, dir, newTestConfig(t))
 		walkSetup(t, m, stepSummary)
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		return m
 	},
 	"migration": func(t *testing.T, dir string) *Model {
@@ -82,7 +82,7 @@ var firstSecretRoutes = map[string]func(t *testing.T, dir string) *Model{
 		v := &exportViews{t: t, m: m}
 		v.startImport("")
 		v.importTo(importPreview, path, true, 0)
-		v.pump("f2")
+		v.pump("ctrl+s")
 		return m
 	},
 }

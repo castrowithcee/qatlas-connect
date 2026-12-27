@@ -34,7 +34,7 @@ func TestPayloadFieldsNamedLikeRowsKeepTheirValues(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Fatalf("the rows hold %v, want %v", got, want)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if cred, ok := m.cfg.Credentials["smtp"]; !ok || len(cred.Fields) != len(want) || cred.Description != "" {
 		t.Errorf("saved %+v (screen %v, fail %q)", cred, m.screen, m.fail)
 	}

@@ -38,16 +38,16 @@ func rebind(t *testing.T, a action, key string) {
 
 func TestDefaultKeymapKeepsTheKnownKeys(t *testing.T) {
 	want := map[action]string{
-		actInfo: "i", actSave: "f2", actHelp: "?", actCommand: ":", actLock: "ctrl+l", actBack: "esc", actDelete: "d",
+		actInfo: "i", actSave: "ctrl+s", actHelp: "?", actCommand: ":", actLock: "ctrl+l", actBack: "esc", actDelete: "delete",
 		actForceQuit: "ctrl+c", actUp: "up", actDown: "down", actLeft: "left", actRight: "right", actHome: "home",
 		actEnd: "end", actPageUp: "pgup", actPageDown: "pgdown", actNext: "tab", actPrev: "shift+tab",
 		actActions: "k", actActionsF4: "f4",
 		actTopicNext: "tab", actTopicPrev: "shift+tab", actOutline: "o",
 		actEnter: "enter", actSpace: "space", actSearch: "/", actQuit: "q", actYes: "y", actNo: "n", actDiscard: "d",
-		actSetup: "g", actCopy: "c", actNew: "n", actApproveAll: "Y", actEdit: "e", actRename: "r", actReveal: "V",
+		actSetup: "g", actCopy: "c", actNew: "n", actApproveAll: "Y", actEdit: "e", actRename: "f2", actReveal: "V",
 		actSummary: "s", actFilter: "f", actRevert: "B", actSessions: "M", actLogs: "l", actClone: "C",
 		actTest: "t", actUpdate: "U", actWrite: "W", actDecline: "x", actBlock: "b", actTickAll: "a",
-		actRemoveField: "f8", actSuggestPrev: "ctrl+p", actSuggestNext: "ctrl+n", actNextKind: "ctrl+y",
+		actRemoveField: "f8", actSuggestPrev: "ctrl+p", actSuggestNext: "ctrl+n", actNextKind: "f6",
 		actReload: "R", actArea: "1", actMenu: "m", action(kit.ActionHelpF9): "f9",
 		kit.ActionLogWrap: "w", kit.ActionLogNextMatch: "]", kit.ActionLogPrevMatch: "[", kit.ActionTextNumbers: "#",
 	}
@@ -62,7 +62,7 @@ func TestDefaultKeymapKeepsTheKnownKeys(t *testing.T) {
 	if !keyIs(tea.KeyPressMsg{Code: 'i', Text: "i"}, actInfo) || keyIs(tea.KeyPressMsg{}, actInfo) {
 		t.Error("the info action does not match exactly its key")
 	}
-	if keyLabel(actSave) != "F2" || keyLabel(actHelp) != "?" {
+	if keyLabel(actSave) != "ctrl+s" || keyLabel(actHelp) != "?" {
 		t.Errorf("labels = %q, %q", keyLabel(actSave), keyLabel(actHelp))
 	}
 }
@@ -74,10 +74,11 @@ func TestRebindingChangesFooterAndDispatchTogether(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 
-	view := m.render()
-	if !strings.Contains(flatText(view), "F3 cmds ctrl+x help") || strings.Contains(view, "? help") || strings.Contains(view, ": cmds") {
-		t.Fatalf("the footer does not follow the keymap:\n%s", view)
+	press(t, m, "k")
+	if view := flatText(m.render()); !strings.Contains(view, "F3 ") || !strings.Contains(view, "ctrl+x/F9 ") || strings.Contains(view, " ?/F9") {
+		t.Fatalf("the action overview does not follow the keymap:\n%s", view)
 	}
+	press(t, m, "esc")
 	press(t, m, "?")
 	if helpOpen(m) {
 		t.Fatal("the old help key still opens the help")
@@ -104,10 +105,9 @@ func TestRebindingChangesFooterAndDispatchTogether(t *testing.T) {
 	}
 
 	press(t, m, "2", "n")
-	if view := m.render(); !strings.Contains(view, "F7 save") || strings.Contains(view, "F2 save") {
-		t.Fatalf("the form footer does not follow the save key:\n%s", view)
+	for _, old := range []string{"f2", "ctrl+s"} {
+		press(t, m, old)
 	}
-	m.Update(tea.KeyPressMsg{Code: tea.KeyF2})
 	if m.fail != "" || m.said() != "" {
 		t.Fatalf("the old save key still saves: fail %q status %q", m.fail, m.said())
 	}
@@ -124,7 +124,7 @@ func TestFooterTextsNameGlobalKeysOnlyByPlaceholder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	banned := []string{"? help", ": cmds", "F2 save", "F2 next", "F2 write", "F2 or enter", "esc back", "esc cancel", "esc close", "esc leave", "n/esc"}
+	banned := []string{"? help", ": cmds", "ctrl+s save", "ctrl+s next", "ctrl+s write", "ctrl+s or enter", "esc back", "esc cancel", "esc close", "esc leave", "n/esc"}
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") || f == "keymap.go" {
 			continue
@@ -153,17 +153,17 @@ func TestKeyTableIsValidAndRebindingKeepsItValid(t *testing.T) {
 	if _, err := newKeymap(keyTable); err != nil {
 		t.Fatal(err)
 	}
-	// d is both delete and, in a question, discard; n is both new and, in a question, no: different levels.
-	if tableKey(actDelete) != tableKey(actDiscard) || actDelete == actDiscard || tableKey(actNew) != tableKey(actNo) || actNew == actNo {
+	// d is the second way of delete and, in a question, discard; n is both new and, in a question, no: different levels.
+	if deletes := keymap.Keys(actDelete); deletes[len(deletes)-1] != tableKey(actDiscard) || actDelete == actDiscard || tableKey(actNew) != tableKey(actNo) || actNew == actNo {
 		t.Error("delete and discard, new and no should share a key on different levels")
 	}
 	// A swap of two keys is valid as a whole, a collision is refused as a whole.
-	applyKeys(map[action]string{actInfo: "f3", actSave: "f7", actHelp: "ctrl+x", actCommand: "f6", actLock: "ctrl+]"})
-	if keyLabel(actCommand) != "F6" || keyLabel(actHelp) != "ctrl+x" || keyLabel(actLock) != "ctrl+]" || keyLabel(actSave) != "F7" {
+	applyKeys(map[action]string{actInfo: "f3", actSave: "f7", actHelp: "ctrl+x", actCommand: "f13", actLock: "ctrl+]"})
+	if keyLabel(actCommand) != "F13" || keyLabel(actHelp) != "ctrl+x" || keyLabel(actLock) != "ctrl+]" || keyLabel(actSave) != "F7" {
 		t.Errorf("the swapped keys are not in force: %s %s %s %s", keyLabel(actCommand), keyLabel(actHelp), keyLabel(actLock), keyLabel(actSave))
 	}
 	applyKeys(map[action]string{actSave: "f7", actLock: "f7"})
-	if keyLabel(actSave) != "F2" || keyLabel(actLock) != "ctrl+l" {
+	if keyLabel(actSave) != "ctrl+s" || keyLabel(actLock) != "ctrl+l" {
 		t.Errorf("two actions on one key were taken: %s %s", keyLabel(actSave), keyLabel(actLock))
 	}
 }
@@ -173,8 +173,8 @@ func TestKeyTableIsValidAndRebindingKeepsItValid(t *testing.T) {
 func TestCheckRefusesReservedStandardKeys(t *testing.T) {
 	keepKeys(t)
 	refused := map[action][]string{
-		actSave:    {"ctrl+l"},
-		actHelp:    {"f2", ":", "ctrl+l"},
+		actSave:    {"ctrl+l", "delete"},
+		actHelp:    {"f2", ":", "ctrl+l", "ctrl+s"},
 		actCommand: {"f2", "?", "ctrl+l"},
 		actLock:    {"f2"},
 		actInfo:    {"f2", "ctrl+l"},
@@ -189,8 +189,11 @@ func TestCheckRefusesReservedStandardKeys(t *testing.T) {
 	if _, err := keymap.CheckBinding(actInfo, "f3", nil); err != nil {
 		t.Errorf("Check(info, f3) = %v", err)
 	}
-	if _, err := keymap.CheckBinding(actSave, "f7", nil); err != nil {
-		t.Errorf("Check(save, f7) = %v", err)
+	// F2 was the key of save: who bound it to save keeps it.
+	for _, k := range []string{"f7", "f2"} {
+		if _, err := keymap.CheckBinding(actSave, k, nil); err != nil {
+			t.Errorf("Check(save, %s) = %v", k, err)
+		}
 	}
 	for _, k := range []string{"ctrl+]", "ctrl+\\"} {
 		if _, err := keymap.CheckBinding(actLock, k, nil); err != nil {
@@ -203,18 +206,18 @@ func TestCheckRefusesReservedStandardKeys(t *testing.T) {
 func TestLoadKeepsValidKeysBesideAReservedOne(t *testing.T) {
 	keepKeys(t)
 	path := filepath.Join(t.TempDir(), kitprefs.FileName)
-	if err := os.WriteFile(path, []byte("keys:\n  command: ctrl+l\n  lock: f6\n  info: f3\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("keys:\n  command: ctrl+l\n  lock: f13\n  info: f3\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	prefs, warnings := kitprefs.Load(path, PrefsSchema())
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "keys.command") {
 		t.Fatalf("warnings = %v", warnings)
 	}
-	if _, own := prefs.Keys[actCommand]; own || prefs.Keys[actLock] != "f6" || prefs.Keys[actInfo] != "f3" {
+	if _, own := prefs.Keys[actCommand]; own || prefs.Keys[actLock] != "f13" || prefs.Keys[actInfo] != "f3" {
 		t.Errorf("keys = %+v", prefs.Keys)
 	}
 	applyKeys(prefs.Keys)
-	if keyLabel(actCommand) != ":" || keyLabel(actLock) != "F6" {
+	if keyLabel(actCommand) != ":" || keyLabel(actLock) != "F13" {
 		t.Errorf("the loaded keys are not in force: %s %s", keyLabel(actCommand), keyLabel(actLock))
 	}
 	if err := os.WriteFile(path, []byte("keys:\n  info: f3\n  save: f7\n"), 0o600); err != nil {
@@ -273,6 +276,9 @@ func TestCheckRefusesTheKeysOfTheTable(t *testing.T) {
 				// A table space is spelled "space", the rules know it as " ".
 				if k == "space" {
 					k = " "
+				}
+				if k == "f2" && name == actSave {
+					continue // the key save had, which who bound it keeps
 				}
 				if k == " " && name == actInfo {
 					// CheckBinding trims a space to "", which the info action takes as "no second key".
@@ -421,6 +427,7 @@ func TestPaletteShortcutsFollowTheKeymap(t *testing.T) {
 		if line == "" {
 			t.Fatalf("palette lacks %q:\n%s", name, view)
 		}
+		_, line, _ = strings.Cut(line, "║") // the frame of the palette, beside which the screen goes on
 		if strings.Contains(line, "(") {
 			t.Errorf("the description names a key: %q", line)
 		}
@@ -457,14 +464,12 @@ func TestFooterNamesFixedKeysFromTheTable(t *testing.T) {
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
 	m.screen, m.section, m.navZone = screenNav, sectionOverview, optionBar(false)
-	foot := flatText(m.render())
-	for _, want := range []string{"Z quit", "1-6 open"} {
-		if !strings.Contains(foot, want) {
-			t.Errorf("the footer lacks %q:\n%s", want, foot)
-		}
+	if foot := flatText(footerText(m)); !strings.Contains(foot, "Z quit") {
+		t.Errorf("no button quits with the bound key: %s", foot)
 	}
-	if strings.Contains(foot, "q quit") {
-		t.Errorf("the footer still names the old quit key:\n%s", foot)
+	press(t, m, "k")
+	if view := flatText(m.render()); !strings.Contains(view, "1-6 ") {
+		t.Errorf("the action overview does not name the digits of the areas:\n%s", view)
 	}
 	if got := keyLabel(actUp) + "/" + keyLabel(actDown); got != "ctrl+x/↓" {
 		t.Errorf("label = %q", got)
@@ -479,17 +484,17 @@ func TestFooterNamesFixedKeysFromTheTable(t *testing.T) {
 
 // The footer names the action overview through the binding in force.
 func TestFooterNamesTheBoundActionsKey(t *testing.T) {
-	rebind(t, actActions, "f6")
+	rebind(t, actActions, "f3")
 	m, _, _ := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	if foot := ansi.Strip(footerText(m)); !strings.Contains(foot, "F6 actions") || strings.Contains(foot, "k actions") {
+	if foot := ansi.Strip(footerText(m)); !strings.Contains(foot, "F3 actions") || strings.Contains(foot, "k actions") {
 		t.Errorf("footer = %q", foot)
 	}
 }
 
 // Every key a click on a footer group may send is read from the same names the footer draws.
 func TestFooterButtonsReadKeyNamesFromTheTable(t *testing.T) {
-	for name, code := range map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab, "F2": tea.KeyF2, "F8": tea.KeyF8} {
+	for name, code := range map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab, "F6": tea.KeyF6, "F8": tea.KeyF8} {
 		if k, ok := keyPress(name); !ok || k.Code != code {
 			t.Errorf("keyPress(%q) = %v, %v", name, k, ok)
 		}

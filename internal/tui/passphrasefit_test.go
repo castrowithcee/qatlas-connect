@@ -2,14 +2,13 @@ package tui
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/castrowithcee/qatlas-connect/internal/manage"
-
-	"github.com/castrowithcee/qatlas-kit/i18n"
 )
 
 // Every masked passphrase dialog stays usable at the smallest supported size, with the vault header on its
@@ -44,12 +43,8 @@ func TestPassphraseDialogsFitMinimumSize(t *testing.T) {
 					t.Fatalf("resize hint at %dx%d:\n%s", minimumWidth, minimumHeight, view)
 				}
 				assertViewFits(t, view, minimumWidth, minimumHeight)
-				esc := "esc cancel"
-				if uiLang == i18n.German {
-					esc = "esc abbre" // the one line footer cuts the word
-				}
-				if !strings.Contains(view, esc) {
-					t.Errorf("view lacks the esc hint %q:\n%s", esc, view)
+				if !slices.ContainsFunc(answers(m), func(b button) bool { return b.Action == actBack }) {
+					t.Errorf("the view has no button to cancel:\n%s", view)
 				}
 			})
 		})
@@ -83,12 +78,8 @@ func TestTransferPassphraseDialogsFitMinimumSize(t *testing.T) {
 					t.Fatalf("resize hint at %dx%d:\n%s", minimumWidth, minimumHeight, view)
 				}
 				assertViewFits(t, view, minimumWidth, minimumHeight)
-				back := "esc back"
-				if uiLang == i18n.German {
-					back = "esc zurück"
-				}
-				if !strings.Contains(view, back) {
-					t.Errorf("view lacks the esc hint %q:\n%s", back, view)
+				if !slices.ContainsFunc(answers(m), func(b button) bool { return b.Action == actBack }) {
+					t.Errorf("the view has no button to go back:\n%s", view)
 				}
 			})
 		})

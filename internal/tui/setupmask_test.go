@@ -34,7 +34,7 @@ func TestSetupShowsAReusedServiceBaseURLWithoutItsCredentials(t *testing.T) {
 		hint := f.hint + "\n" + f.detail
 		for m.screen != screenSummary {
 			before := m.wizard.step
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			if m.wizard.step == before && m.screen != screenSummary {
 				t.Fatalf("the setup stays on step %d:\n%s", before, screenOf(m))
 			}

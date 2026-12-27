@@ -82,7 +82,7 @@ func TestBuiltinThemesSurviveSaveAndReload(t *testing.T) {
 			for i := 0; i < target; i++ {
 				stepChoice(t, m, 1)
 			}
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			if m.fail != "" || !strings.HasPrefix(m.said(), "Saved") {
 				t.Fatalf("status %q fail %q, want it saved", m.said(), m.fail)
 			}

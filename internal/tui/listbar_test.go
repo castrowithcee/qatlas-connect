@@ -105,7 +105,7 @@ func TestDetailPaneAppearsAtItsMinimumWidth(t *testing.T) {
 		openSectionByName(t, m, sectionConnections)
 		selectRow(m, "tracker-issues")
 		view := screenOf(m)
-		assertViewFits(t, view, c.width, m.termHeight)
+		assertViewFits(t, m.render(), c.width, m.termHeight)
 		if has := strings.Contains(view, "Credential:") && strings.Contains(view, "Base URL:"); has != c.want {
 			t.Errorf("width %d: detail pane shown = %v, want %v:\n%s", c.width, has, c.want, view)
 		}
@@ -195,7 +195,7 @@ func TestFilterBarFitsEveryWidth(t *testing.T) {
 func TestOverviewToConnectionsNarrowDoesNotCrash(t *testing.T) {
 	m := newTableModel(t, 58)
 	openSectionByName(t, m, sectionConnections)
-	assertViewFits(t, screenOf(m), 58, m.termHeight)
+	assertViewFits(t, m.render(), 58, m.termHeight)
 }
 
 // barLineOf is the filter bar of the shown list drawn in width cells, without styles.

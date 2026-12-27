@@ -21,7 +21,7 @@ func TestSavingTheFormKeepsTargetLabels(t *testing.T) {
 	m, path := labelledModel(t)
 	openSectionByName(t, m, sectionConnections)
 	openConnection(t, m, "gh")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -36,7 +36,7 @@ func TestRemovingATargetInTheFormDropsItsLabel(t *testing.T) {
 	openSectionByName(t, m, sectionConnections)
 	openConnection(t, m, "gh")
 	openTargetList(t, m)
-	press(t, m, "d", "y", "f2")
+	press(t, m, "d", "y", "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -57,7 +57,7 @@ func TestDuplicatingAConnectionKeepsTargetLabels(t *testing.T) {
 	}
 	clearField(t, m)
 	typeText(t, m, "gh-copy")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}

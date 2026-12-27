@@ -60,7 +60,8 @@ func TestLetterActionsAreTheAgreedLetters(t *testing.T) {
 	got := map[string]action{}
 	for _, d := range keyTable {
 		if d.Level == kit.LevelLetter {
-			got[d.DefaultKeys[0]] = d.ID
+			// A letter beside a named key, as the r beside F2, stands last.
+			got[d.DefaultKeys[len(d.DefaultKeys)-1]] = d.ID
 		}
 	}
 	for k, a := range want {
@@ -241,10 +242,10 @@ func TestRenameHintLineTakesNoRowAction(t *testing.T) {
 	}
 }
 
-// ctrl+y and ctrl+r belong to the target picker: no binding may take them, whatever the rules of the file say.
+// F6, ctrl+p and ctrl+n belong to a screen of their own: no binding may take them, whatever the rules of the file say.
 func TestPickerControlKeysAreNoBindings(t *testing.T) {
 	keepKeys(t)
-	for _, k := range []string{"ctrl+y", "ctrl+d", "ctrl+p", "ctrl+n"} {
+	for _, k := range []string{"f6", "ctrl+p", "ctrl+n"} {
 		for _, name := range boundActions() {
 			if _, err := keymap.CheckBinding(name, k, nil); err == nil {
 				t.Errorf("Check(%s, %s) accepts a key of a screen", name, k)
@@ -276,9 +277,8 @@ func TestRReloadsThePickerListing(t *testing.T) {
 	}
 }
 
-// The footers of the screens whose keys changed fit the smallest terminal in both languages: the answer keys of
-// the question and the help stay on the line.
-func TestChangedFootersFitTheSmallestTerminalInBothLanguages(t *testing.T) {
+// The action bar fits the smallest terminal in both languages, and the way to every action and the help stay in it.
+func TestTheActionBarFitsTheSmallestTerminalInBothLanguages(t *testing.T) {
 	t.Cleanup(func() { setLanguage(kitprefs.LanguageEnglish) })
 	for _, lang := range []string{kitprefs.LanguageEnglish, kitprefs.LanguageGerman} {
 		setLanguage(lang)
@@ -324,18 +324,10 @@ func TestChangedFootersFitTheSmallestTerminalInBothLanguages(t *testing.T) {
 			m := build()
 			view := m.render()
 			assertViewFits(t, view, minimumWidth, minimumHeight)
-			lines := strings.Split(view, "\n")
-			footer := strings.Join(lines[len(lines)-footerRows(m):], "\n")
-			// The key row has room for the way out alone, the kind question stands as the kit's list in the workspace.
-			want := keyLabel(actHelp)
-			switch name {
-			case "key row":
-				want = keyLabel(actBack)
-			case "kind question":
-				footer, want = strings.Join(lines[len(lines)-2:], "\n"), keyLabel(actEnter)
-			}
-			if !strings.Contains(footer, want) {
-				t.Errorf("%s (%s): the footer lost %q: %q", name, lang, want, footer)
+			for _, a := range []action{actActions, actHelp} {
+				if !slices.ContainsFunc(barButtons(m), func(b button) bool { return b.Action == a }) {
+					t.Errorf("%s (%s): the action bar lost %s: %s", name, lang, a, buttonText(barButtons(m)))
+				}
 			}
 		}
 	}

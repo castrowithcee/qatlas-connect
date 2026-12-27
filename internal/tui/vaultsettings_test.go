@@ -337,7 +337,7 @@ func TestVaultChangePassphrase(t *testing.T) {
 }
 
 // unlockedSettingsModel is a model over an encrypted vault this run holds unlocked, with an admin session
-// already started, so F2 saves without asking for the passphrase.
+// already started, so ctrl+s saves without asking for the passphrase.
 func unlockedSettingsModel(t *testing.T) (*Model, *config.Store) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "qconnect")
@@ -347,7 +347,7 @@ func unlockedSettingsModel(t *testing.T) (*Model, *config.Store) {
 	return m, store
 }
 
-// The idle timeout, the admin timeout, and the log retention are rows of the vault form that save with F2 into
+// The idle timeout, the admin timeout, and the log retention are rows of the vault form that save with ctrl+s into
 // settings.age, all together with the update behaviour, never into config.yaml; a refused value keeps the form
 // open with what was typed and writes nothing.
 func TestVaultSectionSavesSettingsInTheVault(t *testing.T) {
@@ -367,7 +367,7 @@ func TestVaultSectionSavesSettingsInTheVault(t *testing.T) {
 	focusRole(t, m, "idle timeout")
 	clearField(t, m)
 	typeText(t, m, "not a duration")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if !strings.Contains(m.fail, "idle timeout") || m.screen != screenForm ||
 		m.fieldValue("idle timeout") != "not a duration" {
 		t.Fatalf("refused value: fail %q screen %v value %q, want the form kept as typed", m.fail, m.screen,
@@ -385,7 +385,7 @@ func TestVaultSectionSavesSettingsInTheVault(t *testing.T) {
 	focusRole(t, m, "log retention")
 	clearField(t, m)
 	typeText(t, m, "0")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail == "" || m.screen != screenForm {
 		t.Fatalf("a retention of 0 was accepted: fail %q", m.fail)
 	}
@@ -395,7 +395,7 @@ func TestVaultSectionSavesSettingsInTheVault(t *testing.T) {
 
 	clearField(t, m)
 	typeText(t, m, "7")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving valid settings reported %q", m.fail)
 	}
@@ -432,7 +432,7 @@ func TestVaultSectionSavesMaxUnlockInTheVault(t *testing.T) {
 	for _, bad := range []string{"-1h", "never"} {
 		clearField(t, m)
 		typeText(t, m, bad)
-		press(t, m, "f2")
+		press(t, m, "ctrl+s")
 		if m.fail == "" || m.screen != screenForm {
 			t.Fatalf("%q was accepted: fail %q", bad, m.fail)
 		}
@@ -442,7 +442,7 @@ func TestVaultSectionSavesMaxUnlockInTheVault(t *testing.T) {
 	}
 	clearField(t, m)
 	typeText(t, m, "8h")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	got, err := m.secrets.Vault().Settings()
 	want := vault.DefaultSettings()
 	want.MaxUnlock = 8 * time.Hour
@@ -463,7 +463,7 @@ func TestVaultSectionSaveKeepsWhatAnotherWindowStored(t *testing.T) {
 	focusRole(t, m, "log retention")
 	clearField(t, m)
 	typeText(t, m, "7")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 
 	want := other
 	want.RetentionDays = 7
@@ -477,7 +477,7 @@ func TestVaultSectionSaveKeepsWhatAnotherWindowStored(t *testing.T) {
 }
 
 // A settings change is a change like any other: esc asks before it is lost, and saving through that
-// question writes the same settings.age as F2.
+// question writes the same settings.age as ctrl+s.
 func TestVaultSectionLeaveAsksBeforeLosingSettingChanges(t *testing.T) {
 	m, store := unlockedSettingsModel(t)
 	openVaultSection(t, m)
@@ -489,7 +489,7 @@ func TestVaultSectionLeaveAsksBeforeLosingSettingChanges(t *testing.T) {
 	if m.screen != screenLeave {
 		t.Fatalf("esc with an unsaved change = screen %v, want the leave question", m.screen)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving from the leave question reported %q", m.fail)
 	}
@@ -504,7 +504,7 @@ func TestVaultSectionLeaveAsksBeforeLosingSettingChanges(t *testing.T) {
 	}
 }
 
-// Without a proven admin session F2 asks for the passphrase first and writes nothing until it is right.
+// Without a proven admin session ctrl+s asks for the passphrase first and writes nothing until it is right.
 func TestVaultSectionSettingsSaveNeedsTheAdminSession(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "qconnect")
 	mustNoError(t, newTestStore(t, filepath.Join(dir, "config.yaml")).Save(newTestConfig(t)))
@@ -515,9 +515,9 @@ func TestVaultSectionSettingsSaveNeedsTheAdminSession(t *testing.T) {
 	focusRole(t, m, "log retention")
 	clearField(t, m)
 	typeText(t, m, "30")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth {
-		t.Fatalf("F2 without an admin session = screen %v, want the admin dialog", m.screen)
+		t.Fatalf("ctrl+s without an admin session = screen %v, want the admin dialog", m.screen)
 	}
 	if _, err := os.Stat(settings); !os.IsNotExist(err) {
 		t.Fatalf("settings.age exists before the passphrase: %v", err)
@@ -553,14 +553,14 @@ func TestVaultSectionUntrustedSettingsShowSafeValues(t *testing.T) {
 	focusRole(t, m, "idle timeout")
 	clearField(t, m)
 	typeText(t, m, "1h")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail == "" {
 		t.Fatal("replacing an untrusted settings.age without a retention was accepted")
 	}
 	focusRole(t, m, "log retention")
 	clearField(t, m)
 	typeText(t, m, "30")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	got, err := m.secrets.Vault().Settings()
 	if m.fail != "" || err != nil || got.IdleTimeout != time.Hour || got.RetentionDays != 30 || got.Update != vault.UpdateLock {
 		t.Errorf("after replacing: fail %q, Settings() = %+v, %v", m.fail, got, err)
@@ -635,7 +635,7 @@ func TestVaultSectionSavesUpdateBehaviourInTheVault(t *testing.T) {
 	if got := m.fieldValue("update behaviour"); got != "lock" {
 		t.Fatalf("right moved to %q, want lock", got)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenAdminAuth {
 		t.Fatalf("saving without an admin session = screen %v, want the admin dialog", m.screen)
 	}
@@ -687,7 +687,7 @@ func TestVaultSectionUpdateBehaviourNotChangeable(t *testing.T) {
 					t.Fatalf("%s row = %+v, want a read-only row that names %q", label, f, c.reason)
 				}
 			}
-			press(t, c.m, "right", "f2")
+			press(t, c.m, "right", "ctrl+s")
 			if _, err := os.Stat(filepath.Join(filepath.Dir(c.m.store.Path()), vault.DirName, "settings.age")); !os.IsNotExist(err) {
 				t.Errorf("settings.age exists: %v", err)
 			}

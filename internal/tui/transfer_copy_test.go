@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// copyExport walks an export to its preview over the mode row and returns what F2 hands to the terminal.
+// copyExport walks an export to its preview over the mode row and returns what ctrl+s hands to the terminal.
 func copyExport(t *testing.T, v *exportViews, row int, encrypted bool) string {
 	t.Helper()
 	m := v.m
@@ -25,15 +25,15 @@ func copyExport(t *testing.T, v *exportViews, row int, encrypted bool) string {
 	if m.export.step != exportPreview {
 		t.Fatalf("step %v fail %q, want the preview without a file question:\n%s", m.export.step, m.fail, screenOf(m))
 	}
-	v.wantContains("no file is written", "confirm. F2 copy")
-	_, cmd := m.Update(keyMsg("f2"))
+	v.wantContains("no file is written", "ctrl+s copy")
+	_, cmd := m.Update(keyMsg("ctrl+s"))
 	if cmd == nil {
-		t.Fatalf("f2 = fail %q, want the export made", m.fail)
+		t.Fatalf("ctrl+s = fail %q, want the export made", m.fail)
 	}
 	_, cmd = m.Update(cmd())
 	text, ok := clipboardOf(cmd)
 	if !ok || m.export.step != exportResult {
-		t.Fatalf("f2 = step %v fail %q, want the export handed to the terminal", m.export.step, m.fail)
+		t.Fatalf("ctrl+s = step %v fail %q, want the export handed to the terminal", m.export.step, m.fail)
 	}
 	v.wantContains("Export copied", "characters handed to the terminal", "export to a file instead")
 	return text
@@ -61,7 +61,7 @@ func TestCopiedExportIsPastedIntoTheImport(t *testing.T) {
 	v.pump("enter", "enter")
 	v.wantImportStep(importPreview)
 	v.wantContains("pasted text", "reader")
-	v.pump("f2")
+	v.pump("ctrl+s")
 	v.wantImportStep(importResult)
 	if !importedConnection(t, v.m, "docs") {
 		t.Error("the pasted export was not imported")

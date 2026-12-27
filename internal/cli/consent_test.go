@@ -402,7 +402,7 @@ func TestCredentialRevokeGates(t *testing.T) {
 	withInteractive(t, true)
 	stderr = &syncBuffer{}
 	code, _ = runConsent(t, testOptionsIn(t, dir, store), consentRegistry(t, endpoints), stderr,
-		"credential", "revoke", "sample-keyring", "--yes", "--config", configIn(dir))
+		"credential", "revoke", "sample-keyring", "--yes", "--agent", "--config", configIn(dir))
 	if code == exitOK || !strings.Contains(stderr.String(), "confirmation-required") {
 		t.Errorf("without --confirm: exit code = %d, stderr = %q, want confirmation-required", code, stderr)
 	}

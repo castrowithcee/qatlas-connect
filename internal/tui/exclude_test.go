@@ -48,7 +48,7 @@ func TestSavingTheFormKeepsExclusionsAndTheirLabels(t *testing.T) {
 	m, path := excludedModel(t)
 	openSectionByName(t, m, sectionConnections)
 	openConnection(t, m, "ex")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -64,7 +64,7 @@ func TestSavingTheFormKeepsExclusionsAndTheirLabels(t *testing.T) {
 	pump(t, m, "C")
 	clearField(t, m)
 	typeText(t, m, "ex-copy")
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -157,7 +157,7 @@ func TestSpaceSwitchesATargetRowBetweenReachableAndExcluded(t *testing.T) {
 	}
 	press(t, m, "r")
 	typeText(t, m, "Hidden")
-	press(t, m, "enter", "f2")
+	press(t, m, "enter", "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -172,7 +172,7 @@ func TestSpaceSwitchesATargetRowBetweenReachableAndExcluded(t *testing.T) {
 		Service: "wiki", Credential: "reader", Targets: []string{"repos/o/a", "repos/o/c"}, Exclude: []string{"repos/o/b"}}})
 	openConnection(t, m, "ex")
 	openTargetList(t, m)
-	press(t, m, "down", "down", " ", "f2")
+	press(t, m, "down", "down", " ", "ctrl+s")
 	saved = savedConnection(t, path, excluderRegistry(t), "ex")
 	if len(saved.Exclude) != 0 || !reflect.DeepEqual(saved.TargetValues(), []string{"repos/o/a", "repos/o/c", "repos/o/b"}) {
 		t.Fatalf("saved targets %v exclude %v", saved.TargetValues(), saved.Exclude)
@@ -243,7 +243,7 @@ func TestAOneTargetProviderTakesATargetAndSeveralExclusions(t *testing.T) {
 		!reflect.DeepEqual(out, []string{"f/docs/private", "f/docs/secret"}) {
 		t.Fatalf("list %v / %v, error %q", reach, out, m.fail)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -264,7 +264,7 @@ func TestAWildcardTargetWithExclusionLines(t *testing.T) {
 	if m.fail == "" || m.targetExcluded["*"] {
 		t.Fatalf("the wildcard was excluded: %v", m.targetExcluded)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	saved := savedConnection(t, path, reg, "ex")
 	if saved.Target != "*" || !reflect.DeepEqual(saved.Exclude, []string{"repos/o/secret"}) {
 		t.Fatalf("saved %q / %v, error %q", saved.Target, saved.Exclude, m.fail)
@@ -301,15 +301,15 @@ func TestACopyFromATemplateKeepsItsExclusions(t *testing.T) {
 		t.Fatalf("no setup from the template: %q", m.fail)
 	}
 	for m.wizard.step < stepScope {
-		press(t, m, "f2")
+		press(t, m, "ctrl+s")
 	}
 	row := targetRowOf(m.wizard.pages[stepScope])
 	if row == nil || !reflect.DeepEqual(excludesOf(row.entries, row.excluded), []string{"repos/o/secret"}) ||
 		!reflect.DeepEqual(row.reachable(), []string{"repos/o/*"}) {
 		t.Fatalf("the template's exclusions are not in the setup: %+v", row)
 	}
-	press(t, m, "f2", "f2")
-	pump(t, m, "f2")
+	press(t, m, "ctrl+s", "ctrl+s")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("setup failed: %s", m.fail)
 	}
@@ -323,18 +323,18 @@ func TestTheGuidedSetupSavesExclusions(t *testing.T) {
 	reg := excluderRegistry(t)
 	m, path := toolsModel(t, reg, nil)
 	m.screen = screenNav
-	press(t, m, "g", "enter", "f2", "f2")
+	press(t, m, "g", "enter", "ctrl+s", "ctrl+s")
 	if m.wizard == nil || m.wizard.step != stepScope {
 		t.Fatalf("the setup did not reach its scope step: error %q", m.fail)
 	}
 	openTargetList(t, m)
 	addTarget(t, m, "*")
 	addAsExclusion(t, m, "repos/o/secret")
-	press(t, m, "f2", "f2")
+	press(t, m, "ctrl+s", "ctrl+s")
 	if m.screen != screenSummary || !strings.Contains(screenOf(m), "repos/o/secret") {
 		t.Fatalf("the summary lacks the exclusion: screen %v error %q\n%s", m.screen, m.fail, screenOf(m))
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("setup failed: %s", m.fail)
 	}

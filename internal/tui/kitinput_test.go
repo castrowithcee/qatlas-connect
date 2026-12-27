@@ -175,7 +175,7 @@ func TestEveryInputDialogFitsAsPopupOrInTheWorkspace(t *testing.T) {
 			if popup := popupShown(m); popup != (size[0]-8 >= 36) {
 				t.Errorf("%s %dx%d: popup %v:\n%s", c.name, size[0], size[1], popup, ansi.Strip(view))
 			}
-			if !strings.Contains(ansi.Strip(view), "esc ") {
+			if !strings.Contains(dialogButtons(m), "esc ") {
 				t.Errorf("%s %dx%d: the esc answer is not shown:\n%s", c.name, size[0], size[1], ansi.Strip(view))
 			}
 		}

@@ -145,7 +145,7 @@ func TestHelpAndCommandLineOpenOverAQuestion(t *testing.T) {
 	m := sizedModel(groupModel(t), 140, 40)
 	openSectionByName(t, m, sectionCredentials)
 	entries := len(m.cfg.Credentials)
-	press(t, m, keyLabel(actDelete))
+	press(t, m, firstKey(t, actDelete))
 	m.render()
 	press(t, m, keyLabel(actHelp))
 	if !helpOpen(m) {
@@ -217,7 +217,7 @@ func TestAnswersStillNeedTheAdminSession(t *testing.T) {
 			pump(t, m, "r")
 			clearField(t, m)
 			typeText(t, m, "private")
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 			unlockWithAdminPassphrase(t, m, tokenPassphrase)
 		}},
 	} {
@@ -234,7 +234,7 @@ func TestAnswersStillNeedTheAdminSession(t *testing.T) {
 			m.endAdminSession()
 			m.render()
 			if click {
-				clickOn(t, m, "y "+tc.name)
+				clickButton(t, m, actYes)
 			} else {
 				pump(t, m, "y")
 			}

@@ -80,7 +80,7 @@ func setupScreens() []struct {
 		}},
 		{"setup step on its back button", func(t *testing.T) *Model {
 			m := setupAt(t, stepScope, 140, 40)
-			press(t, m, "shift+tab")
+			press(t, m, "shift+tab", "shift+tab")
 			return m
 		}},
 		{"setup summary", func(t *testing.T) *Model { return setupAt(t, stepSummary, 140, 40) }},
@@ -96,7 +96,7 @@ func setupScreens() []struct {
 }
 
 // Every step of the guided setup runs on the kit form beside the list of the steps, with the buttons next and
-// back, which act as F2 and esc: next goes on, back goes one step back, from the service step to the provider
+// back, which act as ctrl+s and esc: next goes on, back goes one step back, from the service step to the provider
 // table, where esc asks before it leaves.
 func TestSetupStepsRunOnTheKitFormWithNextAndBack(t *testing.T) {
 	m := setupAt(t, stepService, 150, 42)
@@ -136,7 +136,7 @@ func TestSetupStepsRunOnTheKitFormWithNextAndBack(t *testing.T) {
 func assertStepDrawn(t *testing.T, m *Model, step int) {
 	t.Helper()
 	plain := ansi.Strip(m.render())
-	if !strings.Contains(plain, " F2 next ") || !strings.Contains(plain, " esc back ") ||
+	if !strings.Contains(plain, " next ") || !strings.Contains(plain, " back ") ||
 		!strings.Contains(plain, fmt.Sprintf("> %d %s", step+1, wordText(setupTitles[step]))) {
 		t.Fatalf("step %s lacks its buttons or the list of steps:\n%s", setupTitles[step], plain)
 	}
@@ -155,7 +155,7 @@ func TestSetupEffectsTickInTheRow(t *testing.T) {
 	if got := m.fieldValue(effectsLabel); got != "read" || m.valuePick != nil || m.screen != screenForm {
 		t.Fatalf("space on read ticked %q, picker %v, screen %v, want read in the row", got, m.valuePick != nil, m.screen)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if view := flatText(screenOf(m)); m.screen != screenSummary || !strings.Contains(view, "effects read") {
 		t.Fatalf("the summary does not show the ticked effect:\n%s", view)
 	}
@@ -193,10 +193,10 @@ func TestSetupKeepsTypedSecretsHiddenUntilTheStore(t *testing.T) {
 		t.Fatal("going to environment variables and back lost the typed secret")
 	}
 	for m.screen != screenSummary {
-		press(t, m, "f2")
+		press(t, m, "ctrl+s")
 		record()
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	record()
 	if m.wizard.saved == "" {
 		t.Fatalf("the setup was not saved: %q", m.fail)
@@ -241,7 +241,7 @@ func TestTransferPassphrasesStayHidden(t *testing.T) {
 }
 
 // In the guided setup enter opens the values of a choice row below it and stays on the step, esc closes only
-// them; F2 goes on from the row.
+// them; ctrl+s goes on from the row.
 func TestAChoiceRowDoesNotAdvanceTheSetup(t *testing.T) {
 	m, _, _, _, _ := newStoreModel(t)
 	walkSetup(t, m, stepService)
@@ -256,15 +256,15 @@ func TestAChoiceRowDoesNotAdvanceTheSetup(t *testing.T) {
 	if m.kf.form.Open() || m.screen != screenForm || m.wizard.step != stepService {
 		t.Fatalf("esc in the open values left screen %v at step %d", m.screen, m.wizard.step)
 	}
-	if view := flatText(screenOf(m)); !strings.Contains(view, "F2 next") {
-		t.Errorf("the key line does not name F2 next:\n%s", view)
+	if view := flatText(screenOf(m)); !strings.Contains(view, " next ") {
+		t.Errorf("the save bar has no button next:\n%s", view)
 	}
 	press(t, m, "tab")
 	typeText(t, m, "wiki")
 	press(t, m, "tab")
 	typeText(t, m, "https://wiki.example.invalid")
-	press(t, m, "shift+tab", "shift+tab", "f2")
+	press(t, m, "shift+tab", "shift+tab", "ctrl+s")
 	if m.wizard.step != stepCredential || m.fail != "" {
-		t.Fatalf("F2 on the service row went to step %d, error %q", m.wizard.step, m.fail)
+		t.Fatalf("ctrl+s on the service row went to step %d, error %q", m.wizard.step, m.fail)
 	}
 }

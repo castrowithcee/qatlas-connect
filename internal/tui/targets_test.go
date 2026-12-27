@@ -84,7 +84,7 @@ func TestTheTargetListIsEditedEntryByEntry(t *testing.T) {
 	if m.fail == "" || m.targetEdit < 0 {
 		t.Fatalf("an invalid target was taken: %v", m.targetList.all)
 	}
-	press(t, m, "esc", "d", "f2")
+	press(t, m, "esc", "d", "ctrl+s")
 	if m.fail != "" || m.screen != screenList {
 		t.Fatalf("saving from the list left screen %v, error %q", m.screen, m.fail)
 	}
@@ -124,7 +124,7 @@ func TestTheTargetListIsEditedEntryByEntry(t *testing.T) {
 	if len(m.targetList.all) != 3 {
 		t.Fatalf("n removed a target: %v", m.targetList.all)
 	}
-	press(t, m, "d", "y", "f2")
+	press(t, m, "d", "y", "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -139,13 +139,13 @@ func TestTheTargetListIsEditedEntryByEntry(t *testing.T) {
 	// One target is written as target, none as neither key.
 	openConnection(t, m, "gh")
 	openTargetList(t, m)
-	press(t, m, "d", "y", "f2")
+	press(t, m, "d", "y", "ctrl+s")
 	if saved := savedConnection(t, path, reg, "gh"); saved.Target != "orgs/octo/projects/1" || saved.Targets != nil {
 		t.Fatalf("saved %q / %v, want one target", saved.Target, saved.Targets)
 	}
 	openConnection(t, m, "gh")
 	openTargetList(t, m)
-	press(t, m, "d", "y", "f2")
+	press(t, m, "d", "y", "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("saving no target failed: %s", m.fail)
 	}
@@ -154,7 +154,7 @@ func TestTheTargetListIsEditedEntryByEntry(t *testing.T) {
 	}
 }
 
-// A changed list is unsaved input like every other row: esc asks, and F2 in the question keeps the list and
+// A changed list is unsaved input like every other row: esc asks, and ctrl+s in the question keeps the list and
 // saves the connection.
 func TestAChangedTargetListAsksBeforeLeaving(t *testing.T) {
 	reg := targetsRegistry(t, github.Register)
@@ -166,12 +166,12 @@ func TestAChangedTargetListAsksBeforeLeaving(t *testing.T) {
 	if m.screen != screenLeave || !strings.Contains(screenOf(m), "target list changed") {
 		t.Fatalf("esc left a changed list without asking: screen %v\n%s", m.screen, screenOf(m))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenList || m.fail != "" {
-		t.Fatalf("F2 in the question left screen %v, error %q", m.screen, m.fail)
+		t.Fatalf("ctrl+s in the question left screen %v, error %q", m.screen, m.fail)
 	}
 	if saved := savedConnection(t, path, reg, "gh"); saved.Target != "repos/octo/a" {
-		t.Fatalf("F2 in the question saved %q / %v", saved.Target, saved.Targets)
+		t.Fatalf("ctrl+s in the question saved %q / %v", saved.Target, saved.Targets)
 	}
 
 }
@@ -184,14 +184,14 @@ func TestTelegramTakesSeveralChats(t *testing.T) {
 	openSectionByName(t, m, sectionConnections)
 	pressNew(t, m)
 	typeText(t, m, "chat")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if !strings.Contains(refusal(m), "requires chat ID") {
 		t.Fatalf("a connection without a chat was saved: error %q", m.fail)
 	}
 	openTargetList(t, m)
 	addTarget(t, m, "-1001")
 	addTarget(t, m, "@news")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if saved := savedConnection(t, path, reg, "chat"); !reflect.DeepEqual(saved.Targets,
 		[]string{"-1001", "@news"}) {
 		t.Fatalf("saved %q / %v, want both chats", saved.Target, saved.Targets)
@@ -217,13 +217,13 @@ func TestARequiredSingleTargetIsKeptToOne(t *testing.T) {
 	if m.targetEdit >= 0 || !strings.Contains(m.fail, "one base only") {
 		t.Fatalf("a second base was offered: editing %d, error %q", m.targetEdit, m.fail)
 	}
-	press(t, m, "d", "y", "f2")
+	press(t, m, "d", "y", "ctrl+s")
 	if !strings.Contains(refusal(m), "requires base") {
 		t.Fatalf("a connection without a base was saved: error %q", m.fail)
 	}
 	openTargetList(t, m)
 	addTarget(t, m, "1/Sales")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if saved := savedConnection(t, path, reg, "account"); saved.Target != "1/Sales" || saved.Targets != nil {
 		t.Fatalf("saved %q / %v, want the one base", saved.Target, saved.Targets)
 	}
@@ -236,14 +236,14 @@ func TestARequiredTargetListTakesSeveral(t *testing.T) {
 	openSectionByName(t, m, sectionConnections)
 	pressNew(t, m)
 	typeText(t, m, "rows")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if !strings.Contains(refusal(m), "requires table") {
 		t.Fatalf("a connection without a table was saved: error %q", m.fail)
 	}
 	openTargetList(t, m)
 	addTarget(t, m, "Kunden, Aktive")
 	addTarget(t, m, "Tickets")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if saved := savedConnection(t, path, reg, "rows"); !reflect.DeepEqual(saved.Targets,
 		[]string{"Kunden, Aktive", "Tickets"}) {
 		t.Fatalf("saved %q / %v, want both tables", saved.Target, saved.Targets)
@@ -255,7 +255,7 @@ func TestTheGuidedSetupEditsTargetsAlike(t *testing.T) {
 	reg := targetsRegistry(t, github.Register)
 	m, path := toolsModel(t, reg, nil)
 	m.screen = screenNav
-	press(t, m, "g", "enter", "f2", "f2")
+	press(t, m, "g", "enter", "ctrl+s", "ctrl+s")
 	if m.wizard == nil || m.wizard.step != stepScope {
 		t.Fatalf("the setup did not reach its scope step: %+v, error %q", m.wizard, m.fail)
 	}
@@ -266,12 +266,12 @@ func TestTheGuidedSetupEditsTargetsAlike(t *testing.T) {
 	press(t, m, "enter")
 	clearField(t, m)
 	typeText(t, m, "users/octo/projects/3")
-	press(t, m, "enter", "up", "d", "y", "f2")
+	press(t, m, "enter", "up", "d", "y", "ctrl+s")
 	if m.wizard.step != stepEffects || m.fail != "" {
-		t.Fatalf("F2 in the setup list did not go on to the next step: step %d, error %q", m.wizard.step, m.fail)
+		t.Fatalf("ctrl+s in the setup list did not go on to the next step: step %d, error %q", m.wizard.step, m.fail)
 	}
 	if hasConnection(t, path, reg, "github") {
-		t.Fatal("F2 in the setup list wrote the unfinished connection")
+		t.Fatal("ctrl+s in the setup list wrote the unfinished connection")
 	}
 	press(t, m, "esc")
 	focusField(t, m, targetsLabel)
@@ -279,11 +279,11 @@ func TestTheGuidedSetupEditsTargetsAlike(t *testing.T) {
 	if view := screenOf(m); !strings.Contains(view, "users/octo/projects/3") {
 		t.Fatalf("the unfolded setup row does not list every target:\n%s", view)
 	}
-	press(t, m, "f2", "f2")
+	press(t, m, "ctrl+s", "ctrl+s")
 	if m.fail != "" || m.screen != screenSummary {
 		t.Fatalf("the setup did not reach its summary: screen %v, error %q", m.screen, m.fail)
 	}
-	pump(t, m, "f2")
+	pump(t, m, "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("the setup reported %q", m.fail)
 	}
@@ -293,16 +293,16 @@ func TestTheGuidedSetupEditsTargetsAlike(t *testing.T) {
 	}
 }
 
-// One F2 saves the connection from every state of the list: a typed target is taken first, and one the
+// One ctrl+s saves the connection from every state of the list: a typed target is taken first, and one the
 // provider refuses stays typed with the reason while nothing is written.
-func TestOneF2SavesTheTargetsFromEveryState(t *testing.T) {
+func TestOneCtrlSSavesTheTargetsFromEveryState(t *testing.T) {
 	reg := targetsRegistry(t, github.Register)
 	m, path := toolsModel(t, reg, map[string]config.Connection{"gh": {Service: "wiki", Credential: "reader"}})
 	openConnection(t, m, "gh")
 	openTargetList(t, m)
 	press(t, m, "n")
 	typeText(t, m, "octo/a")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail == "" || m.targetEdit < 0 || m.screen != screenTargets {
 		t.Fatalf("a refused target was saved: screen %v, editing %d, error %q", m.screen, m.targetEdit, m.fail)
 	}
@@ -312,9 +312,9 @@ func TestOneF2SavesTheTargetsFromEveryState(t *testing.T) {
 
 	clearField(t, m)
 	typeText(t, m, "repos/octo/a")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" || m.screen != screenList {
-		t.Fatalf("F2 while typing did not save: screen %v, error %q", m.screen, m.fail)
+		t.Fatalf("ctrl+s while typing did not save: screen %v, error %q", m.screen, m.fail)
 	}
 	if saved := savedConnection(t, path, reg, "gh"); saved.Target != "repos/octo/a" {
 		t.Fatalf("saved %q / %v, want the typed target", saved.Target, saved.Targets)
@@ -324,9 +324,9 @@ func TestOneF2SavesTheTargetsFromEveryState(t *testing.T) {
 	openConnection(t, m, "gh")
 	openTargetList(t, m)
 	addTarget(t, m, "repos/octo/b")
-	press(t, m, "d", "f2")
+	press(t, m, "d", "ctrl+s")
 	if m.fail != "" || m.screen != screenList {
-		t.Fatalf("F2 at the remove question did not save: screen %v, error %q", m.screen, m.fail)
+		t.Fatalf("ctrl+s at the remove question did not save: screen %v, error %q", m.screen, m.fail)
 	}
 	if saved := savedConnection(t, path, reg, "gh"); !reflect.DeepEqual(saved.Targets,
 		[]string{"repos/octo/a", "repos/octo/b"}) {
@@ -335,7 +335,7 @@ func TestOneF2SavesTheTargetsFromEveryState(t *testing.T) {
 }
 
 // esc closes an unchanged list at once and asks about a changed one: save, discard the changes, or go on
-// editing. No other key answers, and nothing is written before F2.
+// editing. No other key answers, and nothing is written before ctrl+s.
 func TestEscAsksBeforeDroppingTargetChanges(t *testing.T) {
 	reg := targetsRegistry(t, github.Register)
 	m, path := toolsModel(t, reg, map[string]config.Connection{
@@ -351,7 +351,7 @@ func TestEscAsksBeforeDroppingTargetChanges(t *testing.T) {
 	addTarget(t, m, "repos/octo/b")
 	press(t, m, "esc")
 	if view := screenOf(m); m.screen != screenLeave || !strings.Contains(view, "target list changed") ||
-		!strings.Contains(view, "F2 save") {
+		!strings.Contains(view, "ctrl+s save") {
 		t.Fatalf("esc on a changed list did not ask: screen %v\n%s", m.screen, view)
 	}
 	// enter is no stray key: it keeps editing, as esc does.
@@ -373,10 +373,10 @@ func TestEscAsksBeforeDroppingTargetChanges(t *testing.T) {
 		t.Fatalf("discarding left screen %v with targets %v", m.screen, got)
 	}
 
-	// F2 keeps the list in the row and saves the connection.
+	// ctrl+s keeps the list in the row and saves the connection.
 	openTargetList(t, m)
 	addTarget(t, m, "repos/octo/b")
-	press(t, m, "esc", "f2")
+	press(t, m, "esc", "ctrl+s")
 	if m.screen != screenList || m.fail != "" {
 		t.Fatalf("saving left screen %v, error %q", m.screen, m.fail)
 	}
@@ -385,13 +385,13 @@ func TestEscAsksBeforeDroppingTargetChanges(t *testing.T) {
 	}
 }
 
-// The guided setup takes a typed target with F2 and goes on to its next step without writing anything,
+// The guided setup takes a typed target with ctrl+s and goes on to its next step without writing anything,
 // and asks about a changed list on esc like the editor does.
-func TestTheGuidedSetupTakesTargetsWithOneF2(t *testing.T) {
+func TestTheGuidedSetupTakesTargetsWithOneCtrlS(t *testing.T) {
 	reg := targetsRegistry(t, github.Register)
 	m, path := toolsModel(t, reg, nil)
 	m.screen = screenNav
-	press(t, m, "g", "enter", "f2", "f2")
+	press(t, m, "g", "enter", "ctrl+s", "ctrl+s")
 	if m.wizard == nil || m.wizard.step != stepScope {
 		t.Fatalf("the setup did not reach its scope step: %+v, error %q", m.wizard, m.fail)
 	}
@@ -407,14 +407,14 @@ func TestTheGuidedSetupTakesTargetsWithOneF2(t *testing.T) {
 	}
 
 	openTargetList(t, m)
-	if view := screenOf(m); !strings.Contains(view, "F2 next step") {
-		t.Fatalf("the setup list does not say what F2 does:\n%s", view)
+	if view := screenOf(m); !strings.Contains(view, "ctrl+s next step") {
+		t.Fatalf("the setup list does not say what ctrl+s does:\n%s", view)
 	}
 	press(t, m, "n")
 	typeText(t, m, "repos/octo/b")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" || m.wizard.step != stepEffects {
-		t.Fatalf("F2 while typing did not go on: step %d, error %q", m.wizard.step, m.fail)
+		t.Fatalf("ctrl+s while typing did not go on: step %d, error %q", m.wizard.step, m.fail)
 	}
 	if got := pageEntries(m.wizard.pages[stepScope], targetsLabel); !reflect.DeepEqual(got, []string{"repos/octo/b"}) {
 		t.Fatalf("the scope step holds %v, want the typed target", got)
@@ -542,7 +542,7 @@ func TestAddingOffersTheTargetsOfTheSameService(t *testing.T) {
 		!strings.Contains(rows, "users/octo/projects/2") {
 		t.Fatalf("the menu offers a listed target again or lost another:\n%s", rows)
 	}
-	press(t, m, "esc", "f2")
+	press(t, m, "esc", "ctrl+s")
 	if saved := savedConnection(t, path, reg, "gh"); m.fail != "" || saved.Target != "repos/octo/b" {
 		t.Fatalf("saved %q / %v, error %q", saved.Target, saved.Targets, m.fail)
 	}
@@ -581,7 +581,7 @@ func TestTheBuilderWritesEveryGitHubKind(t *testing.T) {
 	if m.fail != "" {
 		t.Fatalf("building reported %q", m.fail)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	want := []string{"repos/octo/a", "repos/octo/b", "users/octo/projects/2", "repos/octo/cli", "repos/new-owner/*",
 		"orgs/octo-org/projects/7", "users/octo/projects/*", "users/octo"}
 	if saved := savedConnection(t, path, reg, "gh-a"); m.fail != "" || !reflect.DeepEqual(saved.Targets, want) {
@@ -640,24 +640,24 @@ func TestTheBuilderStepsBackAndHandsOverWhatIsRefused(t *testing.T) {
 	}
 }
 
-// F2 saves from the menu and the builder too: a typed line is taken as typed, a builder completes on
+// ctrl+s saves from the menu and the builder too: a typed line is taken as typed, a builder completes on
 // its last step, and an incomplete one says what is missing while nothing is written or dropped.
-func TestF2SavesFromTheMenuAndTheBuilder(t *testing.T) {
+func TestCtrlSSavesFromTheMenuAndTheBuilder(t *testing.T) {
 	m, path, reg := knownTargetsModel(t)
 	openConnection(t, m, "gh-a")
 	openTargetList(t, m)
 	press(t, m, "n")
 	pickRow(t, m, "new repository")
 	press(t, m, "enter")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.screen != screenTargets || m.targetAdd == nil || !strings.Contains(m.fail, "not complete yet: choose OWNER") {
 		t.Fatalf("an incomplete build was saved or dropped: screen %v, error %q", m.screen, m.fail)
 	}
 	press(t, m, "enter")
 	typeText(t, m, "cli")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" || m.screen != screenList {
-		t.Fatalf("F2 on the last step did not save: screen %v, error %q", m.screen, m.fail)
+		t.Fatalf("ctrl+s on the last step did not save: screen %v, error %q", m.screen, m.fail)
 	}
 	if saved := savedConnection(t, path, reg, "gh-a"); !slices.Contains(saved.Targets, "repos/octo/cli") {
 		t.Fatalf("saved %v, want the built target", saved.Targets)
@@ -667,12 +667,12 @@ func TestF2SavesFromTheMenuAndTheBuilder(t *testing.T) {
 	openTargetList(t, m)
 	press(t, m, "n")
 	typeText(t, m, "repos/octo")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.targetEdit < 0 || m.fail == "" {
 		t.Fatalf("a refused typed line was saved: editing %d, error %q", m.targetEdit, m.fail)
 	}
 	typeText(t, m, "/d")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if saved := savedConnection(t, path, reg, "gh-a"); m.fail != "" || !slices.Contains(saved.Targets, "repos/octo/d") {
 		t.Fatalf("saved %v, error %q", saved.Targets, m.fail)
 	}
@@ -703,17 +703,17 @@ func TestAProviderWithoutKindsOffersKnownTargets(t *testing.T) {
 	pickRow(t, m, "Tickets")
 	press(t, m, "enter")
 	addTarget(t, m, "Neu")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if saved := savedConnection(t, path, reg, "rows"); !reflect.DeepEqual(saved.Targets, []string{"Tickets", "Neu"}) {
 		t.Fatalf("saved %v, error %q", saved.Targets, m.fail)
 	}
 }
 
-// The guided setup offers the known targets and the builder alike, and F2 goes on to its next step.
+// The guided setup offers the known targets and the builder alike, and ctrl+s goes on to its next step.
 func TestTheGuidedSetupOffersKnownTargetsAndTheBuilder(t *testing.T) {
 	m, path, reg := knownTargetsModel(t)
 	m.screen = screenNav
-	press(t, m, "g", "enter", "enter", "f2", "f2")
+	press(t, m, "g", "enter", "enter", "ctrl+s", "ctrl+s")
 	if m.wizard == nil || m.wizard.step != stepScope {
 		t.Fatalf("the setup did not reach its scope step: %+v, error %q", m.wizard, m.fail)
 	}
@@ -725,9 +725,9 @@ func TestTheGuidedSetupOffersKnownTargetsAndTheBuilder(t *testing.T) {
 	pickRow(t, m, "new repository")
 	press(t, m, "enter", "enter")
 	typeText(t, m, "c")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.fail != "" || m.wizard.step != stepEffects {
-		t.Fatalf("F2 in the builder did not go on: step %d, error %q", m.wizard.step, m.fail)
+		t.Fatalf("ctrl+s in the builder did not go on: step %d, error %q", m.wizard.step, m.fail)
 	}
 	if got := pageEntries(m.wizard.pages[stepScope], targetsLabel); !reflect.DeepEqual(got,
 		[]string{"repos/octo/a", "repos/octo/c"}) {
@@ -739,7 +739,7 @@ func TestTheGuidedSetupOffersKnownTargetsAndTheBuilder(t *testing.T) {
 }
 
 // A pattern is never taken without an explicit choice: * is never the selected row when a step opens,
-// enter on the resting line takes nothing, and F2 takes only a typed value, never a merely selected
+// enter on the resting line takes nothing, and ctrl+s takes only a typed value, never a merely selected
 // row, in the builder and in the menu alike.
 func TestAPatternNeedsAnExplicitChoice(t *testing.T) {
 	m, path, reg := knownTargetsModel(t)
@@ -757,11 +757,11 @@ func TestAPatternNeedsAnExplicitChoice(t *testing.T) {
 		addMarked(m) != 0 {
 		t.Fatalf("the number step offers %v on row %d", rows, addMarked(m))
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.targetAdd == nil || !strings.Contains(m.fail, "not complete yet: choose NUMBER or * (all)") {
-		t.Fatalf("F2 without a value did not say what is missing: error %q", m.fail)
+		t.Fatalf("ctrl+s without a value did not say what is missing: error %q", m.fail)
 	}
-	unchanged("F2 on the pattern step")
+	unchanged("ctrl+s on the pattern step")
 	press(t, m, "enter")
 	if m.targetAdd == nil || !strings.Contains(m.fail, "type NUMBER or * (all) first") {
 		t.Fatalf("enter on the resting line took something: error %q", m.fail)
@@ -771,33 +771,33 @@ func TestAPatternNeedsAnExplicitChoice(t *testing.T) {
 		t.Fatalf("an explicit * was not taken: %v, error %q", m.targetList.all, m.fail)
 	}
 
-	// Suggestions come before *, and a selected suggestion is no choice for F2 either.
+	// Suggestions come before *, and a selected suggestion is no choice for ctrl+s either.
 	press(t, m, "n")
 	pickRow(t, m, "new repository")
 	press(t, m, "enter", "enter")
 	if rows := addRows(m); rows[len(rows)-1] != "* (all)" || rows[0] != "a" {
 		t.Fatalf("the repository step offers %v", rows)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if m.targetAdd == nil || !strings.Contains(m.fail, "not complete yet") {
-		t.Fatalf("F2 took the selected suggestion: error %q", m.fail)
+		t.Fatalf("ctrl+s took the selected suggestion: error %q", m.fail)
 	}
-	unchanged("F2 on a selected suggestion")
+	unchanged("ctrl+s on a selected suggestion")
 	typeText(t, m, "*")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if saved := savedConnection(t, path, reg, "gh-a"); m.fail != "" || !slices.Contains(saved.Targets, "repos/octo/*") ||
 		!slices.Contains(saved.Targets, "users/cli/projects/*") {
 		t.Fatalf("a typed * was not saved: %v, error %q", saved.Targets, m.fail)
 	}
 
-	// In the menu, F2 saves the list without the selected row.
+	// In the menu, ctrl+s saves the list without the selected row.
 	openConnection(t, m, "gh-a")
 	openTargetList(t, m)
 	press(t, m, "n")
 	pickRow(t, m, "new owner")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if saved := savedConnection(t, path, reg, "gh-a"); m.fail != "" || m.screen != screenList || len(saved.Targets) != 5 {
-		t.Fatalf("F2 in the menu took its selected row: screen %v, saved %v, error %q", m.screen, saved.Targets,
+		t.Fatalf("ctrl+s in the menu took its selected row: screen %v, saved %v, error %q", m.screen, saved.Targets,
 			m.fail)
 	}
 }
@@ -837,7 +837,7 @@ func TestATargetLabelIsSetChangedAndCleared(t *testing.T) {
 	}
 	press(t, m, "down", "r")
 	typeText(t, m, "Backend")
-	press(t, m, "enter", "f2")
+	press(t, m, "enter", "ctrl+s")
 	if m.fail != "" {
 		t.Fatalf("save failed: %s", m.fail)
 	}
@@ -851,7 +851,7 @@ func TestATargetLabelIsSetChangedAndCleared(t *testing.T) {
 	openTargetList(t, m)
 	press(t, m, "r")
 	clearField(t, m)
-	press(t, m, "enter", "f2")
+	press(t, m, "enter", "ctrl+s")
 	if got := savedConnection(t, path, reg, "gh").TargetLabels; !reflect.DeepEqual(got, map[string]string{"repos/octo/b": "Backend"}) {
 		t.Fatalf("saved labels = %v, want the first one gone", got)
 	}
@@ -900,7 +900,7 @@ func TestChangedTargetLabelsMakeTheFormUnsaved(t *testing.T) {
 	openTargetList(t, m)
 	press(t, m, "r")
 	typeText(t, m, strings.Repeat("x", 300))
-	press(t, m, "enter", "f2")
+	press(t, m, "enter", "ctrl+s")
 	if m.screen != screenForm || !m.formDirty() {
 		t.Fatalf("screen %v dirty %v, want the unsaved form", m.screen, m.formDirty())
 	}
@@ -920,7 +920,7 @@ func TestARefusedTargetLabelStandsUnderTheTargetsRow(t *testing.T) {
 	openTargetList(t, m)
 	press(t, m, "r")
 	typeText(t, m, strings.Repeat("x", 300))
-	press(t, m, "enter", "f2")
+	press(t, m, "enter", "ctrl+s")
 	view := flatText(formView(m))
 	if m.fail == "" || !strings.Contains(view, "Shorten the label") {
 		t.Fatalf("the refusal is not shown with its hint (fail %q):\n%s", m.fail, screenOf(m))

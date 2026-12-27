@@ -77,6 +77,11 @@ func TestEveryScreenHasItsKeyLineAsHintsBeforeDrawing(t *testing.T) {
 	}
 }
 
+// endsWithLabel reports whether the group line ends with label, which a German button writes with a capital.
+func endsWithLabel(line, label string) bool {
+	return strings.HasSuffix(strings.ToLower(line), strings.ToLower(label))
+}
+
 // assertSameGroups requires the groups the kit resolves from hints to be those of the drawn key text: each
 // key of a hint group stands before the label of the group in some drawn group, and every drawn group is
 // made of keys of the hint groups of its label. The kit folds groups that share a label into one, so a
@@ -93,7 +98,7 @@ func assertSameGroups(t *testing.T, m *Model, hints []kit.Hint, drawn string) {
 	for _, g := range groups {
 		for _, k := range g.Keys {
 			if !slices.ContainsFunc(lines, func(line string) bool {
-				return strings.HasSuffix(line, g.Label) && strings.Contains(line, k.Keys)
+				return endsWithLabel(line, g.Label) && strings.Contains(line, k.Keys)
 			}) {
 				t.Errorf("the key %q of the hint group %q is in no group of the drawn line %q", k.Keys, g.Text(), lines)
 			}
@@ -103,7 +108,7 @@ func assertSameGroups(t *testing.T, m *Model, hints []kit.Hint, drawn string) {
 		// The label of a drawn group is the longest label of the hint groups that ends it.
 		best := -1
 		for i, g := range groups {
-			if strings.HasSuffix(line, g.Label) && (best < 0 || len(g.Label) > len(groups[best].Label)) {
+			if endsWithLabel(line, g.Label) && (best < 0 || len(g.Label) > len(groups[best].Label)) {
 				best = i
 			}
 		}
@@ -120,7 +125,7 @@ func assertSameGroups(t *testing.T, m *Model, hints []kit.Hint, drawn string) {
 				}
 			}
 		}
-		rest := strings.TrimSuffix(line, label)
+		rest := line[:len(line)-len(label)]
 		slices.SortFunc(keys, func(a, b string) int { return len(b) - len(a) })
 		for _, k := range keys {
 			rest = strings.ReplaceAll(rest, k, "")

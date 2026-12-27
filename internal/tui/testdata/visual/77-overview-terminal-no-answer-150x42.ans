@@ -1,6 +1,7 @@
 [1;34m🌐 Qatlas Connect[m  [90m1.2.3[m                                                                                                   [1;32m●[m vault unlocked  [90madmin off[m
 [1;34m> [m[1;44m 🏠 Overview [m [90m 📚 Library [m [90m 🔗 Connections [m [90m 📈 Activity [m [90m 🔑 Access [m [90m 🔧 Settings [m                                                                 
 [90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+[7m open [m[7m•[m[7m setup [m[7m•[m[7m lock vault [m[7m•[m[7m cmds [m[7m•[m[7m quit [m[7m                                                                                             [m[7m actions [m[7m•[m[7m help [m
 [1mOverview[m                                                                                                                       [90mWed, 18 Mar 2026  12:00[m
 [90mSetup and recent activity[m                                                                                                                             
 [90m╭─[m[1m 🔗 Connections [m[90m──────╮[m [90m╭─[m[1m 📦 Services [m[90m────────╮[m [90m╭─[m[1m 🔐 Credentials [m[90m─────╮[m [90m╭─[m[1m 🎫 Tokens [m[90m──────────╮[m [90m╭─[m[1m ✅ Requests [m[90m────────╮[m [90m╭─[m[1m ✅ Approvals [m[90m───────╮[m
@@ -38,5 +39,4 @@
                                                                                                                                                       
                                                                                                                                                       
                                                                                                                                                       
-[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
-[7m  [m[1;7m↓/1-6[m[7m open  [m [7m  [m[1;7mg[m[7m setup  [m [7m  [m[1;7mctrl+l[m[7m lock vault  [m [7m  [m[1;7m:[m[7m cmds  [m [7m  [m[1;7m?[m[7m help  [m [7m  [m[1;7mq[m[7m quit  [m [7m  [m[1;7mk[m[7m actions  [m                                                       
+                                                                                                                                                      

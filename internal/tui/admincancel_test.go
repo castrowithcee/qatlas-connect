@@ -78,7 +78,7 @@ func TestCancelledPassphraseCheckAfterTheFormIsClosed(t *testing.T) {
 	m := cancelModel(t)
 	openEntryForm(t, m, sectionServices, "alpha")
 	services := len(m.cfg.Services)
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	check := sendPassphrase(t, m)
 	press(t, m, "esc", "esc")
 	if m.screen != screenList {

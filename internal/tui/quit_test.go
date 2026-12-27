@@ -24,16 +24,16 @@ var writeStates = map[string]func(*testing.T, *Model) (finish func()){
 	},
 	"guided setup save": func(t *testing.T, m *Model) func() {
 		walkSetup(t, m, 5)
-		_, cmd := m.Update(keyMsg("f2"))
+		_, cmd := m.Update(keyMsg("ctrl+s"))
 		if !m.wizard.saving {
-			t.Fatalf("F2 did not start the save: screen %v", m.screen)
+			t.Fatalf("ctrl+s did not start the save: screen %v", m.screen)
 		}
 		return func() { deliver(m, cmd) }
 	},
 	"rename": func(t *testing.T, m *Model) func() {
 		seedConnections(t, m, "docs")
 		startRename(t, m, sectionServices, "wiki", "handbook")
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		cmd := sendKey(m, "y")
 		return func() { deliver(m, cmd) }
 	},

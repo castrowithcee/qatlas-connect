@@ -91,7 +91,7 @@ func TestAToolIsOfferedExtendedAndEndedFromItsRow(t *testing.T) {
 				t.Helper()
 				openLimits(t, m)
 				chooseLimit(t, m, deletePage, text)
-				press(t, m, "f2")
+				press(t, m, "ctrl+s")
 				now = now.Add(5 * time.Minute)
 				got := saveForm(t, m, path)
 				if !slices.Equal(got.Tools, was.Tools) || !slices.Equal(got.Effects, was.Effects) {
@@ -131,7 +131,7 @@ func TestACustomDurationIsCheckedInItsDialog(t *testing.T) {
 	if got := limitCell(m, deletePage); got != "2h30m once saved" {
 		t.Errorf("cell = %q", got)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if got := saveForm(t, m, path).TemporaryTools; !slices.Equal(got, []config.TemporaryTool{limitedTo(deletePage, 150*time.Minute)}) {
 		t.Errorf("saved %v", got)
 	}
@@ -176,7 +176,7 @@ func TestAChangeOfAToolOfAPrefixIsMadeToThePrefix(t *testing.T) {
 	if got := limitCell(m, "bookstack.shelves.get"); got != "4h once saved by "+shelfPrefix {
 		t.Errorf("another tool of the prefix reads %q", got)
 	}
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	if got := saveForm(t, m, path).TemporaryTools; !slices.Equal(got, []config.TemporaryTool{limitedTo(shelfPrefix, 4*time.Hour)}) {
 		t.Errorf("saved %v", got)
 	}
@@ -222,7 +222,7 @@ func TestTickingALimitedToolEndsItsLimit(t *testing.T) {
 	}
 	press(t, m, "enter")
 	markTool(t, m, deletePage)
-	press(t, m, " ", "f2")
+	press(t, m, " ", "ctrl+s")
 	if got := m.temporarySummary(*m.field(temporaryLabel)); !strings.Contains(got, deletePage+" limit ends on saving") {
 		t.Errorf("the row reads %q", got)
 	}
@@ -353,15 +353,15 @@ func TestSavingALimitApprovesOnlyThePersonsChange(t *testing.T) {
 		focusField(t, m, temporaryLabel)
 		press(t, m, "enter")
 		chooseLimit(t, m, deletePage, "10m")
-		press(t, m, "f2")
+		press(t, m, "ctrl+s")
 		tamper("meanwhile")
-		pump(t, m, "f2")
+		pump(t, m, "ctrl+s")
 		unlockWithAdmin(t, m, passphrase)
 		if foreign == "meanwhile" {
 			if m.screen != screenForm || m.fail == "" {
 				t.Fatalf("a file changed meanwhile was overwritten: screen %v", m.screen)
 			}
-			pump(t, m, "f2")
+			pump(t, m, "ctrl+s")
 		}
 		if m.fail != "" || !slices.Contains(m.cfg.Connections["personal"].RunningTools(time.Now()), deletePage) {
 			t.Fatalf("foreign %s: not saved: %s", foreign, m.fail)
@@ -388,7 +388,7 @@ func TestAnotherProviderDropsTheLimits(t *testing.T) {
 	mustNoError(t, m.cfg.SetService("bot", config.Service{Provider: "telegram"}))
 	openLimits(t, m)
 	chooseLimit(t, m, createPage, "10m")
-	press(t, m, "f2")
+	press(t, m, "ctrl+s")
 	focusField(t, m, providerLabel)
 	selectChoice(t, m, "telegram")
 	if got := m.temporarySummary(*m.field(temporaryLabel)); got != emptyValue(wordNone) {

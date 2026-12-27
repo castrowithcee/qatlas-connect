@@ -14,7 +14,7 @@ import (
 // add, which offers known targets and a builder where there are any, enter edits the selected target, and d
 // removes it after asking. x switches the selected target between reachable and excluded where the provider
 // declares exclusions, and the add menu (or the command line) takes what is added next as exclusions. r labels the selected target for the person, in a line of its own; an empty
-// label removes it. F2 keeps the list and saves the form in one step, from every state of the
+// label removes it. ctrl+s keeps the list and saves the form in one step, from every state of the
 // screen, the typed target included; in the guided setup it goes on to the next step instead, which saves
 // only from its summary. esc is one level back: it closes an unchanged list, cancels an unchanged entry,
 // and asks about a changed list, a typed entry or a half-built target, so no change is dropped silently. Each target is typed on its own, so none has to be quoted into a line with the others. A
@@ -44,15 +44,15 @@ func (m *Model) openTargets() {
 	m.clearMessages()
 }
 
-// saveTargets is F2 on the target list: it takes what is open, keeps the list and saves the form, unless the
+// saveTargets is ctrl+s on the target list: it takes what is open, keeps the list and saves the form, unless the
 // file changed since the list was opened, which leads back to the form instead.
 func (m *Model) saveTargets() tea.Cmd {
-	// F2 saves from every state of the list, the way it does from every row of the form. A typed
+	// ctrl+s saves from every state of the list, the way it does from every row of the form. A typed
 	// target is taken first; one the provider refuses stays typed with the reason, and nothing is saved.
 	// The add menu takes its typed line the same way, and the builder its target once it is complete.
 	if m.targetPick != nil {
 		// Marked entries are taken; with none marked the picker only closes, and a selected row is
-		// never taken by F2.
+		// never taken by ctrl+s.
 		if len(m.targetPick.marks) > 0 && !m.pickTake(false) {
 			return nil
 		}
@@ -334,7 +334,7 @@ func (m *Model) targetRemoveAsk() ask {
 }
 
 // answerTargetRemove answers the question about an own device the picker led to, else the remove question: y
-// takes the target out of the list, n and esc keep it, and F2 keeps it and saves as from the list.
+// takes the target out of the list, n and esc keep it, and ctrl+s keeps it and saves as from the list.
 func (m *Model) answerTargetRemove(act action) tea.Cmd {
 	if m.device != nil {
 		return m.answerDevice(act)
